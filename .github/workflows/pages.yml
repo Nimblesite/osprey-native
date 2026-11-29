@@ -1,8 +1,8 @@
 name: Pages
 
-# The Osprey Native website (src/toolchain/osprey-native-website, Eleventy) on GitHub Pages. It builds
-# in the Osprey workspace, because it reads ospreylang's shared website assets. The HtmlBase plugin
-# prefixes every root-relative URL with the Pages base path.
+# The Osprey Native website (src/toolchain/osprey-native-website, Eleventy) on GitHub Pages. It owns its
+# media, so it builds from this checkout alone. The HtmlBase plugin prefixes every root-relative URL
+# with the Pages base path.
 on:
   push:
     branches: [main]
@@ -25,12 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          path: .split
           lfs: true
-      - name: Lay the Osprey workspace
-        run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
-      - name: The shared website media (LFS)
-        run: git lfs install --local && git lfs pull --include="src/toolchain/website/src/assets/**"
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -39,7 +34,8 @@ jobs:
       - name: Build
         env:
           PAGES_PATH_PREFIX: ${{ steps.pages.outputs.base_path }}/
-        run: make -f scripts/make/osprey-native.mk native-website
+        working-directory: src/toolchain/osprey-native-website
+        run: npm ci --no-audit --no-fund && make build
       - uses: actions/upload-pages-artifact@v5
         with:
           path: src/toolchain/osprey-native-website/_site

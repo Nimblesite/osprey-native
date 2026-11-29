@@ -1,9 +1,7 @@
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { defineConfig } from "@playwright/test";
 
-const require = createRequire(import.meta.url);
-const { defineConfig } = require("../website/node_modules/@playwright/test");
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({

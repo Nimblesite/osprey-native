@@ -51,6 +51,9 @@ jobs:
           node-version: "24"
       - name: Website build
         run: make -f scripts/make/osprey-native.mk native-website
+      - name: Website tests
+        working-directory: src/toolchain/osprey-native-website
+        run: npx playwright install --with-deps chromium && npm test
 
   test:
     name: "Canary (${{ matrix.os }})"

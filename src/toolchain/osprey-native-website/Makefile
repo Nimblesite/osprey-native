@@ -12,7 +12,7 @@ build:
 
 ## dev: Run Eleventy dev server with live reload on http://localhost:$(PORT).
 dev:
-	node scripts/run-eleventy.mjs --serve --watch --port=$(PORT)
+	npx eleventy --serve --watch --port=$(PORT)
 
 ## serve: Build and serve _site/ locally on port 4173.
 serve: build

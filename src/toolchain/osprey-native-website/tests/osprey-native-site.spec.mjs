@@ -1,11 +1,9 @@
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
 
-const require = createRequire(import.meta.url);
-const { test, expect } = require("../../website/node_modules/@playwright/test");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(root, "../../..");

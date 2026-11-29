@@ -267,15 +267,15 @@ mod windows_dll_tests {
     use super::Library;
 
     /// The Windows host runs the same self-contained `app.dll` every Windows host loads
-    /// ([WINUI-HOST-DLL]): `OSPREY_NATIVE_APP_DLL` names Prism's, built with
-    /// `osprey build src/studio --target=windows-x64`. Loading binds its one import,
+    /// ([WINUI-HOST-DLL]): `OSPREY_NATIVE_APP_DLL` names the probe's, built with
+    /// `osprey build src/toolchain/hosts/gpui/probe --target=windows-x64`. Loading binds its one import,
     /// `native_slice`, so `osprey_main` runs (it answers -2 while a slot is empty) and the first
-    /// frame crosses the shared bridge with Prism's controls, its scene and no refusal.
+    /// frame crosses the shared bridge with the probe's controls and its root region.
     #[test]
     fn the_application_dll_loads_binds_its_import_and_draws_its_first_frame() {
         assert!(
             std::env::var_os("OSPREY_NATIVE_APP_DLL").is_some(),
-            "OSPREY_NATIVE_APP_DLL must name Prism's app.dll"
+            "OSPREY_NATIVE_APP_DLL must name the probe's app.dll"
         );
         assert_eq!(Library::init(), Ok(()));
         assert_eq!(
@@ -285,16 +285,12 @@ mod windows_dll_tests {
         );
         let home = crate::home().unwrap_or_default();
         let shown = Library::open(crate::now(), crate::local_offset(), "windows", &home, true);
-        let shown = shown.expect("Prism's first frame");
+        let shown = shown.expect("the probe's first frame");
         assert!(
-            shown.controls.len() > 10,
-            "Prism's first frame tells its controls: {}",
+            !shown.controls.is_empty(),
+            "the probe's first frame tells its controls: {}",
             shown.controls.len()
         );
         assert!(!shown.roots.is_empty(), "the frame has a root region");
-        assert!(
-            !shown.scenes.is_empty(),
-            "Prism draws its patch canvas as a scene"
-        );
     }
 }

@@ -48,4 +48,4 @@ The bridge is the GPUI host's, compiled in by path, so both hosts read a frame i
 
 Perception Studio, the same compiled library on the same Mac, dragging one module each display frame: **24–25 fps on FerroUI against 18 fps on GPUI**, in the same layout. FerroUI's own share is about 1 ms a frame; the rest is the app's `event` export. Only macOS was measured; scene accessibility is not yet exposed to assistive technology.
 
-`scripts/studio.sh` and the `tests/` suites drive Perception Studio itself and need its build from [Nimblesite/perception](https://github.com/Nimblesite/perception).
+Perception Studio's own launcher and suites on this host live with it, in [Nimblesite/perception](https://github.com/Nimblesite/perception)'s `src/studio/ferroui`.

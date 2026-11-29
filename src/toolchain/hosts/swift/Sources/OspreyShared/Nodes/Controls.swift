@@ -279,7 +279,7 @@ struct PickerView: View, Equatable {
     @Environment(\.colorScheme) private var scheme
 
     // Frame-only revisions must not replace an open native menu and restart its animation.
-    static func == (left: Self, right: Self) -> Bool { left.node == right.node }
+    nonisolated static func == (left: Self, right: Self) -> Bool { left.node == right.node }
 
     private var selected: String {
         node.list("choices").first { $0.text("key") == node.text("selected") }?.text("label") ?? node.text("selected")

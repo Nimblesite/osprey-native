@@ -9,7 +9,11 @@ import SwiftUI
 public enum Bundled {
     /// The application's own folder, when its launcher named one: a path the bundle holds no
     /// copy of resolves against it, so an app's media travel with its sources.
-    public static var appFolder: URL?
+    public static var appFolder: URL? {
+        get { appFolderState.value }
+        set { appFolderState.value = newValue }
+    }
+    private static let appFolderState = Shared<URL?>(nil)
 
     /// `path` inside the bundled resources or the application folder; nil when it escapes them.
     public static func url(_ path: String) -> URL? {

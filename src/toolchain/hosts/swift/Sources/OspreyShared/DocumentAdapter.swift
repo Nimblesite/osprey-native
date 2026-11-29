@@ -138,6 +138,7 @@ public struct DocumentAdapter: CapabilityAdapter {
         }
     }
 
+    @MainActor
     private static func openPanel(_ ask: Ask) throws -> String {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
@@ -147,6 +148,7 @@ public struct DocumentAdapter: CapabilityAdapter {
         return panel.runModal() == .OK ? panel.url?.path ?? "" : ""
     }
 
+    @MainActor
     private static func folderPanel() throws -> String {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -155,6 +157,7 @@ public struct DocumentAdapter: CapabilityAdapter {
         return panel.runModal() == .OK ? panel.url?.path ?? "" : ""
     }
 
+    @MainActor
     private static func savePanel(_ ask: Ask) throws -> String {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = ask.text(1)

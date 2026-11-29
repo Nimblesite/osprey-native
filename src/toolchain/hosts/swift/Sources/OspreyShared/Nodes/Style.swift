@@ -36,7 +36,7 @@ public struct ThemeResolver: Sendable, Equatable {
 }
 
 /// What a frame's subtree inherits ([UI-COMPONENTS-FRAMED]).
-public struct Inherited: Equatable {
+public struct Inherited: Equatable, Sendable {
     var gap: CGFloat?
     var family = ""
     var size: CGFloat = 0

@@ -160,7 +160,7 @@ final class Workbench {
 
     /// One lesson-progress import: the store read's text in its slice, then its completion.
     func progress(_ revision: Int) throws {
-        try autoreleasepool {
+        autoreleasepool {
             let prefix = "{\"completed\":[\"what-is-a-proof/write-identity\"],\"padding\":\"\(revision) é→"
             SliceStore.shared.write("lessons:progress", prefix + String(repeating: "x", count: 8192 - prefix.utf8.count - 2) + "\"}")
             let before = store.diagnostics.count

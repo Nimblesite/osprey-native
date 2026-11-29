@@ -308,6 +308,7 @@ extension TypographyTests {
     }
 
     /// A frame over `content`, drawn as the shared renderer draws it.
+    @MainActor
     func framedView(_ style: [String: Tree], _ content: Tree, theme: [(name: String, colour: String)] = [("text", "#000000")]) -> some View {
         NodeView(node: Fixtures.framed(style, content), drawing: Fixtures.drawing()).environment(\.ospreyTheme, Fixtures.resolver(theme))
     }
@@ -420,10 +421,10 @@ extension TypographyTests {
     @MainActor
     func baselineDistance(lines count: Int) -> CGFloat {
         let content = rich([run(Array(repeating: "exact hq", count: count).joined(separator: "\n"))], "mono")
-        var distance: CGFloat = 0
-        let view = BaselineProbe(receive: { distance = $0[.lastTextBaseline] - $0[.firstTextBaseline] }) { framedView(sourceStyle, content) }.fixedSize()
+        let distance = Shared<CGFloat>(0)
+        let view = BaselineProbe(distance: distance) { framedView(sourceStyle, content) }.fixedSize()
         NSHostingView(rootView: view).layoutSubtreeIfNeeded()
-        return distance
+        return distance.value
     }
 
     @MainActor
@@ -465,12 +466,13 @@ extension TypographyTests {
 }
 
 private struct BaselineProbe: Layout {
-    let receive: (ViewDimensions) -> Void
+    /// Where the measured child's first-to-last baseline distance lands.
+    let distance: Shared<CGFloat>
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let child = subviews.first else { return .zero }
         let measured = child.dimensions(in: proposal)
-        receive(measured)
+        distance.value = measured[.lastTextBaseline] - measured[.firstTextBaseline]
         return CGSize(width: measured.width, height: measured.height)
     }
 

@@ -12,11 +12,19 @@ public final class SliceStore: @unchecked Sendable {
     private var texts: [String: String] = [:]
     private var buffers: [String: UnsafeMutablePointer<CChar>] = [:]
     private var retained: [UnsafeMutablePointer<CChar>] = []
-    private static let emptyBuffer: UnsafeMutablePointer<CChar> = {
+    /// The address of the empty string a missing slice reads as: allocated once, never written
+    /// again and never freed, so every thread may read it; kept as its address, which is Sendable.
+    private static let emptyAddress: UInt = {
         let buffer = UnsafeMutablePointer<CChar>.allocate(capacity: 1)
         buffer.initialize(to: 0)
-        return buffer
+        return UInt(bitPattern: buffer)
     }()
+    private var emptyBuffer: UnsafePointer<CChar> {
+        guard let empty = UnsafePointer<CChar>(bitPattern: Self.emptyAddress) else {
+            preconditionFailure("the empty slice's address is never null")
+        }
+        return empty
+    }
 
     public init() {}
 
@@ -83,7 +91,7 @@ public final class SliceStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if let buffer = buffers[key] { return UnsafePointer(buffer) }
-        guard let text = texts[key], let buffer = strdup(text) else { return UnsafePointer(Self.emptyBuffer) }
+        guard let text = texts[key], let buffer = strdup(text) else { return emptyBuffer }
         buffers[key] = buffer
         return UnsafePointer(buffer)
     }

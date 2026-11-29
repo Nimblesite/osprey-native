@@ -92,19 +92,27 @@ final class ProcessAdapterTests: RenderingTestCase {
         runner.run(read(handle, timeout: 5000)) { outcomes.append($0) }
         await Task.yield()
         let request = write(handle, "the reply\n")
-        Task.detached { _ = try await adapter.perform(request, slices: SliceStore()) }
-        Thread.sleep(forTimeInterval: 0.5)
+        let writer = Task.detached { try await adapter.perform(request, slices: SliceStore()) }
+        holdMainActor(seconds: 0.5)
         let replacing = expectation(description: "the replacing read answers")
         runner.run(read(handle, timeout: 2000)) {
             outcomes.append($0)
             replacing.fulfill()
         }
         await fulfillment(of: [replacing], timeout: 5)
+        _ = try await writer.value
         guard case let .success(.document(document)) = outcomes.last,
               let members = document.object, case let .string(output)? = members["output"] else { return XCTFail("\(outcomes)") }
         XCTAssertEqual(output, "the reply\n")
         XCTAssertEqual(outcomes.count, 2)
         guard case .failure(.cancelled) = outcomes[0] else { return XCTFail("\(outcomes)") }
+    }
+
+    /// Blocks the main actor, so the first read's answer, which the runner delivers there, waits
+    /// while the write lands and the replacing read takes its place.
+    @MainActor
+    private func holdMainActor(seconds: TimeInterval) {
+        Thread.sleep(forTimeInterval: seconds)
     }
 
     func testStartWriteAndReadRoundTripThroughCat() async throws {
@@ -238,7 +246,8 @@ final class ProcessAdapterTests: RenderingTestCase {
         _ = try await adapter.perform(start(handle, "/bin/sleep", arguments: ["30"]), slices: SliceStore())
         _ = try await adapter.perform(start(other, "/bin/cat"), slices: SliceStore())
         let flood = String(repeating: "x", count: 1_000_000)
-        let writing = Task { try await adapter.perform(self.write(handle, flood), slices: SliceStore()) }
+        let flooding = write(handle, flood)
+        let writing = Task { try await adapter.perform(flooding, slices: SliceStore()) }
         try await Task.sleep(for: .milliseconds(100))
         _ = try await adapter.perform(write(other, "still here"), slices: SliceStore())
         let echoed = try await adapter.perform(read(other), slices: SliceStore())
@@ -294,9 +303,10 @@ final class ProcessAdapterTests: RenderingTestCase {
         let handles = (0 ..< 64).map { name("wait-\($0)") }
         for handle in handles { _ = try await adapter.perform(start(handle, "/bin/cat"), slices: SliceStore()) }
         let started = Date()
+        let reads = handles.map { read($0, timeout: 500) }
         try await withThrowingTaskGroup(of: Void.self) { group in
-            for handle in handles {
-                group.addTask { _ = try await adapter.perform(self.read(handle, timeout: 500), slices: SliceStore()) }
+            for ask in reads {
+                group.addTask { _ = try await adapter.perform(ask, slices: SliceStore()) }
             }
             try await group.waitForAll()
         }
@@ -308,7 +318,8 @@ final class ProcessAdapterTests: RenderingTestCase {
         let handle = name("cancel")
         _ = try await adapter.perform(start(handle, "/bin/cat"), slices: SliceStore())
         let started = Date()
-        let reading = Task { try await adapter.perform(self.read(handle, timeout: 30000), slices: SliceStore()) }
+        let waiting = read(handle, timeout: 30000)
+        let reading = Task { try await adapter.perform(waiting, slices: SliceStore()) }
         try await Task.sleep(for: .milliseconds(50))
         reading.cancel()
         _ = try? await reading.value

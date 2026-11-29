@@ -99,7 +99,7 @@ struct LeafView: View {
         #if os(macOS)
         if let group {
             setting(Text(joined), role: role).hidden().overlay(alignment: .topLeading) {
-                SelectableText(attributed: attributed(joined, role: role), group: group)
+                SelectableText(attributed: attributed(runs: role), group: group)
             }
         } else {
             setting(Text(joined), role: role).textSelection(.enabled)
@@ -123,24 +123,27 @@ struct LeafView: View {
         default: if run.flag("italic") { piece.font = base.italic() }
         }
         if let ink = theme.color(run.text("ink"), dark: dark) { piece.foregroundColor = ink }
-        #if os(macOS)
-        // The same run for the AppKit text a selection group draws, which reads none of the above.
-        var face = inherited
-        if run.text("emphasis") == "code" {
-            face.family = "mono"
-            face.size = (inherited.size > 0 ? inherited.size : 13) - 1
-            piece.appKit.backgroundColor = theme.color("codeFill", dark: dark).map(NSColor.init)
-        } else if run.flag("italic") {
-            face.italic = true
-        }
-        let font = Type.nsFont(role, face)
-        piece.appKit.font = run.text("emphasis") == "strong" ? NSFont.systemFont(ofSize: font.pointSize, weight: .semibold) : font
-        piece.appKit.foregroundColor = theme.color(run.text("ink"), dark: dark).map(NSColor.init)
-        #endif
         return piece
     }
 
     #if os(macOS)
+    /// The same run for the AppKit text a selection group draws: its face, fill and ink.
+    private func appKitRun(_ run: Tree, role: String) -> NSAttributedString {
+        var face = inherited
+        var attributes: [NSAttributedString.Key: Any] = [:]
+        if run.text("emphasis") == "code" {
+            face.family = "mono"
+            face.size = (inherited.size > 0 ? inherited.size : 13) - 1
+            if let fill = theme.color("codeFill", dark: dark) { attributes[.backgroundColor] = NSColor(fill) }
+        } else if run.flag("italic") {
+            face.italic = true
+        }
+        let font = Type.nsFont(role, face)
+        attributes[.font] = run.text("emphasis") == "strong" ? NSFont.systemFont(ofSize: font.pointSize, weight: .semibold) : font
+        if let ink = theme.color(run.text("ink"), dark: dark) { attributes[.foregroundColor] = NSColor(ink) }
+        return NSAttributedString(string: run.text("text"), attributes: attributes)
+    }
+
     /// The tone `tone` resolves, as AppKit ink for a leaf a selection group draws.
     private func nsTone(_ name: String) -> NSColor {
         if name == "primary" { return theme.color("text", dark: dark).map(NSColor.init) ?? .labelColor }
@@ -161,10 +164,9 @@ struct LeafView: View {
         return NSAttributedString(string: words, attributes: attributes)
     }
 
-    /// The runs `styled` built, over AppKit: faces and inks a run left unset fill from this leaf.
-    private func attributed(_ joined: AttributedString, role: String) -> NSAttributedString {
-        let appKit = (try? NSAttributedString(joined, including: \.appKit)) ?? NSAttributedString(string: String(joined.characters))
-        let runs = NSMutableAttributedString(attributedString: appKit)
+    /// The leaf's runs over AppKit: faces and inks a run left unset fill from this leaf.
+    private func attributed(runs role: String) -> NSAttributedString {
+        let runs = node.list("runs").reduce(into: NSMutableAttributedString()) { $0.append(appKitRun($1, role: role)) }
         let whole = NSRange(location: 0, length: runs.length)
         for (key, value) in [(NSAttributedString.Key.foregroundColor, frameInk ?? .labelColor), (.font, Type.nsFont(role, inherited))] {
             var missing: [NSRange] = []

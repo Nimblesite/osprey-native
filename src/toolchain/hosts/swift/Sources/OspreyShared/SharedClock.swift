@@ -63,6 +63,9 @@ final class SharedClock: @unchecked Sendable {
     private final class ClockProxy: NSObject {
         weak var clock: SharedClock?
         init(_ clock: SharedClock) { self.clock = clock }
-        @objc func tick() { Task { @MainActor in clock?.arrive() } }
+        @objc func tick() {
+            let clock = clock
+            Task { @MainActor [weak clock] in clock?.arrive() }
+        }
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import Synchronization
 import OspreyViewApp
 import SwiftUI
 import XCTest
@@ -39,32 +40,29 @@ enum Repo {
     /// The Workbench application's bundled assets: fonts, symbols, artwork and lessons.
     static let assets = src.appendingPathComponent("osprey/workbench/assets")
 
-    private static let fontLock = NSLock()
-    private static var fontHolders: [String: Int] = [:]
+    /// How many tests hold each bundled face; a face registers with its first holder.
+    private static let fontHolders = Mutex<[String: Int]>([:])
 
     /// Registers bundled faces once per process, however many parallel tests ask for them;
     /// the closing closure releases the faces when the last holder goes.
     @discardableResult
     static func registerFonts(_ names: [String]) throws -> () -> Void {
-        fontLock.lock()
-        var fresh: [URL] = []
-        for name in names {
-            fontHolders[name, default: 0] += 1
-            if fontHolders[name] == 1 { fresh.append(assets.appendingPathComponent("fonts").appendingPathComponent(name)) }
+        let fresh = fontHolders.withLock { holders in
+            names.compactMap { name -> URL? in
+                holders[name, default: 0] += 1
+                return holders[name] == 1 ? assets.appendingPathComponent("fonts").appendingPathComponent(name) : nil
+            }
         }
-        fontLock.unlock()
         fresh.forEach { XCTAssertTrue(CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil), $0.lastPathComponent) }
         return {
-            fontLock.lock()
-            var gone: [URL] = []
-            for name in names where fontHolders[name] != nil {
-                fontHolders[name]! -= 1
-                if fontHolders[name] == 0 {
-                    fontHolders.removeValue(forKey: name)
-                    gone.append(assets.appendingPathComponent("fonts").appendingPathComponent(name))
+            let gone = fontHolders.withLock { holders in
+                names.compactMap { name -> URL? in
+                    guard let held = holders[name] else { return nil }
+                    guard held == 1 else { holders[name] = held - 1; return nil }
+                    holders.removeValue(forKey: name)
+                    return assets.appendingPathComponent("fonts").appendingPathComponent(name)
                 }
             }
-            fontLock.unlock()
             gone.forEach { _ = CTFontManagerUnregisterFontsForURL($0 as CFURL, .process, nil) }
         }
     }

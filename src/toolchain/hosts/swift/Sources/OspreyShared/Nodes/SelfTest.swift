@@ -242,14 +242,18 @@ public final class SelfTestRun {
     private static func cancelOpenPanel(deadline: Date, message: String) async throws {
         try await withCheckedThrowingContinuation { continuation in
             let timer = Timer(timeInterval: 0.05, repeats: true) { timer in
-                if let panel = NSApp.modalWindow as? NSOpenPanel, panel.isVisible {
-                    timer.invalidate()
-                    panel.cancel(nil)
-                    continuation.resume()
-                } else if Date() >= deadline {
-                    timer.invalidate()
+                // The timer runs on the main run loop, so its body is on the main actor.
+                let finished = MainActor.assumeIsolated { () -> Bool in
+                    if let panel = NSApp.modalWindow as? NSOpenPanel, panel.isVisible {
+                        panel.cancel(nil)
+                        continuation.resume()
+                        return true
+                    }
+                    guard Date() >= deadline else { return false }
                     continuation.resume(throwing: SelfTestProblem(message))
+                    return true
                 }
+                if finished { timer.invalidate() }
             }
             RunLoop.main.add(timer, forMode: .common)
         }

@@ -140,7 +140,7 @@ final class MathLayoutTests: RenderingTestCase {
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { widths[index] = $0 }
             }
         }.frame(width: 300, height: 100, alignment: .topLeading)
-        TestResources.measured(view, width: 300, height: 100)
+        _ = TestResources.measured(view, width: 300, height: 100)
         for width in widths {
             XCTAssertGreaterThan(width, 40, "Fitting hypotheses must not collapse into a scrolling sliver")
             XCTAssertLessThan(width, 90, "A fitting formula must not consume the remaining row width")
@@ -156,7 +156,7 @@ final class MathLayoutTests: RenderingTestCase {
             self.mathLeaf(String(repeating: "formal_term ", count: 40), spoken: "Long statement", hug: false)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         }.frame(width: 300, height: 100, alignment: .topLeading)
-        TestResources.measured(view, width: 300, height: 100)
+        _ = TestResources.measured(view, width: 300, height: 100)
         XCTAssertGreaterThan(width, 0)
         XCTAssertLessThan(width, 300, "A formula must share the bounded row with its label")
     }
@@ -301,7 +301,7 @@ final class MathLayoutTests: RenderingTestCase {
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { widths[index] = $0 }
             }
         }.frame(width: 300, height: 100, alignment: .topLeading)
-        TestResources.measured(view, width: 300, height: 100)
+        _ = TestResources.measured(view, width: 300, height: 100)
         for width in widths {
             XCTAssertGreaterThan(width, 30)
             XCTAssertLessThan(width, 90)
@@ -318,7 +318,7 @@ final class MathLayoutTests: RenderingTestCase {
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { widths[index] = $0 }
             }
         }.frame(width: 300, height: 100, alignment: .topLeading)
-        TestResources.measured(view, width: 300, height: 100)
+        _ = TestResources.measured(view, width: 300, height: 100)
         for width in widths {
             XCTAssertGreaterThan(width, 20, "each formula keeps a readable sliver")
             XCTAssertLessThan(width, 160, "two formulae must share the row")
@@ -340,7 +340,7 @@ final class MathLayoutTests: RenderingTestCase {
         var width: CGFloat = 0
         let view = self.mathLeaf("hp: p", hug: true)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-        TestResources.measured(view.frame(width: 369, height: 100, alignment: .topLeading), width: 369, height: 100)
+        _ = TestResources.measured(view.frame(width: 369, height: 100, alignment: .topLeading), width: 369, height: 100)
         XCTAssertGreaterThan(width, 40)
         XCTAssertLessThan(width, 120)
     }
@@ -348,12 +348,14 @@ final class MathLayoutTests: RenderingTestCase {
     // MARK: helpers
 
     /// One `math` leaf at the size and hug state a frame would author.
+    @MainActor
     private func mathLeaf(_ words: String, spoken: String = "formula", hug: Bool) -> some View {
         NodeView(node: Fixtures.math(Fixtures.mathSym(words), spoken: spoken), drawing: Fixtures.drawing())
             .environment(\.ospreyInherited, Inherited().merging(hug ? ["hug": .bool(true)] : [:]))
     }
 
     /// One mathematics tree at `size`.
+    @MainActor
     private func mathView(_ inner: Tree, size: CGFloat = 27) -> MathView { MathView(node: inner, size: size) }
 
     /// A `sup` or `sub` around the variable `p`.
@@ -361,6 +363,7 @@ final class MathLayoutTests: RenderingTestCase {
         .object(["kind": .string(kind), "base": Fixtures.mathSym("p"), "script": Fixtures.mathNum(script)])
     }
 
+    @MainActor
     private func baseFitting() -> CGSize {
         let host = NSHostingView(rootView: mathView(Fixtures.mathSym("p")).fixedSize())
         host.layoutSubtreeIfNeeded()

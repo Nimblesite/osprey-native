@@ -11,11 +11,11 @@ import XCTest
 final class SelectionGroupTests: RenderingTestCase {
     private var window: NSWindow?
 
-    override func setUp() {
+    override func setUp() async throws {
         window = NSWindow(contentRect: NSRect(x: -2000, y: -2000, width: 400, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         window?.orderOut(nil)
         window = nil
     }

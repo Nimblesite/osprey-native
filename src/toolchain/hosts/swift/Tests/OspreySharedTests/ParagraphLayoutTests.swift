@@ -187,11 +187,13 @@ final class ParagraphLayoutTests: RenderingTestCase {
     // MARK: helpers
 
     /// One editor, at `cursor` UTF-8 bytes, reporting caret moves to `place`.
+    @MainActor
     func editor(_ value: String, cursor: Int? = nil, focusEpoch: Int = 0, place: @escaping (Int) -> Void = { _ in }) -> CodeText {
         CodeText(value: value, cursor: cursor ?? value.utf8.count, focusEpoch: focusEpoch, underlines: [], textSize: 20, inline: false,
                  edit: { _ in }, place: place)
     }
 
+    @MainActor
     func descendant<T: NSView>(_ view: NSView, _ type: T.Type) -> T? {
         (view as? T) ?? view.subviews.lazy.compactMap { self.descendant($0, type) }.first
     }

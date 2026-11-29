@@ -116,7 +116,7 @@ final class EntrypointTests: RenderingTestCase {
         let app = Repo.src.appendingPathComponent("osprey/workbench")
         let manifest = try String(contentsOf: app.appendingPathComponent("osprey.toml"), encoding: .utf8)
         let line = try XCTUnwrap(manifest.split(separator: "\n").first { $0.hasPrefix("source_roots = ") })
-        let roots = try line.dropFirst("source_roots = ".count).split(separator: ",").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " []\"")) }
+        let roots = line.dropFirst("source_roots = ".count).split(separator: ",").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " []\"")) }
         let resolved = roots.map { root -> URL in
             let url = app.appendingPathComponent(root).standardizedFileURL
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "declared source root does not exist: \(root)")

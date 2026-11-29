@@ -195,8 +195,8 @@ final class MeasureAdapterTests: RenderingTestCase {
     func testCancellingTheWalkCompletesWithTheErrorCancelledAndNoSlice() async throws {
         for at in 0..<600 { write(Data(repeating: 65, count: 16), at: "wide/n\(at)/leaf.txt") }
         let slices = SliceStore()
-        let task = Task { try await MeasureAdapter()
-            .perform(ask([root.path], limit: 20_000, deadline: 600_000), slices: slices) }
+        let measuring = ask([root.path], limit: 20_000, deadline: 600_000)
+        let task = Task { try await MeasureAdapter().perform(measuring, slices: slices) }
         task.cancel()
         do {
             _ = try await task.value

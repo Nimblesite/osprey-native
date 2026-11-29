@@ -63,9 +63,10 @@ final class RunAdapterTests: RenderingTestCase {
     func testCancellingBeforeLaunchRunsNothing() async throws {
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("osprey-run-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: marker) }
+        let touching = ask("touch '\(marker.path)'")
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            return try await RunAdapter().perform(ask("touch '\(marker.path)'"), slices: SliceStore())
+            return try await RunAdapter().perform(touching, slices: SliceStore())
         }
         _ = try? await task.value
         try await Task.sleep(for: .milliseconds(300))

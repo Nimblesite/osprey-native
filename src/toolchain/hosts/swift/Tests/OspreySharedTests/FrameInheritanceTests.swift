@@ -68,7 +68,7 @@ final class FrameInheritanceTests: RenderingTestCase {
     func testKeyboardFocusPaintsTheAuthoredOutlineOutsideTheButton() throws {
         let resolver = Fixtures.resolver([("accent", "#FF0000")])
         for focused in [false, true] {
-            let face = Button("Close") { Label("Close", systemImage: "xmark") }
+            let face = Button("Close") {}
                 .buttonStyle(Surface(role: "plain", quiet: true, round: true, height: 32, padding: 0, theme: resolver, dark: false, focused: focused))
                 .frame(width: 32, height: 32).padding(30).frame(width: 100, height: 100, alignment: .topLeading)
                 .environment(\.colorScheme, .light).background(Color.white)
@@ -378,7 +378,7 @@ final class FrameInheritanceTests: RenderingTestCase {
     @MainActor
     func testKeyboardFocusPaintsTheAuthoredOutlineOutsideTheButton_extraTheFocusRingOffsetIsAuthored() throws {
         let resolver = Fixtures.resolver([("accent", "#FF0000")])
-        let face = Button("Close") { Label("Close", systemImage: "xmark") }
+        let face = Button("Close") {}
             .buttonStyle(Surface(role: "plain", quiet: true, round: true, height: 32, padding: 0, theme: resolver, dark: false, focused: true))
             .frame(width: 40, height: 32).padding(40).frame(width: 120, height: 112, alignment: .topLeading)
             .environment(\.colorScheme, .light).background(Color.white)

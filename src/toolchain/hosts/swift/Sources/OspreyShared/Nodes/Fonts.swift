@@ -20,7 +20,11 @@ public enum FontRegistration {
     /// Whether an authored line height sets every line's box exactly, as the browser's does
     /// ([WORKBENCH-DESIGN-TYPE]): only an application that bundles its faces asks for it, so every
     /// other application keeps the platform's own line boxes.
-    public internal(set) static var exactLines = false
+    public internal(set) static var exactLines: Bool {
+        get { exactLinesState.value }
+        set { exactLinesState.value = newValue }
+    }
+    private static let exactLinesState = Shared(false)
 
     /// Registered before AppKit initializes text rendering; retains explicit user preferences.
     /// macOS 26 rasterizes text heavier than earlier releases: only there does turning smoothing
@@ -36,7 +40,11 @@ public enum FontRegistration {
 
     /// The typefaces an application bundles under its own names ([UI-COMPONENTS-FRAMED]): a frame's
     /// `frameFont = "Inter"` names fonts/Inter.ttf, drawn by the PostScript name the file registers.
-    public internal(set) static var named: [String: String] = [:]
+    public internal(set) static var named: [String: String] {
+        get { namedState.value }
+        set { namedState.value = newValue }
+    }
+    private static let namedState = Shared<[String: String]>([:])
 
     /// Registers every bundled face that is present; an application that ships none is no error.
     public static func registerBundled() {

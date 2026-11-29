@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 // The SwiftUI host for Osprey Native applications ([NATIVE-HOSTS-FAMILY]).
@@ -11,6 +11,9 @@ import PackageDescription
 // The folder holding the application's archive: `build/app` for the Mac, and the folder
 // `ios.sh` names for an iOS slice, so one platform's archive never answers for another's.
 let applicationArchive = Context.environment["OSPREY_APP_ARCHIVE"] ?? "build/app"
+
+// Swift 6 language mode and every warning an error [NATIVE-LINTS].
+let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
 
 let package = Package(
     name: "OspreyHost",
@@ -27,14 +30,15 @@ let package = Package(
             linkerSettings: [.unsafeFlags(["-L", applicationArchive]), .linkedLibrary("OspreyApp")]
         ),
         // Films play through AVKit's player view, which nothing loads unless it is linked ([UI-COMPONENTS-MEDIA]).
-        .target(name: "OspreyShared", dependencies: ["OspreyViewApp"], linkerSettings: [.linkedFramework("AVKit")]),
-        .executableTarget(name: "OspreyViewHost", dependencies: ["OspreyShared", "OspreyViewApp"]),
-        .executableTarget(name: "OspreyViewHostIOS", dependencies: ["OspreyShared", "OspreyViewApp"]),
+        .target(name: "OspreyShared", dependencies: ["OspreyViewApp"], swiftSettings: strict, linkerSettings: [.linkedFramework("AVKit")]),
+        .executableTarget(name: "OspreyViewHost", dependencies: ["OspreyShared", "OspreyViewApp"], swiftSettings: strict),
+        .executableTarget(name: "OspreyViewHostIOS", dependencies: ["OspreyShared", "OspreyViewApp"], swiftSettings: strict),
         .testTarget(
             name: "OspreySharedTests",
             dependencies: ["OspreyShared"],
-            path: "Tests/OspreySharedTests"
+            path: "Tests/OspreySharedTests",
+            swiftSettings: strict
         ),
     ],
-    swiftLanguageModes: [.v5]
+    swiftLanguageModes: [.v6]
 )

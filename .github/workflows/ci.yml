@@ -36,11 +36,15 @@ jobs:
         name: Build the compiler at scripts/osprey-version
         uses: ./.github/actions/setup-osprey-compiler
       # Every program this repository tracks compiles, with no red ([CI-PROGRAMS-COMPILE]). The
-      # workspace's index is narrowed to this repository's files, so only they are checked.
-      - name: Every program compiles
+      # workspace's index is narrowed to this repository's files and to ospreylang's apps built on
+      # them, so a change here that breaks an app is red here, and the host fragments those apps
+      # include (host/slices.ospml) are checked as part of them.
+      - name: Every program, and every ospreylang app built on Osprey Native, compiles
         run: |
           git rm -r -q --cached .
           xargs -d "\n" git add -f -- < .split/paths
+          git grep -l --no-index -e "native/src" -e "native/host" -- 'src/osprey/examples/**/osprey.toml' 'src/osprey/packages/**/osprey.toml' 'src/osprey/workbench/**osprey.toml' \
+            | xargs -n 1 dirname | xargs git add -f --
           make _check_programs
       - uses: actions/setup-node@v7
         with:

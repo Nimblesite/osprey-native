@@ -203,6 +203,18 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await page.locator('.docs-nav-list a[href="/docs/bridge/"]').click();
   await expect(page).toHaveURL(/\/docs\/bridge\/$/);
   await expect(page.locator("article h1")).toHaveText("The Shared-Memory Bridge");
+  const bridgeFilm = page.locator("article figure.video-card video");
+  await expect(bridgeFilm).toHaveAttribute("poster", "/assets/videos/osprey-native-bridge-poster.jpg");
+  await expect(bridgeFilm.locator('track[kind="captions"]')).toHaveAttribute("src", "/assets/videos/osprey-native-bridge.en.vtt");
+  await expect(bridgeFilm.locator('track[kind="chapters"]')).toHaveAttribute("src", "/assets/videos/osprey-native-bridge.chapters.vtt");
+  for (const asset of ["osprey-native-bridge.mp4", "osprey-native-bridge-poster.jpg", "osprey-native-bridge.en.vtt", "osprey-native-bridge.chapters.vtt"]) {
+    const response = await request.get(`${serverHandle.url}/assets/videos/${asset}`);
+    expect(response.ok(), asset).toBe(true);
+    expect((await response.body()).length, asset).toBeGreaterThan(200);
+  }
+  await bridgeFilm.evaluate(video => { video.muted = true; return video.play(); });
+  await expect.poll(() => bridgeFilm.evaluate(video => video.currentTime)).toBeGreaterThan(0.2);
+  expect(await bridgeFilm.evaluate(video => video.duration)).toBeGreaterThan(240);
   const docsMobileFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(docsMobileFits, "no horizontal overflow on mobile /docs/bridge/").toBe(true);
 

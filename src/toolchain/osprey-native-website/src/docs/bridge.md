@@ -14,6 +14,15 @@ An Osprey Native application compiles ahead of time to a static C-ABI archive (m
 
 ## One frame, four sealed runs
 
+<figure class="video-card">
+  <video controls preload="metadata" poster="/assets/videos/osprey-native-bridge-poster.jpg">
+    <source src="/assets/videos/osprey-native-bridge.mp4" type="video/mp4">
+    <track src="/assets/videos/osprey-native-bridge.en.vtt" kind="captions" srclang="en" label="English" default>
+    <track src="/assets/videos/osprey-native-bridge.chapters.vtt" kind="chapters" srclang="en" label="Chapters">
+  </video>
+  <figcaption><strong>The bridge, in seven minutes</strong><span>One typeDiagram model defines the rows an app writes into shared memory, and every host leases, checks and reads them in place.</span></figcaption>
+</figure>
+
 Each call writes one immutable frame into in-process shared memory defined by a single `typeDiagram` schema (`native.td`):
 
 | Run | Row type | Bytes per row | Contents |

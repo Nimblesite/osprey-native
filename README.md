@@ -1,24 +1,59 @@
-# Osprey Native
+<p align="center">
+  <a href="https://nimblesite.github.io/osprey-native/"><img src="docs/assets/readme-hero.svg" alt="Osprey Native: one Osprey app, drawn natively by SwiftUI, WinUI, GPUI, FerroUI, Android views and the web" width="100%"></a>
+</p>
 
-Osprey Native is the Osprey application framework: one Osprey app (`@osprey/native`) and the hosts that draw it natively on macOS and iOS (SwiftUI), Windows (WinUI), Linux, macOS and Windows desktops (GPUI), Android, and the web. FerroUI, the preferred desktop renderer, lives here too. It moved out of [ospreylang](https://github.com/Nimblesite/osprey) in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
+<p align="center">
+  <a href="https://nimblesite.github.io/osprey-native/"><b>Website</b></a> ·
+  <a href="https://nimblesite.github.io/osprey-native/docs/first-app/">First app</a> ·
+  <a href="https://nimblesite.github.io/osprey-native/docs/bridge/">Bridge</a> ·
+  <a href="https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md">Spec</a> ·
+  <a href="https://github.com/Nimblesite/osprey">Osprey language</a>
+</p>
 
-Website: <https://nimblesite.github.io/osprey-native/>
+## What this is
 
-The bridge's ABI schema (`native.td`), the C runtime's bridge and the Native specs and plans stay in ospreylang: the [Native hosts spec](https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md) and [plan 0037](https://github.com/Nimblesite/osprey/blob/main/docs/plans/0037-osprey-native.md).
+The application framework for [Osprey](https://www.ospreylang.dev/). An app is one `@osprey/native` program: its view is a value, its state changes through signals, and a host draws it with that platform's own controls or, through FerroUI and GPUI, on a GPU canvas. It moved out of ospreylang in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
 
-## How it builds
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="src/toolchain/osprey-native-website/src/assets/images/macos-synth.png" alt="Perception's modular studio on the FerroUI GPU canvas, macOS" width="100%"><br><b>FerroUI</b>: Perception's studio on macOS</td>
+    <td width="50%" valign="top"><img src="src/toolchain/osprey-native-website/src/assets/images/windows-storage.png" alt="The Storage app in WinUI on Windows" width="100%"><br><b>WinUI</b>: Storage on Windows</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="src/toolchain/osprey-native-website/src/assets/images/macos-agent.png" alt="Osprey Agent in SwiftUI on macOS" width="100%"><br><b>SwiftUI</b>: Osprey Agent on macOS</td>
+    <td width="50%" valign="top"><img src="src/toolchain/osprey-native-website/src/assets/images/web-bank.png" alt="Talon Bank in Chromium through WebAssembly" width="100%"><br><b>Web</b>: Talon Bank through WebAssembly</td>
+  </tr>
+</table>
 
-The files keep the paths they had in ospreylang. `scripts/workspace.sh` checks ospreylang out at the tag in `scripts/osprey-version` into `~/.cache/osprey-native/workspace` (outside the checkout, so editors never index ospreylang) and lays this repository over it, so every `osprey.toml` source root and ospreylang make fragment resolves as before. Every target does that first. The root `paths` file lists the paths this repository owns; ospreylang's CI reads it there, so it stays at the root.
+## What lives here
+
+| Path | What it is |
+|---|---|
+| `src/osprey/packages/native` | `@osprey/native`: views, signals, the bridge's Osprey side |
+| `src/osprey/packages/ferroui` | FerroUI, the preferred desktop renderer (Rust) |
+| `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
+| `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |
+
+The bridge's ABI schema (`native.td`), the C runtime's side of the bridge, the [hosts spec](https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md) and [plan 0037](https://github.com/Nimblesite/osprey/blob/main/docs/plans/0037-osprey-native.md) stay in ospreylang.
+
+## Build and test
+
+Files keep their ospreylang paths. Every target first runs `scripts/workspace.sh`, which checks ospreylang out at the tag in `scripts/osprey-version` into `~/.cache/osprey-native/workspace` (outside the checkout, so editors never index it) and lays this repository over it. The root `paths` file lists what this repository owns.
 
 | Command | What it does |
 |---|---|
 | `make test` | The canary: the `@osprey/native` package suite |
-| `make ci` | Builds the compiler at `scripts/osprey-version`, the canary, then the website |
+| `make ci` | The compiler, the canary, the web host suites, then the website journeys |
 | `make website` | Builds the website into `src/toolchain/osprey-native-website/_site` |
-| `make help` | The targets. Rarely used ones start with `_`, e.g. `make _gpui-smoke` |
+| `make _web-host` | The browser host's suites, failing under 95% line, branch or function coverage |
+| `make _website-test` | The website's Playwright journeys, with line coverage of its script |
+| `make _gpui-smoke`, `make _gpui-self-test` | Every desktop app headless in the GPUI host |
+| `make help` | Every target |
 
-CI runs three phases once each: build and check (every program compiles, the website builds), the canary on Linux and macOS with line coverage, then `scripts/coverage.mjs` gates the merged coverage of this repository's files against `scripts/coverage-thresholds.json`, which only goes up.
+## Coverage
 
-ospreylang's CI lays this repository's `main` over its checkout (`make downstream`) and runs every app example, every host suite (GPUI, WinUI, Swift, Android, web) and the workbench on it. A change here that breaks ospreylang's CI is fixed here on `main` first.
+CI runs three phases: build (every program compiles, the website builds), tests on Linux and macOS with line coverage, then `scripts/coverage.mjs` gates each project in [`scripts/coverage-thresholds.json`](scripts/coverage-thresholds.json) on its own lines. Every threshold is at least 95%; every `paths` entry is a project or exempt with its reason; a project with no report fails. Thresholds **only ratchet up**: CI fails any threshold below `main`'s.
 
-Media in commits before the split (old screenshot goldens) stays in ospreylang's Git LFS; this repository's LFS holds the media its `main` uses.
+## ospreylang and releases
+
+ospreylang's CI lays this repository's `main` over its checkout (`make downstream`) and runs every app example and host suite on it; a change here that breaks it is fixed here first. ospreylang's release never reads `main`: it lays `@osprey/native` from a pinned commit whose SHA-256 it checks.

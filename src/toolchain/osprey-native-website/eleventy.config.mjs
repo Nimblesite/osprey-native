@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { HtmlBasePlugin } from "@11ty/eleventy";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sharedAssets = path.resolve(root, "../website/src/assets");
@@ -58,6 +59,8 @@ function highlightCodeHtml(raw) {
 }
 
 export default function (eleventyConfig) {
+  // GitHub Pages serves the site under /osprey-native/; the plugin prefixes every root-relative URL.
+  eleventyConfig.addPlugin(HtmlBasePlugin);
   eleventyConfig.on("eleventy.before", () => {
     checkCssBudget();
   });
@@ -111,6 +114,7 @@ export default function (eleventyConfig) {
   );
 
   return {
+    pathPrefix: process.env.PAGES_PATH_PREFIX || "/",
     dir: {
       input: "src",
       output: "_site",

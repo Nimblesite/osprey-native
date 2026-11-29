@@ -1,15 +1,15 @@
 # @osprey/native
 
-Osprey Native is an application and UI framework for native hosts. An application keeps all of its state in one Osprey store, reads it through Osprey's built-in signals, describes its screens with typed `Node` components, binds controls to typed action values and requests platform work as typed, bounded capabilities. The framework lowers the screen to view rows and scene rows that every colour, size and space is already decided in, and writes them once into memory the host leases and reads in place ([NATIVE-SHM-VIEW], [NATIVE-SHM-SCENE]). A host draws those rows with its own native controls, sends events back as typed calls that name a control by its number, and answers capabilities. Nothing crosses the boundary as text in a format: typed calls and shared rows are the whole exchange ([NATIVE-SHM-BOUNDARY]). [Shared-memory views](../../../../docs/specs/applications/0053-NativeSharedViews.md) explains the mechanism end to end.
+Osprey Native is an application and UI framework for native hosts. An application keeps all of its state in one Osprey store, reads it through Osprey's built-in signals, describes its screens with typed `Node` components, binds controls to typed action values and requests platform work as typed, bounded capabilities. The framework lowers the screen to view rows and scene rows that every colour, size and space is already decided in, and writes them once into memory the host leases and reads in place ([NATIVE-SHM-VIEW], [NATIVE-SHM-SCENE]). A host draws those rows with its own native controls, sends events back as typed calls that name a control by its number, and answers capabilities. Nothing crosses the boundary as text in a format: typed calls and shared rows are the whole exchange ([NATIVE-SHM-BOUNDARY]). [Shared-memory views](https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0053-NativeSharedViews.md) explains the mechanism end to end.
 
 The framework names no host, product or operating system. An application is Osprey compiled to a library that exports three functions ([NATIVE-SHM-EVENT]): `argument` (one launch argument), `open` (the first frame) and `event` (one typed host event, then the next frame). The host owns the window, draws the rows and answers capabilities. The hosts:
 
 | Host | Where | Renders with |
 | --- | --- | --- |
-| GPUI desktop host | [src/toolchain/hosts/gpui](../../../toolchain/hosts/gpui) ([spec 0046](../../../../docs/specs/platforms/0046-GpuiDesktopHost.md)) | Zed's GPU-accelerated Rust UI framework through `gpui-kit`, on macOS and Android |
+| GPUI desktop host | [src/toolchain/hosts/gpui](../../../toolchain/hosts/gpui) ([spec 0046](https://github.com/Nimblesite/osprey/blob/main/docs/specs/platforms/0046-GpuiDesktopHost.md)) | Zed's GPU-accelerated Rust UI framework through `gpui-kit`, on macOS and Android |
 | SwiftUI host | [src/toolchain/hosts/swift](../../../toolchain/hosts/swift) | SwiftUI and SF Symbols on macOS |
-| WinUI host | [src/toolchain/hosts/winui](../../../toolchain/hosts/winui) ([spec 0048](../../../../docs/specs/platforms/0048-WinUiHost.md)) | WinUI controls and Segoe Fluent Icons on Windows, with the application compiled to a DLL |
-| VS Code webview host | [src/toolchain/vscode-extension/client/src/osprey-ui](../../../toolchain/vscode-extension/client/src/osprey-ui) | HTML, CSS and Codicons, with the application compiled to a live WebAssembly module whose rows the host leases from linear memory ([NATIVE-SHM-WASM]) |
+| WinUI host | [src/toolchain/hosts/winui](../../../toolchain/hosts/winui) ([spec 0048](https://github.com/Nimblesite/osprey/blob/main/docs/specs/platforms/0048-WinUiHost.md)) | WinUI controls and Segoe Fluent Icons on Windows, with the application compiled to a DLL |
+| VS Code webview host | [src/toolchain/vscode-extension/client/src/osprey-ui](https://github.com/Nimblesite/osprey/tree/main/src/toolchain/vscode-extension/client/src/osprey-ui) | HTML, CSS and Codicons, with the application compiled to a live WebAssembly module whose rows the host leases from linear memory ([NATIVE-SHM-WASM]) |
 
 Anything only one host or product can do travels as a `HostCall` in a namespace that host answers ([UI-EFFECTS]), so no host's vocabulary leaks into the framework.
 
@@ -43,14 +43,14 @@ Original Osprey code, not a port of another project. MIT, Copyright NIMBLESITE P
 | `src/node.ospml` | `Node<A>`, `Tab<A>`, `Row<A>`, `Binding<A>`, the tone, role, side and axis unions, `Splitters` and the `Ui` constructors ([UI-COMPONENTS]) |
 | `src/message.ospml` | `Context`, `Message<A>`, `Input`, `Messages::route` and `Inputs::route`: typed taps, text, flags, choices, sizes, completions, lifecycle, frames and scene input ([UI-EVENTS], [UI-SCENE]) |
 | `src/capability.ospml` | `Capability`, `Request`, `SliceWrite`, `Asked` and `Requests`: capabilities and slice writes as ask rows ([UI-EFFECTS], [NATIVE-SHM-ASK]) |
-| [`../graphics`](../graphics/README.md) | `Scenes`: scene primitives and packed colours ([UI-SCENE]), in their own package, `@osprey/graphics` |
-| [`../json`](../json/README.md) | `Doc`: total readers, kind checks and member builders over the built-in `Json`, in their own package, `@osprey/json` |
+| [`../graphics`](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/graphics/README.md) | `Scenes`: scene primitives and packed colours ([UI-SCENE]), in their own package, `@osprey/graphics` |
+| [`../json`](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/json/README.md) | `Doc`: total readers, kind checks and member builders over the built-in `Json`, in their own package, `@osprey/json` |
 | `src/reactive.ospml` | The `Slices` effect for host-held slices, `Keyed::region` and `Signals::written` ([UI-SIGNALS], [UI-REGIONS]) |
 | `src/theme.ospml` | `Theme`, `Token`, `Contrast` (WCAG 2 luminance and ratio) and `Themes` ([UI-THEME]) |
 | `src/runtime.ospml` | `Step`, `Session` and `Runtime`: steps, host facts and the arithmetic guard a boundary runs in ([UI-STORE]) |
 | `src/document.ospml` | The typed machine document: `Value`, `Condition`, `MachineLayer`, `Template`, `Stamp`, `Area`, `Skin` and `Accessible` ([UI-MACHINE-DOC]) |
 | `src/machine_doc.ospml` | `MachineDocs`: the JSON edge of a machine, which checks a document, decodes it once and encodes machine state for signals ([UI-MACHINE-DOC]) |
-| `src/machine.ospml` | `Machines` and `Values`: typed inputs, parallel layers, transitions and requests settled ([UI-MACHINE](../../../../docs/specs/platforms/UiMachines.md)) |
+| `src/machine.ospml` | `Machines` and `Values`: typed inputs, parallel layers, transitions and requests settled ([UI-MACHINE](https://github.com/Nimblesite/osprey/blob/main/docs/specs/platforms/UiMachines.md)) |
 | `src/templates.ospml` | `Templates`: a machine's node template and skins rendered to ordinary nodes ([UI-MACHINE-VIEW]) |
 | `src/canvas.ospml` | `Canvases`: canvas artboards drawn as scene primitives, listeners hit-tested and the `Accessible` tree with `act` ([UI-MACHINE-CANVAS], [UI-MACHINE-A11Y]) |
 | `src/stream.ospml` | `Sketch`, `Etch` and `Streams`: a canvas's scene written as scene rows ([NATIVE-SHM-SCENE]) |
@@ -222,7 +222,7 @@ The rules are the same on every host:
 - A link is listed and never followed, so its target is not counted and the walk stays on its volume. A cloud placeholder is never opened, so nothing downloads.
 - A folder that cannot be read adds one to `unreadable` and is not an error; a child that cannot be opened is listed `guarded`.
 - More children than the limit are measured but not listed, and set `truncated`, as does a walk that reaches its deadline. `Cancel` with the request's ticket stops the walk, which completes with the error `cancelled`.
-- The adapter sorts, hides, formats and decides nothing: [src/osprey/examples/storage](../../examples/storage/README.md) ranks, words and draws the result in Osprey.
+- The adapter sorts, hides, formats and decides nothing: [src/osprey/examples/storage](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/storage/README.md) ranks, words and draws the result in Osprey.
 
 ### Long-lived processes [UI-EFFECTS-PROCESS]
 
@@ -243,7 +243,7 @@ Semantic colour tokens, spacing, shapes and motion durations are Osprey values. 
 
 A `Scene` node is a surface in the application's own unit space, drawn from a list of `Primitive` values: rectangles, discs, line strips, sprites by atlas index and glyph runs, each with a position, size, rotation, a packed `0xRRGGBBAA` colour and a depth that orders layers, and paths: path-builder steps (move, line, quadratic and cubic curves, arcs, polygons, close), a fill or a stroke with width, dashes and joins, a solid or linear-gradient `Paint` of float `Tint`s, and a translate-and-scale transform. `Scenes` builds them. `Ui::canvas` is a scene in window pixels, with its origin at the window's top left; `src/osprey/examples/gpui/painting` uses it to reproduce GPUI's own painting example pixel for pixel. The host draws the surface from its region's top left. **Scale is a property of the application, not of the host, and resizing the window never changes it (hard invariants, [WINUI-HOST-SCENE-SCALE]).** The `zoom` the application gives is the exact scale at every window size. A host never fits, caps or shrinks a scene to its region; a smaller window clips the canvas, and a larger one shows more of it. A zoom of 0 is one window unit per scene unit, and window-pixel canvases stay in window pixels. The GPUI host still shrinks a scene that would clip, which breaks this contract and is a defect. The host draws one pass per depth and sends keys and pointer positions with the Shift state, in scene units, through the node's single binding as `Controlled` messages; `Inputs::route` takes them apart. Each primitive is written as scene rows with a code first ([NATIVE-SHM-SCENE]), streamed shape by shape after the canvas row it belongs to; 5,000 sprites cost about 7 ms a frame, `update` included.
 
-An application that animates asks for the host's frame clock with the `Animate` capability and turns it off the same way. While the clock runs, every display refresh reaches `update` as a `Frame` carrying the seconds since the previous one; `update` moves the store and the scene's region refreshes like any other. Nothing in the host steps a simulation. The framework's per-frame cost at a given entity count is measured by `src/toolchain/hosts/gpui/bench` and recorded in [plan 0037](../../../../docs/plans/0037-osprey-native.md).
+An application that animates asks for the host's frame clock with the `Animate` capability and turns it off the same way. While the clock runs, every display refresh reaches `update` as a `Frame` carrying the seconds since the previous one; `update` moves the store and the scene's region refreshes like any other. Nothing in the host steps a simulation. The framework's per-frame cost at a given entity count is measured by `src/toolchain/hosts/gpui/bench` and recorded in [plan 0037](https://github.com/Nimblesite/osprey/blob/main/docs/plans/0037-osprey-native.md).
 
 ## Boundary [NATIVE-SHM-BOUNDARY]
 
@@ -265,7 +265,7 @@ A host initializes the library once, calls it only from its UI thread, leases ea
 
 ## Memory boundary
 
-Static libraries for the `macos`, `ios` and `android-*` targets and WebAssembly default to ARC; native executables default to GC and also support ARC. Exported application globals persist across host calls. Hosts must follow the generated target ABI (`native_abi.h`, whose fingerprint follows the pointer width) and use its matching runtime when handling host-owned slice strings. The GPUI host links the static library form on the desktop, and the WinUI host loads the `windows-x64` DLL form, which also defaults to ARC ([WINUI-HOST-DLL](../../../../docs/specs/platforms/0048-WinUiHost.md)).
+Static libraries for the `macos`, `ios` and `android-*` targets and WebAssembly default to ARC; native executables default to GC and also support ARC. Exported application globals persist across host calls. Hosts must follow the generated target ABI (`native_abi.h`, whose fingerprint follows the pointer width) and use its matching runtime when handling host-owned slice strings. The GPUI host links the static library form on the desktop, and the WinUI host loads the `windows-x64` DLL form, which also defaults to ARC ([WINUI-HOST-DLL](https://github.com/Nimblesite/osprey/blob/main/docs/specs/platforms/0048-WinUiHost.md)).
 
 ## Using the package
 

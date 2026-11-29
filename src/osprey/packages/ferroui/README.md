@@ -43,7 +43,7 @@ Both captured on the same Mac, same 1152x756 window, bare chrome, same Perceptio
 
 | FerroUI | GPUI (current host, built from Osprey `main` on the day) |
 |---|---|
-| ![FerroUI](docs/studio-ferroui.png) | ![GPUI](docs/studio-gpui-macos.png) |
+| ![FerroUI](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/ferroui/docs/studio-ferroui.png) | ![GPUI](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/ferroui/docs/studio-gpui-macos.png) |
 
 The two match: the header with the toolbar and undo/redo, the patch canvas (LFO, Oscillator,
 Filter, Master and Scope modules, solid audio cables, the dashed modulation cable), the
@@ -51,7 +51,7 @@ inspector, the legend, and the 135-point keyboard dock with "Now playing". The a
 out its canvases itself, so the host only has to place the regions; FerroUI's `Grid` and `Border`
 reproduce the GPUI host's flex layout (only `frameGrow` frames and unsized scenes take free space).
 
-![Mid-drag](docs/drag-ferroui.png)
+![Mid-drag](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/ferroui/docs/drag-ferroui.png)
 
 Mid-drag: the Oscillator module moves, its cable reroutes and the inspector switches to it.
 
@@ -59,7 +59,7 @@ Mid-drag: the Oscillator module moves, its cable reroutes and the inspector swit
 
 Each run drags the Oscillator module from scene point (131, 376) around the same circle, one move
 per display frame, for 10 seconds. FerroUI runs `studio.sh --drag 10`. GPUI runs a scratch copy of
-its host with the identical run added ([gpui-drag-bench.rs](docs/gpui-drag-bench.rs)); Osprey's repository is
+its host with the identical run added ([gpui-drag-bench.rs](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/ferroui/docs/gpui-drag-bench.rs)); Osprey's repository is
 not changed.
 
 | Host | Run 1 | Run 2 | Run 3 | Per event (app + apply) |
@@ -126,4 +126,4 @@ A 75-second drag run, profiled on the app's own process:
 
 | FerroUI | GPUI |
 |---|---|
-| ![Patch controls on FerroUI](docs/patch-controls-ferroui.png) | ![Patch controls on GPUI](docs/patch-controls-gpui.png) |
+| ![Patch controls on FerroUI](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/ferroui/docs/patch-controls-ferroui.png) | ![Patch controls on GPUI](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/ferroui/docs/patch-controls-gpui.png) |

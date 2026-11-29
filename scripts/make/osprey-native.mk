@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci canary native-website gpui-smoke gpui-self-test
+.PHONY: compiler native-ci canary web-host native-website gpui-smoke gpui-self-test
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY]. NATIVE_COVERAGE=<file> writes its line
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
@@ -13,12 +13,23 @@ canary:
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
 	$(BIN) test src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
 
+## web-host: The browser host's suites with no browser: its WASI imports, capabilities, bridge,
+##           session and entry. Fails under 95% line, branch or function coverage, and writes its
+##           lcov to $(NATIVE_COVERAGE_DIR)/web-host.lcov for scripts/coverage.mjs.
+NATIVE_COVERAGE_DIR ?= target/coverage
+web-host:
+	node src/toolchain/vscode-extension/scripts/generate-native-abi.mjs
+	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
+	npm test --prefix src/toolchain/hosts/web
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov
+
 ## compiler: The C runtime archives and the release osprey binary this product builds with.
 compiler: _runtime
 	$(COMPILER_BUILD)
 
-## native-ci: Every Osprey Native check this host can run: the canary, then the website build.
-native-ci: compiler canary native-website
+## native-ci: Every Osprey Native check this host can run: the canary, the web host, then the website build.
+native-ci: compiler canary web-host native-website
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

@@ -70,6 +70,13 @@ jobs:
       - *compiler
       - name: Canary (the @osprey/native suite), with line coverage
         run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/${{ matrix.os }}.json
+      - uses: actions/setup-node@v7
+        if: runner.os == 'Linux'
+        with:
+          node-version: "24"
+      - name: Web host suites, with line coverage
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/osprey-native.mk web-host
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.os }}
@@ -91,8 +98,8 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
           path: target/coverage
-      - name: Merged coverage of this repository's files reaches scripts/coverage-thresholds.json
-        run: node .split/scripts/coverage.mjs "$GITHUB_WORKSPACE" target/coverage/*.json
+      - name: Each project's merged coverage reaches its scripts/coverage-thresholds.json floor
+        run: node .split/scripts/coverage.mjs "$GITHUB_WORKSPACE" target/coverage/*
 
   # The one required check.
   ci:

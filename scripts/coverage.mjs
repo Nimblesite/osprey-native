@@ -1,6 +1,6 @@
 // The coverage gate [REPO-SPLIT]: merges every report the test jobs wrote, `osprey test
-// --coverage-json` reports (*.json) and lcov tracefiles (*.lcov, from cargo llvm-cov, Swift, .NET,
-// Kotlin and Node; a relative source path is the workspace's), and gates each project of each group
+// --coverage-json` reports (*.json), Cobertura reports (*.xml, from .NET) and lcov tracefiles (*.lcov, from
+// cargo llvm-cov, Swift and Node; a relative source path is the workspace's), and gates each project of each group
 // in scripts/coverage-thresholds.json on its own source files: those under its path, without the suites under a `tests/` (Swift: `Tests/`) folder. A line counts
 // as covered when any suite, on any system or memory backend, ran it. Every path this repository's
 // `paths` file owns is a project or holds one, or is exempt with its reason, so nothing it ships goes
@@ -44,8 +44,15 @@ if (baseline) {
 }
 
 const lines = new Map()
+// A report written on another system (Windows' Cobertura) names its files under that system's workspace:
+// the owned path inside the name places it in this one.
+const local = (absolute) => {
+  const name = absolute.replaceAll('\\', '/')
+  const root = owned.map((path) => name.indexOf(`/${path}/`)).filter((at) => at >= 0).sort((a, b) => a - b)[0]
+  return root === undefined ? resolve(workspace, absolute) : resolve(workspace, name.slice(root + 1))
+}
 const add = (absolute, line, count) => {
-  const file = relative(resolve(workspace), resolve(absolute)).split(sep).join('/')
+  const file = relative(resolve(workspace), local(absolute)).split(sep).join('/')
   if (suite(file)) return
   const hits = lines.get(file) ?? new Map()
   hits.set(String(line), (hits.get(String(line)) ?? 0) + count)
@@ -56,6 +63,12 @@ for (const report of reports) {
   if (report.endsWith('.json')) {
     for (const [absolute, { lines: counts }] of Object.entries(JSON.parse(text).files)) {
       for (const [line, count] of Object.entries(counts)) add(absolute, line, count)
+    }
+    continue
+  }
+  if (report.endsWith('.xml')) {
+    for (const [, file, body] of text.matchAll(/<class\b[^>]*\bfilename="([^"]+)"[^>]*>([\s\S]*?)<\/class>/g)) {
+      for (const [, line, count] of body.matchAll(/<line\b[^>]*\bnumber="(\d+)"[^>]*\bhits="(\d+)"/g)) add(file, line, Number(count))
     }
     continue
   }

@@ -43,8 +43,12 @@ Files keep their ospreylang paths. Every target first runs `scripts/workspace.sh
 | Command | What it does |
 |---|---|
 | `make test` | The canary: the `@osprey/native` package suite |
-| `make ci` | The compiler, the canary, the web host suites, then the website journeys |
+| `make ci` | The compiler, the canary, the Rust hosts (and the SwiftUI host on a Mac), the web host suites, then the website journeys |
 | `make website` | Builds the website into `src/toolchain/osprey-native-website/_site` |
+| `make _rust-hosts` | GPUI and FerroUI: strict clippy, then their suites with line coverage |
+| `make _swift-host` | The SwiftUI host's suites (Swift 6, warnings as errors), with line coverage |
+| `make _android-host` | The Android host's Kotlin and Android lint, every warning an error |
+| `pwsh src/toolchain/hosts/winui/test.ps1 <out.xml>` | The WinUI core under every .NET analyzer, then its suites with Cobertura coverage |
 | `make _web-host` | The browser host's suites, failing under 95% line, branch or function coverage |
 | `make _website-test` | The website's Playwright journeys, with line coverage of its script |
 | `make _gpui-smoke`, `make _gpui-self-test` | Every desktop app headless in the GPUI host |
@@ -52,7 +56,7 @@ Files keep their ospreylang paths. Every target first runs `scripts/workspace.sh
 
 ## Coverage
 
-CI runs three phases: build (every program compiles, the website builds), tests on Linux and macOS with line coverage, then `scripts/coverage.mjs` gates each project in [`scripts/coverage-thresholds.json`](scripts/coverage-thresholds.json) on its own lines. Every threshold is at least 95%; every `paths` entry is a project or exempt with its reason; a project with no report fails. Thresholds **only ratchet up**: CI fails any threshold below `main`'s.
+CI runs three phases: build (every program compiles, the website builds), tests with line coverage (Linux and macOS, the WinUI core on Windows), then `scripts/coverage.mjs` gates each project in [`scripts/coverage-thresholds.json`](scripts/coverage-thresholds.json) on its own lines. Every threshold is at least 95%; every `paths` entry is a project or exempt with its reason; a project with no report fails. Thresholds **only ratchet up**: CI fails any threshold below `main`'s.
 
 ## ospreylang and releases
 

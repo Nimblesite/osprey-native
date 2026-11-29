@@ -37,7 +37,7 @@ export async function fetched(ask: Ask): Promise<Completion> {
   const body = ask.text(4);
   const headers = Object.fromEntries(ask.pairs(3).map((pair) => [pair.name, pair.value]));
   const signal = AbortSignal.timeout(Math.max(ask.number(6), 1));
-  const response = await fetch(url, { method, headers, body: body === "" ? undefined : body, cache: "no-store",
+  const response = await fetch(url, { method, headers, ...(body === "" ? {} : { body }), cache: "no-store",
     credentials: "omit", redirect: "manual", signal });
   const text = await bounded(response, Math.max(ask.number(5), 0));
   return { detail: JSON.stringify({ status: response.status, headers: [] }), slices: [{ key: ask.text(7), text }] };

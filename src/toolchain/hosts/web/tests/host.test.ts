@@ -11,9 +11,14 @@ const PAGE = "http://127.0.0.1:18791/";
 
 type Call = (...args: number[]) => number;
 
-function wasiCalls(memory: WebAssembly.Memory): Record<string, Call> {
+/** The guest's WASI imports by name; asking for one it does not export fails the test. */
+function wasiCalls(memory: WebAssembly.Memory): (name: string) => Call {
   const imports = browserGuest.imports(() => memory.buffer) as { wasi_snapshot_preview1: Record<string, Call> };
-  return imports.wasi_snapshot_preview1;
+  return (name) => {
+    const call = imports.wasi_snapshot_preview1[name];
+    assert.ok(call, `WASI answers ${name}`);
+    return call;
+  };
 }
 
 function captured(action: () => void): string[] {
@@ -37,27 +42,27 @@ test("fd_write decodes every iovec from wasm memory and reports the bytes writte
   view.setUint32(28, 11, true);
   for (const fd of [1, 2]) {
     view.setUint32(40, 0, true);
-    assert.deepEqual(captured(() => assert.equal(wasi.fd_write(fd, 16, 2, 40), 0)), ["hello from osprey ✓"]);
+    assert.deepEqual(captured(() => assert.equal(wasi("fd_write")(fd, 16, 2, 40), 0)), ["hello from osprey ✓"]);
     assert.equal(view.getUint32(40, true), 22);
   }
-  assert.deepEqual(captured(() => assert.equal(wasi.fd_write(3, 16, 1, 40), 0)), []);
+  assert.deepEqual(captured(() => assert.equal(wasi("fd_write")(3, 16, 1, 40), 0)), []);
   assert.equal(view.getUint32(40, true), 11);
-  assert.deepEqual(captured(() => assert.equal(wasi.fd_write(1, 16, 0, 40), 0)), [""]);
+  assert.deepEqual(captured(() => assert.equal(wasi("fd_write")(1, 16, 0, 40), 0)), [""]);
   assert.equal(view.getUint32(40, true), 0);
 });
 
 test("unknown WASI calls degrade to ENOSYS, known ones answer without files or arguments", () => {
   const memory = new WebAssembly.Memory({ initial: 1 });
   const wasi = wasiCalls(memory);
-  for (const name of ["path_open", "fd_read", "fd_prestat_get", "sock_accept", "poll_oneoff"]) assert.equal(wasi[name](), ENOSYS, name);
+  for (const name of ["path_open", "fd_read", "fd_prestat_get", "sock_accept", "poll_oneoff"]) assert.equal(wasi(name)(), ENOSYS, name);
   const view = new DataView(memory.buffer);
   for (const name of ["args_sizes_get", "environ_sizes_get"]) {
     view.setUint32(8, 7, true);
     view.setUint32(12, 9, true);
-    assert.equal(wasi[name](8, 12), 0);
+    assert.equal(wasi(name)(8, 12), 0);
     assert.deepEqual([view.getUint32(8, true), view.getUint32(12, true)], [0, 0], name);
   }
-  for (const name of ["args_get", "environ_get", "proc_exit", "sched_yield", "fd_close", "fd_seek", "fd_fdstat_get"]) assert.equal(wasi[name](), 0, name);
+  for (const name of ["args_get", "environ_get", "proc_exit", "sched_yield", "fd_close", "fd_seek", "fd_fdstat_get"]) assert.equal(wasi(name)(), 0, name);
 });
 
 test("the clock reads nanoseconds now and random bytes fill the named range only", () => {
@@ -65,11 +70,11 @@ test("the clock reads nanoseconds now and random bytes fill the named range only
   const wasi = wasiCalls(memory);
   const view = new DataView(memory.buffer);
   const before = BigInt(Date.now()) * 1_000_000n;
-  assert.equal(wasi.clock_time_get(0, 1, 256), 0);
+  assert.equal(wasi("clock_time_get")(0, 1, 256), 0);
   const read = view.getBigUint64(256, true);
   assert.ok(read >= before && read <= BigInt(Date.now()) * 1_000_000n);
   const bytes = new Uint8Array(memory.buffer);
-  assert.equal(wasi.random_get(512, 64), 0);
+  assert.equal(wasi("random_get")(512, 64), 0);
   assert.ok(bytes.subarray(512, 576).some((byte) => byte !== 0));
   assert.ok(bytes.subarray(576, 640).every((byte) => byte === 0));
   const own = new Uint8Array(32);
@@ -97,6 +102,13 @@ function ask(fields: { kind?: string; method?: string; url: string; headers?: [s
   } as unknown as Parameters<typeof fetched>[0];
 }
 
+/** The `at`th request a test saw; a missing one fails the test. */
+function nth<T>(seen: T[], at: number): T {
+  const request = seen[at];
+  assert.ok(request, `request ${at} was made`);
+  return request;
+}
+
 async function withFetch<T>(reply: (request: Request) => Response | Promise<Response>, action: (seen: Request[]) => Promise<T>): Promise<T> {
   const seen: Request[] = [];
   const native = globalThis.fetch;
@@ -118,17 +130,17 @@ test("an http ask fetches with no credentials, cache or redirects and lands its 
     const done = await fetched(ask({ method: "POST", url: "/api/withdraw", headers: [["Content-Type", "application/json"]], body: '{"cents":5}', key: "withdraw" }));
     assert.deepEqual(JSON.parse(done.detail), { status: 422, headers: [] });
     assert.deepEqual(done.slices, [{ key: "withdraw", text: '{"error":"insufficient funds"}' }]);
-    assert.equal(seen[0].url, PAGE + "api/withdraw");
-    assert.equal(seen[0].init.method, "POST");
-    assert.equal(seen[0].init.body, '{"cents":5}');
-    assert.deepEqual(seen[0].init.headers, { "Content-Type": "application/json" });
-    assert.equal(seen[0].init.credentials, "omit");
-    assert.equal(seen[0].init.cache, "no-store");
-    assert.equal(seen[0].init.redirect, "manual");
-    assert.ok(seen[0].init.signal instanceof AbortSignal);
+    assert.equal(nth(seen, 0).url, PAGE + "api/withdraw");
+    assert.equal(nth(seen, 0).init.method, "POST");
+    assert.equal(nth(seen, 0).init.body, '{"cents":5}');
+    assert.deepEqual(nth(seen, 0).init.headers, { "Content-Type": "application/json" });
+    assert.equal(nth(seen, 0).init.credentials, "omit");
+    assert.equal(nth(seen, 0).init.cache, "no-store");
+    assert.equal(nth(seen, 0).init.redirect, "manual");
+    assert.ok(nth(seen, 0).init.signal instanceof AbortSignal);
     const listed = await fetched(ask({ url: "http://127.0.0.1:18790/api/accounts" }));
-    assert.equal(seen[1].init.method, "GET");
-    assert.equal(seen[1].init.body, undefined);
+    assert.equal(nth(seen, 1).init.method, "GET");
+    assert.equal(nth(seen, 1).init.body, undefined);
     assert.deepEqual(JSON.parse(listed.detail), { status: 422, headers: [] });
   });
 });
@@ -136,7 +148,7 @@ test("an http ask fetches with no credentials, cache or redirects and lands its 
 test("only https, this page's origin or this machine's http is reachable", async () => {
   await withFetch(() => new Response("ok"), async (seen) => {
     for (const url of ["https://example.com/a", "http://localhost:9/b", "http://[::1]:9/c", "http://127.0.0.1:18790/d", "/relative"]) {
-      assert.equal((await fetched(ask({ url }))).slices?.[0].text, "ok", url);
+      assert.equal((await fetched(ask({ url }))).slices?.[0]?.text, "ok", url);
     }
     for (const url of ["http://example.com/", "http://127.0.0.2/", "ftp://127.0.0.1/", "file:///etc/passwd", "data:text/plain,hi", "javascript:alert(1)"]) {
       await assert.rejects(fetched(ask({ url })), /Only https URLs/, url);
@@ -150,7 +162,7 @@ test("only https, this page's origin or this machine's http is reachable", async
 test("a reply over its limit is refused, and a failed fetch keeps its reason", async () => {
   await withFetch(() => new Response("x".repeat(65)), async () => {
     await assert.rejects(fetched(ask({ url: "/big", limit: 64 })), /exceeds the 64 byte limit/);
-    assert.equal((await fetched(ask({ url: "/exact", limit: 65 }))).slices?.[0].text.length, 65);
+    assert.equal((await fetched(ask({ url: "/exact", limit: 65 }))).slices?.[0]?.text.length, 65);
     await assert.rejects(fetched(ask({ url: "/none", limit: -1 })), /exceeds the 0 byte limit/);
   });
   await withFetch(() => { throw new TypeError("Load failed"); }, async () => {

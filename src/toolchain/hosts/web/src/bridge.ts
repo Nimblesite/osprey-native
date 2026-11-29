@@ -7,7 +7,7 @@ import { pageSession } from "./session";
 
 declare const OSPREY_APP_WASM: string;
 
-function bytes(base64: string): Uint8Array {
+function bytes(base64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }
 

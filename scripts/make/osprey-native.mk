@@ -13,13 +13,14 @@ canary:
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
 	$(BIN) test src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
 
-## web-host: The browser host's suites with no browser: its WASI imports, capabilities, bridge,
+## web-host: The browser host's strict type check, then its suites with no browser: its WASI imports, capabilities, bridge,
 ##           session and entry. Fails under 95% line, branch or function coverage, and writes its
 ##           lcov to $(NATIVE_COVERAGE_DIR)/web-host.lcov for scripts/coverage.mjs.
 NATIVE_COVERAGE_DIR ?= target/coverage
 web-host:
 	node src/toolchain/vscode-extension/scripts/generate-native-abi.mjs
 	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
+	npm run lint --prefix src/toolchain/hosts/web
 	npm test --prefix src/toolchain/hosts/web
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov

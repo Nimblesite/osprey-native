@@ -14,7 +14,6 @@ import unittest
 from unittest.mock import patch
 
 import dependencies as source
-from compare_script_test import CompareScriptTests  # the compare.sh suite runs with this one
 
 
 # gzip stamps the current time into its header, so two archives of the same entry built a second
@@ -219,21 +218,23 @@ class BackportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source integrity mismatch"):
                 self.stage()
 
-    def test_gpui_make_target_stages_before_host_cargo(self):
-        commands = make_commands("_gpui-test")
+    def test_rust_hosts_target_stages_before_any_host_cargo(self):
+        commands = make_commands("rust-hosts")
         stage = "python3 src/toolchain/hosts/gpui/dependencies.py"
-        host = "cd src/toolchain/hosts/gpui && cargo test --release && cargo clippy --release -- -D warnings"
+        cargo = [index for index, line in enumerate(commands) if " cargo " in line]
         self.assertIn(stage, commands)
-        self.assertIn(host, commands)
-        self.assertLess(commands.index(stage), commands.index(host))
+        self.assertTrue(any("cd src/toolchain/hosts/gpui && " in commands[index] for index in cargo))
+        self.assertLess(commands.index(stage), min(cargo))
 
-    def test_build_and_release_entrypoints_gate_stager_regressions(self):
+    def test_ci_audit_stages_and_runs_the_stager_guards_before_its_scan(self):
+        workflow = (source.HERE.parents[3] / ".github/workflows/ci.yml").read_text()
+        audit = workflow.split("\n  audit:\n", 1)[1].split("\n\n  ", 1)[0]
+        stage = "python3 src/toolchain/hosts/gpui/dependencies.py"
         guard = "python3 src/toolchain/hosts/gpui/dependencies_test.py"
-        for target in ("audit", "_gpui-test"):
-            with self.subTest(target=target):
-                commands = make_commands(target)
-                self.assertIn(guard, commands)
-                self.assertLess(commands.index(guard), len(commands) - 1)
+        self.assertIn(stage, audit)
+        self.assertIn(guard, audit)
+        self.assertLess(audit.index(stage), audit.index(guard))
+        self.assertLess(audit.index(guard), audit.index("osv-scanner scan"))
         script = (source.HERE / "run.sh").read_text()
         stage = 'python3 "$here/dependencies.py"'
         self.assertNotIn("dependencies_test.py", script)

@@ -112,7 +112,10 @@ fn entry(name: &str) -> Result<PathBuf, String> {
     let safe = !relative.is_absolute()
         && relative
             .components()
-            .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
+            .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
+        && relative
+            .components()
+            .any(|part| matches!(part, Component::Normal(_)));
     if !safe {
         return Err(format!("invalid store entry {name}"));
     }
@@ -192,59 +195,5 @@ fn io_error(error: std::io::Error) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{linux_root, macos_root, root_from, windows_root};
-    use std::path::Path;
-
-    /// The Windows roaming profile the store root tests resolve against.
-    const ROAMING: &str = r"C:\Users\a\AppData\Roaming";
-
-    #[test]
-    /// Selects each platform's root from environment values alone, never the disk.
-    fn root_selection_is_pure_over_environment_values() {
-        assert_eq!(
-            macos_root("/Users/a", "app"),
-            Path::new("/Users/a/Library/Application Support/Osprey/app")
-        );
-        for (data_home, expected) in [
-            (Some("/data"), "/data/osprey/app"),
-            (Some(""), "/home/a/.local/share/osprey/app"),
-            (None, "/home/a/.local/share/osprey/app"),
-        ] {
-            assert_eq!(
-                linux_root(Some("/home/a"), data_home, "app").as_deref(),
-                Ok(Path::new(expected))
-            );
-        }
-        assert_eq!(
-            windows_root(Some(ROAMING), "app").as_deref(),
-            Ok(Path::new(ROAMING).join("Osprey").join("app").as_path())
-        );
-        for (missing, message) in [
-            (linux_root(None, None, "app"), "HOME is not set"),
-            (windows_root(None, "app"), "APPDATA is not set"),
-        ] {
-            assert_eq!(missing.err().as_deref(), Some(message));
-        }
-    }
-
-    #[test]
-    /// Picks the convention of the platform the test binary runs on.
-    fn root_from_uses_the_current_platform() {
-        let selected = root_from(Some("/h"), Some("/d"), Some("C:/ad"), "app");
-        #[cfg(target_os = "macos")]
-        let expected = "/h/Library/Application Support/Osprey/app";
-        #[cfg(all(unix, not(target_os = "macos")))]
-        let expected = "/d/osprey/app";
-        #[cfg(windows)]
-        let expected = "C:/ad/Osprey/app";
-        assert_eq!(selected.as_deref(), Ok(Path::new(expected)));
-        #[cfg(target_os = "macos")]
-        assert_eq!(
-            root_from(None, None, None, "app").err().as_deref(),
-            Some("HOME is not set")
-        );
-        #[cfg(not(target_os = "macos"))]
-        assert!(selected.is_ok());
-    }
-}
+#[path = "store_tests.rs"]
+mod tests;

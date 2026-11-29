@@ -1,24 +1,31 @@
 // The coverage gate [REPO-SPLIT]: merges every report the test jobs wrote, `osprey test
 // --coverage-json` reports (*.json) and lcov tracefiles (*.lcov, from cargo llvm-cov, Swift, .NET,
-// Kotlin and Node; a relative source path is the workspace's), and gates each project in scripts/coverage-thresholds.json on its own source
-// files: those under its path, without the suites under a `tests/` or `test/` folder. A line counts
+// Kotlin and Node; a relative source path is the workspace's), and gates each project of each group
+// in scripts/coverage-thresholds.json on its own source files: those under its path, without the suites under a `tests/` or `test/` folder. A line counts
 // as covered when any suite, on any system or memory backend, ran it. Every path this repository's
 // `paths` file owns is a project or holds one, or is exempt with its reason, so nothing it ships goes
-// ungated; a project with no reported line fails. Reads reports only; runs nothing.
-// usage: node scripts/coverage.mjs <workspace> <report...>
+// ungated; a project with no reported line fails. Thresholds only ratchet up [COVERAGE-RATCHET]: given
+// --baseline <file> (main's thresholds), a lowered or removed threshold fails. Reads reports only.
+// usage: node scripts/coverage.mjs [--baseline <thresholds.json>] <workspace> <report...>
 import { readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const MINIMUM = 95
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const [workspace, ...reports] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const baseline = args[0] === '--baseline' ? args.splice(0, 2)[1] : undefined
+const [workspace, ...reports] = args
 if (!workspace || reports.length === 0) {
-  console.error('usage: node scripts/coverage.mjs <workspace> <report...>')
+  console.error('usage: node scripts/coverage.mjs [--baseline <thresholds.json>] <workspace> <report...>')
   process.exit(2)
 }
 const owned = readFileSync(join(here, 'paths'), 'utf8').split(/\r?\n/).filter(Boolean)
-const { projects, exempt = {} } = JSON.parse(readFileSync(join(here, 'scripts', 'coverage-thresholds.json'), 'utf8'))
+// Every project of every group, by name: { path, language, threshold }.
+const flat = (file) => Object.fromEntries(Object.values(JSON.parse(readFileSync(file, 'utf8')).projects ?? {}).flatMap((group) => Object.entries(group)))
+const thresholds = join(here, 'scripts', 'coverage-thresholds.json')
+const projects = flat(thresholds)
+const { exempt = {} } = JSON.parse(readFileSync(thresholds, 'utf8'))
 const under = (file, path) => file === path || file.startsWith(`${path}/`)
 const suite = (file) => file.split('/').some((part) => part === 'tests' || part === 'test')
 const failures = []
@@ -27,6 +34,13 @@ for (const path of owned) {
 }
 for (const [name, { threshold }] of Object.entries(projects)) {
   if (!(threshold >= MINIMUM && threshold <= 100)) failures.push(`${name}: threshold ${threshold} is not between ${MINIMUM} and 100`)
+}
+
+if (baseline) {
+  for (const [name, { threshold }] of Object.entries(flat(baseline))) {
+    if (!(name in projects)) failures.push(`${name}: its ${threshold}% threshold was removed; thresholds only ratchet up`)
+    else if (projects[name].threshold < threshold) failures.push(`${name}: threshold ${projects[name].threshold}% is below main's ${threshold}%; thresholds only ratchet up`)
+  }
 }
 
 const lines = new Map()

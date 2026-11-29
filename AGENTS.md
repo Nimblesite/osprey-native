@@ -2,7 +2,7 @@
 
 **Osprey Native:** one Osprey app, drawn natively everywhere: `@osprey/native`, FerroUI and the GPUI, WinUI, SwiftUI, Android and web hosts. 🌐 <https://nimblesite.github.io/osprey-native/>
 
-- 🧪 `make ci` = compiler, canary, website. `make test` = the canary: the `@osprey/native` suite
+- 🧪 `make ci` = compiler, canary, web host, website. `make test` = the canary: the `@osprey/native` suite
 - 🖥️ Apps run headless or windowed and screenshot against committed goldens. Hosts test by accessible label ([UI-MACHINE-TEST])
 - 🔗 The bridge ABI (`native.td`, `native_abi.h`, `native_bridge.c`) and the Native specs stay in ospreylang. ❌ change the ABI from here
 
@@ -24,7 +24,9 @@
 ## 🧪 Tests
 - ✅ E2E use-case tests: many inputs, many interactions, many assertions. Unit tests only when isolation is needed
 - 🧪 Test before fix. ❌ weaken, skip or delete a red test
-- 💯 coverage aim; `scripts/coverage-thresholds.json` only goes ⬆️
+- 💯 coverage aim. Every project (each package and host, the website) has its own line threshold in `scripts/coverage-thresholds.json`, grouped like ospreylang's: ≥ 95%, and each ships at or above it
+- ⬆️ **Thresholds ratchet up monotonically ([COVERAGE-RATCHET]).** Coverage rose → raise that project's threshold to the new floor in the same PR. ❌ lower, remove or exempt a threshold; CI fails any threshold below `main`'s
+- 🆕 New project or `paths` entry → add its threshold in the same PR; the gate fails any owned path no project covers
 - 🚦 CI = 3 phases, each once: build + check → tests with coverage → coverage gate. ❌ weaken gates, `if:` or timeouts
 
 ## ✍️ Code

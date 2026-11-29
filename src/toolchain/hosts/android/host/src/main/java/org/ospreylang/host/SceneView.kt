@@ -11,6 +11,7 @@ import android.graphics.Shader
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -19,13 +20,30 @@ import kotlin.math.pow
 // measure events delivered as typed calls that name the canvas by its ordinal.
 // A zoom of 0 fits the scene to its region whole.
 
-class SceneView(context: Context, private val store: Store, private val row: Int,
-                private val ordinal: Long) : View(context) {
+/** Draws the scene `row` names into `box`, building its canvas the first time. */
+internal fun showScene(box: FrameLayout, store: Store, row: Int, ordinal: Long) {
+    if (box.childCount == 0) box.addView(SceneView(box.context))
+    val scene = box.getChildAt(0) as SceneView
+    scene.bind(store, row, ordinal)
+    scene.refresh()
+}
+
+/** Bound to its store on every frame, before it draws, so each draw and event reads the current row. */
+private class SceneView(context: Context) : View(context) {
+    private lateinit var store: Store
+    private var row = 0
+    private var ordinal = -1L
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var scale = 1.0f
     private var sentWidth = 0.0
     private var sentHeight = 0.0
+
+    fun bind(store: Store, row: Int, ordinal: Long) {
+        this.store = store
+        this.row = row
+        this.ordinal = ordinal
+    }
 
     /** Reads the scene the frame gave this canvas and draws it again. */
     fun refresh() {
@@ -168,7 +186,7 @@ class SceneView(context: Context, private val store: Store, private val row: Int
             path.lineTo(x2, y2)
             return
         }
-        val phi = Math.toRadians(step.rotation.toDouble())
+        val phi = Math.toRadians(step.rotation)
         val cosPhi = kotlin.math.cos(phi).toFloat()
         val sinPhi = kotlin.math.sin(phi).toFloat()
         val turned = turnedHalf(x0, y0, x2, y2, cosPhi, sinPhi)
@@ -255,14 +273,14 @@ class SceneView(context: Context, private val store: Store, private val row: Int
                         sinPhi: Float, angle: Double): Pair<Double, Double> {
         val x = rx * kotlin.math.cos(angle)
         val y = ry * kotlin.math.sin(angle)
-        return ((cosPhi * x - sinPhi * y) + centre.first).toDouble() to
-            ((sinPhi * x + cosPhi * y) + centre.second).toDouble()
+        return ((cosPhi * x - sinPhi * y) + centre.first) to
+            ((sinPhi * x + cosPhi * y) + centre.second)
     }
 
     private fun slopeAt(rx: Float, ry: Float, cosPhi: Float, sinPhi: Float, angle: Double): Pair<Double, Double> {
         val x = -rx * kotlin.math.sin(angle)
         val y = ry * kotlin.math.cos(angle)
-        return (cosPhi * x - sinPhi * y).toDouble() to (sinPhi * x + cosPhi * y).toDouble()
+        return (cosPhi * x - sinPhi * y) to (sinPhi * x + cosPhi * y)
     }
 
     /** A path's paint: solid tint or a two-stop linear gradient. */
@@ -305,12 +323,17 @@ class SceneView(context: Context, private val store: Store, private val row: Int
         when (motion.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
                 store.send(Touch.pointer(ordinal, x, y, true, false))
-            MotionEvent.ACTION_UP ->
+            MotionEvent.ACTION_UP -> {
                 store.send(Touch.pointer(ordinal, x, y, false, false))
+                performClick()
+            }
             else -> return false
         }
         return true
     }
+
+    /** A release is the canvas's click, so accessibility services that click it reach the same path. */
+    override fun performClick(): Boolean = super.performClick()
 
     override fun onKeyDown(code: Int, event: KeyEvent): Boolean {
         store.send(Touch.key(ordinal, event.displayLabel.toString().ifEmpty { keyCodeName(code) }, true))

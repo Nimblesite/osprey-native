@@ -139,7 +139,7 @@ object RenderLeaves {
     /** A labelled https page the host opens in the browser; anything else is a refusal. */
     private fun link(view: TextView, tree: Tree, theme: ThemeResolver, inherited: Inherited): Boolean {
         if (!tree.text("url").startsWith("https://")) {
-            view.text = "This host does not draw link to ${tree.text("url")} nodes"
+            view.text = view.context.getString(R.string.refusal_link, tree.text("url"))
             view.textSize = 12f
             view.setTextColor(0xFFB00020.toInt())
             return true

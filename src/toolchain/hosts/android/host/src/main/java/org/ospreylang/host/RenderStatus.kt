@@ -104,7 +104,7 @@ object RenderStatus {
         val tones = tree.list("tones")
         while (box.childCount > tones.size) box.removeViewAt(box.childCount - 1)
         tones.forEachIndexed { index, tone ->
-            val cell = box.getChildAt(index) as? View ?: View(box.context).also {
+            val cell = box.getChildAt(index) ?: View(box.context).also {
                 box.addView(it, LinearLayout.LayoutParams(0, dp(box.context, 5.0), 1f))
             }
             cell.background = surfaceOf(theme.tone(tone.string ?: ""), dp(box.context, 3.0).toFloat(), null)
@@ -138,8 +138,7 @@ object RenderStatus {
     /** A scene: its shapes arrive in the scene run, named by the record's row. */
     private fun scene(renderer: ToldRenderer, box: FrameLayout, tree: Tree): Boolean {
         val row = tree.count("sceneRow")
-        if (box.childCount == 0) box.addView(SceneView(renderer.context, renderer.store, row, tree.count("event").toLong()))
-        (box.getChildAt(0) as SceneView).refresh()
+        showScene(box, renderer.store, row, tree.count("event").toLong())
         return true
     }
 }
@@ -159,8 +158,9 @@ private class Bar(context: Context) : View(context) {
         share = value.coerceIn(0.0, 1.0)
     }
 
+    private val paint = Paint()
+
     override fun onDraw(canvas: Canvas) {
-        val paint = Paint()
         paint.color = track
         val radius = height / 2f
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
@@ -185,13 +185,15 @@ private class Swatch(context: Context) : View(context) {
         return if (digits.length == 6) (0xFF000000 or (digits.toLongOrNull(16) ?: return 0)).toInt() else 0
     }
 
+    private val paint = Paint()
+    private val card = android.graphics.Path()
+
     override fun onDraw(canvas: Canvas) {
-        val paint = Paint()
         val radius = dp(context, 6.0).toFloat()
         canvas.save()
-        canvas.clipPath(android.graphics.Path().apply {
-            addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, android.graphics.Path.Direction.CW)
-        })
+        card.rewind()
+        card.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, android.graphics.Path.Direction.CW)
+        canvas.clipPath(card)
         paint.color = light
         canvas.drawRect(0f, 0f, width / 2f, height.toFloat(), paint)
         paint.color = dark

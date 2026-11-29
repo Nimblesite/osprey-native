@@ -51,7 +51,7 @@ data class Theme(val tokens: List<ThemeToken>, val spacing: List<Int>,
         fun of(told: Tree?): Theme? {
             val members = told?.objectMembers ?: return null
             return Theme(
-                told!!.list("tokens").map { ThemeToken(it.text("name"), it.text("light"), it.text("dark")) },
+                told.list("tokens").map { ThemeToken(it.text("name"), it.text("light"), it.text("dark")) },
                 told.list("spacing").mapNotNull { it.int },
                 told.count("feedback"), told.count("settle"))
         }

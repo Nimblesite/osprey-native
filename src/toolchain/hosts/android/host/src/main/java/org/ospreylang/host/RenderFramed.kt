@@ -128,6 +128,7 @@ private class Edge(private val edge: String, ink: Int, thick: Int) : android.gra
     }
 
     override fun setAlpha(alpha: Int) = Unit
+    @Deprecated("Drawable.getOpacity is deprecated, but every Drawable still implements it")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     override fun setColorFilter(filter: ColorFilter?) = Unit
 }

@@ -197,7 +197,7 @@ object RenderControls {
                 box.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                           ViewGroup.LayoutParams.WRAP_CONTENT))
             }
-            note.text = "Line ${mark.count("line")} ${mark.text("badge")} ${mark.text("note")}"
+            note.text = note.context.getString(R.string.diagnostic_note, mark.count("line"), mark.text("badge"), mark.text("note"))
             note.textSize = Type.sp("caption", inherited)
             note.setTextColor(theme.secondary())
         }
@@ -222,7 +222,7 @@ object RenderControls {
         view.textSize = Type.sp("body", inherited)
         view.setTypeface(Type.face(inherited, "body"))
         view.setTextColor(theme.text())
-        if (view.tag !== tree.count("event")) {
+        if (view.tag != tree.count("event")) {
             view.tag = tree.count("event")
             view.setOnCheckedChangeListener { _, on ->
                 renderer.send(tree.count("event"), Tree.Bit(on))

@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
-import android.os.Build
+import android.view.WindowInsets
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -55,6 +55,13 @@ class HostActivity : Activity() {
                 addView(page)
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(strip)
+            // The window draws edge to edge: the system bars and the keyboard pad the page, and the
+            // root's canvas shows through the bars.
+            setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                WindowInsets.CONSUMED
+            }
         }
         setContentView(root)
         plain = PlainRenderer(this, store)
@@ -89,14 +96,9 @@ class HostActivity : Activity() {
         page.setBackgroundColor(canvas)
         root.setBackgroundColor(canvas)
         page.gravity = Gravity.CENTER_VERTICAL
-        window.statusBarColor = canvas
-        window.navigationBarColor = canvas
-        val light = if (dark()) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.insetsController?.setSystemBarsAppearance(
-                if (dark()) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
-        } else window.decorView.systemUiVisibility = light
+        window.insetsController?.setSystemBarsAppearance(
+            if (dark()) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
     }
 
     /** A plain page keeps the window the platform gave it, drawn from the top. */

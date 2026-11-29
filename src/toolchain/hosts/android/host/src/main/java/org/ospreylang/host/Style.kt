@@ -104,12 +104,16 @@ object Type {
     private val bold = setOf("display", "large", "title", "heading", "headline", "eyebrow")
 
     fun face(inherited: Inherited, role: String): Typeface {
-        val weight = if (role in bold) Typeface.BOLD else Typeface.NORMAL
-        val slant = if (inherited.italic) Typeface.ITALIC else Typeface.NORMAL
+        val style = when {
+            role in bold && inherited.italic -> Typeface.BOLD_ITALIC
+            role in bold -> Typeface.BOLD
+            inherited.italic -> Typeface.ITALIC
+            else -> Typeface.NORMAL
+        }
         return when (inherited.family) {
-            "mono" -> Typeface.create(Typeface.MONOSPACE, weight or slant)
-            "serif" -> Typeface.create(Typeface.SERIF, weight or slant)
-            else -> Typeface.create(Typeface.DEFAULT, weight or slant)
+            "mono" -> Typeface.create(Typeface.MONOSPACE, style)
+            "serif" -> Typeface.create(Typeface.SERIF, style)
+            else -> Typeface.create(Typeface.DEFAULT, style)
         }
     }
 }
@@ -117,7 +121,7 @@ object Type {
 /** [NATIVE-HOSTS-CONTRACT] A kind this host does not draw says so where it would have been. */
 fun refusal(context: Context, kind: String): View =
     TextView(context).apply {
-        text = "This host does not draw $kind nodes"
+        text = context.getString(R.string.refusal_kind, kind)
         textSize = 12f
         setTextColor(0xFFB00020.toInt())
         setPadding(24, 12, 24, 12)

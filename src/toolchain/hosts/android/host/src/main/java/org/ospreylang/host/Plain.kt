@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -231,7 +230,7 @@ class PlainRenderer(private val context: Context, private val store: Store) {
     private fun field(view: EditText, control: RowControl, index: Int, prepare: (EditText) -> Unit) {
         view.isEnabled = !control.has(Flags.DISABLED)
         face(view, control)
-        if (view.tag !== control.action) {
+        if (view.tag != control.action) {
             view.tag = control.action
             prepare(view)
             view.addTextChangedListener(object : TextWatcher {
@@ -250,7 +249,7 @@ class PlainRenderer(private val context: Context, private val store: Store) {
         face(view, control)
         view.text = control.words
         view.isEnabled = !control.has(Flags.DISABLED)
-        if (view.tag !== control.action) {
+        if (view.tag != control.action) {
             view.tag = control.action
             view.setOnCheckedChangeListener { _, on -> deliver(control, if (on) "true" else "false") }
         }
@@ -295,8 +294,7 @@ class PlainRenderer(private val context: Context, private val store: Store) {
     }
 
     private fun canvas(view: FrameLayout, control: RowControl, index: Int) {
-        if (view.childCount == 0) view.addView(SceneView(context, store, index, control.action ?: -1L))
-        (view.getChildAt(0) as SceneView).refresh()
+        showScene(view, store, index, control.action ?: -1L)
     }
 
     /** A menu shows its first child and opens the rest as a long-press menu. */
@@ -320,7 +318,7 @@ class PlainRenderer(private val context: Context, private val store: Store) {
         }
     }
 
-    private fun deliver(control: RowControl, words: String) {
+    internal fun deliver(control: RowControl, words: String) {
         if (control.action != null) store.send(Touch.control(control.action, words))
     }
 
@@ -366,9 +364,7 @@ class PlainRenderer(private val context: Context, private val store: Store) {
         val heft = control.look.weight.toInt().coerceIn(100, 1000)
         if (control.has(Flags.FIXED_WIDTH))
             return Typeface.create(Typeface.MONOSPACE, if (heft >= 600) Typeface.BOLD else Typeface.NORMAL)
-        if (Build.VERSION.SDK_INT >= 28)
-            return Typeface.create(Typeface.DEFAULT, heft, control.has(Flags.SLANTED))
-        return if (heft >= 600) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        return Typeface.create(Typeface.DEFAULT, heft, control.has(Flags.SLANTED))
     }
 
     fun dp(points: Double): Int = (points * density).toInt()

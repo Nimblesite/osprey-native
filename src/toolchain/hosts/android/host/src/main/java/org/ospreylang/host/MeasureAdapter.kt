@@ -58,7 +58,7 @@ class MeasureAdapter : Adapter {
 private class Interrupted : Exception()
 
 /** One child of a measured folder, as one `lstat` saw it: never followed, so a link is a link. */
-private class Child(val name: String, val status: StructStat?) {
+internal class Child(val name: String, val status: StructStat?) {
     /** Hidden as the platform's file manager hides: a leading dot. */
     val hidden = name.startsWith(".")
     val folder = kind == OsConstants.S_IFDIR
@@ -94,7 +94,7 @@ private class Budget(private val deadline: Long) {
 
 /** Everything below one folder: allocated bytes, the bytes in sight, the items and the folders
  * that could not be read. */
-private class Tally(var bytes: Long = 0, var visible: Long = 0, var items: Long = 0, var unreadable: Long = 0) {
+internal class Tally(var bytes: Long = 0, var visible: Long = 0, var items: Long = 0, var unreadable: Long = 0) {
     fun add(other: Tally) {
         bytes += other.bytes
         visible += other.visible
@@ -201,7 +201,7 @@ private class MeasureWalker(private val budget: Budget, private val device: Long
 
 /** The children of one folder, each as one `lstat` saw it; a child `lstat` lost to a race is
  * listed guarded. */
-private fun children(path: String): List<Child> =
+internal fun children(path: String): List<Child> =
     Files.newDirectoryStream(Paths.get(path)).use { stream ->
         stream.map { entry ->
             val name = entry.fileName.toString()
@@ -212,11 +212,11 @@ private fun children(path: String): List<Child> =
 private fun tryStat(path: String): StructStat? = try { Os.lstat(path) } catch (_: ErrnoException) { null }
 
 /** `folder` and `name` as one path. */
-private fun join(folder: String, name: String): String = File(folder, name).path
+internal fun join(folder: String, name: String): String = File(folder, name).path
 
 /** The volume a folder is on: its capacity and what this user may still write, from statfs
  * ([StatFs] is its wrapper); Linux's statfs carries no volume name, so the name is empty. */
-private fun volume(path: String): String =
+internal fun volume(path: String): String =
     listOf(path, File(path).parent ?: "/").firstNotNullOfOrNull { holder ->
         try { volumeOf(StatFs(holder)) } catch (_: Exception) { null }
     } ?: Doc.obj(listOf("name" to Doc.str(""), "total" to Doc.num(0), "available" to Doc.num(0)))
@@ -226,7 +226,7 @@ private fun volumeOf(stat: StatFs) =
                    "available" to Doc.num(stat.availableBytes)))
 
 /** One folder as the slice lists it, with the keys [UI-EFFECTS-MEASURE] documents. */
-private fun opened(path: String, volume: String, error: String, missing: Boolean, truncated: Boolean,
+internal fun opened(path: String, volume: String, error: String, missing: Boolean, truncated: Boolean,
                    totals: Tally = Tally(), entries: List<String> = emptyList()) =
     Doc.obj(listOf("path" to Doc.str(path), "error" to Doc.str(error), "missing" to Doc.bool(missing),
         "truncated" to Doc.bool(truncated), "unreadable" to Doc.num(totals.unreadable),

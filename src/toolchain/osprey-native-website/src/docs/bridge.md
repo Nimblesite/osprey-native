@@ -3,11 +3,11 @@ layout: layouts/docs.njk
 title: "The Shared-Memory Bridge"
 lead: "How one compiled Osprey Native library reaches SwiftUI, WinUI, FerroUI, GPUI, Android, and WebAssembly with zero JSON serialization."
 section: "Architecture"
-prevUrl: /docs/first-app/
-prevTitle: "Build Your First App"
 nextUrl: /docs/testing-and-accessibility/
 nextTitle: "Accessibility & Testing"
 permalink: /docs/bridge/
+prevUrl: /docs/themes/
+prevTitle: "Themes"
 ---
 
 An Osprey Native application compiles ahead of time to a static C-ABI archive (macOS, iOS, Android), a DLL (Windows), or a WebAssembly module (`wasm32`). Every app exports three calls: `osprey_app_argument`, `osprey_app_open`, and `osprey_app_event`.

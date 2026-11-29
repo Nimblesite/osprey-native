@@ -5,9 +5,9 @@ lead: "Learn the core Osprey Native loop — typed actions, pure update, declara
 section: "Tutorial"
 prevUrl: /docs/
 prevTitle: "Overview & Get Started"
-nextUrl: /docs/bridge/
-nextTitle: "Shared-Memory Bridge"
 permalink: /docs/first-app/
+nextUrl: /docs/install/
+nextTitle: "Install Osprey Native"
 ---
 
 Every Osprey Native application consists of three clean pieces:

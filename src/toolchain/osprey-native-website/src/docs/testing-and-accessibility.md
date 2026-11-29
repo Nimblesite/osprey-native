@@ -6,6 +6,8 @@ section: "Quality & AI"
 prevUrl: /docs/bridge/
 prevTitle: "Shared-Memory Bridge"
 permalink: /docs/testing-and-accessibility/
+nextUrl: /docs/hosts/
+nextTitle: "Hosts: How an App Ships"
 ---
 
 Instead of bolting accessibility onto finished screens, Osprey Native's UI machines declare a typed `AccessRole` (`Pressable`, `Slidable`, `Popup`, `MenuItem`, `Unannounced`) and a live template label for every control (`accessibility.td`).

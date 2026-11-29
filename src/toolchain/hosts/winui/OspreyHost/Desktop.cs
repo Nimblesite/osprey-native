@@ -28,13 +28,16 @@ static partial class Desktop
 
     static uint Session(int process) => ProcessIdToSessionId((uint)process, out var session) ? session : uint.MaxValue;
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial nint GetProcessWindowStation();
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetUserObjectInformationW(nint item, int index, out StationFlags info, int length, out int needed);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ProcessIdToSessionId(uint process, out uint session);

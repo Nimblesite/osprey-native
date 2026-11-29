@@ -43,7 +43,8 @@ sealed partial class HostApplication(Launch launch) : Application, IXamlMetadata
     {
         try
         {
-            Environment.ExitCode = await test.Run();
+            // The window ends and the application exits on the UI thread.
+            Environment.ExitCode = await test.Run().ConfigureAwait(true);
         }
         catch (Exception problem)
         {

@@ -20,6 +20,7 @@ public static class FolderWalk
     /// </summary>
     public static string Measure(IReadOnlyList<string> folders, int entryLimit, TimeSpan deadline, CancellationToken cancel)
     {
+        ArgumentNullException.ThrowIfNull(folders);
         cancel.ThrowIfCancellationRequested();
         var budget = new Budget(deadline, cancel);
         var seen = new HashSet<FileKey>();
@@ -58,7 +59,7 @@ public static class FolderWalk
 }
 
 /// <summary>The volume a folder is on, from the volume's own answers; a call that fails leaves its part empty.</summary>
-internal static unsafe class Volumes
+static unsafe class Volumes
 {
     /// <summary>The label, capacity and space available to this user of the volume holding <paramref name="path"/>.</summary>
     public static Volume Of(string path)
@@ -79,10 +80,10 @@ internal static unsafe class Volumes
 }
 
 /// <summary>The slice text, written with the keys in the order [UI-EFFECTS-MEASURE] documents.</summary>
-internal static class Report
+static class Report
 {
     /// <summary><c>{"folders":[...]}</c> for the measured folders, in order.</summary>
-    public static string Write(IReadOnlyList<Measured> folders) => Docs.Object(writer =>
+    public static string Write(IReadOnlyList<Measured> folders) => Docs.Members(writer =>
     {
         writer.WriteStartArray("folders");
         foreach (var folder in folders)

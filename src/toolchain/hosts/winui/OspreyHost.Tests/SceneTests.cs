@@ -19,6 +19,7 @@ public sealed class SceneTests
     static HostException Refused(NativeShape[] rows, int canvas = 0, byte[]? text = null) =>
         Assert.Throws<HostException>(() => SceneReader.Read(rows, text ?? [], [canvas]));
 
+    /// <summary>A scene names its canvas and carries its extent and zoom.</summary>
     [Fact]
     public void ASceneNamesItsCanvasAndCarriesItsExtentAndZoom()
     {
@@ -30,6 +31,7 @@ public sealed class SceneTests
         Assert.Empty(scene.Access);
     }
 
+    /// <summary>Only a scene with an extent sets its opening size.</summary>
     [Fact]
     public void OnlyASceneWithAnExtentSetsItsOpeningSize()
     {
@@ -37,10 +39,10 @@ public sealed class SceneTests
         Assert.Equal((1728.0, 893.0), Decode([Row(20, x: 1728, y: 893)]).Opening);
         Assert.Null(Decode([Row(20)]).Opening);
         Assert.Null(Decode([Row(20, x: 0, y: 0, width: 5)]).Opening);
-        Assert.Throws<HostException>(() => Decode([Row(20, x: -10, y: 10, width: 1)]));
+        _ = Assert.Throws<HostException>(() => Decode([Row(20, x: -10, y: 10, width: 1)]));
         foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
         {
-            Assert.Throws<HostException>(() => Decode([Row(20, x: 10, y: 10, width: invalid)]));
+            _ = Assert.Throws<HostException>(() => Decode([Row(20, x: 10, y: 10, width: invalid)]));
         }
     }
 
@@ -81,6 +83,7 @@ public sealed class SceneTests
         }
     }
 
+    /// <summary>Only a scene with a zoom opens its window at its size; zooms scale both ways.</summary>
     [Fact]
     public void OnlyASceneWithAZoomOpensItsWindowAtItsSizeExtraZoomsScaleBothWays()
     {
@@ -89,6 +92,7 @@ public sealed class SceneTests
         Assert.Null(Decode([Row(20, x: 0, y: 0, width: 5)]).Opening);
     }
 
+    /// <summary>Every primitive decodes, and equal depths keep their order.</summary>
     [Fact]
     public void EveryPrimitiveDecodesAndEqualDepthsKeepTheirOrder()
     {
@@ -117,6 +121,7 @@ public sealed class SceneTests
         ], scene.Shapes, ShapeComparer.Instance);
     }
 
+    /// <summary>Every primitive decodes; two scenes keep their own.</summary>
     [Fact]
     public void EveryPrimitiveDecodesAndEqualDepthsKeepTheirOrderExtraTwoScenesKeepTheirOwn()
     {
@@ -133,6 +138,7 @@ public sealed class SceneTests
         Assert.Equal([typeof(RectShape), typeof(DiscShape)], scenes[1].Shapes.Select(shape => shape.GetType()));
     }
 
+    /// <summary>A path decodes its steps, outline, paint and move.</summary>
     [Fact]
     public void APathDecodesItsStepsOutlinePaintAndMove()
     {
@@ -162,7 +168,7 @@ public sealed class SceneTests
         ], path.Steps.Take(5));
         Assert.Equal([(0.0, 0.0), (4, 0), (4, 4)], Assert.IsType<PolygonStep>(path.Steps[5]).Corners);
         Assert.True(Assert.IsType<PolygonStep>(path.Steps[5]).Closed);
-        Assert.IsType<CloseStep>(path.Steps[6]);
+        _ = Assert.IsType<CloseStep>(path.Steps[6]);
         Assert.Equal((true, 2.5, true), (path.Outline.Stroked, path.Outline.Width, path.Outline.Bevel));
         Assert.Equal([4.0, 2.0], path.Outline.Dashes);
         var paint = Assert.IsType<LinearPaint>(path.Paint);
@@ -199,6 +205,7 @@ public sealed class SceneTests
         Assert.Empty(Decode([Row(20, x: 1, y: 1)]).Access);
     }
 
+    /// <summary>A scene carries its accessibility tree: every role it knows and none it does not.</summary>
     [Fact]
     public void ASceneCarriesItsAccessibilityTreeExtraEveryRoleItKnowsAndNoneItDoesNot()
     {
@@ -215,66 +222,73 @@ public sealed class SceneTests
         Assert.Equal(["button", "slider", "button"], scene.Access.Select(item => item.Role));
         Assert.Equal(["On", "Off", "Up"], scene.Access.Select(item => item.Label));
         Assert.All(scene.Access, item => Assert.False(item.Selected));
-        Refused([Row(20), Row(22, index: 9), Point(0, 0)]);
+        _ = Refused([Row(20), Row(22, index: 9), Point(0, 0)]);
     }
 
+    /// <summary>A scene that names no canvas, or one twice, is refused.</summary>
     [Fact]
     public void ASceneThatNamesNoCanvasOrOneTwiceIsRefused()
     {
-        Refused([Row(20, index: 3)], canvas: 0);
-        Refused([Row(20, index: -1)], canvas: 0);
-        Refused([Row(20), Row(20)], canvas: 0);
+        _ = Refused([Row(20, index: 3)], canvas: 0);
+        _ = Refused([Row(20, index: -1)], canvas: 0);
+        _ = Refused([Row(20), Row(20)], canvas: 0);
         // A row of an earlier scene is refused when a second marker names no canvas, even if the
         // first is valid: the dictionary is keyed by the canvas row.
-        Refused([Row(20, index: 0), Row(0), Row(20, index: 0)], canvas: 0);
+        _ = Refused([Row(20, index: 0), Row(0), Row(20, index: 0)], canvas: 0);
     }
 
+    /// <summary>A scene row before any scene is refused.</summary>
     [Fact]
     public void ASceneRowBeforeAnySceneIsRefused() => Refused([Row(0)]);
 
+    /// <summary>A scene must name a canvas row.</summary>
     [Fact]
     public void ASceneMustNameACanvasRow()
     {
         var rows = new[] { Row(20, index: 0, x: 10, y: 10, width: 1) };
-        Assert.Throws<HostException>(() => SceneReader.Read(rows, [], [3]));
-        Assert.Throws<HostException>(() => SceneReader.Read(rows, [], []));
-        Assert.Single(SceneReader.Read(rows, [], [0]));
+        _ = Assert.Throws<HostException>(() => SceneReader.Read(rows, [], [3]));
+        _ = Assert.Throws<HostException>(() => SceneReader.Read(rows, [], []));
+        _ = Assert.Single(SceneReader.Read(rows, [], [0]));
     }
 
+    /// <summary>A count that runs past the rows is refused.</summary>
     [Fact]
     public void ACountThatRunsPastTheRowsIsRefused()
     {
-        Refused([Row(20), Row(2, index: 3), Point(0, 0)]);
-        Refused([Row(20), Row(5, index: 1), Row(8, index: 0)]);
-        Refused([Row(20), Row(2, index: -1)]);
+        _ = Refused([Row(20), Row(2, index: 3), Point(0, 0)]);
+        _ = Refused([Row(20), Row(5, index: 1), Row(8, index: 0)]);
+        _ = Refused([Row(20), Row(2, index: -1)]);
     }
 
+    /// <summary>A streamed code outside rect, disc and sprite is refused.</summary>
     [Fact]
     public void AStreamedCodeOutsideRectDiscAndSpriteIsRefused()
     {
-        Refused([Row(20), Row(23)]);
-        Refused([Row(20), Row(8, index: 7)]);
-        Refused([Row(20), Row(9, index: 2)]);
-        Refused([Row(20), Row(10, index: 2)]);
-        Refused([Row(20), Row(11, index: 2)]);
-        Refused([Row(20), Row(6, index: 3)]);
-        Refused([Row(20), Row(3, index: -1)]);
-        Refused([Row(20), Row(22, index: 9), Point(0, 0)]);
+        _ = Refused([Row(20), Row(23)]);
+        _ = Refused([Row(20), Row(8, index: 7)]);
+        _ = Refused([Row(20), Row(9, index: 2)]);
+        _ = Refused([Row(20), Row(10, index: 2)]);
+        _ = Refused([Row(20), Row(11, index: 2)]);
+        _ = Refused([Row(20), Row(6, index: 3)]);
+        _ = Refused([Row(20), Row(3, index: -1)]);
+        _ = Refused([Row(20), Row(22, index: 9), Point(0, 0)]);
     }
 
+    /// <summary>Every streamed code past the drawn ones is refused.</summary>
     [Fact]
     public void AStreamedCodeOutsideRectDiscAndSpriteIsRefusedExtraEveryCodePastTheDrawnOnes()
     {
         for (var code = 12L; code <= 19L; code++)
         {
-            Refused([Row(20), Row(code)]);
+            _ = Refused([Row(20), Row(code)]);
         }
         foreach (var code in new[] { 7L, 24L, 25L, -1L, long.MaxValue })
         {
-            Refused([Row(20), Row(code)]);
+            _ = Refused([Row(20), Row(code)]);
         }
     }
 
+    /// <summary>Streamed shapes follow the node's own at equal depth.</summary>
     [Fact]
     public void StreamedShapesFollowTheNodesOwnAtEqualDepth()
     {
@@ -290,6 +304,7 @@ public sealed class SceneTests
         Assert.Equal(new DiscShape(1, 2, 3, 255, 4), scene.Shapes[2]);
     }
 
+    /// <summary>Many shapes at one depth keep their written order.</summary>
     [Fact]
     public void StreamedShapesFollowTheNodesOwnAtEqualDepthExtraManyAtOneDepthKeepWrittenOrder()
     {
@@ -304,34 +319,37 @@ public sealed class SceneTests
         Assert.Equal([typeof(RectShape), typeof(DiscShape), typeof(RectShape), typeof(DiscShape)], scene.Shapes.Select(shape => shape.GetType()));
     }
 
+    /// <summary>A number that is not finite, or an extent that is negative, is refused.</summary>
     [Fact]
     public void ANumberThatIsNotFiniteOrAnExtentThatIsNegativeIsRefused()
     {
-        Refused([Row(20, x: double.NaN)]);
-        Refused([Row(20, y: -1)]);
-        Refused([Row(20, width: double.PositiveInfinity)]);
-        Refused([Row(20), Row(0, x: double.NaN)]);
-        Refused([Row(20), Row(2, index: 1), Row(7, y: double.NaN)]);
+        _ = Refused([Row(20, x: double.NaN)]);
+        _ = Refused([Row(20, y: -1)]);
+        _ = Refused([Row(20, width: double.PositiveInfinity)]);
+        _ = Refused([Row(20), Row(0, x: double.NaN)]);
+        _ = Refused([Row(20), Row(2, index: 1), Row(7, y: double.NaN)]);
     }
 
+    /// <summary>Text outside the run, or that is not UTF-8, is refused.</summary>
     [Fact]
     public void TextOutsideTheRunOrThatIsNotUtf8IsRefused()
     {
         var words = Utf8("Hi");
-        Refused([Row(20), Row(4, textOffset: 1, textLength: 5)], text: words);
-        Refused([Row(20), Row(21, textOffset: -1, textLength: 1)], text: words);
-        Refused([Row(20), Row(21, textOffset: 0, textLength: -1)], text: words);
+        _ = Refused([Row(20), Row(4, textOffset: 1, textLength: 5)], text: words);
+        _ = Refused([Row(20), Row(21, textOffset: -1, textLength: 1)], text: words);
+        _ = Refused([Row(20), Row(21, textOffset: 0, textLength: -1)], text: words);
         byte[] broken = [0x41, 0xC3, 0x28, 0x42];
-        Refused([Row(20), Row(21, textOffset: 0, textLength: 4)], text: broken);
+        _ = Refused([Row(20), Row(21, textOffset: 0, textLength: 4)], text: broken);
         Assert.Equal(["Hi"], Decode([Row(20), Row(21, textOffset: 0, textLength: 2)], text: words).Atlas);
     }
 
+    /// <summary>A scene with no rows reads as no scenes.</summary>
     [Fact]
     public void ASceneWithNoRowsReadsAsNoScenes()
     {
         Assert.Empty(SceneReader.Read([], [], [0]));
         Assert.Empty(SceneReader.Read([], [], []));
-        Assert.Throws<HostException>(() => SceneReader.Read([Row(0), Point(0, 0)], [], []));
+        _ = Assert.Throws<HostException>(() => SceneReader.Read([Row(0), Point(0, 0)], [], []));
     }
 
     // Records holding lists compare their lists by reference, so the strip's points are compared by value here.

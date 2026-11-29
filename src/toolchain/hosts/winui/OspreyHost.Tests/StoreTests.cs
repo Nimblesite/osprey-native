@@ -1,5 +1,5 @@
-using System.Runtime.Versioning;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 
 namespace Osprey.Host.Tests;
 
@@ -10,8 +10,13 @@ public sealed class StoreTests : IDisposable
     readonly DirectoryInfo fixture = Directory.CreateTempSubdirectory("osprey-store-");
     readonly DirectoryInfo root;
 
-    public StoreTests() => root = fixture.CreateSubdirectory("store");
+    /// <summary>A store kept in a fresh temporary folder.</summary>
+    public StoreTests()
+    {
+        root = fixture.CreateSubdirectory("store");
+    }
 
+    /// <summary>Deletes the temporary folder the store was kept in.</summary>
     public void Dispose() => fixture.Delete(recursive: true);
 
     static Ask Asked(long code, string ticket, params AskField[] fields) => new(code, ticket, fields);
@@ -27,6 +32,7 @@ public sealed class StoreTests : IDisposable
     Completion Read(string name, long limit = 4096) =>
         Ask(6, new AskField(1, 0, name), new AskField(2, limit, ""), new AskField(3, 0, "store-test-in"));
 
+    /// <summary>A written entry reads back into the named slice.</summary>
     [Fact]
     public void AWrittenEntryReadsBackIntoTheNamedSlice()
     {
@@ -38,25 +44,28 @@ public sealed class StoreTests : IDisposable
         Assert.True(File.Exists(Path.Combine(root.FullName, "scores", "best.json")));
     }
 
+    /// <summary>A listing is sorted, and an empty store lists nothing.</summary>
     [Fact]
     public void AListingIsSortedAndAnEmptyStoreListsNothing()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the store pins its folders through Windows file handles");
         Assert.Equal("[]", Ask(8, new AskField(1, 0, "")).Result);
-        Write("b.json", "1");
-        Write("a.json", "2");
+        _ = Write("b.json", "1");
+        _ = Write("a.json", "2");
         Assert.Equal("""["a.json","b.json"]""", Ask(8, new AskField(1, 0, "")).Result);
     }
 
+    /// <summary>A deleted entry is gone.</summary>
     [Fact]
     public void ADeletedEntryIsGone()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the store pins its folders through Windows file handles");
-        Write("gone.txt", "x");
+        _ = Write("gone.txt", "x");
         Assert.True(Ask(9, new AskField(1, 0, "gone.txt")).Ok);
         Assert.Equal("no such store entry gone.txt", Read("gone.txt").Error);
     }
 
+    /// <summary>A name outside the store is refused.</summary>
     [Theory]
     [InlineData("../escape.txt")]
     [InlineData("C:\\Windows\\win.ini")]
@@ -69,6 +78,7 @@ public sealed class StoreTests : IDisposable
         Assert.Equal($"invalid store entry {name}", Read(name).Error);
     }
 
+    /// <summary>A write through a junction outside the store is refused.</summary>
     [Fact]
     public void AWriteThroughAJunctionOutsideTheStoreIsRefused()
     {
@@ -115,16 +125,18 @@ public sealed class StoreTests : IDisposable
         }
     }
 
+    /// <summary>A read past its limit, or of broken text, fails.</summary>
     [Fact]
     public void AReadPastItsLimitOrOfBrokenTextFails()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the store pins its folders through Windows file handles");
-        Write("big.txt", new string('x', 100));
+        _ = Write("big.txt", new string('x', 100));
         Assert.Equal("store entry big.txt exceeds limit 10", Read("big.txt", 10).Error);
         File.WriteAllBytes(Path.Combine(root.FullName, "broken.txt"), [0xC3, 0x28]);
         Assert.False(Read("broken.txt").Ok);
     }
 
+    /// <summary>A write whose slice was never held fails.</summary>
     [Fact]
     public void AWriteWhoseSliceWasNeverHeldFails() =>
         Assert.Equal("store-write slice is missing", Ask(7, new AskField(1, 0, "x.txt"), new AskField(2, 0, "store-test-never-written")).Error);

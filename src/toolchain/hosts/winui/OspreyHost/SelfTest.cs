@@ -33,19 +33,19 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
 
     readonly StringBuilder log = new();
 
-    /// <summary>Runs every step in order and returns the exit code: 0 when every step passed and nothing was reported.</summary>
+    /// <summary>Runs every step in order and returns the exit code: 0 when every step passed and nothing was reported. Every step touches the window, so each continuation stays on the UI thread.</summary>
     public async Task<int> Run()
     {
         Directory.CreateDirectory(shots);
         // The pictures are drawn at the display's scale, so their goldens are kept per scale [WINUI-HOST-GOLDENS].
-        File.WriteAllText(Path.Combine(shots, "scale.txt"), $"{Math.Round(window.Scale * 100)}");
+        await File.WriteAllTextAsync(Path.Combine(shots, "scale.txt"), $"{Math.Round(window.Scale * 100)}").ConfigureAwait(true);
         string? failure;
         var root = window.Content as FrameworkElement;
         if (root is not null) root.LayoutUpdated += Laid;
         CompositionTarget.Rendered += Drew;
         try
         {
-            failure = await Perform(Steps(File.ReadAllText(script))) ?? Reported();
+            failure = await Perform(Steps(await File.ReadAllTextAsync(script).ConfigureAwait(true))).ConfigureAwait(true) ?? Reported();
         }
         catch (Exception problem) when (problem is IOException or JsonException or InvalidOperationException or KeyNotFoundException)
         {
@@ -57,7 +57,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
             CompositionTarget.Rendered -= Drew;
         }
         log.AppendLine(failure is null ? "PASS" : $"FAIL {failure}");
-        File.WriteAllText(Path.Combine(shots, "self-test.txt"), log.ToString());
+        await File.WriteAllTextAsync(Path.Combine(shots, "self-test.txt"), log.ToString()).ConfigureAwait(true);
         return failure is null ? 0 : 1;
     }
 
@@ -81,9 +81,9 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
             var named = $"{index + 1:00} {verb} {Logged(verb, words)}";
             log.AppendLine(named);
             Progress.Note(named);
-            if (await Do(verb, words) is { } failure)
+            if (await Do(verb, words).ConfigureAwait(true) is { } failure)
             {
-                await Shoot($"{index + 1:00}-failed");
+                await Shoot($"{index + 1:00}-failed").ConfigureAwait(true);
                 return $"{named}: {failure}{Environment.NewLine}the accessibility tree offers:{Environment.NewLine}{AccessTree()}";
             }
         }
@@ -120,7 +120,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
 
     static async Task<string?> Slept(double seconds)
     {
-        await Task.Delay(TimeSpan.FromSeconds(seconds));
+        await Task.Delay(TimeSpan.FromSeconds(seconds)).ConfigureAwait(true);
         return null;
     }
 
@@ -128,11 +128,11 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     // list has drawn its first row, or the same step would picture an empty list on one run in some.
     async Task<string?> Shot(string name)
     {
-        if (await Until(RowsDrawn, "a list never drew its rows") is { } late)
+        if (await Until(RowsDrawn, "a list never drew its rows").ConfigureAwait(true) is { } late)
         {
             return late;
         }
-        return await Shoot(name);
+        return await Shoot(name).ConfigureAwait(true);
     }
 
     // Whether a layout pass has happened that no drawn frame has shown yet, and when a frame was
@@ -176,23 +176,23 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
             {
                 return $"{what} never settled within {Still.TotalSeconds:0} s";
             }
-            await Task.Delay(Poll);
+            await Task.Delay(Poll).ConfigureAwait(true);
         }
         return null;
     }
 
     async Task<string?> Shoot(string name)
     {
-        var late = await Settled($"a picture of \"{name}\"");
-        await Capture.Window(window.Handle, Path.Combine(shots, $"{name}.png"));
-        File.WriteAllText(Path.Combine(shots, $"{name}.access.txt"), AccessTree() + Environment.NewLine);
+        var late = await Settled($"a picture of \"{name}\"").ConfigureAwait(true);
+        await Capture.Window(window.Handle, Path.Combine(shots, $"{name}.png")).ConfigureAwait(true);
+        await File.WriteAllTextAsync(Path.Combine(shots, $"{name}.access.txt"), AccessTree() + Environment.NewLine).ConfigureAwait(true);
         if (window.Content is { } content)
         {
-            await Capture.Content(content, Path.Combine(shots, $"{name}-content.png"));
+            await Capture.Content(content, Path.Combine(shots, $"{name}-content.png")).ConfigureAwait(true);
         }
         if (onScreen)
         {
-            await Capture.Screen(window.Handle, Path.Combine(shots, $"{name}-screen.png"));
+            await Capture.Screen(window.Handle, Path.Combine(shots, $"{name}-screen.png")).ConfigureAwait(true);
         }
         return late;
     }
@@ -200,7 +200,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     async Task<string?> Act(string words, Func<FrameworkElement, string?> act, Func<string, FrameworkElement?>? finder = null, string absent = "nothing shows")
     {
         var find = finder ?? Find;
-        if (await Until(() => find(words) is not null, $"{absent} \"{words}\"") is { } missing)
+        if (await Until(() => find(words) is not null, $"{absent} \"{words}\"").ConfigureAwait(true) is { } missing)
         {
             return missing;
         }
@@ -322,7 +322,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     // is chosen through its picker, as a person's click on it would.
     async Task<string?> Chosen(string words)
     {
-        if (await Until(() => Find(words) is not null || Listed(words) is not null || Picked(words) is not null, $"no row or picker shows \"{words}\"") is { } missing)
+        if (await Until(() => Find(words) is not null || Listed(words) is not null || Picked(words) is not null, $"no row or picker shows \"{words}\"").ConfigureAwait(true) is { } missing)
         {
             return missing;
         }
@@ -336,12 +336,12 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         if (Find(words) is null && Listed(words) is { } listed)
         {
             listed.List.ScrollIntoView(listed.Row);
-            if (await Settled($"scrolling \"{words}\" into view") is { } late)
+            if (await Settled($"scrolling \"{words}\" into view").ConfigureAwait(true) is { } late)
             {
                 return late;
             }
         }
-        return await Act(words, Choose);
+        return await Act(words, Choose).ConfigureAwait(true);
     }
 
     // A picker whose item shows `words`, whether or not its flyout has made the item yet.
@@ -437,7 +437,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
             {
                 return $"{failure} after {patience.TotalSeconds:0} s";
             }
-            await Task.Delay(Poll);
+            await Task.Delay(Poll).ConfigureAwait(true);
         }
         return null;
     }

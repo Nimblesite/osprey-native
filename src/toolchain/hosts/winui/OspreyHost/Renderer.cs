@@ -100,7 +100,7 @@ sealed partial class Renderer
             scenes[key] = view;
         }
         sceneNodes[key] = node;
-        shownScenes.Add(key);
+        _ = shownScenes.Add(key);
         Detach(view.Element);
         view.Show(scene, node.Number("event"), send);
         return view.Element;
@@ -115,7 +115,7 @@ sealed partial class Renderer
         var region = regions.Find(key);
         if (region is null)
         {
-            drawn.Remove(key);
+            _ = drawn.Remove(key);
             Hold(key, null);
         }
         else
@@ -126,8 +126,8 @@ sealed partial class Renderer
         foreach (var removed in scenes.Keys.Where(scene => scene.Region == key && !shownScenes.Contains(scene)).ToArray())
         {
             scenes[removed].Clear();
-            scenes.Remove(removed);
-            sceneNodes.Remove(removed);
+            _ = scenes.Remove(removed);
+            _ = sceneNodes.Remove(removed);
         }
     }
 

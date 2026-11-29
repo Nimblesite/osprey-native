@@ -7,6 +7,7 @@ namespace Osprey.Host.Tests;
 /// </summary>
 public sealed class CoverageTests
 {
+    /// <summary>Every row kind is drawn with the code the framework writes.</summary>
     [Fact]
     public void EveryRowKindIsDrawnWithTheCodeTheFrameworkWrites()
     {
@@ -20,6 +21,7 @@ public sealed class CoverageTests
         }
     }
 
+    /// <summary>Every told kind is the one the framework writes.</summary>
     [Fact]
     public void EveryToldKindIsTheOneTheFrameworkWrites()
     {
@@ -30,6 +32,7 @@ public sealed class CoverageTests
         Assert.Contains("export list = 35", told, StringComparison.Ordinal);
     }
 
+    /// <summary>Every node kind is drawn or refused exactly once.</summary>
     [Fact]
     public void EveryNodeKindIsDrawnOrRefusedExactlyOnce()
     {
@@ -37,6 +40,7 @@ public sealed class CoverageTests
         Assert.Empty(Coverage.Drawn.Intersect(Coverage.Refused));
     }
 
+    /// <summary>Every node kind is the one the framework tells.</summary>
     [Fact]
     public void EveryNodeKindIsTheOneTheFrameworkTells()
     {
@@ -46,10 +50,12 @@ public sealed class CoverageTests
         Assert.DoesNotContain("typeset", Framework.NodeKinds);
     }
 
+    /// <summary>Every refused kind is shown as a visible diagnostic naming it.</summary>
     [Fact]
     public void EveryRefusedKindIsShownAsAVisibleDiagnosticNamingIt() =>
         Assert.All(Coverage.Refused, kind => Assert.Contains(kind, Coverage.Refusal(kind), StringComparison.Ordinal));
 
+    /// <summary>Every capability kind is answered or refused exactly once.</summary>
     [Fact]
     public void EveryCapabilityKindIsAnsweredOrRefusedExactlyOnce()
     {
@@ -57,6 +63,7 @@ public sealed class CoverageTests
         Assert.Empty(Coverage.Answered.Intersect(Coverage.Unanswered));
     }
 
+    /// <summary>The capability codes follow the framework's own order.</summary>
     [Fact]
     public void TheCapabilityCodesFollowTheFrameworksOwnOrder()
     {
@@ -69,6 +76,7 @@ public sealed class CoverageTests
         Assert.Equal(25, Ask.Kinds.Count);
     }
 
+    /// <summary>The wire names are the ones the framework encodes.</summary>
     [Fact]
     public void TheWireNamesAreTheOnesTheFrameworkEncodes()
     {
@@ -76,6 +84,7 @@ public sealed class CoverageTests
         Assert.All(Framework.CapabilityKinds, kind => Assert.Contains($"\"{kind}\"", line, StringComparison.Ordinal));
     }
 
+    /// <summary>The constructor aliases are the wire names the encoder writes.</summary>
     [Fact]
     public void TheConstructorAliasesAreTheWireNamesTheEncoderWrites()
     {
@@ -83,6 +92,7 @@ public sealed class CoverageTests
         Assert.DoesNotContain("read-property-lists", Framework.CapabilityKinds);
     }
 
+    /// <summary>Every symbol has one fluent glyph.</summary>
     [Fact]
     public void EverySymbolHasOneFluentGlyph()
     {
@@ -90,6 +100,7 @@ public sealed class CoverageTests
         Assert.All(Glyphs.ByName.Values, glyph => Assert.True(glyph.Length == 1 && glyph[0] is >= '\uE000' and <= '\uF8FF', $"{glyph} is not one Segoe Fluent Icons glyph"));
     }
 
+    /// <summary>The vocabulary is read from the framework.</summary>
     [Fact]
     public void TheVocabularyIsReadFromTheFramework()
     {

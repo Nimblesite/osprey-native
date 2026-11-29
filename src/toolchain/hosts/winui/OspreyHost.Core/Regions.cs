@@ -27,11 +27,12 @@ public sealed class RegionStore
     /// </summary>
     public IReadOnlyList<string> Apply(ToldFrame frame)
     {
+        ArgumentNullException.ThrowIfNull(frame);
         var changed = new List<string>(frame.Regions.Count);
         var live = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (key, node) in frame.Regions)
         {
-            live.Add(key);
+            _ = live.Add(key);
             if (regions.TryGetValue(key, out var held))
             {
                 if (held.Node == node)
@@ -48,7 +49,7 @@ public sealed class RegionStore
         }
         foreach (var key in regions.Keys.Where(key => !live.Contains(key)).ToList())
         {
-            regions.Remove(key);
+            _ = regions.Remove(key);
             changed.Add(key);
         }
         return changed;

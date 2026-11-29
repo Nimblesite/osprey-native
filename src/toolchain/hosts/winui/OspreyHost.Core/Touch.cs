@@ -7,8 +7,11 @@ public sealed record Touch(long Kind, long Ordinal, string Words, string Detail,
 
     /// <summary>The control numbered <paramref name="ordinal"/> delivering <paramref name="words"/>: empty for a tap, <c>true</c>/<c>false</c> for a switch, a key for a picker, text for a field, a whole number for a splitter or caret.</summary>
     /// A field's line breaks arrive as <c>\n</c>, as on every host: WinUI's text box writes them as <c>\r</c>.
-    public static Touch Control(long ordinal, string words) =>
-        Of(TouchKind.Control) with { Ordinal = ordinal, Words = words.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') };
+    public static Touch Control(long ordinal, string words)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        return Of(TouchKind.Control) with { Ordinal = ordinal, Words = words.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') };
+    }
 
     /// <summary>
     /// The words a control's value carries [UI-EVENTS]: nothing for a tap, the text for a field,
@@ -29,8 +32,8 @@ public sealed record Touch(long Kind, long Ordinal, string Words, string Detail,
     public static Touch Key(long ordinal, string name, bool down) => Of(TouchKind.Key) with { Ordinal = ordinal, Words = name, Down = down };
 
     /// <summary>The pointer over the scene numbered <paramref name="ordinal"/>, in scene units.</summary>
-    public static Touch Pointer(long ordinal, double x, double y, bool down, bool shift) =>
-        Of(TouchKind.Pointer) with { Ordinal = ordinal, X = x, Y = y, Down = down, Shift = shift };
+    public static Touch Cursor(long ordinal, double x, double y, bool down, bool shift) =>
+        Of(TouchKind.Cursor) with { Ordinal = ordinal, X = x, Y = y, Down = down, Shift = shift };
 
     /// <summary>A secondary click at a scene position.</summary>
     public static Touch Secondary(long ordinal, double x, double y) => Of(TouchKind.Secondary) with { Ordinal = ordinal, X = x, Y = y };
@@ -38,14 +41,17 @@ public sealed record Touch(long Kind, long Ordinal, string Words, string Detail,
     /// <summary>The scene numbered <paramref name="ordinal"/> measured in scene units.</summary>
     public static Touch Viewed(long ordinal, double width, double height) => Of(TouchKind.Viewed) with { Ordinal = ordinal, X = width, Y = height };
 
-    /// <summary>The capability under <paramref name="ticket"/> finished: its result text, or the reason it failed.</summary>
-    public static Touch Completed(Completion completion) =>
-        Of(TouchKind.Completed) with
+    /// <summary>The capability of <paramref name="completion"/> finished: its ticket, its result text or the reason it failed.</summary>
+    public static Touch Completed(Completion completion)
+    {
+        ArgumentNullException.ThrowIfNull(completion);
+        return Of(TouchKind.Completed) with
         {
             Words = completion.Ticket,
             Detail = completion.Ok ? completion.Result : completion.Error,
             Down = completion.Ok,
         };
+    }
 
     /// <summary>A lifecycle phase, such as <c>active</c>, <c>closed</c> or <c>open:&lt;path&gt;</c>.</summary>
     public static Touch Phase(string name) => Of(TouchKind.Phase) with { Words = name };
@@ -67,7 +73,7 @@ public static class TouchKind
     public const long Key = 1;
 
     /// <summary>The pointer, pressed or not.</summary>
-    public const long Pointer = 2;
+    public const long Cursor = 2;
 
     /// <summary>A scene's region in scene units.</summary>
     public const long Viewed = 3;
@@ -95,5 +101,6 @@ public static class TouchKind
 
     /// <summary>The system appearance changed.</summary>
     public const long Appearance = 11;
+    /// <summary>A secondary click at a scene point.</summary>
     public const long Secondary = 12;
 }

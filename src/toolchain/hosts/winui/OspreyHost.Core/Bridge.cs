@@ -6,12 +6,16 @@ namespace Osprey.Host;
 
 /// <summary>One shape a scene streamed during a call [NATIVE-SHM-SCENE], laid out as the C <c>OspNativeShape</c> of native_bridge.h: <c>TextOffset</c> and <c>TextLength</c> name bytes of the frame's text run.</summary>
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct NativeShape
+public readonly record struct NativeShape
 {
+    /// <summary>The primitive's code, and its index by that code: a count, a sprite or canvas number, an anchor or a role.</summary>
     public readonly long Code, Index;
+    /// <summary>Its point, its extents (a disc's radius as its width) and its turn in radians, in scene units.</summary>
     public readonly double X, Y, Width, Height, Angle;
+    /// <summary>Its packed <c>0xRRGGBBAA</c> ink, the depth that orders it among the scene's shapes, and the bytes of its text in the frame's text run.</summary>
     public readonly long Colour, Depth, TextOffset, TextLength;
 
+    /// <summary>One shape row from the fields of the C <c>OspNativeShape</c>.</summary>
     public NativeShape(long code, long index, double x, double y, double width, double height, double angle, long colour, long depth, long textOffset, long textLength)
     {
         (Code, Index) = (code, index);
@@ -22,14 +26,20 @@ public readonly struct NativeShape
 
 /// <summary>One native control [NATIVE-SHM-VIEW], laid out as the C <c>OspNativeView</c> of native_bridge.h: text and hint are slices of the frame's text run.</summary>
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct NativeView
+public readonly record struct NativeView
 {
+    /// <summary>The row's <see cref="RowKind"/> number, its parent row (-1 for a root), the binding number its events name (-1 for none), the bytes of its text in the frame's text run, and its packed <c>0xRRGGBBAA</c> ink and fill.</summary>
     public readonly long Kind, Parent, Action, TextOffset, TextLength, Colour, Background;
+    /// <summary>Font size, padding, spacing and corner radius, in points.</summary>
     public readonly double Size, Padding, Spacing, Radius;
+    /// <summary>The font weight, 100 to 900; on a told field row, which typed value the row carries.</summary>
     public readonly long Weight;
-    public readonly double Width, Height, Grow; // Fixed extents (0 = natural) and flex share.
+    /// <summary>Fixed extents (0 = natural) and flex share.</summary>
+    public readonly double Width, Height, Grow;
+    /// <summary>The <see cref="RowFlags"/> bits, the packed <c>0xRRGGBBAA</c> border colour, and the bytes of the hint (a prompt, an option's key or a told row's name) in the text run.</summary>
     public readonly long Flags, Border, HintOffset, HintLength;
 
+    /// <summary>One view row from the fields of the C <c>OspNativeView</c>.</summary>
     public NativeView(long kind, long parent, long action, long textOffset, long textLength, long colour, long background,
         double size, double padding, double spacing, double radius, long weight, double width, double height, double grow,
         long flags, long border, long hintOffset, long hintLength)
@@ -44,24 +54,28 @@ public readonly struct NativeView
 
 /// <summary>One ask field [NATIVE-SHM-ASK], laid out as the C <c>OspNativeAsk</c> of native_bridge.h: a field-0 row starts a capability request or slice write, the rows after it are its arguments.</summary>
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct NativeAsk
+public readonly record struct NativeAsk
 {
+    /// <summary>The argument position (0 opens an ask), the capability code on an opening row or the field's whole number, and the bytes of the field's text in the frame's text run.</summary>
     public readonly long Field, Number, TextOffset, TextLength;
 
-    public NativeAsk(long field, long number, long textOffset, long textLength) =>
+    /// <summary>One ask row from the fields of the C <c>OspNativeAsk</c>.</summary>
+    public NativeAsk(long field, long number, long textOffset, long textLength)
+    {
         (Field, Number, TextOffset, TextLength) = (field, number, textOffset, textLength);
+    }
 }
 
 /// <summary>The opaque 64 bytes of the C <c>td_OwnedLease</c>: an owner's hold on one run.</summary>
 [StructLayout(LayoutKind.Sequential)]
-internal unsafe struct Lease
+unsafe struct Lease
 {
     internal fixed ulong Words[8];
 }
 
 /// <summary>The 16 random bytes of the C <c>td_ApplicationInstance</c>: everything this host allocates on the bridge names them.</summary>
 [StructLayout(LayoutKind.Sequential)]
-internal struct Instance
+struct Instance
 {
     internal ulong First, Second;
 }
@@ -148,7 +162,7 @@ public sealed unsafe class Bridge
         var instance = new Instance { First = BitConverter.ToUInt64(seed), Second = BitConverter.ToUInt64(seed, 8) };
         using var fingerprint = new Utf8Text(Fingerprint);
         void* opened = null;
-        Checked(open(&instance, fingerprint.Pointer, Bytes, Chunks, Owners, &opened), "opening the bridge");
+        Checked(open(&instance, fingerprint.Address, Bytes, Chunks, Owners, &opened), "opening the bridge");
         return opened;
     }
 
@@ -249,6 +263,7 @@ public sealed class Frame : IDisposable
     /// <summary>Leases all four runs of the published frame; on failure, the runs already leased are released.</summary>
     public static Frame Lease(Bridge bridge)
     {
+        ArgumentNullException.ThrowIfNull(bridge);
         var shapes = bridge.Take<NativeShape>(Bridge.ShapesRun);
         try
         {

@@ -35,6 +35,7 @@ public sealed partial class Store(string root)
     /// <summary>Answers one store request; anything outside the store or the protocol fails with a reason.</summary>
     public Completion Answer(Ask ask)
     {
+        ArgumentNullException.ThrowIfNull(ask);
         var ticket = ask.Ticket;
         try
         {
@@ -61,35 +62,26 @@ public sealed partial class Store(string root)
             ?? Completion.Failed(ask.Ticket, $"no such store entry {name}");
     });
 
-    Completion ReadLeaf(Ask ask, string name, string path)
+    static Completion ReadLeaf(Ask ask, string name, string path)
     {
-        var handle = CreateFileFromAppW(path, GenericRead, FileShare.Read, 0, OpenExisting, OpenReparsePoint, 0);
+        using var handle = CreateFileFromAppW(path, GenericRead, FileShare.Read, 0, OpenExisting, OpenReparsePoint, 0);
         if (handle.IsInvalid)
         {
             var error = Marshal.GetLastPInvokeError();
-            handle.Dispose();
             return error is ErrorFileNotFound or ErrorPathNotFound
                 ? Completion.Failed(ask.Ticket, $"no such store entry {name}")
                 : throw new IOException(new Win32Exception(error).Message);
         }
-        try
-        {
-            var attributes = File.GetAttributes(handle);
-            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
-                throw new IOException($"invalid store entry {name}");
-            using var stream = new FileStream(handle, FileAccess.Read);
-            var limit = ask.Number(2);
-            if (stream.Length > limit)
-                return Completion.Failed(ask.Ticket, $"store entry {name} exceeds limit {limit}");
-            var bytes = new byte[stream.Length];
-            stream.ReadExactly(bytes);
-            return Completion.Done(ask.Ticket, "null", new SliceWrite(ask.Text(3), Strict.GetString(bytes)));
-        }
-        catch
-        {
-            handle.Dispose();
-            throw;
-        }
+        var attributes = File.GetAttributes(handle);
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new IOException($"invalid store entry {name}");
+        using var stream = new FileStream(handle, FileAccess.Read);
+        var limit = ask.Number(2);
+        if (stream.Length > limit)
+            return Completion.Failed(ask.Ticket, $"store entry {name} exceeds limit {limit}");
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return Completion.Done(ask.Ticket, "null", new SliceWrite(ask.Text(3), Strict.GetString(bytes)));
     }
 
     Completion Write(Ask ask) => Named(ask, (name, _) =>
@@ -97,36 +89,24 @@ public sealed partial class Store(string root)
         if (Slices.Get(ask.Text(2)) is not { } text)
             return Completion.Failed(ask.Ticket, "store-write slice is missing");
         var parts = name.Split(['/', '\\']);
-        WithPinned(parts.AsSpan(0, parts.Length - 1), FileShare.ReadWrite, create: true, folder =>
+        return WithPinned(parts.AsSpan(0, parts.Length - 1), FileShare.ReadWrite, create: true, folder =>
         {
             Replace(folder, parts[^1], Strict.GetBytes(text));
             return Completion.Done(ask.Ticket, "null");
-        });
-        return Completion.Done(ask.Ticket, "null");
+        }) ?? Completion.Done(ask.Ticket, "null");
     });
 
     // [WINUI-HOST-CAPABILITIES] Pin every directory from the store root to the target folder
     // without delete sharing, so no intermediate component can be a junction or swapped for one.
-    Completion? WithPinned(ReadOnlySpan<string> parts, FileShare leafShare, bool create, Func<string, Completion> act)
+    Completion? WithPinned(ReadOnlySpan<string> parts, FileShare leafShare, bool create, Func<string, Completion> act) =>
+        Pinned(Path.GetFullPath(root), parts, leafShare, create, act);
+
+    // Each level holds its own handle for the levels within it, so they are released innermost first.
+    static Completion? Pinned(string folder, ReadOnlySpan<string> parts, FileShare leafShare, bool create, Func<string, Completion> act)
     {
-        var folder = Path.GetFullPath(root);
-        var directories = new Stack<SafeFileHandle>();
-        try
-        {
-            for (var i = 0; i < parts.Length; i++)
-            {
-                if (PinDirectory(folder, FileShare.Read, create) is not { } handle) return null;
-                directories.Push(handle);
-                folder = Path.Combine(folder, parts[i]);
-            }
-            if (PinDirectory(folder, leafShare, create) is not { } leaf) return null;
-            directories.Push(leaf);
-            return act(folder);
-        }
-        finally
-        {
-            while (directories.TryPop(out var directory)) directory.Dispose();
-        }
+        var last = parts.Length == 0;
+        using var pinned = PinDirectory(folder, last ? leafShare : FileShare.Read, create);
+        return pinned is null ? null : last ? act(folder) : Pinned(Path.Combine(folder, parts[0]), parts[1..], leafShare, create, act);
     }
 
     // [WINUI-HOST-CAPABILITIES] Hold each directory without delete sharing, so it cannot be
@@ -134,7 +114,10 @@ public sealed partial class Store(string root)
     // write sharing; the entry's own folder shares writing when replacing or deleting a leaf.
     static SafeFileHandle? PinDirectory(string path, FileShare share, bool create)
     {
-        if (create) Directory.CreateDirectory(path);
+        if (create)
+        {
+            _ = Directory.CreateDirectory(path);
+        }
         var handle = CreateFileFromAppW(path, ListDirectory, share, 0, OpenExisting, BackupSemantics | OpenReparsePoint, 0);
         try
         {
@@ -149,9 +132,9 @@ public sealed partial class Store(string root)
                 throw new IOException(new Win32Exception(error).Message);
             }
             var attributes = File.GetAttributes(handle);
-            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
-                throw new IOException($"invalid store directory {path}");
-            return handle;
+            return (attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory
+                ? throw new IOException($"invalid store directory {path}")
+                : handle;
         }
         catch
         {
@@ -177,6 +160,7 @@ public sealed partial class Store(string root)
         }
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("api-ms-win-core-file-fromapp-l1-1-0.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial SafeFileHandle CreateFileFromAppW(
         string path, uint access, FileShare share, nint security, uint creation, uint flags, nint template);

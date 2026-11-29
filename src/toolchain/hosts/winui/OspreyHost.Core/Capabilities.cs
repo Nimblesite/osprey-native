@@ -44,6 +44,7 @@ public sealed class Capabilities(Pickers pickers, Store store)
     /// <summary>Starts one request; the task completes off the UI thread.</summary>
     public Task<Completion> Answer(Ask ask)
     {
+        ArgumentNullException.ThrowIfNull(ask);
         var ticket = ask.Ticket;
         return ask.Kind() switch
         {
@@ -122,7 +123,7 @@ public sealed class Capabilities(Pickers pickers, Store store)
 
     // A chooser completes with the bare path, and with the empty string when it was cancelled.
     static async Task<Completion> Chosen(string ticket, Task<string?> picking) =>
-        Completion.Done(ticket, await picking ?? "");
+        Completion.Done(ticket, await picking.ConfigureAwait(false) ?? "");
 
     // A save writes the text the application staged under the request's slice, then answers with the path.
     async Task<Completion> Save(string ticket, Ask ask)
@@ -131,14 +132,14 @@ public sealed class Capabilities(Pickers pickers, Store store)
         {
             return Completion.Failed(ticket, "save-file slice is missing");
         }
-        var path = await pickers.Save(ask.Text(1));
+        var path = await pickers.Save(ask.Text(1)).ConfigureAwait(false);
         if (path is null)
         {
             return Completion.Done(ticket, "");
         }
         try
         {
-            await File.WriteAllTextAsync(path, staged);
+            await File.WriteAllTextAsync(path, staged).ConfigureAwait(false);
             return Completion.Done(ticket, path);
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)

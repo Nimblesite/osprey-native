@@ -281,7 +281,7 @@ public static class SceneReader
         }
 
         /// <summary>A count that must stay inside the rows that follow it.</summary>
-        public int Count(long value) =>
+        public readonly int Count(long value) =>
             value is >= 0 && value <= rows.Length - Next
                 ? (int)value
                 : throw new HostException("A scene count that runs past its rows");
@@ -300,6 +300,6 @@ public static class SceneReader
         }
 
         /// <summary>The text a row names, checked inside the text run on UTF-8 boundaries.</summary>
-        public string Text(NativeShape row) => FrameReader.Text(text, row.TextOffset, row.TextLength, Next);
+        public readonly string Text(NativeShape row) => FrameReader.Text(text, row.TextOffset, row.TextLength, Next);
     }
 }

@@ -10,9 +10,11 @@ namespace Osprey.Host;
 /// </summary>
 public static partial class Sandbox
 {
+#if WINDOWS
     const int NoPackage = 15700; // APPMODEL_ERROR_NO_PACKAGE
     const int TokenIsAppContainer = 29;
     const uint TokenQuery = 0x0008;
+#endif
 
     /// <summary>Whether this process has a package identity.</summary>
     public static bool Packaged()
@@ -58,20 +60,25 @@ public static partial class Sandbox
             _ => "sandbox: none, unpackaged",
         };
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")]
     private static partial int GetCurrentPackageFullName(ref uint length, nint name);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")]
     private static partial nint GetCurrentProcess();
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool OpenProcessToken(nint process, uint access, out nint token);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetTokenInformation(nint token, int kind, out uint answer, int length, out int returned);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CloseHandle(nint handle);

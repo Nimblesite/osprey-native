@@ -3,22 +3,22 @@ using System.Diagnostics;
 namespace Osprey.Host.Measure;
 
 /// <summary>One measured child as the slice lists it [UI-EFFECTS-MEASURE].</summary>
-internal readonly record struct Entry(string Name, string Path, long Bytes, long Visible, long Items, bool Hidden, bool Folder, bool Link, bool Guarded);
+readonly record struct Entry(string Name, string Path, long Bytes, long Visible, long Items, bool Hidden, bool Folder, bool Link, bool Guarded);
 
 /// <summary>The volume a measured folder is on: its label, capacity and what this user may still write.</summary>
-internal readonly record struct Volume(string Name, long Total, long Available);
+readonly record struct Volume(string Name, long Total, long Available);
 
 /// <summary>One measured folder: how its walk went, its totals over every child, its volume and the children it lists.</summary>
-internal sealed record Measured(string Path, string Error, bool Missing, bool Truncated, long Unreadable, long Bytes, long Visible, long Items, Volume Volume, IReadOnlyList<Entry> Entries);
+sealed record Measured(string Path, string Error, bool Missing, bool Truncated, long Unreadable, long Bytes, long Visible, long Items, Volume Volume, IReadOnlyList<Entry> Entries);
 
 /// <summary>Everything below one folder: allocated bytes, the bytes in sight, the items and the folders that could not be read.</summary>
-internal readonly record struct Tally(long Bytes, long Visible, long Items, long Unreadable);
+readonly record struct Tally(long Bytes, long Visible, long Items, long Unreadable);
 
 /// <summary>A hard-linked file's identity: its volume and its file id, so each file counts once per walk.</summary>
-internal readonly record struct FileKey(ulong Volume, UInt128 Id);
+readonly record struct FileKey(ulong Volume, UInt128 Id);
 
 /// <summary>The walk's clock and cancellation: a deadline from the start of the request across all its folders.</summary>
-internal sealed class Budget(TimeSpan deadline, CancellationToken cancel)
+sealed class Budget(TimeSpan deadline, CancellationToken cancel)
 {
     readonly Stopwatch clock = Stopwatch.StartNew();
 
@@ -34,7 +34,7 @@ internal sealed class Budget(TimeSpan deadline, CancellationToken cancel)
 /// so no tree is deep enough to exhaust the thread's stack. Links are reported and never followed,
 /// cloud placeholders are never entered, and a hard-linked file counts once.
 /// </summary>
-internal sealed class Walker(ulong serial, Budget budget, HashSet<FileKey> seen)
+sealed class Walker(ulong serial, Budget budget, HashSet<FileKey> seen)
 {
     readonly byte[] buffer = Listing.Buffer();
 

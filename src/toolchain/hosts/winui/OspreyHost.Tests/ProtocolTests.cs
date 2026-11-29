@@ -11,6 +11,7 @@ namespace Osprey.Host.Tests;
 /// </summary>
 public sealed class ProtocolTests
 {
+    /// <summary>A control sends its ordinal and one typed value.</summary>
     [Theory]
     [InlineData(null, "")]
     [InlineData("D:\\Media", "D:\\Media")]
@@ -24,27 +25,30 @@ public sealed class ProtocolTests
         Assert.Equal((TouchKind.Control, 7L, words, ""), (touch.Kind, touch.Ordinal, touch.Words, touch.Detail));
     }
 
+    /// <summary>A control sends its ordinal and one typed value, at the whole number edges.</summary>
     [Fact]
     public void AControlSendsItsOrdinalAndOneValueExtraWholeNumberEdges()
     {
         Assert.Equal("420", Touch.WordsOf(420));
         Assert.Equal(long.MinValue.ToString(System.Globalization.CultureInfo.InvariantCulture), Touch.WordsOf(long.MinValue));
         Assert.Equal(long.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture), Touch.WordsOf(long.MaxValue));
-        Assert.Throws<HostException>(() => Touch.WordsOf(1.5));
-        Assert.Throws<HostException>(() => Touch.WordsOf(new byte[1]));
+        _ = Assert.Throws<HostException>(() => Touch.WordsOf(1.5));
+        _ = Assert.Throws<HostException>(() => Touch.WordsOf(new byte[1]));
     }
 
+    /// <summary>A scene sends its keys and pointer as objects.</summary>
     [Fact]
     public void ASceneSendsItsKeysAndPointerAsObjects()
     {
         var key = Touch.Key(3, "left", true);
         Assert.Equal((TouchKind.Key, 3L, "left", true), (key.Kind, key.Ordinal, key.Words, key.Down));
-        var pointer = Touch.Pointer(3, 12.5, 7.25, true, false);
-        Assert.Equal((TouchKind.Pointer, 12.5, 7.25, true, false), (pointer.Kind, pointer.X, pointer.Y, pointer.Down, pointer.Shift));
+        var pointer = Touch.Cursor(3, 12.5, 7.25, true, false);
+        Assert.Equal((TouchKind.Cursor, 12.5, 7.25, true, false), (pointer.Kind, pointer.X, pointer.Y, pointer.Down, pointer.Shift));
         var viewed = Touch.Viewed(3, 800, 600);
         Assert.Equal((TouchKind.Viewed, 800.0, 600.0), (viewed.Kind, viewed.X, viewed.Y));
     }
 
+    /// <summary>A scene sends its keys and pointer as objects, with released keys and fractional sizes.</summary>
     [Fact]
     public void ASceneSendsItsKeysAndPointerAsObjectsExtraReleasedKeysAndFractionalSizes()
     {
@@ -52,10 +56,11 @@ public sealed class ProtocolTests
         Assert.Equal((TouchKind.Key, "left", false), (up.Kind, up.Words, up.Down));
         var viewed = Touch.Viewed(3, 320.5, 240.25);
         Assert.Equal((TouchKind.Viewed, 320.5, 240.25, 3L), (viewed.Kind, viewed.X, viewed.Y, viewed.Ordinal));
-        var pointer = Touch.Pointer(3, -1, 0, false, true);
-        Assert.Equal((TouchKind.Pointer, -1.0, 0.0, false, true), (pointer.Kind, pointer.X, pointer.Y, pointer.Down, pointer.Shift));
+        var pointer = Touch.Cursor(3, -1, 0, false, true);
+        Assert.Equal((TouchKind.Cursor, -1.0, 0.0, false, true), (pointer.Kind, pointer.X, pointer.Y, pointer.Down, pointer.Shift));
     }
 
+    /// <summary>A frame event carries the seconds since the previous one.</summary>
     [Fact]
     public void AFrameCarriesTheSecondsSinceThePreviousOne()
     {
@@ -63,10 +68,12 @@ public sealed class ProtocolTests
         Assert.Equal((TouchKind.Frame, 0.016), (frame.Kind, frame.X));
     }
 
+    /// <summary>A control cannot send a value the framework does not read.</summary>
     [Fact]
     public void AControlCannotSendAValueTheFrameworkDoesNotRead() =>
         Assert.Throws<HostException>(() => Touch.WordsOf(1.5));
 
+    /// <summary>A completion carries its result or its error.</summary>
     [Fact]
     public void ACompletionCarriesItsResultOrItsError()
     {
@@ -76,6 +83,7 @@ public sealed class ProtocolTests
         Assert.Equal((TouchKind.Completed, "walk:2", false, "cancelled"), (failed.Kind, failed.Words, failed.Down, failed.Detail));
     }
 
+    /// <summary>A lifecycle phase is sent by name.</summary>
     [Fact]
     public void ALifecyclePhaseIsSentByName()
     {
@@ -83,6 +91,7 @@ public sealed class ProtocolTests
         Assert.Equal(("active", TouchKind.Phase), (active.Words, active.Kind));
     }
 
+    /// <summary>A change of appearance is sent as a flag.</summary>
     [Fact]
     public void AChangeOfAppearanceIsSentAsAFlag()
     {
@@ -95,6 +104,7 @@ public sealed class ProtocolTests
     static HostException RefusedBy(NativeView[] views, NativeAsk[]? asks = null, byte[]? text = null) =>
         Assert.Throws<HostException>(() => RowReaderTests.Read(views, asks: asks, text: text ?? []));
 
+    /// <summary>An envelope decodes every member.</summary>
     [Fact]
     public void AnEnvelopeDecodesEveryMember()
     {
@@ -121,6 +131,7 @@ public sealed class ProtocolTests
         Assert.Equal(["late event"], shown.Diagnostics);
     }
 
+    /// <summary>An envelope decodes every member, taking its arguments by position.</summary>
     [Fact]
     public void AnEnvelopeDecodesEveryMemberExtraArgumentsByPosition()
     {
@@ -142,6 +153,7 @@ public sealed class ProtocolTests
         Assert.True(ask.Flag(4));
     }
 
+    /// <summary>Another protocol version is refused.</summary>
     [Fact]
     public void AnotherProtocolVersionIsRefused()
     {
@@ -155,15 +167,17 @@ public sealed class ProtocolTests
         Assert.Equal(["late"], shown.Diagnostics);
     }
 
+    /// <summary>Another protocol version is refused, for every code past the twenty-five.</summary>
     [Fact]
     public void AnotherProtocolVersionIsRefusedExtraEveryCodePastTheTwentyFive()
     {
         foreach (var code in new[] { 27L, 28L, 32L, 99L, 102L, long.MaxValue })
         {
-            RefusedBy([], [new NativeAsk(0, code, 0, 0)]);
+            _ = RefusedBy([], [new NativeAsk(0, code, 0, 0)]);
         }
     }
 
+    /// <summary>A member of the wrong kind is refused, not guessed.</summary>
     [Fact]
     public void AMemberOfTheWrongKindIsRefusedNotGuessed()
     {
@@ -176,6 +190,7 @@ public sealed class ProtocolTests
         Assert.Contains("Ask row before any ask", RefusedBy([], [new NativeAsk(-1, 0, 0, 0)]).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A member of the wrong kind is refused, not guessed, view row members included.</summary>
     [Fact]
     public void AMemberOfTheWrongKindIsRefusedNotGuessedExtraViewRowMembers()
     {
@@ -186,6 +201,7 @@ public sealed class ProtocolTests
         Assert.Contains("names a text range outside the frame", RefusedBy([RowReaderTests.View(textOffset: 1, textLength: 5)], text: RowReaderTests.Utf8("Hi")).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>The launch context names Windows and keeps its text readable.</summary>
     [Fact]
     public void TheLaunchContextNamesWindowsAndKeepsTextReadable()
     {
@@ -200,6 +216,7 @@ public sealed class ProtocolTests
         Assert.Contains("GetUtcOffset", session, StringComparison.Ordinal);
     }
 
+    /// <summary>The launch context names Windows and keeps its text readable, self-test flags included.</summary>
     [Fact]
     public void TheLaunchContextNamesWindowsAndKeepsTextReadableExtraSelfTestFlags()
     {
@@ -221,6 +238,7 @@ public sealed class ProtocolTests
         }
     }
 
+    /// <summary>A told frame reads its theme and its regions.</summary>
     [Fact]
     public void AToldFrameReadsItsThemeAndItsRegions()
     {
@@ -228,21 +246,21 @@ public sealed class ProtocolTests
         var theme = rows.Record(-1, "theme");
         var tokens = rows.List(theme, "tokens");
         var accent = rows.Record(tokens, "");
-        rows.Field(accent, "name", "accent");
-        rows.Field(accent, "light", "#0050B3");
-        rows.Field(accent, "dark", "#7AC3FF");
+        _ = rows.Field(accent, "name", "accent");
+        _ = rows.Field(accent, "light", "#0050B3");
+        _ = rows.Field(accent, "dark", "#7AC3FF");
         var spacing = rows.List(theme, "spacing");
-        rows.Count(spacing, "", 4);
-        rows.Count(spacing, "", 8);
-        rows.Count(theme, "feedback", 200);
-        rows.Count(theme, "settle", 300);
+        _ = rows.Count(spacing, "", 4);
+        _ = rows.Count(spacing, "", 8);
+        _ = rows.Count(theme, "feedback", 200);
+        _ = rows.Count(theme, "settle", 300);
         var node = rows.Region("root");
-        rows.Field(node, "kind", "text");
-        rows.Field(node, "text", "Hi");
+        _ = rows.Field(node, "kind", "text");
+        _ = rows.Field(node, "text", "Hi");
 
         var frame = Told.Frame(rows.Read());
         Assert.NotNull(frame);
-        var one = Assert.Single(frame!.Regions);
+        var one = Assert.Single(frame.Regions);
         Assert.Equal(("root", "text", "Hi"), (one.Key, one.Node.Text("kind"), one.Node.Text("text")));
         var read = Assert.IsType<Theme>(frame.Theme);
         Assert.Equal(("accent", "#0050B3", "#7AC3FF"), (Assert.Single(read.Tokens).Name, read.Tokens[0].Light, read.Tokens[0].Dark));
@@ -250,25 +268,26 @@ public sealed class ProtocolTests
         Assert.Equal((200L, 300L), (read.Feedback, read.Settle));
     }
 
+    /// <summary>A told frame keeps its regions in order and their whole trees.</summary>
     [Fact]
     public void AToldFrameKeepsItsRegionsInOrderAndTheirWholeTrees()
     {
         var rows = new ToldRows();
         var slot = rows.Region("root");
-        rows.Field(slot, "kind", "slot");
-        rows.Field(slot, "key", "listing");
+        _ = rows.Field(slot, "kind", "slot");
+        _ = rows.Field(slot, "key", "listing");
         var stack = rows.Region("listing");
-        rows.Field(stack, "kind", "stack");
-        rows.Field(stack, "axis", "vertical");
+        _ = rows.Field(stack, "kind", "stack");
+        _ = rows.Field(stack, "axis", "vertical");
         var children = rows.List(stack, "children");
         var text = rows.Record(children, "");
-        rows.Field(text, "kind", "text");
-        rows.Field(text, "text", "Zoë");
+        _ = rows.Field(text, "kind", "text");
+        _ = rows.Field(text, "text", "Zoë");
         var button = rows.Record(children, "");
-        rows.Field(button, "kind", "button");
-        rows.Field(button, "label", "Add");
-        rows.Flag(button, "enabled", true);
-        rows.Count(button, "event", 3);
+        _ = rows.Field(button, "kind", "button");
+        _ = rows.Field(button, "label", "Add");
+        _ = rows.Flag(button, "enabled", true);
+        _ = rows.Count(button, "event", 3);
 
         var frame = Assert.IsType<ToldFrame>(Told.Frame(rows.Read()));
         Assert.Equal(["root", "listing"], frame.Regions.Select(region => region.Key));
@@ -280,6 +299,7 @@ public sealed class ProtocolTests
         Assert.Equal((true, 3L), (stackNode.Items("children")[1].Flag("enabled"), stackNode.Items("children")[1].Number("event")));
     }
 
+    /// <summary>A frame of plain view rows tells no components.</summary>
     [Fact]
     public void AFrameOfPlainViewRowsTellsNoComponents()
     {
@@ -287,6 +307,7 @@ public sealed class ProtocolTests
         Assert.Null(Told.Frame(shown));
     }
 
+    /// <summary>A tree deeper than the bound is refused.</summary>
     [Fact]
     public void ATreeDeeperThanTheBoundIsRefused()
     {
@@ -299,6 +320,7 @@ public sealed class ProtocolTests
         Assert.Contains("nests deeper", Assert.Throws<HostException>(() => Told.Frame(rows.Read())).Message);
     }
 
+    /// <summary>A tree deeper than the bound is refused; one at the bound is drawn.</summary>
     [Fact]
     public void ATreeDeeperThanTheBoundIsRefusedExtraATreeAtTheBoundIsDrawn()
     {
@@ -312,13 +334,14 @@ public sealed class ProtocolTests
         Assert.Equal("root", Assert.Single(frame.Regions).Key);
     }
 
+    /// <summary>Two told trees are the same value member by member.</summary>
     [Fact]
     public void TwoToldTreesAreTheSameValueMemberByMember()
     {
         static Node Build(string words) => Node.Of(new Dictionary<string, Node>
         {
             ["kind"] = Node.Of("stack"),
-            ["children"] = Node.Of(new List<Node> { Node.Of(words), Node.Of(new Dictionary<string, Node> { ["on"] = Node.Of(true), ["at"] = Node.Of(3L) }) }),
+            ["children"] = Node.Of([Node.Of(words), Node.Of(new Dictionary<string, Node> { ["on"] = Node.Of(true), ["at"] = Node.Of(3L) })]),
         });
         Assert.Equal(Build("a"), Build("a"));
         Assert.NotEqual(Build("a"), Build("b"));
@@ -327,14 +350,15 @@ public sealed class ProtocolTests
         Assert.NotEqual(Node.Of("3"), Node.Of(3L));
     }
 
+    /// <summary>A told record with a scene's rows carries its row.</summary>
     [Fact]
     public void AToldRecordWithAScenesRowsCarriesItsRow()
     {
         var rows = new ToldRows();
         var scene = rows.Region("root");
-        rows.Field(scene, "kind", "scene");
-        rows.Real(scene, "width", 320);
-        rows.Count(scene, "event", 2);
+        _ = rows.Field(scene, "kind", "scene");
+        _ = rows.Real(scene, "width", 320);
+        _ = rows.Count(scene, "event", 2);
         NativeShape[] shapes = [new(20, 2, 320, 200, 1, 0, 0, 0, 0, 0, 0)];
 
         var frame = Assert.IsType<ToldFrame>(Told.Frame(RowReaderTests.Read([.. rows.Views], shapes, text: rows.Text)));
@@ -342,6 +366,7 @@ public sealed class ProtocolTests
         Assert.Equal(320.0, frame.Regions[0].Node.Real("width"));
     }
 
+    /// <summary>A region that did not change keeps its tree and its revision.</summary>
     [Fact]
     public void ARegionThatDidNotChangeKeepsItsTreeAndItsRevision()
     {
@@ -352,26 +377,28 @@ public sealed class ProtocolTests
         Assert.Equal(0, store.Find("listing")?.Revision);
     }
 
+    /// <summary>The region store replaces patched regions and keeps the rest.</summary>
     [Fact]
     public void TheRegionStoreReplacesPatchedRegionsAndKeepsTheRest()
     {
         var store = new RegionStore();
-        store.Apply(ListingFrame("empty"));
+        _ = store.Apply(ListingFrame("empty"));
         var changed = store.Apply(ListingFrame("rows"));
         Assert.Equal(["listing"], changed);
         Assert.Equal(0, store.Find(RegionStore.Root)?.Revision);
         Assert.Equal(("rows", 1L), (store.Find("listing")!.Node.Text("kind"), store.Find("listing")!.Revision));
         Assert.Equal(["listing"], store.Apply(ListingFrame()));
         Assert.Null(store.Find("listing"));
-        Assert.Single(store.All);
+        _ = Assert.Single(store.All);
         Assert.Equal(("root", 0L), (store.Find(RegionStore.Root)!.Key, store.Find(RegionStore.Root)!.Revision));
     }
 
+    /// <summary>The region store replaces patched regions, keeps the rest, and takes a dropped region back.</summary>
     [Fact]
     public void TheRegionStoreReplacesPatchedRegionsAndKeepsTheRestExtraADroppedRegionComesBack()
     {
         var store = new RegionStore();
-        store.Apply(ListingFrame("rows"));
+        _ = store.Apply(ListingFrame("rows"));
         Assert.Equal(["listing"], store.Apply(ListingFrame()));
         var back = store.Apply(ListingFrame("rows"));
         Assert.Equal(["listing"], back);
@@ -410,7 +437,7 @@ public sealed class ProtocolTests
         public int Region(string key)
         {
             var region = Record(-1, "region");
-            Field(region, "key", key);
+            _ = Field(region, "key", key);
             return Record(region, "node");
         }
 
@@ -438,7 +465,7 @@ public sealed class ProtocolTests
         long Words(string words)
         {
             var at = bytes;
-            text.Append(words);
+            _ = text.Append(words);
             bytes += Encoding.UTF8.GetByteCount(words);
             return at;
         }

@@ -28,6 +28,7 @@ public sealed class BoundaryTests
         Assert.SkipUnless(File.Exists(path), $"No {path}: build it first");
     }
 
+    /// <summary>Streams a 1000-shape flock through the real DLL boundary; every frame keeps at least the whole flock's scene rows.</summary>
     [Fact]
     public void FlockStreamsItsFlockIntoItsSceneFrameAfterFrame()
     {
@@ -46,6 +47,7 @@ public sealed class BoundaryTests
         }
     }
 
+    /// <summary>The painting application draws its paths, and a pointer stroke changes the drawn one.</summary>
     [Fact]
     public void PaintingDrawsItsPathsAndTakesAStrokeFromThePointer()
     {
@@ -58,7 +60,7 @@ public sealed class BoundaryTests
         var before = canvas.Value.Shapes.OfType<PathShape>().Count();
         foreach (var (x, y, down) in new[] { (100.0, 400.0, true), (180.0, 430.0, true), (260.0, 420.0, false) })
         {
-            shown = Received(library.Event(Now(), Touch.Pointer(ordinal, x, y, down, false)));
+            shown = Received(library.Event(Now(), Touch.Cursor(ordinal, x, y, down, false)));
         }
         var after = shown.Scenes[canvas.Key].Shapes.OfType<PathShape>().Count();
         Assert.True(after > before, $"{before} paths before the stroke, {after} after");
@@ -100,8 +102,8 @@ public sealed class BoundaryTests
         var library = Library.Open(Tally);
         var shown = Received(library.Open(Now(), 0, "windows", Path.GetTempPath(), false));
         First(shown);
-        shown = Journey(shown, library);
-        Refused(shown, library);
+        _ = Journey(shown, library);
+        Refused(library);
     }
 
     static void First(Shown shown)
@@ -147,7 +149,7 @@ public sealed class BoundaryTests
     }
 
     // An event that names no drawn control changes nothing, and the bridge keeps every byte it held.
-    static void Refused(Shown shown, Library library)
+    static void Refused(Library library)
     {
         // The window's own events are taken and change nothing: a refusal would be shown as a problem.
         foreach (var touch in new[] { Touch.Phase("active"), Touch.Viewed(0, 640, 480), Touch.Appearance(true), Touch.Frame(1.0 / 60), Touch.Phase("inactive") })
@@ -157,16 +159,17 @@ public sealed class BoundaryTests
             var same = FrameReader.Read(call.Frame);
             Assert.Equal(("0", "Use day colours", 10), (Words(same, 2), Words(same, 9), same.Controls.Count));
         }
-        var before = library.Bridge.Usage();
+        var (bytes, _, _) = library.Bridge.Usage();
         using (var call = library.Event(Now(), Touch.Control(99, "")))
         {
             Assert.NotEqual(0, call.Status);
             var kept = FrameReader.Read(call.Frame);
             Assert.Equal(("0", "Use day colours"), (Words(kept, 2), Words(kept, 9)));
         }
-        Assert.Equal(before.Bytes, library.Bridge.Usage().Bytes);
+        Assert.Equal(bytes, library.Bridge.Usage().Bytes);
     }
 
+    /// <summary>Measures the storage application's home through the real DLL boundary.</summary>
     [Fact]
     public async Task StorageMeasuresItsHomeThroughTheRealBoundary()
     {
@@ -174,7 +177,7 @@ public sealed class BoundaryTests
         var home = Directory.CreateTempSubdirectory("osprey-home-");
         try
         {
-            File.WriteAllBytes(Path.Combine(home.FullName, "big.bin"), new byte[64 * 1024]);
+            await File.WriteAllBytesAsync(Path.Combine(home.FullName, "big.bin"), new byte[64 * 1024], TestContext.Current.CancellationToken);
             var library = Library.Open(Built);
             var shown = Received(library.Open(Now(), 0, "windows", home.FullName, false));
             Assert.Equal("measure-folders", Assert.Single(shown.Requests).Kind());

@@ -26,6 +26,7 @@ public sealed class RowReaderTests
     internal static Shown Read(NativeView[] views, NativeShape[]? shapes = null, NativeAsk[]? asks = null, byte[]? text = null) =>
         FrameReader.Read(shapes ?? [], views, text ?? [], asks ?? []);
 
+    /// <summary>A frame reads its controls and their text.</summary>
     [Fact]
     public void AFrameReadsItsControlsAndText()
     {
@@ -33,11 +34,12 @@ public sealed class RowReaderTests
         var shown = Read([View(kind: 0), View(kind: 2, parent: 0, action: 4, textOffset: 0, textLength: words.Length, colour: 0x11223344, size: 30, weight: 700)], text: words);
         Assert.Equal(2, shown.Controls.Count);
         Assert.Equal([0], shown.Roots);
-        Assert.Equal((RowKind.Column, (long?)null, 0L), (shown.Controls[0].Kind, shown.Controls[0].Action, shown.Controls[0].Fit.Flags));
+        Assert.Equal((RowKind.Column, null, 0L), (shown.Controls[0].Kind, shown.Controls[0].Action, shown.Controls[0].Fit.Flags));
         var label = shown.Controls[1];
         Assert.Equal(("Zoë", RowKind.Label, 4L, 30.0, 700.0, 0x11223344u), (label.Words, label.Kind, label.Action, label.Look.Size, label.Look.Weight, label.Look.Ink));
     }
 
+    /// <summary>Every root is listed, and children come in drawing order.</summary>
     [Fact]
     public void EveryRootIsListedAndChildrenComeInDrawingOrder()
     {
@@ -47,89 +49,98 @@ public sealed class RowReaderTests
         Assert.Equal([4], shown.Controls[3].Children);
     }
 
+    /// <summary>A parent that is not an earlier row is refused.</summary>
     [Fact]
     public void AParentThatIsNotAnEarlierRowIsRefused()
     {
         foreach (var parent in new[] { -2L, 0L, 1L, 2L, 99L, long.MaxValue })
         {
-            Assert.Throws<HostException>(() => Read([View(kind: 2, parent: parent), View(kind: 2)]));
+            _ = Assert.Throws<HostException>(() => Read([View(kind: 2, parent: parent), View(kind: 2)]));
         }
     }
 
+    /// <summary>An unknown kind is refused.</summary>
     [Fact]
     public void AnUnknownKindIsRefused()
     {
         foreach (var kind in new[] { -1L, 17L, 1000L, long.MinValue })
         {
-            Assert.Throws<HostException>(() => Read([View(kind: kind)]));
+            _ = Assert.Throws<HostException>(() => Read([View(kind: kind)]));
         }
     }
 
+    /// <summary>An unknown flag is refused.</summary>
     [Fact]
     public void AnUnknownFlagIsRefused()
     {
         foreach (var flags in new[] { 128L, 256L, 1L << 20, long.MaxValue })
         {
-            Assert.Throws<HostException>(() => Read([View(flags: flags)]));
+            _ = Assert.Throws<HostException>(() => Read([View(flags: flags)]));
         }
     }
 
+    /// <summary>Text outside the text run is refused.</summary>
     [Fact]
     public void TextOutsideTheTextRunIsRefused()
     {
         var words = Utf8("Hi");
         foreach (var (offset, length) in new[] { (2L, 5L), (-1L, 1L), (1L, -3L), (long.MaxValue, 2L) })
         {
-            Assert.Throws<HostException>(() => Read([View(textOffset: offset, textLength: length)], text: words));
+            _ = Assert.Throws<HostException>(() => Read([View(textOffset: offset, textLength: length)], text: words));
         }
         Assert.Equal("Hi", Read([View(textOffset: 0, textLength: 2)], text: words).Controls[0].Words);
         Assert.Equal("i", Read([View(kind: 4, hintOffset: 1, hintLength: 1)], text: words).Controls[0].Hint);
-        Assert.Throws<HostException>(() => Read([View(kind: 4, hintOffset: 4, hintLength: 2)], text: words));
+        _ = Assert.Throws<HostException>(() => Read([View(kind: 4, hintOffset: 4, hintLength: 2)], text: words));
         Assert.Equal("", Read([View(kind: 4, textOffset: 2, textLength: 0)], text: words).Controls[0].Words);
     }
 
+    /// <summary>Invalid UTF-8 is refused.</summary>
     [Fact]
     public void InvalidUtf8IsRefused()
     {
         byte[] broken = [0x41, 0xC3, 0x28, 0x42]; // 0xC3 0x28 is not a whole character
-        Assert.Throws<HostException>(() => Read([View(textOffset: 0, textLength: broken.Length)], text: broken));
+        _ = Assert.Throws<HostException>(() => Read([View(textOffset: 0, textLength: broken.Length)], text: broken));
     }
 
+    /// <summary>Numbers a host cannot lay out are refused.</summary>
     [Fact]
     public void NumbersAHostCannotLayOutAreRefused()
     {
-        Assert.Throws<HostException>(() => Read([View(size: double.NaN)]));
-        Assert.Throws<HostException>(() => Read([View(padding: -4)]));
-        Assert.Throws<HostException>(() => Read([View(spacing: double.PositiveInfinity)]));
-        Assert.Throws<HostException>(() => Read([View(radius: double.NegativeInfinity)]));
-        Assert.Throws<HostException>(() => Read([View(width: -1)]));
-        Assert.Throws<HostException>(() => Read([View(height: double.NaN)]));
-        Assert.Throws<HostException>(() => Read([View(grow: -0.5)]));
+        _ = Assert.Throws<HostException>(() => Read([View(size: double.NaN)]));
+        _ = Assert.Throws<HostException>(() => Read([View(padding: -4)]));
+        _ = Assert.Throws<HostException>(() => Read([View(spacing: double.PositiveInfinity)]));
+        _ = Assert.Throws<HostException>(() => Read([View(radius: double.NegativeInfinity)]));
+        _ = Assert.Throws<HostException>(() => Read([View(width: -1)]));
+        _ = Assert.Throws<HostException>(() => Read([View(height: double.NaN)]));
+        _ = Assert.Throws<HostException>(() => Read([View(grow: -0.5)]));
         Assert.Equal(0.0, Read([View(width: 0)]).Controls[0].Fit.Width);
     }
 
+    /// <summary>A font weight outside its range is refused.</summary>
     [Fact]
     public void AWeightOutsideItsRangeIsRefused()
     {
         foreach (var weight in new[] { 99L, 0L, 901L, long.MinValue })
         {
-            Assert.Throws<HostException>(() => Read([View(weight: weight)]));
+            _ = Assert.Throws<HostException>(() => Read([View(weight: weight)]));
         }
         Assert.Equal(400.0, Read([View(weight: 400)]).Controls[0].Look.Weight);
     }
 
+    /// <summary>A colour outside packed RGBA is refused.</summary>
     [Fact]
     public void AColourOutsidePackedRgbaIsRefused()
     {
         foreach (var colour in new[] { -1L, (long)uint.MaxValue + 1, long.MaxValue })
         {
-            Assert.Throws<HostException>(() => Read([View(colour: colour)]));
-            Assert.Throws<HostException>(() => Read([View(background: colour)]));
-            Assert.Throws<HostException>(() => Read([View(border: colour)]));
+            _ = Assert.Throws<HostException>(() => Read([View(colour: colour)]));
+            _ = Assert.Throws<HostException>(() => Read([View(background: colour)]));
+            _ = Assert.Throws<HostException>(() => Read([View(border: colour)]));
         }
         Assert.Equal(uint.MaxValue, Read([View(colour: uint.MaxValue)]).Controls[0].Look.Ink);
     }
 
+    /// <summary>Flags read as the state they name.</summary>
     [Fact]
     public void FlagsReadAsTheStateTheyName()
     {
@@ -138,6 +149,7 @@ public sealed class RowReaderTests
         Assert.Equal(RowFlags.All, control.Fit.Flags);
     }
 
+    /// <summary>A frame with no rows reads nothing.</summary>
     [Fact]
     public void AFrameWithNoRowsReadsNothing()
     {
@@ -148,6 +160,7 @@ public sealed class RowReaderTests
         Assert.Empty(shown.Scenes);
     }
 
+    /// <summary>Ask rows start at field zero and gather their arguments.</summary>
     [Fact]
     public void AskRowsStartAtFieldZeroAndGatherTheirArguments()
     {
@@ -169,22 +182,25 @@ public sealed class RowReaderTests
         Assert.Empty(shown.Diagnostics);
     }
 
+    /// <summary>An ask field before any ask, or below zero, is refused.</summary>
     [Fact]
     public void AnAskFieldBeforeAnyAskOrBelowZeroIsRefused()
     {
-        Assert.Throws<HostException>(() => Read([View(kind: 0)], asks: [Asked(1)]));
-        Assert.Throws<HostException>(() => Read([View(kind: 0)], asks: [Asked(0, 1), Asked(-1)]));
+        _ = Assert.Throws<HostException>(() => Read([View(kind: 0)], asks: [Asked(1)]));
+        _ = Assert.Throws<HostException>(() => Read([View(kind: 0)], asks: [Asked(0, 1), Asked(-1)]));
     }
 
+    /// <summary>An ask with an unknown code is refused.</summary>
     [Fact]
     public void AnAskWithAnUnknownCodeIsRefused()
     {
         foreach (var code in new[] { 0L, 26L, 99L, 102L, -1L })
         {
-            Assert.Throws<HostException>(() => Read([View(kind: 0)], asks: [Asked(0, number: code)]));
+            _ = Assert.Throws<HostException>(() => Read([View(kind: 0)], asks: [Asked(0, number: code)]));
         }
     }
 
+    /// <summary>Slice writes and diagnostics are read by code.</summary>
     [Fact]
     public void SliceWritesAndDiagnosticsAreReadByCode()
     {
@@ -200,6 +216,7 @@ public sealed class RowReaderTests
         Assert.Empty(shown.Requests);
     }
 
+    /// <summary>Pair arguments are read two rows at a time.</summary>
     [Fact]
     public void PairArgumentsAreReadTwoRowsAtATime()
     {
@@ -214,6 +231,7 @@ public sealed class RowReaderTests
         Assert.Equal([("Accept", "text/plain"), ("Zoe", "")], shown.Asks[0].Pairs(3));
     }
 
+    /// <summary>A capability name is known only for its code.</summary>
     [Fact]
     public void ACapabilityNameIsKnownOnlyForItsCode()
     {
@@ -230,6 +248,7 @@ public sealed class RowReaderTests
         long hintOffset = 0, long hintLength = 0, long textOffset = 0, long textLength = 0) =>
         View(kind: kind, parent: parent, weight: weight, colour: ink, size: size, hintOffset: hintOffset, hintLength: hintLength, textOffset: textOffset, textLength: textLength);
 
+    /// <summary>A told row carries a value and not a colour.</summary>
     [Fact]
     public void AToldRowCarriesAValueAndNotAColour()
     {
@@ -239,11 +258,12 @@ public sealed class RowReaderTests
             Assert.Equal((RowKind.Field, ink), (read.Kind, read.Value));
             Assert.Equal((0u, 0.0), (read.Look.Ink, read.Fit.Width));
         }
-        Assert.True(Read([Told(33, weight: 3, ink: 1)]).Controls[0].Value != 0);
+        Assert.NotEqual(0L, Read([Told(33, weight: 3, ink: 1)]).Controls[0].Value);
         Assert.Equal(4.5, Read([Told(33, weight: 2, size: 4.5)]).Controls[0].Look.Size);
         Assert.Equal(4.5, Read([Told(33, weight: 4, size: 4.5)]).Controls[0].Look.Size);
     }
 
+    /// <summary>A told weight outside zero to four is refused.</summary>
     [Fact]
     public void AToldWeightOutsideZeroToFourIsRefused()
     {
@@ -251,7 +271,7 @@ public sealed class RowReaderTests
         {
             foreach (var kind in new[] { 33L, 34L, 35L })
             {
-                Assert.Throws<HostException>(() => Read([Told(kind, weight: weight)]));
+                _ = Assert.Throws<HostException>(() => Read([Told(kind, weight: weight)]));
             }
         }
         foreach (var weight in new[] { 0L, 1L, 2L, 3L, 4L })
@@ -260,6 +280,7 @@ public sealed class RowReaderTests
         }
     }
 
+    /// <summary>Every told kind reads with its name and its children.</summary>
     [Fact]
     public void EveryToldKindReadsWithItsNameAndItsChildren()
     {
@@ -272,6 +293,7 @@ public sealed class RowReaderTests
         Assert.Equal([0], shown.Roots);
     }
 
+    /// <summary>A told list keeps its items in order.</summary>
     [Fact]
     public void AToldListKeepsItsItemsInOrder()
     {
@@ -279,14 +301,16 @@ public sealed class RowReaderTests
         Assert.Equal([1L, 2L, 3L], shown.Controls[0].Children.Select(child => shown.Controls[child].Value));
     }
 
+    /// <summary>A told row's text outside the run is refused.</summary>
     [Fact]
     public void AToldRowsTextOutsideTheRunIsRefused()
     {
         var words = Utf8("Hi");
-        Assert.Throws<HostException>(() => Read([Told(33, textOffset: 1, textLength: 4)], text: words));
-        Assert.Throws<HostException>(() => Read([Told(34, hintOffset: -1, hintLength: 1)], text: words));
+        _ = Assert.Throws<HostException>(() => Read([Told(33, textOffset: 1, textLength: 4)], text: words));
+        _ = Assert.Throws<HostException>(() => Read([Told(34, hintOffset: -1, hintLength: 1)], text: words));
     }
 
+    /// <summary>A scene may name a told record row.</summary>
     [Fact]
     public void ASceneMayNameAToldRecordRow()
     {

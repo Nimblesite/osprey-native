@@ -243,7 +243,7 @@ sealed partial class SharedViewPage
                 continue;
             }
             if (option.Fit.On) chosen = menu.Items.Count;
-            menu.Items.Add(new ComboBoxItem { Content = option.Words, Tag = option.Hint, IsEnabled = !option.Fit.Disabled });
+            _ = menu.Items.Add(new ComboBoxItem { Content = option.Words, Tag = option.Hint, IsEnabled = !option.Fit.Disabled });
         }
         menu.SelectedIndex = chosen;
         AutomationProperties.SetName(menu, row.Words);

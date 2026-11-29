@@ -59,7 +59,7 @@ public readonly struct Node : IEquatable<Node>
     };
 
     /// <summary>The real number a number value holds, or 0.</summary>
-    public double Decimal => value switch
+    public double RealNumber => value switch
     {
         long whole => whole,
         double real => real,
@@ -110,7 +110,7 @@ public readonly struct Node : IEquatable<Node>
     public long Number(string name) => Member(name).Whole;
 
     /// <summary>A real member; absent reads as 0.</summary>
-    public double Real(string name) => Member(name).Decimal;
+    public double Real(string name) => Member(name).RealNumber;
 
     /// <summary>A flag member; absent reads as false.</summary>
     public bool Flag(string name) => Member(name).On;
@@ -165,8 +165,11 @@ public readonly struct Node : IEquatable<Node>
                         pending.Push((member.Value, found));
                     }
                     break;
+                case NodeKind.Flag:
+                case NodeKind.Number:
+                case NodeKind.Text:
                 default:
-                    if (!(first.value?.Equals(second.value) ?? second.value is null))
+                    if (!(first.value?.Equals(second.value) ?? (second.value is null)))
                     {
                         return false;
                     }
@@ -177,14 +180,15 @@ public readonly struct Node : IEquatable<Node>
     }
 
     /// <inheritdoc/>
-    public override bool Equals(object? other) => other is Node node && Equals(node);
+    public override bool Equals(object? obj) => obj is Node node && Equals(node);
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Kind, Kind switch
     {
         NodeKind.Text => Words.GetHashCode(StringComparison.Ordinal),
         NodeKind.Flag => On.GetHashCode(),
-        NodeKind.Number => Whole.GetHashCode() ^ Decimal.GetHashCode(),
+        NodeKind.Number => Whole.GetHashCode() ^ RealNumber.GetHashCode(),
+        NodeKind.Nothing or NodeKind.List or NodeKind.Record => 0,
         _ => 0,
     });
 
@@ -205,7 +209,7 @@ public sealed record Theme(IReadOnlyList<ThemeToken> Tokens, IReadOnlyList<doubl
     public static Theme? Of(Node told) =>
         told.IsRecord
             ? new Theme(told.Items("tokens", token => new ThemeToken(token.Text("name"), token.Text("light"), token.Text("dark"))),
-                told.Items("spacing", step => step.Decimal), told.Number("feedback"), told.Number("settle"))
+                told.Items("spacing", step => step.RealNumber), told.Number("feedback"), told.Number("settle"))
             : null;
 }
 
@@ -237,6 +241,7 @@ public static class Told
     /// <summary>The frame's theme and regions, or null when the frame tells no components: a frame of plain view rows, which the row view draws.</summary>
     public static ToldFrame? Frame(Shown shown)
     {
+        ArgumentNullException.ThrowIfNull(shown);
         var told = shown.Roots.Where(root => shown.Controls[root].Kind == RowKind.Record).ToList();
         if (told.Count == 0)
         {
@@ -290,6 +295,10 @@ public static class Told
             {
                 RowKind.Field => Value(row),
                 RowKind.List => Node.Of([.. row.Children.Select(child => built[child])]),
+                // Every drawn control is told as a record of the children it contains.
+                RowKind.Record or RowKind.Column or RowKind.Line or RowKind.Label or RowKind.Press or RowKind.Entry or RowKind.Gap or RowKind.Scroll
+                    or RowKind.Layer or RowKind.Toggle or RowKind.Picker or RowKind.Option or RowKind.Rule or RowKind.Image or RowKind.Canvas
+                    or RowKind.Editor or RowKind.Menu or RowKind.Sheet => ToldRecord(shown, row, index, built),
                 _ => ToldRecord(shown, row, index, built),
             };
         }
@@ -316,7 +325,7 @@ public static class Told
         }
         if (shown.Scenes.ContainsKey(index))
         {
-            members["sceneRow"] = Node.Of((long)index);
+            members["sceneRow"] = Node.Of(index);
         }
         return Node.Of(members);
     }

@@ -30,12 +30,15 @@ public static partial class Explorer
         }
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHParseDisplayName(string name, nint bindContext, out nint item, uint wanted, out uint found);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("shell32.dll")]
     private static partial int SHOpenFolderAndSelectItems(nint folder, uint count, nint items, uint flags);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("ole32.dll")]
     private static partial void CoTaskMemFree(nint memory);
 }

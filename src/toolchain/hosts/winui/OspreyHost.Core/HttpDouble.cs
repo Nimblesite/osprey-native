@@ -34,6 +34,7 @@ public sealed class HttpDouble
     /// <summary>The <c>http</c> answer, in the shape <see cref="Network.Fetch"/> has.</summary>
     public async Task<Completion> Answer(string ticket, Ask ask, CancellationToken cancel)
     {
+        ArgumentNullException.ThrowIfNull(ask);
         var (url, problem) = Network.Allowed(ask.Text(2));
         if (url is null)
         {
@@ -41,14 +42,12 @@ public sealed class HttpDouble
         }
         if (Network.IsLoopback(url))
         {
-            return await Network.Fetch(ticket, ask, cancel);
+            return await Network.Fetch(ticket, ask, cancel).ConfigureAwait(false);
         }
         var authorized = ask.Pairs(3).Any(header => header.Name.Equals("Authorization", StringComparison.OrdinalIgnoreCase) && header.Value.StartsWith("Bearer ", StringComparison.Ordinal));
-        if (ask.Text(1) == "GET" && url.AbsolutePath.EndsWith("/models", StringComparison.Ordinal) && authorized)
-        {
-            return models is null ? Status(ticket, 404) : Status(ticket, 200, new SliceWrite(ask.Text(7), models));
-        }
-        return await Replied(ticket, ask, url, authorized, cancel);
+        return ask.Text(1) == "GET" && url.AbsolutePath.EndsWith("/models", StringComparison.Ordinal) && authorized
+            ? models is null ? Status(ticket, 404) : Status(ticket, 200, new SliceWrite(ask.Text(7), models))
+            : await Replied(ticket, ask, url, authorized, cancel).ConfigureAwait(false);
     }
 
     async Task<Completion> Replied(string ticket, Ask ask, Uri url, bool authorized, CancellationToken cancel)
@@ -67,14 +66,14 @@ public sealed class HttpDouble
         {
             return Status(ticket, 404);
         }
-        await Task.Delay(TimeSpan.FromMilliseconds(Docs.Number(reply, "delayMs")), cancel);
+        await Task.Delay(TimeSpan.FromMilliseconds(Docs.Number(reply, "delayMs")), cancel).ConfigureAwait(false);
         Record(url, ask.Text(4));
         return Status(ticket, (int)Docs.Number(reply, "status"), new SliceWrite(ask.Text(7), Docs.Text(reply, "body")));
     }
 
     void Record(Uri url, string body)
     {
-        var line = Docs.Object(writer =>
+        var line = Docs.Members(writer =>
         {
             writer.WriteString("body", body);
             writer.WriteString("url", url.AbsoluteUri);

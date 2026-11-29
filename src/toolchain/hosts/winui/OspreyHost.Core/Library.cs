@@ -85,7 +85,7 @@ public sealed unsafe class Library
     public Sealed Argument(string text)
     {
         using var copy = new Utf8Text(text);
-        return Sealed.At(Bridge, argued(copy.Pointer));
+        return Sealed.At(Bridge, argued(copy.Address));
     }
 
     /// <summary>Draws the first frame for the host's clock, zone offset, platform, home folder and appearance.</summary>
@@ -93,15 +93,16 @@ public sealed unsafe class Library
     {
         using var system = new Utf8Text(platform);
         using var folder = new Utf8Text(home);
-        return Sealed.At(Bridge, opened(now, offset, system.Pointer, folder.Pointer, dark ? (byte)1 : (byte)0));
+        return Sealed.At(Bridge, opened(now, offset, system.Address, folder.Address, dark ? (byte)1 : (byte)0));
     }
 
     /// <summary>Delivers one event and draws the next frame; a refused event still answers with a whole frame.</summary>
     public Sealed Event(long now, Touch touch)
     {
+        ArgumentNullException.ThrowIfNull(touch);
         using var words = new Utf8Text(touch.Words);
         using var detail = new Utf8Text(touch.Detail);
-        return Sealed.At(Bridge, sent(now, touch.Kind, touch.Ordinal, words.Pointer, detail.Pointer, touch.X, touch.Y, touch.Down ? (byte)1 : (byte)0, touch.Shift ? (byte)1 : (byte)0));
+        return Sealed.At(Bridge, sent(now, touch.Kind, touch.Ordinal, words.Address, detail.Address, touch.X, touch.Y, touch.Down ? (byte)1 : (byte)0, touch.Shift ? (byte)1 : (byte)0));
     }
 }
 
@@ -125,7 +126,7 @@ public sealed class Sealed : IDisposable
 
     internal static Sealed At(Bridge bridge, long status)
     {
-        bridge.Commit();
+        _ = bridge.Commit();
         return new Sealed(status, Frame.Lease(bridge));
     }
 
@@ -134,4 +135,20 @@ public sealed class Sealed : IDisposable
 }
 
 /// <summary>A protocol or boundary failure, shown to the person rather than hidden.</summary>
-public sealed class HostException(string message) : Exception(message);
+public sealed class HostException : Exception
+{
+    /// <summary>A failure its caller names.</summary>
+    public HostException()
+    {
+    }
+
+    /// <summary>A failure with its reason.</summary>
+    public HostException(string message) : base(message)
+    {
+    }
+
+    /// <summary>A failure with its reason and the failure behind it.</summary>
+    public HostException(string message, Exception innerException) : base(message, innerException)
+    {
+    }
+}

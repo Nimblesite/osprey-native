@@ -6,7 +6,7 @@ namespace Osprey.Host;
 /// tears the window down, is dropped instead of reaching an application whose controls are gone.
 /// Used only on the UI thread.
 /// </summary>
-public sealed class Lifetime
+public sealed class ApplicationLifetime
 {
     /// <summary>True once the application has ended.</summary>
     public bool Ended { get; private set; }
@@ -17,6 +17,7 @@ public sealed class Lifetime
     /// <summary>Runs <paramref name="deliver"/> while the application runs; false when it had ended.</summary>
     public bool Deliver(Action deliver)
     {
+        ArgumentNullException.ThrowIfNull(deliver);
         if (Ended)
         {
             return false;

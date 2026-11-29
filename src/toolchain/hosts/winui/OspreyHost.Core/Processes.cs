@@ -19,7 +19,7 @@ public static class Processes
         }
         try
         {
-            return await Launched(ticket, executable, ask);
+            return await Launched(ticket, executable, ask).ConfigureAwait(false);
         }
         catch (Exception problem) when (problem is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or AggregateException)
         {
@@ -40,8 +40,8 @@ public static class Processes
         var stderr = child.StandardError.ReadToEndAsync(deadline.Token);
         try
         {
-            await child.WaitForExitAsync(deadline.Token);
-            var finished = Finished(ticket, ask, child.ExitCode, await stdout.WaitAsync(deadline.Token), await stderr.WaitAsync(deadline.Token));
+            await child.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+            var finished = Finished(ticket, ask, child.ExitCode, await stdout.WaitAsync(deadline.Token).ConfigureAwait(false), await stderr.WaitAsync(deadline.Token).ConfigureAwait(false));
             child.Dispose();
             return finished;
         }
@@ -57,7 +57,7 @@ public static class Processes
     static Completion Finished(string ticket, Ask ask, int status, string stdout, string stderr) =>
         stdout.Length > ask.Number(4)
             ? Completion.Failed(ticket, "The output passed its limit")
-            : Completion.Done(ticket, Docs.Object(writer =>
+            : Completion.Done(ticket, Docs.Members(writer =>
             {
                 writer.WriteNumber("status", status);
                 writer.WriteString("stderr", stderr);

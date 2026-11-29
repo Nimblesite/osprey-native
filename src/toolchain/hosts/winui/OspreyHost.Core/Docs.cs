@@ -16,6 +16,7 @@ public static class Docs
     /// <summary>One JSON array of <paramref name="items"/>, in order.</summary>
     public static string Array(IEnumerable<string> items)
     {
+        ArgumentNullException.ThrowIfNull(items);
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer, Relaxed))
         {
@@ -30,8 +31,9 @@ public static class Docs
     }
 
     /// <summary>One JSON object holding the members <paramref name="members"/> writes.</summary>
-    public static string Object(Action<Utf8JsonWriter> members)
+    public static string Members(Action<Utf8JsonWriter> members)
     {
+        ArgumentNullException.ThrowIfNull(members);
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer, Relaxed))
         {

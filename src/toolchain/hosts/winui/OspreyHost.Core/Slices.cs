@@ -17,6 +17,7 @@ public static unsafe class Slices
     /// <summary>Holds <paramref name="text"/> under <paramref name="key"/> for the next fetch.</summary>
     public static void Put(string key, string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         if (text.Contains('\0'))
         {
             throw new HostException($"Slice {key} contains a NUL character, which no C string can carry");
@@ -50,25 +51,41 @@ public static unsafe class Slices
     }
 }
 
-/// <summary>A NUL-terminated UTF-8 copy of a string, freed when the call it was made for returns.</summary>
-public readonly unsafe struct Utf8Text : IDisposable
+/// <summary>A NUL-terminated UTF-8 copy of a string, freed when the call it was made for returns; two copies are the same when they hold one buffer.</summary>
+public readonly unsafe struct Utf8Text : IEquatable<Utf8Text>, IDisposable
 {
     /// <summary>The copy, valid until <see cref="Dispose"/>.</summary>
-    public byte* Pointer { get; }
+    public byte* Address { get; }
 
     /// <summary>Copies <paramref name="text"/>; text holding a NUL cannot cross the boundary.</summary>
     public Utf8Text(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         if (text.Contains('\0'))
         {
             throw new HostException("Host text contained a NUL character, which no C string can carry");
         }
         var bytes = Encoding.UTF8.GetBytes(text);
-        Pointer = (byte*)NativeMemory.Alloc((nuint)bytes.Length + 1);
-        bytes.CopyTo(new Span<byte>(Pointer, bytes.Length));
-        Pointer[bytes.Length] = 0;
+        Address = (byte*)NativeMemory.Alloc((nuint)bytes.Length + 1);
+        bytes.CopyTo(new Span<byte>(Address, bytes.Length));
+        Address[bytes.Length] = 0;
     }
 
     /// <summary>Frees the copy.</summary>
-    public void Dispose() => NativeMemory.Free(Pointer);
+    public void Dispose() => NativeMemory.Free(Address);
+
+    /// <summary>Whether both hold the same buffer.</summary>
+    public bool Equals(Utf8Text other) => Address == other.Address;
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => obj is Utf8Text text && Equals(text);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => ((nint)Address).GetHashCode();
+
+    /// <summary>Whether two copies hold the same buffer.</summary>
+    public static bool operator ==(Utf8Text first, Utf8Text second) => first.Equals(second);
+
+    /// <summary>Whether two copies hold different buffers.</summary>
+    public static bool operator !=(Utf8Text first, Utf8Text second) => !first.Equals(second);
 }

@@ -61,7 +61,7 @@ public static class Viewports
         {
             return;
         }
-        if (inset.Kind != NodeKind.Number || inset.Decimal != Math.Truncate(inset.Decimal))
+        if (inset.Kind != NodeKind.Number || inset.RealNumber != Math.Truncate(inset.RealNumber))
         {
             throw Needs(key, "an integer viewportHeightInset", inset);
         }

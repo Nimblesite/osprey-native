@@ -50,7 +50,7 @@ static partial class Capture
     public static async Task Window(nint window, string path)
     {
         var (width, height, pixels) = Pixels(window);
-        await Save(path, BitmapAlphaMode.Ignore, width, height, pixels);
+        await Save(path, BitmapAlphaMode.Ignore, width, height, pixels).ConfigureAwait(true);
     }
 
     /// <summary>The XAML content as WinUI renders it, saved to <paramref name="path"/>.</summary>
@@ -59,7 +59,7 @@ static partial class Capture
         var target = new RenderTargetBitmap();
         await target.RenderAsync(content);
         var pixels = await target.GetPixelsAsync();
-        await Save(path, BitmapAlphaMode.Premultiplied, target.PixelWidth, target.PixelHeight, pixels.ToArray());
+        await Save(path, BitmapAlphaMode.Premultiplied, target.PixelWidth, target.PixelHeight, pixels.ToArray()).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ static partial class Capture
             try { BitBlt(context, 0, 0, width, height, screen, bounds.Left, bounds.Top, SourceCopy | CaptureLayered); }
             finally { ReleaseDC(0, screen); }
         });
-        await Save(path, BitmapAlphaMode.Ignore, width, height, pixels);
+        await Save(path, BitmapAlphaMode.Ignore, width, height, pixels).ConfigureAwait(true);
     }
 
     static async Task Save(string path, BitmapAlphaMode alpha, int width, int height, byte[] pixels)
@@ -118,40 +118,51 @@ static partial class Capture
         }
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetWindowRect(nint window, out Bounds bounds);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PrintWindow(nint window, nint context, uint flags);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint FindWindowEx(nint parent, nint after, string? className, string? title);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial nint GetDC(nint window);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int ReleaseDC(nint window, nint context);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool BitBlt(nint target, int x, int y, int width, int height, nint source, int fromX, int fromY, uint operation);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateCompatibleDC(nint context);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateDIBSection(nint context, in BitmapHeader header, uint usage, out nint bits, nint section, uint offset);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     private static partial nint SelectObject(nint context, nint item);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteObject(nint item);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteDC(nint context);

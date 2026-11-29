@@ -24,7 +24,7 @@ sealed class Session
     readonly Border told = new();
     readonly Capabilities capabilities;
     readonly DispatcherQueue queue;
-    readonly Lifetime lifetime = new();
+    readonly ApplicationLifetime lifetime = new();
     readonly Action<IReadOnlyList<string>> report;
     const double FirstFrame = 1.0 / 60;
     const double MaxFrame = 0.1;

@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Osprey.Host.Measure;
 
 /// <summary>One child as its folder's listing reports it, without opening the child [UI-EFFECTS-MEASURE].</summary>
-internal readonly record struct Child(string Name, uint Attributes, long Allocated, uint Tag, UInt128 Id)
+readonly record struct Child(string Name, uint Attributes, long Allocated, uint Tag, UInt128 Id)
 {
     const uint HiddenAttribute = 0x0002;
     const uint DirectoryAttribute = 0x0010;
@@ -43,7 +43,7 @@ internal readonly record struct Child(string Name, uint Attributes, long Allocat
 /// to learn its size, attributes, reparse tag or file id. File systems without 128-bit ids, such as
 /// FAT, answer the 64-bit listing instead.
 /// </summary>
-internal static unsafe class Listing
+static unsafe class Listing
 {
     const int BufferSize = 64 * 1024;
     const int FileIdInfoSize = 24;
@@ -128,7 +128,7 @@ internal static unsafe class Listing
 }
 
 /// <summary>Path spelling for the walk: the names it reports, and the long form it opens them by.</summary>
-internal static class Paths
+static class Paths
 {
     const string Verbatim = @"\\?\";
     const string Share = @"\\";

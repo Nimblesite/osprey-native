@@ -18,6 +18,7 @@ public sealed partial class GuardTests
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(Framework.Host, project), "*", SearchOption.AllDirectories))
             .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
 
+    /// <summary>The host is code only, with no XAML.</summary>
     [Fact]
     public void TheHostIsCodeOnlyWithNoXaml()
     {
@@ -25,6 +26,7 @@ public sealed partial class GuardTests
         Assert.DoesNotContain(HostFiles(), path => path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>The host uses no UI framework beyond the Windows App SDK.</summary>
     [Fact]
     public void TheHostUsesNoUiFrameworkBeyondTheWindowsAppSdk()
     {
@@ -36,6 +38,7 @@ public sealed partial class GuardTests
         Assert.All(packages, package => Assert.Contains(package, allowed));
     }
 
+    /// <summary>The JSON host is gone.</summary>
     [Fact]
     public void TheJsonHostIsGone()
     {
@@ -46,10 +49,11 @@ public sealed partial class GuardTests
         Assert.NotEmpty(sources);
         Assert.All(gone, word => Assert.DoesNotContain(sources, path => File.ReadAllText(path).Contains(word, StringComparison.Ordinal)));
         // Nothing an application sends is JSON: the frame's own readers and types hold no JSON at all.
-        string[] boundary = ["Bridge.cs", "Library.cs", "Nodes.cs", "Regions.cs", "Rows.cs", "SceneRows.cs", "Touch.cs"];
+        string[] boundary = ["Bridge.cs", "Library.cs", "Nodes.cs", "Regions.cs", "Rows.cs", Path.Combine("Scenes", "SceneRows.cs"), "Touch.cs"];
         Assert.All(boundary, name => Assert.DoesNotContain("Json", File.ReadAllText(Path.Combine(Framework.Host, "OspreyHost.Core", name)), StringComparison.Ordinal));
     }
 
+    /// <summary>The host speaks the typed ABI and leases every run.</summary>
     [Fact]
     public void TheHostSpeaksTheTypedAbiAndLeasesEveryRun()
     {
@@ -63,6 +67,7 @@ public sealed partial class GuardTests
         Assert.Contains("public static Frame Lease", bridge, StringComparison.Ordinal);
     }
 
+    /// <summary>The renderer reads only fields the framework writes.</summary>
     [Fact]
     public void TheRendererReadsOnlyFieldsTheFrameworkWrites()
     {
@@ -83,6 +88,7 @@ public sealed partial class GuardTests
     [GeneratedRegex(@"\b(?:node|child|item|row|tab|choice|page)\.(?:Text|Texts|Items|Member|Flag|Number|Real|Has)\(""(\w+)""")]
     private static partial Regex FieldRead();
 
+    /// <summary>The renderer reads only fields the framework writes; every tone and role is told.</summary>
     [Fact]
     public void TheRendererReadsOnlyFieldsTheFrameworkWritesExtraEveryToneAndRoleIsTold()
     {
@@ -100,6 +106,7 @@ public sealed partial class GuardTests
     [GeneratedRegex(@"""(?<word>[a-z-]+)""(?=\s*(?:=>|or\b))")]
     private static partial Regex StyleChoice();
 
+    /// <summary>The host names no application.</summary>
     [Theory]
     [InlineData("src/osprey/examples/")]
     [InlineData("examples\\")]
@@ -116,6 +123,7 @@ public sealed partial class GuardTests
 
     // [WINUI-HOST-SELF-TEST] The harness kills a run only after its derived whole-journey budget: a
     // stepless script's budget is 30 s, so a host that answers in about 3 s must pass under -Seconds 1.
+    /// <summary>The self-test harness waits its derived budget, not the floor.</summary>
     [Fact]
     public async Task TheSelfTestHarnessWaitsItsDerivedBudgetNotTheFloor()
     {
@@ -128,11 +136,11 @@ public sealed partial class GuardTests
     static async Task HarnessPassesInsideItsBudget(string folder)
     {
         var host = Path.Combine(folder, "host.cmd");
-        File.WriteAllText(host, "@ping -n 4 127.0.0.1 >nul\r\n@exit /b 0\r\n");
+        await File.WriteAllTextAsync(host, "@ping -n 4 127.0.0.1 >nul\r\n@exit /b 0\r\n");
         var dll = Path.Combine(folder, "app.dll");
-        File.WriteAllText(dll, "");
+        await File.WriteAllTextAsync(dll, "");
         var steps = Path.Combine(folder, "steps.json");
-        File.WriteAllText(steps, """{ "steps": [] }""");
+        await File.WriteAllTextAsync(steps, """{ "steps": [] }""");
         var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
             Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
             ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(Framework.Host, "self-test.ps1"),
@@ -141,8 +149,24 @@ public sealed partial class GuardTests
         var cancel = TestContext.Current.CancellationToken;
         var told = run.StandardOutput.ReadToEndAsync(cancel);
         var failed = await run.StandardError.ReadToEndAsync(cancel);
-        Assert.True(run.WaitForExit(60_000), "The harness itself never finished");
+        Assert.True(await Finished(run, TimeSpan.FromSeconds(60)), "The harness itself never finished");
         Assert.DoesNotContain("did not finish", failed + await told, StringComparison.Ordinal);
         Assert.True(run.ExitCode == 0, $"The harness failed a run inside its 30-second budget: {failed}");
+    }
+
+    // Whether the process ended within <paramref name="patience"/>; false once that passed.
+    static async Task<bool> Finished(System.Diagnostics.Process process, TimeSpan patience)
+    {
+        using var timeout = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(patience);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 }

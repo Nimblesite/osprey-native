@@ -9,7 +9,7 @@ namespace Osprey.Host;
 /// <c>cap</c> bytes, and a read takes what has arrived so far within a byte limit and a deadline,
 /// never waiting longer. Every failure is a typed message for the application.
 /// </summary>
-public sealed class Child
+public sealed class Child : IDisposable
 {
     /// <summary>How long a child's last output may take to arrive after it exits.</summary>
     static readonly TimeSpan DrainGrace = TimeSpan.FromSeconds(1);
@@ -62,6 +62,8 @@ public sealed class Child
     /// <summary>Starts <paramref name="command"/>, found as an absolute path or on the environment's PATH.</summary>
     public static Child Start(string command, IEnumerable<string> arguments, IReadOnlyList<(string Name, string Value)> environment, int cap)
     {
+        ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(environment);
         var start = new ProcessStartInfo
         {
             RedirectStandardInput = true,
@@ -89,6 +91,7 @@ public sealed class Child
     /// </summary>
     public static string Resolve(string command, string path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         if (Path.IsPathFullyQualified(command))
         {
             return File.Exists(command) ? command : throw new HostException($"Command not found: {command}");
@@ -107,7 +110,7 @@ public sealed class Child
         try
         {
             int read;
-            while ((read = await stream.ReadAsync(block)) > 0)
+            while ((read = await stream.ReadAsync(block).ConfigureAwait(false)) > 0)
             {
                 Append(slot, block.AsSpan(0, read));
             }
@@ -131,9 +134,18 @@ public sealed class Child
         }
     }
 
+    // The output has a grace to drain once the child has exited; a drain that failed has stopped
+    // all the same, and the child is gone either way.
     async Task Exited()
     {
-        await Task.WhenAny(Task.WhenAll(drains), Task.Delay(DrainGrace));
+        try
+        {
+            await Task.WhenAll(drains).WaitAsync(DrainGrace).ConfigureAwait(false);
+        }
+        catch (Exception stopped) when (stopped is TimeoutException || drains.Any(drain => drain.IsFaulted))
+        {
+            // Its output never finished, or stopped short: nothing more will come.
+        }
         lock (gate)
         {
             ended = true;
@@ -145,15 +157,15 @@ public sealed class Child
     public async Task<int> Write(string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);
-        await writing.WaitAsync();
+        await writing.WaitAsync().ConfigureAwait(false);
         try
         {
             if (!Running || inputClosed)
             {
                 throw new HostException($"The process {Id} has exited");
             }
-            await process.StandardInput.BaseStream.WriteAsync(bytes);
-            await process.StandardInput.BaseStream.FlushAsync();
+            await process.StandardInput.BaseStream.WriteAsync(bytes).ConfigureAwait(false);
+            await process.StandardInput.BaseStream.FlushAsync().ConfigureAwait(false);
             return bytes.Length;
         }
         catch (IOException broken)
@@ -162,7 +174,7 @@ public sealed class Child
         }
         finally
         {
-            writing.Release();
+            _ = writing.Release();
         }
     }
 
@@ -177,7 +189,7 @@ public sealed class Child
             {
                 return piece;
             }
-            await Task.Delay(10);
+            await Task.Delay(10).ConfigureAwait(false);
         }
     }
 
@@ -195,7 +207,7 @@ public sealed class Child
     string Taken(List<byte> buffer, int limit)
     {
         var size = Whole(buffer, limit, ended);
-        var text = Encoding.UTF8.GetString(buffer.GetRange(0, size).ToArray());
+        var text = Encoding.UTF8.GetString([.. buffer.GetRange(0, size)]);
         buffer.RemoveRange(0, size);
         return text;
     }
@@ -207,8 +219,9 @@ public sealed class Child
     /// </summary>
     public static int Whole(IReadOnlyList<byte> bytes, int limit, bool finished)
     {
+        ArgumentNullException.ThrowIfNull(bytes);
         var size = Math.Min(limit, bytes.Count);
-        if (size == 0 || finished && size == bytes.Count)
+        if (size == 0 || (finished && size == bytes.Count))
         {
             return size;
         }
@@ -225,29 +238,27 @@ public sealed class Child
     /// <summary>
     /// Asks the child to end by closing its input, as the MCP specification's stdio shutdown begins,
     /// and kills it, with anything it started, if it is still running after <see cref="StopGrace"/>.
+    /// Answers once the child has ended and been <see cref="Dispose"/>d.
     /// </summary>
-    public void Stop()
+    public Task Stop() => Task.Run(async () =>
     {
-        _ = Task.Run(async () =>
+        await writing.WaitAsync().ConfigureAwait(false);
+        try
         {
-            await writing.WaitAsync();
-            try
-            {
-                inputClosed = true;
-                process.StandardInput.Close();
-            }
-            catch (IOException)
-            {
-                // Its input was already gone.
-            }
-            finally
-            {
-                writing.Release();
-            }
-            await Task.Delay(StopGrace);
-            Kill();
-        });
-    }
+            inputClosed = true;
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // Its input was already gone.
+        }
+        finally
+        {
+            _ = writing.Release();
+        }
+        await Task.Delay(StopGrace).ConfigureAwait(false);
+        Dispose();
+    });
 
     /// <summary>Kills the child and its descendants now, if it is still running.</summary>
     public void Kill()
@@ -263,6 +274,13 @@ public sealed class Child
         {
             // It ended between the check and the kill.
         }
+    }
+
+    /// <summary>Kills the child if it still runs and releases what it holds, for a child nothing will read or write again.</summary>
+    public void Dispose()
+    {
+        Kill();
+        writing.Dispose();
     }
 }
 

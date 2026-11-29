@@ -22,6 +22,7 @@ public sealed class NativeAbiTests
         return long.Parse(line[(line.IndexOf(',') + 1)..line.IndexOf(')')]);
     }
 
+    /// <summary>The fingerprint the host opens the bridge with is the header's.</summary>
     [Fact]
     public void TheFingerprintTheHostOpensWithIsTheHeaders()
     {
@@ -29,6 +30,7 @@ public sealed class NativeAbiTests
         Assert.Equal(Bridge.Fingerprint, line[(line.IndexOf('"') + 1)..line.LastIndexOf('"')]);
     }
 
+    /// <summary>Every row the host reads is as wide as the headers say.</summary>
     [Fact]
     public void EveryRowTheHostReadsIsAsWideAsTheHeaders()
     {
@@ -37,6 +39,7 @@ public sealed class NativeAbiTests
         Assert.Equal(Width("AskRow"), Unsafe.SizeOf<NativeAsk>());
     }
 
+    /// <summary>Every row field the host reads is where the header puts it.</summary>
     [Fact]
     public void EveryRowFieldTheHostReadsIsWhereTheHeaderPutsIt()
     {

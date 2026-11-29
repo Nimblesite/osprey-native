@@ -66,7 +66,7 @@ sealed partial class Renderer
         var box = new ComboBox { Header = node.Text("label") };
         foreach (var choice in node.Items("choices"))
         {
-            box.Items.Add(new ComboBoxItem { Content = choice.Text("label"), Tag = choice.Text("key") });
+            _ = box.Items.Add(new ComboBoxItem { Content = choice.Text("label"), Tag = choice.Text("key") });
         }
         box.SelectedItem = Tagged<ComboBoxItem>(box.Items, node.Text("selected"));
         var emit = Emit(node);
@@ -110,7 +110,7 @@ sealed partial class Renderer
         foreach (var row in node.Items("rows"))
         {
             group = Grouped(list, group, row.Text("group"));
-            list.Items.Add(Row(scope, row));
+            _ = list.Items.Add(Row(scope, row));
         }
         list.SelectedItem = Tagged<ListViewItem>(list.Items, node.Text("selected"));
         var emit = Emit(node);
@@ -139,7 +139,7 @@ sealed partial class Renderer
     {
         if (group.Length > 0 && group != current)
         {
-            list.Items.Add(new ListViewHeaderItem { Content = group });
+            _ = list.Items.Add(new ListViewHeaderItem { Content = group });
         }
         return group;
     }

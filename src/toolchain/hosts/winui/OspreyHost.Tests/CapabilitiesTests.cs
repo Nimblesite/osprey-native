@@ -22,6 +22,7 @@ public sealed class CapabilitiesTests
             _ => Task.FromResult(saved)),
         new Store(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
 
+    /// <summary>A capability kind this host does not answer fails with its name.</summary>
     [Fact]
     public async Task AKindThisHostDoesNotAnswerFailsByName()
     {
@@ -37,6 +38,7 @@ public sealed class CapabilitiesTests
         }
     }
 
+    /// <summary>A chosen folder comes back as its path.</summary>
     [Fact]
     public async Task AChosenFolderComesBackWithItsPath()
     {
@@ -44,6 +46,7 @@ public sealed class CapabilitiesTests
         Assert.Equal(("choose", true, "D:\\Media"), (done.Ticket, done.Ok, done.Result));
     }
 
+    /// <summary>A chosen folder comes back as its path; extra unread fields change nothing.</summary>
     [Fact]
     public async Task AChosenFolderComesBackWithItsPathExtraUnreadFieldsChangeNothing()
     {
@@ -52,6 +55,7 @@ public sealed class CapabilitiesTests
         Assert.Empty(done.Writes);
     }
 
+    /// <summary>A dismissed picker is a cancelled choice.</summary>
     [Fact]
     public async Task ADismissedPickerIsACancelledChoice()
     {
@@ -59,6 +63,7 @@ public sealed class CapabilitiesTests
         Assert.Equal(("", true), (done.Result, done.Ok));
     }
 
+    /// <summary>A dismissed picker is a cancelled choice, and the file picker is still offered its types.</summary>
     [Fact]
     public async Task ADismissedPickerIsACancelledChoiceExtraTheFilePickerStillOfferedItsTypes()
     {
@@ -68,6 +73,7 @@ public sealed class CapabilitiesTests
         Assert.Equal((true, ""), (done.Ok, done.Result));
     }
 
+    /// <summary>A chosen file comes back as its path, and the picker offers only the types asked.</summary>
     [Fact]
     public async Task AChosenFileComesBackWithItsPathAndThePickerOffersOnlyTheTypesAsked()
     {
@@ -80,6 +86,7 @@ public sealed class CapabilitiesTests
         Assert.True(dismissed.Ok);
     }
 
+    /// <summary>A chosen file comes back as its path; several types are offered in order.</summary>
     [Fact]
     public async Task AChosenFileComesBackWithItsPathAndThePickerOffersOnlyTheTypesAskedExtraSeveralTypesInOrder()
     {
@@ -89,6 +96,7 @@ public sealed class CapabilitiesTests
         Assert.Equal(["mp3", "wav", "flac"], asked);
     }
 
+    /// <summary>A save writes the staged text to the chosen path and completes with it.</summary>
     [Fact]
     public async Task ASaveWritesTheStagedTextAndCompletesWithTheChosenPath()
     {
@@ -98,7 +106,7 @@ public sealed class CapabilitiesTests
             Slices.Put("staged", "the saved text");
             var done = await Host(saved: target).Answer(Asked(15, "save", Text(1, "note.txt"), Text(2, "staged")));
             Assert.Equal((true, target), (done.Ok, done.Result));
-            Assert.Equal("the saved text", File.ReadAllText(target));
+            Assert.Equal("the saved text", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
             var dismissed = await Host(null).Answer(Asked(15, "save", Text(1, "note.txt"), Text(2, "staged")));
             Assert.Equal((true, ""), (dismissed.Ok, dismissed.Result));
         }
@@ -108,6 +116,7 @@ public sealed class CapabilitiesTests
         }
     }
 
+    /// <summary>A save whose slice was never held fails.</summary>
     [Fact]
     public async Task ASaveWhoseSliceWasNeverHeldFails()
     {
@@ -126,6 +135,7 @@ public sealed class CapabilitiesTests
         return Asked(1, "run", [.. fields]);
     }
 
+    /// <summary>A run writes its standard output to the slice and reports its exit status.</summary>
     [Fact]
     public async Task ARunWritesItsStdoutToTheSliceAndReportsItsStatus()
     {
@@ -144,6 +154,7 @@ public sealed class CapabilitiesTests
         Assert.Equal((false, "The output passed its limit"), (loud.Ok, loud.Error));
     }
 
+    /// <summary>Cancelling a folder walk that is not running changes nothing.</summary>
     [Fact]
     public async Task CancellingAWalkThatIsNotRunningChangesNothing()
     {
@@ -151,6 +162,7 @@ public sealed class CapabilitiesTests
         Assert.Equal((true, "null"), (done.Ok, done.Result));
     }
 
+    /// <summary>Revealing a path that does not exist fails.</summary>
     [Fact]
     public async Task RevealingAPathThatDoesNotExistFails()
     {
@@ -160,6 +172,7 @@ public sealed class CapabilitiesTests
         Assert.NotEmpty(done.Error);
     }
 
+    /// <summary>A folder walk writes the slice Osprey named and completes with null.</summary>
     [Fact]
     public async Task AWalkWritesTheSliceOspreyNamedAndCompletesWithNull()
     {
@@ -167,7 +180,7 @@ public sealed class CapabilitiesTests
         var folder = Directory.CreateTempSubdirectory("osprey-walk-");
         try
         {
-            File.WriteAllBytes(Path.Combine(folder.FullName, "a.bin"), new byte[4096]);
+            await File.WriteAllBytesAsync(Path.Combine(folder.FullName, "a.bin"), new byte[4096], TestContext.Current.CancellationToken);
             var done = await Host().Answer(Asked(16, "walk:1", Text(1, folder.FullName), Number(2, 100), Number(3, 60_000), Text(4, "walked")));
             Assert.True(done.Ok, done.Error);
             Assert.Equal("null", done.Result);
@@ -200,8 +213,9 @@ public sealed class CapabilitiesTests
         return Asked(10, ticket, [.. fields]);
     }
 
-    static System.Text.Json.JsonElement Receipt(Completion done) => System.Text.Json.JsonDocument.Parse(done.Result).RootElement;
+    static System.Text.Json.JsonElement Receipt(Completion done) => System.Text.Json.JsonElement.Parse(done.Result);
 
+    /// <summary>An HTTP request carries its method, headers and body, and its reply lands in the slice.</summary>
     [Fact]
     public async Task AnHttpRequestCarriesItsMethodHeadersAndBodyAndItsReplyLandsInTheSlice()
     {
@@ -219,6 +233,7 @@ public sealed class CapabilitiesTests
         Assert.EndsWith("{\"model\":\"m\"}", heard, StringComparison.Ordinal);
     }
 
+    /// <summary>An HTTP reply past its limit or deadline fails, and a redirect is reported, not followed.</summary>
     [Fact]
     public async Task AnHttpReplyPastItsLimitOrDeadlineFailsAndARedirectIsReportedNotFollowed()
     {
@@ -247,6 +262,7 @@ public sealed class CapabilitiesTests
         }
     }
 
+    /// <summary>A cancel stops an HTTP request in flight.</summary>
     [Fact]
     public async Task ACancelStopsAnHttpRequestInFlight()
     {
@@ -268,6 +284,7 @@ public sealed class CapabilitiesTests
 
     static Ask Process(long code, string ticket, params AskField[] fields) => Asked(code, ticket, fields);
 
+    /// <summary>A process session exchanges bounded lines and closes its worker.</summary>
     [Fact]
     public async Task AProcessSessionExchangesBoundedLinesAndClosesItsWorker()
     {
@@ -318,6 +335,7 @@ public sealed class CapabilitiesTests
         throw new Xunit.Sdk.XunitException($"{name} never answered; it wrote {output}");
     }
 
+    /// <summary>A child takes input, writes output, sees its environment and reports its exit.</summary>
     [Fact]
     public async Task AChildTakesInputWritesOutputSeesItsEnvironmentAndReportsItsExit()
     {
@@ -328,16 +346,17 @@ public sealed class CapabilitiesTests
         Assert.True(Docs.Number(Receipt(started), "pid") > 0);
         var written = await host.Answer(Process(23, "write", Text(1, "shell"), Text(2, "echo heard-%OSPREY_PROBE%\r\n")));
         Assert.Equal(("echo heard-%OSPREY_PROBE%\r\n".Length, true), (Docs.Number(Receipt(written), "written"), written.Ok));
-        var heard = await ReadUntil(host, "shell", (output, _) => output.Contains("heard-probe-42", StringComparison.Ordinal));
-        Assert.False(heard.Exited);
-        await host.Answer(Process(23, "write", Text(1, "shell"), Text(2, "exit 7\r\n")));
-        var ended = await ReadUntil(host, "shell", (_, exited) => exited);
-        Assert.Equal((true, 7L), (ended.Exited, ended.Status));
+        var (_, heard, _) = await ReadUntil(host, "shell", (output, _) => output.Contains("heard-probe-42", StringComparison.Ordinal));
+        Assert.False(heard);
+        _ = await host.Answer(Process(23, "write", Text(1, "shell"), Text(2, "exit 7\r\n")));
+        var (_, exited, status) = await ReadUntil(host, "shell", (_, gone) => gone);
+        Assert.Equal((true, 7L), (exited, status));
         var late = await host.Answer(Process(23, "write", Text(1, "shell"), Text(2, "echo too late\r\n")));
         Assert.False(late.Ok);
         Assert.Contains("has exited", late.Error, StringComparison.Ordinal);
     }
 
+    /// <summary>A stopped child ends; unknown or missing names fail by name.</summary>
     [Fact]
     public async Task AStoppedChildEndsAndUnknownOrMissingNamesFailByName()
     {
@@ -356,6 +375,7 @@ public sealed class CapabilitiesTests
         Assert.Equal((false, @"Command not found: C:\no\such\tool.exe"), (absent.Ok, absent.Error));
     }
 
+    /// <summary>A read never cuts a character unless the child has ended.</summary>
     [Fact]
     public void AReadNeverCutsACharacterUnlessTheChildHasEnded()
     {
@@ -374,7 +394,7 @@ public sealed class CapabilitiesTests
                 File.WriteAllText(Path.Combine(msys.FullName, "cmd"), "#!/usr/bin/env bash\n\"$COMSPEC\" \"$@\"\n");
                 var path = msys.FullName + Path.PathSeparator + Environment.SystemDirectory;
                 Assert.Equal(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Child.Resolve("cmd", path), ignoreCase: true);
-                Assert.Throws<HostException>(() => Child.Resolve("cmd", msys.FullName));
+                _ = Assert.Throws<HostException>(() => Child.Resolve("cmd", msys.FullName));
             }
             finally
             {
@@ -389,6 +409,7 @@ public sealed class CapabilitiesTests
 
     // ---- the model double a self-test answers http with [WINUI-HOST-SELF-TEST] ----
 
+    /// <summary>The HTTP double answers in order, records requests without the key and leaves this machine real.</summary>
     [Fact]
     public async Task TheDoubleAnswersInOrderRecordsWithoutTheKeyAndLeavesThisMachineReal()
     {
@@ -396,13 +417,13 @@ public sealed class CapabilitiesTests
         try
         {
             var file = Path.Combine(folder.FullName, "doubles.json");
-            File.WriteAllText(file, """{"models": {"data": [{"id": "deepseek-chat"}]}, "replies": [{"status": 200, "body": "first"}, {"status": 200, "body": "second", "requireUrl": "https://api.example.test/v1/chat"}]}""");
+            await File.WriteAllTextAsync(file, """{"models": {"data": [{"id": "deepseek-chat"}]}, "replies": [{"status": 200, "body": "first"}, {"status": 200, "body": "second", "requireUrl": "https://api.example.test/v1/chat"}]}""", TestContext.Current.CancellationToken);
             var requests = Path.Combine(folder.FullName, "requests.jsonl");
             var host = new Capabilities(new Pickers(() => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null)), new Store(folder.FullName))
             {
                 Http = new HttpDouble(file, requests).Answer,
             };
-            (string, string) bearer = ("Authorization", "Bearer sk-secret");
+            var bearer = ("Authorization", "Bearer sk-secret");
             var first = await host.Answer(Http("1", "POST", "https://api.example.test/v1/chat", "{\"n\":1}", headers: bearer));
             Assert.Equal((true, 200L, "first"), (first.Ok, Docs.Number(Receipt(first), "status"), first.Writes[0].Text));
             var listed = await host.Answer(Http("m", "GET", "https://api.example.test/v1/models", headers: bearer));
@@ -411,9 +432,9 @@ public sealed class CapabilitiesTests
             Assert.Equal((true, 404L), (elsewhere.Ok, Docs.Number(Receipt(elsewhere), "status")));
             var spent = await host.Answer(Http("3", "POST", "https://api.example.test/v1/chat", headers: bearer));
             Assert.Equal((false, "The double has no reply for request 3"), (spent.Ok, spent.Error));
-            var record = Assert.Single(File.ReadAllLines(requests));
+            var record = Assert.Single(await File.ReadAllLinesAsync(requests, TestContext.Current.CancellationToken));
             Assert.Equal("{\"body\":\"{\\\"n\\\":1}\",\"url\":\"https://api.example.test/v1/chat\"}", record);
-            Assert.DoesNotContain("sk-secret", File.ReadAllText(requests), StringComparison.Ordinal);
+            Assert.DoesNotContain("sk-secret", await File.ReadAllTextAsync(requests, TestContext.Current.CancellationToken), StringComparison.Ordinal);
             await using var local = new Loopback(_ => Task.FromResult(Loopback.Reply("200 OK", "real")));
             var real = await host.Answer(Http("local", "GET", local.Url("/v1/models")));
             Assert.Equal((true, "real"), (real.Ok, real.Writes[0].Text));
@@ -510,7 +531,7 @@ sealed class Loopback : IAsyncDisposable
             bytes.AddRange(block.AsSpan(0, read));
             var text = System.Text.Encoding.UTF8.GetString([.. bytes]);
             var end = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
-            if (read == 0 || end >= 0 && bytes.Count >= end + 4 + Length(text[..end]))
+            if (read == 0 || (end >= 0 && bytes.Count >= end + 4 + Length(text[..end])))
             {
                 return text;
             }
@@ -524,7 +545,7 @@ sealed class Loopback : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await stop.CancelAsync();
-        listener.Stop();
+        listener.Dispose();
         await serving;
         stop.Dispose();
     }

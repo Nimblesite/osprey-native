@@ -5,7 +5,7 @@ namespace Osprey.Host;
 /// The arguments after the DLL reach the application's launch context unchanged. A headless window
 /// is drawn off screen and never activated, so a test runs without anything appearing or taking focus.
 /// </summary>
-public sealed record Launch(string Library, string[] Arguments, string? Script, string? Shots, bool Headless = false)
+public sealed record Launch(string Library, IReadOnlyList<string> Arguments, string? Script, string? Shots, bool Headless = false)
 {
     const string SelfTestFlag = "--self-test";
     const string HeadlessFlag = "--headless";

@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Osprey.Host.Measure;
 
 /// <summary>The Win32 calls the folder walk makes [UI-EFFECTS-MEASURE], source-generated so the host stays AOT-safe.</summary>
-internal static unsafe partial class Native
+static unsafe partial class Native
 {
     public const uint ListDirectory = 0x0001;
     public const uint ShareAll = 0x0001 | 0x0002 | 0x0004;
@@ -28,6 +28,7 @@ internal static unsafe partial class Native
     /// <summary>The longest path a volume root can have, in characters, with room for the terminator.</summary>
     public const int RootLength = 1024;
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     public static partial SafeFileHandle CreateFile(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
 
@@ -47,21 +48,26 @@ internal static unsafe partial class Native
     /// <c>CreateFile</c> through the broker [WINUI-HOST-SANDBOX]: in an AppContainer it opens what the
     /// person granted, a folder they picked or the whole file system under <c>broadFileSystemAccess</c>.
     /// </summary>
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("api-ms-win-core-file-fromapp-l1-1-0.dll", EntryPoint = "CreateFile2FromAppW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     public static partial SafeFileHandle CreateFileFromApp(string name, uint access, uint share, uint disposition, OpenParameters* parameters);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, byte* buffer, uint size);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", EntryPoint = "GetVolumePathNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetVolumePathName(string path, char* root, uint length);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetDiskFreeSpaceEx(string root, out ulong available, out ulong total, out ulong free);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", EntryPoint = "GetVolumeInformationW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetVolumeInformation(string root, char* label, uint labelLength, nint serial, nint component, nint flags, nint system, uint systemLength);

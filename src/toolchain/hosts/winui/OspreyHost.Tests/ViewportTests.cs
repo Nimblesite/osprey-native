@@ -28,6 +28,7 @@ public sealed class ViewportTests
         return "accepted a frame this host cannot draw";
     }
 
+    /// <summary>A viewport-sized frame is refused.</summary>
     [Fact]
     public void AViewportSizedFrameIsRefused()
     {
@@ -39,6 +40,7 @@ public sealed class ViewportTests
         }
     }
 
+    /// <summary>A scrolling frame is drawn wherever it nests.</summary>
     [Fact]
     public void AScrollingFrameIsDrawnWhereverItNests()
     {
@@ -47,15 +49,17 @@ public sealed class ViewportTests
         Assert.Equal("accepted a frame this host cannot draw", ViewportRefusal(nested));
     }
 
+    /// <summary>A nested frame with a viewport is refused.</summary>
     [Fact]
     public void ANestedFrameWithAViewportIsRefused()
     {
-        var stack = Node.Of(new Dictionary<string, Node> { ["kind"] = Node.Of("stack"), ["children"] = Node.Of(new List<Node> { Framed(Style("viewportHeightInset", Node.Of(12L))) }) });
+        var stack = Node.Of(new Dictionary<string, Node> { ["kind"] = Node.Of("stack"), ["children"] = Node.Of([Framed(Style("viewportHeightInset", Node.Of(12L)))]) });
         Assert.Contains("viewportHeightInset", ViewportRefusal(stack));
         var body = Framed(Style("viewportHeightInset", Node.Of(0L)));
         Assert.Contains("viewportHeightInset", ViewportRefusal(Framed(Style("scrollY", Node.Of(true)), body)));
     }
 
+    /// <summary>A malformed viewport field is refused, not guessed.</summary>
     [Fact]
     public void AMalformedViewportFieldIsRefusedNotGuessed()
     {
@@ -66,6 +70,7 @@ public sealed class ViewportTests
         Assert.Contains("an object style", ViewportRefusal(Framed(Node.Of("an object"))));
     }
 
+    /// <summary>Only an absent or the content-sized default viewport is accepted.</summary>
     [Fact]
     public void OnlyAbsentOrTheContentSizedDefaultIsAccepted()
     {
@@ -77,6 +82,7 @@ public sealed class ViewportTests
         }
     }
 
+    /// <summary>A content-sized frame keeps the defaults.</summary>
     [Fact]
     public void AContentSizedFrameKeepsTheDefaults()
     {
@@ -92,11 +98,12 @@ public sealed class ViewportTests
         }
     }
 
+    /// <summary>A content-sized frame keeps the defaults, nested bodies included.</summary>
     [Fact]
     public void AContentSizedFrameKeepsTheDefaultsExtraNestedContentSizedBodies()
     {
         var inner = Framed(Style("viewportHeightInset", Node.Of(-1L)));
-        var outer = Framed(Node.Of(new Dictionary<string, Node>()), Node.Of(new List<Node> { inner, Node.Of("a label") }));
+        var outer = Framed(Node.Of(new Dictionary<string, Node>()), Node.Of([inner, Node.Of("a label")]));
         Assert.Equal("accepted a frame this host cannot draw", ViewportRefusal(outer));
         Assert.Equal("accepted a frame this host cannot draw", ViewportRefusal(Framed(Style("viewportHeightInset", Node.Of(-1L)), Framed(Style("scrollY", Node.Of(false))))));
     }

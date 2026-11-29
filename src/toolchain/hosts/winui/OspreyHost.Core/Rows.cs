@@ -174,7 +174,11 @@ public sealed record Ask(long Code, string Ticket, IReadOnlyList<AskField> Field
     public IReadOnlyList<string> Texts(long field) => [.. Fields.Where(item => item.Position == field).Select(item => item.Text)];
 
     /// <summary>The first text at argument <paramref name="field"/>, or empty.</summary>
-    public string Text(long field) => Texts(field).FirstOrDefault() ?? "";
+    public string Text(long field)
+    {
+        var texts = Texts(field);
+        return texts.Count > 0 ? texts[0] : "";
+    }
 
     /// <summary>The whole number at argument <paramref name="field"/>, or 0.</summary>
     public long Number(long field) => Fields.FirstOrDefault(item => item.Position == field).Number;
@@ -250,8 +254,11 @@ public static class FrameReader
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>Checks and reads the frame's runs; a frame that fails any check is refused whole.</summary>
-    public static Shown Read(Frame frame) =>
-        Read(frame.Shapes.Rows, frame.Views.Rows, frame.Text.Bytes, frame.Asks.Rows);
+    public static Shown Read(Frame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        return Read(frame.Shapes.Rows, frame.Views.Rows, frame.Text.Bytes, frame.Asks.Rows);
+    }
 
     /// <summary>Checks and reads four runs of rows.</summary>
     public static Shown Read(ReadOnlySpan<NativeShape> shapes, ReadOnlySpan<NativeView> views, ReadOnlySpan<byte> text, ReadOnlySpan<NativeAsk> asks)
@@ -296,35 +303,32 @@ public static class FrameReader
         return (all, roots);
     }
 
-    static Control Control(NativeView row, int index, ReadOnlySpan<byte> run, List<int> children)
-    {
-        if (row.Kind < 0 || (row.Kind >= KindCount && row.Kind is not ((long)RowKind.Field or (long)RowKind.Record or (long)RowKind.List)))
-        {
-            throw new HostException($"Row {index} has an unknown kind {row.Kind}");
-        }
-        if (row.Kind >= KindCount)
-        {
-            return Told((RowKind)row.Kind, row, index, run, children);
-        }
-        if ((row.Flags & ~RowFlags.All) != 0)
-        {
-            throw new HostException($"Row {index} has unknown flags {row.Flags}");
-        }
-        if (row.Weight is < 100 or > 900)
-        {
-            throw new HostException($"Row {index} has a font weight outside 100 to 900");
-        }
-        return new Control(
-            (RowKind)row.Kind,
-            row.Action >= 0 ? row.Action : null,
-            Text(run, row.TextOffset, row.TextLength, index),
-            Text(run, row.HintOffset, row.HintLength, index),
-            new Look(Colour(row.Colour, index), Colour(row.Background, index), Extent(row.Size, index), Extent(row.Padding, index),
-                Extent(row.Spacing, index), Extent(row.Radius, index), row.Weight),
-            new Fit(Extent(row.Width, index), Extent(row.Height, index), Extent(row.Grow, index), row.Flags, Colour(row.Border, index)),
-            row.Parent == -1 ? -1 : (int)row.Parent,
-            children);
-    }
+    // A row of a kind neither drawn nor told refuses the frame: a negative number, or one past the drawn kinds that is not a told kind.
+    static bool Unknown(long kind) => kind is < 0 or (>= KindCount and not ((long)RowKind.Field or (long)RowKind.Record or (long)RowKind.List));
+
+    static Control Control(NativeView row, int index, ReadOnlySpan<byte> run, List<int> children) =>
+        Unknown(row.Kind)
+            ? throw new HostException($"Row {index} has an unknown kind {row.Kind}")
+            : row.Kind >= KindCount
+                ? Told((RowKind)row.Kind, row, index, run, children)
+                : Drawn(row, index, run, children);
+
+    // One drawn control: unknown flags or a font weight outside 100 to 900 refuse the frame.
+    static Control Drawn(NativeView row, int index, ReadOnlySpan<byte> run, List<int> children) =>
+        (row.Flags & ~RowFlags.All) != 0
+            ? throw new HostException($"Row {index} has unknown flags {row.Flags}")
+            : row.Weight is < 100 or > 900
+                ? throw new HostException($"Row {index} has a font weight outside 100 to 900")
+                : new Control(
+                    (RowKind)row.Kind,
+                    row.Action >= 0 ? row.Action : null,
+                    Text(run, row.TextOffset, row.TextLength, index),
+                    Text(run, row.HintOffset, row.HintLength, index),
+                    new Look(Colour(row.Colour, index), Colour(row.Background, index), Extent(row.Size, index), Extent(row.Padding, index),
+                        Extent(row.Spacing, index), Extent(row.Radius, index), row.Weight),
+                    new Fit(Extent(row.Width, index), Extent(row.Height, index), Extent(row.Grow, index), row.Flags, Colour(row.Border, index)),
+                    row.Parent == -1 ? -1 : (int)row.Parent,
+                    children);
 
     /// <summary>
     /// One told row [NATIVE-SHM-NODES]: its name is its hint, a field's value is its words, its whole
@@ -333,11 +337,9 @@ public static class FrameReader
     /// </summary>
     static Control Told(RowKind kind, NativeView row, int index, ReadOnlySpan<byte> run, List<int> children)
     {
-        if (row.Weight is < RowValue.Text or > RowValue.NegativeReal)
-        {
-            throw new HostException($"Row {index} has a told value of an unknown type {row.Weight}");
-        }
-        return new Control(kind, null, Text(run, row.TextOffset, row.TextLength, index), Text(run, row.HintOffset, row.HintLength, index),
+        return row.Weight is < RowValue.Text or > RowValue.NegativeReal
+            ? throw new HostException($"Row {index} has a told value of an unknown type {row.Weight}")
+            : new Control(kind, null, Text(run, row.TextOffset, row.TextLength, index), Text(run, row.HintOffset, row.HintLength, index),
             new Look(0, 0, Extent(row.Size, index), 0, 0, 0, row.Weight), new Fit(0, 0, 0, 0, 0),
             row.Parent == -1 ? -1 : (int)row.Parent, children, row.Colour);
     }
@@ -363,11 +365,9 @@ public static class FrameReader
             }
         }
         var all = pending.Select(ask => new Ask(ask.Code, ask.Ticket, ask.Fields)).ToList();
-        if (all.Any(ask => ask.Code is < 1 or > 25 and not Ask.SliceWrite and not Ask.Diagnostic))
-        {
-            throw new HostException("An ask with an unknown capability code");
-        }
-        return all;
+        return all.Any(ask => ask.Code is < 1 or (> 25 and not Ask.SliceWrite and not Ask.Diagnostic))
+            ? throw new HostException("An ask with an unknown capability code")
+            : all;
     }
 
     /// <summary>Text bytes <paramref name="offset"/>..<paramref name="offset"/> + <paramref name="length"/> of the run, checked as UTF-8.</summary>

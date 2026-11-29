@@ -1,6 +1,6 @@
-using System.Runtime.Versioning;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
@@ -18,6 +18,7 @@ public sealed partial class FolderWalkTests : IDisposable
 {
     readonly DirectoryInfo root = Directory.CreateTempSubdirectory("osprey-measure-");
 
+    /// <summary>Deletes the temporary folder every walk measured.</summary>
     public void Dispose() => root.Delete(recursive: true);
 
     static JsonElement Walk(string folder, int limit = 1000, TimeSpan? deadline = null)
@@ -47,15 +48,16 @@ public sealed partial class FolderWalkTests : IDisposable
         return (long)sectors * bytes;
     }
 
+    /// <summary>A folder counts the allocated bytes and items of everything below it.</summary>
     [Fact]
     public void AFolderCountsTheAllocatedBytesAndItemsOfEverythingBelowIt()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
-        Write(root.FullName, "big.bin", 100 * 1024);
+        _ = Write(root.FullName, "big.bin", 100 * 1024);
         var three = Folder("three");
-        Write(three, "a.bin", 8 * 1024);
-        Write(three, "b.bin", 8 * 1024);
-        Write(three, "c.bin", 8 * 1024);
+        _ = Write(three, "a.bin", 8 * 1024);
+        _ = Write(three, "b.bin", 8 * 1024);
+        _ = Write(three, "c.bin", 8 * 1024);
         var walked = Walk(root.FullName);
         var big = Number(Entry(walked, "big.bin"), "bytes");
         Assert.True(big >= 100 * 1024, $"{big} allocated bytes for a 100 KiB file");
@@ -65,12 +67,13 @@ public sealed partial class FolderWalkTests : IDisposable
         Assert.Equal(5, Number(walked, "items"));
     }
 
+    /// <summary>Hidden means the hidden attribute; a leading dot does not.</summary>
     [Fact]
     public void HiddenMeansTheHiddenAttributeAndALeadingDotDoesNot()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
         File.SetAttributes(Write(root.FullName, "secret.bin", 16 * 1024), FileAttributes.Hidden);
-        Write(root.FullName, ".dotfile", 16 * 1024);
+        _ = Write(root.FullName, ".dotfile", 16 * 1024);
         var walked = Walk(root.FullName);
         var secret = Entry(walked, "secret.bin");
         Assert.True(Docs.Flag(secret, "hidden"));
@@ -80,27 +83,29 @@ public sealed partial class FolderWalkTests : IDisposable
         Assert.Equal(Number(walked, "bytes") - Number(secret, "bytes"), Number(walked, "visible"));
     }
 
+    /// <summary>Everything below a hidden folder is out of sight.</summary>
     [Fact]
     public void EverythingBelowAHiddenFolderIsOutOfSight()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
         var project = Folder("project");
-        Write(project, "notes.bin", 8 * 1024);
+        _ = Write(project, "notes.bin", 8 * 1024);
         var git = Directory.CreateDirectory(Path.Combine(project, ".git"));
-        Write(Folder("project", ".git", "objects"), "pack.bin", 32 * 1024);
+        _ = Write(Folder("project", ".git", "objects"), "pack.bin", 32 * 1024);
         git.Attributes |= FileAttributes.Hidden;
         var entry = Entry(Walk(root.FullName), "project");
         Assert.Equal(4, Number(entry, "items"));
         Assert.True(Number(entry, "bytes") >= 40 * 1024);
-        Assert.Equal(Cluster(root.FullName) * ((8 * 1024 + Cluster(root.FullName) - 1) / Cluster(root.FullName)), Number(entry, "visible"));
+        Assert.Equal(Cluster(root.FullName) * (((8 * 1024) + Cluster(root.FullName) - 1) / Cluster(root.FullName)), Number(entry, "visible"));
     }
 
+    /// <summary>A junction is reported and never followed.</summary>
     [Fact]
     public void AJunctionIsReportedAndNeverFollowed()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
         var target = Folder("target");
-        Write(target, "data.bin", 64 * 1024);
+        _ = Write(target, "data.bin", 64 * 1024);
         var link = Path.Combine(root.FullName, "link");
         using (var mklink = Process.Start(new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "mklink", "/J", link, target }, CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true }) ?? throw new InvalidOperationException("mklink did not start"))
         {
@@ -121,6 +126,7 @@ public sealed partial class FolderWalkTests : IDisposable
         }
     }
 
+    /// <summary>A hard-linked file counts once.</summary>
     [Fact]
     public void AHardLinkedFileCountsOnce()
     {
@@ -135,13 +141,14 @@ public sealed partial class FolderWalkTests : IDisposable
         Assert.Equal(2, Number(walked, "items"));
     }
 
+    /// <summary>A folder that cannot be read is guarded and counted as unreadable, at any depth.</summary>
     [Fact]
     public void AFolderThatCannotBeReadIsGuardedAndCountedAsUnreadableAtAnyDepth()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
         var locked = new DirectoryInfo(Folder("locked"));
         var deep = new DirectoryInfo(Folder("open", "deeper"));
-        Write(locked.FullName, "inside.bin", 8 * 1024);
+        _ = Write(locked.FullName, "inside.bin", 8 * 1024);
         var deny = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
         Lock(locked, deny, add: true);
         Lock(deep, deny, add: true);
@@ -165,7 +172,7 @@ public sealed partial class FolderWalkTests : IDisposable
     {
         try
         {
-            folder.GetFiles();
+            _ = folder.GetFiles();
             return true;
         }
         catch (UnauthorizedAccessException)
@@ -183,11 +190,12 @@ public sealed partial class FolderWalkTests : IDisposable
         }
         else
         {
-            rules.RemoveAccessRule(rule);
+            _ = rules.RemoveAccessRule(rule);
         }
         folder.SetAccessControl(rules);
     }
 
+    /// <summary>A missing folder says so and lists nothing.</summary>
     [Fact]
     public void AMissingFolderSaysSoAndListsNothing()
     {
@@ -197,13 +205,14 @@ public sealed partial class FolderWalkTests : IDisposable
         Assert.Empty(Entries(walked));
     }
 
+    /// <summary>The entry limit lists fewer children but counts them all.</summary>
     [Fact]
     public void TheEntryLimitListsFewerChildrenButCountsThemAll()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
         for (var index = 0; index < 5; index++)
         {
-            Write(root.FullName, $"f{index}.bin", 8 * 1024);
+            _ = Write(root.FullName, $"f{index}.bin", 8 * 1024);
         }
         var all = Walk(root.FullName);
         var two = Walk(root.FullName, limit: 2);
@@ -211,6 +220,7 @@ public sealed partial class FolderWalkTests : IDisposable
         Assert.Equal((5L, Number(all, "bytes")), (Number(two, "items"), Number(two, "bytes")));
     }
 
+    /// <summary>A deadline that has passed reports the walk as truncated.</summary>
     [Fact]
     public void ADeadlineThatHasPassedReportsTruncated()
     {
@@ -218,51 +228,57 @@ public sealed partial class FolderWalkTests : IDisposable
         Assert.True(Docs.Flag(Walk(root.FullName, deadline: TimeSpan.Zero), "truncated"));
     }
 
+    /// <summary>A cancelled walk throws.</summary>
     [Fact]
     public void ACancelledWalkThrows()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
-        Assert.Throws<OperationCanceledException>(() => FolderWalk.Measure([root.FullName], 10, TimeSpan.FromMinutes(1), cancel.Token));
+        _ = Assert.Throws<OperationCanceledException>(() => FolderWalk.Measure([root.FullName], 10, TimeSpan.FromMinutes(1), cancel.Token));
     }
 
+    /// <summary>A tree deeper than any path limit is walked without recursion.</summary>
     [Fact]
     public void ATreeDeeperThanAnyPathLimitIsWalkedWithoutRecursion()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
         var deepest = Folder([.. Enumerable.Repeat("level", 120)]);
-        Write(deepest, "bottom.bin", 8 * 1024);
+        _ = Write(deepest, "bottom.bin", 8 * 1024);
         Assert.True(deepest.Length > 260);
         Assert.Equal(120, Number(Entry(Walk(root.FullName), "level"), "items"));
     }
 
+    /// <summary>Names keep their characters, and the volume is reported.</summary>
     [Fact]
     public void NamesKeepTheirCharactersAndTheVolumeIsReported()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
-        Write(root.FullName, "Zoë – café.txt", 10);
+        _ = Write(root.FullName, "Zoë – café.txt", 10);
         var walked = Walk(root.FullName);
         Assert.Equal(Path.Combine(root.FullName, "Zoë – café.txt"), Docs.Text(Entry(walked, "Zoë – café.txt"), "path"));
         var volume = Docs.Member(walked, "volume");
         Assert.True(Number(volume, "total") > 0 && Number(volume, "available") > 0 && Docs.Text(volume, "name").Length > 0);
     }
 
+    /// <summary>The keys of the slice come in the documented order.</summary>
     [Fact]
     public void TheKeysComeInTheDocumentedOrder()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the folder walk reads Windows file ids and volumes");
-        Write(root.FullName, "a.bin", 10);
+        _ = Write(root.FullName, "a.bin", 10);
         var walked = Walk(root.FullName);
         Assert.Equal(["path", "error", "missing", "truncated", "unreadable", "bytes", "visible", "items", "volume", "entries"], walked.EnumerateObject().Select(member => member.Name));
         Assert.Equal(["name", "total", "available"], Docs.Member(walked, "volume").EnumerateObject().Select(member => member.Name));
         Assert.Equal(["name", "path", "bytes", "visible", "items", "hidden", "folder", "link", "guarded"], Entries(walked)[0].EnumerateObject().Select(member => member.Name));
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetDiskFreeSpace(string root, out uint sectorsPerCluster, out uint bytesPerSector, out uint freeClusters, out uint totalClusters);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", EntryPoint = "CreateHardLinkW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CreateHardLink(string link, string existing, nint security);

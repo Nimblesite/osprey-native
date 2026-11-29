@@ -45,6 +45,9 @@ public static class Glyphs
     };
 
     /// <summary>The glyph for <paramref name="name"/>; the empty name is no symbol.</summary>
-    public static string? For(string name) =>
-        name.Length == 0 ? "" : ByName.GetValueOrDefault(name);
+    public static string? For(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.Length == 0 ? "" : ByName.GetValueOrDefault(name);
+    }
 }

@@ -406,7 +406,7 @@ sealed partial class SceneView
     void Pointed(PointerRoutedEventArgs args, bool down)
     {
         var at = args.GetCurrentPoint(canvas).Position;
-        emit(Touch.Pointer(ordinal, at.X, at.Y, down, args.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift)));
+        emit(Touch.Cursor(ordinal, at.X, at.Y, down, args.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift)));
         if (!down)
         {
             canvas.ReleasePointerCapture(args.Pointer);
@@ -424,8 +424,8 @@ sealed partial class SceneView
     // The pointer going down and up at a point in scene units, as one click there does.
     void Tap(double x, double y)
     {
-        emit(Touch.Pointer(ordinal, x, y, true, false));
-        emit(Touch.Pointer(ordinal, x, y, false, false));
+        emit(Touch.Cursor(ordinal, x, y, true, false));
+        emit(Touch.Cursor(ordinal, x, y, false, false));
     }
 
     /// <summary>Presses the element announced as <paramref name="label"/>, moves it by a distance in scene units and releases it, as a hand's drag does.</summary>
@@ -434,9 +434,9 @@ sealed partial class SceneView
         if (announced.FirstOrDefault(item => item.Label == label) is { } item)
         {
             var (x, y) = (item.X + (item.W / 2), item.Y + (item.H / 2));
-            emit(Touch.Pointer(ordinal, x, y, true, false));
-            emit(Touch.Pointer(ordinal, x + dx, y + dy, true, false));
-            emit(Touch.Pointer(ordinal, x + dx, y + dy, false, false));
+            emit(Touch.Cursor(ordinal, x, y, true, false));
+            emit(Touch.Cursor(ordinal, x + dx, y + dy, true, false));
+            emit(Touch.Cursor(ordinal, x + dx, y + dy, false, false));
         }
     }
 

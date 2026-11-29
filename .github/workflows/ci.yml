@@ -51,9 +51,6 @@ jobs:
           node-version: "24"
       - name: Website build
         run: make -f scripts/make/osprey-native.mk native-website
-      - name: Website tests
-        working-directory: src/toolchain/osprey-native-website
-        run: npx playwright install --with-deps chromium && npm test
 
   test:
     name: "Canary (${{ matrix.os }})"
@@ -77,6 +74,9 @@ jobs:
       - name: Web host suites, with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk web-host
+      - name: Website journeys, with line coverage of its script
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/osprey-native.mk website-test
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.os }}

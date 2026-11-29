@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
+import * as coverage from "./coverage.mjs";
 
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -18,9 +19,11 @@ test.afterAll(async () => {
   if (serverHandle?.server) {
     await new Promise((resolve) => serverHandle.server.close(resolve));
   }
+  coverage.write(root);
 });
 
 test("Osprey Native website renders cleanly with flagship media, logo/favicon, and passes interactive journeys", async ({ page, request }) => {
+  await coverage.watch(page);
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   page.on("response", (res) => {
@@ -147,6 +150,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   // Navigate to /docs/ and verify Light theme + button label persist
+  await coverage.checkpoint(page);
   await page.locator('nav[aria-label="Primary"] a[href="/docs/"]').click();
   await expect(page).toHaveURL(/\/docs\/$/);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -159,6 +163,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator("body")).not.toHaveCSS("background-color", lightBg);
 
   // Navigate back home and verify Dark theme + button label persist
+  await coverage.checkpoint(page);
   await page.locator(".site-brand").click();
   await expect(page).toHaveURL(`${serverHandle.url}/`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -189,6 +194,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await navToggle.click();
   await expect(navToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#primary-nav")).toBeVisible();
+  await coverage.checkpoint(page);
   await page.locator('#primary-nav a[href="/docs/"]').click();
   await expect(page).toHaveURL(/\/docs\/$/);
   await expect(page.locator("article h1")).toHaveText("Osprey Native Documentation");
@@ -200,6 +206,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await docsMenuToggle.click();
   await expect(docsMenuToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#docs-nav-panel")).toBeVisible();
+  await coverage.checkpoint(page);
   await page.locator('.docs-nav-list a[href="/docs/bridge/"]').click();
   await expect(page).toHaveURL(/\/docs\/bridge\/$/);
   await expect(page.locator("article h1")).toHaveText("The Shared-Memory Bridge");
@@ -224,14 +231,17 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("Docs");
 
   // 10. Blog grid on homepage, dedicated /blog/ index, and blog article page
+  await coverage.checkpoint(page);
   await page.goto(serverHandle.url, { waitUntil: "networkidle" });
   await expect(page.locator("#blog .blog-grid .blog-card")).toHaveCount(3);
 
+  await coverage.checkpoint(page);
   await page.locator('nav[aria-label="Primary"] a[href="/blog/"]').click();
   await expect(page).toHaveURL(/\/blog\/$/);
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("Blog");
   await expect(page.locator(".blog-grid .blog-card")).toHaveCount(3);
 
+  await coverage.checkpoint(page);
   await page.locator(".blog-card-title a").first().click();
   await expect(page.locator("article h1")).toHaveCount(1);
   await expect(page.locator(".prose-article-body")).toContainText("Osprey Native");
@@ -239,6 +249,107 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   expect(postImgWidth).toBeGreaterThan(0);
 
   expect(errors).toEqual([]);
+  await coverage.collect(page);
+});
+
+test("Find-in-page reveals its tab, the theme follows other tabs and survives blocked storage, and menus close", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const page = await context.newPage();
+  await coverage.watch(page);
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await page.goto(serverHandle.url, { waitUntil: "networkidle" });
+
+  // Find-in-page fires beforematch on a hidden="until-found" panel; its tab becomes the selected one.
+  const canvas = page.locator("#mode-canvas");
+  const native = page.locator("#mode-native");
+  const canvasPanel = page.locator('[role="tabpanel"][aria-labelledby="mode-canvas"]');
+  await expect(canvasPanel).toHaveAttribute("hidden", "until-found");
+  await canvasPanel.evaluate((panel) => panel.dispatchEvent(new Event("beforematch")));
+  await expect(canvas).toHaveAttribute("aria-selected", "true");
+  await expect(canvas).toHaveAttribute("tabindex", "0");
+  await expect(native).toHaveAttribute("aria-selected", "false");
+  await expect(native).toHaveAttribute("tabindex", "-1");
+  await expect(canvasPanel).not.toHaveAttribute("hidden", /.*/);
+  await expect(page.locator('[role="tabpanel"][aria-labelledby="mode-native"]')).toHaveAttribute("hidden", "until-found");
+
+  // A theme chosen in another tab of the same site arrives as a storage event; other keys are ignored.
+  const other = await context.newPage();
+  await other.goto(serverHandle.url, { waitUntil: "networkidle" });
+  const html = page.locator("html");
+  const label = page.locator("#theme-label");
+  for (const [presses, theme, text] of [[1, "light", "Theme: Light"], [1, "dark", "Theme: Dark"]]) {
+    for (let press = 0; press < presses; press += 1) await other.locator("#theme-toggle").click();
+    await expect(html).toHaveAttribute("data-theme", theme);
+    await expect(label).toHaveText(text);
+    await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "true");
+  }
+  await other.evaluate(() => localStorage.setItem("unrelated-key", "light"));
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await other.locator("#theme-toggle").click();
+  await expect(html).not.toHaveAttribute("data-theme", /.*/);
+  await expect(label).toHaveText("Theme: Auto");
+  await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "false");
+  // The page's own toggle carries on from the theme the other tab set.
+  await page.locator("#theme-toggle").click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  expect(await other.evaluate(() => localStorage.getItem("osprey-native-theme"))).toBe("light");
+  await page.locator("#theme-toggle").click();
+  await page.locator("#theme-toggle").click();
+  expect(await other.evaluate(() => localStorage.getItem("osprey-native-theme"))).toBeNull();
+  await other.close();
+
+  // The primary menu closes when a link inside it is chosen, and on Escape, handing focus back.
+  const toggle = page.locator("#nav-toggle");
+  const menu = page.locator("#primary-nav");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(menu).toHaveAttribute("data-open", "true");
+  await menu.evaluate((nav) => nav.querySelector("a").addEventListener("click", (event) => event.preventDefault(), { once: true }));
+  await menu.locator("a").first().click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).not.toHaveAttribute("data-open", /.*/);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).not.toHaveAttribute("data-open", /.*/);
+  await expect(toggle).toBeFocused();
+  // Escape with the menu closed changes nothing; a click elsewhere in the open menu keeps it open.
+  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await menu.evaluate((nav) => nav.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await coverage.checkpoint(page);
+
+  // Storage that refuses every call (a locked-down browser) leaves the theme working for the visit,
+  // and a menu button naming no menu is left alone.
+  await page.addInitScript(() => {
+    for (const name of ["getItem", "setItem", "removeItem"]) Storage.prototype[name] = () => { throw new Error("storage is blocked"); };
+    new MutationObserver((_, observer) => {
+      if (!document.body) return;
+      const orphan = document.createElement("button");
+      orphan.id = "orphan-toggle";
+      orphan.dataset.menuToggle = "no-such-menu";
+      document.body.prepend(orphan);
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(label).toHaveText("Theme: Auto");
+  for (const [theme, text] of [["light", "Theme: Light"], ["dark", "Theme: Dark"]]) {
+    await page.locator("#theme-toggle").click();
+    await expect(html).toHaveAttribute("data-theme", theme);
+    await expect(label).toHaveText(text);
+  }
+  await page.locator("#theme-toggle").click();
+  await expect(label).toHaveText("Theme: Auto");
+  await page.locator("#orphan-toggle").click();
+  await expect(page.locator("#orphan-toggle")).not.toHaveAttribute("aria-expanded", /.*/);
+  expect(errors).toEqual([]);
+  await coverage.collect(page);
+  await context.close();
 });
 
 test("Messaging docs live together in docs/messaging/ and follow messaging guardrails", async () => {

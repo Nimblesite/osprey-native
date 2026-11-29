@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci canary web-host native-website gpui-smoke gpui-self-test
+.PHONY: compiler native-ci canary web-host native-website website-test gpui-smoke gpui-self-test
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY]. NATIVE_COVERAGE=<file> writes its line
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
@@ -28,13 +28,20 @@ web-host:
 compiler: _runtime
 	$(COMPILER_BUILD)
 
-## native-ci: Every Osprey Native check this host can run: the canary, the web host, then the website build.
-native-ci: compiler canary web-host native-website
+## native-ci: Every Osprey Native check this host can run: the canary, the web host, then the website and its journeys.
+native-ci: compiler canary web-host website-test
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:
 	cd src/toolchain/osprey-native-website && npm ci --no-audit --no-fund
 	$(MAKE) -C src/toolchain/osprey-native-website build
+
+## website-test: The Osprey Native website's browser journeys against its built site, writing the
+##               line coverage of its script to $(NATIVE_COVERAGE_DIR)/website.lcov.
+website-test: native-website
+	cd src/toolchain/osprey-native-website && npx playwright install --with-deps chromium && npm test
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	sed 's#^SF:#SF:src/toolchain/osprey-native-website/#' src/toolchain/osprey-native-website/coverage/site.lcov > $(NATIVE_COVERAGE_DIR)/website.lcov
 
 ## gpui-smoke: Every desktop app's headless smoke in the GPUI host.
 gpui-smoke:

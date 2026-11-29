@@ -1,5 +1,7 @@
 import Foundation
 import OspreyViewApp
+import Combine
+import os
 
 // Implements [NATIVE-SHM-VIEW], [NATIVE-SHM-EVENT] and [NATIVE-SHM-ASK] for the host's model:
 // it opens the bridge, calls the application's exports with typed events, keeps the checked
@@ -27,14 +29,14 @@ public final class SharedStore: ObservableObject {
     private let slices: SliceStore
     private let clock = SharedClock()
 
-    public init(adapters: [CapabilityAdapter], slices: SliceStore = .shared) {
+    public init(adapters: [any CapabilityAdapter], slices: SliceStore = .shared) {
         runner = CapabilityRunner(adapters: adapters, slices: slices)
         self.slices = slices
         clock.onTick = { [weak self] elapsed in self?.send(Touch.frame(elapsed)) }
     }
 
     /// The adapters this host answers ([GPUI-HOST-CAPABILITIES] names the same kinds).
-    public static func standardAdapters(store: StoreAdapter) -> [CapabilityAdapter] {
+    public static func standardAdapters(store: StoreAdapter) -> [any CapabilityAdapter] {
         #if os(macOS)
         [RunAdapter(), ProcessAdapter(), HttpAdapter(), store, DocumentAdapter(),
          ListDirectoriesAdapter(), ReadPropertyListsAdapter(), ReadTextsAdapter(), FingerprintAdapter(), RecogniseAdapter(),

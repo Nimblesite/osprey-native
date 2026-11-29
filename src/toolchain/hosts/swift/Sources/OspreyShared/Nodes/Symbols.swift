@@ -66,14 +66,14 @@ enum SymbolAssetFailure: LocalizedError {
 }
 
 private struct SymbolAssetsKey: EnvironmentKey {
-    static let defaultValue: Result<SymbolAssets?, Error> = Result {
+    static let defaultValue: Result<SymbolAssets?, any Error> = Result {
         guard let root = Bundle.main.resourceURL else { return nil }
         return try SymbolAssets.load(root: root)
     }
 }
 
 extension EnvironmentValues {
-    var ospreySymbols: Result<SymbolAssets?, Error> {
+    var ospreySymbols: Result<SymbolAssets?, any Error> {
         get { self[SymbolAssetsKey.self] }
         set { self[SymbolAssetsKey.self] = newValue }
     }

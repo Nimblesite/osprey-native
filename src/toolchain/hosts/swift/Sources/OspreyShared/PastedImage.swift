@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import UniformTypeIdentifiers
+import os
 
 /// A picture pasted into a field: saved as a PNG in one folder, named in the words by a marker
 /// the application reads. A file copied in Finder counts when it is a picture.

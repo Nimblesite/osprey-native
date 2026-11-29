@@ -284,7 +284,7 @@ final class MeasureWalker {
     }
 
     /// A folder the walk could not open: missing when it is not there, its platform error otherwise.
-    static func refused(_ path: String, volume: MeasureVolume, problem: Error) -> ResultDocument {
+    static func refused(_ path: String, volume: MeasureVolume, problem: any Error) -> ResultDocument {
         let failure = problem as NSError
         let missing = failure.domain == NSCocoaErrorDomain && failure.code == NSFileReadNoSuchFileError
         return walked(path, volume: volume, error: missing ? "" : problem.localizedDescription,

@@ -20,7 +20,7 @@ final class RunAdapterTests: RenderingTestCase {
         ])
     }
 
-    private func failure(of request: Ask, within seconds: TimeInterval) async -> Error? {
+    private func failure(of request: Ask, within seconds: TimeInterval) async -> any Error? {
         let started = Date()
         defer { XCTAssertLessThan(Date().timeIntervalSince(started), seconds) }
         do {

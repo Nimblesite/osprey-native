@@ -136,12 +136,12 @@ public func required(_ ask: Ask, whole field: Int64, _ name: String) throws -> I
 
 @MainActor
 public final class CapabilityRunner {
-    private let adapters: [String: CapabilityAdapter]
+    private let adapters: [String: any CapabilityAdapter]
     private let slices: SliceStore
     private var inflight: [String: (identity: UUID, task: Task<Void, Never>)] = [:]
 
-    public init(adapters: [CapabilityAdapter], slices: SliceStore = .shared) {
-        var table: [String: CapabilityAdapter] = [:]
+    public init(adapters: [any CapabilityAdapter], slices: SliceStore = .shared) {
+        var table: [String: any CapabilityAdapter] = [:]
         adapters.forEach { adapter in adapter.kinds.forEach { table[$0] = adapter } }
         self.adapters = table
         self.slices = slices
@@ -180,7 +180,7 @@ public final class CapabilityRunner {
         completion(.success(.document(.object([:]))))
     }
 
-    private nonisolated static func outcome(_ adapter: CapabilityAdapter, _ ask: Ask, _ store: SliceStore) async -> Result<AskResult, CapabilityError> {
+    private nonisolated static func outcome(_ adapter: any CapabilityAdapter, _ ask: Ask, _ store: SliceStore) async -> Result<AskResult, CapabilityError> {
         do { return .success(try await adapter.perform(ask, slices: store)) } catch let problem as CapabilityError { return .failure(problem) } catch is CancellationError { return .failure(.cancelled) } catch { return .failure(.platform(error.localizedDescription)) }
     }
 }

@@ -48,7 +48,7 @@ public struct HttpAdapter: CapabilityAdapter {
         let bounded = URLSession(configuration: configuration, delegate: transport.delegate, delegateQueue: nil)
         defer { bounded.invalidateAndCancel() }
         do {
-            let (bytes, response) = try await bounded.bytes(for: outgoing, delegate: bounded.delegate as? URLSessionTaskDelegate)
+            let (bytes, response) = try await bounded.bytes(for: outgoing, delegate: bounded.delegate as? any URLSessionTaskDelegate)
             defer { bytes.task.cancel() }
             guard let http = response as? HTTPURLResponse else { throw CapabilityError.platform("No HTTP response") }
             return (try await Self.collect(bytes, limit: limit), http)

@@ -48,6 +48,6 @@ public func bundleStore() -> StoreAdapter {
 
 /// The running application's store, with the capabilities and arguments this launch asks for.
 @MainActor
-public func makeStore(arguments: [String], adapters: [CapabilityAdapter]) -> RegionStore {
+public func makeStore(arguments: [String], adapters: [any CapabilityAdapter]) -> RegionStore {
     RegionStore(shared: SharedStore(adapters: adapters), arguments: arguments)
 }

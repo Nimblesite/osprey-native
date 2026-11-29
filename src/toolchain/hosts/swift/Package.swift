@@ -13,7 +13,7 @@ import PackageDescription
 let applicationArchive = Context.environment["OSPREY_APP_ARCHIVE"] ?? "build/app"
 
 // Swift 6 language mode and every warning an error [NATIVE-LINTS].
-let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+let strict: [SwiftSetting] = [.treatAllWarnings(as: .error), .enableUpcomingFeature("ExistentialAny"), .enableUpcomingFeature("MemberImportVisibility")]
 
 let package = Package(
     name: "OspreyHost",

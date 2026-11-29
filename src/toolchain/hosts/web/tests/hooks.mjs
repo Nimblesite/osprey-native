@@ -1,4 +1,4 @@
-// The loader hooks test/resolve.mjs registers.
+// The loader hooks tests/resolve.mjs registers.
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";

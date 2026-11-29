@@ -1,7 +1,7 @@
 // The coverage gate [REPO-SPLIT]: merges every report the test jobs wrote, `osprey test
 // --coverage-json` reports (*.json) and lcov tracefiles (*.lcov, from cargo llvm-cov, Swift, .NET,
 // Kotlin and Node; a relative source path is the workspace's), and gates each project of each group
-// in scripts/coverage-thresholds.json on its own source files: those under its path, without the suites under a `tests/` or `test/` folder. A line counts
+// in scripts/coverage-thresholds.json on its own source files: those under its path, without the suites under a `tests/` (Swift: `Tests/`) folder. A line counts
 // as covered when any suite, on any system or memory backend, ran it. Every path this repository's
 // `paths` file owns is a project or holds one, or is exempt with its reason, so nothing it ships goes
 // ungated; a project with no reported line fails. Thresholds only ratchet up [COVERAGE-RATCHET]: given
@@ -27,7 +27,7 @@ const thresholds = join(here, 'scripts', 'coverage-thresholds.json')
 const projects = flat(thresholds)
 const { exempt = {} } = JSON.parse(readFileSync(thresholds, 'utf8'))
 const under = (file, path) => file === path || file.startsWith(`${path}/`)
-const suite = (file) => file.split('/').some((part) => part === 'tests' || part === 'test')
+const suite = (file) => file.split('/').some((part) => part === 'tests' || part === 'Tests')
 const failures = []
 for (const path of owned) {
   if (!(path in exempt) && !Object.values(projects).some((project) => under(project.path, path) || under(path, project.path))) failures.push(`${path} is owned by paths but no project gates it`)

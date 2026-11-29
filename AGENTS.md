@@ -2,8 +2,7 @@
 
 **Osprey Native:** one Osprey app, drawn natively everywhere: `@osprey/native`, FerroUI and the GPUI, WinUI, SwiftUI, Android and web hosts. 🌐 <https://nimblesite.github.io/osprey-native/>
 
-- 🧪 `make ci` = compiler, canary, web host, website. `make test` = the canary: the `@osprey/native` suite
-- 🖥️ Apps run headless or windowed and screenshot against committed goldens. Hosts test by accessible label ([UI-MACHINE-TEST])
+- 🧪 `make ci` = compiler, canary, web host suites, website journeys. `make test` = the canary: the `@osprey/native` suite
 - 🔗 The bridge ABI (`native.td`, `native_abi.h`, `native_bridge.c`) and the Native specs stay in ospreylang. ❌ change the ABI from here
 
 ## 🐦 Osprey
@@ -21,14 +20,15 @@
 - 🛑 Osprey never panics, aborts or exits: every failure is `Result` or a handled effect. ❌ fake zero/empty values
 - 🟥 Red = fail: every tracked program compiles
 
-## 🧪 Tests
-- ✅ E2E use-case tests: many inputs, many interactions, many assertions. Unit tests only when isolation is needed
-- 🧪 Test before fix. ❌ weaken, skip or delete a red test
-- 💯 coverage aim. Every project (each package and host, the website) has its own line threshold in `scripts/coverage-thresholds.json`, grouped like ospreylang's: ≥ 95%, and each ships at or above it
+## 🧪 Coverage
+- 💯 aim. Every project (each package and host, the website) has its own line threshold in `scripts/coverage-thresholds.json`: ≥ 95%, and each ships at or above it
 - ⬆️ **Thresholds ratchet up monotonically ([COVERAGE-RATCHET]).** Coverage rose → raise that project's threshold to the new floor in the same PR. ❌ lower, remove or exempt a threshold; CI fails any threshold below `main`'s
 - 🆕 New project or `paths` entry → add its threshold in the same PR; the gate fails any owned path no project covers
-- 🚦 CI = 3 phases, each once: build + check → tests with coverage → coverage gate. ❌ weaken gates, `if:` or timeouts
 
-## ✍️ Code
-- 🐛 Duplication + dead code = bugs. Run [deslop](https://deslop.live/docs/for-ai/)
-- 📏 Files < 500 LOC, functions < 20 LOC. Pure functions, immutable types, expressions over statements
+## 📐 Scoped rules
+- `.agents/rules/*.md` (CI, Osprey code, hosts, tests, website): read the one whose `paths` match before editing. `.claude/rules` and `.claude/skills` link into `.agents/`; 🪟 clone with `-c core.symlinks=true`
+
+## 🤝 Workflow
+- 🐛 Duplication + dead code = bugs → run [deslop](https://deslop.live/docs/for-ai/). Minimize deps; ❌ build artifacts in git
+- 1 branch, 1 worktree; commit + push regularly; ❌ subagents, linked worktrees, git hooks, commit co-authoring
+- 🤖 Legwork → pi: ONLY `zai/glm-5.4` or `kimi-coding/k3.1-pro`

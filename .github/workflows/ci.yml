@@ -52,6 +52,35 @@ jobs:
       - name: Website build
         run: make -f scripts/make/osprey-native.mk native-website
 
+  # The hosts' dependency trees: GPUI's pinned, backported sources stage and verify, then every
+  # tree this repository owns is scanned. ospreylang's release audits only ospreylang.
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *workspace
+      - name: GPUI's pinned dependency sources stage and verify
+        run: |
+          python3 src/toolchain/hosts/gpui/dependencies.py
+          python3 src/toolchain/hosts/gpui/dependencies_test.py
+      - name: Install the pinned vulnerability scanner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/osv-scanner"
+          cd "${RUNNER_TEMP}/osv-scanner"
+          gh release download v2.6.0 --repo google/osv-scanner \
+            --pattern osv-scanner_linux_amd64 --pattern osv-scanner_SHA256SUMS
+          grep ' osv-scanner_linux_amd64$' osv-scanner_SHA256SUMS | sha256sum --check --strict
+          chmod +x osv-scanner_linux_amd64
+          mv osv-scanner_linux_amd64 osv-scanner
+          echo "${RUNNER_TEMP}/osv-scanner" >> "${GITHUB_PATH}"
+      - name: Every dependency tree this repository owns has no known vulnerability
+        run: xargs -d "\n" osv-scanner scan source --recursive --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
+
   test:
     name: "Canary (${{ matrix.os }})"
     needs: build
@@ -110,8 +139,8 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, test, coverage]
+    needs: [build, audit, test, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job
-        run: test "${{ needs.build.result }}" = success && test "${{ needs.test.result }}" = success && test "${{ needs.coverage.result }}" = success
+        run: test "${{ needs.build.result }}" = success && test "${{ needs.audit.result }}" = success && test "${{ needs.test.result }}" = success && test "${{ needs.coverage.result }}" = success

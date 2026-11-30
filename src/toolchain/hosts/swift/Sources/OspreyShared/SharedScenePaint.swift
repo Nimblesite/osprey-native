@@ -88,8 +88,9 @@ extension GraphicsContext {
     }
 }
 
-/// The scene painter: draws one checked scene at one transform. Nothing here reads the
-/// application again; every value came from the checked rows.
+/// The scene painter: draws one checked scene at one transform, applied once to the whole context,
+/// so every shape is placed in scene units. Nothing here reads the application again; every value
+/// came from the checked rows.
 struct SharedScenePainter {
     let scene: SharedScene
     let transform: SharedTransform
@@ -113,37 +114,37 @@ struct SharedScenePainter {
         switch shape {
         case let .rect(x, y, w, h, angle, colour, _):
             var box = context
-            box.translateBy(x: transform.point(x), y: transform.point(y))
+            box.translateBy(x: CGFloat(x), y: CGFloat(y))
             box.rotate(by: .radians(angle))
-            box.fill(Path(CGRect(x: -transform.point(w) / 2, y: -transform.point(h) / 2,
-                                 width: transform.point(w), height: transform.point(h))),
+            box.fill(Path(CGRect(x: -CGFloat(w) / 2, y: -CGFloat(h) / 2,
+                                 width: CGFloat(w), height: CGFloat(h))),
                      with: .color(SharedPaint.colour(colour) ?? .clear))
         case let .disc(x, y, radius, colour, _):
-            let side = transform.point(radius * 2)
-            context.fill(Path(ellipseIn: CGRect(x: transform.point(x - radius), y: transform.point(y - radius),
+            let side = CGFloat(radius * 2)
+            context.fill(Path(ellipseIn: CGRect(x: CGFloat(x - radius), y: CGFloat(y - radius),
                                                 width: side, height: side)),
                          with: .color(SharedPaint.colour(colour) ?? .clear))
         case let .strip(points, colour, stroke, _):
             guard points.count >= 2 else { return }
             var path = Path()
-            path.move(to: CGPoint(x: transform.point(points[0].0), y: transform.point(points[0].1)))
-            points.dropFirst().forEach { path.addLine(to: CGPoint(x: transform.point($0.0), y: transform.point($0.1))) }
+            path.move(to: CGPoint(x: CGFloat(points[0].0), y: CGFloat(points[0].1)))
+            points.dropFirst().forEach { path.addLine(to: CGPoint(x: CGFloat($0.0), y: CGFloat($0.1))) }
             context.stroke(path, with: .color(SharedPaint.colour(colour) ?? .clear),
-                           style: StrokeStyle(lineWidth: transform.point(stroke), lineCap: .round, lineJoin: .round))
+                           style: StrokeStyle(lineWidth: CGFloat(stroke), lineCap: .round, lineJoin: .round))
         case let .sprite(atlas, x, y, w, h, angle, tint, _):
             sprite(atlas, x, y, w, h, angle, tint, into: &context)
         case let .glyphs(text, x, y, size, colour, _):
             context.draw(Text(text)
-                .font(.system(size: transform.point(size)))
+                .font(.system(size: CGFloat(size)))
                 .foregroundColor(SharedPaint.colour(colour) ?? .clear),
-                at: CGPoint(x: transform.point(x), y: transform.point(y)), anchor: .topLeading)
+                at: CGPoint(x: CGFloat(x), y: CGFloat(y)), anchor: .topLeading)
         case let .path(steps, outline, paint, moved, _):
             drawPath(steps, outline, paint, moved, into: &context)
         case let .lettering(text, x, y, size, colour, _, anchor, weight):
             context.draw(Text(text)
-                .font(.system(size: transform.point(size), weight: SharedPaint.weight(Int64(weight))))
+                .font(.system(size: CGFloat(size), weight: SharedPaint.weight(Int64(weight))))
                 .foregroundColor(SharedPaint.colour(colour) ?? .clear),
-                at: CGPoint(x: transform.point(x), y: transform.point(y)),
+                at: CGPoint(x: CGFloat(x), y: CGFloat(y)),
                 anchor: anchor == 1 ? .top : anchor == 2 ? .topTrailing : .topLeading)
         }
     }
@@ -153,13 +154,13 @@ struct SharedScenePainter {
     private func sprite(_ atlas: Int, _ x: Double, _ y: Double, _ w: Double, _ h: Double,
                         _ angle: Double, _ tint: UInt32, into context: inout GraphicsContext) {
         guard scene.atlas.indices.contains(atlas), let image = SharedSprites.shared.image(scene.atlas[atlas]) else {
-            let side = CGRect(x: transform.point(x - w / 2), y: transform.point(y - h / 2),
-                              width: transform.point(w), height: transform.point(h))
+            let side = CGRect(x: CGFloat(x - w / 2), y: CGFloat(y - h / 2),
+                              width: CGFloat(w), height: CGFloat(h))
             context.fill(Path(side), with: .color(placeholder(atlas, tint)))
             return
         }
         var box = context
-        box.translateBy(x: transform.point(x), y: transform.point(y))
+        box.translateBy(x: CGFloat(x), y: CGFloat(y))
         box.rotate(by: .radians(angle))
         box.opacity = Double(tint & 0xFF) / 255
         #if os(macOS)
@@ -167,8 +168,8 @@ struct SharedScenePainter {
         #else
         let drawn = Image(uiImage: image)
         #endif
-        box.draw(drawn, in: CGRect(x: -transform.point(w) / 2, y: -transform.point(h) / 2,
-                                   width: transform.point(w), height: transform.point(h)))
+        box.draw(drawn, in: CGRect(x: -CGFloat(w) / 2, y: -CGFloat(h) / 2,
+                                   width: CGFloat(w), height: CGFloat(h)))
     }
 
     /// Makes an untextured opaque-white sprite distinguishable by its atlas index.
@@ -192,7 +193,7 @@ struct SharedScenePainter {
             return
         }
         var box = context
-        box.translateBy(x: transform.point(moved.0), y: transform.point(moved.1))
+        box.translateBy(x: CGFloat(moved.0), y: CGFloat(moved.1))
         box.scaleBy(x: CGFloat(moved.2), y: CGFloat(moved.2))
         paintPath(path, outline, paint, into: &box)
     }
@@ -203,9 +204,9 @@ struct SharedScenePainter {
         case .fill:
             context.fill(path, with: shading)
         case let .stroke(width, bevel, dashes):
-            var style = StrokeStyle(lineWidth: transform.point(width), lineJoin: bevel ? .bevel : .miter)
+            var style = StrokeStyle(lineWidth: CGFloat(width), lineJoin: bevel ? .bevel : .miter)
             if !dashes.isEmpty {
-                style.dash = dashes.map { transform.point($0) }
+                style.dash = dashes.map { CGFloat($0) }
                 style.dashPhase = 0
             }
             context.stroke(path, with: shading, style: style)

@@ -119,7 +119,8 @@ never drift from the package.
 - [ ] Web host published as a kit the same way, so all five hosts install alike [NATIVE-DX-HOSTKIT]
 - [ ] Template project beside `packages/native`, built and tested in `make ci` [NATIVE-DX-TEMPLATE]
 - [ ] `run.sh`, `app.ps1` and the `OSPREY_*_APP` variables deleted once `osprey native run` replaces them
-- [ ] Install guide rewritten around the three commands; the relative-source-root option deleted
+- [x] Website page "Get a Host" (`/docs/host-kits/`) documents the model, marked planned until the commands ship
+- [ ] Install guide rewritten around the three commands; the relative-source-root option and the "planned" callout deleted
 - [ ] End-to-end test: on a clean machine image, the three commands produce a window and a matching screenshot
 
 ### ospreylang (not editable from here)

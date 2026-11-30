@@ -3,8 +3,8 @@ layout: layouts/docs.njk
 title: "Views: Every Control"
 lead: "The semantic components @osprey/native offers, each with a short example, and how each host presents it."
 section: "Guides"
-prevUrl: /docs/install/
-prevTitle: "Install Osprey Native"
+prevUrl: /docs/host-kits/
+prevTitle: "Get a Host"
 nextUrl: /docs/state-and-update/
 nextTitle: "State and Update"
 permalink: /docs/views/

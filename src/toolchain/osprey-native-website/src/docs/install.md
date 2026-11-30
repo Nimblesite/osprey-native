@@ -5,8 +5,8 @@ lead: "Install the compiler, add @osprey/native to a project, lay out the files 
 section: "Getting Started"
 prevUrl: /docs/first-app/
 prevTitle: "Build Your First App"
-nextUrl: /docs/views/
-nextTitle: "Views: Every Control"
+nextUrl: /docs/host-kits/
+nextTitle: "Get a Host"
 permalink: /docs/install/
 ---
 
@@ -204,6 +204,10 @@ The archive exports `osprey_main` and three calls: `osprey_app_argument`, `ospre
 
 Each host takes an application folder. Run these from the repository root.
 
+<div class="prose-callout">
+  <p><strong>These scripts need a clone of the repository today.</strong> That is being replaced: <a href="/docs/host-kits/">Get a Host</a> describes the prebuilt hosts the <code>osprey</code> command will download for you.</p>
+</div>
+
 ```sh
 # GPUI (macOS, Linux, Windows): builds the archive, the crate, then opens the window
 OSPREY_GPUI_APP=$PWD/my-app src/toolchain/hosts/gpui/run.sh
@@ -257,4 +261,4 @@ The bridge film runs the reference host and then shows the same frame drawn by e
 
 <figure class="media-placeholder"><figcaption><strong>Film to come:</strong> from an empty folder to a window: <code>osprey . --check</code>, <code>osprey test</code>, the archive compile, then <code>run.sh</code> opening the GPUI window</figcaption></figure>
 
-Next: [Views: every control →](/docs/views/)
+Next: [Get a host →](/docs/host-kits/)

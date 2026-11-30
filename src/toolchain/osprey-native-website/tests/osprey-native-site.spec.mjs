@@ -230,6 +230,39 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator("#docs-nav-panel")).toBeVisible();
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("Docs");
 
+  // Get a Host: reached from the sidebar, states its status, names every host and command, and chains install -> host kits -> views
+  await page.locator('.docs-nav-list a[href="/docs/host-kits/"]').click();
+  await expect(page).toHaveURL(/\/docs\/host-kits\/$/);
+  await expect(page.locator("article h1")).toHaveText("Get a Host");
+  await expect(page.locator('.docs-nav-list a[aria-current="page"]')).toHaveText("Get a Host");
+  await expect(page.locator("article .prose-callout").first()).toContainText("Planned, not yet released.");
+  await expect(page.locator('article .prose-callout a[href="/docs/install/"]')).toHaveCount(1);
+  const kits = page.locator("article");
+  await expect(kits.locator("pre").first()).toContainText("osprey new my-app --template native");
+  await expect(kits.locator("pre").first()).toContainText("osprey native run");
+  for (const host of ["swift", "winui", "gpui", "android", "web"]) {
+    await expect(kits.locator("table").first().locator("td code", { hasText: new RegExp(`^${host}$`) }), host).toHaveCount(1);
+  }
+  await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(5);
+  await expect(kits.locator("table").nth(1).locator("tbody tr")).toHaveCount(7);
+  await expect(kits.locator("table").nth(2).locator("tbody tr")).toHaveCount(4);
+  for (const command of ["osprey native hosts list", "osprey native hosts add <h>", "osprey native hosts remove <h>", "osprey native doctor"]) {
+    await expect(kits.locator("table").nth(1).locator("td code", { hasText: command }).first(), command).toBeVisible();
+  }
+  await expect(kits).toContainText("~/.osprey/hosts/<host>/<version>/");
+  await expect(kits).toContainText('hosts = ["swift", "winui", "web"]');
+  await expect(kits.locator("figure.media-placeholder")).toHaveCount(2);
+  const kitsFit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(kitsFit, "no horizontal overflow on /docs/host-kits/").toBe(true);
+  await page.locator('.docs-nav-list a[href="/docs/install/"]').click();
+  await expect(page.locator("article h1")).toHaveText("Install Osprey Native");
+  await expect(page.locator('article .prose-callout a[href="/docs/host-kits/"]')).toHaveCount(1);
+  await page.locator('article a[href="/docs/host-kits/"]', { hasText: "Get a host" }).last().click();
+  await expect(page).toHaveURL(/\/docs\/host-kits\/$/);
+  await page.locator('.docs-nav-list a[href="/docs/views/"]').click();
+  await expect(page.locator("article h1")).toHaveText("Views: Every Control");
+  await expect(page.locator('article a[href="/docs/host-kits/"]').first()).toBeVisible();
+
   // 10. Blog grid on homepage, dedicated /blog/ index, and blog article page
   await coverage.checkpoint(page);
   await page.goto(serverHandle.url, { waitUntil: "networkidle" });

@@ -1,0 +1,68 @@
+name: Host kits
+
+# The kits a release ships, built and driven on a pull request that touches them [NATIVE-KIT-E2E]: the
+# launcher, GPUI's kit, the browser kit and the package sources on Linux, then a developer's journey
+# against those archives. It is the one place the Linux shared-library link is proven before a tag.
+# Path-filtered, so a change elsewhere does not pay for a second GPUI build; release.yml runs the same
+# journey on every platform.
+on:
+  pull_request:
+    paths:
+      - src/toolchain/hosts/kit/**
+      - src/toolchain/hosts/gpui/src/app_loaded.rs
+      - src/toolchain/hosts/gpui/build.rs
+      - src/toolchain/hosts/web/scripts/**
+      - scripts/make/host-kits.mk
+      - scripts/osprey-version
+      - .github/workflows/host-kits.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-kits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kits:
+    name: Kits and a developer's journey (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          path: .split
+          lfs: true
+          persist-credentials: false
+      - name: Lay the Osprey workspace
+        run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
+      - name: The compiler release the kits are pinned to
+        id: pin
+        run: echo "osprey=$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" >> "$GITHUB_OUTPUT"
+      - name: Build the compiler at scripts/osprey-version
+        uses: ./.github/actions/setup-osprey-compiler
+        with:
+          version: ${{ steps.pin.outputs.osprey }}
+      - name: GPUI system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        with:
+          workspaces: |
+            src/toolchain/hosts/gpui
+            src/toolchain/hosts/kit
+          key: host-kits
+      - name: GPUI's kit, the browser kit and the package sources
+        env:
+          OSPREY_PIN: ${{ steps.pin.outputs.osprey }}
+        run: |
+          make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS=gpui
+          make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web packages"
+      - name: A developer's journey against these kits
+        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui web"

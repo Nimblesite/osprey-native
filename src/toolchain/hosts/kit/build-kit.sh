@@ -61,7 +61,8 @@ case "$host" in
         cp -R "$hosts/winui/OspreyHost/bin/Release/"*/win-x64/publish/. "$stage/host/" ;;
     web)
         platform=any
-        node "$hosts/web/scripts/build.mjs" --kit "$stage" ;;
+        node "$hosts/web/scripts/build.mjs" --kit "$stage"
+        rm -f "$stage/styles.cjs" ;;
     swift)
         platform=macos
         cp -R "$hosts/swift/Package.swift" "$hosts/swift/Sources" "$hosts/swift/app-icon.sh" "$here/swift/build.sh" "$stage/"

@@ -107,6 +107,10 @@ jobs:
         run: cargo install cargo-llvm-cov --locked
       - name: GPUI and FerroUI hosts, strict clippy, then their suites with line coverage
         run: make -f scripts/make/osprey-native.mk rust-hosts OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
+      # The launcher a developer installs [NATIVE-KIT-CLI]: its journey fetches, builds and serves from kits packed in the test.
+      - name: osprey-native launcher, strict clippy, then its journey with line coverage
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       - name: SwiftUI host suites, with line coverage
         if: runner.os == 'macOS'
         run: make -f scripts/make/osprey-native.mk swift-host NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}

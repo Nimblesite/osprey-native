@@ -8,9 +8,9 @@ include scripts/make/osprey-native.mk
 KIT = src/toolchain/hosts/kit
 KITS_OUT ?= $(CURDIR)/target/kits
 # The compiler release the kits are pinned to [NATIVE-KIT-PIN]: scripts/osprey-version without its `v`.
-OSPREY_VERSION ?= $(shell $(BIN) --version | sed -n '1s/^osprey //p')
+OSPREY_PIN ?= $(shell $(BIN) --version | sed -n '1s/^osprey //p')
 OSPREY_NATIVE_VERSION ?= 0.0.0-dev
-KIT_ENV = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_VERSION="$(OSPREY_VERSION)" OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" \
+KIT_ENV = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_PIN="$(OSPREY_PIN)" OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" \
 	OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib"
 WINDOWS = $(filter MINGW% MSYS% CYGWIN%,$(shell uname -s))
 # The hosts built for this system: both Rust hosts everywhere, SwiftUI's source kit on a Mac, WinUI on Windows.

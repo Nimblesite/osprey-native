@@ -3,7 +3,7 @@
 # kit.json `osprey-native` follows. Run in an Osprey workspace (scripts/workspace.sh).
 #   build-kit.sh <host> <dist>     writes <dist>/osprey-host-<host>-<platform>.tar.gz
 # <host> is gpui, ferroui, winui, web, swift, android or packages. OSPREY_NATIVE_VERSION names the
-# release (0.0.0-dev otherwise), OSPREY_BIN the compiler and OSPREY_VERSION the compiler release the kit is
+# release (0.0.0-dev otherwise), OSPREY_BIN the compiler and OSPREY_PIN the compiler release the kit is
 # pinned to ([NATIVE-KIT-PIN]; what the compiler reports otherwise).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,7 +13,7 @@ mkdir -p "${2:?build-kit.sh <host> <dist>}"
 dist=$(cd "$2" && pwd)
 version=${OSPREY_NATIVE_VERSION:-0.0.0-dev}
 compiler=${OSPREY_BIN:-osprey}
-osprey=${OSPREY_VERSION:-$("$compiler" --version | sed -n '1s/^osprey //p')}
+osprey=${OSPREY_PIN:-$("$compiler" --version | sed -n '1s/^osprey //p')}
 [ -n "$osprey" ] || { echo "build-kit.sh: $compiler --version names no version" >&2; exit 1; }
 hosts="$root/src/toolchain/hosts"
 runtime="$root/src/toolchain/compiler/runtime"

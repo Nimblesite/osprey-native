@@ -315,6 +315,11 @@ public final class SelfTestRun {
             let steps = try SelfTestStep.parse(String(contentsOfFile: options.script, encoding: .utf8))
             try FileManager.default.createDirectory(atPath: options.shots, withIntermediateDirectories: true)
             ButtonFrames.recording = true
+            // A run leaves no recorded geometry behind for whatever draws in this process next.
+            defer {
+                ButtonFrames.recording = false
+                ButtonFrames.frames.removeAll()
+            }
             // The person's clipboard stays theirs: copy checks read a pasteboard this run names.
             SelectionGroup.pasteboard = NSPasteboard(name: NSPasteboard.Name("Osprey self-test"))
             defer { SelectionGroup.pasteboard = nil }

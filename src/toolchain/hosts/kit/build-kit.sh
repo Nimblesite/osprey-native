@@ -3,7 +3,8 @@
 # kit.json `osprey-native` follows. Run in an Osprey workspace (scripts/workspace.sh).
 #   build-kit.sh <host> <dist>     writes <dist>/osprey-host-<host>-<platform>.tar.gz
 # <host> is gpui, ferroui, winui, web, swift, android or packages. OSPREY_NATIVE_VERSION names the
-# release (0.0.0-dev otherwise) and OSPREY_BIN the compiler the kit is pinned to ([NATIVE-KIT-PIN]).
+# release (0.0.0-dev otherwise), OSPREY_BIN the compiler and OSPREY_VERSION the compiler release the kit is
+# pinned to ([NATIVE-KIT-PIN]; what the compiler reports otherwise).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
@@ -12,7 +13,7 @@ mkdir -p "${2:?build-kit.sh <host> <dist>}"
 dist=$(cd "$2" && pwd)
 version=${OSPREY_NATIVE_VERSION:-0.0.0-dev}
 compiler=${OSPREY_BIN:-osprey}
-osprey=$("$compiler" --version | sed -n '1s/^osprey //p')
+osprey=${OSPREY_VERSION:-$("$compiler" --version | sed -n '1s/^osprey //p')}
 [ -n "$osprey" ] || { echo "build-kit.sh: $compiler --version names no version" >&2; exit 1; }
 hosts="$root/src/toolchain/hosts"
 runtime="$root/src/toolchain/compiler/runtime"
@@ -69,7 +70,11 @@ case "$host" in
         platform=any
         cp -R "$hosts/android/host" "$hosts/android/build.gradle" "$hosts/android/settings.gradle" "$hosts/android/gradle.properties" "$stage/"
         cp "$here/android/build.sh" "$here/android/run.sh" "$root/scripts/mobile/gradlew" "$root/scripts/mobile/android-env.sh" "$stage/"
-        mkdir -p "$stage/include" && cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/include/" ;;
+        mkdir -p "$stage/include" "$stage/runtime"
+        cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/include/"
+        # The Android runtime archives no compiler release ships yet, built from this workspace's runtime.
+        make -C "$root" _runtime_android_arm64_arc _runtime_android_x64_arc
+        find "$root/src/toolchain/compiler" "$root/target" -name 'libosprey_runtime_android_*_arc.a' -exec cp {} "$stage/runtime/" \; ;;
     packages)
         platform=any
         for package in native graphics json; do

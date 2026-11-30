@@ -62,8 +62,8 @@ def swift(_system, _machine):
 
 
 def android(_system, _machine):
-    return {"needs": {"java": "Gradle builds the Android host; install a JDK or Android Studio",
-                      "python3": "finds the Android NDK"},
+    return {"needs": {"java": "Gradle builds the Android host, as Google's store requires; install Android Studio",
+                      "python3": "finds the Android NDK that links the application"},
             "steps": [SCRIPT], "launch": ["bash", "%kit%/run.sh", "%build%", "%name%"]}
 
 

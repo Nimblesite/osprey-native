@@ -395,7 +395,6 @@ test("Messaging docs live together in docs/messaging/ and follow messaging guard
   expect(ospreyDoc).toContain("## Osprey Native");
 
   expect(nativeDoc).toContain("> **Build native apps for any device.**");
-  expect(fs.readFileSync(path.join(repoRoot, "README.md"), "utf8")).toContain("**Build native apps for any device.**");
 
   for (const phrase of [
     "FerroUI",

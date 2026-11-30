@@ -5,7 +5,7 @@ Talon Bank is a small bank with accounts, deposits, withdrawals, transfers and a
 | Folder | What it is |
 | --- | --- |
 | [`app/`](app) | The client: one [Osprey Native](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md) app. The browser, Android, iOS, macOS and Windows hosts run this same source with no per-platform code. |
-| [`backend/`](backend) | The server: a native Osprey program that keeps the ledger in SQLite behind effect handlers, answers the JSON API. It serves no web page: the browser build is static files served on their own. |
+| [`backend/`](https://github.com/Nimblesite/osprey/tree/main/src/osprey/examples/talon/backend) | The server, in ospreylang and laid beside the app in the workspace: a native Osprey program that keeps the ledger in SQLite behind effect handlers, answers the JSON API. It serves no web page: the browser build is static files served on their own. |
 | [`playwright-e2e-tests/`](playwright-e2e-tests) | Browser tests: the API, the app by accessible role, and the shared journey with goldens. |
 
 | Platform | Host | Command |

@@ -47,13 +47,9 @@ struct BoardLeaf: View {
     @Environment(\.ospreyTheme) private var theme
     @Environment(\.colorScheme) private var scheme
     @Environment(\.ospreyInherited) private var inherited
-    @State private var live: [CGPoint] = []
-    @State private var selecting = false
-    @State private var cameraTranslation = CGSize.zero
+    @State private var pen = BoardPen()
 
     private var count: Int { node.count("count") }
-    private var lassoing: Bool { node.flag("lasso") }
-    private var panning: Bool { node.flag("panning") }
 
     /// Shift is the lasso's modifier, read through the platform's keyboard state.
     private var shiftHeld: Bool {
@@ -81,27 +77,21 @@ struct BoardLeaf: View {
     var body: some View {
         GeometryReader { proxy in
             let scale = min(proxy.size.width / frame.width, proxy.size.height / frame.height) * CGFloat(metadata?.view.scale ?? 100) / 100
-            let offset = CGPoint(x: (proxy.size.width - frame.width * scale) / 2 + CGFloat(metadata?.view.x ?? 0) * scale + cameraTranslation.width,
-                                 y: (proxy.size.height - frame.height * scale) / 2 + CGFloat(metadata?.view.y ?? 0) * scale + cameraTranslation.height)
+            let offset = CGPoint(x: (proxy.size.width - frame.width * scale) / 2 + CGFloat(metadata?.view.x ?? 0) * scale + pen.translation.width,
+                                 y: (proxy.size.height - frame.height * scale) / 2 + CGFloat(metadata?.view.y ?? 0) * scale + pen.translation.height)
             Canvas { context, _ in
                 for item in strokes {
                     context.stroke(path(item.points.map { CGPoint(x: CGFloat($0[0]), y: CGFloat($0[1])) }, scale, offset), with: .color(chalk), style: StrokeStyle(lineWidth: CGFloat(item.width) * scale, lineCap: .round, lineJoin: .round))
                 }
-                let ink = selecting ? theme.color("accent", dark: scheme == .dark) ?? .accentColor : chalk
-                context.stroke(path(live, scale, offset), with: .color(ink), style: StrokeStyle(lineWidth: selecting ? 1.5 : 3 * scale, lineCap: .round, lineJoin: .round, dash: selecting ? [6, 4] : []))
+                let ink = pen.selecting ? theme.color("accent", dark: scheme == .dark) ?? .accentColor : chalk
+                context.stroke(path(pen.live, scale, offset), with: .color(ink), style: StrokeStyle(lineWidth: pen.selecting ? 1.5 : 3 * scale, lineCap: .round, lineJoin: .round, dash: pen.selecting ? [6, 4] : []))
             }
             .background { backdrop(at: offset, scale: scale) }
             .clipped()
             .gesture(DragGesture(minimumDistance: 0).onChanged { change in
-                if panning { cameraTranslation = change.translation; return }
-                if live.isEmpty { selecting = lassoing && shiftHeld }
-                let point = CGPoint(x: (change.location.x - offset.x) / scale, y: (change.location.y - offset.y) / scale)
-                live.append(point)
-                // Each point of the stroke arrives as its own typed event, as the application accumulates.
-                if !selecting { store.shared.send(Touch(kind: TouchKind.point, x: point.x.rounded(), y: point.y.rounded())) }
+                pen.moved(to: change.location, by: change.translation, on: node, offset: offset, scale: scale, shift: shiftHeld).forEach(store.shared.send)
             }.onEnded { _ in
-                if panning { finishCamera(scale); return }
-                finish()
+                pen.ended(on: node, strokes: strokes, camera: metadata?.view, scale: scale, at: Date()).forEach(store.shared.send)
             })
             .accessibilityLabel("Drawing board, \(count) strokes")
         }
@@ -126,30 +116,48 @@ struct BoardLeaf: View {
         if points.count == 1 { path.addLine(to: CGPoint(x: first.x * scale + offset.x + 0.1, y: first.y * scale + offset.y)) }
         return path
     }
+}
 
-    /// The stroke's points have arrived one by one; its finish carries its width and the clock.
-    private func finish() {
-        let points = live
-        live = []
-        guard !points.isEmpty else { return }
-        if selecting {
-            selecting = false
-            return enclosed(by: points).forEach { store.shared.send(Touch(kind: TouchKind.enclose, ordinal: Int64($0))) }
+/// A drag on the board, as it says what a hand did: each point of a stroke as it arrives and the
+/// finished stroke, the strokes a Shift-held lasso enclosed, or a panning camera's final offsets.
+struct BoardPen {
+    private(set) var live: [CGPoint] = []
+    private(set) var selecting = false
+    private(set) var translation = CGSize.zero
+
+    /// The drag reached `location`, `translation` from where it began, on a board drawn at `scale` from `offset`.
+    mutating func moved(to location: CGPoint, by translation: CGSize, on node: Tree, offset: CGPoint, scale: CGFloat, shift: Bool) -> [Touch] {
+        if node.flag("panning") {
+            self.translation = translation
+            return []
         }
-        store.shared.send(Touch(kind: TouchKind.stroke, ordinal: Int64(node.count("event")),
-                                x: 3, y: Double(Int(Date().timeIntervalSince1970 * 1000))))
+        if live.isEmpty { selecting = node.flag("lasso") && shift }
+        let point = CGPoint(x: (location.x - offset.x) / scale, y: (location.y - offset.y) / scale)
+        live.append(point)
+        // Each point of the stroke arrives as its own typed event, as the application accumulates.
+        return selecting ? [] : [Touch(kind: TouchKind.point, x: point.x.rounded(), y: point.y.rounded())]
     }
 
-    /// A camera drag reports its final absolute offsets, leaving the application to draw the next.
-    private func finishCamera(_ scale: CGFloat) {
-        let x = (metadata?.view.x ?? 0) + Int((cameraTranslation.width / scale).rounded())
-        let y = (metadata?.view.y ?? 0) + Int((cameraTranslation.height / scale).rounded())
-        cameraTranslation = .zero
-        store.shared.send(Touch.control(Int64(node.count("panEvent")), "\(x),\(y)"))
+    /// The drag let go: the stroke's finish carries its width and the clock, a lasso each stroke it
+    /// encloses, and a camera drag its final absolute offsets, leaving the application to draw the next.
+    mutating func ended(on node: Tree, strokes: [Stroke], camera: BoardFrame.Camera?, scale: CGFloat, at now: Date) -> [Touch] {
+        if node.flag("panning") {
+            let x = (camera?.x ?? 0) + Int((translation.width / scale).rounded())
+            let y = (camera?.y ?? 0) + Int((translation.height / scale).rounded())
+            translation = .zero
+            return [Touch.control(Int64(node.count("panEvent")), "\(x),\(y)")]
+        }
+        let points = live
+        let lasso = selecting
+        live = []
+        selecting = false
+        guard !points.isEmpty else { return [] }
+        if lasso { return Self.enclosed(strokes, by: points).map { Touch(kind: TouchKind.enclose, ordinal: Int64($0)) } }
+        return [Touch(kind: TouchKind.stroke, ordinal: Int64(node.count("event")), x: 3, y: Double(Int(now.timeIntervalSince1970 * 1000)))]
     }
 
     /// The indices of the strokes with any point inside the lasso.
-    private func enclosed(by loop: [CGPoint]) -> [Int] {
+    private static func enclosed(_ strokes: [Stroke], by loop: [CGPoint]) -> [Int] {
         var outline = Path()
         outline.addLines(loop)
         outline.closeSubpath()

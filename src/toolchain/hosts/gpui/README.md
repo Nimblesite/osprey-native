@@ -28,7 +28,7 @@ The Cargo integration test builds a consumer, restages identical source and chec
 
 Run `make -C src/toolchain/targets/macos/tests painting` or `flock` for the corresponding full windowed script. From this repository's root, `make _gpui-self-test GPUI_WINDOW=` runs every app's `self-test.json` in a real window (`_gpui-app-self-test APP_DIR=<app> SCRIPT_DIR=<folder>` one app's); `_gpui-smoke` and a bare `_gpui-self-test` run without a window. Each `shot` waits for a rendered frame and writes a PNG plus an accessibility text snapshot under `target/gpui-self-test/`. The desktop must be unlocked and rendering: a stale initial picture or text assertions alone do not verify the window. Headless runs retain accessibility snapshots only. Add `--live-processes` to a headless self-test to execute bounded `Run` requests through the real process adapter; the default smoke path supplies simulated receipts. Prism's `synth-vst-headless` journey uses this option to scan and inspect actual VST binaries. PNG capture does not yet compare against committed pixel goldens.
 
-Every application keeps its session in its own memory and draws each frame as view, scene and ask rows the host leases and reads in place ([NATIVE-SHM-VIEW], [NATIVE-SHM-SCENE], [NATIVE-SHM-ASK]); events go back as typed calls ([NATIVE-SHM-EVENT]). Nothing crosses as JSON; [shared-memory views](https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0053-NativeSharedViews.md) explains the frame end to end. A component application tells its semantic tree as typed rows ([NATIVE-SHM-NODES]), which the host reads back as the same tree main's renderer drew, and a frame of plain view rows draws from those rows.
+Every application keeps its session in its own memory and draws each frame as view, scene and ask rows the host leases and reads in place ([NATIVE-SHM-VIEW], [NATIVE-SHM-SCENE], [NATIVE-SHM-ASK]); events go back as typed calls ([NATIVE-SHM-EVENT]). Nothing crosses as JSON; [shared-memory views](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/0053-NativeSharedViews.md) explains the frame end to end. A component application tells its semantic tree as typed rows ([NATIVE-SHM-NODES]), which the host reads back as the same tree main's renderer drew, and a frame of plain view rows draws from those rows.
 
 ## Layout
 
@@ -59,7 +59,7 @@ Every application keeps its session in its own memory and draws each frame as vi
 cd src/toolchain/hosts/gpui/bench && ../../../../target/release/osprey . --run --memory=arc --profile --quiet   # sampling profile
 ```
 
-`count` and `frames` at the top of `bench/main.ospml` select the flock size and the frame count; each frame goes through `Hosting::event` and its rows are counted. 120 frames of 5,000 sprites take 0.87 s (about 7 ms a frame, `update` included) on an M-series Mac. The numbers and the profile breakdown live in [plan 0037](https://github.com/Nimblesite/osprey/blob/main/docs/plans/0037-osprey-native.md), phase 1.
+`count` and `frames` at the top of `bench/main.ospml` select the flock size and the frame count; each frame goes through `Hosting::event` and its rows are counted. 120 frames of 5,000 sprites take 0.87 s (about 7 ms a frame, `update` included) on an M-series Mac. The numbers and the profile breakdown live in [plan 0037](https://github.com/Nimblesite/osprey-native/blob/main/docs/plans/0037-osprey-native.md), phase 1.
 
 ## Status
 

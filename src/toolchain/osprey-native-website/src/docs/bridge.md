@@ -39,4 +39,4 @@ Each call writes one immutable frame into in-process shared memory defined by a 
 3. Before drawing anything, hosts validate every row kind, parent index, finite float, and UTF-8 text boundary. A malformed frame is refused whole and the last good frame stays on screen.
 4. Control events return by binding ordinal, never by arbitrary host-constructed actions.
 
-Read the full normative contract in [Spec 0047](https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md).
+Read the full normative contract in [Spec 0047](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md).

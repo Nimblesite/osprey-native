@@ -20,7 +20,7 @@ public struct DocumentAdapter: CapabilityAdapter {
 private final class DocumentPicker: NSObject, @MainActor UIDocumentPickerDelegate {
     private static var active: DocumentPicker?
     private let picker: UIDocumentPickerViewController
-    private var continuation: CheckedContinuation<String, Error>?
+    private var continuation: CheckedContinuation<String, any Error>?
 
     private init(_ types: [UTType]) {
         picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
@@ -44,7 +44,7 @@ private final class DocumentPicker: NSObject, @MainActor UIDocumentPickerDelegat
         }
     }
 
-    private func present(_ continuation: CheckedContinuation<String, Error>) {
+    private func present(_ continuation: CheckedContinuation<String, any Error>) {
         self.continuation = continuation
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }
@@ -56,7 +56,7 @@ private final class DocumentPicker: NSObject, @MainActor UIDocumentPickerDelegat
         root.present(picker, animated: true)
     }
 
-    private func finish(_ result: Result<String, Error>) {
+    private func finish(_ result: Result<String, any Error>) {
         let waiting = continuation
         continuation = nil
         picker.dismiss(animated: true)

@@ -42,7 +42,7 @@ public struct ListDirectoriesAdapter: CapabilityAdapter {
 
     /// Reads only the bounded prefix and one lookahead, so a huge folder cannot exhaust memory.
     private static func boundedChildren(_ url: URL, limit: Int) throws -> ([URL], Bool) {
-        var failure: any Error?
+        var failure: (any Error)?
         let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .isHiddenKey]
         guard let iterator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys, options: [.skipsSubdirectoryDescendants], errorHandler: { _, problem in failure = problem; return false }) else {
             throw CocoaError(.fileReadUnknown)

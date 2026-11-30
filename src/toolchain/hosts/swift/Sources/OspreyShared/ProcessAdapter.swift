@@ -117,7 +117,7 @@ final class Launch: @unchecked Sendable {
     }
 
     func run() async throws -> Launched {
-        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Launched, Error>) in
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Launched, any Error>) in
             if let reason = reason() {
                 done.resume(throwing: reason)
                 return
@@ -247,7 +247,7 @@ final class ChildProcess: @unchecked Sendable {
     /// Writes to the child's standard input; a write to an exited process is a typed error.
     func write(_ bytes: Data) async throws -> Int {
         guard isRunning else { throw CapabilityError.platform("The process \(process.processIdentifier) has exited") }
-        return try await withCheckedThrowingContinuation { (written: CheckedContinuation<Int, Error>) in
+        return try await withCheckedThrowingContinuation { (written: CheckedContinuation<Int, any Error>) in
             writes.async { [self] in
                 do {
                     guard !inputClosed else { throw CapabilityError.platform("The process \(process.processIdentifier) has stopped") }

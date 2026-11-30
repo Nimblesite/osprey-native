@@ -152,6 +152,7 @@ final class PlainRowsTests: RenderingTestCase {
 
         let (host, window) = window(asking)
         defer { window.close() }
+        let dark: (NSColor) -> Bool = { ($0.redComponent + $0.greenComponent + $0.blueComponent) / 3 < 0.5 }
         let red: (NSColor) -> Bool = { $0.redComponent > 0.6 && $0.greenComponent < 0.4 && $0.blueComponent < 0.4 }
         XCTAssertGreaterThan(try count(host, red), 20, "The diagnostic strip shows its messages in red")
 
@@ -176,9 +177,24 @@ final class PlainRowsTests: RenderingTestCase {
         XCTAssertNil(refusing.failure, "A refused ask does not end the session")
         XCTAssertEqual(refusing.count, 10, "Tally's frame replaces the asking one")
 
+        let unopened = SharedStore(adapters: [])
+        let (blank, blankWindow) = self.window(unopened)
+        defer { blankWindow.close() }
+        XCTAssertEqual(try count(blank) { $0.alphaComponent > 0.5 && dark($0) }, 0, "A store that has drawn nothing shows nothing")
+
+        let argued = SharedStore(adapters: [])
+        argued.start(arguments: ["--first", "second word", ""], dark: false)
+        XCTAssertNil(argued.failure, "Launch arguments reach the application in order before it opens")
+        XCTAssertEqual(argued.count, 10, "It opens to its first frame")
+        argued.start(arguments: [], dark: false)
+        XCTAssertEqual(argued.revision, 2, "A started store does not start again")
+        XCTAssertEqual(SharedFailure(call: "event", status: 3).description, "event returned 3", "A bridge failure names its call and status")
+
         store.diagnose("by hand")
         store.diagnoseOnce("once")
         store.diagnoseOnce("once")
+        XCTAssertEqual(store.diagnostics.last, "by hand", "A diagnostic found while drawing waits for the pass to end")
+        TestResources.settle()
         XCTAssertEqual(store.diagnostics.suffix(2), ["by hand", "once"], "A repeated diagnostic is added once")
     }
 

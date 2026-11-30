@@ -38,7 +38,7 @@ final class SelectionJourneyTests: RenderingTestCase {
     }
 
     /// Plays `steps` over the told page, with Tally behind it; whether every step held.
-    private func play(_ steps: [(String, Any)], patience: String = "10") async throws -> Bool {
+    private func play(_ steps: [(String, Any)], patience: String = "10", extra: [String] = []) async throws -> Bool {
         let shared = SharedStore(adapters: [])
         shared.start(arguments: [], dark: false)
         let store = RegionStore(shared: shared)
@@ -51,7 +51,7 @@ final class SelectionJourneyTests: RenderingTestCase {
             String(decoding: try JSONSerialization.data(withJSONObject: [verb: word]), as: UTF8.self)
         }
         try "{\"steps\": [\(lines.joined(separator: ","))]}".write(to: script, atomically: true, encoding: .utf8)
-        let options = try XCTUnwrap(SelfTestOptions.parse(["--self-test", script.path, folder("shots").path, "--headless", "--patience", patience]))
+        let options = try XCTUnwrap(SelfTestOptions.parse(["--self-test", script.path, folder("shots").path, "--headless", "--patience", patience] + extra))
         return await SelfTestRun(options: options, store: store).run()
     }
 
@@ -81,5 +81,32 @@ final class SelectionJourneyTests: RenderingTestCase {
             let passed = try await play([("wait", "lazy dog")] + steps, patience: "1")
             XCTAssertFalse(passed, "\(steps) gives up when it cannot hold")
         }
+    }
+
+    func testAShotIsRecordedAsItsGoldenThenHeldToIt() async throws {
+        let goldens = folder("goldens")
+        let shot: [(String, Any)] = [("wait", "lazy dog"), ("shot", "page")]
+        let recorded = try await play(shot, extra: ["--goldens", goldens.path, "--update-goldens"])
+        XCTAssertTrue(recorded, "Updating writes the golden")
+        let golden = goldens.appendingPathComponent("page.png")
+        let data = try Data(contentsOf: golden)
+        let held = try await play(shot, extra: ["--goldens", goldens.path])
+        XCTAssertTrue(held, "The same page matches its golden")
+
+        let empty = folder("no-goldens")
+        let missing = try await play(shot, patience: "1", extra: ["--goldens", empty.path])
+        XCTAssertFalse(missing, "A shot with no golden fails")
+
+        try Data("not a picture".utf8).write(to: golden)
+        let unreadable = try await play(shot, patience: "1", extra: ["--goldens", goldens.path])
+        XCTAssertFalse(unreadable, "A golden that is no picture cannot be compared")
+
+        let size = try XCTUnwrap(NSBitmapImageRep(data: data))
+        let picture = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size.pixelsWide, pixelsHigh: size.pixelsHigh, bitsPerSample: 8,
+                                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        for y in 0..<picture.pixelsHigh { for x in 0..<picture.pixelsWide { picture.setColor(NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1), atX: x, y: y) } }
+        try XCTUnwrap(picture.representation(using: .png, properties: [:])).write(to: golden)
+        let differs = try await play(shot, patience: "1", extra: ["--goldens", goldens.path])
+        XCTAssertFalse(differs, "A page unlike its golden fails")
     }
 }

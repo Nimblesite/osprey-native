@@ -59,6 +59,41 @@ pub(crate) fn plain(name: &str) -> bool {
             .all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '-' | '_' | '.'))
 }
 
+/// Whether `name` can be a host's: a lowercase letter, then lowercase letters, digits, `-` and
+/// `_`. Never a path, never a name a case-insensitive or Windows volume would read as another.
+pub(crate) fn host_name(name: &str) -> bool {
+    name.starts_with(|letter: char| letter.is_ascii_lowercase())
+        && name.chars().all(|letter| {
+            letter.is_ascii_lowercase() || letter.is_ascii_digit() || matches!(letter, '-' | '_')
+        })
+}
+
+/// Refuses a link anywhere under `folder` that leads out of it: a project fetched from elsewhere
+/// must not point a build's write at a file outside its own build folder. A link that stays
+/// inside, such as a toolchain's own `debug` alias, is left alone.
+pub(crate) fn contained(folder: &Path) -> Result<(), String> {
+    let own = folder.canonicalize().map_err(failed("read", folder))?;
+    let entries = std::fs::read_dir(folder).map_err(failed("read", folder))?;
+    for path in entries.flatten().map(|entry| entry.path()) {
+        let kind = path
+            .symlink_metadata()
+            .map_err(failed("read", &path))?
+            .file_type();
+        if kind.is_symlink() {
+            if !path.canonicalize().is_ok_and(|to| to.starts_with(&own)) {
+                return Err(format!(
+                    "{} is a link out of {}; osprey-native writes only inside the build folder",
+                    path.display(),
+                    folder.display()
+                ));
+            }
+        } else if kind.is_dir() {
+            contained(&path)?;
+        }
+    }
+    Ok(())
+}
+
 /// Deletes `folder` and everything in it.
 pub(crate) fn remove(folder: &Path) -> Result<(), String> {
     std::fs::remove_dir_all(folder).map_err(failed("remove", folder))

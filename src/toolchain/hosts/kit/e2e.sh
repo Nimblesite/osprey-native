@@ -20,7 +20,7 @@ for host in "$@"; do
         cd "$name"
         "$launcher" doctor
         case "$host" in
-            gpui)
+            gpui | ferroui)
                 # The host starts with no window, loads the application's library and taps its button.
                 "$launcher" run -- --smoke ;;
             web)

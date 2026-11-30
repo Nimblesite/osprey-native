@@ -12,8 +12,9 @@ on:
       - src/toolchain/hosts/gpui/src/app_loaded.rs
       - src/toolchain/hosts/gpui/src/lib.rs
       - src/toolchain/hosts/gpui/build.rs
-      - src/osprey/packages/ferroui/app.rs
-      - src/osprey/packages/ferroui/build.rs
+      - src/osprey/packages/ferroui/**
+      - src/osprey/packages/native/**
+      - scripts/workspace.sh
       - src/toolchain/hosts/web/scripts/**
       - scripts/make/host-kits.mk
       - scripts/osprey-version
@@ -56,10 +57,11 @@ jobs:
       - name: WASI sysroot for the browser kit
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sysroot-24.0.tar.gz
-          echo "35172f7d2799485b15a46b1d87f50a585d915ec662080f005d99153a50888f08  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+          echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
           mkdir -p "$RUNNER_TEMP/wasi-sysroot"
           tar -xzf /tmp/wasi-sysroot.tar.gz -C "$RUNNER_TEMP/wasi-sysroot" --strip-components=1
+          test -d "$RUNNER_TEMP/wasi-sysroot/lib/wasm32-wasip1"
           echo "OSPREY_WASI_SYSROOT=$RUNNER_TEMP/wasi-sysroot" >> "$GITHUB_ENV"
           # A released compiler ships the wasm runtime archive; the one built here from source needs it built.
           sudo apt-get install -y lld
@@ -71,13 +73,14 @@ jobs:
         with:
           workspaces: |
             src/toolchain/hosts/gpui
+            src/osprey/packages/ferroui
             src/toolchain/hosts/kit
           key: host-kits
       - name: GPUI's kit, the browser kit and the package sources
         env:
           OSPREY_PIN: ${{ steps.pin.outputs.osprey }}
         run: |
-          make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS=gpui
+          make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS="gpui ferroui"
           make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web packages"
       - name: A developer's journey against these kits
-        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui web"
+        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui web"

@@ -37,30 +37,34 @@ mod library {
 
     #[link(name = "kernel32")]
     extern "system" {
-        fn LoadLibraryW(name: *const u16) -> *mut c_void;
+        fn LoadLibraryExW(name: *const u16, file: *mut c_void, flags: u32) -> *mut c_void;
         fn GetProcAddress(module: *mut c_void, name: *const c_char) -> *mut c_void;
     }
 
-    /// Loads the library; null when it cannot be loaded. The module is never freed.
-    pub(super) fn open(path: &Path) -> *mut c_void {
+    /// The library's own folder, then System32: the only places its imports are taken from,
+    /// so a DLL planted beside the project, in the working folder or on `PATH` never loads.
+    const SEARCH: u32 = 0x0000_0100 | 0x0000_0800;
+
+    /// Loads the library, or says why not. The module is never freed.
+    pub(super) fn open(path: &Path) -> Result<*mut c_void, String> {
         let wide: Vec<u16> = path
             .as_os_str()
             .encode_wide()
             .chain(std::iter::once(0))
             .collect();
-        // SAFETY: a NUL-terminated wide path that outlives the call.
-        unsafe { LoadLibraryW(wide.as_ptr()) }
+        // SAFETY: a NUL-terminated wide, absolute path that outlives the call; no file handle.
+        let module = unsafe { LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), SEARCH) };
+        if module.is_null() {
+            Err(std::io::Error::last_os_error().to_string())
+        } else {
+            Ok(module)
+        }
     }
 
     /// The export's address; null when the library has none by that name.
     pub(super) fn find(module: *mut c_void, name: &CStr) -> *mut c_void {
         // SAFETY: a live module handle and a NUL-terminated name.
         unsafe { GetProcAddress(module, name.as_ptr()) }
-    }
-
-    /// Why the library did not load, read straight after the failed call.
-    pub(super) fn reason() -> String {
-        std::io::Error::last_os_error().to_string()
     }
 }
 
@@ -70,14 +74,21 @@ mod library {
     use std::os::unix::ffi::OsStrExt;
     use std::path::Path;
 
-    /// Loads the library; null when it cannot be loaded. The module is never closed.
-    pub(super) fn open(path: &Path) -> *mut c_void {
-        let Ok(name) = CString::new(path.as_os_str().as_bytes()) else {
-            return std::ptr::null_mut();
-        };
+    /// Loads the library, or says why not. The module is never closed.
+    pub(super) fn open(path: &Path) -> Result<*mut c_void, String> {
+        let name = CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| "its path holds a NUL byte".to_owned())?;
+        // A message an earlier failure left behind is read and dropped, so the one reported is
+        // this call's own.
+        let _ = reason();
         // SAFETY: a NUL-terminated path that outlives the call. Its symbols stay local, so the
         // library's runtime never collides with another image's.
-        unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) }
+        let module = unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
+        if module.is_null() {
+            Err(reason())
+        } else {
+            Ok(module)
+        }
     }
 
     /// The export's address; null when the library has none by that name.
@@ -88,7 +99,7 @@ mod library {
 
     /// Why the library did not load, read straight after the failed call: the loader's own
     /// words, since `dlopen` does not set the system's error.
-    pub(super) fn reason() -> String {
+    fn reason() -> String {
         // SAFETY: `dlerror` answers null or a NUL-terminated message owned by the loader.
         let message = unsafe { libc::dlerror() };
         if message.is_null() {
@@ -238,14 +249,12 @@ fn bridge(module: *mut c_void) -> Result<BridgeTable, String> {
 }
 
 fn open_library(path: &Path) -> Result<App, String> {
-    let module = library::open(path);
-    if module.is_null() {
-        return Err(format!(
-            "the application library {} did not load: {}",
-            path.display(),
-            library::reason()
-        ));
-    }
+    let module = library::open(path).map_err(|reason| {
+        format!(
+            "the application library {} did not load: {reason}",
+            path.display()
+        )
+    })?;
     // SAFETY: each export has exactly the C signature the generated header declares for it.
     let app = unsafe {
         App {

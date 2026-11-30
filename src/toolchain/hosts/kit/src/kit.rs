@@ -194,6 +194,7 @@ fn output(project: &Path, host: &str) -> Result<PathBuf, String> {
         .into_iter()
         .try_for_each(|part| files::unlinked(part))?;
     files::folder(&output)?;
+    files::contained(&output)?;
     Ok(output)
 }
 

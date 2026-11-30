@@ -133,11 +133,7 @@ pub(crate) fn refusals(journey: &Journey) {
 /// ([NATIVE-KIT-BOUNDS]).
 fn bounds(journey: &Journey) {
     let Journey {
-        root,
-        home,
-        work,
-        project,
-        ..
+        root, home, work, ..
     } = journey;
     // A host's name is never a path: not from --host, not from a project's manifest.
     let elsewhere = root.join("planted");
@@ -149,12 +145,21 @@ fn bounds(journey: &Journey) {
         ".hidden".to_owned(),
         "a/b".to_owned(),
         String::new(),
+        // A case-insensitive or Windows volume would read these as the `tool` kit's folder.
+        "TOOL".to_owned(),
+        "tool.".to_owned(),
+        "tool ".to_owned(),
+        "9tool".to_owned(),
     ] {
         assert_eq!(
             run(&["hosts", "add", &host]).unwrap_err(),
-            format!("a host's name holds letters, digits, - and _; {host:?} does not")
+            format!("a host's name is a lowercase letter, then lowercase letters, digits, - and _; {host:?} is not")
         );
     }
+    assert_eq!(
+        run(&["hosts", "remove", "TOOL"]).unwrap_err(),
+        "no TOOL host kit is installed"
+    );
     write(
         work.join("planter/osprey.toml"),
         &format!("[native]\nhosts = [\n  '{}',\n]\n", elsewhere.display()),
@@ -162,7 +167,7 @@ fn bounds(journey: &Journey) {
     std::env::set_current_dir(work.join("planter")).unwrap();
     assert!(run(&["build"])
         .unwrap_err()
-        .starts_with("a host's name holds letters"));
+        .starts_with("a host's name is a lowercase letter"));
     // Removing an empty name never deletes the whole store.
     assert_eq!(
         run(&["hosts", "remove", ""]).unwrap_err(),
@@ -178,6 +183,18 @@ fn bounds(journey: &Journey) {
     std::env::set_current_dir(work.join("a&b")).unwrap();
     assert!(run(&["build"]).unwrap_err().contains("\"a&b\" does not"));
 
+    links(journey);
+}
+
+/// The launcher writes through no link a project holds, and fills each placeholder once.
+fn links(journey: &Journey) {
+    let Journey {
+        root,
+        home,
+        work,
+        project,
+        ..
+    } = journey;
     // The launcher writes through no link the project holds.
     std::env::set_current_dir(project).unwrap();
     let target = root.join("victim");
@@ -193,10 +210,61 @@ fn bounds(journey: &Journey) {
     std::os::unix::fs::symlink(&target, built.join("native/web/site/index.html")).unwrap();
     assert!(run(&["build", "--host", "web"])
         .unwrap_err()
-        .ends_with("index.html is a link; osprey-native writes only to real files and folders"));
+        .contains("/web/site/index.html is a link out of "));
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "kept");
     std::fs::remove_dir_all(&built).unwrap();
+    // A link deeper in the host's build folder that leads out of it is refused before any step
+    // runs; one that stays inside, as a toolchain's own alias does, is kept.
+    let site = built.join("native/web/site");
+    std::fs::create_dir_all(built.join("native/web/cache")).unwrap();
+    std::os::unix::fs::symlink(
+        built.join("native/web/cache"),
+        built.join("native/web/alias"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(root, &site).unwrap();
+    let out = run(&["build", "--host", "web"]).unwrap_err();
+    assert!(
+        out.ends_with("/web/site is a link out of ") || out.contains("/web/site is a link out of "),
+        "{out}"
+    );
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "kept");
+    std::fs::remove_file(&site).unwrap();
+    assert!(run(&["build", "--host", "web"])
+        .unwrap()
+        .starts_with("Built for web: "));
+    assert!(built.join("native/web/alias").is_symlink());
+    std::fs::remove_dir_all(&built).unwrap();
 
+    // A `hosts` list whose comment names another host still builds the one it lists.
+    write(
+        work.join("commented/osprey.toml"),
+        "[native] # the hosts\nhosts = [ # \"ghost\",\n  'tool', # then nothing\n]\n",
+    );
+    std::env::set_current_dir(work.join("commented")).unwrap();
+    assert!(run(&["build"]).unwrap().starts_with("Built for tool: "));
+    std::env::set_current_dir(project).unwrap();
+
+    // Placeholders are filled once: a store whose folder is named after one is never filled again.
+    let odd = root.join("odd-%name%-%osprey%");
+    std::env::set_var("OSPREY_NATIVE_HOME", &odd);
+    let built = run(&["build", "--host", "tool"]).unwrap();
+    assert!(built.contains("\nBuilt for tool: "), "{built}");
+    assert_eq!(
+        std::fs::read_to_string(project.join("build/native/tool/env")).unwrap(),
+        odd.join("tool").join(VERSION).to_string_lossy()
+    );
+    std::env::set_var("OSPREY_NATIVE_HOME", home);
+
+    index_names(journey);
+}
+
+/// An index or a store this command cannot use is refused by name, and fetches nothing.
+fn index_names(journey: &Journey) {
+    let Journey {
+        root, home, work, ..
+    } = journey;
+    let target = root.join("victim");
     // An index whose file name could name another folder fetches nothing; one that is not text
     // is refused by name.
     let (strange, fresh) = (root.join("strange"), root.join("fresh-home"));
@@ -212,6 +280,12 @@ fn bounds(journey: &Journey) {
         run(&["hosts", "add", "tool"]).unwrap_err(),
         "kits.json names the file \"../../victim\", which is not a plain file name; nothing was fetched"
     );
+    // A store that cannot be made is named.
+    std::env::set_var("OSPREY_NATIVE_HOME", &target);
+    assert!(run(&["hosts"])
+        .unwrap_err()
+        .starts_with(&format!("cannot create {}", target.display())));
+    std::env::set_var("OSPREY_NATIVE_HOME", &fresh);
     std::fs::write(strange.join("kits.json"), [0xff, 0xfe]).unwrap();
     assert!(run(&["hosts"])
         .unwrap_err()
@@ -278,6 +352,12 @@ pub(crate) fn tampering(journey: &Journey) {
     assert!(run(&["hosts", "add", "tool"])
         .unwrap_err()
         .starts_with("unpacking "));
+    // A kit that failed to unpack leaves nothing behind in the store.
+    assert_eq!(
+        std::fs::read_dir(home.join("tool")).map_or(0, Iterator::count),
+        0,
+        "no partial kit is left"
+    );
     index(dist, "9.9.9", &[]);
     assert_eq!(
         run(&["hosts"]).unwrap_err(),

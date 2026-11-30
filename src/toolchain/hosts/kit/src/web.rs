@@ -2,9 +2,12 @@
 //! a kit file's token with text or a file's base64, and serving the built page on this machine.
 
 use crate::{files, say};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// `@copy <from> <to>`.
 pub(crate) fn copy(from: &Path, to: &Path) -> Result<(), String> {
@@ -104,10 +107,12 @@ fn inside(root: &Path, file: &Path) -> bool {
 fn ours(headers: &[String], port: u16) -> bool {
     headers.iter().any(|header| {
         header.split_once(':').is_some_and(|(name, value)| {
+            let value = value.trim();
             name.eq_ignore_ascii_case("host")
                 && [format!("127.0.0.1:{port}"), format!("localhost:{port}")]
                     .iter()
-                    .any(|own| own == value.trim())
+                    // A browser leaves out port 80, the default.
+                    .any(|own| own == value || own.strip_suffix(":80") == Some(value))
         })
     })
 }
@@ -117,9 +122,36 @@ fn respond(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8]) -> std
     stream.write_all(body)
 }
 
+/// The longest request this server reads: a page's own requests are a few hundred bytes.
+const REQUEST: u64 = 16 * 1024;
+/// How long a connection has to send its whole request, and to take the answer.
+const PATIENCE: Duration = Duration::from_secs(5);
+/// The connections answered at once; another waits for one to finish.
+const CONNECTIONS: usize = 32;
+
+/// A connection read against one deadline for the whole request, not one per read.
+struct Deadline<'stream> {
+    stream: &'stream TcpStream,
+    until: Instant,
+}
+
+impl Read for Deadline<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        // Once the deadline has passed the time left is zero, which no socket accepts as a
+        // timeout: the read fails.
+        let left = self.until.saturating_duration_since(Instant::now());
+        self.stream.set_read_timeout(Some(left))?;
+        (&mut &*self.stream).read(buffer)
+    }
+}
+
 /// A request's method, path and headers; only a `GET`'s headers are read.
 fn asked(stream: &TcpStream) -> std::io::Result<(String, String, Vec<String>)> {
-    let mut lines = BufReader::new(stream).lines();
+    let deadline = Deadline {
+        stream,
+        until: Instant::now() + PATIENCE,
+    };
+    let mut lines = BufReader::new(deadline.take(REQUEST)).lines();
     let line = lines.next().transpose()?.unwrap_or_default();
     let mut words = line.split_whitespace().map(str::to_owned);
     let (method, path) = (
@@ -138,10 +170,10 @@ fn asked(stream: &TcpStream) -> std::io::Result<(String, String, Vec<String>)> {
     Ok((method, path, headers))
 }
 
-/// Answers one request: a `GET` of a file under `root`, or a refusal. A connection that says
-/// nothing for five seconds is dropped.
+/// Answers one request: a `GET` of a file under `root`, or a refusal. A connection that has not
+/// sent its whole request within five seconds, or does not take the answer, is dropped.
 fn answer(root: &Path, port: u16, mut stream: TcpStream) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+    stream.set_write_timeout(Some(PATIENCE))?;
     let (method, path, headers) = asked(&stream)?;
     let (status, kind, body) = if method != "GET" {
         ("405 Method Not Allowed", "text/plain", b"GET only".to_vec())
@@ -186,11 +218,19 @@ pub(crate) fn serve(root: &Path, arguments: &[&str], out: &mut dyn Write) -> Res
             root.display()
         ),
     )?;
+    let busy = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming().flatten() {
         // Each connection has its own thread, so one that is slow or silent never holds up the
-        // page; one browser's dropped connection must not stop the server.
-        let root = root.to_path_buf();
-        let _ = std::thread::spawn(move || answer(&root, address.port(), stream));
+        // page, up to CONNECTIONS at once; one dropped connection must not stop the server.
+        while busy.load(Ordering::Acquire) >= CONNECTIONS {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let (root, busy) = (root.to_path_buf(), Arc::clone(&busy));
+        let _ = busy.fetch_add(1, Ordering::AcqRel);
+        let _ = std::thread::spawn(move || {
+            let _ = answer(&root, address.port(), stream);
+            let _ = busy.fetch_sub(1, Ordering::AcqRel);
+        });
     }
     Ok(())
 }

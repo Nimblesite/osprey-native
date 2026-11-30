@@ -50,7 +50,8 @@ def winui(_system, _machine):
 
 def web(_system, _machine):
     return {"needs": {"clang": "compiles the app to WebAssembly; set OSPREY_WASI_SYSROOT to a WASI sysroot "
-                               "(brew install wasi-libc, or wasi-sdk's wasi-sysroot)"},
+                               "(brew install wasi-libc, or wasi-sdk's wasi-sysroot)",
+                      "wasm-ld": "links the app's WebAssembly (brew install lld, or apt install lld)"},
             "steps": [COMPILE + ["--target=wasm32", "-o", "%build%/app.wasm"],
                       ["@fill", "%kit%/host.js", "%build%/site/host.js", "__OSPREY_APP_WASM__", "base64:%build%/app.wasm"],
                       ["@fill", "%kit%/index.html", "%build%/site/index.html", "__OSPREY_TITLE__", "text:%name%"],

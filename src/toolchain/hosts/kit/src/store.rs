@@ -189,18 +189,29 @@ fn install(context: &Context, host: &str, out: &mut dyn Write) -> Result<(), Str
     unpack(&archive, &folder(context, host))
 }
 
+/// A kit being unpacked, deleted when this run is done with it unless it was moved into place.
+struct Staging(PathBuf);
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Unpacks into this run's own fresh folder, then moves it into place, so a kit is whole or absent.
 fn unpack(archive: &Path, target: &Path) -> Result<(), String> {
-    let staging = target.with_file_name(format!("{VERSION}.{}.partial", std::process::id()));
-    let _ = std::fs::remove_dir_all(&staging);
-    files::folder(&staging)?;
+    let staging =
+        Staging(target.with_file_name(format!("{VERSION}.{}.partial", std::process::id())));
+    let staging = &staging.0;
+    let _ = std::fs::remove_dir_all(staging);
+    files::folder(staging)?;
     let mut tar = Command::new("tar");
-    let _ = tar.arg("-xzf").arg(archive).arg("-C").arg(&staging);
+    let _ = tar.arg("-xzf").arg(archive).arg("-C").arg(staging);
     finish(&mut tar, &format!("unpacking {}", archive.display()))?;
     if target.exists() {
         files::remove(target)?;
     }
-    std::fs::rename(&staging, target)
+    std::fs::rename(staging, target)
         .map_err(|problem| format!("cannot install into {}: {problem}", target.display()))
 }
 
@@ -208,9 +219,9 @@ fn unpack(archive: &Path, target: &Path) -> Result<(), String> {
 pub(crate) fn ensure(context: &Context, host: &str, out: &mut dyn Write) -> Result<Kit, String> {
     // A host's name becomes a folder under the store: one that could name another folder is
     // refused, wherever it came from (`--host`, a project's `osprey.toml`).
-    if !files::plain(host) {
+    if !files::host_name(host) {
         return Err(format!(
-            "a host's name holds letters, digits, - and _; {host:?} does not"
+            "a host's name is a lowercase letter, then lowercase letters, digits, - and _; {host:?} is not"
         ));
     }
     let folder = folder(context, host);
@@ -257,7 +268,7 @@ pub(crate) fn list(context: &Context, out: &mut dyn Write) -> Result<(), String>
 /// Deletes every installed version of `host`'s kit.
 pub(crate) fn remove(context: &Context, host: &str, out: &mut dyn Write) -> Result<(), String> {
     let folder = context.home.join(host);
-    if !files::plain(host) || !folder.is_dir() {
+    if !files::host_name(host) || !folder.is_dir() {
         return Err(format!("no {host} host kit is installed"));
     }
     files::remove(&folder)?;

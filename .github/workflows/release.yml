@@ -87,12 +87,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # stable
         with:
           toolchain: stable
-      - name: Stamp the tag's version
-        run: |
-          set -euo pipefail
-          sed -i.bak "s/^version = \"0.0.0-dev\"$/version = \"$VERSION\"/" Cargo.toml && rm Cargo.toml.bak
-          grep -Fx "version = \"$VERSION\"" Cargo.toml
+      # The tag's version reaches the binary through OSPREY_NATIVE_VERSION; no tracked file is rewritten.
       - name: Build
+        env:
+          OSPREY_NATIVE_VERSION: ${{ needs.version.outputs.version }}
         run: cargo build --release
       - name: The binary reports the tag's version
         run: ./target/release/osprey-native --version | grep -Fx "osprey-native $VERSION"
@@ -160,10 +158,11 @@ jobs:
         if: matrix.any
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sysroot-24.0.tar.gz
-          echo "35172f7d2799485b15a46b1d87f50a585d915ec662080f005d99153a50888f08  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+          echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
           mkdir -p "$RUNNER_TEMP/wasi-sysroot"
           tar -xzf /tmp/wasi-sysroot.tar.gz -C "$RUNNER_TEMP/wasi-sysroot" --strip-components=1
+          test -d "$RUNNER_TEMP/wasi-sysroot/lib/wasm32-wasip1"
           echo "OSPREY_WASI_SYSROOT=$RUNNER_TEMP/wasi-sysroot" >> "$GITHUB_ENV"
           # A released compiler ships the wasm runtime archive; the one built here from source needs it built.
           sudo apt-get install -y lld

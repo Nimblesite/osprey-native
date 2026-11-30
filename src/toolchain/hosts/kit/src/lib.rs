@@ -18,7 +18,13 @@ use std::path::PathBuf;
 
 /// This command's version; a kit is fetched from the release of the same version
 /// ([NATIVE-KIT-PIN]).
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+///
+/// A release build is given its tag's version through `OSPREY_NATIVE_VERSION`, so no tracked
+/// file is rewritten to stamp it.
+pub const VERSION: &str = match option_env!("OSPREY_NATIVE_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
 
 const USAGE: &str = "usage:
   osprey-native new <name> [--host <host>]     start a project and fetch its host

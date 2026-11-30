@@ -53,7 +53,11 @@ pub(crate) fn create(
     // A project whose packages or host could not be fetched is not left half made.
     written(context, &folder, name, host, out).inspect_err(|_| {
         let _ = std::fs::remove_dir_all(&folder);
-    })
+    })?;
+    say(
+        out,
+        &format!("Created {name}. Next:\n  cd {name}\n  osprey-native run"),
+    )
 }
 
 fn written(
@@ -72,11 +76,7 @@ fn written(
         APPLICATION.as_bytes(),
     )?;
     provide_packages(context, folder, out)?;
-    let _ = ensure(context, host, out)?;
-    say(
-        out,
-        &format!("Created {name}. Next:\n  cd {name}\n  osprey-native run"),
-    )
+    ensure(context, host, out).map(|_| ())
 }
 
 /// The first host in the manifest's `[native] hosts` list.
@@ -86,11 +86,16 @@ pub(crate) fn listed_host(manifest: &str) -> Option<String> {
     let table = table.split("\n[native]").nth(1)?;
     let table = table.split("\n[").next()?;
     // The key is `hosts` alone, and its list may span lines and quote either way.
-    let list = table.lines().enumerate().find_map(|(at, line)| {
+    // A comment never names a host: no host's name holds `#`.
+    let lines: Vec<&str> = table
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or_default())
+        .collect();
+    let list = lines.iter().enumerate().find_map(|(at, line)| {
         let value = line.trim_start().strip_prefix("hosts")?.trim_start();
         value
             .starts_with('=')
-            .then(|| table.lines().skip(at).collect::<Vec<_>>().join("\n"))
+            .then(|| lines.get(at..).unwrap_or_default().join("\n"))
     })?;
     let list = list.split(']').next()?;
     let first = list.split(['"', '\'']).nth(1)?;
@@ -116,7 +121,9 @@ pub(crate) fn provide_packages(
         return Ok(());
     }
     let kit = ensure(context, "packages", out)?;
-    let _ = std::fs::remove_dir_all(&target);
+    if target.exists() {
+        files::remove(&target)?;
+    }
     files::copy_tree(&kit.folder().join("packages"), &target)?;
     files::write(&stamp, VERSION.as_bytes())
 }

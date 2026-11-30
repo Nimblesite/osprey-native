@@ -64,7 +64,7 @@ Every kit has a `kit.json` at its root, written by [`manifest.py`](../../../src/
 | `launch` | The command that starts the host; the app's own arguments follow it |
 | `env` | Environment variables for the steps and the launch |
 
-Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%` (`<project>/build/native/<host>`), `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is the launcher's own ([NATIVE-KIT-WEB]): `@copy <from> <to>`; `@fill <from> <to> <token> text:<words>|base64:<file>`, which refuses a file without the token; and, as a launch, `@serve <folder> [--port <port>]`, which serves on `127.0.0.1` only, answers only requests whose `Host` is its own address, gives each connection its own thread and five seconds to speak, and never leaves the folder, links followed. An `@` step the launcher does not know is refused by name.
+Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%` (`<project>/build/native/<host>`), `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is the launcher's own ([NATIVE-KIT-WEB]): `@copy <from> <to>`; `@fill <from> <to> <token> text:<words>|base64:<file>`, which refuses a file without the token; and, as a launch, `@serve <folder> [--port <port>]`, which serves on `127.0.0.1` only, answers only requests whose `Host` is its own address, answers up to 32 connections at once, each on its own thread with five seconds to send its whole request (at most 16 KiB) and to take the answer, and never leaves the folder, links followed. An `@` step the launcher does not know is refused by name.
 
 ## Versions [NATIVE-KIT-PIN]
 
@@ -82,10 +82,10 @@ The release also publishes `SHA256SUMS` signed with cosign, and a build-provenan
 
 A project may come from anywhere, so nothing in it chooses where the launcher writes or what it runs beyond the kit's own steps.
 
-- A host's name (`--host`, or `[native] hosts`) and a project's folder name hold letters, digits, `-` and `_` (a host's also `.`); any other is refused. A host's name is a folder under the store and never a path.
-- The launcher writes to no link: `build`, `build/native`, the host's build folder, `.osprey` and any file a `@copy` or `@fill` writes are refused when they are links.
+- A host's name (`--host`, or `[native] hosts`) is a lowercase letter, then lowercase letters, digits, `-` and `_`, so it is never a path and never a name a case-insensitive or Windows volume reads as another host's. A project's folder name holds letters, digits, `-` and `_`. Any other is refused.
+- The launcher writes to no link: `build`, `build/native`, the host's build folder, `.osprey` and any file a `@copy` or `@fill` writes are refused when they are links, and so is any link inside the host's build folder that leads out of it, before a step runs. A link that stays inside, such as a toolchain's own alias, is kept.
 - Placeholders are filled in one pass, so a folder named after a placeholder is never filled again.
-- `osprey-native new` that fails leaves no folder behind.
+- `osprey-native new` that cannot fetch its packages or host leaves no folder behind, and a kit that fails to unpack leaves nothing in the store.
 
 ## The store [NATIVE-KIT-STORE]
 

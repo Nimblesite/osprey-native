@@ -1,6 +1,7 @@
 //! The journey on one machine: starting, building, running and serving a project.
 
 use crate::support::*;
+use std::io::{Read, Write};
 
 pub(crate) fn basics(journey: &Journey) {
     let Journey {
@@ -238,10 +239,32 @@ pub(crate) fn web(journey: &Journey) {
         &format!("GET / HTTP/1.1\r\nAccept: */*\r\nhost:  localhost:{port}\r\n\r\n")
     )
     .starts_with("HTTP/1.1 200 OK"));
-    // A connection that says nothing does not hold up the next one.
+    // A connection that says nothing, or dribbles, does not hold up the next one, and is
+    // dropped once its five seconds for the whole request are up.
+    let started = std::time::Instant::now();
+    let mut slow = std::net::TcpStream::connect(&address).unwrap();
+    slow.write_all(b"GET / HT").unwrap();
     let silent = std::net::TcpStream::connect(&address).unwrap();
     assert!(ask(&address, "GET / HTTP/1.1").starts_with("HTTP/1.1 200 OK"));
+    for _ in 0..3 {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let _ = slow.write_all(b"T");
+    }
+    let mut dropped = String::new();
+    let _ = slow.read_to_string(&mut dropped);
+    assert!(dropped.is_empty(), "{dropped}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(9));
     drop(silent);
+    // A request longer than any page sends is not read whole.
+    let flood = format!(
+        "GET /{} HTTP/1.1\r\nHost: {address}\r\n\r\n",
+        "a".repeat(20_000)
+    );
+    let mut long = std::net::TcpStream::connect(&address).unwrap();
+    let _ = long.write_all(flood.as_bytes());
+    let mut answer = String::new();
+    let _ = long.read_to_string(&mut answer);
+    assert!(!answer.starts_with("HTTP/1.1 200"), "{answer}");
     // A link inside the served folder that leads out of it is not followed.
     std::os::unix::fs::symlink(root.join("dist"), site.join("out")).unwrap();
     std::os::unix::fs::symlink(project.join("osprey.toml"), site.join("manifest.toml")).unwrap();

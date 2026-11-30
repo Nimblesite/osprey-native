@@ -31,8 +31,7 @@ kit-cli:
 ## kit-launcher: The release build of osprey-native, at $(LAUNCHER) whatever target folder the workspace configures,
 ##               stamped with $(OSPREY_NATIVE_VERSION): a launcher takes only kits of its own version [NATIVE-KIT-PIN].
 kit-launcher:
-	sed -i.bak 's/^version = "0.0.0-dev"$$/version = "$(OSPREY_NATIVE_VERSION)"/' $(KIT)/Cargo.toml && rm $(KIT)/Cargo.toml.bak
-	cd $(KIT) && cargo build --release --target-dir target
+	cd $(KIT) && OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" cargo build --release --target-dir target
 	$(LAUNCHER) --version | grep -Fx "osprey-native $(OSPREY_NATIVE_VERSION)"
 
 ## kits: This system's host kits [NATIVE-KIT-ARCHIVE] in $(KITS_OUT) (KIT_HOSTS= narrows them). The Mac kits need

@@ -160,6 +160,22 @@ final class PlainRowsTests: RenderingTestCase {
         XCTAssertNil(store.failure, "An unknown binding does not end the session")
         store.appear(dark: true)
         XCTAssertEqual(store.count, 10, "A change of appearance redraws Tally")
+        let refusing = SharedStore(adapters: [StoreAdapter(root: FileManager.default.temporaryDirectory.appendingPathComponent("refusing-\(UUID())"))])
+        refusing.start(arguments: [], dark: false)
+        let refused = FrameWire()
+        refused.row(SharedKind.column.rawValue)
+        refused.ask(0, Int64(sharedCapabilities.firstIndex(of: "store-read")! + 1), "s1")
+        refused.ask(1, 0, "/etc/passwd")
+        refused.ask(2, 64)
+        refused.ask(3, 0, "never")
+        refusing.adopt(try refused.read())
+        let asked = refusing.revision
+        let answering = Date().addingTimeInterval(5)
+        while refusing.revision == asked, Date() < answering { TestResources.settle(0.05) }
+        XCTAssertEqual(refusing.revision, asked + 1, "A refused ask still completes, and the application draws its answer")
+        XCTAssertNil(refusing.failure, "A refused ask does not end the session")
+        XCTAssertEqual(refusing.count, 10, "Tally's frame replaces the asking one")
+
         store.diagnose("by hand")
         store.diagnoseOnce("once")
         store.diagnoseOnce("once")

@@ -1,4 +1,5 @@
 import AppKit
+import AVKit
 import SwiftUI
 import XCTest
 
@@ -71,6 +72,22 @@ final class MediaBoardPanelsTests: RenderingTestCase {
         let film = node("video", ["source": .string("media/film.mp4"), "captions": .string("media/film.vtt"), "alt": .string("A film"),
                                   "width": .number(200), "height": .number(150), "seconds": .number(83)])
         XCTAssertGreaterThan(try ink(NodeView(node: film, drawing: Fixtures.drawing())), 0, "A film shows its poster and play control")
+    }
+
+    func testAFilmThePlayerCannotDecodeIsReportedAndItsCaptionsFollowTheClock() throws {
+        let file = folder.appendingPathComponent("media/broken.mp4")
+        try Data("not a film at all".utf8).write(to: file)
+        let player = AVPlayer(url: file)
+        var reported: [String] = []
+        let cues = try FilmCaptions.parse("WEBVTT\n\n00:00.000 --> 00:10.000\nOpening words")
+        XCTAssertEqual(FilmCaptions.text(cues, at: 0), "Opening words")
+        let (_, window) = TestResources.hosted(FilmPlayer(player: player, cues: cues) { reported.append($0) }, width: 480, height: 270)
+        defer { window.close() }
+        let deadline = Date().addingTimeInterval(10)
+        while reported.isEmpty, Date() < deadline { TestResources.settle(0.1) }
+        XCTAssertEqual(reported.count, 1, "A film that cannot be decoded is reported once, when the player gives up")
+        XCTAssertFalse(reported.first?.isEmpty ?? true, "The report says why")
+        XCTAssertEqual(player.currentItem?.status, .failed)
     }
 
     func testCaptionsParseEveryWellFormedTrackAndRefuseEveryBrokenOne() throws {

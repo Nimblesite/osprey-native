@@ -28,9 +28,9 @@ kit-cli:
 	cd $(KIT) && cargo clippy --all-targets -- -D warnings
 	cd $(KIT) && cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/kit.lcov
 
-## kit-launcher: The release build of osprey-native.
+## kit-launcher: The release build of osprey-native, at $(LAUNCHER) whatever target folder the workspace configures.
 kit-launcher:
-	cd $(KIT) && cargo build --release
+	cd $(KIT) && cargo build --release --target-dir target
 
 ## kits: This system's host kits [NATIVE-KIT-ARCHIVE] in $(KITS_OUT) (KIT_HOSTS= narrows them). The Mac kits need
 ##       _runtime_macos for the ARC runtime an application's library links.

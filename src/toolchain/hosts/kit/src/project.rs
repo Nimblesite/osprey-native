@@ -11,7 +11,7 @@ use crate::{files, say, Context, VERSION};
 use std::io::Write;
 use std::path::Path;
 
-const MANIFEST: &str = include_str!("../template/osprey.toml");
+const MANIFEST: &str = include_str!("../template/project.toml");
 const IGNORE: &str = include_str!("../template/gitignore");
 const BOUNDARY: &str = include_str!("../../gpui/probe/main.ospml");
 const APPLICATION: &str = include_str!("../../gpui/probe/src/probe.ospml");

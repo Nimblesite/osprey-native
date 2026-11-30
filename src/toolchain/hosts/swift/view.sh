@@ -3,6 +3,7 @@
 # it: the host leases the frame the application writes, checks every row and
 # draws it in place, with no wire format between them. [NATIVE-SHM-VIEW]
 #   OSPREY_SWIFT_APP=<folder> view.sh [--view-check]
+#   view.sh --prepare   compiles the application and lays its headers, which the host's suites link, then stops
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../../.." && pwd)
@@ -21,6 +22,7 @@ symbols="$(nm "$here/build/app/libOspreyApp.a" 2>/dev/null)"
 for symbol in osprey_main osprey_app_argument osprey_app_open osprey_app_event osprey_host_abi_version; do
     grep -q " T _$symbol\$" <<<"$symbols" || { echo "The application does not export $symbol" >&2; exit 1; }
 done
+[ "${1:-}" = --prepare ] && exit 0
 cd "$here"
 swift build -c release --product OspreyViewHost
 exec "$(swift build -c release --show-bin-path)/OspreyViewHost" --resources "$app" "$@"

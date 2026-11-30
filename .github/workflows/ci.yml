@@ -118,6 +118,14 @@ jobs:
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
+      # The SwiftUI suites draw the workbench's pictures, decode its lesson films and measure against the
+      # design references: ospreylang's LFS files, fetched by URL as the GPUI jobs fetch the apps' skins.
+      - name: Pull the workbench's and the designs' LFS files
+        if: runner.os == 'macOS'
+        run: |
+          git lfs install --local
+          git lfs fetch --include="src/osprey/workbench/**,docs/designs/**" https://github.com/Nimblesite/osprey.git
+          git lfs checkout -- "src/osprey/workbench/**" "docs/designs/**"
       - name: SwiftUI host suites, with line coverage
         if: runner.os == 'macOS'
         run: make -f scripts/make/osprey-native.mk swift-host NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}

@@ -37,6 +37,7 @@ kit-launcher:
 ## kit-lint: GPUI and FerroUI as their kits build them, loading the application's library at launch [NATIVE-KIT-LOAD]:
 ##           strict clippy with every warning an error [NATIVE-LINTS]. The other host goals build them linked instead.
 kit-lint:
+	python3 src/toolchain/hosts/gpui/dependencies.py
 	cd src/toolchain/hosts/gpui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --target-dir target -- -D warnings
 	cd src/osprey/packages/ferroui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \

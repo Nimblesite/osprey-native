@@ -292,9 +292,6 @@ public struct HttpDoubleAdapter: CapabilityAdapter {
         if let wanted = entry["requireUrl"]?.string, wanted != outgoing.url?.absoluteString {
             return Self.status(404)
         }
-        if entry["requireBearer"]?.bool == true, outgoing.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer ") != true {
-            return Self.status(401)
-        }
         if let delay = entry["delayMs"]?.int { try await Task.sleep(for: .milliseconds(delay)) }
         // The record holds where the request went and what it carried, never the key.
         let record = Tree.object(["url": .string(outgoing.url?.absoluteString ?? ""), "body": .string(try required(ask, text: 4, "body"))])

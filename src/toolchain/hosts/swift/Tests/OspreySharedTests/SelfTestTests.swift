@@ -422,7 +422,7 @@ final class SelfTestTests: RenderingTestCase {
         let document = Tree.object(["replies": .array([
             .object(["status": 200, "body": .string("right url"), "requireUrl": .string("https://api.z.ai/api/coding/paas/v4/chat/completions")]),
             .object(["status": 200, "body": .string("wrong url never shown"), "requireUrl": .string("https://api.z.ai/api/coding/paas/v4/chat/completions")]),
-            .object(["status": 200, "body": .string("bearer ok"), "requireBearer": true]),
+            .object(["status": 200, "body": .string("bearer ok")]),
         ])])
         try document.fixtureText.write(to: doubles, atomically: true, encoding: .utf8)
         let adapter = try HttpDoubleAdapter(file: doubles.path, requests: requests)
@@ -432,6 +432,10 @@ final class SelfTestTests: RenderingTestCase {
         XCTAssertEqual(slices.text("one"), "right url")
         let wrong = try await adapter.perform(httpRequest("b", "two", url: "https://api.z.ai/api/paas/v4/chat/completions"), slices: slices)
         XCTAssertEqual(wrong, .document(.object(["status": 404, "headers": .array([])])))
+        let modelList = "https://api.z.ai/api/coding/paas/v4/models"
+        let unlisted = try await adapter.perform(httpRequest("", "models", url: modelList, method: "GET"), slices: slices)
+        XCTAssertEqual(unlisted, .document(.object(["status": 404, "headers": .array([])])), "With no models a provider's list is not there")
+        XCTAssertEqual(slices.text("models"), "")
         let bearer = try await adapter.perform(httpRequest("c", "three"), slices: slices)
         XCTAssertEqual(bearer, .document(.object(["status": 200, "headers": .array([])])))
         XCTAssertEqual(slices.text("three"), "bearer ok")
@@ -440,5 +444,24 @@ final class SelfTestTests: RenderingTestCase {
         XCTAssertEqual(lines.count, 2)
         XCTAssertTrue(lines[0].contains("coding"))
         for line in lines { XCTAssertFalse(line.contains("Bearer")) }
+
+        let listing = folder.appendingPathComponent("listing.json")
+        try Tree.object(["models": .object(["glm": .string("ready")]), "replies": .array([])]).fixtureText.write(to: listing, atomically: true, encoding: .utf8)
+        let listed = try HttpDoubleAdapter(file: listing.path, requests: requests)
+        let models = try await listed.perform(httpRequest("", "models", url: modelList, method: "GET"), slices: slices)
+        XCTAssertEqual(models, .document(.object(["status": 200, "headers": .array([])])), "A model list takes no scripted reply")
+        XCTAssertEqual(Tree.fixture(Data(slices.text("models").utf8)), .object(["glm": .string("ready")]))
+        do {
+            _ = try await listed.perform(httpRequest("", "models", url: modelList, method: "GET", authorized: false), slices: slices)
+            XCTFail("An unauthorized model list took a reply")
+        } catch {
+            XCTAssertEqual(error as? CapabilityError, .platform("The double has no reply for request 1"))
+        }
+        XCTAssertEqual(try String(contentsOf: requests, encoding: .utf8).split(separator: "\n").count, 2, "Model lists are not recorded")
+
+        let chooser = ChooseFolderDouble(path: "/chosen/folder")
+        XCTAssertEqual(chooser.kinds, ["choose-folder"])
+        let chosen = try await chooser.perform(Ask(code: 0, ticket: "c", fields: []), slices: slices)
+        XCTAssertEqual(chosen, .bare("/chosen/folder"), "The folder picker answers with its one folder")
     }
 }

@@ -30,8 +30,8 @@ public enum FontRegistration {
     /// macOS 26 rasterizes text heavier than earlier releases: only there does turning smoothing
     /// off match the browser's regular stroke. Only an application that bundles these faces may
     /// set it, so every other application's text renders exactly as before.
-    public static func configureTextRendering() {
-        guard bundled() else { return }
+    public static func configureTextRendering(resources: URL? = Bundle.main.resourceURL) {
+        guard bundled(resources) else { return }
         exactLines = true
         if #available(macOS 26, *) {
             UserDefaults.standard.register(defaults: ["AppleFontSmoothing": 0])
@@ -47,8 +47,8 @@ public enum FontRegistration {
     private static let namedState = Shared<[String: String]>([:])
 
     /// Registers every bundled face that is present; an application that ships none is no error.
-    public static func registerBundled() {
-        guard let root = Bundle.main.resourceURL else { return }
+    public static func registerBundled(resources: URL? = Bundle.main.resourceURL) {
+        guard let root = resources else { return }
         let folder = root.appendingPathComponent("fonts")
         let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         files.filter { ["ttf", "otf"].contains(($0 as NSString).pathExtension) }.sorted().forEach { name in
@@ -65,9 +65,9 @@ public enum FontRegistration {
         return descriptors.first.flatMap { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String }
     }
 
-    /// Whether the application bundled any of the faces this host registers.
-    private static func bundled() -> Bool {
-        guard let root = Bundle.main.resourceURL else { return false }
+    /// Whether the application's `resources` bundle any of the faces this host registers.
+    private static func bundled(_ resources: URL?) -> Bool {
+        guard let root = resources else { return false }
         return faces.contains { name in
             FileManager.default.fileExists(atPath: root.appendingPathComponent("fonts").appendingPathComponent(name).path)
         }

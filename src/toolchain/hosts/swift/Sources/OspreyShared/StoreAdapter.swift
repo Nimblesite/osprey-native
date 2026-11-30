@@ -34,11 +34,6 @@ public struct StoreAdapter: CapabilityAdapter {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     }
 
-    /// A name stays inside the store: no absolute paths, no parent references.
-    func location(_ name: String) throws -> URL {
-        try components(name).reduce(root) { $0.appendingPathComponent($1) }
-    }
-
     private func components(_ name: String) throws -> [String] {
         let parts = name.split(separator: "/").map(String.init)
         guard !name.isEmpty, !name.hasPrefix("/"), !name.utf8.contains(0), !parts.contains("..") else {

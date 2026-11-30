@@ -78,7 +78,7 @@ pub fn run(arguments: &[String]) -> i32 {
             crate::bench::drag(host);
         },
     );
-    drop(crate::adapters::Cleanup);
+    crate::adapters::reap();
     status
 }
 

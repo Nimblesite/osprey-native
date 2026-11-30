@@ -11,7 +11,7 @@ namespace Osprey.Host;
 /// LocalState in a packaged host, the one folder its sandbox may write [WINUI-HOST-SANDBOX]. Names are relative
 /// and never leave that folder; a read is bounded and UTF-8, and a write replaces its entry whole.
 /// </summary>
-public sealed partial class Store(string root)
+public sealed partial class AppStore(string root)
 {
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     const uint GenericRead = 0x80000000;

@@ -136,9 +136,9 @@ sealed partial class HostWindow : Window
     {
         var doubles = launch.Doubles;
         Func<Task<string?>> folder = doubles.Folder is { } chosen ? () => Task.FromResult<string?>(chosen) : Pick;
-        var store = new Store(doubles.Store ?? Store.RootFor(launch.Library));
+        var store = new AppStore(doubles.Store ?? AppStore.RootFor(launch.Library));
         var requests = Path.Combine(launch.Shots ?? Path.GetTempPath(), "requests.jsonl");
-        return new Capabilities(new Pickers(folder, PickFile, Save), store)
+        return new Capabilities(new FilePickers(folder, PickFile, Save), store)
         {
             Http = doubles.Http is { } replies ? new HttpDouble(replies, requests).Answer : Network.Fetch,
         };

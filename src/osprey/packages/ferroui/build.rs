@@ -37,12 +37,10 @@ fn main() {
             .unwrap_or_else(|| panic!("{name} must be set (see the crate's README)"))
     };
     fingerprint(&required("OSPREY_NATIVE_ABI"));
-    // On Windows the application is the self-contained DLL the host loads at run time (`app.rs`,
-    // [WINUI-HOST-DLL]): its MinGW runtime stays inside it, so nothing is linked here.
+    // A kit build, and every Windows build, loads the application's shared library when the host
+    // starts (`app.rs`, [NATIVE-KIT-LOAD], [WINUI-HOST-DLL]): the library carries its own runtime,
+    // so nothing is linked here.
     let windows = env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
-    if windows || env::var("OSPREY_HOST_KIT").as_deref() == Ok("1") {
-        println!("cargo::rustc-cfg=app_dll");
-    }
     if windows {
         // FerroUI's ANGLE ships libEGL and libGLESv2 as static libraries, and libEGL still calls
         // libGLESv2 through DLL-import stubs. MSVC resolves each one locally and notes it (LNK4217,
@@ -50,6 +48,7 @@ fn main() {
         println!("cargo::rustc-link-arg=/IGNORE:4217");
     }
     if windows || env::var("OSPREY_HOST_KIT").as_deref() == Ok("1") {
+        println!("cargo::rustc-cfg=app_dll");
         return;
     }
     let app = required("OSPREY_NATIVE_APP_DIR");

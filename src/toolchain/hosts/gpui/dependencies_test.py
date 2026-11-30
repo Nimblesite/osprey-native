@@ -227,7 +227,11 @@ class BackportTests(unittest.TestCase):
         self.assertLess(commands.index(stage), min(cargo))
 
     def test_ci_audit_stages_and_runs_the_stager_guards_before_its_scan(self):
-        workflow = (source.HERE.parents[3] / ".github/workflows/ci.yml").read_text()
+        # CI lays ospreylang at the workspace root and checks this repository out under .split:
+        # the audit under test is this repository's, never ospreylang's.
+        root = source.HERE.parents[3]
+        own = root / ".split"
+        workflow = ((own if own.exists() else root) / ".github/workflows/ci.yml").read_text()
         audit = workflow.split("\n  audit:\n", 1)[1].split("\n\n  ", 1)[0]
         stage = "python3 src/toolchain/hosts/gpui/dependencies.py"
         guard = "python3 src/toolchain/hosts/gpui/dependencies_test.py"

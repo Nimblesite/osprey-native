@@ -195,7 +195,7 @@ public sealed class BoundaryTests
     // Answers every request, oldest first, dispatching each completion against the newest frame.
     static async Task<Shown> Settled(Library library, Shown shown)
     {
-        var capabilities = new Capabilities(new Pickers(() => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null)), new Store(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
+        var capabilities = new Capabilities(new FilePickers(() => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null)), new AppStore(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
         var pending = new Queue<Ask>(shown.Requests);
         for (var round = 0; round < Rounds && pending.TryDequeue(out var ask); round++)
         {

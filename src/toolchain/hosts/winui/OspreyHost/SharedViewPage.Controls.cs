@@ -44,7 +44,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    static void Stacked(Border card, Grid pile, Control row, bool across)
+    static void Stacked(Border card, Grid pile, ShownControl row, bool across)
     {
         Faced(card, row);
         Measured(card, row);
@@ -90,7 +90,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    void Worded(TextBlock block, StackPanel words, Border card, Control row, bool icon)
+    void Worded(TextBlock block, StackPanel words, Border card, ShownControl row, bool icon)
     {
         block.Text = row.Words;
         block.TextAlignment = row.Fit.Centred ? TextAlignment.Center : TextAlignment.DetectFromContent;
@@ -116,7 +116,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    void Pressed(Button button, Control row)
+    void Pressed(Button button, ShownControl row)
     {
         button.Content = row.Words;
         AutomationProperties.SetName(button, row.Words);
@@ -147,7 +147,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    static void Entered(TextBox box, Seat seat, Control row)
+    static void Entered(TextBox box, Seat seat, ShownControl row)
     {
         // The same text is not rewritten, so the caret stays where the person left it.
         if (box.Text != row.Words) box.Text = row.Words;
@@ -168,7 +168,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    static void Secured(PasswordBox box, Control row)
+    static void Secured(PasswordBox box, ShownControl row)
     {
         if (box.Password != row.Words) box.Password = row.Words;
         AutomationProperties.SetName(box, row.Hint.Length == 0 ? row.Words : row.Hint);
@@ -188,7 +188,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    static void Wrote(TextBox box, Control row)
+    static void Wrote(TextBox box, ShownControl row)
     {
         if (box.Text != row.Words) box.Text = row.Words;
         AutomationProperties.SetName(box, row.Hint.Length == 0 ? row.Words : row.Hint);
@@ -206,7 +206,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    static void Switched(ToggleSwitch flip, Control row)
+    static void Switched(ToggleSwitch flip, ShownControl row)
     {
         flip.Header = row.Words;
         flip.IsOn = row.Fit.On; // restyled under `applying`, so showing the row's state delivers nothing
@@ -261,7 +261,7 @@ sealed partial class SharedViewPage
     }
 
     // A hairline in the row's ink, its thickness the row's size; one point when the row says none.
-    static void Ruled(Border bar, Control row, bool upright)
+    static void Ruled(Border bar, ShownControl row, bool upright)
     {
         bar.Background = Paint(row.Look.Ink);
         var thick = row.Look.Size > 0 ? row.Look.Size : 1;
@@ -290,7 +290,7 @@ sealed partial class SharedViewPage
         return seat;
     }
 
-    static void Pictured(Image picture, Border card, Control row)
+    static void Pictured(Image picture, Border card, ShownControl row)
     {
         // Only an absolute address is drawn: a bare relative name is no file path or URL.
         picture.Source = Uri.TryCreate(row.Words, UriKind.Absolute, out var source) ? new BitmapImage(source) : null;

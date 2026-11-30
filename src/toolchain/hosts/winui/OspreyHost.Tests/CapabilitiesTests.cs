@@ -12,7 +12,7 @@ public sealed class CapabilitiesTests
     static AskField Number(long field, long number) => new(field, number, "");
 
     static Capabilities Host(string? chosen = null, List<string>? asked = null, string? saved = null) => new(
-        new Pickers(
+        new FilePickers(
             () => Task.FromResult(chosen),
             types =>
             {
@@ -20,7 +20,7 @@ public sealed class CapabilitiesTests
                 return Task.FromResult(chosen);
             },
             _ => Task.FromResult(saved)),
-        new Store(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
+        new AppStore(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
 
     /// <summary>A capability kind this host does not answer fails with its name.</summary>
     [Fact]
@@ -419,7 +419,7 @@ public sealed class CapabilitiesTests
             var file = Path.Combine(folder.FullName, "doubles.json");
             await File.WriteAllTextAsync(file, """{"models": {"data": [{"id": "deepseek-chat"}]}, "replies": [{"status": 200, "body": "first"}, {"status": 200, "body": "second", "requireUrl": "https://api.example.test/v1/chat"}]}""", TestContext.Current.CancellationToken);
             var requests = Path.Combine(folder.FullName, "requests.jsonl");
-            var host = new Capabilities(new Pickers(() => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null)), new Store(folder.FullName))
+            var host = new Capabilities(new FilePickers(() => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null)), new AppStore(folder.FullName))
             {
                 Http = new HttpDouble(file, requests).Answer,
             };

@@ -306,7 +306,7 @@ public static class Told
     }
 
     /// <summary>One field row's typed value [NATIVE-SHM-NODES]: its weight says which of the four it carries.</summary>
-    static Node Value(Control row) => row.Look.Weight switch
+    static Node Value(ShownControl row) => row.Look.Weight switch
     {
         RowValue.Whole => Node.Of(row.Value),
         RowValue.Real => Node.Of(row.Look.Size),
@@ -316,7 +316,7 @@ public static class Told
     };
 
     // One record row's members, by name; an unnamed member is not a member at all.
-    static Node ToldRecord(Shown shown, Control row, int index, Node[] built)
+    static Node ToldRecord(Shown shown, ShownControl row, int index, Node[] built)
     {
         var members = new Dictionary<string, Node>(StringComparer.Ordinal);
         foreach (var child in row.Children.Where(child => shown.Controls[child].Hint.Length > 0))

@@ -22,4 +22,7 @@ overlay() {
     git -C "$source" ls-files -z -- "${paths[@]}" | tar -C "$source" --null -T - -cf - | tar -C "$workspace" -xf -
 }
 overlay "$here"
+# CI checks this repository out under .split; a local workspace links it there, so a suite that reads
+# this repository's own workflows finds them in the same place.
+[ -e "$workspace/.split" ] || ln -s "$here" "$workspace/.split"
 echo "$workspace"

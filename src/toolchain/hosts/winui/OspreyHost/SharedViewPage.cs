@@ -152,7 +152,7 @@ sealed partial class SharedViewPage
 
     // Seats one drawn child in its parent: a picker keeps its options as items, a menu shows only
     // its first child, a layer shares its one cell, and the rest take a grid slot sized by the row.
-    void Placed(Seat? parent, Seat child, Control row)
+    void Placed(Seat? parent, Seat child, ShownControl row)
     {
         if (parent?.Panel is not { } pile)
         {
@@ -172,7 +172,7 @@ sealed partial class SharedViewPage
 
     // One child's slot in its parent's grid: a flexible child takes its share of the room left
     // over, a gap takes one share by definition, and every other child takes what it needs.
-    static void Roomed(Seat parent, Grid pile, Seat child, Control row)
+    static void Roomed(Seat parent, Grid pile, Seat child, ShownControl row)
     {
         var share = row.Fit.Grow > 0 ? row.Fit.Grow : row.Kind == RowKind.Gap ? 1 : 0;
         var room = share > 0 ? new GridLength(share, GridUnitType.Star) : Auto;

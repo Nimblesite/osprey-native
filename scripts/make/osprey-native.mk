@@ -127,6 +127,38 @@ gpui-suites:
 	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
+## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works
+##        in; the key comes from DEEPSEEKKEY in the repository's .env.
+agent:
+	$(MAKE) build _runtime_macos
+	bash src/osprey/examples/agent/run.sh "$(or $(PROJECT),$(CURDIR))"
+
+## agent-test: Osprey Agent's turn logic and its real update path, with scripted completions: no network, no window.
+##             First, each project run.sh builds type checks within 120 seconds, or the user gets no window and no error.
+agent-test: _runtime
+	$(COMPILER_BUILD)
+	for project in . test test-app; do perl -e 'alarm 120; exec @ARGV' $(BIN) src/osprey/examples/agent/$$project --check --quiet >/dev/null || exit 1; done
+	set -o pipefail && $(BIN) src/osprey/examples/agent/test --run --quiet --no-warnings | awk '{print; last = $$0} END {exit last !~ / 0 failed$$/}'
+	$(BIN) src/osprey/examples/agent/test-app --run --quiet --no-warnings
+
+## agent-headless: Osprey Agent's whole UI on the SwiftUI host, the model a test double, against its goldens.
+##                 [UI-MACHINE-SELF-TEST]
+agent-headless: _runtime_macos
+	$(COMPILER_BUILD)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/osprey/examples/agent/self-test.sh
+
+## agent-live: Osprey Agent in a real window with real DeepSeek calls, checked by acceptance tests the agent never sees
+##             and an LLM judge. Spends tokens; the key is DEEPSEEKKEY in .env.
+agent-live: _runtime_macos
+	$(COMPILER_BUILD)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/osprey/examples/agent/self-test.sh --live
+
+## agent-qwen: Local only: ospreylang's Qwen server lane `ui` runs the real Agent window on Osprey Qwen and its GGUF, real coding and tools,
+##             screenshot goldens and a direct Qwen judgement. No doubles.
+agent-qwen: _runtime _runtime_macos_arc
+	$(COMPILER_BUILD)
+	$(MAKE) _qwen-lanes LANES=ui
+
 ## casting-ios: Build and open the casting player in an iPhone simulator.
 casting-ios:
 	bash src/osprey/examples/casting/ios/run.sh

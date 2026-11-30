@@ -52,18 +52,28 @@ define swift-lcov
 	    "$$suite/Contents/MacOS/$$(basename "$$suite" .xctest)" > $(2)
 endef
 
+# The suites that need another application linked than Tally: <name>:<app folder>:<the suites' class prefix>.
+SWIFT_LINKED = workbench:src/osprey/workbench:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
+
 ## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
-##             the Workbench layout suites linked to the Workbench, each with line coverage to $(NATIVE_COVERAGE_DIR)
-##             (swift.lcov, swift-workbench.lcov), then its launcher's packaging test. macOS only.
+##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
+##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.
 swift-host:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
-	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --enable-code-coverage --skip WorkbenchLayout
+	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --enable-code-coverage \
+	    $(foreach linked,$(SWIFT_LINKED),--skip $(word 3,$(subst :, ,$(linked))))
 	$(call swift-lcov,$(SWIFT_HOST)/.build,$(COVERAGE_OUT)/swift.lcov)
-	OSPREY_SWIFT_APP=src/osprey/workbench OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
-	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build-workbench --enable-code-coverage --filter WorkbenchLayout
-	$(call swift-lcov,$(SWIFT_HOST)/.build-workbench,$(COVERAGE_OUT)/swift-workbench.lcov)
+	$(foreach linked,$(SWIFT_LINKED),$(call swift-linked,$(subst :, ,$(linked))))
 	python3 $(SWIFT_HOST)/Tests/run_test.py
+
+# One of SWIFT_LINKED's runs, given its three words.
+define swift-linked
+	OSPREY_SWIFT_APP=$(word 2,$(1)) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
+	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build-$(word 1,$(1)) --enable-code-coverage --filter $(word 3,$(1))
+	$(call swift-lcov,$(SWIFT_HOST)/.build-$(word 1,$(1)),$(COVERAGE_OUT)/swift-$(word 1,$(1)).lcov)
+
+endef
 
 ## android-host: The Android host's Kotlin with every warning an error, and every Android lint check an
 ##               error [NATIVE-LINTS]. Needs ANDROID_HOME.

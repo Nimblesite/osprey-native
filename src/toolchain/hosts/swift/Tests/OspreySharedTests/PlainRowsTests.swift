@@ -122,6 +122,8 @@ final class PlainRowsTests: RenderingTestCase {
         XCTAssertNotNil(store.scene(27))
         XCTAssertNil(store.scene(0), "A column has no scene")
         let sceneAt = store.revision
+        let deadline = Date().addingTimeInterval(10)
+        while store.revision == sceneAt, Date() < deadline { TestResources.settle(0.05) }
         TestResources.settle()
         XCTAssertEqual(store.revision, sceneAt + 1, "A drawn scene tells the application the size it was given, once")
         XCTAssertEqual(store.count, 10, "Tally answers the measurement with its own frame")

@@ -288,6 +288,33 @@ final class FrameWire {
         asks.append(row)
     }
 
+    /// Appends `tree` as told rows ([NATIVE-SHM-NODES]) under `parent`, named `name`: a record of
+    /// members, a list of items, or one field whose weight says text, real, flag or negative real.
+    func told(_ tree: Tree, parent: Int64 = -1, name: String = "") {
+        let at = Int64(rows.count)
+        switch tree {
+        case let .object(members):
+            row(SharedKind.record.rawValue, parent: parent, hint: name, weight: 0)
+            for (key, member) in members.sorted(by: { $0.key < $1.key }) { told(member, parent: at, name: key) }
+        case let .array(items):
+            row(SharedKind.list.rawValue, parent: parent, hint: name, weight: 0)
+            for item in items { told(item, parent: at) }
+        case let .number(value):
+            row(SharedKind.field.rawValue, parent: parent, hint: name, weight: value < 0 ? 4 : 2, size: abs(value))
+        case let .bool(value):
+            row(SharedKind.field.rawValue, parent: parent, hint: name, weight: 3, colour: value ? 1 : 0)
+        case let .string(words):
+            row(SharedKind.field.rawValue, parent: parent, words: words, hint: name, weight: 0)
+        case .null:
+            row(SharedKind.field.rawValue, parent: parent, hint: name, weight: 0)
+        }
+    }
+
+    /// Appends one told region: `node` drawn under `key`.
+    func region(_ key: String, _ node: Tree) {
+        told(.object(["key": .string(key), "node": node]), name: "region")
+    }
+
     /// Appends one scene row; `words` joins the frame's one text run.
     func shape(_ code: Int64, index: Int64 = 0, _ values: (Double, Double, Double, Double, Double) = (0, 0, 0, 0, 0),
                colour: Int64 = 0, depth: Int64 = 0, words: String = "") {

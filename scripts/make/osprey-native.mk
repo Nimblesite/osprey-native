@@ -44,17 +44,26 @@ rust-hosts: $(if $(MAC),_runtime_macos)
 	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo clippy --release --all-targets -- -D warnings
 	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov --release --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 
-## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS], linked to Tally: its suites with line
-##             coverage to $(NATIVE_COVERAGE_DIR)/swift.lcov, then its launcher's packaging test. macOS only.
-swift-host:
-	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
-	swift test --package-path $(SWIFT_HOST) --enable-code-coverage --skip WorkbenchLayout
-	python3 $(SWIFT_HOST)/Tests/run_test.py
-	mkdir -p $(NATIVE_COVERAGE_DIR)
-	# The suite's bundle is OspreyHostPackageTests or, under a newer SwiftPM, the test target's own name.
-	bin=$$(swift build --package-path $(SWIFT_HOST) --show-bin-path) && suite=$$(ls -d "$$bin"/*.xctest) && \
+# The line coverage of the SwiftUI suite built in scratch folder $(1), as lcov to $(2). The suite's bundle is
+# OspreyHostPackageTests or, under a newer SwiftPM, the test target's own name.
+define swift-lcov
+	bin=$$(swift build --package-path $(SWIFT_HOST) --scratch-path $(1) --show-bin-path) && suite=$$(ls -d "$$bin"/*.xctest) && \
 	    xcrun llvm-cov export -format=lcov -instr-profile "$$bin/codecov/default.profdata" \
-	    "$$suite/Contents/MacOS/$$(basename "$$suite" .xctest)" > $(COVERAGE_OUT)/swift.lcov
+	    "$$suite/Contents/MacOS/$$(basename "$$suite" .xctest)" > $(2)
+endef
+
+## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
+##             the Workbench layout suites linked to the Workbench, each with line coverage to $(NATIVE_COVERAGE_DIR)
+##             (swift.lcov, swift-workbench.lcov), then its launcher's packaging test. macOS only.
+swift-host:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
+	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --enable-code-coverage --skip WorkbenchLayout
+	$(call swift-lcov,$(SWIFT_HOST)/.build,$(COVERAGE_OUT)/swift.lcov)
+	OSPREY_SWIFT_APP=src/osprey/workbench OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
+	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build-workbench --enable-code-coverage --filter WorkbenchLayout
+	$(call swift-lcov,$(SWIFT_HOST)/.build-workbench,$(COVERAGE_OUT)/swift-workbench.lcov)
+	python3 $(SWIFT_HOST)/Tests/run_test.py
 
 ## android-host: The Android host's Kotlin with every warning an error, and every Android lint check an
 ##               error [NATIVE-LINTS]. Needs ANDROID_HOME.

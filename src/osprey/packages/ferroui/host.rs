@@ -203,6 +203,11 @@ impl Host {
     }
 
     /// Records a host diagnostic once.
+    /// Every problem reported so far, oldest first.
+    pub fn diagnostics(&self) -> Vec<String> {
+        self.messages.borrow().clone()
+    }
+
     pub fn diagnose(&self, message: String) {
         Self::once(&self.messages, message);
     }

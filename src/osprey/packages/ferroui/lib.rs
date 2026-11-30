@@ -31,6 +31,7 @@ pub mod regions;
 #[path = "../../../toolchain/hosts/gpui/src/rows.rs"]
 pub mod rows;
 pub mod scene;
+pub mod smoke;
 #[path = "../../../toolchain/hosts/gpui/src/store.rs"]
 pub mod store;
 pub mod surface;

@@ -1,6 +1,6 @@
 # The Android view host
 
-This is the one Android host every Osprey Native application runs on: the Android twin of [`src/toolchain/hosts/swift`](https://github.com/Nimblesite/osprey/tree/main/src/toolchain/swift). An application is compiled to a static library that exports `osprey_main`, `osprey_host_abi_version` and the three boundary calls (`osprey_app_argument`, `osprey_app_open`, `osprey_app_event`), linked beside `host/src/main/cpp/bridge.c` into one `libosprey_host.so`, and drawn with the platform's own Android views. There is no Compose and no third-party dependency.
+This is the one Android host every Osprey Native application runs on: the Android twin of [`src/toolchain/hosts/swift`](https://github.com/Nimblesite/osprey-native/tree/main/src/toolchain/hosts/swift). An application is compiled to a static library that exports `osprey_main`, `osprey_host_abi_version` and the three boundary calls (`osprey_app_argument`, `osprey_app_open`, `osprey_app_event`), linked beside `host/src/main/cpp/bridge.c` into one `libosprey_host.so`, and drawn with the platform's own Android views. There is no Compose and no third-party dependency.
 
 Nothing here names an application: the same host packages any of them. `build.sh` chooses the application, and the package id and label come from the same call.
 

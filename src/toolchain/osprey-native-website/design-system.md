@@ -2,7 +2,7 @@
 
 Osprey Native looks like a modern flagship cross-platform UI framework — inspired by the clarity, product-first elegance, and airy visual polish of **flutter.dev** and **reactnative.dev**. Pure white daylight surfaces, soft atmospheric gradients, crisp elevated app screenshots and playable videos above the fold, and a clean dark mode that adapts automatically to `prefers-color-scheme`.
 
-Start every page and demo with [the Osprey Native messaging guide](https://github.com/Nimblesite/osprey/blob/main/docs/messaging/osprey-native.md). This design system is completely independent of the core Osprey language site (`#0c1325` navy / `#77d7f4` cyan) so Osprey Native can break out into its own repository cleanly.
+Start every page and demo with [the Osprey Native messaging guide](https://github.com/Nimblesite/osprey-native/blob/main/docs/messaging/osprey-native.md). This design system is completely independent of the core Osprey language site (`#0c1325` navy / `#77d7f4` cyan) so Osprey Native can break out into its own repository cleanly.
 
 ## Brand mark & favicon
 

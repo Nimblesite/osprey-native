@@ -4,7 +4,8 @@
 include Makefile
 
 .PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test \
-	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites
+	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
+	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY]. NATIVE_COVERAGE=<file> writes its line
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
@@ -22,7 +23,7 @@ FERROUI_ENV = OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src
 SWIFT_HOST = src/toolchain/hosts/swift
 MAC = $(filter Darwin,$(shell uname -s))
 # Every desktop application the GPUI host runs [GPUI-HOST-VERIFICATION]: the probe (the host's own folder), Flock and
-# Painting in this repository, Signal Flow and Casting in ospreylang. GPUI_APPS= narrows gpui-apps and gpui-smoke.
+# Painting and Casting in this repository, Signal Flow in ospreylang. GPUI_APPS= narrows gpui-apps and gpui-smoke.
 GPUI_APPS ?= src/toolchain/hosts/gpui src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting \
 	src/osprey/packages/signal_flow/app src/osprey/examples/casting
 # Each application with the folder holding its self-test.json: the probe's is the probe folder, every other app's the
@@ -138,10 +139,73 @@ gpui-app-self-test: $(if $(MAC),_runtime_macos)
 	$(COMPILER_BUILD)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(APP_DIR)/run.sh --self-test "$(CURDIR)/$(SCRIPT_DIR)/self-test.json" "$(CURDIR)/target/gpui-self-test/$(notdir $(SCRIPT_DIR))" $(GPUI_WINDOW)
 
-## gpui-suites: Flock's and Painting's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
-##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting}.json for scripts/coverage.mjs.
+## gpui-suites: Flock's, Painting's and Casting's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
+##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting}.json for scripts/coverage.mjs.
 gpui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
 	$(BIN) test src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
+	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
+
+## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works
+##        in; the key comes from DEEPSEEKKEY in the repository's .env.
+agent:
+	$(MAKE) build _runtime_macos
+	bash src/osprey/examples/agent/run.sh "$(or $(PROJECT),$(CURDIR))"
+
+## agent-test: Osprey Agent's turn logic and its real update path, with scripted completions: no network, no window.
+##             First, each project run.sh builds type checks within 120 seconds, or the user gets no window and no error.
+agent-test: _runtime
+	$(COMPILER_BUILD)
+	for project in . test test-app; do perl -e 'alarm 120; exec @ARGV' $(BIN) src/osprey/examples/agent/$$project --check --quiet >/dev/null || exit 1; done
+	set -o pipefail && $(BIN) src/osprey/examples/agent/test --run --quiet --no-warnings | awk '{print; last = $$0} END {exit last !~ / 0 failed$$/}'
+	$(BIN) src/osprey/examples/agent/test-app --run --quiet --no-warnings
+
+## agent-headless: Osprey Agent's whole UI on the SwiftUI host, the model a test double, against its goldens.
+##                 [UI-MACHINE-SELF-TEST]
+agent-headless: _runtime_macos
+	$(COMPILER_BUILD)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/osprey/examples/agent/self-test.sh
+
+## agent-live: Osprey Agent in a real window with real DeepSeek calls, checked by acceptance tests the agent never sees
+##             and an LLM judge. Spends tokens; the key is DEEPSEEKKEY in .env.
+agent-live: _runtime_macos
+	$(COMPILER_BUILD)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/osprey/examples/agent/self-test.sh --live
+
+## agent-qwen: Local only: ospreylang's Qwen server lane `ui` runs the real Agent window on Osprey Qwen and its GGUF, real coding and tools,
+##             screenshot goldens and a direct Qwen judgement. No doubles.
+agent-qwen: _runtime _runtime_macos_arc
+	$(COMPILER_BUILD)
+	$(MAKE) _qwen-lanes LANES=ui
+
+## casting-ios: Build and open the casting player in an iPhone simulator.
+casting-ios:
+	bash src/osprey/examples/casting/ios/run.sh
+
+## casting-ios-test: The casting player's native UI journey in an iPhone simulator; OSPREY_SIMULATOR_VISIBLE=1 shows it,
+##                   OSPREY_UPDATE_GOLDENS=1 rewrites its screenshot goldens.
+casting-ios-test:
+	OSPREY_SIMULATOR_VISIBLE=$(or $(OSPREY_SIMULATOR_VISIBLE),0) bash src/osprey/examples/casting/ios/test.sh
+
+## casting-android: Build and open the casting player on the Android device named by OSPREY_ANDROID_SERIAL.
+casting-android:
+	bash src/osprey/examples/casting/android/run.sh
+
+## casting-android-test: The casting player's native journeys on that device, recording screenshots;
+##                       OSPREY_UPDATE_GOLDENS=1 rewrites the goldens.
+casting-android-test: casting-android
+	python3 src/osprey/examples/casting/mobile_test.py android
+
+## casting-mobile-build: Cross-compile the casting C ABI; TARGET selects ios, ios-sim, android-arm64 or android-x64.
+casting-mobile-build:
+	bash src/osprey/examples/casting/mobile-build.sh $(or $(TARGET),ios-sim)
+
+## casting-mobile-tools: The mobile apps' tool regressions.
+casting-mobile-tools:
+	python3 src/osprey/examples/casting/test_mobile_tools.py
+
+## casting-mobile-transport: The native Cast TLS transport against a real loopback receiver; PLATFORM=ios or android.
+casting-mobile-transport:
+	bash src/osprey/examples/casting/mobile-transport-test.sh $(or $(PLATFORM),ios)

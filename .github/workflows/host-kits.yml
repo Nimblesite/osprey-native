@@ -61,6 +61,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/wasi-sysroot"
           tar -xzf /tmp/wasi-sysroot.tar.gz -C "$RUNNER_TEMP/wasi-sysroot" --strip-components=1
           echo "OSPREY_WASI_SYSROOT=$RUNNER_TEMP/wasi-sysroot" >> "$GITHUB_ENV"
+          # A released compiler ships the wasm runtime archive; the one built here from source needs it built.
+          sudo apt-get install -y lld
+          make _runtime_wasm WASI_SYSROOT="$RUNNER_TEMP/wasi-sysroot"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24

@@ -123,7 +123,7 @@ public final class SharedStore: ObservableObject {
     }
 
     /// Applies a checked frame: its slice writes, its diagnostics, its view and its requests.
-    private func adopt(_ next: Shown) {
+    func adopt(_ next: Shown) {
         // Slice writes land first, so a request that names one finds the text it wrote.
         next.slices.forEach { slices.write($0.key, $0.text) }
         diagnostics.append(contentsOf: next.diagnostics)

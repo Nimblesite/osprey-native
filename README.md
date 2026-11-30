@@ -12,7 +12,7 @@
 
 ## What this is
 
-The application framework for [Osprey](https://www.ospreylang.dev/). An app is one `@osprey/native` program: its view is a value, its state changes through signals, and a host draws it with that platform's own controls or, through FerroUI and GPUI, on a GPU canvas. It moved out of ospreylang in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
+**Build native apps for any device.** The application framework for [Osprey](https://www.ospreylang.dev/). An app is one `@osprey/native` program: its view is a value, its state changes through signals, and a host draws it with that platform's own controls or, through FerroUI and GPUI, on a GPU canvas. It moved out of ospreylang in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
 
 <table>
   <tr>

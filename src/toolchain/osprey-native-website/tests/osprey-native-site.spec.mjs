@@ -38,6 +38,8 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   // 1. Metadata, landmarks, headings, logo, favicon, and content-hashed assets
   await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute("content", "light dark");
   await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText("Build native apps for any device.");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Build native apps for any device: /);
   await expect(page.locator("header, nav[aria-label='Primary'], main, footer")).toHaveCount(4);
   await expect(page.locator(".footer-note")).toContainText("NIMBLESITE PTY LTD");
   await expect(page.locator('.footer-note a[href="https://nimblesite.co"]')).toHaveText("NIMBLESITE PTY LTD");
@@ -391,6 +393,9 @@ test("Messaging docs live together in docs/messaging/ and follow messaging guard
 
   expect(fs.existsSync(path.join(repoRoot, "docs/messaging.md"))).toBe(false);
   expect(ospreyDoc).toContain("## Osprey Native");
+
+  expect(nativeDoc).toContain("> **Build native apps for any device.**");
+  expect(fs.readFileSync(path.join(repoRoot, "README.md"), "utf8")).toContain("**Build native apps for any device.**");
 
   for (const phrase of [
     "FerroUI",

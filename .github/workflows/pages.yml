@@ -1,0 +1,53 @@
+name: Pages
+
+# The Osprey Native website (src/toolchain/osprey-native-website, Eleventy) on GitHub Pages. It owns its
+# media, so it builds from this checkout alone. The HtmlBase plugin prefixes every root-relative URL
+# with the Pages base path.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Build
+        env:
+          PAGES_PATH_PREFIX: ${{ steps.pages.outputs.base_path }}/
+        working-directory: src/toolchain/osprey-native-website
+        run: npm ci --no-audit --no-fund && make build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: src/toolchain/osprey-native-website/_site
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

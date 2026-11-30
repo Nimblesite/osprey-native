@@ -1,0 +1,20 @@
+{
+  "name": "@osprey/web-host",
+  "version": "0.0.0-dev",
+  "private": true,
+  "type": "module",
+  "description": "The browser host for Osprey Native applications",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "tsc -p .",
+    "test": "node -e \"require('fs').mkdirSync('coverage',{recursive:true})\" && node --import ./tests/resolve.mjs --experimental-test-module-mocks --test --experimental-test-coverage --test-coverage-include='src/*.ts' --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=95 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

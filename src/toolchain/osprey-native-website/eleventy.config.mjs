@@ -1,0 +1,96 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { HtmlBasePlugin } from "@11ty/eleventy";
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+
+
+function checkCssBudget() {
+  const cssDir = path.join(root, "src", "css");
+  let totalLines = 0;
+  for (const file of fs.readdirSync(cssDir)) {
+    if (!file.endsWith(".css")) continue;
+    totalLines += fs.readFileSync(path.join(cssDir, file), "utf8").split("\n").length;
+  }
+  if (totalLines > 1800) {
+    throw new Error(`CSS budget exceeded: ${totalLines} LOC (limit: 1800 LOC)`);
+  }
+}
+
+const CODE_TOKEN_RE = /((?:#|\/\/)[^\n]*)|(&quot;[^&\n]*?&quot;|"[^"\n]*?")|\b(type|fn|let|match|perform|export|def|case|return|function|const|if|else|true|false|tap|tapAt|expect|picked|letters|valueOf|labels)\b|\b([A-Z][A-Za-z0-9_]*|int|string|bool)\b|\b(\d+(?:\.\d+)?)\b/g;
+
+function highlightCodeHtml(raw) {
+  return raw.replace(CODE_TOKEN_RE, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-ty">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export default function (eleventyConfig) {
+  // GitHub Pages serves the site under /osprey-native/; the plugin prefixes every root-relative URL.
+  eleventyConfig.addPlugin(HtmlBasePlugin);
+  eleventyConfig.on("eleventy.before", () => {
+    checkCssBudget();
+  });
+
+  eleventyConfig.addTransform("highlightCode", function (content, outputPath) {
+    const out = this.page?.outputPath || outputPath || "";
+    if (!out.endsWith(".html")) return content;
+    return content.replace(/<pre><code([^>]*)>([\s\S]*?)<\/code><\/pre>/g, (_, attrs, inner) =>
+      `<pre><code${attrs}>${highlightCodeHtml(inner)}</code></pre>`
+    );
+  });
+
+  eleventyConfig.addPassthroughCopy({ "src/css": "css" });
+  eleventyConfig.addPassthroughCopy({ "src/js": "js" });
+  // Its brand, screenshots and films live in src/assets.
+  eleventyConfig.addPassthroughCopy({ "src/assets": "assets" });
+
+
+  // [WEBSITE-ASSET-VERSIONS] content-hashed URLs for site-local CSS & JS
+  eleventyConfig.addFilter("assetUrl", (relPath) => {
+    const clean = relPath.replace(/^\/+/, "");
+    const fullPath = path.join(root, "src", clean);
+    const hash = createHash("sha256").update(fs.readFileSync(fullPath)).digest("hex").slice(0, 12);
+    return `/${clean}?v=${hash}`;
+  });
+
+  eleventyConfig.addFilter("readableDate", (dateObj) => {
+    const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+    return d.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  });
+
+  eleventyConfig.addFilter("isoDate", (dateObj) => {
+    const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+    return d.toISOString().slice(0, 10);
+  });
+
+  eleventyConfig.addCollection("blog", (collectionApi) =>
+    collectionApi
+      .getFilteredByTag("blog")
+      .sort((a, b) => b.date - a.date)
+  );
+
+  return {
+    pathPrefix: process.env.PAGES_PATH_PREFIX || "/",
+    dir: {
+      input: "src",
+      output: "_site",
+      includes: "_includes",
+    },
+    templateFormats: ["njk", "md", "html"],
+    markdownTemplateEngine: "njk",
+    htmlTemplateEngine: "njk",
+  };
+}

@@ -148,7 +148,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
+      # The suites read the bridge ABI's header, which is ospreylang's: Git Bash lays the workspace.
+      - name: Lay the Osprey workspace
+        shell: bash
+        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
       - name: WinUI core, every analyzer an error, then its suites with line coverage
         shell: pwsh
         run: src/toolchain/hosts/winui/test.ps1 "$env:GITHUB_WORKSPACE/target/coverage/winui.cobertura.xml"

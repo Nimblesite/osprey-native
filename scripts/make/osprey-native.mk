@@ -46,10 +46,11 @@ rust-hosts: $(if $(MAC),_runtime_macos)
 	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov --release --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 
 # The line coverage of the SwiftUI suite built in scratch folder $(1), as lcov to $(2). The suite's bundle is
-# OspreyHostPackageTests or, under a newer SwiftPM, the test target's own name.
+# OspreyHostPackageTests or, under a newer SwiftPM, the test target's own name. What SwiftPM generates into a
+# scratch folder, such as the suite's entry point, is build output, not the host's source, so it is left out.
 define swift-lcov
 	bin=$$(swift build --package-path $(SWIFT_HOST) --scratch-path $(1) --show-bin-path) && suite=$$(ls -d "$$bin"/*.xctest) && \
-	    xcrun llvm-cov export -format=lcov -instr-profile "$$bin/codecov/default.profdata" \
+	    xcrun llvm-cov export -format=lcov -instr-profile "$$bin/codecov/default.profdata" -ignore-filename-regex '/\.build[^/]*/' \
 	    "$$suite/Contents/MacOS/$$(basename "$$suite" .xctest)" > $(2)
 endef
 

@@ -7,7 +7,7 @@
 //! one of this command's own: `@copy`, `@fill` and, as a launch, `@serve` ([NATIVE-KIT-WEB]).
 
 use crate::store::{ensure, finish};
-use crate::{project, say, web, Context};
+use crate::{files, project, say, web, Context};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -43,8 +43,9 @@ impl Kit {
     /// Reads `kit.json` in `folder`.
     pub(crate) fn read(folder: &Path) -> Result<Self, String> {
         let file = folder.join("kit.json");
-        let text = std::fs::read_to_string(&file).map_err(|problem| format!("cannot read {}: {problem}", file.display()))?;
-        let mut kit: Self = serde_json::from_str(&text).map_err(|problem| format!("{} is malformed: {problem}", file.display()))?;
+        let text = files::text(&file)?;
+        let mut kit: Self = serde_json::from_str(&text)
+            .map_err(|problem| format!("{} is malformed: {problem}", file.display()))?;
         kit.folder = folder.to_path_buf();
         Ok(kit)
     }
@@ -65,7 +66,10 @@ struct Build<'run> {
 
 impl Build<'_> {
     fn filled(&self, word: &str) -> String {
-        let name = self.project.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
+        let name = self
+            .project
+            .file_name()
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         word.replace("%kit%", &self.kit.folder.to_string_lossy())
             .replace("%project%", &self.project.to_string_lossy())
             .replace("%build%", &self.output.to_string_lossy())
@@ -90,10 +94,19 @@ impl Build<'_> {
 
     fn step(&self, words: &[String]) -> Result<(), String> {
         let words = self.words(words);
-        match words.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        match words
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
             ["@copy", from, to] => web::copy(Path::new(from), Path::new(to)),
-            ["@fill", from, to, token, value] => web::fill(Path::new(from), Path::new(to), token, value),
-            [name, ..] if name.starts_with('@') => Err(format!("this osprey-native does not know the kit step {name}")),
+            ["@fill", from, to, token, value] => {
+                web::fill(Path::new(from), Path::new(to), token, value)
+            }
+            [name, ..] if name.starts_with('@') => Err(format!(
+                "this osprey-native does not know the kit step {name}"
+            )),
             _ => finish(&mut self.command(&words)?, &words.join(" ")),
         }
     }
@@ -106,7 +119,8 @@ fn chosen(project: &Path, asked: Option<&str>) -> Result<String, String> {
         return Ok(host.to_owned());
     }
     let manifest = project.join("osprey.toml");
-    let text = std::fs::read_to_string(&manifest).map_err(|problem| format!("{} is not an Osprey project: {problem}", project.display()))?;
+    let text = std::fs::read_to_string(&manifest)
+        .map_err(|problem| format!("{} is not an Osprey project: {problem}", project.display()))?;
     Ok(project::listed_host(&text).unwrap_or_else(|| default_host().to_owned()))
 }
 
@@ -127,7 +141,15 @@ pub(crate) fn compiler_version(context: &Context) -> Result<String, String> {
         .map_err(|problem| format!("the osprey compiler ({}) did not start: {problem}; install it from https://www.ospreylang.dev/docs/installation/", context.osprey))?;
     let text = String::from_utf8_lossy(&output.stdout);
     let first = text.lines().next().unwrap_or_default();
-    first.strip_prefix("osprey ").map(|version| version.trim().to_owned()).ok_or_else(|| format!("`{} --version` answered {first:?}, not a version", context.osprey))
+    first
+        .strip_prefix("osprey ")
+        .map(|version| version.trim().to_owned())
+        .ok_or_else(|| {
+            format!(
+                "`{} --version` answered {first:?}, not a version",
+                context.osprey
+            )
+        })
 }
 
 /// A kit runs only applications built by the compiler release it was built against: the bridge
@@ -142,26 +164,52 @@ fn pinned(context: &Context, kit: &Kit) -> Result<(), String> {
 }
 
 /// Builds the project in `folder` for its host and answers what was built with.
-pub(crate) fn build(context: &Context, folder: &Path, asked: Option<&str>, out: &mut dyn Write) -> Result<(Kit, PathBuf), String> {
+pub(crate) fn build(
+    context: &Context,
+    folder: &Path,
+    asked: Option<&str>,
+    out: &mut dyn Write,
+) -> Result<(Kit, PathBuf), String> {
     let host = chosen(folder, asked)?;
     let kit = ensure(context, &host, out)?;
     pinned(context, &kit)?;
     project::provide_packages(context, folder, out)?;
     let output = folder.join("build").join("native").join(&host);
-    std::fs::create_dir_all(&output).map_err(|problem| format!("cannot create {}: {problem}", output.display()))?;
-    let run = Build { context, kit: &kit, project: folder, output: output.clone() };
+    files::folder(&output)?;
+    let run = Build {
+        context,
+        kit: &kit,
+        project: folder,
+        output: output.clone(),
+    };
     kit.steps.iter().try_for_each(|step| run.step(step))?;
     say(out, &format!("Built for {host}: {}", output.display()))?;
     Ok((kit, output))
 }
 
 /// Builds the project, then starts its host with the application's own `arguments`.
-pub(crate) fn launch(context: &Context, folder: &Path, asked: Option<&str>, arguments: &[String], out: &mut dyn Write) -> Result<(), String> {
+pub(crate) fn launch(
+    context: &Context,
+    folder: &Path,
+    asked: Option<&str>,
+    arguments: &[String],
+    out: &mut dyn Write,
+) -> Result<(), String> {
     let (kit, output) = build(context, folder, asked, out)?;
-    let run = Build { context, kit: &kit, project: folder, output };
+    let run = Build {
+        context,
+        kit: &kit,
+        project: folder,
+        output,
+    };
     let mut words = run.words(&kit.launch);
     words.extend(arguments.iter().cloned());
-    match words.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    match words
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         ["@serve", root, rest @ ..] => web::serve(Path::new(root), rest, out),
         _ => finish(&mut run.command(&words)?, &format!("the {} host", kit.host)),
     }

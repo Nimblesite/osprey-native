@@ -7,6 +7,7 @@
 //! the kit, checks its digest and follows its manifest.
 
 mod doctor;
+mod files;
 mod kit;
 mod project;
 mod store;
@@ -48,7 +49,11 @@ impl Context {
             format!("https://github.com/Nimblesite/osprey-native/releases/download/v{VERSION}")
         });
         let osprey = std::env::var("OSPREY_BIN").unwrap_or_else(|_| "osprey".to_owned());
-        Ok(Self { home, source, osprey })
+        Ok(Self {
+            home,
+            source,
+            osprey,
+        })
     }
 }
 
@@ -63,9 +68,17 @@ fn option(arguments: &[String], flag: &str) -> Result<(Option<String>, Vec<Strin
     let Some(at) = arguments.iter().position(|argument| argument == flag) else {
         return Ok((None, arguments.to_vec()));
     };
-    let value = arguments.get(at + 1).ok_or_else(|| format!("{flag} needs a value"))?;
-    let rest = arguments.iter().enumerate().filter(|(index, _)| *index != at && *index != at + 1);
-    Ok((Some(value.clone()), rest.map(|(_, argument)| argument.clone()).collect()))
+    let value = arguments
+        .get(at + 1)
+        .ok_or_else(|| format!("{flag} needs a value"))?;
+    let rest = arguments
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| *index != at && *index != at + 1);
+    Ok((
+        Some(value.clone()),
+        rest.map(|(_, argument)| argument.clone()).collect(),
+    ))
 }
 
 /// The arguments before `--` and the application's own after it.
@@ -85,7 +98,8 @@ pub fn run(arguments: &[String], out: &mut dyn Write) -> Result<(), String> {
     let (host, ours) = option(&ours, "--host")?;
     let words: Vec<&str> = ours.iter().map(String::as_str).collect();
     let context = Context::from_environment()?;
-    let here = std::env::current_dir().map_err(|problem| format!("no current folder: {problem}"))?;
+    let here =
+        std::env::current_dir().map_err(|problem| format!("no current folder: {problem}"))?;
     match words.as_slice() {
         ["--version"] => say(out, &format!("osprey-native {VERSION}")),
         ["new", name] => project::create(&context, &here, name, host.as_deref(), out),

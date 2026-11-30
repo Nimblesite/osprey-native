@@ -1,0 +1,233 @@
+//! The journey on one machine: starting, building, running and serving a project.
+
+use crate::support::*;
+
+pub(crate) fn basics(journey: &Journey) {
+    let Journey {
+        root,
+        dist,
+        home,
+        work,
+        project,
+    } = journey;
+    let _ = (root, dist, home, work, project);
+    // The command says its version, and anything it does not know gets the usage.
+    assert_eq!(
+        run(&["--version"]).unwrap(),
+        format!("osprey-native {VERSION}\n")
+    );
+    for unknown in [
+        &[][..],
+        &["fly"],
+        &["new"],
+        &["hosts", "add"],
+        &["build", "extra"],
+    ] {
+        assert!(
+            run(unknown).unwrap_err().starts_with("usage:"),
+            "{unknown:?}"
+        );
+    }
+    assert_eq!(run(&["run", "--host"]).unwrap_err(), "--host needs a value");
+
+    // Only this machine's hosts are listed; the packages kit and another platform's are not.
+    let listed = run(&["hosts"]).unwrap();
+    assert_eq!(listed, run(&["hosts", "list"]).unwrap());
+    for host in ["web", "tool", "mirror", "odd"] {
+        assert!(
+            listed.contains(&format!("{host:<10} not installed")),
+            "{listed}"
+        );
+    }
+    assert!(
+        !listed.contains("packages") && !listed.contains("elsewhere"),
+        "{listed}"
+    );
+    let missing = run(&["hosts", "add", "elsewhere"]).unwrap_err();
+    assert!(
+        missing.starts_with("there is no elsewhere host kit for ") && missing.contains("web"),
+        "{missing}"
+    );
+    assert_eq!(
+        run(&["hosts", "remove", "web"]).unwrap_err(),
+        "no web host kit is installed"
+    );
+    assert_eq!(
+        run(&["hosts", "remove", "../home"]).unwrap_err(),
+        "no ../home host kit is installed"
+    );
+
+    // A bad name or a taken folder writes nothing.
+    for bad in ["9lives", "has space", "", "a/b"] {
+        assert!(
+            run(&["new", bad])
+                .unwrap_err()
+                .contains("starts with a letter"),
+            "{bad}"
+        );
+    }
+    std::fs::create_dir(work.join("taken")).unwrap();
+    assert!(run(&["new", "taken"])
+        .unwrap_err()
+        .ends_with("taken already exists"));
+}
+
+pub(crate) fn starting(journey: &Journey) {
+    let Journey {
+        root,
+        dist,
+        home,
+        work,
+        project,
+    } = journey;
+    let _ = (root, dist, home, work, project);
+    // A new project holds the starter application, its package sources and its host's kit.
+    let created = run(&["new", "hello", "--host", "tool"]).unwrap();
+    assert!(
+        created.contains("Fetching the packages host kit")
+            && created.contains("Fetching the tool host kit"),
+        "{created}"
+    );
+    assert!(
+        created.ends_with("Created hello. Next:\n  cd hello\n  osprey-native run\n"),
+        "{created}"
+    );
+    let toml = std::fs::read_to_string(project.join("osprey.toml")).unwrap();
+    assert!(
+        toml.contains("name = \"hello\"") && toml.contains("hosts = [\"tool\"]"),
+        "{toml}"
+    );
+    assert!(std::fs::read_to_string(project.join("main.ospml"))
+        .unwrap()
+        .contains("import probe::App"));
+    assert!(std::fs::read_to_string(project.join("src/probe.ospml"))
+        .unwrap()
+        .contains("module App"));
+    assert_eq!(
+        std::fs::read_to_string(project.join(".osprey/native/native/src/ui.ospml")).unwrap(),
+        "namespace ui"
+    );
+    assert_eq!(
+        std::fs::read_to_string(project.join(".osprey/native/version")).unwrap(),
+        VERSION
+    );
+    assert!(std::fs::read_to_string(project.join(".gitignore"))
+        .unwrap()
+        .contains(".osprey/"));
+    assert!(run(&["hosts"]).unwrap().contains("tool       installed"));
+
+    // Building follows the kit's steps with its environment; the host comes from the manifest.
+    std::env::set_current_dir(project).unwrap();
+    let built = run(&["build"]).unwrap();
+    assert!(
+        built.starts_with("Built for tool: ") && !built.contains("Fetching"),
+        "{built}"
+    );
+    let output = project.join("build/native/tool");
+    let kit = home.join("tool").join(VERSION);
+    assert_eq!(
+        std::fs::read_to_string(output.join("env")).unwrap(),
+        kit.to_string_lossy()
+    );
+
+    // Running starts the host with the application's own arguments after the kit's.
+    assert!(run(&["run", "--", "one", "--two"])
+        .unwrap()
+        .starts_with("Built for tool: "));
+    assert_eq!(
+        std::fs::read_to_string(output.join("ran")).unwrap(),
+        "hello|one|--two|"
+    );
+
+    // Deleted package sources come back on the next build; a stale stamp is replaced.
+    std::fs::remove_dir_all(project.join(".osprey")).unwrap();
+    assert!(run(&["build"]).unwrap().starts_with("Built for tool: "));
+    write(project.join(".osprey/native/version"), "older");
+    write(project.join(".osprey/native/stale.ospml"), "gone");
+    assert!(run(&["build"]).unwrap().starts_with("Built for tool: "));
+    assert!(!project.join(".osprey/native/stale.ospml").exists());
+    assert_eq!(
+        std::fs::read_to_string(project.join(".osprey/native/version")).unwrap(),
+        VERSION
+    );
+}
+
+pub(crate) fn web(journey: &Journey) {
+    let Journey {
+        root,
+        dist,
+        home,
+        work,
+        project,
+    } = journey;
+    let _ = (root, dist, home, work, project);
+    // The web kit's own steps fill its tokens and copy its files.
+    let web = run(&["build", "--host", "web"]).unwrap();
+    assert!(web.contains("Fetching the web host kit"), "{web}");
+    let site = project.join("build/native/web/site");
+    assert_eq!(
+        std::fs::read_to_string(site.join("host.js")).unwrap(),
+        "app('d2FzbQ==')"
+    );
+    assert_eq!(
+        std::fs::read_to_string(site.join("index.html")).unwrap(),
+        "<title>hello &lt;&amp;&quot;></title>"
+    );
+    assert_eq!(
+        std::fs::read_to_string(site.join("sub/host.css")).unwrap(),
+        "body{}"
+    );
+
+    // Doctor names the compiler and, for each installed host, what this machine lacks.
+    let doctor = run(&["doctor"]).unwrap();
+    assert!(doctor.starts_with("osprey     1.2.3\n"), "{doctor}");
+    assert!(doctor.contains("tool       ready\n"), "{doctor}");
+    assert!(
+        doctor.contains(
+            "web        needs no-such-tool-anywhere: proves doctor names what is missing\n"
+        ),
+        "{doctor}"
+    );
+    assert!(
+        doctor.contains("mirror     not installed (osprey-native hosts add mirror)\n"),
+        "{doctor}"
+    );
+
+    // The web host is served on this machine only: files, the index, and refusals.
+    let address = served("web");
+    let page = ask(&address, "GET / HTTP/1.1\r\n\r\n");
+    assert!(
+        page.starts_with("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n")
+            && page.ends_with("<title>hello &lt;&amp;&quot;></title>"),
+        "{page}"
+    );
+    let script = ask(&address, "GET /host.js?v=1 HTTP/1.1\r\n\r\n");
+    assert!(
+        script.contains("Content-Type: text/javascript; charset=utf-8")
+            && script.ends_with("app('d2FzbQ==')"),
+        "{script}"
+    );
+    assert!(ask(&address, "GET /sub/host.css HTTP/1.1\r\n\r\n")
+        .contains("Content-Type: text/css; charset=utf-8"));
+    for refused in ["/missing.png", "/../../kit.json", "/sub", "//etc/passwd"] {
+        assert!(
+            ask(&address, &format!("GET {refused} HTTP/1.1\r\n\r\n"))
+                .starts_with("HTTP/1.1 404 Not Found"),
+            "{refused}"
+        );
+    }
+    assert!(ask(&address, "POST / HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 405 Method Not Allowed"));
+    assert!(ask(&address, "\r\n").starts_with("HTTP/1.1 405"));
+    assert_eq!(
+        run(&["run", "--host", "web", "--", "--port", "high"]).unwrap_err(),
+        "--port high: invalid digit found in string"
+    );
+    assert_eq!(
+        run(&["run", "--host", "web", "--", "--loud"]).unwrap_err(),
+        "the web host takes only --port <port>"
+    );
+    let taken = address.rsplit(':').next().unwrap();
+    assert!(run(&["run", "--host", "web", "--", "--port", taken])
+        .unwrap_err()
+        .starts_with(&format!("cannot listen on 127.0.0.1:{taken}: ")));
+}

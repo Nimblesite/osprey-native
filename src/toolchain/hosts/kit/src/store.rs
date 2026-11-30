@@ -2,7 +2,7 @@
 //! to the digest it names ([NATIVE-KIT-VERIFY]) and kept under `<home>/<host>/<version>/`.
 
 use crate::kit::Kit;
-use crate::{say, Context, VERSION};
+use crate::{files, say, Context, VERSION};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::io::Write;
@@ -45,7 +45,11 @@ pub(crate) fn platform() -> String {
 /// Whether a kit named for `named` runs here: this platform, its system alone (`macos`), or `any`.
 pub(crate) fn fits(named: &str) -> bool {
     let here = platform();
-    named == "any" || named == here || here.strip_prefix(named).is_some_and(|rest| rest.starts_with('-'))
+    named == "any"
+        || named == here
+        || here
+            .strip_prefix(named)
+            .is_some_and(|rest| rest.starts_with('-'))
 }
 
 fn remote(source: &str) -> bool {
@@ -54,7 +58,9 @@ fn remote(source: &str) -> bool {
 
 /// Runs `program`, turning a start failure or a nonzero exit into the reason.
 pub(crate) fn finish(command: &mut Command, what: &str) -> Result<(), String> {
-    let status = command.status().map_err(|problem| format!("{what}: cannot start: {problem}"))?;
+    let status = command
+        .status()
+        .map_err(|problem| format!("{what}: cannot start: {problem}"))?;
     if status.success() {
         Ok(())
     } else {
@@ -67,7 +73,14 @@ fn fetch(context: &Context, name: &str, target: &Path) -> Result<(), String> {
     if remote(&context.source) {
         let url = format!("{}/{name}", context.source.trim_end_matches('/'));
         let mut curl = Command::new("curl");
-        let _ = curl.args(["--fail", "--silent", "--show-error", "--location", "--proto", "=https,http"]);
+        let _ = curl.args([
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--proto",
+            "=https,http",
+        ]);
         let _ = curl.arg("--output").arg(target).arg(&url);
         return finish(&mut curl, &format!("downloading {url}"));
     }
@@ -80,21 +93,27 @@ fn fetch(context: &Context, name: &str, target: &Path) -> Result<(), String> {
 /// The release's index, refused unless it is this command's own version.
 pub(crate) fn index(context: &Context) -> Result<Index, String> {
     let folder = context.home.join("downloads");
-    std::fs::create_dir_all(&folder).map_err(|problem| format!("cannot create {}: {problem}", folder.display()))?;
+    files::folder(&folder)?;
     let file = folder.join("kits.json");
     fetch(context, "kits.json", &file)?;
-    let text = std::fs::read_to_string(&file).map_err(|problem| format!("cannot read kits.json: {problem}"))?;
-    let index: Index = serde_json::from_str(&text).map_err(|problem| format!("kits.json is malformed: {problem}"))?;
+    let text = files::text(&file)?;
+    let index: Index = serde_json::from_str(&text)
+        .map_err(|problem| format!("kits.json is malformed: {problem}"))?;
     if index.version == VERSION {
         Ok(index)
     } else {
-        Err(format!("the kits at {} are version {}, but this is osprey-native {VERSION}", context.source, index.version))
+        Err(format!(
+            "the kits at {} are version {}, but this is osprey-native {VERSION}",
+            context.source, index.version
+        ))
     }
 }
 
 fn digest(file: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(file).map_err(|problem| format!("cannot read {}: {problem}", file.display()))?;
-    Ok(Sha256::digest(&bytes).iter().fold(String::new(), |hex, byte| format!("{hex}{byte:02x}")))
+    let bytes = files::read(file)?;
+    Ok(Sha256::digest(&bytes)
+        .iter()
+        .fold(String::new(), |hex, byte| format!("{hex}{byte:02x}")))
 }
 
 /// Where `host`'s kit of this version is kept.
@@ -103,10 +122,23 @@ pub(crate) fn folder(context: &Context, host: &str) -> PathBuf {
 }
 
 fn entry<'index>(index: &'index Index, host: &str) -> Result<&'index Entry, String> {
-    index.kits.iter().find(|entry| entry.host == host && fits(&entry.platform)).ok_or_else(|| {
-        let known: Vec<&str> = index.kits.iter().filter(|kit| fits(&kit.platform)).map(|kit| kit.host.as_str()).collect();
-        format!("there is no {host} host kit for {}; this release has: {}", platform(), known.join(", "))
-    })
+    index
+        .kits
+        .iter()
+        .find(|entry| entry.host == host && fits(&entry.platform))
+        .ok_or_else(|| {
+            let known: Vec<&str> = index
+                .kits
+                .iter()
+                .filter(|kit| fits(&kit.platform))
+                .map(|kit| kit.host.as_str())
+                .collect();
+            format!(
+                "there is no {host} host kit for {}; this release has: {}",
+                platform(),
+                known.join(", ")
+            )
+        })
 }
 
 /// Downloads, checks and unpacks `host`'s kit; a kit whose digest differs is never unpacked.
@@ -114,27 +146,35 @@ fn install(context: &Context, host: &str, out: &mut dyn Write) -> Result<(), Str
     let index = index(context)?;
     let entry = entry(&index, host)?;
     let archive = context.home.join("downloads").join(&entry.file);
-    say(out, &format!("Fetching the {host} host kit {VERSION} ({})", entry.file))?;
+    say(
+        out,
+        &format!("Fetching the {host} host kit {VERSION} ({})", entry.file),
+    )?;
     fetch(context, &entry.file, &archive)?;
     let found = digest(&archive)?;
     if found != entry.sha256 {
         let _ = std::fs::remove_file(&archive);
-        return Err(format!("{} has SHA-256 {found}, but the release names {}; nothing was installed", entry.file, entry.sha256));
+        return Err(format!(
+            "{} has SHA-256 {found}, but the release names {}; nothing was installed",
+            entry.file, entry.sha256
+        ));
     }
     unpack(&archive, &folder(context, host))?;
-    std::fs::remove_file(&archive).map_err(|problem| format!("cannot remove {}: {problem}", archive.display()))
+    std::fs::remove_file(&archive)
+        .map_err(|problem| format!("cannot remove {}: {problem}", archive.display()))
 }
 
 /// Unpacks into a fresh folder, then moves it into place, so a kit is whole or absent.
 fn unpack(archive: &Path, target: &Path) -> Result<(), String> {
     let staging = target.with_extension("partial");
     let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir_all(&staging).map_err(|problem| format!("cannot create {}: {problem}", staging.display()))?;
+    files::folder(&staging)?;
     let mut tar = Command::new("tar");
     let _ = tar.arg("-xzf").arg(archive).arg("-C").arg(&staging);
     finish(&mut tar, &format!("unpacking {}", archive.display()))?;
     let _ = std::fs::remove_dir_all(target);
-    std::fs::rename(&staging, target).map_err(|problem| format!("cannot install into {}: {problem}", target.display()))
+    std::fs::rename(&staging, target)
+        .map_err(|problem| format!("cannot install into {}: {problem}", target.display()))
 }
 
 /// `host`'s kit, fetched first when this machine does not have it.
@@ -147,15 +187,35 @@ pub(crate) fn ensure(context: &Context, host: &str, out: &mut dyn Write) -> Resu
     if kit.host == host && kit.version == VERSION {
         Ok(kit)
     } else {
-        Err(format!("{} holds the {} kit {}, not {host} {VERSION}; remove it and fetch again", folder.display(), kit.host, kit.version))
+        Err(format!(
+            "{} holds the {} kit {}, not {host} {VERSION}; remove it and fetch again",
+            folder.display(),
+            kit.host,
+            kit.version
+        ))
     }
 }
 
 /// Names the hosts this release has for this machine, marking the installed ones.
 pub(crate) fn list(context: &Context, out: &mut dyn Write) -> Result<(), String> {
-    for entry in index(context)?.kits.iter().filter(|kit| kit.host != "packages" && fits(&kit.platform)) {
+    for entry in index(context)?
+        .kits
+        .iter()
+        .filter(|kit| kit.host != "packages" && fits(&kit.platform))
+    {
         let installed = folder(context, &entry.host).join("kit.json").is_file();
-        say(out, &format!("{:<10} {}", entry.host, if installed { "installed" } else { "not installed" }))?;
+        say(
+            out,
+            &format!(
+                "{:<10} {}",
+                entry.host,
+                if installed {
+                    "installed"
+                } else {
+                    "not installed"
+                }
+            ),
+        )?;
     }
     Ok(())
 }
@@ -166,6 +226,6 @@ pub(crate) fn remove(context: &Context, host: &str, out: &mut dyn Write) -> Resu
     if !host.chars().all(|letter| letter.is_ascii_alphanumeric()) || !folder.is_dir() {
         return Err(format!("no {host} host kit is installed"));
     }
-    std::fs::remove_dir_all(&folder).map_err(|problem| format!("cannot remove {}: {problem}", folder.display()))?;
+    files::remove(&folder)?;
     say(out, &format!("Removed the {host} host kit"))
 }

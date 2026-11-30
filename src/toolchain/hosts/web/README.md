@@ -8,7 +8,7 @@ node src/toolchain/hosts/web/scripts/build.mjs --app <application folder> --titl
 node src/toolchain/hosts/web/scripts/serve.mjs --root <folder> --port <port>
 ```
 
-The build compiles the application with `--target=wasm32` and writes `index.html`, `host.js` (the host with the application inlined) and `host.css` to `--out`. Serve that folder from any web server; `serve.mjs` serves it on this machine. They are build output, never committed. The application gets the page's origin as its first launch argument; `--argument` names another, such as the API server [Talon Bank](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/talon/README.md) calls.
+The build compiles the application with `--target=wasm32` and writes `index.html`, `host.js` (the host with the application inlined) and `host.css` to `--out`. Serve that folder from any web server; `serve.mjs` serves it on this machine. They are build output, never committed. The application gets the page's origin as its first launch argument; `--argument` names another, such as the API server [Talon Bank](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/examples/talon/README.md) calls.
 
 ## How it works
 

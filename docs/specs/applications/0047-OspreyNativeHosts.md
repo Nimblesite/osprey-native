@@ -51,7 +51,7 @@ A phone platform has one host library that every application runs on, and no app
 
 A phone host opens the application with the platform string `ios` or `android` and the application's own documents folder as home, answers the capabilities the platform allows (no child processes on either) and completes every other ask with the typed refusal for an unknown capability. Each has a view check that opens the application with nobody present, checks the first frame, presses the first control that delivers an event and requires a second frame; it is the `tally-headless` target of the platform's `tests/Makefile`.
 
-[Tally](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/tally) is the sample application for every platform: macOS and iOS on the SwiftUI host, Android on the Android host and Windows on the WinUI host. Progress is tracked in [plan 0037, section 12](../../plans/0037-osprey-native.md).
+[Tally](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/examples/tally) is the sample application for every platform: macOS and iOS on the SwiftUI host, Android on the Android host and Windows on the WinUI host. Progress is tracked in [plan 0037, section 12](../../plans/0037-osprey-native.md).
 
 ## Coverage [NATIVE-HOSTS-COVERAGE]
 

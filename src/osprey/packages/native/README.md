@@ -222,7 +222,7 @@ The rules are the same on every host:
 - A link is listed and never followed, so its target is not counted and the walk stays on its volume. A cloud placeholder is never opened, so nothing downloads.
 - A folder that cannot be read adds one to `unreadable` and is not an error; a child that cannot be opened is listed `guarded`.
 - More children than the limit are measured but not listed, and set `truncated`, as does a walk that reaches its deadline. `Cancel` with the request's ticket stops the walk, which completes with the error `cancelled`.
-- The adapter sorts, hides, formats and decides nothing: [src/osprey/examples/storage](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/storage/README.md) ranks, words and draws the result in Osprey.
+- The adapter sorts, hides, formats and decides nothing: [src/osprey/examples/storage](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/examples/storage/README.md) ranks, words and draws the result in Osprey.
 
 ### Long-lived processes [UI-EFFECTS-PROCESS]
 

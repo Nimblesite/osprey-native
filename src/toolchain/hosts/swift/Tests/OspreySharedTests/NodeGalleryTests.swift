@@ -152,4 +152,26 @@ final class NodeGalleryTests: RenderingTestCase {
         for (name, layout) in layouts { try everyWay(name, layout) }
         try drawn(node("split", ["children": .array([])]))
     }
+
+    func testFramesOutlineEachEdgeAndEditorsMarkTheirLines() throws {
+        let text = { (words: String) in self.node("text", ["text": .string(words)]) }
+        for edge in ["top", "bottom", "left", "right", "all", ""] {
+            let framed = node("framed", ["style": .object(["line": words("outline"), "lineEdge": words(edge), "fill": words("surface"), "radius": .number(6),
+                                                           "top": .number(8), "left": .number(8), "bottom": .number(8), "right": .number(8)]),
+                                         "body": text("Outlined \(edge)")])
+            try everyWay("a frame outlined on \(edge.isEmpty ? "every" : edge) edge", framed)
+        }
+        try everyWay("themed by its surroundings", node("themed", ["body": text("Inherits the theme")]))
+        try everyWay("context menu", node("context-menu", ["body": text("Right-click me"),
+                                                           "items": .array([node("button", ["label": words("Rename"), "enabled": .bool(true), "event": .number(3)])])]))
+        let marks: Tree = .array([
+            .object(["line": .number(1), "badge": words("Proved"), "tone": words("good"), "note": words("Checked"), "underlined": .bool(true)]),
+            .object(["line": .number(2), "badge": words("Refuted"), "tone": words("danger"), "note": words("Counterexample"), "underlined": .bool(true)]),
+            .object(["line": .number(3), "badge": words("Unknown"), "tone": words("caution"), "note": words("Timed out"), "underlined": .bool(true)]),
+            .object(["line": .number(9), "badge": words("Past the end"), "tone": words("caution"), "note": words("Not underlined past the text"), "underlined": .bool(true)]),
+        ])
+        let source = words("theorem one : 1 = 1\ntheorem two : 2 = 3\ntheorem three : x = x")
+        try everyWay("an editor with its label and marks", node("editor", ["label": words("Proof"), "value": source, "cursor": .number(4), "event": .number(5), "marks": marks]))
+        try everyWay("an inline editor step", node("editor", ["inline": .bool(true), "value": words("step"), "event": .number(6)]))
+    }
 }

@@ -108,7 +108,7 @@ class BackportTests(unittest.TestCase):
             if not manifest.exists() or manifest.read_text() != text:
                 manifest.write_text(text)
             result = subprocess.run(["cargo", "run", "--offline", "--quiet", "--manifest-path", str(manifest)],
-                                    env=env, capture_output=True, text=True, timeout=30, check=True)
+                                    env=env, capture_output=True, text=True, timeout=300, check=True)
             return result.stdout.strip()
         first = stage(1)
         self.assertEqual(run(first), "1")

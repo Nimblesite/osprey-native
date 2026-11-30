@@ -49,7 +49,9 @@ def winui(_system, _machine):
 
 
 def web(_system, _machine):
-    return {"steps": [COMPILE + ["--target=wasm32", "-o", "%build%/app.wasm"],
+    return {"needs": {"clang": "compiles the app to WebAssembly; set OSPREY_WASI_SYSROOT to a WASI sysroot "
+                               "(brew install wasi-libc, or wasi-sdk's wasi-sysroot)"},
+            "steps": [COMPILE + ["--target=wasm32", "-o", "%build%/app.wasm"],
                       ["@fill", "%kit%/host.js", "%build%/site/host.js", "__OSPREY_APP_WASM__", "base64:%build%/app.wasm"],
                       ["@fill", "%kit%/index.html", "%build%/site/index.html", "__OSPREY_TITLE__", "text:%name%"],
                       ["@copy", "%kit%/host.css", "%build%/site/host.css"]],
@@ -63,7 +65,9 @@ def swift(_system, _machine):
 
 def android(_system, _machine):
     return {"needs": {"java": "Gradle builds the Android host, as Google's store requires; install Android Studio",
-                      "python3": "finds the Android NDK that links the application"},
+                      "python3": "finds the Android NDK that links the application",
+                      "bash": "runs the kit's build and run scripts",
+                      "adb": "installs and starts the app on a device or emulator; it comes with Android Studio"},
             "steps": [SCRIPT], "launch": ["bash", "%kit%/run.sh", "%build%", "%name%"]}
 
 

@@ -89,6 +89,27 @@ fn target(root: &Path, path: &str) -> Option<PathBuf> {
         .components()
         .all(|part| matches!(part, Component::Normal(_)))
         .then(|| root.join(relative))
+        .filter(|file| file.is_file() && inside(root, file))
+}
+
+/// Whether `file`, with every link followed, is still under `root`.
+fn inside(root: &Path, file: &Path) -> bool {
+    root.canonicalize()
+        .and_then(|root| Ok(file.canonicalize()?.starts_with(root)))
+        .unwrap_or(false)
+}
+
+/// Whether a request's `Host` names this server itself. A page on another site whose name was
+/// pointed at this machine sends its own name, and is refused.
+fn ours(headers: &[String], port: u16) -> bool {
+    headers.iter().any(|header| {
+        header.split_once(':').is_some_and(|(name, value)| {
+            name.eq_ignore_ascii_case("host")
+                && [format!("127.0.0.1:{port}"), format!("localhost:{port}")]
+                    .iter()
+                    .any(|own| own == value.trim())
+        })
+    })
 }
 
 fn respond(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8]) -> std::io::Result<()> {
@@ -96,30 +117,47 @@ fn respond(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8]) -> std
     stream.write_all(body)
 }
 
-/// Answers one request: a `GET` of a file under `root`, or a refusal.
-fn answer(root: &Path, mut stream: TcpStream) -> std::io::Result<()> {
-    let mut line = String::new();
-    let _ = BufReader::new(&stream).read_line(&mut line)?;
-    let mut words = line.split_whitespace();
+/// A request's method, path and headers; only a `GET`'s headers are read.
+fn asked(stream: &TcpStream) -> std::io::Result<(String, String, Vec<String>)> {
+    let mut lines = BufReader::new(stream).lines();
+    let line = lines.next().transpose()?.unwrap_or_default();
+    let mut words = line.split_whitespace().map(str::to_owned);
     let (method, path) = (
         words.next().unwrap_or_default(),
         words.next().unwrap_or_default(),
     );
-    if method != "GET" {
-        return respond(
-            &mut stream,
-            "405 Method Not Allowed",
+    let headers = if method == "GET" {
+        lines
+            .map_while(Result::ok)
+            .take_while(|header| !header.is_empty())
+            .take(100)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok((method, path, headers))
+}
+
+/// Answers one request: a `GET` of a file under `root`, or a refusal. A connection that says
+/// nothing for five seconds is dropped.
+fn answer(root: &Path, port: u16, mut stream: TcpStream) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+    let (method, path, headers) = asked(&stream)?;
+    let (status, kind, body) = if method != "GET" {
+        ("405 Method Not Allowed", "text/plain", b"GET only".to_vec())
+    } else if !ours(&headers, port) {
+        (
+            "403 Forbidden",
             "text/plain",
-            b"GET only",
-        );
-    }
-    match target(root, path)
-        .filter(|file| file.is_file())
-        .map(|file| (kind(&file), std::fs::read(&file)))
-    {
-        Some((kind, Ok(body))) => respond(&mut stream, "200 OK", kind, &body),
-        _ => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
-    }
+            b"this server answers only its own address".to_vec(),
+        )
+    } else {
+        match target(root, &path).map(|file| (kind(&file), std::fs::read(&file))) {
+            Some((kind, Ok(body))) => ("200 OK", kind, body),
+            _ => ("404 Not Found", "text/plain", b"not found".to_vec()),
+        }
+    };
+    respond(&mut stream, status, kind, &body)
 }
 
 /// Listens on this machine only: `--port <port>` or 8080.
@@ -149,8 +187,10 @@ pub(crate) fn serve(root: &Path, arguments: &[&str], out: &mut dyn Write) -> Res
         ),
     )?;
     for stream in listener.incoming().flatten() {
-        // One browser's dropped connection must not stop the server.
-        let _ = answer(root, stream);
+        // Each connection has its own thread, so one that is slow or silent never holds up the
+        // page; one browser's dropped connection must not stop the server.
+        let root = root.to_path_buf();
+        let _ = std::thread::spawn(move || answer(&root, address.port(), stream));
     }
     Ok(())
 }

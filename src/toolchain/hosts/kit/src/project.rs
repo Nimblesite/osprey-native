@@ -18,7 +18,9 @@ const APPLICATION: &str = include_str!("../../gpui/probe/src/probe.ospml");
 /// Where a project keeps the fetched package sources.
 const PACKAGES: &str = ".osprey/native";
 
-fn named(name: &str) -> Result<(), String> {
+/// A project's name, which is also its folder's: it starts with a letter and holds letters,
+/// digits, `-` and `_`.
+pub(crate) fn named(name: &str) -> Result<(), String> {
     let starts = name
         .chars()
         .next()
@@ -48,6 +50,19 @@ pub(crate) fn create(
         return Err(format!("{} already exists", folder.display()));
     }
     let host = host.unwrap_or_else(|| default_host());
+    // A project whose packages or host could not be fetched is not left half made.
+    written(context, &folder, name, host, out).inspect_err(|_| {
+        let _ = std::fs::remove_dir_all(&folder);
+    })
+}
+
+fn written(
+    context: &Context,
+    folder: &Path,
+    name: &str,
+    host: &str,
+    out: &mut dyn Write,
+) -> Result<(), String> {
     let manifest = MANIFEST.replace("%name%", name).replace("%host%", host);
     files::write(&folder.join("osprey.toml"), manifest.as_bytes())?;
     files::write(&folder.join(".gitignore"), IGNORE.as_bytes())?;
@@ -56,7 +71,7 @@ pub(crate) fn create(
         &folder.join("src").join("probe.ospml"),
         APPLICATION.as_bytes(),
     )?;
-    provide_packages(context, &folder, out)?;
+    provide_packages(context, folder, out)?;
     let _ = ensure(context, host, out)?;
     say(
         out,
@@ -66,12 +81,19 @@ pub(crate) fn create(
 
 /// The first host in the manifest's `[native] hosts` list.
 pub(crate) fn listed_host(manifest: &str) -> Option<String> {
-    let table = manifest.split("\n[native]").nth(1)?;
+    // The table may open the file.
+    let table = format!("\n{manifest}");
+    let table = table.split("\n[native]").nth(1)?;
     let table = table.split("\n[").next()?;
-    let line = table
-        .lines()
-        .find(|line| line.trim_start().starts_with("hosts"))?;
-    let first = line.split('"').nth(1)?;
+    // The key is `hosts` alone, and its list may span lines and quote either way.
+    let list = table.lines().enumerate().find_map(|(at, line)| {
+        let value = line.trim_start().strip_prefix("hosts")?.trim_start();
+        value
+            .starts_with('=')
+            .then(|| table.lines().skip(at).collect::<Vec<_>>().join("\n"))
+    })?;
+    let list = list.split(']').next()?;
+    let first = list.split(['"', '\'']).nth(1)?;
     (!first.is_empty()).then(|| first.to_owned())
 }
 
@@ -85,6 +107,8 @@ pub(crate) fn provide_packages(
     let manifest = std::fs::read_to_string(project.join("osprey.toml"))
         .map_err(|problem| format!("{} is not an Osprey project: {problem}", project.display()))?;
     let target = project.join(PACKAGES);
+    files::unlinked(&project.join(".osprey"))?;
+    files::unlinked(&target)?;
     let stamp = target.join("version");
     if !manifest.contains(PACKAGES)
         || std::fs::read_to_string(&stamp).is_ok_and(|held| held == VERSION)

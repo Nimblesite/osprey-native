@@ -10,7 +10,10 @@ on:
     paths:
       - src/toolchain/hosts/kit/**
       - src/toolchain/hosts/gpui/src/app_loaded.rs
+      - src/toolchain/hosts/gpui/src/lib.rs
       - src/toolchain/hosts/gpui/build.rs
+      - src/osprey/packages/ferroui/app.rs
+      - src/osprey/packages/ferroui/build.rs
       - src/toolchain/hosts/web/scripts/**
       - scripts/make/host-kits.mk
       - scripts/osprey-version
@@ -49,6 +52,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
+      # The browser kit compiles the app to wasm32-wasi, which needs WASI's C library [NATIVE-KIT-MANIFEST].
+      - name: WASI sysroot for the browser kit
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sysroot-24.0.tar.gz
+          echo "35172f7d2799485b15a46b1d87f50a585d915ec662080f005d99153a50888f08  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/wasi-sysroot"
+          tar -xzf /tmp/wasi-sysroot.tar.gz -C "$RUNNER_TEMP/wasi-sysroot" --strip-components=1
+          echo "OSPREY_WASI_SYSROOT=$RUNNER_TEMP/wasi-sysroot" >> "$GITHUB_ENV"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24

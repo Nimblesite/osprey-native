@@ -182,8 +182,14 @@ pub(crate) fn osprey_native_platform() -> String {
     format!("{}-{machine}", std::env::consts::OS)
 }
 
-/// What the server answers to one raw request.
+/// What the server answers to one raw request line, sent with its own address as `Host`.
 pub(crate) fn ask(address: &str, request: &str) -> String {
+    let line = request.trim_end_matches("\r\n");
+    raw(address, &format!("{line}\r\nHost: {address}\r\n\r\n"))
+}
+
+/// What the server answers to exactly `request`.
+pub(crate) fn raw(address: &str, request: &str) -> String {
     let mut stream = TcpStream::connect(address).unwrap();
     stream.write_all(request.as_bytes()).unwrap();
     let mut answer = String::new();

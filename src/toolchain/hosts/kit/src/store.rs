@@ -90,11 +90,31 @@ fn fetch(context: &Context, name: &str, target: &Path) -> Result<(), String> {
         .map_err(|problem| format!("cannot read {}: {problem}", from.display()))
 }
 
+/// This run's own download folder, deleted when it is done with, so two runs never read each
+/// other's half-written files.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(context: &Context) -> Result<Self, String> {
+        let folder = context
+            .home
+            .join("downloads")
+            .join(std::process::id().to_string());
+        files::folder(&folder)?;
+        Ok(Self(folder))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// The release's index, refused unless it is this command's own version.
 pub(crate) fn index(context: &Context) -> Result<Index, String> {
-    let folder = context.home.join("downloads");
-    files::folder(&folder)?;
-    let file = folder.join("kits.json");
+    let scratch = Scratch::new(context)?;
+    let file = scratch.0.join("kits.json");
     fetch(context, "kits.json", &file)?;
     let text = files::text(&file)?;
     let index: Index = serde_json::from_str(&text)
@@ -143,9 +163,17 @@ fn entry<'index>(index: &'index Index, host: &str) -> Result<&'index Entry, Stri
 
 /// Downloads, checks and unpacks `host`'s kit; a kit whose digest differs is never unpacked.
 fn install(context: &Context, host: &str, out: &mut dyn Write) -> Result<(), String> {
+    // The index is read and its scratch folder gone before this run's own is made.
     let index = index(context)?;
     let entry = entry(&index, host)?;
-    let archive = context.home.join("downloads").join(&entry.file);
+    if !files::plain(&entry.file) {
+        return Err(format!(
+            "kits.json names the file {:?}, which is not a plain file name; nothing was fetched",
+            entry.file
+        ));
+    }
+    let scratch = Scratch::new(context)?;
+    let archive = scratch.0.join(&entry.file);
     say(
         out,
         &format!("Fetching the {host} host kit {VERSION} ({})", entry.file),
@@ -153,32 +181,38 @@ fn install(context: &Context, host: &str, out: &mut dyn Write) -> Result<(), Str
     fetch(context, &entry.file, &archive)?;
     let found = digest(&archive)?;
     if found != entry.sha256 {
-        let _ = std::fs::remove_file(&archive);
         return Err(format!(
             "{} has SHA-256 {found}, but the release names {}; nothing was installed",
             entry.file, entry.sha256
         ));
     }
-    unpack(&archive, &folder(context, host))?;
-    std::fs::remove_file(&archive)
-        .map_err(|problem| format!("cannot remove {}: {problem}", archive.display()))
+    unpack(&archive, &folder(context, host))
 }
 
-/// Unpacks into a fresh folder, then moves it into place, so a kit is whole or absent.
+/// Unpacks into this run's own fresh folder, then moves it into place, so a kit is whole or absent.
 fn unpack(archive: &Path, target: &Path) -> Result<(), String> {
-    let staging = target.with_extension("partial");
+    let staging = target.with_file_name(format!("{VERSION}.{}.partial", std::process::id()));
     let _ = std::fs::remove_dir_all(&staging);
     files::folder(&staging)?;
     let mut tar = Command::new("tar");
     let _ = tar.arg("-xzf").arg(archive).arg("-C").arg(&staging);
     finish(&mut tar, &format!("unpacking {}", archive.display()))?;
-    let _ = std::fs::remove_dir_all(target);
+    if target.exists() {
+        files::remove(target)?;
+    }
     std::fs::rename(&staging, target)
         .map_err(|problem| format!("cannot install into {}: {problem}", target.display()))
 }
 
 /// `host`'s kit, fetched first when this machine does not have it.
 pub(crate) fn ensure(context: &Context, host: &str, out: &mut dyn Write) -> Result<Kit, String> {
+    // A host's name becomes a folder under the store: one that could name another folder is
+    // refused, wherever it came from (`--host`, a project's `osprey.toml`).
+    if !files::plain(host) {
+        return Err(format!(
+            "a host's name holds letters, digits, - and _; {host:?} does not"
+        ));
+    }
     let folder = folder(context, host);
     if !folder.join("kit.json").is_file() {
         install(context, host, out)?;
@@ -223,7 +257,7 @@ pub(crate) fn list(context: &Context, out: &mut dyn Write) -> Result<(), String>
 /// Deletes every installed version of `host`'s kit.
 pub(crate) fn remove(context: &Context, host: &str, out: &mut dyn Write) -> Result<(), String> {
     let folder = context.home.join(host);
-    if !host.chars().all(|letter| letter.is_ascii_alphanumeric()) || !folder.is_dir() {
+    if !files::plain(host) || !folder.is_dir() {
         return Err(format!("no {host} host kit is installed"));
     }
     files::remove(&folder)?;

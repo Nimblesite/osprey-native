@@ -17,7 +17,8 @@ if [ ! -e "$workspace/.git" ]; then
 fi
 overlay() {
     local source=$1 path paths=()
-    while IFS= read -r path; do [ -n "$path" ] && paths+=("$path"); done < "$source/paths"
+    # A Windows checkout may end each line with a carriage return; a path that kept it would lay nothing.
+    while IFS= read -r path; do path=${path%$'\r'}; [ -n "$path" ] && paths+=("$path"); done < "$source/paths"
     for path in "${paths[@]}"; do rm -rf "${workspace:?}/${path:?}"; done
     git -C "$source" ls-files -z -- "${paths[@]}" | tar -C "$source" --null -T - -cf - | tar -C "$workspace" -xf -
 }

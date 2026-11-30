@@ -34,9 +34,9 @@ SwiftUI and Android are source kits ([NATIVE-KIT-SOURCE]) because Apple's and Go
 
 ## Loading the app at launch [NATIVE-KIT-LOAD]
 
-A prebuilt host links no app. It loads the app's shared library when it starts, so one binary runs every app.
+A prebuilt host links no app. It loads the app's shared library when it starts, so one binary runs every app whose library needs only the Osprey runtime. An app that links further native libraries (Casting's `libosprey_cast_net`, OpenSSL) has no kit build yet: the kit's link step names none, and the link fails with the missing symbols.
 
-- The library is `app.dll` on Windows ([WINUI-HOST-DLL]), `libOspreyApp.dylib` on macOS and `libOspreyApp.so` on Linux. `OSPREY_NATIVE_APP` names it; otherwise the host looks beside its own executable.
+- The library is `app.dll` on Windows ([WINUI-HOST-DLL]), `libOspreyApp.dylib` on macOS and `libOspreyApp.so` on Linux. `OSPREY_NATIVE_APP` names it, and is made an absolute path so the system's loader never searches for it; otherwise the host looks beside its own executable.
 - The library carries its own Osprey runtime. The host reaches the bridge through the exported `osprey_native_bridge` table where the library has one (Windows), or through the `osp_native_*` exports by name (macOS, Linux). The bridge ABI is unchanged; only the linkage differs.
 - The host binds the one import it answers, `native_slice`, through `osprey_import_native_slice` before it calls `osprey_main` ([WINUI-HOST-IMPORTS]).
 - GPUI and FerroUI share one loader, [`app_loaded.rs`](../../../src/toolchain/hosts/gpui/src/app_loaded.rs). A build with `OSPREY_HOST_KIT=1` (and every Windows FerroUI build) uses it; any other build links the app's archive through `app.rs`, which mobile and the hosts' own suites still do.
@@ -64,7 +64,7 @@ Every kit has a `kit.json` at its root, written by [`manifest.py`](../../../src/
 | `launch` | The command that starts the host; the app's own arguments follow it |
 | `env` | Environment variables for the steps and the launch |
 
-Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%` (`<project>/build/native/<host>`), `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is the launcher's own ([NATIVE-KIT-WEB]): `@copy <from> <to>`; `@fill <from> <to> <token> text:<words>|base64:<file>`, which refuses a file without the token; and, as a launch, `@serve <folder> [--port <port>]`, which serves on `127.0.0.1` only and never leaves the folder. An `@` step the launcher does not know is refused by name.
+Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%` (`<project>/build/native/<host>`), `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is the launcher's own ([NATIVE-KIT-WEB]): `@copy <from> <to>`; `@fill <from> <to> <token> text:<words>|base64:<file>`, which refuses a file without the token; and, as a launch, `@serve <folder> [--port <port>]`, which serves on `127.0.0.1` only, answers only requests whose `Host` is its own address, gives each connection its own thread and five seconds to speak, and never leaves the folder, links followed. An `@` step the launcher does not know is refused by name.
 
 ## Versions [NATIVE-KIT-PIN]
 
@@ -74,9 +74,18 @@ Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%`
 
 ## The index and its checks [NATIVE-KIT-INDEX] [NATIVE-KIT-VERIFY]
 
-A release holds `kits.json` ([`index.py`](../../../src/toolchain/hosts/kit/index.py)): each kit's host, platform, file name and SHA-256. The launcher downloads an archive over HTTPS, compares its SHA-256 with the index, and deletes it without unpacking when they differ. A kit is unpacked into a fresh folder and moved into place, so it is whole or absent.
+A release holds `kits.json` ([`index.py`](../../../src/toolchain/hosts/kit/index.py)): each kit's host, platform, file name and SHA-256. The launcher downloads an archive over HTTPS, compares its SHA-256 with the index, and deletes it without unpacking when they differ. Each run downloads into its own folder and unpacks into its own fresh folder, which is then moved into place, so a kit is whole or absent and two runs never share a half-written file. A file name in the index that is not one plain name is refused.
 
 The release also publishes `SHA256SUMS` signed with cosign, and a build-provenance attestation for every archive, so anyone can check a kit with `cosign verify-blob` or `gh attestation verify`. The launcher itself checks the digest only.
+
+## What a project cannot make the launcher do [NATIVE-KIT-BOUNDS]
+
+A project may come from anywhere, so nothing in it chooses where the launcher writes or what it runs beyond the kit's own steps.
+
+- A host's name (`--host`, or `[native] hosts`) and a project's folder name hold letters, digits, `-` and `_` (a host's also `.`); any other is refused. A host's name is a folder under the store and never a path.
+- The launcher writes to no link: `build`, `build/native`, the host's build folder, `.osprey` and any file a `@copy` or `@fill` writes are refused when they are links.
+- Placeholders are filled in one pass, so a folder named after a placeholder is never filled again.
+- `osprey-native new` that fails leaves no folder behind.
 
 ## The store [NATIVE-KIT-STORE]
 
@@ -95,7 +104,7 @@ Kits install under `~/.osprey/hosts/<host>/<version>/` and are shared by every p
 | `osprey-native hosts add <host>` / `remove <host>` | Fetches or deletes a kit |
 | `osprey-native doctor` | Reports the compiler and, for each installed host, any program it needs that is missing |
 
-The host is the one named by `--host`, else the first in the project's `[native] hosts`, else the default ([NATIVE-KIT-DEFAULT]): WinUI on Windows, FerroUI elsewhere. Both defaults need no platform toolchain. A missing kit is fetched on first use, with one line saying so.
+The host is the one named by `--host`, else the first in the project's `[native] hosts`, else the default ([NATIVE-KIT-DEFAULT]): WinUI on Windows, FerroUI elsewhere. WinUI needs nothing more; FerroUI needs a C compiler on macOS and Linux to link the app's library, and no platform SDK. A missing kit is fetched on first use, with one line saying so.
 
 The spelling `osprey native run` belongs to the compiler's command line, which lives in ospreylang. Until the compiler adopts it, the command is `osprey-native`.
 
@@ -126,6 +135,8 @@ Every action is pinned to a commit, and each job has only the permissions it use
 | `new`, then `run -- --smoke` with the GPUI kit | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `build` with the SwiftUI kit: a signed `.app` | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `run --host web`: the page opens in a browser, and tapping Add moves the count from 0 to 1 | by hand in Chromium, macOS arm64 | passing |
-| The same journey on Linux and Windows; the FerroUI, WinUI and Android kits | `release.yml` | first run pending |
+| `new`, then `run -- --smoke` with the GPUI kit and a build with the browser kit, on Linux | `host-kits.yml` on a pull request | see the pull request's run |
+| The same journey on Windows; a build with the FerroUI and WinUI kits | `release.yml` | first run pending |
+| The Android kit | none: the archive is built, and no journey builds a project with it yet | not verified |
 
 Known gaps: Windows binaries are not Authenticode-signed and the macOS host binaries are not notarised, so the first launch of a downloaded host may need the operating system's approval; iOS has no kit yet and still builds from this repository's `ios.sh`.

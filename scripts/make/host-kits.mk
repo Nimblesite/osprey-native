@@ -28,9 +28,12 @@ kit-cli:
 	cd $(KIT) && cargo clippy --all-targets -- -D warnings
 	cd $(KIT) && cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/kit.lcov
 
-## kit-launcher: The release build of osprey-native, at $(LAUNCHER) whatever target folder the workspace configures.
+## kit-launcher: The release build of osprey-native, at $(LAUNCHER) whatever target folder the workspace configures,
+##               stamped with $(OSPREY_NATIVE_VERSION): a launcher takes only kits of its own version [NATIVE-KIT-PIN].
 kit-launcher:
+	sed -i.bak 's/^version = "0.0.0-dev"$$/version = "$(OSPREY_NATIVE_VERSION)"/' $(KIT)/Cargo.toml && rm $(KIT)/Cargo.toml.bak
 	cd $(KIT) && cargo build --release --target-dir target
+	$(LAUNCHER) --version | grep -Fx "osprey-native $(OSPREY_NATIVE_VERSION)"
 
 ## kits: This system's host kits [NATIVE-KIT-ARCHIVE] in $(KITS_OUT) (KIT_HOSTS= narrows them). The Mac kits need
 ##       _runtime_macos for the ARC runtime an application's library links.
@@ -49,6 +52,6 @@ kit-index:
 	python3 $(KIT)/index.py "$(KITS_OUT)" "$(OSPREY_NATIVE_VERSION)"
 
 ## kit-e2e: A developer's journey with the built launcher and kits [NATIVE-KIT-E2E]: new, build and, for a host
-##          that runs without a window, run (KIT_E2E= names the hosts).
+##          that runs without a window, run (KIT_E2E= names the hosts). Build the kits first: kits, kits-any.
 kit-e2e: kit-launcher kit-index
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(KIT)/e2e.sh $(LAUNCHER) "$(KITS_OUT)" $(KIT_E2E)

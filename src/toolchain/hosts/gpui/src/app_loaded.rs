@@ -57,6 +57,11 @@ mod library {
         // SAFETY: a live module handle and a NUL-terminated name.
         unsafe { GetProcAddress(module, name.as_ptr()) }
     }
+
+    /// Why the library did not load, read straight after the failed call.
+    pub(super) fn reason() -> String {
+        std::io::Error::last_os_error().to_string()
+    }
 }
 
 #[cfg(unix)]
@@ -79,6 +84,20 @@ mod library {
     pub(super) fn find(module: *mut c_void, name: &CStr) -> *mut c_void {
         // SAFETY: a live module handle and a NUL-terminated name.
         unsafe { libc::dlsym(module, name.as_ptr()) }
+    }
+
+    /// Why the library did not load, read straight after the failed call: the loader's own
+    /// words, since `dlopen` does not set the system's error.
+    pub(super) fn reason() -> String {
+        // SAFETY: `dlerror` answers null or a NUL-terminated message owned by the loader.
+        let message = unsafe { libc::dlerror() };
+        if message.is_null() {
+            return "the loader gave no reason".to_owned();
+        }
+        // SAFETY: non-null and NUL-terminated, copied before any other loader call.
+        unsafe { CStr::from_ptr(message) }
+            .to_string_lossy()
+            .into_owned()
     }
 }
 
@@ -153,7 +172,10 @@ static APP: OnceLock<Result<App, String>> = OnceLock::new();
 /// The library: `OSPREY_NATIVE_APP`, or [`FILE`] beside the host executable.
 fn path() -> Result<PathBuf, String> {
     if let Some(named) = std::env::var_os("OSPREY_NATIVE_APP") {
-        return Ok(PathBuf::from(named));
+        // Made absolute: the system's loader searches its own folders for a bare name, and
+        // would load whichever library of that name it met first.
+        return std::path::absolute(&named)
+            .map_err(|problem| format!("OSPREY_NATIVE_APP names no file: {problem}"));
     }
     let exe = std::env::current_exe()
         .map_err(|problem| format!("the host cannot find itself: {problem}"))?;
@@ -221,7 +243,7 @@ fn open_library(path: &Path) -> Result<App, String> {
         return Err(format!(
             "the application library {} did not load: {}",
             path.display(),
-            std::io::Error::last_os_error()
+            library::reason()
         ));
     }
     // SAFETY: each export has exactly the C signature the generated header declares for it.

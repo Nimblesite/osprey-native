@@ -17,7 +17,10 @@ def main():
     dist, version = pathlib.Path(sys.argv[1]), sys.argv[2]
     kits = []
     for archive in sorted(dist.glob("osprey-host-*.tar.gz")):
-        host, platform = NAME.fullmatch(archive.name).groups()
+        named = NAME.fullmatch(archive.name)
+        if named is None:
+            sys.exit(f"index.py: {archive.name} is not osprey-host-<host>-<platform>.tar.gz; remove it from {dist}")
+        host, platform = named.groups()
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         kits.append({"host": host, "platform": platform, "file": archive.name, "sha256": digest})
     (dist / "kits.json").write_text(json.dumps({"version": version, "kits": kits}, indent=2) + "\n")

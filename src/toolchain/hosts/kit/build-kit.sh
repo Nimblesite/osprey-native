@@ -38,11 +38,12 @@ runtime_archive() {
 
 # A Rust host that loads the application: <crate folder> <binary> [cargo arguments].
 desktop() {
-    local crate=$1 binary=$2 suffix=''
+    local crate=$1 binary=$2 suffix='' target=${CARGO_TARGET_DIR:-$1/target}
     [ "$system" = windows ] && suffix=.exe
-    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$runtime/native_abi.h" cargo build --release "${@:3}")
+    # The target folder is named: a workspace's cargo configuration may point a crate's build elsewhere.
+    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$runtime/native_abi.h" cargo build --release --target-dir "$target" "${@:3}")
     mkdir -p "$stage/bin"
-    cp "${CARGO_TARGET_DIR:-$crate/target}/release/$binary$suffix" "$stage/bin/"
+    cp "$target/release/$binary$suffix" "$stage/bin/"
     [ "$system" = windows ] && return
     cp "$here/app_shim.c" "$stage/"
     if [ "$system" = macos ]; then mkdir -p "$stage/lib" && runtime_archive "$stage/lib/"; fi
@@ -75,7 +76,11 @@ case "$host" in
         cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/include/"
         # The Android runtime archives no compiler release ships yet, built from this workspace's runtime.
         make -C "$root" _runtime_android_arm64_arc _runtime_android_x64_arc
-        find "$root/src/toolchain/compiler" "$root/target" -name 'libosprey_runtime_android_*_arc.a' -exec cp {} "$stage/runtime/" \; ;;
+        for slice in arm64 x64; do
+            archive=$(find "$root/src/toolchain/compiler" -name "libosprey_runtime_android_${slice}_arc.a" -print -quit)
+            [ -n "$archive" ] || { echo "build-kit.sh: no Android $slice runtime archive was built" >&2; exit 1; }
+            cp "$archive" "$stage/runtime/"
+        done ;;
     packages)
         platform=any
         for package in native graphics json; do

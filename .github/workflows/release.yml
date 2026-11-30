@@ -155,6 +155,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
+      # The browser kit compiles the app to wasm32-wasi, which needs WASI's C library [NATIVE-KIT-MANIFEST].
+      - name: WASI sysroot for the browser kit
+        if: matrix.any
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sysroot-24.0.tar.gz
+          echo "35172f7d2799485b15a46b1d87f50a585d915ec662080f005d99153a50888f08  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/wasi-sysroot"
+          tar -xzf /tmp/wasi-sysroot.tar.gz -C "$RUNNER_TEMP/wasi-sysroot" --strip-components=1
+          echo "OSPREY_WASI_SYSROOT=$RUNNER_TEMP/wasi-sysroot" >> "$GITHUB_ENV"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: matrix.any
         with:
@@ -166,7 +176,7 @@ jobs:
         run: make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
       # The journey a developer takes, with these archives and a launcher built beside them.
       - name: A developer's journey against these kits
-        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
+        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
       - name: Drop the journey's index; the release writes the one for every platform
         run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2

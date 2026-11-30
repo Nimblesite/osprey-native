@@ -218,6 +218,41 @@ pub(crate) fn web(journey: &Journey) {
     }
     assert!(ask(&address, "POST / HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 405 Method Not Allowed"));
     assert!(ask(&address, "\r\n").starts_with("HTTP/1.1 405"));
+    // A request for another site's name, or with none, is refused: a page elsewhere whose name
+    // was pointed at this machine cannot read the build.
+    let port = address.rsplit(':').next().unwrap();
+    for host in [
+        String::new(),
+        "Host: evil.example\r\n".to_owned(),
+        format!("Host: evil.example:{port}\r\n"),
+        "Host: 127.0.0.1:1\r\n".to_owned(),
+    ] {
+        assert!(
+            raw(&address, &format!("GET / HTTP/1.1\r\n{host}\r\n"))
+                .starts_with("HTTP/1.1 403 Forbidden"),
+            "{host}"
+        );
+    }
+    assert!(raw(
+        &address,
+        &format!("GET / HTTP/1.1\r\nAccept: */*\r\nhost:  localhost:{port}\r\n\r\n")
+    )
+    .starts_with("HTTP/1.1 200 OK"));
+    // A connection that says nothing does not hold up the next one.
+    let silent = std::net::TcpStream::connect(&address).unwrap();
+    assert!(ask(&address, "GET / HTTP/1.1").starts_with("HTTP/1.1 200 OK"));
+    drop(silent);
+    // A link inside the served folder that leads out of it is not followed.
+    std::os::unix::fs::symlink(root.join("dist"), site.join("out")).unwrap();
+    std::os::unix::fs::symlink(project.join("osprey.toml"), site.join("manifest.toml")).unwrap();
+    for leak in ["/out/kits.json", "/manifest.toml"] {
+        assert!(
+            ask(&address, &format!("GET {leak} HTTP/1.1")).starts_with("HTTP/1.1 404"),
+            "{leak}"
+        );
+    }
+    std::fs::remove_file(site.join("out")).unwrap();
+    std::fs::remove_file(site.join("manifest.toml")).unwrap();
     assert_eq!(
         run(&["run", "--host", "web", "--", "--port", "high"]).unwrap_err(),
         "--port high: invalid digit found in string"

@@ -56,6 +56,26 @@ impl Kit {
     }
 }
 
+/// `word` with each placeholder replaced by its value, in one pass: a value that itself holds a
+/// placeholder, such as a project folder named `%osprey%`, is never filled again.
+fn fill(word: &str, values: &[(&str, std::borrow::Cow<'_, str>)]) -> String {
+    let (mut text, mut rest) = (String::new(), word);
+    while let Some((before, after)) = rest.split_once('%') {
+        text.push_str(before);
+        let found = values
+            .iter()
+            .find_map(|(token, value)| Some((value, after.strip_prefix(token.get(1..)?)?)));
+        if let Some((value, left)) = found {
+            text.push_str(value);
+            rest = left;
+        } else {
+            text.push('%');
+            rest = after;
+        }
+    }
+    text + rest
+}
+
 /// A project being built for one kit: the values a manifest's `{names}` stand for.
 struct Build<'run> {
     context: &'run Context,
@@ -70,11 +90,14 @@ impl Build<'_> {
             .project
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
-        word.replace("%kit%", &self.kit.folder.to_string_lossy())
-            .replace("%project%", &self.project.to_string_lossy())
-            .replace("%build%", &self.output.to_string_lossy())
-            .replace("%name%", &name)
-            .replace("%osprey%", &self.context.osprey)
+        let values = [
+            ("%kit%", self.kit.folder.to_string_lossy()),
+            ("%project%", self.project.to_string_lossy()),
+            ("%build%", self.output.to_string_lossy()),
+            ("%name%", name.as_str().into()),
+            ("%osprey%", self.context.osprey.as_str().into()),
+        ];
+        fill(word, &values)
     }
 
     fn words(&self, words: &[String]) -> Vec<String> {
@@ -163,6 +186,17 @@ fn pinned(context: &Context, kit: &Kit) -> Result<(), String> {
     }
 }
 
+/// The project's build folder for `host`, refused when any part of it is a link.
+fn output(project: &Path, host: &str) -> Result<PathBuf, String> {
+    let built = project.join("build");
+    let output = built.join("native").join(host);
+    [&built, &built.join("native"), &output]
+        .into_iter()
+        .try_for_each(|part| files::unlinked(part))?;
+    files::folder(&output)?;
+    Ok(output)
+}
+
 /// Builds the project in `folder` for its host and answers what was built with.
 pub(crate) fn build(
     context: &Context,
@@ -171,11 +205,12 @@ pub(crate) fn build(
     out: &mut dyn Write,
 ) -> Result<(Kit, PathBuf), String> {
     let host = chosen(folder, asked)?;
+    // The folder's name reaches a bundle's property list and a device's shell as `%name%`.
+    project::named(&folder.file_name().unwrap_or_default().to_string_lossy())?;
     let kit = ensure(context, &host, out)?;
     pinned(context, &kit)?;
     project::provide_packages(context, folder, out)?;
-    let output = folder.join("build").join("native").join(&host);
-    files::folder(&output)?;
+    let output = output(folder, &host)?;
     let run = Build {
         context,
         kit: &kit,

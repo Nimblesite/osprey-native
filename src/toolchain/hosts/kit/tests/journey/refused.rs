@@ -126,6 +126,120 @@ pub(crate) fn refusals(journey: &Journey) {
         !work.join("plain/.osprey").exists(),
         "a project that does not name the package folder gets none"
     );
+    bounds(journey);
+}
+
+/// Nothing a project holds can choose where the launcher writes or which kit it follows
+/// ([NATIVE-KIT-BOUNDS]).
+fn bounds(journey: &Journey) {
+    let Journey {
+        root,
+        home,
+        work,
+        project,
+        ..
+    } = journey;
+    // A host's name is never a path: not from --host, not from a project's manifest.
+    let elsewhere = root.join("planted");
+    write(elsewhere.join(VERSION).join("kit.json"), "{}");
+    for host in [
+        elsewhere.to_string_lossy().into_owned(),
+        "../planted".to_owned(),
+        "..".to_owned(),
+        ".hidden".to_owned(),
+        "a/b".to_owned(),
+        String::new(),
+    ] {
+        assert_eq!(
+            run(&["hosts", "add", &host]).unwrap_err(),
+            format!("a host's name holds letters, digits, - and _; {host:?} does not")
+        );
+    }
+    write(
+        work.join("planter/osprey.toml"),
+        &format!("[native]\nhosts = [\n  '{}',\n]\n", elsewhere.display()),
+    );
+    std::env::set_current_dir(work.join("planter")).unwrap();
+    assert!(run(&["build"])
+        .unwrap_err()
+        .starts_with("a host's name holds letters"));
+    // Removing an empty name never deletes the whole store.
+    assert_eq!(
+        run(&["hosts", "remove", ""]).unwrap_err(),
+        "no  host kit is installed"
+    );
+    assert!(home.join("tool").join(VERSION).join("kit.json").is_file());
+
+    // A project folder whose name could break a bundle or a shell line is refused.
+    write(
+        work.join("a&b/osprey.toml"),
+        "[native]\nhosts = [\"tool\"]\n",
+    );
+    std::env::set_current_dir(work.join("a&b")).unwrap();
+    assert!(run(&["build"]).unwrap_err().contains("\"a&b\" does not"));
+
+    // The launcher writes through no link the project holds.
+    std::env::set_current_dir(project).unwrap();
+    let target = root.join("victim");
+    write(&target, "kept");
+    let built = project.join("build");
+    let _ = std::fs::remove_dir_all(&built);
+    std::os::unix::fs::symlink(root, &built).unwrap();
+    assert!(run(&["build"])
+        .unwrap_err()
+        .ends_with("/hello/build is a link; osprey-native writes only to real files and folders"));
+    std::fs::remove_file(&built).unwrap();
+    std::fs::create_dir_all(built.join("native/web/site")).unwrap();
+    std::os::unix::fs::symlink(&target, built.join("native/web/site/index.html")).unwrap();
+    assert!(run(&["build", "--host", "web"])
+        .unwrap_err()
+        .ends_with("index.html is a link; osprey-native writes only to real files and folders"));
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "kept");
+    std::fs::remove_dir_all(&built).unwrap();
+
+    // An index whose file name could name another folder fetches nothing; one that is not text
+    // is refused by name.
+    let (strange, fresh) = (root.join("strange"), root.join("fresh-home"));
+    write(
+        strange.join("kits.json"),
+        &format!(
+            r#"{{"version":"{VERSION}","kits":[{{"host":"tool","platform":"any","file":"../../victim","sha256":"00"}}]}}"#
+        ),
+    );
+    std::env::set_var("OSPREY_NATIVE_KITS", &strange);
+    std::env::set_var("OSPREY_NATIVE_HOME", &fresh);
+    assert_eq!(
+        run(&["hosts", "add", "tool"]).unwrap_err(),
+        "kits.json names the file \"../../victim\", which is not a plain file name; nothing was fetched"
+    );
+    std::fs::write(strange.join("kits.json"), [0xff, 0xfe]).unwrap();
+    assert!(run(&["hosts"])
+        .unwrap_err()
+        .contains("kits.json is not UTF-8"));
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "kept");
+    assert_eq!(
+        std::fs::read_dir(fresh.join("downloads")).unwrap().count(),
+        0,
+        "every run's download folder is gone when it ends"
+    );
+    std::env::set_var("OSPREY_NATIVE_KITS", &journey.dist);
+    std::env::set_var("OSPREY_NATIVE_HOME", home);
+
+    // A kit folder left without its manifest is fetched again whole, replacing what was there.
+    let tool = home.join("tool").join(VERSION);
+    write(tool.join("leftover"), "old");
+    std::fs::remove_file(tool.join("kit.json")).unwrap();
+    assert!(run(&["hosts", "add", "tool"])
+        .unwrap()
+        .contains("Fetching the tool host kit"));
+    assert!(tool.join("kit.json").is_file() && !tool.join("leftover").exists());
+
+    // A failed `new` leaves no half-made project behind.
+    std::env::set_current_dir(work).unwrap();
+    assert!(run(&["new", "halfway", "--host", "elsewhere"])
+        .unwrap_err()
+        .starts_with("there is no elsewhere host kit"));
+    assert!(!work.join("halfway").exists());
 }
 
 pub(crate) fn tampering(journey: &Journey) {

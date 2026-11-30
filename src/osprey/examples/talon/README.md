@@ -46,7 +46,7 @@ flowchart LR
 
 ## The backend
 
-API routes request typed operations such as `perform Ledger::Store.balance id`; they never receive a database connection. [`Ledger::sqlite`](backend/store/ledger.ospml) creates a handler that captures the connection, and [`boot`](backend/main.ospml) composes it with an audit handler:
+API routes request typed operations such as `perform Ledger::Store.balance id`; they never receive a database connection. [`Ledger::sqlite`](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/talon/backend/store/ledger.ospml) creates a handler that captures the connection, and [`boot`](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/talon/backend/main.ospml) composes it with an audit handler:
 
 ```ospml
 storage = Ledger::sqlite db
@@ -55,7 +55,7 @@ consoleAudit = handler Api::Audit
 consoleAudit (\() => storage (\() => serve db))
 ```
 
-Constructing a handler installs nothing. Calling it with a callback runs that work under the selected policy, and the compiler checks that the work has a handler for every operation it performs. [`Metrics::track`](backend/store/metrics.ospml) wraps the same work in a rest-of-block `handle`.
+Constructing a handler installs nothing. Calling it with a callback runs that work under the selected policy, and the compiler checks that the work has a handler for every operation it performs. [`Metrics::track`](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/talon/backend/store/metrics.ospml) wraps the same work in a rest-of-block `handle`.
 
 | Concern | Implementation |
 | --- | --- |
@@ -84,11 +84,11 @@ Transfers commit the debit, the credit and both journal entries in one SQLite tr
 | Command | Coverage |
 | --- | --- |
 | `make -C src/toolchain/targets/tests bank-app` | The app with no host: loading, tabs, filters, validation and every ledger request ([`app/test`](app/test)) |
-| `make -C src/toolchain/targets/tests bank` | The backend's domain: money, accounts, handler state and storage guards ([`backend/test`](backend/test)) |
+| `make -C src/toolchain/targets/tests bank` | The backend's domain: money, accounts, handler state and storage guards ([`backend/test`](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/talon/backend/test)) |
 | `make -C src/toolchain/targets/web/tests bank` | Real Chromium against the real backend: the API, the app by accessible role, then the journey |
 | `make -C src/toolchain/targets/android/tests bank` | The journey on the Android device or emulator |
 | `make -C src/toolchain/targets/ios/tests bank` | The journey in the iPhone simulator |
 
-The backend's deterministic tour is byte-compared with [`backend/expectedoutput`](backend/expectedoutput) by `src/toolchain/crates/osprey-cli/tests/project_e2e.rs`.
+The backend's deterministic tour is byte-compared with [`backend/expectedoutput`](https://github.com/Nimblesite/osprey/blob/main/src/osprey/examples/talon/backend/expectedoutput) by `src/toolchain/crates/osprey-cli/tests/project_e2e.rs`.
 
 See the [Osprey Native framework](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md), the [effects guide](../handlers/README.md) and the [module specification](../../../../docs/specs/language/0025-ModulesAndNamespaces.md).

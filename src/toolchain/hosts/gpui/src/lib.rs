@@ -8,6 +8,10 @@
 //! [`android_main`] NativeActivity calls instead of `main`.
 
 mod adapters;
+#[cfg(not(app_dll))]
+mod app;
+#[cfg(app_dll)]
+#[path = "app_loaded.rs"]
 mod app;
 mod clock;
 #[cfg(test)]

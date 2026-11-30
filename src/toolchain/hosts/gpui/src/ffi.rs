@@ -253,7 +253,7 @@ fn sealed(result: Result<i64, String>, event: bool) -> Result<Shown, String> {
 }
 
 // These drive the bridge of a statically linked runtime with fake application exports;
-// a loaded application DLL (FerroUI on Windows) exports only its boundary, so its tests drive that.
+// a loaded application library exports only its boundary, so its tests drive that.
 #[cfg(all(test, not(app_dll)))]
 #[path = "ffi_tests.rs"]
 mod tests;
@@ -263,19 +263,18 @@ mod tests;
 pub(crate) mod test_support;
 
 #[cfg(all(test, app_dll))]
-mod windows_dll_tests {
+mod loaded_tests {
     use super::Library;
 
-    /// The Windows host runs the same self-contained `app.dll` every Windows host loads
-    /// ([WINUI-HOST-DLL]): `OSPREY_NATIVE_APP_DLL` names the probe's, built with
-    /// `osprey build src/toolchain/hosts/gpui/probe --target=windows-x64`. Loading binds its one import,
-    /// `native_slice`, so `osprey_main` runs (it answers -2 while a slot is empty) and the first
-    /// frame crosses the shared bridge with the probe's controls and its root region.
+    /// A kit host runs the application's own shared library ([NATIVE-KIT-LOAD]):
+    /// `OSPREY_NATIVE_APP` names the probe's. Loading binds its one import, `native_slice`, so
+    /// `osprey_main` runs and the first frame crosses the shared bridge with the probe's controls
+    /// and its root region.
     #[test]
-    fn the_application_dll_loads_binds_its_import_and_draws_its_first_frame() {
+    fn the_application_library_loads_binds_its_import_and_draws_its_first_frame() {
         assert!(
-            std::env::var_os("OSPREY_NATIVE_APP_DLL").is_some(),
-            "OSPREY_NATIVE_APP_DLL must name the probe's app.dll"
+            std::env::var_os("OSPREY_NATIVE_APP").is_some(),
+            "OSPREY_NATIVE_APP must name the probe's shared library"
         );
         assert_eq!(Library::init(), Ok(()));
         assert_eq!(
@@ -284,7 +283,7 @@ mod windows_dll_tests {
             "a second init reuses the loaded application"
         );
         let home = crate::home().unwrap_or_default();
-        let shown = Library::open(crate::now(), crate::local_offset(), "windows", &home, true);
+        let shown = Library::open(0, 0, std::env::consts::OS, &home, true);
         let shown = shown.expect("the probe's first frame");
         assert!(
             !shown.controls.is_empty(),

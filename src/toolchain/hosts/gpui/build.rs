@@ -1,4 +1,6 @@
-// Links the Osprey application archive ([GPUI-HOST-BOUNDARY], [GPUI-HOST-TARGETS]).
+// Links the Osprey application archive ([GPUI-HOST-BOUNDARY], [GPUI-HOST-TARGETS]), or with
+// `OSPREY_HOST_KIT=1` links none: a kit host loads the application's shared library when it
+// starts ([NATIVE-KIT-LOAD]), so only the ABI header is needed to build it.
 // `OSPREY_GPUI_APP_DIR` holds `libOspreyApp.a` (default: the probe's build folder).
 // The macOS archive is linked beside the Mac ARC runtime in `OSPREY_RUNTIME_DIR`;
 // a Linux or Windows archive already bundles its native runtime and needs only the
@@ -20,6 +22,11 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|_| manifest.join("../../compiler/bin"));
     fingerprint(&manifest.join("../../compiler/runtime/native_abi.h"));
+    println!("cargo:rerun-if-env-changed=OSPREY_HOST_KIT");
+    if env::var("OSPREY_HOST_KIT").as_deref() == Ok("1") {
+        println!("cargo::rustc-cfg=app_dll");
+        return;
+    }
     println!("cargo:rerun-if-env-changed=OSPREY_GPUI_APP_DIR");
     println!("cargo:rerun-if-env-changed=OSPREY_RUNTIME_DIR");
     println!("cargo:rerun-if-env-changed=OSPREY_GPUI_LINK_SEARCH");

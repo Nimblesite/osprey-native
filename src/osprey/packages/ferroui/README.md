@@ -23,7 +23,7 @@ cargo run --release --features desktop -- [arguments]
 | `OSPREY_NATIVE_ABI` | `native_abi.h`: its layout fingerprint is compiled in, and the runtime refuses any other ([NATIVE-SHM-LAYOUT]) |
 | `OSPREY_NATIVE_LINK_SEARCH`, `OSPREY_NATIVE_LINK_LIBS` | Extra folders and cargo link specs an app needs |
 
-On Windows nothing is linked: the host loads the app's self-contained `app.dll` (`osprey build <app> --target=windows-x64`) from `OSPREY_NATIVE_APP_DLL` or from beside the executable.
+On Windows nothing is linked: the host loads the app's self-contained `app.dll` (`osprey build <app> --target=windows-x64`) from `OSPREY_NATIVE_APP` or from beside the executable.
 
 ## Test
 

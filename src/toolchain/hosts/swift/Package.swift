@@ -15,6 +15,11 @@ let applicationArchive = Context.environment["OSPREY_APP_ARCHIVE"] ?? "build/app
 // Swift 6 language mode and every warning an error [NATIVE-LINTS].
 let strict: [SwiftSetting] = [.treatAllWarnings(as: .error), .enableUpcomingFeature("ExistentialAny"), .enableUpcomingFeature("MemberImportVisibility")]
 
+// A host kit carries the host without its suite ([NATIVE-KIT-SOURCE]).
+let suite: [Target] = Context.environment["OSPREY_HOST_KIT"] == nil
+    ? [.testTarget(name: "OspreySharedTests", dependencies: ["OspreyShared"], path: "Tests/OspreySharedTests", swiftSettings: strict)]
+    : []
+
 let package = Package(
     name: "OspreyHost",
     platforms: [.macOS(.v15), .iOS(.v18)],
@@ -33,12 +38,6 @@ let package = Package(
         .target(name: "OspreyShared", dependencies: ["OspreyViewApp"], swiftSettings: strict, linkerSettings: [.linkedFramework("AVKit")]),
         .executableTarget(name: "OspreyViewHost", dependencies: ["OspreyShared", "OspreyViewApp"], swiftSettings: strict),
         .executableTarget(name: "OspreyViewHostIOS", dependencies: ["OspreyShared", "OspreyViewApp"], swiftSettings: strict),
-        .testTarget(
-            name: "OspreySharedTests",
-            dependencies: ["OspreyShared"],
-            path: "Tests/OspreySharedTests",
-            swiftSettings: strict
-        ),
-    ],
+    ] + suite,
     swiftLanguageModes: [.v6]
 )

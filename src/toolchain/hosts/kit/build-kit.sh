@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Builds one host kit ([NATIVE-KIT-ARCHIVE]): the host as a developer receives it, with the
+# kit.json `osprey-native` follows. Run in an Osprey workspace (scripts/workspace.sh).
+#   build-kit.sh <host> <dist>     writes <dist>/osprey-host-<host>-<platform>.tar.gz
+# <host> is gpui, ferroui, winui, web, swift, android or packages. OSPREY_NATIVE_VERSION names the
+# release (0.0.0-dev otherwise) and OSPREY_BIN the compiler the kit is pinned to ([NATIVE-KIT-PIN]).
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../../.." && pwd)
+host=${1:?build-kit.sh <host> <dist>}
+mkdir -p "${2:?build-kit.sh <host> <dist>}"
+dist=$(cd "$2" && pwd)
+version=${OSPREY_NATIVE_VERSION:-0.0.0-dev}
+compiler=${OSPREY_BIN:-osprey}
+osprey=$("$compiler" --version | sed -n '1s/^osprey //p')
+[ -n "$osprey" ] || { echo "build-kit.sh: $compiler --version names no version" >&2; exit 1; }
+hosts="$root/src/toolchain/hosts"
+runtime="$root/src/toolchain/compiler/runtime"
+case "$(uname -s)" in
+    Darwin) system=macos ;;
+    Linux) system=linux ;;
+    MINGW* | MSYS* | CYGWIN*) system=windows ;;
+    *) echo "build-kit.sh: no kits are built on $(uname -s)" >&2; exit 2 ;;
+esac
+case "$(uname -m)" in
+    arm64 | aarch64) machine=arm64 ;;
+    *) machine=x64 ;;
+esac
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+
+# The Mac ARC runtime an application's library is linked with: beside the compiler, or OSPREY_RUNTIME_DIR.
+runtime_archive() {
+    local folder=${OSPREY_RUNTIME_DIR:-$(dirname "$(python3 -c 'import os,shutil,sys; print(os.path.realpath(shutil.which(sys.argv[1]) or sys.argv[1]))' "$compiler")")/../lib}
+    cp "$folder/libosprey_runtime_macos_arc.a" "$1"
+}
+
+# A Rust host that loads the application: <crate folder> <binary> [cargo arguments].
+desktop() {
+    local crate=$1 binary=$2 suffix=''
+    [ "$system" = windows ] && suffix=.exe
+    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$runtime/native_abi.h" cargo build --release "${@:3}")
+    mkdir -p "$stage/bin"
+    cp "${CARGO_TARGET_DIR:-$crate/target}/release/$binary$suffix" "$stage/bin/"
+    [ "$system" = windows ] && return
+    cp "$here/app_shim.c" "$stage/"
+    if [ "$system" = macos ]; then mkdir -p "$stage/lib" && runtime_archive "$stage/lib/"; fi
+}
+
+platform="$system-$machine"
+case "$host" in
+    gpui)
+        python3 "$hosts/gpui/dependencies.py"
+        desktop "$hosts/gpui" osprey-gpui ;;
+    ferroui)
+        desktop "$root/src/osprey/packages/ferroui" ferroui-osprey-native --features desktop ;;
+    winui)
+        dotnet publish "$hosts/winui/OspreyHost" -c Release --nologo -v quiet
+        mkdir -p "$stage/host"
+        cp -R "$hosts/winui/OspreyHost/bin/Release/"*/win-x64/publish/. "$stage/host/" ;;
+    web)
+        platform=any
+        node "$hosts/web/scripts/build.mjs" --kit "$stage" ;;
+    swift)
+        platform=macos
+        cp -R "$hosts/swift/Package.swift" "$hosts/swift/Sources" "$hosts/swift/app-icon.sh" "$here/swift/build.sh" "$stage/"
+        cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/Sources/OspreyViewApp/include/" ;;
+    android)
+        platform=any
+        cp -R "$hosts/android/host" "$hosts/android/build.gradle" "$hosts/android/settings.gradle" "$hosts/android/gradle.properties" "$stage/"
+        cp "$here/android/build.sh" "$here/android/run.sh" "$root/scripts/mobile/gradlew" "$root/scripts/mobile/android-env.sh" "$stage/"
+        mkdir -p "$stage/include" && cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/include/" ;;
+    packages)
+        platform=any
+        for package in native graphics json; do
+            mkdir -p "$stage/packages/$package"
+            for part in src host LICENSE NOTICE.md osprey.toml; do
+                [ -e "$root/src/osprey/packages/$package/$part" ] && cp -R "$root/src/osprey/packages/$package/$part" "$stage/packages/$package/"
+            done
+        done ;;
+    *) echo "build-kit.sh: unknown host $host" >&2; exit 2 ;;
+esac
+python3 "$here/manifest.py" "$host" "$platform" "$version" "$osprey" > "$stage/kit.json"
+tar -czf "$dist/osprey-host-$host-$platform.tar.gz" -C "$stage" .
+echo "$dist/osprey-host-$host-$platform.tar.gz"

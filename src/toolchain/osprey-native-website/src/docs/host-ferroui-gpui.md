@@ -45,7 +45,7 @@ cargo run --release --features desktop -- [arguments]
 | `OSPREY_NATIVE_ABI` | `native_abi.h`: its layout fingerprint is compiled into the host, and the runtime refuses any other |
 | `OSPREY_NATIVE_LINK_SEARCH`, `OSPREY_NATIVE_LINK_LIBS` | Extra folders and cargo link specs an application needs |
 
-On Windows nothing is linked. The host loads the application's self-contained `app.dll`, built with `osprey build <app> --target=windows-x64`, from `OSPREY_NATIVE_APP_DLL` or from beside the executable. The DLL's MinGW runtime stays inside it, and the host reaches the bridge through the `osprey_native_bridge` table the DLL exports.
+On Windows nothing is linked. The host loads the application's self-contained `app.dll`, built with `osprey build <app> --target=windows-x64`, from `OSPREY_NATIVE_APP` or from beside the executable. The DLL's MinGW runtime stays inside it, and the host reaches the bridge through the `osprey_native_bridge` table the DLL exports.
 
 The binary, `ferroui-osprey-native [arguments]`, passes its arguments to the application as launch arguments, in order. The window itself is set from the environment:
 

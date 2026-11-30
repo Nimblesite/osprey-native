@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Writes a kit's kit.json ([NATIVE-KIT-MANIFEST]): how a project is built for a host and how
+the host is started, as argument lists `osprey-native` follows.
+
+    manifest.py <host> <platform> <kit version> <osprey version>
+
+`%kit%`, `%project%`, `%build%`, `%name%` and `%osprey%` are filled in by `osprey-native`.
+"""
+import json
+import sys
+
+COMPILE = ["%osprey%", "%project%", "--compile", "--quiet", "--no-warnings"]
+DLL = ["%osprey%", "build", "%project%", "--target=windows-x64", "--no-warnings", "-o", "%build%/app.dll"]
+NEEDS_CC = {
+    "macos": "links the application into the library the host loads; run `xcode-select --install`",
+    "linux": "links the application into the library the host loads; install a C compiler, such as `apt install gcc`",
+}
+SCRIPT = ["bash", "%kit%/build.sh", "%osprey%", "%project%", "%build%", "%name%"]
+
+
+def shared(system, machine):
+    """The steps that turn a project into the shared library a desktop host loads."""
+    if system == "windows":
+        return {"steps": [DLL], "env": {"OSPREY_NATIVE_APP": "%build%/app.dll"}}
+    archive = "%build%/libOspreyApp.a"
+    if system == "macos":
+        library = "%build%/libOspreyApp.dylib"
+        target = "macos"
+        link = ["cc", "-dynamiclib", "-o", library, f"-Wl,-force_load,{archive}", "%kit%/app_shim.c",
+                "%kit%/lib/libosprey_runtime_macos_arc.a", "-framework", "Metal", "-framework", "Foundation"]
+    else:
+        library = "%build%/libOspreyApp.so"
+        target = f"linux-{machine}"
+        link = ["cc", "-shared", "-fPIC", "-o", library, "-Wl,--whole-archive", archive, "-Wl,--no-whole-archive",
+                "%kit%/app_shim.c", "-lpthread", "-ldl", "-lm"]
+    return {"needs": {"cc": NEEDS_CC[system]}, "steps": [COMPILE + [f"--target={target}", "-o", archive], link],
+            "env": {"OSPREY_NATIVE_APP": library}}
+
+
+def desktop(binary):
+    def build(system, machine):
+        suffix = ".exe" if system == "windows" else ""
+        return {**shared(system, machine), "launch": [f"%kit%/bin/{binary}{suffix}"]}
+    return build
+
+
+def winui(_system, _machine):
+    return {"steps": [DLL], "launch": ["%kit%/host/OspreyHost.exe", "%build%/app.dll"]}
+
+
+def web(_system, _machine):
+    return {"steps": [COMPILE + ["--target=wasm32", "-o", "%build%/app.wasm"],
+                      ["@fill", "%kit%/host.js", "%build%/site/host.js", "__OSPREY_APP_WASM__", "base64:%build%/app.wasm"],
+                      ["@fill", "%kit%/index.html", "%build%/site/index.html", "__OSPREY_TITLE__", "text:%name%"],
+                      ["@copy", "%kit%/host.css", "%build%/site/host.css"]],
+            "launch": ["@serve", "%build%/site"]}
+
+
+def swift(_system, _machine):
+    return {"needs": {"swift": "the SwiftUI host is built on your Mac, as Apple's stores require; install Xcode"},
+            "steps": [SCRIPT], "launch": ["open", "-W", "%build%/%name%.app", "--args", "--resources", "%project%"]}
+
+
+def android(_system, _machine):
+    return {"needs": {"java": "Gradle builds the Android host; install a JDK or Android Studio",
+                      "python3": "finds the Android NDK"},
+            "steps": [SCRIPT], "launch": ["bash", "%kit%/run.sh", "%build%", "%name%"]}
+
+
+def packages(_system, _machine):
+    return {"launch": []}
+
+
+HOSTS = {"gpui": desktop("osprey-gpui"), "ferroui": desktop("ferroui-osprey-native"), "winui": winui, "web": web,
+         "swift": swift, "android": android, "packages": packages}
+
+
+def main():
+    host, platform, version, osprey = sys.argv[1:5]
+    system, _, machine = platform.partition("-")
+    manifest = {"host": host, "version": version, "osprey": osprey, **HOSTS[host](system, machine)}
+    json.dump(manifest, sys.stdout, indent=2)
+    sys.stdout.write("\n")
+
+
+if __name__ == "__main__":
+    main()

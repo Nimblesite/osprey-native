@@ -3,7 +3,7 @@
 # make -f scripts/make/host-kits.mk <goal>.
 include scripts/make/osprey-native.mk
 
-.PHONY: kit-cli kit-launcher kits kits-any kit-index kit-e2e
+.PHONY: kit-cli kit-launcher kit-lint kits kits-any kit-index kit-e2e
 
 KIT = src/toolchain/hosts/kit
 KITS_OUT ?= $(CURDIR)/target/kits
@@ -33,6 +33,14 @@ kit-cli:
 kit-launcher:
 	cd $(KIT) && OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" cargo build --release --target-dir target
 	$(LAUNCHER) --version | grep -Fx "osprey-native $(OSPREY_NATIVE_VERSION)"
+
+## kit-lint: GPUI and FerroUI as their kits build them, loading the application's library at launch [NATIVE-KIT-LOAD]:
+##           strict clippy with every warning an error [NATIVE-LINTS]. The other host goals build them linked instead.
+kit-lint:
+	cd src/toolchain/hosts/gpui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+		cargo clippy --release --all-targets --target-dir target -- -D warnings
+	cd src/osprey/packages/ferroui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+		cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
 
 ## kits: This system's host kits [NATIVE-KIT-ARCHIVE] in $(KITS_OUT) (KIT_HOSTS= narrows them). The Mac kits need
 ##       _runtime_macos for the ARC runtime an application's library links.

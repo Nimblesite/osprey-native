@@ -10,6 +10,18 @@ fn failed<'path>(
     move |problem| format!("cannot {verb} {}: {problem}", path.display())
 }
 
+/// The names of the files in `folder`, in order; folders and names that are not UTF-8 are left out.
+pub(crate) fn names(folder: &Path) -> Result<Vec<String>, String> {
+    let entries = std::fs::read_dir(folder).map_err(failed("read", folder))?;
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|entry| entry.path().is_file())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
 /// Creates `folder` and its parents.
 pub(crate) fn folder(folder: &Path) -> Result<(), String> {
     std::fs::create_dir_all(folder).map_err(failed("create", folder))

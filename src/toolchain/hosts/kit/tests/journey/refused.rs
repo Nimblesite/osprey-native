@@ -77,7 +77,7 @@ pub(crate) fn refusals(journey: &Journey) {
         .ends_with("host.js has no __ABSENT__ to fill"));
     assert_eq!(
         run(&["build", "--host", "badspec"]).unwrap_err(),
-        "a @fill value is text:<words> or base64:<file>, not hex:1"
+        "a @fill value is text:<words>, base64:<file> or fonts:<folder>, not hex:1"
     );
     assert!(run(&["build", "--host", "ghost"])
         .unwrap_err()

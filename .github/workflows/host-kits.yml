@@ -9,14 +9,13 @@ on:
   pull_request:
     paths:
       - src/toolchain/hosts/kit/**
-      - src/toolchain/hosts/gpui/src/app_loaded.rs
-      - src/toolchain/hosts/gpui/src/lib.rs
-      - src/toolchain/hosts/gpui/build.rs
+      - src/toolchain/hosts/gpui/**
       - src/osprey/packages/ferroui/**
       - src/osprey/packages/native/**
       - scripts/workspace.sh
-      - src/toolchain/hosts/web/scripts/**
+      - src/toolchain/hosts/web/**
       - scripts/make/host-kits.mk
+      - scripts/make/osprey-native.mk
       - scripts/osprey-version
       - .github/workflows/host-kits.yml
   workflow_dispatch:
@@ -76,6 +75,8 @@ jobs:
             src/osprey/packages/ferroui
             src/toolchain/hosts/kit
           key: host-kits
+      - name: GPUI and FerroUI as their kits build them are lint-clean
+        run: make -f scripts/make/host-kits.mk kit-lint OSPREY_PREBUILT=1
       - name: GPUI's kit, the browser kit and the package sources
         env:
           OSPREY_PIN: ${{ steps.pin.outputs.osprey }}

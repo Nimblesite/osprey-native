@@ -25,5 +25,5 @@ overlay() {
 overlay "$here"
 # CI checks this repository out under .split; a local workspace links it there, so a suite that reads
 # this repository's own workflows finds them in the same place.
-[ -e "$workspace/.split" ] || ln -s "$here" "$workspace/.split"
+[ -e "$workspace/.split" ] || [ -L "$workspace/.split" ] || ln -s "$here" "$workspace/.split"
 echo "$workspace"

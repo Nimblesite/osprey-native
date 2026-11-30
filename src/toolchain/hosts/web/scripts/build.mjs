@@ -4,8 +4,9 @@
 //   node scripts/build.mjs --app <folder> --title <title> --out <folder> [--argument <launch argument>]
 //   node scripts/build.mjs --kit <folder>
 // `--kit` writes the host with no application ([NATIVE-KIT-WEB]): `__OSPREY_APP_WASM__` stands where
-// an application's WebAssembly goes and `__OSPREY_TITLE__` where its name goes, and `osprey-native`
-// fills both in for each project, so a developer needs no Node.
+// an application's WebAssembly goes, `__OSPREY_TITLE__` where its name goes and `__OSPREY_FACES__`
+// where its bundled typefaces go, and `osprey-native` fills them in for each project, so a developer
+// needs no Node.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -77,7 +78,7 @@ const title = kit === "" ? option("--title", "Osprey") : "__OSPREY_TITLE__";
 mkdirSync(out, { recursive: true });
 execFileSync(process.execPath, [path.join(extension, "scripts/generate-native-abi.mjs")], { stdio: "inherit" });
 const wasm = kit === "" ? compiled(app, out) : "__OSPREY_APP_WASM__";
-const files = { page: page(title, option("--argument", "")), script: await script(wasm), style: (kit === "" ? faces(app) : "") + await styles(out) };
+const files = { page: page(title, option("--argument", "")), script: await script(wasm), style: (kit === "" ? faces(app) : "__OSPREY_FACES__") + await styles(out) };
 writeFileSync(path.join(out, "index.html"), files.page);
 writeFileSync(path.join(out, "host.js"), files.script);
 writeFileSync(path.join(out, "host.css"), files.style);

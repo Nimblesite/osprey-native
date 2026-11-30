@@ -43,7 +43,38 @@ pub(crate) fn base64(bytes: &[u8]) -> String {
     text
 }
 
-/// What a `@fill` value stands for: `text:<words>` or `base64:<file>`.
+/// A typeface's family and kind from its file name, as the web host's own build takes them: a
+/// capital, then up to 63 letters, digits or `-`, then `.ttf` or `.otf`.
+fn typeface(name: &str) -> Option<(&str, &str)> {
+    let (family, kind) = name.split_once('.')?;
+    let mut letters = family.chars();
+    (letters
+        .next()
+        .is_some_and(|first| first.is_ascii_uppercase())
+        && family.len() <= 64
+        && letters.all(|letter| letter.is_ascii_alphanumeric() || letter == '-')
+        && matches!(kind, "ttf" | "otf"))
+    .then_some((family, kind))
+}
+
+/// `fonts:<folder>`: an `@font-face` rule for each typeface the project bundles
+/// ([UI-COMPONENTS-FRAMED]), in name order, so a frame's `frameFont = "Inter"` draws `Inter.ttf`.
+/// A project without the folder bundles none.
+fn faces(folder: &Path) -> Result<String, String> {
+    if !folder.is_dir() {
+        return Ok(String::new());
+    }
+    files::names(folder)?.iter().try_fold(String::new(), |rules, name| {
+        let Some((family, kind)) = typeface(name) else {
+            return Ok(rules);
+        };
+        let format = if kind == "otf" { "opentype" } else { "truetype" };
+        let data = base64(&files::read(&folder.join(name))?);
+        Ok(rules + &format!("@font-face{{font-family:\"{family}\";src:url(data:font/{kind};base64,{data}) format(\"{format}\");font-weight:100 900;font-display:block}}"))
+    })
+}
+
+/// What a `@fill` value stands for: `text:<words>`, `base64:<file>` or `fonts:<folder>`.
 fn value(spec: &str) -> Result<String, String> {
     if let Some(words) = spec.strip_prefix("text:") {
         return Ok(words
@@ -51,9 +82,12 @@ fn value(spec: &str) -> Result<String, String> {
             .replace('<', "&lt;")
             .replace('"', "&quot;"));
     }
-    let file = spec
-        .strip_prefix("base64:")
-        .ok_or_else(|| format!("a @fill value is text:<words> or base64:<file>, not {spec}"))?;
+    if let Some(folder) = spec.strip_prefix("fonts:") {
+        return faces(Path::new(folder));
+    }
+    let file = spec.strip_prefix("base64:").ok_or_else(|| {
+        format!("a @fill value is text:<words>, base64:<file> or fonts:<folder>, not {spec}")
+    })?;
     Ok(base64(&files::read(Path::new(file))?))
 }
 

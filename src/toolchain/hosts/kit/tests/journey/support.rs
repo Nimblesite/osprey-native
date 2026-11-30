@@ -89,7 +89,8 @@ pub(crate) const WEB: &str = r#""needs":{"sh":"runs the steps","no-such-tool-any
 "steps":[["%osprey%","%project%","--compile","-o","%build%/app.wasm"],
 ["@fill","%kit%/host.js","%build%/site/host.js","__WASM__","base64:%build%/app.wasm"],
 ["@fill","%kit%/index.html","%build%/site/index.html","__TITLE__","text:%name% <&\">"],
-["@copy","%kit%/host.css","%build%/site/sub/host.css"]],
+["@copy","%kit%/host.css","%build%/site/sub/host.css"],
+["@fill","%kit%/host.css","%build%/site/host.css","__FACES__","fonts:%project%/assets/fonts"]],
 "launch":["@serve","%build%/site"]"#;
 
 pub(crate) const TOOL: &str = r#""steps":[["sh","-c","printf '%s' \"$OSPREY_DEMO\" > \"$0/env\"","%build%"]],
@@ -103,7 +104,7 @@ const FILL: Files = &[("host.js", "app('__WASM__')")];
 const PAGE: Files = &[
     ("host.js", "app('__WASM__')"),
     ("index.html", "<title>__TITLE__</title>"),
-    ("host.css", "body{}"),
+    ("host.css", "__FACES__body{}"),
 ];
 const PACKAGES: Files = &[
     ("packages/native/src/ui.ospml", "namespace ui"),

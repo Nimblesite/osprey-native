@@ -55,7 +55,8 @@ def web(_system, _machine):
             "steps": [COMPILE + ["--target=wasm32", "-o", "%build%/app.wasm"],
                       ["@fill", "%kit%/host.js", "%build%/site/host.js", "__OSPREY_APP_WASM__", "base64:%build%/app.wasm"],
                       ["@fill", "%kit%/index.html", "%build%/site/index.html", "__OSPREY_TITLE__", "text:%name%"],
-                      ["@copy", "%kit%/host.css", "%build%/site/host.css"]],
+                      ["@fill", "%kit%/host.css", "%build%/site/host.css", "__OSPREY_FACES__",
+                       "fonts:%project%/assets/fonts"]],
             "launch": ["@serve", "%build%/site"]}
 
 

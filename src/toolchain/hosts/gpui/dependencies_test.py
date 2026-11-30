@@ -227,12 +227,16 @@ class BackportTests(unittest.TestCase):
         self.assertLess(commands.index(stage), min(cargo))
 
     def test_ci_audit_stages_and_runs_the_stager_guards_before_its_scan(self):
-        # CI lays ospreylang at the workspace root and checks this repository out under .split:
-        # the audit under test is this repository's, never ospreylang's.
+        # This repository's CI lays ospreylang at the workspace root and checks this repository out
+        # under .split, so its audit job is read there. ospreylang's CI lays this repository over its
+        # own root with no .split: there the audit is ospreylang's `make audit` recipe.
         root = source.HERE.parents[3]
-        own = root / ".split"
-        workflow = ((own if own.exists() else root) / ".github/workflows/ci.yml").read_text()
-        audit = workflow.split("\n  audit:\n", 1)[1].split("\n\n  ", 1)[0]
+        own = next((at for at in (root / ".split", root) if (at / "scripts/osprey-version").exists()), None)
+        if own is None:
+            audit = (root / "Makefile").read_text().split("\naudit:\n", 1)[1].split("\n\n", 1)[0]
+        else:
+            workflow = (own / ".github/workflows/ci.yml").read_text()
+            audit = workflow.split("\n  audit:\n", 1)[1].split("\n\n  ", 1)[0]
         stage = "python3 src/toolchain/hosts/gpui/dependencies.py"
         guard = "python3 src/toolchain/hosts/gpui/dependencies_test.py"
         self.assertIn(stage, audit)

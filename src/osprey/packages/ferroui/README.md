@@ -21,9 +21,11 @@ cargo run --release --features desktop -- [arguments]
 | `OSPREY_NATIVE_APP_DIR` | `libOspreyApp.a`, the compiled app |
 | `OSPREY_RUNTIME_DIR` | The Mac ARC runtime, `libosprey_runtime_macos_arc.a` |
 | `OSPREY_NATIVE_ABI` | `native_abi.h`: its layout fingerprint is compiled in, and the runtime refuses any other ([NATIVE-SHM-LAYOUT]) |
+| `OSPREY_HOST_KIT` | Set to `1`: build the host that loads the app's library at launch instead of linking it |
+| `OSPREY_NATIVE_APP` | At launch, the app's library when it is not beside the executable |
 | `OSPREY_NATIVE_LINK_SEARCH`, `OSPREY_NATIVE_LINK_LIBS` | Extra folders and cargo link specs an app needs |
 
-On Windows nothing is linked: the host loads the app's self-contained `app.dll` (`osprey build <app> --target=windows-x64`) from `OSPREY_NATIVE_APP` or from beside the executable.
+On Windows, and in a host kit's build (`OSPREY_HOST_KIT=1`, [NATIVE-KIT-LOAD]), nothing is linked: the host loads the app's library (`app.dll` from `osprey build <app> --target=windows-x64`, or the kit's `libOspreyApp` shared library) from `OSPREY_NATIVE_APP` or from beside the executable.
 
 ## Test
 

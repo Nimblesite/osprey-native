@@ -25,7 +25,7 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | GPUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS | a C compiler on macOS and Linux, to link the app's library |
 | FerroUI | prebuilt | the same, with FerroUI's binary | the same |
 | WinUI | prebuilt | the published Native AOT host | nothing more |
-| Browser | prebuilt | `host.js`, `host.css`, `index.html` with two tokens to fill | nothing more |
+| Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |
 | Android | source | the Gradle project, the bridge headers, the Android runtime archives | Android Studio |
 | `packages` | source | the `@osprey/native`, `@osprey/graphics` and `@osprey/json` sources | nothing more |
@@ -64,7 +64,7 @@ Every kit has a `kit.json` at its root, written by [`manifest.py`](../../../src/
 | `launch` | The command that starts the host; the app's own arguments follow it |
 | `env` | Environment variables for the steps and the launch |
 
-Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%` (`<project>/build/native/<host>`), `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is the launcher's own ([NATIVE-KIT-WEB]): `@copy <from> <to>`; `@fill <from> <to> <token> text:<words>|base64:<file>`, which refuses a file without the token; and, as a launch, `@serve <folder> [--port <port>]`, which serves on `127.0.0.1` only, answers only requests whose `Host` is its own address, answers up to 32 connections at once, each on its own thread with five seconds to send its whole request (at most 16 KiB) and to take the answer, and never leaves the folder, links followed. An `@` step the launcher does not know is refused by name.
+Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%` (`<project>/build/native/<host>`), `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is the launcher's own ([NATIVE-KIT-WEB]): `@copy <from> <to>`; `@fill <from> <to> <token> text:<words>|base64:<file>|fonts:<folder>`, which refuses a file without the token (`fonts:` is an `@font-face` rule for each `.ttf` or `.otf` the project bundles in that folder, as the web host's own build writes them [UI-COMPONENTS-FRAMED]); and, as a launch, `@serve <folder> [--port <port>]`, which serves on `127.0.0.1` only, answers only requests whose `Host` is its own address, answers up to 32 connections at once, each on its own thread with five seconds to send its whole request (at most 16 KiB) and to take the answer, and never leaves the folder, links followed. The page a browser opens gets no launch argument: `@serve` takes only `--port`. An `@` step the launcher does not know is refused by name.
 
 ## Versions [NATIVE-KIT-PIN]
 

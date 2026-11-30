@@ -176,8 +176,10 @@ pub(crate) fn web(journey: &Journey) {
     );
     assert_eq!(
         std::fs::read_to_string(site.join("sub/host.css")).unwrap(),
-        "body{}"
+        "__FACES__body{}"
     );
+
+    fonts(project, &site);
 
     // Doctor names the compiler and, for each installed host, what this machine lacks.
     let doctor = run(&["doctor"]).unwrap();
@@ -288,4 +290,47 @@ pub(crate) fn web(journey: &Journey) {
     assert!(run(&["run", "--host", "web", "--", "--port", taken])
         .unwrap_err()
         .starts_with(&format!("cannot listen on 127.0.0.1:{taken}: ")));
+}
+
+/// The web kit's stylesheet carries the typefaces the project bundles.
+fn fonts(project: &std::path::Path, site: &std::path::Path) {
+    // With no fonts folder the stylesheet names no typeface.
+    assert_eq!(
+        std::fs::read_to_string(site.join("host.css")).unwrap(),
+        "body{}"
+    );
+    // The typefaces the project bundles travel inside the stylesheet, each named by its file, in
+    // name order; a name the web host's own build would not take is left out.
+    let fonts = project.join("assets/fonts");
+    for (name, bytes) in [
+        ("Serif.otf", "otf"),
+        ("Inter.ttf", "ttf"),
+        ("lower.ttf", "x"),
+        ("Wide.woff", "x"),
+        ("Two.dots.ttf", "x"),
+        (".Hidden.ttf", "x"),
+    ] {
+        write(fonts.join(name), bytes);
+    }
+    std::fs::create_dir(fonts.join("Folder.ttf")).unwrap();
+    assert!(run(&["build", "--host", "web"])
+        .unwrap()
+        .starts_with("Built for web: "));
+    assert_eq!(
+        std::fs::read_to_string(site.join("host.css")).unwrap(),
+        concat!(
+            r#"@font-face{font-family:"Inter";src:url(data:font/ttf;base64,dHRm) format("truetype");font-weight:100 900;font-display:block}"#,
+            r#"@font-face{font-family:"Serif";src:url(data:font/otf;base64,b3Rm) format("opentype");font-weight:100 900;font-display:block}"#,
+            "body{}"
+        )
+    );
+    // A fonts folder that cannot be read fails the build by name.
+    std::fs::set_permissions(&fonts, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
+    let unread = run(&["build", "--host", "web"]).unwrap_err();
+    std::fs::set_permissions(&fonts, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    assert!(
+        unread.starts_with("cannot read ") && unread.contains("hello/assets/fonts: "),
+        "{unread}"
+    );
+    std::fs::remove_dir_all(project.join("assets")).unwrap();
 }

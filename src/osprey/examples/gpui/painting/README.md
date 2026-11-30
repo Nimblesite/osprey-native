@@ -6,6 +6,8 @@ GPUI's `examples/painting.rs` (gpui-pre 0.3.10) ported to Osprey and run in the 
 
 ## Run
 
+From the root of an Osprey workspace, ospreylang with this repository laid over it by `make _workspace` at its root:
+
 ```sh
 src/osprey/examples/gpui/painting/run.sh
 make -C src/toolchain/targets/windows painting          # Windows: sandboxed on the WinUI host
@@ -19,7 +21,7 @@ Drag to draw. Hold Shift to draw a straight line from where the drag began. **Da
 ./target/release/osprey test src/osprey/examples/gpui/painting/test
 ```
 
-Seven tests drive the real `start`/`dispatch` boundary: the original's shape count, drawing, a single press, Shift straightening both ways, dashes and clearing.
+Seven tests drive the real `start`/`dispatch` boundary: the original's shape count, drawing, a single press, Shift straightening both ways, dashes and clearing. `make _gpui-suites` at this repository's root runs them beside Flock's suite and the comparison script's own suite, `reference/compare_test.py`.
 
 ## Pixel comparison
 

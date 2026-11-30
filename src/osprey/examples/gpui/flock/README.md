@@ -11,13 +11,15 @@ Flock is an arcade herding game written entirely in Osprey with `@osprey/native`
 
 ## Run
 
-From the repository root:
+From the root of an Osprey workspace, ospreylang with this repository laid over it by `make _workspace` at its root, with the compiler built:
 
 ```sh
 make -C src/toolchain/targets/macos flock                                          # 1,000 birds
 make -C src/toolchain/targets/windows flock                                        # Windows: the same, sandboxed on the WinUI host
 bash src/osprey/examples/gpui/flock/run.sh --flock 5000       # any size from 1 to 20,000
 ```
+
+From this repository's root, `make _gpui-app-self-test APP_DIR=src/osprey/examples/gpui/flock SCRIPT_DIR=src/osprey/examples/gpui/flock GPUI_WINDOW=` runs [self-test.json](self-test.json) in a real window on the GPUI host; without `GPUI_WINDOW=` it has none.
 
 ## How it stays fast
 
@@ -28,10 +30,12 @@ bash src/osprey/examples/gpui/flock/run.sh --flock 5000       # any size from 1 
 ## Test
 
 ```sh
-./target/release/osprey src/osprey/examples/gpui/flock/test --run --memory=arc
+./target/release/osprey test src/osprey/examples/gpui/flock/test
 ```
 
 The tests drive the typed host event boundary every host calls ([NATIVE-SHM-EVENT](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md)), including movement, rescue, predation, pause, rounds, the scene the field drew, score loading, launch sizes and the steering rules.
+
+`make _gpui-suites` at this repository's root runs it, and Painting's, with line coverage.
 
 ## Measured
 

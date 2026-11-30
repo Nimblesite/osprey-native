@@ -3,7 +3,8 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test gpui-smoke gpui-self-test
+.PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test \
+	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY]. NATIVE_COVERAGE=<file> writes its line
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
@@ -20,6 +21,17 @@ FERROUI_ENV = OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src
 	OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h"
 SWIFT_HOST = src/toolchain/hosts/swift
 MAC = $(filter Darwin,$(shell uname -s))
+# Every desktop application the GPUI host runs [GPUI-HOST-VERIFICATION]: the probe (the host's own folder), Flock and
+# Painting in this repository, Signal Flow and Casting in ospreylang. GPUI_APPS= narrows gpui-apps and gpui-smoke.
+GPUI_APPS ?= src/toolchain/hosts/gpui src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting \
+	src/osprey/packages/signal_flow/app src/osprey/examples/casting
+# Each application with the folder holding its self-test.json: the probe's is the probe folder, every other app's the
+# folder with its run.sh.
+GPUI_SELF_TESTS := $(foreach app,$(GPUI_APPS),$(app):$(if $(filter src/toolchain/hosts/gpui,$(app)),$(app)/probe,$(app)))
+# A self-test runs without a window unless GPUI_WINDOW= opens a real one.
+GPUI_WINDOW ?= --headless
+# The host's run.sh for an application whose archive gpui-apps compiled.
+GPUI_RUN = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_GPUI_PREBUILT=1 bash
 
 ## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
 ##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.
@@ -78,10 +90,37 @@ website-test: native-website
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	sed 's#^SF:#SF:src/toolchain/osprey-native-website/#' src/toolchain/osprey-native-website/coverage/site.lcov > $(NATIVE_COVERAGE_DIR)/website.lcov
 
-## gpui-smoke: Every desktop app's headless smoke in the GPUI host.
-gpui-smoke:
-	$(MAKE) _gpui-smoke
+## gpui-apps: Every desktop app's archive for this system, compiled in parallel with $(BIN): the probe, Flock, Painting,
+##           Signal Flow and Casting (GPUI_APPS= narrows them). The Mac slice needs _runtime_macos.
+gpui-apps: $(if $(MAC),_runtime_macos)
+	pids=; \
+	for app in $(GPUI_APPS); do OSPREY_BIN="$(CURDIR)/$(BIN)" bash $$app/run.sh --compile & pids="$$pids $$!"; done; \
+	status=0; for pid in $$pids; do wait $$pid || status=1; done; exit $$status
 
-## gpui-self-test: Every desktop app's headless self-test in the GPUI host.
-gpui-self-test:
-	$(MAKE) _gpui-self-test
+## gpui-smoke: Every desktop app started in the GPUI host without a window, its smoke.jsonl replayed through the real C
+##             boundary; the probe's has no script and taps its Add button. [GPUI-HOST-VERIFICATION]
+gpui-smoke: gpui-apps
+	for app in $(GPUI_APPS); do $(GPUI_RUN) $$app/run.sh --smoke || exit 1; done
+
+## gpui-self-test: Every desktop app's self-test.json on the GPUI host, the scripts the WinUI host runs too
+##                  [UI-MACHINE-SELF-TEST]: without a window unless GPUI_WINDOW= opens one. Each app's records go to
+##                  target/gpui-self-test/<app>.
+gpui-self-test: gpui-apps
+	for pair in $(GPUI_SELF_TESTS); do \
+		app=$${pair%%:*}; script=$${pair##*:}; \
+		$(GPUI_RUN) $$app/run.sh --self-test "$(CURDIR)/$$script/self-test.json" "$(CURDIR)/target/gpui-self-test/$$(basename $$script)" $(GPUI_WINDOW) || exit 1; \
+	done
+
+## gpui-app-self-test: One app's self-test.json on the GPUI host [UI-MACHINE-SELF-TEST]: APP_DIR=<the folder with run.sh>,
+##                      SCRIPT_DIR=<the folder with self-test.json>, GPUI_WINDOW= for a real window.
+gpui-app-self-test: $(if $(MAC),_runtime_macos)
+	$(COMPILER_BUILD)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(APP_DIR)/run.sh --self-test "$(CURDIR)/$(SCRIPT_DIR)/self-test.json" "$(CURDIR)/target/gpui-self-test/$(notdir $(SCRIPT_DIR))" $(GPUI_WINDOW)
+
+## gpui-suites: Flock's and Painting's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
+##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting}.json for scripts/coverage.mjs.
+gpui-suites:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(BIN) test src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
+	$(BIN) test src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
+	python3 src/osprey/examples/gpui/painting/reference/compare_test.py

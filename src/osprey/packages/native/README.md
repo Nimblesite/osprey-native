@@ -6,7 +6,7 @@ The framework names no host, product or operating system. An application is Ospr
 
 | Host | Where | Renders with |
 | --- | --- | --- |
-| GPUI desktop host | [src/toolchain/hosts/gpui](../../../toolchain/hosts/gpui) ([spec 0046](https://github.com/Nimblesite/osprey/blob/main/docs/specs/platforms/0046-GpuiDesktopHost.md)) | Zed's GPU-accelerated Rust UI framework through `gpui-kit`, on macOS and Android |
+| GPUI desktop host | [src/toolchain/hosts/gpui](../../../toolchain/hosts/gpui) ([spec 0046](../../../docs/specs/platforms/0046-GpuiDesktopHost.md)) | Zed's GPU-accelerated Rust UI framework through `gpui-kit`, on macOS and Android |
 | SwiftUI host | [src/toolchain/hosts/swift](../../../toolchain/hosts/swift) | SwiftUI and SF Symbols on macOS |
 | WinUI host | [src/toolchain/hosts/winui](../../../toolchain/hosts/winui) ([spec 0048](https://github.com/Nimblesite/osprey/blob/main/docs/specs/platforms/0048-WinUiHost.md)) | WinUI controls and Segoe Fluent Icons on Windows, with the application compiled to a DLL |
 | VS Code webview host | [src/toolchain/vscode-extension/client/src/osprey-ui](https://github.com/Nimblesite/osprey/tree/main/src/toolchain/vscode-extension/client/src/osprey-ui) | HTML, CSS and Codicons, with the application compiled to a live WebAssembly module whose rows the host leases from linear memory ([NATIVE-SHM-WASM]) |

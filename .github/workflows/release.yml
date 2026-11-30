@@ -178,7 +178,7 @@ jobs:
         run: make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
       # The journey a developer takes, with these archives and a launcher built beside them.
       - name: A developer's journey against these kits
-        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
       - name: Drop the journey's index; the release writes the one for every platform
         run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2

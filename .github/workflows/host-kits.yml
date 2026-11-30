@@ -83,5 +83,6 @@ jobs:
         run: |
           make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS="gpui ferroui"
           make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web packages"
+      # The FerroUI and GPUI hosts open a window, so the journey runs on a virtual display.
       - name: A developer's journey against these kits
-        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui web"
+        run: xvfb-run -a make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui web"

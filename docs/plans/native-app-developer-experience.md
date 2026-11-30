@@ -1,6 +1,6 @@
 # Plan: starting and running an Osprey Native app [NATIVE-DX]
 
-Status: proposed. Nothing here is built yet.
+Status: built in this repository as specified in [NativeHostKits.md](../specs/applications/NativeHostKits.md) ([NATIVE-KIT]); the first release is not published yet. The launcher is `osprey-native`, a command of this repository, because the `osprey` command line lives in ospreylang; where this plan writes `osprey native <x>`, the command today is `osprey-native <x>`. SwiftUI and Android ship as source kits built with the developer's own Xcode or Android Studio, not as loaded libraries.
 
 ## Goal
 
@@ -111,17 +111,21 @@ never drift from the package.
 
 ### osprey-native (this repository)
 
-- [ ] GPUI host loads the app as a shared library [NATIVE-DX-LOAD]
-- [ ] SwiftUI host loads the app as a shared library on macOS and the iOS simulator [NATIVE-DX-LOAD]
-- [ ] Android host loads `libOspreyApp.so` from the APK's native directory in debug builds [NATIVE-DX-LOAD]
-- [ ] Each host states the ABI revisions it accepts and refuses others with a clear error [NATIVE-DX-PIN]
-- [ ] Release workflow builds and signs one kit per host and platform; `shipwright.json` lists them [NATIVE-DX-HOSTKIT]
-- [ ] Web host published as a kit the same way, so all five hosts install alike [NATIVE-DX-HOSTKIT]
-- [ ] Template project beside `packages/native`, built and tested in `make ci` [NATIVE-DX-TEMPLATE]
+- [x] GPUI host loads the app as a shared library [NATIVE-DX-LOAD]
+- [x] SwiftUI host reaches a developer without a clone: a source kit built with their Xcode ([NATIVE-KIT-SOURCE]); loading a library is not needed there
+- [x] FerroUI host loads the app as a shared library on every desktop, through GPUI's loader [NATIVE-DX-LOAD]
+- [x] Android host reaches a developer without a clone: a source kit with the Android runtime archives ([NATIVE-KIT-SOURCE])
+- [x] Each host states the ABI revisions it accepts and refuses others with a clear error [NATIVE-DX-PIN]
+- [x] Release workflow builds and signs one kit per host and platform; `shipwright.json` lists them [NATIVE-DX-HOSTKIT]
+- [x] Web host published as a kit the same way, so all five hosts install alike [NATIVE-DX-HOSTKIT]
+- [x] Template project beside `packages/native`, built and tested in `make ci` [NATIVE-DX-TEMPLATE]
 - [ ] `run.sh`, `app.ps1` and the `OSPREY_*_APP` variables deleted once `osprey native run` replaces them
 - [x] Website page "Get a Host" (`/docs/host-kits/`) documents the model, marked planned until the commands ship
 - [ ] Install guide rewritten around the three commands; the relative-source-root option and the "planned" callout deleted
-- [ ] End-to-end test: on a clean machine image, the three commands produce a window and a matching screenshot
+- [x] End-to-end journey against built kits: `e2e.sh`, run by the release before it publishes ([NATIVE-KIT-E2E]); GPUI and SwiftUI pass on macOS
+- [ ] First release tagged, and the journey green on Linux and Windows
+- [ ] iOS kit
+- [ ] Clean-machine image test with a matching screenshot
 
 ### ospreylang (not editable from here)
 

@@ -62,7 +62,7 @@ impl<'a> Screen<'a> {
             Some(_) => self
                 .regions()
                 .into_iter()
-                .any(|node| words_in(node, &matches)),
+                .any(|node| tree::words_in(node, &matches)),
             None => rows(),
         };
         shown
@@ -77,7 +77,7 @@ impl<'a> Screen<'a> {
     pub(crate) fn control(&self, label: &str) -> Option<(i64, bool)> {
         self.regions()
             .into_iter()
-            .find_map(|node| told_control(node, label))
+            .find_map(|node| tree::control(node, label))
             .or_else(|| self.row_control(label))
     }
 
@@ -255,16 +255,6 @@ fn scene_row(node: &Tree) -> Option<usize> {
     usize::try_from(node.get("sceneRow").and_then(Tree::as_u64)?).ok()
 }
 
-/// Whether any string inside a told value satisfies `matches`.
-fn words_in(node: &Tree, matches: &dyn Fn(&str) -> bool) -> bool {
-    match node {
-        Tree::Text(text) => matches(text),
-        Tree::Record(members) => members.values().any(|value| words_in(value, matches)),
-        Tree::Items(items) => items.iter().any(|item| words_in(item, matches)),
-        _ => false,
-    }
-}
-
 /// Whether a scene announces or draws a string `matches` admits.
 fn scene_words(scene: &Scene, matches: &dyn Fn(&str) -> bool) -> bool {
     use crate::scene::Shape;
@@ -273,21 +263,6 @@ fn scene_words(scene: &Scene, matches: &dyn Fn(&str) -> bool) -> bool {
             Shape::Glyphs { text, .. } | Shape::Lettering { text, .. } => matches(text.as_str()),
             _ => false,
         })
-}
-
-/// The bound told control named `label`, found depth first.
-fn told_control(node: &Tree, label: &str) -> Option<(i64, bool)> {
-    if let Some(number) = tree::ordinal(node) {
-        let named = ["label", "title"]
-            .iter()
-            .any(|key| tree::string(node, key) == label);
-        if named {
-            return Some((number, tree::flag(node, "on")));
-        }
-    }
-    tree::inside(node)
-        .into_iter()
-        .find_map(|child| told_control(child, label))
 }
 
 /// The first told node `wanted` admits, found depth first.
@@ -306,7 +281,7 @@ fn chose(node: &Tree, field: &str, words: &str, exact: bool) -> Option<Touch> {
         let suffix = format!(" · {words}");
         let wanted = |row: &&Tree| {
             let label = tree::string(row, "label");
-            words_in(row, &|text| text.contains(words))
+            tree::words_in(row, &|text| text.contains(words))
                 && (!exact
                     || label == words
                     || label.ends_with(&suffix)

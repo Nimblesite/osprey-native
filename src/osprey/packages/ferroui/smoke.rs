@@ -24,25 +24,35 @@ pub fn run(arguments: &[String]) -> i32 {
 }
 
 fn drive(arguments: &[String]) -> Result<(), String> {
-    let given: Vec<String> = arguments.iter().filter(|argument| *argument != FLAG).cloned().collect();
+    let given: Vec<String> = arguments
+        .iter()
+        .filter(|argument| *argument != FLAG)
+        .cloned()
+        .collect();
     Library::init()?;
     Library::arguments(&given)?;
     let host = Host::new();
     host.open(false);
     settled(&host)?;
-    let add = host
-        .shown()
-        .controls
-        .iter()
-        .find(|control| control.words == "Add")
-        .and_then(|control| control.action)
-        .ok_or("the first frame has no button labelled Add")?;
+    let add = told(&host, &|node| {
+        crate::tree::control(node, "Add").map(|(number, _)| number)
+    })?
+    .ok_or("the first frame has no button labelled Add")?;
     host.send(Touch::control(add, ""));
     settled(&host)?;
-    match host.shown().controls.iter().any(|control| control.words == "Count 1") {
-        true => Ok(()),
-        false => Err("the frame does not read \"Count 1\" after the tap".to_owned()),
-    }
+    let counted = told(&host, &|node| {
+        crate::tree::words_in(node, &|text| text == "Count 1").then_some(())
+    })?;
+    counted.ok_or_else(|| "the frame does not read \"Count 1\" after the tap".to_owned())
+}
+
+/// The first answer `read` gives over the latest frame's told regions, in key order.
+fn told<T>(
+    host: &Host,
+    read: &dyn Fn(&crate::tree::Tree) -> Option<T>,
+) -> Result<Option<T>, String> {
+    let frame = crate::tree::frame(&host.shown())?.ok_or("the frame told no components")?;
+    Ok(frame.regions.iter().find_map(|(_, node)| read(node)))
 }
 
 /// Refuses a frame the host reported a problem with.

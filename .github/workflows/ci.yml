@@ -150,26 +150,6 @@ jobs:
 
   # PowerShell, not MSYS2: the MSYS2 runtime enables the backup privilege, which reads folders their
   # ACLs deny and so would skip the walk's unreadable-folder case.
-  winui:
-    name: WinUI core (windows-latest)
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - *checkout
-      # The suites read the bridge ABI's header, which is ospreylang's: Git Bash lays the workspace.
-      - name: Lay the Osprey workspace
-        shell: bash
-        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
-      - name: WinUI core, every analyzer an error, then its suites with line coverage
-        shell: pwsh
-        run: src/toolchain/hosts/winui/test.ps1 "$env:GITHUB_WORKSPACE/target/coverage/winui.cobertura.xml"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: coverage-windows
-          path: target/coverage/
-          if-no-files-found: error
-
   # The GPUI host runs every desktop application [GPUI-HOST-VERIFICATION]: each archive is compiled once (gpui-apps)
   # and the host built; then Linux starts every app without a window (its smoke, then its scripted self-test) and
   # macOS runs every self-test in a real window and checks the Mac archive and the host's string ownership. The probe,
@@ -295,6 +275,23 @@ jobs:
         with:
           path: src/toolchain/hosts/gpui/target
           key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
+      # The WinUI core's boundary suites [WINUI-HOST-DLL] drive the examples compiled to DLLs with the compiler built above.
+      - name: The examples' DLLs for the WinUI core's boundary suites
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          for app in src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting src/osprey/examples/tally src/osprey/examples/storage; do
+            target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
+          done
+      # PowerShell, never MSYS2: its runtime enables the backup privilege, which reads folders their ACLs deny.
+      - name: WinUI core, every analyzer an error, then its suites with line coverage
+        shell: pwsh
+        run: src/toolchain/hosts/winui/test.ps1 "$env:GITHUB_WORKSPACE/target/coverage/winui.cobertura.xml"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-windows
+          path: target/coverage/
+          if-no-files-found: error
       # PowerShell starts the host from MSYS2's environment, so it finds the UCRT64 libraries it was linked with.
       - name: Flock and Painting in a real window
         if: ${{ !cancelled() }}
@@ -326,7 +323,7 @@ jobs:
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [test, winui]
+    needs: [test, gpui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -344,14 +341,14 @@ jobs:
           git -C .split fetch --quiet --depth 1 origin main
           git -C .split show FETCH_HEAD:scripts/coverage-thresholds.json > target/main-thresholds.json
       - name: Each project's merged coverage reaches its scripts/coverage-thresholds.json floor
-        run: node .split/scripts/coverage.mjs --baseline target/main-thresholds.json "$GITHUB_WORKSPACE" $(find target/coverage -type f)
+        run: find target/coverage -type f -print0 | xargs -0 node .split/scripts/coverage.mjs --baseline target/main-thresholds.json "$GITHUB_WORKSPACE"
 
   # The one required check.
   ci:
     name: CI
     if: always()
-    needs: [build, audit, test, winui, gpui, gpui-windows, coverage]
+    needs: [build, audit, test, gpui, gpui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job
-        run: test "${{ needs.build.result }}" = success && test "${{ needs.audit.result }}" = success && test "${{ needs.test.result }}" = success && test "${{ needs.winui.result }}" = success && test "${{ needs.gpui.result }}" = success && test "${{ needs.gpui-windows.result }}" = success && test "${{ needs.coverage.result }}" = success
+        run: test "${{ needs.build.result }}" = success && test "${{ needs.audit.result }}" = success && test "${{ needs.test.result }}" = success && test "${{ needs.gpui.result }}" = success && test "${{ needs.gpui-windows.result }}" = success && test "${{ needs.coverage.result }}" = success

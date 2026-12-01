@@ -11,8 +11,6 @@ mod process_input;
 mod process_session;
 #[path = "../../../toolchain/hosts/gpui/src/adapters/process_sessions.rs"]
 mod process_sessions;
-#[cfg(test)]
-pub(crate) use process_sessions::Cleanup;
 
 /// Ends every process session the app left running, as the window closes.
 pub fn reap() {

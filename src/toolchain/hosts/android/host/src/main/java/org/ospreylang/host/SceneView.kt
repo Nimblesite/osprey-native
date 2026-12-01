@@ -111,7 +111,7 @@ private class SceneView(context: Context) : View(context) {
 
     private fun sprite(canvas: Canvas, shape: Shape.Sprite, scene: Scene) {
         val source = scene.atlas.getOrNull(shape.atlas) ?: return
-        Sprites.bitmap(source)?.let { held ->
+        Sprites.bitmap(source, { postInvalidate() }, { store.diagnoseOnce(it) })?.let { held ->
             canvas.save()
             canvas.rotate(shape.angle.toFloat(), (shape.x + shape.w / 2).toFloat(), (shape.y + shape.h / 2).toFloat())
             canvas.drawBitmap(held, null, android.graphics.RectF(shape.x.toFloat(), shape.y.toFloat(),
@@ -348,21 +348,27 @@ private class SceneView(context: Context) : View(context) {
     private fun keyCodeName(code: Int) = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").lowercase()
 }
 
-/** Atlas images by source, decoded once. */
+/** Atlas images by source, decoded once off the main thread: the canvas that asked draws again when the
+ * picture lands, and a picture that cannot be read is diagnosed by name rather than drawn as nothing. */
 object Sprites {
-    private val bitmaps = HashMap<String, android.graphics.Bitmap?>()
+    private class Decoded(val bitmap: android.graphics.Bitmap?)
+    private val pending = Decoded(null)
+    private val bitmaps = java.util.concurrent.ConcurrentHashMap<String, Decoded>()
 
-    fun bitmap(source: String): android.graphics.Bitmap? {
-        bitmaps[source]?.let { return it }
-        if (bitmaps.containsKey(source)) return null
-        Thread {
-            val held = try {
-                java.io.File(source).inputStream().use { android.graphics.BitmapFactory.decodeStream(it) }
-            } catch (error: Exception) {
-                null
-            }
-            bitmaps[source] = held
-        }.start()
-        return null
+    fun bitmap(source: String, landed: () -> Unit, refused: (String) -> Unit): android.graphics.Bitmap? {
+        val held = bitmaps.putIfAbsent(source, pending) ?: run {
+            Thread {
+                val read = try {
+                    java.io.File(source).inputStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+                } catch (error: java.io.IOException) {
+                    null
+                }
+                bitmaps[source] = Decoded(read)
+                landed()
+            }.start()
+            pending
+        }
+        if (held !== pending && held.bitmap == null) refused("no picture at $source")
+        return held.bitmap
     }
 }

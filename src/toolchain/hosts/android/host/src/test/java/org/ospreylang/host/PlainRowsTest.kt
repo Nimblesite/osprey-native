@@ -154,6 +154,15 @@ class PlainRowsTest {
         item.javaClass.getMethod("invoke").invoke(item)
         ShadowLooper.idleMainLooper()
         assertEquals("A menu item delivers its own action", "2", store.words(2))
+
+        store.adopt(everyKind(picture))
+        val dressed = page.getChildAt(0)
+        assertTrue("The frame's column is filled", dressed.background != null)
+        val bare = FrameWire().apply { row(Kind.COLUMN); row(Kind.PRESS, parent = 0, action = 1, words = "Bare") }.read()
+        store.adopt(bare)
+        assertTrue("The column keeps its view", page.getChildAt(0) === dressed)
+        assertEquals("A kept column takes back its own surface when the frame names no fill", null, dressed.background)
+        assertEquals("...and its own padding", 0, dressed.paddingLeft + dressed.paddingTop)
         store.close()
     }
 }

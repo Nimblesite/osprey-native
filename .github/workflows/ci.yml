@@ -146,6 +146,18 @@ jobs:
       - name: Storage, the mobile Inbox domain and Talon Bank's app suites, with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
+      # Talon's web build compiles the app to wasm32-wasi, which needs WASI's C library; the released compiler
+      # ships the wasm runtime archive.
+      - name: WASI sysroot for Talon's web build
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+          echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/wasi-sysroot"
+          tar -xzf /tmp/wasi-sysroot.tar.gz -C "$RUNNER_TEMP/wasi-sysroot" --strip-components=1
+          test -d "$RUNNER_TEMP/wasi-sysroot/lib/wasm32-wasip1"
+          echo "OSPREY_WASI_SYSROOT=$RUNNER_TEMP/wasi-sysroot" >> "$GITHUB_ENV"
       - name: Talon Bank on the web host, its Playwright suites and its journey goldens
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk talon-e2e OSPREY_PREBUILT=1

@@ -1,11 +1,14 @@
 package org.ospreylang.host
 
+import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -14,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
 
 // A person working through the Proof Workbench on the Android host [NATIVE-SHM-NODES], [UI-COMPONENTS-FRAMED]:
@@ -94,5 +98,51 @@ class WorkbenchJourneyTest {
         val verdict = File(activity.filesDir, "view-check.txt").readText()
         assertTrue("The Workbench's first told button draws a second frame: $verdict", verdict.startsWith("OSPREY_ANDROID_VIEW_OK rows="))
         assertTrue("The check ends its activity when it has written the verdict", activity.isFinishing)
+    }
+
+    @Test
+    fun aPersonOpensAProofLibraryCancelsPressesTwiceAndImportsAFile() {
+        val controller = Robolectric.buildActivity(HostActivity::class.java).setup()
+        val activity = controller.get()
+        val root = activity.window.decorView
+        until(root, "The Workbench offers its proof library") { shows(root, "Open proof library") }
+        laidOut(root)
+
+        tap(root, "Open proof library")
+        val chooser = shadowOf(activity).nextStartedActivityForResult
+        assertNotNull("Opening the proof library opens the platform's document chooser", chooser)
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, chooser.intent.action)
+        assertEquals("The chooser asks for the first type the Workbench names", "application/json", chooser.intent.type)
+        assertTrue("Only documents on this device are offered", chooser.intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false))
+        assertTrue(chooser.intent.hasCategory(Intent.CATEGORY_OPENABLE))
+
+        tap(root, "Open proof library")
+        assertEquals("A second press while the chooser is open opens no other", null, shadowOf(activity).nextStartedActivityForResult)
+        until(root, "The second press is refused by name") { shows(root, "A file picker is already open") }
+
+        shadowOf(activity).receiveResult(chooser.intent, Activity.RESULT_CANCELED, null)
+        ShadowLooper.idleMainLooper()
+        laidOut(root)
+        tap(root, "Open proof library")
+        val again = shadowOf(activity).nextStartedActivityForResult
+        assertNotNull("A cancelled chooser lets the next press open another", again)
+        shadowOf(activity).receiveResult(again.intent, Activity.RESULT_OK, Intent())
+        ShadowLooper.idleMainLooper()
+
+        tap(root, "Open proof library")
+        val third = shadowOf(activity).nextStartedActivityForResult
+        val export = File(activity.cacheDir, "theorems.json").apply { writeText("""{"theorems": "not a list"}""") }
+        shadowOf(activity).receiveResult(third.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(export)))
+        until(root, "The chosen document is imported and checked") { shows(root, "Imported source") && !shows(root, "A file picker is already open") }
+        val imports = File(activity.filesDir, "imports").walk().filter { it.isFile }.toList()
+        assertEquals("The chosen document was copied once into the host's imports: $imports", 1, imports.size)
+        assertEquals("""{"theorems": "not a list"}""", imports.single().readText())
+
+        tap(root, "Open proof library")
+        val missing = shadowOf(activity).nextStartedActivityForResult
+        shadowOf(activity).receiveResult(missing.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(File(activity.cacheDir, "gone.json"))))
+        until(root, "A document that cannot be read is refused by name") { shows(root, "The proof library could not be opened") }
+        assertFalse("Nothing failed on the way", shows(root, "Osprey could not"))
+        controller.pause().stop().destroy()
     }
 }

@@ -82,7 +82,7 @@ endef
 ##               of ANDROID_APPS, each run's line coverage as lcov to $(NATIVE_COVERAGE_DIR)/android-<app>.lcov.
 ##               Needs ANDROID_HOME and JAVA_HOME.
 ANDROID_HOST = src/toolchain/hosts/android
-ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage
+ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/gpui/painting
 android-host:
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug
 	mkdir -p $(NATIVE_COVERAGE_DIR)

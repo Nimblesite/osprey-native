@@ -320,6 +320,11 @@ public final class SelfTestRun {
                 ButtonFrames.recording = false
                 ButtonFrames.frames.removeAll()
             }
+            // A finished run's window leaves with everything it drew, so its fields take no more pastes.
+            defer {
+                window.close()
+                window.contentView = nil
+            }
             // The person's clipboard stays theirs: copy checks read a pasteboard this run names.
             SelectionGroup.pasteboard = NSPasteboard(name: NSPasteboard.Name("Osprey self-test"))
             defer { SelectionGroup.pasteboard = nil }

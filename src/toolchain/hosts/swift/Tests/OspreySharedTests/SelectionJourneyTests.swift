@@ -125,6 +125,8 @@ final class SelectionJourneyTests: RenderingTestCase {
         let paste = NSApp.nextEvent(matching: .keyDown, until: Date(timeIntervalSinceNow: 1), inMode: .default, dequeue: true)
         XCTAssertEqual(paste?.charactersIgnoringModifiers, "v", "Its Cmd-V waits in the event queue")
         XCTAssertEqual(paste?.modifierFlags.contains(.command), true)
+        for _ in 0..<50 where !PastedImage.receivers.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(PastedImage.receivers.isEmpty, "A finished run's window leaves, and its field takes no more pastes")
 
         let opener = Task { @MainActor in
             try await Task.sleep(for: .milliseconds(300))

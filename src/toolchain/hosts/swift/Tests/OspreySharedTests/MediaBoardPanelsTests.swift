@@ -201,6 +201,17 @@ final class MediaBoardPanelsTests: RenderingTestCase {
             let refused = await refuses(path, request)
             XCTAssertTrue(refused, why)
         }
+
+        let file = try XCTUnwrap(DocumentAdapter.panel(ask(13, [.init(field: 1, number: 0, text: "txt"), .init(field: 1, number: 0, text: "md")])) as? NSOpenPanel, "A file chooser opens")
+        XCTAssertEqual([file.canChooseFiles, file.canChooseDirectories, file.allowsMultipleSelection], [true, false, false], "One file, never a folder")
+        XCTAssertEqual(file.allowedContentTypes.map(\.preferredFilenameExtension), ["txt", "md"], "Of the asked types, by extension")
+        let shelf = try XCTUnwrap(DocumentAdapter.panel(ask(14, [.init(field: 1, number: 0, text: "txt")])) as? NSOpenPanel, "A folder chooser opens")
+        XCTAssertEqual([shelf.canChooseFiles, shelf.canChooseDirectories, shelf.allowsMultipleSelection], [false, true, false], "One folder, never a file")
+        XCTAssertTrue(shelf.allowedContentTypes.isEmpty, "A folder has no file types")
+        let saving = DocumentAdapter.panel(save)
+        XCTAssertFalse(saving is NSOpenPanel, "Saving opens a save panel")
+        XCTAssertEqual(saving.nameFieldStringValue, "saved.txt", "It offers the name the ask gives")
+        XCTAssertEqual(DocumentAdapter.panel(ask(15, [])).nameFieldStringValue, "", "An unnamed save offers no name")
     }
 
     func testTheFrameClockTicksOnlyWhileItRuns() async throws {

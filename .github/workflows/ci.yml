@@ -142,6 +142,13 @@ jobs:
       - name: Website journeys, with line coverage of its script
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk website-test
+      # The apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT].
+      - name: Storage, the mobile Inbox domain and Talon Bank's app suites, with line coverage
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
+      - name: Talon Bank on the web host, its Playwright suites and its journey goldens
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/osprey-native.mk talon-e2e OSPREY_PREBUILT=1
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.os }}

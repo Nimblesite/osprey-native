@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test \
+.PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test app-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -109,13 +109,32 @@ web-host:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov
 
+## app-suites: The suites of the apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT]:
+##             Storage, the shared mobile Inbox domain and Talon Bank's app, with line coverage to $(NATIVE_COVERAGE_DIR).
+app-suites:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(BIN) test src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
+	$(BIN) src/osprey/examples/mobile/inbox/test --run
+	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
+
+## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey
+##            against its goldens.
+talon-e2e:
+	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
+	# The web build bundles the extension's shared UI styles and its icon font.
+	npm ci --prefix src/toolchain/vscode-extension --no-audit --no-fund
+	node src/toolchain/hosts/web/scripts/build.mjs --app src/osprey/examples/talon/app --title "Talon Bank" \
+	    --out src/toolchain/hosts/web/build/talon --argument http://127.0.0.1:18790
+	cd src/osprey/examples/talon/playwright-e2e-tests && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+	cd src/osprey/examples/talon/playwright-e2e-tests && npx playwright test && npx playwright test -c journey.config.js
+
 ## compiler: The C runtime archives and the release osprey binary this product builds with.
 compiler: _runtime
 	$(COMPILER_BUILD)
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler canary rust-hosts $(if $(MAC),swift-host) web-host website-test
+native-ci: compiler canary rust-hosts $(if $(MAC),swift-host) web-host website-test app-suites talon-e2e
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

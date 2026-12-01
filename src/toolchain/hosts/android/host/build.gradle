@@ -1,4 +1,4 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'; id 'jacoco' }
 android {
     namespace 'org.ospreylang.host'
     compileSdk 37
@@ -13,6 +13,9 @@ android {
         resValue 'string', 'osprey_name', providers.gradleProperty('osprey.name').get()
     }
     buildFeatures { resValues true }
+    // The suites run on the JVM against Robolectric's Android, with line coverage of the host.
+    buildTypes { debug { enableUnitTestCoverage true } }
+    testOptions { unitTests { includeAndroidResources true } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     // Android lint checks everything, and every finding is an error [NATIVE-LINTS].
     lint { checkAllWarnings true; warningsAsErrors true; abortOnError true; checkDependencies false }
@@ -21,3 +24,15 @@ android {
 
 // Every Kotlin warning is an error [NATIVE-LINTS].
 kotlin { compilerOptions { allWarningsAsErrors = true } }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+}
+
+// The suites load jvm-bridge.sh's bridge, linked with Tally for this computer's JVM.
+// Robolectric loads the host's classes in its own sandbox, which JaCoCo counts only with includeNoLocationClasses.
+tasks.withType(Test).configureEach {
+    systemProperty 'java.library.path', rootProject.file('build/jvm').path
+    extensions.getByType(JacocoTaskExtension).with { includeNoLocationClasses = true; excludes = ['jdk.internal.*'] }
+}

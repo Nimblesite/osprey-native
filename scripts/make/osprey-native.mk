@@ -78,9 +78,17 @@ define swift-linked
 endef
 
 ## android-host: The Android host's Kotlin with every warning an error, and every Android lint check an
-##               error [NATIVE-LINTS]. Needs ANDROID_HOME.
+##               error [NATIVE-LINTS], then its suites on the JVM through its own JNI bridge linked with Tally, with
+##               their line coverage as lcov to $(NATIVE_COVERAGE_DIR)/android.lcov. Needs ANDROID_HOME and JAVA_HOME.
+ANDROID_HOST = src/toolchain/hosts/android
 android-host:
-	scripts/mobile/gradlew -p src/toolchain/hosts/android --console=plain :host:compileDebugKotlin :host:lintDebug
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh
+	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug \
+	    :host:testDebugUnitTest :host:createDebugUnitTestCoverageReport
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	tr '<' '\n' < $(ANDROID_HOST)/host/build/reports/coverage/test/debug/report.xml | awk -F'"' -v root=$(ANDROID_HOST)/host/src/main/java/ \
+	    '/^package name=/ {package = $$2} /^sourcefile name=/ {print "SF:" root package "/" $$2} \
+	     /^line nr=/ {print "DA:" $$2 "," $$6} /^\/sourcefile/ {print "end_of_record"}' > $(NATIVE_COVERAGE_DIR)/android.lcov
 
 ## web-host: The browser host's strict type check, then its suites with no browser: its WASI imports, capabilities, bridge,
 ##           session and entry. Fails under 95% line, branch or function coverage, and writes its

@@ -129,9 +129,9 @@ jobs:
       - name: SwiftUI host suites, with line coverage
         if: runner.os == 'macOS'
         run: make -f scripts/make/osprey-native.mk swift-host NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
-      - name: Android host, every lint an error
+      - name: Android host, every lint an error, then its suites with line coverage
         if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk android-host
+        run: make -f scripts/make/osprey-native.mk android-host OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       - uses: actions/setup-node@v7
         if: runner.os == 'Linux'
         with:

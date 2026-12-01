@@ -116,7 +116,7 @@ object RenderPages {
         bar.forEachIndexed { place, tool ->
             val view = renderer.node(tool, "$path/tool/$place", theme, inherited)
             if (tools.getChildAt(place) !== view) {
-                tools.removeView(view)
+                (view.parent as? ViewGroup)?.removeView(view)
                 tools.addView(view, place, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
@@ -131,7 +131,7 @@ object RenderPages {
         panes.forEachIndexed { place, pane ->
             val view = renderer.node(pane, "$path/$place", theme, inherited)
             if (box.getChildAt(place) !== view) {
-                box.removeView(view)
+                (view.parent as? ViewGroup)?.removeView(view)
                 box.addView(view, place)
             }
             view.layoutParams = if (place == 0 && panes.size > 1)
@@ -234,8 +234,10 @@ object RenderPages {
         }
         faces(renderer, box.getChildAt(0) as LinearLayout, tree, theme)
         val selected = tree.text("selected")
-        val page = tree.list("tabs").firstOrNull { it.text("key") == selected }?.get("child") ?: Tree.Null
-        place(renderer, box.getChildAt(1) as FrameLayout, page, "$path/page/$selected", theme, inherited)
+        val seat = box.getChildAt(1) as FrameLayout
+        // A choice no tab holds chooses no page, as SwiftUI's TabView shows none.
+        val page = tree.list("tabs").firstOrNull { it.text("key") == selected }?.get("child")
+        if (page == null) seat.removeAllViews() else place(renderer, seat, page, "$path/page/$selected", theme, inherited)
         return true
     }
 
@@ -263,24 +265,16 @@ object RenderPages {
         if (held != null && !held.isShowing) view.tag = null
         if (view.tag == null) {
             val card = Dialog(view.context)
-            card.setTitle(tree.text("title"))
-            card.setOnCancelListener { renderer.send(tree.count("event"), Tree.Null) }
-            card.setContentView(LinearLayout(view.context).apply { orientation = LinearLayout.VERTICAL })
+            card.setContentView(FrameLayout(view.context))
             card.show()
             view.tag = card
         }
-        body(renderer, view.tag as Dialog, tree, path, theme, inherited)
+        val card = view.tag as Dialog
+        card.setTitle(tree.text("title"))
+        card.setOnCancelListener { renderer.send(tree.count("event"), Tree.Null) }
+        val box = card.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? FrameLayout ?: return true
+        place(renderer, box, tree["body"] ?: Tree.Null, "$path/body", theme, inherited)
         return true
-    }
-
-    /** The dialog's body, drawn once into the card the platform presented. */
-    private fun body(renderer: ToldRenderer, card: Dialog, tree: Tree, path: String,
-                     theme: ThemeResolver, inherited: Inherited) {
-        val content = card.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val box = content.getChildAt(0) as? LinearLayout ?: return
-        if (box.childCount == 0)
-            box.addView(renderer.node(tree["body"] ?: Tree.Null, "$path/body", theme, inherited),
-                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     /** Secondary actions: the body drawn, the items on its context menu. */
@@ -288,13 +282,15 @@ object RenderPages {
     private fun contextMenu(renderer: ToldRenderer, box: ViewGroup, tree: Tree, path: String,
                             theme: ThemeResolver, inherited: Inherited): Boolean {
         val body = renderer.node(tree["body"] ?: Tree.Null, "$path/body", theme, inherited)
+        box.tag = tree
         if (box.getChildAt(0) !== body) {
             box.removeAllViews()
+            (body.parent as? ViewGroup)?.removeView(body)
             box.addView(body, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             body.setOnLongClickListener { subject ->
                 val menu = PopupMenu(subject.context, subject)
-                tree.list("items").forEach { item ->
+                (box.tag as? Tree)?.list("items").orEmpty().forEach { item ->
                     menu.menu.add(item.text("label").ifEmpty { item.text("title") })
                         .setOnMenuItemClickListener {
                             renderer.send(item.count("event"), Tree.Null)

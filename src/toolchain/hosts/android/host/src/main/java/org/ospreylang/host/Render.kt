@@ -33,18 +33,23 @@ class ToldRenderer(val context: Context, val store: Store) {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 if (expands(region.node)) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        holders.keys.removeAll { it.substringBeforeLast('|') !in visited }
+        drop { it !in visited }
     }
 
     /** Drops every held view, when a plain frame takes the page back. */
-    fun clear() = holders.clear()
+    fun clear() = drop { true }
+
+    /** Lets go of the held views `gone` picks; a card the platform presented for one is dismissed with it. */
+    private fun drop(gone: (String) -> Boolean) {
+        holders.entries.removeAll { (key, view) -> gone(key).also { if (it) (view.tag as? android.app.Dialog)?.dismiss() } }
+    }
 
     fun theme() = ThemeResolver(store.theme, dark)
 
     /** One node's view, made once for its kind and updated in place. */
     fun node(tree: Tree, path: String, theme: ThemeResolver, inherited: Inherited): View {
         val kind = tree.text("kind")
-        visited.add(path)
+        visited.add("$path|$kind")
         val view = holders.getOrPut("$path|$kind") { make(kind) }
         update(view, tree, path, theme, inherited)
         return view

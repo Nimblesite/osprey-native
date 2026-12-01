@@ -7,12 +7,15 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowPopupMenu
 
 // Told component kinds no example application draws on Android, told in written frames over Tally's real
 // bridge ([NATIVE-SHM-NODES], [UI-COMPONENTS]): each frame redraws what changed, and a control's event
@@ -94,6 +97,105 @@ class ToldGalleryTest {
         tell(store, aside("trailing", 150, "Inspector D", "Pane D"))
         drag(asideRow(page).getChildAt(1), 500f, 100f)
         assertEquals("A drag past the most delivers the most", "300's tally", store.words(1))
+        store.close()
+    }
+
+    private fun tab(key: String, label: String, page: String) =
+        Tree.Obj(mapOf("key" to Tree.Str(key), "label" to Tree.Str(label), "child" to text(page)))
+
+    private fun tabs(selected: String, vararg tabs: Tree) =
+        node("tabs", "selected" to Tree.Str(selected), "event" to num(3), "tabs" to Tree.Arr(tabs.toList()))
+
+    private fun press(page: View, words: String) {
+        assertTrue("\"$words\" presses", views(page).filterIsInstance<TextView>().single { it.text.toString() == words }.performClick())
+        ShadowLooper.idleMainLooper()
+    }
+
+    @Test
+    fun tabsChooseTheirPageAndTheirFacesFollowEveryFrame() {
+        val (store, page) = tally()
+        tell(store, tabs("a", tab("a", "Alpha", "Page A"), tab("b", "", "Page B"), tab("c", "Gamma", "Page C")))
+        assertTrue("The faces and the chosen page draw: ${words(page)}", words(page).containsAll(listOf("Alpha", "b", "Gamma", "Page A")))
+        assertFalse("An unchosen page is not drawn", words(page).contains("Page B"))
+        press(page, "b")
+        assertEquals("A face delivers its tab's key", "b's tally", store.words(1))
+        tell(store, tabs("b", tab("a", "Alpha", "Page A"), tab("b", "Beta", "Page B")))
+        assertEquals("The chosen page replaces the last, and a tab the frame dropped leaves", listOf("Alpha", "Beta", "Page B"), words(page).filter { it.isNotEmpty() })
+        tell(store, tabs("z", tab("a", "Alpha", "Page A")))
+        assertEquals("A choice no tab holds draws no page", listOf("Alpha"), words(page).filter { it.isNotEmpty() })
+        store.close()
+    }
+
+    private fun dialog(title: String, event: Int, body: Tree) =
+        node("dialog", "title" to Tree.Str(title), "event" to num(event), "body" to body)
+
+    @Test
+    fun aDialogRedrawsItsBodyDeliversItsCancelAndLeavesWithItsFrame() {
+        val (store, page) = tally()
+        tell(store, node("stack", "children" to Tree.Arr(listOf(text("Behind"), dialog("Confirm", 1, text("Sure?"))))))
+        val card = ShadowDialog.getLatestDialog()
+        assertTrue("The dialog is presented", card.isShowing)
+        assertTrue("Its body draws: ${words(card.window!!.decorView)}", words(card.window!!.decorView).contains("Sure?"))
+        tell(store, node("stack", "children" to Tree.Arr(listOf(text("Behind"), dialog("Confirm", 1, node("stack", "children" to Tree.Arr(listOf(text("Really?"), text("Truly?")))))))))
+        assertTrue("The same card shows", ShadowDialog.getLatestDialog() === card && card.isShowing)
+        val now = words(card.window!!.decorView)
+        assertTrue("A later frame redraws its body: $now", now.containsAll(listOf("Really?", "Truly?")) && !now.contains("Sure?"))
+        card.cancel()
+        ShadowLooper.idleMainLooper()
+        assertEquals("Cancelling delivers the dialog's event", "1", store.words(2))
+
+        tell(store, node("stack", "children" to Tree.Arr(listOf(text("Behind"), dialog("Again", 4, text("Once more"))))))
+        val again = ShadowDialog.getLatestDialog()
+        assertTrue("A cancelled card is presented anew", again !== card && again.isShowing)
+        tell(store, node("stack", "children" to Tree.Arr(listOf(text("Behind")))))
+        assertFalse("A frame without the dialog dismisses its card", again.isShowing)
+        tell(store, node("stack", "children" to Tree.Arr(listOf(text("Behind"), dialog("Third", 4, text("Third time"))))))
+        val third = ShadowDialog.getLatestDialog()
+        tell(store, node("stack", "children" to Tree.Arr(listOf(text("Behind"), text("Not a dialog")))))
+        assertFalse("A dialog whose seat turns another kind dismisses its card", third.isShowing)
+        assertTrue(words(page).containsAll(listOf("Behind", "Not a dialog")))
+        store.close()
+    }
+
+    private fun held(items: List<Pair<String, Int>>) = node("context-menu", "body" to text("Hold me"),
+        "items" to Tree.Arr(items.mapIndexed { at, (words, event) -> Tree.Obj(mapOf((if (at == 0) "label" else "title") to Tree.Str(words), "event" to num(event))) }))
+
+    private fun hold(page: View): List<String> {
+        assertTrue("A long press opens the menu", views(page).filterIsInstance<TextView>().single { it.text.toString() == "Hold me" }.performLongClick())
+        val menu = ShadowPopupMenu.getLatestPopupMenu().menu
+        return (0 until menu.size()).map { menu.getItem(it).title.toString() }
+    }
+
+    @Test
+    fun aContextMenuOffersTheItemsTheLatestFrameToldAndEachDeliversItsOwnEvent() {
+        val (store, page) = tally()
+        tell(store, held(listOf("Add" to 1, "Restyle" to 4)))
+        assertEquals("A label or a title names an item", listOf("Add", "Restyle"), hold(page))
+        tell(store, held(listOf("Add twice" to 1)))
+        assertEquals("The menu offers the latest frame's items", listOf("Add twice"), hold(page))
+        val item = ShadowPopupMenu.getLatestPopupMenu().menu.getItem(0)
+        item.javaClass.getMethod("invoke").invoke(item)
+        ShadowLooper.idleMainLooper()
+        assertEquals("The item delivers its own event", "1", store.words(2))
+        store.close()
+    }
+
+    private fun children(kind: String, vararg kids: String) = node(kind, "children" to Tree.Arr(kids.map(::text)))
+
+    @Test
+    fun columnsKeepTheirViewsWhenTheirContainerChangesKind() {
+        val (store, page) = tally()
+        tell(store, children("stack", "Left", "Right"))
+        val left = views(page).filterIsInstance<TextView>().single { it.text.toString() == "Left" }
+        tell(store, children("split", "Left", "Right"))
+        assertTrue("A split seats the kept views the stack held: ${words(page)}", words(page).containsAll(listOf("Left", "Right")))
+        assertEquals("The first pane is the sidebar's width", (264 * density).toInt(), left.layoutParams.width)
+        tell(store, children("split", "Only"))
+        assertEquals("A pane the frame dropped leaves, and a lone pane fills", listOf("Only"), words(page))
+        assertEquals(0, views(page).filterIsInstance<TextView>().single().layoutParams.width)
+        tell(store, node("screen", "title" to Tree.Str("Title"), "subtitle" to Tree.Str(""), "toolbar" to Tree.Arr(listOf(text("Tool"))),
+            "children" to Tree.Arr(listOf(text("Body")))))
+        assertTrue("A screen draws its heading, toolbar and body: ${words(page)}", words(page).containsAll(listOf("Title", "Tool", "Body")))
         store.close()
     }
 }

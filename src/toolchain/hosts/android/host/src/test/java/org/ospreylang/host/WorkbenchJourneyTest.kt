@@ -1,9 +1,11 @@
 package org.ospreylang.host
 
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -11,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowLooper
 
 // A person working through the Proof Workbench on the Android host [NATIVE-SHM-NODES], [UI-COMPONENTS-FRAMED]:
@@ -82,5 +85,14 @@ class WorkbenchJourneyTest {
         }
         assertFalse("Nothing failed on the way", shows(root, "Osprey could not"))
         controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun theHeadlessViewCheckOpensNoWindowPressesTheFirstControlAndWritesItsVerdict() {
+        val wanted = Intent(RuntimeEnvironment.getApplication(), HostActivity::class.java).putExtra("view_check", true)
+        val activity = Robolectric.buildActivity(HostActivity::class.java, wanted).setup().get()
+        val verdict = File(activity.filesDir, "view-check.txt").readText()
+        assertTrue("The Workbench's first told button draws a second frame: $verdict", verdict.startsWith("OSPREY_ANDROID_VIEW_OK rows="))
+        assertTrue("The check ends its activity when it has written the verdict", activity.isFinishing)
     }
 }

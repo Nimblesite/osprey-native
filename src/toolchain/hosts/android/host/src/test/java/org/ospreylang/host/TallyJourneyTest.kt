@@ -1,9 +1,11 @@
 package org.ospreylang.host
 
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -11,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowLooper
 
 // A person's whole Tally session on the Android host [NATIVE-SHM-VIEW], [NATIVE-SHM-EVENT]: the
@@ -68,5 +71,14 @@ class TallyJourneyTest {
         assertTrue("Restyled: ${words(root)}", words(root).contains("Use day colours"))
         press(root, "Use day colours")
         assertTrue(words(root).contains("Use night colours"))
+    }
+
+    @Test
+    fun theHeadlessViewCheckOpensNoWindowPressesTheFirstControlAndWritesItsVerdict() {
+        val wanted = Intent(RuntimeEnvironment.getApplication(), HostActivity::class.java).putExtra("view_check", true)
+        val activity = Robolectric.buildActivity(HostActivity::class.java, wanted).setup().get()
+        val verdict = File(activity.filesDir, "view-check.txt").readText()
+        assertEquals("Tally's ten rows draw, and pressing its first press draws a second frame", "OSPREY_ANDROID_VIEW_OK rows=10\n", verdict)
+        assertTrue("The check ends its activity when it has written the verdict", activity.isFinishing)
     }
 }

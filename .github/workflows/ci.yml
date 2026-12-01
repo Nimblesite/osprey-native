@@ -163,6 +163,8 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      OSPREY_GPUI_COVERAGE_DIR: ${{ github.workspace }}/target/coverage/gpui-${{ matrix.os }}
     steps:
       - *checkout
       - *workspace
@@ -178,6 +180,8 @@ jobs:
           git lfs fetch --include="src/osprey/examples/**,src/toolchain/hosts/**,src/osprey/packages/**" https://github.com/Nimblesite/osprey.git
           git lfs checkout -- "src/osprey/examples/**" "src/toolchain/hosts/**" "src/osprey/packages/**"
       - *gpui-libraries
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --locked
       - &gpui-cache-restore
         name: Restore GPUI host
         id: gpui-cache
@@ -212,6 +216,11 @@ jobs:
         run: bash scripts/mobile/test-macos.sh
         env:
           OSPREY_BIN: ${{ github.workspace }}/target/release/osprey
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-gpui-${{ matrix.os }}
+          path: target/coverage/
+          if-no-files-found: error
 
   # Windows: the C runtime is built with MinGW and the host with MSYS2's UCRT64 Rust, so its build scripts run as GNU
   # programs and the host, GPUI and the Osprey runtime all link one UCRT. Rustup's Rust with the GNU target builds
@@ -323,7 +332,7 @@ jobs:
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [test, gpui-windows]
+    needs: [test, gpui, gpui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

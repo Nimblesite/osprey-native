@@ -61,17 +61,19 @@ class PlainRenderer(private val context: Context, private val store: Store) {
 
     /** The parent shows `kids` in order from seat `first`, spaced `gap` points apart. */
     private fun reconcile(parent: ViewGroup, kids: List<Int>, axis: Axis, gap: Double, first: Int = 0) {
-        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
         kids.forEachIndexed { place, index ->
             val view = row(index, axis)
             val seat = first + place
             if (parent.getChildAt(seat) !== view) {
-                parent.removeView(view)
+                // A kept view the last frame seated under another parent leaves it first.
+                (view.parent as? ViewGroup)?.removeView(view)
                 parent.addView(view, seat)
             }
             if (axis == Axis.VERTICAL) view.hug(index)
             if (place > 0 && gap > 0) view.marginGap(axis, dp(gap))
         }
+        // Views the last frame seated here that this frame does not, pushed past its rows, leave.
+        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
     }
 
     /** In a column a label, press, switch, picker or picture keeps its own
@@ -249,11 +251,10 @@ class PlainRenderer(private val context: Context, private val store: Store) {
         face(view, control)
         view.text = control.words
         view.isEnabled = !control.has(Flags.DISABLED)
-        if (view.tag != control.action) {
-            view.tag = control.action
-            view.setOnCheckedChangeListener { _, on -> deliver(control, if (on) "true" else "false") }
-        }
+        // Drawing the frame's state is not a person's flip: the binding listens only once it is drawn.
+        view.setOnCheckedChangeListener(null)
         view.isChecked = control.has(Flags.CHOSEN)
+        view.setOnCheckedChangeListener { _, on -> deliver(control, if (on) "true" else "false") }
     }
 
     /** A picker: its words, then every option child as a press that delivers

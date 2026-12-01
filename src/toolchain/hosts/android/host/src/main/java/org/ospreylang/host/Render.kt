@@ -55,16 +55,18 @@ class ToldRenderer(val context: Context, val store: Store) {
                  inherited: Inherited, first: Int = 0, gap: Int = 0, across: Boolean = false,
                  fromTop: Boolean = false) {
         val kids = tree.list("children")
-        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
         kids.forEachIndexed { place, child ->
             val view = node(child, "$path/$place", theme, inherited)
             val seat = first + place
             if (parent.getChildAt(seat) !== view) {
-                parent.removeView(view)
+                // A kept view the last frame seated under another parent leaves it first.
+                (view.parent as? ViewGroup)?.removeView(view)
                 parent.addView(view, seat)
             }
             seatView(parent, view, child, place, gap, across, fromTop)
         }
+        // Views the last frame seated here that this frame does not, pushed past its children, leave.
+        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
     }
 
     /** How a stack seats one child: SwiftUI's stacks lead their columns, hug

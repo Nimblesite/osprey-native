@@ -101,7 +101,7 @@ class Store(private val adapters: List<Adapter>) {
     /** Applies a checked frame: its slice writes, its diagnostics, its view
      * and its requests. Slice writes land first, so a request that names one
      * finds the text it wrote. */
-    private fun adopt(next: Shown) {
+    internal fun adopt(next: Shown) {
         next.slices.forEach { (key, text) -> Bridge.write(key, text) }
         diagnostics.addAll(next.diagnostics)
         adoptRegions(next)

@@ -47,6 +47,36 @@ class FrameWire {
         row(kind.row, parent.toLong(), action, words, hint, ink, fill, size, padding, spacing, radius, weight, width, height,
             grow, flags, border)
 
+    /** A told region ([NATIVE-SHM-NODES]): its key and its component tree, as records, lists and typed fields. */
+    fun region(key: String, node: Tree) {
+        val region = row(Kind.RECORD.row, hint = "region", weight = 0)
+        told(region, "key", Tree.Str(key))
+        told(region, "node", node)
+    }
+
+    /** The application's theme record. */
+    fun theme(theme: Tree) = told(-1, "theme", theme)
+
+    /** One told value named `name` under row `parent`; a field's weight says which type it is. */
+    fun told(parent: Int, name: String, value: Tree) {
+        val under = parent.toLong()
+        when (value) {
+            is Tree.Str -> row(Kind.FIELD.row, under, words = value.value, hint = name, weight = 0)
+            is Tree.Bit -> row(Kind.FIELD.row, under, hint = name, weight = 3, ink = if (value.value) 1 else 0)
+            is Tree.Num -> if (value.value >= 0) row(Kind.FIELD.row, under, hint = name, weight = 2, size = value.value)
+                else row(Kind.FIELD.row, under, hint = name, weight = 4, size = -value.value)
+            is Tree.Arr -> {
+                val list = row(Kind.LIST.row, under, hint = name, weight = 0)
+                value.items.forEach { told(list, "", it) }
+            }
+            is Tree.Obj -> {
+                val record = row(Kind.RECORD.row, under, hint = name, weight = 0)
+                value.members.forEach { (member, inner) -> told(record, member, inner) }
+            }
+            Tree.Null -> Unit
+        }
+    }
+
     /** One scene row: its code, index, five values, colour, depth and words. */
     fun shape(code: Long, index: Long = 0, values: List<Double> = listOf(0.0, 0.0, 0.0, 0.0, 0.0), colour: Long = 0,
               depth: Long = 0, words: String = "") {

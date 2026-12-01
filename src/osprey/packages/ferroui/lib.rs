@@ -46,7 +46,7 @@ pub mod desktop;
 #[cfg(feature = "desktop")]
 pub mod bench;
 
-#[cfg(test)]
+#[cfg(all(test, not(app_dll)))]
 #[path = "tests/mod.rs"]
 mod tests;
 

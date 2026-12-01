@@ -430,22 +430,22 @@ impl Host {
             .into()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(app_dll)))]
     pub(crate) fn adopt_for_test(&self, shown: Shown) {
         self.adopt(shown);
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(app_dll)))]
     pub(crate) fn answer_pending_for_test(self: &Rc<Self>) {
         self.answer_pending();
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(app_dll)))]
     pub(crate) fn set_animating_for_test(&self, on: bool) {
         self.animating.set(on);
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(app_dll)))]
     pub(crate) fn set_calling_for_test(&self, on: bool) {
         self.calling.set(on);
     }

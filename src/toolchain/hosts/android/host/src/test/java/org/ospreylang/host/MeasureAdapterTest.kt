@@ -3,8 +3,6 @@ package org.ospreylang.host
 import android.system.Os
 import java.io.File
 import java.nio.file.Files
-import java.time.Duration
-import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,7 +13,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 class MeasureAdapterTest {
@@ -26,8 +23,8 @@ class MeasureAdapterTest {
         Ask(16L, "measure", paths.map { AskField(1, 0L, it) } +
             listOf(AskField(2, limit, ""), AskField(3, deadline, ""), AskField(4, 0L, slice)))
 
-    private fun measure(request: Ask): Triple<Outcome, List<Pair<String, String>>, MeasureAdapter> {
-        val adapter = MeasureAdapter()
+    private fun measure(request: Ask, adapter: MeasureAdapter = MeasureAdapter()):
+        Triple<Outcome, List<Pair<String, String>>, MeasureAdapter> {
         val staged = StagedSlices()
         var outcome: Outcome? = null
         adapter.perform(request, staged) { outcome = it }
@@ -36,8 +33,8 @@ class MeasureAdapterTest {
         return Triple(outcome ?: error("Measurement completes synchronously"), writes, adapter)
     }
 
-    private fun document(request: Ask): JSONObject {
-        val (outcome, writes, adapter) = measure(request)
+    private fun document(request: Ask, adapter: MeasureAdapter = MeasureAdapter()): JSONObject {
+        val (outcome, writes, _) = measure(request, adapter)
         assertEquals("The adapter advertises only folder measurement", setOf("measure-folders"), adapter.kinds)
         assertEquals("A successful measurement completes with the literal null", "null", (outcome as Outcome.Done).text)
         assertEquals("Measurement stages exactly the requested slice", request.text(4), writes.single().first)
@@ -196,22 +193,18 @@ class MeasureAdapterTest {
 
     @Test
     fun deadlinesStopDirectAndNestedWalksAtTheirExactBoundaries() {
-        fun advanceDeadlineLater(): Thread = thread(name = "measure-deadline") {
-            Thread.sleep(50)
-            ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        // A clock that stands still for its first `readings`, then jumps two minutes: the walk
+        // reads it once as it starts, once per named folder and once before each descent.
+        fun jumpingAfter(readings: Int): MeasureAdapter {
+            var read = 0
+            return MeasureAdapter { if (read++ < readings) 0L else 120_000L }
         }
         val direct = temporary.newFolder("deadline-direct")
         val top = File(direct, "top")
         assertTrue("The direct deadline fixture has a folder", top.mkdir())
         File(top, "not-read").writeText("value", Charsets.UTF_8)
         for (index in 0 until 4_000) File(direct, "file-$index").writeText("x", Charsets.UTF_8)
-        var later = advanceDeadlineLater()
-        val directResult = try {
-            document(ask(listOf(direct.path))).getJSONArray("folders").getJSONObject(0)
-        } finally {
-            later.join(10_000)
-        }
-        assertFalse("The direct deadline clock thread finishes", later.isAlive)
+        val directResult = document(ask(listOf(direct.path)), jumpingAfter(2)).getJSONArray("folders").getJSONObject(0)
         assertTrue("A deadline reached while measuring a folder truncates its walk", directResult.getBoolean("truncated"))
         assertEquals("A direct folder whose deadline expired has no measured descendants", 0L,
             entries(directResult).getValue("top").getLong("items"))
@@ -222,13 +215,7 @@ class MeasureAdapterTest {
         assertTrue("The nested deadline fixture has a pending folder", pending.mkdirs())
         File(pending, "not-read").writeText("value", Charsets.UTF_8)
         for (index in 0 until 4_000) File(parent, "file-$index").writeText("x", Charsets.UTF_8)
-        later = advanceDeadlineLater()
-        val deepResult = try {
-            document(ask(listOf(deep.path))).getJSONArray("folders").getJSONObject(0)
-        } finally {
-            later.join(10_000)
-        }
-        assertFalse("The nested deadline clock thread finishes", later.isAlive)
+        val deepResult = document(ask(listOf(deep.path)), jumpingAfter(3)).getJSONArray("folders").getJSONObject(0)
         assertTrue("A deadline reached with a pending nested folder truncates its walk", deepResult.getBoolean("truncated"))
         assertEquals("The pending folder is counted but its unread child is not", 4_001L,
             entries(deepResult).getValue("parent").getLong("items"))

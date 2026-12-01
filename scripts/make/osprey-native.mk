@@ -78,17 +78,25 @@ define swift-linked
 endef
 
 ## android-host: The Android host's Kotlin with every warning an error, and every Android lint check an
-##               error [NATIVE-LINTS], then its suites on the JVM through its own JNI bridge linked with Tally, with
-##               their line coverage as lcov to $(NATIVE_COVERAGE_DIR)/android.lcov. Needs ANDROID_HOME and JAVA_HOME.
+##               error [NATIVE-LINTS], then its suites on the JVM through its own JNI bridge, linked in turn with each
+##               of ANDROID_APPS, each run's line coverage as lcov to $(NATIVE_COVERAGE_DIR)/android-<app>.lcov.
+##               Needs ANDROID_HOME and JAVA_HOME.
 ANDROID_HOST = src/toolchain/hosts/android
+ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage
 android-host:
-	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh
-	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug \
-	    :host:testDebugUnitTest :host:createDebugUnitTestCoverageReport
+	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug
 	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(foreach app,$(ANDROID_APPS),$(call android-suites,$(app),$(notdir $(app))))
+
+# One application's suites over the host's bridge linked with it, given its folder and name.
+define android-suites
+	OSPREY_ANDROID_APP=$(1) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh
+	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain -Posprey.jvm=$(2) :host:testDebugUnitTest :host:createDebugUnitTestCoverageReport
 	tr '<' '\n' < $(ANDROID_HOST)/host/build/reports/coverage/test/debug/report.xml | awk -F'"' -v root=$(ANDROID_HOST)/host/src/main/java/ \
 	    '/^package name=/ {package = $$2} /^sourcefile name=/ {print "SF:" root package "/" $$2} \
-	     /^line nr=/ {print "DA:" $$2 "," $$6} /^\/sourcefile/ {print "end_of_record"}' > $(NATIVE_COVERAGE_DIR)/android.lcov
+	     /^line nr=/ {print "DA:" $$2 "," $$6} /^\/sourcefile/ {print "end_of_record"}' > $(NATIVE_COVERAGE_DIR)/android-$(2).lcov
+
+endef
 
 ## web-host: The browser host's strict type check, then its suites with no browser: its WASI imports, capabilities, bridge,
 ##           session and entry. Fails under 95% line, branch or function coverage, and writes its

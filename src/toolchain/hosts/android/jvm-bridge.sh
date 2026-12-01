@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The host's own JNI bridge, linked with an application for this computer's JVM, so the suites under
 # host/src/test drive the real application through the same bridge.c an APK carries [NATIVE-SHM-VIEW].
+# Each application's bridge lands in build/jvm/<its folder's name>, where `gradlew -Posprey.jvm=<name>` runs its suites.
 #   [OSPREY_ANDROID_APP=<application folder>] [OSPREY_BIN=<osprey>] jvm-bridge.sh   # Tally by default
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,7 +15,7 @@ case "$(uname -s)-$(uname -m)" in
     Linux-aarch64 | Linux-arm64) target=linux-arm64; system=linux; library=libosprey_host.so ;;
     *) echo "jvm-bridge.sh: no Osprey desktop target for $(uname -s) $(uname -m)" >&2; exit 2 ;;
 esac
-out="$here/build/jvm"
+out="$here/build/jvm/$(basename "$app")"
 mkdir -p "$out"
 "$compiler" build "$app" --target="$target" --no-warnings -o "$out/app.a"
 cc -shared -fPIC -O2 -std=c11 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -Wall -Wextra -Werror \

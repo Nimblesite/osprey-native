@@ -27,23 +27,26 @@ final class SelectionJourneyTests: RenderingTestCase {
     private func text(_ words: String) -> Tree { .object(["kind": .string("text"), "text": .string(words), "role": .string("body")]) }
 
     /// A selectable page: a heading, two paragraphs and a button, in one selection group.
-    private var page: Tree {
+    private var page: Tree { page() }
+
+    /// The selectable page, with `more` below its button.
+    private func page(_ more: [Tree] = []) -> Tree {
         .object(["kind": .string("framed"), "style": .object(["selectionGroup": .bool(true), "top": .number(24), "left": .number(24)]),
                  "body": .object(["kind": .string("stack"), "axis": .string("vertical"), "gap": .number(12), "children": .array([
                      text("Field notes"),
                      text("The quick brown fox jumps over the lazy dog."),
                      text("A second paragraph names the harbour."),
                      .object(["kind": .string("button"), "label": .string("Count it"), "enabled": .bool(true), "event": .number(1)]),
-                 ])])])
+                 ] + more)])])
     }
 
     /// Plays `steps` over the told page, with Tally behind it; whether every step held.
-    private func play(_ steps: [(String, Any)], patience: String = "10", extra: [String] = []) async throws -> Bool {
+    private func play(_ steps: [(String, Any)], patience: String = "10", extra: [String] = [], on told: Tree? = nil) async throws -> Bool {
         let shared = SharedStore(adapters: [])
         shared.start(arguments: [], dark: false)
         let store = RegionStore(shared: shared)
         let wire = FrameWire()
-        wire.region("root", page)
+        wire.region("root", told ?? page)
         shared.adopt(try wire.read())
         XCTAssertNotNil(store.root, "The told page is the root region")
         let script = folder("script").appendingPathExtension("json")
@@ -108,5 +111,30 @@ final class SelectionJourneyTests: RenderingTestCase {
         try XCTUnwrap(picture.representation(using: .png, properties: [:])).write(to: golden)
         let differs = try await play(shot, patience: "1", extra: ["--goldens", goldens.path])
         XCTAssertFalse(differs, "A page unlike its golden fails")
+    }
+
+    func testAPictureIsPastedIntoTheMessageFieldAndAnOpenPanelIsCancelled() async throws {
+        defer { PastedImage.pasteboard = nil }
+        let message = Tree.object(["kind": .string("field"), "label": .string("Message"), "multiline": .bool(true), "commit": .string("edit"),
+                                   "value": .string("hi"), "event": .number(2)])
+        let pasted = try await play([("wait", "lazy dog"), ("paste-image", "")], on: page([message]))
+        XCTAssertTrue(pasted, "The run pastes once the message field holds the keyboard")
+        let board = try XCTUnwrap(PastedImage.pasteboard, "It pastes from a pasteboard of its own")
+        XCTAssertEqual(board.name.rawValue, "Osprey self-test paste", "Never the person's clipboard")
+        XCTAssertNotNil(NSImage(pasteboard: board), "Holding a picture")
+        let paste = NSApp.nextEvent(matching: .keyDown, until: Date(timeIntervalSinceNow: 1), inMode: .default, dequeue: true)
+        XCTAssertEqual(paste?.charactersIgnoringModifiers, "v", "Its Cmd-V waits in the event queue")
+        XCTAssertEqual(paste?.modifierFlags.contains(.command), true)
+
+        let opener = Task { @MainActor in
+            try await Task.sleep(for: .milliseconds(300))
+            return NSOpenPanel().runModal()
+        }
+        let cancelled = try await play([("wait", "lazy dog"), ("panel", "cancel"), ("wait", "lazy dog")])
+        XCTAssertTrue(cancelled, "The run cancels the open panel it was told to")
+        let answer = try await opener.value
+        XCTAssertEqual(answer, .cancel, "The panel was cancelled, not chosen from")
+        let nothing = try await play([("wait", "lazy dog"), ("panel", "cancel")], patience: "1")
+        XCTAssertFalse(nothing, "With no open panel showing, the step gives up")
     }
 }

@@ -48,3 +48,7 @@ pub(super) fn number(ask: &Ask, field: i64, name: &str) -> Result<u64, String> {
         .ok_or_else(|| message(ask, name))?;
     u64::try_from(whole).map_err(|_| message(ask, name))
 }
+
+#[cfg(test)]
+#[path = "answering_tests.rs"]
+mod tests;

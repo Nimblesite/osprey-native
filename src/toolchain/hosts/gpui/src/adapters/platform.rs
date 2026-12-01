@@ -197,28 +197,5 @@ fn completion(ask: &Ask, result: Result<String, String>) -> Touch {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{accepted, chosen};
-    use std::path::{Path, PathBuf};
-
-    /// A chosen file must carry one of the requested extensions, in any case; none requested accepts all.
-    #[test]
-    fn chosen_files_are_checked_against_the_requested_types() {
-        let types = vec!["txt".to_owned(), "md".to_owned()];
-        assert!(accepted(Path::new("/tmp/notes.TXT"), &types));
-        assert!(accepted(Path::new("/tmp/readme.md"), &types));
-        assert!(!accepted(Path::new("/tmp/photo.png"), &types));
-        assert!(!accepted(Path::new("/tmp/Makefile"), &types));
-        assert!(accepted(Path::new("/tmp/anything"), &[]));
-    }
-
-    /// A chosen path completes as bare text, and a cancelled prompt as the empty string.
-    #[test]
-    fn chosen_paths_complete_as_bare_text() {
-        assert_eq!(
-            chosen(Some(PathBuf::from("/tmp/notes.txt"))),
-            "/tmp/notes.txt"
-        );
-        assert_eq!(chosen(None), String::new());
-    }
-}
+#[path = "platform_tests.rs"]
+mod tests;

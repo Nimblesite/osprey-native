@@ -117,3 +117,7 @@ impl Drop for Cleanup {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "process_sessions_tests.rs"]
+mod tests;

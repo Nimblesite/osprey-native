@@ -27,11 +27,14 @@ object RenderFramed {
     /** The body inside its frame: scrolling when it asks to, seated as the frame aligns it. */
     private fun held(renderer: ToldRenderer, box: FrameLayout, body: android.view.View, style: Tree?) {
         if (style?.flag("scrollY") == true) {
-            val scroller = box.getChildAt(0) as? ScrollView
-                ?: ScrollView(box.context).also { box.addView(it, 0, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+            // A frame that starts scrolling holds only its scroller: the body it held leaves for it.
+            val scroller = box.getChildAt(0) as? ScrollView ?: ScrollView(box.context).also {
+                box.removeAllViews()
+                box.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
             if (scroller.getChildAt(0) !== body) {
                 scroller.removeAllViews()
+                (body.parent as? ViewGroup)?.removeView(body)
                 scroller.addView(body, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         } else {

@@ -36,6 +36,9 @@ def jvmApp = providers.gradleProperty('osprey.jvm').getOrElse('tally')
 def jvmSuites = ['storage': 'Storage', 'painting': 'Painting', 'workbench': 'Workbench', 'agent': 'Agent']
 // Robolectric loads the host's classes in its own sandbox, which JaCoCo counts only with includeNoLocationClasses.
 tasks.withType(Test).configureEach {
+    // A JVM loads an application's bridge into one classloader only: each suite runs in its own, so each may
+    // choose its graphics mode.
+    forkEvery = 1
     systemProperty 'java.library.path', rootProject.file("build/jvm/$jvmApp").path
     filter {
         if (jvmSuites.containsKey(jvmApp)) includeTestsMatching "org.ospreylang.host.${jvmSuites[jvmApp]}*"

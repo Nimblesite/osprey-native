@@ -15,6 +15,11 @@ import android.widget.LinearLayout
 // focus across the redraws their edits cause. Events carry only the control's
 // ordinal and a bounded value.
 
+/** A card the platform presented for a held view, dismissed when the frame drops the view. */
+interface Presented {
+    fun dismiss()
+}
+
 class ToldRenderer(val context: Context, val store: Store) {
     private val holders = HashMap<String, View>()
     private val visited = mutableSetOf<String>()
@@ -41,7 +46,13 @@ class ToldRenderer(val context: Context, val store: Store) {
 
     /** Lets go of the held views `gone` picks; a card the platform presented for one is dismissed with it. */
     private fun drop(gone: (String) -> Boolean) {
-        holders.entries.removeAll { (key, view) -> gone(key).also { if (it) (view.tag as? android.app.Dialog)?.dismiss() } }
+        holders.entries.removeAll { (key, view) -> gone(key).also { if (it) dismiss(view.tag) } }
+    }
+
+    private fun dismiss(held: Any?) = when (held) {
+        is android.app.Dialog -> held.dismiss()
+        is Presented -> held.dismiss()
+        else -> Unit
     }
 
     fun theme() = ThemeResolver(store.theme, dark)

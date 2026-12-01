@@ -62,7 +62,8 @@ object RenderControls {
         view.compoundDrawablePadding = dp(view.context, 6.0)
         leadSymbol(view, tree, theme, inherited, iconOnly)
         view.contentDescription = tree.text("label")
-        view.setOnClickListener { renderer.send(tree.count("event"), Tree.Null) }
+        // A disabled button delivers nothing, however it is clicked.
+        view.setOnClickListener { if (view.isEnabled) renderer.send(tree.count("event"), Tree.Null) }
         return true
     }
 
@@ -136,9 +137,16 @@ object RenderControls {
             }
             view.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         }
-        if (view.tag !is Binding || (view.tag as Binding).event != tree.count("event"))
-            view.tag = prepared(renderer, view, tree, multiline)
-        val held = view.tag as Binding
+        val held = view.tag as? Binding ?: prepared(renderer, view).also { view.tag = it }
+        // Each frame names the binding's ordinal, how it commits and its keyboard; the watcher reads them.
+        held.event = tree.count("event")
+        held.edits = tree.text("commit") != "submit"
+        val keyboard = when {
+            tree.flag("secure") -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        if (view.inputType != keyboard) view.inputType = keyboard
         // As SwiftUI's FieldView: the frame's value is the truth when it changes —
         // even under the caret — and a submit field follows it every frame.
         if (!held.edits || tree.text("value") != held.echo) {
@@ -151,25 +159,19 @@ object RenderControls {
         }
     }
 
-    /** The binding's once-only preparation: its keyboard and its watcher. */
-    private fun prepared(renderer: ToldRenderer, view: EditText, tree: Tree, multiline: Boolean): Binding {
-        val edits = tree.text("commit") != "submit"
-        val held = Binding(tree.count("event"), edits)
-        view.inputType = when {
-            tree.flag("secure") -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        }
+    /** The field's one watcher and editor action, installed once, reading the binding the latest frame set. */
+    private fun prepared(renderer: ToldRenderer, view: EditText): Binding {
+        val held = Binding()
         view.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(text: CharSequence, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(text: Editable) {
-                if (!held.settling && edits && view.isFocused)
+                if (!held.settling && held.edits && view.isFocused)
                     renderer.send(held.event, Tree.Str(text.toString()))
             }
         })
         view.setOnEditorActionListener { _, _, _ ->
-            if (!edits) renderer.send(held.event, Tree.Str(view.text.toString()))
+            if (!held.edits) renderer.send(held.event, Tree.Str(view.text.toString()))
             false
         }
         return held
@@ -177,7 +179,9 @@ object RenderControls {
 
     /** One field's binding, held by its view: the ordinal the frame issued, how it
      * commits, and the value the frame last settled on. */
-    private class Binding(val event: Int, val edits: Boolean) {
+    private class Binding {
+        var event = 0
+        var edits = true
         var settling = false
         var echo: String? = null
     }
@@ -299,26 +303,39 @@ object RenderControls {
         mark.setPadding(0, 0, dp(head.context, 2.0), 0)
     }
 
-    /** An alert: no room while hidden; while visible the platform's own alert, with its dismiss. */
+    /** An alert: no room while hidden; while visible the platform's own alert, with its dismiss, showing
+     * the latest frame's title and message and delivering the latest frame's ordinal. */
     private fun alert(renderer: ToldRenderer, view: View, tree: Tree, theme: ThemeResolver): Boolean {
-        val shown = view.tag as? AlertDialog
+        val shown = view.tag as? Shown
         if (!tree.flag("visible")) {
             shown?.dismiss()
             view.tag = null
             return true
         }
-        if (shown == null) {
-            view.tag = AlertDialog.Builder(view.context)
+        val held = shown ?: Shown(tree).also { fresh ->
+            fresh.dialog = AlertDialog.Builder(view.context)
                 .setTitle(tree.text("title"))
                 .setMessage(tree.text("message"))
                 .setPositiveButton("OK") { dialog, _ ->
                     dialog.dismiss()
                     view.tag = null
-                    renderer.send(tree.count("event"), Tree.Null)
+                    renderer.send(fresh.tree.count("event"), Tree.Null)
                 }
                 .setOnCancelListener { view.tag = null }
                 .show()
+            view.tag = fresh
         }
+        held.tree = tree
+        held.dialog?.setTitle(tree.text("title"))
+        held.dialog?.setMessage(tree.text("message"))
         return true
+    }
+
+    /** A presented alert and the frame it last showed. */
+    private class Shown(var tree: Tree) : Presented {
+        var dialog: AlertDialog? = null
+        override fun dismiss() {
+            dialog?.dismiss()
+        }
     }
 }

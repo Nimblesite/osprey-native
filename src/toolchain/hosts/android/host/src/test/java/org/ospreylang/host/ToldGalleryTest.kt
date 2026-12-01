@@ -48,7 +48,8 @@ class ToldGalleryTest {
         return store to page
     }
 
-    private fun tell(store: Store, root: Tree) = store.adopt(FrameWire().apply { region("root", root) }.read())
+    private fun tell(store: Store, root: Tree, theme: Tree? = null) =
+        store.adopt(FrameWire().apply { theme?.let(::theme); region("root", root) }.read())
 
     private fun aside(side: String, width: Int, inspector: String, pane: String) = node("aside",
         "side" to Tree.Str(side), "width" to num(width), "least" to num(100), "most" to num(300), "event" to num(3),
@@ -107,7 +108,9 @@ class ToldGalleryTest {
         node("tabs", "selected" to Tree.Str(selected), "event" to num(3), "tabs" to Tree.Arr(tabs.toList()))
 
     private fun press(page: View, words: String) {
-        assertTrue("\"$words\" presses", views(page).filterIsInstance<TextView>().single { it.text.toString() == words }.performClick())
+        var view: View? = views(page).filterIsInstance<TextView>().single { it.text.toString() == words }
+        while (view != null && !view.isClickable) view = view.parent as? View
+        assertTrue("\"$words\" presses", view?.performClick() == true)
         ShadowLooper.idleMainLooper()
     }
 
@@ -196,6 +199,51 @@ class ToldGalleryTest {
         tell(store, node("screen", "title" to Tree.Str("Title"), "subtitle" to Tree.Str(""), "toolbar" to Tree.Arr(listOf(text("Tool"))),
             "children" to Tree.Arr(listOf(text("Body")))))
         assertTrue("A screen draws its heading, toolbar and body: ${words(page)}", words(page).containsAll(listOf("Title", "Tool", "Body")))
+        store.close()
+    }
+
+    private val palette = Tree.Obj(mapOf("tokens" to Tree.Arr(listOf("card" to "#F0E0D0", "rule" to "#102030", "selection" to "#C0D0E0").map { (name, hex) ->
+        Tree.Obj(mapOf("name" to Tree.Str(name), "light" to Tree.Str(hex), "dark" to Tree.Str(hex))) })))
+
+    private fun framed(body: Tree, vararg style: Pair<String, Tree>) = node("framed", "style" to Tree.Obj(style.toMap()), "body" to body)
+
+    @Test
+    fun aFrameDrawsItsSurfaceEachEdgeItsScrollerAndTheGroupedRowsItAuthors() {
+        val (store, page) = tally()
+        tell(store, framed(text("Card"), "fill" to Tree.Str("card"), "line" to Tree.Str("rule"), "radius" to num(8)), palette)
+        val box = page.getChildAt(0)
+        assertTrue("A filled, lined frame wears a rounded surface", box.background is android.graphics.drawable.GradientDrawable)
+        assertEquals("...and no single edge", null, box.foreground)
+        for (edge in listOf("top", "bottom", "left", "right")) {
+            tell(store, framed(text("Edged"), "line" to Tree.Str("rule"), "lineEdge" to Tree.Str(edge)), palette)
+            assertEquals("A frame lined on its $edge edge alone has no surface", null, box.background)
+            val line = box.foreground
+            assertTrue("...and draws that edge over its body", line != null)
+            line!!.setBounds(0, 0, 20, 10)
+            line.draw(android.graphics.Canvas(android.graphics.Bitmap.createBitmap(20, 10, android.graphics.Bitmap.Config.ARGB_8888)))
+        }
+        tell(store, framed(text("Bare")), palette)
+        assertEquals("A frame naming no fill or line wears nothing", null, box.background)
+        assertEquals(null, box.foreground)
+
+        for (scrolls in listOf(true, false, true, true, false)) {
+            tell(store, framed(text("Long"), "scrollY" to Tree.Bit(scrolls)), palette)
+            val held = (box as ViewGroup).getChildAt(0)
+            assertEquals("A frame scrolls its body exactly when it asks to ($scrolls)", scrolls, held is android.widget.ScrollView)
+            assertEquals("The frame holds one child", 1, box.childCount)
+            assertEquals("The body is drawn once", listOf("Long"), words(page))
+        }
+
+        fun entry(key: String, group: String, words: String) =
+            Tree.Obj(mapOf("key" to Tree.Str(key), "group" to Tree.Str(group), "symbol" to Tree.Str("star"), "child" to text(words)))
+        fun list(selected: String, vararg rows: Tree) =
+            framed(node("rows", "selected" to Tree.Str(selected), "event" to num(3), "rows" to Tree.Arr(rows.toList())), "flatRows" to Tree.Bit(true))
+        tell(store, list("b", entry("a", "Fruit", "Apple"), entry("b", "Fruit", "Banana"), entry("c", "Veg", "Carrot"), entry("d", "", "Loose")), palette)
+        assertEquals("Each group's heading leads its consecutive rows", listOf("Fruit", "Apple", "Banana", "Veg", "Carrot", "Loose"), words(page))
+        press(page, "Carrot")
+        assertEquals("A row delivers its key", "c's tally", store.words(1))
+        tell(store, list("a", entry("a", "Fruit", "Apple")), palette)
+        assertEquals("Rows and headings the frame dropped leave", listOf("Fruit", "Apple"), words(page))
         store.close()
     }
 }

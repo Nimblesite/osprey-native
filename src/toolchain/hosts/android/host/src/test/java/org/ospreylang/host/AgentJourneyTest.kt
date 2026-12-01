@@ -91,19 +91,19 @@ class AgentJourneyTest {
         laidOut(root)
         assertTrue("The field keeps the words across the redraw they caused", message.text.toString() == "Explain the layout")
 
+        tap(root, "Explain this project — what it does and how it is laid out")
+        laidOut(root)
+        assertFalse("Without DeepSeek's key the suggestion starts no run", shows(root, "Working…"))
+        tap(root, "New chat")
+        until(root, "A new chat greets again") { shows(root, "What should we build?") }
+
+        // The picker offers the chat's model and every model of a provider that is ready; a local one needs no key.
         val models = choose(root, "Model", "DeepSeek · DeepSeek Chat")
         assertTrue("The model picker offers more than one model: $models", models.size > 1)
-        // A local model needs no key and would really run; a keyed one without its key sends nothing.
-        val other = models.first { it != "DeepSeek · DeepSeek Chat" && !it.contains("(local)") }
+        val other = models.first { it != "DeepSeek · DeepSeek Chat" }
         choose(root, "Model", other)
         val model = other.substringAfter(" · ")
         until(root, "Choosing $other names $model in the chat's header") { words(root).contains(model) }
-
-        tap(root, "Explain this project — what it does and how it is laid out")
-        laidOut(root)
-        assertFalse("Without a key the suggestion starts no run", shows(root, "Working…"))
-        tap(root, "New chat")
-        until(root, "A new chat greets again") { shows(root, "What should we build?") }
         assertFalse("Nothing failed on the way", shows(root, "Osprey could not"))
         controller.pause().stop().destroy()
     }

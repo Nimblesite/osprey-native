@@ -344,7 +344,7 @@ jobs:
           git -C .split fetch --quiet --depth 1 origin main
           git -C .split show FETCH_HEAD:scripts/coverage-thresholds.json > target/main-thresholds.json
       - name: Each project's merged coverage reaches its scripts/coverage-thresholds.json floor
-        run: node .split/scripts/coverage.mjs --baseline target/main-thresholds.json "$GITHUB_WORKSPACE" target/coverage/*
+        run: node .split/scripts/coverage.mjs --baseline target/main-thresholds.json "$GITHUB_WORKSPACE" $(find target/coverage -type f)
 
   # The one required check.
   ci:

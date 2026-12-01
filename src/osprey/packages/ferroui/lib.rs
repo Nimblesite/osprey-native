@@ -46,6 +46,10 @@ pub mod desktop;
 #[cfg(feature = "desktop")]
 pub mod bench;
 
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod tests;
+
 /// The person's home folder: `HOME`, or `USERPROFILE` on Windows.
 pub fn home() -> Result<String, String> {
     std::env::var("HOME")

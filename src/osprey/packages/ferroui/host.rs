@@ -429,6 +429,26 @@ impl Host {
             }))
             .into()
     }
+
+    #[cfg(test)]
+    pub(crate) fn adopt_for_test(&self, shown: Shown) {
+        self.adopt(shown);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn answer_pending_for_test(self: &Rc<Self>) {
+        self.answer_pending();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_animating_for_test(&self, on: bool) {
+        self.animating.set(on);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_calling_for_test(&self, on: bool) {
+        self.calling.set(on);
+    }
 }
 
 /// With `OSPREY_NATIVE_TRACE=1`, one stderr line per event: the wall clock in milliseconds, its

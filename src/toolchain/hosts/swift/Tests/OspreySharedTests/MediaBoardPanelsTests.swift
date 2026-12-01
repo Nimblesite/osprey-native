@@ -231,4 +231,11 @@ final class MediaBoardPanelsTests: RenderingTestCase {
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(ticks.count, stopped, "A stopped clock is silent")
     }
+
+    func testShimmeringAndSharedPictureRender() throws {
+        XCTAssertGreaterThan(try ink(Shimmering(text: "Thinking..."), width: 200, height: 60), 0, "Shimmering draws its text")
+        for source in ["", "https://example.test/a.png", "/tmp/local-picture.png"] {
+            _ = try ink(SharedPicture(source: source), width: 40, height: 40)
+        }
+    }
 }

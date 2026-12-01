@@ -76,6 +76,11 @@ final class LinkedPaintingTests: AppSelfTest {
         try XCTUnwrap(blank?.representation(using: .png, properties: [:])).write(to: goldens.appendingPathComponent("pressed.png"))
         let resized = try await play(steps: steps, ["--goldens", goldens.path])
         XCTAssertFalse(resized.passed, "A golden of another size cannot be compared, and fails")
+        let shifted = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(SelfTestRun.size.width) * 2, pixelsHigh: Int(SelfTestRun.size.height) * 2,
+                                       bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        try XCTUnwrap(shifted?.representation(using: .png, properties: [:])).write(to: goldens.appendingPathComponent("pressed.png"))
+        let differed = try await play(steps: steps, ["--goldens", goldens.path])
+        XCTAssertFalse(differed.passed, "A golden of the same size with different pixels fails")
         let missing = try await play(steps: [("wait", "Clear"), ("shot", "unseen")], ["--goldens", goldens.path])
         XCTAssertFalse(missing.passed, "A shot with no golden fails")
     }
@@ -94,6 +99,10 @@ final class LinkedPaintingTests: AppSelfTest {
         XCTAssertFalse(clicked.passed, "No words to click")
         let keyed = try await play(steps: [("select-all", "")], patience: "1")
         XCTAssertFalse(keyed.passed, "Painting holds no field a key could reach")
+        let pasted = try await play(steps: [("paste-image", "")], patience: "1")
+        XCTAssertFalse(pasted.passed, "Painting holds no focused field to paste a picture into")
+        let noPanel = try await play(steps: [("panel", "cancel")], patience: "1")
+        XCTAssertFalse(noPanel.passed, "No open panel is showing to cancel")
         let broken = folder("broken").appendingPathExtension("json")
         try "{\"steps\": 3}".write(to: broken, atomically: true, encoding: .utf8)
         let refused = try await play(script: broken.path)

@@ -18,6 +18,7 @@ esac
 out="$here/build/jvm/$(basename "$app")"
 mkdir -p "$out"
 "$compiler" build "$app" --target="$target" --no-warnings -o "$out/app.a"
-cc -shared -fPIC -O2 -std=c11 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -Wall -Wextra -Werror \
+# glibc hides strdup and arc4random_buf under strict C11, where bionic and macOS show them.
+cc -shared -fPIC -O2 -std=c11 -D_DEFAULT_SOURCE -D_FORTIFY_SOURCE=2 -fstack-protector-strong -Wall -Wextra -Werror \
     -I"$out" -I"$repo/src/toolchain/compiler/runtime" -I"$java/include" -I"$java/include/$system" \
     "$here/host/src/main/cpp/bridge.c" "$out/app.a" -lm -o "$out/$library"

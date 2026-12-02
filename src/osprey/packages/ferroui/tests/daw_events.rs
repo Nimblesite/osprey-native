@@ -107,7 +107,7 @@ fn shortcuts(menus: &[Menu], keymap: &str) {
             .push(command.label.as_str());
     }
     for (keys, labels) in owners {
-        let pair = labels == ["Play Song", "Stop Song"] || labels == ["Play Patch", "Stop Patch"];
+        let pair = labels == ["Play Song", "Stop Song"];
         assert!(
             labels.len() == 1 || pair,
             "{keymap}: {keys} is on {labels:?}"
@@ -137,7 +137,11 @@ fn menu_bar(regions: &mut Regions) {
         "the window's menus"
     );
     let sizes: Vec<usize> = menus.iter().map(|menu| menu.commands.len()).collect();
-    assert_eq!(sizes, [4, 2, 9, 11, 4], "the commands of each menu");
+    assert_eq!(
+        sizes,
+        [4, 2, 8, 8, 4],
+        "the commands of each menu ([DAW-GRAPH-OUTPUT]: no Keyboard, Play Patch or Audition)"
+    );
     for (keymap, routing, play, zoom) in [
         ("Logic Style", "X", "Space", ["Cmd+Right", "Cmd+Left", "Z"]),
         (

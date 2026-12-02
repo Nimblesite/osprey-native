@@ -47,7 +47,7 @@ Files keep their ospreylang paths. Every target first runs `scripts/workspace.sh
 | `make test` | The canary: the `@osprey/native` package suite |
 | `make ci` | The compiler, the canary, the Rust hosts (and the SwiftUI host on a Mac), the web host suites, then the website journeys |
 | `make website` | Builds the website into `src/toolchain/osprey-native-website/_site` |
-| `make _rust-hosts` | GPUI and FerroUI: strict clippy, then their suites with line coverage |
+| `make _rust-hosts` | GPUI and FerroUI: rustfmt and strict clippy (`_rust-lint`), then their suites with line coverage (`_rust-tests`) |
 | `make _swift-host` | The SwiftUI host's suites (Swift 6, warnings as errors), with line coverage |
 | `make _android-host` | The Android host's Kotlin and Android lint, every warning an error |
 | `pwsh src/toolchain/hosts/winui/test.ps1 <out.xml>` | The WinUI core under every .NET analyzer, then its suites with Cobertura coverage |

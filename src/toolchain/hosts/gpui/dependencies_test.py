@@ -218,13 +218,14 @@ class BackportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source integrity mismatch"):
                 self.stage()
 
-    def test_rust_hosts_target_stages_before_any_host_cargo(self):
-        commands = make_commands("rust-hosts")
-        stage = "python3 src/toolchain/hosts/gpui/dependencies.py"
-        cargo = [index for index, line in enumerate(commands) if " cargo " in line]
-        self.assertIn(stage, commands)
-        self.assertTrue(any("cd src/toolchain/hosts/gpui && " in commands[index] for index in cargo))
-        self.assertLess(commands.index(stage), min(cargo))
+    def test_rust_host_targets_stage_before_any_host_cargo(self):
+        for target in ("rust-lint", "rust-tests"):
+            commands = make_commands(target)
+            stage = "python3 src/toolchain/hosts/gpui/dependencies.py"
+            cargo = [index for index, line in enumerate(commands) if line.startswith("$(GPUI_CARGO)") or line.startswith("$(FERROUI_CARGO)")]
+            self.assertIn(stage, commands, target)
+            self.assertTrue(any(commands[index].startswith("$(GPUI_CARGO)") for index in cargo), target)
+            self.assertLess(commands.index(stage), min(cargo), target)
 
     def test_ci_audit_stages_and_runs_the_stager_guards_before_its_scan(self):
         # This repository's CI lays ospreylang at the workspace root and checks this repository out

@@ -2,11 +2,13 @@ name: CI
 
 # Osprey Native builds inside an Osprey workspace [REPO-SPLIT]: ospreylang at the tag in
 # scripts/osprey-version, with this repository laid over it at the same paths (scripts/workspace.sh).
-# The compiler is built from that tag in the workspace, cached by ospreylang's own setup action. Three
-# phases, each once: build and check; the suites, with line coverage where a project is gated (the canary,
-# the GPUI suites and the Rust hosts on Linux and macOS, the SwiftUI host on macOS, Android lint on Linux, the
-# WinUI core on Windows), then the GPUI host running every desktop app on Linux, macOS and Windows; then
-# the coverage gate. Every lint is an error [NATIVE-LINTS]. ospreylang runs none of these suites.
+# Three phases, each once:
+#   1. Checks: the compiler built once per system and handed on as an artifact; every program compiles; every
+#      formatter, linter and analyzer, every warning an error [NATIVE-LINTS]; each suite built (instrumented for line
+#      coverage where it is gated) and cached for phase 2; the dependency audit.
+#   2. Tests: every suite in its own job, in parallel, on phase 1's compiler and cached builds, with line coverage.
+#   3. Coverage: each project's merged line coverage against its floor.
+# ospreylang runs none of these suites.
 on:
   pull_request:
   push:
@@ -20,10 +22,20 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Phase 1's per-run caches, which phase 2 restores exactly.
+  RUN_CACHE: ${{ github.run_id }}-${{ github.run_attempt }}
+
 jobs:
+  # ── Phase 1: checks ──────────────────────────────────────────────────────────────────────────────────────────────
+
   build:
-    name: Build
-    runs-on: ubuntu-latest
+    name: "Build (${{ matrix.os }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - &checkout
@@ -34,24 +46,37 @@ jobs:
       - &workspace
         name: Lay the Osprey workspace
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
-      - &compiler
-        name: Build the compiler at scripts/osprey-version
+      - name: Build the compiler at scripts/osprey-version
         uses: ./.github/actions/setup-osprey-compiler
+      - name: Hand the compiler to phase 2
+        uses: actions/upload-artifact@v7
+        with:
+          name: osprey-build-${{ runner.os }}
+          path: |
+            target/release/osprey
+            src/toolchain/compiler/lib/
+            src/toolchain/compiler/bin/*.a
+          if-no-files-found: error
+          retention-days: 3
       # Every program this repository tracks compiles, with no red ([CI-PROGRAMS-COMPILE]). The
       # workspace's index is narrowed to this repository's files and to ospreylang's apps built on
       # them, so a change here that breaks an app is red here, and the host fragments those apps
       # include (host/slices.ospml) are checked as part of them.
       - name: Every program, and every ospreylang app built on Osprey Native, compiles
+        if: runner.os == 'Linux'
         run: |
           git rm -r -q --cached .
           xargs -d "\n" git add -f -- < .split/paths
           git grep -l --no-index -e "native/src" -e "native/host" -- 'src/osprey/examples/**/osprey.toml' 'src/osprey/packages/**/osprey.toml' 'src/osprey/workbench/**osprey.toml' \
             | xargs -n 1 dirname | xargs git add -f --
           make _check_programs
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
+        if: runner.os == 'Linux'
         with:
           node-version: "24"
       - name: Website build
+        if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk native-website
 
   # The hosts' dependency trees: GPUI's pinned, backported sources stage and verify, then every
@@ -83,26 +108,34 @@ jobs:
       - name: Every dependency tree this repository owns has no known vulnerability
         run: xargs -d "\n" osv-scanner scan source --recursive --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
 
-  test:
-    name: "Canary (${{ matrix.os }})"
+  # GPUI and FerroUI (and on Linux the osprey-native launcher): rustfmt and strict clippy, then each suite built,
+  # instrumented for line coverage, into the run's cache.
+  rust-lint:
+    name: "Rust hosts: format, clippy, build (${{ matrix.os }})"
     needs: build
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - *checkout
       - *workspace
-      - *compiler
-      - name: Canary (the @osprey/native suite), with line coverage
-        run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/${{ matrix.os }}.json
-      # Flock's and Painting's suites [UI-MACHINE-TEST]: the GPUI part of the suites ospreylang's CI ran. Their line
-      # reports join the others under target/coverage.
-      - name: GPUI suites (Flock, Painting and its comparison script), with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk gpui-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
+      - &prebuilt-toolchain
+        name: The compiler's toolchain, without building the compiler
+        uses: ./.github/actions/setup-osprey-compiler
+        with:
+          build: "false"
+      - &prebuilt-compiler
+        name: Phase 1's compiler
+        uses: actions/download-artifact@v8
+        with:
+          name: osprey-build-${{ runner.os }}
+      - &prebuilt-mode
+        name: Restore the compiler's permissions
+        shell: bash
+        run: chmod +x target/release/osprey*
       - &gpui-libraries
         name: GPUI system libraries
         if: runner.os == 'Linux'
@@ -110,46 +143,305 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
-      - name: Install cargo-llvm-cov
-        run: cargo install cargo-llvm-cov --locked
-      - name: GPUI and FerroUI hosts, strict clippy, then their suites with line coverage
-        run: make -f scripts/make/osprey-native.mk rust-hosts OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
-      # The launcher a developer installs [NATIVE-KIT-CLI]: its journey fetches, builds and serves from kits packed in the test.
-      - name: osprey-native launcher, strict clippy, then its journey with line coverage
+      - &llvm-cov
+        name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Restore the Rust hosts' builds
+        id: rust-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: &rust-paths |
+            src/toolchain/hosts/gpui/target
+            src/osprey/packages/ferroui/target
+            src/toolchain/hosts/kit/target
+            target/gpui-dependencies
+          key: ${{ runner.os }}-rust-hosts-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/osprey/packages/ferroui/Cargo.lock', 'src/toolchain/hosts/kit/Cargo.lock') }}-${{ env.RUN_CACHE }}
+          restore-keys: ${{ runner.os }}-rust-hosts-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/osprey/packages/ferroui/Cargo.lock', 'src/toolchain/hosts/kit/Cargo.lock') }}-
+      - name: GPUI and FerroUI
+        run: make -f scripts/make/osprey-native.mk rust-lint OSPREY_PREBUILT=1
+      - name: The osprey-native launcher
         if: runner.os == 'Linux'
-        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
+        run: make -f scripts/make/host-kits.mk kit-cli-lint
+      - name: Save the Rust hosts' builds for phase 2
+        uses: actions/cache/save@v6
+        with:
+          path: *rust-paths
+          key: ${{ steps.rust-cache.outputs.cache-primary-key }}
+
+  # The SwiftUI host and its suites, Swift 6 with every warning an error, built into the run's cache.
+  swift-lint:
+    name: SwiftUI host build (macos-latest)
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *workspace
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
+      - name: Restore the SwiftUI host's build
+        id: swift-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: &swift-paths src/toolchain/hosts/swift/.build
+          key: swift-host-${{ hashFiles('src/toolchain/hosts/swift/Package.resolved', 'src/toolchain/hosts/swift/Package.swift') }}-${{ env.RUN_CACHE }}
+          restore-keys: swift-host-${{ hashFiles('src/toolchain/hosts/swift/Package.resolved', 'src/toolchain/hosts/swift/Package.swift') }}-
+      - name: SwiftUI host and its suites
+        run: make -f scripts/make/osprey-native.mk swift-lint OSPREY_PREBUILT=1
+      - name: Save the SwiftUI host's build for phase 2
+        uses: actions/cache/save@v6
+        with:
+          path: *swift-paths
+          key: ${{ steps.swift-cache.outputs.cache-primary-key }}
+
+  # The Android host's Kotlin and every Android lint check, the browser host's strict type check.
+  jvm-web-lint:
+    name: Android lint and web host type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - *workspace
+      - &gradle-cache
+        name: Gradle's caches
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('src/toolchain/hosts/android/**/*.gradle*', 'src/toolchain/hosts/android/gradle/**', 'scripts/mobile/gradle/**') }}
+          restore-keys: gradle-
+      - name: Android host, every lint an error
+        run: make -f scripts/make/osprey-native.mk android-lint
+      - *node
+      - name: Web host type check
+        run: make -f scripts/make/osprey-native.mk web-lint
+
+  # Windows: the C runtime is built with MinGW and the compiler with rustup's MSVC Rust, cached, then handed to phase 2;
+  # the WinUI app and core build with every analyzer an error.
+  build-windows:
+    name: Build (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      # Git Bash lays the workspace; pwsh has none of the script's tools.
+      - &workspace-windows
+        name: Lay the Osprey workspace
+        shell: bash
+        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
+      - &msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            diffutils
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-llvm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-rust
+      # The CLI builds with rustup's stable MSVC toolchain.
+      - &rust-windows
+        name: Install Rust
+        uses: dtolnay/rust-toolchain@1.100.0
+      - name: The compiler's build cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            target/
+          key: Windows-osprey-${{ hashFiles('src/toolchain/Cargo.lock', '.split/scripts/osprey-version') }}
+          restore-keys: Windows-osprey-
+      - name: Build C runtime archives (MinGW)
+        shell: msys2 {0}
+        run: make _runtime CC=gcc AR=ar
+      - name: Build osprey (release)
+        run: cargo build --release --manifest-path src/toolchain/Cargo.toml -p osprey-cli
+      - name: Hand the compiler to phase 2
+        uses: actions/upload-artifact@v7
+        with:
+          name: osprey-build-Windows
+          path: |
+            target/release/osprey.exe
+            src/toolchain/compiler/lib/
+            src/toolchain/compiler/bin/*.a
+          if-no-files-found: error
+          retention-days: 3
+      - name: WinUI app and core, every analyzer an error
+        shell: pwsh
+        run: |
+          dotnet build src/toolchain/hosts/winui/OspreyHost -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "the WinUI app's build failed ($LASTEXITCODE)" }
+          dotnet build src/toolchain/hosts/winui/OspreyHost.Tests -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "the WinUI core's suites' build failed ($LASTEXITCODE)" }
+
+  # ── Phase 2: tests ───────────────────────────────────────────────────────────────────────────────────────────────
+
+  canary:
+    name: "Canary (${{ matrix.os }})"
+    needs: &checks [build, audit, rust-lint, swift-lint, jvm-web-lint, build-windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *workspace
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
+      - name: Canary (the @osprey/native suite, then gc and arc against its golden), with line coverage
+        run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/${{ matrix.os }}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-canary-${{ matrix.os }}
+          path: target/coverage/
+          if-no-files-found: error
+
+  rust-tests:
+    name: "Rust hosts' suites (${{ matrix.os }})"
+    needs: *checks
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *workspace
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
+      - *gpui-libraries
+      - *llvm-cov
+      - name: Phase 1's Rust host builds
+        uses: actions/cache/restore@v6
+        with:
+          path: *rust-paths
+          key: ${{ runner.os }}-rust-hosts-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/osprey/packages/ferroui/Cargo.lock', 'src/toolchain/hosts/kit/Cargo.lock') }}-${{ env.RUN_CACHE }}
+          fail-on-cache-miss: true
+      - name: GPUI and FerroUI suites, with line coverage
+        run: make -f scripts/make/osprey-native.mk rust-tests OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/rust-${{ matrix.os }}
+      # The launcher a developer installs [NATIVE-KIT-CLI]: its journey fetches, builds and serves from kits packed in the test.
+      - name: osprey-native launcher's journey, with line coverage
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/rust-${{ matrix.os }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-rust-${{ matrix.os }}
+          path: target/coverage/
+          if-no-files-found: error
+
+  swift-tests:
+    name: SwiftUI host suites (macos-latest)
+    needs: *checks
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *workspace
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
       # The SwiftUI suites draw the workbench's pictures, decode its lesson films and measure against the
       # design references: ospreylang's LFS files, fetched by URL as the GPUI jobs fetch the apps' skins.
       - name: Pull the workbench's and the designs' LFS files
-        if: runner.os == 'macOS'
         run: |
           git lfs install --local
           git lfs fetch --include="src/osprey/workbench/**,docs/designs/**" https://github.com/Nimblesite/osprey.git
           git lfs checkout -- "src/osprey/workbench/**" "docs/designs/**"
+      - name: Phase 1's SwiftUI host build
+        uses: actions/cache/restore@v6
+        with:
+          path: *swift-paths
+          key: swift-host-${{ hashFiles('src/toolchain/hosts/swift/Package.resolved', 'src/toolchain/hosts/swift/Package.swift') }}-${{ env.RUN_CACHE }}
+          fail-on-cache-miss: true
       - name: SwiftUI host suites, with line coverage
-        if: runner.os == 'macOS'
-        run: make -f scripts/make/osprey-native.mk swift-host NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
-      - name: Android host, every lint an error, then its suites with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk android-host OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk swift-host OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-swift
+          path: target/coverage/
+          if-no-files-found: error
+
+  android-tests:
+    name: Android host suites
+    needs: *checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *workspace
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
+      - *gradle-cache
+      - name: Android host suites over each app, with line coverage
+        run: make -f scripts/make/osprey-native.mk android-tests OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-android
+          path: target/coverage/
+          if-no-files-found: error
+
+  # The web host's suites, the website's journeys, Flock's and Painting's suites [UI-MACHINE-TEST] and the apps no host
+  # suite drives (Storage, the mobile Inbox domain, Talon Bank), which ospreylang's CI ran before the split [REPO-SPLIT].
+  suites:
+    name: "Suites: ${{ matrix.suite }}"
+    needs: *checks
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [web-tests, website-test, gpui-suites, app-suites]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *workspace
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
       - uses: actions/setup-node@v7
-        if: runner.os == 'Linux'
         with:
           node-version: "24"
-      - name: Web host suites, with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk web-host
-      - name: Website journeys, with line coverage of its script
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk website-test
-      # The apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT].
-      - name: Storage, the mobile Inbox domain and Talon Bank's app suites, with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
-      # Talon's web build compiles the app to wasm32-wasi, which needs WASI's C library and the wasm runtime
-      # archive the laid compiler sources build.
+      - name: ${{ matrix.suite }}, with line coverage
+        run: make -f scripts/make/osprey-native.mk ${{ matrix.suite }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.suite }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.suite }}
+          path: target/coverage/
+          if-no-files-found: error
+
+  # Talon Bank built for the web host, its Playwright suites and its journey goldens. Its web build compiles the app to
+  # wasm32-wasi, which needs WASI's C library and the wasm runtime archive the laid compiler sources build.
+  talon:
+    name: Talon Bank on the web host
+    needs: *checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - *workspace
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
       - name: WASI sysroot and wasm runtime for Talon's web build
-        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
@@ -161,23 +453,15 @@ jobs:
           sudo apt-get install -y lld
           make _runtime_wasm WASI_SYSROOT="$RUNNER_TEMP/wasi-sysroot"
       - name: Talon Bank on the web host, its Playwright suites and its journey goldens
-        if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk talon-e2e OSPREY_PREBUILT=1
-      - uses: actions/upload-artifact@v7
-        with:
-          name: coverage-${{ matrix.os }}
-          path: target/coverage/
-          if-no-files-found: error
 
-  # PowerShell, not MSYS2: the MSYS2 runtime enables the backup privilege, which reads folders their
-  # ACLs deny and so would skip the walk's unreadable-folder case.
   # The GPUI host runs every desktop application [GPUI-HOST-VERIFICATION]: each archive is compiled once (gpui-apps)
   # and the host built; then Linux starts every app without a window (its smoke, then its scripted self-test) and
   # macOS runs every self-test in a real window and checks the Mac archive and the host's string ownership. The probe,
   # Flock and Painting are this repository's; Signal Flow and Casting are ospreylang's, laid in the workspace.
   gpui:
     name: "GPUI host (${{ matrix.os }})"
-    needs: build
+    needs: *checks
     strategy:
       fail-fast: false
       matrix:
@@ -189,7 +473,9 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - *prebuilt-toolchain
+      - *prebuilt-compiler
+      - *prebuilt-mode
       # The apps' skins are LFS pictures; without them a window's sprites are pointer text. This repository's arrive
       # with its checkout; ospreylang's (Casting's skins, the goldens) are fetched by URL, since the workspace has no
       # remote, and checked out only under the apps' folders.
@@ -201,8 +487,7 @@ jobs:
           git lfs fetch --include="src/osprey/examples/**,src/toolchain/hosts/**,src/osprey/packages/**" https://github.com/Nimblesite/osprey.git
           git lfs checkout -- "src/osprey/examples/**" "src/toolchain/hosts/**" "src/osprey/packages/**"
       - *gpui-libraries
-      - name: Install cargo-llvm-cov
-        run: cargo install cargo-llvm-cov --locked
+      - *llvm-cov
       - &gpui-cache-restore
         name: Restore GPUI host
         id: gpui-cache
@@ -243,46 +528,25 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
-  # Windows: the C runtime is built with MinGW and the host with MSYS2's UCRT64 Rust, so its build scripts run as GNU
-  # programs and the host, GPUI and the Osprey runtime all link one UCRT. Rustup's Rust with the GNU target builds
-  # GPUI's resource script as an MSVC library and links msvcrt beside the runtime's UCRT. The UCRT64 clang and llvm-ar
-  # build the windows-x64 app archive. The probe's smoke runs without a window, then Flock and Painting open in real
-  # windows on the runner's desktop, each linked into the host and pictured after it has drawn for a while.
+  # Windows: the host with MSYS2's UCRT64 Rust, so its build scripts run as GNU programs and the host, GPUI and the
+  # Osprey runtime all link one UCRT. The UCRT64 clang and llvm-ar build the windows-x64 app archive. The probe's smoke
+  # runs without a window, then Flock and Painting open in real windows on the runner's desktop, each linked into the
+  # host and pictured after it has drawn for a while; the WinUI core's suites drive the examples as DLLs.
   gpui-windows:
-    name: GPUI host (windows-latest)
-    needs: build
+    name: GPUI host and WinUI suites (windows-latest)
+    needs: *checks
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - *checkout
-      # Git Bash lays the workspace; pwsh has none of the script's tools.
-      - name: Lay the Osprey workspace
-        shell: bash
-        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
+      - *workspace-windows
       - *gpui-pictures
-      - uses: msys2/setup-msys2@v2
+      - *msys2
+      - *rust-windows
+      - name: Phase 1's compiler
+        uses: actions/download-artifact@v8
         with:
-          msystem: UCRT64
-          path-type: inherit
-          update: true
-          install: >-
-            diffutils
-            make
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-clang
-            mingw-w64-ucrt-x86_64-llvm
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-openssl
-            mingw-w64-ucrt-x86_64-sqlite3
-            mingw-w64-ucrt-x86_64-rust
-      # The CLI builds with rustup's stable MSVC toolchain.
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@1.100.0
-      - name: Build C runtime archives (MinGW)
-        shell: msys2 {0}
-        run: make _runtime CC=gcc AR=ar
-      - name: Build osprey (release)
-        run: cargo build --release --manifest-path src/toolchain/Cargo.toml -p osprey-cli
+          name: osprey-build-Windows
       - name: Pin the MinGW clang and llvm-ar
         shell: msys2 {0}
         run: |
@@ -305,7 +569,7 @@ jobs:
         with:
           path: src/toolchain/hosts/gpui/target
           key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
-      # The WinUI core's boundary suites [WINUI-HOST-DLL] drive the examples compiled to DLLs with the compiler built above.
+      # The WinUI core's boundary suites [WINUI-HOST-DLL] drive the examples compiled to DLLs with phase 1's compiler.
       - name: The examples' DLLs for the WinUI core's boundary suites
         shell: msys2 {0}
         run: |
@@ -314,7 +578,7 @@ jobs:
             target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
           done
       # PowerShell, never MSYS2: its runtime enables the backup privilege, which reads folders their ACLs deny.
-      - name: WinUI app and core, every analyzer an error, then the core's suites with line coverage
+      - name: WinUI core's suites with line coverage
         shell: pwsh
         run: src/toolchain/hosts/winui/test.ps1 "$env:GITHUB_WORKSPACE/target/coverage/winui.cobertura.xml"
       - uses: actions/upload-artifact@v7
@@ -350,10 +614,12 @@ jobs:
           path: ${{ runner.temp }}/gpui
           if-no-files-found: warn
 
+  # ── Phase 3: coverage ────────────────────────────────────────────────────────────────────────────────────────────
+
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [test, gpui, gpui-windows]
+    needs: [canary, rust-tests, swift-tests, android-tests, suites, gpui, gpui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -377,8 +643,8 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, audit, test, gpui, gpui-windows, coverage]
+    needs: [build, audit, rust-lint, swift-lint, jvm-web-lint, build-windows, canary, rust-tests, swift-tests, android-tests, suites, talon, gpui, gpui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job
-        run: test "${{ needs.build.result }}" = success && test "${{ needs.audit.result }}" = success && test "${{ needs.test.result }}" = success && test "${{ needs.gpui.result }}" = success && test "${{ needs.gpui-windows.result }}" = success && test "${{ needs.coverage.result }}" = success
+        run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = false

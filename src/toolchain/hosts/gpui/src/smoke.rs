@@ -474,3 +474,7 @@ fn step_problem(step: usize, problem: String) -> String {
 #[cfg(test)]
 #[path = "smoke_tests.rs"]
 mod tests;
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "smoke_replay_tests.rs"]
+mod replay_tests;

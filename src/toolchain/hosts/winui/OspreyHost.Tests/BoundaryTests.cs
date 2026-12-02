@@ -100,6 +100,12 @@ public sealed class BoundaryTests
     {
         OnWindows(Tally);
         var library = Library.Open(Tally);
+        // A launch argument reaches the application before the first view, and its frame is read like any other.
+        using (var argued = library.Argument("--tally-probe"))
+        {
+            Assert.Equal(0, argued.Status);
+            _ = FrameReader.Read(argued.Frame);
+        }
         var shown = Received(library.Open(Now(), 0, "windows", Path.GetTempPath(), false));
         First(shown);
         _ = Journey(shown, library);

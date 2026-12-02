@@ -313,8 +313,29 @@ public sealed class CapabilitiesTests
         Assert.False((await host.Answer(Exchange("echo ignored\necho extra"))).Ok);
         Assert.False((await host.Answer(Exchange("echo too long", 2))).Ok);
         Assert.False((await host.Answer(Exchange("echo closed"))).Ok);
+        Assert.Equal("Invalid process session limits", (await host.Answer(Exchange("echo limits", timeout: 0))).Error);
         var closed = await host.Answer(Process(11, "close", Text(1, "process"), Text(2, "session-close"), Text(3, "session"), Text(3, key)));
         Assert.True(closed.Ok, closed.Error);
+        var unsupported = await host.Answer(Process(11, "odd", Text(1, "process"), Text(2, "session-rename")));
+        Assert.Equal((false, "Unsupported process session operation"), (unsupported.Ok, unsupported.Error));
+    }
+
+    /// <summary>A session whose worker ends before it answers fails naming the exit, never hangs.</summary>
+    [Fact]
+    public async Task ASessionWhoseWorkerEndsFailsNamingItsExit()
+    {
+        var host = Host();
+        var windows = OperatingSystem.IsWindows();
+        AskField[] worker = windows
+            ? [Text(3, "executable"), Text(3, Path.Combine(Environment.SystemDirectory, "cmd.exe")), Text(3, "argv"), Text(3, "/d"), Text(3, "argv"), Text(3, "/c"), Text(3, "argv"), Text(3, "exit 3")]
+            : [Text(3, "executable"), Text(3, "/bin/sh"), Text(3, "argv"), Text(3, "-c"), Text(3, "argv"), Text(3, "exit 3")];
+        var opened = await host.Answer(Process(11, "open", [Text(1, "process"), Text(2, "session-open"), .. worker]));
+        Assert.True(opened.Ok, opened.Error);
+        var key = Docs.Text(Receipt(opened), "session");
+        var reply = await host.Answer(Process(11, "exchange", Text(1, "process"), Text(2, "session-exchange"),
+            Text(3, "session"), Text(3, key), Text(3, "stdinText"), Text(3, "anyone there"), Number(4, 10_000), Number(5, 100)));
+        Assert.False(reply.Ok);
+        Assert.True(reply.Error.Contains("exited with status 3", StringComparison.Ordinal) || reply.Error.Contains("stopped reading", StringComparison.Ordinal), reply.Error);
     }
 
     // Reads the child named `name` until `done` holds for all its output so far and whether it has exited.
@@ -362,6 +383,8 @@ public sealed class CapabilitiesTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the child is cmd.exe");
         var host = Host();
+        Assert.True((await host.Answer(Process(22, "start", Text(1, Path.Combine(Environment.SystemDirectory, "cmd.exe")), Text(2, "/d"), Text(2, "/q"), Text(4, "server")))).Ok);
+        // A start under a name already running replaces that child, which is retired in the background.
         Assert.True((await host.Answer(Process(22, "start", Text(1, Path.Combine(Environment.SystemDirectory, "cmd.exe")), Text(2, "/d"), Text(2, "/q"), Text(4, "server")))).Ok);
         var stopped = await host.Answer(Process(25, "stop", Text(1, "server")));
         Assert.True(Docs.Flag(Receipt(stopped), "stopped"));

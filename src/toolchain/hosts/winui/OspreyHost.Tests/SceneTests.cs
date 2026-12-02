@@ -110,7 +110,7 @@ public sealed class SceneTests
         ], text: words);
         Assert.Equal(["A"], scene.Atlas);
         Assert.Equal([8.0, 2.0, 1.0, 4.0, 2.0, 3.0], scene.Shapes.Select(shape => shape.Depth));
-        Assert.Equal<Shape>(
+        Assert.Equal(
         [
             new GlyphsShape("hello", 1, 2, 12, 0x11223344, 8),
             new RectShape(10, 20, 30, 40, 0.5, 0xFF0000FF, 2),
@@ -161,7 +161,7 @@ public sealed class SceneTests
             Row(11, index: 0, x: 0, y: 1, width: 0, height: 1),
         ]);
         var path = Assert.IsType<PathShape>(Assert.Single(scene.Shapes));
-        Assert.Equal<PathStep>(
+        Assert.Equal(
         [
             new MoveTo(1, 2), new LineTo(3, 4), new CurveTo(5, 6, 7, 8), new CubicTo(1, 2, 3, 4, 5, 6),
             new ArcTo(9, 9, 0.5, true, true, 10, 11),
@@ -177,6 +177,26 @@ public sealed class SceneTests
         Assert.Equal(new Tint(false, 0, 1, 0, 1), paint.To);
         Assert.Equal((5.0, 6.0, 2.0), path.Moved);
         Assert.Equal(3, path.Depth);
+    }
+
+    /// <summary>A path whose step, outline, paint or tint names a kind this host does not draw is refused by name.</summary>
+    [Fact]
+    public void APathWithAnUnknownStepOutlinePaintOrTintIsRefusedByName()
+    {
+        static NativeShape[] Path(long step, long outline, long paint, long tint) =>
+            [Row(20, x: 10, y: 10, width: 1), Row(5, index: 1), Row(8, index: step), Row(9, index: outline), Row(10, index: paint), Row(11, index: tint)];
+        var drawn = Assert.IsType<PathShape>(Assert.Single(Decode(Path(6, 0, 0, 0)).Shapes));
+        Assert.Equal((false, new Tint(false, 0, 0, 0, 0)), (drawn.Outline.Stroked, Assert.IsType<SolidPaint>(drawn.Paint).Tint));
+        foreach (var (rows, refusal) in new[]
+        {
+            (Path(9, 0, 0, 0), "An unknown path step 9"),
+            (Path(6, 7, 0, 0), "An unknown outline 7"),
+            (Path(6, 0, 8, 0), "An unknown paint 8"),
+            (Path(6, 0, 0, 5), "An unknown tint 5"),
+        })
+        {
+            Assert.Equal(refusal, Refused(rows).Message);
+        }
     }
 
     /// <summary>[UI-MACHINE-A11Y] What a scene announces reaches the host whole: every named element in order, its value and range, and the current choice; an element with no role or no name is not announced.</summary>

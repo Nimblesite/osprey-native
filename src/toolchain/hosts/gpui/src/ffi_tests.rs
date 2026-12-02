@@ -83,6 +83,21 @@ fn reset(mode: usize) {
     *locked(&SNAPSHOT) = None;
 }
 
+/// The window suites' fixture: every export from here on answers with no frame.
+pub(crate) fn quiet() {
+    reset(0);
+}
+
+/// The window suites' fixture: every export from here on draws one canvas lettering a count.
+pub(crate) fn canvas_each_time() {
+    reset(1);
+}
+
+/// How many exports the application answered since the fixture was last reset.
+pub(crate) fn exports() -> usize {
+    EXPORTS.load(Ordering::SeqCst)
+}
+
 /// One C string a writer copies before returning.
 fn text(value: &str) -> CString {
     CString::new(value).expect("test text must not contain an interior NUL")

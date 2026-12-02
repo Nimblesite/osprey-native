@@ -256,7 +256,7 @@ fn sealed(result: Result<i64, String>, event: bool) -> Result<Shown, String> {
 // a loaded application library exports only its boundary, so its tests drive that.
 #[cfg(all(test, not(app_dll)))]
 #[path = "ffi_tests.rs"]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(all(test, not(app_dll)))]
 #[path = "ffi_test_support.rs"]

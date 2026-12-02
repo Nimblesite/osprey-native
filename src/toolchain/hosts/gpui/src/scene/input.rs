@@ -249,3 +249,7 @@ pub(super) fn viewed(
         view.send(touch, window, cx);
     });
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "input_tests.rs"]
+mod tests;

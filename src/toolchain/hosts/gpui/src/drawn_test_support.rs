@@ -15,6 +15,7 @@ pub(crate) const PAD: f32 = 16.;
 
 /// A headless window holding a fresh host view, with the kit initialised.
 pub(crate) fn window(app: &mut TestAppContext) -> (Entity<HostView>, &mut VisualTestContext) {
+    crate::ffi::tests::quiet();
     app.update(gpui_kit::init);
     app.add_window_view(|_, _| HostView::new(None))
 }

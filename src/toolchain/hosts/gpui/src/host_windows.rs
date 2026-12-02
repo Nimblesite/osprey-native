@@ -90,3 +90,7 @@ impl HostView {
         });
     }
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "host_windows_tests.rs"]
+mod tests;

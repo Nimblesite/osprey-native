@@ -53,7 +53,7 @@ fn assert_refused_then_clean(mode: usize) {
 #[test]
 fn a_checked_frame_survives_its_lease_and_is_read_once() {
     let _serial = serial();
-    reset(1);
+    canvas_each_time();
     let shown = opened().expect("a checked frame");
     none_pending("the checked frame was left pending");
     assert_eq!(shown.controls.len(), 1);
@@ -74,7 +74,7 @@ fn a_malformed_frame_is_refused_and_consumed() {
 #[test]
 fn a_call_that_streams_nothing_reads_an_empty_view() {
     let _serial = serial();
-    reset(0);
+    quiet();
     let shown = opened().expect("an empty view");
     assert!(shown.controls.is_empty(), "an empty frame drew controls");
     assert!(shown.roots.is_empty(), "an empty frame drew roots");
@@ -85,7 +85,7 @@ fn a_call_that_streams_nothing_reads_an_empty_view() {
 #[test]
 fn valid_owned_output_is_released_after_copying() {
     let _serial = serial();
-    reset(1);
+    canvas_each_time();
     let shown = opened().expect("a checked frame");
     none_pending("the frame was left leased after it was copied");
     MODE.store(13, Ordering::SeqCst);
@@ -104,7 +104,7 @@ fn valid_owned_output_is_released_after_copying() {
 #[test]
 fn valid_owned_output_is_released_after_copying_extra_held_across_an_event() {
     let _serial = serial();
-    reset(1);
+    canvas_each_time();
     let shown = opened().expect("a checked frame");
     MODE.store(7, Ordering::SeqCst);
     let next = Library::event(0, &Touch::control(0, "")).expect("the event's frame");
@@ -126,7 +126,7 @@ fn malformed_owned_output_is_released() {
 #[test]
 fn null_output_is_not_released() {
     let _serial = assert_import_failure(16);
-    assert_eq!(EXPORTS.load(Ordering::SeqCst), 1, "the export ran");
+    assert_eq!(exports(), 1, "the export ran");
     MODE.store(1, Ordering::SeqCst);
     let shown = opened().expect("the next call's frame");
     assert_eq!(shown.controls.len(), 1);

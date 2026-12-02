@@ -29,7 +29,7 @@ fn rejected_without_import(which: &str, result: &Result<crate::rows::Shown, Stri
         "a poisoned store with no import during the {which} became a successful view"
     );
     assert!(frame::take().is_none(), "the rejected {which} left a frame");
-    assert_eq!(EXPORTS.load(Ordering::SeqCst), 0, "an export ran");
+    assert_eq!(exports(), 0, "an export ran");
 }
 
 #[test]
@@ -46,7 +46,7 @@ fn start_pins_imports_across_a_concurrent_slice_replacement_extra_argument_call(
     let _serial = prepare_snapshot();
     assert_eq!(Library::arguments(&["given".to_owned()]), Ok(()));
     assert_eq!(snapshot().as_deref(), Some("before|before|after"));
-    assert_eq!(EXPORTS.load(Ordering::SeqCst), 1, "one export per argument");
+    assert_eq!(exports(), 1, "one export per argument");
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn initialization_pins_imports_and_releases_a_failed_call_scope() {
 fn incompatible_import_ownership_versions_are_refused_before_exports() {
     let _serial = serial();
     for version in [0, 2] {
-        reset(1);
+        canvas_each_time();
         ABI.store(version, Ordering::SeqCst);
         assert!(Library::init().is_err(), "unsupported ABI initialized");
         assert!(
@@ -93,7 +93,7 @@ fn incompatible_import_ownership_versions_are_refused_before_exports() {
             Library::arguments(&["given".to_owned()]).is_err(),
             "unsupported ABI argued"
         );
-        assert_eq!(EXPORTS.load(Ordering::SeqCst), 0, "an export ran");
+        assert_eq!(exports(), 0, "an export ran");
     }
 }
 
@@ -202,14 +202,14 @@ fn refused_nested_dispatch_preserves_the_outer_calls_streamed_shapes() {
 #[test]
 fn an_import_outside_a_call_is_reported_before_any_export_runs() {
     let _serial = serial();
-    reset(1);
+    canvas_each_time();
     let key = held("outside-call").expect("valid key");
     assert_eq!(import_text(slice(key.as_ptr())), Ok(String::new()));
     assert!(
         Library::open(0, 0, "test", "/home", false).is_err(),
         "the callback fault became a successful view"
     );
-    assert_eq!(EXPORTS.load(Ordering::SeqCst), 0, "an export ran");
+    assert_eq!(exports(), 0, "an export ran");
 }
 
 #[test]
@@ -259,7 +259,7 @@ fn stream_poison_without_a_later_callback_still_rejects_the_export() {
         return;
     }
     let _serial = serial();
-    reset(1);
+    canvas_each_time();
     poison(slices());
     let result = Library::open(0, 0, "test", "/home", false);
     slices().clear_poison();
@@ -274,7 +274,7 @@ fn stream_poison_without_a_later_callback_still_rejects_the_export_extra_event()
         return;
     }
     let _serial = serial();
-    reset(1);
+    canvas_each_time();
     poison(slices());
     let result = Library::event(0, &Touch::pointer(0, 1., 2., true, false));
     slices().clear_poison();

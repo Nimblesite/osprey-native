@@ -66,15 +66,15 @@ Every application in the Osprey repository lists the package's source roots dire
 ```toml
 [project]
 name = "gpui-probe"
-source_roots = ["../../../../osprey/packages/native/host/entry.ospml", ".", "src", "../../../../osprey/packages/native/src", "../../../../osprey/packages/graphics/src", "../../../../osprey/packages/json/src"]
+source_roots = ["../../../../toolchain/hosts/kit/app/entry.ospml", ".", "src", "../../../../osprey/packages/native/src", "../../../../osprey/packages/graphics/src", "../../../../osprey/packages/json/src"]
 default_namespace = "app"
-entry = "../../../../osprey/packages/native/host/entry.ospml"
+entry = "../../../../toolchain/hosts/kit/app/entry.ospml"
 
 [modules]
 allow_wildcard_imports = false
 ```
 
-Three roots come from the packages: `native/src`, `graphics/src` and `json/src`. The shared host entry, `native/host/entry.ospml`, is both a source root and the `entry`. Your own `main.ospml` and `src/` sit between them.
+Three roots come from the packages: `native/src`, `graphics/src` and `json/src`. The shared host entry, `hosts/kit/app/entry.ospml`, is both a source root and the `entry`. Your own `main.ospml` and `src/` sit between them.
 
 <div class="prose-callout">
   <p><strong>Source-root order matters today.</strong> The type checker resolves generic code by the order roots are listed. Keep <code>native/src</code> ahead of <code>graphics/src</code> and <code>json/src</code>, as every example does, and copy an example's order exactly when you start.</p>
@@ -102,7 +102,7 @@ my-app/
 
 ### The boundary file
 
-`main.ospml` holds the file-scope state the three exports share. The shared entry, `native/host/entry.ospml`, exports `argument`, `open` and `event` for you. It calls three things your file supplies: `initial ()`, `program ()` and `platform`. Here is the probe's whole file:
+`main.ospml` holds the file-scope state the three exports share. The shared entry, `hosts/kit/app/entry.ospml`, exports `argument`, `open` and `event` for you. It calls three things your file supplies: `initial ()`, `program ()` and `platform`. Here is the probe's whole file:
 
 ```ospml
 namespace app

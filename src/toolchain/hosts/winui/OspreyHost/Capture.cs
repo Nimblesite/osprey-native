@@ -70,13 +70,13 @@ static partial class Capture
     public static async Task Screen(nint window, string path)
     {
         var site = FindWindowEx(window, 0, ContentSite, null);
-        GetWindowRect(site == 0 ? window : site, out var bounds);
+        _ = GetWindowRect(site == 0 ? window : site, out var bounds);
         var (width, height) = (bounds.Right - bounds.Left, bounds.Bottom - bounds.Top);
         var pixels = Copied(width, height, context =>
         {
             var screen = GetDC(0);
-            try { BitBlt(context, 0, 0, width, height, screen, bounds.Left, bounds.Top, SourceCopy | CaptureLayered); }
-            finally { ReleaseDC(0, screen); }
+            try { _ = BitBlt(context, 0, 0, width, height, screen, bounds.Left, bounds.Top, SourceCopy | CaptureLayered); }
+            finally { _ = ReleaseDC(0, screen); }
         });
         await Save(path, BitmapAlphaMode.Ignore, width, height, pixels).ConfigureAwait(true);
     }
@@ -91,7 +91,7 @@ static partial class Capture
 
     static (int Width, int Height, byte[] Pixels) Pixels(nint window)
     {
-        GetWindowRect(window, out var bounds);
+        _ = GetWindowRect(window, out var bounds);
         var (width, height) = (bounds.Right - bounds.Left, bounds.Bottom - bounds.Top);
         return (width, height, Copied(width, height, context => PrintWindow(window, context, RenderFullContent)));
     }
@@ -112,9 +112,9 @@ static partial class Capture
         }
         finally
         {
-            SelectObject(context, previous);
-            DeleteObject(bitmap);
-            DeleteDC(context);
+            _ = SelectObject(context, previous);
+            _ = DeleteObject(bitmap);
+            _ = DeleteDC(context);
         }
     }
 

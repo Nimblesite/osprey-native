@@ -25,7 +25,7 @@ sealed class Session
     readonly Capabilities capabilities;
     readonly DispatcherQueue queue;
     readonly ApplicationLifetime lifetime = new();
-    readonly Action<IReadOnlyList<string>> report;
+    readonly Action<string[]> report;
     const double FirstFrame = 1.0 / 60;
     const double MaxFrame = 0.1;
 
@@ -33,7 +33,6 @@ sealed class Session
     bool applying;
     bool animating;
     TimeSpan? lastFrame;
-    long owed;
 
     /// <summary>
     /// A steady clock [WINUI-HOST-SELF-TEST] sends only the frames a self-test grants, each exactly
@@ -43,9 +42,9 @@ sealed class Session
     public bool Steady { get; init; }
 
     /// <summary>The frames granted and not yet sent.</summary>
-    public long Owed => owed;
+    public long Owed { get; private set; }
 
-    public Session(Library library, Border root, DispatcherQueue queue, Action<IReadOnlyList<string>> report, Capabilities capabilities)
+    public Session(Library library, Border root, DispatcherQueue queue, Action<string[]> report, Capabilities capabilities)
     {
         this.library = library;
         this.queue = queue;
@@ -73,7 +72,7 @@ sealed class Session
             _ = FrameReader.Read(call.Frame);
             if (call.Status != 0)
             {
-                report(new[] { $"The application refused argument {argument}: error {call.Status}" });
+                report([$"The application refused argument {argument}: error {call.Status}"]);
             }
         }
         Guarded(() => Apply(library.Open(Now(), offset, Platform, home, dark)));
@@ -89,7 +88,7 @@ sealed class Session
     /// <summary>Grants the steady clock <paramref name="frames"/> more frames; false when the clock is not running.</summary>
     public bool Grant(long frames)
     {
-        owed += animating ? frames : 0;
+        Owed += animating ? frames : 0;
         return animating;
     }
 
@@ -153,7 +152,7 @@ sealed class Session
     {
         if (applying)
         {
-            queue.TryEnqueue(() => Send(touch));
+            _ = queue.TryEnqueue(() => Send(touch));
             return;
         }
         if (!lifetime.Deliver(() => Guarded(() => Apply(library.Event(Now(), touch)))))
@@ -172,7 +171,7 @@ sealed class Session
         }
         catch (HostException problem)
         {
-            report(new[] { problem.Message });
+            report([problem.Message]);
             return;
         }
         Send(Touch.Control(ordinal, words));
@@ -186,7 +185,7 @@ sealed class Session
         }
         catch (HostException problem)
         {
-            report(new[] { problem.Message });
+            report([problem.Message]);
         }
     }
 
@@ -204,7 +203,7 @@ sealed class Session
             }
             catch (HostException problem)
             {
-                report(new[] { problem.Message });
+                report([problem.Message]);
                 return;
             }
             var diagnostics = next.Diagnostics.ToList();
@@ -222,7 +221,7 @@ sealed class Session
         {
             Slices.Put(key, text);
         }
-        report(diagnostics);
+        report([.. diagnostics]);
         applying = true;
         try
         {
@@ -265,7 +264,7 @@ sealed class Session
             return;
         }
         Progress.Note($"asked {ask.Ticket}: {ask.Kind()}");
-        capabilities.Answer(ask).ContinueWith(done => queue.TryEnqueue(() => Complete(done.IsCompletedSuccessfully
+        _ = capabilities.Answer(ask).ContinueWith(done => queue.TryEnqueue(() => Complete(done.IsCompletedSuccessfully
             ? done.Result
             : Completion.Failed(ask.Ticket, done.Exception?.GetBaseException().Message ?? "The request did not finish"))), TaskScheduler.Default);
     }
@@ -305,13 +304,13 @@ sealed class Session
 
     void Tick(object? sender, object args)
     {
-        if (applying || (Steady && owed == 0))
+        if (applying || (Steady && Owed == 0))
         {
             return;
         }
         if (Steady)
         {
-            owed--;
+            Owed--;
             Send(Touch.Frame(FirstFrame));
             return;
         }

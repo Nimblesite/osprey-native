@@ -19,7 +19,7 @@ sealed partial class SharedViewPage
     static readonly Brush SeeThrough = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0));
 
     // 0xRRGGBBAA as the rows carry it; a zero draws nothing, so it answers no brush at all.
-    static Brush? Paint(uint rgba) => rgba == 0 ? null : new SolidColorBrush(Shade(rgba));
+    static SolidColorBrush? Paint(uint rgba) => rgba == 0 ? null : new SolidColorBrush(Shade(rgba));
 
     static Windows.UI.Color Shade(uint rgba) =>
         Windows.UI.Color.FromArgb((byte)rgba, (byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8));
@@ -92,6 +92,8 @@ sealed partial class SharedViewPage
             case XamlControl control:
                 control.BorderBrush = edge;
                 control.BorderThickness = thick;
+                break;
+            default:
                 break;
         }
     }

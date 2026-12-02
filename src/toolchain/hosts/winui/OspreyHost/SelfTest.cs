@@ -36,12 +36,12 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     /// <summary>Runs every step in order and returns the exit code: 0 when every step passed and nothing was reported. Every step touches the window, so each continuation stays on the UI thread.</summary>
     public async Task<int> Run()
     {
-        Directory.CreateDirectory(shots);
+        _ = Directory.CreateDirectory(shots);
         // The pictures are drawn at the display's scale, so their goldens are kept per scale [WINUI-HOST-GOLDENS].
         await File.WriteAllTextAsync(Path.Combine(shots, "scale.txt"), $"{Math.Round(window.Scale * 100)}").ConfigureAwait(true);
         string? failure;
         var root = window.Content as FrameworkElement;
-        if (root is not null) root.LayoutUpdated += Laid;
+        root?.LayoutUpdated += Laid;
         CompositionTarget.Rendered += Drew;
         try
         {
@@ -53,10 +53,10 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         }
         finally
         {
-            if (root is not null) root.LayoutUpdated -= Laid;
+            root?.LayoutUpdated -= Laid;
             CompositionTarget.Rendered -= Drew;
         }
-        log.AppendLine(failure is null ? "PASS" : $"FAIL {failure}");
+        _ = log.AppendLine(failure is null ? "PASS" : $"FAIL {failure}");
         await File.WriteAllTextAsync(Path.Combine(shots, "self-test.txt"), log.ToString()).ConfigureAwait(true);
         return failure is null ? 0 : 1;
     }
@@ -79,11 +79,11 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         {
             var (verb, words) = steps[index];
             var named = $"{index + 1:00} {verb} {Logged(verb, words)}";
-            log.AppendLine(named);
+            _ = log.AppendLine(named);
             Progress.Note(named);
             if (await Do(verb, words).ConfigureAwait(true) is { } failure)
             {
-                await Shoot($"{index + 1:00}-failed").ConfigureAwait(true);
+                _ = await Shoot($"{index + 1:00}-failed").ConfigureAwait(true);
                 return $"{named}: {failure}{Environment.NewLine}the accessibility tree offers:{Environment.NewLine}{AccessTree()}";
             }
         }
@@ -128,11 +128,9 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     // list has drawn its first row, or the same step would picture an empty list on one run in some.
     async Task<string?> Shot(string name)
     {
-        if (await Until(RowsDrawn, "a list never drew its rows").ConfigureAwait(true) is { } late)
-        {
-            return late;
-        }
-        return await Shoot(name).ConfigureAwait(true);
+        return await Until(RowsDrawn, "a list never drew its rows").ConfigureAwait(true) is { } late
+            ? late
+            : await Shoot(name).ConfigureAwait(true);
     }
 
     // Whether a layout pass has happened that no drawn frame has shown yet, and when a frame was
@@ -151,7 +149,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         laid = DateTime.UtcNow;
     }
 
-    bool Unsettled(DateTime now) => owed && now - laid < Undrawn || now - drew < Quiet;
+    bool Unsettled(DateTime now) => (owed && now - laid < Undrawn) || now - drew < Quiet;
 
     void Drew(object? sender, RenderedEventArgs args)
     {
@@ -160,7 +158,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     }
 
     bool RowsDrawn() => window.Content is not { } root || Tree(root).OfType<ListView>().Where(Shown).All(list =>
-        list.Items.Count == 0 || list.Items[0] is FrameworkElement { ActualHeight: > 0 } first && VisualTreeHelper.GetParent(first) is not null);
+        list.Items.Count == 0 || (list.Items[0] is FrameworkElement { ActualHeight: > 0 } first && VisualTreeHelper.GetParent(first) is not null));
 
     // A picture is taken only once the window has settled [WINUI-HOST-SELF-TEST]: every layout
     // change has been drawn (animations and a scene's first frame keep `owed` set until a frame
@@ -222,14 +220,14 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         if (window.Content is not { } root) return null;
         if (Find(words) is { } named && Up<ButtonBase>(named) is { IsEnabled: true } exact) return exact;
         var buttons = Tree(root).OfType<ButtonBase>().Where(button => Shown(button) && button.IsEnabled).ToArray();
-        return buttons.FirstOrDefault(button => Says(button, words) || Named(button) == words)
-            ?? buttons.FirstOrDefault(button => Named(button).Contains(words, StringComparison.Ordinal))
+        return (FrameworkElement?)(buttons.FirstOrDefault(button => Says(button, words) || Named(button) == words)
+            ?? buttons.FirstOrDefault(button => Named(button).Contains(words, StringComparison.Ordinal)))
             ?? Commanded(words);
     }
 
     // An enabled command of that name in a shown element's context menu, in any of its submenus, as a
     // right-click and then a click reach it.
-    FrameworkElement? Commanded(string words) => window.Content is { } root
+    MenuFlyoutItem? Commanded(string words) => window.Content is { } root
         ? Tree(root).OfType<FrameworkElement>().Where(Shown).Select(element => element.ContextFlyout).OfType<MenuFlyout>()
             .SelectMany(menu => Commands(menu.Items)).FirstOrDefault(entry => entry.IsEnabled && entry.Text == words)
         : null;
@@ -237,8 +235,8 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     static IEnumerable<MenuFlyoutItem> Commands(IEnumerable<MenuFlyoutItemBase> items) => items.SelectMany(item => item switch
     {
         MenuFlyoutSubItem group => Commands(group.Items),
-        MenuFlyoutItem entry => new[] { entry },
-        _ => Array.Empty<MenuFlyoutItem>(),
+        MenuFlyoutItem entry => (MenuFlyoutItem[])[entry],
+        _ => [],
     });
 
     static string Named(ButtonBase button) => AutomationProperties.GetName(button) is { Length: > 0 } name ? name : button.Content as string ?? "";
@@ -246,13 +244,13 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     static string? Invoke(FrameworkElement element) => element is MenuFlyoutItem entry
         ? Invoked(() => new MenuFlyoutItemAutomationPeer(entry).Invoke())
         : Up<ButtonBase>(element) switch
-    {
-        ToggleButton header when Up<Expander>(header) is { } disclosure => Invoked(() => Flipped(new ExpanderAutomationPeer(disclosure))),
-        AppBarButton bar => Invoked(() => new AppBarButtonAutomationPeer(bar).Invoke()),
-        HyperlinkButton link => Invoked(() => new HyperlinkButtonAutomationPeer(link).Invoke()),
-        Button button => Invoked(() => new ButtonAutomationPeer(button).Invoke()),
-        _ => "it is not a button",
-    };
+        {
+            ToggleButton header when Up<Expander>(header) is { } disclosure => Invoked(() => Flipped(new ExpanderAutomationPeer(disclosure))),
+            AppBarButton bar => Invoked(() => new AppBarButtonAutomationPeer(bar).Invoke()),
+            HyperlinkButton link => Invoked(() => new HyperlinkButtonAutomationPeer(link).Invoke()),
+            Button button => Invoked(() => new ButtonAutomationPeer(button).Invoke()),
+            _ => "it is not a button",
+        };
 
     // A disclosure opens when shut and shuts when open, as a click on its header does.
     static void Flipped(ExpanderAutomationPeer peer)
@@ -283,12 +281,12 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         {
             Slider slider => $"slider \"{name}\" value {slider.Value} of {slider.Minimum} to {slider.Maximum}",
             ToggleSwitch toggle => $"toggle \"{toggle.Header ?? name}\"",
-            TextBox box => $"field \"{(name == "" ? box.Header : name)}\"",
+            TextBox box => $"field \"{(name.Length == 0 ? box.Header : name)}\"",
             PasswordBox secure => $"field \"{name}\"",
-            ComboBox menu when name != "" => $"picker \"{name}\"",
+            ComboBox menu when name.Length != 0 => $"picker \"{name}\"",
             AppBarButton bar => $"button \"{bar.Label}\"",
             AppBarToggleButton bar => $"toggle \"{bar.Label}\"",
-            ButtonBase button when name != "" => $"button \"{name}\"",
+            ButtonBase button when name.Length != 0 => $"button \"{name}\"",
             ButtonBase { Content: string words } => $"button \"{words}\"",
             ListViewItem row => $"row \"{string.Join(" ", Tree(row).OfType<TextBlock>().Select(text => text.Text))}\"",
             _ => null,
@@ -350,7 +348,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     (ComboBox Menu, int Index)? Picked(string words)
     {
         var menus = window.Content is { } root ? Tree(root).OfType<ComboBox>().ToList() : [];
-        foreach (var exact in new[] { true, false })
+        foreach (var exact in (bool[])[true, false])
         {
             foreach (var menu in menus)
             {
@@ -371,14 +369,14 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     {
         var label = item.Content as string ?? "";
         return exact
-            ? Holds(item.Content, words) || label.EndsWith(" · " + words, StringComparison.Ordinal) || item.Tag as string == words
+            ? Holds(item.Content, words) || label.EndsWith(" · " + words, StringComparison.Ordinal) || (item.Tag as string) == words
             : label.Contains(words, StringComparison.Ordinal);
     }
 
     // The list and row whose content shows `words`, whether or not the list has made the row yet.
     (ListView List, ListViewItem Row)? Listed(string words)
     {
-        var lists = window.Content is { } root ? Tree(root).OfType<ListView>() : Enumerable.Empty<ListView>();
+        var lists = window.Content is { } root ? Tree(root).OfType<ListView>() : [];
         foreach (var list in lists)
         {
             if (list.Items.OfType<ListViewItem>().FirstOrDefault(row => Holds(row.Content, words)) is { } row)
@@ -471,7 +469,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
 
     static IEnumerable<DependencyObject> Tree(DependencyObject root)
     {
-        var pending = new Stack<DependencyObject>(new DependencyObject[] { root });
+        var pending = new Stack<DependencyObject>((DependencyObject[])[root]);
         while (pending.TryPop(out var node))
         {
             yield return node;

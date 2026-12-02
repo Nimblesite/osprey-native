@@ -314,7 +314,7 @@ jobs:
             target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
           done
       # PowerShell, never MSYS2: its runtime enables the backup privilege, which reads folders their ACLs deny.
-      - name: WinUI core, every analyzer an error, then its suites with line coverage
+      - name: WinUI app and core, every analyzer an error, then the core's suites with line coverage
         shell: pwsh
         run: src/toolchain/hosts/winui/test.ps1 "$env:GITHUB_WORKSPACE/target/coverage/winui.cobertura.xml"
       - uses: actions/upload-artifact@v7

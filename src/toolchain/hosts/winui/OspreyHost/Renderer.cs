@@ -24,13 +24,13 @@ sealed partial class Renderer
     readonly Dictionary<string, RowDefinition> rooms = [];
     readonly Action<long, object?> control;
     readonly Action<Touch> send;
-    readonly Action<IReadOnlyList<string>> report;
+    readonly Action<string[]> report;
     readonly IReadOnlyDictionary<string, Func<Scope, Node, UIElement>> kinds;
-    IReadOnlyList<double> spacing = new double[] { 4, 8, 12, 20, 28, 36 };
+    IReadOnlyList<double> spacing = (double[])[4, 8, 12, 20, 28, 36];
     RegionStore regions = new();
     Shown? shown;
 
-    public Renderer(Border root, Action<long, object?> control, Action<Touch> send, Action<IReadOnlyList<string>> report)
+    public Renderer(Border root, Action<long, object?> control, Action<Touch> send, Action<string[]> report)
     {
         holders[RegionStore.Root] = root;
         this.control = control;
@@ -96,7 +96,7 @@ sealed partial class Renderer
         var key = (scope.Region, node.Number("event"));
         if (!scenes.TryGetValue(key, out var view))
         {
-            view = new SceneView(problem => report(new[] { problem }));
+            view = new SceneView(problem => report([problem]));
             scenes[key] = view;
         }
         sceneNodes[key] = node;
@@ -173,7 +173,7 @@ sealed partial class Renderer
                 border.Child = null;
                 break;
             case Panel panel:
-                panel.Children.Remove(element);
+                _ = panel.Children.Remove(element);
                 break;
             case ContentControl content:
                 content.Content = null;
@@ -181,11 +181,13 @@ sealed partial class Renderer
             case Viewbox box:
                 box.Child = null;
                 break;
+            default:
+                break;
         }
     }
 
     /// <summary>A holder for the region named by a <c>slot</c>, filled with what that region last drew.</summary>
-    UIElement Slot(Scope _, Node node)
+    Border Slot(Scope _, Node node)
     {
         var key = node.Text("key");
         var holder = new Border();
@@ -215,9 +217,9 @@ sealed partial class Renderer
     }
 
     /// <summary>A visible diagnostic in place of what could not be drawn, also reported to the info bar.</summary>
-    UIElement Refused(string problem)
+    TextBlock Refused(string problem)
     {
-        report(new[] { problem });
+        report([problem]);
         return new TextBlock { Text = problem, Foreground = Brush("SystemFillColorCriticalBrush"), TextWrapping = TextWrapping.Wrap };
     }
 

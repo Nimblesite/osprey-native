@@ -21,7 +21,7 @@ sealed partial class Renderer
 
     static bool Dark => Application.Current.RequestedTheme == ApplicationTheme.Dark;
 
-    Brush? Paint(string token) =>
+    SolidColorBrush? Paint(string token) =>
         token.Length > 0 && Token(palette, token, Dark) is { } colour ? new SolidColorBrush(colour) : null;
 
     /// <summary>Draws <paramref name="draw"/> with <paramref name="theme"/> as the palette, then restores the outer one.</summary>
@@ -44,13 +44,13 @@ sealed partial class Renderer
     /// a fixed or growing size, the body's place on both axes, its ink and face, and, when the style
     /// asks, a vertical scroll that follows the end of a frame lined up from its end.
     /// </summary>
-    UIElement Framed(Scope scope, Node node)
+    Border Framed(Scope scope, Node node)
     {
         var style = node.Member("style");
         var content = node.Member("body");
         var body = (FrameworkElement)Draw(scope, content);
         var scene = content.Text("kind") == "scene" ||
-            content.Text("kind") == "aside" && content.Member("pane").Text("kind") == "scene";
+            (content.Text("kind") == "aside" && content.Member("pane").Text("kind") == "scene");
         Placed(body, style, scene && (style.Flag("grow") || style.Number("height") > 0));
         var inked = Inked(body, style);
         var card = new Border
@@ -182,7 +182,7 @@ sealed partial class Renderer
         node.Text("kind") == "framed" && node.Member("style").Flag("grow") && node.Member("style").Number("height") == 0;
 
     /// <summary>Inline runs wrapping as one paragraph, each with its emphasis and its ink token; selectable, as body text is.</summary>
-    UIElement Rich(Node node)
+    TextBlock Rich(Node node)
     {
         var block = new TextBlock { Style = Role(node.Text("role")), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         foreach (var run in node.Items("runs"))

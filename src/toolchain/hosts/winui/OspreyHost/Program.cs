@@ -26,6 +26,10 @@ static class Program
         {
             return Refused(launch, missing);
         }
+        if (Runtime.Load() is { } unloaded)
+        {
+            return Refused(launch, unloaded);
+        }
         Progress.Note(Sandbox.Describe());
         Progress.Note("desktop visible");
         WinRT.ComWrappersSupport.InitializeComWrappers();
@@ -45,7 +49,7 @@ static class Program
         Console.Error.WriteLine(reason);
         if (launch.Shots is { } shots)
         {
-            Directory.CreateDirectory(shots);
+            _ = Directory.CreateDirectory(shots);
             File.WriteAllText(Path.Combine(shots, "self-test.txt"), $"FAIL {reason}{Environment.NewLine}");
         }
         return 3;

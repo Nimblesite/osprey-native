@@ -157,7 +157,7 @@ public sealed partial class GuardTests
     // Whether the process ended within <paramref name="patience"/>; false once that passed.
     static async Task<bool> Finished(System.Diagnostics.Process process, TimeSpan patience)
     {
-        using var timeout = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(patience);
         try
         {

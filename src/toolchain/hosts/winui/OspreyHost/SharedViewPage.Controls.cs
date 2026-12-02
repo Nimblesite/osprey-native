@@ -31,11 +31,12 @@ sealed partial class SharedViewPage
         RowKind.Canvas => Sketched(shown, index),
         RowKind.Menu => Menued(shown, index),
         RowKind.Sheet => Sheeted(shown, index),
+        RowKind.Field or RowKind.Record or RowKind.List => throw new HostException("A told frame's row is never seated as a plain row"),
         _ => throw new HostException("A row kind the frame reader never lets through"),
     };
 
     // A column or a line: a card for the row's own look, holding one grid of its children.
-    Seat Stacked(Shown shown, int index, bool across)
+    static Seat Stacked(Shown shown, int index, bool across)
     {
         var pile = new Grid();
         var card = new Border { Child = pile };
@@ -53,7 +54,7 @@ sealed partial class SharedViewPage
     }
 
     // A column that scrolls when its children outgrow it.
-    Seat Scrolled(Shown shown, int index)
+    static Seat Scrolled(Shown shown, int index)
     {
         var pile = new Grid();
         var through = new ScrollViewer
@@ -70,7 +71,7 @@ sealed partial class SharedViewPage
     }
 
     // Children on top of each other: one grid cell holds them all, the last added in front.
-    Seat Layered(Shown shown, int index)
+    static Seat Layered(Shown shown, int index)
     {
         var pile = new Grid();
         var card = new Border { Child = pile };
@@ -243,7 +244,7 @@ sealed partial class SharedViewPage
                 continue;
             }
             if (option.Fit.On) chosen = menu.Items.Count;
-            _ = menu.Items.Add(new ComboBoxItem { Content = option.Words, Tag = option.Hint, IsEnabled = !option.Fit.Disabled });
+            menu.Items.Add(new ComboBoxItem { Content = option.Words, Tag = option.Hint, IsEnabled = !option.Fit.Disabled });
         }
         menu.SelectedIndex = chosen;
         AutomationProperties.SetName(menu, row.Words);
@@ -252,7 +253,7 @@ sealed partial class SharedViewPage
         Measured(menu, row);
     }
 
-    Seat Ruled(Shown shown, int index)
+    static Seat Ruled(Shown shown, int index)
     {
         var bar = new Border();
         var seat = new Seat(bar, RowKind.Rule);
@@ -281,7 +282,7 @@ sealed partial class SharedViewPage
     static bool Upright(Shown shown, int index) => shown.Controls[index].Parent is var parent && parent != RowsNone && shown.Controls[parent].Kind == RowKind.Line;
 
     // The image the row's text names, a file path or an address; a name that is neither draws none.
-    Seat Pictured(Shown shown, int index)
+    static Seat Pictured(Shown shown, int index)
     {
         var picture = new Image();
         var card = new Border { Child = picture };
@@ -301,7 +302,7 @@ sealed partial class SharedViewPage
     // A canvas draws its scene: the checked rows that name this canvas row as their marker.
     Seat Sketched(Shown shown, int index)
     {
-        var scene = new SceneView(problem => report(new[] { problem }));
+        var scene = new SceneView(problem => report([problem]));
         var seat = new Seat(scene.Element, RowKind.Canvas) { Scene = scene };
         seat.Style(shown, index, (next, at) => Scene(scene, next, at));
         return seat;
@@ -391,7 +392,7 @@ sealed partial class SharedViewPage
         if (!seenIcons.Contains(name))
         {
             seenIcons.Add(name);
-            report(new[] { $"No icon for symbol {name}" });
+            report([$"No icon for symbol {name}"]);
         }
         return new Border { Width = 16, Height = 16, BorderThickness = new Thickness(1), BorderBrush = Paint(0x888888FF) };
     }

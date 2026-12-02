@@ -1,4 +1,6 @@
+#if WINDOWS
 using System.Runtime.InteropServices;
+#endif
 
 namespace Osprey.Host;
 
@@ -60,6 +62,7 @@ public static partial class Sandbox
             _ => "sandbox: none, unpackaged",
         };
 
+#if WINDOWS
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")]
     private static partial int GetCurrentPackageFullName(ref uint length, nint name);
@@ -82,4 +85,5 @@ public static partial class Sandbox
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CloseHandle(nint handle);
+#endif
 }

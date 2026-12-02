@@ -11,7 +11,7 @@ static class Progress
     /// <summary>Starts the trail in <paramref name="shots"/>; without it, notes go nowhere.</summary>
     public static void Begin(string shots)
     {
-        Directory.CreateDirectory(shots);
+        _ = Directory.CreateDirectory(shots);
         file = Path.Combine(shots, "progress.txt");
         File.WriteAllText(file, "");
         Note("started");

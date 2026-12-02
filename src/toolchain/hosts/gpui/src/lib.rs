@@ -17,6 +17,8 @@ mod clock;
 #[cfg(test)]
 mod coverage;
 mod diagnostics;
+#[cfg(all(test, not(app_dll)))]
+mod drawn_test_support;
 mod events;
 mod ffi;
 mod frame;
@@ -30,6 +32,8 @@ mod screen;
 mod self_test;
 mod smoke;
 mod store;
+#[cfg(all(test, not(app_dll)))]
+mod told_test_support;
 mod tree;
 mod view;
 

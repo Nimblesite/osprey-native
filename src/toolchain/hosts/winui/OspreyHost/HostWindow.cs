@@ -149,9 +149,9 @@ sealed partial class HostWindow : Window
         || (element.ActualTheme == ElementTheme.Default && Application.Current.RequestedTheme == ApplicationTheme.Dark);
 
     /// <summary>Shows diagnostics in the info bar; a frame without any leaves the last ones showing.</summary>
-    void Report(IReadOnlyList<string> diagnostics)
+    void Report(string[] diagnostics)
     {
-        if (diagnostics.Count == 0)
+        if (diagnostics.Length == 0)
         {
             return;
         }

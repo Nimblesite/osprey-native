@@ -77,6 +77,10 @@ fn log_panics() {
     }));
 }
 
+#[cfg(all(test, not(app_dll)))]
+#[path = "lib_tests.rs"]
+mod lib_tests;
+
 /// The desktop entry: the windowless smoke run, the scripted self-test, or the
 /// GPUI window ([GPUI-HOST-SEAM]).
 pub fn run() -> i32 {

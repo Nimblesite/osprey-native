@@ -414,3 +414,7 @@ fn announced(item: &Access) -> String {
         _ => format!("element \"{}\"", item.label),
     }
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "screen_tests.rs"]
+mod tests;

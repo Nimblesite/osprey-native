@@ -2,6 +2,8 @@
 
 **Osprey Native:** one Osprey app, drawn natively everywhere: `@osprey/native`, FerroUI and the GPUI, WinUI, SwiftUI, Android and web hosts. 🌐 <https://nimblesite.github.io/osprey-native/>
 
+This is a production system and the entire Osprey ecosystem depends on it. If there are problems in production, you need to push a fix PR at the earliest possible time, monitor the PR and fix the root cause of failures on the GitHub actions until the fix can be squashed into main
+
 - 🧪 `make ci` = compiler, canary, Rust hosts (SwiftUI host on a Mac), web host suites, website journeys. `make test` = the canary: the `@osprey/native` suite
 - 🧹 **Every lint is an error ([NATIVE-LINTS]).** Rust: ospreylang's whole workspace lint set (rustc and clippy `all`, `pedantic` and its restriction picks) plus `nursery` and more, in each host's `Cargo.toml`; no `unwrap`/`expect`/`panic`/indexing/`as` outside tests, every `unsafe` block has its `// SAFETY:`. Swift 6 language mode with `ExistentialAny` and `MemberImportVisibility`, warnings as errors. .NET `AnalysisLevel latest-all`, every code-style rule, every compiler warning wave, strict mode and XML docs, all errors. Kotlin warnings as errors plus every Android lint check. TypeScript `strict` with unchecked index access. ❌ suppressions: fix the code
 - 🔗 The bridge ABI (`native.td`, `native_abi.h`, `native_bridge.c`) and the Native specs stay in ospreylang. ❌ change the ABI from here

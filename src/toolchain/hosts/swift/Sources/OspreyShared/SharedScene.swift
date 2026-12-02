@@ -61,15 +61,15 @@ struct SharedCanvas: View {
     /// Admits only the host-neutral key vocabulary the scene contract names, as the GPUI host's
     /// `key_name` does.
     private func keyed(_ press: KeyPress) -> KeyPress.Result {
-        guard let name = SharedCanvas.keyName(press) else { return .ignored }
+        guard let name = SharedCanvas.keyName(String(press.characters)) else { return .ignored }
         store.send(Touch.key(ordinal, name, press.phase == .down))
         return .handled
     }
 
-    private static func keyName(_ press: KeyPress) -> String? {
+    /// The contract's name for the key that typed `words`: an arrow, a named key, a lowercase letter or a digit.
+    static func keyName(_ words: String) -> String? {
         let named: [String: String] = ["\u{F700}": "up", "\u{F701}": "down", "\u{F702}": "left", "\u{F703}": "right",
                                        " ": "space", "\r": "enter", "\u{1B}": "escape", "\t": "tab", "\u{7F}": "backspace"]
-        let words = String(press.characters)
         if let name = named[words] { return name }
         guard words.count == 1, let first = words.utf8.first else { return nil }
         let lower = first >= UInt8(ascii: "a") && first <= UInt8(ascii: "z")
@@ -137,13 +137,15 @@ private struct SharedSceneElement: View {
                width: max(44, transform.point(element.w)), height: max(44, transform.point(element.h)))
     }
 
-    /// A press and release at the element's centre, or at its value's place along a slider.
     private func act(value: Double?) {
-        let fraction = value.map { min(1, max(0, ($0 - element.min) / max(0.000001, element.max - element.min))) } ?? 0.5
-        let x = element.x + element.w * fraction
-        let y = element.y + element.h / 2
-        for down in [true, false] {
-            store.send(Touch.pointer(ordinal, x: x, y: y, down: down, shift: false))
-        }
+        element.presses(ordinal, value: value).forEach(store.send)
+    }
+}
+
+extension SceneAccess {
+    /// A press and release at the element's centre, or at `value`'s place along a slider.
+    func presses(_ ordinal: Int64, value: Double?) -> [Touch] {
+        let fraction = value.map { Swift.min(1, Swift.max(0, ($0 - min) / Swift.max(0.000001, max - min))) } ?? 0.5
+        return [true, false].map { Touch.pointer(ordinal, x: x + w * fraction, y: y + h / 2, down: $0, shift: false) }
     }
 }

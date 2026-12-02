@@ -37,8 +37,12 @@ fn size() -> (f64, f64) {
         .unwrap_or(DEFAULT_SIZE)
 }
 
-/// Starts the application, opens its window and runs until the window closes.
+/// Starts the application, opens its window and runs until the window closes; `--smoke` runs
+/// [`crate::smoke`] instead, with no window.
 pub fn run(arguments: &[String]) -> i32 {
+    if arguments.iter().any(|argument| argument == crate::smoke::FLAG) {
+        return crate::smoke::run(arguments);
+    }
     if let Err(problem) = Library::init().and_then(|()| Library::arguments(arguments)) {
         eprintln!("the Osprey application did not start: {problem}");
         return 1;
@@ -78,7 +82,7 @@ pub fn run(arguments: &[String]) -> i32 {
             crate::bench::drag(host);
         },
     );
-    drop(crate::adapters::Cleanup);
+    crate::adapters::reap();
     status
 }
 

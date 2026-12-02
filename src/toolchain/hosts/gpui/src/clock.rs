@@ -124,9 +124,14 @@ fn record_bench(view: &mut HostView, arrived: Instant) {
 
 /// Prints the single machine-readable bench result.
 fn report(bench: &Bench, rows: usize) {
+    println!("{}", result(bench, rows));
+}
+
+/// The bench result: frames a second and each frame's mean costs, in milliseconds.
+fn result(bench: &Bench, rows: usize) -> String {
     let frames = bench.frames.max(1) as f64;
     let seconds = bench.started.elapsed().as_secs_f64().max(f64::EPSILON);
-    println!(
+    format!(
         "bench fps={} app_ms={} dispatch_ms={} paint_ms={} frame_ms={} rows={} frames={}",
         bench.frames as f64 / seconds,
         bench.app_total / frames,
@@ -135,7 +140,7 @@ fn report(bench: &Bench, rows: usize) {
         bench.frame_total / frames,
         rows,
         bench.frames
-    );
+    )
 }
 
 /// Schedules a view redraw after every dispatch, including outside the render phase.
@@ -146,3 +151,7 @@ pub fn redraw(view: &HostView, window: &Window, cx: &Context<HostView>) {
     let entity = cx.entity_id();
     window.on_next_frame(move |_, cx| cx.notify(entity));
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "clock_tests.rs"]
+mod tests;

@@ -431,3 +431,7 @@ fn step(
 #[cfg(test)]
 #[path = "self_test_tests.rs"]
 mod tests;
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "self_test_windowless_tests.rs"]
+mod windowless_tests;

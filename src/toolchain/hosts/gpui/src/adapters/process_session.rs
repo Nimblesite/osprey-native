@@ -223,3 +223,7 @@ fn drain_diagnostics(mut pipe: impl Read, sender: SyncSender<Event>) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "process_session_tests.rs"]
+mod tests;

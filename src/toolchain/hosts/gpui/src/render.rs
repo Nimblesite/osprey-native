@@ -356,3 +356,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "render_tests.rs"]
+mod drawn_tests;

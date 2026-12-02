@@ -143,7 +143,7 @@ public readonly record struct Fit(double Width, double Height, double Grow, long
 }
 
 /// <summary>One checked control and the rows drawn inside it [NATIVE-SHM-VIEW], with the value a told field carries [NATIVE-SHM-NODES].</summary>
-public sealed record Control(RowKind Kind, long? Action, string Words, string Hint, Look Look, Fit Fit, int Parent, IReadOnlyList<int> Children, long Value = 0);
+public sealed record ShownControl(RowKind Kind, long? Action, string Words, string Hint, Look Look, Fit Fit, int Parent, IReadOnlyList<int> Children, long Value = 0);
 
 /// <summary>One field of an ask: its argument position, its whole number and its text [NATIVE-SHM-ASK].</summary>
 public readonly record struct AskField(long Position, long Number, string Text);
@@ -208,7 +208,7 @@ public sealed record Ask(long Code, string Ticket, IReadOnlyList<AskField> Field
 /// </summary>
 public sealed class Shown
 {
-    internal Shown(IReadOnlyList<Control> controls, IReadOnlyList<int> roots, IReadOnlyDictionary<int, Scene> scenes, IReadOnlyList<Ask> asks)
+    internal Shown(IReadOnlyList<ShownControl> controls, IReadOnlyList<int> roots, IReadOnlyDictionary<int, Scene> scenes, IReadOnlyList<Ask> asks)
     {
         Controls = controls;
         Roots = roots;
@@ -217,7 +217,7 @@ public sealed class Shown
     }
 
     /// <summary>Every control, by row index, in drawing order.</summary>
-    public IReadOnlyList<Control> Controls { get; }
+    public IReadOnlyList<ShownControl> Controls { get; }
 
     /// <summary>The rows with no parent, in drawing order.</summary>
     public IReadOnlyList<int> Roots { get; }
@@ -276,9 +276,9 @@ public static class FrameReader
         return new Shown(controls, roots, SceneReader.Read(shapes, text, canvases), Asked(asks, text));
     }
 
-    static (List<Control>, List<int>) Controls(ReadOnlySpan<NativeView> rows, ReadOnlySpan<byte> run)
+    static (List<ShownControl>, List<int>) Controls(ReadOnlySpan<NativeView> rows, ReadOnlySpan<byte> run)
     {
-        var all = new List<Control>(rows.Length);
+        var all = new List<ShownControl>(rows.Length);
         var seated = new List<List<int>>(rows.Length);
         var roots = new List<int>();
         for (var index = 0; index < rows.Length; index++)
@@ -306,7 +306,7 @@ public static class FrameReader
     // A row of a kind neither drawn nor told refuses the frame: a negative number, or one past the drawn kinds that is not a told kind.
     static bool Unknown(long kind) => kind is < 0 or (>= KindCount and not ((long)RowKind.Field or (long)RowKind.Record or (long)RowKind.List));
 
-    static Control Control(NativeView row, int index, ReadOnlySpan<byte> run, List<int> children) =>
+    static ShownControl Control(NativeView row, int index, ReadOnlySpan<byte> run, List<int> children) =>
         Unknown(row.Kind)
             ? throw new HostException($"Row {index} has an unknown kind {row.Kind}")
             : row.Kind >= KindCount
@@ -314,12 +314,12 @@ public static class FrameReader
                 : Drawn(row, index, run, children);
 
     // One drawn control: unknown flags or a font weight outside 100 to 900 refuse the frame.
-    static Control Drawn(NativeView row, int index, ReadOnlySpan<byte> run, List<int> children) =>
+    static ShownControl Drawn(NativeView row, int index, ReadOnlySpan<byte> run, List<int> children) =>
         (row.Flags & ~RowFlags.All) != 0
             ? throw new HostException($"Row {index} has unknown flags {row.Flags}")
             : row.Weight is < 100 or > 900
                 ? throw new HostException($"Row {index} has a font weight outside 100 to 900")
-                : new Control(
+                : new ShownControl(
                     (RowKind)row.Kind,
                     row.Action >= 0 ? row.Action : null,
                     Text(run, row.TextOffset, row.TextLength, index),
@@ -335,11 +335,11 @@ public static class FrameReader
     /// number or its real, and its weight says which (0 to 4). Its ink is a value, not a colour, so the
     /// usual checks for a drawn row do not apply; a weight outside 0 to 4 refuses the frame.
     /// </summary>
-    static Control Told(RowKind kind, NativeView row, int index, ReadOnlySpan<byte> run, List<int> children)
+    static ShownControl Told(RowKind kind, NativeView row, int index, ReadOnlySpan<byte> run, List<int> children)
     {
         return row.Weight is < RowValue.Text or > RowValue.NegativeReal
             ? throw new HostException($"Row {index} has a told value of an unknown type {row.Weight}")
-            : new Control(kind, null, Text(run, row.TextOffset, row.TextLength, index), Text(run, row.HintOffset, row.HintLength, index),
+            : new ShownControl(kind, null, Text(run, row.TextOffset, row.TextLength, index), Text(run, row.HintOffset, row.HintLength, index),
             new Look(0, 0, Extent(row.Size, index), 0, 0, 0, row.Weight), new Fit(0, 0, 0, 0, 0),
             row.Parent == -1 ? -1 : (int)row.Parent, children, row.Colour);
     }

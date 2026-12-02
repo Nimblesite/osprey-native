@@ -38,6 +38,8 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   // 1. Metadata, landmarks, headings, logo, favicon, and content-hashed assets
   await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute("content", "light dark");
   await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText("Build native apps for any device.");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Build native apps for any device: /);
   await expect(page.locator("header, nav[aria-label='Primary'], main, footer")).toHaveCount(4);
   await expect(page.locator(".footer-note")).toContainText("NIMBLESITE PTY LTD");
   await expect(page.locator('.footer-note a[href="https://nimblesite.co"]')).toHaveText("NIMBLESITE PTY LTD");
@@ -235,22 +237,25 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page).toHaveURL(/\/docs\/host-kits\/$/);
   await expect(page.locator("article h1")).toHaveText("Get a Host");
   await expect(page.locator('.docs-nav-list a[aria-current="page"]')).toHaveText("Get a Host");
-  await expect(page.locator("article .prose-callout").first()).toContainText("Planned, not yet released.");
+  await expect(page.locator("article .prose-callout").first()).toContainText("Built, first release pending.");
   await expect(page.locator('article .prose-callout a[href="/docs/install/"]')).toHaveCount(1);
   const kits = page.locator("article");
-  await expect(kits.locator("pre").first()).toContainText("osprey new my-app --template native");
-  await expect(kits.locator("pre").first()).toContainText("osprey native run");
-  for (const host of ["swift", "winui", "gpui", "android", "web"]) {
+  await expect(kits.locator("pre").first()).toContainText("osprey-native new my-app");
+  await expect(kits.locator("pre").first()).toContainText("osprey-native run");
+  await expect(kits.locator("pre").first()).toContainText("brew install nimblesite/tap/osprey-native");
+  for (const host of ["ferroui", "winui", "gpui", "swift", "android", "web"]) {
     await expect(kits.locator("table").first().locator("td code", { hasText: new RegExp(`^${host}$`) }), host).toHaveCount(1);
   }
-  await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(5);
+  await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(6);
   await expect(kits.locator("table").nth(1).locator("tbody tr")).toHaveCount(7);
   await expect(kits.locator("table").nth(2).locator("tbody tr")).toHaveCount(4);
-  for (const command of ["osprey native hosts list", "osprey native hosts add <h>", "osprey native hosts remove <h>", "osprey native doctor"]) {
+  for (const command of ["osprey-native new <name> [--host <h>]", "osprey-native run [--host <h>] [-- args]", "osprey-native build [--host <h>]", "osprey-native hosts list", "osprey-native hosts add <h>", "osprey-native hosts remove <h>", "osprey-native doctor"]) {
     await expect(kits.locator("table").nth(1).locator("td code", { hasText: command }).first(), command).toBeVisible();
   }
   await expect(kits).toContainText("~/.osprey/hosts/<host>/<version>/");
-  await expect(kits).toContainText('hosts = ["swift", "winui", "web"]');
+  await expect(kits).toContainText('hosts = ["ferroui", "winui", "web"]');
+  await expect(kits).toContainText("OSPREY_NATIVE_KITS");
+  await expect(kits).not.toContainText("osprey native ");
   await expect(kits.locator("figure.media-placeholder")).toHaveCount(2);
   const kitsFit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(kitsFit, "no horizontal overflow on /docs/host-kits/").toBe(true);
@@ -391,6 +396,8 @@ test("Messaging docs live together in docs/messaging/ and follow messaging guard
 
   expect(fs.existsSync(path.join(repoRoot, "docs/messaging.md"))).toBe(false);
   expect(ospreyDoc).toContain("## Osprey Native");
+
+  expect(nativeDoc).toContain("> **Build native apps for any device.**");
 
   for (const phrase of [
     "FerroUI",

@@ -17,8 +17,8 @@ import java.nio.file.Paths
  * a hard-linked file once per walk, links listed and never followed, the walk never leaving its
  * start volume — within an entry limit and a deadline, and the result goes to the slice Osprey
  * named. The adapter sorts, hides, formats and decides nothing; the application does all of
- * that. The completion itself is `null`. */
-class MeasureAdapter : Adapter {
+ * that. The completion itself is `null`. `clock` reads the milliseconds the deadline runs on. */
+class MeasureAdapter(private val clock: () -> Long = SystemClock::elapsedRealtime) : Adapter {
     override val kinds = setOf("measure-folders")
 
     override fun perform(ask: Ask, staged: StagedSlices, done: (Outcome) -> Unit) {
@@ -27,7 +27,7 @@ class MeasureAdapter : Adapter {
                 if (it < 0) throw IOException("Invalid measured entry limit") else minOf(it, MAX_ENTRIES).toInt()
             }
             val deadline = minOf(maxOf(ask.number(3), 0L), MAX_DEADLINE)
-            val budget = Budget(deadline)
+            val budget = Budget(deadline, clock)
             val measured = ask.texts(1).map { one(it, limit, budget) }
             staged.write(ask.text(4), Doc.obj(listOf("folders" to Doc.arr(measured))))
             done(Outcome.Done("null"))
@@ -71,11 +71,11 @@ private data class FileKey(val dev: Long, val ino: Long)
 
 /** The walk's shared state: its deadline from the request's start, cancellation by thread
  * interrupt, and the hard links already counted. */
-private class Budget(private val deadline: Long) {
-    private val started = SystemClock.elapsedRealtime()
+private class Budget(private val deadline: Long, private val clock: () -> Long) {
+    private val started = clock()
     private val seen = HashSet<FileKey>()
 
-    val expired: Boolean get() = SystemClock.elapsedRealtime() - started >= deadline
+    val expired: Boolean get() = clock() - started >= deadline
 
     /** Stops the walk when the application cancelled its request. */
     fun gate() {

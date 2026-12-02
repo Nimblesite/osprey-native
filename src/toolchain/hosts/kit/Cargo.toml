@@ -1,0 +1,46 @@
+[package]
+name = "osprey-native"
+version = "0.0.0-dev"
+edition = "2021"
+description = "Starts Osprey Native projects, fetches host kits and runs an application in a host ([NATIVE-KIT])"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The digest every downloaded kit is held to ([NATIVE-KIT-VERIFY]).
+sha2 = "0.10"
+
+[profile.release]
+strip = true
+lto = true
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unused_results = "deny"
+unreachable_pub = "deny"
+future_incompatible = { level = "deny", priority = -1 }
+nonstandard_style = { level = "deny", priority = -1 }
+rust_2018_idioms = { level = "deny", priority = -1 }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+# Contradicts rustc's `unreachable_pub`, which this crate holds to instead.
+redundant_pub_crate = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+indexing_slicing = "deny"
+as_conversions = "deny"
+dbg_macro = "deny"
+allow_attributes = "deny"
+exit = "deny"
+get_unwrap = "deny"
+
+[workspace]

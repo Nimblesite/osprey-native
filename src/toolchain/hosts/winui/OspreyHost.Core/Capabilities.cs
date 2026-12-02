@@ -17,14 +17,14 @@ public sealed record Completion(string Ticket, bool Ok, string Result, string Er
 }
 
 /// <summary>The system pickers: a folder, a file of one of the given extensions, or a save destination; null when the user cancels.</summary>
-public sealed record Pickers(Func<Task<string?>> Folder, Func<IReadOnlyList<string>, Task<string?>> File, Func<string, Task<string?>> Save);
+public sealed record FilePickers(Func<Task<string?>> Folder, Func<IReadOnlyList<string>, Task<string?>> File, Func<string, Task<string?>> Save);
 
 /// <summary>
 /// The capability adapters [WINUI-HOST-CAPABILITIES]: each does what Osprey asked within the bounds
 /// Osprey chose and reports what happened. They sort, hide, format and decide nothing. A kind this
 /// host does not answer completes with an error naming it, never silently.
 /// </summary>
-public sealed class Capabilities(Pickers pickers, Store store)
+public sealed class Capabilities(FilePickers pickers, AppStore store)
 {
     /// <summary>The most entries one measured folder may list.</summary>
     public const long MaxEntries = 100_000;

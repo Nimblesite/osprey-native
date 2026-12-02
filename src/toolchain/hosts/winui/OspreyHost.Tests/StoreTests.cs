@@ -21,7 +21,7 @@ public sealed class StoreTests : IDisposable
 
     static Ask Asked(long code, string ticket, params AskField[] fields) => new(code, ticket, fields);
 
-    Completion Ask(long code, params AskField[] fields) => new Store(root.FullName).Answer(Asked(code, "t", fields));
+    Completion Ask(long code, params AskField[] fields) => new AppStore(root.FullName).Answer(Asked(code, "t", fields));
 
     Completion Write(string name, string text)
     {

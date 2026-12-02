@@ -31,6 +31,7 @@ pub mod regions;
 #[path = "../../../toolchain/hosts/gpui/src/rows.rs"]
 pub mod rows;
 pub mod scene;
+pub mod smoke;
 #[path = "../../../toolchain/hosts/gpui/src/store.rs"]
 pub mod store;
 pub mod surface;
@@ -44,6 +45,10 @@ pub mod view;
 pub mod desktop;
 #[cfg(feature = "desktop")]
 pub mod bench;
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "tests/mod.rs"]
+mod tests;
 
 /// The person's home folder: `HOME`, or `USERPROFILE` on Windows.
 pub fn home() -> Result<String, String> {

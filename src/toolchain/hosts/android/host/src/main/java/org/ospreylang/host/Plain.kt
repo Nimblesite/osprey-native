@@ -42,6 +42,13 @@ class PlainRenderer(private val context: Context, private val store: Store) {
 
     private val density = context.resources.displayMetrics.density
     private val holders = HashMap<String, View>()
+    /** Each held view's own padding and surface, as the platform made it, for a frame that names none. */
+    private val undressed = HashMap<View, Undressed>()
+
+    private class Undressed(view: View) {
+        val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
+        val background: android.graphics.drawable.Drawable? = view.background
+    }
 
     /** Reconciles `page` with the frame the store holds. A root row fills the
      * window, as the application's root fills its window on every host. */
@@ -54,24 +61,26 @@ class PlainRenderer(private val context: Context, private val store: Store) {
     /** One row's view, created for its kind and updated in place. */
     private fun row(index: Int, axis: Axis): View {
         val control = store.control(index) ?: return Space(context)
-        val view = holders.getOrPut("$index:${control.kind}") { make(control.kind) }
+        val view = holders.getOrPut("$index:${control.kind}") { make(control.kind).also { undressed[it] = Undressed(it) } }
         update(view, control, index, axis)
         return dress(view, control, axis)
     }
 
     /** The parent shows `kids` in order from seat `first`, spaced `gap` points apart. */
     private fun reconcile(parent: ViewGroup, kids: List<Int>, axis: Axis, gap: Double, first: Int = 0) {
-        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
         kids.forEachIndexed { place, index ->
             val view = row(index, axis)
             val seat = first + place
             if (parent.getChildAt(seat) !== view) {
-                parent.removeView(view)
+                // A kept view the last frame seated under another parent leaves it first.
+                (view.parent as? ViewGroup)?.removeView(view)
                 parent.addView(view, seat)
             }
             if (axis == Axis.VERTICAL) view.hug(index)
             if (place > 0 && gap > 0) view.marginGap(axis, dp(gap))
         }
+        // Views the last frame seated here that this frame does not, pushed past its rows, leave.
+        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
     }
 
     /** In a column a label, press, switch, picker or picture keeps its own
@@ -249,11 +258,10 @@ class PlainRenderer(private val context: Context, private val store: Store) {
         face(view, control)
         view.text = control.words
         view.isEnabled = !control.has(Flags.DISABLED)
-        if (view.tag != control.action) {
-            view.tag = control.action
-            view.setOnCheckedChangeListener { _, on -> deliver(control, if (on) "true" else "false") }
-        }
+        // Drawing the frame's state is not a person's flip: the binding listens only once it is drawn.
+        view.setOnCheckedChangeListener(null)
         view.isChecked = control.has(Flags.CHOSEN)
+        view.setOnCheckedChangeListener { _, on -> deliver(control, if (on) "true" else "false") }
     }
 
     /** A picker: its words, then every option child as a press that delivers
@@ -325,8 +333,13 @@ class PlainRenderer(private val context: Context, private val store: Store) {
     /** A row's padding, fixed extent, fill, corner, border and flex share. */
     private fun dress(view: View, control: RowControl, axis: Axis): View {
         if (control.kind == Kind.GAP) return view
-        if (control.look.padding > 0) view.setPadding(dp(control.look.padding), dp(control.look.padding), dp(control.look.padding), dp(control.look.padding))
+        // A kept view takes back its own padding and surface when this frame names none, not the last frame's.
+        val own = undressed.getOrPut(view) { Undressed(view) }
+        val inset = dp(control.look.padding)
+        if (control.look.padding > 0) view.setPadding(inset, inset, inset, inset)
+        else view.setPadding(own.padding[0], own.padding[1], own.padding[2], own.padding[3])
         if (control.look.fill != 0L || control.fit.border != 0L) view.background = surface(control)
+        else if (control.kind != Kind.RULE) view.background = own.background
         if (control.fit.width > 0 || control.fit.height > 0) view.layoutParams = fixed(control)
         if (control.fit.grow > 0 && axis != Axis.NONE) grow(view, axis, control.fit.grow)
         return view

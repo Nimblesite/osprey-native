@@ -39,7 +39,7 @@ static class Paints
     static (double, double, double) FromHsl(double hue, double saturation, double lightness)
     {
         var chroma = (1 - Math.Abs((2 * lightness) - 1)) * saturation;
-        var sector = (((hue % 1) + 1) % 1) * 6;
+        var sector = ((hue % 1) + 1) % 1 * 6;
         var second = chroma * (1 - Math.Abs((sector % 2) - 1));
         var (r, g, b) = (int)sector switch
         {

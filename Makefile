@@ -4,7 +4,7 @@
 # scripts/make/osprey-native.mk there. Everyday targets have plain names; the rest start with `_`.
 WORKSPACE ?= $(HOME)/.cache/osprey-native/workspace
 RUN = $(MAKE) -C "$(WORKSPACE)" -f scripts/make/osprey-native.mk
-RARE := compiler rust-hosts swift-host android-host web-host website-test gpui-smoke gpui-self-test
+RARE := compiler rust-hosts swift-host android-host web-host website-test gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites app-suites talon-e2e
 
 .PHONY: help test ci website _workspace $(addprefix _,$(RARE))
 
@@ -28,6 +28,13 @@ website: _workspace
 _workspace:
 	scripts/workspace.sh "$(WORKSPACE)"
 
-## _<recipe>: Run another recipe in scripts/make/osprey-native.mk: _compiler, _rust-hosts, _swift-host, _android-host, _web-host, _website-test, _gpui-smoke, _gpui-self-test.
+## _kit-<goal>: Host kits [NATIVE-KIT], from scripts/make/host-kits.mk, pinned to scripts/osprey-version: _kit-cli (the
+##               osprey-native launcher's lints and journey), _kits and _kits-any (this system's kits and the shared
+##               ones, into target/kits), _kit-e2e (a developer's journey against them).
+.PHONY: _kit-cli _kit-launcher _kits _kits-any _kit-index _kit-e2e
+_kit-cli _kit-launcher _kits _kits-any _kit-index _kit-e2e: _workspace
+	$(MAKE) -C "$(WORKSPACE)" -f scripts/make/host-kits.mk $(@:_%=%) OSPREY_PIN=$(shell sed 's/^v//' scripts/osprey-version)
+
+## _<recipe>: Run another recipe in scripts/make/osprey-native.mk: _compiler, _rust-hosts, _swift-host, _android-host, _web-host, _website-test, _gpui-apps, _gpui-smoke, _gpui-self-test, _gpui-app-self-test, _gpui-suites.
 $(addprefix _,$(RARE)): _workspace
 	$(RUN) $(@:_%=%)

@@ -116,7 +116,7 @@ object RenderPages {
         bar.forEachIndexed { place, tool ->
             val view = renderer.node(tool, "$path/tool/$place", theme, inherited)
             if (tools.getChildAt(place) !== view) {
-                tools.removeView(view)
+                (view.parent as? ViewGroup)?.removeView(view)
                 tools.addView(view, place, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
@@ -131,7 +131,7 @@ object RenderPages {
         panes.forEachIndexed { place, pane ->
             val view = renderer.node(pane, "$path/$place", theme, inherited)
             if (box.getChildAt(place) !== view) {
-                box.removeView(view)
+                (view.parent as? ViewGroup)?.removeView(view)
                 box.addView(view, place)
             }
             view.layoutParams = if (place == 0 && panes.size > 1)
@@ -143,32 +143,35 @@ object RenderPages {
         return true
     }
 
-    /** Two columns divided by a draggable splitter; the drag's end delivers
+    /** Two columns divided by a draggable splitter, each redrawn every frame; the drag's end delivers
      * the column's new width to the binding the frame issued. */
     private fun aside(renderer: ToldRenderer, box: LinearLayout, tree: Tree, path: String,
                       theme: ThemeResolver, inherited: Inherited): Boolean {
-        build(renderer, box, tree, path, theme, inherited)
-        val column = box.getChildAt(0) as ViewGroup
-        val width = tree.count("width").coerceIn(tree.count("least"), maxOf(tree.count("most"), tree.count("least")))
-        column.layoutParams = LinearLayout.LayoutParams(dp(box.context, width.toDouble()), ViewGroup.LayoutParams.MATCH_PARENT)
+        val trailing = tree.text("side") == "trailing"
+        if (box.childCount != 3 || box.tag != trailing) build(renderer, box, trailing, theme)
+        val column = box.getChildAt(if (trailing) 2 else 0)
+        place(renderer, column as FrameLayout, tree["aside"] ?: Tree.Null, "$path/aside", theme, inherited)
+        place(renderer, box.getChildAt(if (trailing) 0 else 2) as FrameLayout, tree["pane"] ?: Tree.Null, "$path/pane", theme, inherited)
+        val handle = box.getChildAt(1)
+        val held = handle.tag as? Drag
+        handle.tag = Drag(tree, column, held?.start ?: 0.0, held?.from ?: 0)
+        column.layoutParams = LinearLayout.LayoutParams(dp(box.context, width(tree).toDouble()), ViewGroup.LayoutParams.MATCH_PARENT)
         return true
     }
 
+    /** The column's width in points, inside the frame's least and most. */
+    private fun width(tree: Tree): Int = tree.count("width").coerceIn(tree.count("least"), maxOf(tree.count("most"), tree.count("least")))
+
     /** The aside's column, splitter and pane, in the order its side spells. */
-    private fun build(renderer: ToldRenderer, box: LinearLayout, tree: Tree, path: String,
-                      theme: ThemeResolver, inherited: Inherited) {
-        if (box.childCount == 3) return
+    private fun build(renderer: ToldRenderer, box: LinearLayout, trailing: Boolean, theme: ThemeResolver) {
         box.removeAllViews()
+        box.tag = trailing
         val column = FrameLayout(renderer.context)
         val pane = FrameLayout(renderer.context)
-        val handle = splitter(renderer, tree, theme)
-        val ordered = if (tree.text("side") == "trailing") listOf(pane, handle, column)
-        else listOf(column, handle, pane)
+        val ordered = if (trailing) listOf(pane, splitter(renderer, theme), column) else listOf(column, splitter(renderer, theme), pane)
         box.addView(ordered[0], LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
         box.addView(ordered[1], LinearLayout.LayoutParams(dp(renderer.context, 8.0), ViewGroup.LayoutParams.MATCH_PARENT))
         box.addView(ordered[2], LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT).apply { weight = 1f })
-        place(renderer, ordered[0] as FrameLayout, tree["aside"] ?: Tree.Null, "$path/aside", theme, inherited)
-        place(renderer, ordered[2] as FrameLayout, tree["pane"] ?: Tree.Null, "$path/pane", theme, inherited)
     }
 
     private fun place(renderer: ToldRenderer, box: FrameLayout, node: Tree, path: String,
@@ -176,46 +179,49 @@ object RenderPages {
         val view = renderer.node(node, path, theme, inherited)
         if (box.getChildAt(0) !== view) {
             box.removeAllViews()
+            (view.parent as? ViewGroup)?.removeView(view)
             box.addView(view, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
     }
 
+    /** What a splitter's drag reads: the latest frame's aside and column, and where the finger went down. */
+    private class Drag(val tree: Tree, val column: View, var start: Double, var from: Int)
+
     /** The splitter: a divider-coloured strip inside its drag area. */
     @SuppressLint("ClickableViewAccessibility")
-    private fun splitter(renderer: ToldRenderer, tree: Tree, theme: ThemeResolver): View =
+    private fun splitter(renderer: ToldRenderer, theme: ThemeResolver): View =
         View(renderer.context).apply {
             background = surfaceOf(theme.colour("divider") ?: theme.overlay(0.15), 0f, null)
-            setOnTouchListener { _, motion -> dragged(renderer, this, tree, motion) }
+            setOnTouchListener { _, motion -> dragged(renderer, this, motion) }
         }
 
-    /** One touch of the splitter: a drag previews the column's width, a lift
-     * delivers the width it lands on to the binding the frame issued. */
-    private fun dragged(renderer: ToldRenderer, handle: View, tree: Tree, motion: MotionEvent): Boolean {
-        var start = 0.0
-        var from = tree.count("width")
+    /** One touch of the splitter: a drag previews the column's width from where the finger went down,
+     * a lift delivers the width it lands on to the binding the latest frame issued. */
+    private fun dragged(renderer: ToldRenderer, handle: View, motion: MotionEvent): Boolean {
+        val drag = handle.tag as? Drag ?: return false
         return when (motion.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                start = motion.rawX.toDouble(); from = tree.count("width"); true
+                drag.start = motion.rawX.toDouble()
+                drag.from = width(drag.tree)
+                true
             }
             MotionEvent.ACTION_MOVE -> {
-                val column = (handle.parent as LinearLayout).getChildAt(0)
-                column.layoutParams = LinearLayout.LayoutParams(
-                    dp(handle.context, clamped(tree, from, start, motion).toDouble()), ViewGroup.LayoutParams.MATCH_PARENT)
+                drag.column.layoutParams = LinearLayout.LayoutParams(
+                    dp(handle.context, clamped(drag, motion).toDouble()), ViewGroup.LayoutParams.MATCH_PARENT)
                 true
             }
             MotionEvent.ACTION_UP -> {
-                renderer.send(tree.count("event"), Tree.Num(clamped(tree, from, start, motion).toDouble()))
+                renderer.send(drag.tree.count("event"), Tree.Num(clamped(drag, motion).toDouble()))
                 true
             }
             else -> false
         }
     }
 
-    private fun clamped(tree: Tree, from: Int, start: Double, motion: MotionEvent): Int {
-        val trailing = tree.text("side") == "trailing"
-        val moved = (if (trailing) start - motion.rawX else motion.rawX - start).toInt()
-        return (from + moved).coerceIn(tree.count("least"), maxOf(tree.count("most"), tree.count("least")))
+    private fun clamped(drag: Drag, motion: MotionEvent): Int {
+        val moved = (if (drag.tree.text("side") == "trailing") drag.start - motion.rawX else motion.rawX - drag.start).toInt()
+        return (drag.from + moved).coerceIn(drag.tree.count("least"), maxOf(drag.tree.count("most"), drag.tree.count("least")))
     }
 
     /** One tab of many: a row of tab faces and the chosen page beneath. */
@@ -228,8 +234,10 @@ object RenderPages {
         }
         faces(renderer, box.getChildAt(0) as LinearLayout, tree, theme)
         val selected = tree.text("selected")
-        val page = tree.list("tabs").firstOrNull { it.text("key") == selected }?.get("child") ?: Tree.Null
-        place(renderer, box.getChildAt(1) as FrameLayout, page, "$path/page/$selected", theme, inherited)
+        val seat = box.getChildAt(1) as FrameLayout
+        // A choice no tab holds chooses no page, as SwiftUI's TabView shows none.
+        val page = tree.list("tabs").firstOrNull { it.text("key") == selected }?.get("child")
+        if (page == null) seat.removeAllViews() else place(renderer, seat, page, "$path/page/$selected", theme, inherited)
         return true
     }
 
@@ -257,24 +265,16 @@ object RenderPages {
         if (held != null && !held.isShowing) view.tag = null
         if (view.tag == null) {
             val card = Dialog(view.context)
-            card.setTitle(tree.text("title"))
-            card.setOnCancelListener { renderer.send(tree.count("event"), Tree.Null) }
-            card.setContentView(LinearLayout(view.context).apply { orientation = LinearLayout.VERTICAL })
+            card.setContentView(FrameLayout(view.context))
             card.show()
             view.tag = card
         }
-        body(renderer, view.tag as Dialog, tree, path, theme, inherited)
+        val card = view.tag as Dialog
+        card.setTitle(tree.text("title"))
+        card.setOnCancelListener { renderer.send(tree.count("event"), Tree.Null) }
+        val box = card.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? FrameLayout ?: return true
+        place(renderer, box, tree["body"] ?: Tree.Null, "$path/body", theme, inherited)
         return true
-    }
-
-    /** The dialog's body, drawn once into the card the platform presented. */
-    private fun body(renderer: ToldRenderer, card: Dialog, tree: Tree, path: String,
-                     theme: ThemeResolver, inherited: Inherited) {
-        val content = card.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val box = content.getChildAt(0) as? LinearLayout ?: return
-        if (box.childCount == 0)
-            box.addView(renderer.node(tree["body"] ?: Tree.Null, "$path/body", theme, inherited),
-                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     /** Secondary actions: the body drawn, the items on its context menu. */
@@ -282,13 +282,15 @@ object RenderPages {
     private fun contextMenu(renderer: ToldRenderer, box: ViewGroup, tree: Tree, path: String,
                             theme: ThemeResolver, inherited: Inherited): Boolean {
         val body = renderer.node(tree["body"] ?: Tree.Null, "$path/body", theme, inherited)
+        box.tag = tree
         if (box.getChildAt(0) !== body) {
             box.removeAllViews()
+            (body.parent as? ViewGroup)?.removeView(body)
             box.addView(body, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             body.setOnLongClickListener { subject ->
                 val menu = PopupMenu(subject.context, subject)
-                tree.list("items").forEach { item ->
+                (box.tag as? Tree)?.list("items").orEmpty().forEach { item ->
                     menu.menu.add(item.text("label").ifEmpty { item.text("title") })
                         .setOnMenuItemClickListener {
                             renderer.send(item.count("event"), Tree.Null)

@@ -16,14 +16,14 @@ sealed partial class Renderer
     /// Children in a row or column; a spacer takes the room left over, and in a column so does a
     /// child that fills, such as rows or a scene, which then scrolls or scales on its own.
     /// </summary>
-    UIElement Stack(Scope scope, Node node)
+    Grid Stack(Scope scope, Node node)
     {
         var across = node.Text("axis") == "horizontal";
         var grid = new Grid { RowSpacing = Gap(1), ColumnSpacing = Gap(1) };
         foreach (var child in node.Items("children"))
         {
             var element = Draw(scope, child);
-            var room = child.Text("kind") == "spacer" || across && Grows(child) ? Rest : across ? GridLength.Auto : Room(child);
+            var room = child.Text("kind") == "spacer" || (across && Grows(child)) ? Rest : across ? GridLength.Auto : Room(child);
             Remember(child, Place(grid, element, across, room));
             if (across)
             {
@@ -96,7 +96,7 @@ sealed partial class Renderer
             ? Windows.UI.Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)
             : null;
 
-    static double Luminance(Windows.UI.Color colour) => (0.2126 * colour.R + 0.7152 * colour.G + 0.0722 * colour.B) / 255;
+    static double Luminance(Windows.UI.Color colour) => ((0.2126 * colour.R) + (0.7152 * colour.G) + (0.0722 * colour.B)) / 255;
 
     // A slot's row in a column, kept so that drawing the slot's region settles the row again.
     void Remember(Node child, RowDefinition? row)
@@ -127,7 +127,7 @@ sealed partial class Renderer
     }
 
     /// <summary>A card headed by its title as an eyebrow, with its footer as explanatory text.</summary>
-    UIElement Section(Scope scope, Node node)
+    Border Section(Scope scope, Node node)
     {
         var parts = new List<UIElement>();
         if (node.Text("title") is { Length: > 0 } title)
@@ -142,7 +142,7 @@ sealed partial class Renderer
         return Card(Column(parts));
     }
 
-    UIElement Card(UIElement content) => new Border
+    Border Card(UIElement content) => new()
     {
         Background = Brush("CardBackgroundFillColorDefaultBrush"),
         BorderBrush = Brush("CardStrokeColorDefaultBrush"),
@@ -153,20 +153,20 @@ sealed partial class Renderer
     };
 
     /// <summary>A page: its title beside a command bar of its toolbar, then its children, scrolling unless one fills.</summary>
-    UIElement Screen(Scope scope, Node node)
+    Grid Screen(Scope scope, Node node)
     {
         var page = new Grid { Padding = new Thickness(Gap(4), Gap(3), Gap(4), Gap(3)), RowSpacing = Gap(2) };
         var body = Body(scope, node.Items("children"));
-        Place(page, Heading(scope, node), across: false, GridLength.Auto);
-        Place(page, body, across: false, Rest);
+        _ = Place(page, Heading(scope, node), across: false, GridLength.Auto);
+        _ = Place(page, body, across: false, Rest);
         return page;
     }
 
-    UIElement Heading(Scope scope, Node node)
+    StackPanel Heading(Scope scope, Node node)
     {
         // The title above its commands, as a Windows 11 page lays them out, so neither crowds the other out.
-        var titles = Column(new UIElement[] { OneLine(Words(node.Text("title"), "title")), OneLine(Words(node.Text("subtitle"), "body", "secondary")) }, 0);
-        return Column(new UIElement[] { titles, Toolbar(scope, node) }, 1);
+        var titles = Column((UIElement[])[OneLine(Words(node.Text("title"), "title")), OneLine(Words(node.Text("subtitle"), "body", "secondary"))], 0);
+        return Column((UIElement[])[titles, Toolbar(scope, node)], 1);
     }
 
     // A heading keeps to one line, as File Explorer's does, trimmed with an ellipsis when the window
@@ -195,19 +195,19 @@ sealed partial class Renderer
     }
 
     /// <summary>Navigation columns: the first pane is the sidebar on the window's backdrop; the rest are content layers.</summary>
-    UIElement Split(Scope scope, Node node)
+    Grid Split(Scope scope, Node node)
     {
         var grid = new Grid();
         var panes = node.Items("children");
         for (var index = 0; index < panes.Count; index++)
         {
             var width = index == 0 ? new GridLength(280) : new GridLength(1, GridUnitType.Star);
-            Place(grid, index == 0 ? Draw(scope, panes[index]) : Layered(Draw(scope, panes[index])), true, width);
+            _ = Place(grid, index == 0 ? Draw(scope, panes[index]) : Layered(Draw(scope, panes[index])), true, width);
         }
         return grid;
     }
 
-    UIElement Layered(UIElement content) => new Border
+    static Border Layered(UIElement content) => new()
     {
         Background = Brush("LayerFillColorDefaultBrush"),
         BorderBrush = Brush("CardStrokeColorDefaultBrush"),
@@ -217,7 +217,7 @@ sealed partial class Renderer
     };
 
     /// <summary>Children drawn over one another.</summary>
-    UIElement Layer(Scope scope, Node node)
+    Grid Layer(Scope scope, Node node)
     {
         var grid = new Grid();
         foreach (var child in Children(scope, node))
@@ -254,7 +254,7 @@ sealed partial class Renderer
         }
         if (item.Text("kind") != "button")
         {
-            Refused($"A context menu holds buttons and sections, not {item.Text("kind")} nodes");
+            _ = Refused($"A context menu holds buttons and sections, not {item.Text("kind")} nodes");
             return new MenuFlyoutSeparator();
         }
         var entry = new MenuFlyoutItem { Text = item.Text("label"), Icon = IconOf(item.Text("symbol")), IsEnabled = item.Flag("enabled") };

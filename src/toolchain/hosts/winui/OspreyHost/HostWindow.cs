@@ -89,7 +89,7 @@ sealed partial class HostWindow : Window
     {
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var size = new SizeInt32(Math.Min((int)(Width * Scale), area.Width), Math.Min((int)(Height * Scale), area.Height));
-        AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height));
+        AppWindow.MoveAndResize(new RectInt32(area.X + ((area.Width - size.Width) / 2), area.Y + ((area.Height - size.Height) / 2), size.Width, size.Height));
     }
 
     // An application that is one sized scene opens with exactly that scene in its client area, in
@@ -100,7 +100,7 @@ sealed partial class HostWindow : Window
     {
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         AppWindow.ResizeClient(new SizeInt32(Math.Min((int)Math.Ceiling(width * Scale), area.Width), Math.Min((int)Math.Ceiling(height * Scale), area.Height)));
-        AppWindow.Move(new PointInt32(area.X + (area.Width - AppWindow.Size.Width) / 2, area.Y + (area.Height - AppWindow.Size.Height) / 2));
+        AppWindow.Move(new PointInt32(area.X + ((area.Width - AppWindow.Size.Width) / 2), area.Y + ((area.Height - AppWindow.Size.Height) / 2)));
     }
 
     [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
@@ -110,8 +110,8 @@ sealed partial class HostWindow : Window
     Grid Layout(Border root)
     {
         var grid = new Grid();
-        Renderer.Place(grid, problems, across: false, GridLength.Auto);
-        Renderer.Place(grid, root, across: false, Renderer.Rest);
+        _ = Renderer.Place(grid, problems, across: false, GridLength.Auto);
+        _ = Renderer.Place(grid, root, across: false, Renderer.Rest);
         return grid;
     }
 
@@ -126,7 +126,7 @@ sealed partial class HostWindow : Window
         }
         catch (Exception problem) when (problem is HostException or DllNotFoundException or BadImageFormatException or IOException or System.Text.Json.JsonException)
         {
-            Report(new[] { problem.Message });
+            Report([problem.Message]);
             return null;
         }
     }
@@ -136,9 +136,9 @@ sealed partial class HostWindow : Window
     {
         var doubles = launch.Doubles;
         Func<Task<string?>> folder = doubles.Folder is { } chosen ? () => Task.FromResult<string?>(chosen) : Pick;
-        var store = new Store(doubles.Store ?? Store.RootFor(launch.Library));
+        var store = new AppStore(doubles.Store ?? AppStore.RootFor(launch.Library));
         var requests = Path.Combine(launch.Shots ?? Path.GetTempPath(), "requests.jsonl");
-        return new Capabilities(new Pickers(folder, PickFile, Save), store)
+        return new Capabilities(new FilePickers(folder, PickFile, Save), store)
         {
             Http = doubles.Http is { } replies ? new HttpDouble(replies, requests).Answer : Network.Fetch,
         };
@@ -149,9 +149,9 @@ sealed partial class HostWindow : Window
         || (element.ActualTheme == ElementTheme.Default && Application.Current.RequestedTheme == ApplicationTheme.Dark);
 
     /// <summary>Shows diagnostics in the info bar; a frame without any leaves the last ones showing.</summary>
-    void Report(IReadOnlyList<string> diagnostics)
+    void Report(string[] diagnostics)
     {
-        if (diagnostics.Count == 0)
+        if (diagnostics.Length == 0)
         {
             return;
         }

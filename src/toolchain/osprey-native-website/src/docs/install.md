@@ -205,7 +205,7 @@ The archive exports `osprey_main` and three calls: `osprey_app_argument`, `ospre
 Each host takes an application folder. Run these from the repository root.
 
 <div class="prose-callout">
-  <p><strong>These scripts need a clone of the repository today.</strong> That is being replaced: <a href="/docs/host-kits/">Get a Host</a> describes the prebuilt hosts the <code>osprey</code> command will download for you.</p>
+  <p><strong>These scripts need a clone of the repository today.</strong> That is being replaced: <a href="/docs/host-kits/">Get a Host</a> describes the host kits the <code>osprey-native</code> command downloads for you, once their first release is published.</p>
 </div>
 
 ```sh

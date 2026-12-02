@@ -15,15 +15,39 @@ sealed partial class Renderer
     /// <summary>The kind-to-control table; its keys must equal <see cref="Coverage.Drawn"/>.</summary>
     Dictionary<string, Func<Scope, Node, UIElement>> Kinds() => new()
     {
-        ["text"] = (_, node) => Written(node), ["label"] = (_, node) => Labelled(node), ["pair"] = (_, node) => Pair(node),
-        ["badge"] = (_, node) => Badge(node), ["icon"] = (_, node) => Icon(node), ["link"] = (_, node) => Link(node),
-        ["spacer"] = (_, _) => new Border(), ["divider"] = (_, _) => Divider(), ["segments"] = (_, node) => Segments(node),
-        ["empty"] = (_, node) => Empty(node), ["progress"] = (_, node) => Progress(node), ["meter"] = (_, node) => Meter(node),
-        ["swatch"] = (_, node) => Swatch(node), ["slot"] = Slot, ["stack"] = Stack, ["section"] = Section,
-        ["screen"] = Screen, ["split"] = Split, ["layer"] = Layer, ["context-menu"] = ContextMenu, ["aside"] = Aside,
-        ["tabs"] = Tabs, ["rows"] = Rows, ["button"] = Button, ["field"] = Field, ["toggle"] = Toggle,
-        ["picker"] = Picker, ["disclosure"] = Disclosure, ["alert"] = Alert, ["scene"] = Scene, ["themed"] = Themed,
-        ["framed"] = Framed, ["rich-text"] = (_, node) => Rich(node),
+        ["text"] = (_, node) => Written(node),
+        ["label"] = (_, node) => Labelled(node),
+        ["pair"] = (_, node) => Pair(node),
+        ["badge"] = (_, node) => Badge(node),
+        ["icon"] = (_, node) => Icon(node),
+        ["link"] = (_, node) => Link(node),
+        ["spacer"] = (_, _) => new Border(),
+        ["divider"] = (_, _) => Divider(),
+        ["segments"] = (_, node) => Segments(node),
+        ["empty"] = (_, node) => Empty(node),
+        ["progress"] = (_, node) => Progress(node),
+        ["meter"] = (_, node) => Meter(node),
+        ["swatch"] = (_, node) => Swatch(node),
+        ["slot"] = Slot,
+        ["stack"] = Stack,
+        ["section"] = Section,
+        ["screen"] = Screen,
+        ["split"] = Split,
+        ["layer"] = Layer,
+        ["context-menu"] = ContextMenu,
+        ["aside"] = Aside,
+        ["tabs"] = Tabs,
+        ["rows"] = Rows,
+        ["button"] = Button,
+        ["field"] = Field,
+        ["toggle"] = Toggle,
+        ["picker"] = Picker,
+        ["disclosure"] = Disclosure,
+        ["alert"] = Alert,
+        ["scene"] = Scene,
+        ["themed"] = Themed,
+        ["framed"] = Framed,
+        ["rich-text"] = (_, node) => Rich(node),
     };
 
     // Theme resources are cast through WinRT's own query rather than a CLR cast: under Native AOT a
@@ -55,11 +79,11 @@ sealed partial class Renderer
         _ => "BodyTextBlockStyle",
     });
 
-    TextBlock Words(string text, string role = "body", string tone = "primary")
+    static TextBlock Words(string text, string role = "body", string tone = "primary")
     {
         // Primary words take the ink they inherit, the theme's text colour, so a themed body's ink reaches them.
         var block = new TextBlock { Text = text, Style = Role(role), TextWrapping = TextWrapping.Wrap };
-        if (tone != "primary" && tone != "")
+        if (tone is not "primary" and not "")
         {
             block.Foreground = Tone(tone);
         }
@@ -83,7 +107,7 @@ sealed partial class Renderer
         return icon;
     }
 
-    static IconElement? IconOf(string name) => Glyphs.For(name) is { Length: > 0 } glyph ? new FontIcon { Glyph = glyph } : null;
+    static FontIcon? IconOf(string name) => Glyphs.For(name) is { Length: > 0 } glyph ? new FontIcon { Glyph = glyph } : null;
 
     StackPanel Line(params UIElement[] parts)
     {

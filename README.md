@@ -6,13 +6,14 @@
   <a href="https://nimblesite.github.io/osprey-native/"><b>Website</b></a> ·
   <a href="https://nimblesite.github.io/osprey-native/docs/first-app/">First app</a> ·
   <a href="https://nimblesite.github.io/osprey-native/docs/bridge/">Bridge</a> ·
-  <a href="https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md">Spec</a> ·
+  <a href="docs/specs/applications/0047-OspreyNativeHosts.md">Spec</a> ·
+  <a href="docs/specs/platforms/0046-GpuiDesktopHost.md">GPUI host spec</a> ·
   <a href="https://github.com/Nimblesite/osprey">Osprey language</a>
 </p>
 
 ## What this is
 
-The application framework for [Osprey](https://www.ospreylang.dev/). An app is one `@osprey/native` program: its view is a value, its state changes through signals, and a host draws it with that platform's own controls or, through FerroUI and GPUI, on a GPU canvas. It moved out of ospreylang in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
+**Build native apps for any device.** The application framework for [Osprey](https://www.ospreylang.dev/). An app is one `@osprey/native` program: its view is a value, its state changes through signals, and a host draws it with that platform's own controls or, through FerroUI and GPUI, on a GPU canvas. It moved out of ospreylang in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
 
 <table>
   <tr>
@@ -31,10 +32,11 @@ The application framework for [Osprey](https://www.ospreylang.dev/). An app is o
 |---|---|
 | `src/osprey/packages/native` | `@osprey/native`: views, signals, the bridge's Osprey side |
 | `src/osprey/packages/ferroui` | FerroUI, the preferred desktop renderer (Rust) |
+| `src/osprey/examples/gpui` | The desktop example apps: Flock, the herding game, and Painting, GPUI's painting example ported |
 | `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
 | `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |
 
-The bridge's ABI schema (`native.td`), the C runtime's side of the bridge, the [hosts spec](https://github.com/Nimblesite/osprey/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md) and [plan 0037](https://github.com/Nimblesite/osprey/blob/main/docs/plans/0037-osprey-native.md) stay in ospreylang.
+The bridge's ABI schema (`native.td`) and the C runtime's side of the bridge stay in ospreylang. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with [plan 0037](docs/plans/0037-osprey-native.md) under `docs/plans`.
 
 ## Build and test
 
@@ -51,12 +53,14 @@ Files keep their ospreylang paths. Every target first runs `scripts/workspace.sh
 | `pwsh src/toolchain/hosts/winui/test.ps1 <out.xml>` | The WinUI core under every .NET analyzer, then its suites with Cobertura coverage |
 | `make _web-host` | The browser host's suites, failing under 95% line, branch or function coverage |
 | `make _website-test` | The website's Playwright journeys, with line coverage of its script |
-| `make _gpui-smoke`, `make _gpui-self-test` | Every desktop app headless in the GPUI host |
+| `make _gpui-apps` | Every desktop app's archive for the GPUI host: the probe, Flock, Painting, Signal Flow, Casting |
+| `make _gpui-smoke`, `make _gpui-self-test` | Every desktop app in the GPUI host without a window: its smoke, then its scripted self-test (`GPUI_WINDOW=` opens real windows; `_gpui-app-self-test APP_DIR=<app> SCRIPT_DIR=<folder>` runs one app's) |
+| `make _gpui-suites` | Flock's and Painting's suites and Painting's comparison script, with line coverage |
 | `make help` | Every target |
 
 ## Coverage
 
-CI runs three phases: build (every program compiles, the website builds), tests with line coverage (Linux and macOS, the WinUI core on Windows), then `scripts/coverage.mjs` gates each project in [`scripts/coverage-thresholds.json`](scripts/coverage-thresholds.json) on its own lines. Every threshold is at least 95%; every `paths` entry is a project or exempt with its reason; a project with no report fails. Thresholds **only ratchet up**: CI fails any threshold below `main`'s.
+CI runs three phases: build (every program compiles, the website builds), tests with line coverage (Linux and macOS, the WinUI core on Windows), then `scripts/coverage.mjs` gates each project in [`scripts/coverage-thresholds.json`](scripts/coverage-thresholds.json) on its own lines. Every threshold is at least 95%; every `paths` entry is a project or exempt with its reason (Flock and Painting are example apps whose suites reach 85.5% and 95.7% of their lines, so they are exempt); a project with no report fails. Thresholds **only ratchet up**: CI fails any threshold below `main`'s.
 
 ## ospreylang and releases
 

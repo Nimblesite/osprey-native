@@ -13,12 +13,6 @@ import SwiftUI
 
 let launch = HostLaunch.ready(from: Array(CommandLine.arguments.dropFirst()))
 let journey = IOSJourney.named(in: Array(CommandLine.arguments.dropFirst()))
-guard launch.contains("--view-check") else {
-    IOSHostApp.main()
-    exit(0)
-}
-exit(MainActor.assumeIsolated { IOSCheck.run(SelfCheck.run()) })
-
 struct IOSHostApp: App {
     @StateObject private var store = makeStore(arguments: HostLaunch.arguments(from: Array(CommandLine.arguments.dropFirst())),
                                                adapters: Adapters.standard(store: bundleStore()))
@@ -50,6 +44,12 @@ enum IOSCheck {
         return verdict
     }
 }
+
+guard launch.contains("--view-check") else {
+    IOSHostApp.main()
+    exit(0)
+}
+exit(MainActor.assumeIsolated { IOSCheck.run(SelfCheck.run()) })
 #else
 // This executable is the iOS host; macOS runs OspreyViewHost over the same OspreyShared library.
 print("OspreyViewHostIOS runs on iOS; on macOS run OspreyViewHost.")

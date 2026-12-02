@@ -15,6 +15,11 @@ import android.widget.LinearLayout
 // focus across the redraws their edits cause. Events carry only the control's
 // ordinal and a bounded value.
 
+/** A card the platform presented for a held view, dismissed when the frame drops the view. */
+interface Presented {
+    fun dismiss()
+}
+
 class ToldRenderer(val context: Context, val store: Store) {
     private val holders = HashMap<String, View>()
     private val visited = mutableSetOf<String>()
@@ -33,18 +38,29 @@ class ToldRenderer(val context: Context, val store: Store) {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 if (expands(region.node)) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        holders.keys.removeAll { it.substringBeforeLast('|') !in visited }
+        drop { it !in visited }
     }
 
     /** Drops every held view, when a plain frame takes the page back. */
-    fun clear() = holders.clear()
+    fun clear() = drop { true }
+
+    /** Lets go of the held views `gone` picks; a card the platform presented for one is dismissed with it. */
+    private fun drop(gone: (String) -> Boolean) {
+        holders.entries.removeAll { (key, view) -> gone(key).also { if (it) dismiss(view.tag) } }
+    }
+
+    private fun dismiss(held: Any?) = when (held) {
+        is android.app.Dialog -> held.dismiss()
+        is Presented -> held.dismiss()
+        else -> Unit
+    }
 
     fun theme() = ThemeResolver(store.theme, dark)
 
     /** One node's view, made once for its kind and updated in place. */
     fun node(tree: Tree, path: String, theme: ThemeResolver, inherited: Inherited): View {
         val kind = tree.text("kind")
-        visited.add(path)
+        visited.add("$path|$kind")
         val view = holders.getOrPut("$path|$kind") { make(kind) }
         update(view, tree, path, theme, inherited)
         return view
@@ -55,16 +71,18 @@ class ToldRenderer(val context: Context, val store: Store) {
                  inherited: Inherited, first: Int = 0, gap: Int = 0, across: Boolean = false,
                  fromTop: Boolean = false) {
         val kids = tree.list("children")
-        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
         kids.forEachIndexed { place, child ->
             val view = node(child, "$path/$place", theme, inherited)
             val seat = first + place
             if (parent.getChildAt(seat) !== view) {
-                parent.removeView(view)
+                // A kept view the last frame seated under another parent leaves it first.
+                (view.parent as? ViewGroup)?.removeView(view)
                 parent.addView(view, seat)
             }
             seatView(parent, view, child, place, gap, across, fromTop)
         }
+        // Views the last frame seated here that this frame does not, pushed past its children, leave.
+        while (parent.childCount - first > kids.size) parent.removeViewAt(parent.childCount - 1)
     }
 
     /** How a stack seats one child: SwiftUI's stacks lead their columns, hug

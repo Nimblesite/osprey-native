@@ -115,15 +115,16 @@ public final class SharedStore: ObservableObject {
         diagnostics.append(message)
     }
 
-    /// Adds a recurring diagnostic only on its first encounter, so a redraw cannot grow it.
+    /// Adds a recurring diagnostic only on its first encounter, so a redraw cannot grow it. A view
+    /// finds these while it is drawn, and a drawing pass may not change what it draws from, so the
+    /// strip shows it once that pass is over.
     public func diagnoseOnce(_ message: String) {
-        guard !seen.contains(message) else { return }
-        seen.insert(message)
-        diagnose(message)
+        guard seen.insert(message).inserted else { return }
+        Task { @MainActor [weak self] in self?.diagnose(message) }
     }
 
     /// Applies a checked frame: its slice writes, its diagnostics, its view and its requests.
-    private func adopt(_ next: Shown) {
+    func adopt(_ next: Shown) {
         // Slice writes land first, so a request that names one finds the text it wrote.
         next.slices.forEach { slices.write($0.key, $0.text) }
         diagnostics.append(contentsOf: next.diagnostics)

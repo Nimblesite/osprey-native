@@ -1,5 +1,4 @@
 using Microsoft.UI;
-using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -9,7 +8,6 @@ using Microsoft.UI.Xaml.Shapes;
 using Osprey.Host.Scenes;
 using Windows.Foundation;
 using Windows.System;
-using Windows.UI;
 using SceneShape = Osprey.Host.Scenes.Shape;
 using ShapePath = Microsoft.UI.Xaml.Shapes.Path;
 
@@ -139,7 +137,7 @@ sealed partial class SceneView
         }
         foreach (var old in elements)
         {
-            canvas.Children.Remove(old);
+            _ = canvas.Children.Remove(old);
         }
         elements.Clear();
         announced = [];
@@ -157,7 +155,7 @@ sealed partial class SceneView
         }
         foreach (var old in elements)
         {
-            canvas.Children.Remove(old);
+            _ = canvas.Children.Remove(old);
         }
         elements.Clear();
         announced = access;
@@ -224,7 +222,7 @@ sealed partial class SceneView
         }
         viewed = size;
         var binding = ordinal;
-        holder.DispatcherQueue.TryEnqueue(() =>
+        _ = holder.DispatcherQueue.TryEnqueue(() =>
         {
             if (holder.IsLoaded && binding == ordinal && size == viewed)
                 emit(Touch.Viewed(binding, size.Width, size.Height));
@@ -278,7 +276,7 @@ sealed partial class SceneView
                 using var memory = new MemoryStream();
                 file.CopyTo(memory);
                 memory.Position = 0;
-                picture.SetSource(System.IO.WindowsRuntimeStreamExtensions.AsRandomAccessStream(memory));
+                picture.SetSource(WindowsRuntimeStreamExtensions.AsRandomAccessStream(memory));
             }
             return atlas[path] = new ImageBrush { ImageSource = picture, Stretch = Stretch.Fill };
         }
@@ -379,7 +377,7 @@ sealed partial class SceneView
 
     void Pressed(PointerRoutedEventArgs args)
     {
-        holder.Focus(FocusState.Pointer);
+        _ = holder.Focus(FocusState.Pointer);
         var point = args.GetCurrentPoint(canvas);
         if (point.Properties.IsRightButtonPressed)
         {
@@ -387,7 +385,7 @@ sealed partial class SceneView
             args.Handled = true;
             return;
         }
-        canvas.CapturePointer(args.Pointer);
+        _ = canvas.CapturePointer(args.Pointer);
         Pointed(args, down: true);
     }
 
@@ -453,22 +451,25 @@ sealed partial class SceneView
 /// <summary>The scene key vocabulary [UI-SCENE]: arrows and a few named keys, and single lowercase letters and digits.</summary>
 static class Keys
 {
-    /// <summary>The framework's name for <paramref name="key"/>, or null for a key scenes do not take.</summary>
-    public static string? Name(VirtualKey key) => key switch
+    static readonly Dictionary<VirtualKey, string> Named = new()
     {
-        VirtualKey.Left => "left",
-        VirtualKey.Right => "right",
-        VirtualKey.Up => "up",
-        VirtualKey.Down => "down",
-        VirtualKey.Space => "space",
-        VirtualKey.Enter => "enter",
-        VirtualKey.Escape => "escape",
-        VirtualKey.Tab => "tab",
-        VirtualKey.Back => "backspace",
-        >= VirtualKey.A and <= VirtualKey.Z => ((char)('a' + (key - VirtualKey.A))).ToString(),
-        >= VirtualKey.Number0 and <= VirtualKey.Number9 => ((char)('0' + (key - VirtualKey.Number0))).ToString(),
-        _ => null,
+        [VirtualKey.Left] = "left",
+        [VirtualKey.Right] = "right",
+        [VirtualKey.Up] = "up",
+        [VirtualKey.Down] = "down",
+        [VirtualKey.Space] = "space",
+        [VirtualKey.Enter] = "enter",
+        [VirtualKey.Escape] = "escape",
+        [VirtualKey.Tab] = "tab",
+        [VirtualKey.Back] = "backspace",
     };
+
+    /// <summary>The framework's name for <paramref name="key"/>, or null for a key scenes do not take.</summary>
+    public static string? Name(VirtualKey key) =>
+        Named.TryGetValue(key, out var name) ? name
+        : key is >= VirtualKey.A and <= VirtualKey.Z ? ((char)('a' + (key - VirtualKey.A))).ToString()
+        : key is >= VirtualKey.Number0 and <= VirtualKey.Number9 ? ((char)('0' + (key - VirtualKey.Number0))).ToString()
+        : null;
 }
 
 /// <summary>Elements of one kind kept on a canvas between frames: a frame takes what it needs and hides the rest.</summary>

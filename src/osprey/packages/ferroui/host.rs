@@ -203,6 +203,11 @@ impl Host {
     }
 
     /// Records a host diagnostic once.
+    /// Every problem reported so far, oldest first.
+    pub fn diagnostics(&self) -> Vec<String> {
+        self.messages.borrow().clone()
+    }
+
     pub fn diagnose(&self, message: String) {
         Self::once(&self.messages, message);
     }
@@ -423,6 +428,26 @@ impl Host {
                 frame.child(grid)
             }))
             .into()
+    }
+
+    #[cfg(all(test, not(app_dll)))]
+    pub(crate) fn adopt_for_test(&self, shown: Shown) {
+        self.adopt(shown);
+    }
+
+    #[cfg(all(test, not(app_dll)))]
+    pub(crate) fn answer_pending_for_test(self: &Rc<Self>) {
+        self.answer_pending();
+    }
+
+    #[cfg(all(test, not(app_dll)))]
+    pub(crate) fn set_animating_for_test(&self, on: bool) {
+        self.animating.set(on);
+    }
+
+    #[cfg(all(test, not(app_dll)))]
+    pub(crate) fn set_calling_for_test(&self, on: bool) {
+        self.calling.set(on);
     }
 }
 

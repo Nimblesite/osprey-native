@@ -27,11 +27,14 @@ object RenderFramed {
     /** The body inside its frame: scrolling when it asks to, seated as the frame aligns it. */
     private fun held(renderer: ToldRenderer, box: FrameLayout, body: android.view.View, style: Tree?) {
         if (style?.flag("scrollY") == true) {
-            val scroller = box.getChildAt(0) as? ScrollView
-                ?: ScrollView(box.context).also { box.addView(it, 0, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+            // A frame that starts scrolling holds only its scroller: the body it held leaves for it.
+            val scroller = box.getChildAt(0) as? ScrollView ?: ScrollView(box.context).also {
+                box.removeAllViews()
+                box.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
             if (scroller.getChildAt(0) !== body) {
                 scroller.removeAllViews()
+                (body.parent as? ViewGroup)?.removeView(body)
                 scroller.addView(body, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         } else {
@@ -75,20 +78,21 @@ object RenderFramed {
         dress(renderer, box, style)
     }
 
-    /** A frame's fixed extents, its hug, and its fill of the page when it grows. */
+    /** A frame's fixed extents, its hug, and its fill of the page when it grows, in the params of the
+     * parent that seats it: a frame a slot, a theme, a layer or a scroller holds is in a frame layout,
+     * which measures only its own params, on every redraw after the first. */
     private fun sized(box: FrameLayout, style: Tree) {
         val width = style.count("width")
         val height = style.count("height")
         val grows = style.flag("grow")
-        val params = LinearLayout.LayoutParams(
-            if (grows) ViewGroup.LayoutParams.MATCH_PARENT
+        val wide = if (grows) ViewGroup.LayoutParams.MATCH_PARENT
             else if (width > 0) dp(box.context, width.toDouble())
             // [UI-COMPONENTS-FRAMED] A zero-width frame fills its proposal unless it hugs.
-            else if (style.flag("hug")) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT,
-            if (grows) 0 else if (height > 0) dp(box.context, height.toDouble())
-            else ViewGroup.LayoutParams.WRAP_CONTENT)
-        if (grows) params.weight = 1f
-        box.layoutParams = params
+            else if (style.flag("hug")) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
+        val tall = if (height > 0) dp(box.context, height.toDouble()) else ViewGroup.LayoutParams.WRAP_CONTENT
+        box.layoutParams = if (box.parent is FrameLayout)
+            FrameLayout.LayoutParams(wide, if (grows) ViewGroup.LayoutParams.MATCH_PARENT else tall)
+        else LinearLayout.LayoutParams(wide, if (grows) 0 else tall).apply { if (grows) weight = 1f }
     }
 
     /** The frame's surface and outline: a rounded fill and line, or one edge's line alone. */

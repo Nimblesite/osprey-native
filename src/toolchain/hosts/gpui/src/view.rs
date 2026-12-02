@@ -284,3 +284,7 @@ fn draw(ctx: &mut Ctx, index: usize) -> AnyElement {
         }
     }
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "view_tests.rs"]
+mod tests;

@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 1,
+  "product": {
+    "id": "osprey-native",
+    "displayName": "Osprey Native",
+    "version": "0.0.0-dev",
+    "repository": "https://github.com/Nimblesite/osprey-native",
+    "homepage": "https://nimblesite.github.io/osprey-native/"
+  },
+  "components": [
+    {
+      "id": "osprey-native",
+      "kind": "cli",
+      "binaryName": "osprey-native",
+      "expectedVersion": "0.0.0-dev",
+      "platforms": ["darwin-arm64", "linux-x64", "linux-arm64", "win32-x64"],
+      "sources": ["path", "github-release", "pkgmgr"],
+      "pkgmgr": {
+        "brew": "osprey-native",
+        "scoop": "osprey-native"
+      },
+      "githubRelease": {
+        "repo": "Nimblesite/osprey-native",
+        "assetPattern": "osprey-native-${version}-${platform}.tar.gz",
+        "checksum": true
+      },
+      "verifyStartup": true,
+      "versionCheckStrategy": "version-flag",
+      "required": true
+    }
+  ],
+  "hosts": {
+    "cli": {
+      "artifact": "archive",
+      "activationVerifies": ["osprey-native"],
+      "onMismatch": "error"
+    },
+    "pkgmgr": {
+      "artifact": "brew-formula",
+      "activationVerifies": ["osprey-native"],
+      "onMismatch": "error"
+    }
+  }
+}

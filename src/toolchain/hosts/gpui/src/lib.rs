@@ -8,11 +8,17 @@
 //! [`android_main`] NativeActivity calls instead of `main`.
 
 mod adapters;
+#[cfg(not(app_dll))]
+mod app;
+#[cfg(app_dll)]
+#[path = "app_loaded.rs"]
 mod app;
 mod clock;
 #[cfg(test)]
 mod coverage;
 mod diagnostics;
+#[cfg(all(test, not(app_dll)))]
+mod drawn_test_support;
 mod events;
 mod ffi;
 mod frame;
@@ -26,6 +32,8 @@ mod screen;
 mod self_test;
 mod smoke;
 mod store;
+#[cfg(all(test, not(app_dll)))]
+mod told_test_support;
 mod tree;
 mod view;
 
@@ -68,6 +76,10 @@ fn log_panics() {
         default(info);
     }));
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "lib_tests.rs"]
+mod lib_tests;
 
 /// The desktop entry: the windowless smoke run, the scripted self-test, or the
 /// GPUI window ([GPUI-HOST-SEAM]).

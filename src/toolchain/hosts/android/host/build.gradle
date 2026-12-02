@@ -1,4 +1,4 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'; id 'jacoco' }
 android {
     namespace 'org.ospreylang.host'
     compileSdk 37
@@ -13,6 +13,9 @@ android {
         resValue 'string', 'osprey_name', providers.gradleProperty('osprey.name').get()
     }
     buildFeatures { resValues true }
+    // The suites run on the JVM against Robolectric's Android, with line coverage of the host.
+    buildTypes { debug { enableUnitTestCoverage true } }
+    testOptions { unitTests { includeAndroidResources true } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     // Android lint checks everything, and every finding is an error [NATIVE-LINTS].
     lint { checkAllWarnings true; warningsAsErrors true; abortOnError true; checkDependencies false }
@@ -21,3 +24,25 @@ android {
 
 // Every Kotlin warning is an error [NATIVE-LINTS].
 kotlin { compilerOptions { allWarningsAsErrors = true } }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+}
+
+// The suites load jvm-bridge.sh's bridge for the application -Posprey.jvm names (Tally by default): an
+// application's suites are the classes named after it, and Tally's run also takes every suite named after none.
+def jvmApp = providers.gradleProperty('osprey.jvm').getOrElse('tally')
+def jvmSuites = ['storage': 'Storage', 'painting': 'Painting', 'workbench': 'Workbench', 'agent': 'Agent']
+// Robolectric loads the host's classes in its own sandbox, which JaCoCo counts only with includeNoLocationClasses.
+tasks.withType(Test).configureEach {
+    // A JVM loads an application's bridge into one classloader only: each suite runs in its own, so each may
+    // choose its graphics mode.
+    forkEvery = 1
+    systemProperty 'java.library.path', rootProject.file("build/jvm/$jvmApp").path
+    filter {
+        if (jvmSuites.containsKey(jvmApp)) includeTestsMatching "org.ospreylang.host.${jvmSuites[jvmApp]}*"
+        else jvmSuites.values().each { excludeTestsMatching "org.ospreylang.host.${it}*" }
+    }
+    extensions.getByType(JacocoTaskExtension).with { includeNoLocationClasses = true; excludes = ['jdk.internal.*'] }
+}

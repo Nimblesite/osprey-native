@@ -5,14 +5,14 @@ namespace Osprey.Host.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class CapabilitiesTests
 {
-    static Ask Asked(long code, string ticket, params AskField[] fields) => new(code, ticket, fields);
+    internal static Ask Asked(long code, string ticket, params AskField[] fields) => new(code, ticket, fields);
 
-    static AskField Text(long field, string text) => new(field, 0, text);
+    internal static AskField Text(long field, string text) => new(field, 0, text);
 
-    static AskField Number(long field, long number) => new(field, number, "");
+    internal static AskField Number(long field, long number) => new(field, number, "");
 
-    static Capabilities Host(string? chosen = null, List<string>? asked = null, string? saved = null) => new(
-        new Pickers(
+    internal static Capabilities Host(string? chosen = null, List<string>? asked = null, string? saved = null) => new(
+        new FilePickers(
             () => Task.FromResult(chosen),
             types =>
             {
@@ -20,7 +20,7 @@ public sealed class CapabilitiesTests
                 return Task.FromResult(chosen);
             },
             _ => Task.FromResult(saved)),
-        new Store(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
+        new AppStore(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
 
     /// <summary>A capability kind this host does not answer fails with its name.</summary>
     [Fact]
@@ -213,7 +213,7 @@ public sealed class CapabilitiesTests
         return Asked(10, ticket, [.. fields]);
     }
 
-    static System.Text.Json.JsonElement Receipt(Completion done) => System.Text.Json.JsonElement.Parse(done.Result);
+    internal static System.Text.Json.JsonElement Receipt(Completion done) => System.Text.Json.JsonElement.Parse(done.Result);
 
     /// <summary>An HTTP request carries its method, headers and body, and its reply lands in the slice.</summary>
     [Fact]
@@ -280,133 +280,6 @@ public sealed class CapabilitiesTests
         Assert.Equal((false, "cancelled"), (done.Ok, done.Error));
     }
 
-    // ---- long-lived processes [UI-EFFECTS-PROCESS] ----
-
-    static Ask Process(long code, string ticket, params AskField[] fields) => Asked(code, ticket, fields);
-
-    /// <summary>A process session exchanges bounded lines and closes its worker.</summary>
-    [Fact]
-    public async Task AProcessSessionExchangesBoundedLinesAndClosesItsWorker()
-    {
-        var host = Host();
-        var windows = OperatingSystem.IsWindows();
-        var executable = windows ? Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe") : "/bin/cat";
-        const string echo = "while ($null -ne ($line = [Console]::ReadLine())) { [Console]::WriteLine($line) }";
-        AskField[] arguments = windows
-            ? [Text(3, "argv"), Text(3, "-NoProfile"), Text(3, "argv"), Text(3, "-NonInteractive"), Text(3, "argv"), Text(3, "-Command"), Text(3, "argv"), Text(3, echo)]
-            : [];
-        var opened = await host.Answer(Process(11, "open",
-            [Text(1, "process"), Text(2, "session-open"), Text(3, "executable"), Text(3, executable), .. arguments]));
-        Assert.True(opened.Ok, opened.Error);
-        var key = Docs.Text(Receipt(opened), "session");
-        Assert.NotEmpty(key);
-        Ask Exchange(string input, long limit = 100, long timeout = 5_000) => Process(11, "exchange", Text(1, "process"), Text(2, "session-exchange"),
-            Text(3, "session"), Text(3, key), Text(3, "stdinText"), Text(3, input), Number(4, timeout), Number(5, limit));
-        // The first exchange's budget also covers the child's start-up: a cold powershell.exe on a loaded
-        // runner takes longer than 5 s to reach ReadLine, so it gets the 60 s ceiling and the warm one 5 s.
-        foreach (var (line, timeout) in new[] { ("first", 60_000L), ("second", 5_000L) })
-        {
-            var reply = await host.Answer(Exchange(line, timeout: timeout));
-            Assert.True(reply.Ok, reply.Error);
-            Assert.Equal(line, Docs.Text(Receipt(reply), "output"));
-        }
-        Assert.False((await host.Answer(Exchange("echo ignored\necho extra"))).Ok);
-        Assert.False((await host.Answer(Exchange("echo too long", 2))).Ok);
-        Assert.False((await host.Answer(Exchange("echo closed"))).Ok);
-        var closed = await host.Answer(Process(11, "close", Text(1, "process"), Text(2, "session-close"), Text(3, "session"), Text(3, key)));
-        Assert.True(closed.Ok, closed.Error);
-    }
-
-    // Reads the child named `name` until `done` holds for all its output so far and whether it has exited.
-    static async Task<(string Output, bool Exited, long Status)> ReadUntil(Capabilities host, string name, Func<string, bool, bool> done)
-    {
-        var output = "";
-        for (var tries = 0; tries < 100; tries++)
-        {
-            var read = await host.Answer(Process(24, "read", Text(1, name), Number(2, 4096), Number(3, 200)));
-            Assert.True(read.Ok, read.Error);
-            var result = Receipt(read);
-            output += Docs.Text(result, "output");
-            if (done(output, Docs.Flag(result, "exited")))
-            {
-                return (output, Docs.Flag(result, "exited"), Docs.Number(result, "status"));
-            }
-        }
-        throw new Xunit.Sdk.XunitException($"{name} never answered; it wrote {output}");
-    }
-
-    /// <summary>A child takes input, writes output, sees its environment and reports its exit.</summary>
-    [Fact]
-    public async Task AChildTakesInputWritesOutputSeesItsEnvironmentAndReportsItsExit()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "the child is cmd.exe");
-        var host = Host();
-        var started = await host.Answer(Process(22, "start", Text(1, "cmd"), Text(2, "/d"), Text(2, "/q"), Text(3, "OSPREY_PROBE"), Text(3, "probe-42"), Text(4, "shell")));
-        Assert.True(started.Ok, started.Error);
-        Assert.True(Docs.Number(Receipt(started), "pid") > 0);
-        var written = await host.Answer(Process(23, "write", Text(1, "shell"), Text(2, "echo heard-%OSPREY_PROBE%\r\n")));
-        Assert.Equal(("echo heard-%OSPREY_PROBE%\r\n".Length, true), (Docs.Number(Receipt(written), "written"), written.Ok));
-        var (_, heard, _) = await ReadUntil(host, "shell", (output, _) => output.Contains("heard-probe-42", StringComparison.Ordinal));
-        Assert.False(heard);
-        _ = await host.Answer(Process(23, "write", Text(1, "shell"), Text(2, "exit 7\r\n")));
-        var (_, exited, status) = await ReadUntil(host, "shell", (_, gone) => gone);
-        Assert.Equal((true, 7L), (exited, status));
-        var late = await host.Answer(Process(23, "write", Text(1, "shell"), Text(2, "echo too late\r\n")));
-        Assert.False(late.Ok);
-        Assert.Contains("has exited", late.Error, StringComparison.Ordinal);
-    }
-
-    /// <summary>A stopped child ends; unknown or missing names fail by name.</summary>
-    [Fact]
-    public async Task AStoppedChildEndsAndUnknownOrMissingNamesFailByName()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "the child is cmd.exe");
-        var host = Host();
-        Assert.True((await host.Answer(Process(22, "start", Text(1, Path.Combine(Environment.SystemDirectory, "cmd.exe")), Text(2, "/d"), Text(2, "/q"), Text(4, "server")))).Ok);
-        var stopped = await host.Answer(Process(25, "stop", Text(1, "server")));
-        Assert.True(Docs.Flag(Receipt(stopped), "stopped"));
-        var again = await host.Answer(Process(25, "stop", Text(1, "server")));
-        Assert.False(Docs.Flag(Receipt(again), "stopped"));
-        var unknown = await host.Answer(Process(24, "read", Text(1, "never"), Number(2, 10), Number(3, 0)));
-        Assert.Equal((false, "No process named never"), (unknown.Ok, unknown.Error));
-        var missing = await host.Answer(Process(22, "start", Text(1, "osprey-no-such-command"), Text(4, "x")));
-        Assert.Equal((false, "Command not found: osprey-no-such-command"), (missing.Ok, missing.Error));
-        var absent = await host.Answer(Process(22, "start", Text(1, @"C:\no\such\tool.exe"), Text(4, "y")));
-        Assert.Equal((false, @"Command not found: C:\no\such\tool.exe"), (absent.Ok, absent.Error));
-    }
-
-    /// <summary>A read never cuts a character unless the child has ended.</summary>
-    [Fact]
-    public void AReadNeverCutsACharacterUnlessTheChildHasEnded()
-    {
-        byte[] accented = [0x61, 0xC3, 0xA9], smile = [0xF0, 0x9F, 0x98, 0x80];
-        Assert.Equal((1, 3, 1), (Child.Whole(accented, 2, false), Child.Whole(accented, 3, false), Child.Whole(accented, 2, true)));
-        Assert.Equal((0, 4, 3), (Child.Whole(smile, 3, false), Child.Whole(smile, 9, false), Child.Whole(smile[..3], 3, true)));
-        Assert.Equal(0, Child.Whole([], 8, false));
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.EndsWith("cmd.exe", Child.Resolve("cmd", Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase);
-            // MSYS2's usr\bin holds an extensionless bash script named cmd. Windows never runs a file
-            // without an executable extension, so a lookup passes over it to the real cmd.exe.
-            var msys = Directory.CreateTempSubdirectory("osprey-msys-");
-            try
-            {
-                File.WriteAllText(Path.Combine(msys.FullName, "cmd"), "#!/usr/bin/env bash\n\"$COMSPEC\" \"$@\"\n");
-                var path = msys.FullName + Path.PathSeparator + Environment.SystemDirectory;
-                Assert.Equal(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Child.Resolve("cmd", path), ignoreCase: true);
-                _ = Assert.Throws<HostException>(() => Child.Resolve("cmd", msys.FullName));
-            }
-            finally
-            {
-                msys.Delete(true);
-            }
-        }
-        else
-        {
-            Assert.EndsWith("sh", Child.Resolve("sh", Environment.GetEnvironmentVariable("PATH") ?? ""), StringComparison.Ordinal);
-        }
-    }
-
     // ---- the model double a self-test answers http with [WINUI-HOST-SELF-TEST] ----
 
     /// <summary>The HTTP double answers in order, records requests without the key and leaves this machine real.</summary>
@@ -419,7 +292,7 @@ public sealed class CapabilitiesTests
             var file = Path.Combine(folder.FullName, "doubles.json");
             await File.WriteAllTextAsync(file, """{"models": {"data": [{"id": "deepseek-chat"}]}, "replies": [{"status": 200, "body": "first"}, {"status": 200, "body": "second", "requireUrl": "https://api.example.test/v1/chat"}]}""", TestContext.Current.CancellationToken);
             var requests = Path.Combine(folder.FullName, "requests.jsonl");
-            var host = new Capabilities(new Pickers(() => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null)), new Store(folder.FullName))
+            var host = new Capabilities(new FilePickers(() => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null), _ => Task.FromResult<string?>(null)), new AppStore(folder.FullName))
             {
                 Http = new HttpDouble(file, requests).Answer,
             };

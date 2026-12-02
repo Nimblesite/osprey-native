@@ -1,0 +1,425 @@
+name: Release
+
+# A `v*` tag releases the osprey-native launcher and every host kit [NATIVE-KIT-RELEASE]. The tag's
+# version is stamped in the runner's tree only ([SWR-VERSION-BUILD-STAMPING]); source stays 0.0.0-dev.
+# The launcher of version X fetches kits from the release of version X, and each kit names the compiler
+# release in scripts/osprey-version it was built against ([NATIVE-KIT-PIN]).
+#   scope    which surfaces changed since the last tag ([SWR-REL-CHANGES-*]): a website-only tag builds nothing here
+#   launcher osprey-native for each platform, its --version checked against the tag
+#   kits     each system's hosts as archives; the kits every system shares are built once on Linux
+#   e2e      a developer's journey with those very archives, before anything is published ([NATIVE-KIT-E2E])
+#   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
+#   brew, scoop   the launcher's formula and manifest
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+# [SWR-SEC-TOKEN-PRIVILEGE] read-only by default; a job that needs more says so.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PRODUCT_REPO: Nimblesite/osprey-native
+  HOMEPAGE: https://nimblesite.github.io/osprey-native/
+  DESCRIPTION: "Build native apps for any device: starts an Osprey Native project, fetches its host and runs it"
+
+jobs:
+  scope:
+    name: Decide release scope
+    uses: ./.github/workflows/release-change-detection.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      shipwright_rev: 78f1455f27e8bfefc96e757a3eab23289be0e3f7
+
+  version:
+    name: Resolve version from tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      osprey: ${{ steps.v.outputs.osprey }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - id: v
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "osprey=$(tr -d 'v[:space:]' < scripts/osprey-version)" >> "$GITHUB_OUTPUT"
+
+  launcher:
+    name: "osprey-native (${{ matrix.platform }})"
+    needs: [scope, version]
+    if: needs.scope.outputs.build_matrix == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, os: macos-15 }
+          - { platform: linux-x64, os: ubuntu-latest }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm }
+          - { platform: win32-x64, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: src/toolchain/hosts/kit
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # stable
+        with:
+          toolchain: stable
+      # The tag's version reaches the binary through OSPREY_NATIVE_VERSION; no tracked file is rewritten.
+      - name: Build
+        env:
+          OSPREY_NATIVE_VERSION: ${{ needs.version.outputs.version }}
+        run: cargo build --release
+      - name: The binary reports the tag's version
+        run: ./target/release/osprey-native --version | grep -Fx "osprey-native $VERSION"
+      - name: Package
+        id: pkg
+        run: |
+          set -euo pipefail
+          exe=""; [ "$RUNNER_OS" = Windows ] && exe=.exe
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          archive="osprey-native-$VERSION-${{ matrix.platform }}.tar.gz"
+          tar -czf "$GITHUB_WORKSPACE/dist/$archive" -C target/release "osprey-native$exe"
+          echo "archive=dist/$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+        with:
+          subject-path: ${{ steps.pkg.outputs.archive }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: launcher-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  kits:
+    name: "Host kits (${{ matrix.platform }})"
+    needs: [scope, version]
+    if: needs.scope.outputs.build_matrix == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, os: macos-15 }
+          - { platform: linux-x64, os: ubuntu-latest, any: true }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      OSPREY_NATIVE_VERSION: ${{ needs.version.outputs.version }}
+      OSPREY_PIN: ${{ needs.version.outputs.osprey }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          path: .split
+          lfs: true
+          persist-credentials: false
+      - name: Lay the Osprey workspace
+        run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
+      - name: Build the compiler at scripts/osprey-version
+        uses: ./.github/actions/setup-osprey-compiler
+        with:
+          version: ${{ needs.version.outputs.osprey }}
+      - name: GPUI system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
+      # The browser kit compiles the app to wasm32-wasi, which needs WASI's C library [NATIVE-KIT-MANIFEST].
+      - name: WASI sysroot for the browser kit
+        if: matrix.any
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+          echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/wasi-sysroot"
+          tar -xzf /tmp/wasi-sysroot.tar.gz -C "$RUNNER_TEMP/wasi-sysroot" --strip-components=1
+          test -d "$RUNNER_TEMP/wasi-sysroot/lib/wasm32-wasip1"
+          echo "OSPREY_WASI_SYSROOT=$RUNNER_TEMP/wasi-sysroot" >> "$GITHUB_ENV"
+          # A released compiler ships the wasm runtime archive; the one built here from source needs it built.
+          sudo apt-get install -y lld
+          make _runtime_wasm WASI_SYSROOT="$RUNNER_TEMP/wasi-sysroot"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: matrix.any
+        with:
+          node-version: 24
+      - name: This system's host kits
+        run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
+      - name: The kits every system shares (browser host, package sources, Android)
+        if: matrix.any
+        run: make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
+      # The journey a developer takes, with these archives and a launcher built beside them.
+      - name: A developer's journey against these kits
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
+      - name: Drop the journey's index; the release writes the one for every platform
+        run: rm -f dist/kits.json
+      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+        with:
+          subject-path: dist/osprey-host-*.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kits-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  # Windows builds the compiler the way ospreylang's own WinUI workflow does: MSYS2's MinGW for the C runtime
+  # and for the DLL an application becomes ([WINUI-HOST-DLL]), MSVC for the hosts.
+  kits-windows:
+    name: "Host kits (win32-x64)"
+    needs: [scope, version]
+    if: needs.scope.outputs.build_matrix == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      OSPREY_NATIVE_VERSION: ${{ needs.version.outputs.version }}
+      OSPREY_PIN: ${{ needs.version.outputs.osprey }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          path: .split
+          lfs: true
+          persist-credentials: false
+      - name: Lay the Osprey workspace
+        shell: bash
+        run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-llvm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-sqlite3
+      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # stable
+        with:
+          toolchain: 1.100.0
+      - name: Build C runtime archives (MinGW)
+        shell: msys2 {0}
+        run: make _runtime CC=gcc AR=ar
+      - name: Build osprey (release)
+        env:
+          OSPREY_VERSION: ${{ needs.version.outputs.osprey }}
+        run: cargo build --manifest-path src/toolchain/Cargo.toml --release -p osprey-cli
+      - name: Pin the MinGW clang and llvm-ar
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
+          echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
+      - name: This system's host kits (GPUI, FerroUI, WinUI)
+        shell: msys2 {0}
+        run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
+      - name: A developer's journey against these kits
+        shell: msys2 {0}
+        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui ferroui"
+      - name: Drop the journey's index; the release writes the one for every platform
+        shell: bash
+        run: rm -f dist/kits.json
+      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+        with:
+          subject-path: dist/osprey-host-*.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kits-win32-x64
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: GitHub Release
+    needs: [version, launcher, kits, kits-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          path: .split
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: kits.json and SHA256SUMS
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          python3 ../.split/src/toolchain/hosts/kit/index.py . "$VERSION"
+          for archive in osprey-native-*.tar.gz; do sha256sum "$archive" > "$archive.sha256"; done
+          sha256sum kits.json osprey-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
+      - name: Sign SHA256SUMS (cosign keyless)
+        run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          files: dist/*
+          fail_on_unmatched_files: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: checksums
+          path: dist/*.sha256
+
+  # Shape from Shipwright's publish-brew-tap.yml, adapted: one formula for Apple Silicon and Linux, and
+  # it depends on the compiler the launcher drives.
+  brew:
+    name: Publish Homebrew formula
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: checksums
+          path: dist
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: Nimblesite/homebrew-tap
+          token: ${{ secrets.BREW_SCOOP_PAT }}
+          path: tap
+      - name: Write formula
+        run: |
+          set -euo pipefail
+          base="https://github.com/${PRODUCT_REPO}/releases/download/v${VERSION}"
+          sha() { cut -d' ' -f1 "dist/osprey-native-${VERSION}-$1.tar.gz.sha256"; }
+          mkdir -p tap/Formula
+          cat > tap/Formula/osprey-native.rb <<RUBY
+          # typed: false
+          # frozen_string_literal: true
+          class OspreyNative < Formula
+            desc "${DESCRIPTION}"
+            homepage "${HOMEPAGE}"
+            version "${VERSION}"
+            depends_on "nimblesite/tap/osprey"
+
+            on_macos do
+              on_arm do
+                url "${base}/osprey-native-${VERSION}-darwin-arm64.tar.gz"
+                sha256 "$(sha darwin-arm64)"
+              end
+            end
+
+            on_linux do
+              on_intel do
+                url "${base}/osprey-native-${VERSION}-linux-x64.tar.gz"
+                sha256 "$(sha linux-x64)"
+              end
+              on_arm do
+                url "${base}/osprey-native-${VERSION}-linux-arm64.tar.gz"
+                sha256 "$(sha linux-arm64)"
+              end
+            end
+
+            def install
+              bin.install "osprey-native"
+            end
+
+            test do
+              assert_match "osprey-native ${VERSION}", shell_output("#{bin}/osprey-native --version")
+            end
+          end
+          RUBY
+      - name: Commit and push
+        working-directory: tap
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Formula/osprey-native.rb
+          if git diff --cached --quiet; then echo "formula already at $VERSION"; exit 0; fi
+          git commit -m "osprey-native $VERSION"
+          git push
+
+  # Shape from Shipwright's publish-scoop-bucket.yml.
+  scoop:
+    name: Publish Scoop manifest
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: checksums
+          path: dist
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: Nimblesite/scoop-bucket
+          token: ${{ secrets.BREW_SCOOP_PAT }}
+          path: bucket
+      - name: Write manifest
+        run: |
+          set -euo pipefail
+          hash=$(cut -d' ' -f1 "dist/osprey-native-${VERSION}-win32-x64.tar.gz.sha256")
+          url="https://github.com/${PRODUCT_REPO}/releases/download/v${VERSION}/osprey-native-${VERSION}-win32-x64.tar.gz"
+          mkdir -p bucket/bucket
+          python3 - "$url" "$hash" > bucket/bucket/osprey-native.json <<'PY'
+          import json, os, sys
+          json.dump({
+              "version": os.environ["VERSION"],
+              "description": os.environ["DESCRIPTION"],
+              "homepage": os.environ["HOMEPAGE"],
+              "license": "MIT",
+              "depends": "osprey",
+              "architecture": {"64bit": {"url": sys.argv[1], "hash": sys.argv[2]}},
+              "bin": "osprey-native.exe",
+          }, sys.stdout, indent=2)
+          sys.stdout.write("\n")
+          PY
+      - name: Commit and push
+        working-directory: bucket
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add bucket/osprey-native.json
+          if git diff --cached --quiet; then echo "manifest already at $VERSION"; exit 0; fi
+          git commit -m "osprey-native $VERSION"
+          git push

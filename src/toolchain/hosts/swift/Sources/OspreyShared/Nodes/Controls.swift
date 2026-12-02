@@ -260,17 +260,6 @@ struct FieldView: View {
     }
 }
 
-/// A type-erased text field style, so one field can be quiet or bordered.
-struct AnyTextFieldStyle: TextFieldStyle {
-    private let plain: Bool
-    init(_ style: PlainTextFieldStyle) { plain = true }
-    init(_ style: RoundedBorderTextFieldStyle) { plain = false }
-
-    func _body(configuration: TextField<_Label>) -> some View {
-        if plain { configuration.textFieldStyle(.plain) } else { configuration.textFieldStyle(.roundedBorder) }
-    }
-}
-
 struct PickerView: View, Equatable {
     let node: Tree
     let choose: (String) -> Void

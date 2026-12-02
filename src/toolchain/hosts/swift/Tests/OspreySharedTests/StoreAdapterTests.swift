@@ -178,5 +178,48 @@ final class StoreAdapterTests: RenderingTestCase {
         let listed = try await store.perform(list("box"), slices: slices)
         XCTAssertEqual(listed, .document(.object(["names": .array([.string("a-entry"), .string("b-entry"), .string("z-folder")])])))
     }
-}
 
+    /// The platform's refusal of `ask`, in the store's words.
+    private func platformRefusal(_ store: StoreAdapter, _ ask: Ask, _ slices: SliceStore) async -> String? {
+        do {
+            _ = try await store.perform(ask, slices: slices)
+            return nil
+        } catch CapabilityError.platform(let why) {
+            return why
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    // A store the person's account cannot open, a name too long for the file system and the default
+    // store's place: every failure is the platform's, named, and nothing is answered as if it held.
+    func testThePlatformsRefusalsAreNamedAndTheStandardStoreIsTheApplicationsOwn() async throws {
+        let standard = StoreAdapter.standard(bundle: "org.example.store-test")
+        XCTAssertEqual(standard.root.lastPathComponent, "org.example.store-test")
+        XCTAssertEqual(standard.root.deletingLastPathComponent().lastPathComponent, "Application Support", "The default store is private to the person")
+
+        let files = FileManager.default
+        let fixture = files.temporaryDirectory.appendingPathComponent("osprey-store-\(UUID())")
+        defer {
+            try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.appendingPathComponent("locked").path)
+            try? files.removeItem(at: fixture)
+        }
+        let slices = SliceStore()
+        slices.write("out", "x")
+        let open = StoreAdapter(root: fixture.appendingPathComponent("open"))
+        let long = String(repeating: "n", count: 300)
+        let tooLong = await platformRefusal(open, delete(long), slices)
+        XCTAssertEqual(tooLong, "Store operation failed: File name too long", "A name past the file system's limit is the platform's refusal")
+        let tooLongWrite = await platformRefusal(open, write("box/\(long)"), slices)
+        XCTAssertEqual(tooLongWrite, "Store operation failed: File name too long")
+
+        let lockedRoot = fixture.appendingPathComponent("locked")
+        let locked = StoreAdapter(root: lockedRoot)
+        _ = try await locked.perform(write("kept"), slices: slices)
+        try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: lockedRoot.path)
+        for ask in [write("kept"), read("kept"), list("box"), delete("kept")] {
+            let refused = await platformRefusal(locked, ask, slices)
+            XCTAssertEqual(refused, "Store operation failed: Permission denied", "\(ask.kind) in a store nobody may open is refused by name")
+        }
+    }
+}

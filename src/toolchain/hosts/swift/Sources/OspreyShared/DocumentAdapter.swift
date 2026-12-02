@@ -99,7 +99,7 @@ public struct DocumentAdapter: CapabilityAdapter {
     private let panel: @MainActor @Sendable (Ask) -> String
 
     /// The system's panels, or `panel` standing in for the person who answers them.
-    public init(panel: @escaping @MainActor @Sendable (Ask) -> String = { (try? DocumentAdapter.choose($0)) ?? "" }) {
+    public init(panel: @escaping @MainActor @Sendable (Ask) -> String = { DocumentAdapter.choose($0) }) {
         self.panel = panel
     }
 
@@ -128,40 +128,30 @@ public struct DocumentAdapter: CapabilityAdapter {
         try Data(slices.text(key).utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
     }
 
-    /// The panel this ask opens; `nil` — an empty completion — when it was cancelled.
+    /// The path the person chose in the panel this ask opens, or "" when they cancelled.
     @MainActor
-    public static func choose(_ ask: Ask) throws -> String {
+    public static func choose(_ ask: Ask) -> String {
+        let shown = panel(ask)
+        return shown.runModal() == .OK ? shown.url?.path ?? "" : ""
+    }
+
+    /// The panel this ask opens: one file of the ask's types, one folder, or where to save its name.
+    @MainActor
+    static func panel(_ ask: Ask) -> NSSavePanel {
         switch ask.kind {
-        case "choose-file": return try openPanel(ask)
-        case "choose-folder": return try folderPanel()
-        default: return try savePanel(ask)
+        case "choose-file", "choose-folder":
+            let folder = ask.kind == "choose-folder"
+            let open = NSOpenPanel()
+            open.canChooseFiles = !folder
+            open.canChooseDirectories = folder
+            open.allowsMultipleSelection = false
+            if !folder { open.allowedContentTypes = ask.texts(1).compactMap { UTType(filenameExtension: $0) } }
+            return open
+        default:
+            let save = NSSavePanel()
+            save.nameFieldStringValue = ask.text(1)
+            return save
         }
-    }
-
-    @MainActor
-    private static func openPanel(_ ask: Ask) throws -> String {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = ask.texts(1).compactMap { UTType(filenameExtension: $0) }
-        return panel.runModal() == .OK ? panel.url?.path ?? "" : ""
-    }
-
-    @MainActor
-    private static func folderPanel() throws -> String {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        return panel.runModal() == .OK ? panel.url?.path ?? "" : ""
-    }
-
-    @MainActor
-    private static func savePanel(_ ask: Ask) throws -> String {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = ask.text(1)
-        return panel.runModal() == .OK ? panel.url?.path ?? "" : ""
     }
 }
 #endif

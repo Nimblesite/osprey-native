@@ -2,6 +2,11 @@
 // compiled to wasm32 and inlined into one script beside the shared renderer, its stylesheet and a
 // page, all static files any web server can serve (serve.mjs does, on this machine).
 //   node scripts/build.mjs --app <folder> --title <title> --out <folder> [--argument <launch argument>]
+//   node scripts/build.mjs --kit <folder>
+// `--kit` writes the host with no application ([NATIVE-KIT-WEB]): `__OSPREY_APP_WASM__` stands where
+// an application's WebAssembly goes, `__OSPREY_TITLE__` where its name goes and `__OSPREY_FACES__`
+// where its bundled typefaces go, and `osprey-native` fills them in for each project, so a developer
+// needs no Node.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -66,12 +71,14 @@ function page(title, argument) {
   return `<!doctype html><html lang="en"${launched(argument)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title}</title><link rel="stylesheet" href="host.css"><script defer src="host.js"></script></head><body><div class="osp-shell"><div id="osprey-diagnostics" hidden></div><div id="osprey-runtime-status" role="status" hidden>Updating · previous results shown</div><div id="osprey-root"><div class="osp-loading"><span class="osp-spinner" aria-hidden="true"></span><p>Loading ${title}…</p></div></div></div></body></html>`;
 }
 
-const app = path.resolve(option("--app"));
-const out = path.resolve(option("--out"));
-const title = option("--title", "Osprey");
+const kit = option("--kit", "");
+const app = kit === "" ? path.resolve(option("--app")) : "";
+const out = path.resolve(kit === "" ? option("--out") : kit);
+const title = kit === "" ? option("--title", "Osprey") : "__OSPREY_TITLE__";
 mkdirSync(out, { recursive: true });
 execFileSync(process.execPath, [path.join(extension, "scripts/generate-native-abi.mjs")], { stdio: "inherit" });
-const files = { page: page(title, option("--argument", "")), script: await script(compiled(app, out)), style: faces(app) + await styles(out) };
+const wasm = kit === "" ? compiled(app, out) : "__OSPREY_APP_WASM__";
+const files = { page: page(title, option("--argument", "")), script: await script(wasm), style: (kit === "" ? faces(app) : "__OSPREY_FACES__") + await styles(out) };
 writeFileSync(path.join(out, "index.html"), files.page);
 writeFileSync(path.join(out, "host.js"), files.script);
 writeFileSync(path.join(out, "host.css"), files.style);

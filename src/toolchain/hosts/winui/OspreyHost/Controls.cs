@@ -11,7 +11,7 @@ namespace Osprey.Host.WinUI;
 /// </summary>
 sealed partial class Renderer
 {
-    UIElement Button(Scope scope, Node node)
+    Button Button(Scope scope, Node node)
     {
         var button = new Button { Content = Line(Glyph(node.Text("symbol")), Words(node.Text("label"))), IsEnabled = node.Flag("enabled") };
         if (node.Text("role") == "prominent")
@@ -53,7 +53,7 @@ sealed partial class Renderer
         return box;
     }
 
-    UIElement Toggle(Scope scope, Node node)
+    ToggleSwitch Toggle(Scope scope, Node node)
     {
         var toggle = new ToggleSwitch { Header = node.Text("label"), IsOn = node.Flag("on") };
         var emit = Emit(node);
@@ -61,12 +61,12 @@ sealed partial class Renderer
         return toggle;
     }
 
-    UIElement Picker(Scope scope, Node node)
+    ComboBox Picker(Scope scope, Node node)
     {
         var box = new ComboBox { Header = node.Text("label") };
         foreach (var choice in node.Items("choices"))
         {
-            _ = box.Items.Add(new ComboBoxItem { Content = choice.Text("label"), Tag = choice.Text("key") });
+            box.Items.Add(new ComboBoxItem { Content = choice.Text("label"), Tag = choice.Text("key") });
         }
         box.SelectedItem = Tagged<ComboBoxItem>(box.Items, node.Text("selected"));
         var emit = Emit(node);
@@ -75,7 +75,7 @@ sealed partial class Renderer
     }
 
     /// <summary>A title that reveals its children; the expansion lives in the store and arrives as a flag.</summary>
-    UIElement Disclosure(Scope scope, Node node)
+    Expander Disclosure(Scope scope, Node node)
     {
         var expander = new Expander { Header = node.Text("title"), IsExpanded = node.Flag("expanded"), Content = Column(Children(scope, node)), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
         var emit = Emit(node);
@@ -85,7 +85,7 @@ sealed partial class Renderer
     }
 
     /// <summary>A dialog shown while the alert is visible; closing it sends one dismissal.</summary>
-    UIElement Alert(Scope scope, Node node)
+    Border Alert(Scope scope, Node node)
     {
         var anchor = new Border();
         if (node.Flag("visible"))
@@ -94,7 +94,7 @@ sealed partial class Renderer
             anchor.Loaded += async (_, _) =>
             {
                 var dialog = new ContentDialog { Title = node.Text("title"), Content = node.Text("message"), CloseButtonText = "OK", XamlRoot = anchor.XamlRoot };
-                await dialog.ShowAsync();
+                _ = await dialog.ShowAsync();
                 emit(null);
             };
         }
@@ -102,7 +102,7 @@ sealed partial class Renderer
     }
 
     /// <summary>Selectable rows under their group headings; clicking one sends its key, and the chosen row shows selected.</summary>
-    UIElement Rows(Scope scope, Node node)
+    ListView Rows(Scope scope, Node node)
     {
         // A redraw makes the list anew, so its rows must not play their entrance each time: they would slide and fade in on every change.
         var list = new ListView { SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = true, ItemContainerTransitions = [] };
@@ -110,11 +110,11 @@ sealed partial class Renderer
         foreach (var row in node.Items("rows"))
         {
             group = Grouped(list, group, row.Text("group"));
-            _ = list.Items.Add(Row(scope, row));
+            list.Items.Add(Row(scope, row));
         }
         list.SelectedItem = Tagged<ListViewItem>(list.Items, node.Text("selected"));
         var emit = Emit(node);
-        Action<object> click = clicked => emit(Key(clicked));
+        void click(object clicked) => emit(Key(clicked));
         // The list carries the name its handler is kept under. Its managed wrapper is no key: nothing
         // holds the wrapper once the list is drawn, so it can be collected and remade for the same list.
         var handle = $"{scope.Region}#{node.Number("event")}";
@@ -139,7 +139,7 @@ sealed partial class Renderer
     {
         if (group.Length > 0 && group != current)
         {
-            _ = list.Items.Add(new ListViewHeaderItem { Content = group });
+            list.Items.Add(new ListViewHeaderItem { Content = group });
         }
         return group;
     }
@@ -148,8 +148,8 @@ sealed partial class Renderer
     {
         var cell = new Grid { ColumnSpacing = Gap(2), Tag = row.Text("key") };
         var content = Draw(scope, row.Member("child"));
-        Place(cell, Glyph(row.Text("symbol")), across: true, GridLength.Auto);
-        Place(cell, content, across: true, Rest);
+        _ = Place(cell, Glyph(row.Text("symbol")), across: true, GridLength.Auto);
+        _ = Place(cell, content, across: true, Rest);
         return new ListViewItem { Content = cell, Tag = row.Text("key"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(Gap(1)) };
     }
 

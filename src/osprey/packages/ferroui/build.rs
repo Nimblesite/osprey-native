@@ -6,8 +6,8 @@
 //! Mac ARC runtime `libosprey_runtime_macos_arc.a` from `OSPREY_RUNTIME_DIR`. `OSPREY_NATIVE_ABI`
 //! names the runtime's generated `native_abi.h`: its shared fingerprint is compiled into the host,
 //! and the linked runtime refuses to open a bridge for any other layout ([NATIVE-SHM-LAYOUT]).
-//! On Windows nothing is linked: the host loads the application's self-contained `app.dll`
-//! (`osprey build <app> --target=windows-x64`) at run time, from `OSPREY_NATIVE_APP_DLL` or
+//! On Windows, and anywhere with `OSPREY_HOST_KIT=1`, nothing is linked: the host loads the
+//! application's shared library when it starts ([NATIVE-KIT-LOAD]), from `OSPREY_NATIVE_APP` or
 //! beside the executable, so only `OSPREY_NATIVE_ABI` is needed to build.
 //! More libraries an application needs are named in `OSPREY_NATIVE_LINK_SEARCH` (folders
 //! separated as in `PATH`: `:` on Unix, `;` on Windows) and `OSPREY_NATIVE_LINK_LIBS`
@@ -16,7 +16,8 @@
 use std::env;
 use std::path::PathBuf;
 
-const VARIABLES: [&str; 5] = [
+const VARIABLES: [&str; 6] = [
+    "OSPREY_HOST_KIT",
     "OSPREY_NATIVE_APP_DIR",
     "OSPREY_RUNTIME_DIR",
     "OSPREY_NATIVE_ABI",
@@ -36,14 +37,18 @@ fn main() {
             .unwrap_or_else(|| panic!("{name} must be set (see the crate's README)"))
     };
     fingerprint(&required("OSPREY_NATIVE_ABI"));
-    // On Windows the application is the self-contained DLL the host loads at run time (`app.rs`,
-    // [WINUI-HOST-DLL]): its MinGW runtime stays inside it, so nothing is linked here.
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        println!("cargo::rustc-cfg=app_dll");
+    // A kit build, and every Windows build, loads the application's shared library when the host
+    // starts (`app.rs`, [NATIVE-KIT-LOAD], [WINUI-HOST-DLL]): the library carries its own runtime,
+    // so nothing is linked here.
+    let windows = env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
+    if windows {
         // FerroUI's ANGLE ships libEGL and libGLESv2 as static libraries, and libEGL still calls
         // libGLESv2 through DLL-import stubs. MSVC resolves each one locally and notes it (LNK4217,
         // once per EGL entry point); only that note is silenced, every other linker message stands.
         println!("cargo::rustc-link-arg=/IGNORE:4217");
+    }
+    if windows || env::var("OSPREY_HOST_KIT").as_deref() == Ok("1") {
+        println!("cargo::rustc-cfg=app_dll");
         return;
     }
     let app = required("OSPREY_NATIVE_APP_DIR");

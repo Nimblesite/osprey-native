@@ -153,3 +153,7 @@ pub fn unescaped(path: &str) -> String {
     }
     String::from_utf8_lossy(&out).into_owned()
 }
+
+#[cfg(test)]
+#[path = "events_tests.rs"]
+mod tests;

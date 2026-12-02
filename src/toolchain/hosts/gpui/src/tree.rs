@@ -93,6 +93,31 @@ pub(crate) fn ordinal(node: &Tree) -> Option<i64> {
     node.get("event").and_then(Tree::as_i64)
 }
 
+/// Whether any string inside a told value satisfies `matches`.
+pub(crate) fn words_in(node: &Tree, matches: &dyn Fn(&str) -> bool) -> bool {
+    match node {
+        Tree::Text(text) => matches(text),
+        Tree::Record(members) => members.values().any(|value| words_in(value, matches)),
+        Tree::Items(items) => items.iter().any(|item| words_in(item, matches)),
+        _ => false,
+    }
+}
+
+/// The bound told control named `label` and whether it is on, found depth first.
+pub(crate) fn control(node: &Tree, label: &str) -> Option<(i64, bool)> {
+    if let Some(number) = ordinal(node) {
+        if ["label", "title"]
+            .iter()
+            .any(|key| string(node, key) == label)
+        {
+            return Some((number, flag(node, "on")));
+        }
+    }
+    inside(node)
+        .into_iter()
+        .find_map(|child| control(child, label))
+}
+
 /// Reads a list member of a well-formed record without allocating a default list.
 pub(crate) fn list<'a>(node: &'a Tree, name: &str) -> &'a [Tree] {
     node.get(name)

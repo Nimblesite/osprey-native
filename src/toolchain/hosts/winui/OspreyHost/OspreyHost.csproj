@@ -6,6 +6,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>Osprey.Host.WinUI</RootNamespace>
     <AssemblyName>OspreyHost</AssemblyName>
+    <Nullable>enable</Nullable>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -19,6 +20,9 @@
     <PublishAot>true</PublishAot>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- Runtime.cs loads the Windows App SDK runtime from the host's own folder only, in place of the
+         SDK's auto-initializer, whose import searches every DLL folder (CA5392). -->
+    <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.6.4" />

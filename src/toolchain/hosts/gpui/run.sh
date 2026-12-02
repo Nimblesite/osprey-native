@@ -29,7 +29,18 @@ if [ "${1:-}" = --compile ]; then
 fi
 export OSPREY_GPUI_APP_DIR="$app/build"
 cd "$here"
+if [ -n "${OSPREY_GPUI_COVERAGE_DIR:-}" ]; then
+    eval "$(cargo llvm-cov show-env --sh)"
+    mkdir -p "$OSPREY_GPUI_COVERAGE_DIR"
+fi
 if [ "${1:-}" = --build ]; then
     exec cargo build --release
+fi
+if [ -n "${OSPREY_GPUI_COVERAGE_DIR:-}" ]; then
+    rm -f "$CARGO_LLVM_COV_TARGET_DIR"/*.profraw
+    cargo run --release -- "$@"
+    mode=${1:-run}
+    tag="${OSPREY_GPUI_APP_NAME:-$(basename "$app")}-${mode#--}"
+    exec cargo llvm-cov report --release --lcov --output-path "$OSPREY_GPUI_COVERAGE_DIR/gpui-${tag}.lcov"
 fi
 exec cargo run --release -- "$@"

@@ -142,6 +142,10 @@ object RenderLeaves {
             view.text = view.context.getString(R.string.refusal_link, tree.text("url"))
             view.textSize = 12f
             view.setTextColor(0xFFB00020.toInt())
+            // A refusal opens nothing: not even the page an earlier frame's link named.
+            view.paintFlags = view.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+            view.setOnClickListener(null)
+            view.isClickable = false
             return true
         }
         style(view, tree, theme, inherited)

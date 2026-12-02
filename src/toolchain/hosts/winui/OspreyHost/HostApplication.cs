@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
@@ -46,7 +47,7 @@ sealed partial class HostApplication(Launch launch) : Application, IXamlMetadata
             // The window ends and the application exits on the UI thread.
             Environment.ExitCode = await test.Run().ConfigureAwait(true);
         }
-        catch (Exception problem)
+        catch (Exception problem) when (problem is HostException or InvalidOperationException or IOException or ArgumentException or TimeoutException or COMException)
         {
             Progress.Note($"self-test stopped: {problem}");
             Environment.ExitCode = 1;

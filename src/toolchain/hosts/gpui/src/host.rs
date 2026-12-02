@@ -528,3 +528,7 @@ fn local_offset() -> Result<i64, String> {
     };
     Ok(-i64::from(zone.bias + extra) * 60)
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "host_tests.rs"]
+mod tests;

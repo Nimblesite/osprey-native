@@ -85,10 +85,12 @@ case "$host" in
         platform=any
         for package in native graphics json; do
             mkdir -p "$stage/packages/$package"
-            for part in src host LICENSE NOTICE.md osprey.toml; do
+            for part in src LICENSE NOTICE.md osprey.toml; do
                 [ -e "$root/src/osprey/packages/$package/$part" ] && cp -R "$root/src/osprey/packages/$package/$part" "$stage/packages/$package/"
             done
-        done ;;
+        done
+        # The app entry and its native_slice import are the host's side, not the published package's.
+        cp -R "$here/app" "$stage/packages/host" ;;
     *) echo "build-kit.sh: unknown host $host" >&2; exit 2 ;;
 esac
 python3 "$here/manifest.py" "$host" "$platform" "$version" "$osprey" > "$stage/kit.json"

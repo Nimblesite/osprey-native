@@ -87,11 +87,11 @@ SWIFT_LINKED = workbench:src/osprey/workbench:WorkbenchLayout painting:src/ospre
 ##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
 ##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.
 ## swift-lint: The SwiftUI host and its suites built in Swift 6 mode, every warning an error, linked to Tally.
-swift-lint:
+swift-lint: _runtime_macos
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
 	swift build --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --build-tests --enable-code-coverage
 
-swift-host:
+swift-host: _runtime_macos
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
 	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --enable-code-coverage \

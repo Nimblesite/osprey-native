@@ -229,7 +229,7 @@ public sealed unsafe class Bridge
         }
     }
 
-    static string Fault(long status) => status > 0 && status <= Faults.Length ? Faults[status - 1] : $"error {status}";
+    internal static string Fault(long status) => status > 0 && status <= Faults.Length ? Faults[status - 1] : $"error {status}";
 }
 
 /// <summary>

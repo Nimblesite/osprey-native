@@ -9,12 +9,14 @@ use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 use std::time::Instant;
 
+use ferroui_base::input::KeyGesture;
 use ferroui_base::media::MediaContext;
 use ferroui_base::styling::ThemeVariant;
 use ferroui_base::Ref;
-use ferroui_base::input::KeyGesture;
-use ferroui_controls::{AppBuilder, Application, MenuItemToggleType, NativeMenu, NativeMenuItem, Window};
 use ferroui_controls::application_lifetimes::ClassicDesktopStyleApplicationLifetime;
+use ferroui_controls::{
+    AppBuilder, Application, MenuItemToggleType, NativeMenu, NativeMenuItem, Window,
+};
 use ferroui_desktop::AppBuilderDesktopExtensions;
 use ferroui_themes_fluent::FluentTheme;
 use ferroui_view::prelude::*;
@@ -40,7 +42,10 @@ fn size() -> (f64, f64) {
 /// Starts the application, opens its window and runs until the window closes; `--smoke` runs
 /// [`crate::smoke`] instead, with no window.
 pub fn run(arguments: &[String]) -> i32 {
-    if arguments.iter().any(|argument| argument == crate::smoke::FLAG) {
+    if arguments
+        .iter()
+        .any(|argument| argument == crate::smoke::FLAG)
+    {
         return crate::smoke::run(arguments);
     }
     if let Err(problem) = Library::init().and_then(|()| Library::arguments(arguments)) {
@@ -93,13 +98,26 @@ fn watch_detached(host: &Rc<Host>, owner: Ref<Window>) {
     *host.windows.borrow_mut() = Some(Box::new(move |host| {
         let Some(owner) = owner.upgrade() else { return };
         let key = host.regions().detached();
-        if active.borrow().as_ref().map(|(old, _)| old) == key.as_ref() { return; }
+        if active.borrow().as_ref().map(|(old, _)| old) == key.as_ref() {
+            return;
+        }
         let previous = active.borrow_mut().take();
-        if let Some((_, old)) = previous { if old.is_visible() { old.close(); } }
+        if let Some((_, old)) = previous {
+            if old.is_visible() {
+                old.close();
+            }
+        }
         if let Some(key) = key {
             let title = key.splitn(3, ':').nth(2).unwrap_or("Patch").to_owned();
             let content = host.detached_element(key.clone());
-            let panel = ferroui_view::mount_window(|| window().title(title).width(1200.).height(800.).child(content).into());
+            let panel = ferroui_view::mount_window(|| {
+                window()
+                    .title(title)
+                    .width(1200.)
+                    .height(800.)
+                    .child(content)
+                    .into()
+            });
             let weak = Rc::downgrade(host);
             let closed = key.clone();
             let subscription = panel.closed(move || {
@@ -119,7 +137,11 @@ fn watch_detached(host: &Rc<Host>, owner: Ref<Window>) {
 /// Runs the application as `ferroui_view::launch_with` does (the operating system's platform, the
 /// Fluent theme, the main loop until the window closes), named `name` before the platform reads the
 /// name: the application menu is the application's, not the toolkit's.
-fn launch(name: String, view: impl FnOnce() -> Element + 'static, started: impl FnOnce(&Ref<Window>) + 'static) -> i32 {
+fn launch(
+    name: String,
+    view: impl FnOnce() -> Element + 'static,
+    started: impl FnOnce(&Ref<Window>) + 'static,
+) -> i32 {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let lifetime = ClassicDesktopStyleApplicationLifetime::new();
     lifetime.set_args(Some(arguments.clone()));
@@ -233,7 +255,11 @@ fn menu_item(command: &Command, keyed: bool, host: &Weak<Host>) -> Ref<NativeMen
         item.set_toggle_type(MenuItemToggleType::CheckBox);
         item.set_is_checked(true);
     }
-    item.set_gesture(keyed.then(|| KeyGesture::parse(&command.keys).ok()).flatten());
+    item.set_gesture(
+        keyed
+            .then(|| KeyGesture::parse(&command.keys).ok())
+            .flatten(),
+    );
     let (host, event) = (host.clone(), command.event);
     item.click(move |_| {
         if let Some(host) = host.upgrade() {

@@ -53,7 +53,10 @@ fn main() {
     }
     let app = required("OSPREY_NATIVE_APP_DIR");
     let runtime = required("OSPREY_RUNTIME_DIR");
-    println!("cargo::rerun-if-changed={}", app.join("libOspreyApp.a").display());
+    println!(
+        "cargo::rerun-if-changed={}",
+        app.join("libOspreyApp.a").display()
+    );
     println!("cargo::rustc-link-search=native={}", app.display());
     println!("cargo::rustc-link-search=native={}", runtime.display());
     // The platform's own separator: `:` would cut a Windows path such as `C:/msys64` in two.

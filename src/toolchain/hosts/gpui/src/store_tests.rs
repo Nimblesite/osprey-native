@@ -1,6 +1,4 @@
-use super::{
-    answer, completion, linux_root, macos_root, root, root_from, temporary, windows_root,
-};
+use super::{answer, completion, linux_root, macos_root, root, root_from, temporary, windows_root};
 use crate::events::{kind, Touch};
 use crate::ffi;
 use crate::rows::{Ask, Field};
@@ -22,8 +20,7 @@ const DELETE: i64 = 9;
 fn sandbox() -> &'static Path {
     static SANDBOX: OnceLock<PathBuf> = OnceLock::new();
     SANDBOX.get_or_init(|| {
-        let base =
-            std::env::temp_dir().join(format!("osprey-gpui-store-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("osprey-gpui-store-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).expect("the store sandbox");
         std::env::set_var("OSPREY_GPUI_APP_NAME", "store-tests");

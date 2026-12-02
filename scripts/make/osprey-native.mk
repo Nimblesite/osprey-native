@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test app-suites talon-e2e \
+.PHONY: compiler native-ci canary ferroui-studio web-host rust-hosts swift-host android-host native-website website-test app-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -39,6 +39,20 @@ GPUI_SELF_TESTS := $(foreach app,$(GPUI_APPS),$(app):$(if $(filter src/toolchain
 GPUI_WINDOW ?= --headless
 # The host's run.sh for an application whose archive gpui-apps compiled.
 GPUI_RUN = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_GPUI_PREBUILT=1 bash
+
+## ferroui-studio: Perception Studio's event budgets on the FerroUI host [NATIVE-SHM-EVENT] (daw_events, studio_events):
+##                 Studio's sources from a Perception checkout (PERCEPTION=, Nimblesite/perception) laid into the
+##                 workspace, compiled for the Mac and linked; every event must leave Studio's `event` export within
+##                 one display frame. A Mac goal: Studio compiles for the macOS target.
+PERCEPTION ?= .perception
+STUDIO_APP = $(CURDIR)/target/perception-studio-app
+ferroui-studio: _runtime_macos
+	git -C "$(PERCEPTION)" ls-files -z -- src/studio src/synth src/osc | tar -C "$(PERCEPTION)" --null -T - -cf - | tar -xf -
+	mkdir -p $(STUDIO_APP)
+	nice -n 10 $(BIN) src/studio --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
+	cd src/osprey/packages/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
 
 ## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
 ##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.

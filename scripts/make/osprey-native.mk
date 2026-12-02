@@ -7,13 +7,19 @@ include Makefile
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
-## canary: The @osprey/native package suite [REPO-SPLIT-CANARY]. NATIVE_COVERAGE=<file> writes its line
+## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], then its run under each managed memory backend (gc, arc)
+##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
 ##         this repository laid over it.
 NATIVE_COVERAGE ?=
 canary:
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
 	$(BIN) test src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
+	mkdir -p target/canary
+	for memory in gc arc; do \
+	  $(BIN) src/osprey/packages/native/tests --run --quiet --memory=$$memory > target/canary/native-$$memory.txt && \
+	  diff -u src/osprey/packages/native/tests/expected_output.txt target/canary/native-$$memory.txt || exit 1; \
+	done
 
 NATIVE_COVERAGE_DIR ?= target/coverage
 COVERAGE_OUT = $(abspath $(NATIVE_COVERAGE_DIR))

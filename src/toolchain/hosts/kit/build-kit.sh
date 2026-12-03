@@ -90,7 +90,9 @@ case "$host" in
             done
         done
         # The app entry and its native_slice import are the host's side, not the published package's.
-        cp -R "$here/app" "$stage/packages/host" ;;
+        # Its osprey.toml builds it in this repository only.
+        mkdir -p "$stage/packages/host"
+        cp "$here"/app/*.ospml "$stage/packages/host/" ;;
     *) echo "build-kit.sh: unknown host $host" >&2; exit 2 ;;
 esac
 python3 "$here/manifest.py" "$host" "$platform" "$version" "$osprey" > "$stage/kit.json"

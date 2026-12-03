@@ -123,7 +123,15 @@ type Asked =
 
 (** Builds capability requests and host slice writes, and writes them into the shared frame as ask rows ([UI-EFFECTS], [NATIVE-SHM-ASK]). *)
 module Requests
-    (** The capability code of a slice write's first row; every capability's code is its position in `Capability`, counted from 1. *)
+    (** The capability code of a slice write's first row; every capability's code is its position in `Capability`, counted from 1.
+    # Examples
+    ```osprey
+    print "${Requests::sliceCode}"
+    ```
+    ```output
+    100
+    ```
+    *)
     export sliceCode = 100
 
     text (field, words) = Asked(askedField = field, askedNumber = 0, askedText = words)
@@ -171,21 +179,69 @@ module Requests
 
     kinds = ["run", "list-directories", "read-plists", "read-texts", "fingerprint", "store-read", "store-write", "store-list", "store-delete", "http", "host-call", "running-applications", "choose-file", "choose-folder", "save-file", "measure-folders", "reveal", "open-settings", "cancel", "recognise", "animate", "process-start", "process-write", "process-read", "process-stop"]
 
-    (** The name of `capability`'s kind, as logs and tests spell it: `choose-file`, `store-read` and so on. *)
+    (** The name of `capability`'s kind, as logs and tests spell it: `choose-file`, `store-read` and so on.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))}"
+    ```
+    ```output
+    read-texts
+    ```
+    *)
     export kind capability = listGet kinds ((listGet (fields ("", capability)) 0 ?: Asked(askedField = 0, askedNumber = 0, askedText = "")).askedNumber - 1) ?: ""
 
-    (** The ask rows of `request`: a first row with its capability code and ticket, then its arguments. *)
+    (** The ask rows of `request`: a first row with its capability code and ticket, then its arguments.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => length (Requests::rows (Requests::ask ("read-1", ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))))}"
+    ```
+    ```output
+    4
+    ```
+    *)
     export rows request = fields (request.ticket, request.capability)
 
-    (** The ask rows of a slice write: its key, then its text. *)
+    (** The ask rows of a slice write: its key, then its text.
+    # Examples
+    ```osprey
+    print "${Requests::slice (Requests::write ("notes", "hello"))}"
+    ```
+    ```output
+    [{ askedField: 0, askedNumber: 100, askedText: "notes" }, { askedField: 1, askedNumber: 0, askedText: "hello" }]
+    ```
+    *)
     export slice write = [Asked(askedField = 0, askedNumber = sliceCode, askedText = write.sliceKey), text (1, write.sliceText)]
 
-    (** Sends `requests` and `writes` to the host beside the view, slice writes first so a request finds the text it names. *)
+    (** Sends `requests` and `writes` to the host beside the view, slice writes first so a request finds the text it names.
+    # Examples
+    ```osprey
+    print "${Views::quiet (\() => Requests::post ([], [Requests::write ("notes", "hello")]))}"
+    ```
+    ```output
+    0
+    ```
+    *)
     export post : (List<Request>, List<SliceWrite>) -> Unit ![ViewStream | e]
     post (requests, writes) = forEachList (listConcat (Lists::flatten (mapList (writes, slice))) (Lists::flatten (mapList (requests, rows))), \row => perform ViewStream.ask row)
 
-    (** A request for `capability` whose completion returns to `update` under `ticket`. *)
+    (** A request for `capability` whose completion returns to `update` under `ticket`.
+    # Examples
+    ```osprey
+    print "${Requests::ask ("read-1", ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes"))}"
+    ```
+    ```output
+    { ticket: "read-1", capability: ReadTexts { texts: ["notes.txt"], textLimit: 4096, textSlice: "notes" } }
+    ```
+    *)
     export ask (ticket, capability) = Request(ticket = ticket, capability = capability)
 
-    (** A host-held slice write: the host keeps `text` under `key` until it is written again. *)
+    (** A host-held slice write: the host keeps `text` under `key` until it is written again.
+    # Examples
+    ```osprey
+    print "${Requests::write ("notes", "hello")}"
+    ```
+    ```output
+    { sliceKey: "notes", sliceText: "hello" }
+    ```
+    *)
     export write (key, text) = SliceWrite(sliceKey = key, sliceText = text)

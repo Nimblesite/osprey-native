@@ -25,30 +25,59 @@ module Ui
     export dialog<A> : (string, Node<A>, A) -> Node<A>
     dialog (title, content, dismiss) = Dialog(dialogTitle = title, dialogBody = content, dialogDismiss = dismiss)
 
-
     // Explicit generic signatures: an unannotated helper is instantiated once
     // for every caller in a later file (Nimblesite/osprey#277).
-    (** Body text in the primary tone. *)
+    (** Body text in the primary tone.
+    # Examples
+    ```osprey
+    print "${Ui::text "Hello"}"
+    ```
+    *)
     export text<A> : string -> Node<A>
     text content = Text(content = content, role = Body, tone = Primary)
 
-    (** Text with an explicit role and tone. *)
+    (** Text with an explicit role and tone.
+    # Examples
+    ```osprey
+    print "${Ui::styled ("Warning", Caption, Secondary)}"
+    ```
+    *)
     export styled<A> : (string, TextRole, Tone) -> Node<A>
     styled (content, role, tone) = Text(content = content, role = role, tone = tone)
 
-    (** Caption text in the secondary tone. *)
+    (** Caption text in the secondary tone.
+    # Examples
+    ```osprey
+    print "${Ui::caption "Saved"}"
+    ```
+    *)
     export caption<A> : string -> Node<A>
     caption content = Text(content = content, role = Caption, tone = Secondary)
 
-    (** Children stacked vertically. *)
+    (** Children stacked vertically.
+    # Examples
+    ```osprey
+    print "${Ui::column [Ui::text "One", Ui::caption "Two"]}"
+    ```
+    *)
     export column<A> : List<Node<A>> -> Node<A>
     column children = Stack(axis = Vertical, children = children)
 
-    (** Children laid out horizontally. *)
+    (** Children laid out horizontally.
+    # Examples
+    ```osprey
+    print "${Ui::row [Ui::caption "Left", Ui::caption "Right"]}"
+    ```
+    *)
     export row<A> : List<Node<A>> -> Node<A>
     row children = Stack(axis = Horizontal, children = children)
 
-    (** Children `gap` points apart, top to bottom. *)
+    (** Children `gap` points apart, top to bottom.
+    # Examples
+    ```osprey
+    print "${Ui::spaced (8, [Ui::text "One", Ui::text "Two"])}"
+    ```
+    *)
     export spaced<A> : (int, List<Node<A>>) -> Node<A>
     spaced (gap, children) =
         style = Frames::plain

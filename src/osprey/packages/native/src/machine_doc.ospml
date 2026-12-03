@@ -305,7 +305,7 @@ module MachineDocs
 
     (** A machine's changing part as JSON, for signal comparison: every input, every layer's state and the fault. *)
     export snapshot machine = JsonObject [
-        JsonMember "inputs" (JsonObject (mapList (machine.knobs, \k => JsonMember k.knobName (json k.knobValue)))),
-        JsonMember "states" (JsonObject (mapList (machine.currents, \c => Doc::str (c.currentLayer, c.currentState)))),
-        Doc::str ("fault", machine.machineFault),
+    JsonMember "inputs" (JsonObject (mapList (machine.knobs, \k => JsonMember k.knobName (json k.knobValue)))),
+    JsonMember "states" (JsonObject (mapList (machine.currents, \c => Doc::str (c.currentLayer, c.currentState)))),
+    Doc::str ("fault", machine.machineFault),
     ]

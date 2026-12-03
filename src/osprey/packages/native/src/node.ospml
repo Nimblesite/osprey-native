@@ -233,17 +233,57 @@ type Binding A =
 
 (** [UI-COMPONENTS-SPLITTER] The limits of an aside's splitter in points: a column starts `initial` wide and stays between `least` and `most`, and the host never narrows the pane beside it below `keep`. *)
 module Splitters
-    (** The width in points a column starts at before anyone drags its splitter. *)
+    (** The width in points a column starts at before anyone drags its splitter.
+    # Examples
+    ```osprey
+    print "${Splitters::initial}"
+    ```
+    ```output
+    340
+    ```
+    *)
     export initial = 340
 
-    (** The narrowest a column can be dragged, in points. *)
+    (** The narrowest a column can be dragged, in points.
+    # Examples
+    ```osprey
+    print "${Splitters::least}"
+    ```
+    ```output
+    260
+    ```
+    *)
     export least = 260
 
-    (** The widest a column can be dragged, in points. *)
+    (** The widest a column can be dragged, in points.
+    # Examples
+    ```osprey
+    print "${Splitters::most}"
+    ```
+    ```output
+    640
+    ```
+    *)
     export most = 640
 
-    (** The least width in points the host leaves the pane beside a dragged column. *)
+    (** The least width in points the host leaves the pane beside a dragged column.
+    # Examples
+    ```osprey
+    print "${Splitters::keep}"
+    ```
+    ```output
+    340
+    ```
+    *)
     export keep = 340
 
-    (** `width` within the splitter's limits. *)
+    (** `width` within the splitter's limits.
+    # Examples
+    ```osprey
+    print "${Splitters::clamp 100} ${Splitters::clamp 400} ${Splitters::clamp 900}"
+    ```
+    ```output
+    260 400 640
+    ```
+    *)
     export clamp width = Pick::either (width < least, least, Pick::either (width > most, most, width))

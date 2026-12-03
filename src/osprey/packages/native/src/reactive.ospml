@@ -15,7 +15,16 @@ module Keyed
 
 (** Signal identities for host-held slices, which change by being written rather than by comparison ([UI-SIGNALS]). *)
 module Signals
-    (** `identities` when this update wrote the host-held slice `key`. *)
+    (** `identities` when this update wrote the host-held slice `key`.
+    # Examples
+    ```osprey
+    writes = [SliceWrite(sliceKey = "ink", sliceText = "1,2")]
+    print "${Signals::written (writes, "ink", ["board"])} ${Signals::written (writes, "notes", ["board"])}"
+    ```
+    ```output
+    ["board"] []
+    ```
+    *)
     export written : (List<SliceWrite>, string, List<string>) -> List<string>
     written (writes, key, identities) = match Lists::any (writes, \write => write.sliceKey == key)
         true => identities

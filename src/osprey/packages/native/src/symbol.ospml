@@ -19,7 +19,15 @@ type Platform =
 
 (** Names for symbols and platforms. *)
 module Symbols
-    (** The name of `symbol`: its lowercase variant name, or empty for `NoSymbol`. *)
+    (** The name of `symbol`: its lowercase variant name, or empty for `NoSymbol`.
+    # Examples
+    ```osprey
+    print "${Symbols::name Add} [${Symbols::name NoSymbol}]"
+    ```
+    ```output
+    add []
+    ```
+    *)
     export name : Symbol -> string
     name symbol = match symbol
         NoSymbol => ""
@@ -57,7 +65,15 @@ module Symbols
         Panel => "panel"
         Sparkle => "sparkle"
 
-    (** The platform a host named in its start context. *)
+    (** The platform a host named in its start context.
+    # Examples
+    ```osprey
+    print "${Symbols::platform "ios"} ${Symbols::platform "haiku"}"
+    ```
+    ```output
+    Ios OtherPlatform { platformName: "haiku" }
+    ```
+    *)
     export platform : string -> Platform
     platform text = match text
         "macos" => Macos
@@ -68,7 +84,15 @@ module Symbols
         "web" => Web
         _ => OtherPlatform(platformName = text)
 
-    (** The name of `platform`. *)
+    (** The name of `platform`.
+    # Examples
+    ```osprey
+    print "${Symbols::platformText Windows} ${Symbols::platformText (OtherPlatform(platformName = "haiku"))}"
+    ```
+    ```output
+    windows haiku
+    ```
+    *)
     export platformText : Platform -> string
     platformText platform = match platform
         Macos => "macos"

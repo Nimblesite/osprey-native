@@ -44,15 +44,51 @@ fn full_theme_json() -> serde_json::Value {
 fn full_look(dark: bool) -> Look {
     let theme = Theme {
         tokens: vec![
-            Token { name: "text".into(), light: "#111111".into(), dark: "#EEEEEE".into() },
-            Token { name: "secondary".into(), light: "#666666".into(), dark: "#AAAAAA".into() },
-            Token { name: "accent".into(), light: "#2563EB".into(), dark: "#60A5FA".into() },
-            Token { name: "danger".into(), light: "#DC2626".into(), dark: "#F87171".into() },
-            Token { name: "caution".into(), light: "#D97706".into(), dark: "#FBBF24".into() },
-            Token { name: "separator".into(), light: "#DDDDDD".into(), dark: "#333333".into() },
-            Token { name: "background".into(), light: "#FFFFFF".into(), dark: "#111111".into() },
-            Token { name: "button".into(), light: "#F3F4F6".into(), dark: "#1F2937".into() },
-            Token { name: "buttonText".into(), light: "#111827".into(), dark: "#F9FAFB".into() },
+            Token {
+                name: "text".into(),
+                light: "#111111".into(),
+                dark: "#EEEEEE".into(),
+            },
+            Token {
+                name: "secondary".into(),
+                light: "#666666".into(),
+                dark: "#AAAAAA".into(),
+            },
+            Token {
+                name: "accent".into(),
+                light: "#2563EB".into(),
+                dark: "#60A5FA".into(),
+            },
+            Token {
+                name: "danger".into(),
+                light: "#DC2626".into(),
+                dark: "#F87171".into(),
+            },
+            Token {
+                name: "caution".into(),
+                light: "#D97706".into(),
+                dark: "#FBBF24".into(),
+            },
+            Token {
+                name: "separator".into(),
+                light: "#DDDDDD".into(),
+                dark: "#333333".into(),
+            },
+            Token {
+                name: "background".into(),
+                light: "#FFFFFF".into(),
+                dark: "#111111".into(),
+            },
+            Token {
+                name: "button".into(),
+                light: "#F3F4F6".into(),
+                dark: "#1F2937".into(),
+            },
+            Token {
+                name: "buttonText".into(),
+                light: "#111827".into(),
+                dark: "#F9FAFB".into(),
+            },
         ],
         spacing: vec![4, 8, 16],
     };
@@ -177,7 +213,11 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
     });
     let scene_region = json!({"kind": "scene", "sceneRow": 0, "event": 40});
     let cycle_a = json!({"kind": "slot", "key": "cycle_a"});
-    vec![("root", root), ("scene_region", scene_region), ("cycle_a", cycle_a)]
+    vec![
+        ("root", root),
+        ("scene_region", scene_region),
+        ("cycle_a", cycle_a),
+    ]
 }
 
 #[test]

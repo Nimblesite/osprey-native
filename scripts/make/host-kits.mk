@@ -3,7 +3,7 @@
 # make -f scripts/make/host-kits.mk <goal>.
 include scripts/make/osprey-native.mk
 
-.PHONY: kit-cli kit-launcher kit-lint kits kits-any kit-index kit-e2e
+.PHONY: kit-cli kit-cli-lint kit-launcher kit-lint kits kits-any kit-index kit-e2e
 
 KIT = src/toolchain/hosts/kit
 KITS_OUT ?= $(CURDIR)/target/kits
@@ -21,12 +21,18 @@ KIT_HOSTS_ANY ?= web packages android
 KIT_E2E ?= gpui $(if $(MAC),swift)
 LAUNCHER = $(KIT)/target/release/osprey-native
 
-## kit-cli: The osprey-native launcher: strict clippy, every warning an error [NATIVE-LINTS], then its journey with line
-##          coverage to $(NATIVE_COVERAGE_DIR)/kit.lcov.
+## kit-cli-lint: The osprey-native launcher: rustfmt's layout and strict clippy, every warning an error [NATIVE-LINTS],
+##               then its journey built for line coverage without running it.
+kit-cli-lint:
+	cd $(KIT) && cargo fmt --check
+	cd $(KIT) && cargo clippy --all-targets -- -D warnings
+	cd $(KIT) && $(LLVM_COV_ENV) cargo test --no-run
+
+## kit-cli: The osprey-native launcher's journey, as kit-cli-lint built it, with line coverage to $(NATIVE_COVERAGE_DIR)/kit.lcov.
 kit-cli:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	cd $(KIT) && cargo clippy --all-targets -- -D warnings
-	cd $(KIT) && cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/kit.lcov
+	cd $(KIT) && $(LLVM_COV_ENV) cargo llvm-cov clean --profraw-only && cargo test && \
+	    cargo llvm-cov report --lcov --output-path $(COVERAGE_OUT)/kit.lcov
 
 ## kit-launcher: The release build of osprey-native, at $(LAUNCHER) whatever target folder the workspace configures,
 ##               stamped with $(OSPREY_NATIVE_VERSION): a launcher takes only kits of its own version [NATIVE-KIT-PIN].

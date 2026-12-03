@@ -54,12 +54,15 @@ impl IStorageItem for FakeFile {
     }
     fn path(&self) -> UriRef {
         match &self.path {
-            Some(p) => UriRef::parse(&format!("file://{p}")).unwrap_or_else(|_| UriRef::Relative("bad".into())),
+            Some(p) => UriRef::parse(&format!("file://{p}"))
+                .unwrap_or_else(|_| UriRef::Relative("bad".into())),
             None => UriRef::Relative("virtual".into()),
         }
     }
     fn get_basic_properties_async(&self) -> LocalBoxFuture<StorageItemProperties> {
-        Box::pin(std::future::ready(StorageItemProperties::new(None, None, None)))
+        Box::pin(std::future::ready(StorageItemProperties::new(
+            None, None, None,
+        )))
     }
     fn can_bookmark(&self) -> bool {
         false
@@ -73,7 +76,10 @@ impl IStorageItem for FakeFile {
     fn delete_async(&self) -> LocalBoxFuture<std::io::Result<()>> {
         Box::pin(std::future::ready(Ok(())))
     }
-    fn move_async(&self, _destination: Rc<dyn IStorageFolder>) -> LocalBoxFuture<std::io::Result<Option<Rc<dyn IStorageItem>>>> {
+    fn move_async(
+        &self,
+        _destination: Rc<dyn IStorageFolder>,
+    ) -> LocalBoxFuture<std::io::Result<Option<Rc<dyn IStorageItem>>>> {
         Box::pin(std::future::ready(Ok(None)))
     }
 }
@@ -197,7 +203,10 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
     let _app = UnitTestApplication::start(TestServices::styled_window());
     // Under `--lib` tests, `ffi_tests.rs` stubs the C exports with an empty default frame, so
     // `smoke::run` exercises `Library::init`, `arguments`, `Host::open`, `settled`, and `told`.
-    assert_eq!(crate::smoke::run(&[crate::smoke::FLAG.to_owned(), "arg".to_owned()]), 1);
+    assert_eq!(
+        crate::smoke::run(&[crate::smoke::FLAG.to_owned(), "arg".to_owned()]),
+        1
+    );
 
     let owner = Owner::new_root();
     owner.with(|| {
@@ -322,12 +331,20 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
             Ask {
                 code: 21,
                 ticket: "t-anim-on".to_owned(),
-                fields: vec![Field { field: 1, number: 1, text: String::new() }],
+                fields: vec![Field {
+                    field: 1,
+                    number: 1,
+                    text: String::new(),
+                }],
             },
             Ask {
                 code: 21,
                 ticket: "t-anim-off".to_owned(),
-                fields: vec![Field { field: 1, number: 0, text: String::new() }],
+                fields: vec![Field {
+                    field: 1,
+                    number: 0,
+                    text: String::new(),
+                }],
             },
             // choose-file with no storage provider (code 13)
             Ask {
@@ -345,23 +362,47 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
             Ask {
                 code: 2,
                 ticket: "t-list".to_owned(),
-                fields: vec![Field { field: 1, number: 0, text: "/nonexistent-ferroui-dir".to_owned() }],
+                fields: vec![Field {
+                    field: 1,
+                    number: 0,
+                    text: "/nonexistent-ferroui-dir".to_owned(),
+                }],
             },
             // run (code 1) + cancel (code 19)
             Ask {
                 code: 1,
                 ticket: "t-run".to_owned(),
                 fields: vec![
-                    Field { field: 1, number: 0, text: "echo".to_owned() },
-                    Field { field: 2, number: 0, text: "hi".to_owned() },
-                    Field { field: 3, number: 5000, text: String::new() },
-                    Field { field: 4, number: 4096, text: String::new() },
+                    Field {
+                        field: 1,
+                        number: 0,
+                        text: "echo".to_owned(),
+                    },
+                    Field {
+                        field: 2,
+                        number: 0,
+                        text: "hi".to_owned(),
+                    },
+                    Field {
+                        field: 3,
+                        number: 5000,
+                        text: String::new(),
+                    },
+                    Field {
+                        field: 4,
+                        number: 4096,
+                        text: String::new(),
+                    },
                 ],
             },
             Ask {
                 code: 19,
                 ticket: "t-cancel".to_owned(),
-                fields: vec![Field { field: 1, number: 0, text: "t-run".to_owned() }],
+                fields: vec![Field {
+                    field: 1,
+                    number: 0,
+                    text: "t-run".to_owned(),
+                }],
             },
             // unsupported capability (code 99)
             Ask {
@@ -414,9 +455,21 @@ fn picker_handles_all_outcomes_and_extension_filters() {
         code: 13,
         ticket: "p1".to_owned(),
         fields: vec![
-            Field { field: 1, number: 0, text: ext.to_owned() },
-            Field { field: 2, number: limit, text: String::new() },
-            Field { field: 3, number: 0, text: slice.to_owned() },
+            Field {
+                field: 1,
+                number: 0,
+                text: ext.to_owned(),
+            },
+            Field {
+                field: 2,
+                number: limit,
+                text: String::new(),
+            },
+            Field {
+                field: 3,
+                number: 0,
+                text: slice.to_owned(),
+            },
         ],
     };
 
@@ -439,8 +492,16 @@ fn picker_handles_all_outcomes_and_extension_filters() {
         code: 13,
         ticket: "p2".to_owned(),
         fields: vec![
-            Field { field: 2, number: 100, text: String::new() },
-            Field { field: 3, number: 0, text: "s".to_owned() },
+            Field {
+                field: 2,
+                number: 100,
+                text: String::new(),
+            },
+            Field {
+                field: 3,
+                number: 0,
+                text: "s".to_owned(),
+            },
         ],
     };
     let cancelled: Rc<dyn IStorageProvider> = Rc::new(FakeStorage {
@@ -449,7 +510,11 @@ fn picker_handles_all_outcomes_and_extension_filters() {
         disposed: disposed.clone(),
     });
     assert_eq!(
-        poll_ready(Box::pin(crate::adapters::picker::choose(cancelled, &cancel_ask))).unwrap(),
+        poll_ready(Box::pin(crate::adapters::picker::choose(
+            cancelled,
+            &cancel_ask
+        )))
+        .unwrap(),
         ""
     );
 
@@ -505,35 +570,55 @@ fn picker_handles_all_outcomes_and_extension_filters() {
     .unwrap();
     assert_eq!(chosen, txt_str);
 
-        // Also test `adapters::completion` on list-directories, read-texts, and host-call.
-        for code in [2, 4, 11, 99] {
-            let ask = Ask { code, ticket: "u".to_owned(), fields: vec![] };
-            let _ = crate::adapters::completion(&ask);
-        }
+    // Also test `adapters::completion` on list-directories, read-texts, and host-call.
+    for code in [2, 4, 11, 99] {
+        let ask = Ask {
+            code,
+            ticket: "u".to_owned(),
+            fields: vec![],
+        };
+        let _ = crate::adapters::completion(&ask);
+    }
 
-        // Dropping a host with an in-flight `run` cancels and joins the worker cleanly.
-        let _app = UnitTestApplication::start(TestServices::styled_window());
-        Owner::new_root().with(|| {
-            let drop_host = Host::new();
-            let sleep_ask = Ask {
-                code: 1,
-                ticket: "t-drop".to_owned(),
-                fields: vec![
-                    Field { field: 1, number: 0, text: "sleep".to_owned() },
-                    Field { field: 2, number: 0, text: "0.05".to_owned() },
-                    Field { field: 3, number: 5000, text: String::new() },
-                    Field { field: 4, number: 4096, text: String::new() },
-                ],
-            };
-            drop_host.adopt_for_test(shown_from_json(
-                &[("root", json!({"kind": "text", "text": "drop"}))],
-                None,
-                HashMap::new(),
-                vec![sleep_ask],
-            ));
-            drop_host.answer_pending_for_test();
-            drop(drop_host);
-        });
+    // Dropping a host with an in-flight `run` cancels and joins the worker cleanly.
+    let _app = UnitTestApplication::start(TestServices::styled_window());
+    Owner::new_root().with(|| {
+        let drop_host = Host::new();
+        let sleep_ask = Ask {
+            code: 1,
+            ticket: "t-drop".to_owned(),
+            fields: vec![
+                Field {
+                    field: 1,
+                    number: 0,
+                    text: "sleep".to_owned(),
+                },
+                Field {
+                    field: 2,
+                    number: 0,
+                    text: "0.05".to_owned(),
+                },
+                Field {
+                    field: 3,
+                    number: 5000,
+                    text: String::new(),
+                },
+                Field {
+                    field: 4,
+                    number: 4096,
+                    text: String::new(),
+                },
+            ],
+        };
+        drop_host.adopt_for_test(shown_from_json(
+            &[("root", json!({"kind": "text", "text": "drop"}))],
+            None,
+            HashMap::new(),
+            vec![sleep_ask],
+        ));
+        drop_host.answer_pending_for_test();
+        drop(drop_host);
+    });
 
-        let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
 }

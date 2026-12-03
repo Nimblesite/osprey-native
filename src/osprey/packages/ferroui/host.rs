@@ -7,8 +7,8 @@
 
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Instant;
 
 use ferroui_base::layout::{HorizontalAlignment, VerticalAlignment};
@@ -264,7 +264,9 @@ impl Host {
         self.version.update(|version| *version += 1);
         self.patching.set(false);
         #[cfg(feature = "desktop")]
-        if let Some(sync) = self.windows.borrow().as_ref() { sync(self); }
+        if let Some(sync) = self.windows.borrow().as_ref() {
+            sync(self);
+        }
         self.answer_pending();
     }
 
@@ -387,14 +389,20 @@ impl Host {
     #[cfg(feature = "desktop")]
     pub fn detached_element(self: &Rc<Self>, key: String) -> Element {
         let owner = Rc::downgrade(self);
-        border().child(rerender(move || {
-            let Some(host) = owner.upgrade() else { return border().into() };
-            host.version.get();
-            let dark = host.dark.get();
-            let theme = host.regions().theme().cloned().map(Rc::new);
-            if host.regions().get(&key).is_none() { return border().into(); }
-            crate::view::region(&host, Look { theme, dark }, &key)
-        })).into()
+        border()
+            .child(rerender(move || {
+                let Some(host) = owner.upgrade() else {
+                    return border().into();
+                };
+                host.version.get();
+                let dark = host.dark.get();
+                let theme = host.regions().theme().cloned().map(Rc::new);
+                if host.regions().get(&key).is_none() {
+                    return border().into();
+                }
+                crate::view::region(&host, Look { theme, dark }, &key)
+            }))
+            .into()
     }
 
     /// The element of the whole window: the root region above the diagnostics strip.

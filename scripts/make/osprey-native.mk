@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test app-suites talon-e2e \
+.PHONY: compiler native-ci canary web-host web-lint web-tests rust-hosts rust-lint rust-tests swift-host swift-lint android-host android-lint android-tests native-website website-test app-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -40,16 +40,36 @@ GPUI_WINDOW ?= --headless
 # The host's run.sh for an application whose archive gpui-apps compiled.
 GPUI_RUN = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_GPUI_PREBUILT=1 bash
 
-## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
-##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.
-rust-hosts: $(if $(MAC),_runtime_macos)
+## rust-hosts: rust-lint, then rust-tests.
+rust-hosts: rust-lint rust-tests
+
+# cargo-llvm-cov's instrumented environment, so a suite built in CI's checks phase runs from cache in its tests phase.
+LLVM_COV_ENV = eval "$$(cargo llvm-cov show-env --sh 2>/dev/null)" &&
+GPUI_CARGO = cd src/toolchain/hosts/gpui && export OSPREY_GPUI_APP_DIR="$(PROBE)" &&
+FERROUI_CARGO = cd src/osprey/packages/ferroui && export $(FERROUI_ENV) &&
+
+## rust-lint: The GPUI and FerroUI hosts over the GPUI probe's archive: rustfmt's layout and strict clippy, every warning
+##            an error [NATIVE-LINTS], then their suites built for line coverage without running them.
+rust-lint: $(if $(MAC),_runtime_macos)
+	bash src/toolchain/hosts/gpui/run.sh --compile
+	python3 src/toolchain/hosts/gpui/dependencies.py
+	$(GPUI_CARGO) cargo fmt --check
+	$(FERROUI_CARGO) cargo fmt --check
+	$(GPUI_CARGO) cargo clippy --release --all-targets -- -D warnings
+	$(FERROUI_CARGO) cargo clippy --release --all-targets -- -D warnings
+	$(GPUI_CARGO) $(LLVM_COV_ENV) cargo test --release --no-run
+	$(FERROUI_CARGO) $(LLVM_COV_ENV) cargo test --release --lib --no-run
+
+## rust-tests: The GPUI and FerroUI suites, as rust-lint built them, with line coverage to
+##             $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov. Stale profiles are dropped first.
+rust-tests: $(if $(MAC),_runtime_macos)
 	bash src/toolchain/hosts/gpui/run.sh --compile
 	python3 src/toolchain/hosts/gpui/dependencies.py
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo clippy --release --all-targets -- -D warnings
-	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --release --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
-	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo clippy --release --all-targets -- -D warnings
-	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov --release --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
+	$(GPUI_CARGO) $(LLVM_COV_ENV) cargo llvm-cov clean --profraw-only && cargo test --release && \
+	    cargo llvm-cov report --release --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
+	$(FERROUI_CARGO) $(LLVM_COV_ENV) cargo llvm-cov clean --profraw-only && cargo test --release --lib && \
+	    cargo llvm-cov report --release --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 
 # The line coverage of the SwiftUI suite built in scratch folder $(1), as lcov to $(2). The suite's bundle is
 # OspreyHostPackageTests or, under a newer SwiftPM, the test target's own name. What SwiftPM generates into a
@@ -66,7 +86,12 @@ SWIFT_LINKED = workbench:src/osprey/workbench:WorkbenchLayout painting:src/ospre
 ## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
 ##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
 ##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.
-swift-host:
+## swift-lint: The SwiftUI host and its suites built in Swift 6 mode, every warning an error, linked to Tally.
+swift-lint: _runtime_macos
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
+	swift build --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --build-tests --enable-code-coverage
+
+swift-host: _runtime_macos
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
 	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --enable-code-coverage \
@@ -89,8 +114,14 @@ endef
 ##               Needs ANDROID_HOME and JAVA_HOME.
 ANDROID_HOST = src/toolchain/hosts/android
 ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/gpui/painting src/osprey/workbench src/osprey/examples/agent
-android-host:
+android-host: android-lint android-tests
+
+## android-lint: The Android host's Kotlin with every warning an error and every Android lint check an error.
+android-lint:
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug
+
+## android-tests: The Android host's suites over each of ANDROID_APPS, with line coverage.
+android-tests:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(foreach app,$(ANDROID_APPS),$(call android-suites,$(app),$(notdir $(app))))
 
@@ -107,10 +138,18 @@ endef
 ## web-host: The browser host's strict type check, then its suites with no browser: its WASI imports, capabilities, bridge,
 ##           session and entry. Fails under 95% line, branch or function coverage, and writes its
 ##           lcov to $(NATIVE_COVERAGE_DIR)/web-host.lcov for scripts/coverage.mjs.
-web-host:
+web-host: web-lint web-tests
+
+## web-lint: The browser host's strict type check.
+web-lint:
 	node src/toolchain/vscode-extension/scripts/generate-native-abi.mjs
 	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
 	npm run lint --prefix src/toolchain/hosts/web
+
+## web-tests: The browser host's suites with no browser, with line coverage.
+web-tests:
+	node src/toolchain/vscode-extension/scripts/generate-native-abi.mjs
+	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
 	npm test --prefix src/toolchain/hosts/web
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov

@@ -3,7 +3,15 @@ namespace ui
 
 (** Writes told components as rows of the shared frame ([NATIVE-SHM-NODES]): a `field` row is one named value, a `record` row one component or one of its members, and a `list` row the items under one name. A row's name is its fit's hint; its parent is the record or list it belongs to. *)
 module Tellings
-    (** The row `kind` of one named value: text in its words, a whole number or a flag in its ink, a real in its points. Its heft says which: 0 text, 1 whole number, 2 real, 3 flag, 4 a negative real. *)
+    (** The row `kind` of one named value: text in its words, a whole number or a flag in its ink, a real in its points. Its heft says which: 0 text, 1 whole number, 2 real, 3 flag, 4 a negative real.
+    # Examples
+    ```osprey
+    print "${Tellings::field}"
+    ```
+    ```output
+    33
+    ```
+    *)
     export field = 33
 
     (** The row `kind` of a record: the rows naming it as their parent are its members.
@@ -14,10 +22,25 @@ module Tellings
     ```output
     34
     ```
+    # Examples
+    ```osprey
+    print "${Tellings::record}"
+    ```
+    ```output
+    34
+    ```
     *)
     export record = 34
 
-    (** The row `kind` of a list: the rows naming it as their parent are its items, in order. *)
+    (** The row `kind` of a list: the rows naming it as their parent are its items, in order.
+    # Examples
+    ```osprey
+    print "${Tellings::list}"
+    ```
+    ```output
+    35
+    ```
+    *)
     export list = 35
 
     valued (ink, points, heft) = Look(ink = ink, fill = 0, points = points, inset = 0.0, gap = 0.0, corner = 0.0, heft = heft)
@@ -58,25 +81,65 @@ module Tellings
         inner = Tell::walk (walked.bindings, region.snapshotValue)
         Walked(bindings = inner.bindings, nodes = listAppend walked.nodes (ToldRecord(recordName = "region", members = [ToldText(wordsName = "key", wordsText = region.snapshotKey), Tell::named ("node", Tell::first inner)])))
 
-    (** Every region told under its key, with the bindings their controls deliver in ordinal order: the trees a host rebuilds from the frame's rows. *)
+    (** Every region told under its key, with the bindings their controls deliver in ordinal order: the trees a host rebuilds from the frame's rows.
+    # Examples
+    ```osprey
+    regions = [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Save", "check", "save"))]
+    walked = Tellings::regions regions
+    print "${walked.bindings} ${mapList (walked.nodes, \n => Tell::nameOf n)}"
+    ```
+    ```output
+    [Tap { action: "save" }] ["region"]
+    ```
+    *)
     export regions<A> : List<KeyedSnapshot<Node<A>>> -> Walked<A>
     regions snapshots = foldList (snapshots, Walked(bindings = [], nodes = []), regionTold)
 
-    (** One node told as the root region with no theme tokens: the frame a test reads a single component from. *)
+    (** One node told as the root region with no theme tokens: the frame a test reads a single component from.
+    # Examples
+    ```osprey
+    walk = Runtime::guarded (\() => Tellings::alone (Ui::button ("Save", "check", "save")))
+    print "${walk.walkBound} ${length walk.walkRows > 0}"
+    ```
+    ```output
+    [Tap { action: "save" }] true
+    ```
+    *)
     export alone<A> : Node<A> -> Walk<Binding<A>>
     alone node =
         inner = Tell::walk ([], node)
         told = ToldRecord(recordName = "region", members = [ToldText(wordsName = "key", wordsText = "root"), Tell::named ("node", Tell::first inner)])
         each (Walk(walkBound = inner.bindings, walkNext = 0, walkRows = [], walkFits = [], walkSketches = []), Views::none, [told], 0)
 
-    (** The frame of `regions` under `theme`: the theme first, then every region with the key a `slot` names it by, and the bindings their controls deliver in ordinal order. Pure: a test reads exactly what a host is sent. *)
+    (** The frame of `regions` under `theme`: the theme first, then every region with the key a `slot` names it by, and the bindings their controls deliver in ordinal order. Pure: a test reads exactly what a host is sent.
+    # Examples
+    ```osprey
+    regions = [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Save", "check", "save"))]
+    theme = Theme(tokens = [Token(tokenName = "accent", tokenLight = "#0265DC", tokenDark = "#34D399")], spacing = [4, 8], feedback = 120, settle = 240)
+    walk = Runtime::guarded (\() => Tellings::drawn (theme, regions))
+    print "${walk.walkBound} ${length walk.walkRows > 0}"
+    ```
+    ```output
+    [Tap { action: "save" }] true
+    ```
+    *)
     export drawn<A> : (Theme, List<KeyedSnapshot<Node<A>>>) -> Walk<Binding<A>>
     drawn (theme, regions) =
         walked = Tellings::regions regions
         start = Walk(walkBound = walked.bindings, walkNext = 0, walkRows = [], walkFits = [], walkSketches = [])
         each (told (start, Views::none, Tell::themeTold ("theme", theme)), Views::none, walked.nodes, 0)
 
-    (** Draws `regions` under `theme` into the shared frame and answers the bindings their controls deliver, in order: a host event names one by its position. *)
+    (** Draws `regions` under `theme` into the shared frame and answers the bindings their controls deliver, in order: a host event names one by its position.
+    # Examples
+    ```osprey
+    regions = [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Save", "check", "save"))]
+    theme = Theme(tokens = [Token(tokenName = "accent", tokenLight = "#0265DC", tokenDark = "#34D399")], spacing = [4, 8], feedback = 120, settle = 240)
+    print "${Runtime::guarded (\() => Views::quiet (\() => Tellings::render (theme, regions)))}"
+    ```
+    ```output
+    [Tap { action: "save" }]
+    ```
+    *)
     export render<A> : (Theme, List<KeyedSnapshot<Node<A>>>) -> List<Binding<A>> ![ViewStream | e]
     render (theme, regions) =
         walked = drawn (theme, regions)

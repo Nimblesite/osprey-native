@@ -37,7 +37,15 @@ type Walked A =
 
 (** Tells a region's node tree and collects its bindings in one depth-first walk, so an event ordinal always names the control drawn with it ([NATIVE-SHM-NODES], [UI-EVENTS]). *)
 module Tell
-    (** The field name carried by a told value. *)
+    (** The field name carried by a told value.
+    # Examples
+    ```osprey
+    print "${Tell::nameOf (ToldCount(countName = "items", count = 3))}"
+    ```
+    ```output
+    items
+    ```
+    *)
     export nameOf value = match value
         ToldText name _ => name
         ToldCount name _ => name
@@ -47,14 +55,30 @@ module Tell
         ToldList name _ => name
         ToldScene name _ _ => name
 
-    (** The nested values in a told record, scene or list. *)
+    (** The nested values in a told record, scene or list.
+    # Examples
+    ```osprey
+    print "${Tell::childrenOf (ToldList(listName = "tags", items = [ToldText(wordsName = "", wordsText = "new")]))} ${Tell::childrenOf (ToldFlag(flagName = "on", on = true))}"
+    ```
+    ```output
+    [ToldText { wordsName: "", wordsText: "new" }] []
+    ```
+    *)
     export childrenOf value = match value
         ToldRecord _ members => members
         ToldScene _ members _ => members
         ToldList _ items => items
         _ => []
 
-    (** The name of a tone, as hosts read it. *)
+    (** The name of a tone, as hosts read it.
+    # Examples
+    ```osprey
+    print "${Tell::tone Primary} ${Tell::tone Danger}"
+    ```
+    ```output
+    primary danger
+    ```
+    *)
     export tone value = match value
         Primary => "primary"
         Secondary => "secondary"
@@ -105,7 +129,15 @@ module Tell
     // A component of `name`'s kind, whose other members are `members`.
     kind name members = ToldRecord(recordName = "", members = listPrepend members (str "kind" name))
 
-    (** `told` under the member name `key`. *)
+    (** `told` under the member name `key`.
+    # Examples
+    ```osprey
+    print "${Tell::named ("total", ToldCount(countName = "", count = 3))}"
+    ```
+    ```output
+    ToldCount { countName: "total", count: 3 }
+    ```
+    *)
     export named (key, told) = match told
         ToldRecord _ members => ToldRecord(recordName = key, members = members)
         ToldScene _ members sketch => ToldScene(sketchName = key, sketchMembers = members, sketching = sketch)
@@ -131,7 +163,16 @@ module Tell
             Walked(bindings = next.bindings, nodes = listConcat walked.nodes next.nodes)
         Error _ => walked
 
-    (** Tells `children` in order; their bindings continue after `bindings`, so ordinals follow drawing order. *)
+    (** Tells `children` in order; their bindings continue after `bindings`, so ordinals follow drawing order.
+    # Examples
+    ```osprey
+    walked = Tell::all ([], [Ui::text "Total", Ui::button ("Save", "check", "save")])
+    print "${walked.bindings} ${length walked.nodes}"
+    ```
+    ```output
+    [Tap { action: "save" }] 2
+    ```
+    *)
     export all<A> : (List<Binding<A>>, List<Node<A>>) -> Walked<A>
     all (bindings, children) = entryWalked (bindings, children, \(walked, index) => childAt (walked, children, index))
 
@@ -141,7 +182,15 @@ module Tell
         inner = all (bindings, children)
         one (inner.bindings, kind name (listAppend members (many "children" inner.nodes)))
 
-    (** The one component a walk told, or an empty record when it told none. *)
+    (** The one component a walk told, or an empty record when it told none.
+    # Examples
+    ```osprey
+    print "${mapList (Tell::childrenOf (Tell::first (Tell::walk ([Tap(action = "back")], Ui::text "Hi"))), \m => Tell::nameOf m)}"
+    ```
+    ```output
+    ["kind", "text", "role", "tone"]
+    ```
+    *)
     export first<A> : Walked<A> -> Told
     first walked = listGet walked.nodes 0 ?: ToldRecord(recordName = "", members = [])
 
@@ -268,7 +317,16 @@ module Tell
 
     tokenTold item = ToldRecord(recordName = "", members = [str "name" item.tokenName, str "light" item.tokenLight, str "dark" item.tokenDark])
 
-    (** `theme` told under the member name `key`: every token's light and dark colours, the spacing scale and the motion durations ([UI-THEME]). *)
+    (** `theme` told under the member name `key`: every token's light and dark colours, the spacing scale and the motion durations ([UI-THEME]).
+    # Examples
+    ```osprey
+    theme = Theme(tokens = [Token(tokenName = "accent", tokenLight = "#0265DC", tokenDark = "#34D399")], spacing = [4, 8], feedback = 120, settle = 240)
+    print "${mapList (Tell::childrenOf (Tell::themeTold ("theme", theme)), \m => Tell::nameOf m)}"
+    ```
+    ```output
+    ["tokens", "spacing", "feedback", "settle"]
+    ```
+    *)
     export themeTold (key, theme) = ToldRecord(recordName = key, members = [many "tokens" (mapList (theme.tokens, \item => tokenTold item)), many "spacing" (mapList (theme.spacing, \value => num "" value)), num "feedback" theme.feedback, num "settle" theme.settle])
 
     themed<A> : (List<Binding<A>>, Theme, Node<A>) -> Walked<A>
@@ -297,7 +355,16 @@ module Tell
         one (listAppend bindings (SceneInput(action = action)), ToldScene(sketchName = "", sketchMembers = members, sketching = Sketch(sketchWidth = width, sketchHeight = height, sketchZoom = zoom, sketchAtlas = atlas, sketchShapes = primitives, sketchAccess = access)))
 
     // Exhaustive: a new component cannot be told by accident as something else.
-    (** Tells `node` and collects its bindings after `bindings`, depth first, so each control's ordinal is the index of its binding. *)
+    (** Tells `node` and collects its bindings after `bindings`, depth first, so each control's ordinal is the index of its binding.
+    # Examples
+    ```osprey
+    walked = Tell::walk ([Tap(action = "back")], Ui::button ("Save", "check", "save"))
+    print "${walked.bindings}"
+    ```
+    ```output
+    [Tap { action: "back" }, Tap { action: "save" }]
+    ```
+    *)
     export walk<A> : (List<Binding<A>>, Node<A>) -> Walked<A>
     walk (bindings, node) = match node
         RichText runs textRole => leaf (bindings, "rich-text", [many "runs" (mapList (runs, runTold)), str "role" (role textRole)])

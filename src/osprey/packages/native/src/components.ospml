@@ -1,23 +1,5 @@
-// Implements [UI-COMPONENTS]: the typed constructors applications build trees with, and the
-// splitter limits an aside column keeps ([UI-COMPONENTS-SPLITTER]).
+// Implements [UI-COMPONENTS]: the typed constructors applications build trees with.
 namespace ui
-
-(** [UI-COMPONENTS-SPLITTER] The limits of an aside's splitter in points: a column starts `initial` wide and stays between `least` and `most`, and the host never narrows the pane beside it below `keep`. *)
-module Splitters
-    (** The width in points a column starts at before anyone drags its splitter. *)
-    export initial = 340
-
-    (** The narrowest a column can be dragged, in points. *)
-    export least = 260
-
-    (** The widest a column can be dragged, in points. *)
-    export most = 640
-
-    (** The least width in points the host leaves the pane beside a dragged column. *)
-    export keep = 340
-
-    (** `width` within the splitter's limits. *)
-    export clamp width = Pick::either (width < least, least, Pick::either (width > most, most, width))
 
 (** Typed constructors for the component vocabulary; applications build trees with these and never write host text or style names ([UI-COMPONENTS]). *)
 module Ui

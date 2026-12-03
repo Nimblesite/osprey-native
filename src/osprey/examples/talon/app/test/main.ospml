@@ -21,6 +21,8 @@ openAccount = "Open account"
 accountOwner = "Account owner"
 createAccount = "Create account"
 confirmDeposit = "Confirm deposit"
+bankDataUnavailable = "Bank data unavailable"
+demoListings = "GET http://127.0.0.1:18790/api/accounts  accounts;GET http://127.0.0.1:18790/api/activity  activity"
 
 accountsReply () = "[{\"id\":1,\"owner\":\"Amelia Chen\",\"cents\":246240,\"balance\":\"$2,462.40\"},{\"id\":2,\"owner\":\"Marcus Webb\",\"cents\":191785,\"balance\":\"$1,917.85\"},{\"id\":3,\"owner\":\"Priya Sharma\",\"cents\":360000,\"balance\":\"$3,600.00\"}]"
 
@@ -181,7 +183,7 @@ test ("typed amounts read as whole cents, and anything else as zero", \() =>
     forEachList ([{ text = "1,2", cents = 0 }, { text = "12,34", cents = 0 }, { text = "-5", cents = 0 }, { text = "+5", cents = 0 }, { text = "1.234", cents = 0 }, { text = "1.", cents = 0 }, { text = "abc", cents = 0 }, { text = "9223372036854775807.50", cents = 0 }, { text = "92233720368547758.08", cents = 0 }, { text = "92233720368547758.07", cents = 9223372036854775807 }, { text = "99999999999999999999", cents = 0 }, { text = "", cents = 0 }], \row => expect (Amounts::cents row.text, row.cents)))
 test ("a launch asks for both listings from the demo server and shows progress", \() => bench (\() =>
     launchWith []
-    expect (asked (), "GET http://127.0.0.1:18790/api/accounts  accounts;GET http://127.0.0.1:18790/api/activity  activity")
+    expect (asked (), demoListings)
     expect ((store ()).bankLoads, 2)
     showsAll (["Contacting the ledger", "Overview"])
     expect (driven.drivenSurface.surfaceProblem, "")))
@@ -199,7 +201,7 @@ test ("both listings fill the overview with the total, the accounts and the jour
 test ("a failed listing says the bank data is unavailable", \() => bench (\() =>
     launchWith []
     reply ("accounts", 500, "")
-    shows "Bank data unavailable"
+    shows bankDataUnavailable
     expect ((store ()).bankLoads, 1)
     refusedBy ("activity", "offline")
     expect ((store ()).bankLoads, 0)
@@ -274,7 +276,7 @@ test ("a refused withdrawal keeps its notice while the transfer's reload is stil
     press confirmTransfer
     expect (asked (), "POST http://127.0.0.1:18790/api/transfer {\"from\":1,\"to\":2,\"cents\":1000,\"note\":\"\"} transfer")
     answeredNotice ("transfer", 200, "{}", "Transfer complete")
-    expect (asked (), "GET http://127.0.0.1:18790/api/accounts  accounts;GET http://127.0.0.1:18790/api/activity  activity")
+    expect (asked (), demoListings)
     expect ((store ()).bankLoads, 2)
     press "Withdraw"
     withdrawalForm ("3", "99999.99")
@@ -286,7 +288,7 @@ test ("a refused withdrawal keeps its notice while the transfer's reload is stil
     askedNothing ()
     expect ((store ()).bankLoads, 1)
     reply ("activity", 200, activityReply ())
-    expect (asked (), "GET http://127.0.0.1:18790/api/accounts  accounts;GET http://127.0.0.1:18790/api/activity  activity")
+    expect (asked (), demoListings)
     expect ((store ()).bankLoads, 2)
     expect ((store ()).bankReload, false)
     reply ("accounts", 200, accountsReply ())
@@ -294,9 +296,9 @@ test ("a refused withdrawal keeps its notice while the transfer's reload is stil
     expect ((store ()).bankLoads, 0)
     shows operationRefused
     expect ((store ()).bankNotice.noticeDetail, "insufficient funds")
-    expect (Drive::shows (driven, "Bank data unavailable"), false)
+    expect (Drive::shows (driven, bankDataUnavailable), false)
     refusedBy ("accounts", "offline")
-    shows "Bank data unavailable"))
+    shows bankDataUnavailable))
 test ("a transfer needs two different accounts and a positive amount", \() => bench (\() =>
     openPage ("Move")
     press "Transfer"

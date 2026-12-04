@@ -8,12 +8,13 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 workspace=${1:-$HOME/.cache/osprey-native/workspace}
 tag=$(tr -d '[:space:]' < "$here/scripts/osprey-version")
-if [ ! -e "$workspace/.git" ]; then
-    # init and fetch rather than clone: CI's workspace already holds this repository under .split.
-    mkdir -p "$workspace"
-    git -C "$workspace" init --quiet
-    git -C "$workspace" fetch --quiet --depth 1 https://github.com/Nimblesite/osprey.git "refs/tags/$tag"
-    GIT_LFS_SKIP_SMUDGE=1 git -C "$workspace" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+# init and fetch rather than clone: CI's workspace already holds this repository under .split. A workspace
+# left at another commit (scripts/osprey-version moved on) is pinned to the tag again, its overlay discarded.
+[ -e "$workspace/.git" ] || { mkdir -p "$workspace" && git -C "$workspace" init --quiet; }
+pinned=$(git -C "$workspace" rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
+if [ -z "$pinned" ] || [ "$pinned" != "$(git -C "$workspace" rev-parse -q --verify HEAD || true)" ]; then
+    git -C "$workspace" fetch --quiet --depth 1 https://github.com/Nimblesite/osprey.git "+refs/tags/$tag:refs/tags/$tag"
+    GIT_LFS_SKIP_SMUDGE=1 git -C "$workspace" -c advice.detachedHead=false checkout --quiet --force "refs/tags/$tag"
 fi
 overlay() {
     local source=$1 path paths=()

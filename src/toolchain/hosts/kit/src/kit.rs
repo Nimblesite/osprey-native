@@ -132,16 +132,22 @@ impl Build<'_> {
     }
 }
 
-/// The host a project runs in: the one asked for, the first in its `[native] hosts`, or this
-/// machine's default.
+/// The host a project runs in: the one asked for, the first in its `native.toml` `[native] hosts`,
+/// or this machine's default. A folder with no `osprey.toml` is no project.
 fn chosen(project: &Path, asked: Option<&str>) -> Result<String, String> {
+    if !project.join("osprey.toml").is_file() {
+        return Err(format!(
+            "{} is not an Osprey project: it has no osprey.toml",
+            project.display()
+        ));
+    }
     if let Some(host) = asked {
         return Ok(host.to_owned());
     }
-    let manifest = project.join("osprey.toml");
-    let text = std::fs::read_to_string(&manifest)
-        .map_err(|problem| format!("{} is not an Osprey project: {problem}", project.display()))?;
-    Ok(project::listed_host(&text).unwrap_or_else(|| default_host().to_owned()))
+    let listed = std::fs::read_to_string(project.join("native.toml"))
+        .ok()
+        .and_then(|text| project::listed_host(&text));
+    Ok(listed.unwrap_or_else(|| default_host().to_owned()))
 }
 
 /// The host that needs no platform toolchain on this machine ([NATIVE-KIT-DEFAULT]).

@@ -113,7 +113,11 @@ pub(crate) fn refusals(journey: &Journey) {
         .contains("is not an Osprey project"));
     write(
         work.join("plain/osprey.toml"),
-        "[project]\nname = \"plain\"\n\n[native]\nhosts = []\n\n[other]\n",
+        "[project]\nname = \"plain\"\n",
+    );
+    write(
+        work.join("plain/native.toml"),
+        "[native]\nhosts = []\n\n[other]\n",
     );
     std::env::set_current_dir(work.join("plain")).unwrap();
     let default = run(&["build"]).unwrap_err();
@@ -162,6 +166,10 @@ fn bounds(journey: &Journey) {
     );
     write(
         work.join("planter/osprey.toml"),
+        "[project]\nname = \"planter\"\n",
+    );
+    write(
+        work.join("planter/native.toml"),
         &format!("[native]\nhosts = [\n  '{}',\n]\n", elsewhere.display()),
     );
     std::env::set_current_dir(work.join("planter")).unwrap();
@@ -176,8 +184,9 @@ fn bounds(journey: &Journey) {
     assert!(home.join("tool").join(VERSION).join("kit.json").is_file());
 
     // A project folder whose name could break a bundle or a shell line is refused.
+    write(work.join("a&b/osprey.toml"), "[project]\nname = \"ab\"\n");
     write(
-        work.join("a&b/osprey.toml"),
+        work.join("a&b/native.toml"),
         "[native]\nhosts = [\"tool\"]\n",
     );
     std::env::set_current_dir(work.join("a&b")).unwrap();
@@ -237,8 +246,13 @@ fn links(journey: &Journey) {
     std::fs::remove_dir_all(&built).unwrap();
 
     // A `hosts` list whose comment names another host still builds the one it lists.
+    // The hosts live in native.toml: osprey-pkg refuses any table of osprey.toml it does not own.
     write(
         work.join("commented/osprey.toml"),
+        "[project]\nname = \"commented\"\n",
+    );
+    write(
+        work.join("commented/native.toml"),
         "[native] # the hosts\nhosts = [ # \"ghost\",\n  'tool', # then nothing\n]\n",
     );
     std::env::set_current_dir(work.join("commented")).unwrap();

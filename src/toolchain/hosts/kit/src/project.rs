@@ -12,6 +12,8 @@ use std::path::Path;
 use std::process::Command;
 
 const MANIFEST: &str = include_str!("../template/project.toml");
+/// The hosts live beside `osprey.toml`, which osprey-pkg owns and refuses any other table in.
+const HOSTS: &str = include_str!("../template/native.toml");
 const IGNORE: &str = include_str!("../template/gitignore");
 const BOUNDARY: &str = include_str!("../../gpui/probe/main.ospml");
 const APPLICATION: &str = include_str!("../../gpui/probe/src/probe.ospml");
@@ -68,10 +70,14 @@ fn written(
     host: &str,
     out: &mut dyn Write,
 ) -> Result<(), String> {
-    let manifest = MANIFEST.replace("%name%", name).replace("%host%", host);
+    let manifest = MANIFEST.replace("%name%", name);
     files::write(&folder.join("osprey.toml"), manifest.as_bytes())?;
+    files::write(
+        &folder.join("native.toml"),
+        HOSTS.replace("%host%", host).as_bytes(),
+    )?;
     files::write(&folder.join(".gitignore"), IGNORE.as_bytes())?;
-    files::write(&folder.join("main.ospml"), BOUNDARY.as_bytes())?;
+    files::write(&folder.join("src").join("main.ospml"), BOUNDARY.as_bytes())?;
     files::write(
         &folder.join("src").join("probe.ospml"),
         APPLICATION.as_bytes(),
@@ -83,7 +89,7 @@ fn written(
     ensure(context, host, out).map(|_| ())
 }
 
-/// The first host in the manifest's `[native] hosts` list.
+/// The first host in `native.toml`'s `[native] hosts` list.
 pub(crate) fn listed_host(manifest: &str) -> Option<String> {
     // The table may open the file.
     let table = format!("\n{manifest}");
@@ -120,12 +126,6 @@ fn packages(context: &Context, project: &Path, command: &[&str]) -> Result<(), S
 
 /// Fetches the project's locked packages and derives the project the compiler builds.
 pub(crate) fn fetch(context: &Context, project: &Path) -> Result<(), String> {
-    if !project.join("osprey.toml").is_file() {
-        return Err(format!(
-            "{} is not an Osprey project: it has no osprey.toml",
-            project.display()
-        ));
-    }
     files::unlinked(&project.join(".osprey"))?;
     packages(context, project, &["fetch"])?;
     packages(context, project, &["build", "--compiler", &context.osprey])

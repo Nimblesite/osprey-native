@@ -102,10 +102,15 @@ pub(crate) fn starting(journey: &Journey) {
     let toml = std::fs::read_to_string(project.join("osprey.toml")).unwrap();
     assert!(
         toml.contains("name = \"hello\"")
-            && toml.contains("hosts = [\"tool\"]")
+            && !toml.contains("[native]")
+            && toml.contains("source_roots = [\"host\", \"src\"]")
             && toml.contains("entry = \"host/entry.ospml\"")
             && !toml.contains(".osprey"),
         "{toml}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(project.join("native.toml")).unwrap(),
+        "# The hosts this application ships to; the first is the one `osprey-native run` opens.\n[native]\nhosts = [\"tool\"]\n"
     );
     for package in ["native", "graphics", "json"] {
         assert!(
@@ -121,7 +126,7 @@ pub(crate) fn starting(journey: &Journey) {
     assert!(std::fs::read_to_string(project.join("host/slices.ospml"))
         .unwrap()
         .contains("extern native_slice"));
-    assert!(std::fs::read_to_string(project.join("main.ospml"))
+    assert!(std::fs::read_to_string(project.join("src/main.ospml"))
         .unwrap()
         .contains("import probe::App"));
     assert!(std::fs::read_to_string(project.join("src/probe.ospml"))

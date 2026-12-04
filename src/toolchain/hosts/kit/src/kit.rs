@@ -178,11 +178,20 @@ pub(crate) fn compiler_version(context: &Context) -> Result<String, String> {
 /// A kit runs only applications built by the compiler release it was built against: the bridge
 /// refuses any other layout, so the mismatch is named here, before anything is built.
 fn pinned(context: &Context, kit: &Kit) -> Result<(), String> {
+    built_for(context, &kit.host, &kit.version, &kit.osprey)
+}
+
+/// The same pin read from the release's `kits.json`, so a mismatch is named before the kit is fetched.
+pub(crate) fn matches_compiler(context: &Context, host: &str, osprey: &str) -> Result<(), String> {
+    built_for(context, host, crate::VERSION, osprey)
+}
+
+fn built_for(context: &Context, host: &str, version: &str, osprey: &str) -> Result<(), String> {
     let found = compiler_version(context)?;
-    if found == kit.osprey {
+    if found == osprey {
         Ok(())
     } else {
-        Err(format!("the {} host kit {} is built for osprey {}, but this is osprey {found}; install osprey {} or the osprey-native release that matches {found}", kit.host, kit.version, kit.osprey, kit.osprey))
+        Err(format!("the {host} host kit {version} is built for osprey {osprey}, but this is osprey {found}; install osprey {osprey} or the osprey-native release that matches {found}"))
     }
 }
 

@@ -271,7 +271,7 @@ fn index_names(journey: &Journey) {
     write(
         strange.join("kits.json"),
         &format!(
-            r#"{{"version":"{VERSION}","kits":[{{"host":"tool","platform":"any","file":"../../victim","sha256":"00"}}]}}"#
+            r#"{{"version":"{VERSION}","kits":[{{"host":"tool","platform":"any","file":"../../victim","sha256":"00","osprey":"1.2.3"}}]}}"#
         ),
     );
     std::env::set_var("OSPREY_NATIVE_KITS", &strange);
@@ -347,6 +347,18 @@ pub(crate) fn tampering(journey: &Journey) {
                 .join("downloads")
                 .join(archive.file_name().unwrap())
                 .exists()
+    );
+    // kits.json names the compiler each kit was built for ([NATIVE-KIT-PIN]): another compiler is
+    // refused by name before the archive is fetched, and nothing reaches the store.
+    index_built_for(dist, VERSION, &[("tool", &osprey_native_platform())], "9.9.9");
+    let refused = run(&["build"]).unwrap_err();
+    assert_eq!(refused, format!("the tool host kit {VERSION} is built for osprey 9.9.9, but this is osprey 1.2.3; install osprey 9.9.9 or the osprey-native release that matches 1.2.3"));
+    assert_eq!(run(&["hosts", "add", "tool"]).unwrap_err(), refused);
+    assert!(!home.join("tool").join(VERSION).exists());
+    assert_eq!(
+        std::fs::read_dir(home.join("downloads")).map_or(0, Iterator::count),
+        0,
+        "nothing was downloaded"
     );
     index(dist, VERSION, &[("tool", &osprey_native_platform())]);
     assert!(run(&["hosts", "add", "tool"])

@@ -57,8 +57,13 @@ pub(crate) fn pack(
     std::fs::remove_dir_all(stage).unwrap();
 }
 
-/// Writes `kits.json` for the archives in `dist`, as `index.py` does.
+/// Writes `kits.json` for the archives in `dist`, as `index.py` does, each built for osprey 1.2.3.
 pub(crate) fn index(dist: &Path, version: &str, kits: &[(&str, &str)]) {
+    index_built_for(dist, version, kits, "1.2.3");
+}
+
+/// Writes `kits.json` for the archives in `dist`, each kit built for the osprey release `osprey`.
+pub(crate) fn index_built_for(dist: &Path, version: &str, kits: &[(&str, &str)], osprey: &str) {
     let entries: Vec<String> = kits
         .iter()
         .map(|(host, platform)| {
@@ -68,7 +73,7 @@ pub(crate) fn index(dist: &Path, version: &str, kits: &[(&str, &str)]) {
                 .iter()
                 .fold(String::new(), |hex, byte| format!("{hex}{byte:02x}"));
             format!(
-                r#"{{"host":"{host}","platform":"{platform}","file":"{file}","sha256":"{hex}"}}"#
+                r#"{{"host":"{host}","platform":"{platform}","file":"{file}","sha256":"{hex}","osprey":"{osprey}"}}"#
             )
         })
         .collect();

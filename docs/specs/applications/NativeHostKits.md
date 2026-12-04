@@ -69,7 +69,7 @@ Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%`
 ## Versions [NATIVE-KIT-PIN]
 
 - The launcher of version X fetches kits only from the release of version X. An index of another version is refused.
-- A host is compiled against one shared-frame layout, and the app's runtime refuses any other ([NATIVE-SHM-LAYOUT]). So each kit names the compiler release it was built against, from `scripts/osprey-version`, and the launcher compares it with `osprey --version` before it builds anything. A mismatch names both versions and what to install.
+- A host is compiled against one shared-frame layout, and the app's runtime refuses any other ([NATIVE-SHM-LAYOUT]). So each kit names the compiler release it was built against, from `scripts/osprey-version`, in its own `kit.json` and in the release's `kits.json` (`osprey`, per kit). The launcher compares it with `osprey --version` before it downloads the kit, and again before it builds anything. A mismatch names both versions and what to install.
 - Source versions stay `0.0.0-dev`; the release stamps the tag's version in the runner's tree only.
 
 ## The index and its checks [NATIVE-KIT-INDEX] [NATIVE-KIT-VERIFY]

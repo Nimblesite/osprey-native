@@ -49,20 +49,54 @@ type TextRun =
 
 (** Pure frame values; hosts apply them without making application layout decisions. *)
 module Frames
-    (** A natural-size, transparent frame. *)
+    (** A natural-size, transparent frame.
+    # Examples
+    ```osprey
+    print "${Frames::plain.frameWidth} ${Frames::plain.frameAlign} ${Frames::plain.frameCross}"
+    ```
+    ```output
+    0 start stretch
+    ```
+    *)
     export plain = FrameStyle(frameName = "", frameWidth = 0, frameHeight = 0, frameViewportHeightInset = -1, frameScrollY = false, frameTop = 0, frameRight = 0, frameBottom = 0, frameLeft = 0, frameRadius = 0, frameGap = 0, frameFill = "", frameInk = "", frameLine = "", frameLineEdge = "all", frameGrow = false, frameFont = "", frameTextSize = 0, frameMathScale = 0.0, frameLineHeight = 0.0, frameTracking = 0.0, frameItalic = false, frameHug = false, frameAlign = "start", frameCross = "stretch", frameControlHeight = 0, frameControlPadding = -1, frameSymbolSize = 0, frameQuietControls = false, frameIconOnly = false, frameFadeBackdrop = false, frameTrailingSymbols = false, frameFlatRows = false, frameSelectionGroup = false, frameShadow = "")
 
-    (** Insets in points, clockwise from the top. *)
+    (** Insets in points, clockwise from the top.
+    # Examples
+    ```osprey
+    style = Frames::inset (4, 8, 12, 16)
+    print "${style.frameTop} ${style.frameRight} ${style.frameBottom} ${style.frameLeft}"
+    ```
+    ```output
+    4 8 12 16
+    ```
+    *)
     export inset (top, right, bottom, left) =
         style = plain
         style(frameTop = top, frameRight = right, frameBottom = bottom, frameLeft = left)
 
-    (** A fixed-height bar filling its width on the named surface. *)
+    (** A fixed-height bar filling its width on the named surface.
+    # Examples
+    ```osprey
+    print "${(Frames::bar 44).frameHeight}"
+    ```
+    ```output
+    44
+    ```
+    *)
     export bar height =
         style = plain
         style(frameHeight = height, frameGrow = false)
 
-    (** Typography inherits through frames; families are serif, sans or mono, and size zero inherits. *)
+    (** Typography inherits through frames; families are serif, sans or mono, and size zero inherits.
+    # Examples
+    ```osprey
+    style = Frames::text ("serif", 18, true)
+    print "${style.frameFont} ${style.frameTextSize} ${style.frameItalic} ${style.frameHug}"
+    ```
+    ```output
+    serif 18 true true
+    ```
+    *)
     export text (family, size, italic) =
         style = plain
         style(frameFont = family, frameTextSize = size, frameItalic = italic, frameHug = true)

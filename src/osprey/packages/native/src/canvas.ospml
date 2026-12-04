@@ -140,7 +140,20 @@ module Canvases
             true => [curve, arrow (machine, m, end 0 + dx / 2.0, end 1 + dy / 2.0, dx - hx, dy - hy, size, depth)]
             false => [curve]
 
-    (** The scene primitives a canvas shape draws with the machine's inputs: one, or a cable's curve and arrow. *)
+    (** The scene primitives a canvas shape draws with the machine's inputs: one, or a cable's curve and arrow.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    marks = match (Templates::skin machine).skinBoard
+        Boarded _ _ _ _ stamps _ => stamps
+        _ => []
+    print "${Runtime::guarded (\() => mapList (marks, \m => length (Canvases::primitives (machine, m))))}"
+    ```
+    ```output
+    [1]
+    ```
+    *)
     export primitives (machine, m) = match m.markFigure
         CableFigure => cable (machine, m, mapList (m.markPoints, \x => Templates::measure (machine, x)), floatToInt (Templates::measure (machine, m.markDepth)) ?: 0)
         _ => [primitive (machine, m)]
@@ -161,7 +174,22 @@ module Canvases
             RectFigure => turned (machine, m, x, y, w, h, at m.markAngle + at m.markTurn, depth)
             _ => polyline (machine, m, mapList (m.markPoints, at), depth)
 
-    (** A skin's artboard as one scene at its fixed `zoom` and its declared size, which a host fits into its region, with shapes pinned into any room spared: its atlas, every shape whose `when` holds, repeats expanded, and the accessibility tree a host announces. *)
+    (** A skin's artboard as one scene at its fixed `zoom` and its declared size, which a host fits into its region, with shapes pinned into any room spared: its atlas, every shape whose `when` holds, repeats expanded, and the accessibility tree a host announces.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    shown = match (Templates::skin machine).skinBoard
+        Boarded w h zoom atlas stamps _ => match Runtime::guarded (\() => Canvases::artboard (machine, zoom, w, h, atlas, stamps))
+            Scene width height _ _ primitives _ access => "${width}x${height} ${length primitives} ${mapList (access, \a => a.accessLabel)}"
+            _ => "not a scene"
+        _ => "no canvas"
+    print "${shown}"
+    ```
+    ```output
+    200.0x100.0 1 ["Knock", "Level"]
+    ```
+    *)
     export artboard (given, zoom, w, h, atlas, marks) =
         machine = roomy given
         width = Templates::measure (machine, w)
@@ -177,14 +205,34 @@ module Canvases
 
     beyond (shown, drawn) = Pick::either (shown > drawn, shown - drawn, 0.0)
 
-    (** The machine with `spareWidth` and `spareHeight`, where it declares them, set to how far its region outgrows the chosen skin's canvas, so a skin can pin shapes to the region's right and bottom. *)
+    (** The machine with `spareWidth` and `spareHeight`, where it declares them, set to how far its region outgrows the chosen skin's canvas, so a skin can pin shapes to the region's right and bottom.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    print "${Machines::text (Runtime::guarded (\() => Canvases::roomy machine), "title")}"
+    ```
+    ```output
+    Hi
+    ```
+    *)
     export roomy machine = match (Templates::skin machine).skinBoard
         Boarded w h _ _ _ _ =>
             wide = room (machine, "spareWidth", beyond (Machines::number (machine, "viewWidth"), Templates::measure (machine, w)))
             room (wide, "spareHeight", beyond (Machines::number (machine, "viewHeight"), Templates::measure (machine, h)))
         Unboarded => machine
 
-    (** The canvas's region measured at `width` by `height` scene units, kept as `viewWidth` and `viewHeight` where the machine declares them. *)
+    (** The canvas's region measured at `width` by `height` scene units, kept as `viewWidth` and `viewHeight` where the machine declares them.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    print "${Machines::number (Runtime::guarded (\() => Canvases::viewed (machine, 320.0, 100.0)), "viewWidth")}"
+    ```
+    ```output
+    320.0
+    ```
+    *)
     export viewed (machine, width, height) = roomy (room (room (machine, "viewWidth", width), "viewHeight", height))
 
     // ---- listeners ----
@@ -211,7 +259,17 @@ module Canvases
         Slider low high set trigger _ => slid (machine, a, low, high, set, trigger, x)
         Unslid => Machines::pull (machine, a.areaLever, Unset)
 
-    (** A pointer released at `x`, `y` on the canvas: the first listener whose area holds it acts; elsewhere nothing happens. *)
+    (** A pointer released at `x`, `y` on the canvas: the first listener whose area holds it acts; elsewhere nothing happens.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    print "${Machines::current (Runtime::guarded (\() => Canvases::released (machine, 10.0, 10.0)), "door")}"
+    ```
+    ```output
+    ajar
+    ```
+    *)
     export released (machine, x, y) = match under (machine, x, y)
         Success a => listened (machine, a, x)
         Error _ => machine
@@ -257,7 +315,17 @@ module Canvases
         Moving g => dragged (machine, g, x, y)
         Sliding a => slidTo (machine, a, x)
 
-    (** Whether this release activates a control that explicitly assigns an input. *)
+    (** Whether this release activates a control that explicitly assigns an input.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    print "${Runtime::guarded (\() => Canvases::chooses (machine, "level", 10.0, 70.0, false))} ${Runtime::guarded (\() => Canvases::chooses (machine, "level", 10.0, 10.0, false))}"
+    ```
+    ```output
+    false false
+    ```
+    *)
     export chooses (given, name, x, y, down) =
         machine = roomy given
         clickable = match machine.machineGrip
@@ -270,24 +338,64 @@ module Canvases
                 Success a => Machines::sets (a.areaLever, name)
                 Error _ => false
 
-    (** A pointer at `x`, `y` on the canvas, pressed or not: a press grips what is under it, moves drag or slide it, and the release acts once. A move with nothing pressed is a hover and changes nothing. *)
+    (** A pointer at `x`, `y` on the canvas, pressed or not: a press grips what is under it, moves drag or slide it, and the release acts once. A move with nothing pressed is a hover and changes nothing.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    pressed = Runtime::guarded (\() => Canvases::pointer (machine, 10.0, 10.0, true))
+    released = Runtime::guarded (\() => Canvases::pointer (pressed, 10.0, 10.0, false))
+    print "${Canvases::holding pressed} ${Machines::current (released, "door")}"
+    ```
+    ```output
+    true ajar
+    ```
+    *)
     export pointer (machine, x, y, down) = match down
         true => held (roomy machine, x, y)
         false => letGo (roomy machine, x, y)
 
-    (** Whether the pointer is holding the canvas, so a caller can wait for the release before acting on a change. *)
+    (** Whether the pointer is holding the canvas, so a caller can wait for the release before acting on a change.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    print "${Canvases::holding machine} ${Canvases::holding (Runtime::guarded (\() => Canvases::pointer (machine, 10.0, 10.0, true)))}"
+    ```
+    ```output
+    false true
+    ```
+    *)
     export holding machine = match machine.machineGrip
         Loose => false
         _ => true
 
-    (** Whether the pointer is sliding a slider, whose release settles a value the caller has seen change while held. *)
+    (** Whether the pointer is sliding a slider, whose release settles a value the caller has seen change while held.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    print "${Canvases::sliding (Runtime::guarded (\() => Canvases::pointer (machine, 100.0, 70.0, true)))} ${Canvases::sliding machine}"
+    ```
+    ```output
+    true false
+    ```
+    *)
     export sliding machine = match machine.machineGrip
         Sliding _ => true
         _ => false
 
     // ---- accessibility [UI-MACHINE-A11Y] ----
 
-    (** A role's name as hosts and documents write it: `button`, `slider`, `popup`, `menuitem` or `none`. *)
+    (** A role's name as hosts and documents write it: `button`, `slider`, `popup`, `menuitem` or `none`.
+    # Examples
+    ```osprey
+    print "${Canvases::roleName (MachineDocs::roleOf "slider")} ${Canvases::roleName (MachineDocs::roleOf "popup")}"
+    ```
+    ```output
+    slider popup
+    ```
+    *)
     export roleName role = match role
         Pressable => "button"
         Slidable => "slider"
@@ -315,12 +423,33 @@ module Canvases
             e(accessValue = Machines::number (machine, shown), accessMin = at (machine, low), accessMax = at (machine, high))
         Unslid => bare (machine, a)
 
-    (** The canvas's accessibility tree: each live listener's role, filled label, bounds, whether it is the machine's current choice and, for a slider, its value, in hit order. Hosts map it to the platform's accessibility API; agents and tests read it. *)
+    (** The canvas's accessibility tree: each live listener's role, filled label, bounds, whether it is the machine's current choice and, for a slider, its value, in hit order. Hosts map it to the platform's accessibility API; agents and tests read it.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    print "${Runtime::guarded (\() => mapList (Canvases::semantics machine, \a => "${a.accessLabel} ${a.accessValue}"))}"
+    ```
+    ```output
+    ["Knock 0.0", "Level 0.5"]
+    ```
+    *)
     export semantics given =
         machine = roomy given
         mapList (described machine, \a => element (machine, a))
 
-    (** The listener labelled `label` activated as a screen reader or agent would: a slider is set `fraction` of the way across, anything else pressed. An unknown label changes nothing. *)
+    (** The listener labelled `label` activated as a screen reader or agent would: a slider is set `fraction` of the way across, anything else pressed. An unknown label changes nothing.
+    # Examples
+    ```osprey
+    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+    slid = Runtime::guarded (\() => Canvases::act (machine, "Level", 0.25))
+    print "${Machines::number (slid, "level")} ${Machines::current (Runtime::guarded (\() => Canvases::act (machine, "Knock", 0.0)), "door")}"
+    ```
+    ```output
+    0.25 ajar
+    ```
+    *)
     export act (given, label, fraction) =
         machine = roomy given
         acted (machine, label, fraction)

@@ -30,23 +30,68 @@ type Program S A =
 
 (** Opens and advances a `Surface`, and turns typed host events into messages ([NATIVE-SHM-BOUNDARY]). *)
 module Surfaces
-    (** The region every surface draws; other regions appear where it names them with a `Slot`. *)
+    (** The region every surface draws; other regions appear where it names them with a `Slot`.
+    # Examples
+    ```osprey
+    print "${Surfaces::rootKey}"
+    ```
+    ```output
+    root
+    ```
+    *)
     export rootKey = "root"
 
-    (** An application whose `init`, `update` and `render` are always drawn with `look`, whatever its store holds. *)
+    (** An application whose `init`, `update` and `render` are always drawn with `look`, whatever its store holds.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    print "${(app.programInit (Runtime::host (0, 0, "web", "", []))).stepStore} ${(app.programTheme 5).feedback}"
+    ```
+    ```output
+    0 0
+    ```
+    *)
     export themed (init, update, render, look) = Program(programInit = init, programUpdate = update, programRender = render, programTheme = \_ => look)
 
-    (** The frame `held` shows, as the rows, fits and scenes its host was sent: what a test reads. *)
+    (** The frame `held` shows, as the rows, fits and scenes its host was sent: what a test reads.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    print "${length (Surfaces::seen (held, app)).walkRows > 0}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export seen<S, A> : (Surface<S, A>, Program<S, A>) -> Walk<Binding<A>>
     seen (held, program) =
         store = held.surfaceSession.sessionStore
         Tellings::drawn (program.programTheme store, program.programRender (store, store, [], []))
 
-    (** A surface holding `store` before the host has opened it. *)
+    (** A surface holding `store` before the host has opened it.
+    # Examples
+    ```osprey
+    held = Surfaces::idle 42
+    print "${held.surfaceSession.sessionStore} ${length held.surfaceBound} [${held.surfaceProblem}]"
+    ```
+    ```output
+    42 0 []
+    ```
+    *)
     export idle<S, A> : S -> Surface<S, A>
     idle store = Surface(surfaceSession = Session(sessionContext = Runtime::host (0, 0, "", "", []), sessionStore = store), surfaceBound = [], surfaceDark = false, surfaceArguments = [], surfacePoints = [], surfaceEnclosed = [], surfaceProblem = "", surfaceAsked = [], surfaceWritten = [])
 
-    (** `held` with one more launch argument, in order, for `open` to pass to `init`. *)
+    (** `held` with one more launch argument, in order, for `open` to pass to `init`.
+    # Examples
+    ```osprey
+    held = Surfaces::argued (Surfaces::argued (Surfaces::idle 0, "--demo"), "notes.txt")
+    print "${held.surfaceArguments}"
+    ```
+    ```output
+    ["--demo", "notes.txt"]
+    ```
+    *)
     export argued<S, A> : (Surface<S, A>, string) -> Surface<S, A>
     argued (held, text) = held(surfaceArguments = listAppend held.surfaceArguments text)
 
@@ -57,14 +102,35 @@ module Surfaces
         Requests::post (step.requests, step.writes)
         held(surfaceSession = Session(sessionContext = host, sessionStore = step.stepStore), surfaceBound = bound, surfaceProblem = "", surfaceAsked = step.requests, surfaceWritten = step.writes)
 
-    (** The first view for the host facts given here and the gathered launch arguments: runs `init`, draws the root region into the shared frame and answers the surface to keep. *)
+    (** The first view for the host facts given here and the gathered launch arguments: runs `init`, draws the root region into the shared frame and answers the surface to keep.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Surfaces::open (Surfaces::idle 0, app, Runtime::host (1700000000, 0, "linux", "/home/ada", []), true))
+    print "${held.surfaceSession.sessionStore} ${held.surfaceDark} ${length held.surfaceBound}"
+    ```
+    ```output
+    0 true 1
+    ```
+    *)
     export open<S, A> : (Surface<S, A>, Program<S, A>, Context, bool) -> Surface<S, A> ![ViewStream | e]
     open (held, program, host, dark) =
         given = host(arguments = held.surfaceArguments, hostDark = dark)
         first = program.programInit given
         shown (held(surfaceDark = dark), program, given, first.stepStore, first)
 
-    (** The next view after `message` at the clock reading `now`: runs `update`, draws the root region and answers the surface to keep. *)
+    (** The next view after `message` at the clock reading `now`: runs `update`, draws the root region and answers the surface to keep.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    after = Views::quiet (\() => Surfaces::deliver (held, app, 1700000001, Act(act = "add")))
+    print "${after.surfaceSession.sessionStore}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export deliver<S, A> : (Surface<S, A>, Program<S, A>, int, Message<A>) -> Surface<S, A> ![ViewStream | e]
     deliver (held, program, now, message) =
         before = held.surfaceSession
@@ -72,7 +138,18 @@ module Surfaces
         clocked = host(now = now)
         shown (held, program, clocked, before.sessionStore, program.programUpdate (clocked, before.sessionStore, message))
 
-    (** The same store drawn again, as after a refused event or a change of appearance: nothing is asked of the host. *)
+    (** The same store drawn again, as after a refused event or a change of appearance: nothing is asked of the host.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    again = Views::quiet (\() => Surfaces::redrawn (held, app))
+    print "${again.surfaceSession.sessionStore} ${length again.surfaceAsked}"
+    ```
+    ```output
+    0 0
+    ```
+    *)
     export redrawn<S, A> : (Surface<S, A>, Program<S, A>) -> Surface<S, A> ![ViewStream | e]
     redrawn (held, program) =
         store = held.surfaceSession.sessionStore
@@ -92,7 +169,15 @@ module Surfaces
 
     mismatch kind = Error(message = "A ${kind} control was sent a value of the wrong kind")
 
-    (** The typed message `words` means to `binding`: a tap ignores them, a switch reads `true`, a splitter and a caret read a whole number. Strokes, lassos and scene input are refused here: they arrive through their own typed exports, never as text. *)
+    (** The typed message `words` means to `binding`: a tap ignores them, a switch reads `true`, a splitter and a caret read a whole number. Strokes, lassos and scene input are refused here: they arrive through their own typed exports, never as text.
+    # Examples
+    ```osprey
+    print "${Surfaces::told (Tap(action = "add"), "")} ${Surfaces::told (FlagInput(action = "dark"), "true")}"
+    ```
+    ```output
+    Success(Act { act: "add" }) Success(Switched { toggle: "dark", switched: true })
+    ```
+    *)
     export told<A> : (Binding<A>, string) -> Result<Message<A>, string>
     told (binding, words) = match binding
         Tap action => Success(value = Act(act = action))
@@ -111,7 +196,17 @@ module Surfaces
         Error _ => Error(message = "Unknown control ${ordinal}")
         Success binding => Success(value = binding)
 
-    (** The message the control numbered `ordinal` delivers with `words`, or an error when the view drew no such control: a host can only name a binding the application issued. *)
+    (** The message the control numbered `ordinal` delivers with `words`, or an error when the view drew no such control: a host can only name a binding the application issued.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    print "${Surfaces::meant (held, 0, "")} ${Surfaces::meant (held, 9, "")}"
+    ```
+    ```output
+    Success(Act { act: "add" }) Error(Unknown control 9)
+    ```
+    *)
     export meant<S, A> : (Surface<S, A>, int, string) -> Result<Message<A>, string>
     meant (held, ordinal, words) = match bound (held, ordinal)
         Error problem => Error(message = problem)
@@ -127,7 +222,17 @@ module Surfaces
         SceneInput action => Success(value = Controlled(control = action, sceneEvent = sceneEvent))
         _ => mismatch "non-scene"
 
-    (** The message the scene numbered `ordinal` delivers for `sceneEvent`, its numbers in scene units; refused when that control is not a scene or a number is not finite. *)
+    (** The message the scene numbered `ordinal` delivers for `sceneEvent`, its numbers in scene units; refused when that control is not a scene or a number is not finite.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    print "${Surfaces::scene (held, 0, Key(keyName = "Space", keyDown = true))}"
+    ```
+    ```output
+    Error(A non-scene control was sent a value of the wrong kind)
+    ```
+    *)
     export scene<S, A> : (Surface<S, A>, int, Input) -> Result<Message<A>, string>
     scene (held, ordinal, sceneEvent) = match usable (inputNumbers sceneEvent)
         false => Error(message = "A scene was sent a number that is not finite")
@@ -146,7 +251,17 @@ module Surfaces
         StrokeInput action => Strokes::bind (action, points, width, at)
         _ => mismatch "non-board"
 
-    (** The message the board numbered `ordinal` delivers for a finished stroke; refused when that control is not a board or the stroke is malformed. *)
+    (** The message the board numbered `ordinal` delivers for a finished stroke; refused when that control is not a board or the stroke is malformed.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    print "${Surfaces::stroke (held, 0, [Point(pointX = 1, pointY = 2)], 3, 40)}"
+    ```
+    ```output
+    Error(A non-board control was sent a value of the wrong kind)
+    ```
+    *)
     export stroke<S, A> : (Surface<S, A>, int, List<Point>, int, int) -> Result<Message<A>, string>
     stroke (held, ordinal, points, width, at) = match bound (held, ordinal)
         Error problem => Error(message = problem)
@@ -157,23 +272,57 @@ module Surfaces
         LassoInput action => Strokes::lasso (action, indices)
         _ => mismatch "non-lasso"
 
-    (** The message the lasso numbered `ordinal` delivers for the strokes it enclosed; refused when that control is not a lasso or an index is negative. *)
+    (** The message the lasso numbered `ordinal` delivers for the strokes it enclosed; refused when that control is not a lasso or an index is negative.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    print "${Surfaces::lasso (held, 0, [0, 1])}"
+    ```
+    ```output
+    Error(A non-lasso control was sent a value of the wrong kind)
+    ```
+    *)
     export lasso<S, A> : (Surface<S, A>, int, List<int>) -> Result<Message<A>, string>
     lasso (held, ordinal, indices) = match bound (held, ordinal)
         Error problem => Error(message = problem)
         Success binding => lassoMessage (binding, indices)
 
-    (** A capability's completion under `ticket`: its result text when `ok`, else the host's reason. *)
+    (** A capability's completion under `ticket`: its result text when `ok`, else the host's reason.
+    # Examples
+    ```osprey
+    print "${Surfaces::completed ("open-1", true, "notes.txt")} ${Surfaces::completed ("open-2", false, "cancelled")}"
+    ```
+    ```output
+    Completed { ticket: "open-1", outcome: Success(notes.txt) } Completed { ticket: "open-2", outcome: Error(cancelled) }
+    ```
+    *)
     export completed<A> : (string, bool, string) -> Message<A>
     completed (ticket, ok, text) = match ok
         true => Completed(ticket = ticket, outcome = Success(value = text))
         false => Completed(ticket = ticket, outcome = Error(message = text))
 
-    (** A lifecycle phase the host reached, such as `active` or `background`. *)
+    (** A lifecycle phase the host reached, such as `active` or `background`.
+    # Examples
+    ```osprey
+    print "${Surfaces::phased "background"}"
+    ```
+    ```output
+    Phase { phase: "background" }
+    ```
+    *)
     export phased<A> : string -> Message<A>
     phased phase = Phase(phase = phase)
 
-    (** A display frame `elapsed` seconds after the last; refused when it is negative or not finite. *)
+    (** A display frame `elapsed` seconds after the last; refused when it is negative or not finite.
+    # Examples
+    ```osprey
+    print "${Surfaces::framed 0.016} ${Surfaces::framed (0.0 - 1.0)}"
+    ```
+    ```output
+    Success(Frame { elapsed: 0.016 }) Error(Invalid frame elapsed time)
+    ```
+    *)
     export framed<A> : float -> Result<Message<A>, string>
     framed elapsed = match finite elapsed && elapsed >= 0.0
         true => Success(value = Frame(elapsed = elapsed))

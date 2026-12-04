@@ -11,7 +11,7 @@ public sealed class CoverageTests
     [Fact]
     public void EveryRowKindIsDrawnWithTheCodeTheFrameworkWrites()
     {
-        var view = Framework.Source("view.ospml");
+        var view = Framework.Source("views.ospml");
         var kinds = Coverage.RowKinds;
         Assert.Equal(17, kinds.Count);
         Assert.Equal(Enumerable.Range(0, 17).Select(code => (RowKind)code), kinds);
@@ -26,7 +26,7 @@ public sealed class CoverageTests
     public void EveryToldKindIsTheOneTheFrameworkWrites()
     {
         Assert.Equal([RowKind.Field, RowKind.Record, RowKind.List], Coverage.ToldKinds);
-        var told = Framework.Source("told.ospml");
+        var told = Framework.Source("tellings.ospml");
         Assert.Contains("export field = 33", told, StringComparison.Ordinal);
         Assert.Contains("export record = 34", told, StringComparison.Ordinal);
         Assert.Contains("export list = 35", told, StringComparison.Ordinal);

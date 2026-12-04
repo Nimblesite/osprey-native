@@ -3,7 +3,7 @@ layout: layouts/post.njk
 tags: [blog, showcase, apps, ferroui, swiftui, winui, android, web]
 title: "Real Apps on Every Device: A Tour of Everything Running on Osprey Native"
 description: "A tour of every real application running on Osprey Native today — from Perception DAW and Osprey Agent to Storage on Windows and macOS, Issue Inbox on iOS and Android, Talon Bank on WebAssembly, and Sherbet Signal."
-excerpt: "No toy mockups: see every real app running on @osprey/native today across macOS, Windows, iOS, Android, and Web — mixing genuine OS controls and GPU-accelerated FerroUI canvases."
+excerpt: "No toy mockups: see every real app running on @osprey/native today across macOS, Windows, iOS, Android, and Web — mixing genuine OS controls and GPU-accelerated Custom Canvases."
 date: 2026-12-05
 author: "Christian Findlay"
 category: "Showcase"

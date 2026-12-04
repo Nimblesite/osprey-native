@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::events::Touch;
 use crate::rows::Shown;
 use crate::screen::Screen;
-use crate::smoke;
+use crate::replay as smoke;
 
 #[path = "self_test_find.rs"]
 mod find;
@@ -249,10 +249,10 @@ pub(crate) fn clean(mut reported: Vec<String>) -> Result<(), String> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, gpui_host))]
 #[path = "self_test_tests.rs"]
 mod tests;
 
-#[cfg(all(test, not(app_dll)))]
+#[cfg(all(test, gpui_host, not(app_dll)))]
 #[path = "self_test_windowless_tests.rs"]
 mod windowless_tests;

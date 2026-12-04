@@ -107,13 +107,24 @@ The host is the one named by `--host`, else the first in the project's `[native]
 
 The spelling `osprey native run` belongs to the compiler's command line, which lives in ospreylang. Until the compiler adopts it, the command is `osprey-native`.
 
-## A new project [NATIVE-KIT-TEMPLATE] [NATIVE-KIT-PACKAGES]
+## A new project [NATIVE-KIT-TEMPLATE]
 
 `osprey-native new` writes `osprey.toml`, `main.ospml`, `src/probe.ospml`, the host's entry (`host/entry.ospml`, `host/slices.ospml`) and `.gitignore`, then runs `osprey-pkg lock`. The starter app is the probe every host's suite already draws, compiled into the launcher from this repository's own files, so it cannot drift from the hosts.
 
 Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in the project, then the kit's steps compile `%derived%`: the `.osprey/build` project osprey-pkg derives with the packages' source roots. A failing `osprey-pkg` stops the build before any kit step. `osprey-pkg` comes from its [release](https://github.com/Nimblesite/osprey-packages/releases), or `OSPREY_PKG` names it.
 
 **Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
+
+## The desktop hosts' own flags [NATIVE-KIT-JOURNEY] [NATIVE-KIT-BUNDLE]
+
+The GPUI and FerroUI kits answer these after `osprey-native run --`; the host strips its own flags, so every other argument (`--machine`, `--vst-worker`) reaches the application untouched.
+
+| Flags | Does |
+|---|---|
+| `--smoke` | Starts with no window, loads the app and taps its button; prints `smoke ok` |
+| `--smoke --journey <jsonl>` | Replays a recorded journey through the boundary; prints `smoke ok (N steps)` or `smoke failed: step N: …` |
+| `--self-test <script> <records> --headless` | Drives the app by accessible labels with no window ([UI-MACHINE-SELF-TEST]) and writes each shot's accessibility tree to `<records>/<shot>.access.txt`. FerroUI's windowed self-test arrives in 0.3.0; until then it refuses one by name |
+| `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist]` | FerroUI on macOS: `<out>/<Name>.app` holding the host, the app's library, an icon, `Info.plist` and a launcher baking every `OSPREY_FERROUI_*` variable and the machine file; its last stdout line is the bundle's path. A name that could leave `<out>` is refused |
 
 ## Releasing [NATIVE-KIT-RELEASE]
 

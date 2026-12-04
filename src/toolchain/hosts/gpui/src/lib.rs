@@ -31,7 +31,8 @@ mod scene;
 mod screen;
 mod self_test;
 mod self_test_window;
-mod smoke;
+#[path = "smoke.rs"]
+mod replay;
 mod store;
 #[cfg(all(test, not(app_dll)))]
 mod told_test_support;
@@ -90,7 +91,7 @@ pub fn run() -> i32 {
     log_panics();
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|arg| arg == "--smoke") {
-        return smoke::run();
+        return replay::run();
     }
     if self_test::requested() == Some(true) {
         return self_test::windowless();

@@ -3,7 +3,7 @@
 //! `kit.json` holds the compiler release the host was built against, the tools its steps call,
 //! the steps that turn a project into what the host loads, and the host's own command line.
 //! Each step and the launch are argument lists, never shell text. `%kit%`, `%project%`,
-//! `%build%`, `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is
+//! `%build%`, `%name%`, `%osprey%` and `%derived%` (the project `osprey-pkg` derives) are filled in. A step whose first word starts with `@` is
 //! one of this command's own: `@copy`, `@fill` and, as a launch, `@serve` ([NATIVE-KIT-WEB]).
 
 use crate::store::{ensure, finish};
@@ -49,11 +49,6 @@ impl Kit {
         kit.folder = folder.to_path_buf();
         Ok(kit)
     }
-
-    /// The kit's own folder.
-    pub(crate) fn folder(&self) -> &Path {
-        &self.folder
-    }
 }
 
 /// `word` with each placeholder replaced by its value, in one pass: a value that itself holds a
@@ -90,12 +85,14 @@ impl Build<'_> {
             .project
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
+        let derived = self.project.join(".osprey").join("build");
         let values = [
             ("%kit%", self.kit.folder.to_string_lossy()),
             ("%project%", self.project.to_string_lossy()),
             ("%build%", self.output.to_string_lossy()),
             ("%name%", name.as_str().into()),
             ("%osprey%", self.context.osprey.as_str().into()),
+            ("%derived%", derived.to_string_lossy()),
         ];
         fill(word, &values)
     }
@@ -219,7 +216,7 @@ pub(crate) fn build(
     project::named(&folder.file_name().unwrap_or_default().to_string_lossy())?;
     let kit = ensure(context, &host, out)?;
     pinned(context, &kit)?;
-    project::provide_packages(context, folder, out)?;
+    project::fetch(context, folder)?;
     let output = output(folder, &host)?;
     let run = Build {
         context,

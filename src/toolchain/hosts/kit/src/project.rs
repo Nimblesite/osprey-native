@@ -1,22 +1,23 @@
 //! A new project and the `@osprey/native` sources it builds against ([NATIVE-KIT-TEMPLATE]).
 //!
 //! The starter application is the probe every host's suite already draws, so it cannot drift
-//! from the hosts. Until a registry serves `@osprey/native`, the package's sources arrive as the
-//! `packages` kit of the same release and are laid into the project's `.osprey/native` folder,
-//! which `osprey.toml` names as source roots ([NATIVE-KIT-PACKAGES]).
+//! from the hosts. `@osprey/native`, graphics and json come only from the package registry
+//! through `osprey-pkg` ([NATIVE-DISTRIBUTION]): `new` locks them and each build fetches them.
 
 use crate::kit::default_host;
-use crate::store::ensure;
-use crate::{files, say, Context, VERSION};
+use crate::store::{ensure, finish};
+use crate::{files, say, Context};
 use std::io::Write;
 use std::path::Path;
+use std::process::Command;
 
 const MANIFEST: &str = include_str!("../template/project.toml");
 const IGNORE: &str = include_str!("../template/gitignore");
 const BOUNDARY: &str = include_str!("../../gpui/probe/main.ospml");
 const APPLICATION: &str = include_str!("../../gpui/probe/src/probe.ospml");
-/// Where a project keeps the fetched package sources.
-const PACKAGES: &str = ".osprey/native";
+/// The host's side of the application: its entry and the slice reads it answers.
+const ENTRY: &str = include_str!("../app/entry.ospml");
+const SLICES: &str = include_str!("../app/slices.ospml");
 
 /// A project's name, which is also its folder's: it starts with a letter and holds letters,
 /// digits, `-` and `_`.
@@ -36,7 +37,7 @@ pub(crate) fn named(name: &str) -> Result<(), String> {
     }
 }
 
-/// `osprey-native new <name>`: writes the project, lays the package sources and fetches the host.
+/// `osprey-native new <name>`: writes the project, locks its packages and fetches the host.
 pub(crate) fn create(
     context: &Context,
     here: &Path,
@@ -75,7 +76,10 @@ fn written(
         &folder.join("src").join("probe.ospml"),
         APPLICATION.as_bytes(),
     )?;
-    provide_packages(context, folder, out)?;
+    let entry = folder.join("host");
+    files::write(&entry.join("entry.ospml"), ENTRY.as_bytes())?;
+    files::write(&entry.join("slices.ospml"), SLICES.as_bytes())?;
+    packages(context, folder, &["lock"])?;
     ensure(context, host, out).map(|_| ())
 }
 
@@ -102,28 +106,27 @@ pub(crate) fn listed_host(manifest: &str) -> Option<String> {
     (!first.is_empty()).then(|| first.to_owned())
 }
 
-/// Lays this release's package sources into a project that builds against them and does not
-/// hold this release's yet. A project that takes `@osprey/native` from a registry is left alone.
-pub(crate) fn provide_packages(
-    context: &Context,
-    project: &Path,
-    out: &mut dyn Write,
-) -> Result<(), String> {
-    let manifest = std::fs::read_to_string(project.join("osprey.toml"))
-        .map_err(|problem| format!("{} is not an Osprey project: {problem}", project.display()))?;
-    let target = project.join(PACKAGES);
+/// Runs `osprey-pkg <command> --project <project>` ([NATIVE-DISTRIBUTION]).
+fn packages(context: &Context, project: &Path, command: &[&str]) -> Result<(), String> {
+    let mut words: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
+    words.extend([
+        "--project".to_owned(),
+        project.to_string_lossy().into_owned(),
+    ]);
+    let mut client = Command::new(&context.pkg);
+    let _ = client.args(&words).current_dir(project);
+    finish(&mut client, &format!("osprey-pkg {}", words.join(" ")))
+}
+
+/// Fetches the project's locked packages and derives the project the compiler builds.
+pub(crate) fn fetch(context: &Context, project: &Path) -> Result<(), String> {
+    if !project.join("osprey.toml").is_file() {
+        return Err(format!(
+            "{} is not an Osprey project: it has no osprey.toml",
+            project.display()
+        ));
+    }
     files::unlinked(&project.join(".osprey"))?;
-    files::unlinked(&target)?;
-    let stamp = target.join("version");
-    if !manifest.contains(PACKAGES)
-        || std::fs::read_to_string(&stamp).is_ok_and(|held| held == VERSION)
-    {
-        return Ok(());
-    }
-    let kit = ensure(context, "packages", out)?;
-    if target.exists() {
-        files::remove(&target)?;
-    }
-    files::copy_tree(&kit.folder().join("packages"), &target)?;
-    files::write(&stamp, VERSION.as_bytes())
+    packages(context, project, &["fetch"])?;
+    packages(context, project, &["build", "--compiler", &context.osprey])
 }

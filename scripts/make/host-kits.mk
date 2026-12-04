@@ -16,7 +16,7 @@ WINDOWS = $(filter MINGW% MSYS% CYGWIN%,$(shell uname -s))
 # The hosts built for this system: both Rust hosts everywhere, SwiftUI's source kit on a Mac, WinUI on Windows.
 KIT_HOSTS ?= gpui ferroui $(if $(MAC),swift) $(if $(WINDOWS),winui)
 # The hosts whose kit is the same on every system.
-KIT_HOSTS_ANY ?= web packages android
+KIT_HOSTS_ANY ?= web android
 # The hosts the journey drives on this system.
 KIT_E2E ?= gpui $(if $(MAC),swift)
 LAUNCHER = $(KIT)/target/release/osprey-native
@@ -60,6 +60,7 @@ kit-index:
 	python3 $(KIT)/index.py "$(KITS_OUT)" "$(OSPREY_NATIVE_VERSION)"
 
 ## kit-e2e: A developer's journey with the built launcher and kits [NATIVE-KIT-E2E]: new, build and, for a host
-##          that runs without a window, run (KIT_E2E= names the hosts). Build the kits first: kits, kits-any.
+##          that runs without a window, run (KIT_E2E= names the hosts), with the pinned osprey-pkg fetching
+##          the registry packages. Build the kits first: kits, kits-any.
 kit-e2e: kit-launcher kit-index
-	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(KIT)/e2e.sh $(LAUNCHER) "$(KITS_OUT)" $(KIT_E2E)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_PKG="$$(bash scripts/osprey-pkg.sh)" bash $(KIT)/e2e.sh $(LAUNCHER) "$(KITS_OUT)" $(KIT_E2E)

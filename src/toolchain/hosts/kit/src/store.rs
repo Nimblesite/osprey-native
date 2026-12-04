@@ -249,7 +249,7 @@ pub(crate) fn list(context: &Context, out: &mut dyn Write) -> Result<(), String>
     for entry in index(context)?
         .kits
         .iter()
-        .filter(|kit| kit.host != "packages" && fits(&kit.platform))
+        .filter(|kit| fits(&kit.platform))
     {
         let installed = folder(context, &entry.host).join("kit.json").is_file();
         say(

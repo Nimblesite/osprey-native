@@ -2,6 +2,7 @@
 
 use crate::support::*;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 
 pub(crate) fn basics(journey: &Journey) {
     let Journey {
@@ -31,7 +32,7 @@ pub(crate) fn basics(journey: &Journey) {
     }
     assert_eq!(run(&["run", "--host"]).unwrap_err(), "--host needs a value");
 
-    // Only this machine's hosts are listed; the packages kit and another platform's are not.
+    // Only this machine's hosts are listed; another platform's are not.
     let listed = run(&["hosts"]).unwrap();
     assert_eq!(listed, run(&["hosts", "list"]).unwrap());
     for host in ["web", "tool", "mirror", "odd"] {
@@ -40,10 +41,7 @@ pub(crate) fn basics(journey: &Journey) {
             "{listed}"
         );
     }
-    assert!(
-        !listed.contains("packages") && !listed.contains("elsewhere"),
-        "{listed}"
-    );
+    assert!(!listed.contains("elsewhere"), "{listed}");
     let missing = run(&["hosts", "add", "elsewhere"]).unwrap_err();
     assert!(
         missing.starts_with("there is no elsewhere host kit for ") && missing.contains("web"),
@@ -82,12 +80,20 @@ pub(crate) fn starting(journey: &Journey) {
         project,
     } = journey;
     let _ = (root, dist, home, work, project);
-    // A new project holds the starter application, its package sources and its host's kit.
+    let log = refused_lock(root, project);
+    // A new project holds the starter application, the host's entry and its host's kit, and
+    // locks the packages the registry serves; no packages arrive in a kit.
     let created = run(&["new", "hello", "--host", "tool"]).unwrap();
     assert!(
-        created.contains("Fetching the packages host kit")
-            && created.contains("Fetching the tool host kit"),
+        !created.contains("packages") && created.contains("Fetching the tool host kit"),
         "{created}"
+    );
+    // The command names the project by the folder it was run in, links resolved.
+    let real = project.canonicalize().unwrap();
+    let shown = real.display();
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        format!("lock --project {shown}\n")
     );
     assert!(
         created.ends_with("Created hello. Next:\n  cd hello\n  osprey-native run\n"),
@@ -95,23 +101,32 @@ pub(crate) fn starting(journey: &Journey) {
     );
     let toml = std::fs::read_to_string(project.join("osprey.toml")).unwrap();
     assert!(
-        toml.contains("name = \"hello\"") && toml.contains("hosts = [\"tool\"]"),
+        toml.contains("name = \"hello\"")
+            && toml.contains("hosts = [\"tool\"]")
+            && toml.contains("entry = \"host/entry.ospml\"")
+            && !toml.contains(".osprey"),
         "{toml}"
     );
+    for package in ["native", "graphics", "json"] {
+        assert!(
+            toml.contains(&format!(
+                "\"@osprey/{package}\" = {{ epoch = 1, min_release = 1 }}"
+            )),
+            "{toml}"
+        );
+    }
+    assert!(std::fs::read_to_string(project.join("host/entry.ospml"))
+        .unwrap()
+        .contains("Surfaces::idle"));
+    assert!(std::fs::read_to_string(project.join("host/slices.ospml"))
+        .unwrap()
+        .contains("extern native_slice"));
     assert!(std::fs::read_to_string(project.join("main.ospml"))
         .unwrap()
         .contains("import probe::App"));
     assert!(std::fs::read_to_string(project.join("src/probe.ospml"))
         .unwrap()
         .contains("module App"));
-    assert_eq!(
-        std::fs::read_to_string(project.join(".osprey/native/native/src/ui.ospml")).unwrap(),
-        "namespace ui"
-    );
-    assert_eq!(
-        std::fs::read_to_string(project.join(".osprey/native/version")).unwrap(),
-        VERSION
-    );
     assert!(std::fs::read_to_string(project.join(".gitignore"))
         .unwrap()
         .contains(".osprey/"));
@@ -130,6 +145,17 @@ pub(crate) fn starting(journey: &Journey) {
         std::fs::read_to_string(output.join("env")).unwrap(),
         kit.to_string_lossy()
     );
+    // Each build fetches the locked packages, then compiles the project osprey-pkg derives.
+    let osprey = std::env::var("OSPREY_BIN").unwrap();
+    let derived = real.join(".osprey/build");
+    assert_eq!(
+        std::fs::read_to_string(output.join("derived")).unwrap(),
+        derived.to_string_lossy()
+    );
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        format!("lock --project {shown}\nfetch --project {shown}\nbuild --compiler {osprey} --project {shown}\n")
+    );
 
     // Running starts the host with the application's own arguments after the kit's.
     assert!(run(&["run", "--", "one", "--two"])
@@ -140,17 +166,44 @@ pub(crate) fn starting(journey: &Journey) {
         "hello|one|--two|"
     );
 
-    // Deleted package sources come back on the next build; a stale stamp is replaced.
-    std::fs::remove_dir_all(project.join(".osprey")).unwrap();
-    assert!(run(&["build"]).unwrap().starts_with("Built for tool: "));
-    write(project.join(".osprey/native/version"), "older");
-    write(project.join(".osprey/native/stale.ospml"), "gone");
-    assert!(run(&["build"]).unwrap().starts_with("Built for tool: "));
-    assert!(!project.join(".osprey/native/stale.ospml").exists());
-    assert_eq!(
-        std::fs::read_to_string(project.join(".osprey/native/version")).unwrap(),
-        VERSION
+    failing_client(&output);
+}
+
+/// `new` refuses a project whose packages cannot be locked and leaves no folder; answers the log.
+fn refused_lock(root: &Path, project: &Path) -> PathBuf {
+    // A project whose packages cannot be locked is not left half made ([NATIVE-DISTRIBUTION]).
+    let log = root.join("osprey-pkg.log");
+    std::env::set_var("OSPREY_PKG_FAIL", "lock");
+    let refused = run(&["new", "hello", "--host", "tool"]).unwrap_err();
+    assert!(
+        refused.starts_with("osprey-pkg lock --project "),
+        "{refused}"
     );
+    assert!(!project.exists());
+    std::env::remove_var("OSPREY_PKG_FAIL");
+    std::fs::remove_file(&log).unwrap();
+
+    log
+}
+
+/// A package client that fails stops the build before any kit step runs, and the next build works.
+fn failing_client(output: &Path) {
+    std::fs::remove_file(output.join("derived")).unwrap();
+    for (command, starts) in [
+        ("fetch", "osprey-pkg fetch --project "),
+        ("build", "osprey-pkg build --compiler "),
+    ] {
+        std::env::set_var("OSPREY_PKG_FAIL", command);
+        let failed = run(&["build"]).unwrap_err();
+        assert!(
+            failed.starts_with(starts) && failed.ends_with(" failed (exit status: 4)"),
+            "{failed}"
+        );
+        assert!(!output.join("derived").exists(), "{command}");
+    }
+    std::env::remove_var("OSPREY_PKG_FAIL");
+    assert!(run(&["build"]).unwrap().starts_with("Built for tool: "));
+    assert!(output.join("derived").is_file());
 }
 
 pub(crate) fn web(journey: &Journey) {

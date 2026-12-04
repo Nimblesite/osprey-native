@@ -110,18 +110,3 @@ pub(crate) fn contained(folder: &Path) -> Result<(), String> {
 pub(crate) fn remove(folder: &Path) -> Result<(), String> {
     std::fs::remove_dir_all(folder).map_err(failed("remove", folder))
 }
-
-/// Copies the tree at `from` to `to`.
-pub(crate) fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
-    folder(to)?;
-    let entries = std::fs::read_dir(from).map_err(failed("read", from))?;
-    for entry in entries.flatten() {
-        let (source, target) = (entry.path(), to.join(entry.file_name()));
-        if source.is_dir() {
-            copy_tree(&source, &target)?;
-        } else {
-            write(&target, &read(&source)?)?;
-        }
-    }
-    Ok(())
-}

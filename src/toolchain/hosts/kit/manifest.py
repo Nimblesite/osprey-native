@@ -4,18 +4,19 @@ the host is started, as argument lists `osprey-native` follows.
 
     manifest.py <host> <platform> <kit version> <osprey version>
 
-`%kit%`, `%project%`, `%build%`, `%name%` and `%osprey%` are filled in by `osprey-native`.
+`%kit%`, `%project%`, `%build%`, `%name%`, `%osprey%` and `%derived%` (the project osprey-pkg derives,
+with the registry packages' source roots) are filled in by `osprey-native`.
 """
 import json
 import sys
 
-COMPILE = ["%osprey%", "%project%", "--compile", "--quiet", "--no-warnings"]
-DLL = ["%osprey%", "build", "%project%", "--target=windows-x64", "--no-warnings", "-o", "%build%/app.dll"]
+COMPILE = ["%osprey%", "%derived%", "--compile", "--quiet", "--no-warnings"]
+DLL = ["%osprey%", "build", "%derived%", "--target=windows-x64", "--no-warnings", "-o", "%build%/app.dll"]
 NEEDS_CC = {
     "macos": "links the application into the library the host loads; run `xcode-select --install`",
     "linux": "links the application into the library the host loads; install a C compiler, such as `apt install gcc`",
 }
-SCRIPT = ["bash", "%kit%/build.sh", "%osprey%", "%project%", "%build%", "%name%"]
+SCRIPT = ["bash", "%kit%/build.sh", "%osprey%", "%project%", "%build%", "%name%", "%derived%"]
 
 
 def shared(system, machine):
@@ -73,12 +74,8 @@ def android(_system, _machine):
             "steps": [SCRIPT], "launch": ["bash", "%kit%/run.sh", "%build%", "%name%"]}
 
 
-def packages(_system, _machine):
-    return {"launch": []}
-
-
 HOSTS = {"gpui": desktop("osprey-gpui"), "ferroui": desktop("ferroui-osprey-native"), "winui": winui, "web": web,
-         "swift": swift, "android": android, "packages": packages}
+         "swift": swift, "android": android}
 
 
 def main():

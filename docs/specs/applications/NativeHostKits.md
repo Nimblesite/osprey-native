@@ -109,7 +109,9 @@ The spelling `osprey native run` belongs to the compiler's command line, which l
 
 ## A new project [NATIVE-KIT-TEMPLATE] [NATIVE-KIT-PACKAGES]
 
-`osprey-native new` writes `osprey.toml`, `main.ospml`, `src/probe.ospml` and `.gitignore`. The starter app is the probe every host's suite already draws, compiled into the launcher from this repository's own files, so it cannot drift from the hosts.
+`osprey-native new` writes `osprey.toml`, `main.ospml`, `src/probe.ospml`, the host's entry (`host/entry.ospml`, `host/slices.ospml`) and `.gitignore`, then runs `osprey-pkg lock`. The starter app is the probe every host's suite already draws, compiled into the launcher from this repository's own files, so it cannot drift from the hosts.
+
+Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in the project, then the kit's steps compile `%derived%`: the `.osprey/build` project osprey-pkg derives with the packages' source roots. A failing `osprey-pkg` stops the build before any kit step. `osprey-pkg` comes from its [release](https://github.com/Nimblesite/osprey-packages/releases), or `OSPREY_PKG` names it.
 
 **Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
 

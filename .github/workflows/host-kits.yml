@@ -1,7 +1,7 @@
 name: Host kits
 
 # The kits a release ships, built and driven on a pull request that touches them [NATIVE-KIT-E2E]: the
-# launcher, GPUI's kit, the browser kit and the package sources on Linux, then a developer's journey
+# launcher, GPUI's and FerroUI's kits and the browser kit on Linux, then a developer's journey
 # against those archives. It is the one place the Linux shared-library link is proven before a tag.
 # Path-filtered, so a change elsewhere does not pay for a second GPUI build; release.yml runs the same
 # journey on every platform.
@@ -77,12 +77,12 @@ jobs:
           key: host-kits
       - name: GPUI and FerroUI as their kits build them are lint-clean
         run: make -f scripts/make/host-kits.mk kit-lint OSPREY_PREBUILT=1
-      - name: GPUI's kit, the browser kit and the package sources
+      - name: GPUI's and FerroUI's kits and the browser kit
         env:
           OSPREY_PIN: ${{ steps.pin.outputs.osprey }}
         run: |
           make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS="gpui ferroui"
-          make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web packages"
+          make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web"
       # The FerroUI and GPUI hosts open a window, so the journey runs on a virtual display.
       - name: A developer's journey against these kits
         run: xvfb-run -a make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui web"

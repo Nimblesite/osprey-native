@@ -124,7 +124,7 @@ pub(crate) fn refusals(journey: &Journey) {
     );
     assert!(
         !work.join("plain/.osprey").exists(),
-        "a project that does not name the package folder gets none"
+        "a project refused before it is built fetches no packages"
     );
     bounds(journey);
 }
@@ -350,7 +350,12 @@ pub(crate) fn tampering(journey: &Journey) {
     );
     // kits.json names the compiler each kit was built for ([NATIVE-KIT-PIN]): another compiler is
     // refused by name before the archive is fetched, and nothing reaches the store.
-    index_built_for(dist, VERSION, &[("tool", &osprey_native_platform())], "9.9.9");
+    index_built_for(
+        dist,
+        VERSION,
+        &[("tool", &osprey_native_platform())],
+        "9.9.9",
+    );
     let refused = run(&["build"]).unwrap_err();
     assert_eq!(refused, format!("the tool host kit {VERSION} is built for osprey 9.9.9, but this is osprey 1.2.3; install osprey 9.9.9 or the osprey-native release that matches 1.2.3"));
     assert_eq!(run(&["hosts", "add", "tool"]).unwrap_err(), refused);

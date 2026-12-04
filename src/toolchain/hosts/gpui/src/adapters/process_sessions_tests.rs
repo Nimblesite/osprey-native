@@ -184,7 +184,8 @@ fn session_registry_recovers_from_poison_after_cleanup() {
     let key = opened_key(process_input::answer(&call("session-open", &["executable", "/bin/sleep", "argv", "2"])));
     put_input("session-poison-input", "x");
     let mut timed = call("session-exchange", &["session", &key, "stdinSlice", "session-poison-input"]);
-    timed.fields.iter_mut().find(|field| field.field == 4).expect("timeout").number = 50;
+    // The poisoner takes the registry 10 ms in; the exchange waits 500 ms, so a slow runner still poisons it first.
+    timed.fields.iter_mut().find(|field| field.field == 4).expect("timeout").number = 500;
     let poisoned = std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_millis(10));
         let _registry = sessions().lock().expect("registry during exchange");

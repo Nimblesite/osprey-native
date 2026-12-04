@@ -15,7 +15,7 @@ This is a production system and the entire Osprey ecosystem depends on it. If th
 ## 🏗️ Workspace
 - 📍 Files keep their ospreylang paths. `scripts/workspace.sh` lays [ospreylang](https://github.com/Nimblesite/osprey) at the tag in `scripts/osprey-version` into `~/.cache/osprey-native/workspace`, then this repo over it. Every make goal does that first
 - 🎯 `make help` first. Rarely used targets start with `_` (`make _gpui-smoke` runs that recipe from `scripts/make/osprey-native.mk`)
-- 🐤 ospreylang's CI lays this repo's `main` and runs every app and host suite on it. 🔴 Broken there → fix it here on `main` first
+- 🐤 ospreylang's CI canaries lay this repo's `main` to test each new compiler against it ([REPO-SPLIT-CANARY]): testing, not consumption. ospreylang's releases, Perception and every other consumer take only released kits. 🔴 Broken there → fix it here on `main` first
 - 📌 Need a newer compiler → bump `scripts/osprey-version` to a released tag. ❌ Edit ospreylang files from here
 
 ## 🔒 Safety

@@ -3,7 +3,7 @@
 //! shows by words, and the controls and choices a step reaches, is `screen.rs`.
 
 use crate::events::Touch;
-use crate::scene::access::Access;
+use crate::scene::Access;
 
 use super::Attempt;
 

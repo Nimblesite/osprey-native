@@ -3,12 +3,12 @@
 //! accessibility tree an agent reads. A frame that told components is read from their trees; a
 //! frame of plain view rows is read from its rows, so a windowless step reaches either.
 
-use gpui_kit::accesskit::Role;
+use crate::scene::Role;
 
 use crate::events::Touch;
 use crate::rows::Scene;
 use crate::rows::{flags, Kind, Shown};
-use crate::scene::access::Access;
+use crate::scene::Access;
 use crate::tree::{self, Frame, Tree};
 
 /// One checked frame as a person and an agent see it.

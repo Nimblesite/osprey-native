@@ -30,6 +30,7 @@ mod rows;
 mod scene;
 mod screen;
 mod self_test;
+mod self_test_window;
 mod smoke;
 mod store;
 #[cfg(all(test, not(app_dll)))]

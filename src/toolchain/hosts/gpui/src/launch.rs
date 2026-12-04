@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// Command-line arguments take precedence over defaults beside the executable.
 pub fn arguments() -> Result<Vec<String>, String> {
-    let given = crate::self_test::app_arguments();
+    let given = own(std::env::args().skip(1));
     let resources = resources()?;
     let resources = resources.as_path();
     let path = resources.join("osprey-arguments.json");
@@ -17,6 +17,22 @@ pub fn arguments() -> Result<Vec<String>, String> {
     let source = std::fs::read_to_string(path)
         .map_err(|error| format!("Cannot read application arguments: {error}"))?;
     configured(given, resources, &source)
+}
+
+/// The application's own arguments: the command line without this host's flags, `--smoke`,
+/// `--journey <script>`, `--self-test <script> <records>`, `--headless`, `--live-processes` and
+/// `--defer-processes`. Everything else, `--machine <file>` included, reaches the application.
+pub(crate) fn own(mut given: impl Iterator<Item = String>) -> Vec<String> {
+    let mut kept = Vec::new();
+    while let Some(argument) = given.next() {
+        match argument.as_str() {
+            "--self-test" => drop((given.next(), given.next())),
+            "--journey" => drop(given.next()),
+            "--smoke" | "--headless" | "--live-processes" | "--defer-processes" => {}
+            _ => kept.push(argument),
+        }
+    }
+    kept
 }
 
 /// Where the application's packaged files are: beside the executable, or on Android, where

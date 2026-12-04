@@ -44,8 +44,18 @@ pub fn run() -> i32 {
     }
 }
 
-/// Loads the optional application script, preserving the original probe fallback.
+/// Loads the script `--journey <script>` names, which must exist; else the application folder's
+/// optional `smoke.jsonl`; else none, and the probe's own tap runs.
 fn load_script() -> Result<Option<String>, String> {
+    let arguments: Vec<String> = std::env::args().collect();
+    if let Some(index) = arguments.iter().position(|argument| argument == "--journey") {
+        let path = arguments
+            .get(index + 1)
+            .ok_or("--journey needs the path of a recorded journey")?;
+        return std::fs::read_to_string(path)
+            .map(Some)
+            .map_err(|problem| format!("could not read the journey {path}: {problem}"));
+    }
     let Ok(app) = std::env::var("OSPREY_GPUI_APP") else {
         return Ok(None);
     };

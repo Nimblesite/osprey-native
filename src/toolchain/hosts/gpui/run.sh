@@ -32,6 +32,9 @@ cd "$here"
 if [ -n "${OSPREY_GPUI_COVERAGE_DIR:-}" ]; then
     eval "$(cargo llvm-cov show-env --sh)"
     mkdir -p "$OSPREY_GPUI_COVERAGE_DIR"
+    # A restored target folder still holds the host's objects from older sources; a report would map their
+    # lines over the current files. Only the host's own artifacts go, so its dependencies stay built.
+    if [ "${1:-}" = --build ]; then cargo llvm-cov clean --workspace; fi
 fi
 if [ "${1:-}" = --build ]; then
     exec cargo build --release

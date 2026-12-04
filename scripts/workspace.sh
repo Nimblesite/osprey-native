@@ -31,8 +31,8 @@ overlay "$here"
 # into the checkout (gitignored) from the workspace, so the editor's language server resolves every
 # project exactly as the build does.
 if [ -z "${CI:-}" ]; then
-    for path in src/osprey/packages/chromecast src/osprey/packages/graphics src/osprey/packages/json \
-        src/osprey/packages/pydantic_ai src/osprey/packages/testing src/osprey/packages/uitest \
+    for path in src/osprey/packages/chromecast src/osprey/packages/json \
+        src/osprey/packages/pydantic_ai src/osprey/packages/testing \
         src/osprey/examples/talon/backend; do
         if [ -L "$here/$path" ] || [ ! -e "$here/$path" ]; then ln -sfn "$workspace/$path" "$here/$path"; fi
     done

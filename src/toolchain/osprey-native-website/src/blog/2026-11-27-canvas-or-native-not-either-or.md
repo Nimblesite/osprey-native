@@ -9,27 +9,27 @@ author: "Christian Findlay"
 category: "Architecture"
 badgeClass: "badge-native"
 readingTime: 5
-image: /assets/images/storage-macos.png
-imageAlt: "Storage running natively on macOS with SwiftUI"
-imageWidth: 1200
-imageHeight: 760
-imageCaption: "Storage on macOS (SwiftUI) and Windows (WinUI) — same Osprey Native core, authentic OS controls on each platform."
+image: /assets/images/windows-storage.png
+imageAlt: "Storage running natively on Windows with WinUI and macOS with SwiftUI"
+imageWidth: 1164
+imageHeight: 741
+imageCaption: "Storage on Windows (WinUI) and macOS (SwiftUI) — same Osprey Native core, authentic OS controls on each platform."
+heroPair:
+  - src: /assets/images/windows-storage.png
+    alt: "Storage running natively on Windows with WinUI"
+    width: 1164
+    height: 741
+    label: "Windows · WinUI"
+    caption: "Real Windows App SDK controls inside a sandboxed MSIX AppContainer."
+    light: true
+  - src: /assets/images/storage-macos.png
+    alt: "Storage running natively on macOS with SwiftUI"
+    width: 1920
+    height: 1080
+    label: "macOS · SwiftUI"
+    caption: "Authentic sidebar, toolbar, and native list controls."
+    light: true
 ---
-
-<div class="compare-pair">
-  <figure class="showcase-figure">
-    <div class="showcase-media showcase-media-light">
-      <img src="/assets/images/storage-macos.png" alt="Storage running natively on macOS with SwiftUI" width="1200" height="760">
-    </div>
-    <figcaption><strong>macOS &middot; SwiftUI</strong> Authentic sidebar, toolbar, and native list controls.</figcaption>
-  </figure>
-  <figure class="showcase-figure">
-    <div class="showcase-media showcase-media-light">
-      <img src="/assets/images/windows-storage.png" alt="Storage running natively on Windows with WinUI" width="1164" height="741">
-    </div>
-    <figcaption><strong>Windows &middot; WinUI</strong> Real Windows App SDK controls inside a sandboxed MSIX AppContainer.</figcaption>
-  </figure>
-</div>
 
 Every cross-platform UI framework forces a bet on day one. Choose Flutter or Compose Multiplatform (CMP), and your shared UI paints its own widget copies onto a Skia or Impeller canvas. Choose React Native, and you get real platform views — paired with a JavaScript engine and a runtime bridge.
 

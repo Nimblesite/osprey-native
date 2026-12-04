@@ -2,7 +2,13 @@
 <div class="blog-grid">
   {% for post in posts %}
   <article class="blog-card">
-    {% if post.data.image %}
+    {% if post.data.heroPair %}
+    <a href="{{ post.url }}" class="blog-card-media blog-card-media-pair" tabindex="-1" aria-hidden="true">
+      {% for item in post.data.heroPair %}
+      <img src="{{ item.src }}" alt="" width="{{ item.width }}" height="{{ item.height }}" loading="lazy">
+      {% endfor %}
+    </a>
+    {% elif post.data.image %}
     <a href="{{ post.url }}" class="blog-card-media" tabindex="-1" aria-hidden="true">
       <img src="{{ post.data.image }}" alt="" width="{{ post.data.imageWidth or 1164 }}" height="{{ post.data.imageHeight or 741 }}" loading="lazy">
     </a>

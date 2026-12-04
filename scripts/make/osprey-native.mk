@@ -136,10 +136,11 @@ app-suites:
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, and its goal-fault regression [WORKBENCH-GOALS].
 ui-suites:
-	for suite in src/osprey/packages/uitest/tests src/osprey/packages/signal_flow/tests src/osprey/packages/graphics/tests \
-	    src/osprey/packages/vscode/tests src/osprey/workbench/tests; do \
-	  $(BIN) test $$suite || exit 1; \
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	for package in uitest signal_flow graphics vscode; do \
+	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
+	$(BIN) test src/osprey/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \
 	  $(BIN) src/osprey/workbench --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
 	  grep -q define target/workbench-$$target.ll || exit 1; \

@@ -27,4 +27,14 @@ overlay "$here"
 # CI checks this repository out under .split; a local workspace links it there, so a suite that reads
 # this repository's own workflows finds them in the same place.
 [ -e "$workspace/.split" ] || [ -L "$workspace/.split" ] || ln -s "$here" "$workspace/.split"
+# The checkout's manifests also reach ospreylang directories it does not own. Off CI, each is linked
+# into the checkout (gitignored) from the workspace, so the editor's language server resolves every
+# project exactly as the build does.
+if [ -z "${CI:-}" ]; then
+    for path in src/osprey/packages/chromecast src/osprey/packages/graphics src/osprey/packages/json \
+        src/osprey/packages/pydantic_ai src/osprey/packages/testing src/osprey/packages/uitest \
+        src/osprey/examples/talon/backend; do
+        if [ -L "$here/$path" ] || [ ! -e "$here/$path" ]; then ln -sfn "$workspace/$path" "$here/$path"; fi
+    done
+fi
 echo "$workspace"

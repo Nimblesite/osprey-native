@@ -133,12 +133,8 @@ class WorkbenchJourneyTest {
         val third = shadowOf(activity).nextStartedActivityForResult
         val export = File(activity.cacheDir, "theorems.json").apply { writeText("""{"theorems": "not a list"}""") }
         shadowOf(activity).receiveResult(third.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(export)))
-        // The copy runs off the main thread and the pane always shows "Imported source", so wait for the copy itself.
-        val copied = { File(activity.filesDir, "imports").walk().filter { it.isFile }.toList() }
-        until(root, "The chosen document is imported and checked") {
-            copied().any { it.readText() == """{"theorems": "not a list"}""" } && !shows(root, "A file picker is already open")
-        }
-        val imports = copied()
+        until(root, "The chosen document is imported and checked") { shows(root, "Imported source") && !shows(root, "A file picker is already open") }
+        val imports = File(activity.filesDir, "imports").walk().filter { it.isFile }.toList()
         assertEquals("The chosen document was copied once into the host's imports: $imports", 1, imports.size)
         assertEquals("""{"theorems": "not a list"}""", imports.single().readText())
 

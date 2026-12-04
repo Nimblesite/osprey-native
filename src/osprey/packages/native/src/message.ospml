@@ -71,7 +71,7 @@ module Messages
     (** Calls the handler for `message`: a tap, a text or choice value, a toggle, a splitter's width or a cursor's offset, a completion, a lifecycle phase, a board stroke or lasso, a display frame's elapsed seconds or a scene's key or pointer input.
     # Examples
     ```osprey
-    show = \message => Messages::route (message, \a => "tap ${a}", \(a, t) => "${a}=${t}", \(a, f) => "${a} ${f}", \(a, n) => "${a} ${n}", \(t, _o) => t, \p => p, \(a, _s) => a, \(a, _i) => a, \_e => "frame", \(a, _i) => a)
+    show = \message => Messages::route (message, \a => "tap ${a}", \(a, t) => "${a}=${t}", \(a, f) => "${a} ${f}", \(a, n) => "${a} ${n}", \(t, o) => t, \p => p, \(a, s) => a, \(a, i) => a, \e => "frame", \(a, i) => a)
     print "${show (Act(act = "save"))} ${show (Entered(entry = "name", entered = "Ada"))}"
     ```
     ```output
@@ -98,7 +98,7 @@ module Inputs
     (** Calls `keyed` with a key's name and whether it went down, `pointed` with the pointer's scene position, whether it is pressed and whether Shift is held, or `viewed` with the region's width and height in scene units.
     # Examples
     ```osprey
-    show = \input => Inputs::route (input, \(k, down) => "${k} ${down}", \(x, y, _down, _shift) => "at ${x},${y}", \(w, h) => "${w}x${h}", \(_x, _y) => "menu")
+    show = \input => Inputs::route (input, \(k, down) => "${k} ${down}", \(x, y, down, shift) => "at ${x},${y}", \(w, h) => "${w}x${h}", \(x, y) => "menu")
     print "${show (Key(keyName = "Space", keyDown = true))} ${show (Viewed(viewWidth = 320.0, viewHeight = 200.0))}"
     ```
     ```output

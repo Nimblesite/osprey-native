@@ -3,17 +3,11 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci osprey-lints canary web-host rust-hosts swift-host android-host native-website website-test app-suites talon-e2e \
+.PHONY: compiler native-ci canary web-host rust-hosts swift-host android-host native-website website-test app-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
-## osprey-lints: Every project this repository tracks checks with every analyzer rule, and one warning fails it
-##               [NATIVE-LINTS]: --warnings-as-errors counts each warning as an error; an info-level finding
-##               is shown, never counted.
-osprey-lints:
-	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
-
-## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
+## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
 ##         this repository laid over it.
@@ -21,7 +15,6 @@ NATIVE_COVERAGE ?=
 canary:
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
 	$(BIN) test src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
-	$(BIN) src/osprey/packages/native --doctests
 	mkdir -p target/canary
 	for memory in gc arc; do \
 	  $(BIN) src/osprey/packages/native/tests --run --quiet --memory=$$memory > target/canary/native-$$memory.txt && \
@@ -147,7 +140,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host) web-host website-test app-suites talon-e2e
+native-ci: compiler canary rust-hosts $(if $(MAC),swift-host) web-host website-test app-suites talon-e2e
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

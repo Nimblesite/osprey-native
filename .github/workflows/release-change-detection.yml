@@ -86,11 +86,21 @@ jobs:
       - name: Resolve previous release tag
         id: prev
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           current="${GITHUB_REF_NAME}"
-          # Newest release tag strictly older than the current tag on this history.
-          prev="$(git describe --tags --abbrev=0 --match '${{ inputs.tag_match }}' "${current}^" 2>/dev/null || true)"
+          # Newest tag strictly older than the current one on this history whose GitHub Release was
+          # published: a tag whose release run failed shipped nothing, so it is no baseline. A tag
+          # whose release cannot be read counts as unpublished, which only widens the release.
+          prev=""
+          for tag in $(git tag --merged "${current}^" --list '${{ inputs.tag_match }}' --sort=-v:refname); do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+              prev="$tag"
+              break
+            fi
+          done
           echo "previous_tag=${prev}" >> "$GITHUB_OUTPUT"
           echo "Previous tag: ${prev:-<none>}; current: ${current}"
 

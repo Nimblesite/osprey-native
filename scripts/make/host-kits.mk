@@ -63,4 +63,4 @@ kit-index:
 ##          that runs without a window, run (KIT_E2E= names the hosts), with the pinned osprey-pkg fetching
 ##          the registry packages. Build the kits first: kits, kits-any.
 kit-e2e: kit-launcher kit-index
-	OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_PKG="$$(bash scripts/osprey-pkg.sh)" bash $(KIT)/e2e.sh $(LAUNCHER) "$(KITS_OUT)" $(KIT_E2E)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_PKG="$$(bash $(KIT)/osprey-pkg.sh)" bash $(KIT)/e2e.sh $(LAUNCHER) "$(KITS_OUT)" $(KIT_E2E)

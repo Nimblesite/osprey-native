@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the path of osprey-pkg, the package client ([NATIVE-DISTRIBUTION]), fetched once from its
-# release at the tag in scripts/osprey-pkg-version and held to the digest pinned there.
-#   scripts/osprey-pkg.sh [cache folder]
+# release at the tag in osprey-pkg-version beside it and held to the digest pinned there.
+#   osprey-pkg.sh [cache folder]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 read -r tag < "$here/osprey-pkg-version"
@@ -15,7 +15,7 @@ packed=tar.gz exe=
 if [ "$platform" = win32-x64 ]; then packed=zip exe=.exe; fi
 archive="osprey-pkg-$tag-$platform.$packed"
 pinned=$(awk -v file="$archive" '$2 == file { print $1 }' "$here/osprey-pkg-version")
-[ -n "$pinned" ] || { echo "osprey-pkg.sh: scripts/osprey-pkg-version pins no digest for $archive" >&2; exit 1; }
+[ -n "$pinned" ] || { echo "osprey-pkg.sh: osprey-pkg-version pins no digest for $archive" >&2; exit 1; }
 cache=${1:-$HOME/.cache/osprey-native/osprey-pkg}/$tag
 binary="$cache/osprey-pkg-$tag-$platform/osprey-pkg$exe"
 if [ ! -x "$binary" ]; then

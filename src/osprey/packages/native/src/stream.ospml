@@ -92,7 +92,15 @@ module Streams
 
     kept (out, e) = listAppend out e
 
-    (** The scene rows of `primitive`, in the order a host reads them back. *)
+    (** The scene rows of `primitive`, in the order a host reads them back.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => length (Streams::etches (Disc(x = 4.0, y = 4.0, radius = 2.0, color = 255, depth = 0))))}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export etches : Primitive -> List<Etch>
     etches primitive = etched ([], primitive, kept)
 
@@ -111,12 +119,30 @@ module Streams
         drawn = foldList (sketch.sketchShapes, head, \(acc, shape) => etched (acc, shape, put))
         foldList (sketch.sketchAccess, drawn, \(acc, e) => announced (acc, e, put))
 
-    (** Every scene row of `sketch` drawn on the canvas at view row `row`: its marker, atlas, shapes and accessible elements, as a reader sees them. *)
+    (** Every scene row of `sketch` drawn on the canvas at view row `row`: its marker, atlas, shapes and accessible elements, as a reader sees them.
+    # Examples
+    ```osprey
+    sketch = Sketch(sketchWidth = 100.0, sketchHeight = 50.0, sketchZoom = 1.0, sketchAtlas = [], sketchShapes = [], sketchAccess = [])
+    print "${Runtime::guarded (\() => length (Streams::rows (0, sketch)))}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export rows : (int, Sketch) -> List<Etch>
     rows (row, sketch) = laid ([], row, sketch, kept)
 
     sent (refused, e) = satAdd refused (nativeSceneShape (e.etchCode, e.etchIndex, e.etchX, e.etchY, e.etchW, e.etchH, e.etchTurn, e.etchTint, e.etchDepth, e.etchText))
 
-    (** Writes the rows of `sketch` at view row `row` into the shared frame, one row at a time, in the order `rows` lists them; nonzero once the frame refused one. *)
+    (** Writes the rows of `sketch` at view row `row` into the shared frame, one row at a time, in the order `rows` lists them; nonzero once the frame refused one.
+    # Examples
+    ```osprey
+    sketch = Sketch(sketchWidth = 100.0, sketchHeight = 50.0, sketchZoom = 1.0, sketchAtlas = [], sketchShapes = [], sketchAccess = [])
+    print "${Runtime::guarded (\() => Streams::write (0, sketch)) >= 0}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export write : (int, Sketch) -> int
     write (row, sketch) = laid (0, row, sketch, sent)

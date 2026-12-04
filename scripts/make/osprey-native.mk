@@ -13,7 +13,7 @@ include Makefile
 osprey-lints:
 	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
-## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], then its run under each managed memory backend (gc, arc)
+## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
 ##         this repository laid over it.
@@ -21,6 +21,7 @@ NATIVE_COVERAGE ?=
 canary:
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
 	$(BIN) test src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
+	$(BIN) src/osprey/packages/native --doctests
 	mkdir -p target/canary
 	for memory in gc arc; do \
 	  $(BIN) src/osprey/packages/native/tests --run --quiet --memory=$$memory > target/canary/native-$$memory.txt && \

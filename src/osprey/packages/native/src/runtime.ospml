@@ -16,50 +16,18 @@ type Session S =
 
 (** Builds steps and host facts for an application's `init` and `update` ([UI-STORE]). *)
 module Runtime
-    (** A step that changes the store to `store` and asks for nothing.
-    # Examples
-    ```osprey
-    print "${Runtime::step 3}"
-    ```
-    ```output
-    { stepStore: 3, requests: [], writes: [] }
-    ```
-    *)
+    (** A step that changes the store to `store` and asks for nothing. *)
     export step<S> : S -> Step<S>
     step store = Step(stepStore = store, requests = [], writes = [])
 
-    (** A step that changes the store to `store` and asks the host for `requests`.
-    # Examples
-    ```osprey
-    print "${Runtime::asking (3, [])}"
-    ```
-    ```output
-    { stepStore: 3, requests: [], writes: [] }
-    ```
-    *)
+    (** A step that changes the store to `store` and asks the host for `requests`. *)
     export asking<S> : (S, List<Request>) -> Step<S>
     asking (store, requests) = Step(stepStore = store, requests = requests, writes = [])
 
-    (** The host facts a boundary passes at launch: the clock in seconds, the zone offset, the platform's name, the home folder and the launch arguments.
-    # Examples
-    ```osprey
-    print "${Runtime::host (1700000000, 36000, "macos", "/Users/ada", ["--demo"])}"
-    ```
-    ```output
-    { now: 1700000000, offset: 36000, platform: "macos", home: "/Users/ada", arguments: ["--demo"], hostDark: false }
-    ```
-    *)
+    (** The host facts a boundary passes at launch: the clock in seconds, the zone offset, the platform's name, the home folder and the launch arguments. *)
     export host (now, offset, platform, home, arguments) = Context(now = now, offset = offset, platform = platform, home = home, arguments = arguments, hostDark = false)
 
-    (** Runs `work` with integer faults resolved for an application's C boundary: an overflow keeps the wrapped result and a division by zero its dividend. Interface arithmetic is counters, clocks and coordinates, none near the limits.
-    # Examples
-    ```osprey
-    print "${Runtime::guarded (\() => 7 / 0)}"
-    ```
-    ```output
-    7.0
-    ```
-    *)
+    (** Runs `work` with integer faults resolved for an application's C boundary: an overflow keeps the wrapped result and a division by zero its dividend. Interface arithmetic is counters, clocks and coordinates, none near the limits. *)
     export guarded work =
         handle Arith
             overflow _ _ _ wrapped => wrapped

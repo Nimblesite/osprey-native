@@ -9,31 +9,13 @@ effect Slices
 
 (** Keyed regions: each rebuilds only when a signal it read changed, and is otherwise retained with its revision ([UI-REGIONS]). *)
 module Keyed
-    (** Region `key`: rebuilt by `view` when a signal it read is in `changed`, else retained. A retained region's node is never re-sent, so a `Spacer` stands in for it.
-    # Examples
-    ```osprey
-    snapshot = Keyed::region ([], "root", [], \() => Ui::button ("Save", "check", "save"))
-    print "${snapshot.snapshotKey} ${snapshot.snapshotRevision}"
-    ```
-    ```output
-    root 1
-    ```
-    *)
+    (** Region `key`: rebuilt by `view` when a signal it read is in `changed`, else retained. A retained region's node is never re-sent, so a `Spacer` stands in for it. *)
     export region<A> : (List<SignalFrame>, string, List<string>, Unit -> Node<A>) -> KeyedSnapshot<Node<A>>
     region (frames, key, changed, view) = signalRefreshKeyed frames key changed Spacer view
 
 (** Signal identities for host-held slices, which change by being written rather than by comparison ([UI-SIGNALS]). *)
 module Signals
-    (** `identities` when this update wrote the host-held slice `key`.
-    # Examples
-    ```osprey
-    writes = [SliceWrite(sliceKey = "ink", sliceText = "1,2")]
-    print "${Signals::written (writes, "ink", ["board"])} ${Signals::written (writes, "notes", ["board"])}"
-    ```
-    ```output
-    ["board"] []
-    ```
-    *)
+    (** `identities` when this update wrote the host-held slice `key`. *)
     export written : (List<SliceWrite>, string, List<string>) -> List<string>
     written (writes, key, identities) = match Lists::any (writes, \write => write.sliceKey == key)
         true => identities

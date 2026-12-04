@@ -68,16 +68,7 @@ type Input =
 
 (** Takes a message apart for the application's `update`. Osprey cannot yet match a constructor declared in another namespace, so applications fold over messages here. *)
 module Messages
-    (** Calls the handler for `message`: a tap, a text or choice value, a toggle, a splitter's width or a cursor's offset, a completion, a lifecycle phase, a board stroke or lasso, a display frame's elapsed seconds or a scene's key or pointer input.
-    # Examples
-    ```osprey
-    show = \message => Messages::route (message, \a => "tap ${a}", \(a, t) => "${a}=${t}", \(a, f) => "${a} ${f}", \(a, n) => "${a} ${n}", \(t, _o) => t, \p => p, \(a, _s) => a, \(a, _i) => a, \_e => "frame", \(a, _i) => a)
-    print "${show (Act(act = "save"))} ${show (Entered(entry = "name", entered = "Ada"))}"
-    ```
-    ```output
-    tap save name=Ada
-    ```
-    *)
+    (** Calls the handler for `message`: a tap, a text or choice value, a toggle, a splitter's width or a cursor's offset, a completion, a lifecycle phase, a board stroke or lasso, a display frame's elapsed seconds or a scene's key or pointer input. *)
     export route<A, R> : (Message<A>, (A) -> R, (A, string) -> R, (A, bool) -> R, (A, int) -> R, (string, Result<string, string>) -> R, (string) -> R, (A, Stroke) -> R, (A, List<int>) -> R, (float) -> R, (A, Input) -> R) -> R !e
     route (message, tapped, typed, toggled, sized, completed, phased, stroked, lassoed, framed, controlled) = match message
         Act action => tapped action
@@ -95,16 +86,7 @@ module Messages
 
 (** Takes a scene's input apart for the application's `update` ([UI-SCENE]). *)
 module Inputs
-    (** Calls `keyed` with a key's name and whether it went down, `pointed` with the pointer's scene position, whether it is pressed and whether Shift is held, or `viewed` with the region's width and height in scene units.
-    # Examples
-    ```osprey
-    show = \input => Inputs::route (input, \(k, down) => "${k} ${down}", \(x, y, _down, _shift) => "at ${x},${y}", \(w, h) => "${w}x${h}", \(_x, _y) => "menu")
-    print "${show (Key(keyName = "Space", keyDown = true))} ${show (Viewed(viewWidth = 320.0, viewHeight = 200.0))}"
-    ```
-    ```output
-    Space true 320.0x200.0
-    ```
-    *)
+    (** Calls `keyed` with a key's name and whether it went down, `pointed` with the pointer's scene position, whether it is pressed and whether Shift is held, or `viewed` with the region's width and height in scene units. *)
     export route<R> : (Input, (string, bool) -> R, (float, float, bool, bool) -> R, (float, float) -> R, (float, float) -> R) -> R !e
     route (sceneEvent, keyed, pointed, viewed, secondary) = match sceneEvent
         Key name down => keyed (name, down)

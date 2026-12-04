@@ -3,7 +3,7 @@ using Osprey.Host.Scenes;
 
 namespace Osprey.Host;
 
-/// <summary>The kinds of control a row can name [NATIVE-SHM-VIEW], numbered as views.ospml numbers them: a column is 0 and a sheet is 16; the told rows of [NATIVE-SHM-NODES] follow at 33.</summary>
+/// <summary>The kinds of control a row can name [NATIVE-SHM-VIEW], numbered as view.ospml numbers them: a column is 0 and a sheet is 16; the told rows of [NATIVE-SHM-NODES] follow at 33.</summary>
 public enum RowKind
 {
     /// <summary>Children top to bottom.</summary>
@@ -243,7 +243,7 @@ public sealed class Shown
 /// <summary>Checks and reads a whole frame's four runs, exactly as the reference host's rows reader does.</summary>
 public static class FrameReader
 {
-    // The row kinds views.ospml numbers: a column is 0 and a sheet is 16; tellings.ospml numbers the
+    // The row kinds view.ospml numbers: a column is 0 and a sheet is 16; told.ospml numbers the
     // three told kinds that follow at 33.
     const int KindCount = 17;
 

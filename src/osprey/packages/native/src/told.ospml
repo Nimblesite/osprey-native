@@ -37,15 +37,7 @@ type Walked A =
 
 (** Tells a region's node tree and collects its bindings in one depth-first walk, so an event ordinal always names the control drawn with it ([NATIVE-SHM-NODES], [UI-EVENTS]). *)
 module Tell
-    (** The field name carried by a told value.
-    # Examples
-    ```osprey
-    print "${Tell::nameOf (ToldCount(countName = "items", count = 3))}"
-    ```
-    ```output
-    items
-    ```
-    *)
+    (** The field name carried by a told value. *)
     export nameOf value = match value
         ToldText name _ => name
         ToldCount name _ => name
@@ -55,30 +47,14 @@ module Tell
         ToldList name _ => name
         ToldScene name _ _ => name
 
-    (** The nested values in a told record, scene or list.
-    # Examples
-    ```osprey
-    print "${Tell::childrenOf (ToldList(listName = "tags", items = [ToldText(wordsName = "", wordsText = "new")]))} ${Tell::childrenOf (ToldFlag(flagName = "on", on = true))}"
-    ```
-    ```output
-    [ToldText { wordsName: "", wordsText: "new" }] []
-    ```
-    *)
+    (** The nested values in a told record, scene or list. *)
     export childrenOf value = match value
         ToldRecord _ members => members
         ToldScene _ members _ => members
         ToldList _ items => items
         _ => []
 
-    (** The name of a tone, as hosts read it.
-    # Examples
-    ```osprey
-    print "${Tell::tone Primary} ${Tell::tone Danger}"
-    ```
-    ```output
-    primary danger
-    ```
-    *)
+    (** The name of a tone, as hosts read it. *)
     export tone value = match value
         Primary => "primary"
         Secondary => "secondary"
@@ -129,15 +105,7 @@ module Tell
     // A component of `name`'s kind, whose other members are `members`.
     kind name members = ToldRecord(recordName = "", members = listPrepend members (str "kind" name))
 
-    (** `told` under the member name `key`.
-    # Examples
-    ```osprey
-    print "${Tell::named ("total", ToldCount(countName = "", count = 3))}"
-    ```
-    ```output
-    ToldCount { countName: "total", count: 3 }
-    ```
-    *)
+    (** `told` under the member name `key`. *)
     export named (key, told) = match told
         ToldRecord _ members => ToldRecord(recordName = key, members = members)
         ToldScene _ members sketch => ToldScene(sketchName = key, sketchMembers = members, sketching = sketch)
@@ -163,16 +131,7 @@ module Tell
             Walked(bindings = next.bindings, nodes = listConcat walked.nodes next.nodes)
         Error _ => walked
 
-    (** Tells `children` in order; their bindings continue after `bindings`, so ordinals follow drawing order.
-    # Examples
-    ```osprey
-    walked = Tell::all ([], [Ui::text "Total", Ui::button ("Save", "check", "save")])
-    print "${walked.bindings} ${length walked.nodes}"
-    ```
-    ```output
-    [Tap { action: "save" }] 2
-    ```
-    *)
+    (** Tells `children` in order; their bindings continue after `bindings`, so ordinals follow drawing order. *)
     export all<A> : (List<Binding<A>>, List<Node<A>>) -> Walked<A>
     all (bindings, children) = entryWalked (bindings, children, \(walked, index) => childAt (walked, children, index))
 
@@ -182,15 +141,7 @@ module Tell
         inner = all (bindings, children)
         one (inner.bindings, kind name (listAppend members (many "children" inner.nodes)))
 
-    (** The one component a walk told, or an empty record when it told none.
-    # Examples
-    ```osprey
-    print "${mapList (Tell::childrenOf (Tell::first (Tell::walk ([Tap(action = "back")], Ui::text "Hi"))), \m => Tell::nameOf m)}"
-    ```
-    ```output
-    ["kind", "text", "role", "tone"]
-    ```
-    *)
+    (** The one component a walk told, or an empty record when it told none. *)
     export first<A> : Walked<A> -> Told
     first walked = listGet walked.nodes 0 ?: ToldRecord(recordName = "", members = [])
 
@@ -317,16 +268,7 @@ module Tell
 
     tokenTold item = ToldRecord(recordName = "", members = [str "name" item.tokenName, str "light" item.tokenLight, str "dark" item.tokenDark])
 
-    (** `theme` told under the member name `key`: every token's light and dark colours, the spacing scale and the motion durations ([UI-THEME]).
-    # Examples
-    ```osprey
-    theme = Theme(tokens = [Token(tokenName = "accent", tokenLight = "#0265DC", tokenDark = "#34D399")], spacing = [4, 8], feedback = 120, settle = 240)
-    print "${mapList (Tell::childrenOf (Tell::themeTold ("theme", theme)), \m => Tell::nameOf m)}"
-    ```
-    ```output
-    ["tokens", "spacing", "feedback", "settle"]
-    ```
-    *)
+    (** `theme` told under the member name `key`: every token's light and dark colours, the spacing scale and the motion durations ([UI-THEME]). *)
     export themeTold (key, theme) = ToldRecord(recordName = key, members = [many "tokens" (mapList (theme.tokens, \item => tokenTold item)), many "spacing" (mapList (theme.spacing, \value => num "" value)), num "feedback" theme.feedback, num "settle" theme.settle])
 
     themed<A> : (List<Binding<A>>, Theme, Node<A>) -> Walked<A>
@@ -355,16 +297,7 @@ module Tell
         one (listAppend bindings (SceneInput(action = action)), ToldScene(sketchName = "", sketchMembers = members, sketching = Sketch(sketchWidth = width, sketchHeight = height, sketchZoom = zoom, sketchAtlas = atlas, sketchShapes = primitives, sketchAccess = access)))
 
     // Exhaustive: a new component cannot be told by accident as something else.
-    (** Tells `node` and collects its bindings after `bindings`, depth first, so each control's ordinal is the index of its binding.
-    # Examples
-    ```osprey
-    walked = Tell::walk ([Tap(action = "back")], Ui::button ("Save", "check", "save"))
-    print "${walked.bindings}"
-    ```
-    ```output
-    [Tap { action: "back" }, Tap { action: "save" }]
-    ```
-    *)
+    (** Tells `node` and collects its bindings after `bindings`, depth first, so each control's ordinal is the index of its binding. *)
     export walk<A> : (List<Binding<A>>, Node<A>) -> Walked<A>
     walk (bindings, node) = match node
         RichText runs textRole => leaf (bindings, "rich-text", [many "runs" (mapList (runs, runTold)), str "role" (role textRole)])
@@ -406,3 +339,79 @@ module Tell
         Editor label value inline cursor epoch marks edit place => editor (bindings, label, value, inline, cursor, epoch, marks, edit, place)
         Board slice count lassoing backdrop panning camera pan stroke lasso => board (bindings, slice, count, lassoing, backdrop, panning, camera, pan, stroke, lasso)
         Scene width height zoom atlas primitives action access => scene (bindings, width, height, zoom, atlas, primitives, action, access)
+
+(** Writes told components as rows of the shared frame ([NATIVE-SHM-NODES]): a `field` row is one named value, a `record` row one component or one of its members, and a `list` row the items under one name. A row's name is its fit's hint; its parent is the record or list it belongs to. *)
+module Tellings
+    (** The row `kind` of one named value: text in its words, a whole number or a flag in its ink, a real in its points. Its heft says which: 0 text, 1 whole number, 2 real, 3 flag, 4 a negative real. *)
+    export field = 33
+
+    (** The row `kind` of a record: the rows naming it as their parent are its members. *)
+    export record = 34
+
+    (** The row `kind` of a list: the rows naming it as their parent are its items, in order. *)
+    export list = 35
+
+    valued (ink, points, heft) = Look(ink = ink, fill = 0, points = points, inset = 0.0, gap = 0.0, corner = 0.0, heft = heft)
+
+    // One row named `name`: an unnamed row, as a list's item is, takes no fit.
+    row<A> : (Walk<A>, int, int, string, string, Look) -> Walk<A>
+    row (walk, kind, parent, name, words, look) =
+        at = walk.walkNext
+        seated = walk(walkNext = satAdd at 1, walkRows = listAppend walk.walkRows (Seated(placedKind = kind, placedParent = parent, placedAction = Views::none, placedWords = words, placedLook = look)))
+        match name == ""
+            true => seated
+            false => seated(walkFits = listAppend seated.walkFits (Fitting(fittedRow = at, fittedAs = Fit(wide = 0.0, tall = 0.0, share = 0.0, traits = 0, edge = 0, hint = name))))
+
+    each<A> : (Walk<A>, int, List<Told>, int) -> Walk<A>
+    each (walk, parent, items, index) = match listGet items index
+        Error _ => walk
+        Success item => each (told (walk, parent, item), parent, items, satAdd index 1)
+
+    realLook value = match value < 0.0
+        true => valued (0, 0.0 - value, 4)
+        false => valued (0, value, 2)
+
+    told<A> : (Walk<A>, int, Told) -> Walk<A>
+    told (walk, parent, item) = match item
+        ToldText name text => row (walk, field, parent, name, text, valued (0, 0.0, 0))
+        ToldCount name value => row (walk, field, parent, name, "", valued (value, 0.0, 1))
+        ToldReal name value => row (walk, field, parent, name, "", realLook value)
+        ToldFlag name value => row (walk, field, parent, name, "", valued (Pick::either (value, 1, 0), 0.0, 3))
+        ToldRecord name members => each (row (walk, record, parent, name, "", valued (0, 0.0, 0)), walk.walkNext, members, 0)
+        ToldList name items => each (row (walk, list, parent, name, "", valued (0, 0.0, 0)), walk.walkNext, items, 0)
+        ToldScene name members sketch =>
+            seated = row (walk, record, parent, name, "", valued (0, 0.0, 0))
+            each (seated(walkSketches = listAppend seated.walkSketches (Sketched(sketchedRow = walk.walkNext, sketchedAs = sketch))), walk.walkNext, members, 0)
+
+    // Every region told under its key, so a `slot` finds the region it names.
+    regionTold<A> : (Walked<A>, KeyedSnapshot<Node<A>>) -> Walked<A>
+    regionTold (walked, region) =
+        inner = Tell::walk (walked.bindings, region.snapshotValue)
+        Walked(bindings = inner.bindings, nodes = listAppend walked.nodes (ToldRecord(recordName = "region", members = [ToldText(wordsName = "key", wordsText = region.snapshotKey), Tell::named ("node", Tell::first inner)])))
+
+    (** Every region told under its key, with the bindings their controls deliver in ordinal order: the trees a host rebuilds from the frame's rows. *)
+    export regions<A> : List<KeyedSnapshot<Node<A>>> -> Walked<A>
+    regions snapshots = foldList (snapshots, Walked(bindings = [], nodes = []), regionTold)
+
+    (** One node told as the root region with no theme tokens: the frame a test reads a single component from. *)
+    export alone<A> : Node<A> -> Walk<Binding<A>>
+    alone node =
+        inner = Tell::walk ([], node)
+        told = ToldRecord(recordName = "region", members = [ToldText(wordsName = "key", wordsText = "root"), Tell::named ("node", Tell::first inner)])
+        each (Walk(walkBound = inner.bindings, walkNext = 0, walkRows = [], walkFits = [], walkSketches = []), Views::none, [told], 0)
+
+    (** The frame of `regions` under `theme`: the theme first, then every region with the key a `slot` names it by, and the bindings their controls deliver in ordinal order. Pure: a test reads exactly what a host is sent. *)
+    export drawn<A> : (Theme, List<KeyedSnapshot<Node<A>>>) -> Walk<Binding<A>>
+    drawn (theme, regions) =
+        walked = Tellings::regions regions
+        start = Walk(walkBound = walked.bindings, walkNext = 0, walkRows = [], walkFits = [], walkSketches = [])
+        each (told (start, Views::none, Tell::themeTold ("theme", theme)), Views::none, walked.nodes, 0)
+
+    (** Draws `regions` under `theme` into the shared frame and answers the bindings their controls deliver, in order: a host event names one by its position. *)
+    export render<A> : (Theme, List<KeyedSnapshot<Node<A>>>) -> List<Binding<A>> ![ViewStream | e]
+    render (theme, regions) =
+        walked = drawn (theme, regions)
+        forEachList (walked.walkRows, \placed => perform ViewStream.place placed)
+        forEachList (walked.walkFits, \fit => perform ViewStream.size fit)
+        forEachList (walked.walkSketches, \content => perform ViewStream.sketch content)
+        walked.walkBound

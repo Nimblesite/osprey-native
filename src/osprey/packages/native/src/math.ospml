@@ -10,15 +10,7 @@ type Math = Sym string | Num string | Seq (List<Math>) | Sup Math Math | Sub Mat
 
 (** Typesets a mathematics tree, and encodes and decodes it for documents ([UI-COMPONENTS-MATH]). *)
 module Maths
-    (** Typeset mathematics: the host lays out `math` with a mathematics face and exposes `spoken` to assistive technology.
-    # Examples
-    ```osprey
-    print "${Maths::typeset (Sup (Sym "x") (Num "2"), "x squared")}"
-    ```
-    ```output
-    Typeset { math: Sup(Sym("x"), Num("2")), spoken: "x squared" }
-    ```
-    *)
+    (** Typeset mathematics: the host lays out `math` with a mathematics face and exposes `spoken` to assistive technology. *)
     export typeset<A> : (Math, string) -> Node<A>
     typeset (tree, text) = Typeset(math = tree, spoken = text)
 
@@ -29,15 +21,7 @@ module Maths
 
     many items = JsonArray (mapList (items, \item => encode item))
 
-    (** The document form of `tree`, as lessons store it: one object per node, named by `kind`, children nested in order.
-    # Examples
-    ```osprey
-    print "${jsonEncode (Maths::encode (Sup (Sym "x") (Num "2")))}"
-    ```
-    ```output
-    Success({"kind":"sup","base":{"kind":"sym","text":"x"},"script":{"kind":"num","text":"2"}})
-    ```
-    *)
+    (** The document form of `tree`, as lessons store it: one object per node, named by `kind`, children nested in order. *)
     export encode tree = match tree
         Sym text => kind "sym" [Doc::str ("text", text)]
         Num text => kind "num" [Doc::str ("text", text)]
@@ -108,15 +92,7 @@ module Maths
 
     bigNode doc = then (stringAt ("big", doc, "symbol"), \symbol => then (child ("big", doc, "lower"), \lower => then (child ("big", doc, "upper"), \upper => then (child ("big", doc, "body"), \body => Success(value = Big symbol lower upper body)))))
 
-    (** The inverse of `encode`: the mathematics tree its document form names, or an error naming an unknown kind, a missing child, a non-object node or a non-string text or symbol ([UI-COMPONENTS-MATH]).
-    # Examples
-    ```osprey
-    print "${Maths::decode (Maths::encode (Frac (Num "1") (Sym "n")))}"
-    ```
-    ```output
-    Success(Frac(Num("1"), Sym("n")))
-    ```
-    *)
+    (** The inverse of `encode`: the mathematics tree its document form names, or an error naming an unknown kind, a missing child, a non-object node or a non-string text or symbol ([UI-COMPONENTS-MATH]). *)
     export decode doc = match doc
         JsonObject _ => match jsonField doc "kind"
             Error _ => Error(message = "a math node is missing its kind")

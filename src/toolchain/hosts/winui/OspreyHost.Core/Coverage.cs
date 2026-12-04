@@ -1,8 +1,8 @@
 namespace Osprey.Host;
 
 /// <summary>
-/// This host's column of the coverage matrix [NATIVE-HOSTS-COVERAGE]: every row kind views.ospml
-/// numbers and every told row tellings.ospml numbers is read here, every component kind the framework
+/// This host's column of the coverage matrix [NATIVE-HOSTS-COVERAGE]: every row kind view.ospml
+/// numbers and every told row told.ospml numbers is read here, every component kind the framework
 /// defines is drawn or refused by name, and every capability kind is answered or refused by name.
 /// The tests derive the framework's kinds from its Osprey sources and fail when one is missing from
 /// this declaration, and the renderer refuses to start unless it draws exactly the kinds declared
@@ -10,10 +10,10 @@ namespace Osprey.Host;
 /// </summary>
 public static class Coverage
 {
-    /// <summary>Every row kind views.ospml numbers, in its order: a column is 0 and a sheet is 16.</summary>
+    /// <summary>Every row kind view.ospml numbers, in its order: a column is 0 and a sheet is 16.</summary>
     public static IReadOnlyList<RowKind> RowKinds { get; } = [.. Enum.GetValues<RowKind>().Where(kind => !FrameReader.Tells(kind))];
 
-    /// <summary>Every told row kind tellings.ospml numbers [NATIVE-SHM-NODES]: a field is 33, a record 34 and a list 35.</summary>
+    /// <summary>Every told row kind told.ospml numbers [NATIVE-SHM-NODES]: a field is 33, a record 34 and a list 35.</summary>
     public static IReadOnlyList<RowKind> ToldKinds { get; } = [.. Enum.GetValues<RowKind>().Where(FrameReader.Tells)];
 
     /// <summary>Node kinds this host draws with WinUI controls.</summary>

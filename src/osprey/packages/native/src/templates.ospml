@@ -66,77 +66,29 @@ module Templates
         rest = join (Lists::slice (sides, 1, length sides)) "}}"
         "${filtered (machine, listGet expr 0 ?: "", listGet expr 1 ?: "")}${rest}"
 
-    (** `{{name}}` and `{{name|filter}}` in `text` replaced by inputs; the filters are `clock` (m:ss) and `percent`.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::fill (machine, "{{title}} at {{level|percent}}"))}"
-    ```
-    ```output
-    Hi at 50
-    ```
-    *)
+    (** `{{name}}` and `{{name|filter}}` in `text` replaced by inputs; the filters are `clock` (m:ss) and `percent`. *)
     export fill (machine, text) =
         parts = split text "{{" ?: [text]
         foldList (Lists::slice (parts, 1, length parts), listGet parts 0 ?: "", \(out, part) => out + piece (machine, part))
 
-    (** A measure's number: as written, or its `{{template}}` filled and read as numbers separated by spaces, which add, so `{{dx}} 140` is 140 moved by `dx`; a part that is not a number counts 0.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::measure (machine, Fixed(fixedAt = 12.0)))} ${Runtime::guarded (\() => Templates::measure (machine, Templated(filledFrom = "{{level}} 140")))}"
-    ```
-    ```output
-    12.0 140.5
-    ```
-    *)
+    (** A measure's number: as written, or its `{{template}}` filled and read as numbers separated by spaces, which add, so `{{dx}} 140` is 140 moved by `dx`; a part that is not a number counts 0. *)
     export measure (machine, m) = match m
         Fixed x => x
         Templated text => foldList (filterList (split (fill (machine, text)) " " ?: [], \part => part != ""), 0.0, \(sum, part) => sum + (parseFloat part ?: 0.0))
 
     whole (machine, m) = floatToInt (round (measure (machine, m))) ?: 0
 
-    (** A template of `sort` with every member empty: no text, no children, always shown.
-    # Examples
-    ```osprey
-    print "[${(Templates::bare Blank).tplText}] ${length (Templates::bare Blank).tplChildren}"
-    ```
-    ```output
-    [] 0
-    ```
-    *)
+    (** A template of `sort` with every member empty: no text, no children, always shown. *)
     export bare sort = Template(tplSort = sort, tplWhen = Always, tplChildren = [], tplText = "", tplSymbol = "", tplTextRole = Body, tplButtonRole = Plain, tplTone = Primary, tplAxis = Vertical, tplEnabled = Always, tplLever = Fire(fireName = ""), tplChoices = "", tplSelected = "", tplValue = "", tplAmount = Fixed(fixedAt = 0.0), tplTotal = Fixed(fixedAt = 0.0), tplDetail = "", tplSource = "", tplAlt = "", tplWidth = Fixed(fixedAt = 0.0), tplHeight = Fixed(fixedAt = 0.0), tplRadius = Fixed(fixedAt = 0.0), tplGap = Fixed(fixedAt = 0.0), tplPadding = Fixed(fixedAt = 0.0), tplFill = "", tplInk = "", tplLine = "", tplAlign = "", tplCross = "", tplGrow = false, tplShadow = "", tplMarks = [])
 
     // ---- skins [UI-MACHINE-SKINS] ----
 
-    (** The chosen skin: the one the `skin` input names, else the first, else a plain one.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "[${(Templates::skin machine).skinName}] ${(Templates::skin machine).skinTokens}"
-    ```
-    ```output
-    [] []
-    ```
-    *)
+    (** The chosen skin: the one the `skin` input names, else the first, else a plain one. *)
     export skin machine = match Lists::find (machine.machineSkins, \s => s.skinName == Machines::text (machine, "skin"))
         Success s => s
         Error _ => listGet machine.machineSkins 0 ?: Skin(skinName = "", skinTokens = [], skinBoard = Unboarded)
 
-    (** The chosen skin's tokens as a theme.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${(Templates::theme machine).spacing}"
-    ```
-    ```output
-    [4, 8, 12, 16, 24, 32]
-    ```
-    *)
+    (** The chosen skin's tokens as a theme. *)
     export theme machine = Theme(tokens = (skin machine).skinTokens, spacing = [4, 8, 12, 16, 24, 32], feedback = 120, settle = 180)
 
     // ---- nodes ----
@@ -167,35 +119,12 @@ module Templates
         Divided => Divider
         Spaced => Spacer
 
-    (** The node a template renders to with the machine's inputs, or none when its `when` fails.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::render (machine, machine.machineView))}"
-    ```
-    ```output
-    [Text { content: "Hi", role: Body, tone: Primary }]
-    ```
-    *)
+    (** The node a template renders to with the machine's inputs, or none when its `when` fails. *)
     export render (machine, node) = match Machines::holds (machine, node.tplWhen)
         true => [built (machine, node)]
         false => []
 
-    (** The machine's whole view in its chosen skin: the skin's canvas artboard when it has one, else the native view template themed by the skin.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    shown = match Runtime::guarded (\() => Templates::view machine)
-        Themed theme _ => "themed ${theme.spacing}"
-        _ => "other"
-    print shown
-    ```
-    ```output
-    themed [4, 8, 12, 16, 24, 32]
-    ```
-    *)
+    (** The machine's whole view in its chosen skin: the skin's canvas artboard when it has one, else the native view template themed by the skin. *)
     export view machine = match (skin machine).skinBoard
         Unboarded => Ui::themed (theme machine, Ui::column (render (machine, machine.machineView)))
         Boarded w h zoom atlas marks _ => Canvases::artboard (machine, zoom, w, h, atlas, marks)

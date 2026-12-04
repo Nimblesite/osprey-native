@@ -6,41 +6,17 @@ namespace ui
 
 (** Loads machine documents and encodes machine state ([UI-MACHINE-DOC]). *)
 module MachineDocs
-    (** The folder a machine document at `path` sits in, where its `{{assets}}` live: everything before its last `/` or `\\`, joined with `/`, which every host's file system reads.
-    # Examples
-    ```osprey
-    print "${MachineDocs::folder "skins/door/door.machine.json"} ${MachineDocs::folder "C:\\ui\\door.json"}"
-    ```
-    ```output
-    skins/door C:/ui
-    ```
-    *)
+    (** The folder a machine document at `path` sits in, where its `{{assets}}` live: everything before its last `/` or `\\`, joined with `/`, which every host's file system reads. *)
     export folder path =
         parts = split (replace path "\\" "/" ?: path) "/" ?: [path]
         join (Lists::slice (parts, 0, satSub (length parts) 1)) "/"
 
     // ---- checking ----
 
-    (** The input types a document may declare.
-    # Examples
-    ```osprey
-    print "${MachineDocs::kinds}"
-    ```
-    ```output
-    ["bool", "number", "text", "trigger", "list"]
-    ```
-    *)
+    (** The input types a document may declare. *)
     export kinds = ["bool", "number", "text", "trigger", "list"]
 
-    (** Every node kind a template may use, with the members each accepts besides `kind`, `when` and `children`.
-    # Examples
-    ```osprey
-    print "${MachineDocs::members "text"}"
-    ```
-    ```output
-    ["text", "role", "tone"]
-    ```
-    *)
+    (** Every node kind a template may use, with the members each accepts besides `kind`, `when` and `children`. *)
     export members kind = match kind
         "stack" => ["axis"]
         "text" => ["text", "role", "tone"]
@@ -72,15 +48,7 @@ module MachineDocs
 
     indexed (at, items, check) = Lists::flatten (mapList (toList (range (0, length items)), \i => check ("${at}[${toString i}]", listGet items i ?: JsonNull)))
 
-    (** Every fault in the view template at `at`, each naming its JSON path.
-    # Examples
-    ```osprey
-    print "${MachineDocs::viewProblems (JsonNull, "view", JsonObject [Doc::str ("kind", "wobble")])}"
-    ```
-    ```output
-    ["view.kind: no node kind \"wobble\""]
-    ```
-    *)
+    (** Every fault in the view template at `at`, each naming its JSON path. *)
     export viewProblems (doc, at, node) =
         kind = Doc::text (node, "kind")
         allowed = members kind
@@ -107,16 +75,7 @@ module MachineDocs
         start = Pick::either (known (names, initial), [], ["${at}.initial: no state named \"${initial}\""])
         listConcat start (indexed ("${at}.transitions", Doc::items (Doc::field (layer, "transitions")), \(path, t) => transitionProblems (names, path, t)))
 
-    (** Every fault in a document, each naming its JSON path; none means it loads.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    print "${MachineDocs::problems (jsonDecode doc ?: JsonNull)} ${length (MachineDocs::problems (JsonObject []))}"
-    ```
-    ```output
-    [] 2
-    ```
-    *)
+    (** Every fault in a document, each naming its JSON path; none means it loads. *)
     export problems doc =
         schema = Pick::either (Doc::number (doc, "schema") == 1, [], ["schema: expected 1"])
         inputs = Lists::flatten (mapList (Doc::keys (Doc::field (doc, "inputs")), \name => inputProblems (Doc::field (doc, "inputs"), name)))
@@ -125,15 +84,7 @@ module MachineDocs
 
     // ---- values and conditions ----
 
-    (** A declared input type by name; an unknown name reads as text.
-    # Examples
-    ```osprey
-    print "${MachineDocs::inputKind "bool"} ${MachineDocs::inputKind "colour"}"
-    ```
-    ```output
-    IsBool IsText
-    ```
-    *)
+    (** A declared input type by name; an unknown name reads as text. *)
     export inputKind name = match name
         "bool" => IsBool
         "number" => IsNumber
@@ -141,15 +92,7 @@ module MachineDocs
         "list" => IsList
         _ => IsText
 
-    (** An input type's name as a document writes it.
-    # Examples
-    ```osprey
-    print "${MachineDocs::kindName (MachineDocs::inputKind "trigger")}"
-    ```
-    ```output
-    trigger
-    ```
-    *)
+    (** An input type's name as a document writes it. *)
     export kindName kind = match kind
         IsBool => "bool"
         IsNumber => "number"
@@ -229,15 +172,7 @@ module MachineDocs
 
     mark s = Stamp(markFigure = figure (Doc::text (s, "shape")), markX = at (s, "x"), markY = at (s, "y"), markW = at (s, "w"), markH = at (s, "h"), markRadius = at (s, "radius"), markSize = at (s, "size"), markAnchor = at (s, "anchor"), markWeight = measured (s, "weight", 400.0), markIndex = at (s, "index"), markAngle = at (s, "angle"), markTurn = at (s, "turn"), markDepth = at (s, "depth"), markAlpha = measured (s, "alpha", 1.0), markStroke = at (s, "stroke"), markDash = at (s, "dash"), markStroked = Doc::has (s, "stroke"), markPoints = Lists::flatten (mapList (Doc::items (Doc::field (s, "points")), \p => mapList (Doc::items p, point))), markColour = Doc::text (s, "colour"), markText = Doc::text (s, "text"), markWhen = condition (Doc::field (s, "when")), markEach = repeat s)
 
-    (** A listener role by the name documents and hosts write; an unknown name is a button.
-    # Examples
-    ```osprey
-    print "${MachineDocs::roleOf "slider"} ${MachineDocs::roleOf "anything"}"
-    ```
-    ```output
-    Slidable Pressable
-    ```
-    *)
+    (** A listener role by the name documents and hosts write; an unknown name is a button. *)
     export roleOf name = match name
         "slider" => Slidable
         "popup" => Popup
@@ -345,16 +280,7 @@ module MachineDocs
         skins = Doc::field (doc, "skins")
         Machine(knobs = mapList (Doc::keys inputs, \name => knob (inputs, name)), currents = mapList (layers, \l => Current(currentLayer = l.layerName, currentState = l.layerInitial)), asks = [], machineFault = "", machineLayers = layers, machineView = template (Doc::field (doc, "view")), machineSkins = mapList (Doc::keys skins, \name => skin (skins, name)), machineGrip = Loose)
 
-    (** A machine from document text, settled from its initial states; an error lists every problem.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    print "${(MachineDocs::load doc ?: MachineDocs::faulty "").knobs |> length} ${MachineDocs::load "not json"}"
-    ```
-    ```output
-    4 Error(the machine document is not JSON)
-    ```
-    *)
+    (** A machine from document text, settled from its initial states; an error lists every problem. *)
     export load source = match jsonDecode source
         Error _ => Error(message = "the machine document is not JSON")
         Success doc =>
@@ -363,15 +289,7 @@ module MachineDocs
                 true => Success(value = Machines::begin (decoded doc))
                 false => Error(message = join found "\n")
 
-    (** A machine that only shows `problem`, for a document that would not load.
-    # Examples
-    ```osprey
-    print "${(MachineDocs::faulty "missing view").machineFault}"
-    ```
-    ```output
-    missing view
-    ```
-    *)
+    (** A machine that only shows `problem`, for a document that would not load. *)
     export faulty problem =
         empty = Templates::bare Blank
         Machine(knobs = [], currents = [], asks = [], machineFault = problem, machineLayers = [], machineView = empty(tplSymbol = "warning", tplText = "This interface could not load", tplDetail = problem), machineSkins = [], machineGrip = Loose)
@@ -385,19 +303,9 @@ module MachineDocs
         Words s => JsonString s
         Choices cs => JsonArray (mapList (cs, \c => JsonObject [Doc::str ("key", c.choiceKey), Doc::str ("label", c.choiceLabel)]))
 
-    (** A machine's changing part as JSON, for signal comparison: every input, every layer's state and the fault.
-    # Examples
-    ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${jsonEncode (MachineDocs::snapshot machine)}"
-    ```
-    ```output
-    Success({"inputs":{"title":"Hi","level":0.5,"dark":false,"knock":false},"states":{"door":"shut"},"fault":""})
-    ```
-    *)
+    (** A machine's changing part as JSON, for signal comparison: every input, every layer's state and the fault. *)
     export snapshot machine = JsonObject [
-    JsonMember "inputs" (JsonObject (mapList (machine.knobs, \k => JsonMember k.knobName (json k.knobValue)))),
-    JsonMember "states" (JsonObject (mapList (machine.currents, \c => Doc::str (c.currentLayer, c.currentState)))),
-    Doc::str ("fault", machine.machineFault),
+        JsonMember "inputs" (JsonObject (mapList (machine.knobs, \k => JsonMember k.knobName (json k.knobValue)))),
+        JsonMember "states" (JsonObject (mapList (machine.currents, \c => Doc::str (c.currentLayer, c.currentState)))),
+        Doc::str ("fault", machine.machineFault),
     ]

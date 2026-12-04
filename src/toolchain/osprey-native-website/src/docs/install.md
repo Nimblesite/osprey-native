@@ -66,15 +66,15 @@ Every application in the Osprey repository lists the package's source roots dire
 ```toml
 [project]
 name = "gpui-probe"
-source_roots = ["../../../../toolchain/hosts/kit/app/entry.ospml", ".", "src", "../../../../osprey/packages/native/src", "../../../../osprey/packages/graphics/src", "../../../../osprey/packages/json/src"]
+source_roots = ["../../kit/app", ".", "src", "../../../../osprey/packages/native/src", "../../../../osprey/packages/graphics/src", "../../../../osprey/packages/json/src"]
 default_namespace = "app"
-entry = "../../../../toolchain/hosts/kit/app/entry.ospml"
+entry = "../../kit/app/entry.ospml"
 
 [modules]
 allow_wildcard_imports = false
 ```
 
-Three roots come from the packages: `native/src`, `graphics/src` and `json/src`. The shared host entry, `hosts/kit/app/entry.ospml`, is both a source root and the `entry`. Your own `main.ospml` and `src/` sit between them.
+Three roots come from the packages: `native/src`, `graphics/src` and `json/src`. The shared host folder, `hosts/kit/app`, is a source root and its `entry.ospml` the `entry`; its `slices.ospml` supplies `platform`. Your own `main.ospml` and `src/` sit between them.
 
 <div class="prose-callout">
   <p><strong>Source-root order matters today.</strong> The type checker resolves generic code by the order roots are listed. Keep <code>native/src</code> ahead of <code>graphics/src</code> and <code>json/src</code>, as every example does, and copy an example's order exactly when you start.</p>
@@ -89,7 +89,7 @@ A project that uses the shared host entry has three parts. The probe in `src/too
 ```
 my-app/
 ├── osprey.toml
-├── main.ospml          # initial, program and platform: what the entry needs
+├── main.ospml          # initial and program: what the entry needs
 ├── self-test.json      # optional: a script a host's --self-test runs
 ├── assets/             # optional: copied into an Android APK as assets
 ├── icon.png            # optional: 1024 pixels square, becomes a Mac bundle's icon
@@ -102,16 +102,12 @@ my-app/
 
 ### The boundary file
 
-`main.ospml` holds the file-scope state the three exports share. The shared entry, `hosts/kit/app/entry.ospml`, exports `argument`, `open` and `event` for you. It calls three things your file supplies: `initial ()`, `program ()` and `platform`. Here is the probe's whole file:
+`main.ospml` holds the file-scope state the three exports share. The shared entry, `hosts/kit/app/entry.ospml`, exports `argument`, `open` and `event` for you. It calls `initial ()` and `program ()`, which your file supplies, and `platform`, which the host folder's `slices.ospml` supplies. Here is the probe's whole file:
 
 ```ospml
 namespace app
 
-import ui::Runtime
-import ui::Views
 import probe::App
-
-extern native_slice (key : string) -> string
 
 (** Retains the application-specific surface between host calls. *)
 effect Keep
@@ -119,14 +115,9 @@ effect Keep
 
 initial () = App::make 0 ""
 program () = App::program ()
-
-platform work =
-    handle ui::Slices
-        fetch key => native_slice key
-    Runtime::guarded (\() => Views::shared work)
 ```
 
-`extern native_slice` is the host's import for host-held slices: large text the host keeps by key. `platform` connects it to the `Slices` effect and wraps every call in `Runtime::guarded` (integer faults resolve instead of escaping) and `Views::shared` (controls are written straight into the shared frame).
+`slices.ospml` declares `extern native_slice`, the host's import for host-held slices: large text the host keeps by key. Its `platform` connects it to the `Slices` effect and wraps every call in `Runtime::guarded` (integer faults resolve instead of escaping) and `Views::shared` (controls are written straight into the shared frame).
 
 ### The app file
 

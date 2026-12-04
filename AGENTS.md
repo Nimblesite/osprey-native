@@ -18,6 +18,10 @@ This is a production system and the entire Osprey ecosystem depends on it. If th
 - 🐤 ospreylang's CI canaries lay this repo's `main` to test each new compiler against it ([REPO-SPLIT-CANARY]): testing, not consumption. ospreylang's releases, Perception and every other consumer take only released kits. 🔴 Broken there → fix it here on `main` first
 - 📌 Need a newer compiler → bump `scripts/osprey-version` to a released tag. ❌ Edit ospreylang files from here
 
+## 📦 Distribution [NATIVE-DISTRIBUTION]
+- 🚫 **BANNED:** Osprey packages (`@osprey/native`, graphics, json, signal_flow, uitest, any `.osp`/`.ospml` source package) inside a compiler tarball, a host kit, a GitHub Release asset, brew or scoop. Packages ship ONLY through the Osprey package registry (packages.ospreylang.dev)
+- 🧱 Brew, scoop and GitHub Release assets carry only artifacts holding binaries other than Osprey files: the osprey-native launcher and the host kits
+
 ## 🔒 Safety
 - 1️⃣ Memory safety + security first. 0️⃣ tolerance. Attack first
 - 🛑 Osprey never panics, aborts or exits: every failure is `Result` or a handled effect. ❌ fake zero/empty values

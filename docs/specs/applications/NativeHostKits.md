@@ -28,7 +28,6 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |
 | Android | source | the Gradle project, the bridge headers, the Android runtime archives | Android Studio |
-| `packages` | source | the `@osprey/native`, `@osprey/graphics` and `@osprey/json` sources | nothing more |
 
 SwiftUI and Android are source kits ([NATIVE-KIT-SOURCE]) because Apple's and Google's stores require an app built and signed with their own tools, so a developer shipping there has those tools already. The kit's `build.sh` copies the host into the project's build folder and builds it there; the kit itself is never written to.
 
@@ -112,7 +111,7 @@ The spelling `osprey native run` belongs to the compiler's command line, which l
 
 `osprey-native new` writes `osprey.toml`, `main.ospml`, `src/probe.ospml` and `.gitignore`. The starter app is the probe every host's suite already draws, compiled into the launcher from this repository's own files, so it cannot drift from the hosts.
 
-Until a registry serves `@osprey/native`, its sources arrive as the `packages` kit of the same release. The launcher lays them into the project's `.osprey/native` folder, which `osprey.toml` names as source roots, and writes the release's version beside them. A build restores the folder when it is missing or from another release. A project that takes `@osprey/native` from a registry does not name that folder and is left alone.
+**Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
 
 ## Releasing [NATIVE-KIT-RELEASE]
 

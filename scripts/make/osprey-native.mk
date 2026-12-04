@@ -134,7 +134,8 @@ app-suites:
 
 ## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
-##            the workbench built for every target it ships to, and its goal-fault regression [WORKBENCH-GOALS].
+##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
+##            its bundled proof exports staged and byte-checked.
 ui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	for package in uitest signal_flow graphics vscode; do \
@@ -146,6 +147,10 @@ ui-suites:
 	  grep -q define target/workbench-$$target.ll || exit 1; \
 	done
 	bash scripts/workbench-goal-fault.sh $(BIN)
+	python3 scripts/proof/workbench-proof-assets.py target/workbench-proof-assets
+	python3 scripts/proof/workbench-proof-assets.py target/workbench-proof-assets --check
+	python3 scripts/proof/test-workbench-proof-assets.py
+	python3 scripts/proof/test-workbench-navier-lesson.py
 
 ## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey
 ##            against its goldens.

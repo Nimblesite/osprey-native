@@ -120,14 +120,6 @@ jobs:
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
-      # The SwiftUI suites draw the workbench's pictures, decode its lesson films and measure against the
-      # design references: ospreylang's LFS files, fetched by URL as the GPUI jobs fetch the apps' skins.
-      - name: Pull the workbench's and the designs' LFS files
-        if: runner.os == 'macOS'
-        run: |
-          git lfs install --local
-          git lfs fetch --include="src/osprey/workbench/**,docs/designs/**" https://github.com/Nimblesite/osprey.git
-          git lfs checkout -- "src/osprey/workbench/**" "docs/designs/**"
       - name: SwiftUI host suites, with line coverage
         if: runner.os == 'macOS'
         run: make -f scripts/make/osprey-native.mk swift-host NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
@@ -191,16 +183,6 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
-      # The apps' skins are LFS pictures; without them a window's sprites are pointer text. This repository's arrive
-      # with its checkout; ospreylang's (Casting's skins, the goldens) are fetched by URL, since the workspace has no
-      # remote, and checked out only under the apps' folders.
-      - &gpui-pictures
-        name: Pull the apps' LFS pictures
-        shell: bash
-        run: |
-          git lfs install --local
-          git lfs fetch --include="src/osprey/examples/**,src/toolchain/hosts/**,src/osprey/packages/**" https://github.com/Nimblesite/osprey.git
-          git lfs checkout -- "src/osprey/examples/**" "src/toolchain/hosts/**" "src/osprey/packages/**"
       - *gpui-libraries
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked
@@ -260,7 +242,6 @@ jobs:
       - name: Lay the Osprey workspace
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
-      - *gpui-pictures
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64

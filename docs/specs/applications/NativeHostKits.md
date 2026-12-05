@@ -115,6 +115,8 @@ Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in
 
 **Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
 
+**Registry releases ([NATIVE-REGISTRY-RELEASE]):** a `registry/<package>/<label>` tag runs `.github/workflows/registry-release.yml`, which releases `src/osprey/packages/<package>` (native, graphics, signal_flow, uitest or vscode) at the tagged commit through the registry's own release action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment. Each package's settings grant that workflow, environment and `refs/tags/registry/<package>/*`; the registry allocates the version, scans the commit and waits for reviewer approval and, for `@osprey/*`, a second publisher's passkey.
+
 ## The desktop hosts' own flags [NATIVE-KIT-JOURNEY] [NATIVE-KIT-BUNDLE]
 
 The GPUI and FerroUI kits answer these after `osprey-native run --`; the host strips its own flags, so every other argument (`--machine`, `--vst-worker`) reaches the application untouched.

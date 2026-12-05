@@ -4,7 +4,9 @@
 #   osprey-pkg.sh [cache folder]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+# A Windows checkout may end each line with a carriage return; a tag or digest that kept it would match nothing.
 read -r tag < "$here/osprey-pkg-version"
+tag=${tag%$'\r'}
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) platform=darwin-arm64 ;;
     Linux-x86_64) platform=linux-x64 ;;
@@ -14,7 +16,7 @@ esac
 packed=tar.gz exe=
 if [ "$platform" = win32-x64 ]; then packed=zip exe=.exe; fi
 archive="osprey-pkg-$tag-$platform.$packed"
-pinned=$(awk -v file="$archive" '$2 == file { print $1 }' "$here/osprey-pkg-version")
+pinned=$(awk -v file="$archive" '{ sub(/\r$/, "") } $2 == file { print $1 }' "$here/osprey-pkg-version")
 [ -n "$pinned" ] || { echo "osprey-pkg.sh: osprey-pkg-version pins no digest for $archive" >&2; exit 1; }
 cache=${1:-$HOME/.cache/osprey-native/osprey-pkg}/$tag
 binary="$cache/osprey-pkg-$tag-$platform/osprey-pkg$exe"

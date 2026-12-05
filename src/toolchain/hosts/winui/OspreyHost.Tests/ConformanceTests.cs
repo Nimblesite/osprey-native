@@ -120,7 +120,7 @@ public sealed class ConformanceTests
             try
             {
                 var storeRoot = fixture.CreateSubdirectory("store");
-                File.WriteAllText(Path.Combine(storeRoot.FullName, "memo.txt"), "from-store", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(storeRoot.FullName, "memo.txt"), "from-store");
                 var ask = new Ask(6, ticket, [new AskField(1, 0, "memo.txt"), new AskField(2, 100, ""), new AskField(3, 0, "memo")]);
                 var done = new AppStore(storeRoot.FullName).Answer(ask);
                 Assert.True(done.Ok, done.Error);

@@ -314,7 +314,7 @@ A tick means the host answers the capability. A dash means the request completes
 | `http` | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `choose-file` | ✓ | ✓ | document picker | ✓ | Storage Access Framework | the file's name; bytes base64 in the slice |
 | `choose-folder` | ✓ | ✓ | — | ✓ | — | — |
-| `save-file` | ✓ | ✓ | — | ✓ | — | — |
+| `save-file` | ✓ | ✓ | — | ✓ | — | browser download |
 | `measure-folders` | — | ✓ | ✓ | ✓ | ✓ | — |
 | `reveal` | ✓ | — | — | ✓ | — | — |
 | `recognise` | — | ✓ | — | — | — | — |

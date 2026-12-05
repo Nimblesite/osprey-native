@@ -6,7 +6,7 @@ import { startInstance } from "../../../vscode-extension/client/src/osprey-ui/in
 import { renderWorkspace } from "../../../vscode-extension/client/src/osprey-ui/render";
 import { createWorkspaceSession, type WorkspaceSession } from "../../../vscode-extension/client/src/osprey-ui/session";
 import type { NativeRuntime, SliceDelta } from "../../../vscode-extension/client/src/osprey-ui/wasi-runner";
-import { chosen } from "./files";
+import { chosen, saved } from "./files";
 import { fetched } from "./http";
 import { isStore, stored } from "./store";
 import { browserGuest } from "./wasi";
@@ -37,7 +37,7 @@ export function pageSession(module: WebAssembly.Module): WorkspaceSession {
   return createWorkspaceSession({
     runtime: runtime(module),
     send: (message) => window.postMessage(message, location.origin),
-    execute: (ask, slices) => (ask.kind === "choose-file" ? chosen(ask) : isStore(ask.kind) ? stored(ask, slices) : fetched(ask)),
+    execute: (ask, slices) => (ask.kind === "choose-file" ? chosen(ask) : ask.kind === "save-file" ? saved(ask, slices) : isStore(ask.kind) ? stored(ask, slices) : fetched(ask)),
     draw: (frame, regions, slices) => renderWorkspace({ regions, slices, theme: frame.theme, brand: false, loadingText: "Loading…", resolveAsset }),
     report: (error) => console.error("Osprey Native application:", error),
   });

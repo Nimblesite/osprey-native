@@ -97,6 +97,41 @@ test("choose-file refuses a missing limit, slice or extension filter before open
   assert.equal(offered.length, 0);
 });
 
+test("save-file downloads the staged slice under a safe filename and revokes the blob URL", async () => {
+  const { saved } = await import("../src/files.ts");
+  const clicked: { download: string; href: string }[] = [];
+  const blobs: Blob[] = [];
+  const revoked: string[] = [];
+  const priorCreate = URL.createObjectURL;
+  const priorRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = (blob: Blob) => { blobs.push(blob); return "blob:test-save-1"; };
+  URL.revokeObjectURL = (url: string) => { revoked.push(url); };
+  (globalThis as { document?: unknown }).document = {
+    createElement: (tag: string) => {
+      assert.equal(tag, "a");
+      const anchor = { download: "", href: "", click: () => { clicked.push({ download: anchor.download, href: anchor.href }); } };
+      return anchor;
+    },
+  };
+  try {
+    const slices = new Map<string, string>([["export", "hello world"]]);
+    const done = await saved(ask({ 1: ["report.txt"], 2: ["export"] }, {}, "save-file") as never, slices);
+    assert.deepEqual(done, { detail: "report.txt" });
+    assert.deepEqual(clicked, [{ download: "report.txt", href: "blob:test-save-1" }]);
+    assert.deepEqual(revoked, ["blob:test-save-1"]);
+    assert.equal(await blobs[0]!.text(), "hello world");
+
+    for (const bad of ["", ".", "..", "a/b.txt", "a\\b.txt", "a\0b.txt"]) {
+      await assert.rejects(saved(ask({ 1: [bad], 2: ["export"] }, {}, "save-file") as never, slices), /save-file has no valid name/, bad);
+    }
+    await assert.rejects(saved(ask({ 1: ["ok.txt"], 2: [""] }, {}, "save-file") as never, slices), /save-file has no valid slice/);
+    await assert.rejects(saved(ask({ 1: ["ok.txt"], 2: ["missing"] }, {}, "save-file") as never, slices), /save-file slice is missing/);
+  } finally {
+    URL.createObjectURL = priorCreate;
+    URL.revokeObjectURL = priorRevoke;
+  }
+});
+
 interface Started { now: number; offset: number; platform: string; home: string; dark: boolean; arguments: string[] }
 
 test("the bridge opens the app on ready, opens only https pages and hands every other message on", async (t) => {
@@ -198,6 +233,7 @@ test("the page session runs each call in order, carries held slices once and rou
   const empty = { fields: [], texts: () => [], text: () => "", number: () => 0, pairs: () => [] };
   const slices = new Map<string, string>();
   await assert.rejects(execute({ kind: "choose-file", ...empty }, slices) as Promise<unknown>, /choose-file has no valid limit/);
+  await assert.rejects(execute({ kind: "save-file", ...empty }, slices) as Promise<unknown>, /save-file has no valid name/);
   await assert.rejects(execute({ kind: "store-read", ...empty }, slices) as Promise<unknown>, /browser storage is unavailable|store-read has no valid name/);
   await assert.rejects(execute({ kind: "reveal", ...empty }, slices) as Promise<unknown>, /answers no reveal requests/);
   assert.equal(draw({ theme: "dark" }, ["region"], ["slice"]), "<main/>");

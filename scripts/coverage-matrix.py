@@ -189,8 +189,9 @@ def web_nodes() -> set[str]:
 def web_caps() -> set[str]:
     found = {"http"}
     session = read("src/toolchain/hosts/web/src/session.ts")
-    if '"choose-file"' in session:
-        found.add("choose-file")
+    for kind in ("choose-file", "save-file"):
+        if f'"{kind}"' in session:
+            found.add(kind)
     if "isStore(" in session:
         store = read("src/toolchain/hosts/web/src/store.ts")
         match = re.search(r"const KINDS\s*=\s*new Set\(\[([^\]]+)\]\)", store)

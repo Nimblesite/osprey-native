@@ -10,9 +10,18 @@ name: Release
 #   e2e      a developer's journey with those very archives, before anything is published ([NATIVE-KIT-E2E])
 #   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
 #   brew, scoop   the launcher's formula and manifest
+# A dispatch rehearses a release on any ref: the launchers, every system's kits and their journeys, with
+# nothing published, so a release-only job fails before a tag rather than after it.
+#   gh workflow run release.yml --ref <branch> -f version=<next version>
 on:
   push:
     tags: ["v[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version the rehearsal stamps, MAJOR.MINOR.PATCH; nothing is published
+        required: true
+        type: string
 
 # [SWR-SEC-TOKEN-PRIVILEGE] read-only by default; a job that needs more says so.
 permissions:
@@ -49,10 +58,12 @@ jobs:
         with:
           persist-credentials: false
       - id: v
+        env:
+          REHEARSAL: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH" >&2; exit 1; }
+          version="${REHEARSAL:-${GITHUB_REF_NAME#v}}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version $version (ref $GITHUB_REF_NAME) is not MAJOR.MINOR.PATCH" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "osprey=$(tr -d 'v[:space:]' < scripts/osprey-version)" >> "$GITHUB_OUTPUT"
 
@@ -264,6 +275,8 @@ jobs:
   publish:
     name: GitHub Release
     needs: [version, launcher, kits, kits-windows]
+    # Only a tag publishes; a rehearsal stops after the journeys.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release

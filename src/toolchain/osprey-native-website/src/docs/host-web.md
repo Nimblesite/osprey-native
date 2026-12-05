@@ -43,6 +43,7 @@ The application gets the page's origin as its first launch argument. `--argument
 | `src/session.ts` | Runs the instance one call at a time through the shared session loop and draws each frame with the shared renderer |
 | `src/http.ts` | The `http` capability over `fetch`: HTTPS, or HTTP to the page's origin or this machine, with a deadline and a response limit |
 | `src/files.ts` | The `choose-file` capability through the page's own file chooser |
+| `src/store.ts` | The four `store-*` capabilities (`store-read`, `store-write`, `store-list`, `store-delete`) over prefix-isolated `localStorage` |
 | `src/wasi.ts` | The WASI imports the application needs: the clock, random bytes and the console |
 
 The boundary calls, the session loop, the renderer and the webview client live in ospreylang's extension, under `vscode-extension/client/src/osprey-ui`; `instance.ts` there holds the boundary calls. This host adds only the browser's WASI, its `fetch`, its file chooser and the page. It draws screens without the Osprey lockup the VS Code panel shows.
@@ -82,7 +83,7 @@ export function pageSession(module: WebAssembly.Module): WorkspaceSession {
   return createWorkspaceSession({
     runtime: runtime(module),
     send: (message) => window.postMessage(message, location.origin),
-    execute: (ask) => (ask.kind === "choose-file" ? chosen(ask) : fetched(ask)),
+    execute: (ask, slices) => (ask.kind === "choose-file" ? chosen(ask) : isStore(ask.kind) ? stored(ask, slices) : fetched(ask)),
     draw: (frame, regions, slices) => renderWorkspace({ regions, slices, theme: frame.theme, brand: false, loadingText: "Loading…", resolveAsset }),
     report: (error) => console.error("Osprey Native application:", error),
   });

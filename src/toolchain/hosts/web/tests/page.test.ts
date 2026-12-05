@@ -155,7 +155,7 @@ interface Request { id: number; call: string; now?: number; slices: (readonly [s
 interface Deps {
   runtime: { open(options: object): Promise<unknown>; event(touch: object): Promise<unknown>; hold(key: string, text: string): void; dispose(): void };
   send(message: unknown): void;
-  execute(ask: { kind: string }): Promise<unknown>;
+  execute(ask: { kind: string }, slices: ReadonlyMap<string, string>): Promise<unknown>;
   draw(frame: { theme: string }, regions: unknown, slices: unknown): string;
   report(error: unknown): void;
 }
@@ -194,10 +194,12 @@ test("the page session runs each call in order, carries held slices once and rou
   for (const request of requests.slice(1)) assert.ok(Math.abs((request.now as number) - Date.now() / 1000) < 5);
   send({ type: "frame" });
   assert.deepEqual(posted, [[{ type: "frame" }, "http://127.0.0.1:18791"]]);
-  // A file ask reaches the chooser, every other ask the http capability, which refuses what it is not.
+  // A file ask reaches the chooser, store asks reach browser storage, and every other ask reaches http, which refuses what it is not.
   const empty = { fields: [], texts: () => [], text: () => "", number: () => 0, pairs: () => [] };
-  await assert.rejects(execute({ kind: "choose-file", ...empty }) as Promise<unknown>, /choose-file has no valid limit/);
-  await assert.rejects(execute({ kind: "store-read", ...empty }) as Promise<unknown>, /answers no store-read requests/);
+  const slices = new Map<string, string>();
+  await assert.rejects(execute({ kind: "choose-file", ...empty }, slices) as Promise<unknown>, /choose-file has no valid limit/);
+  await assert.rejects(execute({ kind: "store-read", ...empty }, slices) as Promise<unknown>, /browser storage is unavailable|store-read has no valid name/);
+  await assert.rejects(execute({ kind: "reveal", ...empty }, slices) as Promise<unknown>, /answers no reveal requests/);
   assert.equal(draw({ theme: "dark" }, ["region"], ["slice"]), "<main/>");
   const options = rendered[0] as { resolveAsset(source: string): string; theme: string; brand: boolean; loadingText: string; regions: unknown; slices: unknown };
   assert.deepEqual({ theme: options.theme, brand: options.brand, loadingText: options.loadingText, regions: options.regions, slices: options.slices },

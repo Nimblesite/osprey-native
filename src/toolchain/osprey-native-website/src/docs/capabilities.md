@@ -310,7 +310,7 @@ A tick means the host answers the capability. A dash means the request completes
 | `read-texts` | ✓ | ✓ | ✓ | — | imported files only | — |
 | `read-plists` | — | ✓ | — | — | — | — |
 | `fingerprint` | — | ✓ | — | — | — | — |
-| `store-read`, `-write`, `-list`, `-delete` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `store-read`, `-write`, `-list`, `-delete` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `http` | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `choose-file` | ✓ | ✓ | document picker | ✓ | Storage Access Framework | the file's name; bytes base64 in the slice |
 | `choose-folder` | ✓ | ✓ | — | ✓ | — | — |

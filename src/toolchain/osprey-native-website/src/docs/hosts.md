@@ -21,7 +21,7 @@ An Osprey Native application never names a host, a product or an operating syste
 | SwiftUI | macOS 15+, iOS 18+ | SwiftUI, SF Symbols, STIX Two Math, AVKit | Links `build/app/libOspreyApp.a` through the `OspreyViewApp` C target | Shipping. A signed development bundle on the Mac, a simulator or device build on iOS |
 | WinUI | Windows 10 2004 and later | WinUI 3 controls, Mica, Segoe Fluent Icons, no XAML | Loads the self-contained `app.dll` (`windows-x64`) | Shipping. Each app is an MSIX package in an AppContainer |
 | Android | Android 11 (API 30) and later | The platform's own views, no Compose | Links `app.a` beside `bridge.c` into one `libosprey_host.so` per ABI | Shipping. Mathematics, video and boards are refused visibly |
-| Web | Any browser | HTML, CSS and Codicons, over WebAssembly (WASI Preview 1) | Inlines the `wasm32` module into `host.js` | Shipping. Answers `http` and `choose-file`; every other capability completes with an error |
+| Web | Any browser | HTML, CSS and Codicons, over WebAssembly (WASI Preview 1) | Inlines the `wasm32` module into `host.js` | Shipping. Answers `http`, `choose-file` and the four store kinds; every other capability completes with an error |
 
 The VS Code webview panel is a seventh surface: it shares the web host's boundary calls, session loop and renderer, and lives in ospreylang's extension. This site covers the six hosts in this repository.
 
@@ -185,7 +185,7 @@ Both models come from the same view. A `Scene` is a list of primitives the host 
 | SwiftUI | `run` and the process kinds, `http`, the store kinds, the three pickers, `measure-folders`, `animate`, `cancel` | Any other capability, with an error naming it. On iOS, process execution, folder choosing, saving, property-list reads, fingerprints and text recognition are compiled out |
 | WinUI | `measure-folders`, `reveal`, the pickers, `save-file`, `run`, `cancel`, the store kinds, `http`, `host-call` in its `process` namespace, the process kinds | Every other capability completes with an error naming it |
 | Android | The store kinds, `http`, `read-texts`, `measure-folders`, `choose-file`, `cancel`, `animate`, and the `android` namespace of `host-call` (`open-url`, `clipboard`) | `run` and the process kinds, `list-directories`, the pickers for folders and saving, `reveal`, `open-settings`, `recognise` |
-| Web | `http` and `choose-file` | Everything else, with an error naming it |
+| Web | `http`, `choose-file` and the four store kinds | Everything else, with an error naming it |
 
 ## One app, drawn six ways
 

@@ -229,13 +229,40 @@ test("the page session runs each call in order, carries held slices once and rou
   for (const request of requests.slice(1)) assert.ok(Math.abs((request.now as number) - Date.now() / 1000) < 5);
   send({ type: "frame" });
   assert.deepEqual(posted, [[{ type: "frame" }, "http://127.0.0.1:18791"]]);
-  // A file ask reaches the chooser, store asks reach browser storage, and every other ask reaches http, which refuses what it is not.
-  const empty = { fields: [], texts: () => [], text: () => "", number: () => 0, pairs: () => [] };
+  // A file ask reaches the chooser, store asks reach browser storage, host-call reaches browser host-call, cancel aborts tracked fetches, and every other ask reaches http, which refuses what it is not.
+  const empty = { ticket: "t0", fields: [], texts: () => [], text: () => "", number: () => 0, pairs: () => [] };
   const slices = new Map<string, string>();
   await assert.rejects(execute({ kind: "choose-file", ...empty }, slices) as Promise<unknown>, /choose-file has no valid limit/);
   await assert.rejects(execute({ kind: "save-file", ...empty }, slices) as Promise<unknown>, /save-file has no valid name/);
   await assert.rejects(execute({ kind: "store-read", ...empty }, slices) as Promise<unknown>, /browser storage is unavailable|store-read has no valid name/);
+  await assert.rejects(execute({ kind: "host-call", ...empty }, slices) as Promise<unknown>, /answers no  host-calls/);
   await assert.rejects(execute({ kind: "reveal", ...empty }, slices) as Promise<unknown>, /answers no reveal requests/);
+  assert.deepEqual(await execute({ kind: "cancel", ...empty, text: (f: number) => (f === 1 ? "unknown-ticket" : "") } as never, slices), { detail: "" });
+
+  let seenSignal: AbortSignal | undefined;
+  let resolveFetch: (() => void) | undefined;
+  t.mock.method(globalThis, "fetch", (_url: unknown, init?: RequestInit) => {
+    seenSignal = init?.signal ?? undefined;
+    return new Promise((_resolve, reject) => {
+      resolveFetch = () => reject(seenSignal?.reason ?? new Error("aborted"));
+      seenSignal?.addEventListener("abort", () => reject(seenSignal?.reason ?? new Error("aborted")));
+    });
+  });
+  const pendingHttp = execute({
+    kind: "http",
+    ticket: "req-42",
+    fields: [],
+    texts: () => [],
+    text: (f: number) => (f === 1 ? "GET" : f === 2 ? "https://example.com/slow" : f === 7 ? "out" : ""),
+    number: (f: number) => (f === 5 ? 1024 : f === 6 ? 10_000 : 0),
+    pairs: () => [],
+  } as never, slices);
+  assert.equal(seenSignal?.aborted, false);
+  const cancelled = await execute({ kind: "cancel", ...empty, text: (f: number) => (f === 1 ? "req-42" : "") } as never, slices);
+  assert.deepEqual(cancelled, { detail: "" });
+  assert.equal(seenSignal?.aborted, true);
+  await assert.rejects(pendingHttp, /cancelled/);
+  resolveFetch?.();
   assert.equal(draw({ theme: "dark" }, ["region"], ["slice"]), "<main/>");
   const options = rendered[0] as { resolveAsset(source: string): string; theme: string; brand: boolean; loadingText: string; regions: unknown; slices: unknown };
   assert.deepEqual({ theme: options.theme, brand: options.brand, loadingText: options.loadingText, regions: options.regions, slices: options.slices },

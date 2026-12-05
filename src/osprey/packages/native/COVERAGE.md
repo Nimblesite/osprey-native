@@ -63,7 +63,7 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | `store-list` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `store-delete` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `http` | — | — | ✓ | ✓ | ✓ | ✓ |
-| `host-call` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `host-call` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `running-applications` | — | — | — | — | — | — |
 | `choose-file` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `choose-folder` | — | ✓ | ✓ | ✓ | — | — |
@@ -71,11 +71,11 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | `measure-folders` | — | — | ✓ | ✓ | ✓ | — |
 | `reveal` | — | ✓ | ✓ | ✓ | — | — |
 | `open-settings` | — | — | — | — | — | — |
-| `cancel` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `cancel` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `recognise` | — | — | ✓ | — | — | — |
 | `animate` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `process-start` | — | — | ✓ | ✓ | — | — |
 | `process-write` | — | — | ✓ | ✓ | — | — |
 | `process-read` | — | — | ✓ | ✓ | — | — |
 | `process-stop` | — | — | ✓ | ✓ | — | — |
-| **Total** | **11/25** | **14/25** | **23/25** | **20/25** | **11/25** | **7/25** |
+| **Total** | **11/25** | **14/25** | **23/25** | **20/25** | **11/25** | **9/25** |

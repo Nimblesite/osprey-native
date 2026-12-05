@@ -189,7 +189,7 @@ def web_nodes() -> set[str]:
 def web_caps() -> set[str]:
     found = {"http"}
     session = read("src/toolchain/hosts/web/src/session.ts")
-    for kind in ("choose-file", "save-file"):
+    for kind in ("choose-file", "save-file", "host-call", "cancel"):
         if f'"{kind}"' in session:
             found.add(kind)
     if "isStore(" in session:

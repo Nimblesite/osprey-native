@@ -63,7 +63,7 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | `store-list` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `store-delete` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `http` | — | — | ✓ | ✓ | ✓ | ✓ |
-| `host-call` | ✓ | ✓ | — | ✓ | ✓ | — |
+| `host-call` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `running-applications` | — | — | — | — | — | — |
 | `choose-file` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `choose-folder` | — | ✓ | ✓ | ✓ | — | — |
@@ -78,4 +78,4 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | `process-write` | — | — | ✓ | ✓ | — | — |
 | `process-read` | — | — | ✓ | ✓ | — | — |
 | `process-stop` | — | — | ✓ | ✓ | — | — |
-| **Total** | **11/25** | **14/25** | **22/25** | **18/25** | **11/25** | **7/25** |
+| **Total** | **11/25** | **14/25** | **23/25** | **18/25** | **11/25** | **7/25** |

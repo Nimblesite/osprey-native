@@ -305,7 +305,7 @@ A tick means the host answers the capability. A dash means the request completes
 | --- | --- | --- | --- | --- | --- | --- |
 | `run` | ✓ | ✓ | — | ✓ | — | — |
 | `process-start`, `-write`, `-read`, `-stop` | — | ✓ | — | ✓ | — | — |
-| `host-call` | `process` | — | — | `process` | `android` | — |
+| `host-call` | `process` | `apple` (`open-url`, `clipboard`) | — | `process` | `android` (`open-url`, `clipboard`) | — |
 | `list-directories` | ✓ | ✓ | ✓ | — | — | — |
 | `read-texts` | ✓ | ✓ | ✓ | — | imported files only | — |
 | `read-plists` | — | ✓ | — | — | — | — |

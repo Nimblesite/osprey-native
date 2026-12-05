@@ -157,6 +157,14 @@ jobs:
       - name: Talon Bank on the web host, its Playwright suites and its journey goldens
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk talon-e2e OSPREY_PREBUILT=1
+      # A failed Talon journey keeps its evidence: each failing step's screenshot and error context (#18).
+      - name: Keep the Talon journey's failure evidence
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: talon-e2e-results
+          path: src/osprey/examples/talon/playwright-e2e-tests/test-results/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.os }}

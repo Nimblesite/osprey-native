@@ -45,7 +45,15 @@ async function chooseIn(page, picker, words) {
 const ACTS = new Set(['invoke', 'type', 'choose']);
 
 const VERBS = {
-  wait: async (page, [words]) => expect(shown(page, words).first()).toBeVisible(),
+  wait: async (page, [words]) => {
+    try {
+      await expect(shown(page, words).first()).toBeVisible();
+    } catch (error) {
+      // What the view shows instead, as the app suites' `# not shown:` lines do ([UI-MACHINE-SELF-TEST]).
+      const showing = (await page.locator('#osprey-root').innerText()).split('\n').filter(Boolean).join('|');
+      throw new Error(`not shown: ${words}; the view shows ${showing}`, { cause: error });
+    }
+  },
   gone: async (page, [words]) => expect(shown(page, words)).toHaveCount(0),
   invoke: async (page, [words]) => invocable(page, words).click(),
   type: async (page, [label, words]) => page.getByRole('textbox', { name: label, exact: true }).fill(words),

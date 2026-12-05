@@ -316,7 +316,7 @@ A tick means the host answers the capability. A dash means the request completes
 | `choose-folder` | ✓ | ✓ | — | ✓ | — | — |
 | `save-file` | ✓ | ✓ | — | ✓ | — | browser download |
 | `measure-folders` | — | ✓ | ✓ | ✓ | ✓ | — |
-| `reveal` | ✓ | — | — | ✓ | — | — |
+| `reveal` | ✓ | ✓ | — | ✓ | — | — |
 | `recognise` | — | ✓ | — | — | — | — |
 | `animate` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `cancel` | acknowledged | ✓ | ✓ | ✓ | ✓ | — |

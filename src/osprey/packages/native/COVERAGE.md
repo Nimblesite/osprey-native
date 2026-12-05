@@ -69,7 +69,7 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | `choose-folder` | — | ✓ | ✓ | ✓ | — | — |
 | `save-file` | — | ✓ | ✓ | ✓ | — | ✓ |
 | `measure-folders` | — | — | ✓ | ✓ | ✓ | — |
-| `reveal` | — | ✓ | — | ✓ | — | — |
+| `reveal` | — | ✓ | ✓ | ✓ | — | — |
 | `open-settings` | — | — | — | — | — | — |
 | `cancel` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `recognise` | — | — | ✓ | — | — | — |
@@ -78,4 +78,4 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | `process-write` | — | — | ✓ | ✓ | — | — |
 | `process-read` | — | — | ✓ | ✓ | — | — |
 | `process-stop` | — | — | ✓ | ✓ | — | — |
-| **Total** | **11/25** | **14/25** | **21/25** | **18/25** | **11/25** | **7/25** |
+| **Total** | **11/25** | **14/25** | **22/25** | **18/25** | **11/25** | **7/25** |

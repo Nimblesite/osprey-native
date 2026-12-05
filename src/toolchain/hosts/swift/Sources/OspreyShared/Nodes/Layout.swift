@@ -1,18 +1,66 @@
 import SwiftUI
 
-// Implements [NATIVE-HOSTS-CONTRACT] and [UI-COMPONENTS-SPLITTER]: navigation and page
-// structure. A split's first pane is the system's vibrant sidebar.
+// Implements [NATIVE-HOSTS-CONTRACT], [NATIVE-HOSTS-MOBILE] and [UI-COMPONENTS-SPLITTER]:
+// navigation and page structure. A split's first pane is the system's vibrant sidebar on regular
+// widths and collapses to one navigable pane on compact phone widths.
+
+private struct CompactWidthKey: EnvironmentKey {
+    static let defaultValue: Bool? = nil
+}
+
+extension EnvironmentValues {
+    /// Overrides compact-width collapsing in tests; `nil` follows the platform's size class.
+    var ospreyCompactWidth: Bool? {
+        get { self[CompactWidthKey.self] }
+        set { self[CompactWidthKey.self] = newValue }
+    }
+}
+
+/// Pure helpers for collapsing multi-pane splits and asides on compact phone widths ([NATIVE-HOSTS-MOBILE]).
+enum CompactLayout {
+    static let threshold: CGFloat = 600
+
+    static func isCompact(override: Bool?, horizontalCompact: Bool) -> Bool {
+        override ?? horizontalCompact
+    }
+
+    static func clampedIndex(_ index: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return min(max(index, 0), count - 1)
+    }
+
+    static func paneTitle(for node: Tree, index: Int) -> String {
+        let title = node.text("title")
+        if !title.isEmpty { return title }
+        if index == 0 { return "Sidebar" }
+        if index == 1 { return "Detail" }
+        return "Pane \(index + 1)"
+    }
+}
 
 /// Navigation columns: the first pane stands on the system's sidebar material, under the window's title
-/// bar, and the rest fill the window. It is laid out directly, so every pixel comes from the application's frames.
+/// bar, and the rest fill the window. On compact phone widths, it collapses to one pane with navigation.
 struct SplitView: View {
     let node: Tree
     let drawing: Drawing
 
     @Environment(\.ospreyTheme) private var theme
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.ospreyCompactWidth) private var compactOverride
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+    @State private var selectedPane = 0
 
     private var panes: [Tree] { node.list("children") }
+
+    private var isCompact: Bool {
+        #if os(macOS)
+        CompactLayout.isCompact(override: compactOverride, horizontalCompact: false)
+        #else
+        CompactLayout.isCompact(override: compactOverride, horizontalCompact: sizeClass == .compact)
+        #endif
+    }
 
     /// The theme's `sidebar` token over the material, so the window behind shows through only a little.
     @ViewBuilder private var tint: some View {
@@ -27,16 +75,42 @@ struct SplitView: View {
         case 0: EmptyView()
         case 1: NodeView(node: panes[0], drawing: drawing)
         default:
-            HStack(spacing: 0) {
-                NodeView(node: panes[0], drawing: drawing)
-                    .environment(\.ospreyPlacement, .sidebar)
-                    .frame(width: Self.sidebar)
-                    .frame(maxHeight: .infinity)
-                    .background { ZStack { SidebarMaterial(); tint } }
-                VStack(spacing: 0) { Children(nodes: Array(panes.dropFirst()), drawing: drawing) }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if isCompact {
+                compactBody
+            } else {
+                HStack(spacing: 0) {
+                    NodeView(node: panes[0], drawing: drawing)
+                        .environment(\.ospreyPlacement, .sidebar)
+                        .frame(width: Self.sidebar)
+                        .frame(maxHeight: .infinity)
+                        .background { ZStack { SidebarMaterial(); tint } }
+                    VStack(spacing: 0) { Children(nodes: Array(panes.dropFirst()), drawing: drawing) }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .underTitleBar()
             }
-            .underTitleBar()
+        }
+    }
+
+    private var compactBody: some View {
+        let active = CompactLayout.clampedIndex(selectedPane, count: panes.count)
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                ForEach(Array(panes.enumerated()), id: \.offset) { index, pane in
+                    Button(CompactLayout.paneTitle(for: pane, index: index)) {
+                        selectedPane = index
+                    }
+                    .buttonStyle(.plain)
+                    .fontWeight(index == active ? .semibold : .regular)
+                    .foregroundStyle(index == active ? (theme.color("accent", dark: scheme == .dark) ?? .accentColor) : (theme.color("text", dark: scheme == .dark) ?? .primary))
+                    .accessibilityIdentifier("split-pane-\(index)")
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            NodeView(node: panes[active], drawing: drawing)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -78,16 +152,48 @@ struct SidebarMaterial: View {
 struct AsideView: View {
     let node: Tree
     let drawing: Drawing
+    @Environment(\.ospreyTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ospreyCompactWidth) private var compactOverride
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @State private var dragging: CGFloat?
+    @State private var showingAside = false
 
     private var width: CGFloat { dragging ?? CGFloat(node.count("width")) }
     private var trailing: Bool { node.text("side") == "trailing" }
+    private var isCompact: Bool {
+        #if os(macOS)
+        CompactLayout.isCompact(override: compactOverride, horizontalCompact: false)
+        #else
+        CompactLayout.isCompact(override: compactOverride, horizontalCompact: sizeClass == .compact)
+        #endif
+    }
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !trailing { column; handle }
-            NodeView(node: node["pane"] ?? .null, drawing: drawing).frame(maxWidth: .infinity, maxHeight: .infinity)
-            if trailing { handle; column }
+        if isCompact {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Button(showingAside ? "Back to Pane" : "Show Aside") {
+                        showingAside.toggle()
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(theme.color("accent", dark: scheme == .dark) ?? .accentColor)
+                    .accessibilityIdentifier("aside-compact-toggle")
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                NodeView(node: (showingAside ? node["aside"] : node["pane"]) ?? .null, drawing: drawing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            HStack(spacing: 0) {
+                if !trailing { column; handle }
+                NodeView(node: node["pane"] ?? .null, drawing: drawing).frame(maxWidth: .infinity, maxHeight: .infinity)
+                if trailing { handle; column }
+            }
         }
     }
 

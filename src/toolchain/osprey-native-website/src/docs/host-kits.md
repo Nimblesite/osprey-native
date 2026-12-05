@@ -25,7 +25,7 @@ cd my-app && osprey-native run
 ```
 
 <ul class="prose-list">
-  <li><strong>The install</strong> brings the <code>osprey</code> compiler with it.</li>
+  <li><strong>The install</strong> brings the <code>osprey</code> compiler and the <code>osprey-pkg</code> package client with it.</li>
   <li><strong><code>osprey-native new</code></strong> writes the project and downloads the default host for your machine.</li>
   <li><strong><code>osprey-native run</code></strong> compiles the app and opens it in that host.</li>
 </ul>

@@ -305,7 +305,8 @@ jobs:
           path: dist/*.sha256
 
   # Shape from Shipwright's publish-brew-tap.yml, adapted: one formula for Apple Silicon and Linux, and
-  # it depends on the compiler the launcher drives.
+  # it depends on the compiler the launcher drives and on osprey-pkg, which fetches every project's packages
+  # ([NATIVE-DISTRIBUTION]).
   brew:
     name: Publish Homebrew formula
     needs: [version, publish]
@@ -338,6 +339,7 @@ jobs:
             homepage "${HOMEPAGE}"
             version "${VERSION}"
             depends_on "nimblesite/tap/osprey"
+            depends_on "nimblesite/tap/osprey-pkg"
 
             on_macos do
               on_arm do
@@ -409,7 +411,7 @@ jobs:
               "description": os.environ["DESCRIPTION"],
               "homepage": os.environ["HOMEPAGE"],
               "license": "MIT",
-              "depends": "osprey",
+              "depends": ["osprey", "osprey-pkg"],
               "architecture": {"64bit": {"url": sys.argv[1], "hash": sys.argv[2]}},
               "bin": "osprey-native.exe",
           }, sys.stdout, indent=2)

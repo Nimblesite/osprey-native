@@ -2,7 +2,7 @@
 
 This document explains how an Osprey Native application reaches the screen: every call writes one whole frame into memory the host leases, checks and reads in place. It covers the frame's four runs, the two kinds of view row, asks, events, the ownership and safety rules, and what a host must do. The normative contract — the host family, coverage, conformance — is [Osprey Native hosts](0047-OspreyNativeHosts.md). The smallest complete example is [Tally](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/examples/tally).
 
-**Status.** This is the only boundary the code has: every in-repo host and every in-repo application runs it. Progress and measurements are tracked in [plan 0037, section 11](../../plans/0037-osprey-native.md).
+**Status.** This is the only boundary the code has: every in-repo host and every in-repo application runs it. Progress and measurements are tracked in [shm-acceptance](../../plans/shm-acceptance.md).
 
 ## The application is a library
 
@@ -191,7 +191,7 @@ An application with more than controls to catch hands the whole typed event to `
 
 ## Why it is fast
 
-The boundary does no formatting work at all. An event is numbers and borrowed text; the store never leaves the application; each control is written once as a fixed row instead of a subtree of strings; the host reads rows in place instead of parsing and rebuilding them; and a frame is four growable runs joined by one branch chunk, not per-node allocations on both sides. The application is ahead-of-time compiled native code in the same process, and the frame is ordinary memory. The framework's per-frame cost is measured by `src/toolchain/hosts/gpui/bench` and recorded in [plan 0037](../../plans/0037-osprey-native.md).
+The boundary does no formatting work at all. An event is numbers and borrowed text; the store never leaves the application; each control is written once as a fixed row instead of a subtree of strings; the host reads rows in place instead of parsing and rebuilding them; and a frame is four growable runs joined by one branch chunk, not per-node allocations on both sides. The application is ahead-of-time compiled native code in the same process, and the frame is ordinary memory. The framework's per-frame cost is measured by `src/toolchain/hosts/gpui/bench` and recorded in [shm-acceptance](../../plans/shm-acceptance.md).
 
 ## Where serialization remains
 

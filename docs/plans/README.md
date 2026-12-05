@@ -1,0 +1,27 @@
+# Plans
+
+Each plan is one deliverable with its own checklist; the specs in [docs/specs](../specs) are the contracts.
+
+## Hosts and apps
+
+- [ferroui-retarget](ferroui-retarget.md): move every GPUI app to FerroUI and delete the GPUI host [NATIVE-FERROUI-RETARGET]
+- [native-host-contract](native-host-contract.md): framework neutrality, the conformance suite and the coverage matrix [NATIVE-HOSTS-NEUTRAL] [NATIVE-HOSTS-CONFORMANCE] [NATIVE-HOSTS-COVERAGE]
+- [web-host](web-host.md): the shared web renderer and the browser host [NATIVE-HOSTS-FAMILY]
+- [winui-host](winui-host.md): the WinUI host's remaining capabilities, packaging and scenes [WINUI-HOST-CAPABILITIES]
+- [phone-hosts](phone-hosts.md): SwiftUI and Android on phones [NATIVE-HOSTS-MOBILE]
+- [storage](storage.md): Storage on every host [UI-EFFECTS-MEASURE]
+- [remaining-apps](remaining-apps.md): Inbox, Counter, Workbench, Bank, GPT-2 and Tally [NATIVE-APPS-ALL]
+- [casting-mobile](casting-mobile.md): Casting on iOS and Android [CAST-MOBILE-GPUI]
+
+## Shared-memory bridge [NATIVE-SHM]
+
+- [shm-schema](shm-schema.md): boundary models, generated views and tdbin codecs
+- [shm-lifetime](shm-lifetime.md): allocator, snapshots, budgets, delivery and shutdown
+- [shm-browser](shm-browser.md): wasm views, workers and the VS Code transport [NATIVE-SHM-WIRE]
+- [shm-accessibility](shm-accessibility.md): semantic trees and assistive-technology journeys [NATIVE-SHM-ACCESSIBILITY]
+- [shm-acceptance](shm-acceptance.md): measurements, fixtures, fuzzing and deleting the old bridge [NATIVE-SHM-VERIFY]
+
+## Developer experience [NATIVE-DX]
+
+- [native-dx-host-kits](native-dx-host-kits.md): prebuilt host kits that load the app [NATIVE-DX-HOSTKIT]
+- [native-dx-cli](native-dx-cli.md): the `osprey native` commands, the template and the install guide [NATIVE-DX-CLI]

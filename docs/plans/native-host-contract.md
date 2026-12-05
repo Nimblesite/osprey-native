@@ -1,0 +1,19 @@
+# Plan: the host contract — neutrality, conformance and coverage
+
+Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0053](../specs/applications/0053-NativeSharedViews.md). Index: [plans](README.md).
+
+## Framework neutrality [NATIVE-HOSTS-NEUTRAL]
+
+- [ ] Remove `ReadPropertyLists`, `Fingerprint`, `RunningApplications` and `OpenSettings` from `Capability` and `Requests::members` in `src/osprey/packages/native/src/capability.ospml`, and `Run`'s `plist` field; product requests travel as `HostCall`. Check: none of the four constructors remain, `read-plists`, `fingerprint`, `running-applications` and `open-settings` leave every host's refused list (`src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs` among them), and `osprey src/osprey/packages/native/tests --run --memory=arc` and `--memory=gc` are green.
+
+## Conformance suite [NATIVE-HOSTS-CONFORMANCE]
+
+- [ ] Add `src/osprey/packages/native/conformance/`: the probe's start context, a recorded event sequence and the expected frames, produced once from the three boundary calls and checked in.
+- [ ] Add a native test that regenerates the frames from the fixtures and diffs them, so a wire change fails there first. Check: it lives under `src/osprey/packages/native/tests`.
+- [ ] Run the set in each host's smoke: the SwiftUI host's self-test, the VS Code webview (`npm test --prefix src/toolchain/vscode-extension`), FerroUI, Android, WinUI and the browser host. Check: each smoke passes the conformance set.
+
+## Coverage matrix [NATIVE-HOSTS-COVERAGE]
+
+- [ ] Add a script that reads the constructor names in `src/osprey/packages/native/src/node.ospml` and `capability.ospml` plus each host's mapping table (`src/osprey/packages/ferroui/view.rs`, `src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs`, `src/toolchain/vscode-extension/client/src/osprey-ui/render.ts` + `capabilities.ts`, and the SwiftUI and Android hosts' kind lists) and writes `src/osprey/packages/native/COVERAGE.md`.
+- [ ] Make CI regenerate `COVERAGE.md` and fail on a diff, so a new constructor cannot land without every host's cell.
+- [ ] Each host README links its column, the iOS and Android hosts' included.

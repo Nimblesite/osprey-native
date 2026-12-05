@@ -1,6 +1,6 @@
 # Osprey Native and its hosts [NATIVE-HOSTS]
 
-**Status:** five hosts run in this repository, all over the one shared-frame boundary ([0053](0053-NativeSharedViews.md)): the GPUI desktop host on macOS and Android ([0046](../platforms/0046-GpuiDesktopHost.md)), the SwiftUI host on macOS and iOS ([`src/toolchain/hosts/swift`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/swift/README.md)), the Android host ([`src/toolchain/hosts/android`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/android/README.md)), the WinUI host on Windows ([0048](../platforms/0048-WinUiHost.md)) and the VS Code webview host ([`src/toolchain/vscode-extension/client/src/osprey-ui`](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/vscode-extension/client/src/osprey-ui)). There is no other boundary in the code. The host conformance suite in [NATIVE-HOSTS-CONFORMANCE] does not exist yet; [plan 0037](../../plans/0037-osprey-native.md) delivers it.
+**Status:** five hosts run in this repository, all over the one shared-frame boundary ([0053](0053-NativeSharedViews.md)): the GPUI desktop host on macOS and Android ([0046](../platforms/0046-GpuiDesktopHost.md)), the SwiftUI host on macOS and iOS ([`src/toolchain/hosts/swift`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/swift/README.md)), the Android host ([`src/toolchain/hosts/android`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/android/README.md)), the WinUI host on Windows ([0048](../platforms/0048-WinUiHost.md)) and the VS Code webview host ([`src/toolchain/vscode-extension/client/src/osprey-ui`](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/vscode-extension/client/src/osprey-ui)). There is no other boundary in the code. The host conformance suite in [NATIVE-HOSTS-CONFORMANCE] does not exist yet; [native-host-contract](../../plans/native-host-contract.md) delivers it.
 
 ## Aim [NATIVE-HOSTS-AIM]
 
@@ -51,7 +51,7 @@ A phone platform has one host library that every application runs on, and no app
 
 A phone host opens the application with the platform string `ios` or `android` and the application's own documents folder as home, answers the capabilities the platform allows (no child processes on either) and completes every other ask with the typed refusal for an unknown capability. Each has a view check that opens the application with nobody present, checks the first frame, presses the first control that delivers an event and requires a second frame; it is the `tally-headless` target of the platform's `tests/Makefile`.
 
-[Tally](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/examples/tally) is the sample application for every platform: macOS and iOS on the SwiftUI host, Android on the Android host and Windows on the WinUI host. Progress is tracked in [plan 0037, section 12](../../plans/0037-osprey-native.md).
+[Tally](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/examples/tally) is the sample application for every platform: macOS and iOS on the SwiftUI host, Android on the Android host and Windows on the WinUI host. Progress is tracked in [remaining-apps](../../plans/remaining-apps.md).
 
 ## Coverage [NATIVE-HOSTS-COVERAGE]
 
@@ -69,7 +69,7 @@ The typed symbol helpers provide a closed, host-neutral vocabulary: the `Symbol`
 
 ## Conformance [NATIVE-HOSTS-CONFORMANCE]
 
-Not implemented yet ([plan 0037](../../plans/0037-osprey-native.md)): one recorded-event fixture set, kept beside the framework in `src/osprey/packages/native/conformance`, will drive every host through the typed boundary: the launch facts, a sequence of typed events, and the expected checked frames. A host passes when it refuses the same malformed frames, draws the same screens and returns the same control numbers for the same user actions scripted through its own input layer. Each host's smoke command runs the set; the plan names them. Once it exists, a host not in the conformance run is not listed as running in [NATIVE-HOSTS-FAMILY]; until then that table rests on each host's own self-tests.
+Not implemented yet ([native-host-contract](../../plans/native-host-contract.md)): one recorded-event fixture set, kept beside the framework in `src/osprey/packages/native/conformance`, will drive every host through the typed boundary: the launch facts, a sequence of typed events, and the expected checked frames. A host passes when it refuses the same malformed frames, draws the same screens and returns the same control numbers for the same user actions scripted through its own input layer. Each host's smoke command runs the set; the plan names them. Once it exists, a host not in the conformance run is not listed as running in [NATIVE-HOSTS-FAMILY]; until then that table rests on each host's own self-tests.
 
 ## Diagnostics [NATIVE-HOSTS-DIAGNOSTICS]
 
@@ -77,7 +77,7 @@ A host shows why it refused a frame, event or capability on its own diagnostic s
 
 ## Framework neutrality [NATIVE-HOSTS-NEUTRAL]
 
-`@osprey/native` carries nothing that only one host or one product can honour. Platform-specific work goes through `HostCall` with a namespace the host answers or rejects. Constructors and capabilities that exist for one product are moved out or generalized; [plan 0037](../../plans/0037-osprey-native.md) lists the current ones.
+`@osprey/native` carries nothing that only one host or one product can honour. Platform-specific work goes through `HostCall` with a namespace the host answers or rejects. Constructors and capabilities that exist for one product are moved out or generalized; [native-host-contract](../../plans/native-host-contract.md) lists the current ones.
 
 Storage's Apple-only requests are `HostCall`s only the in-repo SwiftUI host answers: the Photos summary is `HostCall "photos" "summary"`, and the Photos section appears only when the answer arrives; Full Disk Access is `HostCall "macos" "privacy-settings"`. Not implemented yet: no host answers the `photos` or `macos` namespaces.
 
@@ -184,7 +184,7 @@ Events are delivered one typed call at a time, serialized on the host's UI threa
 
 ### Accessibility [NATIVE-SHM-ACCESSIBILITY]
 
-The schema carries a complete semantic tree contract — instance-scoped node ids, roles, names, states, relations, supported actions, bounds and text selections, with secure fields exposing no text — and `native.td` marks it a logical contract whose host adapters are not implemented. What ships today: a canvas's `Accessible` elements cross as scene rows (code 22, with a minimum and maximum point row), the GPUI host lays them onto AccessKit and the WinUI host onto UI Automation, and `@osprey/uitest` reads the same tree without a host. The full contract — coherent semantic and render revisions, retained callbacks, stable focus, virtualized lists and reliable announcements — plus web acceptance against WCAG 2.2 A/AA and per-host assistive-technology journeys remain delivery work in [plan 0037](../../plans/0037-osprey-native.md).
+The schema carries a complete semantic tree contract — instance-scoped node ids, roles, names, states, relations, supported actions, bounds and text selections, with secure fields exposing no text — and `native.td` marks it a logical contract whose host adapters are not implemented. What ships today: a canvas's `Accessible` elements cross as scene rows (code 22, with a minimum and maximum point row), the GPUI host lays them onto AccessKit and the WinUI host onto UI Automation, and `@osprey/uitest` reads the same tree without a host. The full contract — coherent semantic and render revisions, retained callbacks, stable focus, virtualized lists and reliable announcements — plus web acceptance against WCAG 2.2 A/AA and per-host assistive-technology journeys remain delivery work in [shm-accessibility](../../plans/shm-accessibility.md).
 
 ### Verification [NATIVE-SHM-VERIFY]
 

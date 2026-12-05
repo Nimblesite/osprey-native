@@ -93,7 +93,7 @@ Name only products that run today, and state which hosts run them:
 Keep every limit honest and beside the claim it qualifies:
 
 - **Maturity:** **Osprey Native is actively evolving. Try it on your projects, validate it against your workload, and assess the risks before relying on it in production.** Never call it "alpha" or "experimental".
-- **Host coverage:** Common host conformance across all hosts remains active delivery work (plan 0037); some examples (Issue Inbox, Talon Bank) still use app-specific host boundaries.
+- **Host coverage:** Common host conformance across all hosts remains active delivery work ([native-host-contract](../plans/native-host-contract.md)); some examples (Issue Inbox, Talon Bank) still use app-specific host boundaries.
 - **Accessibility mapping:** The retiring GPUI host maps the UI-machine accessibility tree to AccessKit (NSAccessibility, UI Automation, AT-SPI); FerroUI does not expose scene accessibility to assistive technology yet. WinUI, VS Code, and Apple host AccessKit/accessibility-tree mapping and an external MCP agent server remain delivery work; today the accessibility tree is emitted by UI machine documents, not direct view code.
 - **Syntax flavors:** Default, ML, Python, and TypeScript flavors exist in the Osprey compiler; **Dart flavor** is planned (coming soon) and **Kotlin flavor** is under consideration.
 - **Web target:** Native targets ship no JS engine; the Web target compiles Osprey to WebAssembly and its browser/VS Code webview host uses JavaScript/TypeScript to draw rows into the DOM.

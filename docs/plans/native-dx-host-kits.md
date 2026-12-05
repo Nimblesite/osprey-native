@@ -1,19 +1,8 @@
-# Plan: starting and running an Osprey Native app [NATIVE-DX]
+# Plan: host kits — prebuilt hosts that load the app [NATIVE-DX-HOSTKIT] [NATIVE-DX-LOAD] [NATIVE-DX-PIN]
 
 Status: built in this repository as specified in [NativeHostKits.md](../specs/applications/NativeHostKits.md) ([NATIVE-KIT]); the first release is not published yet. The launcher is `osprey-native`, a command of this repository, because the `osprey` command line lives in ospreylang; where this plan writes `osprey native <x>`, the command today is `osprey-native <x>`. SwiftUI and Android ship as source kits built with the developer's own Xcode or Android Studio, not as loaded libraries.
 
-## Goal
-
-A developer with only the `osprey` CLI installed gets a running native app in three commands, with no clone of this
-repository and no Rust, Swift, .NET or Gradle toolchain.
-
-```sh
-brew install nimblesite/tap/osprey      # or: scoop install osprey
-osprey new myapp --template native
-cd myapp && osprey native run
-```
-
-`osprey native run` draws the app in the default host for the machine. Any host it needs is downloaded on first use.
+Part of [NATIVE-DX]: a developer with only the `osprey` CLI gets a running native app with no clone and no host toolchain. The commands and template are in [native-dx-cli](native-dx-cli.md). Index: [plans](README.md).
 
 ## Where we are
 
@@ -34,9 +23,7 @@ cd myapp && osprey native run
   (osprey-packages `docs/specs/ecosystem/PackageManagement.md`, "Public packages contain Osprey source and closed-format
   declared data"). A host therefore cannot ship inside `@osprey/native`.
 
-## Design
-
-### Hosts are toolchain components, not package dependencies [NATIVE-DX-HOSTKIT]
+## Hosts are toolchain components, not package dependencies [NATIVE-DX-HOSTKIT]
 
 A host is to Osprey what a target is to `rustup` or a workload is to `dotnet`: part of the toolchain, fetched by the
 toolchain. This keeps the package rule intact, because no package carries or requests a binary.
@@ -51,7 +38,7 @@ This needs one new clause in the ospreylang toolchain spec. The package spec's r
 system capability is about what a *package* may cause; the clause must state that host kits are a toolchain download
 and are never triggered by a dependency.
 
-### Every host loads the app at launch [NATIVE-DX-LOAD]
+## Every host loads the app at launch [NATIVE-DX-LOAD]
 
 WinUI and web already work this way. Moving GPUI, SwiftUI and Android to the same model is what removes the
 toolchain requirement.
@@ -66,7 +53,7 @@ toolchain requirement.
 To verify first: that `osprey build --target=macos` and the Linux targets can emit a shared library the way
 `--target=windows-x64` emits `app.dll`. If not, that is a compiler change in ospreylang.
 
-### Versions pin themselves [NATIVE-DX-PIN]
+## Versions pin themselves [NATIVE-DX-PIN]
 
 - Each `@osprey/native` release names the bridge ABI revision it speaks.
 - Each host kit names the ABI revisions it accepts.
@@ -74,40 +61,7 @@ To verify first: that `osprey build --target=macos` and the Linux targets can em
   the kit version and digest in the lock file, so a team gets identical hosts.
 - A mismatch is a compile-time error naming both versions, never a crash at launch.
 
-### Commands [NATIVE-DX-CLI]
-
-| Command | What it does |
-|---------|--------------|
-| `osprey new <name> --template native` | Writes the project, adds `@osprey/native`, fetches packages, fetches the default host kit |
-| `osprey native run [--host <h>]` | Builds the app, fetches the kit if missing, launches the host |
-| `osprey native build --host <h> [-o <out>]` | Produces a distributable: `.app`, `.msix`, a Linux bundle, a static web folder, `.apk` or `.ipa` |
-| `osprey native hosts [add\|remove\|list] [<h>]` | Manages installed kits |
-| `osprey native doctor` | Reports each host: installed, missing, or blocked by a missing platform tool |
-
-Defaults that keep the common path flag-free:
-
-- Default host: SwiftUI on macOS, WinUI on Windows, GPUI on Linux.
-- `osprey native run` in a project with no kit installed downloads it, printing one line with the size.
-- `--offline` fails with the exact `osprey native hosts add` command to run later.
-- `[native] hosts = ["swift", "web"]` in `osprey.toml` lists the hosts a project ships to. `osprey fetch` installs
-  those kits, so a fresh clone works after one command.
-
-### The template [NATIVE-DX-TEMPLATE]
-
-`osprey new myapp --template native` writes:
-
-```text
-myapp/
-  osprey.toml        # [dependencies] "@osprey/native", [native] hosts
-  src/main.osp       # a counter: one view, one message, one capability
-  tests/main.osp     # one use-case test of the counter
-  .gitignore
-```
-
-The template source lives in this repository beside the package, and is compiled and run by `make ci`, so it can
-never drift from the package.
-
-## Work, by repository
+## Work
 
 ### osprey-native (this repository)
 
@@ -119,34 +73,16 @@ never drift from the package.
 - [x] Release workflow builds and signs one kit per host and platform; `shipwright.json` lists them [NATIVE-DX-HOSTKIT]
 - [x] Web host published as a kit the same way, so all five hosts install alike [NATIVE-DX-HOSTKIT]
 - [x] Template project beside `packages/native`, built and tested in `make ci` [NATIVE-DX-TEMPLATE]
-- [ ] `run.sh`, `app.ps1` and the `OSPREY_*_APP` variables deleted once `osprey native run` replaces them
-- [x] Website page "Get a Host" (`/docs/host-kits/`) documents the model, marked planned until the commands ship
-- [ ] Install guide rewritten around the three commands; the relative-source-root option and the "planned" callout deleted
 - [x] End-to-end journey against built kits: `e2e.sh`, run by the release before it publishes ([NATIVE-KIT-E2E]); GPUI and SwiftUI pass on macOS
 - [ ] First release tagged, and the journey green on Linux and Windows
 - [ ] iOS kit
 - [ ] Clean-machine image test with a matching screenshot
 
+
 ### ospreylang (not editable from here)
 
 - [ ] Shared-library output for macOS and Linux targets, if missing [NATIVE-DX-LOAD]
-- [ ] `osprey new --template <name>` [NATIVE-DX-CLI]
-- [ ] `osprey native run | build | hosts | doctor` [NATIVE-DX-CLI]
-- [ ] Toolchain spec clause for host kits, and the `[native]` table in `osprey.toml` [NATIVE-DX-HOSTKIT]
 - [ ] Kit version and digest recorded in the lock file [NATIVE-DX-PIN]
-
-### osprey-packages
-
-- [ ] `@osprey/native`, `@osprey/graphics` and `@osprey/json` published to the registry
-- [ ] `osprey fetch` installs the kits named in `[native] hosts` [NATIVE-DX-CLI]
-
-## Order
-
-1. Verify shared-library output, then move GPUI to loading the app. This proves the model on one host.
-2. Release the GPUI and web kits, with a throwaway shell script standing in for `osprey native run`.
-3. Land the CLI commands in ospreylang against those two kits.
-4. Move SwiftUI and Android, release their kits and the WinUI kit.
-5. Template, install guide, clean-machine test. Delete the scripts.
 
 ## Open risks
 

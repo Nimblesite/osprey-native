@@ -115,8 +115,6 @@ Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in
 
 **Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
 
-**Registry releases ([NATIVE-REGISTRY-RELEASE]):** a `registry/<package>/<label>` tag runs `.github/workflows/registry-release.yml`, which releases `src/osprey/packages/<package>` (native, graphics, signal_flow, uitest or vscode) at the tagged commit through the registry's own release action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment. Each package's settings grant that workflow, environment and `refs/tags/registry/<package>/*`; the registry allocates the version, scans the commit and waits for reviewer approval and, for `@osprey/*`, a second publisher's passkey.
-
 ## The desktop hosts' own flags [NATIVE-KIT-JOURNEY] [NATIVE-KIT-BUNDLE]
 
 The GPUI and FerroUI kits answer these after `osprey-native run --`; the host strips its own flags, so every other argument (`--machine`, `--vst-worker`) reaches the application untouched.
@@ -139,6 +137,8 @@ A `v*` tag runs [`release.yml`](../../../.github/workflows/release.yml), followi
 5. **Publish.** `kits.json`, `SHA256SUMS` and its cosign signature, the attestations and every archive go to the GitHub Release. The launcher's Homebrew formula and Scoop manifest follow; each depends on the `osprey` package.
 
 Every action is pinned to a commit, and each job has only the permissions it uses.
+
+**Packages ([NATIVE-REGISTRY-RELEASE]).** Osprey packages ship only through the Osprey package registry ([NATIVE-DISTRIBUTION]). [`registry-release.yml`](../../../.github/workflows/registry-release.yml), dispatched on `main` with a package name (native, graphics, signal_flow, uitest or vscode), releases `src/osprey/packages/<package>` at that commit through the registry's own action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment, which deploys only from `main`. Each package's settings grant that workflow, environment and `refs/heads/main`. The registry allocates the version, scans the commit and waits for reviewer approval and, for `@osprey/*`, a second publisher's passkey.
 
 ## Verification [NATIVE-KIT-E2E]
 

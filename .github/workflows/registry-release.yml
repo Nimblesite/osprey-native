@@ -1,15 +1,20 @@
 name: Registry release
 
-# A `registry/<package>/<label>` tag releases that package of src/osprey/packages to the Osprey package
-# registry, the only way a package ships ([NATIVE-DISTRIBUTION]). The registry's own action proves the
-# run with GitHub Actions OIDC and a Sigstore-signed intent for the tagged commit; the package's settings
-# grant this workflow, the `registry-release` environment and the ref `refs/tags/registry/<package>/*`.
-# The registry allocates the version, scans the commit and waits for reviewer approval, and an @osprey
-# release also for a second publisher's passkey: the run summary links both.
-# [NATIVE-REGISTRY-RELEASE]
+# Releases one package of src/osprey/packages, at main's commit, to the Osprey package registry: the only
+# way a package ships ([NATIVE-DISTRIBUTION]) [NATIVE-REGISTRY-RELEASE]. The registry's own action proves
+# the run with GitHub Actions OIDC and a Sigstore-signed intent; the package's settings grant this
+# workflow, the `registry-release` environment (deployable from main only) and `refs/heads/main`. The
+# registry allocates the version, scans the commit and waits for reviewer approval, and an @osprey release
+# also for a second publisher's passkey: the run summary links both.
+#   gh workflow run registry-release.yml -f package=graphics
 on:
-  push:
-    tags: ["registry/*/*"]
+  workflow_dispatch:
+    inputs:
+      package:
+        description: The package under src/osprey/packages to release
+        required: true
+        type: choice
+        options: [native, graphics, signal_flow, uitest, vscode]
 
 permissions: {}
 
@@ -19,7 +24,8 @@ concurrency:
 
 jobs:
   release:
-    name: Release the tagged package
+    name: Release @osprey/${{ inputs.package }}
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: registry-release
@@ -27,22 +33,10 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: The tag names a package this repository ships
-        id: package
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          package=$(cut -d/ -f2 <<< "$TAG")
-          case "$package" in
-            native | graphics | signal_flow | uitest | vscode) ;;
-            *) echo "registry-release: $TAG names no package this repository ships" >&2; exit 1 ;;
-          esac
-          echo "project=src/osprey/packages/$package" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
       - uses: Nimblesite/osprey-packages/.github/actions/release@e0124c6c9dc0c4a3083b0b233b4644a0bb85d03d
         with:
-          project: ${{ steps.package.outputs.project }}
+          project: src/osprey/packages/${{ inputs.package }}
           osprey-pkg-version: v0.2.1

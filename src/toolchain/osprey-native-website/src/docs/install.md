@@ -27,6 +27,7 @@ Install the `osprey-native` launcher. It installs the `osprey` compiler and `osp
 
 ```sh
 # macOS or Linux, with Homebrew
+brew trust --formula nimblesite/tap/osprey nimblesite/tap/osprey-pkg nimblesite/tap/osprey-native   # Homebrew 7 loads no formula from an untrusted tap
 brew install nimblesite/tap/osprey-native
 
 # Windows, with Scoop
@@ -47,6 +48,7 @@ If you only want the `osprey` compiler (or are working inside a clone of the Osp
 ```sh
 # macOS or Linux, with Homebrew
 brew install llvm
+brew trust --formula nimblesite/tap/osprey
 brew install nimblesite/tap/osprey
 
 # Windows, with Scoop

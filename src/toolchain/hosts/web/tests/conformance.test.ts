@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { stored } from "../src/store.ts";
+import { memoryStorage, numField, storeAsk, textField, withStorage } from "./storage.ts";
 
 interface Expected {
   dark: boolean;
@@ -60,34 +61,9 @@ test("probe conformance fixture rows and store-read capability pass in the brows
   assert.equal(fixture.steps[5]!.expected.problem, "Unknown control 99");
 
   // Run the fixture's store-read ask (load:1 -> memo.txt) through the browser host's store adapter.
-  const map = new Map<string, string>([["osprey-native:store:memo.txt", "from-store"]]);
-  const globals = globalThis as { localStorage?: Storage };
-  const prior = globals.localStorage;
-  globals.localStorage = {
-    get length() { return map.size; },
-    clear: () => { map.clear(); },
-    getItem: (k: string) => map.get(k) ?? null,
-    key: (i: number) => [...map.keys()][i] ?? null,
-    removeItem: (k: string) => { map.delete(k); },
-    setItem: (k: string, v: string) => { map.set(k, v); },
-  };
-  try {
-    const fields = [
-      { field: 1, number: 0, text: "memo.txt" },
-      { field: 2, number: 100, text: "" },
-      { field: 3, number: 0, text: "memo" },
-    ];
-    const ask = {
-      kind: "store-read",
-      fields,
-      text: (at: number) => fields.find((f) => f.field === at)?.text ?? "",
-      texts: (at: number) => fields.filter((f) => f.field === at).map((f) => f.text),
-      number: (at: number) => fields.find((f) => f.field === at)?.number ?? 0,
-    } as unknown as Parameters<typeof stored>[0];
+  await withStorage(memoryStorage({ "osprey-native:store:memo.txt": "from-store" }), async () => {
+    const ask = storeAsk("store-read", [textField(1, "memo.txt"), numField(2, 100), textField(3, "memo")]);
     const done = await stored(ask, new Map());
     assert.deepEqual(done, { detail: "", slices: [{ key: "memo", text: "from-store" }] });
-  } finally {
-    if (prior === undefined) delete globals.localStorage;
-    else globals.localStorage = prior;
-  }
+  });
 });

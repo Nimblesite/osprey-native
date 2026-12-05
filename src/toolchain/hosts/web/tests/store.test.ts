@@ -5,40 +5,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isStore, stored } from "../src/store.ts";
+import { memoryStorage, numField, storeAsk, textField, withStorage } from "./storage.ts";
 
-interface Field { field: number; number: number; text: string }
-
-function ask(kind: string, fields: Field[]) {
-  return {
-    kind,
-    fields,
-    text: (at: number) => fields.find((item) => item.field === at)?.text ?? "",
-    texts: (at: number) => fields.filter((item) => item.field === at).map((item) => item.text),
-    number: (at: number) => fields.find((item) => item.field === at)?.number ?? 0,
-  } as unknown as Parameters<typeof stored>[0];
-}
-
-function memoryStorage(initial: Record<string, string> = {}): Storage {
-  const map = new Map<string, string>(Object.entries(initial));
-  return {
-    get length() { return map.size; },
-    clear: () => { map.clear(); },
-    getItem: (key: string) => map.get(key) ?? null,
-    key: (index: number) => [...map.keys()][index] ?? null,
-    removeItem: (key: string) => { map.delete(key); },
-    setItem: (key: string, value: string) => { map.set(key, value); },
-  };
-}
-
-async function withStorage<T>(bag: Storage | undefined, run: () => Promise<T>): Promise<T> {
-  const globals = globalThis as { localStorage?: Storage };
-  const prior = globals.localStorage;
-  if (bag === undefined) delete globals.localStorage;
-  else globals.localStorage = bag;
-  try { return await run(); } finally {
-    if (prior === undefined) delete globals.localStorage;
-    else globals.localStorage = prior;
-  }
+function runStore(kind: string, fields: Parameters<typeof storeAsk>[1], slices: Map<string, string>) {
+  return stored(storeAsk(kind, fields), slices);
 }
 
 test("isStore recognises only the four store capabilities", () => {
@@ -54,32 +24,32 @@ test("store write, read, list and delete round-trip under an isolated key prefix
     ["empty", ""],
   ]);
   await withStorage(bag, async () => {
-    assert.deepEqual(await stored(ask("store-write", [{ field: 1, number: 0, text: "./notes/first.txt" }, { field: 2, number: 0, text: "a" }]), slices), { detail: "" });
-    assert.deepEqual(await stored(ask("store-write", [{ field: 1, number: 0, text: "notes/sub/deep.json" }, { field: 2, number: 0, text: "b" }]), slices), { detail: "" });
-    assert.deepEqual(await stored(ask("store-write", [{ field: 1, number: 0, text: "notes/alpha.txt" }, { field: 2, number: 0, text: "empty" }]), slices), { detail: "" });
+    for (const [name, slice] of [["./notes/first.txt", "a"], ["notes/sub/deep.json", "b"], ["notes/alpha.txt", "empty"]] as const) {
+      assert.deepEqual(await runStore("store-write", [textField(1, name), textField(2, slice)], slices), { detail: "" });
+    }
 
     assert.equal(bag.getItem("osprey-native:store:notes/first.txt"), "héllo");
     assert.equal(bag.getItem("other-app-token"), "secret");
 
     // UTF-8 byte length: "héllo" is 6 bytes (5 chars).
-    const readOk = await stored(ask("store-read", [{ field: 1, number: 0, text: "notes/first.txt" }, { field: 2, number: 6, text: "" }, { field: 3, number: 0, text: "out" }]), slices);
+    const readOk = await runStore("store-read", [textField(1, "notes/first.txt"), numField(2, 6), textField(3, "out")], slices);
     assert.deepEqual(readOk, { detail: "", slices: [{ key: "out", text: "héllo" }] });
     await assert.rejects(
-      stored(ask("store-read", [{ field: 1, number: 0, text: "notes/first.txt" }, { field: 2, number: 5, text: "" }, { field: 3, number: 0, text: "out" }]), slices),
+      runStore("store-read", [textField(1, "notes/first.txt"), numField(2, 5), textField(3, "out")], slices),
       /exceeds limit 5/,
     );
 
     // List returns immediate children sorted lexicographically, never leaking non-prefixed keys.
-    const listed = await stored(ask("store-list", [{ field: 1, number: 0, text: "notes" }]), slices);
+    const listed = await runStore("store-list", [textField(1, "notes")], slices);
     assert.deepEqual(JSON.parse(listed.detail), ["alpha.txt", "first.txt", "sub"]);
-    const emptyFolder = await stored(ask("store-list", [{ field: 1, number: 0, text: "nothing-here" }]), slices);
+    const emptyFolder = await runStore("store-list", [textField(1, "nothing-here")], slices);
     assert.deepEqual(JSON.parse(emptyFolder.detail), []);
 
     // Delete removes the entry and a second delete or read fails explicitly.
-    assert.deepEqual(await stored(ask("store-delete", [{ field: 1, number: 0, text: "notes/first.txt" }]), slices), { detail: "" });
-    await assert.rejects(stored(ask("store-delete", [{ field: 1, number: 0, text: "notes/first.txt" }]), slices), /no such store entry notes\/first\.txt/);
+    assert.deepEqual(await runStore("store-delete", [textField(1, "notes/first.txt")], slices), { detail: "" });
+    await assert.rejects(runStore("store-delete", [textField(1, "notes/first.txt")], slices), /no such store entry notes\/first\.txt/);
     await assert.rejects(
-      stored(ask("store-read", [{ field: 1, number: 0, text: "notes/first.txt" }, { field: 2, number: 64, text: "" }, { field: 3, number: 0, text: "out" }]), slices),
+      runStore("store-read", [textField(1, "notes/first.txt"), numField(2, 64), textField(3, "out")], slices),
       /no such store entry notes\/first\.txt/,
     );
   });
@@ -88,21 +58,26 @@ test("store write, read, list and delete round-trip under an isolated key prefix
 test("store refuses traversal paths, missing arguments, missing slices and unavailable storage", async () => {
   const slices = new Map<string, string>([["s", "ok"]]);
   await withStorage(undefined, async () => {
-    await assert.rejects(stored(ask("store-read", []), slices), /browser storage is unavailable/);
+    await assert.rejects(runStore("store-read", [], slices), /browser storage is unavailable/);
   });
 
   await withStorage(memoryStorage(), async () => {
     for (const bad of ["/", "/etc/passwd", "a\\b", "a\0b", ".", "./.", "..", "a/../b", "a//b", "a/"]) {
       await assert.rejects(
-        stored(ask("store-write", [{ field: 1, number: 0, text: bad }, { field: 2, number: 0, text: "s" }]), slices),
+        runStore("store-write", [textField(1, bad), textField(2, "s")], slices),
         /invalid store entry/,
         bad,
       );
     }
-    await assert.rejects(stored(ask("store-write", [{ field: 1, number: 0, text: "ok.txt" }, { field: 2, number: 0, text: "missing" }]), slices), /store-write slice is missing/);
-    await assert.rejects(stored(ask("store-read", [{ field: 1, number: 0, text: "" }]), slices), /store-read has no valid name/);
-    await assert.rejects(stored(ask("store-read", [{ field: 1, number: 0, text: "ok.txt" }, { field: 3, number: 0, text: "out" }]), slices), /store-read has no valid limit/);
-    await assert.rejects(stored(ask("store-read", [{ field: 1, number: 0, text: "ok.txt" }, { field: 2, number: -1, text: "" }, { field: 3, number: 0, text: "out" }]), slices), /store-read has no valid limit/);
-    await assert.rejects(stored(ask("store-read", [{ field: 1, number: 0, text: "ok.txt" }, { field: 2, number: 8, text: "" }]), slices), /store-read has no valid slice/);
+    const invalidCases: [string, Parameters<typeof storeAsk>[1], RegExp][] = [
+      ["store-write", [textField(1, "ok.txt"), textField(2, "missing")], /store-write slice is missing/],
+      ["store-read", [textField(1, "")], /store-read has no valid name/],
+      ["store-read", [textField(1, "ok.txt"), textField(3, "out")], /store-read has no valid limit/],
+      ["store-read", [textField(1, "ok.txt"), numField(2, -1), textField(3, "out")], /store-read has no valid limit/],
+      ["store-read", [textField(1, "ok.txt"), numField(2, 8)], /store-read has no valid slice/],
+    ];
+    for (const [kind, fields, pattern] of invalidCases) {
+      await assert.rejects(runStore(kind, fields, slices), pattern);
+    }
   });
 });

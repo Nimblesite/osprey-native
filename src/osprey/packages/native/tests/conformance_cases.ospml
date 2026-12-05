@@ -1,0 +1,62 @@
+// [NATIVE-HOSTS-CONFORMANCE] Replays the checked-in probe conformance fixture
+// (`src/osprey/packages/native/conformance/probe.json`) through the real open and event
+// boundary calls and diffs every regenerated frame against the expected rows, asks,
+// slice writes, appearance and refusal diagnostic. A wire-format change fails here first.
+namespace uitests
+
+import ui::Doc
+import ui::Views
+import ui::Runtime
+import ui::Surfaces
+import ui::Hosting
+
+rowWire row = "${row.placedKind}/${row.placedParent}/${row.placedAction}/${row.placedWords}"
+
+frameRows held = join (mapList ((Probes::seen held).walkRows, rowWire)) "|"
+
+frameDigest held = "${held.surfaceDark}|${Probes::problem held}|${Probes::asked held}|${Probes::tickets held}|${Probes::written held}|${frameRows held}"
+
+jsonText item = match item
+    JsonString text => text
+    _ => ""
+
+expectedDigest expected =
+    rows = join (mapList (Doc::items (Doc::field (expected, "rows")), jsonText)) "|"
+    "${Doc::flag (expected, "dark")}|${Doc::text (expected, "problem")}|${Doc::text (expected, "asked")}|${Doc::text (expected, "tickets")}|${Doc::text (expected, "written")}|${rows}"
+
+conformanceOpen start =
+    now = Doc::number (start, "now")
+    offset = Doc::number (start, "offset")
+    platform = Doc::text (start, "platform")
+    home = Doc::text (start, "home")
+    dark = Doc::flag (start, "dark")
+    Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), Runtime::host (now, offset, platform, home, []), dark))
+
+conformanceTouch event =
+    now = Doc::number (event, "now")
+    kind = Doc::number (event, "kind")
+    ordinal = Doc::number (event, "ordinal")
+    words = Doc::text (event, "words")
+    detail = Doc::text (event, "detail")
+    down = Doc::flag (event, "down")
+    Probes::touchAt (now, kind, ordinal, words, detail, 0.0, 0.0, down)
+
+conformanceStep (held, entry) =
+    next = Probes::sent (held, conformanceTouch (Doc::field (entry, "event")))
+    expect (frameDigest next, expectedDigest (Doc::field (entry, "expected")))
+    next
+
+conformanceReplay doc =
+    opened = conformanceOpen (Doc::field (doc, "start"))
+    expect (frameDigest opened, expectedDigest (Doc::field (doc, "initial")))
+    steps = Doc::items (Doc::field (doc, "steps"))
+    expect (length steps, 6)
+    final = foldList (steps, opened, conformanceStep)
+    expect (final.surfaceDark, true)
+
+conformanceCase () =
+    source = readFile "src/osprey/packages/native/conformance/probe.json" ?: ""
+    expect (source != "", true)
+    match jsonDecode source
+        Success doc => conformanceReplay doc
+        Error problem => expect (problem, "")

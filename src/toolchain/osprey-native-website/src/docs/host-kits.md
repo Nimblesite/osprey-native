@@ -66,7 +66,7 @@ So a host is a part of the toolchain instead, the way a compile target is. Addin
 
 | Host | `--host` | Default on | Runs on |
 | --- | --- | --- | --- |
-| FerroUI | `ferroui` | macOS, Linux | macOS, Linux, Windows |
+| FerroUI | `ferroui` | macOS, Linux | macOS, Linux |
 | WinUI | `winui` | Windows | Windows |
 | GPUI | `gpui` | | macOS, Linux, Windows |
 | SwiftUI | `swift` | | macOS |

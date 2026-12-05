@@ -21,9 +21,28 @@ This page covers four things:
   <li><strong>Check, test, compile and run</strong> it on every host.</li>
 </ul>
 
-## Install the compiler
+## Quick start with `osprey-native`
 
-Install LLVM first, then Osprey.
+Install the `osprey-native` launcher. It installs the `osprey` compiler and `osprey-pkg` package client with it, fetches `@osprey/native` from the registry, and downloads the default host kit for your machine.
+
+```sh
+# macOS or Linux, with Homebrew
+brew install nimblesite/tap/osprey-native
+
+# Windows, with Scoop
+scoop bucket add nimblesite https://github.com/Nimblesite/scoop-bucket
+scoop install osprey-native
+
+# Create and run a new app
+osprey-native new my-app
+cd my-app && osprey-native run
+```
+
+See [Get a Host](/docs/host-kits/) for host selection (`--host`), `native.toml`, offline installs and `osprey-native doctor`.
+
+## Install the compiler standalone
+
+If you only want the `osprey` compiler (or are working inside a clone of the Osprey Native repository), install LLVM first, then Osprey:
 
 ```sh
 # macOS or Linux, with Homebrew
@@ -196,7 +215,7 @@ The archive exports `osprey_main` and three calls: `osprey_app_argument`, `ospre
 Each host takes an application folder. Run these from the repository root.
 
 <div class="prose-callout">
-  <p><strong>These scripts need a clone of the repository today.</strong> That is being replaced: <a href="/docs/host-kits/">Get a Host</a> describes the host kits the <code>osprey-native</code> command downloads for you, once their first release is published.</p>
+  <p><strong>These scripts are for developing inside a clone of the repository.</strong> For your own projects, use <code>osprey-native run</code> instead — <a href="/docs/host-kits/">Get a Host</a> covers the released launcher and prebuilt host kits.</p>
 </div>
 
 ```sh
@@ -244,7 +263,8 @@ The bridge film runs the reference host and then shows the same frame drawn by e
 
 | Host | Drawn with | Runs on |
 | --- | --- | --- |
-| GPUI | Zed's GPU-accelerated Rust UI framework through `gpui-kit` | macOS, Linux, Windows, Android |
+| FerroUI | GPU-accelerated Rust canvas and controls | macOS, Linux |
+| GPUI | Zed's GPU-accelerated Rust UI framework through `gpui-kit` | macOS, Linux, Windows |
 | SwiftUI | SwiftUI and SF Symbols | macOS, iOS |
 | WinUI | WinUI controls and Segoe Fluent Icons, in a sandboxed MSIX AppContainer | Windows |
 | Android views | The platform's own views, no Compose | Android |

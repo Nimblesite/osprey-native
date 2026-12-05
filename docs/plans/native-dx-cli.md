@@ -53,8 +53,8 @@ never drift from the package.
 ### osprey-native (this repository)
 
 - [ ] `run.sh`, `app.ps1` and the `OSPREY_*_APP` variables deleted once `osprey native run` replaces them
-- [x] Website page "Get a Host" (`/docs/host-kits/`) documents the model, marked planned until the commands ship
-- [ ] Install guide rewritten around the three commands; the relative-source-root option and the "planned" callout deleted
+- [x] Website page "Get a Host" (`/docs/host-kits/`) documents the model; the "first release pending" callout is removed now that `osprey-native` is published
+- [x] Install guide leads with the three `osprey-native` commands and marks the repo scripts for contributors only
 
 ### ospreylang (not editable from here)
 
@@ -64,7 +64,7 @@ never drift from the package.
 
 ### osprey-packages
 
-- [ ] `@osprey/native`, `@osprey/graphics` and `@osprey/json` published to the registry
+- [x] `@osprey/native`, `@osprey/graphics` and `@osprey/json` published to the registry
 - [ ] `osprey fetch` installs the kits named in `[native] hosts` [NATIVE-DX-CLI]
 
 ## Order

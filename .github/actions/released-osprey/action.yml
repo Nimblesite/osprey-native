@@ -1,0 +1,50 @@
+name: Released Osprey compiler
+description: >-
+  Installs the released osprey compiler at scripts/osprey-version, with the runtime archives its release
+  ships, and the toolchain the hosts build with. This repository never builds the compiler ([REPO-SPLIT]).
+runs:
+  using: composite
+  steps:
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      with:
+        toolchain: 1.100.1
+        components: rustfmt, clippy
+    - name: clang, OpenSSL and SQLite (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y clang llvm libssl-dev libsqlite3-dev pkg-config
+    - name: LLVM and OpenSSL (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        brew install llvm openssl@3 pkg-config
+        echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+        echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig" >> "$GITHUB_ENV"
+    # The release's archive holds the binary and its runtime archives side by side: all of it goes to
+    # target/release (BIN), where the compiler finds them, and the archives to compiler/lib, which the hosts
+    # read (OSPREY_RUNTIME_DIR). Nothing goes to compiler/bin: there the compiler expects objects built from source.
+    - name: The released compiler at scripts/osprey-version
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        version=$(tr -d 'v[:space:]' < .split/scripts/osprey-version)
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          macOS-ARM64) platform=darwin-arm64 exe= ;;
+          Linux-X64) platform=linux-x64 exe= ;;
+          Windows-X64) platform=win32-x64 exe=.exe ;;
+          *) echo "osprey $version has no release for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        archive="osprey-$version-$platform"
+        # Windows names the folder D:\...; tar reads D: as a remote host, so it gets the POSIX name.
+        temp=$RUNNER_TEMP
+        if [ "$RUNNER_OS" = Windows ]; then temp=$(cygpath -u "$RUNNER_TEMP"); fi
+        gh release download "v$version" --repo Nimblesite/osprey --pattern "$archive.tar.gz" --dir "$temp"
+        tar -xzf "$temp/$archive.tar.gz" -C "$temp"
+        mkdir -p target/release src/toolchain/compiler/lib
+        cp -R "$temp/$archive"/. target/release/
+        find "$temp/$archive" -maxdepth 1 -name '*.a' -exec cp {} src/toolchain/compiler/lib/ \;
+        echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
+        "target/release/osprey$exe" --version | grep -F "osprey $version"

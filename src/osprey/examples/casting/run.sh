@@ -8,8 +8,18 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../../.." && pwd)
 mkdir -p "$here/build"
-rm -f "$here/build/libosprey_cast_net.a"
-ar rcs "$here/build/libosprey_cast_net.a" "$repo/src/toolchain/compiler/bin/tls_client_runtime.o" "$repo/src/toolchain/compiler/bin/file_server_runtime.o" "$repo/src/toolchain/compiler/bin/media_render_runtime.o"
+# The three runtime objects come from the installed compiler's own HTTP runtime archive, beside it or in its ../lib.
+compiler=$(python3 -c 'import os,shutil,sys; print(os.path.realpath(shutil.which(sys.argv[1]) or sys.argv[1]))' "${OSPREY_BIN:-osprey}")
+runtime=
+for folder in "$(dirname "$compiler")" "$(dirname "$compiler")/../lib"; do
+    [ -f "$folder/libhttp_runtime_arc.a" ] && { runtime="$folder/libhttp_runtime_arc.a"; break; }
+done
+[ -n "$runtime" ] || { echo "casting: no libhttp_runtime_arc.a beside $compiler" >&2; exit 1; }
+objects="$here/build/net"
+rm -rf "$objects" "$here/build/libosprey_cast_net.a"
+mkdir -p "$objects"
+(cd "$objects" && ar x "$runtime" tls_client_runtime.o file_server_runtime.o media_render_runtime.o)
+ar rcs "$here/build/libosprey_cast_net.a" "$objects/tls_client_runtime.o" "$objects/file_server_runtime.o" "$objects/media_render_runtime.o"
 ssl=$(brew --prefix openssl 2>/dev/null || echo /opt/homebrew/opt/openssl)
 export OSPREY_GPUI_LINK_SEARCH="$here/build:$ssl/lib"
 export OSPREY_GPUI_LINK_LIBS="static=osprey_cast_net,dylib=ssl,dylib=crypto"

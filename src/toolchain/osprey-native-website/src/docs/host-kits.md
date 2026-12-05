@@ -10,10 +10,6 @@ nextTitle: "Views: Every Control"
 permalink: /docs/host-kits/
 ---
 
-<div class="prose-callout">
-  <p><strong>Built, first release pending.</strong> The <code>osprey-native</code> command and the host kits are built and tested in the repository. Their first release has not been published yet, so the install line below does not work today. Until it does, the hosts run from a clone, as the <a href="/docs/install/">install</a> page shows.</p>
-</div>
-
 A host is the native shell that draws your app: a window on a desktop, an activity on Android, a page in a browser. You should never have to build one. The `osprey-native` command fetches the host you ask for, checks it, and opens your app in it.
 
 ## Three commands to a window
@@ -34,10 +30,12 @@ The new project is a working app: a counter, a text field and one store read.
 
 ```text
 my-app/
-  osprey.toml        # the project, its source roots and the hosts it runs in
-  main.ospml         # the boundary: the app's platform effects
+  osprey.toml        # the project and its @osprey/native dependency
+  native.toml        # the [native] hosts this project runs in
+  src/main.ospml     # the boundary: initial and program
   src/probe.ospml    # the app: its store, its views and its update
-  .gitignore         # build/ and the fetched package sources
+  host/              # the shared host entry (entry.ospml, slices.ospml)
+  .gitignore         # build/ and fetched package sources
 ```
 
 <figure class="media-placeholder"><figcaption><strong>Film to come:</strong> an empty terminal, the three commands, and the counter's window opening</figcaption></figure>
@@ -62,7 +60,7 @@ So a host is a part of the toolchain instead, the way a compile target is. Addin
 
 ## Choosing a host
 
-`osprey-native run` uses the first host in your project's `[native] hosts` list. Name another with `--host`.
+`osprey-native run` uses the first host in your project's `native.toml` `[native] hosts` list. Name another with `--host`.
 
 | Host | `--host` | Default on | Runs on |
 | --- | --- | --- | --- |
@@ -95,7 +93,7 @@ The first run on a new host downloads its kit and prints one line saying so. Lat
 
 ## Hosts for a team
 
-List the hosts your app runs in, first choice first, in `osprey.toml`:
+List the hosts your app runs in, first choice first, in `native.toml`:
 
 ```toml
 [native]

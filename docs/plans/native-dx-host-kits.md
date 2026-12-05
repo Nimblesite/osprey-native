@@ -1,6 +1,6 @@
 # Plan: host kits — prebuilt hosts that load the app [NATIVE-DX-HOSTKIT] [NATIVE-DX-LOAD] [NATIVE-DX-PIN]
 
-Status: built in this repository as specified in [NativeHostKits.md](../specs/applications/NativeHostKits.md) ([NATIVE-KIT]); the first release is not published yet. The launcher is `osprey-native`, a command of this repository, because the `osprey` command line lives in ospreylang; where this plan writes `osprey native <x>`, the command today is `osprey-native <x>`. SwiftUI and Android ship as source kits built with the developer's own Xcode or Android Studio, not as loaded libraries.
+Status: built and released in this repository as specified in [NativeHostKits.md](../specs/applications/NativeHostKits.md) ([NATIVE-KIT]). The launcher is `osprey-native`, a command of this repository, because the `osprey` command line lives in ospreylang; where this plan writes `osprey native <x>`, the command today is `osprey-native <x>`. SwiftUI and Android ship as source kits built with the developer's own Xcode or Android Studio, not as loaded libraries.
 
 Part of [NATIVE-DX]: a developer with only the `osprey` CLI gets a running native app with no clone and no host toolchain. The commands and template are in [native-dx-cli](native-dx-cli.md). Index: [plans](README.md).
 

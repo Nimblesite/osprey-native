@@ -143,10 +143,8 @@ jobs:
           persist-credentials: false
       - name: Lay the Osprey workspace
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
-      - name: Build the compiler at scripts/osprey-version
-        uses: ./.github/actions/setup-osprey-compiler
-        with:
-          version: ${{ needs.version.outputs.osprey }}
+      - name: The released compiler at scripts/osprey-version
+        uses: ./.split/.github/actions/released-osprey
       - name: GPUI system libraries
         if: runner.os == 'Linux'
         run: |
@@ -227,16 +225,11 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-sqlite3
-      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # 1.100.1
-        with:
-          toolchain: 1.100.1
       - name: Build C runtime archives (MinGW)
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
-      - name: Build osprey (release)
-        env:
-          OSPREY_VERSION: ${{ needs.version.outputs.osprey }}
-        run: cargo build --manifest-path src/toolchain/Cargo.toml --release -p osprey-cli
+      - name: The released compiler at scripts/osprey-version
+        uses: ./.split/.github/actions/released-osprey
       - name: Pin the MinGW clang and llvm-ar
         shell: msys2 {0}
         run: |
@@ -246,9 +239,16 @@ jobs:
       - name: This system's host kits (GPUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
+      # OpenSSL on Windows has no default trust store; osprey-pkg's TLS reads SSL_CERT_FILE (Nimblesite/osprey#492).
       - name: A developer's journey against these kits
         shell: msys2 {0}
-        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui"
+        run: |
+          set -euo pipefail
+          for bundle in /ucrt64/etc/ssl/certs/ca-bundle.crt /usr/ssl/certs/ca-bundle.crt; do
+            if [ -f "$bundle" ]; then export SSL_CERT_FILE="$(cygpath -m "$bundle")"; break; fi
+          done
+          test -n "${SSL_CERT_FILE:-}"
+          make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui"
       - name: Drop the journey's index; the release writes one
         shell: bash
         run: rm -f dist/kits.json

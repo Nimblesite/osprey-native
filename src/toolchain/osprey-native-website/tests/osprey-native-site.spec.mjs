@@ -232,14 +232,14 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator("#docs-nav-panel")).toBeVisible();
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("Docs");
 
-  // Get a Host: reached from the sidebar, states its status, names every host and command, and chains install -> host kits -> views
+  // Get a Host: reached from the sidebar, names every host and command, documents native.toml, and chains install -> host kits -> views
   await page.locator('.docs-nav-list a[href="/docs/host-kits/"]').click();
   await expect(page).toHaveURL(/\/docs\/host-kits\/$/);
   await expect(page.locator("article h1")).toHaveText("Get a Host");
   await expect(page.locator('.docs-nav-list a[aria-current="page"]')).toHaveText("Get a Host");
-  await expect(page.locator("article .prose-callout").first()).toContainText("Built, first release pending.");
-  await expect(page.locator('article .prose-callout a[href="/docs/install/"]')).toHaveCount(1);
   const kits = page.locator("article");
+  await expect(kits).not.toContainText("first release pending");
+  await expect(kits).toContainText("native.toml");
   await expect(kits.locator("pre").first()).toContainText("osprey-native new my-app");
   await expect(kits.locator("pre").first()).toContainText("osprey-native run");
   await expect(kits.locator("pre").first()).toContainText("brew install nimblesite/tap/osprey-native");
@@ -261,6 +261,8 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   expect(kitsFit, "no horizontal overflow on /docs/host-kits/").toBe(true);
   await page.locator('.docs-nav-list a[href="/docs/install/"]').click();
   await expect(page.locator("article h1")).toHaveText("Install Osprey Native");
+  await expect(page.locator("article")).toContainText("brew install nimblesite/tap/osprey-native");
+  await expect(page.locator("article")).not.toContainText("once their first release is published");
   await expect(page.locator('article .prose-callout a[href="/docs/host-kits/"]')).toHaveCount(1);
   await page.locator('article a[href="/docs/host-kits/"]', { hasText: "Get a host" }).last().click();
   await expect(page).toHaveURL(/\/docs\/host-kits\/$/);

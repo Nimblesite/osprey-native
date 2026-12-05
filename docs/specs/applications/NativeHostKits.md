@@ -1,6 +1,6 @@
 # Host kits [NATIVE-KIT]
 
-**Status:** built in this repository. The GPUI, SwiftUI and browser kits are verified end to end on macOS; the other kits are built and driven by the release workflow, and have not been released yet. See [Verification](#verification-native-kit-e2e).
+**Status:** released from this repository (`osprey-native` on Homebrew, Scoop and GitHub Releases). The GPUI, FerroUI, SwiftUI, WinUI and browser kits are built and verified by the release workflow. See [Verification](#verification-native-kit-e2e).
 
 A developer builds an Osprey Native app with two commands on their machine: the `osprey` compiler and the `osprey-native` launcher. Nobody clones this repository and nobody builds a host. This spec says how each host reaches a developer, for every host: [GPUI](../platforms/0046-GpuiDesktopHost.md), FerroUI, [WinUI](../platforms/0048-WinUiHost.md), SwiftUI, Android and the browser ([hosts](0047-OspreyNativeHosts.md)).
 
@@ -16,7 +16,7 @@ An Osprey package holds Osprey source and declared data. It holds no native bina
 
 ## The kit [NATIVE-KIT-ARCHIVE]
 
-A **host kit** is one archive, `osprey-host-<host>-<platform>.tar.gz`, built by [`build-kit.sh`](../../../src/toolchain/hosts/kit/build-kit.sh). `<platform>` is `macos-arm64`, `linux-x64`, `linux-arm64` or `windows-x64`; `macos` when any Mac can use the kit; `any` when every system can.
+A **host kit** is one archive, `osprey-host-<host>-<platform>.tar.gz`, built by [`build-kit.sh`](../../../src/toolchain/hosts/kit/build-kit.sh). `<platform>` is `macos-arm64`, `linux-x64` or `windows-x64` (`linux-arm64` is tracked in issue #16); `macos` when any Mac can use the kit; `any` when every system can.
 
 There are two kinds of kit. Which one a host gets is decided by one question: can the host be built once and run every app?
 
@@ -149,8 +149,8 @@ Every action is pinned to a commit, and each job has only the permissions it use
 | `new`, then `run -- --smoke` with the GPUI kit | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `build` with the SwiftUI kit: a signed `.app` | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `run --host web`: the page opens in a browser, and tapping Add moves the count from 0 to 1 | by hand in Chromium, macOS arm64 | passing |
-| `new`, then `run -- --smoke` with the GPUI kit and a build with the browser kit, on Linux | `host-kits.yml` on a pull request | see the pull request's run |
-| The same journey on Windows; a build with the FerroUI and WinUI kits | `release.yml` | first run pending |
+| `new`, then `run -- --smoke` with the GPUI kit and a build with the browser kit, on Linux | `host-kits.yml` on a pull request | passing |
+| The same journey on Windows; a build with the FerroUI and WinUI kits | `release.yml` | passing on macOS and Linux; Windows kit journey fixed for v0.2.2; Windows FerroUI tracked in #17 |
 | The Android kit | none: the archive is built, and no journey builds a project with it yet | not verified |
 
 Known gaps: Windows binaries are not Authenticode-signed and the macOS host binaries are not notarised, so the first launch of a downloaded host may need the operating system's approval; iOS has no kit yet and still builds from this repository's `ios.sh`.

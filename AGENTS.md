@@ -36,6 +36,7 @@ This is a production system and the entire Osprey ecosystem depends on it. If th
 - `.agents/rules/*.md` (CI, Osprey code, hosts, tests, website): read the one whose `paths` match before editing. `.claude/rules` and `.claude/skills` link into `.agents/`; 🪟 clone with `-c core.symlinks=true`
 
 ## 🤝 Workflow
+- 🏷️ **TMC names = repo + harness + number** (`OspreyNativeClaude1`, `OspreyNativeCodex1`, `OspreyNativePi1`): anyone reading TMC must see which repo and which harness an agent is. Register under that name; ❌ names without both
 - 🐛 Duplication + dead code = bugs → run [deslop](https://deslop.live/docs/for-ai/). Minimize deps; ❌ build artifacts in git
 - 1 branch, 1 worktree; commit + push regularly; ❌ subagents, linked worktrees, git hooks, commit co-authoring
 - 🤖 Legwork → pi: ONLY `zai/glm-5.4` or `kimi-coding/k3.1-pro`

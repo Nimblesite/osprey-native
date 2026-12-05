@@ -12,28 +12,22 @@ public static class FileAdapters
     static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>Lists immediate children of each requested directory up to its entry limit into the named slice.</summary>
-    public static Completion ListDirectories(string ticket, Ask ask)
-    {
-        ArgumentNullException.ThrowIfNull(ask);
-        if (!TryBounds(ask, "list-directories", out var limit, out var slice, out var problem))
-        {
-            return Completion.Failed(ticket, problem);
-        }
-        var paths = ask.Texts(1);
-        var json = Docs.Members(writer => WriteListings(writer, paths, limit));
-        return Completion.Done(ticket, "{}", new SliceWrite(slice, json));
-    }
+    public static Completion ListDirectories(string ticket, Ask ask) =>
+        Answer(ticket, ask, "list-directories", WriteListings);
 
     /// <summary>Reads each requested regular file up to its byte limit as strict UTF-8 into the named slice.</summary>
-    public static Completion ReadTexts(string ticket, Ask ask)
+    public static Completion ReadTexts(string ticket, Ask ask) =>
+        Answer(ticket, ask, "read-texts", WriteTexts);
+
+    static Completion Answer(string ticket, Ask ask, string kind, Action<Utf8JsonWriter, IReadOnlyList<string>, int> write)
     {
         ArgumentNullException.ThrowIfNull(ask);
-        if (!TryBounds(ask, "read-texts", out var limit, out var slice, out var problem))
+        if (!TryBounds(ask, kind, out var limit, out var slice, out var problem))
         {
             return Completion.Failed(ticket, problem);
         }
         var paths = ask.Texts(1);
-        var json = Docs.Members(writer => WriteTexts(writer, paths, limit));
+        var json = Docs.Members(writer => write(writer, paths, limit));
         return Completion.Done(ticket, "{}", new SliceWrite(slice, json));
     }
 

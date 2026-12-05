@@ -252,8 +252,7 @@ public sealed class ProtocolTests
         _ = rows.Count(spacing, "", 8);
         _ = rows.Count(theme, "feedback", 200);
         _ = rows.Count(theme, "settle", 300);
-        var node = rows.Region("root");
-        _ = rows.Field(node, "kind", "text");
+        var node = rows.Region("root", "text");
         _ = rows.Field(node, "text", "Hi");
 
         var frame = Told.Frame(rows.Read());
@@ -271,11 +270,9 @@ public sealed class ProtocolTests
     public void AToldFrameKeepsItsRegionsInOrderAndTheirWholeTrees()
     {
         var rows = new ToldRows();
-        var slot = rows.Region("root");
-        _ = rows.Field(slot, "kind", "slot");
+        var slot = rows.Region("root", "slot");
         _ = rows.Field(slot, "key", "listing");
-        var stack = rows.Region("listing");
-        _ = rows.Field(stack, "kind", "stack");
+        var stack = rows.Region("listing", "stack");
         _ = rows.Field(stack, "axis", "vertical");
         var children = rows.List(stack, "children");
         var text = rows.Record(children, "");
@@ -353,8 +350,7 @@ public sealed class ProtocolTests
     public void AToldRecordWithAScenesRowsCarriesItsRow()
     {
         var rows = new ToldRows();
-        var scene = rows.Region("root");
-        _ = rows.Field(scene, "kind", "scene");
+        var scene = rows.Region("root", "scene");
         _ = rows.Real(scene, "width", 320);
         _ = rows.Count(scene, "event", 2);
         NativeShape[] shapes = [new(20, 2, 320, 200, 1, 0, 0, 0, 0, 0, 0)];

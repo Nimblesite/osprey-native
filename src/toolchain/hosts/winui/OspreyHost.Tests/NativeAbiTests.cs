@@ -39,18 +39,20 @@ public sealed class NativeAbiTests
         Assert.Equal(Width("AskRow"), Unsafe.SizeOf<NativeAsk>());
     }
 
+    static void AssertOffsets<T>(params (int Expected, string Field)[] fields)
+    {
+        foreach (var (expected, field) in fields)
+        {
+            Assert.Equal(expected, (int)System.Runtime.InteropServices.Marshal.OffsetOf<T>(field));
+        }
+    }
+
     /// <summary>Every row field the host reads is where the header puts it.</summary>
     [Fact]
     public void EveryRowFieldTheHostReadsIsWhereTheHeaderPutsIt()
     {
-        Assert.Equal(0, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeShape>(nameof(NativeShape.Code)));
-        Assert.Equal(72, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeShape>(nameof(NativeShape.TextOffset)));
-        Assert.Equal(80, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeShape>(nameof(NativeShape.TextLength)));
-        Assert.Equal(24, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeView>(nameof(NativeView.TextOffset)));
-        Assert.Equal(120, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeView>(nameof(NativeView.Flags)));
-        Assert.Equal(144, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeView>(nameof(NativeView.HintLength)));
-        Assert.Equal(8, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeAsk>(nameof(NativeAsk.Number)));
-        Assert.Equal(16, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeAsk>(nameof(NativeAsk.TextOffset)));
-        Assert.Equal(24, (int)System.Runtime.InteropServices.Marshal.OffsetOf<NativeAsk>(nameof(NativeAsk.TextLength)));
+        AssertOffsets<NativeShape>((0, nameof(NativeShape.Code)), (72, nameof(NativeShape.TextOffset)), (80, nameof(NativeShape.TextLength)));
+        AssertOffsets<NativeView>((24, nameof(NativeView.TextOffset)), (120, nameof(NativeView.Flags)), (144, nameof(NativeView.HintLength)));
+        AssertOffsets<NativeAsk>((8, nameof(NativeAsk.Number)), (16, nameof(NativeAsk.TextOffset)), (24, nameof(NativeAsk.TextLength)));
     }
 }

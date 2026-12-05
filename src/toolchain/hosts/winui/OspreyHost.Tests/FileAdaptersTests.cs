@@ -1,5 +1,7 @@
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
+using static Osprey.Host.Tests.CapabilitiesTests;
 
 namespace Osprey.Host.Tests;
 
@@ -8,25 +10,13 @@ namespace Osprey.Host.Tests;
 /// strict UTF-8 regular-file reads (<c>read-texts</c>), exercised through <see cref="Capabilities"/>
 /// across normal entries, hidden files, symlinks, byte and entry limits, invalid UTF-8 and absence.
 /// </summary>
+[SupportedOSPlatform("windows")]
 public sealed class FileAdaptersTests : IDisposable
 {
     readonly DirectoryInfo fixture = Directory.CreateTempSubdirectory("osprey-files-");
 
     /// <summary>Deletes the temporary fixture folder.</summary>
     public void Dispose() => fixture.Delete(recursive: true);
-
-    static Capabilities Host() => new(
-        new FilePickers(
-            () => Task.FromResult<string?>(null),
-            _ => Task.FromResult<string?>(null),
-            _ => Task.FromResult<string?>(null)),
-        new AppStore(Path.Combine(Path.GetTempPath(), "osprey-store-unused")));
-
-    static Ask Asked(long code, string ticket, params AskField[] fields) => new(code, ticket, fields);
-
-    static AskField Text(long field, string text) => new(field, 0, text);
-
-    static AskField Number(long field, long number) => new(field, number, "");
 
     /// <summary>
     /// <c>list-directories</c> reports immediate children with flags, honours the entry limit with
@@ -56,7 +46,7 @@ public sealed class FileAdaptersTests : IDisposable
         }
 
         var missing = Path.Combine(fixture.FullName, "missing-folder");
-        var done = await Host().Answer(Asked(2, "ls-1",
+        var done = await CapabilitiesTests.Host().Answer(Asked(2, "ls-1",
             Text(1, folder.FullName),
             Text(1, missing),
             Text(1, plain),
@@ -100,24 +90,24 @@ public sealed class FileAdaptersTests : IDisposable
         Assert.False(third.GetProperty("missing").GetBoolean());
         Assert.NotEmpty(third.GetProperty("error").GetString() ?? "");
 
-        var capped = await Host().Answer(Asked(2, "ls-2", Text(1, folder.FullName), Number(2, 1), Text(3, "cap")));
+        var capped = await CapabilitiesTests.Host().Answer(Asked(2, "ls-2", Text(1, folder.FullName), Number(2, 1), Text(3, "cap")));
         Assert.True(capped.Ok, capped.Error);
         using var cappedDoc = JsonDocument.Parse(Assert.Single(capped.Writes).Text);
         var cappedEntry = cappedDoc.RootElement.GetProperty("paths")[0];
         Assert.True(cappedEntry.GetProperty("truncated").GetBoolean());
         Assert.Equal(1, cappedEntry.GetProperty("entries").GetArrayLength());
 
-        var zero = await Host().Answer(Asked(2, "ls-3", Text(1, folder.FullName), Number(2, 0), Text(3, "z")));
+        var zero = await CapabilitiesTests.Host().Answer(Asked(2, "ls-3", Text(1, folder.FullName), Number(2, 0), Text(3, "z")));
         Assert.True(zero.Ok, zero.Error);
         using var zeroDoc = JsonDocument.Parse(Assert.Single(zero.Writes).Text);
         Assert.True(zeroDoc.RootElement.GetProperty("paths")[0].GetProperty("truncated").GetBoolean());
         Assert.Equal(0, zeroDoc.RootElement.GetProperty("paths")[0].GetProperty("entries").GetArrayLength());
 
-        var badLimit = await Host().Answer(Asked(2, "ls-bad-1", Text(1, folder.FullName), Number(2, -1), Text(3, "s")));
+        var badLimit = await CapabilitiesTests.Host().Answer(Asked(2, "ls-bad-1", Text(1, folder.FullName), Number(2, -1), Text(3, "s")));
         Assert.False(badLimit.Ok);
         Assert.Contains("limit", badLimit.Error, StringComparison.Ordinal);
 
-        var badSlice = await Host().Answer(Asked(2, "ls-bad-2", Text(1, folder.FullName), Number(2, 5), Text(3, "")));
+        var badSlice = await CapabilitiesTests.Host().Answer(Asked(2, "ls-bad-2", Text(1, folder.FullName), Number(2, 5), Text(3, "")));
         Assert.False(badSlice.Ok);
         Assert.Contains("slice", badSlice.Error, StringComparison.Ordinal);
     }
@@ -170,7 +160,7 @@ public sealed class FileAdaptersTests : IDisposable
         fields.Add(Number(2, 4));
         fields.Add(Text(3, "texts-slice"));
 
-        var done = await Host().Answer(Asked(4, "rt-1", [.. fields]));
+        var done = await CapabilitiesTests.Host().Answer(Asked(4, "rt-1", [.. fields]));
         Assert.True(done.Ok, done.Error);
         Assert.Equal("{}", done.Result);
         var written = Assert.Single(done.Writes);
@@ -192,11 +182,11 @@ public sealed class FileAdaptersTests : IDisposable
             Assert.Contains("not a regular file", files[6].GetProperty("error").GetString() ?? "", StringComparison.Ordinal);
         }
 
-        var badLimit = await Host().Answer(Asked(4, "rt-bad-1", Text(1, good), Number(2, -1), Text(3, "s")));
+        var badLimit = await CapabilitiesTests.Host().Answer(Asked(4, "rt-bad-1", Text(1, good), Number(2, -1), Text(3, "s")));
         Assert.False(badLimit.Ok);
         Assert.Contains("limit", badLimit.Error, StringComparison.Ordinal);
 
-        var badSlice = await Host().Answer(Asked(4, "rt-bad-2", Text(1, good), Number(2, 10), Text(3, "")));
+        var badSlice = await CapabilitiesTests.Host().Answer(Asked(4, "rt-bad-2", Text(1, good), Number(2, 10), Text(3, "")));
         Assert.False(badSlice.Ok);
         Assert.Contains("slice", badSlice.Error, StringComparison.Ordinal);
     }

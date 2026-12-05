@@ -28,6 +28,14 @@ sealed class ToldRows
         return Record(region, "node");
     }
 
+    /// <summary>A named region and its root node already tagged with <paramref name="kind"/>.</summary>
+    public int Region(string key, string kind)
+    {
+        var node = Region(key);
+        _ = Field(node, "kind", kind);
+        return node;
+    }
+
     /// <summary>A list of items.</summary>
     public int List(int parent, string hint) => Row(RowKind.List, parent, hint, 0, 0, 0);
 

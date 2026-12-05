@@ -1,6 +1,7 @@
 //! End-to-end tests of the FerroUI Osprey Native host: smoke, host lifecycle, every told view
 //! node kind, scene surface rendering and input, file picker, and theme resolution.
 
+mod conformance;
 mod host_smoke;
 mod surface_render;
 mod view_gallery;

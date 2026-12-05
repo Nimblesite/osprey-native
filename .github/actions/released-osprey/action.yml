@@ -22,7 +22,8 @@ runs:
         echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
         echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig" >> "$GITHUB_ENV"
     # The release's archive holds the binary and its runtime archives side by side: all of it goes to
-    # target/release (BIN), and the archives to the runtime folders the laid sources and the hosts read.
+    # target/release (BIN), where the compiler finds them, and the archives to compiler/lib, which the hosts
+    # read (OSPREY_RUNTIME_DIR). Nothing goes to compiler/bin: there the compiler expects objects built from source.
     - name: The released compiler at scripts/osprey-version
       shell: bash
       env:
@@ -37,12 +38,13 @@ runs:
           *) echo "osprey $version has no release for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
         esac
         archive="osprey-$version-$platform"
-        gh release download "v$version" --repo Nimblesite/osprey --pattern "$archive.tar.gz" --dir "$RUNNER_TEMP"
-        tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
-        mkdir -p target/release src/toolchain/compiler/bin src/toolchain/compiler/lib
-        cp -R "$RUNNER_TEMP/$archive"/. target/release/
-        for folder in src/toolchain/compiler/bin src/toolchain/compiler/lib; do
-          find "$RUNNER_TEMP/$archive" -maxdepth 1 -type f ! -name "osprey$exe" -exec cp {} "$folder/" \;
-        done
+        # Windows names the folder D:\...; tar reads D: as a remote host, so it gets the POSIX name.
+        temp=$RUNNER_TEMP
+        if [ "$RUNNER_OS" = Windows ]; then temp=$(cygpath -u "$RUNNER_TEMP"); fi
+        gh release download "v$version" --repo Nimblesite/osprey --pattern "$archive.tar.gz" --dir "$temp"
+        tar -xzf "$temp/$archive.tar.gz" -C "$temp"
+        mkdir -p target/release src/toolchain/compiler/lib
+        cp -R "$temp/$archive"/. target/release/
+        find "$temp/$archive" -maxdepth 1 -name '*.a' -exec cp {} src/toolchain/compiler/lib/ \;
         echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
         "target/release/osprey$exe" --version | grep -F "osprey $version"

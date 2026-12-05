@@ -239,9 +239,16 @@ jobs:
       - name: This system's host kits (GPUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
+      # OpenSSL on Windows has no default trust store; osprey-pkg's TLS reads SSL_CERT_FILE (Nimblesite/osprey#492).
       - name: A developer's journey against these kits
         shell: msys2 {0}
-        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui"
+        run: |
+          set -euo pipefail
+          for bundle in /ucrt64/etc/ssl/certs/ca-bundle.crt /usr/ssl/certs/ca-bundle.crt; do
+            if [ -f "$bundle" ]; then export SSL_CERT_FILE="$(cygpath -m "$bundle")"; break; fi
+          done
+          test -n "${SSL_CERT_FILE:-}"
+          make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui"
       - name: Drop the journey's index; the release writes one
         shell: bash
         run: rm -f dist/kits.json

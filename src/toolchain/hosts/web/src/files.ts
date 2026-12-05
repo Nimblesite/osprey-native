@@ -2,10 +2,24 @@
 // page's own file chooser. A browser shows no paths, so the completion is the file's name, or ""
 // when the chooser is cancelled, and the file's bytes land base64-encoded in the slice it named.
 
-import { bare, limitOf, required, type Ask, type Completion } from "../../../vscode-extension/client/src/osprey-ui/asks";
+import type { Ask, Completion } from "../../../vscode-extension/client/src/osprey-ui/asks";
 
 const MOST_BYTES = 1 << 30;
 const CHUNK = 0x8000;
+
+function required(ask: Ask, field: number, name: string): string {
+  const value = ask.text(field);
+  if (value === "") throw new Error(`${ask.kind} has no valid ${name}`);
+  return value;
+}
+
+function limitOf(ask: Ask, field: number, most: number): number {
+  const value = ask.number(field);
+  if (!ask.fields.some((item) => item.field === field) || value <= 0 || value > most) {
+    throw new Error(`${ask.kind} has no valid limit between 1 and ${most}`);
+  }
+  return value;
+}
 
 function picked(types: readonly string[]): Promise<File | undefined> {
   const input = document.createElement("input");
@@ -31,7 +45,7 @@ export async function chosen(ask: Ask): Promise<Completion> {
   const types = ask.texts(1);
   if (types.length === 0 || types.length > 64 || !types.every((type) => /^[a-z0-9][a-z0-9_-]*$/i.test(type))) throw new Error("choose-file has no valid file extension filter");
   const file = await picked(types);
-  if (file === undefined) return bare("");
+  if (file === undefined) return { detail: "" };
   if (file.size > limit) throw new Error(`${file.name} is ${file.size} bytes, over the ${limit} byte limit`);
   return { detail: file.name, slices: [{ key: slice, text: base64(new Uint8Array(await file.arrayBuffer())) }] };
 }

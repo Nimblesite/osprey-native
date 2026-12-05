@@ -42,6 +42,27 @@ async function chooseIn(page, picker, words) {
   await select.selectOption(value);
 }
 
+/** Types `words` into the field `label` and returns once the host has answered the edit, as the app
+ * suites' `type` sends it at once. The client sends a field's draft 160ms after the last keystroke,
+ * and the host pauses every control while it answers: a click whose mousedown met that pause was
+ * dropped, so `Confirm deposit` never pressed (#18). The host's next `busy: false` ends the answer. */
+async function typeInto(page, label, words) {
+  // Wrapped: a handle to a bare promise would wait for it before the fill that settles it.
+  const answer = await page.evaluateHandle(() => ({
+    settled: new Promise((resolve) => {
+      const heard = (event) => {
+        if (event.data?.type !== 'busy' || event.data.active !== false) return;
+        window.removeEventListener('message', heard);
+        resolve();
+      };
+      window.addEventListener('message', heard);
+    }),
+  }));
+  await page.getByRole('textbox', { name: label, exact: true }).fill(words);
+  await page.evaluate((pending) => pending.settled, answer);
+  await answer.dispose();
+}
+
 const ACTS = new Set(['invoke', 'type', 'choose']);
 
 const VERBS = {
@@ -56,7 +77,7 @@ const VERBS = {
   },
   gone: async (page, [words]) => expect(shown(page, words)).toHaveCount(0),
   invoke: async (page, [words]) => invocable(page, words).click(),
-  type: async (page, [label, words]) => page.getByRole('textbox', { name: label, exact: true }).fill(words),
+  type: async (page, [label, words]) => typeInto(page, label, words),
   choose: async (page, words) => (words.length === 2
     ? chooseIn(page, words[0], words[1])
     : page.getByRole('tab', { name: words[0], exact: true }).click()),

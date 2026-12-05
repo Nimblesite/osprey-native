@@ -305,14 +305,6 @@ jobs:
           for app in src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting src/osprey/examples/tally src/osprey/examples/storage; do
             target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
           done
-      # PowerShell, never MSYS2: keeps MinGW libclang off PATH so FerroUI's mozangle links MSVC (#17).
-      - name: FerroUI host kit builds on Windows (MSVC)
-        shell: pwsh
-        env:
-          OSPREY_HOST_KIT: "1"
-          OSPREY_NATIVE_ABI: ${{ github.workspace }}\src\toolchain\compiler\runtime\native_abi.h
-          BINDGEN_EXTRA_CLANG_ARGS: --target=x86_64-pc-windows-msvc
-        run: cargo build --manifest-path src/osprey/packages/ferroui/Cargo.toml --release --features desktop
       # PowerShell, never MSYS2: its runtime enables the backup privilege, which reads folders their ACLs deny.
       - name: WinUI app and core, every analyzer an error, then the core's suites with line coverage
         shell: pwsh

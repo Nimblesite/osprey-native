@@ -41,18 +41,7 @@ desktop() {
     local crate=$1 binary=$2 suffix='' target=${CARGO_TARGET_DIR:-$1/target}
     [ "$system" = windows ] && suffix=.exe
     # The target folder is named: a workspace's cargo configuration may point a crate's build elsewhere.
-    # On Windows, keep MSYS2's MinGW clang/libclang off PATH and pin bindgen to MSVC so mozangle links
-    # against cl.exe's MSVC C++ symbols rather than Itanium-mangled GNU names (#17).
-    if [ "$system" = windows ]; then
-        local clean_path
-        clean_path=$(printf '%s' "$PATH" | awk -v RS=: -v ORS=: '$0 !~ /^\/(ucrt64|mingw64|mingw32)\/bin$/' | sed 's/:$//')
-        (cd "$crate" && PATH="$clean_path" \
-            BINDGEN_EXTRA_CLANG_ARGS="${BINDGEN_EXTRA_CLANG_ARGS:+$BINDGEN_EXTRA_CLANG_ARGS }--target=x86_64-pc-windows-msvc" \
-            OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$runtime/native_abi.h" \
-            cargo build --release --target-dir "$target" "${@:3}")
-    else
-        (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$runtime/native_abi.h" cargo build --release --target-dir "$target" "${@:3}")
-    fi
+    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$runtime/native_abi.h" cargo build --release --target-dir "$target" "${@:3}")
     mkdir -p "$stage/bin"
     cp "$target/release/$binary$suffix" "$stage/bin/"
     [ "$system" = windows ] && return

@@ -13,8 +13,8 @@ OSPREY_NATIVE_VERSION ?= 0.0.0-dev
 KIT_ENV = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_PIN="$(OSPREY_PIN)" OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" \
 	OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib"
 WINDOWS = $(filter MINGW% MSYS% CYGWIN%,$(shell uname -s))
-# The hosts built for this system: GPUI and FerroUI everywhere, SwiftUI's source kit on a Mac, WinUI on Windows.
-KIT_HOSTS ?= gpui ferroui $(if $(WINDOWS),winui) $(if $(MAC),swift)
+# The hosts built for this system: GPUI everywhere, FerroUI off Windows (#17), SwiftUI's source kit on a Mac, WinUI on Windows.
+KIT_HOSTS ?= gpui $(if $(WINDOWS),winui,ferroui) $(if $(MAC),swift)
 # The hosts whose kit is the same on every system.
 KIT_HOSTS_ANY ?= web android
 # The hosts the journey drives on this system.

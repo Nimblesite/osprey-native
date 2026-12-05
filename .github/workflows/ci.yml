@@ -39,6 +39,8 @@ jobs:
           lfs: true
       - &workspace
         name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - &compiler
         name: The released compiler at scripts/osprey-version
@@ -409,6 +411,8 @@ jobs:
       - *checkout
       # Git Bash lays the workspace; pwsh has none of the script's tools.
       - name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
       - uses: msys2/setup-msys2@v2

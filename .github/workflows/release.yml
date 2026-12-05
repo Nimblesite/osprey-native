@@ -143,10 +143,8 @@ jobs:
           persist-credentials: false
       - name: Lay the Osprey workspace
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
-      - name: Build the compiler at scripts/osprey-version
-        uses: ./.github/actions/setup-osprey-compiler
-        with:
-          version: ${{ needs.version.outputs.osprey }}
+      - name: The released compiler at scripts/osprey-version
+        uses: ./.split/.github/actions/released-osprey
       - name: GPUI system libraries
         if: runner.os == 'Linux'
         run: |
@@ -227,16 +225,11 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-sqlite3
-      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # 1.100.1
-        with:
-          toolchain: 1.100.1
       - name: Build C runtime archives (MinGW)
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
-      - name: Build osprey (release)
-        env:
-          OSPREY_VERSION: ${{ needs.version.outputs.osprey }}
-        run: cargo build --manifest-path src/toolchain/Cargo.toml --release -p osprey-cli
+      - name: The released compiler at scripts/osprey-version
+        uses: ./.split/.github/actions/released-osprey
       - name: Pin the MinGW clang and llvm-ar
         shell: msys2 {0}
         run: |

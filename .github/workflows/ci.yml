@@ -2,7 +2,7 @@ name: CI
 
 # Osprey Native builds inside an Osprey workspace [REPO-SPLIT]: ospreylang at the tag in
 # scripts/osprey-version, with this repository laid over it at the same paths (scripts/workspace.sh).
-# The compiler is built from that tag in the workspace, cached by ospreylang's own setup action. Three
+# The compiler is that tag's release (.github/actions/released-osprey); this repository never builds it. Three
 # phases, each once: build and check; the suites, with line coverage where a project is gated (the canary,
 # the GPUI suites and the Rust hosts on Linux and macOS, the SwiftUI host on macOS, Android lint on Linux, the
 # WinUI core on Windows), then the GPUI host running every desktop app on Linux, macOS and Windows; then
@@ -35,8 +35,8 @@ jobs:
         name: Lay the Osprey workspace
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - &compiler
-        name: Build the compiler at scripts/osprey-version
-        uses: ./.github/actions/setup-osprey-compiler
+        name: The released compiler at scripts/osprey-version
+        uses: ./.split/.github/actions/released-osprey
       # Every program this repository tracks compiles, with no red ([CI-PROGRAMS-COMPILE]). The
       # workspace's index is narrowed to this repository's files and to ospreylang's apps built on
       # them, so a change here that breaks an app is red here, and the host fragments those apps
@@ -85,13 +85,16 @@ jobs:
       - name: Every dependency tree this repository owns has no known vulnerability
         run: xargs -d "\n" osv-scanner scan source --recursive --no-ignore --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
 
+  # Two parts per system run side by side: the canary and that system's suites, and the Rust hosts' suites,
+  # the longest; each part uploads its own line reports.
   test:
-    name: "Canary (${{ matrix.os }})"
+    name: "Canary (${{ matrix.os }}, ${{ matrix.part }})"
     needs: build
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        part: [suites, rust-hosts]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -99,11 +102,12 @@ jobs:
       - *workspace
       - *compiler
       - name: Canary (the @osprey/native suite), with line coverage
+        if: matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/${{ matrix.os }}.json
       # Flock's and Painting's suites [UI-MACHINE-TEST]: the GPUI part of the suites ospreylang's CI ran. Their line
       # reports join the others under target/coverage.
       - name: GPUI suites (Flock, Painting and its comparison script), with line coverage
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk gpui-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       - &gpui-libraries
         name: GPUI system libraries
@@ -115,35 +119,36 @@ jobs:
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked
       - name: GPUI and FerroUI hosts, strict clippy, then their suites with line coverage
+        if: matrix.part == 'rust-hosts'
         run: make -f scripts/make/osprey-native.mk rust-hosts OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       # The launcher a developer installs [NATIVE-KIT-CLI]: its journey fetches, builds and serves from kits packed in the test.
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       - name: SwiftUI host suites, with line coverage
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk swift-host NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       - name: Android host, every lint an error, then its suites with line coverage
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk android-host OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       - uses: actions/setup-node@v7
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         with:
           node-version: "24"
       - name: Web host suites, with line coverage
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk web-host
       - name: Website journeys, with line coverage of its script
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk website-test
       # The apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT].
       - name: Storage, the mobile Inbox domain and Talon Bank's app suites, with line coverage
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/${{ matrix.os }}
       # Talon's web build compiles the app to wasm32-wasi, which needs WASI's C library and the wasm runtime
       # archive the laid compiler sources build.
       - name: WASI sysroot and wasm runtime for Talon's web build
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: |
           set -euo pipefail
           curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
@@ -155,11 +160,11 @@ jobs:
           sudo apt-get install -y lld
           make _runtime_wasm WASI_SYSROOT="$RUNNER_TEMP/wasi-sysroot"
       - name: Talon Bank on the web host, its Playwright suites and its journey goldens
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'suites'
         run: make -f scripts/make/osprey-native.mk talon-e2e OSPREY_PREBUILT=1
       # A failed Talon journey keeps its evidence: each failing step's screenshot and error context (#18).
       - name: Keep the Talon journey's failure evidence
-        if: failure() && runner.os == 'Linux'
+        if: failure() && runner.os == 'Linux' && matrix.part == 'suites'
         uses: actions/upload-artifact@v7
         with:
           name: talon-e2e-results
@@ -167,7 +172,7 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
-          name: coverage-${{ matrix.os }}
+          name: coverage-${{ matrix.os }}-${{ matrix.part }}
           path: target/coverage/
           if-no-files-found: error
 
@@ -265,16 +270,10 @@ jobs:
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-sqlite3
             mingw-w64-ucrt-x86_64-rust
-      # The CLI builds with rustup 1.100.1 MSVC toolchain.
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # 1.100.1
-        with:
-          toolchain: 1.100.1
       - name: Build C runtime archives (MinGW)
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
-      - name: Build osprey (release)
-        run: cargo build --release --manifest-path src/toolchain/Cargo.toml -p osprey-cli
+      - *compiler
       - name: Pin the MinGW clang and llvm-ar
         shell: msys2 {0}
         run: |
@@ -297,7 +296,7 @@ jobs:
         with:
           path: src/toolchain/hosts/gpui/target
           key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
-      # The WinUI core's boundary suites [WINUI-HOST-DLL] drive the examples compiled to DLLs with the compiler built above.
+      # The WinUI core's boundary suites [WINUI-HOST-DLL] drive the examples compiled to DLLs with the released compiler.
       - name: The examples' DLLs for the WinUI core's boundary suites
         shell: msys2 {0}
         run: |

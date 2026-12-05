@@ -43,10 +43,8 @@ jobs:
       - name: The compiler release the kits are pinned to
         id: pin
         run: echo "osprey=$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" >> "$GITHUB_OUTPUT"
-      - name: Build the compiler at scripts/osprey-version
-        uses: ./.github/actions/setup-osprey-compiler
-        with:
-          version: ${{ steps.pin.outputs.osprey }}
+      - name: The released compiler at scripts/osprey-version
+        uses: ./.split/.github/actions/released-osprey
       - name: GPUI system libraries
         run: |
           sudo apt-get update

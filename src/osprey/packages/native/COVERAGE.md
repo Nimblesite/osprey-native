@@ -54,9 +54,9 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | Kind | FerroUI | GPUI | SwiftUI | WinUI | Android | Web |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `run` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `list-directories` | ✓ | ✓ | ✓ | — | — | — |
+| `list-directories` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `read-plists` | — | — | ✓ | — | — | — |
-| `read-texts` | ✓ | ✓ | ✓ | — | ✓ | — |
+| `read-texts` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `fingerprint` | — | — | ✓ | — | — | — |
 | `store-read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `store-write` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -78,4 +78,4 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 | `process-write` | — | — | ✓ | ✓ | — | — |
 | `process-read` | — | — | ✓ | ✓ | — | — |
 | `process-stop` | — | — | ✓ | ✓ | — | — |
-| **Total** | **11/25** | **14/25** | **23/25** | **18/25** | **11/25** | **7/25** |
+| **Total** | **11/25** | **14/25** | **23/25** | **20/25** | **11/25** | **7/25** |

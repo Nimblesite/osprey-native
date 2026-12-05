@@ -33,7 +33,7 @@ public sealed class Capabilities(FilePickers pickers, AppStore store)
     public const long MaxDeadline = 10 * 60 * 1000;
 
     /// <summary>Every capability kind this host answers, for its coverage declaration [NATIVE-HOSTS-COVERAGE].</summary>
-    public static IReadOnlyList<string> Answered { get; } = ["measure-folders", "reveal", "choose-folder", "choose-file", "save-file", "run", "cancel", "store-read", "store-write", "store-list", "store-delete", "http", "host-call", .. ChildPool.Kinds];
+    public static IReadOnlyList<string> Answered { get; } = ["list-directories", "read-texts", "measure-folders", "reveal", "choose-folder", "choose-file", "save-file", "run", "cancel", "store-read", "store-write", "store-list", "store-delete", "http", "host-call", .. ChildPool.Kinds];
 
     readonly ConcurrentDictionary<string, CancellationTokenSource> running = new();
     readonly ChildPool children = new();
@@ -48,6 +48,8 @@ public sealed class Capabilities(FilePickers pickers, AppStore store)
         var ticket = ask.Ticket;
         return ask.Kind() switch
         {
+            "list-directories" => Task.Run(() => FileAdapters.ListDirectories(ticket, ask)),
+            "read-texts" => Task.Run(() => FileAdapters.ReadTexts(ticket, ask)),
             "measure-folders" => Measure(ticket, ask),
             "reveal" => Task.FromResult(Reveal(ticket, ask)),
             "choose-folder" => Chosen(ticket, pickers.Folder()),

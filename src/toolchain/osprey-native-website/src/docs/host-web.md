@@ -194,7 +194,11 @@ const text = await bounded(response, Math.max(ask.number(5), 0));
 return { detail: JSON.stringify({ status: response.status, headers: [] }), slices: [{ key: ask.text(7), text }] };
 ```
 
-The reply is read chunk by chunk and the stream is cancelled at the first byte past the limit, so an endless or oversized reply never holds more than the limit plus one chunk. The deadline is `AbortSignal.timeout`.
+The reply is read chunk by chunk and the stream is cancelled at the first byte past the limit, so an endless or oversized reply never holds more than the limit plus one chunk. The deadline combines `AbortSignal.timeout` with a per-ticket `AbortController`, so a `cancel` ask naming an in-flight ticket aborts its request immediately.
+
+### host-call
+
+The `browser` namespace answers `open-url` (HTTPS only, opening a tab with `noopener,noreferrer`) and `clipboard` (reading or writing through `navigator.clipboard`). Unknown namespaces, unknown operations, non-HTTPS URLs and unavailable clipboards complete with a typed error.
 
 ### choose-file
 

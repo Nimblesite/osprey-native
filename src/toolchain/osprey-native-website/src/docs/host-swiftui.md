@@ -174,6 +174,8 @@ A field-0 ask row starts a request: its number is the capability's code, the cap
 | `http` | `NetworkAdapter.swift`: HTTPS or loopback HTTP, no redirects, streamed limit |
 | `store-read`, `store-write`, `store-list`, `store-delete` | `StoreAdapter.swift`: the app-private store, pinned descriptor traversal |
 | `choose-file`, `choose-folder`, `save-file` | `DocumentAdapter.swift`: the system panels, completing with the bare path, `""` when cancelled |
+| `reveal` | `RevealAdapter.swift`: reveals a validated absolute path in Finder on macOS |
+| `host-call` (`apple` namespace) | `HostCallAdapter.swift`: `open-url` (HTTPS only) and `clipboard` read/write on macOS |
 | `measure-folders` | `MeasureAdapter.swift`: folders walked to the bottom on their own volume, links never followed |
 | `animate` | `SharedStore` itself: the display-link frame clock |
 | `cancel` | `CapabilityRunner`: cancels the ticket's in-flight request |

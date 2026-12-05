@@ -14,6 +14,6 @@ Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 00
 
 ## Coverage matrix [NATIVE-HOSTS-COVERAGE]
 
-- [ ] Add a script that reads the constructor names in `src/osprey/packages/native/src/node.ospml` and `capability.ospml` plus each host's mapping table (`src/osprey/packages/ferroui/view.rs`, `src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs`, `src/toolchain/vscode-extension/client/src/osprey-ui/render.ts` + `capabilities.ts`, and the SwiftUI and Android hosts' kind lists) and writes `src/osprey/packages/native/COVERAGE.md`.
-- [ ] Make CI regenerate `COVERAGE.md` and fail on a diff, so a new constructor cannot land without every host's cell.
-- [ ] Each host README links its column, the iOS and Android hosts' included.
+- [x] Add a script that reads the constructor names in `src/osprey/packages/native/src/node.ospml` and `capability.ospml` plus each host's mapping table (`src/osprey/packages/ferroui/view.rs`, `src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs`, `src/toolchain/vscode-extension/client/src/osprey-ui/render.ts` + `capabilities.ts`, and the SwiftUI and Android hosts' kind lists) and writes `src/osprey/packages/native/COVERAGE.md`.
+- [x] Make CI regenerate `COVERAGE.md` and fail on a diff, so a new constructor cannot land without every host's cell.
+- [x] Each host README links its column, the iOS and Android hosts' included.

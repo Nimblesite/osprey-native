@@ -1,6 +1,6 @@
 # The browser host
 
-This host runs any [Osprey Native](../../../osprey/packages/native/README.md) application in a web browser ([NATIVE-HOSTS-FAMILY](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md)). The application is compiled to WebAssembly and runs on the page. Each frame it writes is drawn as HTML, and each control sends a typed event back. Nothing here names an application.
+This host runs any [Osprey Native](../../../osprey/packages/native/README.md) application in a web browser ([NATIVE-HOSTS-FAMILY](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md)). The application is compiled to WebAssembly and runs on the page. Each frame it writes is drawn as HTML, and each control sends a typed event back. Nothing here names an application. Coverage: [Web column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
 
 ```sh
 node src/toolchain/hosts/web/scripts/build.mjs --app <application folder> --title <title> --out <folder> \

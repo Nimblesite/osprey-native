@@ -55,6 +55,8 @@ jobs:
           node-version: "24"
       - name: Website build
         run: make -f scripts/make/osprey-native.mk native-website
+      - name: Host coverage matrix is current ([NATIVE-HOSTS-COVERAGE])
+        run: python3 .split/scripts/coverage-matrix.py --check
 
   # The hosts' dependency trees: GPUI's pinned, backported sources stage and verify, then every
   # tree this repository owns is scanned. ospreylang's release audits only ospreylang.

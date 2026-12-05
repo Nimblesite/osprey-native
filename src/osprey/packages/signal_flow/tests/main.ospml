@@ -461,8 +461,9 @@ test ("undo and redo at the edges of their history, a refused document shown in 
     expect (length fresh.past, 0)
     forEachList (["undo", "redo"], \lever => expect (histories (fresh, lever), "1/0"))
     emptyUndo = ui::Ask(askName = "flow.undo", askInputs = [])
+    unknownFlow = ui::Ask(askName = "flow.unknown", askInputs = [])
     machine = fresh.screen.screenMachine
-    pending = machine(asks = [emptyUndo])
+    pending = machine(asks = [emptyUndo, unknownFlow])
     screen = fresh.screen
     after = (signalflow::Flow::settled (fresh(screen = screen(screenMachine = pending)))).stepStore
     expect (length after.past, 0)

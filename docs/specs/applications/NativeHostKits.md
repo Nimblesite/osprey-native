@@ -126,6 +126,8 @@ A `v*` tag runs [`release.yml`](../../../.github/workflows/release.yml), followi
 
 Every action is pinned to a commit, and each job has only the permissions it uses.
 
+**Packages ([NATIVE-REGISTRY-RELEASE]).** Osprey packages ship only through the Osprey package registry ([NATIVE-DISTRIBUTION]). [`registry-release.yml`](../../../.github/workflows/registry-release.yml), dispatched on `main` with a package name (native, graphics, signal_flow, uitest or vscode), releases `src/osprey/packages/<package>` at that commit through the registry's own action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment, which deploys only from `main`. Each package's settings grant that workflow, environment and `refs/heads/main`. The registry allocates the version, scans the commit and waits for reviewer approval and, for `@osprey/*`, a second publisher's passkey.
+
 ## Verification [NATIVE-KIT-E2E]
 
 | Check | Where | State |

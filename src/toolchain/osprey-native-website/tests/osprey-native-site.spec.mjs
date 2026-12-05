@@ -268,23 +268,58 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator("article h1")).toHaveText("Views: Every Control");
   await expect(page.locator('article a[href="/docs/host-kits/"]').first()).toBeVisible();
 
-  // 10. Blog grid on homepage, dedicated /blog/ index, and blog article page
+  // 10. Blog grid on homepage, dedicated /blog/ index, new apps showcase post, and side-by-side Win+macOS post
   await coverage.checkpoint(page);
   await page.goto(serverHandle.url, { waitUntil: "networkidle" });
-  await expect(page.locator("#blog .blog-grid .blog-card")).toHaveCount(3);
+  await expect(page.locator("#blog .blog-grid .blog-card")).toHaveCount(4);
 
   await coverage.checkpoint(page);
   await page.locator('nav[aria-label="Primary"] a[href="/blog/"]').click();
   await expect(page).toHaveURL(/\/blog\/$/);
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("Blog");
-  await expect(page.locator(".blog-grid .blog-card")).toHaveCount(3);
+  await expect(page.locator(".blog-grid .blog-card")).toHaveCount(4);
+  await expect(page.locator('.blog-card-media-pair img')).toHaveCount(2);
 
+  // New apps showcase post (first card)
   await coverage.checkpoint(page);
   await page.locator(".blog-card-title a").first().click();
-  await expect(page.locator("article h1")).toHaveCount(1);
-  await expect(page.locator(".prose-article-body")).toContainText("Osprey Native");
-  const postImgWidth = await page.locator(".post-hero-figure img").evaluate((el) => el.naturalWidth);
+  await expect(page).toHaveURL(/\/blog\/2026-12-05-every-app-running-on-osprey-native\/$/);
+  await expect(page.locator("article h1")).toHaveText("Real Apps on Every Device: A Tour of Everything Running on Osprey Native");
+  await expect(page.locator(".prose-article-body")).toContainText("Perception");
+  await expect(page.locator(".prose-article-body")).toContainText("Osprey Agent");
+  await expect(page.locator(".prose-article-body")).toContainText("Issue Inbox");
+  await expect(page.locator(".prose-article-body")).toContainText("Talon Bank");
+  await expect(page.locator(".prose-article-body")).toContainText("Sherbet Signal");
+  const postImgWidth = await page.locator(".post-hero-figure img").first().evaluate((el) => el.naturalWidth);
   expect(postImgWidth).toBeGreaterThan(0);
+
+  // Existing Canvas or Native Controls post: BOTH Windows (WinUI) and macOS (SwiftUI) side by side in the hero
+  await coverage.checkpoint(page);
+  await page.goto(`${serverHandle.url}/blog/2026-11-27-canvas-or-native-not-either-or/`, { waitUntil: "networkidle" });
+  const heroImgs = page.locator(".post-hero-figure img");
+  await expect(heroImgs).toHaveCount(2);
+  await expect(heroImgs.nth(0)).toHaveAttribute("src", "/assets/images/windows-storage.png");
+  await expect(heroImgs.nth(1)).toHaveAttribute("src", "/assets/images/storage-macos.png");
+  const winBox = await heroImgs.nth(0).boundingBox();
+  const macBox = await heroImgs.nth(1).boundingBox();
+  expect(macBox.x, "macOS screenshot sits to the right of Windows screenshot").toBeGreaterThan(winBox.x + winBox.width / 2);
+  expect(Math.abs(macBox.y - winBox.y), "Windows and macOS screenshots align side by side").toBeLessThan(10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no overflow on side-by-side post at 1440px").toBe(true);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no overflow on side-by-side post at 375px").toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Newly filled docs pages load cleanly
+  for (const [docPath, heading] of [
+    ["/docs/first-app/", "Build Your First App"],
+    ["/docs/testing-and-accessibility/", "Accessibility & Automated Testing"],
+  ]) {
+    await coverage.checkpoint(page);
+    await page.goto(`${serverHandle.url}${docPath}`, { waitUntil: "networkidle" });
+    await expect(page.locator("article h1")).toHaveText(heading);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no overflow on ${docPath}`).toBe(true);
+  }
 
   expect(errors).toEqual([]);
   await coverage.collect(page);

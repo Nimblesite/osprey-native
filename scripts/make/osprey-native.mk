@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci osprey-lints canary web-host rust-hosts swift-host android-host native-website website-test app-suites talon-e2e \
+.PHONY: compiler native-ci osprey-lints canary web-host rust-hosts swift-host android-host native-website website-test app-suites ui-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -123,12 +123,34 @@ web-host:
 	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov
 
 ## app-suites: The suites of the apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT]:
-##             Storage, the shared mobile Inbox domain and Talon Bank's app, with line coverage to $(NATIVE_COVERAGE_DIR).
+##             Storage, the shared mobile Inbox domain and Talon Bank's app, with line coverage to $(NATIVE_COVERAGE_DIR),
+##             then ui-suites.
 app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
 	$(BIN) src/osprey/examples/mobile/inbox/test --run
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
+	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
+
+## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
+##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
+##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
+##            its bundled proof exports staged and byte-checked.
+ui-suites:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	for package in uitest signal_flow graphics vscode; do \
+	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
+	done
+	$(BIN) test src/osprey/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
+	for target in wasm32 macos ios-sim; do \
+	  $(BIN) src/osprey/workbench --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
+	  grep -q define target/workbench-$$target.ll || exit 1; \
+	done
+	bash scripts/workbench-goal-fault.sh $(BIN)
+	python3 scripts/proof/workbench-proof-assets.py target/workbench-proof-assets
+	python3 scripts/proof/workbench-proof-assets.py target/workbench-proof-assets --check
+	python3 scripts/proof/test-workbench-proof-assets.py
+	python3 scripts/proof/test-workbench-navier-lesson.py
 
 ## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey
 ##            against its goldens.

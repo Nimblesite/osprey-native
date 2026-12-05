@@ -257,7 +257,7 @@ def main(argv: list[str]) -> int:
             diff = difflib.unified_diff(
                 current.splitlines(keepends=True),
                 rendered.splitlines(keepends=True),
-                fromfile=str(OUTPUT.relative_to(ROOT)),
+                fromfile=str(OUTPUT.relative_to(ROOT) if OUTPUT.is_relative_to(ROOT) else OUTPUT),
                 tofile="generated",
             )
             sys.stderr.writelines(diff)

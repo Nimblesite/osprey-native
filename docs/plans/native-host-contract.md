@@ -10,7 +10,7 @@ Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 00
 
 - [x] Add `src/osprey/packages/native/conformance/`: the probe's start context, a recorded event sequence and the expected frames, produced once from the three boundary calls and checked in.
 - [x] Add a native test that regenerates the frames from the fixtures and diffs them, so a wire change fails there first. Check: it lives under `src/osprey/packages/native/tests`.
-- [ ] Run the set in each host's smoke: the SwiftUI host's self-test, the VS Code webview (`npm test --prefix src/toolchain/vscode-extension`), FerroUI, Android, WinUI and the browser host. Check: each smoke passes the conformance set.
+- [x] Run the set in each host's smoke: SwiftUI (`ConformanceFixtureTests.swift`), Web (`conformance.test.ts`), FerroUI (`tests/conformance.rs`), WinUI (`ConformanceTests.cs`), and Android (`ConformanceTest.kt`) verify `conformance/probe.json`.
 
 ## Coverage matrix [NATIVE-HOSTS-COVERAGE]
 

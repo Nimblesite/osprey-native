@@ -254,12 +254,12 @@ jobs:
           set -euo pipefail
           echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
           echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
-      - name: This system's host kits (GPUI, WinUI)
+      - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
       - name: A developer's journey against these kits
         shell: msys2 {0}
-        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui"
+        run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui ferroui"
       - name: Drop the journey's index; the release writes one
         shell: bash
         run: rm -f dist/kits.json

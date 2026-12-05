@@ -48,14 +48,35 @@ final class CompactLayoutTests: XCTestCase {
             "pane": Tree.object(["kind": .string("text"), "text": .string("Main Pane")]),
         ])
 
-        for view in [
-            AnyView(SplitView(node: split, drawing: drawing).environment(\.ospreyCompactWidth, true)),
-            AnyView(AsideView(node: aside, drawing: drawing).environment(\.ospreyCompactWidth, true)),
-        ] {
-            let hosting = NSHostingView(rootView: view.frame(width: 375, height: 667))
-            hosting.frame = NSRect(x: 0, y: 0, width: 375, height: 667)
-            hosting.layoutSubtreeIfNeeded()
-            XCTAssertLessThanOrEqual(hosting.fittingSize.width, 375, "compact phone layout fits 375pt width")
+        let splitZero = Tree.object(["kind": .string("split"), "children": .array([])])
+        let splitOne = Tree.object([
+            "kind": .string("split"),
+            "children": .array([Tree.object(["kind": .string("text"), "text": .string("Solo")])]),
+        ])
+        let asideLeading = Tree.object([
+            "kind": .string("aside"),
+            "side": .string("leading"),
+            "width": .number(180),
+            "least": .number(120),
+            "most": .number(280),
+            "event": .number(1),
+            "aside": Tree.object(["kind": .string("text"), "text": .string("Nav")]),
+            "pane": Tree.object(["kind": .string("text"), "text": .string("Body")]),
+        ])
+
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            for view in [
+                AnyView(SplitView(node: splitZero, drawing: drawing).environment(\.ospreyCompactWidth, true)),
+                AnyView(SplitView(node: splitOne, drawing: drawing).environment(\.ospreyCompactWidth, true)),
+                AnyView(SplitView(node: split, drawing: drawing).environment(\.ospreyCompactWidth, true)),
+                AnyView(AsideView(node: aside, drawing: drawing).environment(\.ospreyCompactWidth, true)),
+                AnyView(AsideView(node: asideLeading, drawing: drawing).environment(\.ospreyCompactWidth, true)),
+            ] {
+                let hosting = NSHostingView(rootView: view.environment(\.colorScheme, scheme).frame(width: 375, height: 667))
+                hosting.frame = NSRect(x: 0, y: 0, width: 375, height: 667)
+                hosting.layoutSubtreeIfNeeded()
+                XCTAssertLessThanOrEqual(hosting.fittingSize.width, 375, "compact phone layout fits 375pt width (\(scheme))")
+            }
         }
     }
 }

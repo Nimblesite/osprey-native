@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci osprey-lints canary web-host rust-hosts swift-host android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: compiler native-ci osprey-lints canary web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -47,16 +47,28 @@ GPUI_WINDOW ?= --headless
 # The host's run.sh for an application whose archive gpui-apps compiled.
 GPUI_RUN = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_GPUI_PREBUILT=1 bash
 
-## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
-##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.
-rust-hosts: $(if $(MAC),_runtime_macos)
-	bash src/toolchain/hosts/gpui/run.sh --compile
+## gpui-host-test: The GPUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
+##                 then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/gpui.lcov.
+gpui-host-test: $(if $(MAC),_runtime_macos)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/toolchain/hosts/gpui/run.sh --compile
 	python3 src/toolchain/hosts/gpui/dependencies.py
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo clippy --release --all-targets -- -D warnings
-	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --release --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
-	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo clippy --release --all-targets -- -D warnings
-	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov --release --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
+	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo clippy --all-targets -- -D warnings
+	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
+	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
+
+## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
+##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov.
+ferroui-host-test: $(if $(MAC),_runtime_macos)
+	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/toolchain/hosts/gpui/run.sh --compile
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo clippy --all-targets -- -D warnings
+	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
+	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
+
+## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
+##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.
+rust-hosts: gpui-host-test ferroui-host-test
 
 # The line coverage of the SwiftUI suite built in scratch folder $(1), as lcov to $(2). The suite's bundle is
 # OspreyHostPackageTests or, under a newer SwiftPM, the test target's own name. What SwiftPM generates into a
@@ -70,17 +82,26 @@ endef
 # The suites that need another application linked than Tally: <name>:<app folder>:<the suites' class prefix>.
 SWIFT_LINKED = workbench:src/osprey/workbench:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
 
-## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
-##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
-##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.
-swift-host:
+## swift-host-tally: The SwiftUI host in Swift 6 mode linked to Tally, with line coverage to
+##                   $(NATIVE_COVERAGE_DIR)/swift.lcov, then its launcher's packaging test. macOS only.
+swift-host-tally:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
 	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build --enable-code-coverage \
 	    $(foreach linked,$(SWIFT_LINKED),--skip $(word 3,$(subst :, ,$(linked))))
 	$(call swift-lcov,$(SWIFT_HOST)/.build,$(COVERAGE_OUT)/swift.lcov)
-	$(foreach linked,$(SWIFT_LINKED),$(call swift-linked,$(subst :, ,$(linked))))
 	python3 $(SWIFT_HOST)/Tests/run_test.py
+
+## swift-host-linked: The SwiftUI host suites linked to workbench and painting, with line coverage to
+##                    $(NATIVE_COVERAGE_DIR)/swift-<name>.lcov. macOS only.
+swift-host-linked:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(foreach linked,$(SWIFT_LINKED),$(call swift-linked,$(subst :, ,$(linked))))
+
+## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
+##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
+##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.
+swift-host: swift-host-tally swift-host-linked
 
 # One of SWIFT_LINKED's runs, given its three words.
 define swift-linked

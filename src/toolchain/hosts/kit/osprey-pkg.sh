@@ -19,6 +19,9 @@ archive="osprey-pkg-$tag-$platform.$packed"
 pinned=$(awk -v file="$archive" '{ sub(/\r$/, "") } $2 == file { print $1 }' "$here/osprey-pkg-version")
 [ -n "$pinned" ] || { echo "osprey-pkg.sh: osprey-pkg-version pins no digest for $archive" >&2; exit 1; }
 cache=${1:-$HOME/.cache/osprey-native/osprey-pkg}/$tag
+# On Windows the folder is named as Windows names it (D:/...): the unzip on PATH may be Git's, whose
+# /home is another folder, and the launcher that runs the printed path is a Windows program.
+if [ "$platform" = win32-x64 ]; then cache=$(cygpath -m "$cache"); fi
 binary="$cache/osprey-pkg-$tag-$platform/osprey-pkg$exe"
 if [ ! -x "$binary" ]; then
     mkdir -p "$cache"

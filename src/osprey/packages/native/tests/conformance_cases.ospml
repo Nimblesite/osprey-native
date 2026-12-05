@@ -16,6 +16,7 @@ import ui::MachineDocs
 import ui::Machines
 import ui::Scenes
 import ui::Streams
+import ui::Tell
 import ui::Templates
 
 rowWire row = "${row.placedKind}/${row.placedParent}/${row.placedAction}/${row.placedWords}"
@@ -104,3 +105,9 @@ boundaryExtrasCase () =
     expect (Canvases::chooses (held, "level", 999.0, 999.0, false), false)
     slid = Canvases::pointer (dial, 10.0, 70.0, true)
     expect (Canvases::chooses (slid, "level", 999.0, 999.0, false), false)
+    // Tell::named renames every Told variant without altering its value.
+    expect (spelled (Tell::named ("items", ui::ToldList(listName = "", items = [ui::ToldText(wordsName = "", wordsText = "a")]))), "items=[\"a\"]")
+    expect (spelled (Tell::named ("label", ui::ToldText(wordsName = "", wordsText = "hi"))), "label=\"hi\"")
+    expect (spelled (Tell::named ("total", ui::ToldCount(countName = "", count = 3))), "total=#3")
+    expect (spelled (Tell::named ("ratio", ui::ToldReal(realName = "", real = 0.5))), "ratio=~0.5")
+    expect (spelled (Tell::named ("ready", ui::ToldFlag(flagName = "", on = true))), "ready=?true")

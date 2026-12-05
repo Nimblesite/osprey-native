@@ -36,7 +36,7 @@
 | `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
 | `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |
 
-The bridge's ABI schema (`native.td`) and the C runtime's side of the bridge stay in ospreylang. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with [plan 0037](docs/plans/0037-osprey-native.md) under `docs/plans`.
+The bridge's ABI schema (`native.td`) and the C runtime's side of the bridge stay in ospreylang. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with the [plans](docs/plans/README.md) under `docs/plans`.
 
 ## Build and test
 

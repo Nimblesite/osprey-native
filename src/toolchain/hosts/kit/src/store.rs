@@ -29,6 +29,8 @@ pub(crate) struct Entry {
     pub(crate) file: String,
     /// The archive's SHA-256, in lowercase hex.
     pub(crate) sha256: String,
+    /// The osprey release the kit was built against ([NATIVE-KIT-PIN]).
+    pub(crate) osprey: String,
 }
 
 /// This machine's platform, as kits name it.
@@ -166,6 +168,7 @@ fn install(context: &Context, host: &str, out: &mut dyn Write) -> Result<(), Str
     // The index is read and its scratch folder gone before this run's own is made.
     let index = index(context)?;
     let entry = entry(&index, host)?;
+    crate::kit::matches_compiler(context, host, &entry.osprey)?;
     if !files::plain(&entry.file) {
         return Err(format!(
             "kits.json names the file {:?}, which is not a plain file name; nothing was fetched",
@@ -246,7 +249,7 @@ pub(crate) fn list(context: &Context, out: &mut dyn Write) -> Result<(), String>
     for entry in index(context)?
         .kits
         .iter()
-        .filter(|kit| kit.host != "packages" && fits(&kit.platform))
+        .filter(|kit| fits(&kit.platform))
     {
         let installed = folder(context, &entry.host).join("kit.json").is_file();
         say(

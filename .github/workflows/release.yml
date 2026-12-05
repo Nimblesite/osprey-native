@@ -175,18 +175,14 @@ jobs:
           node-version: 24
       - name: This system's host kits
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
-      - name: The kits every system shares (browser host, package sources, Android)
+      - name: The kits every system shares (browser host, Android)
         if: matrix.any
         run: make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
-      # The journey lays @osprey/native from the packages kit; the release publishes linux-x64's copy.
-      - name: The package sources the journey lays
-        if: ${{ !matrix.any }}
-        run: make -f scripts/make/host-kits.mk kits KIT_HOSTS=packages OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
       # The journey a developer takes, with these archives and a launcher built beside them.
       - name: A developer's journey against these kits
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
-      - name: Drop the journey's index and package sources; the release writes one of each
-        run: rm -f dist/kits.json ${{ !matrix.any && 'dist/osprey-host-packages-any.tar.gz' || '' }}
+      - name: Drop the journey's index; the release writes one
+        run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: dist/osprey-host-*.tar.gz
@@ -252,15 +248,12 @@ jobs:
       - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
-      - name: The package sources the journey lays
-        shell: msys2 {0}
-        run: make -f scripts/make/host-kits.mk kits KIT_HOSTS=packages OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
       - name: A developer's journey against these kits
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui ferroui"
-      - name: Drop the journey's index and package sources; the release writes one of each
+      - name: Drop the journey's index; the release writes one
         shell: bash
-        run: rm -f dist/kits.json dist/osprey-host-packages-any.tar.gz
+        run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: dist/osprey-host-*.tar.gz
@@ -312,7 +305,8 @@ jobs:
           path: dist/*.sha256
 
   # Shape from Shipwright's publish-brew-tap.yml, adapted: one formula for Apple Silicon and Linux, and
-  # it depends on the compiler the launcher drives.
+  # it depends on the compiler the launcher drives and on osprey-pkg, which fetches every project's packages
+  # ([NATIVE-DISTRIBUTION]).
   brew:
     name: Publish Homebrew formula
     needs: [version, publish]
@@ -345,6 +339,7 @@ jobs:
             homepage "${HOMEPAGE}"
             version "${VERSION}"
             depends_on "nimblesite/tap/osprey"
+            depends_on "nimblesite/tap/osprey-pkg"
 
             on_macos do
               on_arm do
@@ -416,7 +411,7 @@ jobs:
               "description": os.environ["DESCRIPTION"],
               "homepage": os.environ["HOMEPAGE"],
               "license": "MIT",
-              "depends": "osprey",
+              "depends": ["osprey", "osprey-pkg"],
               "architecture": {"64bit": {"url": sys.argv[1], "hash": sys.argv[2]}},
               "bin": "osprey-native.exe",
           }, sys.stdout, indent=2)

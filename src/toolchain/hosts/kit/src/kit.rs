@@ -3,7 +3,7 @@
 //! `kit.json` holds the compiler release the host was built against, the tools its steps call,
 //! the steps that turn a project into what the host loads, and the host's own command line.
 //! Each step and the launch are argument lists, never shell text. `%kit%`, `%project%`,
-//! `%build%`, `%name%` and `%osprey%` are filled in. A step whose first word starts with `@` is
+//! `%build%`, `%name%`, `%osprey%` and `%derived%` (the project `osprey-pkg` derives) are filled in. A step whose first word starts with `@` is
 //! one of this command's own: `@copy`, `@fill` and, as a launch, `@serve` ([NATIVE-KIT-WEB]).
 
 use crate::store::{ensure, finish};
@@ -49,11 +49,6 @@ impl Kit {
         kit.folder = folder.to_path_buf();
         Ok(kit)
     }
-
-    /// The kit's own folder.
-    pub(crate) fn folder(&self) -> &Path {
-        &self.folder
-    }
 }
 
 /// `word` with each placeholder replaced by its value, in one pass: a value that itself holds a
@@ -90,12 +85,14 @@ impl Build<'_> {
             .project
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
+        let derived = self.project.join(".osprey").join("build");
         let values = [
             ("%kit%", self.kit.folder.to_string_lossy()),
             ("%project%", self.project.to_string_lossy()),
             ("%build%", self.output.to_string_lossy()),
             ("%name%", name.as_str().into()),
             ("%osprey%", self.context.osprey.as_str().into()),
+            ("%derived%", derived.to_string_lossy()),
         ];
         fill(word, &values)
     }
@@ -135,16 +132,22 @@ impl Build<'_> {
     }
 }
 
-/// The host a project runs in: the one asked for, the first in its `[native] hosts`, or this
-/// machine's default.
+/// The host a project runs in: the one asked for, the first in its `native.toml` `[native] hosts`,
+/// or this machine's default. A folder with no `osprey.toml` is no project.
 fn chosen(project: &Path, asked: Option<&str>) -> Result<String, String> {
+    if !project.join("osprey.toml").is_file() {
+        return Err(format!(
+            "{} is not an Osprey project: it has no osprey.toml",
+            project.display()
+        ));
+    }
     if let Some(host) = asked {
         return Ok(host.to_owned());
     }
-    let manifest = project.join("osprey.toml");
-    let text = std::fs::read_to_string(&manifest)
-        .map_err(|problem| format!("{} is not an Osprey project: {problem}", project.display()))?;
-    Ok(project::listed_host(&text).unwrap_or_else(|| default_host().to_owned()))
+    let listed = std::fs::read_to_string(project.join("native.toml"))
+        .ok()
+        .and_then(|text| project::listed_host(&text));
+    Ok(listed.unwrap_or_else(|| default_host().to_owned()))
 }
 
 /// The host that needs no platform toolchain on this machine ([NATIVE-KIT-DEFAULT]).
@@ -178,11 +181,20 @@ pub(crate) fn compiler_version(context: &Context) -> Result<String, String> {
 /// A kit runs only applications built by the compiler release it was built against: the bridge
 /// refuses any other layout, so the mismatch is named here, before anything is built.
 fn pinned(context: &Context, kit: &Kit) -> Result<(), String> {
+    built_for(context, &kit.host, &kit.version, &kit.osprey)
+}
+
+/// The same pin read from the release's `kits.json`, so a mismatch is named before the kit is fetched.
+pub(crate) fn matches_compiler(context: &Context, host: &str, osprey: &str) -> Result<(), String> {
+    built_for(context, host, crate::VERSION, osprey)
+}
+
+fn built_for(context: &Context, host: &str, version: &str, osprey: &str) -> Result<(), String> {
     let found = compiler_version(context)?;
-    if found == kit.osprey {
+    if found == osprey {
         Ok(())
     } else {
-        Err(format!("the {} host kit {} is built for osprey {}, but this is osprey {found}; install osprey {} or the osprey-native release that matches {found}", kit.host, kit.version, kit.osprey, kit.osprey))
+        Err(format!("the {host} host kit {version} is built for osprey {osprey}, but this is osprey {found}; install osprey {osprey} or the osprey-native release that matches {found}"))
     }
 }
 
@@ -210,7 +222,7 @@ pub(crate) fn build(
     project::named(&folder.file_name().unwrap_or_default().to_string_lossy())?;
     let kit = ensure(context, &host, out)?;
     pinned(context, &kit)?;
-    project::provide_packages(context, folder, out)?;
+    project::fetch(context, folder)?;
     let output = output(folder, &host)?;
     let run = Build {
         context,

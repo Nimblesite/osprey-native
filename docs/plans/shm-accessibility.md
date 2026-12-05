@@ -1,0 +1,6 @@
+# Plan: shared-memory bridge — accessibility [NATIVE-SHM-ACCESSIBILITY]
+
+Contract: [the shared frame](../specs/applications/0047-OspreyNativeHosts.md#the-shared-frame-native-shm). One schema, allocator, publication path and delivery implementation: each migration names and deletes the code it replaces, with no compatibility wrapper, second bridge or dual mode. Siblings: [shm-schema](shm-schema.md), [shm-lifetime](shm-lifetime.md), [shm-browser](shm-browser.md), [shm-accessibility](shm-accessibility.md), [shm-acceptance](shm-acceptance.md). Index: [plans](README.md).
+
+- [ ] Satisfy [NATIVE-SHM-ACCESSIBILITY]: generated semantic models, coherent render and semantic revisions, keyboard and accessibility focus kept independent, announcements through reliable queues. Check: retained AT callbacks and stale action refusal hold under publication and release races.
+- [ ] Record real VoiceOver, Narrator, TalkBack and browser screen-reader journeys on their supported hosts, plus keyboard and switch access, enlarged text, contrast and reduced motion, asserting semantic state, actions and focus at every interaction; state web WCAG 2.2 A/AA applicability and results, and retain manual AT evidence where automation falls short. Screenshots alone never pass this gate.

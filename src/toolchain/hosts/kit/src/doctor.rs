@@ -48,7 +48,7 @@ pub(crate) fn report(context: &Context, out: &mut dyn Write) -> Result<(), Strin
     for entry in index(context)?
         .kits
         .iter()
-        .filter(|kit| kit.host != "packages" && fits(&kit.platform))
+        .filter(|kit| fits(&kit.platform))
     {
         host_line(context, &entry.host, out)?;
     }

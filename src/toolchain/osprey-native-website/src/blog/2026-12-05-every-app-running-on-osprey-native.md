@@ -160,6 +160,6 @@ Beyond the flagship apps above, four focused applications exercise cross-platfor
 
 ## Honest scope &amp; what comes next
 
-Common host conformance across every host remains active delivery work (plan 0037): a few examples (such as Issue Inbox and Talon Bank) still carry app-specific host boundaries while the shared `hosts/kit/app` entry rolls out everywhere. The retiring GPUI host maps UI-machine accessibility trees to AccessKit today; mapping the same tree across FerroUI, WinUI, SwiftUI, and VS Code hosts remains active work.
+Common host conformance across every host remains active delivery work (the host contract plan): a few examples (such as Issue Inbox and Talon Bank) still carry app-specific host boundaries while the shared `hosts/kit/app` entry rolls out everywhere. The retiring GPUI host maps UI-machine accessibility trees to AccessKit today; mapping the same tree across FerroUI, WinUI, SwiftUI, and VS Code hosts remains active work.
 
 Ready to build your own? Start with [Build Your First App](/docs/first-app/) or explore [Every Host](/docs/hosts/).

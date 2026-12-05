@@ -28,6 +28,8 @@ const VARIABLES: [&str; 6] = [
 fn main() {
     // `app_dll`: the application is a DLL the host loads, so only its boundary can be tested.
     println!("cargo::rustc-check-cfg=cfg(app_dll)");
+    // `gpui_host` is the GPUI host's own: the modules shared from it gate GPUI-only code on it.
+    println!("cargo::rustc-check-cfg=cfg(gpui_host)");
     for name in VARIABLES {
         println!("cargo::rerun-if-env-changed={name}");
     }

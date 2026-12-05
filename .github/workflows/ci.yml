@@ -83,7 +83,7 @@ jobs:
           mv osv-scanner_linux_amd64 osv-scanner
           echo "${RUNNER_TEMP}/osv-scanner" >> "${GITHUB_PATH}"
       - name: Every dependency tree this repository owns has no known vulnerability
-        run: xargs -d "\n" osv-scanner scan source --recursive --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
+        run: xargs -d "\n" osv-scanner scan source --recursive --no-ignore --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
 
   test:
     name: "Canary (${{ matrix.os }})"

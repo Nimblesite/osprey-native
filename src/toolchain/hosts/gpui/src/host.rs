@@ -341,7 +341,7 @@ fn new_view(
     view.send(Touch::phase("active"), window, cx);
     if crate::self_test::requested().is_some() {
         match crate::self_test::load() {
-            Ok(run) => crate::self_test::in_window(run, window, cx),
+            Ok(run) => crate::self_test_window::in_window(run, window, cx),
             Err(problem) => {
                 eprintln!("self-test failed: {problem}");
                 std::process::exit(1);

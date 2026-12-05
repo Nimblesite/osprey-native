@@ -28,7 +28,6 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |
 | Android | source | the Gradle project, the bridge headers, the Android runtime archives | Android Studio |
-| `packages` | source | the `@osprey/native`, `@osprey/graphics` and `@osprey/json` sources | nothing more |
 
 SwiftUI and Android are source kits ([NATIVE-KIT-SOURCE]) because Apple's and Google's stores require an app built and signed with their own tools, so a developer shipping there has those tools already. The kit's `build.sh` copies the host into the project's build folder and builds it there; the kit itself is never written to.
 
@@ -69,7 +68,7 @@ Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%`
 ## Versions [NATIVE-KIT-PIN]
 
 - The launcher of version X fetches kits only from the release of version X. An index of another version is refused.
-- A host is compiled against one shared-frame layout, and the app's runtime refuses any other ([NATIVE-SHM-LAYOUT]). So each kit names the compiler release it was built against, from `scripts/osprey-version`, and the launcher compares it with `osprey --version` before it builds anything. A mismatch names both versions and what to install.
+- A host is compiled against one shared-frame layout, and the app's runtime refuses any other ([NATIVE-SHM-LAYOUT]). So each kit names the compiler release it was built against, from `scripts/osprey-version`, in its own `kit.json` and in the release's `kits.json` (`osprey`, per kit). The launcher compares it with `osprey --version` before it downloads the kit, and again before it builds anything. A mismatch names both versions and what to install.
 - Source versions stay `0.0.0-dev`; the release stamps the tag's version in the runner's tree only.
 
 ## The index and its checks [NATIVE-KIT-INDEX] [NATIVE-KIT-VERIFY]
@@ -82,7 +81,7 @@ The release also publishes `SHA256SUMS` signed with cosign, and a build-provenan
 
 A project may come from anywhere, so nothing in it chooses where the launcher writes or what it runs beyond the kit's own steps.
 
-- A host's name (`--host`, or `[native] hosts`) is a lowercase letter, then lowercase letters, digits, `-` and `_`, so it is never a path and never a name a case-insensitive or Windows volume reads as another host's. A project's folder name holds letters, digits, `-` and `_`. Any other is refused.
+- A host's name (`--host`, or `native.toml`'s `[native] hosts`) is a lowercase letter, then lowercase letters, digits, `-` and `_`, so it is never a path and never a name a case-insensitive or Windows volume reads as another host's. A project's folder name holds letters, digits, `-` and `_`. Any other is refused.
 - The launcher writes to no link: `build`, `build/native`, the host's build folder, `.osprey` and any file a `@copy` or `@fill` writes are refused when they are links, and so is any link inside the host's build folder that leads out of it, before a step runs. A link that stays inside, such as a toolchain's own alias, is kept.
 - Placeholders are filled in one pass, so a folder named after a placeholder is never filled again.
 - `osprey-native new` that cannot fetch its packages or host leaves no folder behind, and a kit that fails to unpack leaves nothing in the store.
@@ -104,15 +103,28 @@ Kits install under `~/.osprey/hosts/<host>/<version>/` and are shared by every p
 | `osprey-native hosts add <host>` / `remove <host>` | Fetches or deletes a kit |
 | `osprey-native doctor` | Reports the compiler and, for each installed host, any program it needs that is missing |
 
-The host is the one named by `--host`, else the first in the project's `[native] hosts`, else the default ([NATIVE-KIT-DEFAULT]): WinUI on Windows, FerroUI elsewhere. WinUI needs nothing more; FerroUI needs a C compiler on macOS and Linux to link the app's library, and no platform SDK. A missing kit is fetched on first use, with one line saying so.
+The host is the one named by `--host`, else the first in the project's `native.toml` `[native] hosts`, else the default ([NATIVE-KIT-DEFAULT]): WinUI on Windows, FerroUI elsewhere. WinUI needs nothing more; FerroUI needs a C compiler on macOS and Linux to link the app's library, and no platform SDK. A missing kit is fetched on first use, with one line saying so.
 
 The spelling `osprey native run` belongs to the compiler's command line, which lives in ospreylang. Until the compiler adopts it, the command is `osprey-native`.
 
-## A new project [NATIVE-KIT-TEMPLATE] [NATIVE-KIT-PACKAGES]
+## A new project [NATIVE-KIT-TEMPLATE]
 
-`osprey-native new` writes `osprey.toml`, `main.ospml`, `src/probe.ospml` and `.gitignore`. The starter app is the probe every host's suite already draws, compiled into the launcher from this repository's own files, so it cannot drift from the hosts.
+`osprey-native new` writes `osprey.toml` (osprey-pkg's, so no other table and no `.` source root), `native.toml` (its `[native] hosts`), `src/main.ospml`, `src/probe.ospml`, the host's entry (`host/entry.ospml`, `host/slices.ospml`) and `.gitignore`, then runs `osprey-pkg lock`. The starter app is the probe every host's suite already draws, compiled into the launcher from this repository's own files, so it cannot drift from the hosts.
 
-Until a registry serves `@osprey/native`, its sources arrive as the `packages` kit of the same release. The launcher lays them into the project's `.osprey/native` folder, which `osprey.toml` names as source roots, and writes the release's version beside them. A build restores the folder when it is missing or from another release. A project that takes `@osprey/native` from a registry does not name that folder and is left alone.
+Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in the project, then the kit's steps compile `%derived%`: the `.osprey/build` project osprey-pkg derives with the packages' source roots. A failing `osprey-pkg` stops the build before any kit step. `osprey-pkg` comes from its [release](https://github.com/Nimblesite/osprey-packages/releases), or `OSPREY_PKG` names it.
+
+**Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
+
+## The desktop hosts' own flags [NATIVE-KIT-JOURNEY] [NATIVE-KIT-BUNDLE]
+
+The GPUI and FerroUI kits answer these after `osprey-native run --`; the host strips its own flags, so every other argument (`--machine`, `--vst-worker`) reaches the application untouched.
+
+| Flags | Does |
+|---|---|
+| `--smoke` | Starts with no window, loads the app and taps its button; prints `smoke ok` |
+| `--smoke --journey <jsonl>` | Replays a recorded journey through the boundary; prints `smoke ok (N steps)` or `smoke failed: step N: …` |
+| `--self-test <script> <records> --headless` | Drives the app by accessible labels with no window ([UI-MACHINE-SELF-TEST]) and writes each shot's accessibility tree to `<records>/<shot>.access.txt`. FerroUI's windowed self-test arrives in 0.3.0; until then it refuses one by name |
+| `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist]` | FerroUI on macOS: `<out>/<Name>.app` holding the host, the app's library, an icon, `Info.plist` and a launcher baking every `OSPREY_FERROUI_*` variable and the machine file; its last stdout line is the bundle's path. A name that could leave `<out>` is refused |
 
 ## Releasing [NATIVE-KIT-RELEASE]
 

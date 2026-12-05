@@ -2,7 +2,7 @@
 # Builds one host kit ([NATIVE-KIT-ARCHIVE]): the host as a developer receives it, with the
 # kit.json `osprey-native` follows. Run in an Osprey workspace (scripts/workspace.sh).
 #   build-kit.sh <host> <dist>     writes <dist>/osprey-host-<host>-<platform>.tar.gz
-# <host> is gpui, ferroui, winui, web, swift, android or packages. OSPREY_NATIVE_VERSION names the
+# <host> is gpui, ferroui, winui, web, swift or android. OSPREY_NATIVE_VERSION names the
 # release (0.0.0-dev otherwise), OSPREY_BIN the compiler and OSPREY_PIN the compiler release the kit is
 # pinned to ([NATIVE-KIT-PIN]; what the compiler reports otherwise).
 set -euo pipefail
@@ -81,18 +81,6 @@ case "$host" in
             [ -n "$archive" ] || { echo "build-kit.sh: no Android $slice runtime archive was built" >&2; exit 1; }
             cp "$archive" "$stage/runtime/"
         done ;;
-    packages)
-        platform=any
-        for package in native graphics json; do
-            mkdir -p "$stage/packages/$package"
-            for part in src LICENSE NOTICE.md osprey.toml; do
-                [ -e "$root/src/osprey/packages/$package/$part" ] && cp -R "$root/src/osprey/packages/$package/$part" "$stage/packages/$package/"
-            done
-        done
-        # The app entry and its native_slice import are the host's side, not the published package's.
-        # Its osprey.toml builds it in this repository only.
-        mkdir -p "$stage/packages/host"
-        cp "$here"/app/*.ospml "$stage/packages/host/" ;;
     *) echo "build-kit.sh: unknown host $host" >&2; exit 2 ;;
 esac
 python3 "$here/manifest.py" "$host" "$platform" "$version" "$osprey" > "$stage/kit.json"

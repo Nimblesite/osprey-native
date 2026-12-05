@@ -43,6 +43,8 @@ pub(crate) struct Context {
     pub(crate) source: String,
     /// The compiler: `OSPREY_BIN`, or `osprey` on the `PATH`.
     pub(crate) osprey: String,
+    /// The package client ([NATIVE-DISTRIBUTION]): `OSPREY_PKG`, or `osprey-pkg` on the `PATH`.
+    pub(crate) pkg: String,
 }
 
 impl Context {
@@ -55,10 +57,12 @@ impl Context {
             format!("https://github.com/Nimblesite/osprey-native/releases/download/v{VERSION}")
         });
         let osprey = std::env::var("OSPREY_BIN").unwrap_or_else(|_| "osprey".to_owned());
+        let pkg = std::env::var("OSPREY_PKG").unwrap_or_else(|_| "osprey-pkg".to_owned());
         Ok(Self {
             home,
             source,
             osprey,
+            pkg,
         })
     }
 }

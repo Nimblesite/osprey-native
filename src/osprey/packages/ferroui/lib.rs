@@ -18,6 +18,10 @@
 
 pub mod adapters;
 mod app;
+/// `--bundle`: a macOS application bundle of a kit's host and the library it loads.
+#[cfg(all(app_dll, feature = "desktop"))]
+#[path = "../../../toolchain/hosts/gpui/src/bundle.rs"]
+pub mod bundle;
 #[path = "../../../toolchain/hosts/gpui/src/events.rs"]
 pub mod events;
 #[path = "../../../toolchain/hosts/gpui/src/ffi.rs"]
@@ -32,6 +36,22 @@ pub mod regions;
 pub mod rows;
 pub mod scene;
 pub mod smoke;
+/// A recorded journey replayed through the boundary, `--smoke --journey <script>` ([NATIVE-KIT-JOURNEY]):
+/// the GPUI host's own replay, with its launch arguments and the screen it reads.
+#[cfg(feature = "desktop")]
+#[path = "../../../toolchain/hosts/gpui/src/smoke.rs"]
+pub mod replay;
+#[cfg(feature = "desktop")]
+#[path = "../../../toolchain/hosts/gpui/src/launch.rs"]
+mod launch;
+#[cfg(feature = "desktop")]
+#[path = "../../../toolchain/hosts/gpui/src/screen.rs"]
+mod screen;
+/// `--self-test <script> <records> --headless` ([UI-MACHINE-SELF-TEST]): the GPUI host's script
+/// against the C boundary alone.
+#[cfg(feature = "desktop")]
+#[path = "../../../toolchain/hosts/gpui/src/self_test.rs"]
+mod self_test;
 #[path = "../../../toolchain/hosts/gpui/src/store.rs"]
 pub mod store;
 pub mod surface;

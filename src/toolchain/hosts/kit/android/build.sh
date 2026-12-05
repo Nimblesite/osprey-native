@@ -2,10 +2,10 @@
 # The Android kit's build step ([NATIVE-KIT-SOURCE]): compiles the application for both Android
 # slices, links each into the host's shared library with the developer's own NDK and assembles
 # the debug APK with Gradle. `osprey-native` calls it as kit.json says:
-#   build.sh <osprey> <project> <build folder> <name>
+#   build.sh <osprey> <project> <build folder> <name> <derived project>
 set -euo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
-compiler=$1 project=$2 build=$3 name=$4
+compiler=$1 project=$2 build=$3 name=$4 derived=$5
 source "$kit/android-env.sh"
 # The host is built in the project's build folder, so the kit stays as it was fetched.
 host="$build/host"
@@ -20,7 +20,7 @@ for slice in arm64 x64; do
     output="$build/native/$abi"
     native="$host/build/generated/jniLibs/$abi"
     mkdir -p "$output" "$native"
-    (cd "$build/work" && "$compiler" build "$project" --target="android-$slice" --memory=arc --no-warnings -o "$output/app.a")
+    (cd "$build/work" && "$compiler" build "$derived" --target="android-$slice" --memory=arc --no-warnings -o "$output/app.a")
     "$android_tools/clang" --target="$triple" -shared -fPIC -O2 -std=c11 \
         -D_FORTIFY_SOURCE=2 -fstack-protector-strong -Wall -Wextra -Werror \
         -Wl,--no-undefined -Wl,-z,max-page-size=16384 \

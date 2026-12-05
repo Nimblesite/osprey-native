@@ -3,12 +3,12 @@
 //! accessibility tree an agent reads. A frame that told components is read from their trees; a
 //! frame of plain view rows is read from its rows, so a windowless step reaches either.
 
-use gpui_kit::accesskit::Role;
+use crate::scene::Role;
 
 use crate::events::Touch;
 use crate::rows::Scene;
 use crate::rows::{flags, Kind, Shown};
-use crate::scene::access::Access;
+use crate::scene::Access;
 use crate::tree::{self, Frame, Tree};
 
 /// One checked frame as a person and an agent see it.
@@ -87,6 +87,7 @@ impl<'a> Screen<'a> {
     }
 
     /// The event binding of the current scene at a frame row.
+    #[cfg(gpui_host)]
     pub(crate) fn scene_binding(&self, row: usize) -> Option<i64> {
         self.shown.scenes.get(&row)?;
         self.regions()
@@ -403,18 +404,24 @@ fn role(kind: Kind) -> &'static str {
 
 /// One announced element, as an agent reads it.
 fn announced(item: &Access) -> String {
-    match item.role {
-        Role::Slider => format!(
+    // Each host has its own roles: GPUI's AccessKit set is open, FerroUI's is these four.
+    if item.role == Role::Slider {
+        return format!(
             "slider \"{}\" value {} of {} to {}",
             item.label, item.value, item.min, item.max
-        ),
-        Role::MenuItem => format!("menu item \"{}\"", item.label),
-        Role::Button => format!("button \"{}\"", item.label),
-        Role::Label => format!("label \"{}\"", item.label),
-        _ => format!("element \"{}\"", item.label),
+        );
     }
+    let noun = [
+        (Role::MenuItem, "menu item"),
+        (Role::Button, "button"),
+        (Role::Label, "label"),
+    ]
+    .into_iter()
+    .find_map(|(role, noun)| (role == item.role).then_some(noun))
+    .unwrap_or("element");
+    format!("{noun} \"{}\"", item.label)
 }
 
-#[cfg(all(test, not(app_dll)))]
+#[cfg(all(test, gpui_host, not(app_dll)))]
 #[path = "screen_tests.rs"]
 mod tests;

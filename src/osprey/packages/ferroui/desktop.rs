@@ -37,10 +37,24 @@ fn size() -> (f64, f64) {
         .unwrap_or(DEFAULT_SIZE)
 }
 
-/// Starts the application, opens its window and runs until the window closes; `--smoke` runs
-/// [`crate::smoke`] instead, with no window.
+/// Starts the application, opens its window and runs until the window closes; `--bundle` builds
+/// a macOS app, `--smoke` runs [`crate::smoke`] with no window, and `--journey` replays a recording.
 pub fn run(arguments: &[String]) -> i32 {
+    match crate::self_test::requested() {
+        Some(true) => return crate::self_test::windowless(),
+        Some(false) => {
+            eprintln!("self-test failed: this FerroUI host runs a self-test only with --headless; the windowed self-test arrives in osprey-native 0.3.0");
+            return 1;
+        }
+        None => {}
+    }
+    if arguments.first().is_some_and(|argument| argument == "--bundle") {
+        return bundle(arguments.get(1..).unwrap_or_default());
+    }
     if arguments.iter().any(|argument| argument == crate::smoke::FLAG) {
+        if arguments.iter().any(|argument| argument == "--journey") {
+            return crate::replay::run();
+        }
         return crate::smoke::run(arguments);
     }
     if let Err(problem) = Library::init().and_then(|()| Library::arguments(arguments)) {
@@ -285,4 +299,17 @@ impl FrameClock {
             self.schedule(host);
         });
     }
+}
+
+/// `--bundle` packs the host with the application library a kit build loads ([NATIVE-KIT-BUNDLE]).
+#[cfg(app_dll)]
+fn bundle(arguments: &[String]) -> i32 {
+    crate::bundle::run(arguments, "OSPREY_FERROUI_")
+}
+
+/// A build that links the application has no library to pack.
+#[cfg(not(app_dll))]
+fn bundle(_arguments: &[String]) -> i32 {
+    eprintln!("bundle failed: only a kit build, which loads the application's library, bundles");
+    1
 }

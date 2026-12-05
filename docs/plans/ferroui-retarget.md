@@ -1,0 +1,16 @@
+# Plan: retarget the GPUI apps to FerroUI [NATIVE-FERROUI-RETARGET]
+
+Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0046](../specs/platforms/0046-GpuiDesktopHost.md). Index: [plans](README.md).
+
+GPUI is retired: each app's `run.sh` and the shared make recipes move to `src/osprey/packages/ferroui`, and no new GPUI work is planned.
+
+- [ ] Retarget the probe to the FerroUI host: `make -C src/toolchain/targets/macos probe` opens it on FerroUI and its self-test (`make -C src/toolchain/targets/macos/tests probe-headless`) runs there [NATIVE-FERROUI-RETARGET].
+- [ ] Retarget Flock to the FerroUI host: `make -C src/toolchain/targets/macos flock` opens it on FerroUI and its self-test (`make -C src/toolchain/targets/macos/tests flock-headless`) runs there [NATIVE-FERROUI-RETARGET].
+- [ ] Retarget Painting to the FerroUI host: `make -C src/toolchain/targets/macos painting` opens it on FerroUI and its self-test (`make -C src/toolchain/targets/macos/tests painting-headless`) runs there; Windows stays on the WinUI host [NATIVE-FERROUI-RETARGET].
+- [ ] Retarget the signal_flow app to the FerroUI host: `make -C src/toolchain/targets/macos signal-flow` opens it on FerroUI and its self-test (`make -C src/toolchain/targets/macos/tests signal-flow-headless`) runs there [NATIVE-FERROUI-RETARGET].
+- [ ] Retarget Casting desktop to the FerroUI host: `make -C src/toolchain/targets/macos casting` opens it on FerroUI and its self-test (`make -C src/toolchain/targets/macos/tests casting-headless`) runs there; Windows stays on the WinUI host [NATIVE-FERROUI-RETARGET].
+- [ ] Retarget Casting iOS to the FerroUI host: `make -C src/toolchain/targets/ios casting` opens it on FerroUI and its journey (`make -C src/toolchain/targets/ios/tests casting-headless`) runs there. Casting mobile goes through FerroUI, never GPUI [NATIVE-FERROUI-RETARGET].
+- [ ] Retarget Casting Android to the FerroUI host: `make -C src/toolchain/targets/android casting` opens it on FerroUI and its journeys (`make -C src/toolchain/targets/android/tests casting-headless`) run there [NATIVE-FERROUI-RETARGET].
+- [ ] Remove the daw's `daw-gpui` fallback: delete the `daw-gpui` target from `src/toolchain/targets/macos/Makefile` and the GPUI path from `src/osprey/examples/daw/run.sh`; `prism` and `daw-events-headless` are its only desktop entry points [NATIVE-FERROUI-RETARGET].
+- [ ] Delete `src/toolchain/hosts/gpui` and its make targets once nothing uses GPUI: first move the modules FerroUI includes by `#[path = "../gpui/src/…"]` (`src/osprey/packages/ferroui/lib.rs`, `adapters.rs`, `app.rs`) into the FerroUI host, then remove `_gpui-app-self-test` (`scripts/make/apps.mk`), `GPUI_APPS` (`src/toolchain/targets/macos/tests/Makefile`), the `hosts/gpui` cargo test (`src/toolchain/targets/tests/Makefile`) and `.github/workflows/gpui.yml`. Check: `git grep -l hosts/gpui` is empty and `make -C src/toolchain/targets/macos/tests` is green [NATIVE-FERROUI-RETARGET].
+- [ ] Record flat memory over ten minutes of Flock in the FerroUI window in `src/osprey/packages/ferroui/README.md`, and a focused-window fps reading at 5,000 birds with the screen unlocked (M-series Mac) in `src/osprey/examples/gpui/flock/README.md`.

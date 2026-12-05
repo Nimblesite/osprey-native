@@ -8,7 +8,7 @@ mod local;
 mod refused;
 mod support;
 
-use support::{compiler, kits, Journey};
+use support::{compiler, kits, package_client, Journey};
 
 #[test]
 fn a_developer_starts_builds_runs_and_serves_a_project_from_kits_alone() {
@@ -21,6 +21,7 @@ fn a_developer_starts_builds_runs_and_serves_a_project_from_kits_alone() {
     std::env::set_var("OSPREY_NATIVE_HOME", &home);
     std::env::set_var("OSPREY_NATIVE_KITS", &dist);
     std::env::set_var("OSPREY_BIN", compiler(&root, "1.2.3"));
+    std::env::set_var("OSPREY_PKG", package_client(&root));
     std::env::set_current_dir(&work).unwrap();
 
     let journey = Journey {

@@ -31,6 +31,16 @@ pub(crate) fn compiler(folder: &Path, version: &str) -> PathBuf {
     file
 }
 
+/// A package client ([NATIVE-DISTRIBUTION]) that records each call in `<folder>/osprey-pkg.log`,
+/// derives `.osprey/build` on `build`, and fails with exit 4 when `OSPREY_PKG_FAIL` names its command.
+pub(crate) fn package_client(folder: &Path) -> PathBuf {
+    let file = folder.join("osprey-pkg");
+    let log = folder.join("osprey-pkg.log");
+    write(&file, &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"${{OSPREY_PKG_FAIL:-}}\" ]; then echo \"$1.refused\" >&2; exit 4; fi\nif [ \"$1\" = build ]; then mkdir -p \"$5/.osprey/build\" && echo derived > \"$5/.osprey/build/osprey.toml\"; fi\n", log.display()));
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    file
+}
+
 /// Packs `files` and a `kit.json` as `<dist>/osprey-host-<host>-<platform>.tar.gz`.
 pub(crate) fn pack(
     dist: &Path,
@@ -57,8 +67,13 @@ pub(crate) fn pack(
     std::fs::remove_dir_all(stage).unwrap();
 }
 
-/// Writes `kits.json` for the archives in `dist`, as `index.py` does.
+/// Writes `kits.json` for the archives in `dist`, as `index.py` does, each built for osprey 1.2.3.
 pub(crate) fn index(dist: &Path, version: &str, kits: &[(&str, &str)]) {
+    index_built_for(dist, version, kits, "1.2.3");
+}
+
+/// Writes `kits.json` for the archives in `dist`, each kit built for the osprey release `osprey`.
+pub(crate) fn index_built_for(dist: &Path, version: &str, kits: &[(&str, &str)], osprey: &str) {
     let entries: Vec<String> = kits
         .iter()
         .map(|(host, platform)| {
@@ -68,7 +83,7 @@ pub(crate) fn index(dist: &Path, version: &str, kits: &[(&str, &str)]) {
                 .iter()
                 .fold(String::new(), |hex, byte| format!("{hex}{byte:02x}"));
             format!(
-                r#"{{"host":"{host}","platform":"{platform}","file":"{file}","sha256":"{hex}"}}"#
+                r#"{{"host":"{host}","platform":"{platform}","file":"{file}","sha256":"{hex}","osprey":"{osprey}"}}"#
             )
         })
         .collect();
@@ -93,7 +108,7 @@ pub(crate) const WEB: &str = r#""needs":{"sh":"runs the steps","no-such-tool-any
 ["@fill","%kit%/host.css","%build%/site/host.css","__FACES__","fonts:%project%/assets/fonts"]],
 "launch":["@serve","%build%/site"]"#;
 
-pub(crate) const TOOL: &str = r#""steps":[["sh","-c","printf '%s' \"$OSPREY_DEMO\" > \"$0/env\"","%build%"]],
+pub(crate) const TOOL: &str = r#""steps":[["sh","-c","printf '%s' \"$OSPREY_DEMO\" > \"$0/env\"","%build%"],["sh","-c","printf '%s' \"$1\" > \"$0/derived\"","%build%","%derived%"]],
 "launch":["sh","-c","printf '%s|' \"$@\" > \"$0/ran\"","%build%","%name%"],
 "env":{"OSPREY_DEMO":"%kit%"}"#;
 
@@ -105,10 +120,6 @@ const PAGE: Files = &[
     ("host.js", "app('__WASM__')"),
     ("index.html", "<title>__TITLE__</title>"),
     ("host.css", "__FACES__body{}"),
-];
-const PACKAGES: Files = &[
-    ("packages/native/src/ui.ospml", "namespace ui"),
-    ("packages/json/src/doc.ospml", "namespace json"),
 ];
 
 /// Every kit of the journey's release: its host, the manifest's name for it, body and files.
@@ -141,7 +152,6 @@ const KITS: &[(&str, &str, &str, Files)] = &[
         r#""steps":[["no-such-program-anywhere"]],"launch":[]"#,
         &[],
     ),
-    ("packages", "packages", r#""launch":[]"#, PACKAGES),
 ];
 
 /// Packs the release: kits for any platform, this platform, this system and another machine.

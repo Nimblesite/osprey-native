@@ -2,13 +2,13 @@
 # The SwiftUI kit's build step ([NATIVE-KIT-SOURCE]): compiles the application as the Mac's C ABI
 # archive, builds the host around it with the developer's own Swift toolchain and assembles an
 # ad-hoc signed development bundle. `osprey-native` calls it as kit.json says:
-#   build.sh <osprey> <project> <build folder> <name>
+#   build.sh <osprey> <project> <build folder> <name> <derived project>
 set -euo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
-compiler=$1 project=$2 build=$3 name=$4
+compiler=$1 project=$2 build=$3 name=$4 derived=$5
 host="$build/host"
 mkdir -p "$build/app" "$host"
-"$compiler" "$project" --compile --target=macos --memory=arc --quiet --no-warnings -o "$build/app/libOspreyApp.a"
+"$compiler" "$derived" --compile --target=macos --memory=arc --quiet --no-warnings -o "$build/app/libOspreyApp.a"
 # The host is built in the project's build folder, so the kit stays as it was fetched.
 cp -R "$kit/Package.swift" "$kit/Sources" "$host/"
 cp "$build/app/libOspreyApp.h" "$host/Sources/OspreyViewApp/include/libOspreyApp.h"

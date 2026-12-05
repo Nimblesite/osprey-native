@@ -11,6 +11,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export OSPREY_NATIVE_HOME="$work/home" OSPREY_NATIVE_KITS="$dist"
 cd "$work"
+# refused <what> <stderr pattern> <command>...: the command fails and its stderr matches.
+refused() {
+    local what=$1 pattern=$2
+    shift 2
+    if "$@" 2> refused.err; then echo "e2e: $what passed" >&2; exit 1; fi
+    grep -Eq "$pattern" refused.err || { echo "e2e: $what: $(cat refused.err)" >&2; exit 1; }
+}
 "$launcher" --version
 "$launcher" hosts
 for host in "$@"; do
@@ -22,7 +29,59 @@ for host in "$@"; do
         case "$host" in
             gpui | ferroui)
                 # The host starts with no window, loads the application's library and taps its button.
-                "$launcher" run -- --smoke ;;
+                "$launcher" run -- --smoke
+                # A recorded journey replays through the same boundary ([NATIVE-KIT-JOURNEY]): every
+                # record's expectations hold, or the run fails naming the step that broke.
+                cat > journey.jsonl <<'JOURNEY'
+// The first frame: the count at zero, no diagnostics.
+{"send":null,"expect":{"root":true,"text":{"contains":"Count 0"},"diagnostics":0}}
+{"send":{"control":{"label":"Add"}},"expect":{"text":{"contains":"Count 1"},"diagnostics":0}}
+{"send":{"control":{"label":"Add"}},"expect":{"root":true,"text":{"contains":"Count 2"}}}
+{"send":{"frame":0.016},"expect":{"text":{"contains":"Count 2"},"diagnostics":0}}
+{"send":{"control":{"label":"Add"}},"expect":{"text":{"contains":"Count 3"}}}
+JOURNEY
+                # --machine is the application's own argument; the host passes it through untouched.
+                printf '{}\n' > machine.json
+                passed=$("$launcher" run -- --smoke --machine "$PWD/machine.json" --journey "$PWD/journey.jsonl")
+                [ "$(printf '%s\n' "$passed" | tail -1)" = "smoke ok (5 steps)" ] || { echo "e2e: $host journey: $passed" >&2; exit 1; }
+                printf '%s\n' '{"send":null,"expect":{"text":{"contains":"Count 0"}}}' \
+                    '{"send":{"control":{"label":"Add"}},"expect":{"text":{"contains":"Count 9"}}}' > broken.jsonl
+                refused "$host broken journey" '^smoke failed: step 2: ' "$launcher" run -- --smoke --journey "$PWD/broken.jsonl"
+                printf '%s\n' '// a comment' '{"send":' > malformed.jsonl
+                refused "$host malformed journey" '^smoke failed: step 2: malformed line' "$launcher" run -- --smoke --journey "$PWD/malformed.jsonl"
+                refused "$host missing journey" 'missing\.jsonl' "$launcher" run -- --smoke --journey "$PWD/missing.jsonl"
+                # The machine self-test drives the probe by its accessible labels, with no window
+                # ([UI-MACHINE-SELF-TEST]), and keeps each shot's accessibility tree.
+                printf '%s\n' '{"steps":[{"wait":"Count 0"},{"shot":"1-started"},{"invoke":"Add"},{"wait":"Count 1"},' \
+                    '{"invoke":"Add"},{"wait":"Count 2"},{"type":["Note","typed"]},{"shot":"2-counted"}]}' > self-test.json
+                tested=$("$launcher" run -- --self-test "$PWD/self-test.json" "$PWD/records" --headless)
+                [ "$(printf '%s\n' "$tested" | tail -1)" = "self-test ok (8 steps, no window)" ] || { echo "e2e: $host self-test: $tested" >&2; exit 1; }
+                for shot in 1-started 2-counted; do [ -s "records/$shot.access.txt" ] || { echo "e2e: $host self-test kept no $shot" >&2; ls records >&2; exit 1; }; done
+                grep -q 'Count 2' records/2-counted.access.txt || { echo "e2e: $host shot 2: $(cat records/2-counted.access.txt)" >&2; exit 1; }
+                printf '%s\n' '{"steps":[{"invoke":"Add"},{"wait":"Count 7"}]}' > unreachable.json
+                refused "$host unreachable self-test" '^self-test failed: ' "$launcher" run -- --self-test "$PWD/unreachable.json" "$PWD/records" --headless
+                if [ "$host" = ferroui ] && [ "$(uname -s)" = Darwin ]; then
+                    # A macOS bundle of the kit's host and the application's library, its name,
+                    # id, icon and machine file baked in ([NATIVE-KIT-BUNDLE]); the last line is its path.
+                    python3 -c 'import base64,sys; sys.stdout.buffer.write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="))' > icon.png
+                    printf '    <key>LSUIElement</key><true/>\n' > extra.plist
+                    bundled=$(OSPREY_FERROUI_TITLE='Probe "one" $HOME' "$launcher" run -- --bundle "$PWD/out" "Probe App" org.example.probe "$PWD/icon.png" "$PWD/machine.json" "$PWD/extra.plist" | tail -1)
+                    [ "$bundled" = "$PWD/out/Probe App.app" ] || { echo "e2e: bundle printed $bundled" >&2; exit 1; }
+                    contents="$bundled/Contents"
+                    for file in "MacOS/Probe App" MacOS/ferroui-osprey-native MacOS/libOspreyApp.dylib "Resources/Probe App.icns" Info.plist; do
+                        [ -s "$contents/$file" ] || { echo "e2e: the bundle has no $file" >&2; exit 1; }
+                    done
+                    [ -x "$contents/MacOS/Probe App" ] || { echo "e2e: the bundle's launcher is not executable" >&2; exit 1; }
+                    grep -qF 'export OSPREY_FERROUI_TITLE="Probe \"one\" \$HOME"' "$contents/MacOS/Probe App" || { echo "e2e: launcher: $(cat "$contents/MacOS/Probe App")" >&2; exit 1; }
+                    grep -qF -- "--machine \"$PWD/machine.json\"" "$contents/MacOS/Probe App" || { echo "e2e: the launcher names no machine file" >&2; exit 1; }
+                    plutil -lint "$contents/Info.plist" >/dev/null
+                    [ "$(plutil -extract CFBundleIdentifier raw "$contents/Info.plist")" = org.example.probe ]
+                    [ "$(plutil -extract LSUIElement raw "$contents/Info.plist")" = true ]
+                    refused "a bundle named ../escape" 'bundle name starts with a letter' "$launcher" run -- --bundle "$PWD/out" ../escape org.example.probe "$PWD/icon.png" "$PWD/machine.json"
+                    [ ! -e "$PWD/escape.app" ] || { echo "e2e: a bundle escaped its folder" >&2; exit 1; }
+                    refused "a bundle without its machine file argument" '^bundle failed: expected ' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/icon.png"
+                    refused "a bundle with no icon" 'icon is missing' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/none.png" "$PWD/machine.json"
+                fi ;;
             web)
                 "$launcher" build
                 site=build/native/web/site

@@ -131,7 +131,7 @@ The GPUI and FerroUI kits answer these after `osprey-native run --`; the host st
 A `v*` tag runs [`release.yml`](../../../.github/workflows/release.yml), following [Shipwright](https://github.com/Nimblesite/Shipwright):
 
 1. **Scope.** The tag is compared with the last one ([SWR-REL-CHANGES-*]); a website-only tag builds nothing.
-2. **Launcher.** `osprey-native` is built for `darwin-arm64`, `linux-x64`, `linux-arm64` and `win32-x64`, and its `--version` must equal the tag.
+2. **Launcher.** `osprey-native` is built for `darwin-arm64`, `linux-x64` and `win32-x64`, the systems osprey-pkg is released for (the launcher runs it for every project), and its `--version` must equal the tag.
 3. **Kits.** Each system builds its hosts' kits with the compiler at `scripts/osprey-version`. The kits every system shares are built once, on Linux.
 4. **Journey.** Each job then drives [`e2e.sh`](../../../src/toolchain/hosts/kit/e2e.sh) against the archives it just built. Nothing is published if it fails.
 5. **Publish.** `kits.json`, `SHA256SUMS` and its cosign signature, the attestations and every archive go to the GitHub Release. The launcher's Homebrew formula and Scoop manifest follow; each depends on the `osprey` package.

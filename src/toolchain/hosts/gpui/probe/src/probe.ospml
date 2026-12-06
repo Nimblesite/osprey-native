@@ -8,7 +8,6 @@ import ui::Keyed
 import ui::Runtime
 import ui::Symbols
 import ui::Requests
-import ui::Messages
 
 type Tally =
     tally : int
@@ -69,9 +68,12 @@ module App
         Typed => Runtime::step store
 
     (** Applies one message: a tap, typed text or a completed store read; the rest leave the store alone. *)
-    export update (_, store, message) =
-        still = Messages::ignoring (message, Runtime::step store)
-        Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(_, text) => typed (store, text), onCompleted = \(_, outcome) => stored (store.counter.tally, (loaded outcome))))
+    export update (_, store, message) = match message
+        ui::Act action => tapped (store, action)
+        ui::Entered _ text => typed (store, text)
+        ui::Chose _ key => typed (store, key)
+        ui::Completed _ outcome => stored (store.counter.tally, (loaded outcome))
+        _ => Runtime::step store
 
     countJson value = JsonInt value.tally
 

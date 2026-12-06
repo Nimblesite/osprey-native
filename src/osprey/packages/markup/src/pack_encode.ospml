@@ -10,6 +10,7 @@ module PackEncode
     lm v = WLeaf(leafAtom = WMeasure(wMeasure = v))
     nd (t, ks) = WNode(nodeTag = t, nodeKids = ks)
     ll (xs, f) = nd (0, mapList (xs, f))
+    lmAll xs = ll (xs, lm)
     en = WireTreeCodec::enumNode
 
     eScreenPackHeader v = nd (0, [li v.schemaMajor, li v.schemaMinor, ls v.fingerprint, ls v.screenName])
@@ -50,8 +51,8 @@ module PackEncode
     eRepeat v = match v
         Once => nd (0, [])
         Each p => nd (1, [ls p.eachIn, ls p.eachKey, lf p.eachDx, lf p.eachDy])
-    eStampGeom v = nd (0, [lm v.markX, lm v.markY, lm v.markW, lm v.markH, lm v.markRadius, lm v.markAngle])
-    eStampMetrics v = nd (0, [lm v.markSize, lm v.markAnchor, lm v.markWeight, lm v.markIndex, lm v.markTurn, lm v.markDepth])
+    eStampGeom v = lmAll [v.markX, v.markY, v.markW, v.markH, v.markRadius, v.markAngle]
+    eStampMetrics v = lmAll [v.markSize, v.markAnchor, v.markWeight, v.markIndex, v.markTurn, v.markDepth]
     eStampPaint v = nd (0, [lm v.markAlpha, lm v.markStroke, lm v.markDash, lb v.markStroked, ls v.markColour, ls v.markText])
     eStamp v = nd (0, [ls v.stampId, eFigure v.markFigure, eStampGeom v.markGeom, eStampMetrics v.markMetrics, eStampPaint v.markPaint, ll (v.markPoints, \x => lm x), li v.markWhen, eRepeat v.markEach])
     eLever v = match v
@@ -65,7 +66,7 @@ module PackEncode
     eDrag v = match v
         Undragged => nd (0, [])
         Dragger p => nd (1, [ls p.dragX, ls p.dragY])
-    eAreaBounds v = nd (0, [lm v.areaX, lm v.areaY, lm v.areaW, lm v.areaH])
+    eAreaBounds v = lmAll [v.areaX, v.areaY, v.areaW, v.areaH]
     eArea v = nd (0, [ls v.areaId, eAreaBounds v.areaBounds, eAccessRole v.areaRole, ls v.areaLabel, eLever v.areaLever, eSlide v.areaSlide, eDrag v.areaDrag, li v.areaWhen, eRepeat v.areaEach])
     eArtwork v = match v
         Unboarded => nd (0, [])

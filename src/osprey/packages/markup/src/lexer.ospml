@@ -38,21 +38,17 @@ module Lexer
         true => TriviaScan(scanTrivia = acc, scanPos = i)
         false => scanTriviaStep (src, i, acc, charAt (src, i))
 
+    pushTrivia (src, start, stop, kind, acc) = scanTriviaLoop (src, stop, listAppend acc (Trivia(triviaKind = kind, triviaText = substring src start stop ?: "")))
+
     scanTriviaStep (src, i, acc, ch) = match isSpace ch
-        true =>
-            stop = scanWhile (src, i, isSpace)
-            scanTriviaLoop (src, stop, listAppend acc (Trivia(triviaKind = TrSpace, triviaText = substring src i stop ?: "")))
+        true => pushTrivia (src, i, scanWhile (src, i, isSpace), TrSpace, acc)
         false => match ch == "\n"
-            true => scanTriviaLoop (src, satAdd i 1, listAppend acc (Trivia(triviaKind = TrNewline, triviaText = "\n")))
+            true => pushTrivia (src, i, satAdd i 1, TrNewline, acc)
             false => scanCommentTrivia (src, i, acc)
 
     scanCommentTrivia (src, i, acc) = match substring src i (satAdd i 2) ?: ""
-        "//" =>
-            stop = scanLineComment (src, i)
-            scanTriviaLoop (src, stop, listAppend acc (Trivia(triviaKind = TrLineComment, triviaText = substring src i stop ?: "")))
-        "/*" =>
-            stop = scanBlockComment (src, satAdd i 2)
-            scanTriviaLoop (src, stop, listAppend acc (Trivia(triviaKind = TrBlockComment, triviaText = substring src i stop ?: "")))
+        "//" => pushTrivia (src, i, scanLineComment (src, i), TrLineComment, acc)
+        "/*" => pushTrivia (src, i, scanBlockComment (src, satAdd i 2), TrBlockComment, acc)
         _ => TriviaScan(scanTrivia = acc, scanPos = i)
 
     scanStringBody (src, i) = match i >= length src

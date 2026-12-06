@@ -115,26 +115,28 @@ module WireTreeCodec
         Error _ => Success(value = true)
         Success child => Res::bind (verify (child, elem), \_ => checkAll (kids, elem, satAdd idx 1))
 
+    atomTag atom = match atom
+        WInt _ => 0
+        WFloat _ => 1
+        WBool _ => 2
+        WStr _ => 3
+        WMeasure _ => 4
+
+    shapeAtomTag shape = match shape
+        SInt => 0
+        SFloat => 1
+        SBool => 2
+        SStr => 3
+        SMeasure => 4
+        _ => satSub 0 1
+
     checkLeaf (atom, shape) = match shape
-        SInt => match atom
-            WInt _ => Success(value = true)
-            _ => Error(message = "expected int leaf")
-        SFloat => match atom
-            WFloat _ => Success(value = true)
-            _ => Error(message = "expected float leaf")
-        SBool => match atom
-            WBool _ => Success(value = true)
-            _ => Error(message = "expected bool leaf")
-        SStr => match atom
-            WStr _ => Success(value = true)
-            _ => Error(message = "expected string leaf")
-        SMeasure => match atom
-            WMeasure _ => Success(value = true)
-            _ => Error(message = "expected measure leaf")
         SEnum n => match atom
             WInt idx => ListOps::pick (idx >= 0 && idx < n, Success(value = true), Error(message = "enum ordinal ${idx} out of range 0..${n}"))
             _ => Error(message = "expected enum ordinal")
-        _ => Error(message = "expected node, got leaf")
+        _ =>
+            want = shapeAtomTag shape
+            ListOps::pick (want >= 0 && atomTag atom == want, Success(value = true), Error(message = "wire leaf kind mismatch"))
 
     checkNode (tag, kids, shape) = match shape
         SList elem => checkAll (kids, elem, 0)
@@ -207,6 +209,10 @@ module WireTreeCodec
     *)
     export at (ks, i) = listGet ks i ?: WLeaf(leafAtom = WInt(wInt = 0))
 
+    leafOr (t, fallback) = match t
+        WLeaf a => a
+        WNode _ _ => fallback
+
     (** Project an `int` from a verified leaf.
     # Examples
     ```osprey
@@ -216,11 +222,9 @@ module WireTreeCodec
     9
     ```
     *)
-    export asInt t = match t
-        WLeaf a => match a
-            WInt n => n
-            _ => 0
-        WNode _ _ => 0
+    export asInt t = match leafOr (t, WInt(wInt = 0))
+        WInt n => n
+        _ => 0
 
     (** Project a `float` from a verified leaf.
     # Examples
@@ -231,11 +235,9 @@ module WireTreeCodec
     1.5
     ```
     *)
-    export asFloat t = match t
-        WLeaf a => match a
-            WFloat x => x
-            _ => 0.0
-        WNode _ _ => 0.0
+    export asFloat t = match leafOr (t, WFloat(wFloat = 0.0))
+        WFloat x => x
+        _ => 0.0
 
     (** Project a `bool` from a verified leaf.
     # Examples
@@ -246,11 +248,9 @@ module WireTreeCodec
     true
     ```
     *)
-    export asBool t = match t
-        WLeaf a => match a
-            WBool b => b
-            _ => false
-        WNode _ _ => false
+    export asBool t = match leafOr (t, WBool(wBool = false))
+        WBool b => b
+        _ => false
 
     (** Project a `string` from a verified leaf.
     # Examples
@@ -261,11 +261,9 @@ module WireTreeCodec
     ok
     ```
     *)
-    export asStr t = match t
-        WLeaf a => match a
-            WStr s => s
-            _ => ""
-        WNode _ _ => ""
+    export asStr t = match leafOr (t, WStr(wStr = ""))
+        WStr s => s
+        _ => ""
 
     (** Project a `Measure` from a verified leaf.
     # Examples
@@ -277,11 +275,11 @@ module WireTreeCodec
     Fixed { payload: { fixedAt: 3.0 } }
     ```
     *)
-    export asMeasure t = match t
-        WLeaf a => match a
+    export asMeasure t =
+        z = Fixed(payload = FixedBox(fixedAt = 0.0))
+        match leafOr (t, WMeasure(wMeasure = z))
             WMeasure m => m
-            _ => Fixed(payload = FixedBox(fixedAt = 0.0))
-        WNode _ _ => Fixed(payload = FixedBox(fixedAt = 0.0))
+            _ => z
 
     (** Project an enum value from a verified leaf given its table and fallback.
     # Examples

@@ -1,4 +1,4 @@
-"""The Prism skin's keyboard deck ([UI-MACHINE-FLOW-SKINS], [UI-MACHINE-FLOW-SYNTH]).
+"""The Perception skin's keyboard deck ([UI-MACHINE-FLOW-SKINS], [UI-MACHINE-FLOW-SYNTH]).
 
 Two octaves of piano keys under the graph, shown only while the `keys` input is 1, which an
 application with a voice sets: the bare editor stays 828 tall. Pressing a key sets `note` to its name

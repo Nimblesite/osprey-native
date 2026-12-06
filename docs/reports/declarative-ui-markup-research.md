@@ -202,7 +202,7 @@ sequenceDiagram
 ```
 
 - **One parser and printer**, shared by the compiler, the LSP and every plugin. Plugins send structured edits and never write text, so comments and unknown attributes survive.
-- **A shared layout model.** Figma auto layout, Penpot flex and grid, and the markup's `stack` and `grid` map one to one for the supported subset. Free-positioned art becomes a canvas skin, as Prism's is today.
+- **A shared layout model.** Figma auto layout, Penpot flex and grid, and the markup's `stack` and `grid` map one to one for the supported subset. Free-positioned art becomes a canvas skin, as Perception's is today.
 - **Ownership by attribute.** Layout, style, copy and states belong to the designer; `data`, `commands` and `on` handlers belong to the developer. A plugin shows developer-owned attributes but never deletes them.
 - **Penpot first, Figma second.** Penpot's open plugin API and MCP server let the round trip be built and tested end to end in CI without a paid seat.
 

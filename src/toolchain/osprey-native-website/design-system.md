@@ -30,7 +30,7 @@ Declares `<meta name="color-scheme" content="light dark">` and `:root { color-sc
 
 ### Visual discipline
 
-- **Product first, never boxes first:** real flagship app screenshots (Prism Synth/DAW, Osprey Agent, Windows Storage, Issue Inbox iOS/Android, Talon Bank, Sherbet Signal) and playable MP4 videos with posters and WebVTT captions carry the visual weight. Never showcase toy counter or boids demos on the homepage.
+- **Product first, never boxes first:** real flagship app screenshots (Perception Synth/DAW, Osprey Agent, Windows Storage, Issue Inbox iOS/Android, Talon Bank, Sherbet Signal) and playable MP4 videos with posters and WebVTT captions carry the visual weight. Never showcase toy counter or boids demos on the homepage.
 - **No pill spam or dashed borders:** use generous whitespace (`5.5rem`–`6.5rem` section padding), soft realistic elevation shadows (`0 24px 60px rgba(15, 23, 42, 0.10)`), rounded `16px–24px` media frames, and subtle blue-to-violet ambient glow behind device stages.
 - **Accessible by default:** ≥4.5:1 text contrast, ≥3:1 non-text contrast, never color alone (WCAG 1.4.1), `:focus-visible` outlines with `3px` offset, `prefers-reduced-motion` respected, and zero horizontal overflow at `375px` and `1440px`.
 
@@ -45,9 +45,9 @@ Declares `<meta name="color-scheme" content="light dark">` and `:root { color-sc
 ## Page architecture
 
 1. **Floating translucent navbar** with geometric Osprey Native SVG mark, concise links, and clean Light/Dark/Auto switcher.
-2. **Product-first Hero (above the fold)**: centered headline with blue-to-violet gradient emphasis, 2-line pitch, rounded pill CTAs, and an overlapping **multi-device stage** showcasing **Prism Synth (macOS FerroUI)** flanked by **Issue Inbox on iOS (SwiftUI)** and **Issue Inbox on Android (Native Views)** over a soft luminous aura.
-3. **Interactive Dual-Engine Showcase**: switch seamlessly between **Native Platform Controls** (Windows Storage WinUI, Osprey Agent SwiftUI, Talon Bank Web) and **FerroUI GPU Canvas** (Prism DAW playable video, Prism Spectral patch, Sherbet Signal GPUI).
-4. **Playable App Films**: crisp 16:9 native `<video controls>` showcases for **Prism DAW** and **Osprey Agent** with posters and English WebVTT captions.
+2. **Product-first Hero (above the fold)**: centered headline with blue-to-violet gradient emphasis, 2-line pitch, rounded pill CTAs, and an overlapping **multi-device stage** showcasing **Perception Synth (macOS FerroUI)** flanked by **Issue Inbox on iOS (SwiftUI)** and **Issue Inbox on Android (Native Views)** over a soft luminous aura.
+3. **Interactive Dual-Engine Showcase**: switch seamlessly between **Native Platform Controls** (Windows Storage WinUI, Osprey Agent SwiftUI, Talon Bank Web) and **FerroUI GPU Canvas** (Perception DAW playable video, Perception Spectral patch, Sherbet Signal GPUI).
+4. **Playable App Films**: crisp 16:9 native `<video controls>` showcases for **Perception DAW** and **Osprey Agent** with posters and English WebVTT captions.
 5. **Code-Beside-App + Syntax Flavor Tabs**: ReactNative.dev-style dark code window (`focusgroup="tablist nomemory"`, `hidden="until-found"`) paired with **Signals from the ground up** and **Talon Bank**.
 6. **Accessibilitymaxxing & `@osprey/uitest`**: playable `@osprey/uitest` video beside a clean interactive Accessibility Tree Inspector.
 7. **Framework Comparison Matrix**: responsive `@container` table comparing Osprey Native, Compose Multiplatform (CMP), Flutter, and React Native, plus 3 clean highlight columns explaining where Osprey Native pulls ahead of CMP.

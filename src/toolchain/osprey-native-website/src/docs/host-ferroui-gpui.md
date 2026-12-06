@@ -81,11 +81,11 @@ Every Osprey Native node kind has one FerroUI element: layout, text, status, con
 Perception Studio, the same compiled library on the same Mac, dragging one module each display frame, ran at 24 to 25 frames per second on FerroUI against 18 on GPUI, in the same layout. FerroUI's own share is about 1 ms a frame; the rest is the application's `event` export. Only macOS was measured, and scene accessibility is not yet exposed to assistive technology on this host.
 
 <figure class="video-card">
-  <video controls preload="metadata" poster="/assets/videos/osprey-prism-daw-poster.jpg">
-    <source src="/assets/videos/osprey-prism-daw.mp4" type="video/mp4">
-    <track src="/assets/videos/osprey-prism-daw.en.vtt" kind="captions" srclang="en" label="English" default>
+  <video controls preload="metadata" poster="/assets/videos/osprey-perception-daw-poster.jpg">
+    <source src="/assets/videos/osprey-perception-daw.mp4" type="video/mp4">
+    <track src="/assets/videos/osprey-perception-daw.en.vtt" kind="captions" srclang="en" label="English" default>
   </video>
-  <figcaption><strong>A GPU-canvas application</strong><span>A borrowed film from ospreylang: Prism opens a project, auditions four patches, mixes the tracks and renders two bars. It is the kind of application the FerroUI host exists to draw.</span></figcaption>
+  <figcaption><strong>A GPU-canvas application</strong><span>A borrowed film from ospreylang: Perception opens a project, auditions four patches, mixes the tracks and renders two bars. It is the kind of application the FerroUI host exists to draw.</span></figcaption>
 </figure>
 
 ### Test it

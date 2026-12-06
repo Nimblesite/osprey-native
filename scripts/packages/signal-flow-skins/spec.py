@@ -137,8 +137,8 @@ PAPER = {
     "menu": (25, 12, 145, 62), "undo": (1275, 15, 1328, 60), "redo": None,
 }
 
-PRISM = {
-    "name": "Prism", "design": "prism-audio-modulation.png", "height": 828, "radius": 10, "ring": 2, "glow": True,
+PERCEPTION = {
+    "name": "Perception", "design": "perception-audio-modulation.png", "height": 828, "radius": 10, "ring": 2, "glow": True,
     "tokens": {"canvas": "#100D21", "fill": "#181832", "panel": "#111022", "ink": "#F1F0FF", "muted": "#9C99C8",
                "accent": "#FB8648", "track": "#2E2C51", "knob": "#FFE2DF", "mod": "#BB7BF8", "sig": "#FD8146",
                "mon": "#61ECDD", "modText": "#D9B8FF", "border": "#4A4790", "port": "#1A1530", "line": "#25233F",
@@ -203,4 +203,4 @@ PRISM = {
     "room": True,
 }
 
-SKINS = {"topology": TOPOLOGY, "notation": NOTATION, "paper": PAPER, "prism": PRISM}
+SKINS = {"topology": TOPOLOGY, "notation": NOTATION, "paper": PAPER, "perception": PERCEPTION}

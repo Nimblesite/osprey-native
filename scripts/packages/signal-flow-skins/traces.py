@@ -1,4 +1,4 @@
-"""The Prism skin's live displays ([UI-MACHINE-FLOW-SKINS]): the LFO, oscillator, filter and scope traces as
+"""The Perception skin's live displays ([UI-MACHINE-FLOW-SKINS]): the LFO, oscillator, filter and scope traces as
 canvas polylines and the master's level meters, each bound to the inputs it shows."""
 import math
 

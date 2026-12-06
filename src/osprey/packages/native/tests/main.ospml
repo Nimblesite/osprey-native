@@ -39,12 +39,14 @@ mathSamples () = [
 test ("mathematics encodes every layout variant without flattening", \() => ui::Runtime::guarded (\() =>
     forEachList (mathSamples (), \sample => expect (Doc::write (Maths::encode sample.layout), sample.encoded))))
 test ("mathematics keeps accessibility text and consumes no control ordinal", \() => ui::Runtime::guarded (\() =>
-    binds (drawnOf (Ui::column [Ui::button ("Before", "", Increment), Maths::typeset (ui::Seq [ui::Sym "α", ui::Sym "<", ui::Num "2"], quotedMath), Ui::button ("After", "", Load)]), 2)
+    leaf = Maths::typeset (ui::Seq [ui::Sym "α", ui::Sym "<", ui::Num "2"], quotedMath)
+    typeset = Ui::column [Ui::button ("Before", "", Increment), leaf, Ui::button ("After", "", Load)]
     // The typeset node is told as one leaf carrying the whole tree and its spoken text, and takes no ordinal.
-    expectTold ((Maths::typeset (ui::Seq [ui::Sym "α", ui::Sym "<", ui::Num "2"], quotedMath)), "{kind=\"math\",math={kind=\"seq\",items=[{kind=\"sym\",text=\"α\"},{kind=\"sym\",text=\"<\"},{kind=\"num\",text=\"2\"}]},spoken=\"α < 2 \"quoted\"\n\"}")
+    binds (drawnOf typeset, 2)
+    expectTold (leaf, "{kind=\"math\",math={kind=\"seq\",items=[{kind=\"sym\",text=\"α\"},{kind=\"sym\",text=\"<\"},{kind=\"num\",text=\"2\"}]},spoken=\"α < 2 \"quoted\"\n\"}")
     // Every layout variant is told as its own record, its children named and nested in order.
     expectTold ((Maths::typeset (ui::Seq [ui::Sup (ui::Sym "x") (ui::Num "2"), ui::Sub (ui::Sym "a") (ui::Num "1"), ui::Frac (ui::Num "1") (ui::Sym "n"), ui::Root (ui::Sym "y"), ui::Binder "λ" [ui::Sym "x"] (ui::Sym "x"), ui::Op "+" (ui::Num "1") (ui::Num "2"), ui::Paren (ui::Sym "z"), ui::Big "∑" (ui::Num "0") (ui::Sym "n") (ui::Sym "k")], "every layout")), "{kind=\"math\",math={kind=\"seq\",items=[{kind=\"sup\",base={kind=\"sym\",text=\"x\"},script={kind=\"num\",text=\"2\"}},{kind=\"sub\",base={kind=\"sym\",text=\"a\"},script={kind=\"num\",text=\"1\"}},{kind=\"frac\",top={kind=\"num\",text=\"1\"},bottom={kind=\"sym\",text=\"n\"}},{kind=\"root\",body={kind=\"sym\",text=\"y\"}},{kind=\"binder\",symbol=\"λ\",names=[{kind=\"sym\",text=\"x\"}],body={kind=\"sym\",text=\"x\"}},{kind=\"op\",symbol=\"+\",left={kind=\"num\",text=\"1\"},right={kind=\"num\",text=\"2\"}},{kind=\"paren\",body={kind=\"sym\",text=\"z\"}},{kind=\"big\",symbol=\"∑\",lower={kind=\"num\",text=\"0\"},upper={kind=\"sym\",text=\"n\"},body={kind=\"sym\",text=\"k\"}}]},spoken=\"every layout\"}")
-    expect (eventsOf (Ui::column [Ui::button ("Before", "", Increment), Maths::typeset (ui::Seq [ui::Sym "α", ui::Sym "<", ui::Num "2"], quotedMath), Ui::button ("After", "", Load)], "button"), "Before@0,After@1")))
+    expect (eventsOf (typeset, "button"), "Before@0,After@1")))
 
 tree () = Ui::column [
     Ui::text "Title \"quoted\"\n",
@@ -99,7 +101,7 @@ expectNoProblem held = expect (Probes::problem held, "")
 // `held` reports no problem, and its store's counter holds `tally`.
 expectClean (held, tally) =
     expectNoProblem held
-    expect ((Probes::stored held).counter.tally, tally)
+    surfaceTally (held, tally)
 
 // The memo `held`'s note store carries after an edit arrives.
 expectMemo (held, memo) = expect ((Probes::stored held).note.memo, memo)
@@ -147,7 +149,7 @@ walkedWords held = join (mapList ((Probes::seen held).walkRows, \r => r.placedWo
 revealed () = Ui::layer [Ui::disclosure ("Limits", true, Load, [Ui::label ("Scope", "info"), ui::Spacer, Ui::button ("Go", "play", Increment)]), Ui::slot "alert"]
 test ("a disclosure takes its ordinal before the controls it reveals", \() => ui::Runtime::guarded (\() =>
     binds (drawnOf (revealed ()), 2)
-    expect (spelled (childTold (toldOf (revealed ()), 0)), "{kind=\"disclosure\",title=\"Limits\",expanded=?true,event=#0,children=[{kind=\"label\",label=\"Scope\",symbol=\"info\"},{kind=\"spacer\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}")
+    expectChild (revealed (), 0, "{kind=\"disclosure\",title=\"Limits\",expanded=?true,event=#0,children=[{kind=\"label\",label=\"Scope\",symbol=\"info\"},{kind=\"spacer\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}")
     delivers (revealed (), [ui::FlagInput(action = Load), ui::Tap(action = Increment)])))
 test ("a screen's toolbar controls take ordinals before its children", \() => ui::Runtime::guarded (\() =>
     // The toolbar's field binds first; the child's button second.
@@ -156,7 +158,7 @@ test ("a screen's toolbar controls take ordinals before its children", \() => ui
 inspected () = Ui::aside (Ui::rows ([Ui::entry ("a", "star", "Recent", Ui::text "A")], "a", Load), ui::Trailing, Ui::column [Ui::icon "info", ui::Divider, Ui::button ("Go", "play", Increment)], 420, Typed)
 
 // The members of the inspected aside's told record.
-inspectedMembers () = insideTold (toldOf (inspected ()))
+inspectedMembers () = membersOf (inspected ())
 
 test ("an aside's pane takes ordinals before its column and rows keep their symbol and group", \() => ui::Runtime::guarded (\() =>
     // The row's selection binds first and the column's button second; the splitter binds after both columns.
@@ -166,10 +168,7 @@ test ("an aside's pane takes ordinals before its column and rows keep their symb
 test ("an aside's splitter carries the column width and its limits and binds after both columns", \() => ui::Runtime::guarded (\() =>
     binds (drawnOf (inspected ()), 3)
     members = inspectedMembers ()
-    expect (memberCount (members, "width", 0), 420)
-    expect (memberCount (members, "least", 0), Splitters::least)
-    expect (memberCount (members, "most", 0), Splitters::most)
-    expect (memberCount (members, "keep", 0), Splitters::keep)
+    expectRead (\name => memberCount (members, name, 0), [{ name = "width", value = 420 }, { name = "least", value = Splitters::least }, { name = "most", value = Splitters::most }, { name = "keep", value = Splitters::keep }])
     expect (Splitters::least, 260)
     expect (Splitters::most, 640)
     expect (Splitters::keep, 340)
@@ -207,7 +206,7 @@ test ("an encoded region decodes with its components and text intact", \() => ui
     binds (drawnOf (tree ()), 3)
     expectTold ((tree ()), "{kind=\"stack\",axis=\"vertical\",children=[{kind=\"text\",text=\"Title \"quoted\"\n\",role=\"body\",tone=\"primary\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0},{kind=\"section\",title=\"S\",footer=\"\",children=[{kind=\"field\",label=\"Q\",value=\"\",prompt=\"\",secure=?false,multiline=?false,commit=\"submit\",event=#1}]},{kind=\"picker\",label=\"P\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#2}]}")))
 test ("a control carries the ordinal of its binding", \() => ui::Runtime::guarded (\() =>
-    children = memberItems (insideTold (toldOf (tree ())), "children")
+    children = memberItems (membersOf (tree ()), "children")
     // The text and its section take no ordinal; the button, the section's field and the picker take 0, 1 and 2.
     expect (eventOf (toldAt (children, 0)), 0 - 1)
     expect (eventOf (toldAt (children, 1)), 0)
@@ -272,7 +271,16 @@ touchOf (kind, ordinal, words, down) = Probes::touchAt (5, kind, ordinal, words,
 refusedJust (refused, reason) =
     expect (Probes::problem refused, reason)
     expect (Probes::asked refused, "")
-    expect ((Probes::stored refused).counter.tally, 1)
+    surfaceTally (refused, 1)
+
+// A display frame a negative time after the last is refused and names why.
+refusedFrame held = expect (Probes::problem (Probes::framed (held, 0.0 - 1.0)), invalidFrameElapsedTime)
+
+// `held` after a host event of an unknown `kind` at clock `now`, checked to be refused and name the kind.
+refusedKind (held, now, kind) =
+    odd = Probes::sent (held, Probes::touchAt (now, kind, 0, "", "", 0.0, 0.0, false))
+    expect (Probes::problem odd, "Unknown event kind ${kind}")
+    odd
 
 // The event `touch` refused on `held`, with the reason it names.
 refusedClean (held, touch, reason) = refusedJust (Probes::sent (held, touch), reason)
@@ -305,16 +313,19 @@ test ("an edit whose typed action is gone or ambiguous refuses without change", 
     refusedJust (refused, unknownControl9)
     // The refusal changed nothing: the current session still answers its own controls.
     intact = tappedAsked (refused, 0)
-    expect ((Probes::stored intact).counter.tally, 1)))
+    surfaceTally (intact, 1)))
 // [UI-EVENTS]: a refused event leaves the store whole and still answering.
 // A refused edit asks nothing and writes nothing, beside the reason it names.
 refusedBare refused = join [Probes::problem refused, Probes::asked refused, Probes::written refused] "|"
 
+// A post to `held`'s control `ordinal` that no frame drew names it, asks nothing and writes nothing.
+refusedPosted (held, ordinal) = expect (refusedBare (Probes::posted (held, ordinal, "")), "Unknown control ${ordinal}||")
+
 test ("an edit with an impossible original refuses without change", \() => ui::Runtime::guarded (\() =>
     first = Probes::started ()
     // A number no frame drew, a negative number and an unknown kind: each names itself, asks nothing and writes no slice.
-    forEachList ([9, 0 - 1, 9], \ordinal => expect (refusedBare (Probes::posted (first, ordinal, "")), "Unknown control ${ordinal}||"))
-    expect (Probes::problem (Probes::framed (first, 0.0 - 1.0)), invalidFrameElapsedTime)
+    forEachList ([9, 0 - 1, 9], \ordinal => refusedPosted (first, ordinal))
+    refusedFrame first
     tappedClean first))
 // [UI-EVENTS]: a delivered edit runs update on the current session, never on an earlier frame's.
 test ("a resolved edit updates the current state", \() => ui::Runtime::guarded (\() =>
@@ -335,10 +346,8 @@ test ("capability requests carry tickets and completions return to update", \() 
     expectNoProblem done
     expectMemo (done, "from disk")))
 test ("malformed events are diagnosed, never guessed", \() => ui::Runtime::guarded (\() =>
-    odd = Probes::sent (Probes::started (), touchOf (99, 0, "", false))
-    expect (Probes::problem odd, "Unknown event kind 99")
-    bad = Probes::framed (Probes::started (), 0.0 - 1.0)
-    expect (Probes::problem bad, invalidFrameElapsedTime)
+    _ = refusedKind (Probes::started (), 5, 99)
+    refusedFrame (Probes::started ())
     // An appearance change redraws the same store in the other appearance.
     night = Probes::sent (Probes::started (), touchOf (Hosting::appearance, 0, "", true))
     expect (Probes::problem night, "")
@@ -361,19 +370,20 @@ tabbed () = Ui::column [
 test ("tabs carry their pages and bind after the pages' controls, and segments carry their tones", \() => ui::Runtime::guarded (\() =>
     binds (drawnOf (tabbed ()), 2)
     // The chosen tab's page control binds first; the tabs' choice binds after every page's controls.
-    expect (spelled (childTold (toldOf (tabbed ()), 0)), "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"text\",text=\"Second\",role=\"caption\",tone=\"secondary\"}}],event=#1}")
+    expectChild (tabbed (), 0, "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"text\",text=\"Second\",role=\"caption\",tone=\"secondary\"}}],event=#1}")
     delivers (tabbed (), [ui::Tap(action = Increment), ui::ChoiceInput(action = Load)])
-    expect (spelled (childTold (toldOf (tabbed ()), 1)), "{kind=\"segments\",tones=[\"good\",\"danger\"],label=\"2 states\"}")))
+    expectChild (tabbed (), 1, "{kind=\"segments\",tones=[\"good\",\"danger\"],label=\"2 states\"}")))
 // [UI-COMPONENTS]: every constructor tells as the component it names, with its role, tone, axis and enabled state.
 built () = Ui::split [Ui::row [Ui::styled ("H", ui::Heading, ui::Accent), Ui::pair ("Label", "Value"), Ui::badge ("Partial", "info", ui::Caution), Ui::empty ("inbox", "Nothing", "Why"), Ui::action ("Stop", "stop", ui::Destructive, false, Load), Ui::toggle ("AI", true, Typed), Ui::picker ("Model", [Ui::choice ("a", "A")], "a", Load), Ui::rows ([Ui::item ("k", Ui::text "cell")], "k", Load)]]
 
 test ("every constructor encodes as the component it names", \() => ui::Runtime::guarded (\() =>
     builtTree = built ()
-    parts = memberItems (insideTold (childTold (toldOf builtTree, 0)), "children")
+    row = childOf (builtTree, 0)
+    parts = memberItems (insideTold row, "children")
     binds (drawnOf builtTree, 4)
     // The split tells as the split it is, and the row inside it as a horizontal stack.
-    expect (memberText (insideTold (toldOf builtTree), "kind"), "split")
-    expect (memberText (insideTold (childTold (toldOf builtTree, 0)), "axis"), "horizontal")
+    expect (memberText (membersOf builtTree, "kind"), "split")
+    expect (memberText (insideTold row, "axis"), "horizontal")
     expect (spelled (toldAt (parts, 0)), "{kind=\"text\",text=\"H\",role=\"heading\",tone=\"accent\"}")
     expect (spelled (toldAt (parts, 1)), "{kind=\"pair\",label=\"Label\",value=\"Value\"}")
     expect (spelled (toldAt (parts, 2)), "{kind=\"badge\",label=\"Partial\",symbol=\"info\",tone=\"caution\"}")
@@ -465,8 +475,9 @@ test ("semantic text roles preserve every protocol spelling", \() => ui::Runtime
     expect (told, wanted)))
 // [UI-EFFECTS]: host extensions send the same bounded ask rows.
 test ("host capabilities preserve namespace operation arguments and bounds", \() => ui::Runtime::guarded (\() =>
-    expect (Requests::kind (ui::HostCall(hostNamespace = "vscode", hostOperation = "workspace.snapshot", hostArguments = [ui::Header(headerName = "workspace", headerValue = "file:///app")], hostTimeout = 1000, hostLimit = 4096, hostSlice = "workspace")), "host-call")
-    expect (rowsOf (Requests::ask ("host:1", ui::HostCall(hostNamespace = "vscode", hostOperation = "workspace.snapshot", hostArguments = [ui::Header(headerName = "workspace", headerValue = "file:///app")], hostTimeout = 1000, hostLimit = 4096, hostSlice = "workspace"))), "0/11/host:1;1/0/vscode;2/0/workspace.snapshot;3/0/workspace;3/0/file:///app;4/1000/;5/4096/;6/0/workspace")))
+    call = ui::HostCall(hostNamespace = "vscode", hostOperation = "workspace.snapshot", hostArguments = [ui::Header(headerName = "workspace", headerValue = "file:///app")], hostTimeout = 1000, hostLimit = 4096, hostSlice = "workspace")
+    expect (Requests::kind call, "host-call")
+    expect (rowsOf (Requests::ask ("host:1", call)), "0/11/host:1;1/0/vscode;2/0/workspace.snapshot;3/0/workspace;3/0/file:///app;4/1000/;5/4096/;6/0/workspace")))
 // [UI-COMPONENTS-CONTEXT-MENU]: menu commands use the same issued bindings.
 test ("context menus bind actions after their content controls", \() => ui::Runtime::guarded (\() =>
     checked (Ui::contextMenu (Ui::button ("Select", "package", Increment), [Ui::button ("Remove", "delete", Load)]), 2, "{kind=\"context-menu\",body={kind=\"button\",label=\"Select\",symbol=\"package\",role=\"plain\",enabled=?true,event=#0},items=[{kind=\"button\",label=\"Remove\",symbol=\"delete\",role=\"plain\",enabled=?true,event=#1}]}", [ui::Tap(action = Increment), ui::Tap(action = Load)])))
@@ -520,12 +531,10 @@ test ("presentation frames explicitly disable viewport sizing by default", \() =
     framed = Ui::framed (Frames::plain, Ui::button ("Continue", "", Increment))
     binds (drawnOf framed, 1)
     // A plain frame tells no authored size, and its style record says why: no viewport sizing, scrolling or selection group.
-    styleMembers = insideTold (memberTold (insideTold (toldOf framed), "style"))
-    expect (memberCount (styleMembers, "width", 1), 0)
-    expect (memberCount (styleMembers, "height", 1), 0)
+    styleMembers = insideTold (memberTold (membersOf framed, "style"))
+    expectRead (\name => memberCount (styleMembers, name, 1), [{ name = "width", value = 0 }, { name = "height", value = 0 }])
     expect (memberCount (styleMembers, "viewportHeightInset", 0), 0 - 1)
-    expect (memberFlag (styleMembers, "scrollY", true), false)
-    expect (memberFlag (styleMembers, "selectionGroup", true), false)))
+    expectRead (\name => memberFlag (styleMembers, name, true), [{ name = "scrollY", value = false }, { name = "selectionGroup", value = false }])))
 
 test ("presentation frames preserve exact dimensions and inner control provenance", \() => ui::Runtime::guarded (\() =>
     base = Frames::plain
@@ -538,11 +547,11 @@ test ("presentation frames preserve exact dimensions and inner control provenanc
     expect (style.frameTextSize, 27)
     expect (style.frameSymbolSize, 13)
     // The frame's whole style record crosses with every member: its box, edges, colours, type and control metrics.
-    expect (spelled (memberTold (insideTold (toldOf framed), "style")), "style={name=\"solution-column\",width=#430,height=#440,viewportHeightInset=#270,scrollY=?true,top=#34,right=#30,bottom=#30,left=#30,radius=#0,gap=#24,fill=\"canvas\",ink=\"\",line=\"\",lineEdge=\"all\",grow=?false,font=\"serif\",textSize=#27,mathScale=~1.08,lineHeight=~34.72,tracking=~-0.6,italic=?true,hug=?true,align=\"center\",cross=\"end\",controlHeight=#40,controlPadding=#12,symbolSize=#13,quietControls=?true,iconOnly=?false,fadeBackdrop=?true,trailingSymbols=?true,flatRows=?false,selectionGroup=?true,shadow=\"floating\"}")
+    expect (memberSpelled (membersOf framed, "style"), "style={name=\"solution-column\",width=#430,height=#440,viewportHeightInset=#270,scrollY=?true,top=#34,right=#30,bottom=#30,left=#30,radius=#0,gap=#24,fill=\"canvas\",ink=\"\",line=\"\",lineEdge=\"all\",grow=?false,font=\"serif\",textSize=#27,mathScale=~1.08,lineHeight=~34.72,tracking=~-0.6,italic=?true,hug=?true,align=\"center\",cross=\"end\",controlHeight=#40,controlPadding=#12,symbolSize=#13,quietControls=?true,iconOnly=?false,fadeBackdrop=?true,trailingSymbols=?true,flatRows=?false,selectionGroup=?true,shadow=\"floating\"}")
     AdditionCases::frameTypography style
     binds (walked, 1)
     // The frame's only control keeps its provenance: the button inside binds first.
-    expect (eventOf (memberTold (insideTold (toldOf framed), "body")), 0)
+    expect (eventOf (memberTold (membersOf framed, "body")), 0)
     delivers (framed, [ui::Tap(action = Increment)])))
 
 // A theme scoped to the single token `name`, its spacing and timing the probe's.
@@ -552,7 +561,7 @@ test ("scoped themes and dialogs retain their inner controls and dismissal prove
     // The dismissal binds before the body the dialog shows.
     checked (Ui::themed (scopedTheme "canvas", Ui::dialog ("Review transcription", Ui::button ("Insert", "", Increment), Load)), 2, "{kind=\"themed\",theme={tokens=[{name=\"canvas\",light=\"#202723\",dark=\"#202723\"}],spacing=[#8],feedback=#140,settle=#240},body={kind=\"dialog\",title=\"Review transcription\",event=#0,body={kind=\"button\",label=\"Insert\",symbol=\"\",role=\"plain\",enabled=?true,event=#1}}}", [ui::Tap(action = Load), ui::Tap(action = Increment)])
     // A scoped theme's own tokens cross with the subtree it inks.
-    expect (spelled (memberTold (insideTold (toldOf (Ui::themed (scopedTheme "text", Ui::text "Scoped"))), "theme")), "theme={tokens=[{name=\"text\",light=\"#202723\",dark=\"#202723\"}],spacing=[#8],feedback=#140,settle=#240}")))
+    expect (memberSpelled (membersOf (Ui::themed (scopedTheme "text", Ui::text "Scoped")), "theme"), "theme={tokens=[{name=\"text\",light=\"#202723\",dark=\"#202723\"}],spacing=[#8],feedback=#140,settle=#240}")))
 
 richDocument : ui::Node<Act>
 richDocument = Ui::rich ([Ui::run ("For all ", "", false), Ui::run ("p", "sourceType", true)], ui::Lead)
@@ -636,9 +645,7 @@ surfaceAfter (held, ordinal, words) = match Surfaces::meant (held, ordinal, word
     Error _ => held
     Success message => surfaced (\() => Surfaces::deliver (held, program (), 5, message))
 
-problemOf outcome = match outcome
-    Error problem => problem
-    Success _ => ""
+problemOf outcome = problemOr (outcome, "")
 
 surfaceCase () =
     opening = probe (0, "")
@@ -767,7 +774,7 @@ journeyCase () =
     // Every scene row the frame was sent, as a reader reads them: marker, atlas, two shapes and the five elements' roles.
     drawn = Surfaces::seen (tapped, journeyProgram ())
     rows = Lists::flatten (mapList (drawn.walkSketches, \s => ui::Streams::rows (s.sketchedRow, s.sketchedAs)))
-    expect (join (mapList (rows, \row => "${row.etchCode}")) ",", "20,21,1,3,22,7,22,7,22,7,22,7,22,7")
+    expect (codesOf rows, "20,21,1,3,22,7,22,7,22,7,22,7,22,7")
     expect (join (mapList (filterList (rows, \row => row.etchCode == 22), \row => "${row.etchIndex}:${row.etchTint}:${row.etchText}")) ",", "0:0:Play,1:2:Volume,2:0:Speed,3:1:Kitchen,4:0:Backdrop")
     // The guard every boundary runs in resolves each integer fault.
     // Values read from a list, so no fault is folded away while compiling.

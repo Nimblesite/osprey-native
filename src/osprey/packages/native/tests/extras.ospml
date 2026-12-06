@@ -4,7 +4,6 @@
 namespace uitests
 
 import ui::Canvases
-import ui::Doc
 import ui::Hosting
 import ui::MachineDocs
 import ui::Machines
@@ -54,8 +53,7 @@ module Extras
 
     (** "an edit whose typed action is gone or ambiguous refuses without change (extra: every number the shifted frame did not draw refuses)". *)
     export goneNumbers () =
-        counted = Probes::tapped (Probes::started (), 0)
-        expectClean (counted, 1)
+        counted = tappedClean (Probes::started ())
         forEachList ([4, 5, 40], \ordinal => refusedJust (Probes::posted (counted, ordinal, ""), "Unknown control ${ordinal}"))
         still = Probes::posted (counted, 1, "kept")
         expectMemo (still, "kept")
@@ -64,7 +62,7 @@ module Extras
     (** "an edit with an impossible original refuses without change (extra: each impossible ordinal names itself and leaves no ask)". *)
     export impossibleOriginals () =
         first = Probes::started ()
-        forEachList ([0 - 2, 6, 99], \ordinal => expect (refusedBare (Probes::posted (first, ordinal, "")), "Unknown control ${ordinal}||"))
+        forEachList ([0 - 2, 6, 99], \ordinal => refusedPosted (first, ordinal))
         expectClean (Probes::tapped (first, 0), 1)
 
     (** "stale, unknown and mismatched events are rejected without change (extra: the stale numbers refuse while the frame's own still deliver)". *)
@@ -77,7 +75,7 @@ module Extras
     (** "start sends every region once with the theme (extra: the open export hands init the platform, clock and appearance)". *)
     export openFacts () =
         held = Views::quiet (\() => Hosting::opened (Surfaces::idle (probe (0, "")), program (), 7, 0, "macos", "/Users/ada", true))
-        expect ((Probes::stored held).note.memo, "macos")
+        expectMemo (held, "macos")
         expect (held.surfaceSession.sessionContext.now, 7)
         expect (held.surfaceDark, true)
         surfaceBinds (held, 5)
@@ -89,7 +87,7 @@ module Extras
 
     (** "an encoded region decodes with its components and text intact (extra: the section keeps its footer and the picker its choices)". *)
     export regionParts () =
-        children = memberItems (insideTold (toldOf (tree ()))) "children"
+        children = memberItems (membersOf (tree ()), "children")
         section = toldAt (children, 2)
         expect (memberText (insideTold section, "footer"), "")
         expect (memberText (insideTold (childTold (section, 0)), "commit"), "submit")
@@ -180,7 +178,7 @@ module Extras
     (** "broken machine documents name every JSON path and faulty machines remain renderable (extra: a bad transition target names its path)". *)
     export brokenPaths () =
         broken = "{\"schema\":1,\"inputs\":{\"n\":{\"type\":\"number\",\"value\":\"x\"},\"z\":{\"type\":\"telepathy\"}},\"layers\":[{\"name\":\"l\",\"initial\":\"s\",\"states\":{\"s\":{}},\"transitions\":[{\"from\":\"s\",\"to\":\"nowhere\"}]}],\"view\":{\"kind\":\"button\",\"on\":{\"fire\":\"n\"}}}"
-        expect (join (MachineDocs::problems (Doc::parse broken)) "\n", join ["inputs.n.value: not a number", "inputs.z.type: expected one of bool, number, text, trigger, list", "layers[0].transitions[0].to: no state named \"nowhere\""] "\n")
+        expectProblems (broken, ["inputs.n.value: not a number", "inputs.z.type: expected one of bool, number, text, trigger, list", "layers[0].transitions[0].to: no state named \"nowhere\""])
         expect (nativeShows (MachineDocs::faulty "no disk", "This interface could not load"), true)
 
     // One item chosen from `full`: its lettering, the closed menu and its reopened selection.
@@ -218,17 +216,13 @@ module Extras
     (** "machine edge cases cover every template variant fault cycle request payload and pointer state (extra: number comparisons hold their bounds)". *)
     export machineEdge () = Runtime::guarded (\() =>
         machine = completeMachine ()
-        rejected = match MachineDocs::load "{\"schema\":1,\"inputs\":{},\"layers\":[],\"view\":{}}"
-            Success _ => "loaded"
-            Error problem => problem
-        expect (rejected, "view.kind: no node kind \"\"")
+        expect (problemOr (MachineDocs::load "{\"schema\":1,\"inputs\":{},\"layers\":[],\"view\":{}}", "loaded"), "view.kind: no node kind \"\"")
         forEachList ([{ by = ui::Below, with = 0.26, want = true }, { by = ui::Below, with = 0.24, want = false }, { by = ui::Above, with = 0.2, want = true }, { by = ui::Above, with = 1.0, want = false }], \probe => boundHolds (machine, probe)))
 
     // The position each skin carries: the board skin letters it, the control skins show it as words.
     skinCarries (fed, skin) =
         canvas = realSkinned (fed, skin)
-        expect (nativeShows (canvas, "00:25") || nativeLetters (canvas, "00:25"), true)
-        expect (nativeShows (canvas, "01:40") || nativeLetters (canvas, "01:40"), true)
+        forEachList (["00:25", "01:40"], \text => expect (nativeShows (canvas, text) || nativeLetters (canvas, text), true))
 
     (** "real machine documents render every skin and drive pointers sliders drags menus room and native lettering (extra: playback lettering renders on every skin)". *)
     export realPlayback () = Runtime::guarded (\() =>
@@ -237,8 +231,7 @@ module Extras
         connecting = realFire (ready, "play")
         expect (length (Machines::requests connecting) > 0, true)
         fed = Machines::feed (Machines::taken connecting, [Machines::fact ("player", Values::text "PLAYING"), Machines::fact ("position", Values::number 25.0), Machines::fact ("duration", Values::number 100.0), Machines::fact ("volume", Values::number 0.5), Machines::fact ("rate", Values::number 1.5)])
-        expect (nativeShows (fed, "00:25"), true)
-        expect (nativeShows (fed, "01:40"), true)
+        expectVia (nativeShows, fed, [{ name = "00:25", value = true }, { name = "01:40", value = true }])
         expect (nativeLetters (realSkinned (fed, "sherbet"), "00:25"), true)
         forEachList (["sherbet", "midnight", "poolside"], \skin => skinCarries (fed, skin)))
 

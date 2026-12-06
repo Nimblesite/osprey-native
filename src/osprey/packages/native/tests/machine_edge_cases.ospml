@@ -138,7 +138,7 @@ completeTemplateVariants () =
     expect (length (nativeTree machine).walkBound > 5, true)
     expect (length (Canvases::semantics machine), 0)
     viewed = Canvases::viewed (machine, 800.0, 600.0)
-    forEachList ([{ name = "viewWidth", value = 800.0 }, { name = "spareWidth", value = 0.0 }], \field => expect (Machines::number (viewed, field.name), field.value))
+    expectVia (Machines::number, viewed, [{ name = "viewWidth", value = 800.0 }, { name = "spareWidth", value = 0.0 }])
 
 completeCanvasVariants () =
     machine = realSkinned (completeMachine (), "canvas")
@@ -155,7 +155,7 @@ completeCanvasVariants () =
     outsideReleased = realPointer (outsideHeld, outside, false)
     expect (Machines::text (outsideReleased, "caption"), "Held")
     missed = Canvases::released (outsideReleased, 399.0, 399.0)
-    expect (structuralEquals (MachineDocs::snapshot missed, MachineDocs::snapshot outsideReleased), true)
+    unchangedSnapshot (missed, outsideReleased)
 
 completeDefensivePointerBranch () =
     machine = realSkinned (completeMachine (), "canvas")
@@ -164,7 +164,7 @@ completeDefensivePointerBranch () =
             hold = listGet areas 8 ?: listGet areas 0 ?: ui::Area(areaX = ui::Fixed(fixedAt = 0.0), areaY = ui::Fixed(fixedAt = 0.0), areaW = ui::Fixed(fixedAt = 0.0), areaH = ui::Fixed(fixedAt = 0.0), areaRole = ui::Unannounced, areaLabel = "", areaLever = ui::Fire(fireName = ""), areaSlide = ui::Unslid, areaDrag = ui::Undragged, areaWhen = ui::Always, areaEach = ui::Once)
             sliding = machine(machineGrip = ui::Sliding(slidArea = hold))
             moved = Canvases::pointer (sliding, 1.0, 1.0, true)
-            expect (structuralEquals (MachineDocs::snapshot moved, MachineDocs::snapshot sliding), true)
+            unchangedSnapshot (moved, sliding)
         ui::Unboarded => expect ("canvas skin", "missing")
 
 completeInputFaults () =
@@ -183,10 +183,7 @@ completeInputFaults () =
     expect (join (mapList ([ui::IsBool, ui::IsNumber, ui::IsTrigger, ui::IsList, ui::IsText], MachineDocs::kindName)) ",", "bool,number,trigger,list,text")
     withUnset = machine(knobs = mapList (machine.knobs, \knob => ui::Pick::either (knob.knobName == "caption", knob(knobValue = ui::Unset), knob)))
     expect (Doc::kind (Doc::field (Doc::field (MachineDocs::snapshot withUnset, "inputs"), "caption")), "null")
-    rejected = match MachineDocs::load "{\"schema\":2,\"inputs\":{},\"layers\":[],\"view\":{\"kind\":\"spacer\"}}"
-        Success _ => "loaded"
-        Error problem => problem
-    expect (rejected, "schema: expected 1")
+    expect (problemOr (MachineDocs::load "{\"schema\":2,\"inputs\":{},\"layers\":[],\"view\":{\"kind\":\"spacer\"}}", "loaded"), "schema: expected 1")
 
 completeLayerLimits () =
     phases = [ui::StateSpec(phaseName = "a", phaseEnter = []), ui::StateSpec(phaseName = "b", phaseEnter = [])]

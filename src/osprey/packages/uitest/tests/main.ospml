@@ -52,7 +52,7 @@ levelOf nodes = Semantics::value (nodes, "Level")
 // Acting on the slider at `fraction` of its width leaves it reading `fraction`.
 slidTo (machine, fraction) =
     moved = Canvases::act (machine, "Level", fraction)
-    expect (levelOf (canvas moved), fraction)
+    canvasLevel (moved, fraction)
     moved
 
 // A press across the middle of `label`, and the level reading a canvas must then show.
@@ -345,7 +345,7 @@ retiredItem (label) =
 // Dragging the slider to a row's fraction of its width leaves it reading the row's want.
 levelAt row =
     tapAt ("Level", row.fraction)
-    expect (levelOf (elements ()), row.want)
+    levelled row.want
     machine = Drive::holding driven
     expect (Drive::numberNear (machine, "level", row.want + 0.0000001), true)
     expect (Drive::numberNear (machine, "level", row.want - 0.00001), false)

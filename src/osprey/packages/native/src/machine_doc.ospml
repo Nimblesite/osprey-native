@@ -87,7 +87,7 @@ module MachineDocs
         own = match known (allowed, "?")
             true => ["${at}.kind: no node kind \"${kind}\""]
             false => mapList (filterList (Doc::keys node, \name => known (listConcat structural allowed, name) == false), \name => "${at}.${name}: not a member of ${kind}")
-        listConcat own (listConcat (leverProblems (doc, at, node)) (indexed ("${at}.children", Doc::items (Doc::field (node, "children")), \(path, child) => viewProblems (doc, path, child))))
+        Lists::flatten [own, leverProblems (doc, at, node), indexed ("${at}.children", Doc::fieldItems (node, "children"), \(path, child) => viewProblems (doc, path, child))]
 
     inputProblems (inputs, name) =
         body = Doc::field (inputs, name)
@@ -96,16 +96,18 @@ module MachineDocs
             false => ["inputs.${name}.type: expected one of ${join kinds ", "}"]
             true => Pick::either (Doc::has (body, "value") && jsonFits (kind, Doc::field (body, "value")) == false, ["inputs.${name}.value: not a ${kind}"], [])
 
+    stateProblem (names, phase, at) = Pick::either (known (names, phase), [], ["${at}: no state named \"${phase}\""])
+
     transitionProblems (names, at, t) =
         to = Doc::text (t, "to")
         from = Doc::text (t, "from")
-        listConcat (Pick::either (known (names, to), [], ["${at}.to: no state named \"${to}\""])) (Pick::either (from == "*" || known (names, from), [], ["${at}.from: no state named \"${from}\""]))
+        listConcat (stateProblem (names, to, "${at}.to")) (Pick::either (from == "*", [], stateProblem (names, from, "${at}.from")))
 
     layerProblems (at, layer) =
         names = Doc::keys (Doc::field (layer, "states"))
         initial = Doc::text (layer, "initial")
-        start = Pick::either (known (names, initial), [], ["${at}.initial: no state named \"${initial}\""])
-        listConcat start (indexed ("${at}.transitions", Doc::items (Doc::field (layer, "transitions")), \(path, t) => transitionProblems (names, path, t)))
+        start = stateProblem (names, initial, "${at}.initial")
+        Lists::flatten [start, indexed ("${at}.transitions", Doc::fieldItems (layer, "transitions"), \(path, t) => transitionProblems (names, path, t))]
 
     (** Every fault in a document, each naming its JSON path; none means it loads.
     # Examples
@@ -120,8 +122,8 @@ module MachineDocs
     export problems doc =
         schema = Pick::either (Doc::number (doc, "schema") == 1, [], ["schema: expected 1"])
         inputs = Lists::flatten (mapList (Doc::keys (Doc::field (doc, "inputs")), \name => inputProblems (Doc::field (doc, "inputs"), name)))
-        layered = indexed ("layers", Doc::items (Doc::field (doc, "layers")), layerProblems)
-        listConcat (listConcat schema inputs) (listConcat layered (viewProblems (doc, "view", Doc::field (doc, "view"))))
+        layered = indexed ("layers", Doc::fieldItems (doc, "layers"), layerProblems)
+        Lists::flatten [schema, inputs, layered, viewProblems (doc, "view", Doc::field (doc, "view"))]
 
     // ---- values and conditions ----
 
@@ -181,13 +183,15 @@ module MachineDocs
 
     // A `when`: absent always holds; an unknown form never does.
     condition c = match firstKey (c, ["all", "any", "not", "fired", "state", "input"])
-        "all" => AllOf(allOf = mapList (Doc::items (Doc::field (c, "all")), condition))
-        "any" => AnyOf(anyOf = mapList (Doc::items (Doc::field (c, "any")), condition))
+        "all" => AllOf(allOf = conditions (c, "all"))
+        "any" => AnyOf(anyOf = conditions (c, "any"))
         "not" => Negated(negated = condition (Doc::field (c, "not")))
         "fired" => Fired(firedName = Doc::text (c, "fired"))
         "state" => InState(inLayer = Doc::text (c, "state"), inStates = Doc::texts (c, "in"))
         "input" => comparing c
         _ => Pick::either (Doc::kind c == "null", Always, AnyOf(anyOf = []))
+
+    conditions (c, key) = mapList (Doc::fieldItems (c, key), condition)
 
     lever node =
         on = Doc::field (node, "on")
@@ -227,7 +231,7 @@ module MachineDocs
         "cable" => CableFigure
         _ => RectFigure
 
-    mark s = Stamp(markFigure = figure (Doc::text (s, "shape")), markX = at (s, "x"), markY = at (s, "y"), markW = at (s, "w"), markH = at (s, "h"), markRadius = at (s, "radius"), markSize = at (s, "size"), markAnchor = at (s, "anchor"), markWeight = measured (s, "weight", 400.0), markIndex = at (s, "index"), markAngle = at (s, "angle"), markTurn = at (s, "turn"), markDepth = at (s, "depth"), markAlpha = measured (s, "alpha", 1.0), markStroke = at (s, "stroke"), markDash = at (s, "dash"), markStroked = Doc::has (s, "stroke"), markPoints = Lists::flatten (mapList (Doc::items (Doc::field (s, "points")), \p => mapList (Doc::items p, point))), markColour = Doc::text (s, "colour"), markText = Doc::text (s, "text"), markWhen = condition (Doc::field (s, "when")), markEach = repeat s)
+    mark s = Stamp(markFigure = figure (Doc::text (s, "shape")), markX = at (s, "x"), markY = at (s, "y"), markW = at (s, "w"), markH = at (s, "h"), markRadius = at (s, "radius"), markSize = at (s, "size"), markAnchor = at (s, "anchor"), markWeight = measured (s, "weight", 400.0), markIndex = at (s, "index"), markAngle = at (s, "angle"), markTurn = at (s, "turn"), markDepth = at (s, "depth"), markAlpha = measured (s, "alpha", 1.0), markStroke = at (s, "stroke"), markDash = at (s, "dash"), markStroked = Doc::has (s, "stroke"), markPoints = Lists::flatten (mapList (Doc::fieldItems (s, "points"), \p => mapList (Doc::items p, point))), markColour = Doc::text (s, "colour"), markText = Doc::text (s, "text"), markWhen = condition (Doc::field (s, "when")), markEach = repeat s)
 
     (** A listener role by the name documents and hosts write; an unknown name is a button.
     # Examples
@@ -304,7 +308,7 @@ module MachineDocs
     template n =
         bare = Templates::bare (sortOf (Doc::text (n, "kind")))
         role = Doc::text (n, "role")
-        bare(tplWhen = condition (Doc::field (n, "when")), tplChildren = mapList (Doc::items (Doc::field (n, "children")), template), tplText = Doc::text (n, "text"), tplSymbol = Doc::text (n, "symbol"), tplTextRole = textRole role, tplButtonRole = buttonRole role, tplTone = tone (Doc::text (n, "tone")), tplAxis = Pick::either (Doc::text (n, "axis") == "horizontal", Horizontal, Vertical), tplEnabled = condition (Doc::field (n, "enabled")), tplLever = lever n, tplChoices = Doc::text (n, "choices"), tplSelected = Doc::text (n, "selected"), tplValue = Doc::text (n, "value"), tplAmount = at (n, "amount"), tplTotal = at (n, "total"), tplDetail = Doc::text (n, "detail"), tplSource = Doc::text (n, "source"), tplAlt = Doc::text (n, "alt"), tplWidth = at (n, "width"), tplHeight = at (n, "height"), tplRadius = at (n, "radius"), tplGap = at (n, "gap"), tplPadding = at (n, "padding"), tplFill = Doc::text (n, "fill"), tplInk = Doc::text (n, "ink"), tplLine = Doc::text (n, "line"), tplAlign = Doc::text (n, "align"), tplCross = Doc::text (n, "cross"), tplGrow = Doc::flag (n, "grow"), tplShadow = Doc::text (n, "shadow"), tplMarks = mapList (Doc::items (Doc::field (n, "shapes")), mark))
+        bare(tplWhen = condition (Doc::field (n, "when")), tplChildren = mapList (Doc::fieldItems (n, "children"), template), tplText = Doc::text (n, "text"), tplSymbol = Doc::text (n, "symbol"), tplTextRole = textRole role, tplButtonRole = buttonRole role, tplTone = tone (Doc::text (n, "tone")), tplAxis = Pick::either (Doc::text (n, "axis") == "horizontal", Horizontal, Vertical), tplEnabled = condition (Doc::field (n, "enabled")), tplLever = lever n, tplChoices = Doc::text (n, "choices"), tplSelected = Doc::text (n, "selected"), tplValue = Doc::text (n, "value"), tplAmount = at (n, "amount"), tplTotal = at (n, "total"), tplDetail = Doc::text (n, "detail"), tplSource = Doc::text (n, "source"), tplAlt = Doc::text (n, "alt"), tplWidth = at (n, "width"), tplHeight = at (n, "height"), tplRadius = at (n, "radius"), tplGap = at (n, "gap"), tplPadding = at (n, "padding"), tplFill = Doc::text (n, "fill"), tplInk = Doc::text (n, "ink"), tplLine = Doc::text (n, "line"), tplAlign = Doc::text (n, "align"), tplCross = Doc::text (n, "cross"), tplGrow = Doc::flag (n, "grow"), tplShadow = Doc::text (n, "shadow"), tplMarks = mapList (Doc::fieldItems (n, "shapes"), mark))
 
     // ---- skins, layers and inputs ----
 
@@ -312,13 +316,15 @@ module MachineDocs
     token (tokens, name) =
         body = Doc::field (tokens, name)
         match jsonText body
-            Success hex => Token(tokenName = name, tokenLight = hex, tokenDark = hex)
-            Error _ => Token(tokenName = name, tokenLight = Doc::text (body, "light"), tokenDark = Doc::text (body, "dark"))
+            Success hex => colouredToken (name, hex, hex)
+            Error _ => colouredToken (name, Doc::text (body, "light"), Doc::text (body, "dark"))
+
+    colouredToken (name, light, dark) = Token(tokenName = name, tokenLight = light, tokenDark = dark)
 
     board body = match Doc::kind (Doc::field (body, "canvas"))
         "object" =>
             c = Doc::field (body, "canvas")
-            Boarded(boardWidth = at (c, "width"), boardHeight = at (c, "height"), boardZoom = measured (c, "zoom", 1.0), boardAtlas = Doc::texts (c, "atlas"), boardMarks = mapList (Doc::items (Doc::field (c, "shapes")), mark), boardAreas = mapList (Doc::items (Doc::field (c, "listeners")), area))
+            Boarded(boardWidth = at (c, "width"), boardHeight = at (c, "height"), boardZoom = measured (c, "zoom", 1.0), boardAtlas = Doc::texts (c, "atlas"), boardMarks = mapList (Doc::fieldItems (c, "shapes"), mark), boardAreas = mapList (Doc::fieldItems (c, "listeners"), area))
         _ => Unboarded
 
     skin (skins, name) =
@@ -330,8 +336,8 @@ module MachineDocs
 
     layer l =
         states = Doc::field (l, "states")
-        phases = mapList (Doc::keys states, \name => StateSpec(phaseName = name, phaseEnter = mapList (Doc::items (Doc::field (Doc::field (states, name), "enter")), entry)))
-        moves = mapList (Doc::items (Doc::field (l, "transitions")), \t => Transition(moveFrom = Doc::text (t, "from"), moveTo = Doc::text (t, "to"), moveWhen = condition (Doc::field (t, "when"))))
+        phases = mapList (Doc::keys states, \name => StateSpec(phaseName = name, phaseEnter = mapList (Doc::fieldItems (Doc::field (states, name), "enter"), entry)))
+        moves = mapList (Doc::fieldItems (l, "transitions"), \t => Transition(moveFrom = Doc::text (t, "from"), moveTo = Doc::text (t, "to"), moveWhen = condition (Doc::field (t, "when"))))
         MachineLayer(layerName = Doc::text (l, "name"), layerInitial = Doc::text (l, "initial"), layerPhases = phases, layerMoves = moves)
 
     knob (inputs, name) =
@@ -341,7 +347,7 @@ module MachineDocs
 
     decoded doc =
         inputs = Doc::field (doc, "inputs")
-        layers = mapList (Doc::items (Doc::field (doc, "layers")), layer)
+        layers = mapList (Doc::fieldItems (doc, "layers"), layer)
         skins = Doc::field (doc, "skins")
         Machine(knobs = mapList (Doc::keys inputs, \name => knob (inputs, name)), currents = mapList (layers, \l => Current(currentLayer = l.layerName, currentState = l.layerInitial)), asks = [], machineFault = "", machineLayers = layers, machineView = template (Doc::field (doc, "view")), machineSkins = mapList (Doc::keys skins, \name => skin (skins, name)), machineGrip = Loose)
 

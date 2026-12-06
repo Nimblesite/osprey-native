@@ -96,10 +96,13 @@ acted action = match action
 // One message spelt as its handler sees it, so a table can hold it.
 routed message = Messages::route (message, \a => "tap ${acted a}", \(a, text) => "text ${acted a}:${text}", \(a, flag) => "flag ${acted a}:${flag}", \(a, points) => "integer ${acted a}:${points}", \(ticket, _) => "completed ${ticket}", \phase => "phase ${phase}", \(a, stroke) => "stroke ${acted a}:${length stroke.strokePoints}/${stroke.strokeWidth}/${stroke.strokeAt}", \(a, indices) => "lasso ${acted a}:${join (mapList (indices, \index => "${index}")) ","}", \_ => "frame", \(_, _) => "controlled")
 
-// `result` accepted, spelt as the word the refusal cases read, or the problem it refused with.
-refusal result = match result
-    Success _ => "accepted"
+// `result`'s problem, or `accepted` when it succeeded: the word a refusal case reads.
+problemOr (result, accepted) = match result
+    Success _ => accepted
     Error problem => problem
+
+// `result` accepted, spelt as the word the refusal cases read, or the problem it refused with.
+refusal result = problemOr (result, "accepted")
 
 // The message `result` delivers spelt as its handler sees it, or its refusal.
 delivered result = match result
@@ -171,11 +174,14 @@ toldAt (items, index) = listGet items index ?: blankTold ()
 // The `index`th child of the record `told`, or the empty record.
 childTold (told, index) = toldAt (memberItems (insideTold told, "children"), index)
 
+// The `index`th child of the record `node` tells, or the empty record.
+childOf (node, index) = childTold (toldOf node, index)
+
 // The control ordinal the component `told` spells, or -1 when it binds none.
 eventOf told = memberCount (insideTold told, "event", 0 - 1)
 
 // The ordinal of the control `node`'s `index`th child binds, or -1 when it binds none.
-childEvent (node, index) = eventOf (childTold (toldOf node, index))
+childEvent (node, index) = eventOf (childOf (node, index))
 
 // `part` under the member name `name`, or alone when the name is empty.
 spelledName (name, part) = match name
@@ -196,12 +202,19 @@ spelled told = match told
 toldOf : ui::Node<Act> -> ui::Told
 toldOf node = Tell::first (Tell::walk ([], node))
 
+// The members of `node`'s one told record.
+membersOf node = insideTold (toldOf node)
+
+// The member called `name` of `members`, spelt as `spelled` spells it.
+memberSpelled (members, name) = spelled (memberTold (members, name))
+
 // Compare the whole component record sent to the host, with the wire fields in order.
 expectTold (node, wanted) = expect (spelled (toldOf node), wanted)
 
-expectToldChildren (node, rows) =
-    told = toldOf node
-    forEachList (rows, \row => expect (spelled (childTold (told, row.index)), row.wanted))
+// `node`'s `index`th child tells `wanted`, spelt as `spelled` spells it.
+expectChild (node, index, wanted) = expect (spelled (childOf (node, index)), wanted)
+
+expectToldChildren (node, rows) = forEachList (rows, \row => expectChild (node, row.index, row.wanted))
 
 // One node construction serving both reads: its told record spelled, then its bindings delivered.
 toldAndDelivered (node, wanted, inputs) =

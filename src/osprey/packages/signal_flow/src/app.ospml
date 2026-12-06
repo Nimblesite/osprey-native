@@ -170,6 +170,8 @@ module App
         changed = signalChanges before.screen store.screen (\s => MachineDocs::snapshot s.screenMachine) (signalDependencies screenSlice)
         [Keyed::region (frames, "root", changed, root)]
 
+    themed store = Templates::theme store.screen.screenMachine
+
     (** The repository document's colours in `skin`, or its default skin when empty: the window paints its background around the view.
     # Examples
     ```osprey native
@@ -182,7 +184,7 @@ module App
     *)
     export theme skin =
         store = Flow::launched (read (documentPath []), "", skin)
-        Templates::theme store.screen.screenMachine
+        themed store
 
     (** The editor as its boundary runs it: the store drawn with its machine's live skin's theme.
     # Examples
@@ -202,4 +204,4 @@ module App
     [] 180 1
     ```
     *)
-    export program () = ui::Program(programInit = initial, programUpdate = update, programRender = regions, programTheme = \store => Templates::theme store.screen.screenMachine)
+    export program () = ui::Program(programInit = initial, programUpdate = update, programRender = regions, programTheme = themed)

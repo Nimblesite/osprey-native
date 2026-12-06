@@ -293,7 +293,7 @@ module ImportedFlowCases
         requested = Drive::started ()
         AppCases::present (Drive::tickets requested, [proofCatalogue])
         manifest = "{\"libraries\":[{\"title\":\"Identity fixture\",\"path\":\"proof-libraries/identity.ndjson\"}]}"
-        listed = readCompleted (requested, proofCatalogue, "proof-libraries.json", manifest)
+        listed = Drive::readCompleted (requested, proofCatalogue, "proof-libraries.json", manifest)
         AppCases::holds (Drive::findLabel (identityFixture, actions listed), ["event"])
         hides (listed, [checkedTheorem])
         selected = Drive::requested (listed, libraryActions, identityFixture, proofBundled2)
@@ -323,12 +323,7 @@ module ImportedFlowCases
         shows (damaged, ["type mismatch"])
 
     (** A bundled library read of `source` from the canonical identity fixture path. *)
-    bundledAt (envelope, ticket, source) = readCompleted (envelope, ticket, "proof-libraries/identity.ndjson", source)
-
-    readCompleted (before, ticket, path, source) =
-        file = JsonObject [Doc::str ("path", path), Doc::str ("error", ""), Doc::str ("text", source)]
-        held = JsonObject [Doc::str (ticket, Doc::write (JsonObject [JsonMember "files" (JsonArray [file])]))]
-        Drive::completedHeld (before, ticket, "{}", held)
+    bundledAt (envelope, ticket, source) = Drive::readCompleted (envelope, ticket, "proof-libraries/identity.ndjson", source)
 
     bundledRefused selected = forEachList ([Fixtures::idImpBad (), ""], \source =>
         refusedWith (bundledAt (selected, proofBundled2, source), importRefused))
@@ -344,7 +339,7 @@ module ImportedFlowCases
         late = bundledAt (manual, proofBundled2, Fixtures::idImpBad ())
         AppCases::undrawn late
         shows (manual, [checkedTheorem])
-        wrong = readCompleted (selected, proofBundled2, "proof-libraries/wrong.ndjson", Fixtures::idImp ())
+        wrong = Drive::readCompleted (selected, proofBundled2, "proof-libraries/wrong.ndjson", Fixtures::idImp ())
         refusedWith (wrong, importRefused)
         failed = Drive::failed (selected, proofBundled2, "file unavailable")
         shows (failed, [importRefused])
@@ -352,10 +347,10 @@ module ImportedFlowCases
     catalogueRefusals requested =
         sources = ["{", "{}", "{\"libraries\":[]}", "{\"libraries\":[{\"title\":\"Escape\",\"path\":\"proof-libraries/../secret.ndjson\"}]}"]
         forEachList (sources, \source =>
-            refused = readCompleted (requested, proofCatalogue, "proof-libraries.json", source)
+            refused = Drive::readCompleted (requested, proofCatalogue, "proof-libraries.json", source)
             told (refused, ["Bundled libraries could not be loaded"])
             hides (refused, [checkedTheorem]))
-        wrong = readCompleted (requested, proofCatalogue, "wrong.json", "{}")
+        wrong = Drive::readCompleted (requested, proofCatalogue, "wrong.json", "{}")
         told (wrong, ["different library catalogue"])
         absent = Drive::completedHeld (requested, proofCatalogue, "{}", JsonObject [])
         told (absent, ["library read result is invalid"])

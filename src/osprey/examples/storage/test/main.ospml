@@ -35,8 +35,11 @@ macWalk () = slice [folderDoc ("/Users/ada", false, "", 0, [entry ("/Users/ada",
 
 goneWalk () = slice [folderDoc (home, true, "", 0, [])]
 
+// The surface before any launch.
+idling () = Drive::idle (App::program (), Browse::launched ("", ""))
+
 // The surface the tests drive, and the host-held walk the next step reads.
-mut driven = Drive::idle (App::program (), Browse::launched ("", ""))
+mut driven = idling ()
 mut measured = ""
 
 // Keeps the driven surface the last step drew, and the walk the host holds.
@@ -63,7 +66,7 @@ stepped (d, held) = d(drivenSurface = held, drivenSeen = Read::seen (Surfaces::s
 
 // Storage launched on `platform` for a person whose home is `folder`, opened with `arguments`.
 launchWith (platform, folder, arguments) =
-    start = Drive::idle (App::program (), Browse::launched ("", ""))
+    start = idling ()
     given = foldList (arguments, start.drivenSurface, \(held, text) => Surfaces::argued (held, text))
     hosted (\() => perform Host.drive (stepped (start, ui::Views::quiet (\() => Hosting::opened (given, start.drivenProgram, start.drivenNow, 0, platform, folder, false)))))
 
@@ -116,6 +119,9 @@ measureField (found, field) = match found
 // The folders of the last step's measure request, comma-joined.
 measuringNow () = measureField (measureOf (), "folders")
 
+// One number field of the last step's measure request, or 0 when it asked none.
+measureNumber field = parseInt (measureField (measureOf (), field)) ?: 0
+
 wordsIn words = expect (contains (Views::texts (seen ())) words, true)
 
 shows label = expect (Drive::shows (driven, label), true)
@@ -144,23 +150,29 @@ enters action = match action
 // The frame's told trees, rebuilt the way every host rebuilds them.
 trees () = hosted (\() => Read::trees (Surfaces::seen (driven.drivenSurface, driven.drivenProgram)))
 
+// An empty told record, standing in for a component or a row the frame does not tell.
+untold = ui::ToldRecord(recordName = "", members = [])
+
+// The words a told component carries under `field`, among those inside it.
+wordsOf (told, field) = Read::words (Read::inside told, field)
+
 // The region told under `key`, or an empty record when the frame holds none.
-regionTold key = Lists::find (trees (), \told => Read::name told == "region" && Read::words (Read::inside told, "key") == key) ?: ui::ToldRecord(recordName = "", members = [])
+regionTold key = Lists::find (trees (), \told => Read::name told == "region" && wordsOf (told, "key") == key) ?: untold
 
 // The component of kind `name` under `tree`, depth first, or an empty record when none is told.
 kinded (name, tree) = Read::kinded ([tree], name, \_ => true)
 
 // The component of kind `name` labelled `label` in the open folder's region, or an empty record.
-labelled (name, label) = Lists::find (filterList (Read::under (regionTold "folder"), \told => Read::words (Read::inside told, "kind") == name), \told => Read::words (Read::inside told, "label") == label) ?: ui::ToldRecord(recordName = "", members = [])
+labelled (name, label) = Lists::find (filterList (Read::under (regionTold "folder"), \told => wordsOf (told, "kind") == name), \told => wordsOf (told, "label") == label) ?: untold
 
 // The entry records of the rows told under `region`, in drawing order.
 rowsIn region = Read::inside (Read::member (Read::inside (kinded ("rows", regionTold region)), "rows"))
 
-// The keys of the listing's rows in drawing order.
-listingKeys () = mapList (rowsIn "listing", \entry => Read::words (Read::inside entry, "key"))
+// The keys of the rows told under `region`, in drawing order.
+keysIn region = mapList (rowsIn region, \entry => wordsOf (entry, "key"))
 
-// The keys of the sidebar's place rows, in drawing order.
-placeKeys () = mapList (rowsIn "places", \entry => Read::words (Read::inside entry, "key"))
+// The keys of the listing's rows, in drawing order.
+listingKeys () = keysIn "listing"
 
 // Chooses the listing row keyed `key`, from the frame `d` drew, as a person clicking it: the rows control holds the frame's one entry-choosing binding, and the row's key rides in the words.
 chooseIn (d, key) = hosted (\() => perform Host.drive (Drive::sent (d, controlTouch (d, Lists::position (d.drivenSurface.surfaceBound, isEntry), key))))
@@ -169,7 +181,7 @@ chooseIn (d, key) = hosted (\() => perform Host.drive (Drive::sent (d, controlTo
 rowNames () = join (mapList (listingKeys (), \key => Disk::name ("windows", key)), ",")
 
 // The symbol leading the listing row keyed `key`, or "" when it is not drawn.
-symbolOf key = Read::words (Read::inside (Lists::find (rowsIn "listing", \entry => Read::words (Read::inside entry, "key") == key) ?: ui::ToldRecord(recordName = "", members = [])), "symbol")
+symbolOf key = wordsOf (Lists::find (rowsIn "listing", \entry => wordsOf (entry, "key") == key) ?: untold, "symbol")
 
 // The symbol leading the listing row named `name`.
 rowSymbol name = symbolOf (Lists::find (listingKeys (), \key => Disk::name ("windows", key) == name) ?: "")
@@ -191,14 +203,19 @@ walkedIn text =
 
 walked () = walkedIn (homeWalk ())
 
+// The home walk completed, with hidden items switched off.
+hiddenOff () =
+    walked ()
+    typed ("Hidden items", "false")
+
 test ("launch opens home and asks the host to measure it", \() => bench (\() =>
     launch ()
     expect (regionKeys (), "root,places,folder,listing")
     expect (askedKinds (), "measure-folders walk:1")
     expect (measuringNow (), home)
     expect (measureField (measureOf (), "slice"), "measured")
-    expect (parseInt (measureField (measureOf (), "limit")) ?: 0, 20000)
-    expect (parseInt (measureField (measureOf (), "deadline")) ?: 0, 120000)
+    expect (measureNumber "limit", 20000)
+    expect (measureNumber "deadline", 120000)
     noProblems ()))
 test ("a folder named at launch opens first, and home stays in the sidebar", \() => bench (\() =>
     launchWith ("windows", home, ["D:\\Media"])
@@ -217,8 +234,7 @@ test ("a finished walk redraws only the listing, largest first, with unreadable 
     expect (rowSymbol ("notes.txt"), "document")
     noProblems ()))
 test ("switching hidden items off leaves them out of the ranking", \() => bench (\() =>
-    walked ()
-    typed ("Hidden items", "false")
+    hiddenOff ()
     changedNothing ()
     expect (rowNames (), "Videos,Code,notes.txt,OneDrive,Private")
     wordsIn "Hidden items are left out."))
@@ -245,7 +261,7 @@ test ("Up at the top of a drive is disabled and asks for nothing", \() => bench 
     up = control "Up"
     expect (up.controlKind, "button")
     expect (up.controlHint, "chevron")
-    expect (Read::words (Read::inside (labelled ("button", "Up")), "role"), "plain")
+    expect (wordsOf (labelled ("button", "Up"), "role"), "plain")
     expect (up.controlEnabled, false)
     press "Up"
     askedNothing ()))
@@ -255,7 +271,7 @@ test ("a chosen folder joins the places and is measured", \() => bench (\() =>
     expect (askedKinds (), "choose-folder choose")
     chose "D:\\Media"
     expect (measuringNow (), "D:\\Media")
-    expect (Lists::any (placeKeys (), \key => key == "D:\\Media"), true)))
+    expect (Lists::any (keysIn "places", \key => key == "D:\\Media"), true)))
 test ("a cancelled choice changes nothing", \() => bench (\() =>
     launch ()
     chose ""
@@ -272,7 +288,7 @@ test ("a folder row opens that folder and a file row does not", \() => bench (\(
 test ("a failed walk says why", \() => bench (\() =>
     launch ()
     complete ("walk:1", false, "Access is denied.")
-    expect (Read::words (Read::inside (kinded ("empty", regionTold "listing")), "detail"), "Access is denied.")))
+    expect (wordsOf (kinded ("empty", regionTold "listing"), "detail"), "Access is denied.")))
 test ("a folder that disappeared says it is gone", \() => bench (\() =>
     walkedIn (goneWalk ())
     wordsIn "This folder is gone"))
@@ -314,8 +330,7 @@ test ("sizes count in the units each platform shows", \() =>
 // replaying the same launch and the same typed events through the three entry points: no document, no
 // host-held state, and the redrawn frame tells the same regions.
 restoredSession () =
-    walked ()
-    typed ("Hidden items", "false")
+    hiddenOff ()
     storeNow ()
 
 test ("the session document restores the store it saved", \() => bench (\() =>

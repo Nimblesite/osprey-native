@@ -36,9 +36,12 @@ effect Bench
     list : string => Unit
 fresh () = Fake(fakeInbox = "", fakeSaid = "", fakeOut = "", fakeRead = 0, fakePosition = 0.0, fakeVolume = 1.0, fakeRate = 1.0, fakePlaying = "IDLE", fakeReason = "", fakeReachable = true, fakeRender = "", fakeLoaded = "", fakeClosed = 0, fakeCloseCode = 0, fakeStopped = 0)
 browse = "Living\\032Room\\032TV._googlecast._tcp SRV 0 0 8009 living-room.local. ;\nLiving\\032Room\\032TV._googlecast._tcp TXT \"id=1\" \"fn=Living Room TV\"\nKitchen._googlecast._tcp SRV 0 0 8009 kitchen.local. ;\nKitchen._googlecast._tcp TXT \"fn=Kitchen\"\n"
+// The surface before any launch.
+idling () = Drive::idle (App::program (), casting::Link::store (ui::MachineDocs::faulty ""))
+
 mut fake = fresh ()
 mut browsed = browse
-mut driven = Drive::idle (App::program (), casting::Link::store (ui::MachineDocs::faulty ""))
+mut driven = idling ()
 framed (ns, json) = Protocol::frame ("receiver-0", ns, json)
 queued (f, hex) = f(fakeInbox = "${f.fakeInbox}${hex}")
 mediaStatus f = "{\"type\":\"MEDIA_STATUS\",\"requestId\":0,\"status\":[{\"mediaSessionId\":1,\"playerState\":\"${f.fakePlaying}\"${ui::Pick::either (f.fakeReason == "", "", ",\"idleReason\":\"${f.fakeReason}\"")},\"currentTime\":${toString f.fakePosition},\"playbackRate\":${toString f.fakeRate},\"supportedMediaCommands\":15,\"media\":{\"duration\":200.0}}]}"
@@ -89,7 +92,7 @@ heardTypes () = fake.fakeSaid
 reset () =
     perform Bench.rig (fresh ())
     perform Bench.list browse
-    perform Bench.drive (Drive::idle (App::program (), casting::Link::store (ui::MachineDocs::faulty "")))
+    perform Bench.drive (idling ())
 unplug () = perform Bench.rig (fake(fakeReachable = false))
 rendering folder = perform Bench.rig (fake(fakeRender = folder))
 finishTrack () = perform Bench.rig (becomes (fake(fakeReason = "FINISHED", fakePosition = 200.0), "IDLE"))
@@ -186,6 +189,11 @@ elements () = (seen ()).renderedAccess
 labels () = Semantics::labels (elements ())
 element label = Semantics::element (elements (), label)
 valueOf label = Semantics::value (elements (), label)
+
+// Where the control's top or left edge sits, in the host's pixels.
+topOf label = (element label).accessTop
+leftOf label = (element label).accessLeft
+
 offers label = Drive::offers (elements (), label)
 letters text = Drive::letters (driven, text)
 press label = post (\d => Drive::press (d, label))
@@ -244,6 +252,12 @@ closedAt _now =
 services (closed, stopped) =
     expect (fake.fakeClosed, closed)
     expect (fake.fakeStopped, stopped)
+
+// Both TVs found: the living room one chosen, and both offered.
+bothTVsFound () =
+    expect (selected "Receiver", "living-room.local:8009")
+    expect (length (control "Receiver").controlChoices, 2)
+
 // The TV found, a file picked and the play the host was asked for.
 playing file =
     started ()
@@ -285,8 +299,7 @@ test ("a whole cast: find TVs, open a file, play, pause, seek, change volume and
     asks ["run", "animate"]
     discovered ()
     shown ["Receiver"]
-    expect (selected "Receiver", "living-room.local:8009")
-    expect (length (control "Receiver").controlChoices, 2)
+    bothTVsFound ()
     expect (enabledOf "Play", false)
     choseFile press
     ready "Sunroom"
@@ -324,22 +337,25 @@ test ("a Windows launch finds the TVs with the helper `--browse` names, a Mac la
     shown [searching]
     asks ["run"]
     discovered ()
-    expect (selected "Receiver", "living-room.local:8009")
-    expect (length (control "Receiver").controlChoices, 2)
+    bothTVsFound ()
     started ()
     expect (browser (), "/usr/bin/perl -e alarm 3; exec @ARGV /usr/bin/dns-sd -Z _googlecast._tcp local")))
 tone (theme, key, name, work) = match ui::Themes::named (theme, name)
     Error _ => expect (key + " " + name, "present")
     Success fill => work fill
+
+// Whether `ink` reads on `fill` at 4.5:1, in the light theme and in the dark.
+reads (fill, ink) =
+    expect (ui::Contrast::ratio (fill.tokenLight, ink.tokenLight) >= 4.5, true)
+    expect (ui::Contrast::ratio (fill.tokenDark, ink.tokenDark) >= 4.5, true)
+
 skinContrast key = match readFile "src/osprey/examples/casting/player.machine.json"
     Error problem => expect (problem, "readable casting machine")
     Success source =>
         base = App::loaded source
         machine = ui::Machines::feed (base.screen.screenMachine, [ui::Fact(factName = "skin", factValue = ui::Values::text key)])
         theme = ui::Templates::theme machine
-        tone (theme, key, "accent", \fill => tone (theme, key, "onAccent", \ink =>
-            expect (ui::Contrast::ratio (fill.tokenLight, ink.tokenLight) >= 4.5, true)
-            expect (ui::Contrast::ratio (fill.tokenDark, ink.tokenDark) >= 4.5, true)))
+        tone (theme, key, "accent", \fill => tone (theme, key, "onAccent", \ink => reads (fill, ink)))
 test ("skins change the palette, never the controls", \() => bench (\() =>
     started ()
     expect (token "background", "#10192B")
@@ -424,6 +440,7 @@ test ("no TVs found offers another search, and an unreachable TV shows why", \()
     shown ["Play"]
     expect (length (filterList ((seen ()).renderedControls, \c => c.controlTone == "danger")), 1)))
 test ("the canvas: every control is reached by its accessible label, through pointer events alone", \() => bench (\() =>
+    playingLabels = "Appearance: Sherbet Signal|Receiver: Living Room TV|Speed: 1.5×|Pause|Stop|Open file…|Position|Volume"
     sherbetArt ()
     letteredIn [searching]
     expect (labels (), "Appearance: Sherbet Signal|Receiver: none|Play|Open file…")
@@ -452,11 +469,11 @@ test ("the canvas: every control is reached by its accessible label, through poi
     expect ((element "Volume").accessWidth, 302.0)
     beforeResize = heardTypes ()
     viewedAs (868.0, 1670.0)
-    expect ((element "Open file…").accessTop, 1564.0)
-    expect ((element "Volume").accessTop, 1582.0)
+    expect (topOf "Open file…", 1564.0)
+    expect (topOf "Volume", 1582.0)
     viewedAs (1080.0, 1800.0)
-    expect ((element "Open file…").accessLeft, 763.0)
-    expect ((element "Volume").accessTop, 1712.0)
+    expect (leftOf "Open file…", 763.0)
+    expect (topOf "Volume", 1712.0)
     expect (heardTypes (), beforeResize)
     pausedResumed (tap, lettered, offersAll, "Playing")
     tapAt ("Volume", 0.5)
@@ -469,14 +486,14 @@ test ("the canvas: every control is reached by its accessible label, through poi
     expect (labels (), "0.75×|1×|1.25×|1.5×|2×|Appearance: Sherbet Signal|Receiver: Living Room TV|Speed: 1×|Pause|Stop|Open file…|Position|Volume")
     tap "1.5×"
     frame 0.2
-    expect (labels (), "Appearance: Sherbet Signal|Receiver: Living Room TV|Speed: 1.5×|Pause|Stop|Open file…|Position|Volume")
+    expect (labels (), playingLabels)
     letteredIn ["1.5×"]
     tap livingRoomControl
-    expect (labels (), "Living Room TV|Kitchen|Appearance: Sherbet Signal|Receiver: Living Room TV|Speed: 1.5×|Pause|Stop|Open file…|Position|Volume")
+    expect (labels (), "Living Room TV|Kitchen|" + playingLabels)
     letteredIn ["✓"]
     pointer (10.0, 10.0, true)
     pointer (10.0, 10.0, false)
-    expect (labels (), "Appearance: Sherbet Signal|Receiver: Living Room TV|Speed: 1.5×|Pause|Stop|Open file…|Position|Volume")
+    expect (labels (), playingLabels)
     tap livingRoomControl
     tap "Kitchen"
     letteredIn ["Kitchen"]

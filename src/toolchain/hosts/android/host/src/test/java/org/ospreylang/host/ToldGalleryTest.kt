@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowPopupMenu
@@ -22,6 +23,7 @@ import org.robolectric.shadows.ShadowPopupMenu
 // reaches Tally by its ordinal — ordinal 1 adds one, ordinal 3 renames the tally with the words delivered.
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w800dp")
 class ToldGalleryTest {
     private val context = RuntimeEnvironment.getApplication()
     private val density = context.resources.displayMetrics.density

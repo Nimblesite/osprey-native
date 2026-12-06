@@ -123,10 +123,20 @@ object RenderPages {
         }
     }
 
-    /** Navigation columns: the first pane on the theme's sidebar surface, the rest filling. */
+    /** Navigation columns: the first pane on the theme's sidebar surface, the rest filling;
+     * collapses to one navigable pane on compact phone widths ([NATIVE-HOSTS-MOBILE]). */
     private fun split(renderer: ToldRenderer, box: LinearLayout, tree: Tree, path: String,
                       theme: ThemeResolver, inherited: Inherited): Boolean {
         val panes = tree.list("children")
+        if (panes.size > 1 && CompactLayout.isCompact(box.context)) {
+            CompactLayout.split(renderer, box, panes, path, theme, inherited)
+            return true
+        }
+        if (box.tag is CompactLayout.SplitState) {
+            box.tag = null
+            box.removeAllViews()
+            box.orientation = LinearLayout.HORIZONTAL
+        }
         while (box.childCount > panes.size) box.removeViewAt(box.childCount - 1)
         panes.forEachIndexed { place, pane ->
             val view = renderer.node(pane, "$path/$place", theme, inherited)
@@ -143,10 +153,14 @@ object RenderPages {
         return true
     }
 
-    /** Two columns divided by a draggable splitter, each redrawn every frame; the drag's end delivers
-     * the column's new width to the binding the frame issued. */
+    /** Two columns divided by a draggable splitter, each redrawn every frame; collapses to one
+     * toggled pane on compact phone widths ([NATIVE-HOSTS-MOBILE]). */
     private fun aside(renderer: ToldRenderer, box: LinearLayout, tree: Tree, path: String,
                       theme: ThemeResolver, inherited: Inherited): Boolean {
+        if (CompactLayout.isCompact(box.context)) {
+            CompactLayout.aside(renderer, box, tree, path, theme, inherited)
+            return true
+        }
         val trailing = tree.text("side") == "trailing"
         if (box.childCount != 3 || box.tag != trailing) build(renderer, box, trailing, theme)
         val column = box.getChildAt(if (trailing) 2 else 0)
@@ -165,6 +179,7 @@ object RenderPages {
     /** The aside's column, splitter and pane, in the order its side spells. */
     private fun build(renderer: ToldRenderer, box: LinearLayout, trailing: Boolean, theme: ThemeResolver) {
         box.removeAllViews()
+        box.orientation = LinearLayout.HORIZONTAL
         box.tag = trailing
         val column = FrameLayout(renderer.context)
         val pane = FrameLayout(renderer.context)
@@ -174,8 +189,8 @@ object RenderPages {
         box.addView(ordered[2], LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT).apply { weight = 1f })
     }
 
-    private fun place(renderer: ToldRenderer, box: FrameLayout, node: Tree, path: String,
-                      theme: ThemeResolver, inherited: Inherited) {
+    internal fun place(renderer: ToldRenderer, box: FrameLayout, node: Tree, path: String,
+                       theme: ThemeResolver, inherited: Inherited) {
         val view = renderer.node(node, path, theme, inherited)
         if (box.getChildAt(0) !== view) {
             box.removeAllViews()

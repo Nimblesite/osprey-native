@@ -115,13 +115,28 @@ mod library {
 type Main = unsafe extern "C" fn() -> i32;
 type Argument = unsafe extern "C" fn(*const c_char) -> i64;
 type Open = unsafe extern "C" fn(i64, i64, *const c_char, *const c_char, bool) -> i64;
-type Event =
-    unsafe extern "C" fn(i64, i64, i64, *const c_char, *const c_char, f64, f64, bool, bool) -> i64;
+type Event = unsafe extern "C" fn(
+    i64,
+    i64,
+    i64,
+    *const c_char,
+    *const c_char,
+    f64,
+    f64,
+    bool,
+    bool,
+) -> i64;
 type Version = unsafe extern "C" fn() -> i32;
 type Slice = unsafe extern "C" fn(*const c_char) -> *const c_char;
 type Binder = unsafe extern "C" fn(Slice);
-type BridgeOpen =
-    unsafe extern "C" fn(*const Instance, *const c_char, i64, i64, i64, *mut *mut Bridge) -> i32;
+type BridgeOpen = unsafe extern "C" fn(
+    *const Instance,
+    *const c_char,
+    i64,
+    i64,
+    i64,
+    *mut *mut Bridge,
+) -> i32;
 type Commit = unsafe extern "C" fn(*mut Bridge, *mut i64) -> i32;
 type Discard = unsafe extern "C" fn();
 type Acquire = unsafe extern "C" fn(*mut Bridge, *mut Lease, *mut i64) -> i32;

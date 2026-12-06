@@ -62,9 +62,9 @@ pub mod tree;
 pub mod view;
 
 #[cfg(feature = "desktop")]
-pub mod bench;
-#[cfg(feature = "desktop")]
 pub mod desktop;
+#[cfg(feature = "desktop")]
+pub mod bench;
 
 #[cfg(all(test, not(app_dll)))]
 #[path = "tests/mod.rs"]
@@ -81,9 +81,7 @@ pub fn home() -> Result<String, String> {
 pub fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
-        })
+        .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
 }
 
 /// The local UTC offset in seconds, 0 when the system cannot tell.

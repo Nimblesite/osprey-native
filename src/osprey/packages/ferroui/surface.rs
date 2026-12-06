@@ -125,10 +125,7 @@ pub fn scene_element(host: &Rc<Host>, _row: usize, ordinal: i64, scene: &Scene) 
         ordinal,
     };
     El::<SceneSurface>::new()
-        .set(
-            SceneSurface::scene_property(),
-            SceneData(Rc::new(Prepared::of(scene))),
-        )
+        .set(SceneSurface::scene_property(), SceneData(Rc::new(Prepared::of(scene))))
         .set(SceneSurface::link_property(), link)
         .clip_to_bounds(true)
         .horizontal_alignment(HorizontalAlignment::Stretch)
@@ -198,11 +195,7 @@ const SYSTEM_TITLE_BAR: f64 = 28.0;
 /// system's title bar, which moves it already.
 fn caption() -> Option<f64> {
     let height = title_bar();
-    bare().then_some(if height > 0.0 {
-        height
-    } else {
-        SYSTEM_TITLE_BAR
-    })
+    bare().then_some(if height > 0.0 { height } else { SYSTEM_TITLE_BAR })
 }
 
 /// Window pixels per scene unit, and the region's extent in scene units.
@@ -226,11 +219,7 @@ impl Placement {
             zoom if zoom < 0.0 => -zoom,
             _ => whole,
         };
-        let scale = if scale.is_finite() && scale > 0.0 {
-            scale
-        } else {
-            1.0
-        };
+        let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
         Self {
             scale,
             viewed: (size.width / scale, size.height / scale),
@@ -346,11 +335,7 @@ impl LayoutableImpl for SceneSurface {
     /// A canvas takes the space its region gives it; unbounded, it asks for its size at its zoom.
     fn measure_override(this: &Self, available: Size) -> Size {
         let scene = this.scene();
-        let zoom = if scene.zoom == 0.0 {
-            1.0
-        } else {
-            scene.zoom.abs()
-        };
+        let zoom = if scene.zoom == 0.0 { 1.0 } else { scene.zoom.abs() };
         let length = |given: f64, natural: f64| if given.is_finite() { given } else { natural };
         Size::new(
             length(available.width, scene.width * zoom).max(0.0),
@@ -362,15 +347,12 @@ impl LayoutableImpl for SceneSurface {
 impl InputElementImpl for SceneSurface {
     fn on_pointer_pressed(this: &Self, e: &PointerPressedEventArgs) {
         e.set_handled(true);
-        if e.get_current_point(Some(this))
-            .properties
-            .is_right_button_pressed
+        if e.get_current_point(Some(this)).properties.is_right_button_pressed
             || (cfg!(target_os = "macos") && e.key_modifiers().contains(KeyModifiers::CONTROL))
         {
             let at = e.get_position(Some(this));
             let scale = this.placement().scale;
-            this.link()
-                .send(|ordinal| Touch::secondary(ordinal, at.x / scale, at.y / scale));
+            this.link().send(|ordinal| Touch::secondary(ordinal, at.x / scale, at.y / scale));
             return;
         }
         if this.moves_window(e) {
@@ -385,11 +367,7 @@ impl InputElementImpl for SceneSurface {
 
     /// Drag and hover moves are sent at most once per animation frame, the latest position.
     fn on_pointer_moved(this: &Self, e: &PointerEventArgs) {
-        let touch = this.touch(
-            e.get_position(Some(this)),
-            this.pressed.get(),
-            e.key_modifiers(),
-        );
+        let touch = this.touch(e.get_position(Some(this)), this.pressed.get(), e.key_modifiers());
         this.coalesce(touch);
     }
 
@@ -411,8 +389,7 @@ impl InputElementImpl for SceneSurface {
     fn on_key_up(this: &Self, e: &KeyEventArgs) {
         if let Some(name) = key_name(e) {
             e.set_handled(true);
-            this.link()
-                .send(|ordinal| Touch::key(ordinal, &name, false));
+            this.link().send(|ordinal| Touch::key(ordinal, &name, false));
         }
     }
 }
@@ -548,12 +525,7 @@ fn draw(context: &mut DrawingContext, shape: &Shape, atlas: &[String]) {
             tint,
             ..
         } => turned(context, (*x, *y, *angle), |context| {
-            sprite(
-                context,
-                atlas.get(*index),
-                centred(0.0, 0.0, *w, *h),
-                (*index, *tint),
-            );
+            sprite(context, atlas.get(*index), centred(0.0, 0.0, *w, *h), (*index, *tint));
         }),
         Shape::Glyphs {
             text,
@@ -606,11 +578,7 @@ fn draw(context: &mut DrawingContext, shape: &Shape, atlas: &[String]) {
 }
 
 /// Runs `paint` with the origin at `x, y` and turned by `angle` radians.
-fn turned(
-    context: &mut DrawingContext,
-    (x, y, angle): (f32, f32, f32),
-    paint: impl FnOnce(&mut DrawingContext),
-) {
+fn turned(context: &mut DrawingContext, (x, y, angle): (f32, f32, f32), paint: impl FnOnce(&mut DrawingContext)) {
     let placed = context.push_transform(
         Matrix::create_rotation(f64::from(angle))
             * Matrix::create_translation(f64::from(x), f64::from(y)),
@@ -661,12 +629,7 @@ fn image(path: &str) -> Option<Rc<Bitmap>> {
 }
 
 /// A sprite's image in `rect`; without one, its tinted quad, as the GPUI host draws it.
-fn sprite(
-    context: &mut DrawingContext,
-    path: Option<&String>,
-    rect: Rect,
-    (index, tint): (usize, u32),
-) {
+fn sprite(context: &mut DrawingContext, path: Option<&String>, rect: Rect, (index, tint): (usize, u32)) {
     if let Some(bitmap) = path.and_then(|path| image(path)) {
         context.draw_image(bitmap.as_ref(), rect);
         return;
@@ -710,11 +673,7 @@ fn stroke_pen(brush: Rc<dyn IBrush>, width: f32, bevel: bool, dashes: &[f32]) ->
             .collect();
         DashStyle::with_dashes(Some(&relative), 0.0).into()
     });
-    let join = if bevel {
-        PenLineJoin::Bevel
-    } else {
-        PenLineJoin::Miter
-    };
+    let join = if bevel { PenLineJoin::Bevel } else { PenLineJoin::Miter };
     Pen::with_all(Some(brush), width, dash, PenLineCap::Flat, join, 10.0).into()
 }
 
@@ -784,13 +743,7 @@ impl Builder {
         }
     }
 
-    fn arc(
-        &mut self,
-        (rx, ry): (f32, f32),
-        rotation: f32,
-        (large, sweep): (bool, bool),
-        to: (f32, f32),
-    ) {
+    fn arc(&mut self, (rx, ry): (f32, f32), rotation: f32, (large, sweep): (bool, bool), to: (f32, f32)) {
         self.start();
         let scale = self.moved.2;
         self.at = self.point(to);

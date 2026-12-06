@@ -88,7 +88,7 @@ def slice_skin(key, skin):
     Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)[:skin["height"]]).save(folder / "backdrop.png", optimize=True)
 
 
-# ---- the Prism logo ----
+# ---- the Perception logo ----
 
 LOGO = [(0.0, "#F59AC5"), (0.12, "#E256C9"), (0.3, "#B36AF7"), (0.45, "#559FFB"), (0.62, "#5AE2D7"), (0.75, "#8EE07A"),
         (0.88, "#F69369"), (1.0, "#F59AC5")]
@@ -104,7 +104,7 @@ def conic(size, cx, cy):
 
 
 def logo(size=1024):
-    """The Prism mark as a macOS app icon: the header's rainbow triangle on its dark tile, drawn large rather than scaled up."""
+    """The Perception mark as a macOS app icon: the header's rainbow triangle on its dark tile, drawn large rather than scaled up."""
     s = size * SUPER
     tile = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     draw = ImageDraw.Draw(tile)
@@ -115,7 +115,7 @@ def logo(size=1024):
     ImageDraw.Draw(mask).line(corners + corners[:2], fill=255, width=int(s * 0.085), joint="curve")
     cx, cy = s * 0.5, sum(y for _, y in corners) / 3
     tile.paste(Image.fromarray(conic(s, cx, cy).astype(np.uint8)), (0, 0), mask)
-    tile.resize((size, size), Image.LANCZOS).save(HERE / "prism" / "logo.png", optimize=True)
+    tile.resize((size, size), Image.LANCZOS).save(HERE / "perception" / "logo.png", optimize=True)
 
 
 # ---- shapes ----
@@ -156,7 +156,7 @@ def toggle(skin, flag, cx, cy, w, h, when=None, inverse=False):
     ]
 
 
-KNOB = {"topology": ("knob", 10, 7.5), "notation": ("ink", 9, 7.5), "paper": ("accent", 9.5, 7), "prism": (None, 9, 9)}
+KNOB = {"topology": ("knob", 10, 7.5), "notation": ("ink", 9, 7.5), "paper": ("accent", 9.5, 7), "perception": (None, 9, 9)}
 
 
 def slider(key, name, x0, x1, cy, fill, knob, when=None):

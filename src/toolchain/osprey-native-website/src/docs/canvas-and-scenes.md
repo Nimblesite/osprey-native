@@ -133,7 +133,7 @@ logo () = Scenes::moved (Logo::steps (), ui::Fill, solid (black ()), 10.0, 200.0
 
 `Scenes::rgb` packs an opaque colour, `Scenes::rgba` adds an alpha from 0 to 255, and `Scenes::hex (0xRRGGBB, alpha)` gives a float tint for paints. For plain view rows, `Views::colour "#RRGGBB"` packs the same colour for a `Look`.
 
-<img src="/assets/images/macos-synth.png" alt="Prism, a modular audio studio, on macOS: oscillator, filter, LFO, master and scope modules joined by orange, purple and teal cables, each drawn as a scene with discs for ports and paths for cables, beside a piano keyboard" width="2304" height="1512" loading="lazy">
+<img src="/assets/images/macos-synth.png" alt="Perception, a modular audio studio, on macOS: oscillator, filter, LFO, master and scope modules joined by orange, purple and teal cables, each drawn as a scene with discs for ports and paths for cables, beside a piano keyboard" width="2304" height="1512" loading="lazy">
 
 <img src="/assets/images/chromecast-player.webp" alt="A media player drawn as a light pastel canvas: a translucent disc of overlapping coloured wedges, the lettering Choose an audio file, a picker, a scrubber and an orange play button" width="868" height="1114" loading="lazy">
 

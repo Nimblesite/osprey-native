@@ -57,15 +57,15 @@ realDocumentSkins () =
     topology = realSkinned (initial, "topology")
     notation = realSkinned (initial, "notation")
     paper = realSkinned (initial, "paper")
-    prism = realSkinned (initial, "prism")
-    forEachList ([topology, notation, paper, prism], \machine =>
+    perception = realSkinned (initial, "perception")
+    forEachList ([topology, notation, paper, perception], \machine =>
         expectRendered machine
         expect (length (Canvases::semantics machine) > 10, true))
-    probesHold (nativeLetters, [{ at = notation, key = "0.70", value = true }, { at = paper, key = "Transform", value = true }, { at = prism, key = "2.5 kHz", value = true }, { at = prism, key = "-24.0", value = true }])
+    probesHold (nativeLetters, [{ at = notation, key = "0.70", value = true }, { at = paper, key = "Transform", value = true }, { at = perception, key = "2.5 kHz", value = true }, { at = perception, key = "-24.0", value = true }])
 
 realCanvasEdits () =
-    prism = realSkinned (signalMachine (), "prism")
-    bypassed = realTap (prism, "Bypass Filter")
+    perception = realSkinned (signalMachine (), "perception")
+    bypassed = realTap (perception, "Bypass Filter")
     enabled = realTap (bypassed, "Enable Filter")
     lowered = Canvases::act (enabled, "Filter Cutoff", 0.25)
     opened = realTap (lowered, "LFO Rate: 1/4")
@@ -93,14 +93,14 @@ sceneSize machine = match listGet (nativeScenes machine) 0
     Error _ => "none"
 
 realCanvasRoomAndSliders () =
-    prism = realSkinned (signalMachine (), "prism")
-    grown = Canvases::viewed (prism, 1936.0, 1128.0)
+    perception = realSkinned (signalMachine (), "perception")
+    grown = Canvases::viewed (perception, 1936.0, 1128.0)
     shrunk = Canvases::viewed (grown, 1000.0, 600.0)
     probesHold (Machines::number, [{ at = grown, key = "viewWidth", value = 1936.0 }, { at = grown, key = "viewHeight", value = 1128.0 }, { at = grown, key = "spareWidth", value = 400.0 }, { at = grown, key = "spareHeight", value = 300.0 }, { at = shrunk, key = "spareWidth", value = 0.0 }, { at = shrunk, key = "spareHeight", value = 0.0 }])
     // A host fits the scene's own size into its region, so room spared must not grow it: a window that
     // later got shorter would fit the grown size and be told the same spare room for ever.
     expect (sceneSize grown, "1536.0x828.0")
-    expect (sceneSize (prism), sceneSize grown)
+    expect (sceneSize (perception), sceneSize grown)
     dragSlider (shrunk, "Master Level", 0.1, 0.9)
 
 realPlayerJourney () =

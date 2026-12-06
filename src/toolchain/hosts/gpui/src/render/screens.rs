@@ -85,7 +85,7 @@ pub(super) fn progress(ctx: &mut Ctx, node: &Tree) -> AnyElement {
         .into_any_element()
 }
 
-/// Implements [PRISM-ROUTING-PRESENTATION]: content-sized native frames retain the app's metrics.
+/// Implements [PERCEPTION-ROUTING-PRESENTATION]: content-sized native frames retain the app's metrics.
 pub(super) fn framed(ctx: &mut Ctx, node: &Tree) -> AnyElement {
     let style = node.get("style").unwrap_or(&Tree::Null);
     let body = super::node(ctx, node.get("body").unwrap_or(&Tree::Null));
@@ -142,7 +142,7 @@ pub(super) fn aside(ctx: &mut Ctx, node: &Tree) -> AnyElement {
     }
 }
 
-/// App-supplied image assets, including the Prism logo, keep their declared dimensions.
+/// App-supplied image assets, including the Perception logo, keep their declared dimensions.
 pub(super) fn image(node: &Tree) -> AnyElement {
     img(std::path::PathBuf::from(string(node, "source")))
         .w(px(whole(node, "width").max(1) as f32))

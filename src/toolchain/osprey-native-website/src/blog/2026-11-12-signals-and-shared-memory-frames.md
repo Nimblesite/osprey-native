@@ -9,7 +9,7 @@ author: "Christian Findlay"
 category: "Signals & Runtime"
 badgeClass: "badge-canvas"
 readingTime: 5
-image: /assets/images/prism-spectral.webp
+image: /assets/images/perception-spectral.webp
 imageAlt: "Perception DAW spectral processor patch rendered on FerroUI GPU canvas"
 imageWidth: 2304
 imageHeight: 1512

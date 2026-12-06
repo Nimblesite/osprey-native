@@ -7,7 +7,7 @@ A signal-flow graph editor whose whole interface is data ([UI-MACHINE-FLOW](http
 | Topology | [design/topology.png](design/topology.png) | Policy, Client, Gateway, Service, Telemetry |
 | Notation | [design/notation.png](design/notation.png) | k, x(t), H(s), y(t), Scope |
 | Paper | [design/paper.png](design/paper.png) | Parameter, Source, Transform, Output, Monitor |
-| Prism | [design/prism-audio-modulation.png](design/prism-audio-modulation.png) | LFO, Oscillator, Filter, Master, Scope |
+| Perception | [design/perception-audio-modulation.png](design/perception-audio-modulation.png) | LFO, Oscillator, Filter, Master, Scope |
 
 On the canvas you can switch any node off (bypass it), drag the control and process parameters on the node or in the inspector, select a node to inspect its connections, health and parameter, undo and redo, and change skin from the title menu. Health and readouts such as throughput come from the adapter's evaluation: level = source × process × control, where a bypassed process passes its input through.
 
@@ -22,7 +22,7 @@ make -C src/toolchain/targets/macos signal-flow                    # or: bash sr
 make -C src/toolchain/targets/windows signal-flow                  # Windows: the WinUI sandbox
 ```
 
-Pass `--skin notation` (or `paper`, `prism`) after the script to start in another skin.
+Pass `--skin notation` (or `paper`, `perception`) after the script to start in another skin.
 
 ## Skins
 

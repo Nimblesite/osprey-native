@@ -25,16 +25,16 @@ Every application below compiles ahead of time from Osprey source to native mach
 **Perception** is a digital audio workstation and modular synthesizer built with `@osprey/native` and `@osprey/synth`. It runs on the **FerroUI GPU canvas** on macOS (with its patch editor running on Windows), rendering multi-track timelines, spectral processors, mix buses, and custom rotary dials identically across platforms.
 
 <figure class="video-card">
-  <video controls preload="metadata" poster="/assets/videos/osprey-prism-daw-poster.jpg">
-    <source src="/assets/videos/osprey-prism-daw.mp4" type="video/mp4">
-    <track src="/assets/videos/osprey-prism-daw.en.vtt" kind="captions" srclang="en" label="English" default>
+  <video controls preload="metadata" poster="/assets/videos/osprey-perception-daw-poster.jpg">
+    <source src="/assets/videos/osprey-perception-daw.mp4" type="video/mp4">
+    <track src="/assets/videos/osprey-perception-daw.en.vtt" kind="captions" srclang="en" label="English" default>
   </video>
   <figcaption><strong>Perception &middot; FerroUI GPU Canvas</strong><span>Live audio synthesis and custom GPU-drawn mixer, timeline, and patch routing with zero JS runtime.</span></figcaption>
 </figure>
 
 <figure class="showcase-figure">
   <div class="showcase-media">
-    <img src="/assets/images/prism-spectral.webp" alt="Perception DAW spectral processor patch rendered on FerroUI GPU canvas" width="3072" height="1780" loading="lazy">
+    <img src="/assets/images/perception-spectral.webp" alt="Perception DAW spectral processor patch rendered on FerroUI GPU canvas" width="3072" height="1780" loading="lazy">
   </div>
   <figcaption><strong>Spectral processor patch</strong> Compiler-derived <code>Signal&lt;T&gt;</code> regions refresh only the modules whose parameters changed.</figcaption>
 </figure>

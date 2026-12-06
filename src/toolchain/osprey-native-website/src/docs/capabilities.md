@@ -246,9 +246,11 @@ Some work belongs to one host only: reading an operating system's settings, or t
 
 | Host | Namespace and operations |
 | --- | --- |
-| GPUI | `process`: `input` runs a child with bounded stdin taken from a `stdinSlice` argument and shares `Run`'s receipt; `session-open`, `session-exchange` and `session-close` keep a child alive between exchanges |
+| FerroUI and GPUI | `process`: `input` runs a child with bounded stdin taken from a `stdinSlice` argument and shares `Run`'s receipt; `session-open`, `session-exchange` and `session-close` keep a child alive between exchanges |
+| SwiftUI, macOS | `apple`: `open-url` opens an `https` URL in the default browser; `clipboard` reads or writes the system pasteboard |
 | WinUI | `process`: `session-open`, `session-exchange`, `session-close` |
 | Android views | `android`: `open-url` hands an `https` page to the browser; `clipboard` reads the person's clipboard, or writes it when given text |
+| Web | `browser`: `open-url` opens an `https` page in a new tab with `noopener,noreferrer`; `clipboard` reads or writes the browser clipboard |
 
 ```ospml
 Requests::ask ("paste:1", ui::HostCall(hostNamespace = "android", hostOperation = "clipboard", hostArguments = [], hostTimeout = 1000, hostLimit = 4096, hostSlice = "clipboard"))
@@ -305,24 +307,24 @@ A tick means the host answers the capability. A dash means the request completes
 | --- | --- | --- | --- | --- | --- | --- |
 | `run` | ✓ | ✓ | — | ✓ | — | — |
 | `process-start`, `-write`, `-read`, `-stop` | — | ✓ | — | ✓ | — | — |
-| `host-call` | `process` | — | — | `process` | `android` | — |
-| `list-directories` | ✓ | ✓ | ✓ | — | — | — |
-| `read-texts` | ✓ | ✓ | ✓ | — | imported files only | — |
+| `host-call` | `process` | `apple` (`open-url`, `clipboard`) | — | `process` | `android` (`open-url`, `clipboard`) | `browser` (`open-url`, `clipboard`) |
+| `list-directories` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `read-texts` | ✓ | ✓ | ✓ | ✓ | imported files only | — |
 | `read-plists` | — | ✓ | — | — | — | — |
 | `fingerprint` | — | ✓ | — | — | — | — |
-| `store-read`, `-write`, `-list`, `-delete` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `store-read`, `-write`, `-list`, `-delete` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `http` | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `choose-file` | ✓ | ✓ | document picker | ✓ | Storage Access Framework | the file's name; bytes base64 in the slice |
 | `choose-folder` | ✓ | ✓ | — | ✓ | — | — |
-| `save-file` | ✓ | ✓ | — | ✓ | — | — |
+| `save-file` | ✓ | ✓ | — | ✓ | — | browser download |
 | `measure-folders` | — | ✓ | ✓ | ✓ | ✓ | — |
-| `reveal` | ✓ | — | — | ✓ | — | — |
+| `reveal` | ✓ | ✓ | — | ✓ | — | — |
 | `recognise` | — | ✓ | — | — | — | — |
 | `animate` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `cancel` | acknowledged | ✓ | ✓ | ✓ | ✓ | — |
+| `cancel` | acknowledged | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `running-applications`, `open-settings` | — | — | — | — | — | — |
 
-The FerroUI host shares the GPUI adapters for `run`, `list-directories`, `read-texts` and `host-call`, and answers `choose-file`, the four store kinds, `animate` and `cancel` itself.
+The FerroUI host matches GPUI's full capability set: it shares the GPUI adapters for `run`, `list-directories`, `read-texts` and `host-call`, and answers `choose-file`, `choose-folder`, `save-file`, `reveal`, the four store kinds, `animate` and `cancel` itself.
 
 The hosts' coverage tests read `capability.ospml`, so a capability added to `@osprey/native` fails every host's suite until that host answers or refuses it by name.
 

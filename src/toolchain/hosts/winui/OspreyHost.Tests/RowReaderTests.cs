@@ -106,13 +106,20 @@ public sealed class RowReaderTests
     [Fact]
     public void NumbersAHostCannotLayOutAreRefused()
     {
-        _ = Assert.Throws<HostException>(() => Read([View(size: double.NaN)]));
-        _ = Assert.Throws<HostException>(() => Read([View(padding: -4)]));
-        _ = Assert.Throws<HostException>(() => Read([View(spacing: double.PositiveInfinity)]));
-        _ = Assert.Throws<HostException>(() => Read([View(radius: double.NegativeInfinity)]));
-        _ = Assert.Throws<HostException>(() => Read([View(width: -1)]));
-        _ = Assert.Throws<HostException>(() => Read([View(height: double.NaN)]));
-        _ = Assert.Throws<HostException>(() => Read([View(grow: -0.5)]));
+        NativeView[] invalid =
+        [
+            View(size: double.NaN),
+            View(padding: -4),
+            View(spacing: double.PositiveInfinity),
+            View(radius: double.NegativeInfinity),
+            View(width: -1),
+            View(height: double.NaN),
+            View(grow: -0.5),
+        ];
+        foreach (var bad in invalid)
+        {
+            _ = Assert.Throws<HostException>(() => Read([bad]));
+        }
         Assert.Equal(0.0, Read([View(width: 0)]).Controls[0].Fit.Width);
     }
 

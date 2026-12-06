@@ -1,0 +1,113 @@
+// [NATIVE-HOSTS-CONFORMANCE] Replays the checked-in probe conformance fixture
+// (`src/osprey/packages/native/conformance/probe.json`) through the real open and event
+// boundary calls and diffs every regenerated frame against the expected rows, asks,
+// slice writes, appearance and refusal diagnostic. A wire-format change fails here first.
+namespace uitests
+
+import ui::Canvases
+import ui::Doc
+import ui::Views
+import ui::Runtime
+import ui::Surfaces
+import ui::Hosting
+import ui::Lists
+import ui::Inputs
+import ui::MachineDocs
+import ui::Machines
+import ui::Scenes
+import ui::Streams
+import ui::Tell
+import ui::Templates
+
+rowWire row = "${row.placedKind}/${row.placedParent}/${row.placedAction}/${row.placedWords}"
+
+frameRows held = join (mapList ((Probes::seen held).walkRows, rowWire)) "|"
+
+frameDigest held = "${held.surfaceDark}|${Probes::problem held}|${Probes::asked held}|${Probes::tickets held}|${Probes::written held}|${frameRows held}"
+
+jsonText item = match item
+    JsonString text => text
+    _ => ""
+
+expectedDigest expected =
+    rows = join (mapList (Doc::items (Doc::field (expected, "rows")), jsonText)) "|"
+    "${Doc::flag (expected, "dark")}|${Doc::text (expected, "problem")}|${Doc::text (expected, "asked")}|${Doc::text (expected, "tickets")}|${Doc::text (expected, "written")}|${rows}"
+
+conformanceOpen start =
+    now = Doc::number (start, "now")
+    offset = Doc::number (start, "offset")
+    platform = Doc::text (start, "platform")
+    home = Doc::text (start, "home")
+    dark = Doc::flag (start, "dark")
+    Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), Runtime::host (now, offset, platform, home, []), dark))
+
+conformanceTouch event =
+    now = Doc::number (event, "now")
+    kind = Doc::number (event, "kind")
+    ordinal = Doc::number (event, "ordinal")
+    words = Doc::text (event, "words")
+    detail = Doc::text (event, "detail")
+    down = Doc::flag (event, "down")
+    Probes::touchAt (now, kind, ordinal, words, detail, 0.0, 0.0, down)
+
+conformanceStep (held, entry) =
+    next = Probes::sent (held, conformanceTouch (Doc::field (entry, "event")))
+    expect (frameDigest next, expectedDigest (Doc::field (entry, "expected")))
+    next
+
+conformanceReplay doc =
+    opened = conformanceOpen (Doc::field (doc, "start"))
+    expect (frameDigest opened, expectedDigest (Doc::field (doc, "initial")))
+    steps = Doc::items (Doc::field (doc, "steps"))
+    expect (length steps, 6)
+    final = foldList (steps, opened, conformanceStep)
+    expect (final.surfaceDark, true)
+
+conformanceCase () =
+    source = readFile "src/osprey/packages/native/conformance/probe.json" ?: ""
+    expect (source != "", true)
+    match jsonDecode source
+        Success doc => conformanceReplay doc
+        Error problem => expect (problem, "")
+
+sceneContextHit (x, y) = "ctx:${x},${y}"
+
+letterRowLabel found = match found
+    Success r => "${r.etchCode}:${r.etchIndex}:${r.etchText}"
+    Error _ => ""
+
+boundaryExtrasCase () =
+    // Lists::after: flag found and missing fallback.
+    expect (Lists::after (["--host", "ferroui", "--smoke"], "--host", "gpui"), "ferroui")
+    expect (Lists::after (["--smoke"], "--host", "gpui"), "gpui")
+    // Surfaces::argued accumulates launch arguments in order.
+    withArgs = Surfaces::argued (Surfaces::argued (Surfaces::idle (probe (0, "")), "--a"), "--b")
+    expect (join withArgs.surfaceArguments ",", "--a,--b")
+    // Hosting::touched delivers events through the 11-argument boundary entry.
+    opened = Probes::started ()
+    tapped = Views::quiet (\() => Hosting::touched (opened, program (), 10, Hosting::control, 0, "", "", 0.0, 0.0, false, false))
+    expect (tapped.surfaceProblem, "")
+    expect ((Probes::stored tapped).counter.tally, 1)
+    // Inputs::route dispatches ContextClick to the secondary handler.
+    routedCtx = Inputs::route (ui::ContextClick(contextX = 7.0, contextY = 9.0), \(_, _) => "", \(_, _, _, _) => "", \(_, _) => "", sceneContextHit)
+    expect (routedCtx, "ctx:7.0,9.0")
+    // Streams::rows encodes Lettering primitives with etch code 6.
+    letterRow = listGet (Streams::rows (0, ui::Sketch(sketchWidth = 100.0, sketchHeight = 40.0, sketchZoom = 1.0, sketchAtlas = [], sketchShapes = [Scenes::lettering ("Hi", 1.0, 2.0, 14.0, 0, 2, 600.0, 1)], sketchAccess = []))) 1
+    expect (letterRowLabel letterRow, "6:2:Hi")
+    // Machines::sets matches Assign levers by target name.
+    expect (Machines::sets (ui::Assign(assignName = "gain", assignFire = ""), "gain"), true)
+    expect (Machines::sets (ui::Assign(assignName = "gain", assignFire = ""), "pan"), false)
+    // Templates::fill evaluates the `count` modifier over list choices, and Canvases::chooses handles Idle, Holding-outside and Moving grips.
+    dial = MachineDocs::load "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"items\":{\"type\":\"list\",\"value\":[\"a\",\"b\",\"c\"]},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[],\"view\":{\"kind\":\"text\",\"text\":\"ok\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}" ?: MachineDocs::faulty "bad"
+    expect (Templates::fill (dial, "{{items|count:10:2}}"), "32.0")
+    expect (Canvases::chooses (dial, "level", 10.0, 10.0, false), false)
+    held = Canvases::pointer (dial, 10.0, 10.0, true)
+    expect (Canvases::chooses (held, "level", 999.0, 999.0, false), false)
+    slid = Canvases::pointer (dial, 10.0, 70.0, true)
+    expect (Canvases::chooses (slid, "level", 999.0, 999.0, false), false)
+    // Tell::named renames every Told variant without altering its value.
+    expect (spelled (Tell::named ("items", ui::ToldList(listName = "", items = [ui::ToldText(wordsName = "", wordsText = "a")]))), "items=[\"a\"]")
+    expect (spelled (Tell::named ("label", ui::ToldText(wordsName = "", wordsText = "hi"))), "label=\"hi\"")
+    expect (spelled (Tell::named ("total", ui::ToldCount(countName = "", count = 3))), "total=#3")
+    expect (spelled (Tell::named ("ratio", ui::ToldReal(realName = "", real = 0.5))), "ratio=~0.5")
+    expect (spelled (Tell::named ("ready", ui::ToldFlag(flagName = "", on = true))), "ready=?true")

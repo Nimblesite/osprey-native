@@ -200,7 +200,7 @@ final class PlainRowsTests: RenderingTestCase {
 
     func testTheStandardAdaptersCoverTheCapabilitiesThisHostAnswers() {
         let kinds = SharedStore.standardAdapters(store: StoreAdapter(root: FileManager.default.temporaryDirectory)).flatMap(\.kinds)
-        for kind in ["run", "http", "store-read", "choose-file", "save-file", "list-directories", "read-texts", "fingerprint", "recognise", "measure-folders"] {
+        for kind in ["run", "http", "store-read", "choose-file", "save-file", "reveal", "host-call", "list-directories", "read-texts", "fingerprint", "recognise", "measure-folders"] {
             XCTAssertTrue(kinds.contains(kind), "This host answers \(kind)")
         }
         XCTAssertFalse(kinds.contains("animate"), "The store itself answers animate")

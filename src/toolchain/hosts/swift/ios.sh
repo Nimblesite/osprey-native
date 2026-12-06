@@ -94,8 +94,16 @@ plutil -insert CFBundleName -string "$name" "$bundle/Info.plist"
 if [[ "$target" == ios-sim ]]; then
     codesign --force --sign - "$bundle" >/dev/null
 else
-    # A device build stays unsigned: signing needs this Mac's distribution identity.
-    echo "Unsigned device bundle: $bundle"
+    if [[ -n "${OSPREY_IOS_PROVISIONING_PROFILE:-}" ]]; then
+        cp "$OSPREY_IOS_PROVISIONING_PROFILE" "$bundle/embedded.mobileprovision"
+    fi
+    identity=${OSPREY_IOS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n 1 || true)}
+    if [[ -n "$identity" ]]; then
+        codesign --force --sign "$identity" --timestamp=none "$bundle" >/dev/null
+        echo "Signed device bundle ($identity): $bundle"
+    else
+        echo "Unsigned device bundle (no Apple Development identity found; set OSPREY_IOS_SIGN_IDENTITY to sign): $bundle"
+    fi
     exit 0
 fi
 

@@ -76,6 +76,8 @@ Adapters run off the UI thread and complete on it. They do what Osprey asked wit
 
 | Kind | Adapter |
 | --- | --- |
+| `list-directories` | Immediate-child directory facts, bounded by `entryLimit`, written to the named slice |
+| `read-texts` | Strict UTF-8 regular-file reads (refusing symlinks and directories), bounded by `textLimit`, written to the named slice |
 | `measure-folders` | The Windows folder walk below; at most 100,000 entries per folder and ten minutes per walk |
 | `reveal` | `SHOpenFolderAndSelectItems`; the result is `{}` |
 | `choose-file`, `choose-folder` | The Windows App SDK pickers |

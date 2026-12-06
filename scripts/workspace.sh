@@ -13,7 +13,12 @@ tag=$(tr -d '[:space:]' < "$here/scripts/osprey-version")
 [ -e "$workspace/.git" ] || { mkdir -p "$workspace" && git -C "$workspace" init --quiet; }
 pinned=$(git -C "$workspace" rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
 if [ -z "$pinned" ] || [ "$pinned" != "$(git -C "$workspace" rev-parse -q --verify HEAD || true)" ]; then
-    git -C "$workspace" fetch --quiet --depth 1 https://github.com/Nimblesite/osprey.git "+refs/tags/$tag:refs/tags/$tag"
+    # CI fetches with its token: GitHub answers a burst of anonymous fetches from one runner pool with 401.
+    auth=()
+    if [ -n "${GH_TOKEN:-}" ]; then
+        auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')")
+    fi
+    git ${auth[@]+"${auth[@]}"} -C "$workspace" fetch --quiet --depth 1 https://github.com/Nimblesite/osprey.git "+refs/tags/$tag:refs/tags/$tag"
     GIT_LFS_SKIP_SMUDGE=1 git -C "$workspace" -c advice.detachedHead=false checkout --quiet --force "refs/tags/$tag"
 fi
 overlay() {

@@ -142,6 +142,8 @@ jobs:
           lfs: true
           persist-credentials: false
       - name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
@@ -210,6 +212,8 @@ jobs:
           lfs: true
           persist-credentials: false
       - name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2

@@ -219,7 +219,7 @@ class BackportTests(unittest.TestCase):
                 self.stage()
 
     def test_rust_hosts_target_stages_before_any_host_cargo(self):
-        commands = make_commands("rust-hosts")
+        commands = make_commands("gpui-host-test")
         stage = "python3 src/toolchain/hosts/gpui/dependencies.py"
         cargo = [index for index, line in enumerate(commands) if " cargo " in line]
         self.assertIn(stage, commands)

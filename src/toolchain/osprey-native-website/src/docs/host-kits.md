@@ -15,6 +15,7 @@ A host is the native shell that draws your app: a window on a desktop, an activi
 ## Three commands to a window
 
 ```sh
+brew trust --formula nimblesite/tap/osprey nimblesite/tap/osprey-pkg nimblesite/tap/osprey-native
 brew install nimblesite/tap/osprey-native    # or: scoop install osprey-native
 osprey-native new my-app
 cd my-app && osprey-native run

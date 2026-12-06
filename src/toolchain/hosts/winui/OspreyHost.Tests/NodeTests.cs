@@ -57,8 +57,13 @@ public sealed class NodeTests
         Assert.False(nothing != default);
         Assert.Equal(nothing.GetHashCode(), default(Node).GetHashCode());
 
-        var one = Record(("items", Node.Of([Node.Of("a"), Node.Of(2L)])), ("on", Node.Of(true)));
-        var same = Record(("items", Node.Of([Node.Of("a"), Node.Of(2L)])), ("on", Node.Of(true)));
+        static Node Items(params Node[] values) => Node.Of(values);
+        static Node Sample(Node items, (string Name, Node Value)? extra = null) =>
+            extra is { } member ? Record(("items", items), member) : Record(("items", items));
+
+        var pair = Items(Node.Of("a"), Node.Of(2L));
+        var one = Sample(pair, ("on", Node.Of(true)));
+        var same = Sample(pair, ("on", Node.Of(true)));
         Assert.True(one == same);
         object boxed = same;
         Assert.True(one.Equals(boxed));
@@ -68,12 +73,12 @@ public sealed class NodeTests
 
         Node[] different =
         [
-            Record(("items", Node.Of([Node.Of("a")])), ("on", Node.Of(true))),
-            Record(("items", Node.Of([Node.Of("a"), Node.Of(3L)])), ("on", Node.Of(true))),
-            Record(("items", Node.Of([Node.Of("a"), Node.Of(2L)]))),
-            Record(("items", Node.Of([Node.Of("a"), Node.Of(2L)])), ("off", Node.Of(true))),
-            Record(("items", Node.Of([Node.Of("a"), Node.Of(2L)])), ("on", Node.Of(false))),
-            Node.Of([Node.Of("a"), Node.Of(2L)]),
+            Sample(Items(Node.Of("a")), ("on", Node.Of(true))),
+            Sample(Items(Node.Of("a"), Node.Of(3L)), ("on", Node.Of(true))),
+            Sample(pair),
+            Sample(pair, ("off", Node.Of(true))),
+            Sample(pair, ("on", Node.Of(false))),
+            pair,
         ];
         foreach (var other in different)
         {
@@ -102,8 +107,7 @@ public sealed class NodeTests
         var rows = new ToldRows();
         var stray = rows.Record(-1, "stray");
         _ = rows.Field(stray, "kind", "text");
-        var node = rows.Region("root");
-        _ = rows.Field(node, "kind", "meter");
+        var node = rows.Region("root", "meter");
         _ = rows.NegativeReal(node, "offset", 2.5);
         _ = rows.Real(node, "scale", 0.5);
         var frame = Assert.IsType<ToldFrame>(Told.Frame(rows.Read()));

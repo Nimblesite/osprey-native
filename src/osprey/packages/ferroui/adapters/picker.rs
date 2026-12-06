@@ -1,12 +1,15 @@
-//! The native file picker owned by this FerroUI window. A cancelled panel returns an empty path.
+//! Native file/folder/save pickers and file-manager reveal for the FerroUI host
+//! ([GPUI-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]). A cancelled panel returns an empty path.
 use std::path::Path;
+use std::process::Command;
 use std::rc::Rc;
 
 use ferroui_base::platform::storage::{
-    FilePickerFileType, FilePickerOpenOptions, IStorageItem, IStorageProvider,
+    FilePickerFileType, FilePickerOpenOptions, FilePickerSaveOptions, FolderPickerOpenOptions,
+    IStorageItem, IStorageProvider,
 };
 
-use crate::{ffi, rows::Ask};
+use crate::{ffi, rows::Ask, store};
 
 pub(crate) async fn choose(
     provider: Rc<dyn IStorageProvider>,
@@ -34,6 +37,111 @@ pub(crate) async fn choose(
     let path = path.ok_or("The selected file has no local path.")?;
     selected(&path, &types, &slice, limit)?;
     Ok(path)
+}
+
+pub(crate) async fn choose_folder(provider: Rc<dyn IStorageProvider>) -> Result<String, String> {
+    if !provider.can_pick_folder() {
+        return Err("This window has no folder picker.".into());
+    }
+    let folders = provider
+        .open_folder_picker_async(FolderPickerOpenOptions::new())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(folder) = folders.first() else {
+        return Ok(String::new());
+    };
+    let item: &dyn IStorageItem = folder.as_ref();
+    let path = item.try_get_local_path();
+    for folder in folders {
+        folder.dispose();
+    }
+    path.ok_or_else(|| "The selected folder has no local path.".to_owned())
+}
+
+pub(crate) async fn save(
+    provider: Rc<dyn IStorageProvider>,
+    ask: &Ask,
+) -> Result<String, String> {
+    if !provider.can_save() {
+        return Err("This window has no save picker.".into());
+    }
+    let suggested = super::text(ask, 1, "name")?;
+    let slice = super::text(ask, 2, "slice")?;
+    let staged = ffi::get_slice(&slice).ok_or("save-file slice is missing")?;
+    let mut save_options = FilePickerSaveOptions::new();
+    if !suggested.is_empty() {
+        save_options.set_suggested_file_name(Some(suggested));
+    }
+    let result = provider
+        .save_file_picker_with_result_async(save_options)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(file) = result.file else {
+        return Ok(String::new());
+    };
+    let item: &dyn IStorageItem = file.as_ref();
+    let path = item.try_get_local_path();
+    file.dispose();
+    let path = path.ok_or("The selected destination has no local path.")?;
+    write_atomic(Path::new(&path), &staged)?;
+    Ok(path)
+}
+
+pub(crate) fn reveal(ask: &Ask) -> Result<String, String> {
+    reveal_with(ask, platform_reveal)
+}
+
+pub(crate) fn reveal_with(
+    ask: &Ask,
+    runner: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<String, String> {
+    let raw = super::text(ask, 1, "path")?;
+    let path = Path::new(&raw);
+    if !path.is_absolute() {
+        return Err("Reveal needs an absolute path".to_owned());
+    }
+    if !path.exists() {
+        return Err(format!("Reveal cannot find {raw}"));
+    }
+    runner(path)?;
+    Ok("{}".to_owned())
+}
+
+fn platform_reveal(path: &Path) -> Result<(), String> {
+    let mut command = reveal_command(path);
+    let status = command.status().map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("Reveal exited with status {status}"))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn reveal_command(path: &Path) -> Command {
+    let mut command = Command::new("open");
+    command.arg("-R").arg(path);
+    command
+}
+
+#[cfg(target_os = "windows")]
+fn reveal_command(path: &Path) -> Command {
+    let mut command = Command::new("explorer");
+    command.arg(format!("/select,{}", path.display()));
+    command
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn reveal_command(path: &Path) -> Command {
+    let mut command = Command::new("xdg-open");
+    command.arg(path.parent().unwrap_or(path));
+    command
+}
+
+fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
+    let staged = store::temporary(path);
+    std::fs::write(&staged, text).map_err(|e| e.to_string())?;
+    std::fs::rename(&staged, path).map_err(|e| e.to_string())
 }
 
 fn options(types: &[String]) -> FilePickerOpenOptions {

@@ -11,6 +11,7 @@ Issues close only on evidence from the **released** osprey-native. A dev build, 
 
 ```
 V=$(gh release view --json tagName -q .tagName | sed 's/^v//')
+brew trust --formula nimblesite/tap/osprey nimblesite/tap/osprey-pkg nimblesite/tap/osprey-native
 brew upgrade nimblesite/tap/osprey-native || brew install nimblesite/tap/osprey-native
 ```
 

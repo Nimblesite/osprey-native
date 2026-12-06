@@ -38,7 +38,7 @@ public final class SharedStore: ObservableObject {
     /// The adapters this host answers ([GPUI-HOST-CAPABILITIES] names the same kinds).
     public static func standardAdapters(store: StoreAdapter) -> [any CapabilityAdapter] {
         #if os(macOS)
-        [RunAdapter(), ProcessAdapter(), HttpAdapter(), store, DocumentAdapter(),
+        [RunAdapter(), ProcessAdapter(), HttpAdapter(), store, DocumentAdapter(), RevealAdapter(), HostCallAdapter(),
          ListDirectoriesAdapter(), ReadPropertyListsAdapter(), ReadTextsAdapter(), FingerprintAdapter(), RecogniseAdapter(),
          MeasureAdapter()]
         #else

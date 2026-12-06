@@ -40,7 +40,7 @@ public static class Coverage
     /// <summary>Capability kinds this host refuses with an error completion, not yet answered (docs/plans/winui-host.md).</summary>
     public static IReadOnlyList<string> Unanswered { get; } =
     [
-        "list-directories", "read-plists", "read-texts", "fingerprint",
+        "read-plists", "fingerprint",
         "running-applications", "open-settings", "recognise",
     ];
 

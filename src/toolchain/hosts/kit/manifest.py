@@ -66,6 +66,12 @@ def swift(_system, _machine):
             "steps": [SCRIPT], "launch": ["open", "-W", "%build%/%name%.app", "--args", "--resources", "%project%"]}
 
 
+def ios(_system, _machine):
+    return {"needs": {"swift": "the iOS SwiftUI host is built on your Mac, as Apple's App Store requires; install Xcode",
+                      "xcrun": "builds and launches the iOS simulator bundle; install Xcode"},
+            "steps": [SCRIPT], "launch": ["bash", "%kit%/run.sh", "%build%", "%name%"]}
+
+
 def android(_system, _machine):
     return {"needs": {"java": "Gradle builds the Android host, as Google's store requires; install Android Studio",
                       "python3": "finds the Android NDK that links the application",
@@ -75,7 +81,7 @@ def android(_system, _machine):
 
 
 HOSTS = {"gpui": desktop("osprey-gpui"), "ferroui": desktop("ferroui-osprey-native"), "winui": winui, "web": web,
-         "swift": swift, "android": android}
+         "swift": swift, "ios": ios, "android": android}
 
 
 def main():

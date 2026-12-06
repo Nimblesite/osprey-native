@@ -459,4 +459,30 @@ pub(crate) fn binary(journey: &Journey) {
     assert!(String::from_utf8(pathless.stdout)
         .unwrap()
         .contains("needs no-such-tool-anywhere"));
+    // In-process default-environment and default-host paths.
+    let saved_home = std::env::var_os("OSPREY_NATIVE_HOME");
+    let saved_kits = std::env::var_os("OSPREY_NATIVE_KITS");
+    let saved_bin = std::env::var_os("OSPREY_BIN");
+    let saved_pkg = std::env::var_os("OSPREY_PKG");
+    std::env::remove_var("OSPREY_NATIVE_HOME");
+    std::env::remove_var("OSPREY_NATIVE_KITS");
+    std::env::remove_var("OSPREY_BIN");
+    std::env::remove_var("OSPREY_PKG");
+    assert_eq!(run(&["--version"]).unwrap(), format!("osprey-native {VERSION}\n"));
+    if let Some(value) = saved_home {
+        std::env::set_var("OSPREY_NATIVE_HOME", value);
+    }
+    if let Some(value) = saved_kits {
+        std::env::set_var("OSPREY_NATIVE_KITS", value);
+    }
+    if let Some(value) = saved_bin {
+        std::env::set_var("OSPREY_BIN", value);
+    }
+    if let Some(value) = saved_pkg {
+        std::env::set_var("OSPREY_PKG", value);
+    }
+    std::env::set_current_dir(&journey.work).unwrap();
+    let default_host_err = run(&["new", "default-host-app"]).unwrap_err();
+    assert!(default_host_err.contains("ferroui"));
+    std::env::set_current_dir(&journey.project).unwrap();
 }

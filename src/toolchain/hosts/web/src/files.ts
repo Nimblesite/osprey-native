@@ -49,3 +49,27 @@ export async function chosen(ask: Ask): Promise<Completion> {
   if (file.size > limit) throw new Error(`${file.name} is ${file.size} bytes, over the ${limit} byte limit`);
   return { detail: file.name, slices: [{ key: slice, text: base64(new Uint8Array(await file.arrayBuffer())) }] };
 }
+
+function safeFilename(name: string): string {
+  if (name === "." || name === ".." || name.includes("/") || name.includes("\\") || name.includes("\0")) {
+    throw new Error(`save-file has no valid name`);
+  }
+  return name;
+}
+
+/** Trigger a browser download of the staged slice under `name` ([UI-EFFECTS]). */
+export async function saved(ask: Ask, slices: ReadonlyMap<string, string>): Promise<Completion> {
+  const name = safeFilename(required(ask, 1, "name"));
+  const text = slices.get(required(ask, 2, "slice"));
+  if (text === undefined) throw new Error("save-file slice is missing");
+  const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+  try {
+    const anchor = document.createElement("a");
+    anchor.download = name;
+    anchor.href = url;
+    anchor.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return { detail: name };
+}

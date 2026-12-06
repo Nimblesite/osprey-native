@@ -43,18 +43,12 @@ public struct RecogniseAdapter: CapabilityAdapter {
     }
 
     static func read(_ picture: CGImage) async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, error in
-                if let error {
-                    continuation.resume(throwing: CapabilityError.platform(error.localizedDescription))
-                } else {
-                    let lines = (request.results as? [VNRecognizedTextObservation] ?? []).compactMap { $0.topCandidates(1).first?.string }
-                    continuation.resume(returning: lines.joined(separator: " "))
-                }
-            }
+        try await Task.detached {
+            let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = false
-            do { try VNImageRequestHandler(cgImage: picture).perform([request]) } catch { continuation.resume(throwing: CapabilityError.platform(error.localizedDescription)) }
-        }
+            do { try VNImageRequestHandler(cgImage: picture).perform([request]) } catch { throw CapabilityError.platform(error.localizedDescription) }
+            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+        }.value
     }
 }

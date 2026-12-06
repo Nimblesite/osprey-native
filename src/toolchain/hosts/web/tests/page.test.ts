@@ -97,6 +97,41 @@ test("choose-file refuses a missing limit, slice or extension filter before open
   assert.equal(offered.length, 0);
 });
 
+test("save-file downloads the staged slice under a safe filename and revokes the blob URL", async () => {
+  const { saved } = await import("../src/files.ts");
+  const clicked: { download: string; href: string }[] = [];
+  const blobs: Blob[] = [];
+  const revoked: string[] = [];
+  const priorCreate = URL.createObjectURL;
+  const priorRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = (blob: Blob) => { blobs.push(blob); return "blob:test-save-1"; };
+  URL.revokeObjectURL = (url: string) => { revoked.push(url); };
+  (globalThis as { document?: unknown }).document = {
+    createElement: (tag: string) => {
+      assert.equal(tag, "a");
+      const anchor = { download: "", href: "", click: () => { clicked.push({ download: anchor.download, href: anchor.href }); } };
+      return anchor;
+    },
+  };
+  try {
+    const slices = new Map<string, string>([["export", "hello world"]]);
+    const done = await saved(ask({ 1: ["report.txt"], 2: ["export"] }, {}, "save-file") as never, slices);
+    assert.deepEqual(done, { detail: "report.txt" });
+    assert.deepEqual(clicked, [{ download: "report.txt", href: "blob:test-save-1" }]);
+    assert.deepEqual(revoked, ["blob:test-save-1"]);
+    assert.equal(await blobs[0]!.text(), "hello world");
+
+    for (const bad of ["", ".", "..", "a/b.txt", "a\\b.txt", "a\0b.txt"]) {
+      await assert.rejects(saved(ask({ 1: [bad], 2: ["export"] }, {}, "save-file") as never, slices), /save-file has no valid name/, bad);
+    }
+    await assert.rejects(saved(ask({ 1: ["ok.txt"], 2: [""] }, {}, "save-file") as never, slices), /save-file has no valid slice/);
+    await assert.rejects(saved(ask({ 1: ["ok.txt"], 2: ["missing"] }, {}, "save-file") as never, slices), /save-file slice is missing/);
+  } finally {
+    URL.createObjectURL = priorCreate;
+    URL.revokeObjectURL = priorRevoke;
+  }
+});
+
 interface Started { now: number; offset: number; platform: string; home: string; dark: boolean; arguments: string[] }
 
 test("the bridge opens the app on ready, opens only https pages and hands every other message on", async (t) => {
@@ -155,7 +190,7 @@ interface Request { id: number; call: string; now?: number; slices: (readonly [s
 interface Deps {
   runtime: { open(options: object): Promise<unknown>; event(touch: object): Promise<unknown>; hold(key: string, text: string): void; dispose(): void };
   send(message: unknown): void;
-  execute(ask: { kind: string }): Promise<unknown>;
+  execute(ask: { kind: string }, slices: ReadonlyMap<string, string>): Promise<unknown>;
   draw(frame: { theme: string }, regions: unknown, slices: unknown): string;
   report(error: unknown): void;
 }
@@ -194,10 +229,40 @@ test("the page session runs each call in order, carries held slices once and rou
   for (const request of requests.slice(1)) assert.ok(Math.abs((request.now as number) - Date.now() / 1000) < 5);
   send({ type: "frame" });
   assert.deepEqual(posted, [[{ type: "frame" }, "http://127.0.0.1:18791"]]);
-  // A file ask reaches the chooser, every other ask the http capability, which refuses what it is not.
-  const empty = { fields: [], texts: () => [], text: () => "", number: () => 0, pairs: () => [] };
-  await assert.rejects(execute({ kind: "choose-file", ...empty }) as Promise<unknown>, /choose-file has no valid limit/);
-  await assert.rejects(execute({ kind: "store-read", ...empty }) as Promise<unknown>, /answers no store-read requests/);
+  // A file ask reaches the chooser, store asks reach browser storage, host-call reaches browser host-call, cancel aborts tracked fetches, and every other ask reaches http, which refuses what it is not.
+  const empty = { ticket: "t0", fields: [], texts: () => [], text: () => "", number: () => 0, pairs: () => [] };
+  const slices = new Map<string, string>();
+  await assert.rejects(execute({ kind: "choose-file", ...empty }, slices) as Promise<unknown>, /choose-file has no valid limit/);
+  await assert.rejects(execute({ kind: "save-file", ...empty }, slices) as Promise<unknown>, /save-file has no valid name/);
+  await assert.rejects(execute({ kind: "store-read", ...empty }, slices) as Promise<unknown>, /browser storage is unavailable|store-read has no valid name/);
+  await assert.rejects(execute({ kind: "host-call", ...empty }, slices) as Promise<unknown>, /answers no  host-calls/);
+  await assert.rejects(execute({ kind: "reveal", ...empty }, slices) as Promise<unknown>, /answers no reveal requests/);
+  assert.deepEqual(await execute({ kind: "cancel", ...empty, text: (f: number) => (f === 1 ? "unknown-ticket" : "") } as never, slices), { detail: "" });
+
+  let seenSignal: AbortSignal | undefined;
+  let resolveFetch: (() => void) | undefined;
+  t.mock.method(globalThis, "fetch", (_url: unknown, init?: RequestInit) => {
+    seenSignal = init?.signal ?? undefined;
+    return new Promise((_resolve, reject) => {
+      resolveFetch = () => reject(seenSignal?.reason ?? new Error("aborted"));
+      seenSignal?.addEventListener("abort", () => reject(seenSignal?.reason ?? new Error("aborted")));
+    });
+  });
+  const pendingHttp = execute({
+    kind: "http",
+    ticket: "req-42",
+    fields: [],
+    texts: () => [],
+    text: (f: number) => (f === 1 ? "GET" : f === 2 ? "https://example.com/slow" : f === 7 ? "out" : ""),
+    number: (f: number) => (f === 5 ? 1024 : f === 6 ? 10_000 : 0),
+    pairs: () => [],
+  } as never, slices);
+  assert.equal(seenSignal?.aborted, false);
+  const cancelled = await execute({ kind: "cancel", ...empty, text: (f: number) => (f === 1 ? "req-42" : "") } as never, slices);
+  assert.deepEqual(cancelled, { detail: "" });
+  assert.equal(seenSignal?.aborted, true);
+  await assert.rejects(pendingHttp, /cancelled/);
+  resolveFetch?.();
   assert.equal(draw({ theme: "dark" }, ["region"], ["slice"]), "<main/>");
   const options = rendered[0] as { resolveAsset(source: string): string; theme: string; brand: boolean; loadingText: string; regions: unknown; slices: unknown };
   assert.deepEqual({ theme: options.theme, brand: options.brand, loadingText: options.loadingText, regions: options.regions, slices: options.slices },

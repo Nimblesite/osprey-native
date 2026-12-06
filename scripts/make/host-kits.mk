@@ -26,6 +26,7 @@ LAUNCHER = $(KIT)/target/release/osprey-native
 kit-cli:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	cd $(KIT) && cargo clippy --all-targets -- -D warnings
+	cd $(KIT) && cargo llvm-cov clean --workspace
 	cd $(KIT) && cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/kit.lcov
 
 ## kit-launcher: The release build of osprey-native, at $(LAUNCHER) whatever target folder the workspace configures,

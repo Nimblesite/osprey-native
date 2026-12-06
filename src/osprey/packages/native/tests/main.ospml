@@ -743,18 +743,19 @@ journeyCase () =
     expect (refusedBy (enclosed, journeyAt (Hosting::lasso, board, "", false)), "A non-lasso control was sent a value of the wrong kind")
     expect (refusedBy (enclosed, journeyAt (Hosting::lasso, 40, "", false)), "Unknown control 40")
     expect (refusedBy (pointed, journeyTouch (Hosting::stroke, 40, "", "", 3.0, 1.0, false)), "Unknown control 40")
-    // The scene takes keys, the pointer and its measured size; a number that is not finite is refused.
+    // The scene takes keys, the pointer, context clicks and its measured size; a number that is not finite is refused.
     keyed = journeyStep (lassoed, journeyAt (Hosting::key, scene, "space", true))
     pressedScene = journeyStep (keyed, journeyTouch (Hosting::pointer, scene, "", "", 5.0, 5.0, true))
-    measured = journeyStep (pressedScene, journeyTouch (Hosting::viewed, scene, "", "", 40.0, 20.0, false))
-    expect (heardAll measured, "stroke increment:2/3/77|lasso typed:0,2|controlled|controlled|controlled")
+    contexted = journeyStep (pressedScene, journeyTouch (12, scene, "", "", 6.0, 7.0, false))
+    measured = journeyStep (contexted, journeyTouch (Hosting::viewed, scene, "", "", 40.0, 20.0, false))
+    expect (heardAll measured, "stroke increment:2/3/77|lasso typed:0,2|controlled|controlled|controlled|controlled")
     blown = journeyStep (measured, journeyTouch (Hosting::pointer, scene, "", "", exp 1000.0, 0.0, false))
     expect (blown.surfaceProblem, "A scene was sent a number that is not finite")
     // Completions, phases and frames reach `update`; an unknown kind and a negative frame are refused.
     done = journeyStep (measured, journeyTouch (Hosting::completed, 0, "job:1", "result", 0.0, 0.0, true))
     phased = journeyStep (done, journeyAt (Hosting::phase, 0, "active", false))
     framed = journeyStep (phased, journeyTouch (Hosting::frame, 0, "", "", 0.016, 0.0, false))
-    expect (heardAll framed, "stroke increment:2/3/77|lasso typed:0,2|controlled|controlled|controlled|completed job:1|phase active|frame")
+    expect (heardAll framed, "stroke increment:2/3/77|lasso typed:0,2|controlled|controlled|controlled|controlled|completed job:1|phase active|frame")
     expect (refusedBy (framed, journeyAt (42, 0, "", false)), "Unknown event kind 42")
     expect (refusedBy (framed, journeyTouch (Hosting::frame, 0, "", "", 0.0 - 1.0, 0.0, false)), invalidFrameElapsedTime)
     // A change of appearance redraws dark and delivers nothing; the button still taps.
@@ -762,7 +763,7 @@ journeyCase () =
     expect (dark.surfaceDark, true)
     expect (heardAll dark, heardAll framed)
     tapped = journeyStep (dark, journeyAt (Hosting::control, go, "", false))
-    expect (length tapped.surfaceSession.sessionStore, 9)
+    expect (length tapped.surfaceSession.sessionStore, 10)
     // Every scene row the frame was sent, as a reader reads them: marker, atlas, two shapes and the five elements' roles.
     drawn = Surfaces::seen (tapped, journeyProgram ())
     rows = Lists::flatten (mapList (drawn.walkSketches, \s => ui::Streams::rows (s.sketchedRow, s.sketchedAs)))
@@ -781,4 +782,8 @@ journeyCase () =
     expect (join (mapList ([ui::Clock, ui::Person, ui::Cursor, ui::Chevron, ui::Send, ui::Terminal, ui::Edit, ui::Panel, ui::Sparkle], \symbol => Symbols::name symbol)) ",", "clock,person,cursor,chevron,send,terminal,edit,panel,sparkle")
 
 test ("a board, its lasso and an accessible scene take every typed host event through the shared frame", \() => ui::Runtime::guarded (\() => journeyCase ()))
+
+test ("the probe conformance fixture regenerates identical frames across every boundary step", \() => ui::Runtime::guarded (\() => conformanceCase ()))
+
+test ("boundary extras cover launch arguments, context clicks, lettering rows, assign levers and phrases", \() => ui::Runtime::guarded (\() => boundaryExtrasCase ()))
 

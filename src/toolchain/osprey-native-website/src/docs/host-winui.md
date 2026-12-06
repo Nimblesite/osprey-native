@@ -170,7 +170,7 @@ A self-test on screen also keeps `<name>-screen.png`, the window's client area a
 
 ## What this host answers
 
-`Capabilities.Answered` names every capability the host completes: `measure-folders`, `reveal`, `choose-folder`, `choose-file`, `save-file`, `run`, `cancel`, the four store kinds, `http`, `host-call` in its `process` namespace, and the long-lived process kinds. Every other capability completes with an error naming it. `Coverage.cs` is this host's column of the coverage matrix: every row kind, every told row, every component kind drawn or refused by name, and every capability answered or refused by name. The tests read the framework's sources, so a capability added to `@osprey/native` fails them until this host answers or refuses it.
+`Capabilities.Answered` names every capability the host completes: `list-directories`, `read-texts`, `measure-folders`, `reveal`, `choose-folder`, `choose-file`, `save-file`, `run`, `cancel`, the four store kinds, `http`, `host-call` in its `process` namespace, and the long-lived process kinds. Every other capability completes with an error naming it. `Coverage.cs` is this host's column of the coverage matrix: every row kind, every told row, every component kind drawn or refused by name, and every capability answered or refused by name. The tests read the framework's sources, so a capability added to `@osprey/native` fails them until this host answers or refuses it.
 
 ```powershell
 # A folder walk on the whole C drive, through the real broker, in a real window

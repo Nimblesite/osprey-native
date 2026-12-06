@@ -2,7 +2,7 @@
 
 This is the one Android host every Osprey Native application runs on: the Android twin of [`src/toolchain/hosts/swift`](https://github.com/Nimblesite/osprey-native/tree/main/src/toolchain/hosts/swift). An application is compiled to a static library that exports `osprey_main`, `osprey_host_abi_version` and the three boundary calls (`osprey_app_argument`, `osprey_app_open`, `osprey_app_event`), linked beside `host/src/main/cpp/bridge.c` into one `libosprey_host.so`, and drawn with the platform's own Android views. There is no Compose and no third-party dependency; only the suites under `host/src/test` use JUnit and Robolectric, on the JVM, through this host's own bridge linked with Tally by `jvm-bridge.sh`.
 
-Nothing here names an application: the same host packages any of them. `build.sh` chooses the application, and the package id and label come from the same call.
+Nothing here names an application: the same host packages any of them. `build.sh` chooses the application, and the package id and label come from the same call. Coverage: [Android column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
 
 ## The two commands
 

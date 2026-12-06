@@ -2,7 +2,7 @@
 
 Contract: [spec 0048](../specs/platforms/0048-WinUiHost.md). The graphics scene window's plumbing is in [plan 0055](https://github.com/Nimblesite/osprey/blob/main/docs/plans/0055-targets.md). Index: [plans](README.md).
 
-- [ ] Answer `list-directories` and `read-texts` (`save-file` and `http` are answered) and the elevated-restart `HostCall`; move them from `Unanswered` to `Answered` in `src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs`. Check: `dotnet test --project OspreyHost.Tests` from PowerShell.
+- [ ] Answer the elevated-restart `HostCall` (`list-directories`, `read-texts`, `save-file` and `http` are answered in `src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs`). Check: `dotnet test --project OspreyHost.Tests` from PowerShell.
 - [ ] Add the MinGW C fixture host that loads the probe's DLL, binds both imports and calls both exports; run it in `.github/workflows/ci-windows.yml`.
 - [ ] Measure whether WinUI shapes hold Flock's 5,000 birds at 60 Hz on a named Windows machine, and record it.
 - [ ] MSIX: sign a real `.msix` with a test certificate in CI (today `app.ps1` registers a loose layout with `Add-AppxPackage -Register`). Check: CI produces and installs the signed package.

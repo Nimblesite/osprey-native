@@ -332,21 +332,17 @@ module Tell
     themed<A> : (List<Binding<A>>, Theme, Node<A>) -> Walked<A>
     themed (bindings, theme, content) = wrapped (bindings, "themed", [themeTold ("theme", theme)], content)
 
-    mathPair (name, first, firstKey, second, secondKey) = kind name [named (firstKey, math first), named (secondKey, math second)]
+    memberAsTold entry = match entry
+        JsonMember key item => jsonAsTold (key, item)
 
-    // [UI-COMPONENTS-MATH] One record per mathematics node, named by `kind`, children nested in order.
-    math tree = match tree
-        Sym text => kind "sym" [str "text" text]
-        Num text => kind "num" [str "text" text]
-        Seq items => kind "seq" [many "items" (mapList (items, \item => math item))]
-        Sup base script => mathPair ("sup", base, "base", script, "script")
-        Sub base script => mathPair ("sub", base, "base", script, "script")
-        Frac top bottom => mathPair ("frac", top, "top", bottom, "bottom")
-        Root body => kind "root" [named ("body", math body)]
-        Binder symbol names body => kind "binder" [str "symbol" symbol, many "names" (mapList (names, \item => math item)), named ("body", math body)]
-        Op symbol left right => kind "op" [str "symbol" symbol, named ("left", math left), named ("right", math right)]
-        Paren body => kind "paren" [named ("body", math body)]
-        Big symbol lower upper body => kind "big" [str "symbol" symbol, named ("lower", math lower), named ("upper", math upper), named ("body", math body)]
+    jsonAsTold (name, value) = match value
+        JsonString text => str name text
+        JsonArray items => many name (mapList (items, \item => jsonAsTold ("", item)))
+        JsonObject members => ToldRecord(recordName = name, members = mapList (members, memberAsTold))
+        _ => str name ""
+
+    // [UI-COMPONENTS-MATH] One record per mathematics node, derived from `Maths::encode` so JSON and told wire shapes stay identical.
+    math tree = jsonAsTold ("", Maths::encode tree)
 
     // [UI-SCENE] A scene's shapes, atlas and accessibility tree ride beside its record as scene rows; the record carries its size and its input binding.
     scene<A> : (List<Binding<A>>, float, float, float, List<string>, List<Primitive>, A, List<Accessible>) -> Walked<A>

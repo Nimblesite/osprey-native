@@ -68,6 +68,10 @@ case "$host" in
         platform=macos
         cp -R "$hosts/swift/Package.swift" "$hosts/swift/Sources" "$hosts/swift/app-icon.sh" "$here/swift/build.sh" "$stage/"
         cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/Sources/OspreyViewApp/include/" ;;
+    ios)
+        platform=macos
+        cp -R "$hosts/swift/Package.swift" "$hosts/swift/Sources" "$here/ios/build.sh" "$here/ios/run.sh" "$stage/"
+        cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/Sources/OspreyViewApp/include/" ;;
     android)
         platform=any
         cp -R "$hosts/android/host" "$hosts/android/build.gradle" "$hosts/android/settings.gradle" "$hosts/android/gradle.properties" "$stage/"

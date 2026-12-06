@@ -292,7 +292,8 @@ impl Host {
         for ask in asks {
             match ask.kind() {
                 "animate" => self.animate(&ask),
-                "choose-file" => self.choose_file(ask),
+                "choose-file" | "choose-folder" | "save-file" => self.pick(ask),
+                "reveal" => self.send(Touch::completed(&ask.ticket, adapters::picker::reveal(&ask))),
                 "run" => self.run(ask),
                 "list-directories" | "read-texts" | "host-call" => background(ask),
                 "cancel" => self.cancel(&ask),
@@ -358,13 +359,20 @@ impl Host {
         *self.storage.borrow_mut() = Some(provider);
     }
 
-    fn choose_file(self: &Rc<Self>, ask: Ask) {
+    fn pick(self: &Rc<Self>, ask: Ask) {
         let provider = self.storage.borrow().clone();
         let host = Rc::downgrade(self);
         drop(Dispatcher::ui_thread().spawn_local(async move {
             let result = match provider {
-                Some(provider) => adapters::picker::choose(provider, &ask).await,
-                None => Err("This surface has no window for a file picker.".into()),
+                Some(provider) => match ask.kind() {
+                    "choose-file" => adapters::picker::choose(provider, &ask).await,
+                    "choose-folder" => adapters::picker::choose_folder(provider).await,
+                    _ => adapters::picker::save(provider, &ask).await,
+                },
+                None => Err(format!(
+                    "This surface has no window for {}.",
+                    ask.kind()
+                )),
             };
             if let Some(host) = host.upgrade() {
                 host.send(Touch::completed(&ask.ticket, result));

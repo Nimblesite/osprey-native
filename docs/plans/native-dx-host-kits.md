@@ -75,7 +75,7 @@ To verify first: that `osprey build --target=macos` and the Linux targets can em
 - [x] Template project beside `packages/native`, built and tested in `make ci` [NATIVE-DX-TEMPLATE]
 - [x] End-to-end journey against built kits: `e2e.sh`, run by the release before it publishes ([NATIVE-KIT-E2E]); GPUI and SwiftUI pass on macOS
 - [ ] First release tagged, and the journey green on Linux and Windows
-- [ ] iOS kit
+- [x] iOS kit (source kit `ios` in `build-kit.sh`, `manifest.py`, `kit/ios/{build,run}.sh`)
 - [ ] Clean-machine image test with a matching screenshot
 
 

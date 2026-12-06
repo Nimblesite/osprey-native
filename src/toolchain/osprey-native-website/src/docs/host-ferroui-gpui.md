@@ -206,13 +206,14 @@ cd src/toolchain/hosts/gpui/bench && ../../../../target/release/osprey . --run -
 
 ## What each host answers
 
-The adapters are shared, but each host dispatches its own set. FerroUI answers `animate`, `choose-file`, `run`, `list-directories`, `read-texts`, `host-call` and `cancel`, and the four store kinds. GPUI answers the same set plus `choose-folder`, `save-file` and `reveal`. Both refuse `http`, `measure-folders`, the long-lived process capabilities and everything else with an error naming the kind and the ticket, so the application is never left waiting:
+The adapters are shared, and FerroUI now matches GPUI's full capability set: both answer `animate`, `choose-file`, `choose-folder`, `save-file`, `reveal`, `run`, `list-directories`, `read-texts`, `host-call`, `cancel` and the four store kinds. Both refuse `http`, `measure-folders`, the long-lived process capabilities and everything else with an error naming the kind and the ticket, so the application is never left waiting:
 
 ```rust
 // ferroui host.rs: an unknown kind still completes, with an error
 match ask.kind() {
     "animate" => self.animate(&ask),
-    "choose-file" => self.choose_file(ask),
+    "choose-file" | "choose-folder" | "save-file" => self.pick(ask),
+    "reveal" => self.send(Touch::completed(&ask.ticket, adapters::picker::reveal(&ask))),
     "run" => self.run(ask),
     "list-directories" | "read-texts" | "host-call" => background(ask),
     "cancel" => self.cancel(&ask),

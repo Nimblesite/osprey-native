@@ -49,12 +49,14 @@ GPUI_RUN = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_GPUI_PREBUILT=1 bash
 
 ## ferroui-studio: Perception Studio's event budgets on the FerroUI host [NATIVE-SHM-EVENT] (daw_events, studio_events):
 ##                 Studio's sources from a Perception checkout (PERCEPTION=, Nimblesite/perception) laid into the
-##                 workspace, compiled for the Mac and linked; every event must leave Studio's `event` export within
+##                 workspace, its registry packages resolved to this checkout's own (scripts/studio-packages.sh),
+##                 compiled for the Mac and linked; every event must leave Studio's `event` export within
 ##                 one display frame. A Mac goal: Studio compiles for the macOS target.
 PERCEPTION ?= .perception
 STUDIO_APP = $(CURDIR)/target/perception-studio-app
 ferroui-studio: _runtime_macos
 	git -C "$(PERCEPTION)" ls-files -z -- src/studio src/synth src/osc | tar -C "$(PERCEPTION)" --null -T - -cf - | tar -xf -
+	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)"
 	mkdir -p $(STUDIO_APP)
 	nice -n 10 $(BIN) src/studio --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
 	cd src/osprey/packages/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \

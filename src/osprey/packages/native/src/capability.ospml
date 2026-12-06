@@ -235,6 +235,32 @@ module Requests
     *)
     export ask (ticket, capability) = Request(ticket = ticket, capability = capability)
 
+    (** The HTTP status a completed request's receipt names; zero when the host refused it.
+    # Examples
+    ```osprey
+    print "${Requests::status (listGet ["{\"status\":404}"] 0)} ${Requests::status (listGet [""] 1)}"
+    ```
+    ```output
+    404 0
+    ```
+    *)
+    export status (outcome : Result<string, string>) = match outcome
+        Success receipt => Doc::number (Doc::parse receipt, "status")
+        Error _ => 0
+
+    (** Whether a completed request's status is a 2xx success.
+    # Examples
+    ```osprey
+    print "${Requests::ok (listGet ["{\"status\":204}"] 0)} ${Requests::ok (listGet ["{\"status\":301}"] 0)} ${Requests::ok (listGet [""] 1)}"
+    ```
+    ```output
+    true false false
+    ```
+    *)
+    export ok outcome =
+        code = status outcome
+        code >= 200 && code < 300
+
     (** A host-held slice write: the host keeps `text` under `key` until it is written again.
     # Examples
     ```osprey

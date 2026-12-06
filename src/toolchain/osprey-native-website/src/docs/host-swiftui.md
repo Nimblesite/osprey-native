@@ -127,7 +127,7 @@ OSPREY_SWIFT_APP=$PWD/my-app OSPREY_IOS_NAME="My App" OSPREY_IOS_ID=org.example.
 | `OSPREY_IOS_ID` | The bundle identifier; `org.ospreylang.<name>` otherwise |
 | `OSPREY_IOS_SIMULATOR` | The device every simulator action runs on; the first available iPhone otherwise |
 
-Several actions run in order on one build. The device is the one `OSPREY_IOS_SIMULATOR` names or the first iPhone `simctl` lists; the script boots it, installs the bundle and runs each action in turn. A device build stops unsigned and prints the bundle's path, because signing needs a distribution identity.
+Several actions run in order on one build. The device is the one `OSPREY_IOS_SIMULATOR` names or the first iPhone `simctl` lists; the script boots it, installs the bundle and runs each action in turn. A device build signs with `OSPREY_IOS_SIGN_IDENTITY` (or the first `Apple Development` identity in the keychain, with optional `OSPREY_IOS_PROVISIONING_PROFILE`), printing the bundle's path either way if no signing identity is installed.
 
 ### What differs on iOS
 

@@ -5,21 +5,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import unittest
+
+from checks import added_methods, failer, visible_ids
 
 ORIGINAL_TESTS = ("test_receipt_total", "test_zero_discount", "test_receipt_lines")
 
 
-def fail(message):
-    raise SystemExit(f"inventory-bug: {message}")
-
-
-def test_ids(suite):
-    for test in suite:
-        if isinstance(test, unittest.TestSuite):
-            yield from test_ids(test)
-        else:
-            yield test.id()
+fail = failer("inventory-bug")
 
 
 def existing_tests(project):
@@ -32,29 +24,12 @@ def existing_tests(project):
 
 def main():
     project = Path(sys.argv[1]).resolve()
-    result = subprocess.run(
-        [sys.executable, "-m", "unittest"], cwd=project, text=True,
-        capture_output=True,
-    )
-    if result.returncode:
-        fail("visible unittest suite fails\n" + result.stdout + result.stderr)
     sys.path.insert(0, str(project))
-    suite = unittest.defaultTestLoader.discover(str(project))
     required = {f"test_inventory.ReportTests.{name}" for name in ORIGINAL_TESTS}
-    ids = set(test_ids(suite))
-    missing = required - ids
-    if missing:
-        fail(f"required visible tests missing: {sorted(missing)}")
-    new_tests = ids - required
+    new_tests = visible_ids(project, required, fail) - required
     if not new_tests:
         fail("no regression test was added")
-    new_names = {test_id.rsplit(".", 1)[1] for test_id in new_tests}
-    new_methods = [
-        node for path in project.glob("test*.py")
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and node.name in new_names
-    ]
+    new_methods = added_methods(project.glob("test*.py"), new_tests)
     if not any(
         isinstance(call.func, ast.Name) and call.func.id == "total_with_tax"
         for method in new_methods

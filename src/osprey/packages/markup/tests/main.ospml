@@ -10,6 +10,11 @@ import markup::Cst
 import markup::Parser
 import markup::Formatter
 import markup::Lens
+import markup::Tokens
+import markup::Contract
+import markup::States
+import markup::Verify
+import markup::Proofs
 
 isErr r = match r
     Error _ => true
@@ -209,3 +214,89 @@ test ("retentive bidirectional lens satisfies GetPut, PutGet, Retentiveness and 
                     Error _ => false
                 noGap && isErr (Lens::findNode (t2, "status"))
     expectAll [getPutOk, putGetOk, retained, refusedEnabled, refusedRemoveDev, removedOk])
+
+sampleTokensJson () = join [
+    "{",
+    "  \"color\": { \"$type\": \"color\", \"canvas\": { \"$value\": \"#101216\" }, \"accent\": { \"$value\": \"#0265DC\" } },",
+    "  \"space\": { \"$type\": \"dimension\", \"s\": { \"$value\": \"8px\" }, \"m\": { \"$value\": \"16px\" }, \"l\": { \"$value\": \"24px\" } },",
+    "  \"radius\": { \"$type\": \"dimension\", \"l\": { \"$value\": \"12px\" } },",
+    "  \"type\": { \"$type\": \"typography\", \"headline\": { \"$value\": \"20px/600\" } },",
+    "  \"tone\": { \"$type\": \"tone\", \"accent\": { \"$value\": \"{color.accent}\" } },",
+    "  \"motion\": { \"$type\": \"motion\", \"snappy\": { \"$value\": \"120ms cubic-bezier(0.2,0,0,1)\" }, \"settle\": { \"$value\": \"240ms cubic-bezier(0.2,0,0,1)\" } }",
+    "}"
+] "\n"
+
+hasCode (diags, code) = ListOps::any (diags, \d => d.diagCode == code)
+
+test ("W3C DTCG 2025.10 loader resolves aliases and contexts and rejects cycles, missing tokens and type mismatches", \() =>
+    darkCtx = "{\"color\":{\"$type\":\"color\",\"canvas\":{\"$value\":\"#050608\"}}}"
+    ts = Tokens::load (sampleTokensJson (), [darkCtx])
+    darkCanvas = Tokens::valueOf (ts, "@color.canvas") == "#050608"
+    aliasedTone = Tokens::valueOf (ts, "@tone.accent") == "#0265DC"
+    cleanPlayer = length (Tokens::checkScreen (ts, (Parser::parse (playerScreen ())).parsedGreen)) == 0
+    badType = Tokens::checkScreen (ts, (Parser::parse "screen S { stack #r (gap: @color.accent) {} }").parsedGreen)
+    badMissing = Tokens::checkScreen (ts, (Parser::parse "screen S { stack #r (gap: @space.missing) {} }").parsedGreen)
+    circ = Tokens::load ("{\"a\":{\"$value\":\"{b}\"},\"b\":{\"$value\":\"{a}\"}}", [])
+    expectAll [length ts.tokenDiags == 0, darkCanvas, aliasedTone, cleanPlayer, hasCode (badType, "E-TOKEN-TYPE"), hasCode (badMissing, "E-TOKEN-MISSING"), hasCode (circ.tokenDiags, "E-TOKEN-ALIAS")])
+
+test ("contract checker validates data, commands, closed formatters, keyed each and external typeDiagram contracts", \() =>
+    clean = Contract::check ((Parser::parse (playerScreen ())).parsedGreen, "type PlayerData { title: String position: Float duration: Float receivers: List<String> chosen: String }")
+    badField = Contract::check ((Parser::parse "screen S { data { a: text } commands {} stack #r { text #t { nope } } }").parsedGreen, "")
+    badExpr = Contract::check ((Parser::parse "screen S { data { a: number } commands {} stack #r { text #t { a + 1 } } }").parsedGreen, "")
+    badFmt = Contract::check ((Parser::parse "screen S { data { a: text } commands {} stack #r { text #t { a | evalJs } } }").parsedGreen, "")
+    badCmdArg = Contract::check ((Parser::parse "screen S { data {} commands { seek(to: seconds) } stack #r { button #b (label: \"Go\") { on press -> seek(wrong: 1) } } }").parsedGreen, "")
+    badEachKey = Contract::check ((Parser::parse "screen S { data { xs: list of Item } commands {} stack #r { each x in xs { text #t { .label } } } }").parsedGreen, "")
+    badTd = Contract::check ((Parser::parse "screen S { data { extra: text } commands {} stack #r {} }").parsedGreen, "type SData { title: String }")
+    expectAll [length clean == 0, hasCode (badField, "E-CONTRACT-FIELD"), hasCode (badExpr, "E-NO-CODE"), hasCode (badFmt, "E-NO-CODE"), hasCode (badCmdArg, "E-CONTRACT-CMD-ARG"), hasCode (badEachKey, "E-EACH-KEY"), hasCode (badTd, "E-TD-MISMATCH")])
+
+test ("bounded RTC statechart verifier catches cycles and unreachable states while settle and Rive blends run deterministically", \() =>
+    validSrc = join [
+        "screen Door {",
+        "  data { level: number }",
+        "  commands { unlock\n chime\n leave }",
+        "  states door {",
+        "    initial shut",
+        "    state shut { exit leave }",
+        "    state open { enter chime }",
+        "    shut -> open on unlock ease @motion.snappy",
+        "    blend glow by level {",
+        "      0.0: alpha = 0.25",
+        "      1.0: alpha = 1.0",
+        "    }",
+        "  }",
+        "  stack #r {}",
+        "}"
+    ] "\n"
+    parsedValid = Parser::parse validSrc
+    cleanStates = length (States::verify parsedValid.parsedGreen) == 0
+    ls = States::extractLayers parsedValid.parsedGreen
+    settled = States::settle (ls, ["shut"], ["unlock"])
+    settledOk = settled.ssFault == "" && (listGet settled.ssCurrents 0 ?: "") == "open" && structuralEquals (settled.ssCommands, ["leave", "chime"])
+    blendMid = match listGet ls 0
+        Success l => match listGet l.plBlends 0
+            Success b => States::evalBlend (b, 0.5) == 0.625
+            Error _ => false
+        Error _ => false
+    reducedOk = States::effectiveDuration (240.0, true) == 0.0 && States::effectiveDuration (240.0, false) == 240.0
+    cycErrs = States::verify (Parser::parse "screen S { states loop { initial a\n a -> b\n b -> a } stack #r {} }").parsedGreen
+    unreachErrs = States::verify (Parser::parse "screen S { states st { initial a\n state orphan {}\n a -> b on go } stack #r {} }").parsedGreen
+    deadErrs = States::verify (Parser::parse "screen S { states st { initial a\n a -> a on go } stack #r {} }").parsedGreen
+    expectAll [cleanStates, settledOk, blendMid, reducedOk, hasCode (cycErrs, "E-STATE-CYCLE"), hasCode (unreachErrs, "E-STATE-UNREACHABLE"), hasCode (deadErrs, "E-STATE-DEAD")])
+
+test ("a11y and layout verifier catches WCAG target size, overlap, roles, labels, colour-only status and fill-in-hug cycles", \() =>
+    cleanPlayer = Verify::check (Parser::parse (playerScreen ())).parsedGreen
+    badRole = Verify::check (Parser::parse "screen S { skin d { canvas #c (width: 400, height: 400) { area #a (x: 0, y: 0, w: 40, h: 40, role: bogus, label: \"Hit\") {} } } }").parsedGreen
+    badSize = Verify::check (Parser::parse "screen S { skin d { canvas #c (width: 400, height: 400) { area #a (x: 0, y: 0, w: 16, h: 16, role: button, label: \"Tiny\") {} } } }").parsedGreen
+    badOverlap = Verify::check (Parser::parse "screen S { skin d { canvas #c (width: 400, height: 400) { area #a (x: 0, y: 0, w: 40, h: 40, role: button, label: \"A\") {}\n area #b (x: 10, y: 10, w: 40, h: 40, role: button, label: \"B\") {} } } }").parsedGreen
+    badLabel = Verify::check (Parser::parse "screen S { stack #r { button #b (width: hug) {} } }").parsedGreen
+    badDupLabel = Verify::check (Parser::parse "screen S { stack #r { button #b1 (label: \"Go\") {}\n button #b2 (label: \"Go\") {} } }").parsedGreen
+    badColorOnly = Verify::check (Parser::parse "screen S { stack #r { badge #st (tone: @tone.accent) {} } }").parsedGreen
+    badCycle = Verify::check (Parser::parse "screen S { stack #r (width: hug) { button #b (width: fill, label: \"Go\") {} } }").parsedGreen
+    badDupId = Verify::check (Parser::parse "screen S { stack #r { text #dup {}\n text #dup {} } }").parsedGreen
+    expectAll [length cleanPlayer == 0, hasCode (badRole, "E-A11Y-ROLE"), hasCode (badSize, "E-A11Y-TARGET-SIZE"), hasCode (badOverlap, "E-CANVAS-OVERLAP"), hasCode (badLabel, "E-A11Y-LABEL"), hasCode (badDupLabel, "E-A11Y-DUP-LABEL"), hasCode (badColorOnly, "E-A11Y-COLOR-ONLY"), hasCode (badCycle, "E-LAYOUT-CYCLE"), hasCode (badDupId, "E-DUP-ID")])
+
+test ("four-tier proof kernel certifies valid screens and refutes invalid ones with zero admitted axioms", \() =>
+    ts = Tokens::load (sampleTokensJson (), [])
+    certOk = Proofs::certify (playerScreen (), ts, "")
+    certBad = Proofs::certify ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
+    expectAll [certOk.certTier1Refs, certOk.certTier2A11yLayout, certOk.certTier3Statecharts, certOk.certTier4LensLaws, certOk.certAllProved, certBad.certAllProved == false])

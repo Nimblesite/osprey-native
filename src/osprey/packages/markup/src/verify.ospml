@@ -1,0 +1,174 @@
+// Implements [UI-MARKUP-LAYOUT], [UI-MARKUP-CANVAS], [UI-MARKUP-A11Y] and [UI-MARKUP-VERIFY]:
+// static verification of unique `#id` handles, WAI-ARIA 1.2 roles, unique non-empty accessible labels,
+// WCAG 2.2 SC 1.4.1 (no colour-only status), SC 2.5.8 (>=24x24 pt hit target size),
+// non-overlapping unguarded live canvas areas and acyclic `fill`-inside-`hug` box layout.
+namespace markup
+
+(** Parsed canvas hit-area rectangle used for WCAG target-size and overlap checks ([UI-MARKUP-CANVAS]). *)
+type AreaRect =
+    arId : string
+    arX : float
+    arY : float
+    arW : float
+    arH : float
+    arRole : string
+    arWhen : string
+    arHasCoords : bool
+
+(** Layout and WCAG 2.2 / WAI-ARIA 1.2 static verifier ([UI-MARKUP-A11Y], [UI-MARKUP-LAYOUT]). *)
+module Verify
+    diag (code, msg) = Diag(diagCode = code, diagMessage = msg, diagSpan = Cst::emptySpan (), diagRelated = "")
+
+    closedAriaRoles () = ["button", "switch", "combobox", "slider", "tab", "menuitem", "dialog", "alert", "textbox", "link", "none"]
+
+    interactiveKinds () = ["button", "picker", "toggle", "field", "progress", "slider", "area"]
+
+    statusKinds () = ["badge", "meter", "alert"]
+
+    attrOf (node, targetName) = match Cst::findKind (node, GkAttrList)
+        Error _ => ""
+        Success al => match ListOps::find (Cst::kidsOfKind (al, GkAttr), \a => (listGet (Cst::childTokens a) 0 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText == targetName)
+            Error _ => ""
+            Success a => match Cst::findKind (a, GkExpr)
+                Success e => Cst::normText e
+                Error _ => ""
+
+    unquote s = match startsWith s "\"" && endsWith s "\"" && length s >= 2
+        true => substring s 1 (satSub (length s) 1) ?: ""
+        false => s
+
+    collectNodes node =
+        own = ListOps::pick (node.greenKind == GkNode, [node], [])
+        listConcat own (ListOps::flatten (mapList (Cst::childNodes node, collectNodes)))
+
+    // 1. Unique `#id` check across the entire screen.
+    checkUniqueIds nodes = checkIdLoop (nodes, 0, [], [])
+
+    checkIdLoop (nodes, idx, seen, errs) = match listGet nodes idx
+        Error _ => errs
+        Success n =>
+            id = Cst::nodeId n
+            nextErrs = match id == ""
+                true => listAppend errs (diag ("E-MISSING-ID", "node `${Cst::headIdent n}` is missing mandatory `#id` handle"))
+                false => ListOps::pick (ListOps::contains (seen, id), listAppend errs (diag ("E-DUP-ID", "duplicate `#${id}` provenance handle")), errs)
+            checkIdLoop (nodes, satAdd idx 1, ListOps::pick (id == "", seen, listAppend seen id), nextErrs)
+
+    // 2. WAI-ARIA 1.2 + WCAG 2.2 per-node checks.
+    checkNodeA11y node =
+        kind = Cst::headIdent node
+        id = Cst::nodeId node
+        label = unquote (attrOf (node, "label"))
+        role = attrOf (node, "role")
+        sym = attrOf (node, "symbol")
+        body = match Cst::findKind (node, GkBodyText)
+            Success b => Cst::normText b
+            Error _ => ""
+        labelErr = match ListOps::contains (interactiveKinds (), kind) && role != "none" && trim label == ""
+            true => [diag ("E-A11Y-LABEL", "interactive `${kind} #${id}` requires a non-empty accessible `label` ([UI-MARKUP-A11Y])")]
+            false => []
+        roleErr = match role != "" && ListOps::contains (closedAriaRoles (), role) == false
+            true => [diag ("E-A11Y-ROLE", "`#${id}` declares invalid WAI-ARIA role `${role}` ([UI-MARKUP-A11Y])")]
+            false => []
+        statusErr = match ListOps::contains (statusKinds (), kind) && trim body == "" && trim label == "" && trim sym == ""
+            true => [diag ("E-A11Y-COLOR-ONLY", "status indicator `${kind} #${id}` must pair colour with text, label or symbol (WCAG 2.2 SC 1.4.1)")]
+            false => []
+        listConcat (listConcat labelErr roleErr) statusErr
+
+    // 3. Unique accessible labels across live interactive controls within the same scope (responsive view or canvas).
+    checkUniqueLabels (nodes, scopeName) = checkLabelLoop (nodes, 0, [], [], scopeName)
+
+    checkLabelLoop (nodes, idx, seen, errs, scopeName) = match listGet nodes idx
+        Error _ => errs
+        Success n =>
+            kind = Cst::headIdent n
+            role = attrOf (n, "role")
+            lbl = trim (unquote (attrOf (n, "label")))
+            isLive = ListOps::contains (interactiveKinds (), kind) && role != "none" && lbl != ""
+            nextErrs = ListOps::pick (isLive && ListOps::contains (seen, lbl), listAppend errs (diag ("E-A11Y-DUP-LABEL", "duplicate accessible label \"${lbl}\" in ${scopeName} ([UI-MARKUP-A11Y])")), errs)
+            nextSeen = ListOps::pick (isLive, listAppend seen lbl, seen)
+            checkLabelLoop (nodes, satAdd idx 1, nextSeen, nextErrs, scopeName)
+
+    // 4. Canvas hit-target size (>=24x24 pt WCAG 2.2 SC 2.5.8) and unguarded overlap checks.
+    parseAreaRect node =
+        id = Cst::nodeId node
+        role = attrOf (node, "role")
+        whenGuard = attrOf (node, "when")
+        wRes = parseFloat (attrOf (node, "w"))
+        hRes = parseFloat (attrOf (node, "h"))
+        xRes = parseFloat (attrOf (node, "x"))
+        yRes = parseFloat (attrOf (node, "y"))
+        w = wRes ?: 0.0
+        h = hRes ?: 0.0
+        hasSize = match wRes
+            Success _ => match hRes
+                Success _ => true
+                Error _ => false
+            Error _ => false
+        hasXY = match xRes
+            Success _ => match yRes
+                Success _ => true
+                Error _ => false
+            Error _ => false
+        AreaRect(arId = id, arX = xRes ?: 0.0, arY = yRes ?: 0.0, arW = w, arH = h, arRole = role, arWhen = whenGuard, arHasCoords = hasSize && hasXY)
+
+    rectsOverlap (a, b) = ProofMath::disjointRects (a.arX, a.arY, a.arW, a.arH, b.arX, b.arY, b.arW, b.arH) == false
+
+    checkAreaSize r = match r.arRole == "none"
+        true => []
+        false => match r.arW > 0.0 && r.arH > 0.0 && ProofMath::wcagTargetOk (r.arW, r.arH) == false
+            true => [diag ("E-A11Y-TARGET-SIZE", "canvas area `#${r.arId}` (${r.arW}x${r.arH} pt) violates WCAG 2.2 SC 2.5.8 minimum 24x24 pt target size")]
+            false => []
+
+    checkOverlapPair (a, b) =
+        bothLive = a.arRole != "none" && b.arRole != "none" && a.arHasCoords && b.arHasCoords
+        unguarded = a.arWhen == "" && b.arWhen == ""
+        ListOps::pick (bothLive && unguarded && rectsOverlap (a, b), [diag ("E-CANVAS-OVERLAP", "unguarded overlapping live canvas areas `#${a.arId}` and `#${b.arId}` ([UI-MARKUP-CANVAS])")], [])
+
+    checkOverlaps (rects, i, j, acc) = match listGet rects i
+        Error _ => acc
+        Success a => match listGet rects j
+            Error _ => checkOverlaps (rects, satAdd i 1, satAdd i 2, acc)
+            Success b => checkOverlaps (rects, i, satAdd j 1, listConcat acc (checkOverlapPair (a, b)))
+
+    checkCanvasNode canvasNode =
+        areas = filterList (collectNodes canvasNode, \n => Cst::headIdent n == "area" || Cst::headIdent n == "slider")
+        rects = mapList (areas, parseAreaRect)
+        sizeErrs = ListOps::flatten (mapList (rects, checkAreaSize))
+        overlapErrs = checkOverlaps (rects, 0, 1, [])
+        labelErrs = checkUniqueLabels (areas, "canvas #${Cst::nodeId canvasNode}")
+        listConcat (listConcat sizeErrs overlapErrs) labelErrs
+
+    // 5. Single-pass box layout invariant: reject `fill` inside `hug` parent on the same axis.
+    checkBoxLayout (node, parentWidthHug, parentHeightHug) =
+        id = Cst::nodeId node
+        w = attrOf (node, "width")
+        h = attrOf (node, "height")
+        wErr = ListOps::pick (parentWidthHug && w == "fill", [diag ("E-LAYOUT-CYCLE", "node `#${id}` declares `width: fill` inside a `width: hug` container ([UI-MARKUP-LAYOUT])")], [])
+        hErr = ListOps::pick (parentHeightHug && h == "fill", [diag ("E-LAYOUT-CYCLE", "node `#${id}` declares `height: fill` inside a `height: hug` container ([UI-MARKUP-LAYOUT])")], [])
+        nextWHug = w == "hug"
+        nextHHug = h == "hug"
+        kidErrs = ListOps::flatten (mapList (Cst::childNodes node, \c => checkBoxLayout (c, nextWHug, nextHHug)))
+        listConcat (listConcat wErr hErr) kidErrs
+
+    (** Run all layout, canvas and WCAG 2.2 / WAI-ARIA 1.2 static verification checks on a `.screen` CST ([UI-MARKUP-A11Y], [UI-MARKUP-LAYOUT], [UI-MARKUP-VERIFY]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { stack #r (width: hug) { button #b (width: fill, label: \"Go\") {} } }"
+    print "${length (Verify::check p.parsedGreen)}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export check green =
+        nodes = collectNodes green
+        idErrs = checkUniqueIds nodes
+        a11yErrs = ListOps::flatten (mapList (nodes, checkNodeA11y))
+        respNodes = match Cst::findKind (green, GkScreen)
+            Error _ => []
+            Success sc => ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkNode), collectNodes))
+        respLabelErrs = checkUniqueLabels (respNodes, "screen view")
+        canvases = filterList (nodes, \n => Cst::headIdent n == "canvas")
+        canvasErrs = ListOps::flatten (mapList (canvases, checkCanvasNode))
+        layoutErrs = checkBoxLayout (green, false, false)
+        listConcat (listConcat (listConcat idErrs a11yErrs) (listConcat respLabelErrs canvasErrs)) layoutErrs

@@ -1,0 +1,271 @@
+// Implements [UI-MARKUP-STATES], [UI-MACHINE-LAYERS] and [UI-MARKUP-VERIFY]:
+// bounded RTC statechart extraction, reachability & guardless-cycle static verification,
+// Rive-style `ease @motion.<token>` transitions & numeric `blend` interpolation honoring reduced-motion,
+// and an executable `settle` oracle matching `Machines::settle` (32-round bound).
+namespace markup
+
+(** Parsed transition edge inside a `states <layer>` block ([UI-MARKUP-STATES]). *)
+type ParsedMove =
+    pmFrom : string
+    pmTo : string
+    pmTrigger : string
+    pmGuard : string
+    pmEase : string
+
+(** Parsed state declaration with deterministic `exit` and `enter` commands. *)
+type ParsedPhase =
+    ppName : string
+    ppEnter : List<string>
+    ppExit : List<string>
+
+(** Parsed `states <layer>` block including Rive-style `blend` definitions. *)
+type ParsedLayer =
+    plName : string
+    plInitial : string
+    plPhases : List<ParsedPhase>
+    plMoves : List<ParsedMove>
+    plBlends : List<BlendSpec>
+
+(** Runtime snapshot of settling parallel state layers ([UI-MACHINE-LAYERS]). *)
+type SettleState =
+    ssCurrents : List<string>
+    ssCommands : List<string>
+    ssFault : string
+
+(** Bounded RTC statechart static verifier, settle oracle and Rive blend evaluator ([UI-MARKUP-STATES]). *)
+module States
+    diag (code, msg) = Diag(diagCode = code, diagMessage = msg, diagSpan = Cst::emptySpan (), diagRelated = "")
+
+    (** Maximum microstep settle rounds before reporting a cycle fault (`Machines::rounds`).
+    # Examples
+    ```osprey
+    print "${States::maxRounds ()}"
+    ```
+    ```output
+    32
+    ```
+    *)
+    export maxRounds () = 32
+
+    parsePhaseBody bodyNode =
+        toks = mapList (Cst::allTokens bodyNode, \t => t.tokText)
+        head = listGet toks 0 ?: ""
+        cmd = listGet toks 1 ?: ""
+        { kind = head, cmd = cmd }
+
+    parseStateDecl node =
+        name = match listGet (Cst::childTokens node) 1
+            Success t => t.tokText
+            Error _ => ""
+        items = mapList (Cst::kidsOfKind (node, GkExpr), parsePhaseBody)
+        enters = mapList (filterList (items, \x => x.kind == "enter"), \x => x.cmd)
+        exits = mapList (filterList (items, \x => x.kind == "exit"), \x => x.cmd)
+        ParsedPhase(ppName = name, ppEnter = enters, ppExit = exits)
+
+    parseBlendPose node =
+        toks = mapList (Cst::allTokens node, \t => t.tokText)
+        atVal = parseFloat (listGet toks 0 ?: "0.0") ?: 0.0
+        prop = listGet toks 2 ?: ""
+        val = parseFloat (listGet toks 4 ?: "0.0") ?: 0.0
+        BlendPose(poseAt = atVal, poseProperty = prop, poseValue = val)
+
+    parseBlendDecl node =
+        toks = mapList (filterList (Cst::childTokens node, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace), \t => t.tokText)
+        name = listGet toks 1 ?: ""
+        byIdx = ListOps::indexWhere (toks, \t => t == "by")
+        inp = ListOps::pick (byIdx >= 0, listGet toks (satAdd byIdx 1) ?: "", "")
+        poses = mapList (Cst::kidsOfKind (node, GkBlendPose), parseBlendPose)
+        BlendSpec(blendName = name, blendInput = inp, blendPoses = poses)
+
+    parseMoveLine node =
+        toks = mapList (Cst::allTokens node, \t => t.tokText)
+        arrow = ListOps::indexWhere (toks, \t => t == "->")
+        onIdx = ListOps::indexWhere (toks, \t => t == "on")
+        whenIdx = ListOps::indexWhere (toks, \t => t == "when")
+        easeIdx = ListOps::indexWhere (toks, \t => t == "ease")
+        fromSt = listGet toks 0 ?: ""
+        toSt = ListOps::pick (arrow >= 0, listGet toks (satAdd arrow 1) ?: "", "")
+        trig = ListOps::pick (onIdx >= 0, listGet toks (satAdd onIdx 1) ?: "", "")
+        easeTok = ListOps::pick (easeIdx >= 0, listGet toks (satAdd easeIdx 1) ?: "", "")
+        guardEnd = ListOps::pick (easeIdx >= 0, easeIdx, length toks)
+        guard = ListOps::pick (whenIdx >= 0, join (ListOps::slice (toks, satAdd whenIdx 1, guardEnd)) " ", "")
+        ParsedMove(pmFrom = fromSt, pmTo = toSt, pmTrigger = trig, pmGuard = guard, pmEase = easeTok)
+
+    isInitialLine node = (listGet (Cst::allTokens node) 0 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText == "initial"
+
+    initialNameOf node = (listGet (Cst::allTokens node) 1 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText
+
+    extractLayer stNode =
+        name = match listGet (Cst::childTokens stNode) 1
+            Success t => t.tokText
+            Error _ => ""
+        lines = Cst::kidsOfKind (stNode, GkTransition)
+        initName = match ListOps::find (lines, isInitialLine)
+            Success l => initialNameOf l
+            Error _ => ""
+        moves = mapList (filterList (lines, \l => isInitialLine l == false), parseMoveLine)
+        phases = mapList (Cst::kidsOfKind (stNode, GkStateDecl), parseStateDecl)
+        blends = mapList (Cst::kidsOfKind (stNode, GkBlendDecl), parseBlendDecl)
+        ParsedLayer(plName = name, plInitial = initName, plPhases = phases, plMoves = moves, plBlends = blends)
+
+    (** Extract all `states <layer>` blocks from a parsed `.screen` CST ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { states door { initial shut\n shut -> open on knock } stack #r {} }"
+    print "${length (States::extractLayers p.parsedGreen)}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export extractLayers green = match Cst::findKind (green, GkScreen)
+        Error _ => []
+        Success sc => mapList (Cst::kidsOfKind (sc, GkStatesBlock), extractLayer)
+
+    addUnique (xs, s) = ListOps::pick (s == "" || s == "*" || ListOps::contains (xs, s), xs, listAppend xs s)
+
+    allStatesOf layer =
+        s0 = addUnique ([], layer.plInitial)
+        s1 = foldList (layer.plPhases, s0, \(acc, p) => addUnique (acc, p.ppName))
+        foldList (layer.plMoves, s1, \(acc, m) => addUnique (addUnique (acc, m.pmFrom), m.pmTo))
+
+    stepReach (moves, reached) = foldList (moves, reached, \(acc, m) =>
+        canFire = m.pmFrom == "*" || ListOps::contains (acc, m.pmFrom)
+        ListOps::pick (canFire, addUnique (acc, m.pmTo), acc))
+
+    reachFixpoint (moves, reached, budget) = match budget <= 0
+        true => reached
+        false =>
+            next = stepReach (moves, reached)
+            match length next == length reached
+                true => reached
+                false => reachFixpoint (moves, next, satSub budget 1)
+
+    isGuardless m = m.pmTrigger == "" && m.pmGuard == ""
+
+    // DFS cycle check over guardless microstep edges (`a -> b` with no trigger and no guard).
+    guardlessTargets (moves, fromSt) = mapList (filterList (moves, \m => isGuardless m && (m.pmFrom == fromSt || m.pmFrom == "*") && m.pmTo != fromSt), \m => m.pmTo)
+
+    hasCycleFrom (moves, current, stack, depth) = match depth <= 0
+        true => true
+        false => ListOps::any (guardlessTargets (moves, current), \nxt => ListOps::contains (stack, nxt) || hasCycleFrom (moves, nxt, listAppend stack nxt, satSub depth 1))
+
+    checkBlend (contract, blend) =
+        inpErr = match ListOps::find (contract.scData, \f => f.dfName == blend.blendInput)
+            Error _ => [diag ("E-BLEND-INPUT", "blend `${blend.blendName}` references unknown input `${blend.blendInput}`")]
+            Success f => ListOps::pick (f.dfType == "number" || f.dfType == "seconds", [], [diag ("E-BLEND-TYPE", "blend `${blend.blendName}` requires numeric input, got `${f.dfType}`")])
+        poseErr = ListOps::pick (length blend.blendPoses < 2, [diag ("E-BLEND-POSES", "blend `${blend.blendName}` requires at least 2 keyed poses")], [])
+        rangeErr = foldList (blend.blendPoses, [], \(acc, p) => ListOps::pick (p.poseAt < 0.0 || p.poseAt > 1.0, listAppend acc (diag ("E-BLEND-RANGE", "blend pose `${p.poseAt}` outside 0..1")), acc))
+        listConcat (listConcat inpErr poseErr) rangeErr
+
+    checkLayer (contract, layer) =
+        initErr = ListOps::pick (layer.plInitial == "", [diag ("E-STATE-INITIAL", "states layer `${layer.plName}` missing `initial <state>`")], [])
+        states = allStatesOf layer
+        reached = reachFixpoint (layer.plMoves, addUnique ([], layer.plInitial), satAdd (length states) 1)
+        unreach = mapList (filterList (states, \s => ListOps::contains (reached, s) == false), \s => diag ("E-STATE-UNREACHABLE", "state `${s}` in layer `${layer.plName}` is unreachable from `${layer.plInitial}`"))
+        selfLoops = mapList (filterList (layer.plMoves, \m => m.pmFrom == m.pmTo && m.pmFrom != ""), \m => diag ("E-STATE-DEAD", "dead self-transition `${m.pmFrom} -> ${m.pmTo}` in layer `${layer.plName}`"))
+        cycles = match ListOps::any (states, \s => hasCycleFrom (layer.plMoves, s, [s], satAdd (length states) 2))
+            true => [diag ("E-STATE-CYCLE", "guardless microstep cycle detected in states layer `${layer.plName}` ([UI-MARKUP-STATES])")]
+            false => []
+        blendErrs = ListOps::flatten (mapList (layer.plBlends, \b => checkBlend (contract, b)))
+        listConcat (listConcat (listConcat initErr unreach) (listConcat selfLoops cycles)) blendErrs
+
+    (** Statically verify every `states` layer: initial state, reachability, dead self-loops, guardless microstep cycles and Rive blends ([UI-MARKUP-STATES], [UI-MARKUP-VERIFY]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { states loop { initial a\n a -> b\n b -> a } stack #r {} }"
+    print "${length (States::verify p.parsedGreen)}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export verify green =
+        c = Contract::extract green
+        ListOps::flatten (mapList (extractLayers green, \l => checkLayer (c, l)))
+
+    // ---- executable bounded RTC settle oracle & Rive blend/ease evaluator ----
+
+    phaseCmds (layer, stateName, isEnter) = match ListOps::find (layer.plPhases, \p => p.ppName == stateName)
+        Error _ => []
+        Success ph => ListOps::pick (isEnter, ph.ppEnter, ph.ppExit)
+
+    moveEligible (curState, firedTriggers, m) =
+        fromOk = m.pmFrom == curState || m.pmFrom == "*"
+        diffTarget = m.pmTo != curState
+        trigOk = m.pmTrigger == "" || ListOps::contains (firedTriggers, m.pmTrigger)
+        fromOk && diffTarget && trigOk && m.pmGuard == ""
+
+    settleRound (layers, currents, firedTriggers, cmds, idx, moved) = match listGet layers idx
+        Error _ => { currents = currents, cmds = cmds, moved = moved }
+        Success layer =>
+            cur = listGet currents idx ?: layer.plInitial
+            match ListOps::find (layer.plMoves, \m => moveEligible (cur, firedTriggers, m))
+                Error _ => settleRound (layers, currents, firedTriggers, cmds, satAdd idx 1, moved)
+                Success mv =>
+                    nextCurr = mapList (toList (range (0, length currents)), \i => ListOps::pick (i == idx, mv.pmTo, listGet currents i ?: ""))
+                    nextCmds = listConcat (listConcat cmds (phaseCmds (layer, cur, false))) (phaseCmds (layer, mv.pmTo, true))
+                    settleRound (layers, nextCurr, firedTriggers, nextCmds, satAdd idx 1, true)
+
+    settleLoop (layers, currents, firedTriggers, cmds, left) = match left <= 0
+        true => SettleState(ssCurrents = currents, ssCommands = cmds, ssFault = "machine exceeded ${maxRounds ()} settle rounds")
+        false =>
+            step = settleRound (layers, currents, firedTriggers, cmds, 0, false)
+            match step.moved
+                false => SettleState(ssCurrents = step.currents, ssCommands = step.cmds, ssFault = "")
+                true => settleLoop (layers, step.currents, [], step.cmds, satSub left 1)
+
+    (** Run bounded run-to-completion settlement matching `Machines::settle` (triggers clear after microstep 1; 32-round termination bound; deterministic `exit` then `enter` command order) ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { states door { initial shut\n state open { enter chime }\n shut -> open on knock } stack #r {} }"
+    ls = States::extractLayers p.parsedGreen
+    res = States::settle (ls, ["shut"], ["knock"])
+    print "${res.ssCurrents} ${res.ssCommands}"
+    ```
+    ```output
+    ["open"] ["chime"]
+    ```
+    *)
+    export settle (layers, currents, firedTriggers) = settleLoop (layers, currents, firedTriggers, [], maxRounds ())
+
+    (** Compute effective transition duration in milliseconds, snapping to `0.0` when `reducedMotion` is enabled ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    print "${States::effectiveDuration (240.0, false)} ${States::effectiveDuration (240.0, true)}"
+    ```
+    ```output
+    240.0 0.0
+    ```
+    *)
+    export effectiveDuration (durationMs, reducedMotion) = ProofMath::motionDuration (durationMs, reducedMotion)
+
+    interpSegment (poses, idx, x) = match listGet poses (satAdd idx 1)
+        Error _ => (listGet poses idx ?: BlendPose(poseAt = 0.0, poseProperty = "", poseValue = 0.0)).poseValue
+        Success p1 =>
+            p0 = listGet poses idx ?: p1
+            match x <= p1.poseAt
+                true =>
+                    span = p1.poseAt - p0.poseAt
+                    t = match span <= 0.0
+                        true => 0.0
+                        false =>
+                            handle Arith
+                                divideByZero _ _ => 0.0
+                            (x - p0.poseAt) / span
+                    ProofMath::blendLerp (p0.poseValue, p1.poseValue, t)
+                false => interpSegment (poses, satAdd idx 1, x)
+
+    (** Deterministically interpolate a Rive-style numeric `BlendSpec` at input `x` (clamped to 0..1) ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    b = BlendSpec(blendName = "glow", blendInput = "level", blendPoses = [BlendPose(poseAt = 0.0, poseProperty = "alpha", poseValue = 0.25), BlendPose(poseAt = 1.0, poseProperty = "alpha", poseValue = 1.0)])
+    print "${States::evalBlend (b, 0.5)}"
+    ```
+    ```output
+    0.625
+    ```
+    *)
+    export evalBlend (blend, x) = match length blend.blendPoses == 0
+        true => 0.0
+        false => interpSegment (blend.blendPoses, 0, ProofMath::blendLerp (0.0, 1.0, x))

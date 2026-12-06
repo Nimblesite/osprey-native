@@ -94,9 +94,8 @@ module Contract
 
     fieldOf (contract, name) = ListOps::find (contract.scData, \f => f.dfName == name)
 
-    isLoopSelector tok = startsWith tok "." && ListOps::contains ([".key", ".label", ".index"], tok)
+    isLoopSelector (texts, inEach) = inEach && (listGet texts 0 ?: "") == "." && ListOps::contains (["key", "label", "index"], listGet texts 1 ?: "")
 
-    // Check `{ field | formatter args }` text expressions: closed formatters only, no arbitrary expressions ([UI-MARKUP-NO-CODE]).
     checkBodyExpr (contract, bodyNode, inEach) =
         texts = Cst::tokenTexts bodyNode
         match listGet texts 0
@@ -106,27 +105,26 @@ module Contract
     checkBodyHead (contract, texts, head, inEach) = match startsWith head "\""
         true => []
         false =>
-            // Reject arbitrary expressions/operators in body text.
             badOp = ListOps::any (texts, \t => ListOps::contains (["+", "-", "*", "/", "=", "(", ")"], t))
             match badOp
                 true => [diag ("E-NO-CODE", "arbitrary expressions are forbidden in `.screen` markup ([UI-MARKUP-NO-CODE])", "")]
                 false => checkBodyRefAndFmt (contract, texts, head, inEach)
 
     checkBodyRefAndFmt (contract, texts, head, inEach) =
-        refErrs = checkValueRef (contract, head, inEach)
+        refErrs = match isLoopSelector (texts, inEach)
+            true => []
+            false => checkValueRef (contract, head)
         pipeIdx = ListOps::indexWhere (texts, \t => t == "|")
         fmtErrs = match pipeIdx < 0
             true => []
             false => checkFormatter (contract, head, listGet texts (satAdd pipeIdx 1) ?: "")
         listConcat refErrs fmtErrs
 
-    checkValueRef (contract, head, inEach) = match inEach && isLoopSelector head
+    checkValueRef (contract, head) = match ListOps::contains (contract.scLayers, head)
         true => []
-        false => match ListOps::contains (contract.scLayers, head)
-            true => []
-            false => match fieldOf (contract, head)
-                Success _ => []
-                Error _ => [diag (errField (), "unknown data field or state layer `${head}`", "")]
+        false => match fieldOf (contract, head)
+            Success _ => []
+            Error _ => [diag (errField (), "unknown data field or state layer `${head}`", "")]
 
     checkFormatter (contract, fieldName, fmtName) = match ListOps::contains (closedFormatters (), fmtName)
         false => [diag ("E-NO-CODE", "unknown formatter `${fmtName}`; only closed built-in formatters are allowed ([UI-MARKUP-NO-CODE])", "")]

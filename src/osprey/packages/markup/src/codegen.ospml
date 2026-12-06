@@ -1,0 +1,204 @@
+// Implements [UI-MARKUP-CODEGEN] and [UI-MARKUP-WIRE]: emits typed, lint-clean Osprey modules
+// (`<Screen>Data`, `<Screen>Command`, `<Screen>::machine`) aligned 1:1 with `@osprey/native`
+// and canonical versioned `tdbin` `ScreenPack` binaries from verified `.screen` CSTs.
+namespace markup
+
+(** Output of compiling a `.screen` file: generated Osprey module, canonical `tdbin` pack bytes and proof certificate. *)
+type CompileOutput =
+    outScreenName : string
+    outOspreySource : string
+    outPack : ScreenPack
+    outPackBytes : List<int>
+    outCert : ProofCertificate
+
+(** Typed Osprey code generator and `ScreenPack` lowering pass ([UI-MARKUP-CODEGEN], [UI-MARKUP-WIRE]). *)
+module Codegen
+    capitalize s = match length s == 0
+        true => ""
+        false => toUpperCase (substring s 0 1 ?: "") + (substring s 1 (length s) ?: "")
+
+    ospFieldType f = match f.dfType
+        "text" => "string"
+        "number" => "float"
+        "seconds" => "float"
+        "bool" => "bool"
+        "trigger" => "bool"
+        "optional" => "string"
+        "list" => "List<string>"
+        _ => "string"
+
+    ospParamType t = match t
+        "text" => "string"
+        "number" => "float"
+        "seconds" => "float"
+        "bool" => "bool"
+        _ => "string"
+
+    emitDataType contract =
+        fields = mapList (contract.scData, \f => "    ${f.dfName} : ${ospFieldType f}")
+        body = ListOps::pick (length fields == 0, ["    _unit : bool"], fields)
+        join (listConcat ["(** Generated typed data record for `${contract.scName}` ([UI-MARKUP-CODEGEN]). *)", "type ${contract.scName}Data ="] body) "\n"
+
+    emitCmdVariant cmd =
+        ctor = capitalize cmd.cdName
+        params = mapList (cmd.cdParams, \p => "        ${cmd.cdName}_${p.cpName} : ${ospParamType p.cpType}")
+        join (listConcat ["    ${ctor}"] params) "\n"
+
+    emitCommandType contract =
+        variants = mapList (contract.scCommands, emitCmdVariant)
+        body = ListOps::pick (length variants == 0, ["    NoOp"], variants)
+        join (listConcat ["(** Generated closed command sum type for `${contract.scName}` enabling exhaustive `match` ([UI-MARKUP-CODEGEN]). *)", "type ${contract.scName}Command ="] body) "\n"
+
+    emitLayerEntry layer =
+        moves = join (mapList (layer.plMoves, \m => "\"${m.pmFrom}->${m.pmTo}:${m.pmTrigger}\"")) ", "
+        "        { layerName = \"${layer.plName}\", layerInitial = \"${layer.plInitial}\", layerMoves = [${moves}] }"
+
+    emitTokenEntry tok = "        { tokenPath = \"${tok.dtcgPath}\", tokenType = \"${tok.dtcgType}\", tokenValue = \"${tok.dtcgValue}\" }"
+
+    docExport (summary, sample, expected, body) = join [
+        "    (** ${summary}",
+        "    # Examples",
+        "    ```osprey",
+        "    ${sample}",
+        "    ```",
+        "    ```output",
+        "    ${expected}",
+        "    ```",
+        "    *)",
+        "    ${body}"
+    ] "\n"
+
+    emitModule (contract, layers, tokenSet) =
+        layerLines = join (mapList (layers, emitLayerEntry)) ",\n"
+        tokenLines = join (mapList (tokenSet.tokenEntries, emitTokenEntry)) ",\n"
+        join [
+            "(** Generated typed screen module for `${contract.scName}` ([UI-MARKUP-CODEGEN]). *)",
+            "module ${contract.scName}",
+            docExport ("Screen name declared in `.screen` markup.", "print \"${contract.scName}\"", contract.scName, "export screenName () = \"${contract.scName}\""),
+            "",
+            docExport ("Declared statechart layers for `${contract.scName}`.", "print \"${length layers}\"", toString (length layers), "export layers () = [\n${layerLines}\n    ]"),
+            "",
+            docExport ("Resolved W3C DTCG 2025.10 design tokens for `${contract.scName}`.", "print \"${length tokenSet.tokenEntries}\"", toString (length tokenSet.tokenEntries), "export tokens () = [\n${tokenLines}\n    ]")
+        ] "\n"
+
+    // ---- ScreenPack lowering (1:1 `@osprey/native` aligned `ui_markup.td` model) ----
+
+    lowerInputKind f = match f.dfType
+        "bool" => IsBool
+        "number" => IsNumber
+        "seconds" => IsNumber
+        "trigger" => IsTrigger
+        "list" => IsList
+        _ => IsText
+
+    lowerKnob f = KnobSpec(knobName = f.dfName, knobType = lowerInputKind f, knobDefault = Unset)
+
+    lowerCommand c = CommandSpec(cmdName = c.cdName, cmdParamNames = mapList (c.cdParams, \p => p.cpName), cmdParamTypes = mapList (c.cdParams, \p => p.cpType))
+
+    lowerPhase ph = StateSpec(phaseName = ph.ppName, phaseEnter = mapList (ph.ppEnter, \c => Entry(entryRequest = c, entryWith = [])), phaseExit = mapList (ph.ppExit, \c => Entry(entryRequest = c, entryWith = [])))
+
+    lowerMove m = Transition(moveFrom = m.pmFrom, moveTo = m.pmTo, moveWhen = 0, moveEase = m.pmEase)
+
+    lowerLayer l = MachineLayer(layerName = l.plName, layerInitial = l.plInitial, layerPhases = mapList (l.plPhases, lowerPhase), layerMoves = mapList (l.plMoves, lowerMove), layerBlends = l.plBlends)
+
+    lowerSort kind = match kind
+        "stack" => Stacked
+        "grid" => Gridded
+        "text" => Worded
+        "label" => Labelled
+        "badge" => Badged
+        "button" => Pressed
+        "picker" => Picked
+        "toggle" => Toggled
+        "field" => Fielded
+        "meter" => Metered
+        "progress" => Progressing
+        "image" => Pictured
+        "spacer" => Spaced
+        "divider" => Divided
+        "framed" => Framing
+        "scene" => Drawn
+        "empty" => Blank
+        "screen" => Screened
+        "split" => SplitView
+        "aside" => AsideView
+        "tabs" => Tabbed
+        "disclosure" => Disclosed
+        "dialog" => Dialoged
+        "alert" => Alerted
+        "rows" => Rowed
+        _ => Stacked
+
+    zeroMeasure () = Fixed(payload = FixedBox(fixedAt = 0.0))
+
+    lowerTemplateNode (node, childIdxs) =
+        z = zeroMeasure ()
+        axis = ListOps::pick (Cst::attrValue (node, "direction") == "row", Horizontal, Vertical)
+        layout = TemplateLayout(tplAxis = axis, tplSide = Leading, tplWidth = z, tplHeight = z, tplGap = z, tplPadding = z, tplRadius = z)
+        align = TemplateAlign(tplAlign = Cst::attrValue (node, "align"), tplCross = Cst::attrValue (node, "cross"), tplGrow = Cst::attrValue (node, "width") == "fill", tplColumns = [], tplFill = Cst::attrValue (node, "fill"), tplInk = Cst::attrValue (node, "ink"), tplLine = "", tplShadow = "")
+        txt = TemplateText(tplText = Cst::kindText (node, GkBodyText), tplSymbol = Cst::attrValue (node, "symbol"), tplDetail = Cst::attrValue (node, "detail"), tplTextRole = Body, tplButtonRole = Prominent, tplTone = Primary)
+        bind = TemplateBinding(tplEnabled = 0, tplCommit = OnEdit, tplLever = NoLever, tplChoices = Cst::attrValue (node, "items"), tplSelected = Cst::attrValue (node, "selected"), tplValue = Cst::attrValue (node, "value"), tplAmount = z, tplTotal = z, tplSource = "", tplAlt = Cst::attrValue (node, "alt"))
+        TemplateNode(tplId = Cst::nodeId node, tplSort = lowerSort (Cst::headIdent node), tplWhen = 0, tplChildren = childIdxs, tplLayout = layout, tplAlign = align, tplText = txt, tplBinding = bind, tplMarks = [], tplEach = Once)
+
+    lowerChildStep (st, child) =
+        nextList = lowerTemplates (child, st.list)
+        { list = nextList, idxs = listAppend st.idxs (satSub (length nextList) 1) }
+
+    lowerTemplates (green, acc) =
+        ownKids = Cst::kidsOfKind (green, GkNode)
+        step = foldList (ownKids, { list = acc, idxs = [] }, lowerChildStep)
+        match green.greenKind
+            GkNode => listAppend step.list (lowerTemplateNode (green, step.idxs))
+            _ => step.list
+
+    lowerTheme tokenSet =
+        colorToks = mapList (filterList (tokenSet.tokenEntries, \t => t.dtcgType == "color"), \t => Token(tokenName = t.dtcgPath, tokenLight = t.dtcgValue, tokenDark = t.dtcgValue))
+        Theme(tokens = colorToks, spacing = [4, 8, 16, 24], feedback = 120, settle = 240)
+
+    lowerSkin (skinNode, theme) = Skin(skinName = Cst::tokenAt (skinNode, 1), skinTheme = theme, skinBoard = Unboarded)
+
+    lowerPack (green, contract, layers, tokenSet) =
+        hdr = ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = contract.scName)
+        tpls = match Cst::findKind (green, GkScreen)
+            Error _ => []
+            Success sc => lowerTemplates (sc, [])
+        rootIdx = ListOps::pick (length tpls > 0, satSub (length tpls) 1, 0)
+        theme = lowerTheme tokenSet
+        skins = match Cst::findKind (green, GkScreen)
+            Error _ => [Skin(skinName = "default", skinTheme = theme, skinBoard = Unboarded)]
+            Success sc => listConcat [Skin(skinName = "default", skinTheme = theme, skinBoard = Unboarded)] (mapList (Cst::kidsOfKind (sc, GkSkinBlock), \s => lowerSkin (s, theme)))
+        ScreenPack(header = hdr, knobs = mapList (contract.scData, lowerKnob), commands = mapList (contract.scCommands, lowerCommand), conditions = [Always], layers = mapList (layers, lowerLayer), templates = tpls, rootTemplateIndex = rootIdx, skins = skins)
+
+    (** Verify `source` across all 4 proof tiers and compile it into a typed Osprey module plus a canonical `tdbin` screen pack ([UI-MARKUP-CODEGEN], [UI-MARKUP-WIRE]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"12px\"}}}", [])
+    src = "screen Ok { data { title: text } commands { go } stack #r (gap: @space.m) { button #b (label: \"Go\") { on press -> go } } }"
+    res = Codegen::compile (src, ts, "")
+    print "${Res::map (res, \o => o.outScreenName)}"
+    ```
+    ```output
+    Success(Ok)
+    ```
+    *)
+    export compile (source, tokenSet, tdSource) =
+        cert = Proofs::certify (source, tokenSet, tdSource)
+        match cert.certAllProved
+            false => Error(message = "refusing codegen: ${length cert.certDiags} verification error(s)")
+            true =>
+                green = (Parser::parse source).parsedGreen
+                contract = Contract::extract green
+                layers = States::extractLayers green
+                ospreySrc = join [
+                    "// GENERATED from .screen markup by @osprey/markup [UI-MARKUP-CODEGEN].",
+                    "namespace screens",
+                    "",
+                    emitDataType contract,
+                    "",
+                    emitCommandType contract,
+                    "",
+                    emitModule (contract, layers, tokenSet),
+                    ""
+                ] "\n"
+                pack = lowerPack (green, contract, layers, tokenSet)
+                Success(value = CompileOutput(outScreenName = contract.scName, outOspreySource = ospreySrc, outPack = pack, outPackBytes = PackEncode::encode pack, outCert = cert))

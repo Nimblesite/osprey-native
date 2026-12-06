@@ -519,11 +519,13 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     redOk = red.redSpan.spanEnd > 10 && sp.spanLine == 2
     listOverflow = isErr (Wire::getList ([99, 0, 0, 0, 1], 0, Wire::getU32))
     envMismatch = isErr (PackDecode::decode (Wire::frame (SchemaInfo::major (), 0, "wrong-fp", markup::WireTreeCodec::encodeTree ([], markup::WNode(nodeTag = 0, nodeKids = [])))))
-    // Empty data/commands codegen, Lens first-attr removal & empty-body SetText, missing-initial state & bad wire atom tag:
-    minCompiled = Codegen::compile ("screen Empty { data {} commands {} stack #r (direction: row) {} }", ts, "")
+    // Empty data/commands codegen, text roles & tones lowering, Lens first-attr removal & empty-body SetText:
+    ts2 = Tokens::load (sampleTokensJson (), ["{\"type\":{\"$type\":\"typography\",\"title\":{\"$value\":\"18px\"},\"caption\":{\"$value\":\"12px\"},\"mono\":{\"$value\":\"13px\"}},\"tone\":{\"$type\":\"color\",\"good\":{\"$value\":\"#15803D\"},\"caution\":{\"$value\":\"#B45309\"},\"danger\":{\"$value\":\"#DC2626\"},\"secondary\":{\"$value\":\"#64748B\"}}}"])
+    minCompiled = Codegen::compile ("screen Empty { data {} commands {} stack #r (direction: row) { text #t1 (style: @type.title, tone: @tone.good) { \"A\" } text #t2 (style: @type.caption, tone: @tone.caution) { \"B\" } text #t3 (style: @type.mono, tone: @tone.danger) { \"C\" } text #t4 (tone: @tone.secondary) { \"D\" } } }", ts2, "")
     minOk = match minCompiled
-        Success o => hasSub (o.outOspreySource, "NoOp") && hasSub (o.outOspreySource, "_unit : bool")
+        Success o => hasSub (o.outOspreySource, "NoOp") && hasSub (o.outOspreySource, "_unit : bool") && length o.outPack.templates == 5
         Error _ => false
+    tokHelperOk = length (Cst::tokTexts (Parser::parse "screen K { stack #r {} }").parsedGreen) > 3 && length (Cst::screenKids (markup::GreenNode(greenKind = markup::GkRoot, greenKids = []), markup::GkSkinBlock)) == 0
     rmFirst = match Lens::put ([markup::RemoveAttr(editId = "r", editAttr = "direction"), markup::SetText(editId = "r", editText = "\"Hi\"")], "screen E { stack #r (direction: row, gap: @space.s) {} }")
         Success s => hasSub (s, "\"Hi\"") && hasSub (s, "gap: @space.s")
         Error _ => false
@@ -540,4 +542,4 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
         { src = "screen S { data {} stack #r { picker #p (items: missing, label: \"P\") {} } }", code = contractField () },
         { src = "screen S { data { x: list of Item } stack #r { progress #p (value: x, label: \"P\") {} } }", code = contractType () }
     ], \s => Contract::check ((Parser::parse s).parsedGreen, ""))
-    expectAll [extraOk, allAttrsOk, blendEdges, badProof, redOk, listOverflow, envMismatch, minOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])
+    expectAll [extraOk, allAttrsOk, blendEdges, badProof, redOk, listOverflow, envMismatch, minOk, tokHelperOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])

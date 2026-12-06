@@ -96,8 +96,11 @@ module Canvases
         corners = Lists::flatten [corner (x, y, 0.0 - hw, 0.0 - hh, angle), corner (x, y, hw, 0.0 - hh, angle), corner (x, y, hw, hh, angle), corner (x, y, 0.0 - hw, hh, angle)]
         Scenes::path ([Polygon(corners = corners, closed = true)], Fill, Solid(tint = paint (machine, m)), depth)
 
+    // A shape's line: `stroke` wide, plain or dashed.
+    stroke (machine, m, dashes) = Line(width = Templates::measure (machine, m.markStroke), dashes = dashes, bevel = false)
+
     // Filled, or a line `stroke` wide when the shape gives one.
-    outline (machine, m) = Pick::either (m.markStroked, Line(width = Templates::measure (machine, m.markStroke), dashes = [], bevel = false), Fill)
+    outline (machine, m) = Pick::either (m.markStroked, stroke (machine, m, []), Fill)
 
     // A rectangle with rounded corners of `radius`, as a filled path or, with `stroke`, its outline.
     rounded (machine, m, x, y, w, h, r, depth) =
@@ -111,7 +114,7 @@ module Canvases
         x = \i => listGet points (satMul i 2) ?: 0.0
         y = \i => listGet points (satAdd (satMul i 2) 1) ?: 0.0
         steps = mapList (toList (range (0, intDiv (length points) 2)), \i => Pick::either (i == 0, MoveTo(toX = x i, toY = y i), LineTo(toX = x i, toY = y i)))
-        Scenes::path (steps, Line(width = Templates::measure (machine, m.markStroke), dashes = [], bevel = false), Solid(tint = paint (machine, m)), depth)
+        Scenes::path (steps, stroke (machine, m, []), Solid(tint = paint (machine, m)), depth)
 
     // A triangle pointing right inside the box at x, y of w by h.
     triangle (machine, m, x, y, w, h, depth) = Scenes::path ([Polygon(corners = [x, y, x + w, y + h / 2.0, x, y + h], closed = true)], Fill, Solid(tint = paint (machine, m)), depth)
@@ -133,7 +136,7 @@ module Canvases
         hx = Pick::either (across, dx / 2.0, 0.0)
         hy = Pick::either (across, 0.0, dy / 2.0)
         dash = Templates::measure (machine, m.markDash)
-        line = Line(width = Templates::measure (machine, m.markStroke), dashes = Pick::either (dash > 0.0, [dash, dash], []), bevel = false)
+        line = stroke (machine, m, Pick::either (dash > 0.0, [dash, dash], []))
         curve = Scenes::path ([MoveTo(toX = end 0, toY = end 1), CubicTo(toX = end 2, toY = end 3, ctrlAX = end 0 + hx, ctrlAY = end 1 + hy, ctrlBX = end 2 - hx, ctrlBY = end 3 - hy)], line, Solid(tint = paint (machine, m)), depth)
         size = Templates::measure (machine, m.markSize)
         match size > 0.0

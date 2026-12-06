@@ -34,13 +34,18 @@ module Machines
     ```
     *)
     export blank kind = match kind
-        IsBool => Values::flag false
-        IsTrigger => Values::flag false
+        IsBool | IsTrigger => Values::flag false
         IsNumber => Values::number 0.0
         IsList => Values::list []
         IsText => Values::text ""
 
-    knob (machine, name) = Lists::find (machine.knobs, \k => k.knobName == name)
+    // The knob named `name` among `knobs`, or an error when there is none.
+    knob (knobs, name) = Lists::find (knobs, \k => k.knobName == name)
+
+    // Its value, or `Unset` when there is none.
+    valued (knobs, name) = match knob (knobs, name)
+        Success k => k.knobValue
+        Error _ => Unset
 
     (** The value of input `name`, or `Unset` when there is none.
     # Examples
@@ -53,9 +58,7 @@ module Machines
     Amount { valueAmount: 0.5 } Unset
     ```
     *)
-    export value (machine, name) = match knob (machine, name)
-        Success k => k.knobValue
-        Error _ => Unset
+    export value (machine, name) = valued (machine.knobs, name)
 
     (** Input `name` as text: a text as itself, a number or flag written out, anything else "".
     # Examples
@@ -85,7 +88,7 @@ module Machines
     true false
     ```
     *)
-    export textual (machine, name) = match knob (machine, name)
+    export textual (machine, name) = match knob (machine.knobs, name)
         Success k => k.knobType == IsText
         Error _ => false
 
@@ -166,7 +169,7 @@ module Machines
     Hello | input "title" is a text
     ```
     *)
-    export put (machine, name, given) = match knob (machine, name)
+    export put (machine, name, given) = match knob (machine.knobs, name)
         Error _ => faulted (machine, "no input named \"${name}\"")
         Success k => match fits (k.knobType, given)
             true => replaced (machine, name, given)
@@ -319,8 +322,7 @@ module Machines
     ```
     *)
     export sets (lever, name) = match lever
-        Assign target _ => target == name
-        Put target _ _ => target == name
+        Assign target _ | Put target _ _ => target == name
         _ => false
 
     pulled (machine, lever, given) = match lever
@@ -328,9 +330,7 @@ module Machines
         Assign name trigger => fired (put (machine, name, given), trigger)
         Put name literal trigger => fired (put (machine, name, literal), trigger)
 
-    asked (ask, name) = match Lists::find (ask.askInputs, \k => k.knobName == name)
-        Success k => k.knobValue
-        Error _ => Unset
+    asked (ask, name) = valued (ask.askInputs, name)
 
     (** The text input `name` a request carried, as the machine held it at entry; "" when it carried none.
     # Examples

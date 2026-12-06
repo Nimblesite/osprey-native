@@ -118,9 +118,7 @@ carried key told = match told
     ui::ToldText name text => match name == key
         true => [text]
         false => []
-    ui::ToldRecord _ members => carriedIn key members
-    ui::ToldList _ items => carriedIn key items
-    ui::ToldScene _ members _ => carriedIn key members
+    ui::ToldRecord _ members | ui::ToldList _ members | ui::ToldScene _ members _ => carriedIn key members
     _ => []
 
 // The children one told value carries, told under `key` in telling order.

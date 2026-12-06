@@ -144,12 +144,8 @@ module Semantics
         ranged = match e.accessRole
             ui::Slidable => " value ${toString e.accessValue} of ${toString e.accessMin} to ${toString e.accessMax}"
             _ => ""
-        chosen = match e.accessSelected
-            true => " selected"
-            false => ""
-        moved = match e.accessMovable
-            true => " movable"
-            false => ""
+        chosen = ui::Pick::either (e.accessSelected, " selected", "")
+        moved = ui::Pick::either (e.accessMovable, " movable", "")
         "${called} \"${e.accessLabel}\"${ranged}${chosen}${moved}"
 
     (** The whole tree as an agent reads it, one element a line, in hit order.

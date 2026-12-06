@@ -238,7 +238,7 @@ module Requests
     (** The HTTP status a completed request's receipt names; zero when the host refused it.
     # Examples
     ```osprey
-    print "${Requests::status (listGet ["{\"status\":404}"] 0)} ${Requests::status (listGet [""] 1)}"
+    print "${Requests::status (jsonText (JsonString "{\"status\":404}"))} ${Requests::status (jsonText JsonNull)}"
     ```
     ```output
     404 0
@@ -251,7 +251,7 @@ module Requests
     (** Whether a completed request's status is a 2xx success.
     # Examples
     ```osprey
-    print "${Requests::ok (listGet ["{\"status\":204}"] 0)} ${Requests::ok (listGet ["{\"status\":301}"] 0)} ${Requests::ok (listGet [""] 1)}"
+    print "${Requests::ok (jsonText (JsonString "{\"status\":204}"))} ${Requests::ok (jsonText (JsonString "{\"status\":301}"))} ${Requests::ok (jsonText JsonNull)}"
     ```
     ```output
     true false false

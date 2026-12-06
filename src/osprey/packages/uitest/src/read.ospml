@@ -165,6 +165,11 @@ module Read
     *)
     export words (members, name) = foldList (members, "", \(found, member) => textNamed (name, found, member))
 
+    // The first member `accepts` chooses, or an empty record when none does.
+    found (members, accepts) = match Lists::find (members, accepts)
+        Success hit => hit
+        Error _ => ui::ToldRecord(recordName = "", members = [])
+
     (** The member named `key`, or an empty record when none is told.
     # Examples
     ```osprey
@@ -180,9 +185,7 @@ module Read
     node 3 [] 0
     ```
     *)
-    export member (members, key) = match Lists::find (members, \one => name one == key)
-        Success found => found
-        Error _ => ui::ToldRecord(recordName = "", members = [])
+    export member (members, key) = found (members, \one => name one == key)
 
     countNamed (name, found, member) = match member
         ui::ToldCount key value => Pick::either (key == name, value, found)
@@ -267,9 +270,7 @@ module Read
     Add 0 []
     ```
     *)
-    export kinded (trees, name, sought) = match Lists::find (Lists::flatten (mapList (trees, under)), \told => words (inside told, "kind") == name && sought told)
-        Success found => found
-        Error _ => ui::ToldRecord(recordName = "", members = [])
+    export kinded (trees, name, sought) = found (Lists::flatten (mapList (trees, under)), \told => words (inside told, "kind") == name && sought told)
 
     firstOf texts = listGet (filterList (texts, \text => text != "")) 0 ?: ""
 
@@ -285,16 +286,12 @@ module Read
 
     // Every component in a told tree, depth first: a record with a kind is one, and so is each inside it.
     controls told = match told
-        ui::ToldText _ _ => []
-        ui::ToldCount _ _ => []
-        ui::ToldReal _ _ => []
-        ui::ToldFlag _ _ => []
+        ui::ToldText _ _ | ui::ToldCount _ _ | ui::ToldReal _ _ | ui::ToldFlag _ _ => []
         ui::ToldList _ items => Lists::flatten (mapList (items, controls))
         _ => listConcat (own (inside told)) (Lists::flatten (mapList (inside told, controls)))
 
     lettered shape = match shape
-        ui::Lettering text _ _ _ _ _ _ _ => [text]
-        ui::Glyphs text _ _ _ _ _ => [text]
+        ui::Lettering text _ _ _ _ _ _ _ | ui::Glyphs text _ _ _ _ _ => [text]
         _ => []
 
     // A path that moves to a point and runs a cubic curve to another is a curve between them, read as x1, y1, x2, y2.

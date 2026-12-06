@@ -1,0 +1,103 @@
+// End-to-end tests for `@osprey/markup` [UI-MARKUP] [UI-MARKUP-WIRE].
+namespace markup_tests
+
+import markup::SchemaInfo
+import markup::Wire
+import markup::PackEncode
+import markup::PackDecode
+import markup::ListOps
+
+isErr r = match r
+    Error _ => true
+    Success _ => false
+
+sampleStamp () =
+    z = markup::Fixed(payload = markup::FixedBox(fixedAt = 0.0))
+    geom = markup::StampGeom(markX = markup::Fixed(payload = markup::FixedBox(fixedAt = 12.5)), markY = markup::Templated(payload = markup::TemplatedBox(filledFrom = "{{dy}}")), markW = markup::Fixed(payload = markup::FixedBox(fixedAt = 120.0)), markH = markup::Fixed(payload = markup::FixedBox(fixedAt = 48.0)), markRadius = markup::Fixed(payload = markup::FixedBox(fixedAt = 8.0)), markAngle = z)
+    metrics = markup::StampMetrics(markSize = markup::Fixed(payload = markup::FixedBox(fixedAt = 14.0)), markAnchor = z, markWeight = markup::Fixed(payload = markup::FixedBox(fixedAt = 600.0)), markIndex = z, markTurn = z, markDepth = markup::Fixed(payload = markup::FixedBox(fixedAt = 2.0)))
+    paint = markup::StampPaint(markAlpha = markup::Fixed(payload = markup::FixedBox(fixedAt = 1.0)), markStroke = markup::Fixed(payload = markup::FixedBox(fixedAt = 2.0)), markDash = z, markStroked = true, markColour = "@color.accent", markText = "Play ♪")
+    markup::Stamp(stampId = "backdrop", markFigure = markup::RoundedFigure, markGeom = geom, markMetrics = metrics, markPaint = paint, markPoints = [z, markup::Fixed(payload = markup::FixedBox(fixedAt = 10.0))], markWhen = 0, markEach = markup::Once)
+
+sampleArea () =
+    bounds = markup::AreaBounds(areaX = markup::Fixed(payload = markup::FixedBox(fixedAt = 24.0)), areaY = markup::Fixed(payload = markup::FixedBox(fixedAt = 24.0)), areaW = markup::Fixed(payload = markup::FixedBox(fixedAt = 88.0)), areaH = markup::Fixed(payload = markup::FixedBox(fixedAt = 56.0)))
+    slide = markup::Slider(payload = markup::SliderBox(slideMin = markup::Fixed(payload = markup::FixedBox(fixedAt = 0.0)), slideMax = markup::Fixed(payload = markup::FixedBox(fixedAt = 1.0)), slideSet = "position", slideFire = "seek", slideOf = "duration"))
+    drag = markup::Dragger(payload = markup::DraggerBox(dragX = "nodeX", dragY = "nodeY"))
+    each = markup::Each(payload = markup::EachBox(eachIn = "receivers", eachKey = ".key", eachDx = 0.0, eachDy = 40.0))
+    markup::Area(areaId = "playHit", areaBounds = bounds, areaRole = markup::Pressable, areaLabel = "Play", areaLever = markup::Fire(payload = markup::FireBox(fireName = "play")), areaSlide = slide, areaDrag = drag, areaWhen = 0, areaEach = each)
+
+samplePack () =
+    hdr = markup::ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = "Player")
+    knobs = [
+        markup::KnobSpec(knobName = "title", knobType = markup::IsText, knobDefault = markup::Words(payload = markup::WordsBox(valueWords = "Demo ♪"))),
+        markup::KnobSpec(knobName = "level", knobType = markup::IsNumber, knobDefault = markup::Amount(payload = markup::AmountBox(valueAmount = 0.75))),
+        markup::KnobSpec(knobName = "muted", knobType = markup::IsBool, knobDefault = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
+        markup::KnobSpec(knobName = "play", knobType = markup::IsTrigger, knobDefault = markup::Unset),
+        markup::KnobSpec(knobName = "receivers", knobType = markup::IsList, knobDefault = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "lr", choiceLabel = "Living Room")])))
+    ]
+    cmds = [markup::CommandSpec(cmdName = "seek", cmdParamNames = ["to"], cmdParamTypes = ["number"])]
+    conds = [
+        markup::Always,
+        markup::Fired(payload = markup::FiredBox(firedName = "play")),
+        markup::InState(payload = markup::InStateBox(inLayer = "playback", inStates = ["ready", "paused"])),
+        markup::Compared(payload = markup::ComparedBox(comparedInput = "level", comparedBy = markup::Above, comparedWith = markup::Amount(payload = markup::AmountBox(valueAmount = 0.1)))),
+        markup::Negated(payload = markup::CondNotBox(negatedIndex = 3)),
+        markup::AllOf(payload = markup::CondChildrenBox(childIndices = [1, 2])),
+        markup::AnyOf(payload = markup::CondChildrenBox(childIndices = [0, 4]))
+    ]
+    phase0 = markup::StateSpec(phaseName = "ready", phaseEnter = [], phaseExit = [])
+    phase1 = markup::StateSpec(phaseName = "playing", phaseEnter = [markup::Entry(entryRequest = "start", entryWith = ["title"])], phaseExit = [markup::Entry(entryRequest = "stop", entryWith = [])])
+    move0 = markup::Transition(moveFrom = "ready", moveTo = "playing", moveWhen = 1, moveEase = "@motion.snappy")
+    blend0 = markup::BlendSpec(blendName = "meter", blendInput = "level", blendPoses = [markup::BlendPose(poseAt = 0.0, poseProperty = "alpha", poseValue = 0.2), markup::BlendPose(poseAt = 1.0, poseProperty = "alpha", poseValue = 1.0)])
+    layer = markup::MachineLayer(layerName = "playback", layerInitial = "ready", layerPhases = [phase0, phase1], layerMoves = [move0], layerBlends = [blend0])
+    z = markup::Fixed(payload = markup::FixedBox(fixedAt = 0.0))
+    tpl = markup::TemplateNode(
+        tplId = "root",
+        tplSort = markup::Stacked,
+        tplWhen = 0,
+        tplChildren = [],
+        tplLayout = markup::TemplateLayout(tplAxis = markup::Vertical, tplSide = markup::Leading, tplWidth = z, tplHeight = z, tplGap = markup::Fixed(payload = markup::FixedBox(fixedAt = 8.0)), tplPadding = markup::Fixed(payload = markup::FixedBox(fixedAt = 16.0)), tplRadius = z),
+        tplAlign = markup::TemplateAlign(tplAlign = "start", tplCross = "stretch", tplGrow = true, tplColumns = ["fill", "hug"], tplFill = "@color.canvas", tplInk = "@color.primary", tplLine = "", tplShadow = ""),
+        tplText = markup::TemplateText(tplText = "title", tplSymbol = "play", tplDetail = "", tplTextRole = markup::Headline, tplButtonRole = markup::Prominent, tplTone = markup::Accent),
+        tplBinding = markup::TemplateBinding(tplEnabled = 0, tplCommit = markup::OnEdit, tplLever = markup::Assign(payload = markup::AssignBox(assignName = "title", assignFire = "play")), tplChoices = "receivers", tplSelected = "chosen", tplValue = "level", tplAmount = z, tplTotal = markup::Fixed(payload = markup::FixedBox(fixedAt = 100.0)), tplSource = "", tplAlt = ""),
+        tplMarks = [sampleStamp ()],
+        tplEach = markup::Once
+    )
+    theme = markup::Theme(tokens = [markup::Token(tokenName = "accent", tokenLight = "#0265DC", tokenDark = "#34D399")], spacing = [4, 8, 16], feedback = 120, settle = 240)
+    board = markup::Boarded(payload = markup::BoardBox(boardWidth = markup::Fixed(payload = markup::FixedBox(fixedAt = 1200.0)), boardHeight = markup::Fixed(payload = markup::FixedBox(fixedAt = 720.0)), boardZoom = markup::Fixed(payload = markup::FixedBox(fixedAt = 1.0)), boardAtlas = ["deck.png"], boardMarks = [sampleStamp ()], boardAreas = [sampleArea ()]))
+    skins = [
+        markup::Skin(skinName = "default", skinTheme = theme, skinBoard = markup::Unboarded),
+        markup::Skin(skinName = "deck", skinTheme = theme, skinBoard = board)
+    ]
+    markup::ScreenPack(header = hdr, knobs = knobs, commands = cmds, conditions = conds, layers = [layer], templates = [tpl], rootTemplateIndex = 0, skins = skins)
+
+test ("tdbin screen pack round-trips all @osprey/native aligned records and unions losslessly", \() =>
+    pack = samplePack ()
+    encoded = PackEncode::encode pack
+    decoded = PackDecode::decode encoded
+    same = match decoded
+        Success got => structuralEquals (got, pack)
+        Error _ => false
+    expect (same, true)
+    expect (length encoded > 100, true))
+
+test ("tdbin screen pack rejects major-version mismatch, bad magic, truncation, trailing bytes and invalid tags", \() =>
+    pack = samplePack ()
+    encoded = PackEncode::encode pack
+    badMajorHdr = markup::ScreenPackHeader(schemaMajor = 2, schemaMinor = 0, fingerprint = SchemaInfo::fingerprint (), screenName = "Player")
+    badMajorPack = pack(header = badMajorHdr)
+    badMajorBytes = PackEncode::encode badMajorPack
+    truncated = ListOps::slice (encoded, 0, satSub (length encoded) 5)
+    trailing = listAppend encoded 0
+    badMagic = listConcat [0, 0, 0, 0] (ListOps::slice (encoded, 4, length encoded))
+    badUtf8 = [2, 0, 0, 0, 255, 255]
+    badBool = [7]
+    badSign = [9, 0, 0, 0, 0, 0, 0, 0]
+    expectAll [
+        isErr (PackDecode::decode badMajorBytes),
+        isErr (PackDecode::decode truncated),
+        isErr (PackDecode::decode trailing),
+        isErr (PackDecode::decode badMagic),
+        isErr (Wire::getString (badUtf8, 0)),
+        isErr (Wire::getBool (badBool, 0)),
+        isErr (Wire::getInt (badSign, 0))
+    ])

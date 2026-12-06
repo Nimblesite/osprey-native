@@ -1,0 +1,151 @@
+// Shared pure helpers for `@osprey/markup` [UI-MARKUP].
+namespace markup
+
+(** Pair of a decoded value and the next byte or character cursor. *)
+type Cursor T =
+    cursorValue : T
+    cursorNext : int
+
+(** Monadic `Result` combinators so decoders and checkers never nest boilerplate matches. *)
+module Res
+    (** Chain a fallible computation `f` onto a `Result`.
+    # Examples
+    ```osprey
+    ok = Res::bind (Success(value = 2), \n => Success(value = satAdd n 3))
+    print "${ok}"
+    ```
+    ```output
+    Success(5)
+    ```
+    *)
+    export bind<A, B> : (Result<A, string>, (A) -> Result<B, string>) -> Result<B, string>
+    bind (r, f) = match r
+        Error m => Error(message = m)
+        Success v => f v
+
+    (** Transform the `Success` value of a `Result`.
+    # Examples
+    ```osprey
+    print "${Res::map (Success(value = 4), \n => satMul n 2)}"
+    ```
+    ```output
+    Success(8)
+    ```
+    *)
+    export map<A, B> : (Result<A, string>, (A) -> B) -> Result<B, string>
+    map (r, f) = match r
+        Error m => Error(message = m)
+        Success v => Success(value = f v)
+
+(** Pure list helpers used across the markup compiler and verifier. *)
+module ListOps
+    sought<T> : (List<T>, (T) -> bool, int) -> int
+    sought (items, pred, idx) = match listGet items idx
+        Error _ => 0 - 1
+        Success item => match pred item
+            true => idx
+            false => sought (items, pred, satAdd idx 1)
+
+    (** Index of the first item matching `pred`, or -1 when none matches.
+    # Examples
+    ```osprey
+    print "${ListOps::indexWhere ([2, 5, 9], \n => n > 4)}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export indexWhere<T> : (List<T>, (T) -> bool) -> int
+    indexWhere (items, pred) = sought (items, pred, 0)
+
+    (** First item matching `pred`, or `Error` when none matches.
+    # Examples
+    ```osprey
+    print "${ListOps::find ([2, 5, 9], \n => n > 4)}"
+    ```
+    ```output
+    Success(5)
+    ```
+    *)
+    export find<T> : (List<T>, (T) -> bool) -> Result<T, string>
+    find (items, pred) = match listGet items (indexWhere (items, pred))
+        Success item => Success(value = item)
+        Error _ => Error(message = "not found")
+
+    (** True when at least one item satisfies `pred`.
+    # Examples
+    ```osprey
+    print "${ListOps::any ([1, 2], \n => n == 2)} ${ListOps::any ([1, 2], \n => n == 9)}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export any<T> : (List<T>, (T) -> bool) -> bool
+    any (items, pred) = indexWhere (items, pred) >= 0
+
+    (** True when every item satisfies `pred`.
+    # Examples
+    ```osprey
+    print "${ListOps::all ([2, 4], \n => n > 0)} ${ListOps::all ([2, 0], \n => n > 0)}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export all<T> : (List<T>, (T) -> bool) -> bool
+    all (items, pred) = indexWhere (items, \x => pred x == false) < 0
+
+    (** True when `target` is in `items`.
+    # Examples
+    ```osprey
+    print "${ListOps::contains (["a", "b"], "b")} ${ListOps::contains (["a", "b"], "z")}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export contains (items, target) = any (items, \x => x == target)
+
+    appendAt<T> : (List<T>, List<T>, int) -> List<T>
+    appendAt (items, acc, i) = match listGet items i
+        Success v => listAppend acc v
+        Error _ => acc
+
+    (** Items from `start` up to excluding `stop`.
+    # Examples
+    ```osprey
+    print "${ListOps::slice ([10, 20, 30, 40], 1, 3)}"
+    ```
+    ```output
+    [20, 30]
+    ```
+    *)
+    export slice<T> : (List<T>, int, int) -> List<T>
+    slice (items, start, stop) = foldList (toList (range (start, stop)), [], \(acc, i) => appendAt (items, acc, i))
+
+    (** Flatten one level of nested lists.
+    # Examples
+    ```osprey
+    print "${ListOps::flatten [[1, 2], [], [3]]}"
+    ```
+    ```output
+    [1, 2, 3]
+    ```
+    *)
+    export flatten<T> : List<List<T>> -> List<T>
+    flatten groups = foldList (groups, [], \(acc, g) => listConcat acc g)
+
+    (** Choose between two values without a block match.
+    # Examples
+    ```osprey
+    print "${ListOps::pick (true, "a", "b")} ${ListOps::pick (false, "a", "b")}"
+    ```
+    ```output
+    a b
+    ```
+    *)
+    export pick<T> : (bool, T, T) -> T
+    pick (cond, yes, no) = match cond
+        true => yes
+        false => no

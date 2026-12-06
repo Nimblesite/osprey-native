@@ -1,0 +1,435 @@
+// GENERATED from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit by hand.
+namespace markup
+
+(** Canonical schema version and fingerprint for compiled `.screen` `tdbin` packs ([UI-MARKUP-WIRE]). *)
+module SchemaInfo
+    (** Major wire schema version; decoders refuse packs with a different major version.
+    # Examples
+    ```osprey
+    print "${SchemaInfo::major ()}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export major () = 1
+
+    (** Minor wire schema version.
+    # Examples
+    ```osprey
+    print "${SchemaInfo::minor ()}"
+    ```
+    ```output
+    0
+    ```
+    *)
+    export minor () = 0
+
+    (** SHA-256 fingerprint of `ui_markup.td`.
+    # Examples
+    ```osprey
+    print "${length (SchemaInfo::fingerprint ())}"
+    ```
+    ```output
+    64
+    ```
+    *)
+    export fingerprint () = "2a600ed91270e58d7557c3765bb72c7a4f5d9d0198ad31689a68d2fc47481137"
+
+(** Generated record `ScreenPackHeader` from `ui_markup.td`. *)
+type ScreenPackHeader =
+    schemaMajor : int
+    schemaMinor : int
+    fingerprint : string
+    screenName : string
+
+(** Generated union `Tone` from `ui_markup.td`. *)
+type Tone = Primary | Secondary | Accent | Good | Caution | Danger
+
+(** Generated union `TextRole` from `ui_markup.td`. *)
+type TextRole = Display | Large | Title | Heading | Lead | Headline | Body | Callout | Caption | Eyebrow | Mono
+
+(** Generated union `ButtonRole` from `ui_markup.td`. *)
+type ButtonRole = Prominent | Plain | Destructive | Filled
+
+(** Generated union `Axis` from `ui_markup.td`. *)
+type Axis = Vertical | Horizontal
+
+(** Generated union `Side` from `ui_markup.td`. *)
+type Side = Leading | Trailing
+
+(** Generated union `Commit` from `ui_markup.td`. *)
+type Commit = OnEdit | OnSubmit
+
+(** Generated union `InputKind` from `ui_markup.td`. *)
+type InputKind = IsBool | IsNumber | IsText | IsTrigger | IsList
+
+(** Generated union `Comparison` from `ui_markup.td`. *)
+type Comparison = Equal | Unequal | Below | Above
+
+(** Generated union `Figure` from `ui_markup.td`. *)
+type Figure = DiscFigure | TextFigure | SpriteFigure | RoundedFigure | TriangleFigure | RectFigure | PolylineFigure | CableFigure
+
+(** Generated union `AccessRole` from `ui_markup.td`. *)
+type AccessRole = Pressable | Slidable | Popup | MenuItem | Unannounced
+
+(** Generated union `Sort` from `ui_markup.td`. *)
+type Sort = Stacked | Gridded | Worded | Labelled | Badged | Pressed | Picked | Toggled | Fielded | Metered | Progressing | Pictured | Blank | Framing | Drawn | Spaced | Divided | Screened | SplitView | AsideView | Tabbed | Disclosed | Dialoged | Alerted | Rowed
+
+(** Generated record `Choice` from `ui_markup.td`. *)
+type Choice =
+    choiceKey : string
+    choiceLabel : string
+
+(** Generated record `Token` from `ui_markup.td`. *)
+type Token =
+    tokenName : string
+    tokenLight : string
+    tokenDark : string
+
+(** Generated record `Theme` from `ui_markup.td`. *)
+type Theme =
+    tokens : List<Token>
+    spacing : List<int>
+    feedback : int
+    settle : int
+
+(** Generated record `FlagBox` from `ui_markup.td`. *)
+type FlagBox =
+    valueFlag : bool
+
+(** Generated record `AmountBox` from `ui_markup.td`. *)
+type AmountBox =
+    valueAmount : float
+
+(** Generated record `WordsBox` from `ui_markup.td`. *)
+type WordsBox =
+    valueWords : string
+
+(** Generated record `ChoicesBox` from `ui_markup.td`. *)
+type ChoicesBox =
+    valueChoices : List<Choice>
+
+(** Generated union `Value` from `ui_markup.td`. *)
+type Value =
+    Unset
+    Flag
+        payload : FlagBox
+    Amount
+        payload : AmountBox
+    Words
+        payload : WordsBox
+    Choices
+        payload : ChoicesBox
+
+(** Generated record `CondChildrenBox` from `ui_markup.td`. *)
+type CondChildrenBox =
+    childIndices : List<int>
+
+(** Generated record `CondNotBox` from `ui_markup.td`. *)
+type CondNotBox =
+    negatedIndex : int
+
+(** Generated record `FiredBox` from `ui_markup.td`. *)
+type FiredBox =
+    firedName : string
+
+(** Generated record `InStateBox` from `ui_markup.td`. *)
+type InStateBox =
+    inLayer : string
+    inStates : List<string>
+
+(** Generated record `ComparedBox` from `ui_markup.td`. *)
+type ComparedBox =
+    comparedInput : string
+    comparedBy : Comparison
+    comparedWith : Value
+
+(** Generated union `ConditionNode` from `ui_markup.td`. *)
+type ConditionNode =
+    Always
+    AllOf
+        payload : CondChildrenBox
+    AnyOf
+        payload : CondChildrenBox
+    Negated
+        payload : CondNotBox
+    Fired
+        payload : FiredBox
+    InState
+        payload : InStateBox
+    Compared
+        payload : ComparedBox
+
+(** Generated record `Entry` from `ui_markup.td`. *)
+type Entry =
+    entryRequest : string
+    entryWith : List<string>
+
+(** Generated record `Transition` from `ui_markup.td`. *)
+type Transition =
+    moveFrom : string
+    moveTo : string
+    moveWhen : int
+    moveEase : string
+
+(** Generated record `BlendPose` from `ui_markup.td`. *)
+type BlendPose =
+    poseAt : float
+    poseProperty : string
+    poseValue : float
+
+(** Generated record `BlendSpec` from `ui_markup.td`. *)
+type BlendSpec =
+    blendName : string
+    blendInput : string
+    blendPoses : List<BlendPose>
+
+(** Generated record `StateSpec` from `ui_markup.td`. *)
+type StateSpec =
+    phaseName : string
+    phaseEnter : List<Entry>
+    phaseExit : List<Entry>
+
+(** Generated record `MachineLayer` from `ui_markup.td`. *)
+type MachineLayer =
+    layerName : string
+    layerInitial : string
+    layerPhases : List<StateSpec>
+    layerMoves : List<Transition>
+    layerBlends : List<BlendSpec>
+
+(** Generated record `FixedBox` from `ui_markup.td`. *)
+type FixedBox =
+    fixedAt : float
+
+(** Generated record `TemplatedBox` from `ui_markup.td`. *)
+type TemplatedBox =
+    filledFrom : string
+
+(** Generated union `Measure` from `ui_markup.td`. *)
+type Measure =
+    Fixed
+        payload : FixedBox
+    Templated
+        payload : TemplatedBox
+
+(** Generated record `EachBox` from `ui_markup.td`. *)
+type EachBox =
+    eachIn : string
+    eachKey : string
+    eachDx : float
+    eachDy : float
+
+(** Generated union `Repeat` from `ui_markup.td`. *)
+type Repeat =
+    Once
+    Each
+        payload : EachBox
+
+(** Generated record `StampGeom` from `ui_markup.td`. *)
+type StampGeom =
+    markX : Measure
+    markY : Measure
+    markW : Measure
+    markH : Measure
+    markRadius : Measure
+    markAngle : Measure
+
+(** Generated record `StampMetrics` from `ui_markup.td`. *)
+type StampMetrics =
+    markSize : Measure
+    markAnchor : Measure
+    markWeight : Measure
+    markIndex : Measure
+    markTurn : Measure
+    markDepth : Measure
+
+(** Generated record `StampPaint` from `ui_markup.td`. *)
+type StampPaint =
+    markAlpha : Measure
+    markStroke : Measure
+    markDash : Measure
+    markStroked : bool
+    markColour : string
+    markText : string
+
+(** Generated record `Stamp` from `ui_markup.td`. *)
+type Stamp =
+    stampId : string
+    markFigure : Figure
+    markGeom : StampGeom
+    markMetrics : StampMetrics
+    markPaint : StampPaint
+    markPoints : List<Measure>
+    markWhen : int
+    markEach : Repeat
+
+(** Generated record `FireBox` from `ui_markup.td`. *)
+type FireBox =
+    fireName : string
+
+(** Generated record `AssignBox` from `ui_markup.td`. *)
+type AssignBox =
+    assignName : string
+    assignFire : string
+
+(** Generated record `PutBox` from `ui_markup.td`. *)
+type PutBox =
+    putName : string
+    putValue : Value
+    putFire : string
+
+(** Generated union `Lever` from `ui_markup.td`. *)
+type Lever =
+    NoLever
+    Fire
+        payload : FireBox
+    Assign
+        payload : AssignBox
+    Put
+        payload : PutBox
+
+(** Generated record `SliderBox` from `ui_markup.td`. *)
+type SliderBox =
+    slideMin : Measure
+    slideMax : Measure
+    slideSet : string
+    slideFire : string
+    slideOf : string
+
+(** Generated union `Slide` from `ui_markup.td`. *)
+type Slide =
+    Unslid
+    Slider
+        payload : SliderBox
+
+(** Generated record `DraggerBox` from `ui_markup.td`. *)
+type DraggerBox =
+    dragX : string
+    dragY : string
+
+(** Generated union `Drag` from `ui_markup.td`. *)
+type Drag =
+    Undragged
+    Dragger
+        payload : DraggerBox
+
+(** Generated record `AreaBounds` from `ui_markup.td`. *)
+type AreaBounds =
+    areaX : Measure
+    areaY : Measure
+    areaW : Measure
+    areaH : Measure
+
+(** Generated record `Area` from `ui_markup.td`. *)
+type Area =
+    areaId : string
+    areaBounds : AreaBounds
+    areaRole : AccessRole
+    areaLabel : string
+    areaLever : Lever
+    areaSlide : Slide
+    areaDrag : Drag
+    areaWhen : int
+    areaEach : Repeat
+
+(** Generated record `BoardBox` from `ui_markup.td`. *)
+type BoardBox =
+    boardWidth : Measure
+    boardHeight : Measure
+    boardZoom : Measure
+    boardAtlas : List<string>
+    boardMarks : List<Stamp>
+    boardAreas : List<Area>
+
+(** Generated union `Artwork` from `ui_markup.td`. *)
+type Artwork =
+    Unboarded
+    Boarded
+        payload : BoardBox
+
+(** Generated record `Skin` from `ui_markup.td`. *)
+type Skin =
+    skinName : string
+    skinTheme : Theme
+    skinBoard : Artwork
+
+(** Generated record `TemplateLayout` from `ui_markup.td`. *)
+type TemplateLayout =
+    tplAxis : Axis
+    tplSide : Side
+    tplWidth : Measure
+    tplHeight : Measure
+    tplGap : Measure
+    tplPadding : Measure
+    tplRadius : Measure
+
+(** Generated record `TemplateAlign` from `ui_markup.td`. *)
+type TemplateAlign =
+    tplAlign : string
+    tplCross : string
+    tplGrow : bool
+    tplColumns : List<string>
+    tplFill : string
+    tplInk : string
+    tplLine : string
+    tplShadow : string
+
+(** Generated record `TemplateText` from `ui_markup.td`. *)
+type TemplateText =
+    tplText : string
+    tplSymbol : string
+    tplDetail : string
+    tplTextRole : TextRole
+    tplButtonRole : ButtonRole
+    tplTone : Tone
+
+(** Generated record `TemplateBinding` from `ui_markup.td`. *)
+type TemplateBinding =
+    tplEnabled : int
+    tplCommit : Commit
+    tplLever : Lever
+    tplChoices : string
+    tplSelected : string
+    tplValue : string
+    tplAmount : Measure
+    tplTotal : Measure
+    tplSource : string
+    tplAlt : string
+
+(** Generated record `TemplateNode` from `ui_markup.td`. *)
+type TemplateNode =
+    tplId : string
+    tplSort : Sort
+    tplWhen : int
+    tplChildren : List<int>
+    tplLayout : TemplateLayout
+    tplAlign : TemplateAlign
+    tplText : TemplateText
+    tplBinding : TemplateBinding
+    tplMarks : List<Stamp>
+    tplEach : Repeat
+
+(** Generated record `KnobSpec` from `ui_markup.td`. *)
+type KnobSpec =
+    knobName : string
+    knobType : InputKind
+    knobDefault : Value
+
+(** Generated record `CommandSpec` from `ui_markup.td`. *)
+type CommandSpec =
+    cmdName : string
+    cmdParamNames : List<string>
+    cmdParamTypes : List<string>
+
+(** Generated record `ScreenPack` from `ui_markup.td`. *)
+type ScreenPack =
+    header : ScreenPackHeader
+    knobs : List<KnobSpec>
+    commands : List<CommandSpec>
+    conditions : List<ConditionNode>
+    layers : List<MachineLayer>
+    templates : List<TemplateNode>
+    rootTemplateIndex : int
+    skins : List<Skin>

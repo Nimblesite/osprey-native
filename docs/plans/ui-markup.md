@@ -6,7 +6,7 @@ One declarative `.screen` markup language, lossless red-green CST, retentive bid
 
 ## 1. Schema, wire pack and pure core [UI-MARKUP-TYPED-CORE] [UI-MARKUP-WIRE]
 
-- [ ] Declare the UI machine runtime records (`Value`, `Condition`, `MachineLayer`, `Template`, `Stamp`, `Area`, `Skin`, screen pack header with `schema_major`, `schema_minor` and fingerprint) in typeDiagram and generate typed Osprey codecs with canonical `tdbin` wire format ([UI-MARKUP-WIRE]). Check: round-trip `tdbin` fixtures match across generated codecs and reject major-version mismatch or malformed framing.
+- [x] Declare the UI machine runtime records (`Value`, `Condition`, `MachineLayer`, `Template`, `Stamp`, `Area`, `Skin`, screen pack header with `schema_major`, `schema_minor` and fingerprint) in typeDiagram and generate typed Osprey codecs with canonical `tdbin` wire format ([UI-MARKUP-WIRE]). Check: round-trip `tdbin` fixtures match across generated codecs and reject major-version mismatch or malformed framing.
 - [ ] Replace `JsonObject` encoding in `src/osprey/packages/native/src/math.ospml` with direct typed told records and delete `jsonAsTold` in `src/osprey/packages/native/src/told.ospml` ([UI-MARKUP-TYPED-CORE]). Check: mathematics rendering tests pass identically on Apple, Web and headless `@osprey/uitest`.
 
 ## 2. Lossless CST, parser and retentive lens [UI-MARKUP-SYNTAX] [UI-MARKUP-CST] [UI-MARKUP-LENS]

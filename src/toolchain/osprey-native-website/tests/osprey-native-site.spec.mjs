@@ -112,31 +112,27 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   const tabPython = page.getByRole("tab", { name: "Python" });
   const tabTs = page.getByRole("tab", { name: "TypeScript" });
   const tabRoadmap = page.getByRole("tab", { name: "Dart & Kotlin" });
+  // `tab` is selected, its panel `name` shows each of `texts`, and the code window kept its height.
+  const showsTab = async (tab, name, ...texts) => {
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    for (const text of texts) await expect(page.getByRole("tabpanel", { name })).toContainText(text);
+    expect((await codeWin.boundingBox()).height).toBeCloseTo(initialBox.height, 0);
+  };
 
-  await expect(tabDefault).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "Default (.osp)" })).toContainText("Signal<Accounts>.read()");
+  await showsTab(tabDefault, "Default (.osp)", "Signal<Accounts>.read()");
 
   await tabDefault.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(tabMl).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "ML (.ospml)" })).toContainText("Keyed::region");
-  expect((await codeWin.boundingBox()).height).toBeCloseTo(initialBox.height, 0);
+  await showsTab(tabMl, "ML (.ospml)", "Keyed::region");
 
   await tabPython.click();
-  await expect(tabPython).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "Python" })).toContainText("# osprey: flavor=python");
-  expect((await codeWin.boundingBox()).height).toBeCloseTo(initialBox.height, 0);
+  await showsTab(tabPython, "Python", "# osprey: flavor=python");
 
   await tabTs.click();
-  await expect(tabTs).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "TypeScript" })).toContainText("// osprey: flavor=typescript");
-  expect((await codeWin.boundingBox()).height).toBeCloseTo(initialBox.height, 0);
+  await showsTab(tabTs, "TypeScript", "// osprey: flavor=typescript");
 
   await page.keyboard.press("End");
-  await expect(tabRoadmap).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "Dart & Kotlin" })).toContainText("Dart Flavor");
-  await expect(page.getByRole("tabpanel", { name: "Dart & Kotlin" })).toContainText("Kotlin Flavor");
-  expect((await codeWin.boundingBox()).height).toBeCloseTo(initialBox.height, 0);
+  await showsTab(tabRoadmap, "Dart & Kotlin", "Dart Flavor", "Kotlin Flavor");
 
   // 6. Features nav link points to real #features section & Accessibility band renders @osprey/uitest snippet
   await expect(page.locator('nav[aria-label="Primary"] a', { hasText: "Features" })).toHaveAttribute("href", "/#features");
@@ -190,28 +186,22 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
 
   // 9. Internal /docs/ section (desktop sidebar + mobile hamburger & docs submenu)
   await page.setViewportSize({ width: 375, height: 812 });
-  const navToggle = page.locator("#nav-toggle");
-  await expect(navToggle).toBeVisible();
-  await expect(page.locator("#primary-nav")).toBeHidden();
-  await navToggle.click();
-  await expect(navToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#primary-nav")).toBeVisible();
-  await coverage.checkpoint(page);
-  await page.locator('#primary-nav a[href="/docs/"]').click();
-  await expect(page).toHaveURL(/\/docs\/$/);
-  await expect(page.locator("article h1")).toHaveText("Osprey Native Documentation");
+  // The collapsed `toggle` opens `panel`, whose `link` leads to `url` headed `heading`.
+  const opensMenu = async (toggle, panel, link, url, heading) => {
+    await expect(page.locator(toggle)).toBeVisible();
+    await expect(page.locator(panel)).toBeHidden();
+    await page.locator(toggle).click();
+    await expect(page.locator(toggle)).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(panel)).toBeVisible();
+    await coverage.checkpoint(page);
+    await page.locator(link).click();
+    await expect(page).toHaveURL(url);
+    await expect(page.locator("article h1")).toHaveText(heading);
+  };
+  await opensMenu("#nav-toggle", "#primary-nav", '#primary-nav a[href="/docs/"]', /\/docs\/$/, "Osprey Native Documentation");
 
   // Mobile docs submenu starts collapsed and opens on click
-  const docsMenuToggle = page.locator("#docs-menu-toggle");
-  await expect(docsMenuToggle).toBeVisible();
-  await expect(page.locator("#docs-nav-panel")).toBeHidden();
-  await docsMenuToggle.click();
-  await expect(docsMenuToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#docs-nav-panel")).toBeVisible();
-  await coverage.checkpoint(page);
-  await page.locator('.docs-nav-list a[href="/docs/bridge/"]').click();
-  await expect(page).toHaveURL(/\/docs\/bridge\/$/);
-  await expect(page.locator("article h1")).toHaveText("The Shared-Memory Bridge");
+  await opensMenu("#docs-menu-toggle", "#docs-nav-panel", '.docs-nav-list a[href="/docs/bridge/"]', /\/docs\/bridge\/$/, "The Shared-Memory Bridge");
   const bridgeFilm = page.locator("article figure.video-card video");
   await expect(bridgeFilm).toHaveAttribute("poster", "/assets/videos/osprey-native-bridge-poster.jpg");
   await expect(bridgeFilm.locator('track[kind="captions"]')).toHaveAttribute("src", "/assets/videos/osprey-native-bridge.en.vtt");
@@ -228,7 +218,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   expect(docsMobileFits, "no horizontal overflow on mobile /docs/bridge/").toBe(true);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(docsMenuToggle).toBeHidden();
+  await expect(page.locator("#docs-menu-toggle")).toBeHidden();
   await expect(page.locator("#docs-nav-panel")).toBeVisible();
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("Docs");
 

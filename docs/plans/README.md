@@ -25,3 +25,4 @@ Each plan is one deliverable with its own checklist; the specs in [docs/specs](.
 
 - [native-dx-host-kits](native-dx-host-kits.md): prebuilt host kits that load the app [NATIVE-DX-HOSTKIT]
 - [native-dx-cli](native-dx-cli.md): the `osprey native` commands, the template and the install guide [NATIVE-DX-CLI]
+- [ui-markup](ui-markup.md): declarative `.screen` markup, lossless CST, retentive bidirectional lens, `tdbin` packs and Osprey UI Designer [UI-MARKUP]

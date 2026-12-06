@@ -139,10 +139,13 @@ module Model
     export key (provider, value) = ProviderKey(keyProvider = provider, keyValue = value)
 
     (** The saved key for `provider`, empty when none. *)
-    export keyOf (settings, provider) = McpModel::firstWhere (settings.keys, \key => key.keyProvider == provider, \key => key.keyValue, "")
+    export keyOf (settings, provider) = valueIn (settings.keys, provider)
 
     (** The key being typed for `provider`, empty when none. *)
-    export draftOf (settings, provider) = McpModel::firstWhere (settings.keyDrafts, \key => key.keyProvider == provider, \key => key.keyValue, "")
+    export draftOf (settings, provider) = valueIn (settings.keyDrafts, provider)
+
+    // `provider`'s key among `keys`, empty when none.
+    valueIn (keys, provider) = McpModel::firstWhere (keys, \key => key.keyProvider == provider, \key => key.keyValue, "")
 
     (** `keys` with `provider`'s entry set to `value`; an empty value removes it. *)
     replacing (keys, provider, value) =
@@ -216,10 +219,13 @@ module Model
                 moved = Pick::either (gone settings.defaultModel, withList(defaultModel = replacement, defaultEffort = effortFor (replacement, settings.defaultEffort)), withList)
                 store(settings = moved, chats = mapList (store.chats, \chat => Pick::either (gone chat.chatModel && Engine::has_turns chat.chatHistory == false, chat(chatModel = replacement, chatEffort = effortFor (replacement, chat.chatEffort)), chat)))
 
+    (** The status a request's receipt names, 0 when it says none. *)
+    export statusOf result = Doc::number (Doc::parse result, "status")
+
     (** Applies a provider's answer naming its models. A refusal or no answer leaves the catalogue on offer; a send reports why. *)
     export modelsAnswered (store, ticket, outcome) = match outcome
         Error _ => store
-        Success result => match Doc::number (Doc::parse result, "status") == 200
+        Success result => match statusOf result == 200
             false => store
             true => listing (store, drop ticket 7, filterList (mapList (Doc::items (Doc::field (Doc::parse (perform ui::Slices.fetch ticket), "data")), \item => Doc::text (item, "id")), \id => id != ""))
 
@@ -231,11 +237,17 @@ module Model
         settings = Settings(platform = system, homeFolder = home, keys = [], keyDrafts = seedDrafts (), listed = [], defaultModel = defaultModel, defaultEffort = "", settingsOpen = false, settingsTab = "providers", providerOpen = "deepseek", saveProblem = "", saving = false, savePending = [], saveName = "")
         Store(mcp = McpModel::fresh folder, chats = [blank ("launch${now}", folder, settings.defaultModel, settings.defaultEffort, now)], draft = Draft(draftText = ""), panel = Panel(panelActive = "launch${now}", panelOpen = true, panelWidth = 288, panelExpanded = []), settings = settings, ticketCount = 2, clock = now)
 
+    (** The conversation `panel` opens among `chats`, else the first of them, else what `absent` gives when there is none. *)
+    export opened (chats, panel, absent) = Lists::find (chats, \chat => chat.chatId == panel.panelActive) ?: (listGet chats 0 ?: absent ())
+
     (** The open conversation. *)
-    export active store = Lists::find (store.chats, \chat => chat.chatId == store.panel.panelActive) ?: (listGet store.chats 0 ?: blank ("c0", store.settings.homeFolder, store.settings.defaultModel, store.settings.defaultEffort, store.clock))
+    export active store = opened (store.chats, store.panel, \() => blank ("c0", store.settings.homeFolder, store.settings.defaultModel, store.settings.defaultEffort, store.clock))
 
     (** `chat` in the store, replacing the conversation with its id. *)
     export putChat (store, chat) = store(chats = mapList (store.chats, \other => Pick::either (other.chatId == chat.chatId, chat, other)))
+
+    (** The store with the composer holding `words`. *)
+    export drafting (store, words) = store(draft = Draft(draftText = words))
 
     (** Opens a new conversation in `folder`, unless the open one is still empty in that folder; either way the new conversation starts on the default model and effort. *)
     export opening (store, folder) =
@@ -266,11 +278,16 @@ module Model
     (** The capability reading the text file `path` into the `env` slice, as the launch's dotenv file is read. *)
     export readText (system, path) = readTextAt (system, path, "env")
 
-    resultJson result = JsonObject [Doc::str ("id", result.resultId), Doc::str ("name", result.resultName), Doc::str ("content", result.resultContent)]
+    resultJson result = JsonObject (McpModel::strPairs (["id", "name", "content"], [result.resultId, result.resultName, result.resultContent]))
 
     resultOf doc = Engine::ToolResult(resultId = Doc::text (doc, "id"), resultName = Doc::text (doc, "name"), resultContent = Doc::text (doc, "content"))
 
-    chatJson chat = JsonObject [Doc::str ("id", chat.chatId), Doc::str ("title", chat.chatTitle), Doc::str ("folder", chat.chatFolder), Doc::str ("model", chat.chatModel), Doc::str ("effort", chat.chatEffort), JsonMember "history" chat.chatHistory, Doc::str ("stage", chat.chatStage), Doc::str ("ticket", chat.chatTicket), Doc::str ("call", chat.chatCall), JsonMember "results" (McpModel::arrayOf (chat.chatResults, \result => resultJson result)), Doc::str ("problem", chat.chatProblem), Doc::num ("status", chat.chatProblemStatus), Doc::num ("started", chat.chatStarted)]
+    chatJson chat = JsonObject (Lists::flatten [
+        McpModel::strPairs (["id", "title", "folder", "model", "effort"], [chat.chatId, chat.chatTitle, chat.chatFolder, chat.chatModel, chat.chatEffort]),
+        [JsonMember "history" chat.chatHistory],
+        McpModel::strPairs (["stage", "ticket", "call"], [chat.chatStage, chat.chatTicket, chat.chatCall]),
+        [JsonMember "results" (McpModel::arrayOf (chat.chatResults, \result => resultJson result)), Doc::str ("problem", chat.chatProblem), Doc::num ("status", chat.chatProblemStatus), Doc::num ("started", chat.chatStarted)],
+    ])
 
     chatOf doc = Chat(chatId = Doc::text (doc, "id"), chatTitle = Doc::text (doc, "title"), chatFolder = Doc::text (doc, "folder"), chatModel = Doc::text (doc, "model"), chatEffort = Doc::text (doc, "effort"), chatHistory = Doc::field (doc, "history"), chatStage = Doc::text (doc, "stage"), chatTicket = Doc::text (doc, "ticket"), chatCall = Doc::text (doc, "call"), chatResults = McpModel::listField (doc, "results", \item => resultOf item), chatProblem = Doc::text (doc, "problem"), chatProblemStatus = Doc::number (doc, "status"), chatStarted = Doc::number (doc, "started"))
 
@@ -283,7 +300,7 @@ module Model
     (** The panel signal's encoding. *)
     export panelJson panel = JsonObject [Doc::str ("active", panel.panelActive), Doc::bit ("open", panel.panelOpen), Doc::num ("width", panel.panelWidth), JsonMember "expanded" (Doc::strings panel.panelExpanded)]
 
-    keyJson key = JsonObject [Doc::str ("provider", key.keyProvider), Doc::str ("value", key.keyValue)]
+    keyJson key = JsonObject (McpModel::strPairs (["provider", "value"], [key.keyProvider, key.keyValue]))
 
     (** One provider's listed model ids. *)
     listedJson list = JsonObject [Doc::str ("provider", list.listedProvider), JsonMember "ids" (Doc::strings list.listedIds)]
@@ -291,19 +308,13 @@ module Model
     keyOfJson doc = ProviderKey(keyProvider = Doc::text (doc, "provider"), keyValue = Doc::text (doc, "value"))
 
     (** The settings signal's encoding, covering everything a view draws. *)
-    export settingsJson settings = JsonObject [
-        Doc::str ("platform", settings.platform),
-        Doc::str ("home", settings.homeFolder),
-        JsonMember "keys" (McpModel::arrayOf (settings.keys, keyJson)),
-        JsonMember "drafts" (McpModel::arrayOf (settings.keyDrafts, keyJson)),
-        JsonMember "listed" (McpModel::arrayOf (settings.listed, listedJson)),
-        Doc::str ("model", settings.defaultModel),
-        Doc::str ("effort", settings.defaultEffort),
-        Doc::bit ("open", settings.settingsOpen),
-        Doc::str ("tab", settings.settingsTab),
-        Doc::str ("provider", settings.providerOpen),
-        Doc::str ("saveProblem", settings.saveProblem),
-    ]
+    export settingsJson settings = JsonObject (Lists::flatten [
+        McpModel::strPairs (["platform", "home"], [settings.platform, settings.homeFolder]),
+        [JsonMember "keys" (McpModel::arrayOf (settings.keys, keyJson)), JsonMember "drafts" (McpModel::arrayOf (settings.keyDrafts, keyJson)), JsonMember "listed" (McpModel::arrayOf (settings.listed, listedJson))],
+        McpModel::strPairs (["model", "effort"], [settings.defaultModel, settings.defaultEffort]),
+        [Doc::bit ("open", settings.settingsOpen)],
+        McpModel::strPairs (["tab", "provider", "saveProblem"], [settings.settingsTab, settings.providerOpen, settings.saveProblem]),
+    ])
 
     (** The store as the session document, which lives only in this process. *)
     export storeJson store = JsonObject [JsonMember "mcp" (McpModel::storeJson store.mcp), JsonMember "chats" (McpModel::arrayOf (store.chats, \chat => chatJson chat)), Doc::str ("draft", store.draft.draftText), JsonMember "panel" (panelJson store.panel), JsonMember "settings" (settingsJson store.settings), Doc::num ("tickets", store.ticketCount), Doc::num ("clock", store.clock)]

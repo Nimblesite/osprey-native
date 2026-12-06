@@ -13,17 +13,26 @@ module View
     styleSlice () = perform Signal<Style>.read ()
 
     // GPUI's colour constants, as hue, saturation and lightness.
-    black () = ui::Hsl(hue = 0.0, saturation = 0.0, lightness = 0.0, opacity = 1.0)
+    hsl (hue, saturation, lightness) = ui::Hsl(hue = hue, saturation = saturation, lightness = lightness, opacity = 1.0)
 
-    red () = ui::Hsl(hue = 0.0, saturation = 1.0, lightness = 0.5, opacity = 1.0)
-
-    blue () = ui::Hsl(hue = 0.6666666667, saturation = 1.0, lightness = 0.5, opacity = 1.0)
-
-    green () = ui::Hsl(hue = 0.3333333333, saturation = 1.0, lightness = 0.25, opacity = 1.0)
+    black () = hsl (0.0, 0.0, 0.0)
+    red () = hsl (0.0, 1.0, 0.5)
+    blue () = hsl (0.6666666667, 1.0, 0.5)
+    green () = hsl (0.3333333333, 1.0, 0.25)
 
     solid tint = ui::Solid(tint = tint)
 
     fill steps paint = Scenes::path (steps, ui::Fill, paint, 1)
+
+    // An arc of `radius` to (toX, toY): the short way round, as the original's arcs bend.
+    arc (radius, toX, toY) = ui::ArcTo(radiusX = radius, radiusY = radius, rotation = 0.0, large = false, sweep = false, toX = toX, toY = toY)
+
+    // A path's steps through `points`, x and y alternating: a move to the first, then a line to each next.
+    lineStep (points, i) = match i == 0
+        true => ui::MoveTo(toX = listGet points 0 ?: 0.0, toY = listGet points 1 ?: 0.0)
+        false => ui::LineTo(toX = listGet points (satMul i 2) ?: 0.0, toY = listGet points (satAdd (satMul i 2) 1) ?: 0.0)
+
+    lineSteps points = range (0, intDiv (length points) 2) |> fold [] (\(out, i) => listAppend out (lineStep (points, i)))
 
     // Black squares beneath the transparent paths: bounds by origin and size, drawn by centre.
     quad (x, y, side) = Scenes::rect (x + side * 0.5, y + side * 0.5, side, side, 0.0, Scenes::rgb (0, 0, 0), 0)
@@ -33,19 +42,19 @@ module View
     square (left, colour) = fill [ui::MoveTo(toX = left, toY = 50.0), ui::LineTo(toX = left + 80.0, toY = 50.0), ui::LineTo(toX = left + 80.0, toY = 130.0), ui::LineTo(toX = left, toY = 130.0), ui::Close] (solid (Scenes::hex (colour, 0.5)))
 
     // A circle as two half arcs from its right-hand point, as the original builds it.
-    circle centre = fill [ui::MoveTo(toX = centre + 30.0, toY = 85.0), ui::ArcTo(radiusX = 30.0, radiusY = 30.0, rotation = 0.0, large = false, sweep = false, toX = centre - 30.0, toY = 85.0), ui::ArcTo(radiusX = 30.0, radiusY = 30.0, rotation = 0.0, large = false, sweep = false, toX = centre + 30.0, toY = 85.0), ui::Close] (solid (Scenes::hex (16711680, 0.5)))
+    circle centre = fill [ui::MoveTo(toX = centre + 30.0, toY = 85.0), arc (30.0, centre - 30.0, 85.0), arc (30.0, centre + 30.0, 85.0), ui::Close] (solid (Scenes::hex (16711680, 0.5)))
 
     logo () = Scenes::moved (Logo::steps (), ui::Fill, solid (black ()), 10.0, 200.0, 0.9, 1)
 
     bolt () = fill [ui::Polygon(corners = [150.0, 300.0, 200.0, 225.0, 200.0, 275.0, 250.0, 200.0], closed = false)] (solid (Scenes::hex (1920728, 1.0)))
 
-    star () = fill [ui::MoveTo(toX = 350.0, toY = 200.0), ui::LineTo(toX = 370.0, toY = 260.0), ui::LineTo(toX = 430.0, toY = 260.0), ui::LineTo(toX = 380.0, toY = 300.0), ui::LineTo(toX = 400.0, toY = 360.0), ui::LineTo(toX = 350.0, toY = 320.0), ui::LineTo(toX = 300.0, toY = 360.0), ui::LineTo(toX = 320.0, toY = 300.0), ui::LineTo(toX = 270.0, toY = 260.0), ui::LineTo(toX = 330.0, toY = 260.0), ui::LineTo(toX = 350.0, toY = 200.0)] (ui::Linear(angle = 180.0, from = Scenes::hex (16436245, 1.0), fromAt = 0.7, to = Scenes::hex (13987084, 1.0), toAt = 1.0, oklab = true))
+    star () = fill (lineSteps [350.0, 200.0, 370.0, 260.0, 430.0, 260.0, 380.0, 300.0, 400.0, 360.0, 350.0, 320.0, 300.0, 360.0, 320.0, 300.0, 270.0, 260.0, 330.0, 260.0, 350.0, 200.0]) (ui::Linear(angle = 180.0, from = Scenes::hex (16436245, 1.0), fromAt = 0.7, to = Scenes::hex (13987084, 1.0), toAt = 1.0, oklab = true))
 
     // The gradient banner inside the 200 by 80 bounds at 450, 200, its corners curved by the bounds' height.
     banner () = fill [ui::MoveTo(toX = 450.0, toY = 280.0), ui::CurveTo(toX = 530.0, toY = 230.0, ctrlX = 450.0, ctrlY = 230.0), ui::LineTo(toX = 570.0, toY = 230.0), ui::CurveTo(toX = 650.0, toY = 280.0, ctrlX = 650.0, ctrlY = 230.0), ui::LineTo(toX = 450.0, toY = 280.0)] (ui::Linear(angle = 180.0, from = blue (), fromAt = 0.4, to = red (), toAt = 1.0, oklab = false))
 
     // Pie segments: each arc uses the point 96, 96 as its radii, as the original passes `center` there.
-    segment (fromX, fromY, toX, toY, colour) = fill [ui::MoveTo(toX = fromX, toY = fromY), ui::ArcTo(radiusX = 96.0, radiusY = 96.0, rotation = 0.0, large = false, sweep = false, toX = toX, toY = toY), ui::LineTo(toX = 775.0, toY = 255.0), ui::Close] (solid (Scenes::hex (colour, 1.0)))
+    segment (fromX, fromY, toX, toY, colour) = fill [ui::MoveTo(toX = fromX, toY = fromY), arc (96.0, toX, toY), ui::LineTo(toX = 775.0, toY = 255.0), ui::Close] (solid (Scenes::hex (colour, 1.0)))
 
     pie () = [segment (871.0, 255.0, 747.0, 163.0, 1275113), segment (747.0, 163.0, 679.0, 263.0, 14759207), segment (679.0, 263.0, 754.0, 349.0, 479694), segment (754.0, 349.0, 854.0, 310.0, 2135874), segment (854.0, 310.0, 871.0, 255.0, 16498954)]
 
@@ -57,12 +66,6 @@ module View
 
     // The fixed drawing, in the original's paint order: quads, then every path.
     demo () = listConcat (quads ()) (listConcat [square (50.0, 16711680), square (150.0, 255), square (250.0, 65280), square (350.0, 0), circle 530.0, circle 570.0, logo (), bolt (), star (), banner ()] (listConcat (pie ()) [wave ()]))
-
-    lineStep (points, i) = match i == 0
-        true => ui::MoveTo(toX = listGet points 0 ?: 0.0, toY = listGet points 1 ?: 0.0)
-        false => ui::LineTo(toX = listGet points (satMul i 2) ?: 0.0, toY = listGet points (satAdd (satMul i 2) 1) ?: 0.0)
-
-    lineSteps points = range (0, intDiv (length points) 2) |> fold [] (\(out, i) => listAppend out (lineStep (points, i)))
 
     dashes dashed = match dashed
         true => [4.0, 2.0]

@@ -75,9 +75,8 @@ tapped (store, action) = match action
 
 (** Applies one message: a tap, typed text or a completed store read; the rest leave the store alone. *)
 export update (_, store, message) =
-    idle = \(_, _) => Runtime::step store
-    still = \_ => Runtime::step store
-    Messages::route (message, \action => tapped (store, action), \(_, text) => typed (store, text), idle, idle, \(_, outcome) => stored (store.counter.tally, (loaded outcome)), still, idle, idle, still, idle)
+    still = Messages::ignoring (message, Runtime::step store)
+    Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(_, text) => typed (store, text), onCompleted = \(_, outcome) => stored (store.counter.tally, (loaded outcome))))
 ```
 
 `satAdd` saturates instead of overflowing. For arithmetic that is not counters and coordinates, `Runtime::guarded` resolves integer faults at the boundary: an overflow keeps its wrapped result, a division by zero keeps its dividend and a remainder by zero is zero.
@@ -102,7 +101,7 @@ A `Message<A>` is a framework union. Your code never constructs one: the framewo
 | `Frame` | seconds since the last display refresh | the frame clock `Animate` turned on |
 | `Controlled` | the action and a scene's `Input` | a scene's key, pointer or size |
 
-Osprey cannot yet match a constructor declared in another namespace, so applications take a message apart with `Messages::route`. It takes the message and ten handlers, in this order: tapped, typed, toggled, sized, completed, phased, stroked, lassoed, framed, controlled. A scene's input comes apart the same way:
+Osprey cannot yet match a constructor declared in another namespace, so applications take a message apart with `Messages::dispatch`. `Messages::ignoring (message, fallback)` gives a `Handlers` record that answers every kind with the fallback; replace only the handlers you need: `onTap`, `onText`, `onToggle`, `onSize`, `onCompleted`, `onPhase`, `onStroke`, `onLasso`, `onFrame`, `onControl`. A scene's input comes apart the same way:
 
 ```ospml
 Inputs::route (input,

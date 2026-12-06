@@ -66,12 +66,10 @@ module AdditionCases
         expectTold (sample, "{kind=\"editor\",label=\"Proof\",value=\"one\ntwo\",inline=?false,cursor=#3,focusEpoch=#0,marks=[{line=#2,underlined=?true,tone=\"danger\",badge=\"E\",note=\"Expected a premise\"}],event=#0,placeEvent=#1}")
         delivers (afterButton sample, listPrepend (editorEvents ()) (ui::Tap(action = Increment)))
 
-    // `node` spells `nodeSpelled` as an editor, and its told record spells `toldSpelled` with the text binding before the cursor's.
+    // `node` spells `nodeSpelled` as an editor, and tells `toldSpelled` with the text binding before the cursor's.
     editorDrawn (node, nodeSpelled, toldSpelled) =
         expect (editorSpelled node, nodeSpelled)
-        expectTold (node, toldSpelled)
-        binds (drawnOf node, 2)
-        delivers (node, editorEvents ())
+        checked (node, 2, toldSpelled, editorEvents ())
 
     focusedEditorEncoding () =
         editorDrawn (Editors::focused ("Formula", "p\u2192q", length "p\u2192", 3, Typed, Load), "Formula|p\u2192q|true|${length "p\u2192"}|3|0|false|primary||", "{kind=\"editor\",label=\"Formula\",value=\"p\u2192q\",inline=?true,cursor=#${length "p\u2192"},focusEpoch=#3,marks=[],event=#0,placeEvent=#1}")
@@ -101,20 +99,16 @@ module AdditionCases
         expect (reached "4 junk", "4..4")
         expect (reached "junk", "0..0")
 
-    // `node`'s board fields, spelt as one string a table can hold.
-    boardSpelled node = match node
+    (** `node`'s board fields, spelt as one string a table can hold. *)
+    export boardSpelled node = match node
         ui::Board slice count lassoing backdrop panning panBound _ _ _ => "${slice}|${count}|${lassoing}|${backdrop}|${panning}|${panBound}"
         _ => "not a board"
-
-    // `board` spells its fields, and its told record spells `toldSpelled` with the stroke, lasso and camera bindings in the walk's order.
-    boardDrawn (board, fieldsSpelled, toldSpelled) =
-        expect (boardSpelled board, fieldsSpelled)
-        expectTold (board, toldSpelled)
 
     (** [UI-COMPONENTS-BOARD]: the board names its host slice and binds strokes before the lasso. *)
     export boardEncoding () =
         board = Boards::illustrated ("proof/strokes", 2, true, "chalk-study.png", Typed, Load)
-        boardDrawn (board, "proof/strokes|2|true|chalk-study.png|false|false", "{kind=\"board\",slice=\"proof/strokes\",count=#2,lasso=?true,backdrop=\"chalk-study.png\",panning=?false,event=#0,lassoEvent=#1}")
+        expect (boardSpelled board, "proof/strokes|2|true|chalk-study.png|false|false")
+        expectTold (board, "{kind=\"board\",slice=\"proof/strokes\",count=#2,lasso=?true,backdrop=\"chalk-study.png\",panning=?false,event=#0,lassoEvent=#1}")
         binds (drawnOf (afterButton board), 3)
         delivers (afterButton board, [ui::Tap(action = Increment), ui::StrokeInput(action = Typed), ui::LassoInput(action = Load)])
         boardCamera ()
@@ -168,19 +162,10 @@ module AdditionCases
 
     roundTrip tree = Doc::write (Maths::encode (Maths::decode (Maths::encode tree) ?: ui::Sym "failed")) == Doc::write (Maths::encode tree)
 
-    corpus () = [
-        ui::Sym "x",
-        ui::Num "2",
-        ui::Seq [],
+    // Every layout the encoding samples hold, then the nesting and the binder of two names.
+    corpus () = listConcat (mapList (mathSamples (), \sample => sample.layout)) [
         ui::Seq [ui::Sym "a", ui::Num "1"],
-        ui::Sup (ui::Sym "x") (ui::Num "2"),
-        ui::Sub (ui::Sym "x") (ui::Num "2"),
-        ui::Frac (ui::Num "2") (ui::Sym "x"),
-        ui::Root (ui::Sym "x"),
         ui::Binder "∀" [ui::Sym "x", ui::Sym "y"] (ui::Sym "x"),
-        ui::Op "=" (ui::Sym "x") (ui::Num "2"),
-        ui::Paren (ui::Sym "x"),
-        ui::Big "∑" (ui::Num "0") (ui::Sym "n") (ui::Sym "x"),
         ui::Sup (ui::Frac (ui::Num "1") (ui::Num "2")) (ui::Num "3"),
         ui::Big "∫" (ui::Num "0") (ui::Num "1") (ui::Frac (ui::Sup (ui::Sym "x") (ui::Num "2")) (ui::Num "2")),
     ]
@@ -193,21 +178,19 @@ module AdditionCases
     refusedCase tested = expect (decodeError tested.source, tested.expected)
 
     (** [UI-COMPONENTS-MATH]: decoding refuses an unknown kind, a missing kind, field or child, a non-array `items`, a non-object node and non-string text or symbol with the exact diagnostic. *)
-    export mathRefusals () = forEachList (listConcat [
+    export mathRefusals () = forEachList ([
         { source = "{\"kind\":\"foo\"}", expected = "a math node has the unknown kind `foo`" }, { source = "{\"kind\":\"root\"}", expected = "a math node of kind `root` is missing its child `body`" },
         { source = "{\"kind\":\"seq\",\"items\":7}", expected = "a math node of kind `seq` has a non-array `items`" }, { source = "7", expected = "a math node must be an object" },
         { source = "{\"kind\":\"sym\",\"text\":7}", expected = "a math node of kind `sym` has a non-string `text`" }, { source = "{\"kind\":\"op\",\"symbol\":7,\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}", expected = "a math node of kind `op` has a non-string `symbol`" },
-    ] (listConcat [
         { source = "{}", expected = aMathNodeIs }, { source = "{\"kind\":7}", expected = aMathNodeIs },
         { source = "{\"kind\":\"sym\"}", expected = "a math node of kind `sym` is missing its `text`" }, { source = "{\"kind\":\"seq\"}", expected = "a math node of kind `seq` is missing its `items`" },
         { source = "{\"kind\":\"seq\",\"items\":[{},{}]}", expected = aMathNodeIs }, { source = "{\"kind\":\"binder\"}", expected = "a math node of kind `binder` is missing its `symbol`" },
         { source = "{\"kind\":\"binder\",\"symbol\":\"∀\"}", expected = "a math node of kind `binder` is missing its `names`" }, { source = "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[]}", expected = "a math node of kind `binder` is missing its child `body`" },
-    ] [
         { source = "{\"kind\":\"sup\"}", expected = "a math node of kind `sup` is missing its child `base`" }, { source = "{\"kind\":\"sup\",\"base\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `sup` is missing its child `script`" },
         { source = "{\"kind\":\"op\",\"symbol\":\"=\"}", expected = "a math node of kind `op` is missing its child `left`" }, { source = "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `op` is missing its child `right`" },
         { source = "{\"kind\":\"big\"}", expected = "a math node of kind `big` is missing its `symbol`" }, { source = "{\"kind\":\"big\",\"symbol\":\"∑\"}", expected = "a math node of kind `big` is missing its child `lower`" },
         { source = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `big` is missing its child `upper`" }, { source = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}}", expected = "a math node of kind `big` is missing its child `body`" },
-    ]), refusedCase)
+    ], refusedCase)
 
     (** [UI-COMPONENTS-MEDIA]: an image and a video tell as leaves with their media fields and take no control ordinal. *)
     export mediaEncoding () =
@@ -220,46 +203,31 @@ module AdditionCases
         expect (childEvent (media, 1), 0 - 1)
         expect (childEvent (media, 2), 0 - 1)
 
-    (** [UI-COMPONENTS-FRAME] A frame's authored fields, checked as the typed record it is. *)
+    (** [UI-COMPONENTS-FRAME] A frame's authored fields, each read back as the frame tells it. *)
     export frameTypography style =
-        expect (style.frameFont, "serif")
-        expect (style.frameAlign, "center")
-        expect (style.frameCross, "end")
-        expect (style.frameShadow, "floating")
-        expect (style.frameTextSize, 27)
-        expect (style.frameControlHeight, 40)
-        expect (style.frameControlPadding, 12)
-        expect (style.frameItalic, true)
-        expect (style.frameHug, true)
-        expect (style.frameQuietControls, true)
-        expect (style.frameFadeBackdrop, true)
-        expect (style.frameTrailingSymbols, true)
-        expect (style.frameLineHeight, 34.72)
-        expect (style.frameTracking, 0.0 - 0.6)
-        expect (style.frameMathScale, 1.08)
+        members = frameMembers style
+        expectTexts (members, [{ name = "font", value = "serif" }, { name = "align", value = "center" }, { name = "cross", value = "end" }, { name = "shadow", value = "floating" }])
+        expectCounts (members, [{ name = "textSize", value = 27 }, { name = "controlHeight", value = 40 }, { name = "controlPadding", value = 12 }])
+        expectFlags (members, [{ name = "italic", value = true }, { name = "hug", value = true }, { name = "quietControls", value = true }, { name = "fadeBackdrop", value = true }, { name = "trailingSymbols", value = true }])
+        expectReals (members, [{ name = "lineHeight", value = 34.72 }, { name = "tracking", value = 0.0 - 0.6 }, { name = "mathScale", value = 1.08 }])
         filledButton ()
         frameHelpers ()
 
+    // The frame helpers `inset`, `bar` and `text` each set the members they name, as the frame tells them.
     frameHelpers () =
-        padded = inset (3, 5, 7, 11)
-        expect (padded.frameTop, 3)
-        expect (padded.frameRight, 5)
-        expect (padded.frameBottom, 7)
-        expect (padded.frameLeft, 11)
-        strip = bar 75
-        expect (strip.frameHeight, 75)
-        expect (strip.frameGrow, false)
-        typography = text ("serif", 29, true)
-        expect (typography.frameFont, "serif")
-        expect (typography.frameTextSize, 29)
-        expect (typography.frameItalic, true)
-        expect (typography.frameHug, true)
+        expectCounts (frameMembers (inset (3, 5, 7, 11)), [{ name = "top", value = 3 }, { name = "right", value = 5 }, { name = "bottom", value = 7 }, { name = "left", value = 11 }])
+        strip = frameMembers (bar 75)
+        expect (memberCount (strip, "height", 0), 75)
+        expect (memberFlag (strip, "grow", true), false)
+        typography = frameMembers (text ("serif", 29, true))
+        expect (memberText (typography, "font"), "serif")
+        expect (memberCount (typography, "textSize", 0), 29)
+        expectFlags (typography, [{ name = "italic", value = true }, { name = "hug", value = true }])
 
     boardCamera () =
         board = Boards::interactive ("board", 0, true, "chalk-study.png", true, Increment, Typed, Load)
-        boardDrawn (board, "board|0|true|chalk-study.png|true|true", "{kind=\"board\",slice=\"board\",count=#0,lasso=?true,backdrop=\"chalk-study.png\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}")
-        binds (drawnOf board, 3)
-        delivers (board, cameraEvents ())
+        expect (boardSpelled board, "board|0|true|chalk-study.png|true|true")
+        checked (board, 3, "{kind=\"board\",slice=\"board\",count=#0,lasso=?true,backdrop=\"chalk-study.png\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}", cameraEvents ())
         expect (delivered (Surfaces::told (ui::TextInput(action = Load), "{x:12}")), "text load:{x:12}")
         narrowMargin ()
 
@@ -305,7 +273,7 @@ module AdditionCases
     export lowerTheme () = ui::Theme(tokens = lowerTokens (), spacing = [4, 10, 16], feedback = 140, settle = 240)
 
     // The test theme's spacing scale, spelt as the frame tells it: a host reads its layout gap from it.
-    toldSpacing () = spelled (memberTold (insideTold (Tell::themeTold ("theme", lowerTheme ())), "spacing"))
+    toldSpacing () = memberSpelled (insideTold (Tell::themeTold ("theme", lowerTheme ())), "spacing")
 
     // A styled sample beside the record it tells, so one assertion holds both.
     expectStyled (sample, role, tone, wanted) = expectTold (Ui::styled (sample, role, tone), wanted)
@@ -324,20 +292,25 @@ module AdditionCases
     export toldRichCase () =
         expectTold ((richSample ()), "{kind=\"rich-text\",runs=[{text=\"For all \",ink=\"\",italic=?false,emphasis=\"\"},{text=\"p\",ink=\"accent\",italic=?false,emphasis=\"strong\"},{text=\"q\",ink=\"text\",italic=?true,emphasis=\"\"}],role=\"lead\"}")
 
+    // `node` tells exactly as the framed stack it is.
+    tellsAsFramed (node, framed) = expect (spelled (toldOf node) == spelled (toldOf framed), true)
+
     (** [NATIVE-SHM-NODES] Stacks, splits and layers keep their axis and children; the theme's spacing scale tells the gap a host lays them with. *)
     export toldStacksCase () =
-        expectTold (Ui::column [Ui::text "One", Ui::text "Two"], "{kind=\"stack\",axis=\"vertical\",children=[{kind=\"text\",text=\"One\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Two\",role=\"body\",tone=\"primary\"}]}")
-        expectTold (Ui::row [Ui::text "A", Ui::text "B"], "{kind=\"stack\",axis=\"horizontal\",children=[{kind=\"text\",text=\"A\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"B\",role=\"body\",tone=\"primary\"}]}")
-        expectTold (Ui::split [Ui::text "List", Ui::text "Detail"], "{kind=\"split\",children=[{kind=\"text\",text=\"List\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Detail\",role=\"body\",tone=\"primary\"}]}")
-        expectTold (Ui::layer [Ui::text "Back", Ui::text "Front"], "{kind=\"layer\",children=[{kind=\"text\",text=\"Back\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Front\",role=\"body\",tone=\"primary\"}]}")
+        forEachList ([
+            { node = Ui::column [Ui::text "One", Ui::text "Two"], wanted = "{kind=\"stack\",axis=\"vertical\",children=[{kind=\"text\",text=\"One\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Two\",role=\"body\",tone=\"primary\"}]}" },
+            { node = Ui::row [Ui::text "A", Ui::text "B"], wanted = "{kind=\"stack\",axis=\"horizontal\",children=[{kind=\"text\",text=\"A\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"B\",role=\"body\",tone=\"primary\"}]}" },
+            { node = Ui::split [Ui::text "List", Ui::text "Detail"], wanted = "{kind=\"split\",children=[{kind=\"text\",text=\"List\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Detail\",role=\"body\",tone=\"primary\"}]}" },
+            { node = Ui::layer [Ui::text "Back", Ui::text "Front"], wanted = "{kind=\"layer\",children=[{kind=\"text\",text=\"Back\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Front\",role=\"body\",tone=\"primary\"}]}" },
+        ], \probe => expectTold (probe.node, probe.wanted))
         expect (toldSpacing (), "spacing=[#4,#10,#16]")
         // Spaced layouts are framed stacks: the gap, line alignment, own-width hug and growth each set once.
         parts = [Ui::text "A", Ui::text "B"]
         plain = ui::Frames::plain
-        expect (spelled (toldOf (Ui::spaced (6, parts))) == spelled (toldOf (Ui::framed (plain(frameGap = 6), Ui::column parts))), true)
-        expect (spelled (toldOf (Ui::spacedRow (8, parts))) == spelled (toldOf (Ui::framed (plain(frameGap = 8, frameAlign = "center"), Ui::row parts))), true)
-        expect (spelled (toldOf (Ui::cluster (2, parts))) == spelled (toldOf (Ui::framed (plain(frameGap = 2, frameAlign = "center", frameHug = true), Ui::row parts))), true)
-        expect (spelled (toldOf (Ui::share (Ui::text "A"))) == spelled (toldOf (Ui::framed (plain(frameGrow = true), Ui::text "A"))), true)
+        tellsAsFramed (Ui::spaced (6, parts), Ui::framed (plain(frameGap = 6), Ui::column parts))
+        tellsAsFramed (Ui::spacedRow (8, parts), Ui::framed (plain(frameGap = 8, frameAlign = "center"), Ui::row parts))
+        tellsAsFramed (Ui::cluster (2, parts), Ui::framed (plain(frameGap = 2, frameAlign = "center", frameHug = true), Ui::row parts))
+        tellsAsFramed (Ui::share (Ui::text "A"), Ui::framed (plain(frameGrow = true), Ui::text "A"))
         expect (spelled (toldOf (Ui::spaced (6, parts))) == spelled (toldOf (Ui::spacedRow (6, parts))), false)
 
     (** [NATIVE-SHM-NODES] Sections keep their title and footer; screens keep their toolbar, whose controls bind before the children's. *)
@@ -353,7 +326,7 @@ module AdditionCases
         style = base(frameWidth = 430, frameHeight = 240, frameTop = 14, frameRadius = 12, frameGap = 6, frameFill = "background", frameLine = "secondary", frameGrow = true, frameFont = "mono", frameTextSize = 20)
         expectTold (Ui::framed (style, Ui::text "Inner"), "{kind=\"framed\",style={name=\"\",width=#430,height=#240,viewportHeightInset=#-1,scrollY=?false,top=#14,right=#0,bottom=#0,left=#0,radius=#12,gap=#6,fill=\"background\",ink=\"\",line=\"secondary\",lineEdge=\"all\",grow=?true,font=\"mono\",textSize=#20,mathScale=~0.0,lineHeight=~0.0,tracking=~0.0,italic=?false,hug=?false,align=\"start\",cross=\"stretch\",controlHeight=#0,controlPadding=#-1,symbolSize=#0,quietControls=?false,iconOnly=?false,fadeBackdrop=?false,trailingSymbols=?false,flatRows=?false,selectionGroup=?false,shadow=\"\"},body={kind=\"text\",text=\"Inner\",role=\"body\",tone=\"primary\"}}")
         scoped = Ui::themed (ui::Theme(tokens = [ui::Token(tokenName = "text", tokenLight = "#000000", tokenDark = "#FFFFFF")], spacing = [4, 10, 16], feedback = 140, settle = 240), Ui::text "Scoped")
-        expect (spelled (memberTold (insideTold (toldOf scoped), "theme")), "theme={tokens=[{name=\"text\",light=\"#000000\",dark=\"#FFFFFF\"}],spacing=[#4,#10,#16],feedback=#140,settle=#240}")
+        expect (memberSpelled (membersOf scoped, "theme"), "theme={tokens=[{name=\"text\",light=\"#000000\",dark=\"#FFFFFF\"}],spacing=[#4,#10,#16],feedback=#140,settle=#240}")
 
     (** [NATIVE-SHM-NODES] Dialogs and alerts keep their dismissal binding; menus tell their body before their actions. *)
     export toldOverlaysCase () =
@@ -368,10 +341,9 @@ module AdditionCases
     export toldAsideCase () =
         toldAndDelivered (Ui::aside (Ui::text "Pane", ui::Trailing, Ui::text "Column", 420, Typed), "{kind=\"aside\",side=\"trailing\",pane={kind=\"text\",text=\"Pane\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"Column\",role=\"body\",tone=\"primary\"},width=#420,least=#260,most=#640,keep=#340,event=#0}", [ui::SizeInput(action = Typed)])
         leading = Ui::aside (Ui::text "Pane", ui::Leading, Ui::text "Column", 300, Typed)
-        members = insideTold (toldOf leading)
+        members = membersOf leading
         expect (memberText (members, "side"), "leading")
-        expect (memberCount (members, "width", 0), 300)
-        expect (memberCount (members, "least", 0), Splitters::least)
+        expectCounts (members, [{ name = "width", value = 300 }, { name = "least", value = Splitters::least }])
         delivers (leading, [ui::SizeInput(action = Typed)])
 
     (** [NATIVE-SHM-NODES] Tabs tell every page with its key; the chosen key names the page the host shows, and the choice binds after every page's controls. *)
@@ -380,9 +352,10 @@ module AdditionCases
     (** [NATIVE-SHM-NODES] Tabs tell every page with its key, and the choice binds after every page's controls. *)
     export toldTabsCase () =
         toldAndDelivered (ui::Tabs(tabs = tabsSample (), selected = "two", bind = Typed), "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"First\",symbol=\"star\",child={kind=\"text\",text=\"Page one\",role=\"body\",tone=\"primary\"}},{key=\"two\",label=\"Second\",symbol=\"\",child={kind=\"button\",label=\"Go\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}}],event=#1}", [ui::Tap(action = Increment), ui::ChoiceInput(action = Typed)])
-        expect (memberText (insideTold (toldOf (ui::Tabs(tabs = tabsSample (), selected = "nine", bind = Typed))), "selected"), "nine")
+        strayed = ui::Tabs(tabs = tabsSample (), selected = "nine", bind = Typed)
+        expect (memberText (membersOf strayed, "selected"), "nine")
         // Every page is told with its own controls, so the choice binds after them all.
-        binds (drawnOf (ui::Tabs(tabs = tabsSample (), selected = "nine", bind = Typed)), 2)
+        binds (drawnOf strayed, 2)
 
     (** [NATIVE-SHM-NODES] Rows tell every row with its key, symbol and group, and the selected key names the chosen one. *)
     rowsSample () = [Ui::entry ("a", "star", "Recent", Ui::text "Alpha"), Ui::entry ("b", "", "Recent", Ui::text "Beta"), Ui::item ("c", Ui::text "Gamma")]
@@ -423,8 +396,9 @@ module AdditionCases
         toldAndDelivered (ui::Picker(label = "Sort", choices = [Ui::choice ("a", "Alpha"), Ui::choice ("b", "Beta")], selected = "b", bind = Load), "{kind=\"picker\",label=\"Sort\",choices=[{key=\"a\",label=\"Alpha\"},{key=\"b\",label=\"Beta\"}],selected=\"b\",event=#0}", [ui::ChoiceInput(action = Load)])
         toldAndDelivered (Ui::disclosure ("Limits", false, Load, [Ui::text "Scope"]), "{kind=\"disclosure\",title=\"Limits\",expanded=?false,event=#0,children=[{kind=\"text\",text=\"Scope\",role=\"body\",tone=\"primary\"}]}", [ui::FlagInput(action = Load)])
         open = Ui::disclosure ("Limits", true, Load, [Ui::text "Scope"])
-        expect (memberFlag (insideTold (toldOf open), "expanded", false), true)
-        expect (length (memberItems (insideTold (toldOf open), "children")), 1)
+        members = membersOf open
+        expect (memberFlag (members, "expanded", false), true)
+        expect (length (memberItems (members, "children")), 1)
 
     (** [NATIVE-SHM-NODES] Pairs, badges, labels, icons, links, spacers and dividers tell as whole leaves. *)
     export toldLeavesCase () =
@@ -454,4 +428,4 @@ module AdditionCases
         expectTold (Boards::board ("board", 2, true, Increment, Typed), "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"\",panning=?false,event=#0,lassoEvent=#1}")
         binds (drawnOf (Boards::board ("board", 2, true, Increment, Typed)), 2)
         toldAndDelivered (Ui::zoomed (2.0, 100.0, 50.0, [], [], Typed), "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0}", [ui::SceneInput(action = Typed)])
-        expect (memberReal (insideTold (toldOf (Ui::zoomed (0.0, 100.0, 50.0, [], [], Typed))), "zoom", 1.0), 0.0)
+        expect (memberReal (membersOf (Ui::zoomed (0.0, 100.0, 50.0, [], [], Typed)), "zoom", 1.0), 0.0)

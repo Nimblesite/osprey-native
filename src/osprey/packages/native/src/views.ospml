@@ -417,9 +417,10 @@ module Views
         Menu look items => each (seat (walk, menu, parent, none, "", look), walk.walkNext, items, 0)
         Sheet look items dismiss => each (acting (walk, sheet, parent, dismiss, "", look), walk.walkNext, items, 0)
 
-    flagged (on, flag, hint) = match on
-        true => Fit(wide = 0.0, tall = 0.0, share = 0.0, traits = flag, edge = 0, hint = hint)
-        false => Fit(wide = 0.0, tall = 0.0, share = 0.0, traits = 0, edge = 0, hint = hint)
+    // A natural fit, carrying `flag` when `on` holds and naming `hint`.
+    flagged (on, flag, hint) =
+        base = natural
+        base(traits = Pick::either (on, flag, 0), hint = hint)
 
     // Gives the control at `row` its fit.
     sized<A> : (Walk<A>, int, Fit) -> Walk<A>

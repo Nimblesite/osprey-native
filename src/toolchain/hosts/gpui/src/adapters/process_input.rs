@@ -24,18 +24,18 @@ fn field(code: i64, value: String) -> Field {
     }
 }
 
+/// Whether `pairs` is whole key/value pairs whose every key is among `keys`.
+pub(super) fn paired(pairs: &[String], keys: &[&str]) -> bool {
+    let (pairs, odd) = pairs.as_chunks::<2>();
+    odd.is_empty() && pairs.iter().all(|[key, _]| keys.contains(&key.as_str()))
+}
+
 fn arguments(ask: &Ask) -> Result<Vec<String>, String> {
     if text(ask, 1, "namespace")? != "process" || text(ask, 2, "operation")? != "input" {
         return Err("Unsupported host call; expected process.input".to_owned());
     }
     let pairs = ask.texts(3);
-    if !pairs.as_chunks::<2>().1.is_empty()
-        || pairs
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .any(|p| !matches!(p[0].as_str(), "executable" | "argv" | "stdinSlice"))
-    {
+    if !paired(&pairs, &["executable", "argv", "stdinSlice"]) {
         return Err("Invalid process.input argument pairs".to_owned());
     }
     Ok(pairs)

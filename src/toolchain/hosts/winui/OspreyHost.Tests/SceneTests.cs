@@ -11,6 +11,26 @@ public sealed class SceneTests
 
     static NativeShape Point(double x, double y) => Row(7, x: x, y: y);
 
+    // A unit disc, or a unit square, at (x, y) and a depth.
+    static NativeShape Disc(double x, double y, long depth) => Row(1, x: x, y: y, width: 1, depth: depth);
+
+    static NativeShape Rect(double x, double y, long depth) => Row(0, x: x, y: y, width: 1, height: 1, depth: depth);
+
+    // A scene marker naming canvas `index`, 10 by 10 at zoom 1.
+    static NativeShape Canvas(long index) => Row(20, index: index, x: 10, y: 10, width: 1);
+
+    // The opening size of a scene of extent (x, y) at `zoom`, or null when it has none.
+    static (double, double)? Opening(double x, double y, double zoom) => Decode([Row(20, x: x, y: y, width: zoom)]).Opening;
+
+    // Accessibility elements' rows: each element by its bounds, turn, ink and text in the run, in
+    // order, each followed by the point naming its role and whether it is the current choice.
+    static IEnumerable<NativeShape> Elements(params (double X, double Y, double Width, double Height, double Angle, long Ink, long TextOffset, long TextLength, double Role, double Choice)[] elements) =>
+        elements.SelectMany((element, index) => new[]
+        {
+            Row(22, index: index, x: element.X, y: element.Y, width: element.Width, height: element.Height, angle: element.Angle, colour: element.Ink, textOffset: element.TextOffset, textLength: element.TextLength),
+            Point(element.Role, element.Choice),
+        });
+
     static byte[] Utf8(string text) => System.Text.Encoding.UTF8.GetBytes(text);
 
     static Scene Decode(NativeShape[] rows, int canvas = 0, byte[]? text = null) =>
@@ -26,19 +46,19 @@ public sealed class SceneTests
         var scene = Decode([Row(20, index: 0, x: 434, y: 557, width: 0.5)]);
         Assert.Equal((434.0, 557.0, 0.5), (scene.Width, scene.Height, scene.Zoom));
         Assert.Equal((217.0, 278.5), scene.Opening);
-        Assert.Empty(scene.Shapes);
-        Assert.Empty(scene.Atlas);
-        Assert.Empty(scene.Access);
+        Assert.Equal((0, 0, 0), (scene.Shapes.Count, scene.Atlas.Count, scene.Access.Count));
     }
 
     /// <summary>Only a scene with an extent sets its opening size.</summary>
     [Fact]
     public void OnlyASceneWithAnExtentSetsItsOpeningSize()
     {
-        Assert.Equal((217.0, 278.5), Decode([Row(20, x: 434, y: 557, width: 0.5)]).Opening);
-        Assert.Equal((1728.0, 893.0), Decode([Row(20, x: 1728, y: 893)]).Opening);
+        foreach (var (extent, zoom, opening) in new[] { ((434.0, 557.0), 0.5, (217.0, 278.5)), ((1728.0, 893.0), 0.0, (1728.0, 893.0)) })
+        {
+            Assert.Equal(opening, Opening(extent.Item1, extent.Item2, zoom));
+        }
         Assert.Null(Decode([Row(20)]).Opening);
-        Assert.Null(Decode([Row(20, x: 0, y: 0, width: 5)]).Opening);
+        Assert.Null(Opening(0, 0, 5));
         _ = Assert.Throws<HostException>(() => Decode([Row(20, x: -10, y: 10, width: 1)]));
         foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
         {
@@ -50,13 +70,15 @@ public sealed class SceneTests
     [Fact]
     public void ANegativeZoomIsAFixedScaleThatOpensAtItsArtboard()
     {
-        var scene = Decode([Row(20, x: 1536, y: 828, width: -1)]);
-        Assert.Equal((1536.0, 828.0, -1.0), (scene.Width, scene.Height, scene.Zoom));
-        Assert.Equal((1536.0, 828.0), scene.Opening);
-        Assert.Equal((768.0, 414.0), Decode([Row(20, x: 1536, y: 828, width: -0.5)]).Opening);
+        // Whatever the artboard, the scene opens at it and reports that exact zoom.
+        foreach (var (width, height) in new[] { (1536.0, 828.0), (434.0, 557.0) })
+        {
+            var scene = Decode([Row(20, x: width, y: height, width: -1)]);
+            Assert.Equal((width, height, -1.0), (scene.Width, scene.Height, scene.Zoom));
+            Assert.Equal((width, height), scene.Opening);
+        }
+        Assert.Equal((768.0, 414.0), Opening(1536, 828, -0.5));
         var compact = Decode([Row(20, x: 434, y: 557, width: -1)]);
-        Assert.Equal((434.0, 557.0, -1.0), (compact.Width, compact.Height, compact.Zoom));
-        Assert.Equal((434.0, 557.0), compact.Opening);
         Assert.Equal((320.0, 240.0), compact.Viewport(320, 240));
         Assert.Equal((1600.0, 1200.0), compact.Viewport(1600, 1200));
     }
@@ -87,9 +109,11 @@ public sealed class SceneTests
     [Fact]
     public void OnlyASceneWithAZoomOpensItsWindowAtItsSizeExtraZoomsScaleBothWays()
     {
-        Assert.Equal((868.0, 1114.0), Decode([Row(20, x: 434, y: 557, width: 2)]).Opening);
-        Assert.Equal((108.5, 139.25), Decode([Row(20, x: 434, y: 557, width: 0.25)]).Opening);
-        Assert.Null(Decode([Row(20, x: 0, y: 0, width: 5)]).Opening);
+        foreach (var (zoom, opening) in new[] { (2.0, (868.0, 1114.0)), (0.25, (108.5, 139.25)) })
+        {
+            Assert.Equal(opening, Opening(434, 557, zoom));
+        }
+        Assert.Null(Opening(0, 0, 5));
     }
 
     /// <summary>Every primitive decodes, and equal depths keep their order.</summary>
@@ -127,15 +151,14 @@ public sealed class SceneTests
     {
         var scenes = SceneReader.Read(
         [
-            Row(20, index: 0, x: 10, y: 10, width: 1),
-            Row(1, x: 1, y: 1, width: 1, depth: 2),
-            Row(0, x: 2, y: 2, width: 1, height: 1, depth: 2),
-            Row(20, index: 1, x: 10, y: 10, width: 1),
-            Row(0, x: 3, y: 3, width: 1, height: 1, depth: 2),
-            Row(1, x: 4, y: 4, width: 1, depth: 2),
+            Canvas(0),
+            Disc(1, 1, 2),
+            Rect(2, 2, 2),
+            Canvas(1),
+            Rect(3, 3, 2),
+            Disc(4, 4, 2),
         ], [], [0, 1]);
-        Assert.Equal([typeof(DiscShape), typeof(RectShape)], scenes[0].Shapes.Select(shape => shape.GetType()));
-        Assert.Equal([typeof(RectShape), typeof(DiscShape)], scenes[1].Shapes.Select(shape => shape.GetType()));
+        Assert.Equal([[typeof(DiscShape), typeof(RectShape)], [typeof(RectShape), typeof(DiscShape)]], new[] { scenes[0], scenes[1] }.Select(scene => scene.Shapes.Select(shape => shape.GetType())));
     }
 
     /// <summary>A path decodes its steps, outline, paint and move.</summary>
@@ -206,16 +229,12 @@ public sealed class SceneTests
         var words = Utf8("PlayVolumeNothingSkip");
         var scene = Decode([
             Row(20, x: 100, y: 100, width: 1),
-            Row(22, index: 0, x: 1, y: 2, width: 3, height: 4, angle: 0, colour: 1, textOffset: 0, textLength: 4),
-            Point(0, 0),
-            Row(22, index: 1, x: 5, y: 6, width: 7, height: 8, angle: 0.5, textOffset: 4, textLength: 6),
-            Point(0, 1),
-            Row(22, index: 2, x: 0, y: 0, width: 1, height: 1, textOffset: 0, textLength: 0),
-            Point(0, 0),
-            Row(22, index: 3, x: 9, y: 9, width: 9, height: 9, colour: 1, textOffset: 10, textLength: 7),
-            Point(0, 0),
-            Row(22, index: 4, x: 0, y: 0, width: 100, height: 100, textOffset: 17, textLength: 4),
-            Point(0, 0),
+            .. Elements(
+                (1, 2, 3, 4, 0, 1, 0, 4, 0, 0),
+                (5, 6, 7, 8, 0.5, 0, 4, 6, 0, 1),
+                (0, 0, 1, 1, 0, 0, 0, 0, 0, 0),
+                (9, 9, 9, 9, 0, 1, 10, 7, 0, 0),
+                (0, 0, 100, 100, 0, 0, 17, 4, 0, 0)),
         ], text: words);
         Assert.Equal(3, scene.Access.Count);
         Assert.Equal(["Play", "Volume", "Nothing"], scene.Access.Select(item => item.Label));
@@ -232,15 +251,12 @@ public sealed class SceneTests
         var words = Utf8("OnOffUp");
         var scene = Decode([
             Row(20, x: 10, y: 10, width: 1),
-            Row(22, index: 0, x: 1, y: 1, textOffset: 0, textLength: 2),
-            Point(0, 0),
-            Row(22, index: 1, x: 2, y: 2, textOffset: 2, textLength: 3),
-            Point(0, 0),
-            Row(22, index: 2, x: 3, y: 3, textOffset: 5, textLength: 2),
-            Point(0, 0),
+            .. Elements(
+                (1, 1, 0, 0, 0, 0, 0, 2, 0, 0),
+                (2, 2, 0, 0, 0, 0, 2, 3, 0, 0),
+                (3, 3, 0, 0, 0, 0, 5, 2, 0, 0)),
         ], text: words);
-        Assert.Equal(["button", "slider", "button"], scene.Access.Select(item => item.Role));
-        Assert.Equal(["On", "Off", "Up"], scene.Access.Select(item => item.Label));
+        Assert.Equal([("button", "On"), ("slider", "Off"), ("button", "Up")], scene.Access.Select(item => (item.Role, item.Label)));
         Assert.All(scene.Access, item => Assert.False(item.Selected));
         _ = Refused([Row(20), Row(22, index: 9), Point(0, 0)]);
     }
@@ -284,14 +300,20 @@ public sealed class SceneTests
     [Fact]
     public void AStreamedCodeOutsideRectDiscAndSpriteIsRefused()
     {
-        _ = Refused([Row(20), Row(23)]);
-        _ = Refused([Row(20), Row(8, index: 7)]);
-        _ = Refused([Row(20), Row(9, index: 2)]);
-        _ = Refused([Row(20), Row(10, index: 2)]);
-        _ = Refused([Row(20), Row(11, index: 2)]);
-        _ = Refused([Row(20), Row(6, index: 3)]);
-        _ = Refused([Row(20), Row(3, index: -1)]);
-        _ = Refused([Row(20), Row(22, index: 9), Point(0, 0)]);
+        foreach (var refused in new NativeShape[][]
+        {
+            [Row(23)],
+            [Row(8, index: 7)],
+            [Row(9, index: 2)],
+            [Row(10, index: 2)],
+            [Row(11, index: 2)],
+            [Row(6, index: 3)],
+            [Row(3, index: -1)],
+            [Row(22, index: 9), Point(0, 0)],
+        })
+        {
+            _ = Refused([Row(20), .. refused]);
+        }
     }
 
     /// <summary>Every streamed code past the drawn ones is refused.</summary>
@@ -330,10 +352,10 @@ public sealed class SceneTests
     {
         var scene = Decode([
             Row(20, x: 10, y: 10, width: 1),
-            Row(0, x: 1, y: 1, width: 1, height: 1, depth: 7),
-            Row(1, x: 2, y: 2, width: 1, depth: 7),
-            Row(0, x: 3, y: 3, width: 1, height: 1, depth: 7),
-            Row(1, x: 4, y: 4, width: 1, depth: 7),
+            Rect(1, 1, 7),
+            Disc(2, 2, 7),
+            Rect(3, 3, 7),
+            Disc(4, 4, 7),
         ]);
         Assert.Equal([7.0, 7.0, 7.0, 7.0], scene.Shapes.Select(shape => shape.Depth));
         Assert.Equal([typeof(RectShape), typeof(DiscShape), typeof(RectShape), typeof(DiscShape)], scene.Shapes.Select(shape => shape.GetType()));

@@ -118,16 +118,12 @@ tapped (store, action) = match action
     Typed => Runtime::step store
 
 export update (_, store, message) =
-    idle = \(_, _) => Runtime::step store
-    still = \_ => Runtime::step store
-    Messages::route (
-        message,
-        \action => tapped (store, action),
-        \(_, text) => typed (store, text),
-        idle, idle,
-        \(_, outcome) => stored (store.counter.tally, loaded outcome),
-        still, idle, idle, still, idle,
-    )
+    still = Messages::ignoring (message, Runtime::step store)
+    Messages::dispatch (message, still(
+        onTap = \action => tapped (store, action),
+        onText = \(_, text) => typed (store, text),
+        onCompleted = \(_, outcome) => stored (store.counter.tally, loaded outcome),
+    ))
 ```
 
 ## 5. Attach a theme and export the program

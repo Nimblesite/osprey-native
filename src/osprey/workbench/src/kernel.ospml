@@ -90,11 +90,15 @@ module Propositions
 
     pqr () = ["p", "q", "r"]
 
+    orBranch body = NLam "r" NProp (NLam "f" (arrow (v "p", v "r")) (NLam "g" (arrow (v "q", v "r")) body))
+
+    orIntro (name, arg, argType, fn) = Constant(title = name, statement = props (pq (), arrow (argType, disj (v "p", v "q"))), value = lambdas (pq (), NLam arg argType (orBranch (NApp (v fn) (v arg)))), unfolds = false)
+
     theorems () = [
         Constant(title = "and_intro", statement = props (pq (), to3 (v "p", v "q", conj (v "p", v "q"))), value = lambdas (pq (), NLam "a" (v "p") (NLam "b" (v "q") (NLam "r" NProp (NLam "k" (to3 (v "p", v "q", v "r")) (apply (v "k", [v "a", v "b"])))))), unfolds = false),
         Constant(title = "and_cases", statement = props (pqr (), to3 (conj (v "p", v "q"), to3 (v "p", v "q", v "r"), v "r")), value = lambdas (pqr (), NLam "h" (conj (v "p", v "q")) (NLam "k" (to3 (v "p", v "q", v "r")) (apply (v "h", [v "r", v "k"])))), unfolds = false),
-        Constant(title = "or_inl", statement = props (pq (), arrow (v "p", disj (v "p", v "q"))), value = lambdas (pq (), NLam "a" (v "p") (NLam "r" NProp (NLam "f" (arrow (v "p", v "r")) (NLam "g" (arrow (v "q", v "r")) (NApp (v "f") (v "a")))))), unfolds = false),
-        Constant(title = "or_inr", statement = props (pq (), arrow (v "q", disj (v "p", v "q"))), value = lambdas (pq (), NLam "b" (v "q") (NLam "r" NProp (NLam "f" (arrow (v "p", v "r")) (NLam "g" (arrow (v "q", v "r")) (NApp (v "g") (v "b")))))), unfolds = false),
+        orIntro ("or_inl", "a", v "p", "f"),
+        orIntro ("or_inr", "b", v "q", "g"),
         Constant(title = "or_cases", statement = props (pqr (), to3 (disj (v "p", v "q"), arrow (v "p", v "r"), arrow (arrow (v "q", v "r"), v "r"))), value = lambdas (pqr (), NLam "h" (disj (v "p", v "q")) (NLam "f" (arrow (v "p", v "r")) (NLam "g" (arrow (v "q", v "r")) (apply (v "h", [v "r", v "f", v "g"]))))), unfolds = false),
         Constant(title = "iff_intro", statement = props (pq (), to3 (arrow (v "p", v "q"), arrow (v "q", v "p"), iff (v "p", v "q"))), value = lambdas (pq (), NLam "a" (arrow (v "p", v "q")) (NLam "b" (arrow (v "q", v "p")) (apply (NConst "and_intro", [arrow (v "p", v "q"), arrow (v "q", v "p"), v "a", v "b"])))), unfolds = false),
         Constant(title = "absurd", statement = props (["p", "r"], to3 (v "p", neg (v "p"), v "r")), value = lambdas (["p", "r"], NLam "a" (v "p") (NLam "n" (neg (v "p")) (apply (v "n", [v "a", v "r"])))), unfolds = false),

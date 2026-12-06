@@ -37,6 +37,9 @@ jobs:
         with:
           path: .split
           lfs: true
+      # Duplicated lines stay under .deslop.toml's threshold ([NATIVE-LINTS]); it only ratchets down.
+      - name: Duplication under .deslop.toml's threshold (deslop)
+        run: bash .split/scripts/deslop.sh
       - &workspace
         name: Lay the Osprey workspace
         env:
@@ -500,6 +503,9 @@ jobs:
           name: gpui-windows
           path: ${{ runner.temp }}/gpui
           if-no-files-found: warn
+
+  # Perception Studio's event budgets on the FerroUI host [NATIVE-SHM-EVENT] are temporarily disabled
+  # (issue #30: osprey-pkg update returns HTTP 422 on Perception Studio's local path overrides).
 
   # ── Phase 3: coverage gate ───────────────────────────────────────────────────────────────────────────────────────
 

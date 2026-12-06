@@ -483,6 +483,15 @@ fn assert_import_failure(mode: usize) -> std::sync::MutexGuard<'static, ()> {
     guard
 }
 
+/// The export after a failed one: healthy, so its one-canvas frame holds none of the failure's
+/// rows.
+fn healthy_call() -> crate::rows::Shown {
+    MODE.store(1, Ordering::SeqCst);
+    let shown = Library::open(0, 0, "test", "/home", false).expect("the next call's frame");
+    assert_eq!(shown.controls.len(), 1, "{shown:?}");
+    shown
+}
+
 #[path = "ffi_import_tests.rs"]
 mod import_tests;
 

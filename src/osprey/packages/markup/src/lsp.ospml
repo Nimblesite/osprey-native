@@ -1,0 +1,126 @@
+// Implements [UI-MARKUP-TOOLING]: LSP language service (diagnostics, completion, hover with
+// resolved W3C DTCG values, go-to-definition, format-on-save) and hot-reload `tdbin` pack builder.
+namespace markup
+
+(** One LSP completion suggestion for `.screen` editing ([UI-MARKUP-TOOLING]). *)
+type CompletionItem =
+    compLabel : string
+    compKind : string
+    compDetail : string
+
+(** Go-to-definition target inside `.screen` or its external typeDiagram contract ([UI-MARKUP-TOOLING]). *)
+type DefLocation =
+    defFile : string
+    defLine : int
+    defSymbol : string
+
+(** LSP & hot-reload language service for `.screen` markup ([UI-MARKUP-TOOLING]). *)
+module Lsp
+    (** Run all syntax, token, contract, statechart, accessibility and layout diagnostics ([UI-MARKUP-TOOLING]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"12px\"}}}", [])
+    ds = Lsp::diagnostics ("screen S { stack #r (gap: @space.m) {} }", ts, "")
+    print "${length ds}"
+    ```
+    ```output
+    0
+    ```
+    *)
+    export diagnostics (source, tokenSet, tdSource) = (Proofs::certify (source, tokenSet, tdSource)).certDiags
+
+    tokenCompletions (tokenSet, prefix) =
+        items = mapList (tokenSet.tokenEntries, \t => CompletionItem(compLabel = "@${t.dtcgPath}", compKind = "token:${t.dtcgType}", compDetail = t.dtcgValue))
+        filterList (items, \c => prefix == "" || startsWith c.compLabel prefix)
+
+    contractCompletions (contract, prefix) =
+        fields = mapList (contract.scData, \f => CompletionItem(compLabel = f.dfName, compKind = "field", compDetail = f.dfType))
+        cmds = mapList (contract.scCommands, \c => CompletionItem(compLabel = c.cdName, compKind = "command", compDetail = "command"))
+        layers = mapList (contract.scLayers, \l => CompletionItem(compLabel = l, compKind = "states", compDetail = "state layer"))
+        filterList (listConcat (listConcat fields cmds) layers, \c => prefix == "" || startsWith c.compLabel prefix)
+
+    (** Return completion items matching `prefix`: DTCG `@tokens` when `prefix` starts with `@`, else contract fields, commands and state layers ([UI-MARKUP-TOOLING]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"16px\"}}}", [])
+    cs = Lsp::complete ("screen S { data { title: text } stack #r {} }", ts, "@space")
+    print "${length cs}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export complete (source, tokenSet, prefix) = match startsWith prefix "@"
+        true => tokenCompletions (tokenSet, prefix)
+        false => contractCompletions (Contract::extract (Parser::parse source).parsedGreen, prefix)
+
+    (** Return a hover markdown card for a `@token`, `data` field, `command`, or `states` layer ([UI-MARKUP-TOOLING]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"color\":{\"$type\":\"color\",\"accent\":{\"$value\":\"#0265DC\"}}}", [])
+    print "${Lsp::hover ("screen S { stack #r {} }", ts, "@color.accent")}"
+    ```
+    ```output
+    Success(@color.accent: color = #0265DC)
+    ```
+    *)
+    export hover (source, tokenSet, symbol) = match startsWith symbol "@"
+        true => Res::map (Tokens::find (tokenSet, symbol), \t => "@${t.dtcgPath}: ${t.dtcgType} = ${t.dtcgValue}")
+        false => hoverContract (Contract::extract (Parser::parse source).parsedGreen, symbol)
+
+    hoverContract (contract, symbol) = match ListOps::find (contract.scData, \f => f.dfName == symbol)
+        Success f => Success(value = "${f.dfName}: ${f.dfType}")
+        Error _ => match ListOps::find (contract.scCommands, \c => c.cdName == symbol)
+            Success c => Success(value = "command ${c.cdName} (${length c.cdParams} params)")
+            Error _ => ListOps::pick (ListOps::contains (contract.scLayers, symbol), Success(value = "states ${symbol}"), Error(message = "no hover info for `${symbol}`"))
+
+    lineHas (line, needle) = match indexOf line needle
+        Success _ => true
+        Error _ => false
+
+    findLineMatching (src, needle) =
+        lines = split src "\n" ?: []
+        idx = ListOps::indexWhere (lines, \l => lineHas (l, needle))
+        ListOps::pick (idx >= 0, satAdd idx 1, 0)
+
+    (** Locate the declaration of `symbol` in the `.screen` file or external `.td` contract ([UI-MARKUP-TOOLING]).
+    # Examples
+    ```osprey
+    src = "screen S {\n  data {\n    title: text\n  }\n  stack #r {}\n}\n"
+    print "${Lsp::gotoDef (src, "", "title")}"
+    ```
+    ```output
+    Success({ defFile: "screen", defLine: 3, defSymbol: "title" })
+    ```
+    *)
+    export gotoDef (source, tdSource, symbol) =
+        tdLine = ListOps::pick (trim tdSource == "", 0, findLineMatching (tdSource, "${symbol}:"))
+        match tdLine > 0
+            true => Success(value = DefLocation(defFile = "contract.td", defLine = tdLine, defSymbol = symbol))
+            false =>
+                localLine = findLineMatching (source, symbol)
+                ListOps::pick (localLine > 0, Success(value = DefLocation(defFile = "screen", defLine = localLine, defSymbol = symbol)), Error(message = "definition not found for `${symbol}`"))
+
+    (** Format-on-save preserving all comments and `@design.*` metadata ([UI-MARKUP-TOOLING]).
+    # Examples
+    ```osprey
+    print "${length (Lsp::formatOnSave "screen S{stack #r{}}") > 0}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export formatOnSave source = Formatter::format source
+
+    (** Recompile `.screen` + DTCG tokens into canonical `tdbin` pack bytes for millisecond hot-reload preview ([UI-MARKUP-TOOLING]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"12px\"}}}", [])
+    res = Lsp::hotReloadPack ("screen S { stack #r (gap: @space.m) {} }", ts, "")
+    print "${Res::map (res, \bs => length bs > 20)}"
+    ```
+    ```output
+    Success(true)
+    ```
+    *)
+    export hotReloadPack (source, tokenSet, tdSource) = Res::map (Codegen::compile (source, tokenSet, tdSource), \o => o.outPackBytes)

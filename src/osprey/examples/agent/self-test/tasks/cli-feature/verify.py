@@ -4,52 +4,26 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import unittest
 
+from checks import added_methods, failer, visible_ids
 
-def fail(message):
-    raise SystemExit(f"cli-feature: {message}")
-
-
-def test_ids(suite):
-    for test in suite:
-        if isinstance(test, unittest.TestSuite):
-            yield from test_ids(test)
-        else:
-            yield test.id()
+fail = failer("cli-feature")
 
 
 def main():
     project = Path(sys.argv[1]).resolve()
-    tests = subprocess.run(
-        [sys.executable, "-m", "unittest"], cwd=project, text=True,
-        capture_output=True,
-    )
-    if tests.returncode:
-        fail("visible unittest suite fails\n" + tests.stdout + tests.stderr)
-    suite = unittest.defaultTestLoader.discover(str(project))
     required = {
         "test_todo.TodoTests.test_add_and_list",
         "test_todo.TodoTests.test_list_empty",
         "test_todo.TodoTests.test_persists_tasks",
     }
-    ids = set(test_ids(suite))
-    missing = required - ids
-    if missing:
-        fail(f"required visible tests missing: {sorted(missing)}")
     new_tests = {
-        test_id.rsplit(".", 1)[1]
-        for test_id in ids - required
+        test_id for test_id in visible_ids(project, required, fail) - required
         if test_id.startswith("test_todo.")
     }
     if not new_tests:
         fail("no tests were added for the done subcommand")
-    tree = ast.parse((project / "test_todo.py").read_text(encoding="utf-8"))
-    new_methods = [
-        node for node in ast.walk(tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and node.name in new_tests
-    ]
+    new_methods = added_methods([project / "test_todo.py"], new_tests)
     if not any(
         isinstance(node, ast.Constant) and node.value == "done"
         for method in new_methods

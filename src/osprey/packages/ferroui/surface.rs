@@ -380,17 +380,19 @@ impl InputElementImpl for SceneSurface {
     }
 
     fn on_key_down(this: &Self, e: &KeyEventArgs) {
-        if let Some(name) = key_name(e) {
-            e.set_handled(true);
-            this.link().send(|ordinal| Touch::key(ordinal, &name, true));
-        }
+        key(this, e, true);
     }
 
     fn on_key_up(this: &Self, e: &KeyEventArgs) {
-        if let Some(name) = key_name(e) {
-            e.set_handled(true);
-            this.link().send(|ordinal| Touch::key(ordinal, &name, false));
-        }
+        key(this, e, false);
+    }
+}
+
+/// Handles a key the host names: marked handled, and sent as pressed (`down`) or released.
+fn key(this: &SceneSurface, e: &KeyEventArgs, down: bool) {
+    if let Some(name) = key_name(e) {
+        e.set_handled(true);
+        this.link().send(|ordinal| Touch::key(ordinal, &name, down));
     }
 }
 

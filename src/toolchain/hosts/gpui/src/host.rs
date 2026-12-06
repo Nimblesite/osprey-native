@@ -4,7 +4,10 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use gpui_kit::component::{input::InputState, ActiveTheme as _, Theme};
+use gpui_kit::component::{
+    input::{InputEvent, InputState},
+    ActiveTheme as _, Theme,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -213,6 +216,45 @@ impl HostView {
             .retain(|key, _| canvases.contains(key));
         self.scene_hover.retain(|key| canvases.contains(key));
     }
+
+    /// The editor kept for control `ordinal` while its text still reads `value` or it holds the
+    /// focus: otherwise the application's text, the store's truth, starts the editor again.
+    pub(crate) fn kept_input(
+        &self,
+        ordinal: i64,
+        value: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<InputState>> {
+        self.inputs.get(&ordinal).cloned().filter(|input| {
+            let state = input.read(cx);
+            state.value().as_ref() == value || state.focus_handle(cx).is_focused(window)
+        })
+    }
+
+    /// A new editor showing `value` under `prompt`, masked when `secret`.
+    pub(crate) fn new_input(
+        value: String,
+        prompt: String,
+        secret: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
+        cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(value)
+                .placeholder(prompt)
+                .masked(secret)
+        })
+    }
+}
+
+/// Whether an editor event crosses the boundary: a change for an edit field, enter for a submit one.
+pub(crate) fn forwards(commit: &str, event: &InputEvent) -> bool {
+    matches!(
+        (commit, event),
+        ("edit", InputEvent::Change) | ("submit", InputEvent::PressEnter { .. })
+    )
 }
 
 impl Render for HostView {

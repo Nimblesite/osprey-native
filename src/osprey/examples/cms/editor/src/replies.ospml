@@ -3,6 +3,7 @@
 // tree and history; an upload sends its next part until the last one commits ([CMS-API-UPLOAD]).
 namespace studio
 
+import ui::Requests
 import ui::Runtime
 
 (** How the editor answers each completed request. *)
@@ -79,6 +80,6 @@ module Replies
         _ => loaded (store, ticket)
 
     (** Applies the reply to the request under `ticket`. *)
-    export completed (store, ticket, outcome) = match ticket == "chosen" || Api::ok outcome
+    export completed (store, ticket, outcome) = match ticket == "chosen" || Requests::ok outcome
         true => succeeded (store, ticket, outcome)
         false => failed (store, ticket, outcome)

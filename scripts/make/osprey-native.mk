@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci osprey-lints canary web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -46,6 +46,22 @@ GPUI_SELF_TESTS := $(foreach app,$(GPUI_APPS),$(app):$(if $(filter src/toolchain
 GPUI_WINDOW ?= --headless
 # The host's run.sh for an application whose archive gpui-apps compiled.
 GPUI_RUN = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_GPUI_PREBUILT=1 bash
+
+## ferroui-studio: Perception Studio's event budgets on the FerroUI host [NATIVE-SHM-EVENT] (daw_events, studio_events):
+##                 Studio's sources from a Perception checkout (PERCEPTION=, Nimblesite/perception) laid into the
+##                 workspace, its registry packages resolved to this checkout's own (scripts/studio-packages.sh),
+##                 compiled for the Mac and linked; every event must leave Studio's `event` export within
+##                 one display frame. A Mac goal: Studio compiles for the macOS target.
+PERCEPTION ?= .perception
+STUDIO_APP = $(CURDIR)/target/perception-studio-app
+ferroui-studio: _runtime_macos
+	git -C "$(PERCEPTION)" ls-files -z -- src/studio src/synth src/osc | tar -C "$(PERCEPTION)" --null -T - -cf - | tar -xf -
+	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)"
+	mkdir -p $(STUDIO_APP)
+	nice -n 10 $(BIN) src/studio --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
+	cd src/osprey/packages/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
 
 ## gpui-host-test: The GPUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                 then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/gpui.lcov.
@@ -159,7 +175,7 @@ app-suites:
 ##            its bundled proof exports staged and byte-checked.
 ui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	for package in uitest signal_flow graphics vscode; do \
+	for package in uitest signal_flow graphics vscode markup; do \
 	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
 	$(BIN) test src/osprey/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json

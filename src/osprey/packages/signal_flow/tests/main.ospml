@@ -174,7 +174,7 @@ reverted (button, reader, knob, want) = tapped (reader, button, knob, want)
 // A node selected by label, whose inspector shows no parameters.
 bare name =
     tap "Select ${name}"
-    expect (letters noParameters, true)
+    lettered [noParameters]
 
 // A node's switch after the pointer pressed it, with the health it reports: off is bypassed, on healthy.
 health (on, report, role) =
@@ -217,7 +217,7 @@ topologyBypass () =
 topologyHistory () =
     reverted ("Undo", knobNumber, "process", 0.7)
     flag ("processOn", false)
-    expect (letters "70%", true)
+    lettered ["70%"]
     reverted ("Undo", knobNumber, "process", 0.7)
     healthy "process"
     knobNumber ("level", 0.49)
@@ -243,7 +243,7 @@ topologySignal () =
     tapAt (gatewayRateLimit, 0.2)
     reads (knobNumber, duo ("process", 0.2, "level", 0.1))
     knobText (processHealthKey, "Degraded")
-    expect (letters "100 r/s", true)
+    lettered ["100 r/s"]
 
 menuOpened () =
     begun "topology"
@@ -334,7 +334,7 @@ perceptionInspector () =
     tapped (knobText, "Bypass Master", "outputHealth", "Bypassed")
     knobsShow ([{ at = "delivered", want = 0.0 }], "-24.0")
     reverted ("Undo", flag, "outputOn", true)
-    expect (letters "-17.7", true)
+    lettered ["-17.7"]
     offered "Redo"
     reverted ("Redo", flag, "outputOn", false)
     missing "Redo"
@@ -355,7 +355,7 @@ chosen (prefix, menu, name, choices, from, to) =
     tapped (layer, to, "menu", "closed")
     knobText (name, to)
     offered "${prefix}${to}"
-    expect (letters to, true)
+    lettered [to]
     flag ("canUndo", true)
 
 // Each pick a chooser must take: the value it shows and the one it holds after.
@@ -381,7 +381,7 @@ perceptionWaves () =
     opened (lfoRate18, "closed")
     knobText ("wave", "Square")
     reverted ("Undo", knobText, "wave", "Saw")
-    expect (letters "Saw", true)
+    lettered ["Saw"]
 
 perceptionLevels () =
     slid ("Master Level", 1.0, duo ("volume", 1.0, "delivered", 0.49), ["0.0 dB", "-12.2"])
@@ -389,7 +389,7 @@ perceptionLevels () =
     selected ("Select Master", "output")
     offered inspectorLevel
     missing "Inspector: Cutoff"
-    expect (letters "Level", true)
+    lettered ["Level"]
     slid (inspectorLevel, 0.5, duo ("volume", 0.5, "delivered", 0.245), ["-12.0 dB"])
     reverted ("Undo", knobNumber, "volume", 0.0)
     reverted ("Redo", knobNumber, "volume", 0.5)

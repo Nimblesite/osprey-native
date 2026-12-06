@@ -158,32 +158,23 @@ fn rich_scene(width: f32, height: f32, zoom: f32) -> Scene {
         zoom,
         atlas: vec!["/nonexistent-sprite.png".to_owned()],
         shapes,
-        access: vec![
-            Access {
-                role: Role::Button,
-                label: "Play".to_owned(),
-                x: 0.0,
-                y: 0.0,
-                w: 50.0,
-                h: 30.0,
-                value: 0.0,
-                min: 0.0,
-                max: 0.0,
-                selected: false,
-            },
-            Access {
-                role: Role::Label,
-                label: "Title".to_owned(),
-                x: 60.0,
-                y: 0.0,
-                w: 50.0,
-                h: 30.0,
-                value: 0.0,
-                min: 0.0,
-                max: 0.0,
-                selected: false,
-            },
-        ],
+        access: vec![area(Role::Button, "Play", 0.0), area(Role::Label, "Title", 60.0)],
+    }
+}
+
+/// A control of the scene's accessibility tree at `(x, 0)`, 50 by 30 scene units.
+fn area(role: Role, label: &str, x: f64) -> Access {
+    Access {
+        role,
+        label: label.to_owned(),
+        x,
+        y: 0.0,
+        w: 50.0,
+        h: 30.0,
+        value: 0.0,
+        min: 0.0,
+        max: 0.0,
+        selected: false,
     }
 }
 
@@ -234,40 +225,36 @@ fn surface_measures_renders_all_shapes_and_handles_pointer_and_keys() {
             ..Default::default()
         };
 
-        let press = PointerPressedEventArgs::new(
-            src.clone(),
-            pointer.clone(),
-            &vis,
-            Point::new(10.0, 10.0),
-            1,
-            left_props,
-            KeyModifiers::SHIFT,
-            1,
-        );
+        let pressed = |at, timestamp, properties, modifiers| {
+            PointerPressedEventArgs::new(
+                src.clone(),
+                pointer.clone(),
+                &vis,
+                at,
+                timestamp,
+                properties,
+                modifiers,
+                1,
+            )
+        };
+        let press = pressed(Point::new(10.0, 10.0), 1, left_props, KeyModifiers::SHIFT);
         SceneSurface::on_pointer_pressed(&surf, &press);
 
-        let moved1 = PointerEventArgs::new(
-            Some(InputElement::pointer_moved_event()),
-            src.clone(),
-            pointer.clone(),
-            Some(&vis),
-            Point::new(20.0, 20.0),
-            2,
-            left_props,
-            KeyModifiers::NONE,
-        );
-        let moved2 = PointerEventArgs::new(
-            Some(InputElement::pointer_moved_event()),
-            src.clone(),
-            pointer.clone(),
-            Some(&vis),
-            Point::new(25.0, 25.0),
-            3,
-            left_props,
-            KeyModifiers::NONE,
-        );
-        SceneSurface::on_pointer_moved(&surf, &moved1);
-        SceneSurface::on_pointer_moved(&surf, &moved2);
+        let moved = |at, timestamp| {
+            PointerEventArgs::new(
+                Some(InputElement::pointer_moved_event()),
+                src.clone(),
+                pointer.clone(),
+                Some(&vis),
+                at,
+                timestamp,
+                left_props,
+                KeyModifiers::NONE,
+            )
+        };
+        for (at, timestamp) in [(Point::new(20.0, 20.0), 2), (Point::new(25.0, 25.0), 3)] {
+            SceneSurface::on_pointer_moved(&surf, &moved(at, timestamp));
+        }
 
         let release = PointerReleasedEventArgs::new(
             src.clone(),
@@ -281,15 +268,11 @@ fn surface_measures_renders_all_shapes_and_handles_pointer_and_keys() {
         );
         SceneSurface::on_pointer_released(&surf, &release);
 
-        let right_press = PointerPressedEventArgs::new(
-            src,
-            pointer,
-            &vis,
+        let right_press = pressed(
             Point::new(15.0, 15.0),
             5,
             right_props,
             KeyModifiers::NONE,
-            1,
         );
         SceneSurface::on_pointer_pressed(&surf, &right_press);
 
@@ -329,29 +312,23 @@ fn surface_measures_renders_all_shapes_and_handles_pointer_and_keys() {
         let pointer2 = Pointer::new(2, PointerType::Mouse, true);
         let src2 = surf.clone().upcast::<FerroObject>();
         let vis2 = surf.clone().upcast::<Visual>();
+        let pressed = |at, timestamp| {
+            PointerPressedEventArgs::new(
+                src2.clone(),
+                pointer2.clone(),
+                &vis2,
+                at,
+                timestamp,
+                left_props,
+                KeyModifiers::NONE,
+                1,
+            )
+        };
         // Press inside the Play button control (0..50, 0..30): does not drag window.
-        let on_control = PointerPressedEventArgs::new(
-            src2.clone(),
-            pointer2.clone(),
-            &vis2,
-            Point::new(10.0, 10.0),
-            6,
-            left_props,
-            KeyModifiers::NONE,
-            1,
-        );
+        let on_control = pressed(Point::new(10.0, 10.0), 6);
         SceneSurface::on_pointer_pressed(&surf, &on_control);
         // Press in bare title strip outside any control (100, 10): checks TopLevel window.
-        let in_strip = PointerPressedEventArgs::new(
-            src2,
-            pointer2,
-            &vis2,
-            Point::new(100.0, 10.0),
-            7,
-            left_props,
-            KeyModifiers::NONE,
-            1,
-        );
+        let in_strip = pressed(Point::new(100.0, 10.0), 7);
         SceneSurface::on_pointer_pressed(&surf, &in_strip);
         std::env::remove_var("OSPREY_NATIVE_CHROME");
         std::env::remove_var("OSPREY_NATIVE_TITLE_BAR");

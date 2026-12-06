@@ -260,7 +260,7 @@ Requests::ask ("paste:1", ui::HostCall(hostNamespace = "android", hostOperation 
 
 ## Read a completion
 
-A completion arrives in `update` as the `Completed` message. `Messages::route` hands it to its fifth handler with the ticket and the outcome. Check the ticket against the store first: a completion for older work changes nothing.
+A completion arrives in `update` as the `Completed` message. `Messages::dispatch` hands it to the `onCompleted` handler with the ticket and the outcome. Check the ticket against the store first: a completion for older work changes nothing.
 
 ```ospml
 finished (store, outcome) =

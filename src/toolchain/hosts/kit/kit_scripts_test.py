@@ -64,14 +64,11 @@ class KitScriptsTests(unittest.TestCase):
         self.assertEqual(swift["launch"][0], "open")
         self.assertIn("swift", swift["needs"])
 
-        ios = self.run_manifest("ios", "macos")
-        self.assertEqual(ios["launch"], ["bash", "%kit%/run.sh", "%build%", "%name%"])
-        self.assertIn("swift", ios["needs"])
-        self.assertIn("xcrun", ios["needs"])
-
-        android = self.run_manifest("android", "any")
-        self.assertEqual(android["launch"], ["bash", "%kit%/run.sh", "%build%", "%name%"])
-        self.assertIn("adb", android["needs"])
+        for host, platform, needs in (("ios", "macos", ("swift", "xcrun")), ("android", "any", ("adb",))):
+            scripted = self.run_manifest(host, platform)
+            self.assertEqual(scripted["launch"], ["bash", "%kit%/run.sh", "%build%", "%name%"])
+            for need in needs:
+                self.assertIn(need, scripted["needs"])
 
     def test_index_writes_digests_and_pins_and_refuses_malformed_archives(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,28 +85,18 @@ class KitScriptsTests(unittest.TestCase):
                 [{"host": "ios", "platform": "macos", "file": archive.name, "sha256": digest, "osprey": "0.37.1"}],
             )
 
-            # Missing kit.json is refused.
-            bad_no_manifest = dist / "osprey-host-web-any.tar.gz"
-            make_archive(bad_no_manifest, {"host.js": b""})
-            res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("has no kit.json", res.stderr)
-            bad_no_manifest.unlink()
-
-            # Empty osprey pin is refused.
-            bad_pin = dist / "osprey-host-web-any.tar.gz"
-            make_archive(bad_pin, {"kit.json": json.dumps({"host": "web", "osprey": ""}).encode()})
-            res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("names no osprey release", res.stderr)
-            bad_pin.unlink()
-
-            # Bad filename is refused.
-            bad_name = dist / "osprey-host-BAD_NAME.tar.gz"
-            make_archive(bad_name, {"kit.json": json.dumps(manifest).encode()})
-            res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("is not osprey-host-<host>-<platform>.tar.gz", res.stderr)
+            # A missing kit.json, an empty osprey pin and a bad filename are each refused.
+            for name, files, refusal in (
+                ("osprey-host-web-any.tar.gz", {"host.js": b""}, "has no kit.json"),
+                ("osprey-host-web-any.tar.gz", {"kit.json": json.dumps({"host": "web", "osprey": ""}).encode()}, "names no osprey release"),
+                ("osprey-host-BAD_NAME.tar.gz", {"kit.json": json.dumps(manifest).encode()}, "is not osprey-host-<host>-<platform>.tar.gz"),
+            ):
+                bad = dist / name
+                make_archive(bad, files)
+                res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn(refusal, res.stderr)
+                bad.unlink()
 
     def test_osprey_pkg_sh_crlf_pin_download_and_refusals(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -133,24 +120,24 @@ class KitScriptsTests(unittest.TestCase):
                 tar.addfile(info, io.BytesIO(payload))
             good_digest = hashlib.sha256(archive_src.read_bytes()).hexdigest()
 
+            def run_pkg(cache_dir: Path) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(["bash", str(script), str(cache_dir)], env=env, capture_output=True, text=True)
+
+            curl_copy = (
+                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n'
+                f'  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n'
+            )
+
             # Stub uname (Darwin / arm64) and curl (copies archive_src to --output).
-            write_exec(
-                fake_bin / "uname",
-                '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
-            )
-            write_exec(
-                fake_bin / "curl",
-                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n',
-            )
+            write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n')
+            write_exec(fake_bin / "curl", curl_copy)
             env = {**os.environ, "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}"}
 
             # CRLF osprey-pkg-version with valid digest downloads, verifies, extracts, and caches.
             version_file = root / "osprey-pkg-version"
-            version_file.write_bytes(
-                f"v9.9.9\r\n{good_digest}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8")
-            )
+            version_file.write_bytes(f"v9.9.9\r\n{good_digest}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8"))
             cache = root / "cache"
-            res = subprocess.run(["bash", str(script), str(cache)], env=env, capture_output=True, text=True)
+            res = run_pkg(cache)
             self.assertEqual(res.returncode, 0, res.stderr)
             expected_bin = cache / "v9.9.9" / "osprey-pkg-v9.9.9-darwin-arm64" / "osprey-pkg"
             self.assertEqual(res.stdout.strip(), str(expected_bin))
@@ -158,36 +145,28 @@ class KitScriptsTests(unittest.TestCase):
 
             # Second run uses cache without invoking curl.
             write_exec(fake_bin / "curl", "#!/bin/sh\necho curl-should-not-run >&2\nexit 99\n")
-            cached = subprocess.run(["bash", str(script), str(cache)], env=env, capture_output=True, text=True)
+            cached = run_pkg(cache)
             self.assertEqual(cached.returncode, 0, cached.stderr)
             self.assertEqual(cached.stdout.strip(), str(expected_bin))
 
             # Wrong digest is refused and deletes the downloaded archive.
-            write_exec(
-                fake_bin / "curl",
-                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n',
-            )
-            version_file.write_bytes(
-                f"v9.9.9\r\n{'0' * 64}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8")
-            )
+            write_exec(fake_bin / "curl", curl_copy)
+            version_file.write_bytes(f"v9.9.9\r\n{'0' * 64}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8"))
             bad_cache = root / "bad-cache"
-            bad = subprocess.run(["bash", str(script), str(bad_cache)], env=env, capture_output=True, text=True)
+            bad = run_pkg(bad_cache)
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("not the pinned", bad.stderr)
             self.assertFalse((bad_cache / "v9.9.9" / "osprey-pkg-v9.9.9-darwin-arm64.tar.gz").exists())
 
             # Missing digest entry for the platform is refused.
             version_file.write_bytes(b"v9.9.9\r\n")
-            missing = subprocess.run(["bash", str(script), str(bad_cache)], env=env, capture_output=True, text=True)
+            missing = run_pkg(bad_cache)
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("pins no digest", missing.stderr)
 
             # Unsupported platform exits with status 2.
-            write_exec(
-                fake_bin / "uname",
-                '#!/bin/sh\nif [ "$1" = "-s" ]; then echo FreeBSD; else echo riscv64; fi\n',
-            )
-            unsup = subprocess.run(["bash", str(script), str(bad_cache)], env=env, capture_output=True, text=True)
+            write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo FreeBSD; else echo riscv64; fi\n')
+            unsup = run_pkg(bad_cache)
             self.assertEqual(unsup.returncode, 2)
             self.assertIn("has no build for FreeBSD-riscv64", unsup.stderr)
 

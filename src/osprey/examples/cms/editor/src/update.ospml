@@ -14,18 +14,26 @@ module Update
     (** The store a launch starts from, talking to the CMS at `server`, before anything has loaded. *)
     export launched server = Studio(server = server, roots = [], files = [], filter = "", opened = "", text = "", saved = "", cursor = 0, reach = 0, mode = "formatted", focus = 0, focusEpoch = 0, fresh = -1, blockCursor = 0, blockReach = 0, preview = "", commit = "", loads = 0, busy = false, history = [], unpublished = 0, remote = false, showingHistory = false, creating = false, leaving = "", confirming = false, draftPath = "", folder = "media", upload = idle (), notice = quiet ())
 
+    request (store, ticket, method, path, body) = Api::call (store.server, ticket, method, path, body)
+
+    fetch (store, ticket, path) = request (store, ticket, "GET", path, "")
+
+    fileAt path = Api::at ("/api/file", path)
+
+    historyCall store = fetch (store, "history", "/api/history")
+
     (** The tree, the history and what is still unpublished, fetched together. *)
     export hydrate store = Runtime::asking (store(loads = 3), refreshes store)
 
-    refreshes store = [Api::call (store.server, "tree", "GET", "/api/tree", ""), Api::call (store.server, "history", "GET", "/api/history", ""), Api::call (store.server, "status", "GET", "/api/status", "")]
+    refreshes store = [fetch (store, "tree", "/api/tree"), historyCall store, fetch (store, "status", "/api/status")]
 
-    mediaCall store = Api::call (store.server, "media", "GET", Api::at ("/api/media", store.opened), "")
+    mediaCall store = fetch (store, "media", Api::at ("/api/media", store.opened))
 
     (** Everything `hydrate` fetches, and the open media file's bytes for its preview. *)
     export previewed store = Runtime::asking (store(loads = 4), listAppend (refreshes store) (mediaCall store))
 
     // Publishing pushes every saved commit to the site's remote, whose pipeline deploys it ([CMS-PUBLISH]).
-    publish store = Runtime::asking (store(busy = true, notice = quiet ()), [Api::call (store.server, "publish", "POST", "/api/publish", "")])
+    publish store = Runtime::asking (store(busy = true, notice = quiet ()), [request (store, "publish", "POST", "/api/publish", "")])
 
     (** `store` showing a notice in `tone`. *)
     export noticed (store, tone, heading, detail) = store(notice = Notice(noticeTone = tone, noticeHeading = heading, noticeDetail = detail))
@@ -35,7 +43,7 @@ module Update
     // One mutation at a time: while one is in flight, another changes nothing.
     sending (store, ticket, method, path, body) = match store.busy
         true => Runtime::step store
-        false => Runtime::asking (store(busy = true, notice = quiet ()), [Api::call (store.server, ticket, method, path, body)])
+        false => Runtime::asking (store(busy = true, notice = quiet ()), [request (store, ticket, method, path, body)])
 
     // Unsaved words in the open page: anything that would replace them asks first.
     unsaved store = Names::kind store.opened == "markdown" && store.text != store.saved
@@ -45,22 +53,24 @@ module Update
         true => Runtime::step (store(leaving = path))
         false => opening (store, path)
 
+    loading (store, call) = Runtime::asking (store(loads = satAdd store.loads 1), [call])
+
     // Opening a page asks for its text; opening media asks for its bytes; anything else just shows.
     opening (store, path) =
         chosen = store(opened = path, text = "", saved = "", cursor = 0, reach = 0, focus = 0, fresh = -1, blockCursor = 0, blockReach = 0, preview = "", creating = false)
         match Names::kind path
-            "markdown" => Runtime::asking (chosen(loads = satAdd store.loads 1), [Api::call (store.server, "file", "GET", Api::at ("/api/file", path), "")])
+            "markdown" => loading (chosen, fetch (store, "file", fileAt path))
             "other" => Runtime::step chosen
-            _ => Runtime::asking (chosen(loads = satAdd store.loads 1), [mediaCall chosen])
+            _ => loading (chosen, mediaCall chosen)
 
     (** Saves the open page when it has changes. *)
     export save store = match Names::kind store.opened == "markdown" && store.text != store.saved
-        true => sending (store, "save", "PUT", Api::at ("/api/file", store.opened), store.text)
+        true => sending (store, "save", "PUT", fileAt store.opened, store.text)
         false => Runtime::step store
 
     delete store = match store.opened
         "" => Runtime::step store
-        path => sending (store, "delete", "DELETE", Api::at ("/api/file", path), "")
+        path => sending (store, "delete", "DELETE", fileAt path, "")
 
     // A new page starts in the first root, named so a person sees where it will live.
     drafting store = Runtime::step (store(creating = true, draftPath = "${listGet store.roots 0 ?: "content"}/new-page.md"))
@@ -75,14 +85,14 @@ module Update
             false => made store
 
     made store = match Names::kind store.draftPath == "markdown"
-        true => sending (store(opened = store.draftPath, text = Names::starter store.draftPath, saved = "", preview = ""), "create", "PUT", Api::at ("/api/file", store.draftPath), Names::starter store.draftPath)
+        true => sending (store(opened = store.draftPath, text = Names::starter store.draftPath, saved = "", preview = ""), "create", "PUT", fileAt store.draftPath, Names::starter store.draftPath)
         false => refused (store, "Pages are Markdown", "A new page's path must end in .md, such as content/blog/hello.md.")
 
     choose store = Runtime::asking (store(notice = quiet ()), [Requests::ask ("chosen", ui::ChooseFile(types = Names::mediaTypes (), chosenLimit = 50331648, chosenSlice = "chosen"))])
 
     history store = match store.showingHistory
         true => Runtime::step (store(showingHistory = false))
-        false => Runtime::asking (store(showingHistory = true), [Api::call (store.server, "history", "GET", "/api/history", "")])
+        false => Runtime::asking (store(showingHistory = true), [historyCall store])
 
     (** A tap. *)
     export tapped (store, action) = match action
@@ -107,20 +117,21 @@ module Update
         ConfirmDelete => delete (store(confirming = false))
         _ => Runtime::step store
 
+    // Text changes use the focused block when formatted and the whole source in Markdown.
+    writing (store, formatted, raw) = match store.mode
+        "formatted" => Runtime::step (store(text = formatted ()))
+        _ => Runtime::step (store(text = raw ()))
+
     // The ribbon's styles: on the focused block when formatted, on the caret's line in Markdown.
-    restyle (store, style) = match store.mode
-        "formatted" => Runtime::step (store(text = Blocks::restyled (store.text, store.focus, style)))
-        _ => Runtime::step (store(text = Blocks::lineStyled (store.text, store.cursor, style)))
+    restyle (store, style) = writing (store, \() => Blocks::restyled (store.text, store.focus, style), \() => Blocks::lineStyled (store.text, store.cursor, style))
+
+    selection (store, value, change) = writing (store, \() => Blocks::within (store.text, store.focus, \words => change (words, store.blockCursor, store.blockReach, value)), \() => change (store.text, store.cursor, store.reach, value))
 
     // Bold, italic and code: markers either side of the selection (or the caret), in the focused block or the raw text.
-    emphasise (store, marker) = match store.mode
-        "formatted" => Runtime::step (store(text = Blocks::within (store.text, store.focus, \words => Blocks::wrapped (words, store.blockCursor, store.blockReach, marker))))
-        _ => Runtime::step (store(text = Blocks::wrapped (store.text, store.cursor, store.reach, marker)))
+    emphasise (store, marker) = selection (store, marker, Blocks::wrapped)
 
     // Link and image snippets replace the selection (or land at the caret) where the author is writing.
-    insert (store, snippet) = match store.mode
-        "formatted" => Runtime::step (store(text = Blocks::within (store.text, store.focus, \words => Blocks::inserted (words, store.blockCursor, store.blockReach, snippet))))
-        _ => Runtime::step (store(text = Blocks::inserted (store.text, store.cursor, store.reach, snippet)))
+    insert (store, snippet) = selection (store, snippet, Blocks::inserted)
 
     // Move the editor to block `index` and ask the host to focus it there.
     focused (store, index) = store(focus = index, fresh = -1, blockCursor = 0, blockReach = 0, focusEpoch = satAdd store.focusEpoch 1)

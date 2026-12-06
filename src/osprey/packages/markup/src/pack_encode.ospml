@@ -1,0 +1,121 @@
+// @generated from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit.
+namespace markup
+
+(** Generated canonical `tdbin` encoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)
+module PackEncode
+    li v = WLeaf(leafAtom = WInt(wInt = v))
+    lf v = WLeaf(leafAtom = WFloat(wFloat = v))
+    lb v = WLeaf(leafAtom = WBool(wBool = v))
+    ls v = WLeaf(leafAtom = WStr(wStr = v))
+    lm v = WLeaf(leafAtom = WMeasure(wMeasure = v))
+    nd (t, ks) = WNode(nodeTag = t, nodeKids = ks)
+    rec ks = nd (0, ks)
+    ll (xs, f) = rec (mapList (xs, f))
+    lmAll xs = ll (xs, lm)
+    en = WireTreeCodec::enumNode
+
+    eScreenPackHeader : ScreenPackHeader -> WireTree
+    eScreenPackHeader v = rec [li v.schemaMajor, li v.schemaMinor, ls v.fingerprint, ls v.screenName]
+    eTone v = en (v, [Primary, Secondary, Accent, Good, Caution, Danger])
+    eTextRole v = en (v, [Display, Large, Title, Heading, Lead, Headline, Body, Callout, Caption, Eyebrow, Mono])
+    eButtonRole v = en (v, [Prominent, Plain, Destructive, Filled])
+    eAxis v = en (v, [Vertical, Horizontal])
+    eSide v = en (v, [Leading, Trailing])
+    eCommit v = en (v, [OnEdit, OnSubmit])
+    eInputKind v = en (v, [IsBool, IsNumber, IsText, IsTrigger, IsList])
+    eComparison v = en (v, [Equal, Unequal, Below, Above])
+    eFigure v = en (v, [DiscFigure, TextFigure, SpriteFigure, RoundedFigure, TriangleFigure, RectFigure, PolylineFigure, CableFigure])
+    eAccessRole v = en (v, [Pressable, Slidable, Popup, MenuItem, Unannounced])
+    eSort v = en (v, [Stacked, Gridded, Worded, Labelled, Badged, Pressed, Picked, Toggled, Fielded, Metered, Progressing, Pictured, Blank, Framing, Drawn, Spaced, Divided, Screened, SplitView, AsideView, Tabbed, Disclosed, Dialoged, Alerted, Rowed])
+    eChoice : Choice -> WireTree
+    eChoice v = rec [ls v.choiceKey, ls v.choiceLabel]
+    eToken : Token -> WireTree
+    eToken v = rec [ls v.tokenName, ls v.tokenLight, ls v.tokenDark]
+    eTheme : Theme -> WireTree
+    eTheme v = rec [ll (v.tokens, eToken), ll (v.spacing, li), li v.feedback, li v.settle]
+    eValue v = match v
+        Unset => nd (0, [])
+        Flag p => nd (1, [lb p.valueFlag])
+        Amount p => nd (2, [lf p.valueAmount])
+        Words p => nd (3, [ls p.valueWords])
+        Choices p => nd (4, [ll (p.valueChoices, eChoice)])
+    eConditionNode v = match v
+        Always => nd (0, [])
+        AllOf p => nd (1, [ll (p.childIndices, li)])
+        AnyOf p => nd (2, [ll (p.childIndices, li)])
+        Negated p => nd (3, [li p.negatedIndex])
+        Fired p => nd (4, [ls p.firedName])
+        InState p => nd (5, [ls p.inLayer, ll (p.inStates, ls)])
+        Compared p => nd (6, [ls p.comparedInput, eComparison p.comparedBy, eValue p.comparedWith])
+    eEntry : Entry -> WireTree
+    eEntry v = rec [ls v.entryRequest, ll (v.entryWith, ls)]
+    eTransition : Transition -> WireTree
+    eTransition v = rec [ls v.moveFrom, ls v.moveTo, li v.moveWhen, ls v.moveEase]
+    eBlendPose : BlendPose -> WireTree
+    eBlendPose v = rec [lf v.poseAt, ls v.poseProperty, lf v.poseValue]
+    eBlendSpec : BlendSpec -> WireTree
+    eBlendSpec v = rec [ls v.blendName, ls v.blendInput, ll (v.blendPoses, eBlendPose)]
+    eStateSpec : StateSpec -> WireTree
+    eStateSpec v = rec [ls v.phaseName, ll (v.phaseEnter, eEntry), ll (v.phaseExit, eEntry)]
+    eMachineLayer : MachineLayer -> WireTree
+    eMachineLayer v = rec [ls v.layerName, ls v.layerInitial, ll (v.layerPhases, eStateSpec), ll (v.layerMoves, eTransition), ll (v.layerBlends, eBlendSpec)]
+    eRepeat v = match v
+        Once => nd (0, [])
+        Each p => nd (1, [ls p.eachIn, ls p.eachKey, lf p.eachDx, lf p.eachDy])
+    eStampGeom : StampGeom -> WireTree
+    eStampGeom v = lmAll [v.markX, v.markY, v.markW, v.markH, v.markRadius, v.markAngle]
+    eStampMetrics : StampMetrics -> WireTree
+    eStampMetrics v = lmAll [v.markSize, v.markAnchor, v.markWeight, v.markIndex, v.markTurn, v.markDepth]
+    eStampPaint : StampPaint -> WireTree
+    eStampPaint v = rec [lm v.markAlpha, lm v.markStroke, lm v.markDash, lb v.markStroked, ls v.markColour, ls v.markText]
+    eStamp : Stamp -> WireTree
+    eStamp v = rec [ls v.stampId, eFigure v.markFigure, eStampGeom v.markGeom, eStampMetrics v.markMetrics, eStampPaint v.markPaint, ll (v.markPoints, lm), li v.markWhen, eRepeat v.markEach]
+    eLever v = match v
+        NoLever => nd (0, [])
+        Fire p => nd (1, [ls p.fireName])
+        Assign p => nd (2, [ls p.assignName, ls p.assignFire])
+        Put p => nd (3, [ls p.putName, eValue p.putValue, ls p.putFire])
+    eSlide v = match v
+        Unslid => nd (0, [])
+        Slider p => nd (1, [lm p.slideMin, lm p.slideMax, ls p.slideSet, ls p.slideFire, ls p.slideOf])
+    eDrag v = match v
+        Undragged => nd (0, [])
+        Dragger p => nd (1, [ls p.dragX, ls p.dragY])
+    eAreaBounds : AreaBounds -> WireTree
+    eAreaBounds v = lmAll [v.areaX, v.areaY, v.areaW, v.areaH]
+    eArea : Area -> WireTree
+    eArea v = rec [ls v.areaId, eAreaBounds v.areaBounds, eAccessRole v.areaRole, ls v.areaLabel, eLever v.areaLever, eSlide v.areaSlide, eDrag v.areaDrag, li v.areaWhen, eRepeat v.areaEach]
+    eArtwork v = match v
+        Unboarded => nd (0, [])
+        Boarded p => nd (1, [lm p.boardWidth, lm p.boardHeight, lm p.boardZoom, ll (p.boardAtlas, ls), ll (p.boardMarks, eStamp), ll (p.boardAreas, eArea)])
+    eSkin : Skin -> WireTree
+    eSkin v = rec [ls v.skinName, eTheme v.skinTheme, eArtwork v.skinBoard]
+    eTemplateLayout : TemplateLayout -> WireTree
+    eTemplateLayout v = rec [eAxis v.tplAxis, eSide v.tplSide, lm v.tplWidth, lm v.tplHeight, lm v.tplGap, lm v.tplPadding, lm v.tplRadius]
+    eTemplateAlign : TemplateAlign -> WireTree
+    eTemplateAlign v = rec [ls v.tplAlign, ls v.tplCross, lb v.tplGrow, ll (v.tplColumns, ls), ls v.tplFill, ls v.tplInk, ls v.tplLine, ls v.tplShadow]
+    eTemplateText : TemplateText -> WireTree
+    eTemplateText v = rec [ls v.tplText, ls v.tplSymbol, ls v.tplDetail, eTextRole v.tplTextRole, eButtonRole v.tplButtonRole, eTone v.tplTone]
+    eTemplateBinding : TemplateBinding -> WireTree
+    eTemplateBinding v = rec [li v.tplEnabled, eCommit v.tplCommit, eLever v.tplLever, ls v.tplChoices, ls v.tplSelected, ls v.tplValue, lm v.tplAmount, lm v.tplTotal, ls v.tplSource, ls v.tplAlt]
+    eTemplateNode : TemplateNode -> WireTree
+    eTemplateNode v = rec [ls v.tplId, eSort v.tplSort, li v.tplWhen, ll (v.tplChildren, li), eTemplateLayout v.tplLayout, eTemplateAlign v.tplAlign, eTemplateText v.tplText, eTemplateBinding v.tplBinding, ll (v.tplMarks, eStamp), eRepeat v.tplEach]
+    eKnobSpec : KnobSpec -> WireTree
+    eKnobSpec v = rec [ls v.knobName, eInputKind v.knobType, eValue v.knobDefault]
+    eCommandSpec : CommandSpec -> WireTree
+    eCommandSpec v = rec [ls v.cmdName, ll (v.cmdParamNames, ls), ll (v.cmdParamTypes, ls)]
+    eScreenPack : ScreenPack -> WireTree
+    eScreenPack v = rec [eScreenPackHeader v.header, ll (v.knobs, eKnobSpec), ll (v.commands, eCommandSpec), ll (v.conditions, eConditionNode), ll (v.layers, eMachineLayer), ll (v.templates, eTemplateNode), li v.rootTemplateIndex, ll (v.skins, eSkin)]
+
+    (** Encode a `ScreenPack` into a canonical, versioned `OSPM` `tdbin` byte stream ([UI-MARKUP-WIRE]).
+    # Examples
+    ```osprey
+    hdr = ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = "Demo")
+    pack = ScreenPack(header = hdr, knobs = [], commands = [], conditions = [], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
+    print "${length (PackEncode::encode pack) > 20}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export encode pack = Wire::frame (pack.header.schemaMajor, pack.header.schemaMinor, pack.header.fingerprint, WireTreeCodec::encodeTree ([], eScreenPack pack))

@@ -1,0 +1,307 @@
+// Implements [UI-MARKUP-WIRE]: canonical `WireTree` binary encoding, verify-once schema validation and projection.
+namespace markup
+
+(** Scalar wire value for canonical `tdbin` screen-pack trees ([UI-MARKUP-WIRE]). *)
+type WireAtom =
+    WInt
+        wInt : int
+    WFloat
+        wFloat : float
+    WBool
+        wBool : bool
+    WStr
+        wStr : string
+    WMeasure
+        wMeasure : Measure
+
+(** Canonical tagged binary tree node for schema-generated codecs ([UI-MARKUP-WIRE]). *)
+type WireTree =
+    WLeaf
+        leafAtom : WireAtom
+    WNode
+        nodeTag : int
+        nodeKids : List<WireTree>
+
+(** Declarative schema descriptor used for verify-once validation of decoded `WireTree` frames ([UI-MARKUP-WIRE]). *)
+type WireShape =
+    SInt
+    SFloat
+    SBool
+    SStr
+    SMeasure
+    SEnum
+        enumCount : int
+    SList
+        elemShape : WireShape
+    SRec
+        fieldShapes : List<WireShape>
+    SUnion
+        variantShapes : List<List<WireShape>>
+
+(** Canonical `WireTree` binary encoder, verify-once validator and total extractors ([UI-MARKUP-WIRE]). *)
+module WireTreeCodec
+    putMeasure (buf, m) = match m
+        Fixed b => Wire::putFloat (Wire::putBool (buf, false), b.fixedAt)
+        Templated b => Wire::putString (Wire::putBool (buf, true), b.filledFrom)
+
+    getMeasureVal (data, flagCur) = match flagCur.cursorValue
+        false => Res::map (Wire::getFloat (data, flagCur.cursorNext), \c => Cursor(cursorValue = Fixed(payload = FixedBox(fixedAt = c.cursorValue)), cursorNext = c.cursorNext))
+        true => Res::map (Wire::getString (data, flagCur.cursorNext), \c => Cursor(cursorValue = Templated(payload = TemplatedBox(filledFrom = c.cursorValue)), cursorNext = c.cursorNext))
+
+    putAtom (buf, atom) = match atom
+        WInt n => Wire::putInt (Wire::putU32 (buf, 0), n)
+        WFloat x => Wire::putFloat (Wire::putU32 (buf, 1), x)
+        WBool b => Wire::putBool (Wire::putU32 (buf, 2), b)
+        WStr s => Wire::putString (Wire::putU32 (buf, 3), s)
+        WMeasure m => putMeasure (Wire::putU32 (buf, 4), m)
+
+    leafCur (res, wrapAtom) = Res::map (res, \c => Cursor(cursorValue = WLeaf(leafAtom = wrapAtom c.cursorValue), cursorNext = c.cursorNext))
+
+    getAtomTag (data, tag, off) = match tag
+        0 => leafCur (Wire::getInt (data, off), \v => WInt(wInt = v))
+        1 => leafCur (Wire::getFloat (data, off), \v => WFloat(wFloat = v))
+        2 => leafCur (Wire::getBool (data, off), \v => WBool(wBool = v))
+        3 => leafCur (Wire::getString (data, off), \v => WStr(wStr = v))
+        4 => Res::bind (Wire::getBool (data, off), \fc => leafCur (getMeasureVal (data, fc), \v => WMeasure(wMeasure = v)))
+        bad => Error(message = "invalid wire atom tag ${bad} at offset ${off}")
+
+    (** Encode a `WireTree` into canonical binary bytes.
+    # Examples
+    ```osprey
+    raw = WireTreeCodec::encodeTree ([], WNode(nodeTag = 1, nodeKids = [WLeaf(leafAtom = WStr(wStr = "hi"))]))
+    print "${length raw > 8}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export encodeTree (buf, tree) = match tree
+        WLeaf a => putAtom (Wire::putBool (buf, false), a)
+        WNode tag kids => Wire::putList (Wire::putU32 (Wire::putBool (buf, true), tag), kids, \(b, k) => encodeTree (b, k))
+
+    decodeNode (data, off) =
+        use tagCur <- Res::bind (Wire::getU32 (data, off))
+        use kidsCur <- Res::bind (Wire::getList (data, tagCur.cursorNext, \(d, o) => decodeTree (d, o)))
+        Success(value = Cursor(cursorValue = WNode(nodeTag = tagCur.cursorValue, nodeKids = kidsCur.cursorValue), cursorNext = kidsCur.cursorNext))
+
+    decodeLeaf (data, off) =
+        use tagCur <- Res::bind (Wire::getU32 (data, off))
+        getAtomTag (data, tagCur.cursorValue, tagCur.cursorNext)
+
+    (** Decode a `WireTree` from canonical binary bytes with bounds checks.
+    # Examples
+    ```osprey
+    t = WNode(nodeTag = 2, nodeKids = [WLeaf(leafAtom = WInt(wInt = 7))])
+    raw = WireTreeCodec::encodeTree ([], t)
+    print "${WireTreeCodec::decodeTree (raw, 0)}"
+    ```
+    ```output
+    Success({ cursorValue: WNode { nodeTag: 2, nodeKids: [WLeaf { leafAtom: WInt { wInt: 7 } }] }, cursorNext: 22 })
+    ```
+    *)
+    export decodeTree (data, off) =
+        use isNode <- Res::bind (Wire::getBool (data, off))
+        match isNode.cursorValue
+            false => decodeLeaf (data, isNode.cursorNext)
+            true => decodeNode (data, isNode.cursorNext)
+
+    checkKids (kids, shapes, idx) = match listGet shapes idx
+        Error _ => Success(value = true)
+        Success sh => match listGet kids idx
+            Error _ => Error(message = "missing wire field at index ${idx}")
+            Success child => Res::bind (verify (child, sh), \_ => checkKids (kids, shapes, satAdd idx 1))
+
+    checkAll (kids, elem, idx) = match listGet kids idx
+        Error _ => Success(value = true)
+        Success child => Res::bind (verify (child, elem), \_ => checkAll (kids, elem, satAdd idx 1))
+
+    atomTag atom = match atom
+        WInt _ => 0
+        WFloat _ => 1
+        WBool _ => 2
+        WStr _ => 3
+        WMeasure _ => 4
+
+    shapeAtomTag shape = match shape
+        SInt => 0
+        SFloat => 1
+        SBool => 2
+        SStr => 3
+        SMeasure => 4
+        _ => satSub 0 1
+
+    checkLeaf (atom, shape) = match shape
+        SEnum n => match atom
+            WInt idx => ListOps::pick (idx >= 0 && idx < n, Success(value = true), Error(message = "enum ordinal ${idx} out of range 0..${n}"))
+            _ => Error(message = "expected enum ordinal")
+        _ =>
+            want = shapeAtomTag shape
+            ListOps::pick (want >= 0 && atomTag atom == want, Success(value = true), Error(message = "wire leaf kind mismatch"))
+
+    checkNode (tag, kids, shape) = match shape
+        SList elem => checkAll (kids, elem, 0)
+        SRec fields => ListOps::pick (length kids == length fields, checkKids (kids, fields, 0), Error(message = "record arity mismatch: expected ${length fields}, got ${length kids}"))
+        SUnion variants => match listGet variants tag
+            Error _ => Error(message = "union tag ${tag} out of range")
+            Success fields => ListOps::pick (length kids == length fields, checkKids (kids, fields, 0), Error(message = "variant ${tag} arity mismatch"))
+        _ => Error(message = "expected leaf, got node")
+
+    (** Verify a decoded `WireTree` against its `WireShape` once before total projection ([UI-MARKUP-WIRE]).
+    # Examples
+    ```osprey
+    t = WNode(nodeTag = 0, nodeKids = [WLeaf(leafAtom = WStr(wStr = "ok"))])
+    print "${WireTreeCodec::verify (t, SRec(fieldShapes = [SStr]))}"
+    ```
+    ```output
+    Success(true)
+    ```
+    *)
+    export verify (tree, shape) = match tree
+        WLeaf a => checkLeaf (a, shape)
+        WNode tag kids => checkNode (tag, kids, shape)
+
+    (** Construct an enum leaf node from its ordinal in `table`.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::enumNode ("b", ["a", "b"])}"
+    ```
+    ```output
+    WLeaf { leafAtom: WInt { wInt: 1 } }
+    ```
+    *)
+    export enumNode<T> : (T, List<T>) -> WireTree
+    enumNode (v, table) = WLeaf(leafAtom = WInt(wInt = ListOps::indexWhere (table, \item => structuralEquals (item, v))))
+
+    (** Extract children of a verified `WNode`.
+    # Examples
+    ```osprey
+    print "${length (WireTreeCodec::kidsOf (WNode(nodeTag = 0, nodeKids = [])))}"
+    ```
+    ```output
+    0
+    ```
+    *)
+    export kidsOf tree = match tree
+        WNode _ ks => ks
+        WLeaf _ => []
+
+    (** Extract tag of a verified `WNode`.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::tagOf (WNode(nodeTag = 3, nodeKids = []))}"
+    ```
+    ```output
+    3
+    ```
+    *)
+    export tagOf tree = match tree
+        WNode t _ => t
+        WLeaf _ => 0
+
+    (** Extract child `i` of a verified node's children.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::at ([WLeaf(leafAtom = WInt(wInt = 5))], 0)}"
+    ```
+    ```output
+    WLeaf { leafAtom: WInt { wInt: 5 } }
+    ```
+    *)
+    export at (ks, i) = listGet ks i ?: WLeaf(leafAtom = WInt(wInt = 0))
+
+    leafOr (t, fallback) = match t
+        WLeaf a => a
+        WNode _ _ => fallback
+
+    (** Project an `int` from a verified leaf.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::asInt (WLeaf(leafAtom = WInt(wInt = 9)))}"
+    ```
+    ```output
+    9
+    ```
+    *)
+    export asInt t = match leafOr (t, WInt(wInt = 0))
+        WInt n => n
+        _ => 0
+
+    (** Project a `float` from a verified leaf.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::asFloat (WLeaf(leafAtom = WFloat(wFloat = 1.5)))}"
+    ```
+    ```output
+    1.5
+    ```
+    *)
+    export asFloat t = match leafOr (t, WFloat(wFloat = 0.0))
+        WFloat x => x
+        _ => 0.0
+
+    (** Project a `bool` from a verified leaf.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::asBool (WLeaf(leafAtom = WBool(wBool = true)))}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export asBool t = match leafOr (t, WBool(wBool = false))
+        WBool b => b
+        _ => false
+
+    (** Project a `string` from a verified leaf.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::asStr (WLeaf(leafAtom = WStr(wStr = "ok")))}"
+    ```
+    ```output
+    ok
+    ```
+    *)
+    export asStr t = match leafOr (t, WStr(wStr = ""))
+        WStr s => s
+        _ => ""
+
+    (** Project a `Measure` from a verified leaf.
+    # Examples
+    ```osprey
+    m = Fixed(payload = FixedBox(fixedAt = 3.0))
+    print "${WireTreeCodec::asMeasure (WLeaf(leafAtom = WMeasure(wMeasure = m)))}"
+    ```
+    ```output
+    Fixed { payload: { fixedAt: 3.0 } }
+    ```
+    *)
+    export asMeasure t =
+        z = Fixed(payload = FixedBox(fixedAt = 0.0))
+        match leafOr (t, WMeasure(wMeasure = z))
+            WMeasure m => m
+            _ => z
+
+    (** Project an enum value from a verified leaf given its table and fallback.
+    # Examples
+    ```osprey
+    print "${WireTreeCodec::asEnum (WLeaf(leafAtom = WInt(wInt = 1)), ["a", "b"], "a")}"
+    ```
+    ```output
+    b
+    ```
+    *)
+    export asEnum<T> : (WireTree, List<T>, T) -> T
+    asEnum (t, table, fallback) = listGet table (asInt t) ?: fallback
+
+    (** Map a verified list node's children using `proj`.
+    # Examples
+    ```osprey
+    t = WNode(nodeTag = 0, nodeKids = [WLeaf(leafAtom = WInt(wInt = 4))])
+    print "${WireTreeCodec::asList (t, \x => WireTreeCodec::asInt x)}"
+    ```
+    ```output
+    [4]
+    ```
+    *)
+    export asList<T> : (WireTree, (WireTree) -> T) -> List<T>
+    asList (t, proj) = mapList (kidsOf t, proj)

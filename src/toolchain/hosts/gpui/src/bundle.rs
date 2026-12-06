@@ -161,8 +161,12 @@ fn build(
     require_file(&config.icon, "icon")?;
     let app = absolute(&config.out)?.join(format!("{}.app", config.name));
     let macos = prepare(&app)?;
-    let copied = copy_executable(executable, &macos)?;
-    write_code(config, &app, &macos, &copied, application, prefix)?;
+    let name = executable
+        .file_name()
+        .ok_or_else(|| "the host executable has no file name".to_owned())?;
+    copy_into(executable, &macos, name, "host executable")?;
+    let launcher = macos.join(name);
+    write_code(config, &app, &macos, &launcher, application, prefix)?;
     render_icons(config, &app)?;
     write_info(config, &app)?;
     register(&app);
@@ -177,12 +181,11 @@ fn absolute(path: &Path) -> Result<PathBuf, String> {
 fn prepare(app: &Path) -> Result<PathBuf, String> {
     remove_old(app)?;
     let contents = app.join("Contents");
-    let macos = contents.join("MacOS");
-    std::fs::create_dir_all(&macos)
-        .map_err(|problem| format!("could not create {}: {problem}", macos.display()))?;
-    let resources = contents.join("Resources");
-    std::fs::create_dir_all(&resources)
-        .map_err(|problem| format!("could not create {}: {problem}", resources.display()))?;
+    let (macos, resources) = (contents.join("MacOS"), contents.join("Resources"));
+    for folder in [&macos, &resources] {
+        std::fs::create_dir_all(folder)
+            .map_err(|problem| format!("could not create {}: {problem}", folder.display()))?;
+    }
     Ok(macos)
 }
 
@@ -201,29 +204,15 @@ fn remove_old(app: &Path) -> Result<(), String> {
     result.map_err(|problem| format!("could not delete {}: {problem}", app.display()))
 }
 
-fn copy_executable(executable: &Path, macos: &Path) -> Result<PathBuf, String> {
-    let name = executable
-        .file_name()
-        .ok_or_else(|| "the host executable has no file name".to_owned())?;
-    let copied = macos.join(name);
-    std::fs::copy(executable, &copied).map_err(|problem| {
+/// Copies `from` into `folder` as `name`, naming `what` when it cannot be read or written.
+fn copy_into(from: &Path, folder: &Path, name: &OsStr, what: &str) -> Result<(), String> {
+    let copied = folder.join(name);
+    std::fs::copy(from, &copied).map(drop).map_err(|problem| {
         format!(
-            "could not copy the host executable to {}: {problem}",
+            "could not copy the {what} to {}: {problem}",
             copied.display()
         )
-    })?;
-    Ok(copied)
-}
-
-fn copy_application(application: &Path, macos: &Path) -> Result<(), String> {
-    let copied = macos.join(APP_FILE);
-    std::fs::copy(application, &copied).map_err(|problem| {
-        format!(
-            "could not copy the application library to {}: {problem}",
-            copied.display()
-        )
-    })?;
-    Ok(())
+    })
 }
 
 fn write_code(
@@ -234,7 +223,12 @@ fn write_code(
     application: &Path,
     prefix: &str,
 ) -> Result<(), String> {
-    copy_application(application, macos)?;
+    copy_into(
+        application,
+        macos,
+        OsStr::new(APP_FILE),
+        "application library",
+    )?;
     let machine = copy_machine(&config.machine, app)?;
     write_launcher(app, copied, &machine, &config.name, prefix)
 }
@@ -244,15 +238,15 @@ fn copy_machine(machine: &Path, app: &Path) -> Result<OsString, String> {
     require_file(machine, "machine file")?;
     let name = machine
         .file_name()
-        .ok_or_else(|| "the machine file has no file name".to_owned())?;
-    let copied = app.join("Contents/Resources").join(name);
-    std::fs::copy(machine, &copied).map_err(|problem| {
-        format!(
-            "could not copy the machine file to {}: {problem}",
-            copied.display()
-        )
-    })?;
-    Ok(name.to_owned())
+        .ok_or_else(|| "the machine file has no file name".to_owned())?
+        .to_owned();
+    copy_into(
+        machine,
+        &app.join("Contents/Resources"),
+        &name,
+        "machine file",
+    )?;
+    Ok(name)
 }
 
 fn write_launcher(

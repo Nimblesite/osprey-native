@@ -181,12 +181,7 @@ public sealed class CapabilitiesTests
         try
         {
             await File.WriteAllBytesAsync(Path.Combine(folder.FullName, "a.bin"), new byte[4096], TestContext.Current.CancellationToken);
-            var done = await Host().Answer(Asked(16, "walk:1", Text(1, folder.FullName), Number(2, 100), Number(3, 60_000), Text(4, "walked")));
-            Assert.True(done.Ok, done.Error);
-            Assert.Equal("null", done.Result);
-            var write = Assert.Single(done.Writes);
-            Assert.Equal("walked", write.Key);
-            using var slice = System.Text.Json.JsonDocument.Parse(write.Text);
+            using var slice = await TestSupport.Written(Asked(16, "walk:1", Text(1, folder.FullName), Number(2, 100), Number(3, 60_000), Text(4, "walked")), "walked", "null");
             var walked = Assert.Single(Docs.Items(slice.RootElement, "folders", item => item));
             Assert.Equal(folder.FullName, Docs.Text(walked, "path"));
             var entry = Assert.Single(Docs.Items(walked, "entries", item => item));

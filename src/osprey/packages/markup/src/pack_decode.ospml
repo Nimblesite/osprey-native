@@ -1,0 +1,182 @@
+// @generated from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit.
+namespace markup
+
+(** Generated verify-once canonical `tdbin` decoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)
+module PackDecode
+    ri = WireTreeCodec::asInt
+    rf = WireTreeCodec::asFloat
+    rb = WireTreeCodec::asBool
+    rs = WireTreeCodec::asStr
+    rm = WireTreeCodec::asMeasure
+    at = WireTreeCodec::at
+    ks = WireTreeCodec::kidsOf
+    ls (t, f) = WireTreeCodec::asList (t, f)
+
+    sScreenPackHeader () = SRec(fieldShapes = [SInt, SInt, SStr, SStr])
+    dScreenPackHeader t = match ks t
+        c => ScreenPackHeader(schemaMajor = ri (at (c, 0)), schemaMinor = ri (at (c, 1)), fingerprint = rs (at (c, 2)), screenName = rs (at (c, 3)))
+    sTone () = SEnum(enumCount = 6)
+    dTone t = WireTreeCodec::asEnum (t, [Primary, Secondary, Accent, Good, Caution, Danger], Primary)
+    sTextRole () = SEnum(enumCount = 11)
+    dTextRole t = WireTreeCodec::asEnum (t, [Display, Large, Title, Heading, Lead, Headline, Body, Callout, Caption, Eyebrow, Mono], Display)
+    sButtonRole () = SEnum(enumCount = 4)
+    dButtonRole t = WireTreeCodec::asEnum (t, [Prominent, Plain, Destructive, Filled], Prominent)
+    sAxis () = SEnum(enumCount = 2)
+    dAxis t = WireTreeCodec::asEnum (t, [Vertical, Horizontal], Vertical)
+    sSide () = SEnum(enumCount = 2)
+    dSide t = WireTreeCodec::asEnum (t, [Leading, Trailing], Leading)
+    sCommit () = SEnum(enumCount = 2)
+    dCommit t = WireTreeCodec::asEnum (t, [OnEdit, OnSubmit], OnEdit)
+    sInputKind () = SEnum(enumCount = 5)
+    dInputKind t = WireTreeCodec::asEnum (t, [IsBool, IsNumber, IsText, IsTrigger, IsList], IsBool)
+    sComparison () = SEnum(enumCount = 4)
+    dComparison t = WireTreeCodec::asEnum (t, [Equal, Unequal, Below, Above], Equal)
+    sFigure () = SEnum(enumCount = 8)
+    dFigure t = WireTreeCodec::asEnum (t, [DiscFigure, TextFigure, SpriteFigure, RoundedFigure, TriangleFigure, RectFigure, PolylineFigure, CableFigure], DiscFigure)
+    sAccessRole () = SEnum(enumCount = 5)
+    dAccessRole t = WireTreeCodec::asEnum (t, [Pressable, Slidable, Popup, MenuItem, Unannounced], Pressable)
+    sSort () = SEnum(enumCount = 25)
+    dSort t = WireTreeCodec::asEnum (t, [Stacked, Gridded, Worded, Labelled, Badged, Pressed, Picked, Toggled, Fielded, Metered, Progressing, Pictured, Blank, Framing, Drawn, Spaced, Divided, Screened, SplitView, AsideView, Tabbed, Disclosed, Dialoged, Alerted, Rowed], Stacked)
+    sChoice () = SRec(fieldShapes = [SStr, SStr])
+    dChoice t = match ks t
+        c => Choice(choiceKey = rs (at (c, 0)), choiceLabel = rs (at (c, 1)))
+    sToken () = SRec(fieldShapes = [SStr, SStr, SStr])
+    dToken t = match ks t
+        c => Token(tokenName = rs (at (c, 0)), tokenLight = rs (at (c, 1)), tokenDark = rs (at (c, 2)))
+    sTheme () = SRec(fieldShapes = [SList(elemShape = sToken ()), SList(elemShape = SInt), SInt, SInt])
+    dTheme t = match ks t
+        c => Theme(tokens = ls (at (c, 0), \x => dToken x), spacing = ls (at (c, 1), \x => ri x), feedback = ri (at (c, 2)), settle = ri (at (c, 3)))
+    sValue () = SUnion(variantShapes = [[], [SBool], [SFloat], [SStr], [SList(elemShape = sChoice ())]])
+    dValue t = match WireTreeCodec::tagOf t
+        0 => Unset
+        1 => Flag(payload = FlagBox(valueFlag = rb (at (ks t, 0))))
+        2 => Amount(payload = AmountBox(valueAmount = rf (at (ks t, 0))))
+        3 => Words(payload = WordsBox(valueWords = rs (at (ks t, 0))))
+        4 => Choices(payload = ChoicesBox(valueChoices = ls (at (ks t, 0), \x => dChoice x)))
+        _ => Unset
+    sConditionNode () = SUnion(variantShapes = [[], [SList(elemShape = SInt)], [SList(elemShape = SInt)], [SInt], [SStr], [SStr, SList(elemShape = SStr)], [SStr, sComparison (), sValue ()]])
+    dConditionNode t = match WireTreeCodec::tagOf t
+        0 => Always
+        1 => AllOf(payload = CondChildrenBox(childIndices = ls (at (ks t, 0), \x => ri x)))
+        2 => AnyOf(payload = CondChildrenBox(childIndices = ls (at (ks t, 0), \x => ri x)))
+        3 => Negated(payload = CondNotBox(negatedIndex = ri (at (ks t, 0))))
+        4 => Fired(payload = FiredBox(firedName = rs (at (ks t, 0))))
+        5 => InState(payload = InStateBox(inLayer = rs (at (ks t, 0)), inStates = ls (at (ks t, 1), \x => rs x)))
+        6 => Compared(payload = ComparedBox(comparedInput = rs (at (ks t, 0)), comparedBy = dComparison (at (ks t, 1)), comparedWith = dValue (at (ks t, 2))))
+        _ => Always
+    sEntry () = SRec(fieldShapes = [SStr, SList(elemShape = SStr)])
+    dEntry t = match ks t
+        c => Entry(entryRequest = rs (at (c, 0)), entryWith = ls (at (c, 1), \x => rs x))
+    sTransition () = SRec(fieldShapes = [SStr, SStr, SInt, SStr])
+    dTransition t = match ks t
+        c => Transition(moveFrom = rs (at (c, 0)), moveTo = rs (at (c, 1)), moveWhen = ri (at (c, 2)), moveEase = rs (at (c, 3)))
+    sBlendPose () = SRec(fieldShapes = [SFloat, SStr, SFloat])
+    dBlendPose t = match ks t
+        c => BlendPose(poseAt = rf (at (c, 0)), poseProperty = rs (at (c, 1)), poseValue = rf (at (c, 2)))
+    sBlendSpec () = SRec(fieldShapes = [SStr, SStr, SList(elemShape = sBlendPose ())])
+    dBlendSpec t = match ks t
+        c => BlendSpec(blendName = rs (at (c, 0)), blendInput = rs (at (c, 1)), blendPoses = ls (at (c, 2), \x => dBlendPose x))
+    sStateSpec () = SRec(fieldShapes = [SStr, SList(elemShape = sEntry ()), SList(elemShape = sEntry ())])
+    dStateSpec t = match ks t
+        c => StateSpec(phaseName = rs (at (c, 0)), phaseEnter = ls (at (c, 1), \x => dEntry x), phaseExit = ls (at (c, 2), \x => dEntry x))
+    sMachineLayer () = SRec(fieldShapes = [SStr, SStr, SList(elemShape = sStateSpec ()), SList(elemShape = sTransition ()), SList(elemShape = sBlendSpec ())])
+    dMachineLayer t = match ks t
+        c => MachineLayer(layerName = rs (at (c, 0)), layerInitial = rs (at (c, 1)), layerPhases = ls (at (c, 2), \x => dStateSpec x), layerMoves = ls (at (c, 3), \x => dTransition x), layerBlends = ls (at (c, 4), \x => dBlendSpec x))
+    sRepeat () = SUnion(variantShapes = [[], [SStr, SStr, SFloat, SFloat]])
+    dRepeat t = match WireTreeCodec::tagOf t
+        0 => Once
+        1 => Each(payload = EachBox(eachIn = rs (at (ks t, 0)), eachKey = rs (at (ks t, 1)), eachDx = rf (at (ks t, 2)), eachDy = rf (at (ks t, 3))))
+        _ => Once
+    sStampGeom () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SMeasure, SMeasure, SMeasure])
+    dStampGeom t = match ks t
+        c => StampGeom(markX = rm (at (c, 0)), markY = rm (at (c, 1)), markW = rm (at (c, 2)), markH = rm (at (c, 3)), markRadius = rm (at (c, 4)), markAngle = rm (at (c, 5)))
+    sStampMetrics () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SMeasure, SMeasure, SMeasure])
+    dStampMetrics t = match ks t
+        c => StampMetrics(markSize = rm (at (c, 0)), markAnchor = rm (at (c, 1)), markWeight = rm (at (c, 2)), markIndex = rm (at (c, 3)), markTurn = rm (at (c, 4)), markDepth = rm (at (c, 5)))
+    sStampPaint () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SBool, SStr, SStr])
+    dStampPaint t = match ks t
+        c => StampPaint(markAlpha = rm (at (c, 0)), markStroke = rm (at (c, 1)), markDash = rm (at (c, 2)), markStroked = rb (at (c, 3)), markColour = rs (at (c, 4)), markText = rs (at (c, 5)))
+    sStamp () = SRec(fieldShapes = [SStr, sFigure (), sStampGeom (), sStampMetrics (), sStampPaint (), SList(elemShape = SMeasure), SInt, sRepeat ()])
+    dStamp t = match ks t
+        c => Stamp(stampId = rs (at (c, 0)), markFigure = dFigure (at (c, 1)), markGeom = dStampGeom (at (c, 2)), markMetrics = dStampMetrics (at (c, 3)), markPaint = dStampPaint (at (c, 4)), markPoints = ls (at (c, 5), \x => rm x), markWhen = ri (at (c, 6)), markEach = dRepeat (at (c, 7)))
+    sLever () = SUnion(variantShapes = [[], [SStr], [SStr, SStr], [SStr, sValue (), SStr]])
+    dLever t = match WireTreeCodec::tagOf t
+        0 => NoLever
+        1 => Fire(payload = FireBox(fireName = rs (at (ks t, 0))))
+        2 => Assign(payload = AssignBox(assignName = rs (at (ks t, 0)), assignFire = rs (at (ks t, 1))))
+        3 => Put(payload = PutBox(putName = rs (at (ks t, 0)), putValue = dValue (at (ks t, 1)), putFire = rs (at (ks t, 2))))
+        _ => NoLever
+    sSlide () = SUnion(variantShapes = [[], [SMeasure, SMeasure, SStr, SStr, SStr]])
+    dSlide t = match WireTreeCodec::tagOf t
+        0 => Unslid
+        1 => Slider(payload = SliderBox(slideMin = rm (at (ks t, 0)), slideMax = rm (at (ks t, 1)), slideSet = rs (at (ks t, 2)), slideFire = rs (at (ks t, 3)), slideOf = rs (at (ks t, 4))))
+        _ => Unslid
+    sDrag () = SUnion(variantShapes = [[], [SStr, SStr]])
+    dDrag t = match WireTreeCodec::tagOf t
+        0 => Undragged
+        1 => Dragger(payload = DraggerBox(dragX = rs (at (ks t, 0)), dragY = rs (at (ks t, 1))))
+        _ => Undragged
+    sAreaBounds () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SMeasure])
+    dAreaBounds t = match ks t
+        c => AreaBounds(areaX = rm (at (c, 0)), areaY = rm (at (c, 1)), areaW = rm (at (c, 2)), areaH = rm (at (c, 3)))
+    sArea () = SRec(fieldShapes = [SStr, sAreaBounds (), sAccessRole (), SStr, sLever (), sSlide (), sDrag (), SInt, sRepeat ()])
+    dArea t = match ks t
+        c => Area(areaId = rs (at (c, 0)), areaBounds = dAreaBounds (at (c, 1)), areaRole = dAccessRole (at (c, 2)), areaLabel = rs (at (c, 3)), areaLever = dLever (at (c, 4)), areaSlide = dSlide (at (c, 5)), areaDrag = dDrag (at (c, 6)), areaWhen = ri (at (c, 7)), areaEach = dRepeat (at (c, 8)))
+    sArtwork () = SUnion(variantShapes = [[], [SMeasure, SMeasure, SMeasure, SList(elemShape = SStr), SList(elemShape = sStamp ()), SList(elemShape = sArea ())]])
+    dArtwork t = match WireTreeCodec::tagOf t
+        0 => Unboarded
+        1 => Boarded(payload = BoardBox(boardWidth = rm (at (ks t, 0)), boardHeight = rm (at (ks t, 1)), boardZoom = rm (at (ks t, 2)), boardAtlas = ls (at (ks t, 3), \x => rs x), boardMarks = ls (at (ks t, 4), \x => dStamp x), boardAreas = ls (at (ks t, 5), \x => dArea x)))
+        _ => Unboarded
+    sSkin () = SRec(fieldShapes = [SStr, sTheme (), sArtwork ()])
+    dSkin t = match ks t
+        c => Skin(skinName = rs (at (c, 0)), skinTheme = dTheme (at (c, 1)), skinBoard = dArtwork (at (c, 2)))
+    sTemplateLayout () = SRec(fieldShapes = [sAxis (), sSide (), SMeasure, SMeasure, SMeasure, SMeasure, SMeasure])
+    dTemplateLayout t = match ks t
+        c => TemplateLayout(tplAxis = dAxis (at (c, 0)), tplSide = dSide (at (c, 1)), tplWidth = rm (at (c, 2)), tplHeight = rm (at (c, 3)), tplGap = rm (at (c, 4)), tplPadding = rm (at (c, 5)), tplRadius = rm (at (c, 6)))
+    sTemplateAlign () = SRec(fieldShapes = [SStr, SStr, SBool, SList(elemShape = SStr), SStr, SStr, SStr, SStr])
+    dTemplateAlign t = match ks t
+        c => TemplateAlign(tplAlign = rs (at (c, 0)), tplCross = rs (at (c, 1)), tplGrow = rb (at (c, 2)), tplColumns = ls (at (c, 3), \x => rs x), tplFill = rs (at (c, 4)), tplInk = rs (at (c, 5)), tplLine = rs (at (c, 6)), tplShadow = rs (at (c, 7)))
+    sTemplateText () = SRec(fieldShapes = [SStr, SStr, SStr, sTextRole (), sButtonRole (), sTone ()])
+    dTemplateText t = match ks t
+        c => TemplateText(tplText = rs (at (c, 0)), tplSymbol = rs (at (c, 1)), tplDetail = rs (at (c, 2)), tplTextRole = dTextRole (at (c, 3)), tplButtonRole = dButtonRole (at (c, 4)), tplTone = dTone (at (c, 5)))
+    sTemplateBinding () = SRec(fieldShapes = [SInt, sCommit (), sLever (), SStr, SStr, SStr, SMeasure, SMeasure, SStr, SStr])
+    dTemplateBinding t = match ks t
+        c => TemplateBinding(tplEnabled = ri (at (c, 0)), tplCommit = dCommit (at (c, 1)), tplLever = dLever (at (c, 2)), tplChoices = rs (at (c, 3)), tplSelected = rs (at (c, 4)), tplValue = rs (at (c, 5)), tplAmount = rm (at (c, 6)), tplTotal = rm (at (c, 7)), tplSource = rs (at (c, 8)), tplAlt = rs (at (c, 9)))
+    sTemplateNode () = SRec(fieldShapes = [SStr, sSort (), SInt, SList(elemShape = SInt), sTemplateLayout (), sTemplateAlign (), sTemplateText (), sTemplateBinding (), SList(elemShape = sStamp ()), sRepeat ()])
+    dTemplateNode t = match ks t
+        c => TemplateNode(tplId = rs (at (c, 0)), tplSort = dSort (at (c, 1)), tplWhen = ri (at (c, 2)), tplChildren = ls (at (c, 3), \x => ri x), tplLayout = dTemplateLayout (at (c, 4)), tplAlign = dTemplateAlign (at (c, 5)), tplText = dTemplateText (at (c, 6)), tplBinding = dTemplateBinding (at (c, 7)), tplMarks = ls (at (c, 8), \x => dStamp x), tplEach = dRepeat (at (c, 9)))
+    sKnobSpec () = SRec(fieldShapes = [SStr, sInputKind (), sValue ()])
+    dKnobSpec t = match ks t
+        c => KnobSpec(knobName = rs (at (c, 0)), knobType = dInputKind (at (c, 1)), knobDefault = dValue (at (c, 2)))
+    sCommandSpec () = SRec(fieldShapes = [SStr, SList(elemShape = SStr), SList(elemShape = SStr)])
+    dCommandSpec t = match ks t
+        c => CommandSpec(cmdName = rs (at (c, 0)), cmdParamNames = ls (at (c, 1), \x => rs x), cmdParamTypes = ls (at (c, 2), \x => rs x))
+    sScreenPack () = SRec(fieldShapes = [sScreenPackHeader (), SList(elemShape = sKnobSpec ()), SList(elemShape = sCommandSpec ()), SList(elemShape = sConditionNode ()), SList(elemShape = sMachineLayer ()), SList(elemShape = sTemplateNode ()), SInt, SList(elemShape = sSkin ())])
+    dScreenPack t = match ks t
+        c => ScreenPack(header = dScreenPackHeader (at (c, 0)), knobs = ls (at (c, 1), \x => dKnobSpec x), commands = ls (at (c, 2), \x => dCommandSpec x), conditions = ls (at (c, 3), \x => dConditionNode x), layers = ls (at (c, 4), \x => dMachineLayer x), templates = ls (at (c, 5), \x => dTemplateNode x), rootTemplateIndex = ri (at (c, 6)), skins = ls (at (c, 7), \x => dSkin x))
+
+    checkDecoded (env, treeCur, pack) = match treeCur.cursorNext == env.envPayloadEnd
+        false => Error(message = "trailing bytes after screen pack payload")
+        true => match pack.header.schemaMajor == env.envMajor && pack.header.fingerprint == env.envFingerprint
+            true => Success(value = pack)
+            false => Error(message = "screen pack envelope header disagrees with payload header")
+
+    (** Decode and validate a canonical `OSPM` `tdbin` screen pack, rejecting major-version mismatch or malformed framing ([UI-MARKUP-WIRE]).
+    # Examples
+    ```osprey
+    hdr = ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = "Demo")
+    pack = ScreenPack(header = hdr, knobs = [], commands = [], conditions = [], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
+    same = match PackDecode::decode (PackEncode::encode pack)
+        Success got => structuralEquals (got, pack)
+        Error _ => false
+    print "${same}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export decode data =
+        use env <- Res::bind (Wire::unframe (data, SchemaInfo::major ()))
+        use treeCur <- Res::bind (WireTreeCodec::decodeTree (data, env.envPayloadStart))
+        use _ <- Res::bind (WireTreeCodec::verify (treeCur.cursorValue, sScreenPack ()))
+        checkDecoded (env, treeCur, dScreenPack treeCur.cursorValue)

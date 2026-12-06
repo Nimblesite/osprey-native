@@ -1,0 +1,212 @@
+// Implements [UI-MARKUP-SYNTAX] and [UI-MARKUP-CST]: lossless brace-block parser for `.screen` files.
+// Every token (including trivia, comments, trailing commas and `@design.*` attributes) is placed
+// verbatim in the resulting `GreenNode`, so `Cst::printGreen (Parser::parse s).parsedGreen == s`.
+namespace markup
+
+(** Result of parsing a `.screen` file: lossless green CST and any syntax diagnostics. *)
+type ParseResult =
+    parsedGreen : GreenNode
+    parsedDiags : List<Diag>
+    parsedSource : string
+
+(** Mutable-style parser state threaded purely through recursive-descent steps. *)
+type PState =
+    pSource : string
+    pTokens : List<GreenToken>
+    pPos : int
+    pOffset : int
+    pDiags : List<Diag>
+
+(** Output of parsing a single CST element. *)
+type POut =
+    outState : PState
+    outElems : List<GreenElem>
+
+(** Lossless `.screen` brace-block parser ([UI-MARKUP-SYNTAX], [UI-MARKUP-CST]). *)
+module Parser
+    eofTok () = GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])
+
+    peek st = listGet st.pTokens st.pPos ?: eofTok ()
+
+    peekAt (st, delta) = listGet st.pTokens (satAdd st.pPos delta) ?: eofTok ()
+
+    isEof st = (peek st).tokKind == TkEof
+
+    bump st =
+        tok = peek st
+        w = length (Cst::printToken tok)
+        next = st(pPos = satAdd st.pPos 1, pOffset = satAdd st.pOffset w)
+        POut(outState = next, outElems = [GToken(gToken = tok)])
+
+    addDiag (st, code, msg) =
+        tok = peek st
+        leadLen = length (join (mapList (tok.tokLeading, \t => t.triviaText)) "")
+        tokStart = satAdd st.pOffset leadLen
+        tokEnd = satAdd tokStart (length tok.tokText)
+        d = Diag(diagCode = code, diagMessage = msg, diagSpan = Cst::spanAt (st.pSource, tokStart, tokEnd), diagRelated = "")
+        st(pDiags = listAppend st.pDiags d)
+
+    pushElem (st, elems) = POut(outState = st, outElems = elems)
+
+    seq (first, nextFn) =
+        second = nextFn first.outState
+        POut(outState = second.outState, outElems = listConcat first.outElems second.outElems)
+
+    wrap (kind, out) = POut(outState = out.outState, outElems = [GNode(gNode = GreenNode(greenKind = kind, greenKids = out.outElems))])
+
+    expectKind (st, kind, code, msg) = match (peek st).tokKind == kind
+        true => bump st
+        false => pushElem (addDiag (st, code, msg), [])
+
+    // Consume tokens inside an attribute value or expression until `,`, `)`, `}`, newline-like boundary or `->`.
+    parseAttrValLoop (st, depth, acc) = match isEof st
+        true => pushElem (st, acc)
+        false => parseAttrValStep (st, depth, acc, (peek st).tokKind)
+
+    parseAttrValStep (st, depth, acc, k) =
+        atEnd = depth == 0 && (k == TkComma || k == TkRParen || k == TkRBrace)
+        match atEnd
+            true => pushElem (st, acc)
+            false =>
+                nextDepth = ListOps::pick (k == TkLBracket || k == TkLParen, satAdd depth 1, ListOps::pick (k == TkRBracket || k == TkRParen, satSub depth 1, depth))
+                step = bump st
+                parseAttrValLoop (step.outState, nextDepth, listConcat acc step.outElems)
+
+    parseAttr st =
+        first = bump st
+        colon = seq (first, \s => expectKind (s, TkColon, "E-SYNTAX", "expected `:` after attribute name"))
+        val = seq (colon, \s => wrap (GkExpr, parseAttrValLoop (s, 0, [])))
+        wrap (GkAttr, val)
+
+    parseAttrListLoop (st, acc) =
+        done = isEof st || (peek st).tokKind == TkRParen
+        match done
+            true => pushElem (st, acc)
+            false => parseAttrListItem (st, acc)
+
+    feedStep (step, acc, cont) = cont (step.outState, listConcat acc step.outElems)
+
+    parseAttrListItem (st, acc) = match (peek st).tokKind
+        TkComma => feedStep (bump st, acc, parseAttrListLoop)
+        _ => feedStep (parseAttr st, acc, parseAttrListLoop)
+
+    parseAttrList st =
+        open = bump st
+        body = seq (open, \s => parseAttrListLoop (s, []))
+        close = seq (body, \s => expectKind (s, TkRParen, "E-SYNTAX", "expected `)` to close attribute list"))
+        wrap (GkAttrList, close)
+
+    eatUntil (st, stopFn, acc) = match isEof st || stopFn st
+        true => pushElem (st, acc)
+        false =>
+            step = bump st
+            eatUntil (step.outState, stopFn, listConcat acc step.outElems)
+
+    hasNewline tok = ListOps::any (tok.tokLeading, \t => t.triviaKind == TrNewline)
+
+    eatLineFromFirst st = seq (bump st, \s => eatUntil (s, \s2 => (peek s2).tokKind == TkRBrace || hasNewline (peek s2), []))
+
+    eatUntilBrace st = eatUntil (st, \s => (peek s).tokKind == TkLBrace || (peek s).tokKind == TkRBrace, [])
+
+    parseBraceBlock (st, itemFn) =
+        open = expectKind (st, TkLBrace, "E-SYNTAX", "expected `{`")
+        body = seq (open, \s => parseBraceLoop (s, itemFn, []))
+        seq (body, \s => expectKind (s, TkRBrace, "E-SYNTAX", "expected `}`"))
+
+    parseBraceLoop (st, itemFn, acc) =
+        done = isEof st || (peek st).tokKind == TkRBrace
+        match done
+            true => pushElem (st, acc)
+            false =>
+                before = st.pPos
+                item = itemFn st
+                // Guarantee forward progress even on unexpected tokens.
+                progressed = ListOps::pick (item.outState.pPos > before, item, bump (addDiag (item.outState, "E-SYNTAX", "unexpected token `${(peek item.outState).tokText}`")))
+                parseBraceLoop (progressed.outState, itemFn, listConcat acc progressed.outElems)
+
+    parseKeywordBlock (st, kind, itemKind) =
+        block = seq (bump st, \s => parseBraceBlock (s, \s2 => wrap (itemKind, eatLineFromFirst s2)))
+        wrap (kind, block)
+
+    parseNamedBlock (st, kind, errMsg, itemFn) =
+        named = seq (bump st, \s => expectKind (s, TkIdent, "E-SYNTAX", errMsg))
+        wrap (kind, seq (named, \s => parseBraceBlock (s, itemFn)))
+
+    parseHeaderBlock (st, kind, itemFn) =
+        head = seq (bump st, eatUntilBrace)
+        wrap (kind, seq (head, \s => parseBraceBlock (s, itemFn)))
+
+    parseStateItem st = match (peek st).tokText
+        "blend" => parseHeaderBlock (st, GkBlendDecl, \s => wrap (GkBlendPose, eatLineFromFirst s))
+        "state" => parseNamedBlock (st, GkStateDecl, "expected state name", \s => wrap (GkExpr, eatLineFromFirst s))
+        _ => wrap (GkTransition, eatLineFromFirst st)
+
+    isViewNodeStart st =
+        t0 = peek st
+        t1 = peekAt (st, 1)
+        t0.tokKind == TkIdent && (t1.tokKind == TkHashId || t1.tokKind == TkLParen || t1.tokKind == TkLBrace)
+
+    parseViewItem st =
+        t0 = peek st
+        match t0.tokKind == TkIdent && t0.tokText == "on"
+            true => wrap (GkHandler, eatLineFromFirst st)
+            false => match t0.tokKind == TkIdent && t0.tokText == "each"
+                true => parseHeaderBlock (st, GkEachBlock, parseViewItem)
+                false => match isViewNodeStart st
+                    true => parseNode st
+                    false => wrap (GkBodyText, eatLineFromFirst st)
+
+    parseNodeId s = match (peek s).tokKind
+        TkHashId => bump s
+        _ => pushElem (addDiag (s, "E-MISSING-ID", "every layout container, control and canvas primitive requires a `#id` handle"), [])
+
+    parseOptAttrs s = match (peek s).tokKind
+        TkLParen => parseAttrList s
+        _ => pushElem (s, [])
+
+    parseOptBody s = match (peek s).tokKind
+        TkLBrace => parseBraceBlock (s, parseViewItem)
+        _ => pushElem (s, [])
+
+    parseNode st =
+        kindTok = bump st
+        withId = seq (kindTok, parseNodeId)
+        withAttrs = seq (withId, parseOptAttrs)
+        withBody = seq (withAttrs, parseOptBody)
+        wrap (GkNode, withBody)
+
+    parseScreenMember st =
+        t = peek st
+        match t.tokKind
+            TkIdent => match t.tokText
+                "data" => parseKeywordBlock (st, GkDataBlock, GkDataField)
+                "commands" => parseKeywordBlock (st, GkCommandsBlock, GkCommandDecl)
+                "states" => parseNamedBlock (st, GkStatesBlock, "expected state layer name", parseStateItem)
+                "skin" => parseNamedBlock (st, GkSkinBlock, "expected skin name", parseViewItem)
+                _ => parseViewItem st
+            _ => bump (addDiag (st, "E-SYNTAX", "expected member declaration inside `screen` block"))
+
+    parseScreen st = parseNamedBlock (st, GkScreen, "expected PascalCase screen name after `screen`", parseScreenMember)
+
+    parseTopLoop (st, acc) = match isEof st
+        true => feedStep (bump st, acc, pushElem)
+        false => match (peek st).tokKind == TkIdent && (peek st).tokText == "screen"
+            true => feedStep (parseScreen st, acc, parseTopLoop)
+            false => feedStep (bump (addDiag (st, "E-SYNTAX", "expected top-level `screen <Name> { ... }` declaration")), acc, parseTopLoop)
+
+    (** Parse `.screen` source into a lossless red-green CST and syntax diagnostics ([UI-MARKUP-SYNTAX], [UI-MARKUP-CST]).
+    # Examples
+    ```osprey
+    src = "screen Demo {\n  stack #root (direction: column) {}\n}\n"
+    res = Parser::parse src
+    print "${length res.parsedDiags} ${Cst::printGreen res.parsedGreen == src}"
+    ```
+    ```output
+    0 true
+    ```
+    *)
+    export parse src =
+        tokens = Lexer::tokenize src
+        st = PState(pSource = src, pTokens = tokens, pPos = 0, pOffset = 0, pDiags = [])
+        out = parseTopLoop (st, [])
+        ParseResult(parsedGreen = GreenNode(greenKind = GkRoot, greenKids = out.outElems), parsedDiags = out.outState.pDiags, parsedSource = src)

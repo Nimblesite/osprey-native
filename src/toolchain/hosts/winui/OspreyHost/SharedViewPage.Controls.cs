@@ -47,8 +47,7 @@ sealed partial class SharedViewPage
 
     static void Stacked(Border card, Grid pile, ShownControl row, bool across)
     {
-        Faced(card, row);
-        Measured(card, row);
+        Carded(card, row);
         if (across) pile.ColumnSpacing = row.Look.Spacing;
         else pile.RowSpacing = row.Look.Spacing;
     }
@@ -96,8 +95,7 @@ sealed partial class SharedViewPage
         block.Text = row.Words;
         block.TextAlignment = row.Fit.Centred ? TextAlignment.Center : TextAlignment.DetectFromContent;
         Lettered(block, row);
-        Faced(card, row);
-        Measured(card, row);
+        Carded(card, row);
         while (words.Children.Count > 1)
         {
             words.Children.RemoveAt(0);
@@ -121,9 +119,7 @@ sealed partial class SharedViewPage
     {
         button.Content = row.Words;
         AutomationProperties.SetName(button, row.Words);
-        Lettered(button, row);
-        Faced(button, row);
-        Measured(button, row);
+        Dressed(button, row);
         if (Iconed(row.Hint) is { } mark)
         {
             var words = new TextBlock { Text = row.Words };
@@ -153,11 +149,9 @@ sealed partial class SharedViewPage
         // The same text is not rewritten, so the caret stays where the person left it.
         if (box.Text != row.Words) box.Text = row.Words;
         box.PlaceholderText = row.Hint;
-        AutomationProperties.SetName(box, row.Hint.Length == 0 ? row.Words : row.Hint);
+        Hinted(box, row);
         seat.Commit = row.Fit.OnCommit;
-        Lettered(box, row);
-        Faced(box, row);
-        Measured(box, row);
+        Dressed(box, row);
     }
 
     Seat Secured(Shown shown, int index)
@@ -172,10 +166,8 @@ sealed partial class SharedViewPage
     static void Secured(PasswordBox box, ShownControl row)
     {
         if (box.Password != row.Words) box.Password = row.Words;
-        AutomationProperties.SetName(box, row.Hint.Length == 0 ? row.Words : row.Hint);
-        Lettered(box, row);
-        Faced(box, row);
-        Measured(box, row);
+        Hinted(box, row);
+        Dressed(box, row);
     }
 
     // A field of many lines, delivering its whole text on every edit.
@@ -192,10 +184,8 @@ sealed partial class SharedViewPage
     static void Wrote(TextBox box, ShownControl row)
     {
         if (box.Text != row.Words) box.Text = row.Words;
-        AutomationProperties.SetName(box, row.Hint.Length == 0 ? row.Words : row.Hint);
-        Lettered(box, row);
-        Faced(box, row);
-        Measured(box, row);
+        Hinted(box, row);
+        Dressed(box, row);
     }
 
     Seat Switched(Shown shown, int index)
@@ -212,9 +202,7 @@ sealed partial class SharedViewPage
         flip.Header = row.Words;
         flip.IsOn = row.Fit.On; // restyled under `applying`, so showing the row's state delivers nothing
         AutomationProperties.SetName(flip, row.Words);
-        Lettered(flip, row);
-        Faced(flip, row);
-        Measured(flip, row);
+        Dressed(flip, row);
     }
 
     Seat Chosen(Shown shown, int index)
@@ -248,9 +236,7 @@ sealed partial class SharedViewPage
         }
         menu.SelectedIndex = chosen;
         AutomationProperties.SetName(menu, row.Words);
-        Lettered(menu, row);
-        Faced(menu, row);
-        Measured(menu, row);
+        Dressed(menu, row);
     }
 
     static Seat Ruled(Shown shown, int index)
@@ -295,8 +281,7 @@ sealed partial class SharedViewPage
     {
         // Only an absolute address is drawn: a bare relative name is no file path or URL.
         picture.Source = Uri.TryCreate(row.Words, UriKind.Absolute, out var source) ? new BitmapImage(source) : null;
-        Faced(card, row);
-        Measured(card, row);
+        Carded(card, row);
     }
 
     // A canvas draws its scene: the checked rows that name this canvas row as their marker.
@@ -336,8 +321,7 @@ sealed partial class SharedViewPage
     void Menued(Border card, MenuFlyout items, Shown shown, int index)
     {
         var row = shown.Controls[index];
-        Faced(card, row);
-        Measured(card, row);
+        Carded(card, row);
         items.Items.Clear();
         foreach (var child in row.Children.Skip(1))
         {

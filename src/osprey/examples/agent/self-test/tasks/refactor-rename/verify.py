@@ -2,21 +2,11 @@ import ast
 import inspect
 from pathlib import Path
 import re
-import subprocess
 import sys
-import unittest
 
+from checks import failer, visible_ids
 
-def fail(message):
-    raise SystemExit(f"refactor-rename: {message}")
-
-
-def test_ids(suite):
-    for test in suite:
-        if isinstance(test, unittest.TestSuite):
-            yield from test_ids(test)
-        else:
-            yield test.id()
+fail = failer("refactor-rename")
 
 
 def uses_old_name(source):
@@ -29,21 +19,12 @@ def uses_old_name(source):
 
 def main():
     project = Path(sys.argv[1]).resolve()
-    tests = subprocess.run(
-        [sys.executable, "-m", "unittest"], cwd=project, text=True,
-        capture_output=True,
-    )
-    if tests.returncode:
-        fail("visible unittest suite fails\n" + tests.stdout + tests.stderr)
-    suite = unittest.defaultTestLoader.discover(str(project))
     required = {
         "test_pipeline.PipelineTests.test_core",
         "test_pipeline.PipelineTests.test_module_routes",
         "test_pipeline.PipelineTests.test_dispatch",
     }
-    missing = required - set(test_ids(suite))
-    if missing:
-        fail(f"required visible tests missing: {sorted(missing)}")
+    visible_ids(project, required, fail)
     for source in (project / "pipeline").rglob("*.py"):
         if re.search(r"\bcompact\b", source.read_text(encoding="utf-8")):
             fail(f"old name remains in {source.relative_to(project)}")

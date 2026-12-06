@@ -47,13 +47,7 @@ module Tell
     ```
     *)
     export nameOf value = match value
-        ToldText name _ => name
-        ToldCount name _ => name
-        ToldReal name _ => name
-        ToldFlag name _ => name
-        ToldRecord name _ => name
-        ToldList name _ => name
-        ToldScene name _ _ => name
+        ToldText name _ | ToldCount name _ | ToldReal name _ | ToldFlag name _ | ToldRecord name _ | ToldList name _ | ToldScene name _ _ => name
 
     (** The nested values in a told record, scene or list.
     # Examples
@@ -65,9 +59,7 @@ module Tell
     ```
     *)
     export childrenOf value = match value
-        ToldRecord _ members => members
-        ToldScene _ members _ => members
-        ToldList _ items => items
+        ToldRecord _ members | ToldScene _ members _ | ToldList _ members => members
         _ => []
 
     (** The name of a tone, as hosts read it.
@@ -127,7 +119,9 @@ module Tell
     real key value = ToldReal(realName = key, real = value)
 
     // A component of `name`'s kind, whose other members are `members`.
-    kind name members = ToldRecord(recordName = "", members = listPrepend members (str "kind" name))
+    kind name members = unnamed (listPrepend members (str "kind" name))
+
+    unnamed members = ToldRecord(recordName = "", members = members)
 
     (** `told` under the member name `key`.
     # Examples
@@ -192,28 +186,27 @@ module Tell
     ```
     *)
     export first<A> : Walked<A> -> Told
-    first walked = listGet walked.nodes 0 ?: ToldRecord(recordName = "", members = [])
-
-    entryAt<A> : (Walked<A>, List<Tab<A>>, int) -> Walked<A>
-    entryAt (walked, tabs, index) = at (walked, tabs, index, \tab => tab.page, \tab => [str "key" tab.tabKey, str "label" tab.tabLabel, str "symbol" tab.tabSymbol])
-
-    rowAt<A> : (Walked<A>, List<Row<A>>, int) -> Walked<A>
-    rowAt (walked, rows, index) = at (walked, rows, index, \row => row.cell, \row => [str "key" row.rowKey, str "symbol" row.rowSymbol, str "group" row.rowGroup])
+    first walked = listGet walked.nodes 0 ?: unnamed []
 
     // The `index`th entry as one more child of `walked`: its own content is walked first, so its controls take ordinals before the entries after it.
     at<A, B> : (Walked<A>, List<B>, int, (B) -> Node<A>, (B) -> List<Told>) -> Walked<A>
     at (walked, entries, index, content, members) = match listGet entries index
         Success entry =>
             inner = walk (walked.bindings, content entry)
-            told = ToldRecord(recordName = "", members = listAppend (members entry) (named ("child", first inner)))
+            told = unnamed (listAppend (members entry) (named ("child", first inner)))
             Walked(bindings = inner.bindings, nodes = listAppend walked.nodes told)
         Error _ => walked
 
     tabs<A> : (List<Binding<A>>, List<Tab<A>>, string, A) -> Walked<A>
-    tabs (bindings, entries, selected, action) = chosen (entryWalked (bindings, entries, \(walked, index) => entryAt (walked, entries, index)), "tabs", selected, action)
+    tabs (bindings, entries, selected, action) = selection (bindings, entries, "tabs", selected, action, \tab => tab.page, \tab => [str "key" tab.tabKey, str "label" tab.tabLabel, str "symbol" tab.tabSymbol])
 
     rows<A> : (List<Binding<A>>, List<Row<A>>, string, A) -> Walked<A>
-    rows (bindings, entries, selected, action) = chosen (entryWalked (bindings, entries, \(walked, index) => rowAt (walked, entries, index)), "rows", selected, action)
+    rows (bindings, entries, selected, action) = selection (bindings, entries, "rows", selected, action, \row => row.cell, \row => [str "key" row.rowKey, str "symbol" row.rowSymbol, str "group" row.rowGroup])
+
+    selection<A, B> : (List<Binding<A>>, List<B>, string, string, A, (B) -> Node<A>, (B) -> List<Told>) -> Walked<A>
+    selection (bindings, entries, name, selected, action, content, members) =
+        inner = entryWalked (bindings, entries, \(walked, index) => at (walked, entries, index, content, members))
+        chosen (inner, name, selected, action)
 
     // `bindings` and every entry's own controls, walked in order.
     entryWalked<A, B> : (List<Binding<A>>, List<B>, (Walked<A>, int) -> Walked<A>) -> Walked<A>
@@ -223,7 +216,7 @@ module Tell
     chosen<A> : (Walked<A>, string, string, A) -> Walked<A>
     chosen (inner, name, selected, action) = bound (inner.bindings, ChoiceInput(action = action), name, [str "selected" selected, many name inner.nodes])
 
-    choiceTold item = ToldRecord(recordName = "", members = [str "key" item.choiceKey, str "label" item.choiceLabel])
+    choiceTold item = unnamed [str "key" item.choiceKey, str "label" item.choiceLabel]
 
     choices items = many "choices" (mapList (items, \item => choiceTold item))
 
@@ -253,7 +246,7 @@ module Tell
         menu = all (body.bindings, actions)
         one (menu.bindings, kind "context-menu" [named ("body", first body), many "items" menu.nodes])
 
-    markTold item = ToldRecord(recordName = "", members = [num "line" item.markLine, bit "underlined" item.underlined, str "tone" (tone item.markTone), str "badge" item.markBadge, str "note" item.markNote])
+    markTold item = unnamed [num "line" item.markLine, bit "underlined" item.underlined, str "tone" (tone item.markTone), str "badge" item.markBadge, str "note" item.markNote]
 
     // [UI-COMPONENTS-EDITOR] Two controls in one: the text binding takes the next ordinal, the cursor binding the one after.
     editor<A> : (List<Binding<A>>, string, string, bool, int, int, List<Mark>, A, A) -> Walked<A>
@@ -279,12 +272,15 @@ module Tell
     pairLeaf<A> : (List<Binding<A>>, string, string, string, string, string) -> Walked<A>
     pairLeaf (bindings, name, firstKey, first, secondKey, second) = leaf (bindings, name, [str firstKey first, str secondKey second])
 
+    textLeaf<A> : (List<Binding<A>>, string, string, string) -> Walked<A>
+    textLeaf (bindings, name, key, value) = leaf (bindings, name, [str key value])
+
     // [UI-COMPONENTS-METER] The amount is clamped into 0..total and the total is at least 1, so a host divides safely.
     meter (label, amount, total, meterTone) =
         whole = Pick::either (total < 1, 1, total)
         [str "label" label, num "value" (Pick::either (amount < 0, 0, Pick::either (amount > whole, whole, amount))), num "total" whole, str "tone" (tone meterTone)]
 
-    runTold run = ToldRecord(recordName = "", members = [str "text" run.runText, str "ink" run.runInk, bit "italic" run.runItalic, str "emphasis" run.runEmphasis])
+    runTold run = unnamed [str "text" run.runText, str "ink" run.runInk, bit "italic" run.runItalic, str "emphasis" run.runEmphasis]
 
     frameTold style = ToldRecord(recordName = "style", members = listConcat (frameBox style) (listConcat (frameInset style) (listConcat (frameInk style) (listConcat (frameType style) (listConcat (frameControls style) [str "shadow" style.frameShadow])))))
 
@@ -315,7 +311,7 @@ module Tell
     dialog<A> : (List<Binding<A>>, string, Node<A>, A) -> Walked<A>
     dialog (bindings, title, content, action) = wrapped (listAppend bindings (Tap(action = action)), "dialog", [str "title" title, num "event" (length bindings)], content)
 
-    tokenTold item = ToldRecord(recordName = "", members = [str "name" item.tokenName, str "light" item.tokenLight, str "dark" item.tokenDark])
+    tokenTold item = unnamed [str "name" item.tokenName, str "light" item.tokenLight, str "dark" item.tokenDark]
 
     (** `theme` told under the member name `key`: every token's light and dark colours, the spacing scale and the motion durations ([UI-THEME]).
     # Examples
@@ -332,17 +328,31 @@ module Tell
     themed<A> : (List<Binding<A>>, Theme, Node<A>) -> Walked<A>
     themed (bindings, theme, content) = wrapped (bindings, "themed", [themeTold ("theme", theme)], content)
 
-    memberAsTold entry = match entry
-        JsonMember key item => jsonAsTold (key, item)
+    mathKind (key, kind, fields) = ToldRecord(recordName = key, members = listPrepend fields (str "kind" kind))
 
-    jsonAsTold (name, value) = match value
-        JsonString text => str name text
-        JsonArray items => many name (mapList (items, \item => jsonAsTold ("", item)))
-        JsonObject members => ToldRecord(recordName = name, members = mapList (members, memberAsTold))
-        _ => str name ""
+    mathPair (key, kind, aKey, a, bKey, b) = mathKind (key, kind, [mathTold (aKey, a), mathTold (bKey, b)])
 
-    // [UI-COMPONENTS-MATH] One record per mathematics node, derived from `Maths::encode` so JSON and told wire shapes stay identical.
-    math tree = jsonAsTold ("", Maths::encode tree)
+    mathList (key, items) = many key (mapList (items, \item => mathTold ("", item)))
+
+    mathBody (key, kind, body) = mathKind (key, kind, [mathTold ("body", body)])
+
+    mathSym (key, kind, sym, extra, body) = mathKind (key, kind, listConcat (listPrepend extra (str "symbol" sym)) [mathTold ("body", body)])
+
+    // [UI-COMPONENTS-MATH] [UI-MARKUP-TYPED-CORE] Direct typed told record per mathematics node without intermediate JSON.
+    mathTold (key, tree) = match tree
+        Sym text => mathKind (key, "sym", [str "text" text])
+        Num text => mathKind (key, "num", [str "text" text])
+        Seq items => mathKind (key, "seq", [mathList ("items", items)])
+        Sup base script => mathPair (key, "sup", "base", base, "script", script)
+        Sub base script => mathPair (key, "sub", "base", base, "script", script)
+        Frac top bottom => mathPair (key, "frac", "top", top, "bottom", bottom)
+        Root body => mathBody (key, "root", body)
+        Binder symbol names body => mathSym (key, "binder", symbol, [mathList ("names", names)], body)
+        Op symbol left right => mathKind (key, "op", [str "symbol" symbol, mathTold ("left", left), mathTold ("right", right)])
+        Paren body => mathBody (key, "paren", body)
+        Big symbol lower upper body => mathSym (key, "big", symbol, [mathTold ("lower", lower), mathTold ("upper", upper)], body)
+
+    math tree = mathTold ("", tree)
 
     // [UI-SCENE] A scene's shapes, atlas and accessibility tree ride beside its record as scene rows; the record carries its size and its input binding.
     scene<A> : (List<Binding<A>>, float, float, float, List<string>, List<Primitive>, A, List<Accessible>) -> Walked<A>
@@ -368,7 +378,7 @@ module Tell
         Pair label value => pairLeaf (bindings, "pair", "label", label, "value", value)
         Badge label symbol badgeTone => leaf (bindings, "badge", [str "label" label, str "symbol" symbol, str "tone" (tone badgeTone)])
         Label label symbol => pairLeaf (bindings, "label", "label", label, "symbol", symbol)
-        Icon symbol => leaf (bindings, "icon", [str "symbol" symbol])
+        Icon symbol => textLeaf (bindings, "icon", "symbol", symbol)
         Link label address => pairLeaf (bindings, "link", "label", label, "url", address)
         Spacer => leaf (bindings, "spacer", [])
         Divider => leaf (bindings, "divider", [])
@@ -377,7 +387,7 @@ module Tell
         Progress label detail => pairLeaf (bindings, "progress", "label", label, "detail", detail)
         Meter label amount total meterTone => leaf (bindings, "meter", meter (label, amount, total, meterTone))
         Swatch name light dark => leaf (bindings, "swatch", [str "name" name, str "light" light, str "dark" dark])
-        Slot key => leaf (bindings, "slot", [str "key" key])
+        Slot key => textLeaf (bindings, "slot", "key", key)
         Button label symbol buttonKind enabled action => bound (bindings, Tap(action = action), "button", [str "label" label, str "symbol" symbol, str "role" (buttonRole buttonKind), bit "enabled" enabled])
         Field label value prompt secure multiline policy action => bound (bindings, TextInput(action = action), "field", [str "label" label, str "value" value, str "prompt" prompt, bit "secure" secure, bit "multiline" multiline, str "commit" (commit policy)])
         Toggle label on action => bound (bindings, FlagInput(action = action), "toggle", [str "label" label, bit "on" on])

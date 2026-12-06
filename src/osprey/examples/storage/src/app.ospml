@@ -138,7 +138,9 @@ module App
         Error _ => home
 
     (** Applies one message: a tap, a row choice, the hidden-items switch or a completion. *)
-    export update (_, store, message) = Messages::route (message, \action => Browse::tapped (store, action), \(action, key) => Browse::chose (store, action, key), \(action, on) => Browse::toggled (store, action, on), \(_, _) => Runtime::step store, \(ticket, outcome) => Browse::completed (store, ticket, outcome), \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store)
+    export update (_, store, message) =
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \action => Browse::tapped (store, action), onText = \(action, key) => Browse::chose (store, action, key), onToggle = \(action, on) => Browse::toggled (store, action, on), onCompleted = \(ticket, outcome) => Browse::completed (store, ticket, outcome)))
 
     placeSlice () = perform Signal<Place>.read ()
 

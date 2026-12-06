@@ -66,19 +66,55 @@ type Input =
         viewWidth : float
         viewHeight : float
 
+(** What an application does with each kind of message; `Messages::ignoring` answers every kind with one result, and an application replaces only the handlers it needs. *)
+type Handlers A R =
+    onTap : (A) -> R
+    onText : (A, string) -> R
+    onToggle : (A, bool) -> R
+    onSize : (A, int) -> R
+    onCompleted : (string, Result<string, string>) -> R
+    onPhase : (string) -> R
+    onStroke : (A, Stroke) -> R
+    onLasso : (A, List<int>) -> R
+    onFrame : (float) -> R
+    onControl : (A, Input) -> R
+
 (** Takes a message apart for the application's `update`. Osprey cannot yet match a constructor declared in another namespace, so applications fold over messages here. *)
 module Messages
-    (** Calls the handler for `message`: a tap, a text or choice value, a toggle, a splitter's width or a cursor's offset, a completion, a lifecycle phase, a board stroke or lasso, a display frame's elapsed seconds or a scene's key or pointer input.
+    (** Handlers for `message` that answer every kind with `result`: an application replaces the ones it handles.
     # Examples
     ```osprey
-    show = \message => Messages::route (message, \a => "tap ${a}", \(a, t) => "${a}=${t}", \(a, f) => "${a} ${f}", \(a, n) => "${a} ${n}", \(t, _o) => t, \p => p, \(a, _s) => a, \(a, _i) => a, \_e => "frame", \(a, _i) => a)
-    print "${show (Act(act = "save"))} ${show (Entered(entry = "name", entered = "Ada"))}"
+    show : Message<string> -> string
+    show message =
+        still = Messages::ignoring (message, "ignored")
+        Messages::dispatch (message, still(onTap = \a => "tap ${a}"))
+    print "${show (Act(act = "save"))} ${show (Frame(elapsed = 0.5))}"
     ```
     ```output
-    tap save name=Ada
+    tap save ignored
     ```
     *)
-    export route<A, R> : (Message<A>, (A) -> R, (A, string) -> R, (A, bool) -> R, (A, int) -> R, (string, Result<string, string>) -> R, (string) -> R, (A, Stroke) -> R, (A, List<int>) -> R, (float) -> R, (A, Input) -> R) -> R !e
+    export ignoring<A, R> : (Message<A>, R) -> Handlers<A, R>
+    ignoring (_message, result) = Handlers(onTap = \_ => result, onText = \(_, _) => result, onToggle = \(_, _) => result, onSize = \(_, _) => result, onCompleted = \(_, _) => result, onPhase = \_ => result, onStroke = \(_, _) => result, onLasso = \(_, _) => result, onFrame = \_ => result, onControl = \(_, _) => result)
+
+    (** Calls the handler in `handlers` for `message`.
+    # Examples
+    ```osprey
+    show : Message<string> -> string
+    show message =
+        still = Messages::ignoring (message, "-")
+        Messages::dispatch (message, still(onText = \(a, t) => "${a}=${t}"))
+    print "${show (Entered(entry = "name", entered = "Ada"))} ${show (Act(act = "save"))}"
+    ```
+    ```output
+    name=Ada -
+    ```
+    *)
+    export dispatch<A, R> : (Message<A>, Handlers<A, R>) -> R !e
+    dispatch (message, handlers) = route (message, handlers.onTap, handlers.onText, handlers.onToggle, handlers.onSize, handlers.onCompleted, handlers.onPhase, handlers.onStroke, handlers.onLasso, handlers.onFrame, handlers.onControl)
+
+    // The one match over every message kind, which `dispatch` reads its handlers into.
+    route<A, R> : (Message<A>, (A) -> R, (A, string) -> R, (A, bool) -> R, (A, int) -> R, (string, Result<string, string>) -> R, (string) -> R, (A, Stroke) -> R, (A, List<int>) -> R, (float) -> R, (A, Input) -> R) -> R !e
     route (message, tapped, typed, toggled, sized, completed, phased, stroked, lassoed, framed, controlled) = match message
         Act action => tapped action
         Entered action text => typed (action, text)

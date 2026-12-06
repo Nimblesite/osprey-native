@@ -1,0 +1,195 @@
+// Implements [UI-MARKUP-TOKENS]: W3C DTCG 2025.10 Format & Resolver Module loader,
+// semantic `{alias}` resolution with cycle detection, context overrides (light/dark/skin),
+// and compile-time `@token` type checking across `.screen` CSTs.
+namespace markup
+
+(** One resolved W3C DTCG 2025.10 design token ([UI-MARKUP-TOKENS]). *)
+type DtcgToken =
+    dtcgPath : string
+    dtcgType : string
+    dtcgValue : string
+
+(** Resolved DTCG token catalog ready for compile-time lookup and hover inspection. *)
+type TokenSet =
+    tokenEntries : List<DtcgToken>
+    tokenDiags : List<Diag>
+
+(** W3C DTCG 2025.10 loader, alias resolver and attribute type checker ([UI-MARKUP-TOKENS]). *)
+module Tokens
+    diag (code, msg) = Cst::diag (code, msg)
+
+    jsonValStr doc = match jsonText doc
+        Success s => s
+        Error _ => match jsonFloat doc
+            Success f => toString f
+            Error _ => match jsonInt doc
+                Success n => toString n
+                Error _ => match jsonBool doc
+                    Success b => toString b
+                    Error _ => toString doc
+
+    isAlias s = startsWith s "{" && endsWith s "}" && length s > 2
+
+    aliasTarget s = substring s 1 (satSub (length s) 1) ?: ""
+
+    flattenObj (doc, prefix, inheritedType, acc) =
+        ownType = match jsonField doc "$type"
+            Success t => jsonText t ?: inheritedType
+            Error _ => inheritedType
+        match jsonField doc "$value"
+            Success v => listAppend acc (DtcgToken(dtcgPath = prefix, dtcgType = ownType, dtcgValue = jsonValStr v))
+            Error _ => flattenChildren (doc, prefix, ownType, acc)
+
+    flattenMember (prefix, inheritedType, out, member) = match member
+        JsonMember key child => match startsWith key "$"
+            true => out
+            false =>
+                nextPath = ListOps::pick (prefix == "", key, "${prefix}.${key}")
+                flattenObj (child, nextPath, inheritedType, out)
+
+    flattenChildren (doc, prefix, inheritedType, acc) = match doc
+        JsonObject members => foldList (members, acc, \(out, m) => flattenMember (prefix, inheritedType, out, m))
+        _ => acc
+
+    overlayOne (overlay, tok) = match ListOps::find (overlay, \o => o.dtcgPath == tok.dtcgPath)
+        Success o => o
+        Error _ => tok
+
+    mergeOverride (base, overlay) =
+        overlaid = mapList (base, \t => overlayOne (overlay, t))
+        extra = filterList (overlay, \o => ListOps::any (base, \b => b.dtcgPath == o.dtcgPath) == false)
+        listConcat overlaid extra
+
+    resolveOne (allTokens, tok, visited) = match isAlias tok.dtcgValue
+        false => Success(value = tok)
+        true => resolveAlias (allTokens, tok, aliasTarget tok.dtcgValue, visited)
+
+    resolveAlias (allTokens, tok, targetPath, visited) = match ListOps::contains (visited, targetPath)
+        true => Error(message = "circular DTCG token alias `${tok.dtcgPath}` -> `{${targetPath}}`")
+        false => match ListOps::find (allTokens, \t => t.dtcgPath == targetPath)
+            Error _ => Error(message = "unresolved DTCG token alias `{${targetPath}}` referenced by `${tok.dtcgPath}`")
+            Success target => Res::map (resolveOne (allTokens, target, listAppend visited targetPath), \resolved =>
+                DtcgToken(dtcgPath = tok.dtcgPath, dtcgType = ListOps::pick (tok.dtcgType == "", resolved.dtcgType, tok.dtcgType), dtcgValue = resolved.dtcgValue))
+
+    resolveAll raw = foldList (raw, TokenSet(tokenEntries = [], tokenDiags = []), \(acc, tok) => resolveStep (raw, acc, tok))
+
+    resolveStep (raw, acc, tok) = match resolveOne (raw, tok, [tok.dtcgPath])
+        Success resolved => acc(tokenEntries = listAppend acc.tokenEntries resolved)
+        Error msg => acc(tokenDiags = listAppend acc.tokenDiags (diag ("E-TOKEN-ALIAS", msg)))
+
+    (** Load a base W3C DTCG 2025.10 JSON document and optional resolver context overrides (e.g. dark theme or skin) ([UI-MARKUP-TOKENS]).
+    # Examples
+    ```osprey
+    base = "{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"16px\"}},\"gap\":{\"$value\":\"{space.m}\"}}"
+    ts = Tokens::load (base, [])
+    print "${length ts.tokenDiags} ${Tokens::valueOf (ts, "gap")}"
+    ```
+    ```output
+    0 16px
+    ```
+    *)
+    export load (baseJson, contextJsons) = match jsonDecode baseJson
+        Error msg => TokenSet(tokenEntries = [], tokenDiags = [diag ("E-TOKEN-JSON", "invalid DTCG JSON: ${msg}")])
+        Success baseDoc => loadWithContexts (flattenObj (baseDoc, "", "", []), contextJsons, 0, [])
+
+    loadWithContexts (merged, contextJsons, idx, errs) = match listGet contextJsons idx
+        Error _ =>
+            resolved = resolveAll merged
+            resolved(tokenDiags = listConcat errs resolved.tokenDiags)
+        Success ctxJson => match jsonDecode ctxJson
+            Error msg => loadWithContexts (merged, contextJsons, satAdd idx 1, listAppend errs (diag ("E-TOKEN-JSON", "invalid DTCG context JSON: ${msg}")))
+            Success ctxDoc => loadWithContexts (mergeOverride (merged, flattenObj (ctxDoc, "", "", [])), contextJsons, satAdd idx 1, errs)
+
+    (** Look up a resolved token by its dot path (with or without leading `@`).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"color\":{\"$type\":\"color\",\"canvas\":{\"$value\":\"#111111\"}}}", [])
+    print "${Tokens::valueOf (ts, "@color.canvas")}"
+    ```
+    ```output
+    #111111
+    ```
+    *)
+    export find (ts, path) =
+        clean = ListOps::pick (startsWith path "@", substring path 1 (length path) ?: path, path)
+        ListOps::find (ts.tokenEntries, \t => t.dtcgPath == clean)
+
+    (** Resolved string value of `path`, or `""` when absent.
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"s\":{\"$value\":\"8px\"}}}", [])
+    print "${Tokens::valueOf (ts, "space.s")}"
+    ```
+    ```output
+    8px
+    ```
+    *)
+    export valueOf (ts, path) = match find (ts, path)
+        Success t => t.dtcgValue
+        Error _ => ""
+
+    expectedTypeFor attrName = match attrName
+        "gap" => "dimension"
+        "padding" => "dimension"
+        "radius" => "dimension"
+        "width" => "dimension"
+        "height" => "dimension"
+        "stroke" => "dimension"
+        "dash" => "dimension"
+        "fill" => "color"
+        "colour" => "color"
+        "ink" => "color"
+        "line" => "color"
+        "tone" => "tone"
+        "style" => "typography"
+        "ease" => "motion"
+        _ => ""
+
+    typeMatches (actual, expected) = match expected == ""
+        true => true
+        false => match expected
+            "tone" => actual == "tone" || actual == "color"
+            "motion" => actual == "motion" || actual == "cubicBezier" || actual == "duration"
+            _ => actual == expected
+
+    checkTokenUse (ts, attrName, tokText, span) = match startsWith tokText "@design."
+        true => []
+        false => match find (ts, tokText)
+            Error _ => [Diag(diagCode = "E-TOKEN-MISSING", diagMessage = "unknown DTCG token `${tokText}`", diagSpan = span, diagRelated = "")]
+            Success tok =>
+                want = expectedTypeFor attrName
+                match typeMatches (tok.dtcgType, want)
+                    true => []
+                    false => [Diag(diagCode = "E-TOKEN-TYPE", diagMessage = "token `${tokText}` has type `${tok.dtcgType}`, expected `${want}` for `${attrName}`", diagSpan = span, diagRelated = "")]
+
+    checkAttrNode (ts, attrNode) =
+        name = Cst::tokenAt (attrNode, 0)
+        match startsWith name "@design."
+            true => []
+            false =>
+                valToks = filterList (Cst::allTokens (Cst::findKind (attrNode, GkExpr) ?: attrNode), \t => t.tokKind == TkAtToken)
+                ListOps::flatten (mapList (valToks, \t => checkTokenUse (ts, name, t.tokText, Cst::emptySpan ())))
+
+    checkTransitionTokens (ts, transNode) =
+        toks = filterList (Cst::allTokens transNode, \t => t.tokKind == TkAtToken)
+        ListOps::flatten (mapList (toks, \t => checkTokenUse (ts, "ease", t.tokText, Cst::emptySpan ())))
+
+    walkTree (ts, node) =
+        own = match node.greenKind
+            GkAttr => checkAttrNode (ts, node)
+            GkTransition => checkTransitionTokens (ts, node)
+            _ => []
+        listConcat own (ListOps::flatten (mapList (Cst::childNodes node, \c => walkTree (ts, c))))
+
+    (** Type-check every `@token` reference in a parsed `.screen` CST against `tokenSet` ([UI-MARKUP-TOKENS]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"color\":{\"$type\":\"color\",\"bad\":{\"$value\":\"#ff0000\"}}}", [])
+    p = Parser::parse "screen Demo { stack #r (gap: @color.bad) {} }"
+    print "${length (Tokens::checkScreen (ts, p.parsedGreen))}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export checkScreen (ts, green) = listConcat ts.tokenDiags (walkTree (ts, green))

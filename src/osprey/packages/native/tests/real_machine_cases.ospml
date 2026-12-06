@@ -28,6 +28,12 @@ realTap (machine, label) = Canvases::act (machine, label, 0.5)
 // `machine` after its `name` trigger fires with no payload.
 realFire (machine, name) = Machines::pull (machine, ui::Fire(fireName = name), Values::none ())
 
+// The player after the living-room TV is found holding `title`'s file: its receivers are found, and it is ready to cast.
+playerReady (player, title) = Machines::feed (player, [Machines::fact ("receiver", Values::text "192.168.1.20:8009"), Machines::fact ("receiverName", Values::text "Living Room TV"), Machines::fact ("file", Values::text "/music/demo.mp3"), Machines::fact ("title", Values::text title)])
+
+// The casting player once the host reports it `PLAYING` at `position` of `duration` seconds, at half volume and 1.5 times speed.
+playerPlaying (casting, position, duration) = Machines::feed (Machines::taken casting, [Machines::fact ("player", Values::text "PLAYING"), Machines::fact ("position", Values::number position), Machines::fact ("duration", Values::number duration), Machines::fact ("volume", Values::number 0.5), Machines::fact ("rate", Values::number 1.5)])
+
 // `machine`'s volume reads `wanted` within float tolerance.
 volumeIs (machine, wanted) = expect (abs (Machines::number (machine, "volume") - wanted) < 0.000001, true)
 
@@ -53,7 +59,7 @@ realDocumentSkins () =
     expect (Machines::text (initial, "skin"), "topology")
     expect (Machines::current (initial, "commands"), "idle")
     expect (nativeLabels initial, "Skin: Topology|Bypass Policy|Bypass Client|Bypass Gateway|Bypass Service|Bypass Telemetry|Policy Threshold|Gateway Rate limit|Inspector: Bypass Gateway|Inspector: Rate limit|Select Policy|Select Client|Select Gateway|Select Service|Select Telemetry")
-    expectRead (\name => nativeLetters (initial, name), [{ name = "70%", value = true }, { name = "0 r/s", value = true }])
+    expectVia (nativeLetters, initial, [{ name = "70%", value = true }, { name = "0 r/s", value = true }])
     topology = realSkinned (initial, "topology")
     notation = realSkinned (initial, "notation")
     paper = realSkinned (initial, "paper")
@@ -109,16 +115,10 @@ realPlayerJourney () =
     expect (nativeLetters (player, "Looking for TVs…"), true)
     forEachList (["sherbet", "midnight", "poolside"], \skin => expectRendered (realSkinned (player, skin)))
     native = realSkinned (player, "midnight")
-    expectRead (\name => nativeShows (native, name), [{ name = "Looking for TVs…", value = true }, { name = "Choose an audio file", value = true }])
-    ready = Machines::feed (native, [
-        Machines::fact ("receiver", Values::text "192.168.1.20:8009"), Machines::fact ("receiverName", Values::text "Living Room TV"),
-        Machines::fact ("file", Values::text "/music/demo.mp3"), Machines::fact ("title", Values::text "A very long track name that will not fit on one line at all.mp3"),
-    ])
+    expectVia (nativeShows, native, [{ name = "Looking for TVs…", value = true }, { name = "Choose an audio file", value = true }])
+    ready = playerReady (native, "A very long track name that will not fit on one line at all.mp3")
     connecting = realFire (ready, "play")
-    fed = Machines::feed (Machines::taken connecting, [
-        Machines::fact ("player", Values::text "PLAYING"), Machines::fact ("position", Values::number 50.0),
-        Machines::fact ("duration", Values::number 200.0), Machines::fact ("volume", Values::number 0.5), Machines::fact ("rate", Values::number 1.5),
-    ])
+    fed = playerPlaying (connecting, 50.0, 200.0)
     canvas = realSkinned (fed, "sherbet")
     rates = realTap (canvas, "Speed: 1.5×")
     receivers = realTap (canvas, "Receiver: Living Room TV")

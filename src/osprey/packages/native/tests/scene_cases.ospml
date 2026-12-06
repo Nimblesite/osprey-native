@@ -40,6 +40,11 @@ firstRows walked = match firstSketch walked
     Success drawn => ui::Streams::rows (drawn.sketchedRow, drawn.sketchedAs)
     Error _ => []
 
+// The button binds control 0 and the scene control 1, as their told event members say.
+buttonBeforeScene held =
+    expect (childEvent (held, 0), 0)
+    expect (childEvent (held, 1), 1)
+
 // The shape rows of the first scene `walked` drew, past its marker and atlas.
 shapeRows walked = Lists::slice (firstRows walked, satAdd 1 (length (sceneAtlasOf walked)), length (firstRows walked))
 
@@ -91,9 +96,7 @@ sceneCaseASceneEncodesItsPrimitivesAsFlat () =
     expect ((etchAt (shapes, 2)).etchIndex, 2)
     expect ((etchAt (shapes, 5)).etchIndex, 1)
     expect ((etchAt (shapes, 6)).etchText, "Score 3")
-    // The button binds control 0 and the scene control 1, as their told event members say.
-    expect (childEvent (held, 0), 0)
-    expect (childEvent (held, 1), 1)
+    buttonBeforeScene held
     root = toldOf held
     scene = childTold (root, 1)
     expect (Tell::nameOf scene, "")
@@ -103,10 +106,7 @@ sceneCaseASceneEncodesItsPrimitivesAsFlat () =
     zoomed = Ui::zoomed (0.75, 1536.0, 828.0, [], drawn, Typed)
     expect (etchedAt (firstRows (drawnOf zoomed), 0), "20 2 1536.0 828.0 0.75 0.0 0.0 0 0 ")
     // A host multiplies the told width by the told zoom: 1536 at 0.75 paints 1152 window pixels.
-    zoomedMembers = insideTold (toldOf zoomed)
-    expect (memberReal (zoomedMembers, "width", 0.0), 1536.0)
-    expect (memberReal (zoomedMembers, "height", 0.0), 828.0)
-    expect (memberReal (zoomedMembers, "zoom", 0.0), 0.75)
+    expectReals (membersOf zoomed, [{ name = "width", value = 1536.0 }, { name = "height", value = 828.0 }, { name = "zoom", value = 0.75 }])
 
 (** colours pack as RRGGBBAA. *)
 sceneCaseColoursPackAsRrggbbaa () =
@@ -122,7 +122,9 @@ sceneHeld binding =
 sceneSaid : (ui::Binding<Act>, ui::Input) -> string
 sceneSaid (binding, input) = match Surfaces::scene (sceneHeld (binding), 0, input)
     Error problem => problem
-    Success message => Messages::route (message, \_ => "tap", \(_, _) => "text", \(_, _) => "flag", \(_, _) => "size", \(_, _) => "done", \_ => "phase", \(_, _) => "stroke", \(_, _) => "lasso", \_ => "frame", \(_, theInput) => Inputs::route (theInput, \(name, down) => "key ${name} ${down}", \(x, y, down, shift) => "pointer ${x} ${y} ${down} ${shift}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary"))
+    Success message =>
+        still = Messages::ignoring (message, "tap")
+        Messages::dispatch (message, still(onText = \(_, _) => "text", onToggle = \(_, _) => "flag", onSize = \(_, _) => "size", onCompleted = \(_, _) => "done", onPhase = \_ => "phase", onStroke = \(_, _) => "stroke", onLasso = \(_, _) => "lasso", onFrame = \_ => "frame", onControl = \(_, theInput) => Inputs::route (theInput, \(name, down) => "key ${name} ${down}", \(x, y, down, shift) => "pointer ${x} ${y} ${down} ${shift}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))
 
 // `binding`, which owns no scene, refuses `value` as the wrong kind.
 notScene (binding, value) = expect (sceneSaid (binding, value), "A non-scene control was sent a value of the wrong kind")
@@ -165,14 +167,13 @@ sceneCaseASceneBindingDeliversKeysAndPointer () =
     forEachList ([ui::SizeInput(action = Load), ui::PlaceInput(action = Load), ui::StrokeInput(action = Load), ui::LassoInput(action = Load)], \binding => notScene (binding, sceneKeyInput ("a", true)))
     // A surface that drew no scene at that control number refuses too.
     bare = Surfaces::idle 0
-    bareScene = match Surfaces::scene (bare, 0, sceneKeyInput ("a", true))
-        Error problem => problem
-        Success _ => "delivered"
-    expect (bareScene, "Unknown control 0")
+    expect (problemOr (Surfaces::scene (bare, 0, sceneKeyInput ("a", true)), "delivered"), "Unknown control 0")
 
 // The elapsed seconds a delivered `Frame` message carried, with sentinels for other messages.
 elapsedOf : ui::Message<Act> -> float
-elapsedOf message = Messages::route (message, \_ => 0.0 - 1.0, \(_, _) => 0.0 - 2.0, \(_, _) => 0.0 - 3.0, \(_, _) => 0.0 - 4.0, \(_, _) => 0.0 - 5.0, \_ => 0.0 - 6.0, \(_, _) => 0.0 - 7.0, \(_, _) => 0.0 - 8.0, \elapsed => elapsed, \(_, _) => 0.0 - 9.0)
+elapsedOf message =
+    still = Messages::ignoring (message, 0.0 - 1.0)
+    Messages::dispatch (message, still(onText = \(_, _) => 0.0 - 2.0, onToggle = \(_, _) => 0.0 - 3.0, onSize = \(_, _) => 0.0 - 4.0, onCompleted = \(_, _) => 0.0 - 5.0, onPhase = \_ => 0.0 - 6.0, onStroke = \(_, _) => 0.0 - 7.0, onLasso = \(_, _) => 0.0 - 8.0, onFrame = \elapsed => elapsed, onControl = \(_, _) => 0.0 - 9.0))
 
 // A frame's refusal, or `accepted` when it was not refused.
 frameRefusal elapsed = refusal (Surfaces::framed elapsed)
@@ -216,7 +217,8 @@ tabSymbol node = match node
 // [UI-COMPONENTS-SYMBOLS]: every node that shows a symbol sends its name, and a row without one sends none.
 (** labels, icons, badges, empty states, buttons, tabs and rows send their symbol names. *)
 sceneCaseLabelsIconsBadgesEmptyStatesButtonsTabs () =
-    held = Ui::column [Ui::label ("L", "folder"), Ui::icon "globe", Ui::badge ("B", "shield", ui::Good), Ui::empty ("search", "E", "D"), Ui::button ("Go", "refresh", Increment), ui::Tabs(tabs = [Ui::tab ("t", "T", "clock", Ui::text "page")], selected = "t", bind = Load), Ui::rows ([Ui::item ("plain", Ui::text "p"), Ui::entry ("led", "person", "G", Ui::text "q")], "plain", Load)]
+    tabs = ui::Tabs(tabs = [Ui::tab ("t", "T", "clock", Ui::text "page")], selected = "t", bind = Load)
+    held = Ui::column [Ui::label ("L", "folder"), Ui::icon "globe", Ui::badge ("B", "shield", ui::Good), Ui::empty ("search", "E", "D"), Ui::button ("Go", "refresh", Increment), tabs, Ui::rows ([Ui::item ("plain", Ui::text "p"), Ui::entry ("led", "person", "G", Ui::text "q")], "plain", Load)]
     binds (drawnOf held, 3)
     expectToldChildren (held, [
         { index = 0, wanted = "{kind=\"label\",label=\"L\",symbol=\"folder\"}" },
@@ -227,7 +229,7 @@ sceneCaseLabelsIconsBadgesEmptyStatesButtonsTabs () =
         { index = 5, wanted = "{kind=\"tabs\",selected=\"t\",tabs=[{key=\"t\",label=\"T\",symbol=\"clock\",child={kind=\"text\",text=\"page\",role=\"body\",tone=\"primary\"}}],event=#1}" },
         // The plain row carries no symbol or group; the led row's icon and group lead its cell.
         { index = 6, wanted = "{kind=\"rows\",selected=\"plain\",rows=[{key=\"plain\",symbol=\"\",group=\"\",child={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"}},{key=\"led\",symbol=\"person\",group=\"G\",child={kind=\"text\",text=\"q\",role=\"body\",tone=\"primary\"}}],event=#2}" } ])
-    expect (tabSymbol (ui::Tabs(tabs = [Ui::tab ("t", "T", "clock", Ui::text "page")], selected = "t", bind = Load)), "clock")
+    expect (tabSymbol tabs, "clock")
     delivers (held, [ui::Tap(action = Increment), ui::ChoiceInput(action = Load), ui::ChoiceInput(action = Load)])
 
 // [UI-COMPONENTS]: a pair sends its label and value and takes no ordinal.
@@ -235,7 +237,7 @@ sceneCaseLabelsIconsBadgesEmptyStatesButtonsTabs () =
 sceneCaseAPairEncodesItsLabelAndValue () =
     held = Ui::column [Ui::pair ("Digest", "sha256:ab"), Ui::button ("Go", "play", Increment)]
     binds (drawnOf held, 1)
-    expect (spelled (childTold (toldOf held, 0)), "{kind=\"pair\",label=\"Digest\",value=\"sha256:ab\"}")
+    expectChild (held, 0, "{kind=\"pair\",label=\"Digest\",value=\"sha256:ab\"}")
     expect (childEvent (held, 0), 0 - 1)
     delivers (held, [ui::Tap(action = Increment)])
 
@@ -272,10 +274,7 @@ sceneCaseAStartContextCarriesALinuxOr () =
 
 // [UI-EFFECTS]: work only one product or operating system can do travels as a host call, never as a framework capability.
 (** product-specific work is a host call with its namespace and arguments. *)
-sceneCaseProductSpecificWorkIsAHostCall () =
-    request = ui::HostCall(hostNamespace = "probe", hostOperation = "read-config", hostArguments = [ui::Header(headerName = "paths", headerValue = "app.toml")], hostTimeout = 500, hostLimit = 128, hostSlice = "prefs")
-    expect (Requests::kind request, "host-call")
-    expect (rowsOf (Requests::ask ("job:7", request)), "0/11/job:7;1/0/probe;2/0/read-config;3/0/paths;3/0/app.toml;4/500/;5/128/;6/0/prefs")
+sceneCaseProductSpecificWorkIsAHostCall () = expectHostCall (ui::HostCall(hostNamespace = "probe", hostOperation = "read-config", hostArguments = [ui::Header(headerName = "paths", headerValue = "app.toml")], hostTimeout = 500, hostLimit = 128, hostSlice = "prefs"), "job:7", "0/11/job:7;1/0/probe;2/0/read-config;3/0/paths;3/0/app.toml;4/500/;5/128/;6/0/prefs")
 
 streamScene () = Ui::column [Ui::button ("Pause", "pause", Load), Ui::scene (320.0, 200.0, ["bird"], [Scenes::rect (1.0, 2.0, 3.0, 4.0, 0.5, Scenes::rgb (255, 0, 0), 1), Scenes::strip ([0.0, 0.0, 10.0, 10.0], Scenes::rgb (0, 255, 0), 2.0, 1), Scenes::disc (5.0, 6.0, 7.0, Scenes::rgb (0, 0, 255), 2), Scenes::glyphs ("Score 3", 1.0, 1.0, 12.0, Scenes::rgb (0, 0, 0), 3), Scenes::sprite (1, 8.0, 9.0, 2.0, 2.0, 0.25, Scenes::rgb (255, 255, 255), 4)], Typed)]
 
@@ -286,10 +285,8 @@ sceneCaseASceneRowsCarryEveryShapeInDrawingOrder () =
     walked = drawnOf held
     rows = firstRows walked
     expect (length rows, 9)
-    expect (join (mapList (rows, \row => "${row.etchCode}")) ",", "20,21,0,2,7,7,1,4,3")
-    // The button binds control 0 and the scene control 1, as their told event members say.
-    expect (childEvent (held, 0), 0)
-    expect (childEvent (held, 1), 1)
+    expect (codesOf rows, "20,21,0,2,7,7,1,4,3")
+    buttonBeforeScene held
     binds (walked, 2)
 
 // [NATIVE-SHM-NODES]: a region's node is told under its key; a slot names that key, and a key no region holds tells no scene.
@@ -331,12 +328,8 @@ sceneCaseAnOpenSurfaceKeepsItsStoreIn () =
 sceneCaseARefusedEventLeavesTheSurfaceWhole () =
     first = Probes::started ()
     moved = Probes::tapped (first, 0)
-    refused = Probes::posted (moved, 9, "")
-    expect (Probes::problem refused, "Unknown control 9")
-    expect (Probes::asked refused, "")
-    surfaceTally (refused, 1)
-    unknown = Probes::sent (moved, Probes::touchAt (7, 42, 0, "", "", 0.0, 0.0, false))
-    expect (Probes::problem unknown, "Unknown event kind 42")
+    refusedJust (Probes::posted (moved, 9, ""), unknownControl9)
+    unknown = refusedKind (moved, 7, 42)
     surfaceTally (unknown, 1)
     delivered = tappedProblem (moved, 0)
     expect (Probes::tickets delivered, "load:1")
@@ -373,15 +366,13 @@ sceneCaseAStripCarriesItsPointsAsRows () =
 (** a surface delivers completions, phases and frames and refuses unknown kinds. *)
 sceneCaseASurfaceDeliversCompletionsPhasesAnd () =
     first = Probes::started ()
-    done = Probes::finished (first, "load:1", true, "saved")
-    expect ((Probes::stored done).note.memo, "saved")
+    done = finishedLoad (first, "saved")
     phased = Probes::phased (done, "active")
     expectNoProblem phased
     framed = Probes::framed (phased, 0.5)
     expect (framed.surfaceSession.sessionContext.now, 9)
-    broken = Probes::sent (framed, Probes::touchAt (10, 99, 0, "", "", 0.0, 0.0, false))
-    expect (Probes::problem broken, "Unknown event kind 99")
-    expect ((Probes::stored broken).note.memo, "saved")
+    broken = refusedKind (framed, 10, 99)
+    expectMemo (broken, "saved")
 
 // [UI-STORE]: an idle surface holds the store with no host facts and no controls yet.
 (** an idle surface holds only its store. *)

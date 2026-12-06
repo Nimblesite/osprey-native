@@ -6,10 +6,13 @@ use std::sync::Arc;
 
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
-use crate::drawn_test_support::{at, click, hunt, messages, sent, serial, show, value, window};
+use crate::drawn_test_support::{
+    at, click, commits_on_enter, hunt, messages, sent, serial, show, typed_into, window,
+};
 use crate::host::HostView;
 use crate::rows::Shown;
-use crate::told_test_support::{node, record, text, theme, told};
+use crate::told_test_support::{theme, told};
+use crate::tree::fixtures::{node, record, text};
 use crate::tree::Tree;
 
 fn shows(cx: &mut VisualTestContext, view: &Entity<HostView>, frame: &Shown) -> Arc<Shown> {
@@ -400,25 +403,9 @@ fn every_bound_control_delivers_its_event(app: &mut TestAppContext) {
     assert!(chosen, "a menu choice delivers its key");
 
     let held = shows(cx, &view, &alone(field(4, "typed", "edit", false)));
-    click(cx, at(40., 30.));
-    assert!(!sent(cx, &view, &held), "focusing a field sends nothing");
-    cx.simulate_input("!");
-    cx.run_until_parked();
+    typed_into(cx, &view, &held, at(40., 30.), "!");
     assert!(sent(cx, &view, &held), "an edit field sends each change");
 
     let submit = alone(field(5, "draft", "submit", false));
-    let held = shows(cx, &view, &submit);
-    click(cx, at(40., 30.));
-    cx.simulate_input("x");
-    cx.run_until_parked();
-    assert!(!sent(cx, &view, &held), "a submit field waits for enter");
-    let held = shows(cx, &view, &submit);
-    let typed = value(cx, &view, 5);
-    assert!(
-        typed != "draft" && typed.replace('x', "") == "draft",
-        "a focused field keeps its typing: {typed}"
-    );
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert!(sent(cx, &view, &held), "enter submits the field");
+    commits_on_enter(cx, &view, &submit, at(40., 30.), 5, "draft");
 }

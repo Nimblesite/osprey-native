@@ -25,13 +25,15 @@ module LessonCases
 
     (** [LESSONS-STATE]: the same formula and a formula equal by definition are right; an equivalent but different one, a stray atom and a non-proposition are wrong; an unreadable one is unfinished. *)
     export stated () =
-        expect (head (Judge::written (stateTask "p → q", "p → q")), "right: Rig")
-        expect (head (Judge::written (stateTask "p → ⊥", "¬p")), "right: Rig")
-        expect (head (Judge::written (stateTask "p ∧ q", "q ∧ p")), "wrong: The")
-        expect (marked (Judge::written (stateTask "p ∧ q", "p ∧ r")), "wrong: `r` is not one of p, q")
-        expect (head (Judge::written (stateTask "p ∧ q", "p and q")), "unfinished")
-        expect (head (Judge::written (stateTask "p → q", "if p then q")), "unfinished")
-        expect (head (Judge::written (stateTask "p ∧ q", "p ∧")), "unfinished")
+        forEachList ([
+            { show = head, expected = "p → q", answer = "p → q", want = "right: Rig" },
+            { show = head, expected = "p → ⊥", answer = "¬p", want = "right: Rig" },
+            { show = head, expected = "p ∧ q", answer = "q ∧ p", want = "wrong: The" },
+            { show = marked, expected = "p ∧ q", answer = "p ∧ r", want = "wrong: `r` is not one of p, q" },
+            { show = head, expected = "p ∧ q", answer = "p and q", want = "unfinished" },
+            { show = head, expected = "p → q", answer = "if p then q", want = "unfinished" },
+            { show = head, expected = "p ∧ q", answer = "p ∧", want = "unfinished" }
+        ], \c => expect (c.show (Judge::written (stateTask c.expected, c.answer)), c.want))
         keypadTyping ()
         keypadState ()
         keypadPersistence ()
@@ -46,6 +48,10 @@ module LessonCases
         workbench::Marked mark => head mark
 
     inserted (tutor, key, at, text) = Tutors::insert (Tutors::moved (tutor, key, at), key, text)
+
+    answered (key, text) = Tutors::answer (Tutors::empty (), key, text)
+
+    submitted (key, text, task) = Tutors::submit (answered (key, text), key, task)
 
     (** The stored attempt of one challenge, read through the tutor's own API. *)
     tried (tutor, key) = Tutors::attempt (tutor, key)
@@ -66,27 +72,27 @@ module LessonCases
     (** The focus epoch the app drew on one challenge's editor. *)
     epochIs (envelope, region, expected) = expect (Doc::number (editorOf (envelope, region), "focusEpoch"), expected)
 
+    checkInsert (tutor, at, key, wantText, caretText) =
+        next = inserted (tutor, "l/two", at, key)
+        answersAs (next, wantText)
+        caretAt (next, length caretText)
+
     (** [LESSONS-STATE] [WORKBENCH-NOTATION]: a formula key inserts at the caret and advances it, preserving the text around it, at the start, in the middle and past the end. *)
     keypadTyping () =
-        tutor = Tutors::answer (Tutors::empty (), "l/two", "pq")
+        tutor = answered ("l/two", "pq")
         caretAt (tutor, length "pq")
         caretAt (Tutors::answer (tutor, "l/two", "p ∧ q"), length "p ∧ q")
         caretAt (Tutors::answer (tutor, "l/two", ""), 0)
-        atStart = inserted (tutor, "l/two", 0, "¬")
-        answersAs (atStart, "¬pq")
-        caretAt (atStart, length "¬")
-        atMiddle = inserted (tutor, "l/two", 1, "∧")
-        answersAs (atMiddle, "p∧q")
-        caretAt (atMiddle, length "p∧")
-        atEnd = inserted (tutor, "l/two", 999, "→")
-        answersAs (atEnd, "pq→")
+        checkInsert (tutor, 0, "¬", "¬pq", "¬")
+        checkInsert (tutor, 1, "∧", "p∧q", "p∧")
+        answersAs (inserted (tutor, "l/two", 999, "→"), "pq→")
         answersAs (inserted (tutor, "l/two", -5, "¬"), "¬pq")
         expect (Tutors::cursorOf (Tutors::attempt (Tutors::moved (tutor, "l/two", -5), "l/two")), 0)
         expect (Tutors::cursorOf (Tutors::attempt (Tutors::moved (tutor, "l/two", 999), "l/two")), 2)
 
     (** [LESSONS-STATE]: inserting a key clears a stale mark, never submits, and leaves the other challenge's attempt alone. *)
     keypadState () =
-        right = Tutors::submit (Tutors::answer (Tutors::empty (), "l/two", "p → q"), "l/two", stateChallenge "p → q")
+        right = submitted ("l/two", "p → q", stateChallenge "p → q")
         expect (markKey (right, "l/two"), "right: Rig")
         edited = Tutors::insert (Tutors::moved (right, "l/two", length "p → q"), "l/two", "∧")
         expect (markKey (edited, "l/two"), "none")
@@ -99,7 +105,7 @@ module LessonCases
 
     (** [LESSONS-STATE]: the session carries the caret, answer and focus of each attempt, and no ruling or revealed solution. *)
     keypadPersistence () =
-        moved = Tutors::moved (Tutors::answer (Tutors::empty (), "l/two", "pq"), "l/two", 1)
+        moved = Tutors::moved (answered ("l/two", "pq"), "l/two", 1)
         saved = Tries::attemptJson (tried (moved, "l/two"))
         expect (Doc::number (saved, "cursor"), 1)
         expect (Doc::text (saved, "answer"), "pq")
@@ -139,11 +145,13 @@ module LessonCases
         epochIs (next, challengeAndSwapState, 1)
         repeatedFocus next
 
+    checkEditor (env, region, epoch, field, want) =
+        epochIs (env, region, epoch)
+        expect (Doc::text (editorOf (env, region), field), want)
+
     repeatedFocus previous =
         region = challengeAndSwapState
-        next = Drive::press (previous, region, "q")
-        epochIs (next, region, 2)
-        expect (Doc::text (editorOf (next, region), "value"), "p→qq")
+        checkEditor (Drive::press (previous, region, "q"), region, 2, "value", "p→qq")
 
     (** Actual App regions separate equal challenge ids across lessons, including their focus epochs. *)
     crossLessonFocus () =
@@ -158,18 +166,16 @@ module LessonCases
 
     secondLessonFocus (first, opened, previousRegion) =
         region = "challenge:what-is-a-proof/state-swapped-goal"
-        epochIs (opened, region, 0)
-        expect (Doc::text (editorOf (opened, region), "kind"), "editor")
+        checkEditor (opened, region, 0, "kind", "editor")
         Drive::after (Drive::press (Drive::shared opened, region, "p"), \next =>
-            epochIs (next, region, 1)
-            expect (Doc::text (editorOf (next, region), "value"), "p")
+            checkEditor (next, region, 1, "value", "p")
             expect (Drive::draws (first, previousRegion, "p"), true)
             Drive::after (Drive::stale (Drive::shared next, first, previousRegion, "p"), \stale => FixtureFiles::ok (expect (Doc::write (Drive::stored stale), Doc::write (Drive::stored next)))))
 
     challenge () = workbench::Challenge(challengeId = "swap", challengePrompt = "Write the swapped conjunction.", challengeHints = ["one", "two"], challengeTask = workbench::StateTask (stateTask "q ∧ p"))
 
     wrongTwice () =
-        typed = Tutors::answer (Tutors::empty (), "l/swap", "p ∧ q")
+        typed = answered ("l/swap", "p ∧ q")
         Tutors::submit (Tutors::submit (typed, "l/swap", challenge ()), "l/swap", challenge ())
 
     (** [LESSONS-FEEDBACK]: each wrong submission counts an attempt and shows the next hint, never more hints than exist. *)
@@ -182,11 +188,11 @@ module LessonCases
 
     (** [LESSONS-FEEDBACK]: editing the answer after a right submission clears the mark, so the badge describes the text on screen. *)
     export clearing () =
-        right = Tutors::submit (Tutors::answer (Tutors::empty (), "l/swap", "q ∧ p"), "l/swap", challenge ())
+        right = submitted ("l/swap", "q ∧ p", challenge ())
         expect (markOf right, "right: Rig")
         expect (markOf (Tutors::answer (right, "l/swap", "q")), "none")
         expect (Tutors::ready (Tutors::empty (), "l/swap"), false)
-        expect (Tutors::ready (Tutors::answer (Tutors::empty (), "l/swap", "   "), "l/swap"), false)
+        expect (Tutors::ready (answered ("l/swap", "   "), "l/swap"), false)
         attemptMarks right
 
     savedMark (tutor, key) = Doc::text (Doc::field (Tries::attemptJson (tried (tutor, key)), "mark"), "kind")
@@ -194,12 +200,12 @@ module LessonCases
     attemptMarks right =
         expect (savedMark (right, "l/swap"), "correct")
         expect (length (Tutors::submit (right, "l/swap", challenge ())).tutorCompleted, 1)
-        unfinished = Tutors::submit (Tutors::answer (Tutors::empty (), "l/swap", "q and p"), "l/swap", challenge ())
+        unfinished = submitted ("l/swap", "q and p", challenge ())
         expect (markOf unfinished, "unfinished")
         expect (savedMark (unfinished, "l/swap"), "unfinished")
         expect ((Tutors::attempt (unfinished, "l/swap")).attemptCount, 0)
         expect (isEmpty unfinished.tutorCompleted, true)
-        wrong = Tutors::submit (Tutors::answer (Tutors::empty (), "l/swap", "p ∧ q"), "l/swap", challenge ())
+        wrong = submitted ("l/swap", "p ∧ q", challenge ())
         expect (savedMark (wrong, "l/swap"), "incorrect")
         expect ((Tutors::attempt (wrong, "l/swap")).attemptCount, 1)
 
@@ -228,6 +234,8 @@ module LessonCases
     rejectsBlockEdit (block, from, to, message) = expect (refusal (lesson (replace block from to ?: "")), message)
 
     catalogueEdit (source, from, to, message) = expect (catalogueResult (replace source from to ?: ""), message)
+
+    editRefusals (source, cases, reject) = forEachList (cases, \c => reject (source, c.from, c.to, c.message))
 
     kinds lesson = join (mapList (lesson.lessonBlocks, \block => kindOf block), ",")
 
@@ -269,11 +277,13 @@ module LessonCases
 
     headerRefusals () =
         source = lesson (stateBlock ())
-        rejectsEdit (source, "\"title\":\"Demo\"", "\"title\":\"\"", "lesson.title must be non-empty text")
-        rejectsEdit (source, "\"summary\":\"A demo.\"", "\"summary\":\"\"", "lesson.summary must be non-empty text")
-        rejectsEdit (source, "\"stage\":1", "\"stage\":0", "stage must be 1, 2 or 3")
-        rejectsEdit (source, "\"minutes\":3", "\"minutes\":0", "lesson.minutes must be a positive whole number")
-        rejectsEdit (source, "\"after\":[]", "\"after\":[\"Bad Slug\"]", "after must list lesson slugs")
+        editRefusals (source, [
+            { from = "\"title\":\"Demo\"", to = "\"title\":\"\"", message = "lesson.title must be non-empty text" },
+            { from = "\"summary\":\"A demo.\"", to = "\"summary\":\"\"", message = "lesson.summary must be non-empty text" },
+            { from = "\"stage\":1", to = "\"stage\":0", message = "stage must be 1, 2 or 3" },
+            { from = "\"minutes\":3", to = "\"minutes\":0", message = "lesson.minutes must be a positive whole number" },
+            { from = "\"after\":[]", to = "\"after\":[\"Bad Slug\"]", message = "after must list lesson slugs" }
+        ], rejectsEdit)
 
     blockRefusals () =
         rejects ("", "blocks must not be empty")
@@ -284,10 +294,12 @@ module LessonCases
         rejectsEdit (everyKind (), "\"width\":4", "\"width\":0", "blocks[3].width must be a positive whole number")
 
     taskRefusals () =
-        rejectsBlockEdit (stateBlock (), "\"kind\":\"state\"", "\"kind\":\"unknown\"", "blocks[0].challenge.kind `unknown` is not a challenge kind")
-        rejectsBlockEdit (stateBlock (), "\"id\":\"two\"", "\"id\":\"Bad id\"", "blocks[0].challenge.id must be lowercase letters, digits and hyphens")
-        rejectsBlockEdit (stateBlock (), "\"variables\":[\"p\"]", "\"variables\":[]", "blocks[0].challenge.variables must name at least one proposition")
-        rejectsBlockEdit (stateBlock (), "\"expected\":\"p → p\"", "\"expected\":\"\"", "blocks[0].challenge.expected must be non-empty text")
+        editRefusals (stateBlock (), [
+            { from = "\"kind\":\"state\"", to = "\"kind\":\"unknown\"", message = "blocks[0].challenge.kind `unknown` is not a challenge kind" },
+            { from = "\"id\":\"two\"", to = "\"id\":\"Bad id\"", message = "blocks[0].challenge.id must be lowercase letters, digits and hyphens" },
+            { from = "\"variables\":[\"p\"]", to = "\"variables\":[]", message = "blocks[0].challenge.variables must name at least one proposition" },
+            { from = "\"expected\":\"p → p\"", to = "\"expected\":\"\"", message = "blocks[0].challenge.expected must be non-empty text" }
+        ], rejectsBlockEdit)
         rejects (proveBlock (), "blocks[0].challenge.kind `prove` is not a challenge kind")
         rejects (judgeBlock (), "blocks[0].challenge.kind `judge` is not a challenge kind")
 
@@ -299,6 +311,8 @@ module LessonCases
         source = "{\"format\":1,\"stages\":[{\"stage\":1,\"name\":\"Start\"}],\"lessons\":[\"demo\"]}"
         expect (catalogueResult source, "read: demo")
         expect (catalogueResult "{", "the catalogue is not JSON")
-        catalogueEdit (source, "\"format\":1", "\"format\":2", "this catalogue needs a newer workbench (format must be 1)")
-        catalogueEdit (source, "[\"demo\"]", "[\"demo\",\"demo\"]", "lessons must be distinct lesson slugs, at least one")
-        catalogueEdit (source, "\"name\":\"Start\"", "\"name\":\"\"", "stages must each have a number and a name")
+        editRefusals (source, [
+            { from = "\"format\":1", to = "\"format\":2", message = "this catalogue needs a newer workbench (format must be 1)" },
+            { from = "[\"demo\"]", to = "[\"demo\",\"demo\"]", message = "lessons must be distinct lesson slugs, at least one" },
+            { from = "\"name\":\"Start\"", to = "\"name\":\"\"", message = "stages must each have a number and a name" }
+        ], catalogueEdit)

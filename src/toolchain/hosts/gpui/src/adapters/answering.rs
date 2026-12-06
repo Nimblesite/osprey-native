@@ -51,4 +51,4 @@ pub(super) fn number(ask: &Ask, field: i64, name: &str) -> Result<u64, String> {
 
 #[cfg(test)]
 #[path = "answering_tests.rs"]
-mod tests;
+pub(crate) mod tests;

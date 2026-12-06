@@ -81,7 +81,9 @@ tapped (store, action) = match action
     Load => Runtime::asking (store, [Requests::ask ("load:1", ui::StoreRead(readName = "memo.txt", readLimit = 100, readSlice = "memo"))])
     Typed => Runtime::step store
 
-update (_, store, message) = Messages::route (message, \action => tapped (store, action), \(_, text) => typed (store, text), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \(_, outcome) => Runtime::step (probe (store.counter.tally, loaded outcome)), \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store)
+update (_, store, message) =
+    still = Messages::ignoring (message, Runtime::step store)
+    Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(_, text) => typed (store, text), onCompleted = \(_, outcome) => Runtime::step (probe (store.counter.tally, loaded outcome))))
 
 countJson value = JsonInt value.tally
 
@@ -94,12 +96,17 @@ acted action = match action
     Load => "load"
 
 // One message spelt as its handler sees it, so a table can hold it.
-routed message = Messages::route (message, \a => "tap ${acted a}", \(a, text) => "text ${acted a}:${text}", \(a, flag) => "flag ${acted a}:${flag}", \(a, points) => "integer ${acted a}:${points}", \(ticket, _) => "completed ${ticket}", \phase => "phase ${phase}", \(a, stroke) => "stroke ${acted a}:${length stroke.strokePoints}/${stroke.strokeWidth}/${stroke.strokeAt}", \(a, indices) => "lasso ${acted a}:${join (mapList (indices, \index => "${index}")) ","}", \_ => "frame", \(_, _) => "controlled")
+routed message =
+    still = Messages::ignoring (message, "frame")
+    Messages::dispatch (message, still(onTap = \a => "tap ${acted a}", onText = \(a, text) => "text ${acted a}:${text}", onToggle = \(a, flag) => "flag ${acted a}:${flag}", onSize = \(a, points) => "integer ${acted a}:${points}", onCompleted = \(ticket, _) => "completed ${ticket}", onPhase = \phase => "phase ${phase}", onStroke = \(a, stroke) => "stroke ${acted a}:${length stroke.strokePoints}/${stroke.strokeWidth}/${stroke.strokeAt}", onLasso = \(a, indices) => "lasso ${acted a}:${join (mapList (indices, \index => "${index}")) ","}", onControl = \(_, _) => "controlled"))
+
+// `result`'s problem, or `accepted` when it succeeded: the word a refusal case reads.
+problemOr (result, accepted) = match result
+    Success _ => accepted
+    Error problem => problem
 
 // `result` accepted, spelt as the word the refusal cases read, or the problem it refused with.
-refusal result = match result
-    Success _ => "accepted"
-    Error problem => problem
+refusal result = problemOr (result, "accepted")
 
 // The message `result` delivers spelt as its handler sees it, or its refusal.
 delivered result = match result
@@ -171,11 +178,14 @@ toldAt (items, index) = listGet items index ?: blankTold ()
 // The `index`th child of the record `told`, or the empty record.
 childTold (told, index) = toldAt (memberItems (insideTold told, "children"), index)
 
+// The `index`th child of the record `node` tells, or the empty record.
+childOf (node, index) = childTold (toldOf node, index)
+
 // The control ordinal the component `told` spells, or -1 when it binds none.
 eventOf told = memberCount (insideTold told, "event", 0 - 1)
 
 // The ordinal of the control `node`'s `index`th child binds, or -1 when it binds none.
-childEvent (node, index) = eventOf (childTold (toldOf node, index))
+childEvent (node, index) = eventOf (childOf (node, index))
 
 // `part` under the member name `name`, or alone when the name is empty.
 spelledName (name, part) = match name
@@ -196,12 +206,34 @@ spelled told = match told
 toldOf : ui::Node<Act> -> ui::Told
 toldOf node = Tell::first (Tell::walk ([], node))
 
+// The members of `node`'s one told record.
+membersOf node = insideTold (toldOf node)
+
+// The told members of the style `style` frames a leaf with, so a table can read each as a host is told it ([UI-COMPONENTS-FRAME]).
+frameMembers style = insideTold (memberTold (membersOf (Ui::framed (style, Ui::text "")), "style"))
+
+// The member called `name` of `members`, spelt as `spelled` spells it.
+memberSpelled (members, name) = spelled (memberTold (members, name))
+
+// The whole numbers of `members`' `name`d fields, each beside the value it carries, in order.
+expectCounts (members, fields) = expectRead (\name => memberCount (members, name, 0), fields)
+
+// The texts of `members`' `name`d fields, each beside the value it carries, in order.
+expectTexts (members, fields) = expectRead (\name => memberText (members, name), fields)
+
+// The flags of `members`' `name`d fields, each beside the value it carries, in order.
+expectFlags (members, fields) = expectRead (\name => memberFlag (members, name, false), fields)
+
+// The reals of `members`' `name`d fields, each beside the value it carries, in order.
+expectReals (members, fields) = expectRead (\name => memberReal (members, name, 0.0), fields)
+
 // Compare the whole component record sent to the host, with the wire fields in order.
 expectTold (node, wanted) = expect (spelled (toldOf node), wanted)
 
-expectToldChildren (node, rows) =
-    told = toldOf node
-    forEachList (rows, \row => expect (spelled (childTold (told, row.index)), row.wanted))
+// `node`'s `index`th child tells `wanted`, spelt as `spelled` spells it.
+expectChild (node, index, wanted) = expect (spelled (childOf (node, index)), wanted)
+
+expectToldChildren (node, rows) = forEachList (rows, \row => expectChild (node, row.index, row.wanted))
 
 // One node construction serving both reads: its told record spelled, then its bindings delivered.
 toldAndDelivered (node, wanted, inputs) =
@@ -234,8 +266,11 @@ deliversBinding (node, ordinal, binding) = match listGet ((Tell::walk ([], node)
 
 (** Drives the probe application through the real surface open and event path, and reads its surfaces. *)
 module Probes
-    (** The probe application's first surface, opened on a Linux host at clock 1. *)
-    export started () = Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), Runtime::host (1, 0, "linux", "", []), false))
+    (** The probe application's first surface, opened on `host`, in `dark` or light. *)
+    export opened (host, dark) = Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), host, dark))
+
+    (** The probe application's first surface, opened on a Linux host at clock 1, in light. *)
+    export started () = opened (Runtime::host (1, 0, "linux", "", []), false)
 
     (** Build a host event with the supplied clock, payload and pointer state. *)
     export touchAt (now, kind, ordinal, words, detail, x, y, down) = ui::Touch(touchNow = now, touchKind = kind, touchOrdinal = ordinal, touchWords = words, touchDetail = detail, touchX = x, touchY = y, touchDown = down, touchShift = false)

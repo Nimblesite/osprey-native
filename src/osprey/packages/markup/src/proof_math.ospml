@@ -1,0 +1,91 @@
+// Generated from UiMarkupProofs.lean by `osprey math` [MATH-CODE-EMIT]. Do not edit: change the Lean source.
+namespace markup
+
+(** Mathematics generated from UiMarkupProofs.lean. *)
+module ProofMath
+    (** Tier 1: reference soundness holds iff zero contract and token errors remain.
+    # Examples
+    ```osprey
+    print "${ProofMath::tier1Sound (0.0, 0.0)} ${ProofMath::tier1Sound (1.0, 0.0)}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export tier1Sound (contractErrs, tokenErrs) = contractErrs == 0.0 && tokenErrs == 0.0
+
+    (** Tier 2: WCAG 2.2 SC 2.5.8 minimum hit-target predicate (width ≥ 24 and height ≥ 24).
+    # Examples
+    ```osprey
+    print "${ProofMath::wcagTargetOk (24.0, 24.0)} ${ProofMath::wcagTargetOk (20.0, 24.0)}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export wcagTargetOk (w, h) = w >= 24.0 && h >= 24.0
+
+    (** Tier 2: non-overlap of two axis-aligned rectangles `[ax, ax+aw] × [ay, ay+ah]` and `[bx, bx+bw] × [by, by+bh]`.
+    # Examples
+    ```osprey
+    print "${ProofMath::disjointRects (0.0, 0.0, 30.0, 30.0, 30.0, 0.0, 30.0, 30.0)}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export disjointRects (ax: float, ay: float, aw: float, ah: float, bx, by_, bw: float, bh: float) = ax + aw <= bx || bx + bw <= ax || ay + ah <= by_ || by_ + bh <= ay
+
+    (** Tier 3: bounded RTC settle termination budget (`0 ≤ rounds ≤ 32`).
+    # Examples
+    ```osprey
+    print "${ProofMath::settleWithinBound 32.0} ${ProofMath::settleWithinBound 33.0}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export settleWithinBound rounds = rounds >= 0.0 && rounds <= 32.0
+
+    (** Tier 3: linear blend interpolation stays clamped in `[0, 1]`.
+    # Examples
+    ```osprey
+    print "${ProofMath::blendLerp (0.25, 1.0, 0.5)}"
+    ```
+    ```output
+    0.625
+    ```
+    *)
+    export blendLerp (a: float, b: float, t) =
+        c = match t < 0.0
+            true => 0.0
+            false => match t > 1.0
+                true => 1.0
+                false => t
+        a + (b - a) * c
+
+    (** Tier 3: effective transition duration snaps to 0 under reduced motion.
+    # Examples
+    ```osprey
+    print "${ProofMath::motionDuration (240.0, true)} ${ProofMath::motionDuration (240.0, false)}"
+    ```
+    ```output
+    0.0 240.0
+    ```
+    *)
+    export motionDuration (ms, reduced) = match reduced
+        true => 0.0
+        false => match ms < 0.0
+            true => 0.0
+            false => ms
+
+    (** Tier 4: retentive lens law check (GetPut ∧ PutGet ∧ Retentiveness).
+    # Examples
+    ```osprey
+    print "${ProofMath::lensLawsHold (true, true, true)} ${ProofMath::lensLawsHold (true, false, true)}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export lensLawsHold (getPut, putGet, retentive) = getPut && putGet && retentive

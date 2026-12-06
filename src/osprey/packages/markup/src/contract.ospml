@@ -1,0 +1,239 @@
+// Implements [UI-MARKUP-CONTRACT] and [UI-MARKUP-NO-CODE]: typed view-model contract checker
+// verifying `data`, `commands`, closed formatters, closed conditions, keyed `each` loops and
+// optional external typeDiagram `.td` schemas with dual-side diagnostics.
+namespace markup
+
+(** One declared field in a screen's `data` contract ([UI-MARKUP-CONTRACT]). *)
+type DataFieldDecl =
+    dfName : string
+    dfType : string
+    dfElement : string
+
+(** One declared command parameter in a screen's `commands` block. *)
+type CmdParamDecl =
+    cpName : string
+    cpType : string
+
+(** One declared command in a screen's `commands` block ([UI-MARKUP-CONTRACT]). *)
+type CommandDecl =
+    cdName : string
+    cdParams : List<CmdParamDecl>
+
+(** Extracted typed screen contract: data fields, commands and state layer names. *)
+type ScreenContract =
+    scName : string
+    scData : List<DataFieldDecl>
+    scCommands : List<CommandDecl>
+    scLayers : List<string>
+
+(** Contract extraction and static type checker ([UI-MARKUP-CONTRACT], [UI-MARKUP-NO-CODE]). *)
+module Contract
+    diag (code, msg, related) = Diag(diagCode = code, diagMessage = msg, diagSpan = Cst::emptySpan (), diagRelated = related)
+
+    errType () = "E-CONTRACT-TYPE"
+    errField () = "E-CONTRACT-FIELD"
+    errFmt () = "E-CONTRACT-FMT"
+
+    parseDataField node =
+        toks = Cst::tokenTexts node
+        name = listGet toks 0 ?: ""
+        t2 = listGet toks 2 ?: ""
+        t3 = listGet toks 3 ?: ""
+        t4 = listGet toks 4 ?: ""
+        match t2
+            "optional" => DataFieldDecl(dfName = name, dfType = "optional", dfElement = t3)
+            "list" => DataFieldDecl(dfName = name, dfType = "list", dfElement = ListOps::pick (t3 == "of", t4, t3))
+            _ => DataFieldDecl(dfName = name, dfType = t2, dfElement = "")
+
+    parseParamTokens (toks, idx, acc) = match listGet toks idx
+        Error _ => acc
+        Success t => match t == ")"
+            true => acc
+            false => match t == "," || t == "("
+                true => parseParamTokens (toks, satAdd idx 1, acc)
+                false =>
+                    ptype = listGet toks (satAdd idx 2) ?: ""
+                    parseParamTokens (toks, satAdd idx 3, listAppend acc (CmdParamDecl(cpName = t, cpType = ptype)))
+
+    parseCommandDecl node =
+        toks = Cst::tokenTexts node
+        name = listGet toks 0 ?: ""
+        params = match (listGet toks 1 ?: "") == "("
+            true => parseParamTokens (toks, 2, [])
+            false => []
+        CommandDecl(cdName = name, cdParams = params)
+
+    (** Extract `data`, `commands` and `states` declarations from a parsed `.screen` CST ([UI-MARKUP-CONTRACT]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen Demo { data { title: text } commands { play } stack #r {} }"
+    c = Contract::extract p.parsedGreen
+    print "${c.scName} ${length c.scData} ${length c.scCommands}"
+    ```
+    ```output
+    Demo 1 1
+    ```
+    *)
+    export extract green = match Cst::findKind (green, GkScreen)
+        Error _ => ScreenContract(scName = "", scData = [], scCommands = [], scLayers = [])
+        Success sc =>
+            dataFields = ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkDataBlock), \b => mapList (Cst::kidsOfKind (b, GkDataField), parseDataField)))
+            cmds = ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkCommandsBlock), \b => mapList (Cst::kidsOfKind (b, GkCommandDecl), parseCommandDecl)))
+            layers = mapList (Cst::kidsOfKind (sc, GkStatesBlock), \s => Cst::tokenAt (s, 1))
+            ScreenContract(scName = Cst::tokenAt (sc, 1), scData = dataFields, scCommands = cmds, scLayers = layers)
+
+    isNumericType t = t == "number" || t == "seconds" || t == "float" || t == "int"
+
+    closedFormatters () = ["fit", "clock", "percent", "short", "fixed", "expo", "count", "over", "scale"]
+
+    validDataTypes () = ["bool", "number", "seconds", "text", "optional", "trigger", "list"]
+
+    checkTypeStep (acc, f) = ListOps::pick (ListOps::contains (validDataTypes (), f.dfType), acc, listAppend acc (diag (errType (), "unknown data type `${f.dfType}` on field `${f.dfName}`", "")))
+
+    checkDeclaredTypes contract = foldList (contract.scData, [], checkTypeStep)
+
+    fieldOf (contract, name) = ListOps::find (contract.scData, \f => f.dfName == name)
+
+    isLoopSelector (texts, inEach) = inEach && (listGet texts 0 ?: "") == "." && ListOps::contains (["key", "label", "index"], listGet texts 1 ?: "")
+
+    checkBodyExpr (contract, bodyNode, inEach) =
+        texts = Cst::tokenTexts bodyNode
+        match listGet texts 0
+            Error _ => []
+            Success head => checkBodyHead (contract, texts, head, inEach)
+
+    checkBodyHead (contract, texts, head, inEach) = match startsWith head "\""
+        true => []
+        false =>
+            badOp = ListOps::any (texts, \t => ListOps::contains (["+", "-", "*", "/", "=", "(", ")"], t))
+            match badOp
+                true => [diag ("E-NO-CODE", "arbitrary expressions are forbidden in `.screen` markup ([UI-MARKUP-NO-CODE])", "")]
+                false => checkBodyRefAndFmt (contract, texts, head, inEach)
+
+    checkBodyRefAndFmt (contract, texts, head, inEach) =
+        refErrs = match isLoopSelector (texts, inEach)
+            true => []
+            false => checkValueRef (contract, head)
+        pipeIdx = ListOps::indexWhere (texts, \t => t == "|")
+        fmtErrs = match pipeIdx < 0
+            true => []
+            false => checkFormatter (contract, head, listGet texts (satAdd pipeIdx 1) ?: "")
+        listConcat refErrs fmtErrs
+
+    checkValueRef (contract, head) = match ListOps::contains (contract.scLayers, head)
+        true => []
+        false => match fieldOf (contract, head)
+            Success _ => []
+            Error _ => [diag (errField (), "unknown data field or state layer `${head}`", "")]
+
+    checkFormatter (contract, fieldName, fmtName) = match ListOps::contains (closedFormatters (), fmtName)
+        false => [diag ("E-NO-CODE", "unknown formatter `${fmtName}`; only closed built-in formatters are allowed ([UI-MARKUP-NO-CODE])", "")]
+        true => checkFormatterType (contract, fieldName, fmtName)
+
+    checkFormatterType (contract, fieldName, fmtName) = match fieldOf (contract, fieldName)
+        Error _ => []
+        Success f => match fmtName
+            "fit" => ListOps::pick (f.dfType == "text", [], [diag (errFmt (), "formatter `fit` requires `text` field, got `${f.dfType}`", "")])
+            "count" => ListOps::pick (f.dfType == "list", [], [diag (errFmt (), "formatter `count` requires `list` field, got `${f.dfType}`", "")])
+            _ => ListOps::pick (isNumericType f.dfType, [], [diag (errFmt (), "formatter `${fmtName}` requires numeric field, got `${f.dfType}`", "")])
+
+    // Check `on <event> -> <cmd>(arg: val)` handler against declared `commands`.
+    checkHandler (contract, hNode) =
+        texts = Cst::tokenTexts hNode
+        arrowIdx = ListOps::indexWhere (texts, \t => t == "->")
+        match arrowIdx < 0
+            true => [diag ("E-HANDLER", "event handler missing `-> <command>`", "")]
+            false =>
+                cmdName = listGet texts (satAdd arrowIdx 1) ?: ""
+                match ListOps::find (contract.scCommands, \c => c.cdName == cmdName)
+                    Error _ => [diag ("E-CONTRACT-CMD", "undeclared command `${cmdName}` in handler", "")]
+                    Success decl => checkHandlerArgs (decl, ListOps::slice (texts, satAdd arrowIdx 2, length texts))
+
+    extractCallArgNames (toks, idx, acc) = match listGet toks idx
+        Error _ => acc
+        Success t => match t == ")"
+            true => acc
+            false => match (listGet toks (satAdd idx 1) ?: "") == ":"
+                true => extractCallArgNames (toks, satAdd idx 3, listAppend acc t)
+                false => extractCallArgNames (toks, satAdd idx 1, acc)
+
+    checkHandlerArgs (decl, rest) =
+        givenNames = extractCallArgNames (rest, 0, [])
+        expectedNames = mapList (decl.cdParams, \p => p.cpName)
+        missing = filterList (expectedNames, \n => ListOps::contains (givenNames, n) == false)
+        extra = filterList (givenNames, \n => ListOps::contains (expectedNames, n) == false)
+        missErrs = mapList (missing, \n => diag ("E-CONTRACT-CMD-ARG", "command `${decl.cdName}` missing required argument `${n}`", ""))
+        extraErrs = mapList (extra, \n => diag ("E-CONTRACT-CMD-ARG", "command `${decl.cdName}` has unknown argument `${n}`", ""))
+        listConcat missErrs extraErrs
+
+    // Check `each <item> in <list> key <selector>` has `key` and references a declared `list`.
+    checkEachHeader (contract, eachNode) =
+        toks = mapList (filterList (Cst::childTokens eachNode, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace), \t => t.tokText)
+        listName = ListOps::after (toks, "in")
+        keyErr = ListOps::pick (ListOps::contains (toks, "key"), [], [diag ("E-EACH-KEY", "`each` repetition requires an explicit `key <selector>` ([UI-MARKUP-LAYOUT])", "")])
+        listErr = match fieldOf (contract, listName)
+            Error _ => [diag (errField (), "`each` references unknown list field `${listName}`", "")]
+            Success f => ListOps::pick (f.dfType == "list", [], [diag (errType (), "`each` requires a `list` field, got `${f.dfType}` for `${listName}`", "")])
+        listConcat keyErr listErr
+
+    // Check picker/progress/list data-binding attributes on a `GkNode`.
+    checkNodeAttrs (contract, node) = match Cst::findKind (node, GkAttrList)
+        Error _ => []
+        Success al => ListOps::flatten (mapList (Cst::kidsOfKind (al, GkAttr), \a => checkOneAttr (contract, a)))
+
+    checkOneAttr (contract, attrNode) =
+        name = Cst::tokenAt (attrNode, 0)
+        val = Cst::kindText (attrNode, GkExpr)
+        match name
+            "items" => match fieldOf (contract, val)
+                Error _ => [diag (errField (), "unknown `items` list field `${val}`", "")]
+                Success f => ListOps::pick (f.dfType == "list", [], [diag (errType (), "`items` requires a `list` field, got `${f.dfType}`", "")])
+            "value" => checkNumericAttr (contract, name, val)
+            "of" => checkNumericAttr (contract, name, val)
+            _ => []
+
+    checkNumericAttr (contract, attrName, val) = match parseFloat val
+        Success _ => []
+        Error _ => match fieldOf (contract, val)
+            Error _ => [diag (errField (), "unknown field `${val}` in `${attrName}`", "")]
+            Success f => ListOps::pick (isNumericType f.dfType || f.dfType == "text" || f.dfType == "bool", [], [diag (errType (), "incompatible field type `${f.dfType}` for `${attrName}`", "")])
+
+    walkContract (contract, node, inEach) =
+        nextEach = inEach || node.greenKind == GkEachBlock
+        own = match node.greenKind
+            GkNode => checkNodeAttrs (contract, node)
+            GkBodyText => checkBodyExpr (contract, node, inEach)
+            GkHandler => checkHandler (contract, node)
+            GkEachBlock => checkEachHeader (contract, node)
+            _ => []
+        listConcat own (ListOps::flatten (mapList (Cst::childNodes node, \c => walkContract (contract, c, nextEach))))
+
+    // Compare `.screen` data contract against an external typeDiagram `.td` source, emitting dual-side spans.
+    lineHasField (line, fieldName) = match indexOf line "${fieldName}:"
+        Success _ => true
+        Error _ => false
+
+    tdFieldLine (tdSource, fieldName) =
+        lines = split tdSource "\n" ?: []
+        idx = ListOps::indexWhere (lines, \l => lineHasField (l, fieldName))
+        ListOps::pick (idx >= 0, "contract.td:${satAdd idx 1}", "")
+
+    checkTdField (tdSource, acc, f) = ListOps::pick (tdFieldLine (tdSource, f.dfName) == "", listAppend acc (diag ("E-TD-MISMATCH", "screen field `${f.dfName}` is absent from typeDiagram contract", "contract.td:1")), acc)
+
+    checkExternalTd (contract, tdSource) = match trim tdSource == ""
+        true => []
+        false => foldList (contract.scData, [], \(acc, f) => checkTdField (tdSource, acc, f))
+
+    (** Check a `.screen` CST against its own `data`/`commands` blocks and an optional external `.td` schema ([UI-MARKUP-CONTRACT], [UI-MARKUP-NO-CODE]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { data { title: text } commands { go } stack #r { text #t { missing } } }"
+    print "${length (Contract::check (p.parsedGreen, ""))}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export check (green, tdSource) =
+        c = extract green
+        listConcat (listConcat (checkDeclaredTypes c) (walkContract (c, green, false))) (checkExternalTd (c, tdSource))

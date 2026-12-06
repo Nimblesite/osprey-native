@@ -1,10 +1,15 @@
 //! Desktop ownership and bounded handles for [SYNTH-HOST-STREAM-SESSION].
-use super::{number, process_input::one, process_session::Session, text};
+use super::{
+    number,
+    process_input::{one, paired},
+    process_session::Session,
+    text,
+};
 use crate::{ffi, rows::Ask};
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 type Held = Arc<Mutex<Session>>;
 static SESSIONS: OnceLock<Mutex<HashMap<String, Held>>> = OnceLock::new();
@@ -14,15 +19,16 @@ fn sessions() -> &'static Mutex<HashMap<String, Held>> {
     SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// The session registry, or its refusal when a panicked thread poisoned it.
+fn registry() -> Result<MutexGuard<'static, HashMap<String, Held>>, String> {
+    sessions()
+        .lock()
+        .map_err(|_| "Session registry unavailable".to_owned())
+}
+
 fn pairs(ask: &Ask, allowed: &[&str]) -> Result<Vec<String>, String> {
     let pairs = ask.texts(3);
-    if !pairs.as_chunks::<2>().1.is_empty()
-        || pairs
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .any(|pair| !allowed.contains(&pair[0].as_str()))
-    {
+    if !paired(&pairs, allowed) {
         return Err("Invalid process session argument pairs".to_owned());
     }
     Ok(pairs)
@@ -38,9 +44,7 @@ fn open(ask: &Ask) -> Result<String, String> {
         .filter(|p| p[0] == "argv")
         .map(|p| p[1].clone())
         .collect();
-    let mut registry = sessions()
-        .lock()
-        .map_err(|_| "Session registry unavailable")?;
+    let mut registry = registry()?;
     if registry.len() >= 16 {
         return Err("All 16 process session slots are occupied".to_owned());
     }
@@ -58,9 +62,7 @@ fn exchange(ask: &Ask) -> Result<String, String> {
     let output = text(ask, 6, "slice")?;
     let timeout = number(ask, 4, "timeout")?;
     let limit = number(ask, 5, "limit")?;
-    let held = sessions()
-        .lock()
-        .map_err(|_| "Session registry unavailable")?
+    let held = registry()?
         .get(&key)
         .cloned()
         .ok_or("Unknown process session")?;
@@ -71,19 +73,14 @@ fn exchange(ask: &Ask) -> Result<String, String> {
     });
     if result.is_err() {
         session.stop();
-        sessions()
-            .lock()
-            .map_err(|_| "Session registry unavailable")?
-            .remove(&key);
+        registry()?.remove(&key);
     }
     result
 }
 
 fn close(ask: &Ask) -> Result<String, String> {
     let key = one(&pairs(ask, &["session"])?, "session")?;
-    let mut registry = sessions()
-        .lock()
-        .map_err(|_| "Session registry unavailable")?;
+    let mut registry = registry()?;
     let held = registry.get(&key).ok_or("Unknown process session")?;
     let guard = held.try_lock().map_err(|_| "Process session is busy")?;
     drop(guard);

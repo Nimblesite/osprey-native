@@ -28,8 +28,10 @@ public sealed class ProtocolTests
     public void AControlSendsItsOrdinalAndOneValueExtraWholeNumberEdges()
     {
         Assert.Equal("420", Touch.WordsOf(420));
-        Assert.Equal(long.MinValue.ToString(System.Globalization.CultureInfo.InvariantCulture), Touch.WordsOf(long.MinValue));
-        Assert.Equal(long.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture), Touch.WordsOf(long.MaxValue));
+        foreach (var edge in new[] { long.MinValue, long.MaxValue })
+        {
+            Assert.Equal(edge.ToString(System.Globalization.CultureInfo.InvariantCulture), Touch.WordsOf(edge));
+        }
         _ = Assert.Throws<HostException>(() => Touch.WordsOf(1.5));
         _ = Assert.Throws<HostException>(() => Touch.WordsOf(new byte[1]));
     }
@@ -101,6 +103,15 @@ public sealed class ProtocolTests
     /// <summary>The refusal of one frame of rows, or the exception that refused it.</summary>
     static HostException RefusedBy(NativeView[] views, NativeAsk[]? asks = null, byte[]? text = null) =>
         Assert.Throws<HostException>(() => RowReaderTests.Read(views, asks: asks, text: text ?? []));
+
+    // Each frame is refused whole, naming its cause.
+    static void Refuses(params (Func<HostException> Refused, string Because)[] cases)
+    {
+        foreach (var (refused, because) in cases)
+        {
+            Assert.Contains(because, refused().Message, StringComparison.Ordinal);
+        }
+    }
 
     /// <summary>An envelope decodes every member.</summary>
     [Fact]
@@ -179,24 +190,26 @@ public sealed class ProtocolTests
     [Fact]
     public void AMemberOfTheWrongKindIsRefusedNotGuessed()
     {
-        Assert.Contains("unknown kind 17", RefusedBy([RowReaderTests.View(kind: 17)]).Message, StringComparison.Ordinal);
-        Assert.Contains("unknown kind 18", RefusedBy([RowReaderTests.View(kind: 18)]).Message, StringComparison.Ordinal);
-        Assert.Contains("a told value of an unknown type 5", RefusedBy([RowReaderTests.View(kind: 33, weight: 5)]).Message, StringComparison.Ordinal);
-        Assert.Contains("a font weight outside 100 to 900", RefusedBy([RowReaderTests.View(weight: 99)]).Message, StringComparison.Ordinal);
-        Assert.Contains("unknown flags 128", RefusedBy([RowReaderTests.View(flags: 128)]).Message, StringComparison.Ordinal);
-        Assert.Contains("Ask row before any ask", RefusedBy([], [new NativeAsk(1, 0, 0, 0)]).Message, StringComparison.Ordinal);
-        Assert.Contains("Ask row before any ask", RefusedBy([], [new NativeAsk(-1, 0, 0, 0)]).Message, StringComparison.Ordinal);
+        Refuses(
+            (() => RefusedBy([RowReaderTests.View(kind: 17)]), "unknown kind 17"),
+            (() => RefusedBy([RowReaderTests.View(kind: 18)]), "unknown kind 18"),
+            (() => RefusedBy([RowReaderTests.View(kind: 33, weight: 5)]), "a told value of an unknown type 5"),
+            (() => RefusedBy([RowReaderTests.View(weight: 99)]), "a font weight outside 100 to 900"),
+            (() => RefusedBy([RowReaderTests.View(flags: 128)]), "unknown flags 128"),
+            (() => RefusedBy([], [new NativeAsk(1, 0, 0, 0)]), "Ask row before any ask"),
+            (() => RefusedBy([], [new NativeAsk(-1, 0, 0, 0)]), "Ask row before any ask"));
     }
 
     /// <summary>A member of the wrong kind is refused, not guessed, view row members included.</summary>
     [Fact]
     public void AMemberOfTheWrongKindIsRefusedNotGuessedExtraViewRowMembers()
     {
-        Assert.Contains("names a parent that is not an earlier row", RefusedBy([RowReaderTests.View(kind: 2, parent: -2)]).Message, StringComparison.Ordinal);
-        Assert.Contains("a colour outside 0xRRGGBBAA", RefusedBy([RowReaderTests.View(colour: -1)]).Message, StringComparison.Ordinal);
-        Assert.Contains("an extent that is negative or not finite", RefusedBy([RowReaderTests.View(size: -1)]).Message, StringComparison.Ordinal);
-        Assert.Contains("an extent that is negative or not finite", RefusedBy([RowReaderTests.View(width: double.NaN)]).Message, StringComparison.Ordinal);
-        Assert.Contains("names a text range outside the frame", RefusedBy([RowReaderTests.View(textOffset: 1, textLength: 5)], text: RowReaderTests.Utf8("Hi")).Message, StringComparison.Ordinal);
+        Refuses(
+            (() => RefusedBy([RowReaderTests.View(kind: 2, parent: -2)]), "names a parent that is not an earlier row"),
+            (() => RefusedBy([RowReaderTests.View(colour: -1)]), "a colour outside 0xRRGGBBAA"),
+            (() => RefusedBy([RowReaderTests.View(size: -1)]), "an extent that is negative or not finite"),
+            (() => RefusedBy([RowReaderTests.View(width: double.NaN)]), "an extent that is negative or not finite"),
+            (() => RefusedBy([RowReaderTests.View(textOffset: 1, textLength: 5)], text: RowReaderTests.Utf8("Hi")), "names a text range outside the frame"));
     }
 
     /// <summary>The launch context names Windows and keeps its text readable.</summary>
@@ -377,10 +390,8 @@ public sealed class ProtocolTests
     {
         var store = new RegionStore();
         _ = store.Apply(ListingFrame("empty"));
-        var changed = store.Apply(ListingFrame("rows"));
-        Assert.Equal(["listing"], changed);
+        Assert.Equal(("rows", 1L), Applied(store, "rows", ["listing"]));
         Assert.Equal(0, store.Find(RegionStore.Root)?.Revision);
-        Assert.Equal(("rows", 1L), (store.Find("listing")!.Node.Text("kind"), store.Find("listing")!.Revision));
         Assert.Equal(["listing"], store.Apply(ListingFrame()));
         Assert.Null(store.Find("listing"));
         _ = Assert.Single(store.All);
@@ -394,11 +405,18 @@ public sealed class ProtocolTests
         var store = new RegionStore();
         _ = store.Apply(ListingFrame("rows"));
         Assert.Equal(["listing"], store.Apply(ListingFrame()));
-        var back = store.Apply(ListingFrame("rows"));
-        Assert.Equal(["listing"], back);
-        Assert.Equal(("rows", 0L), (store.Find("listing")!.Node.Text("kind"), store.Find("listing")!.Revision));
-        Assert.Equal(["listing"], store.Apply(ListingFrame("stack")));
-        Assert.Equal(("stack", 1L), (store.Find("listing")!.Node.Text("kind"), store.Find("listing")!.Revision));
+        // The dropped region comes back as it was, at its first revision, then changes again.
+        foreach (var (kind, revision) in new[] { ("rows", 0L), ("stack", 1L) })
+        {
+            Assert.Equal((kind, revision), Applied(store, kind, ["listing"]));
+        }
+    }
+
+    // Applies a frame whose listing region carries `kind`, requires exactly `changed` to change, and reads the listing region back.
+    static (string Kind, long Revision) Applied(RegionStore store, string kind, string[] changed)
+    {
+        Assert.Equal(changed, store.Apply(ListingFrame(kind)));
+        return (store.Find("listing")!.Node.Text("kind"), store.Find("listing")!.Revision);
     }
 
     static ToldFrame ListingFrame(string? kind = null)

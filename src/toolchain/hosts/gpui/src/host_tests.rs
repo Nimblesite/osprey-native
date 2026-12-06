@@ -5,17 +5,10 @@
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use super::{opened, HostView};
+use crate::adapters::tests::{ask, field};
 use crate::drawn_test_support::{serial, window};
 use crate::ffi::tests::{canvas_each_time, exports, quiet};
-use crate::rows::{Ask, Field};
-
-fn ask(code: i64, ticket: &str, fields: Vec<Field>) -> Ask {
-    Ask {
-        code,
-        ticket: ticket.to_owned(),
-        fields,
-    }
-}
+use crate::rows::Ask;
 
 /// Answers `asks` as a frame's requests and returns how many exports their answers took.
 fn answered(cx: &mut VisualTestContext, view: &Entity<HostView>, asks: Vec<Ask>) -> usize {
@@ -35,33 +28,13 @@ fn every_request_is_answered_or_refused_by_name(app: &mut TestAppContext) {
     let _serial = serial();
     let (view, cx) = window(app);
     quiet();
-    let name = vec![Field {
-        field: 1,
-        number: 0,
-        text: "missing-entry".to_owned(),
-    }];
+    let name = vec![field(1, 0, "missing-entry")];
     let answers = answered(
         cx,
         &view,
         vec![
-            ask(
-                21,
-                "tick",
-                vec![Field {
-                    field: 1,
-                    number: 1,
-                    text: String::new(),
-                }],
-            ),
-            ask(
-                19,
-                "stop",
-                vec![Field {
-                    field: 1,
-                    number: 0,
-                    text: "tick".to_owned(),
-                }],
-            ),
+            ask(21, "tick", vec![field(1, 1, "")]),
+            ask(19, "stop", vec![field(1, 0, "tick")]),
             ask(6, "read", name.clone()),
             ask(9, "delete", name),
         ],
@@ -93,15 +66,16 @@ fn each_opened_file_reaches_the_application_as_its_path(app: &mut TestAppContext
         "file:///tmp/My%20Song.mp3".to_owned(),
         "/plain/path.txt".to_owned(),
     ]);
+    let deliver = |cx: &mut VisualTestContext, view: &Entity<HostView>| {
+        view.update_in(cx, |view, window, cx| {
+            super::deliver_opened(view, window, cx)
+        })
+    };
     let before = exports();
-    view.update_in(cx, |view, window, cx| {
-        super::deliver_opened(view, window, cx)
-    });
+    deliver(cx, &view);
     assert_eq!(exports() - before, 2, "each opened file is one phase event");
     assert!(opened().is_empty(), "an opened file is delivered once");
-    view.update_in(cx, |view, window, cx| {
-        super::deliver_opened(view, window, cx)
-    });
+    deliver(cx, &view);
     assert_eq!(exports() - before, 2, "nothing is delivered twice");
     quiet();
 }

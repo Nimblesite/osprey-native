@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::adapters::{number, text};
 use crate::events::Touch;
 use crate::ffi;
 use crate::rows::Ask;
@@ -28,7 +29,7 @@ pub fn completion(ask: &Ask) -> Touch {
 
 /// Reads a bounded UTF-8 entry into the requested host-held slice.
 fn read(ask: &Ask) -> Result<String, String> {
-    let name = field(ask, 1, "name")?;
+    let name = text(ask, 1, "name")?;
     let limit = number(ask, 2, "limit")?;
     let path = entry(&name)?;
     let metadata = fs::metadata(&path).map_err(|error| read_error(&name, error))?;
@@ -36,8 +37,9 @@ fn read(ask: &Ask) -> Result<String, String> {
         return Err(format!("store entry {name} exceeds limit {limit}"));
     }
     let bytes = fs::read(&path).map_err(|error| read_error(&name, error))?;
-    let text = String::from_utf8(bytes).map_err(|_| format!("store entry {name} is not UTF-8"))?;
-    ffi::put_slice(&field(ask, 3, "slice")?, &text)?;
+    let contents =
+        String::from_utf8(bytes).map_err(|_| format!("store entry {name} is not UTF-8"))?;
+    ffi::put_slice(&text(ask, 3, "slice")?, &contents)?;
     Ok(String::new())
 }
 
@@ -52,20 +54,20 @@ fn read_error(name: &str, error: std::io::Error) -> String {
 
 /// Atomically replaces an entry with text already held under a slice key.
 fn write(ask: &Ask) -> Result<String, String> {
-    let path = entry(&field(ask, 1, "name")?)?;
-    let text = ffi::get_slice(&field(ask, 2, "slice")?).ok_or("store-write slice is missing")?;
+    let path = entry(&text(ask, 1, "name")?)?;
+    let contents = ffi::get_slice(&text(ask, 2, "slice")?).ok_or("store-write slice is missing")?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(io_error)?;
     }
     let temporary = temporary(&path);
-    fs::write(&temporary, text).map_err(io_error)?;
+    fs::write(&temporary, contents).map_err(io_error)?;
     fs::rename(&temporary, &path).map_err(io_error)?;
     Ok(String::new())
 }
 
 /// Lists entry names in a folder in deterministic order.
 fn list(ask: &Ask) -> Result<String, String> {
-    let folder = entry(&field(ask, 1, "folder")?)?;
+    let folder = entry(&text(ask, 1, "folder")?)?;
     let entries = fs::read_dir(folder).map_err(io_error)?;
     let mut names = entries
         .map(|entry| {
@@ -82,28 +84,8 @@ fn list(ask: &Ask) -> Result<String, String> {
 
 /// Deletes one store entry.
 fn delete(ask: &Ask) -> Result<String, String> {
-    fs::remove_file(entry(&field(ask, 1, "name")?)?).map_err(io_error)?;
+    fs::remove_file(entry(&text(ask, 1, "name")?)?).map_err(io_error)?;
     Ok(String::new())
-}
-
-/// Reads a required text argument at argument position `field`.
-fn field(ask: &Ask, field: i64, name: &str) -> Result<String, String> {
-    ask.fields
-        .iter()
-        .find(|argument| argument.field == field)
-        .map(|argument| argument.text.clone())
-        .ok_or_else(|| format!("{} has no valid {name}", ask.kind()))
-}
-
-/// Reads a required nonnegative whole-number argument at position `field`.
-fn number(ask: &Ask, field: i64, name: &str) -> Result<u64, String> {
-    let whole = ask
-        .fields
-        .iter()
-        .find(|argument| argument.field == field)
-        .map(|argument| argument.number)
-        .ok_or_else(|| format!("{} has no valid {name}", ask.kind()))?;
-    u64::try_from(whole).map_err(|_| format!("{} has no valid {name}", ask.kind()))
 }
 
 /// Resolves a traversal-free relative name beneath the application store root.

@@ -38,7 +38,10 @@ type Ran =
 effect Bench
     drive : uitest::Driven<flock::Store, flock::Act> => Unit
 
-mut driven = Drive::idle (App::program (), Simulation::sizedStore 1)
+// A drive before any host event: the app's program holding a one-bird round, which the next launch or fixture replaces.
+fresh () = Drive::idle (App::program (), Simulation::sizedStore 1)
+
+mut driven = fresh ()
 
 // The scores slice a host holds for the bounded read.
 slice = "[40,30,20]"
@@ -65,6 +68,8 @@ hawksOf ran = (worldOf ran).hawks
 settingsOf ran = (storeOf ran).settings
 scoresOf ran = (storeOf ran).scores
 bestOf ran = (scoresOf ran).best
+scoreOf ran = (worldOf ran).scoreValue
+roundOf ran = (worldOf ran).roundNumber
 
 // The canonical renderings `check` compares.
 countText xs = toString (length xs)
@@ -114,7 +119,7 @@ measured (ran, field) = match sketchOf ran
 // test replaces, and the launch size itself is asserted below.
 fixtureLaunch = ["--flock", "2"]
 
-reset () = perform Bench.drive (Drive::idle (App::program (), Simulation::sizedStore 1))
+reset () = perform Bench.drive (fresh ())
 
 // The app's first frame for the launch arguments the host gathered.
 beganIn arguments =
@@ -182,11 +187,11 @@ frameRound (name, birds, hawks, casesOf) = test (name, \() => bench (\() => each
 afterTest (name, produce, casesOf) = test (name, \() => bench (\() => each (casesOf (produce ()))))
 
 frameRound ("a frame moves every bird", pair (), [], \after => [caseOf "bird count" "2" (countText (birdsOf after)), caseOf "first bird moved" "false" (toString (birdXAt (after, 0) == 10.0)), caseOf "second bird moved" "false" (toString (birdXAt (after, 1) == 50.0))])
-frameRound ("a bird past x 290 is rescued and scores", [bird (289.9, 20.0, 1.2, 0.0), bird (50.0, 60.0, 0.4, 0.2)], [], \after => [caseOf "rescued bird count" "1" (countText (birdsOf after)), caseOf "score" "1" (toString (worldOf after).scoreValue), caseOf "round" "1" (toString (worldOf after).roundNumber)])
-frameRound ("a hawk within two units takes a bird without score", [bird (50.0, 50.0, 0.4, 0.0), bird (100.0, 100.0, 0.4, 0.2)], [hawk (51.0, 50.0)], \after => [caseOf "taken bird count" "1" (countText (birdsOf after)), caseOf "score" "0" (toString (worldOf after).scoreValue)])
+frameRound ("a bird past x 290 is rescued and scores", [bird (289.9, 20.0, 1.2, 0.0), bird (50.0, 60.0, 0.4, 0.2)], [], \after => [caseOf "rescued bird count" "1" (countText (birdsOf after)), caseOf "score" "1" (toString (scoreOf after)), caseOf "round" "1" (toString (roundOf after))])
+frameRound ("a hawk within two units takes a bird without score", [bird (50.0, 50.0, 0.4, 0.0), bird (100.0, 100.0, 0.4, 0.2)], [hawk (51.0, 50.0)], \after => [caseOf "taken bird count" "1" (countText (birdsOf after)), caseOf "score" "0" (toString (scoreOf after))])
 afterTest ("p pauses and requests animate off", \() => loneEvent paused, \after => [caseOf "paused" "true" (toString (settingsOf after).paused), caseOf "requests" "animate" (requestKinds after), caseOf "animate off" "false" (askedWith (after, "clock", "on"))])
 afterTest ("start sends all regions and the animate and score-read requests", started, \before => [caseOf "patched regions" "field,hud,panel,root" (regionKeys before), caseOf "requests" "animate,store-read" (requestKinds before), caseOf "score read limit" "4096" (askedWith (before, "scores:read", "limit"))])
-afterTest ("an empty round starts with five hundred more birds and one more hawk", \() => frameAfter ([], [hawk (35.0, 4.0)]), \after => [caseOf "birds" "1500" (countText (birdsOf after)), caseOf "hawks" "2" (countText (hawksOf after)), caseOf "round" "2" (toString (worldOf after).roundNumber)])
+afterTest ("an empty round starts with five hundred more birds and one more hawk", \() => frameAfter ([], [hawk (35.0, 4.0)]), \after => [caseOf "birds" "1500" (countText (birdsOf after)), caseOf "hawks" "2" (countText (hawksOf after)), caseOf "round" "2" (toString (roundOf after))])
 
 // Zoom 3: the app states its own scale, three window units per field unit, and resizing never changes it
 // [WINUI-HOST-SCENE-SCALE].

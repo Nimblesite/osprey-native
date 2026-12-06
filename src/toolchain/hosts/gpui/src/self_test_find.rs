@@ -7,13 +7,18 @@ use crate::scene::Access;
 
 use super::Attempt;
 
+/// The press and release a pointer makes at `x`, `y` over the scene numbered `number`.
+fn pressed(number: i64, x: f64, y: f64) -> [Touch; 2] {
+    [
+        Touch::pointer(number, x, y, true, false),
+        Touch::pointer(number, x, y, false, false),
+    ]
+}
+
 /// The press and release a click on an accessible element lands as.
 pub(super) fn clicked(access: &Access, number: i64) -> Attempt {
     let (x, y) = middle(access);
-    Attempt::Sending(vec![
-        Touch::pointer(number, x, y, true, false),
-        Touch::pointer(number, x, y, false, false),
-    ])
+    Attempt::Sending(pressed(number, x, y).into())
 }
 
 /// A secondary click at the centre of an accessible canvas element.
@@ -28,18 +33,18 @@ pub(super) fn valued(access: &Access, number: i64, value: f64) -> Result<Attempt
         return Err(format!("\"{}\" has no range to set", access.label));
     }
     let fraction = ((value - access.min) / (access.max - access.min)).clamp(0., 1.);
-    let (x, y) = (access.x + access.w * fraction, middle(access).1);
-    Ok(Attempt::Sending(vec![
-        Touch::pointer(number, x, y, true, false),
-        Touch::pointer(number, x, y, false, false),
-    ]))
+    let x = access.x + access.w * fraction;
+    Ok(Attempt::Sending(
+        pressed(number, x, middle(access).1).into(),
+    ))
 }
 
 /// The press, move and release that drag an element by `dx`, `dy` scene units.
 pub(super) fn dragged(access: &Access, number: i64, dx: f64, dy: f64) -> Attempt {
     let (x, y) = middle(access);
+    let [down, _] = pressed(number, x, y);
     Attempt::Sending(vec![
-        Touch::pointer(number, x, y, true, false),
+        down,
         Touch::pointer(number, x + dx, y + dy, true, false),
         Touch::pointer(number, x + dx, y + dy, false, false),
     ])

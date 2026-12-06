@@ -27,7 +27,7 @@ module Ui
     print "${Ui::run ("x", "accent", true)}"
     ```
     *)
-    export run (text, ink, italic) = TextRun(runText = text, runInk = ink, runItalic = italic, runEmphasis = "")
+    export run (text, ink, italic) = textRun (text, ink, italic, "")
 
     (** A text run with explicit emphasis: `strong` for weight, `code` for an inline monospaced span.
     # Examples
@@ -35,7 +35,9 @@ module Ui
     print "${Ui::emphasised ("let", "primary", "code")}"
     ```
     *)
-    export emphasised (text, ink, emphasis) = TextRun(runText = text, runInk = ink, runItalic = false, runEmphasis = emphasis)
+    export emphasised (text, ink, emphasis) = textRun (text, ink, false, emphasis)
+
+    textRun (text, ink, italic, emphasis) = TextRun(runText = text, runInk = ink, runItalic = italic, runEmphasis = emphasis)
 
     (** A scoped application-owned palette, inherited by the whole subtree.
     # Examples
@@ -64,7 +66,7 @@ module Ui
     ```
     *)
     export text<A> : string -> Node<A>
-    text content = Text(content = content, role = Body, tone = Primary)
+    text content = styled (content, Body, Primary)
 
     (** Text with an explicit role and tone.
     # Examples
@@ -82,7 +84,7 @@ module Ui
     ```
     *)
     export caption<A> : string -> Node<A>
-    caption content = Text(content = content, role = Caption, tone = Secondary)
+    caption content = styled (content, Caption, Secondary)
 
     (** Children stacked vertically.
     # Examples
@@ -102,6 +104,11 @@ module Ui
     export row<A> : List<Node<A>> -> Node<A>
     row children = Stack(axis = Horizontal, children = children)
 
+    rowFramed<A> : (int, bool, List<Node<A>>) -> Node<A>
+    rowFramed (gap, hug, children) =
+        style = Frames::plain
+        framed (style(frameGap = gap, frameAlign = "center", frameHug = hug), row children)
+
     (** Children `gap` points apart, top to bottom.
     # Examples
     ```osprey
@@ -120,9 +127,7 @@ module Ui
     ```
     *)
     export spacedRow<A> : (int, List<Node<A>>) -> Node<A>
-    spacedRow (gap, children) =
-        style = Frames::plain
-        framed (style(frameGap = gap, frameAlign = "center"), row children)
+    spacedRow (gap, children) = rowFramed (gap, false, children)
 
     (** Children `gap` points apart, side by side at their own width.
     # Examples
@@ -131,9 +136,7 @@ module Ui
     ```
     *)
     export cluster<A> : (int, List<Node<A>>) -> Node<A>
-    cluster (gap, children) =
-        style = Frames::plain
-        framed (style(frameGap = gap, frameAlign = "center", frameHug = true), row children)
+    cluster (gap, children) = rowFramed (gap, true, children)
 
     (** A child that takes the room its row leaves.
     # Examples
@@ -162,7 +165,7 @@ module Ui
     ```
     *)
     export button<A> : (string, string, A) -> Node<A>
-    button (label, symbol, action) = Button(label = label, symbol = symbol, role = Plain, enabled = true, action = action)
+    button (label, symbol, act) = action (label, symbol, Plain, true, act)
 
     (** A button with an explicit role and enabled state that delivers `act` when pressed.
     # Examples
@@ -306,7 +309,7 @@ module Ui
     ```
     *)
     export field<A> : (string, string, string, A) -> Node<A>
-    field (label, value, prompt, bind) = Field(label = label, value = value, prompt = prompt, secure = false, multiline = false, commit = OnEdit, bind = bind)
+    field (label, value, prompt, bind) = editable (label, value, prompt, false, bind)
 
     (** A switch; turning it delivers the new state to `bind`.
     # Examples
@@ -350,7 +353,7 @@ module Ui
     ```
     *)
     export item<A> : (string, Node<A>) -> Row<A>
-    item (key, cell) = Row(rowKey = key, rowSymbol = "", rowGroup = "", cell = cell)
+    item (key, cell) = entry (key, "", "", cell)
 
     (** A row led by `symbol` under the heading `group`; consecutive rows of one group share that heading.
     # Examples
@@ -377,7 +380,10 @@ module Ui
     ```
     *)
     export multiline<A> : (string, string, string, A) -> Node<A>
-    multiline (label, value, prompt, bind) = Field(label = label, value = value, prompt = prompt, secure = false, multiline = true, commit = OnEdit, bind = bind)
+    multiline (label, value, prompt, bind) = editable (label, value, prompt, true, bind)
+
+    editable<A> : (string, string, string, bool, A) -> Node<A>
+    editable (label, value, prompt, multiline, bind) = Field(label = label, value = value, prompt = prompt, secure = false, multiline = multiline, commit = OnEdit, bind = bind)
 
     (** `aside` with its splitter limits authored by the application rather than taken from `Splitters`.
     # Examples
@@ -404,7 +410,7 @@ module Ui
     ```
     *)
     export zoomed<A> : (float, float, float, List<string>, List<Primitive>, A) -> Node<A>
-    zoomed (zoom, width, height, atlas, primitives, play) = Scene(sceneWidth = width, sceneHeight = height, sceneZoom = zoom, atlas = atlas, primitives = primitives, play = play, sceneAccess = [])
+    zoomed (zoom, width, height, atlas, primitives, play) = sceneNode (zoom, width, height, atlas, primitives, play, [])
 
     (** [UI-MACHINE-A11Y] A scene with the accessibility tree a host announces for it, each element's bounds in scene units; any other node is unchanged.
     # Examples
@@ -414,8 +420,11 @@ module Ui
     *)
     export described<A> : (Node<A>, List<Accessible>) -> Node<A>
     described (node, elements) = match node
-        Scene width height zoom atlas primitives play _ => Scene(sceneWidth = width, sceneHeight = height, sceneZoom = zoom, atlas = atlas, primitives = primitives, play = play, sceneAccess = elements)
+        Scene width height zoom atlas primitives play _ => sceneNode (zoom, width, height, atlas, primitives, play, elements)
         other => other
+
+    sceneNode<A> : (float, float, float, List<string>, List<Primitive>, A, List<Accessible>) -> Node<A>
+    sceneNode (zoom, width, height, atlas, primitives, play, access) = Scene(sceneWidth = width, sceneHeight = height, sceneZoom = zoom, atlas = atlas, primitives = primitives, play = play, sceneAccess = access)
 
     (** [UI-SCENE] A scene in window pixels: no unit space, origin at the window's top left, as a canvas that paints in window coordinates.
     # Examples

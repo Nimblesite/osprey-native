@@ -3,22 +3,16 @@ use super::{
     Stream, STDERR_LIMIT,
 };
 use crate::adapters::answer;
+use crate::adapters::tests::field;
+#[cfg(unix)]
+use crate::adapters::tests::{sleeping_child, BrokenReader};
 use crate::ffi;
-use crate::rows::{Ask, Field};
+use crate::rows::Ask;
 use serde_json::{json, Value};
-use std::io::{Cursor, Read};
-use std::process::{Command, Stdio};
+use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
-
-fn field(position: i64, number: i64, text: &str) -> Field {
-    Field {
-        field: position,
-        number,
-        text: text.to_owned(),
-    }
-}
 
 fn request(executable: &str, arguments: &[&str], timeout: i64, limit: i64, key: &str) -> Ask {
     let mut fields = vec![field(1, 0, executable)];
@@ -35,20 +29,17 @@ fn request(executable: &str, arguments: &[&str], timeout: i64, limit: i64, key: 
     }
 }
 
+fn assert_process_error(request: &Ask, message: &str) {
+    assert_eq!(
+        answer(request).err().as_deref(),
+        Some(message),
+        "{request:?}"
+    );
+}
+
 fn receipt(result: Result<String, String>) -> Value {
     let text = result.expect("successful process receipt");
     serde_json::from_str(&text).expect("process receipt JSON")
-}
-
-#[cfg(unix)]
-fn sleeping_child() -> std::process::Child {
-    Command::new("/bin/sleep")
-        .arg("10")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("sleeping child")
 }
 
 #[cfg(unix)]
@@ -75,12 +66,12 @@ fn real_processes_return_exact_receipts_and_output() {
     assert_eq!(receipt(answer(&empty))["status"], json!(0), "empty output fits a zero-byte limit");
     assert_eq!(ffi::get_slice("process-empty").as_deref(), Some(""));
     let invalid = request("/bin/sh", &["-c", "printf '\\377'"], 1_000, 100, "process-binary");
-    assert_eq!(answer(&invalid).err().as_deref(), Some("Not UTF-8 text"));
+    assert_process_error(&invalid, "Not UTF-8 text");
     assert_eq!(ffi::get_slice("process-binary"), None);
     let nul = request("/bin/sh", &["-c", "printf 'a\\000b'"], 1_000, 100, "process-nul");
-    assert_eq!(answer(&nul).err().as_deref(), Some("Host text contained a NUL byte, which no C string can carry"));
+    assert_process_error(&nul, "Host text contained a NUL byte, which no C string can carry");
     let stderr = request("/bin/sh", &["-c", "printf 1234 >&2"], 1_000, 3, "process-stderr-limit");
-    assert_eq!(answer(&stderr).err().as_deref(), Some("4 bytes exceeds the 3 byte limit"));
+    assert_process_error(&stderr, "4 bytes exceeds the 3 byte limit");
 }
 
 #[cfg(unix)]
@@ -88,32 +79,28 @@ fn real_processes_return_exact_receipts_and_output() {
 /// Validation, launch failure and per-stream overflow are explicit and stable.
 fn process_validation_and_output_bounds_fail_closed() {
     for executable in ["echo", "./echo", ""] {
-        let result = answer(&request(executable, &[], 1_000, 100, "unused"));
-        assert_eq!(result.err().as_deref(), Some("Executable must be an absolute path"), "{executable}");
+        let invalid = request(executable, &[], 1_000, 100, "unused");
+        assert_process_error(&invalid, "Executable must be an absolute path");
     }
     let missing = request("/definitely/not/an/osprey/executable", &[], 1_000, 100, "unused");
-    assert_eq!(answer(&missing).err().as_deref(), Some("No such file or directory (os error 2)"));
-    let mut no_executable = request("/bin/echo", &[], 1_000, 100, "unused");
-    no_executable.fields.retain(|field| field.field != 1);
-    assert_eq!(answer(&no_executable).err().as_deref(), Some("run has no valid executable"));
-    let mut no_timeout = request("/bin/echo", &[], 1_000, 100, "unused");
-    no_timeout.fields.retain(|field| field.field != 3);
-    let mut no_limit = request("/bin/echo", &[], 1_000, 100, "unused");
-    no_limit.fields.retain(|field| field.field != 4);
-    let mut no_slice = request("/bin/echo", &[], 1_000, 100, "unused");
-    no_slice.fields.retain(|field| field.field != 6);
-    for (request, message) in [
-        (no_timeout, "run has no valid timeout"),
-        (no_limit, "run has no valid limit"),
-        (no_slice, "run has no valid slice"),
-        (request("/bin/echo", &[], -1, 100, "unused"), "run has no valid timeout"),
-        (request("/bin/echo", &[], 1_000, -1, "unused"), "run has no valid limit"),
+    assert_process_error(&missing, "No such file or directory (os error 2)");
+    for (position, timeout, limit, message) in [
+        (Some(1), 1_000, 100, "run has no valid executable"),
+        (Some(3), 1_000, 100, "run has no valid timeout"),
+        (Some(4), 1_000, 100, "run has no valid limit"),
+        (Some(6), 1_000, 100, "run has no valid slice"),
+        (None, -1, 100, "run has no valid timeout"),
+        (None, 1_000, -1, "run has no valid limit"),
     ] {
-        assert_eq!(answer(&request).err().as_deref(), Some(message), "{request:?}");
+        let mut invalid = request("/bin/echo", &[], timeout, limit, "unused");
+        if let Some(position) = position {
+            invalid.fields.retain(|field| field.field != position);
+        }
+        assert_process_error(&invalid, message);
     }
     for limit in [0, 1, 3] {
         let output = request("/bin/echo", &["abc"], 1_000, limit, "process-over-limit");
-        assert_eq!(answer(&output).err().as_deref(), Some(format!("4 bytes exceeds the {limit} byte limit").as_str()));
+        assert_process_error(&output, &format!("4 bytes exceeds the {limit} byte limit"));
     }
     let cancelled = AtomicBool::new(true);
     assert_eq!(cancellable(&request("/bin/echo", &[], 1_000, 100, "unused"), &cancelled).err().as_deref(), Some("Run cancelled"));
@@ -127,7 +114,7 @@ fn process_deadlines_and_cancellation_reap_real_children() {
     for (script, timeout) in [("exec sleep 2", 20), ("exec 1>&- 2>&-; exec sleep 2", 20)] {
         let started = Instant::now();
         let request = request("/bin/sh", &["-c", script], timeout, 100, "process-timeout");
-        assert_eq!(answer(&request).err().as_deref(), Some(format!("Timed out after {timeout} ms").as_str()), "{script}");
+        assert_process_error(&request, &format!("Timed out after {timeout} ms"));
         assert!(started.elapsed() < Duration::from_secs(1), "bounded {script}");
     }
     let cancel = AtomicBool::new(false);
@@ -169,26 +156,16 @@ fn stderr_prefix_and_lossy_decoding_are_exact() {
     assert_eq!(stderr_text(&[b'a', 0xff, b'b']), "a�b");
 }
 
-struct BrokenReader {
-    bytes: Cursor<Vec<u8>>,
-}
-
-impl Read for BrokenReader {
-    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        if self.bytes.position() < self.bytes.get_ref().len() as u64 {
-            self.bytes.read(buffer)
-        } else {
-            Err(std::io::Error::other("deliberate read failure"))
-        }
-    }
-}
-
 #[cfg(unix)]
 #[test]
 /// Pipe events, collection failures and stream truncation cover their internal boundaries.
 fn process_pipe_machinery_handles_read_errors_disconnection_and_absorb_bounds() {
     let (sender, receiver) = mpsc::sync_channel(4);
-    drain(BrokenReader { bytes: Cursor::new(b"abc".to_vec()) }, Stream::Stdout, sender);
+    drain(
+        BrokenReader::new(b"abc", "deliberate read failure"),
+        Stream::Stdout,
+        sender,
+    );
     match receiver.recv().expect("bytes event") {
         Event::Bytes(Stream::Stdout, bytes) => assert_eq!(bytes, b"abc"),
         _ => panic!("wrong first drain event"),

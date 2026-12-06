@@ -2,29 +2,18 @@
 //! ([UI-PROTOCOL]): only the content-sized inset and no vertical scrolling are drawn, and a
 //! present member of the wrong type is malformed rather than read as its default.
 
-use super::{frame, inside, viewports, Frame, Theme, Token, Tree};
-use crate::rows::{Control, Fit, Kind, Look, Shown};
-
-/// A record of the named members, as the told rows of a record read back.
-fn record(members: &[(&str, Tree)]) -> Tree {
-    Tree::Record(
-        members
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), value.clone()))
-            .collect(),
-    )
-}
-
-fn text(words: &str) -> Tree {
-    Tree::Text(words.to_owned())
-}
+use super::{
+    fixtures::{node, record, text},
+    frame, inside, viewports, Frame, Theme, Token, Tree,
+};
+use crate::rows::{fixtures::told_control, Control, Kind, Look, Shown};
 
 /// A framed component with the given style, or with no style at all.
 fn framed(style: Option<Tree>) -> Tree {
-    let body = record(&[("kind", text("empty"))]);
+    let body = node("empty", &[]);
     match style {
-        None => record(&[("kind", text("framed")), ("body", body)]),
-        Some(style) => record(&[("kind", text("framed")), ("style", style), ("body", body)]),
+        None => node("framed", &[("body", body)]),
+        Some(style) => node("framed", &[("style", style), ("body", body)]),
     }
 }
 
@@ -64,25 +53,27 @@ fn a_scrolling_frame_is_refused() {
 /// A frame nested in a container, or inside another frame's body, is refused too.
 #[test]
 fn a_nested_frame_is_refused() {
-    let child = refusal(&record(&[
-        ("kind", text("stack")),
-        (
+    let child = refusal(&node(
+        "stack",
+        &[(
             "children",
             Tree::Items(vec![framed(Some(style(&[(
                 "viewportHeightInset",
                 Tree::Whole(12),
             )])))]),
-        ),
-    ]));
+        )],
+    ));
     assert!(child.contains("viewportHeightInset"), "{child}");
-    let body = record(&[
-        ("kind", text("framed")),
-        ("style", style(&[])),
-        (
-            "body",
-            framed(Some(style(&[("scrollY", Tree::Bool(true))]))),
-        ),
-    ]);
+    let body = node(
+        "framed",
+        &[
+            ("style", style(&[])),
+            (
+                "body",
+                framed(Some(style(&[("scrollY", Tree::Bool(true))]))),
+            ),
+        ],
+    );
     let body = refusal(&body);
     assert!(body.contains("scrollY"), "{body}");
 }
@@ -154,20 +145,18 @@ fn row(
     (weight, size, words, value): (f32, f32, &str, i64),
     children: Vec<usize>,
 ) -> Control {
-    Control {
+    told_control(
         kind,
-        action: None,
-        words: words.to_owned(),
-        hint: name.to_owned(),
-        look: Look {
+        name,
+        Look {
             size,
             weight,
             ..Look::default()
         },
-        fit: Fit::default(),
         value,
+        words,
         children,
-    }
+    )
 }
 
 fn shown(controls: Vec<Control>) -> Shown {
@@ -224,12 +213,11 @@ fn a_told_real_and_a_nameless_member_read_back() {
         row(Kind::Field, "", (0., 0., "ignored", 0), vec![]),
     ];
     let frame = frame(&shown(controls)).expect("a told frame").expect("one");
-    let node = record(&[
-        ("kind", text("stack")),
-        ("real", Tree::Real(0.5)),
-        ("negative", Tree::Real(-0.25)),
-    ]);
-    assert_eq!(frame.regions, vec![("root".to_owned(), node)]);
+    let stack = node(
+        "stack",
+        &[("real", Tree::Real(0.5)), ("negative", Tree::Real(-0.25))],
+    );
+    assert_eq!(frame.regions, vec![("root".to_owned(), stack)]);
 }
 
 /// [UI-COMPONENTS-SPLITTER] An aside's columns are visited in drawing order, so the scene a key
@@ -237,19 +225,21 @@ fn a_told_real_and_a_nameless_member_read_back() {
 /// column itself when it leads; a record's other members keep their place after them.
 #[test]
 fn an_aside_is_visited_in_drawing_order() {
-    let pane = record(&[("kind", text("scene"))]);
-    let column = record(&[("kind", text("framed"))]);
+    let pane = node("scene", &[]);
+    let column = node("framed", &[]);
     for (side, first, second) in [
         ("trailing", &pane, &column),
         ("leading", &column, &pane),
         ("", &pane, &column),
     ] {
-        let aside = record(&[
-            ("kind", text("aside")),
-            ("side", text(side)),
-            ("aside", column.clone()),
-            ("pane", pane.clone()),
-        ]);
+        let aside = node(
+            "aside",
+            &[
+                ("side", text(side)),
+                ("aside", column.clone()),
+                ("pane", pane.clone()),
+            ],
+        );
         let order = inside(&aside);
         assert_eq!(order.len(), 4, "{side}: every member is still inside");
         assert_eq!(order[0], first, "{side}");

@@ -334,6 +334,35 @@ fn shape(value: &Tree) -> &'static str {
     }
 }
 
+/// Told trees as the tests build them.
+#[cfg(test)]
+pub(crate) mod fixtures {
+    use super::Tree;
+    use std::collections::BTreeMap;
+
+    /// A record of `members`, by name.
+    pub(crate) fn record(members: &[(&str, Tree)]) -> Tree {
+        Tree::Record(
+            members
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), value.clone()))
+                .collect::<BTreeMap<_, _>>(),
+        )
+    }
+
+    /// Told text.
+    pub(crate) fn text(words: &str) -> Tree {
+        Tree::Text(words.to_owned())
+    }
+
+    /// A node of `kind` with `members`.
+    pub(crate) fn node(kind: &str, members: &[(&str, Tree)]) -> Tree {
+        let mut all = vec![("kind", text(kind))];
+        all.extend_from_slice(members);
+        record(&all)
+    }
+}
+
 #[cfg(test)]
 #[path = "tree/tests.rs"]
 mod tests;

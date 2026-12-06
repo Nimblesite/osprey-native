@@ -121,18 +121,9 @@ fn ordinals(node: &Tree, into: &mut BTreeSet<i64>) {
 #[cfg(test)]
 mod tests {
     use super::{ordinals, Frame, Regions, Tree};
-    use std::collections::{BTreeMap, BTreeSet};
+    use crate::tree::fixtures::{record, text};
+    use std::collections::BTreeSet;
     use std::sync::Arc;
-
-    /// A component with the members given.
-    fn record(members: [(&str, Tree); 2]) -> Tree {
-        Tree::Record(
-            members
-                .iter()
-                .map(|(name, value)| ((*name).to_owned(), value.clone()))
-                .collect(),
-        )
-    }
 
     fn frame(node: Tree) -> Frame {
         Frame {
@@ -143,10 +134,7 @@ mod tests {
 
     /// A root frame whose tree is a `kind` component with one other member.
     fn framed(kind: &str) -> Frame {
-        frame(record([
-            ("kind", Tree::Text(kind.to_owned())),
-            ("other", Tree::Whole(1)),
-        ]))
+        frame(record(&[("kind", text(kind)), ("other", Tree::Whole(1))]))
     }
 
     /// Whether the root still holds the tree `first` names.
@@ -171,15 +159,14 @@ mod tests {
     /// Every control number the frame's components issue is kept, so an editor stays while drawn.
     #[test]
     fn every_control_number_the_tree_issues_is_kept() {
-        let mut members = BTreeMap::new();
-        members.insert("event".to_owned(), Tree::Whole(3));
-        members.insert("placeEvent".to_owned(), Tree::Whole(4));
-        members.insert("text".to_owned(), Tree::Text("not a control".to_owned()));
-        let mut child = BTreeMap::new();
-        child.insert("event".to_owned(), Tree::Whole(5));
-        members.insert("body".to_owned(), Tree::Record(child));
+        let node = record(&[
+            ("event", Tree::Whole(3)),
+            ("placeEvent", Tree::Whole(4)),
+            ("text", Tree::Text("not a control".to_owned())),
+            ("body", record(&[("event", Tree::Whole(5))])),
+        ]);
         let mut kept = BTreeSet::new();
-        ordinals(&Tree::Record(members), &mut kept);
+        ordinals(&node, &mut kept);
         assert_eq!(kept, BTreeSet::from([3, 4, 5]));
     }
 }

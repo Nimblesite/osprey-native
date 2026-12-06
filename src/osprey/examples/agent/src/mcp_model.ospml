@@ -146,6 +146,9 @@ module McpModel
         Success found => of found
         Error _ => absent
 
+    // The folder a server of `origin` is remembered under: a project server's own folder, or the empty one every global server shares.
+    folderOf (mcp, origin) = Pick::either (origin == "project", mcp.stateFolder, "")
+
     (** Global servers default on; cloned project commands default off until opted in for this folder.
     # Examples
     ```osprey
@@ -160,9 +163,7 @@ module McpModel
     true true false true
     ```
     *)
-    export enabledFor (mcp, name, origin) =
-        folder = Pick::either (origin == "project", mcp.stateFolder, "")
-        firstWhere (mcp.stateMemories, \item => item.memoryName == name && item.memoryFolder == folder, \item => item.memoryEnabled, origin != "project")
+    export enabledFor (mcp, name, origin) = firstWhere (mcp.stateMemories, \item => item.memoryName == name && item.memoryFolder == folderOf (mcp, origin), \item => item.memoryEnabled, origin != "project")
 
     (** A server with nothing configured and nothing owed.
     # Examples
@@ -187,6 +188,11 @@ module McpModel
     *)
     export noView = McpClient::ServerView(viewName = "", viewOrigin = "", viewKind = "", viewEndpoint = "", viewConfig = "", viewEnabled = false)
 
+    // A blank server `name`d carrying one entry, as a configured view and a kept server both spell it: its origin, kind, endpoint, configuration and switch.
+    entered (name, origin, kind, endpoint, config, enabled) =
+        base = blankServer name
+        base(serverOrigin = origin, serverKind = kind, serverEndpoint = endpoint, serverConfig = config, serverEnabled = enabled)
+
     (** A server for the configured `view`, off and never connected, switched to `enabled`.
     # Examples
     ```osprey
@@ -199,8 +205,8 @@ module McpModel
     ```
     *)
     export offline (view, enabled) =
-        base = blankServer view.viewName
-        base(serverOrigin = view.viewOrigin, serverKind = view.viewKind, serverEndpoint = view.viewEndpoint, serverConfig = view.viewConfig, serverEnabled = enabled, serverPhase = "off")
+        off = entered (view.viewName, view.viewOrigin, view.viewKind, view.viewEndpoint, view.viewConfig, enabled)
+        off(serverPhase = "off")
 
     (** `server` with nothing owed and nothing listed: its entry, and any finished call's text, unchanged.
     # Examples
@@ -216,16 +222,17 @@ module McpModel
     ```
     *)
     export cleared server =
-        base = blankServer server.serverName
-        base(serverOrigin = server.serverOrigin, serverKind = server.serverKind, serverEndpoint = server.serverEndpoint, serverConfig = server.serverConfig, serverEnabled = server.serverEnabled, serverCallText = server.serverCallText, serverCallDone = server.serverCallDone)
+        kept = entered (server.serverName, server.serverOrigin, server.serverKind, server.serverEndpoint, server.serverConfig, server.serverEnabled)
+        kept(serverCallText = server.serverCallText, serverCallDone = server.serverCallDone)
 
     // A server keeps its runtime connection when the merged view still names it with the same entry.
     sameEntry : (McpServer, McpClient::ServerView) -> bool
     sameEntry (item, view) = item.serverName == view.viewName && item.serverOrigin == view.viewOrigin && item.serverConfig == view.viewConfig
 
     carried (mcp, view) =
-        found = listGet (filterList (mcp.stateServers, \item => sameEntry (item, view))) 0 ?: offline (view, enabledFor (mcp, view.viewName, view.viewOrigin))
-        found(serverEnabled = enabledFor (mcp, view.viewName, view.viewOrigin))
+        enabled = enabledFor (mcp, view.viewName, view.viewOrigin)
+        found = listGet (filterList (mcp.stateServers, \item => sameEntry (item, view))) 0 ?: offline (view, enabled)
+        found(serverEnabled = enabled)
 
     projectViews : List<McpClient::ServerView> -> List<McpClient::ServerView>
     projectViews (views) = filterList (views, \view => view.viewOrigin == "project")
@@ -284,7 +291,7 @@ module McpModel
     true [] []
     ```
     *)
-    export globalMissing mcp = reconcile (mcp(stateGlobal = noDocument, stateGlobalLoaded = true))
+    export globalMissing mcp = globalLoaded (mcp, noDocument)
 
     (** `mcp` reconciled once the project's `.mcp.json` read as `text`.
     # Examples
@@ -312,7 +319,7 @@ module McpModel
     true []
     ```
     *)
-    export projectMissing mcp = reconcile (mcp(stateProject = noDocument, stateProjectLoaded = true))
+    export projectMissing mcp = projectLoaded (mcp, noDocument)
 
     (** Whether every MCP document has answered, so the servers may be connected.
     # Examples
@@ -396,7 +403,7 @@ module McpModel
     hasTool (server, name) = Lists::any (Doc::items (Doc::parse server.serverTools), \tool => "${server.serverName}_${Doc::text (tool, "name")}" == name)
 
     connectedWith : (List<McpServer>, string) -> List<McpServer>
-    connectedWith (servers, name) = filterList (servers, \server => server.serverEnabled && server.serverPhase == "connected" && hasTool (server, name))
+    connectedWith (servers, name) = filterList (labelled (servers, name), \server => server.serverPhase == "connected")
 
     (** The first enabled, connected server listing the prefixed tool `name`, or an error when none does.
     # Examples
@@ -461,8 +468,7 @@ module McpModel
     *)
     export withMemory (mcp, name, enabled) =
         found = named (mcp, name) ?: offline (noView, false)
-        folder = Pick::either (found.serverOrigin == "project", mcp.stateFolder, "")
-        putServer (mcp(stateMemories = remember (mcp.stateMemories, name, folder, enabled)), switched (found, enabled))
+        putServer (mcp(stateMemories = remember (mcp.stateMemories, name, folderOf (mcp, found.serverOrigin), enabled)), switched (found, enabled))
 
     memoryJson item = JsonObject [Doc::str ("name", item.memoryName), Doc::str ("folder", item.memoryFolder), Doc::bit ("enabled", item.memoryEnabled)]
 
@@ -496,11 +502,31 @@ module McpModel
     *)
     export memoriesOf (mcp, doc) = reconcile (mcp(stateMemories = listField (doc, "servers", memoryOfJson), stateStateLoaded = true))
 
-    serverJson server = JsonObject [Doc::str ("name", server.serverName), Doc::str ("origin", server.serverOrigin), Doc::str ("kind", server.serverKind), Doc::str ("endpoint", server.serverEndpoint), Doc::str ("config", server.serverConfig), Doc::bit ("enabled", server.serverEnabled), Doc::str ("phase", server.serverPhase), Doc::str ("tools", server.serverTools), Doc::str ("problem", server.serverProblem), Doc::str ("buffer", server.serverBuffer), Doc::str ("session", server.serverSession), Doc::str ("rpc", server.serverRpc), Doc::str ("await", server.serverAwait), Doc::num ("nextId", server.serverNextId), Doc::str ("readTicket", server.serverReadTicket), Doc::str ("callChat", server.serverCallChat), Doc::str ("callId", server.serverCallId), Doc::num ("callUntil", server.serverCallUntil), Doc::str ("callText", server.serverCallText), Doc::bit ("callDone", server.serverCallDone)]
+    (** Encodes parallel `keys` and `values` lists as JSON string members.
+    # Examples
+    ```osprey
+    print (Doc::write (JsonObject (McpModel::strPairs (["a", "b"], ["1", "2"]))))
+    ```
+    ```output
+    {"a":"1","b":"2"}
+    ```
+    *)
+    export strPairs (keys, vals) = mapList (toList (range (0, length keys)), \i => Doc::str (listGet keys i ?: "", listGet vals i ?: ""))
+
+    joined groups = JsonObject (Lists::flatten groups)
+
+    serverJson server = joined [
+        strPairs (["name", "origin", "kind", "endpoint", "config"], [server.serverName, server.serverOrigin, server.serverKind, server.serverEndpoint, server.serverConfig]),
+        [Doc::bit ("enabled", server.serverEnabled)],
+        strPairs (["phase", "tools", "problem", "buffer", "session", "rpc", "await"], [server.serverPhase, server.serverTools, server.serverProblem, server.serverBuffer, server.serverSession, server.serverRpc, server.serverAwait]),
+        [Doc::num ("nextId", server.serverNextId)],
+        strPairs (["readTicket", "callChat", "callId"], [server.serverReadTicket, server.serverCallChat, server.serverCallId]),
+        [Doc::num ("callUntil", server.serverCallUntil), Doc::str ("callText", server.serverCallText), Doc::bit ("callDone", server.serverCallDone)],
+    ]
 
     serverOf doc = McpServer(serverName = Doc::text (doc, "name"), serverOrigin = Doc::text (doc, "origin"), serverKind = Doc::text (doc, "kind"), serverEndpoint = Doc::text (doc, "endpoint"), serverConfig = Doc::text (doc, "config"), serverEnabled = Doc::flag (doc, "enabled"), serverPhase = Doc::text (doc, "phase"), serverTools = Doc::text (doc, "tools"), serverProblem = Doc::text (doc, "problem"), serverBuffer = Doc::text (doc, "buffer"), serverSession = Doc::text (doc, "session"), serverRpc = Doc::text (doc, "rpc"), serverAwait = Doc::text (doc, "await"), serverNextId = Doc::number (doc, "nextId"), serverReadTicket = Doc::text (doc, "readTicket"), serverCallChat = Doc::text (doc, "callChat"), serverCallId = Doc::text (doc, "callId"), serverCallUntil = Doc::number (doc, "callUntil"), serverCallText = Doc::text (doc, "callText"), serverCallDone = Doc::flag (doc, "callDone"))
 
-    formJson form = JsonObject [Doc::str ("name", form.formName), Doc::str ("type", form.formType), Doc::str ("command", form.formCommand), Doc::str ("arguments", form.formArguments), Doc::str ("url", form.formUrl), Doc::str ("environment", form.formEnvironment), Doc::str ("headers", form.formHeaders), Doc::str ("paste", form.formPaste), Doc::str ("problem", form.formProblem)]
+    formJson form = JsonObject (strPairs (["name", "type", "command", "arguments", "url", "environment", "headers", "paste", "problem"], [form.formName, form.formType, form.formCommand, form.formArguments, form.formUrl, form.formEnvironment, form.formHeaders, form.formPaste, form.formProblem]))
 
     formOf doc = McpForm(formName = Doc::text (doc, "name"), formType = Doc::text (doc, "type"), formCommand = Doc::text (doc, "command"), formArguments = Doc::text (doc, "arguments"), formUrl = Doc::text (doc, "url"), formEnvironment = Doc::text (doc, "environment"), formHeaders = Doc::text (doc, "headers"), formPaste = Doc::text (doc, "paste"), formProblem = Doc::text (doc, "problem"))
 

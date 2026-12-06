@@ -1,0 +1,305 @@
+// Implements [UI-MARKUP-WIRE]: canonical binary `tdbin` wire primitives for versioned screen packs.
+// Every decode step is total and bounds-checked: malformed frames, bad UTF-8, invalid tags,
+// major-version mismatches and trailing bytes return explicit `Error` values.
+namespace markup
+
+(** Wire envelope header read before decoding a screen pack payload ([UI-MARKUP-WIRE]). *)
+type WireEnvelope =
+    envMajor : int
+    envMinor : int
+    envFingerprint : string
+    envPayloadStart : int
+    envPayloadEnd : int
+
+(** Canonical binary framing primitives for `tdbin` screen packs ([UI-MARKUP-WIRE]). *)
+module Wire
+    (** Four-byte magic prefix `"OSPM"` identifying a canonical Osprey screen pack.
+    # Examples
+    ```osprey
+    print "${Wire::magic ()}"
+    ```
+    ```output
+    [79, 83, 80, 77]
+    ```
+    *)
+    export magic () = [79, 83, 80, 77]
+
+    divPos (n, d) =
+        handle Arith
+            remainderByZero _ => 0
+            overflow _ _ _ _ => 0
+        intDiv n d
+
+    putLeLoop (buf, rem, left) = match left <= 0
+        true => buf
+        false => putLeLoop (listAppend buf (bitAnd rem 255), divPos (rem, 256), satSub left 1)
+
+    (** Encode a non-negative 32-bit integer as 4 little-endian bytes.
+    # Examples
+    ```osprey
+    print "${Wire::putU32 ([], 305419896)}"
+    ```
+    ```output
+    [120, 86, 52, 18]
+    ```
+    *)
+    export putU32 (buf, n) = putLeLoop (buf, n, 4)
+
+    (** Encode a signed integer as a sign byte plus 7 little-endian magnitude bytes (8-byte word).
+    # Examples
+    ```osprey
+    print "${length (Wire::putInt ([], satSub 0 42))}"
+    ```
+    ```output
+    8
+    ```
+    *)
+    export putInt (buf, n) =
+        neg = n < 0
+        putLeLoop (listAppend buf (ListOps::pick (neg, 1, 0)), ListOps::pick (neg, satSub 0 n, n), 7)
+
+    (** Encode a boolean as a single canonical byte (`0` or `1`).
+    # Examples
+    ```osprey
+    print "${Wire::putBool (Wire::putBool ([], false), true)}"
+    ```
+    ```output
+    [0, 1]
+    ```
+    *)
+    export putBool (buf, b) = listAppend buf (ListOps::pick (b, 1, 0))
+
+    utf8Tail (cp, shift) = satAdd 128 (bitAnd (divPos (cp, shift)) 63)
+
+    utf8Codepoint cp = match cp < 128
+        true => [cp]
+        false => match cp < 2048
+            true => [satAdd 192 (divPos (cp, 64)), utf8Tail (cp, 1)]
+            false => match cp < 65536
+                true => [satAdd 224 (divPos (cp, 4096)), utf8Tail (cp, 64), utf8Tail (cp, 1)]
+                false => [satAdd 240 (divPos (cp, 262144)), utf8Tail (cp, 4096), utf8Tail (cp, 64), utf8Tail (cp, 1)]
+
+    utf8Step (s, idx, acc) = match idx >= length s
+        true => acc
+        false => match codePointAt s idx
+            Error _ => acc
+            Success cp =>
+                octs = utf8Codepoint cp
+                utf8Step (s, satAdd idx (length octs), listConcat acc octs)
+
+    (** Encode a UTF-8 string as a u32 byte length followed by canonical UTF-8 bytes.
+    # Examples
+    ```osprey
+    print "${Wire::putString ([], "Hi")}"
+    ```
+    ```output
+    [2, 0, 0, 0, 72, 105]
+    ```
+    *)
+    export putString (buf, s) =
+        octets = utf8Step (s, 0, [])
+        listConcat (putU32 (buf, length octets)) octets
+
+    (** Encode a float as its canonical decimal string with length prefix.
+    # Examples
+    ```osprey
+    print "${Wire::getFloat (Wire::putFloat ([], 1.25), 0)}"
+    ```
+    ```output
+    Success({ cursorValue: 1.25, cursorNext: 8 })
+    ```
+    *)
+    export putFloat (buf, x) = putString (buf, toString x)
+
+    (** Encode a list as a u32 count followed by each item encoded by `encodeItem`.
+    # Examples
+    ```osprey
+    print "${length (Wire::putList ([], [1, 2], Wire::putU32))}"
+    ```
+    ```output
+    12
+    ```
+    *)
+    export putList<T> : (List<int>, List<T>, (List<int>, T) -> List<int>) -> List<int>
+    putList (buf, items, encodeItem) = foldList (items, putU32 (buf, length items), \(acc, item) => encodeItem (acc, item))
+
+    (** Wrap `payload` in a versioned `OSPM` screen-pack envelope with `major`, `minor`, and `fingerprint`.
+    # Examples
+    ```osprey
+    print "${Wire::unframe (Wire::frame (1, 0, "fp", [9, 8]), 1)}"
+    ```
+    ```output
+    Success({ envMajor: 1, envMinor: 0, envFingerprint: "fp", envPayloadStart: 22, envPayloadEnd: 24 })
+    ```
+    *)
+    export frame (major, minor, fingerprint, payload) =
+        h = putString (putU32 (putU32 (magic (), major), minor), fingerprint)
+        listConcat (putU32 (h, length payload)) payload
+
+    byteAt (data, idx) = match listGet data idx
+        Success b => ListOps::pick (b >= 0 && b <= 255, Success(value = b), Error(message = "byte out of range at offset ${idx}"))
+        Error _ => Error(message = "unexpected end of screen pack at offset ${idx}")
+
+    readBytesLoop (data, off, left, acc) = match left <= 0
+        true => Success(value = acc)
+        false => Res::bind (byteAt (data, off), \b => readBytesLoop (data, satAdd off 1, satSub left 1, listAppend acc b))
+
+    (** Read `count` consecutive valid bytes starting at `off`.
+    # Examples
+    ```osprey
+    print "${Wire::readSlice ([10, 20, 30], 1, 2)}"
+    ```
+    ```output
+    Success([20, 30])
+    ```
+    *)
+    export readSlice (data, off, count) = match satAdd off count > length data
+        true => Error(message = "unexpected end of screen pack at offset ${off}")
+        false => readBytesLoop (data, off, count, [])
+
+    decodeLeLoop (bs, idx, mult, acc) = match listGet bs idx
+        Error _ => acc
+        Success b => decodeLeLoop (bs, satAdd idx 1, satMul mult 256, satAdd acc (satMul b mult))
+
+    (** Decode a 4-byte little-endian u32 at `off`.
+    # Examples
+    ```osprey
+    print "${Wire::getU32 ([120, 86, 52, 18], 0)}"
+    ```
+    ```output
+    Success({ cursorValue: 305419896, cursorNext: 4 })
+    ```
+    *)
+    export getU32 (data, off) = Res::map (readSlice (data, off, 4), \bs => Cursor(cursorValue = decodeLeLoop (bs, 0, 1, 0), cursorNext = satAdd off 4))
+
+    decodeSigned (bs, off) =
+        sign = listGet bs 0 ?: 9
+        mag = decodeLeLoop (ListOps::slice (bs, 1, 8), 0, 1, 0)
+        match sign
+            0 => Success(value = Cursor(cursorValue = mag, cursorNext = satAdd off 8))
+            1 => Success(value = Cursor(cursorValue = satSub 0 mag, cursorNext = satAdd off 8))
+            _ => Error(message = "invalid int sign byte ${sign} at offset ${off}")
+
+    (** Decode an 8-byte signed integer at `off`.
+    # Examples
+    ```osprey
+    print "${Wire::getInt (Wire::putInt ([], satSub 0 42), 0)}"
+    ```
+    ```output
+    Success({ cursorValue: -42, cursorNext: 8 })
+    ```
+    *)
+    export getInt (data, off) = Res::bind (readSlice (data, off, 8), \bs => decodeSigned (bs, off))
+
+    decodeBoolByte (b, off) = match b
+        0 => Success(value = Cursor(cursorValue = false, cursorNext = satAdd off 1))
+        1 => Success(value = Cursor(cursorValue = true, cursorNext = satAdd off 1))
+        _ => Error(message = "invalid bool byte ${b} at offset ${off}")
+
+    (** Decode a canonical boolean byte (`0` or `1`) at `off`.
+    # Examples
+    ```osprey
+    print "${Wire::getBool ([1], 0)} ${Wire::getBool ([9], 0)}"
+    ```
+    ```output
+    Success({ cursorValue: true, cursorNext: 1 }) Error(invalid bool byte 9 at offset 0)
+    ```
+    *)
+    export getBool (data, off) = Res::bind (byteAt (data, off), \b => decodeBoolByte (b, off))
+
+    utf8ContLoop (data, idx, left, acc) = match left <= 0
+        true => Success(value = acc)
+        false => Res::bind (byteAt (data, idx), \b => ListOps::pick (b >= 128 && b <= 191, utf8ContLoop (data, satAdd idx 1, satSub left 1, satAdd (satMul acc 64) (satSub b 128)), Error(message = "invalid utf-8 continuation at offset ${idx}")))
+
+    utf8Multi (data, i, stop, b0) =
+        width = ListOps::pick (b0 >= 194 && b0 <= 223, 2, ListOps::pick (b0 >= 224 && b0 <= 239, 3, ListOps::pick (b0 >= 240 && b0 <= 244, 4, 0)))
+        leadMask = ListOps::pick (width == 2, 192, ListOps::pick (width == 3, 224, 240))
+        minCp = ListOps::pick (width == 2, 128, ListOps::pick (width == 3, 2048, 65536))
+        match width == 0 || satAdd i width > stop
+            true => Error(message = "invalid or truncated utf-8 at offset ${i}")
+            false => Res::bind (utf8ContLoop (data, satAdd i 1, satSub width 1, satSub b0 leadMask), \cp =>
+                valid = cp >= minCp && cp <= 1114111 && (cp >= 55296 && cp <= 57343) == false
+                ListOps::pick (valid, Success(value = Cursor(cursorValue = cp, cursorNext = satAdd i width)), Error(message = "invalid utf-8 codepoint ${cp} at offset ${i}")))
+
+    utf8One (data, i, stop) = match i >= stop
+        true => Error(message = "truncated utf-8 at offset ${i}")
+        false => Res::bind (byteAt (data, i), \b0 => ListOps::pick (b0 < 128, Success(value = Cursor(cursorValue = b0, cursorNext = satAdd i 1)), utf8Multi (data, i, stop, b0)))
+
+    utf8Loop (data, idx, stop, parts) = match idx >= stop
+        true => Success(value = join parts "")
+        false => Res::bind (utf8One (data, idx, stop), \step => Res::bind (fromCodePoint step.cursorValue, \ch => utf8Loop (data, step.cursorNext, stop, listAppend parts ch)))
+
+    decodeStringLen (data, off, lenCur) =
+        stop = satAdd lenCur.cursorNext lenCur.cursorValue
+        match stop > length data
+            true => Error(message = "string length ${lenCur.cursorValue} exceeds buffer at offset ${off}")
+            false => Res::map (utf8Loop (data, lenCur.cursorNext, stop, []), \text => Cursor(cursorValue = text, cursorNext = stop))
+
+    (** Decode a length-prefixed canonical UTF-8 string at `off`.
+    # Examples
+    ```osprey
+    print "${Wire::getString (Wire::putString ([], "Osprey"), 0)}"
+    ```
+    ```output
+    Success({ cursorValue: "Osprey", cursorNext: 10 })
+    ```
+    *)
+    export getString (data, off) = Res::bind (getU32 (data, off), \lenCur => decodeStringLen (data, off, lenCur))
+
+    (** Decode a canonical float at `off`.
+    # Examples
+    ```osprey
+    print "${Wire::getFloat (Wire::putFloat ([], 3.5), 0)}"
+    ```
+    ```output
+    Success({ cursorValue: 3.5, cursorNext: 7 })
+    ```
+    *)
+    export getFloat (data, off) = Res::bind (getString (data, off), \strCur => Res::map (parseFloat strCur.cursorValue, \val => Cursor(cursorValue = val, cursorNext = strCur.cursorNext)))
+
+    listLoop<T> : (List<int>, int, int, List<T>, (List<int>, int) -> Result<Cursor<T>, string>) -> Result<Cursor<List<T>>, string>
+    listLoop (data, off, left, acc, decodeItem) = match left <= 0
+        true => Success(value = Cursor(cursorValue = acc, cursorNext = off))
+        false => Res::bind (decodeItem (data, off), \item => listLoop (data, item.cursorNext, satSub left 1, listAppend acc item.cursorValue, decodeItem))
+
+    decodeListLen<T> : (List<int>, int, Cursor<int>, (List<int>, int) -> Result<Cursor<T>, string>) -> Result<Cursor<List<T>>, string>
+    decodeListLen (data, off, lenCur, decodeItem) = match lenCur.cursorValue > satSub (length data) lenCur.cursorNext
+        true => Error(message = "list length ${lenCur.cursorValue} exceeds remaining bytes at offset ${off}")
+        false => listLoop (data, lenCur.cursorNext, lenCur.cursorValue, [], decodeItem)
+
+    (** Decode a u32-counted list using `decodeItem`.
+    # Examples
+    ```osprey
+    print "${Wire::getList (Wire::putList ([], [7, 8], Wire::putU32), 0, Wire::getU32)}"
+    ```
+    ```output
+    Success({ cursorValue: [7, 8], cursorNext: 12 })
+    ```
+    *)
+    export getList<T> : (List<int>, int, (List<int>, int) -> Result<Cursor<T>, string>) -> Result<Cursor<List<T>>, string>
+    getList (data, off, decodeItem) = Res::bind (getU32 (data, off), \lenCur => decodeListLen (data, off, lenCur, decodeItem))
+
+    unframeLen (data, expectedMajor, majVal, minVal, fpVal, plen) =
+        payloadStart = plen.cursorNext
+        payloadEnd = satAdd payloadStart plen.cursorValue
+        match majVal == expectedMajor
+            false => Error(message = "incompatible screen pack major version ${majVal}; expected ${expectedMajor}")
+            true => ListOps::pick (payloadEnd == length data, Success(value = WireEnvelope(envMajor = majVal, envMinor = minVal, envFingerprint = fpVal, envPayloadStart = payloadStart, envPayloadEnd = payloadEnd)), Error(message = "screen pack payload length ${plen.cursorValue} does not match frame size ${length data}"))
+
+    (** Validate the `OSPM` envelope, refuse major-version mismatch or truncated/trailing bytes, and return payload bounds.
+    # Examples
+    ```osprey
+    print "${Wire::unframe (Wire::frame (2, 0, "fp", [1]), 1)}"
+    ```
+    ```output
+    Error(incompatible screen pack major version 2; expected 1)
+    ```
+    *)
+    export unframe (data, expectedMajor) =
+        use hdr <- Res::bind (readSlice (data, 0, 4))
+        use _ <- Res::bind (ListOps::pick (structuralEquals (hdr, magic ()), Success(value = true), Error(message = "invalid screen pack magic header")))
+        use maj <- Res::bind (getU32 (data, 4))
+        use min <- Res::bind (getU32 (data, maj.cursorNext))
+        use fp <- Res::bind (getString (data, min.cursorNext))
+        use plen <- Res::bind (getU32 (data, fp.cursorNext))
+        unframeLen (data, expectedMajor, maj.cursorValue, min.cursorValue, fp.cursorValue, plen)

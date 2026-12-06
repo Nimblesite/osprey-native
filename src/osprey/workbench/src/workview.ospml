@@ -7,6 +7,8 @@ import ui::Ui
 import ui::Media
 import ui::Maths
 import ui::Frames
+    bar
+    inset
     plain
     text
 
@@ -34,8 +36,13 @@ module WorkViews
         true => Palettes::chalk ()
         false => Palettes::initial ()
 
+    // A full-width bar of quiet 40-point sans controls, as the header and the workspace navigation are.
+    controlBar (name, padding, height, gap) =
+        style = bar (height)
+        style(frameName = name, frameControlPadding = padding, frameAlign = "center", frameControlHeight = 40, frameQuietControls = true, frameFont = "sans", frameTextSize = 12, frameLeft = 36, frameRight = 36, frameGap = gap)
+
     (** The app header: the wordmark, a walkthrough button and the appearance toggle. *)
-    export header () = Ui::framed (plain(frameName = "app-header", frameControlPadding = 12, frameAlign = "center", frameControlHeight = 40, frameQuietControls = true, frameFont = "sans", frameTextSize = 12, frameHeight = 75, frameLeft = 36, frameRight = 36), Ui::row [wordmark (), ui::Spacer, headerActions (layout ())])
+    export header () = Ui::framed (controlBar ("app-header", 12, 75, 0), Ui::row [wordmark (), ui::Spacer, headerActions (layout ())])
 
     headerActions current = Ui::framed (plain(frameName = "header-actions", frameGap = 9, frameHug = true, frameAlign = "center"), Ui::row [Ui::button ("Play walkthrough", "play.fill", ToLearn), sizedIconButton ("Switch appearance", appearanceSymbol current, ToggleTheme, 40, 40)])
 
@@ -52,7 +59,7 @@ module WorkViews
 
     wordmark () = Ui::framed (plain(frameName = "wordmark", frameGap = 10, frameTracking = -0.6, frameHug = true, frameAlign = "center"), Ui::row [letter ("serif", 27, true, "Proof", ui::Callout, ui::Primary), letter ("serif", 27, false, "Workbench", ui::Title, ui::Primary)])
 
-    navigation current = Ui::framed (plain(frameName = "workspace-nav", frameControlPadding = 17, frameAlign = "center", frameControlHeight = 40, frameQuietControls = true, frameFont = "sans", frameTextSize = 12, frameHeight = 59, frameLeft = 36, frameRight = 36, frameGap = 8), Ui::row [Ui::action ("Library", "book", picked (working current.mode), true, ToWork), Ui::action ("Lessons", "magnifyingglass", picked (!working current.mode), true, ToLearn), ui::Spacer])
+    navigation current = Ui::framed (controlBar ("workspace-nav", 17, 59, 8), Ui::row [Ui::action ("Library", "book", picked (working current.mode), true, ToWork), Ui::action ("Lessons", "magnifyingglass", picked (!working current.mode), true, ToLearn), ui::Spacer])
 
     operationNotice current = match isEmpty current.noticeText
         true => Ui::column []
@@ -66,9 +73,14 @@ module WorkViews
 
     about () = Ui::section ("Built with Osprey", "Explore the language behind the workbench.", [Media::image ("osprey-logo.png", "Osprey", 64, 64), Ui::link ("Osprey website", "https://ospreylang.dev/"), Ui::link ("Language documentation", "https://ospreylang.dev/docs/"), Ui::link ("Workbench source", "https://github.com/Nimblesite/osprey/tree/main/src/osprey/workbench")])
 
+    // A page inset 32 points at the top and either side, `bottom` at the foot and 24 between its blocks, growing when `grow`.
+    page (name, bottom, grow) =
+        style = inset (32, 32, bottom, 32)
+        style(frameName = name, frameGap = 24, frameGrow = grow)
+
     surface current = match current.mode
-        Learning => Ui::framed (plain(frameName = "lesson-page", frameTop = 32, frameRight = 32, frameBottom = 48, frameLeft = 32, frameGap = 24), learned ())
-        Working => Ui::framed (plain(frameName = "proof-library-inspection", frameGrow = true, frameTop = 32, frameRight = 32, frameBottom = 40, frameLeft = 32, frameGap = 24), Ui::slot "library")
+        Learning => Ui::framed (page ("lesson-page", 48, false), learned ())
+        Working => Ui::framed (page ("proof-library-inspection", 40, true), Ui::slot "library")
 
     learned () = match isEmpty (shelf ()).openSlug
         true => Ui::slot "catalogue"

@@ -61,13 +61,16 @@ module Parts
         "debit" => "−${money line.movementCents}"
         _ => money line.movementCents
 
+    (** A chip beside its caption, then `rest`: the words take the row's spare width. *)
+    export noted (chip, caption, rest) = Ui::spacedRow (12, listConcat [chip, Ui::share caption] rest)
+
     (** One journal line: its kind as a chip and words, its note, whose account and the amount. *)
     export movement line =
         kind = line.movementKind
-        Ui::spacedRow (12, [Look::chip (mark kind, soft kind, ink kind, 38), Ui::share (Ui::spaced (2, [Look::strong (line.movementNote, 14, "ink900"), Look::words ("${said kind} · ${line.movementOwner} · Account #${line.movementAccount}", 12, "ink500")])), Look::strong (signed line, 15, ink kind)])
+        noted (Look::chip (mark kind, soft kind, ink kind, 38), Look::caption (line.movementNote, "ink900", "${said kind} · ${line.movementOwner} · Account #${line.movementAccount}", 12, "ink500"), [Look::strong (signed line, 15, ink kind)])
 
     (** A quiet state: its symbol, why there is nothing and what to do. *)
-    export empty (symbol, heading, detail) = Ui::spacedRow (12, [Look::chip (symbol, "ink100", "ink500", 38), Ui::share (Ui::spaced (2, [Look::strong (heading, 14, "ink900"), Look::words (detail, 12, "ink500")]))])
+    export empty (symbol, heading, detail) = noted (Look::chip (symbol, "ink100", "ink500", 38), Look::caption (heading, "ink900", detail, 12, "ink500"), [])
 
     listed (lines, limit, symbol, heading, detail) = match lines
         [] => [empty (symbol, heading, detail)]

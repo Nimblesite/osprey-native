@@ -1,0 +1,545 @@
+// End-to-end tests for `@osprey/markup` [UI-MARKUP] [UI-MARKUP-WIRE].
+namespace markup_tests
+
+import markup::SchemaInfo
+import markup::Wire
+import markup::PackEncode
+import markup::PackDecode
+import markup::ListOps
+import markup::Cst
+import markup::Parser
+import markup::Formatter
+import markup::Lens
+import markup::Tokens
+import markup::Contract
+import markup::States
+import markup::Verify
+import markup::Proofs
+import markup::Codegen
+import markup::Lsp
+
+isErr r = match r
+    Error _ => true
+    Success _ => false
+
+fx x = markup::Fixed(payload = markup::FixedBox(fixedAt = x))
+
+// The contract checker's diagnostic codes for an unknown field and a mistyped one.
+contractField () = "E-CONTRACT-FIELD"
+
+contractType () = "E-CONTRACT-TYPE"
+
+sampleStamp () =
+    z = fx 0.0
+    geom = markup::StampGeom(markX = fx 12.5, markY = markup::Templated(payload = markup::TemplatedBox(filledFrom = "{{dy}}")), markW = fx 120.0, markH = fx 48.0, markRadius = fx 8.0, markAngle = z)
+    metrics = markup::StampMetrics(markSize = fx 14.0, markAnchor = z, markWeight = fx 600.0, markIndex = z, markTurn = z, markDepth = fx 2.0)
+    paint = markup::StampPaint(markAlpha = fx 1.0, markStroke = fx 2.0, markDash = z, markStroked = true, markColour = "@color.accent", markText = "Play ♪")
+    markup::Stamp(stampId = "backdrop", markFigure = markup::RoundedFigure, markGeom = geom, markMetrics = metrics, markPaint = paint, markPoints = [z, fx 10.0], markWhen = 0, markEach = markup::Once)
+
+sampleArea () =
+    bounds = markup::AreaBounds(areaX = fx 24.0, areaY = fx 24.0, areaW = fx 88.0, areaH = fx 56.0)
+    slide = markup::Slider(payload = markup::SliderBox(slideMin = fx 0.0, slideMax = fx 1.0, slideSet = "position", slideFire = "seek", slideOf = "duration"))
+    drag = markup::Dragger(payload = markup::DraggerBox(dragX = "nodeX", dragY = "nodeY"))
+    each = markup::Each(payload = markup::EachBox(eachIn = "receivers", eachKey = ".key", eachDx = 0.0, eachDy = 40.0))
+    markup::Area(areaId = "playHit", areaBounds = bounds, areaRole = markup::Pressable, areaLabel = "Play", areaLever = markup::Fire(payload = markup::FireBox(fireName = "play")), areaSlide = slide, areaDrag = drag, areaWhen = 0, areaEach = each)
+
+samplePack () =
+    hdr = markup::ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = "Player")
+    knobs = [
+        markup::KnobSpec(knobName = "title", knobType = markup::IsText, knobDefault = markup::Words(payload = markup::WordsBox(valueWords = "Demo ♪"))),
+        markup::KnobSpec(knobName = "level", knobType = markup::IsNumber, knobDefault = markup::Amount(payload = markup::AmountBox(valueAmount = 0.75))),
+        markup::KnobSpec(knobName = "muted", knobType = markup::IsBool, knobDefault = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
+        markup::KnobSpec(knobName = "play", knobType = markup::IsTrigger, knobDefault = markup::Unset),
+        markup::KnobSpec(knobName = "receivers", knobType = markup::IsList, knobDefault = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "lr", choiceLabel = "Living Room")])))
+    ]
+    cmds = [markup::CommandSpec(cmdName = "seek", cmdParamNames = ["to"], cmdParamTypes = ["number"])]
+    conds = [
+        markup::Always,
+        markup::Fired(payload = markup::FiredBox(firedName = "play")),
+        markup::InState(payload = markup::InStateBox(inLayer = "playback", inStates = ["ready", "paused"])),
+        markup::Compared(payload = markup::ComparedBox(comparedInput = "level", comparedBy = markup::Above, comparedWith = markup::Amount(payload = markup::AmountBox(valueAmount = 0.1)))),
+        markup::Negated(payload = markup::CondNotBox(negatedIndex = 3)),
+        markup::AllOf(payload = markup::CondChildrenBox(childIndices = [1, 2])),
+        markup::AnyOf(payload = markup::CondChildrenBox(childIndices = [0, 4]))
+    ]
+    phase0 = markup::StateSpec(phaseName = "ready", phaseEnter = [], phaseExit = [])
+    phase1 = markup::StateSpec(phaseName = "playing", phaseEnter = [markup::Entry(entryRequest = "start", entryWith = ["title"])], phaseExit = [markup::Entry(entryRequest = "stop", entryWith = [])])
+    move0 = markup::Transition(moveFrom = "ready", moveTo = "playing", moveWhen = 1, moveEase = "@motion.snappy")
+    blend0 = markup::BlendSpec(blendName = "meter", blendInput = "level", blendPoses = [markup::BlendPose(poseAt = 0.0, poseProperty = "alpha", poseValue = 0.2), markup::BlendPose(poseAt = 1.0, poseProperty = "alpha", poseValue = 1.0)])
+    layer = markup::MachineLayer(layerName = "playback", layerInitial = "ready", layerPhases = [phase0, phase1], layerMoves = [move0], layerBlends = [blend0])
+    z = markup::Fixed(payload = markup::FixedBox(fixedAt = 0.0))
+    tpl = markup::TemplateNode(
+        tplId = "root",
+        tplSort = markup::Stacked,
+        tplWhen = 0,
+        tplChildren = [],
+        tplLayout = markup::TemplateLayout(tplAxis = markup::Vertical, tplSide = markup::Leading, tplWidth = z, tplHeight = z, tplGap = markup::Fixed(payload = markup::FixedBox(fixedAt = 8.0)), tplPadding = markup::Fixed(payload = markup::FixedBox(fixedAt = 16.0)), tplRadius = z),
+        tplAlign = markup::TemplateAlign(tplAlign = "start", tplCross = "stretch", tplGrow = true, tplColumns = ["fill", "hug"], tplFill = "@color.canvas", tplInk = "@color.primary", tplLine = "", tplShadow = ""),
+        tplText = markup::TemplateText(tplText = "title", tplSymbol = "play", tplDetail = "", tplTextRole = markup::Headline, tplButtonRole = markup::Prominent, tplTone = markup::Accent),
+        tplBinding = markup::TemplateBinding(tplEnabled = 0, tplCommit = markup::OnEdit, tplLever = markup::Assign(payload = markup::AssignBox(assignName = "title", assignFire = "play")), tplChoices = "receivers", tplSelected = "chosen", tplValue = "level", tplAmount = z, tplTotal = markup::Fixed(payload = markup::FixedBox(fixedAt = 100.0)), tplSource = "", tplAlt = ""),
+        tplMarks = [sampleStamp ()],
+        tplEach = markup::Once
+    )
+    theme = markup::Theme(tokens = [markup::Token(tokenName = "accent", tokenLight = "#0265DC", tokenDark = "#34D399")], spacing = [4, 8, 16], feedback = 120, settle = 240)
+    board = markup::Boarded(payload = markup::BoardBox(boardWidth = markup::Fixed(payload = markup::FixedBox(fixedAt = 1200.0)), boardHeight = markup::Fixed(payload = markup::FixedBox(fixedAt = 720.0)), boardZoom = markup::Fixed(payload = markup::FixedBox(fixedAt = 1.0)), boardAtlas = ["deck.png"], boardMarks = [sampleStamp ()], boardAreas = [sampleArea ()]))
+    skins = [
+        markup::Skin(skinName = "default", skinTheme = theme, skinBoard = markup::Unboarded),
+        markup::Skin(skinName = "deck", skinTheme = theme, skinBoard = board)
+    ]
+    markup::ScreenPack(header = hdr, knobs = knobs, commands = cmds, conditions = conds, layers = [layer], templates = [tpl], rootTemplateIndex = 0, skins = skins)
+
+test ("tdbin screen pack round-trips all @osprey/native aligned records and unions losslessly", \() =>
+    pack = samplePack ()
+    encoded = PackEncode::encode pack
+    decoded = PackDecode::decode encoded
+    same = match decoded
+        Success got => structuralEquals (got, pack)
+        Error _ => false
+    expect (same, true)
+    expect (length encoded > 100, true))
+
+test ("tdbin screen pack rejects major-version mismatch, bad magic, truncation, trailing bytes and invalid tags", \() =>
+    pack = samplePack ()
+    encoded = PackEncode::encode pack
+    badMajorHdr = markup::ScreenPackHeader(schemaMajor = 2, schemaMinor = 0, fingerprint = SchemaInfo::fingerprint (), screenName = "Player")
+    badMajorPack = pack(header = badMajorHdr)
+    badMajorBytes = PackEncode::encode badMajorPack
+    truncated = ListOps::slice (encoded, 0, satSub (length encoded) 5)
+    trailing = listAppend encoded 0
+    badMagic = listConcat [0, 0, 0, 0] (ListOps::slice (encoded, 4, length encoded))
+    badUtf8 = [2, 0, 0, 0, 255, 255]
+    badBool = [7]
+    badSign = [9, 0, 0, 0, 0, 0, 0, 0]
+    expectAll [
+        isErr (PackDecode::decode badMajorBytes),
+        isErr (PackDecode::decode truncated),
+        isErr (PackDecode::decode trailing),
+        isErr (PackDecode::decode badMagic),
+        isErr (Wire::getString (badUtf8, 0)),
+        isErr (Wire::getBool (badBool, 0)),
+        isErr (Wire::getInt (badSign, 0))
+    ])
+
+playerScreen () = join [
+    "// Player screen comment",
+    "screen Player {",
+    "  data {",
+    "    title: text",
+    "    position: seconds",
+    "    duration: seconds",
+    "    receivers: list of Receiver",
+    "    chosen: optional text",
+    "  }",
+    "  commands {",
+    "    play",
+    "    seek(to: seconds)",
+    "    choose(receiver: text)",
+    "  }",
+    "  states playback {",
+    "    initial ready",
+    "    ready -> connecting on play when chosen is some ease @motion.snappy",
+    "    connecting -> playing on started ease @motion.settle",
+    "  }",
+    "  /* Responsive root */",
+    "  stack #root (direction: column, width: fill, gap: @space.m, @design.grid: 8,) {",
+    "    text #title (style: @type.headline, width: fill) { title | fit 30 }",
+    "    button #play (width: hug, label: \"Play\", enabled: playback in [ready]) {",
+    "      on press -> play",
+    "    }",
+    "  }",
+    "  skin deck {",
+    "    canvas #artboard (width: 1200, height: 720, zoom: 1) {",
+    "      rounded #backdrop (x: 0, y: 0, w: fill, h: fill, radius: @radius.l, fill: @color.canvas)",
+    "      area #playHit (right: 32, bottom: 44, w: 88, h: 56, role: button, label: \"Play\") {",
+    "        on press -> play",
+    "      }",
+    "    }",
+    "  }",
+    "}",
+    ""
+] "\n"
+
+hasSub (hay, needle) = match indexOf hay needle
+    Success _ => true
+    Error _ => false
+
+attrVal (node, name) = match ListOps::find (node.dNodeAttrs, \a => a.dAttrName == name)
+    Success a => a.dAttrValue
+    Error _ => ""
+
+test ("lossless CST print(parse(s)) == s byte-for-byte across valid, commented, trailing-comma and malformed fixtures", \() =>
+    fixtures = [
+        playerScreen (),
+        "  // leading\nscreen Minimal {\n  stack #s (gap: @space.s,) {}\n}\n// trailing\n",
+        "screen Bad { stack (gap: 4) { broken @@@ } }\n",
+        "screen Unicode {\n  text #t (label: \"♪ café\") { title }\n}\n"
+    ]
+    exact = ListOps::all (fixtures, \s => Cst::printGreen (Parser::parse s).parsedGreen == s)
+    cleanMain = length (Parser::parse (playerScreen ())).parsedDiags == 0
+    missingId = length (Parser::parse "screen Bad { stack (gap: 4) {} }").parsedDiags > 0
+    fmtOnce = Formatter::format "screen Demo{// keep\nstack #root(direction:column,@design.x:10){}}"
+    fmtTwice = Formatter::format fmtOnce
+    expectAll [exact, cleanMain, missingId, fmtOnce == fmtTwice, hasSub (fmtOnce, "// keep"), hasSub (fmtOnce, "@design.x: 10")])
+
+test ("retentive bidirectional lens satisfies GetPut, PutGet, Retentiveness and refuses developer-owned edits", \() =>
+    src = playerScreen ()
+    getPutOk = match Lens::put ([], src)
+        Success out => out == src
+        Error _ => false
+    edits = [
+        markup::SetAttr(editId = "root", editAttr = "gap", editValue = "@space.l"),
+        markup::SetAttr(editId = "play", editAttr = "label", editValue = "\"Resume\""),
+        markup::SetAttr(editId = "play", editAttr = "@design.pin", editValue = "true"),
+        markup::SetText(editId = "title", editText = "title | fit 40"),
+        markup::InsertChild(editParentId = "root", editChildSrc = "badge #status (tone: @tone.accent) { playback }")
+    ]
+    edited = Lens::put (edits, src) ?: ""
+    putGetOk = match Lens::get edited
+        Error _ => false
+        Success tree => ListOps::all ([nodeCheck (tree, "root", \n => attrVal (n, "gap") == "@space.l"), nodeCheck (tree, "play", \n => attrVal (n, "label") == "\"Resume\"" && attrVal (n, "@design.pin") == "true" && length n.dNodeHandlers == 1), nodeCheck (tree, "title", \n => n.dNodeText == "title | fit 40"), nodeCheck (tree, "status", \n => n.dNodeKind == "badge")], \b => b)
+    retained = ListOps::all (["// Player screen comment", "/* Responsive root */", "@design.grid: 8,", "enabled: playback in [ready]", "on press -> play"], \frag => hasSub (edited, frag))
+    refusedEnabled = isErr (Lens::put ([markup::SetAttr(editId = "play", editAttr = "enabled", editValue = "true")], src))
+    refusedRemoveDev = isErr (Lens::put ([markup::RemoveAttr(editId = "play", editAttr = "enabled")], src))
+    removedOk = match Lens::put ([markup::RemoveAttr(editId = "root", editAttr = "gap"), markup::DeleteNode(editId = "status")], edited)
+        Error _ => false
+        Success s2 => match Lens::get s2
+            Error _ => false
+            Success t2 => nodeCheck (t2, "root", \n => attrVal (n, "gap") == "") && isErr (Lens::findNode (t2, "status"))
+    expectAll [getPutOk, putGetOk, retained, refusedEnabled, refusedRemoveDev, removedOk])
+
+sampleTokensJson () = join [
+    "{",
+    "  \"color\": { \"$type\": \"color\", \"canvas\": { \"$value\": \"#101216\" }, \"accent\": { \"$value\": \"#0265DC\" } },",
+    "  \"space\": { \"$type\": \"dimension\", \"s\": { \"$value\": \"8px\" }, \"m\": { \"$value\": \"16px\" }, \"l\": { \"$value\": \"24px\" } },",
+    "  \"radius\": { \"$type\": \"dimension\", \"l\": { \"$value\": \"12px\" } },",
+    "  \"type\": { \"$type\": \"typography\", \"headline\": { \"$value\": \"20px/600\" } },",
+    "  \"tone\": { \"$type\": \"tone\", \"accent\": { \"$value\": \"{color.accent}\" } },",
+    "  \"motion\": { \"$type\": \"motion\", \"snappy\": { \"$value\": \"120ms cubic-bezier(0.2,0,0,1)\" }, \"settle\": { \"$value\": \"240ms cubic-bezier(0.2,0,0,1)\" } }",
+    "}"
+] "\n"
+
+hasCode (diags, code) = ListOps::any (diags, \d => d.diagCode == code)
+
+nodeCheck (tree, id, pred) = match Lens::findNode (tree, id)
+    Success n => pred n
+    Error _ => false
+
+checkCases (pairs, runner) = ListOps::all (pairs, \p => hasCode (runner p.src, p.code))
+
+test ("W3C DTCG 2025.10 loader resolves aliases and contexts and rejects cycles, missing tokens and type mismatches", \() =>
+    darkCtx = "{\"color\":{\"$type\":\"color\",\"canvas\":{\"$value\":\"#050608\"}}}"
+    ts = Tokens::load (sampleTokensJson (), [darkCtx])
+    negCases = [
+        { src = "screen S { stack #r (gap: @color.accent) {} }", code = "E-TOKEN-TYPE" },
+        { src = "screen S { stack #r (gap: @space.missing) {} }", code = "E-TOKEN-MISSING" }
+    ]
+    circ = Tokens::load ("{\"a\":{\"$value\":\"{b}\"},\"b\":{\"$value\":\"{a}\"}}", [])
+    expectAll [
+        length ts.tokenDiags == 0,
+        Tokens::valueOf (ts, "@color.canvas") == "#050608",
+        Tokens::valueOf (ts, "@tone.accent") == "#0265DC",
+        length (Tokens::checkScreen (ts, (Parser::parse (playerScreen ())).parsedGreen)) == 0,
+        checkCases (negCases, \s => Tokens::checkScreen (ts, (Parser::parse s).parsedGreen)),
+        hasCode (circ.tokenDiags, "E-TOKEN-ALIAS")
+    ])
+
+test ("contract checker validates data, commands, closed formatters, keyed each and external typeDiagram contracts", \() =>
+    clean = Contract::check ((Parser::parse (playerScreen ())).parsedGreen, "type PlayerData { title: String position: Float duration: Float receivers: List<String> chosen: String }")
+    negCases = [
+        { src = "screen S { data { a: text } commands {} stack #r { text #t { nope } } }", code = contractField () },
+        { src = "screen S { data { a: number } commands {} stack #r { text #t { a + 1 } } }", code = "E-NO-CODE" },
+        { src = "screen S { data { a: text } commands {} stack #r { text #t { a | evalJs } } }", code = "E-NO-CODE" },
+        { src = "screen S { data {} commands { seek(to: seconds) } stack #r { button #b (label: \"Go\") { on press -> seek(wrong: 1) } } }", code = "E-CONTRACT-CMD-ARG" },
+        { src = "screen S { data { xs: list of Item } commands {} stack #r { each x in xs { text #t { .label } } } }", code = "E-EACH-KEY" }
+    ]
+    badTd = Contract::check ((Parser::parse "screen S { data { extra: text } commands {} stack #r {} }").parsedGreen, "type SData { title: String }")
+    expectAll [length clean == 0, checkCases (negCases, \s => Contract::check ((Parser::parse s).parsedGreen, "")), hasCode (badTd, "E-TD-MISMATCH")])
+
+test ("bounded RTC statechart verifier catches cycles and unreachable states while settle and Rive blends run deterministically", \() =>
+    validSrc = join [
+        "screen Door {",
+        "  data { level: number }",
+        "  commands { unlock\n chime\n leave }",
+        "  states door {",
+        "    initial shut",
+        "    state shut { exit leave }",
+        "    state open { enter chime }",
+        "    shut -> open on unlock ease @motion.snappy",
+        "    blend glow by level {",
+        "      0.0: alpha = 0.25",
+        "      1.0: alpha = 1.0",
+        "    }",
+        "  }",
+        "  stack #r {}",
+        "}"
+    ] "\n"
+    parsedValid = Parser::parse validSrc
+    ls = States::extractLayers parsedValid.parsedGreen
+    settled = States::settle (ls, ["shut"], ["unlock"])
+    settledOk = settled.ssFault == "" && (listGet settled.ssCurrents 0 ?: "") == "open" && structuralEquals (settled.ssCommands, ["leave", "chime"])
+    blendMid = match listGet ls 0
+        Success l => match listGet l.plBlends 0
+            Success b => States::evalBlend (b, 0.5) == 0.625
+            Error _ => false
+        Error _ => false
+    negCases = [
+        { src = "screen S { states loop { initial a\n a -> b\n b -> a } stack #r {} }", code = "E-STATE-CYCLE" },
+        { src = "screen S { states st { initial a\n state orphan {}\n a -> b on go } stack #r {} }", code = "E-STATE-UNREACHABLE" },
+        { src = "screen S { states st { initial a\n a -> a on go } stack #r {} }", code = "E-STATE-DEAD" }
+    ]
+    expectAll [length (States::verify parsedValid.parsedGreen) == 0, settledOk, blendMid, States::effectiveDuration (240.0, true) == 0.0, States::effectiveDuration (240.0, false) == 240.0, checkCases (negCases, \s => States::verify (Parser::parse s).parsedGreen)])
+
+test ("a11y and layout verifier catches WCAG target size, overlap, roles, labels, colour-only status and fill-in-hug cycles", \() =>
+    cleanPlayer = Verify::check (Parser::parse (playerScreen ())).parsedGreen
+    negCases = [
+        { src = "screen S { skin d { canvas #c (width: 400, height: 400) { area #a (x: 0, y: 0, w: 40, h: 40, role: bogus, label: \"Hit\") {} } } }", code = "E-A11Y-ROLE" },
+        { src = "screen S { skin d { canvas #c (width: 400, height: 400) { area #a (x: 0, y: 0, w: 16, h: 16, role: button, label: \"Tiny\") {} } } }", code = "E-A11Y-TARGET-SIZE" },
+        { src = "screen S { skin d { canvas #c (width: 400, height: 400) { area #a (x: 0, y: 0, w: 40, h: 40, role: button, label: \"A\") {}\n area #b (x: 10, y: 10, w: 40, h: 40, role: button, label: \"B\") {} } } }", code = "E-CANVAS-OVERLAP" },
+        { src = "screen S { stack #r { button #b (width: hug) {} } }", code = "E-A11Y-LABEL" },
+        { src = "screen S { stack #r { button #b1 (label: \"Go\") {}\n button #b2 (label: \"Go\") {} } }", code = "E-A11Y-DUP-LABEL" },
+        { src = "screen S { stack #r { badge #st (tone: @tone.accent) {} } }", code = "E-A11Y-COLOR-ONLY" },
+        { src = "screen S { stack #r (width: hug) { button #b (width: fill, label: \"Go\") {} } }", code = "E-LAYOUT-CYCLE" },
+        { src = "screen S { stack #r { text #dup {}\n text #dup {} } }", code = "E-DUP-ID" }
+    ]
+    expectAll [length cleanPlayer == 0, checkCases (negCases, \s => Verify::check (Parser::parse s).parsedGreen)])
+
+test ("four-tier proof kernel certifies valid screens and refutes invalid ones with zero admitted axioms", \() =>
+    ts = Tokens::load (sampleTokensJson (), [])
+    certOk = Proofs::certify (playerScreen (), ts, "")
+    certBad = Proofs::certify ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
+    expectAll [certOk.certTier1Refs, certOk.certTier2A11yLayout, certOk.certTier3Statecharts, certOk.certTier4LensLaws, certOk.certAllProved, certBad.certAllProved == false])
+
+test ("codegen emits typed Osprey Data/Command/Module and canonical tdbin screen pack that round-trips cleanly", \() =>
+    ts = Tokens::load (sampleTokensJson (), [])
+    res = Codegen::compile (playerScreen (), ts, "")
+    ok = match res
+        Error _ => false
+        Success out =>
+            decoded = match PackDecode::decode out.outPackBytes
+                Success p => structuralEquals (p, out.outPack)
+                Error _ => false
+            ListOps::all ([
+                out.outScreenName == "Player",
+                hasSub (out.outOspreySource, "type PlayerData ="),
+                hasSub (out.outOspreySource, "type PlayerCommand ="),
+                hasSub (out.outOspreySource, "module Player"),
+                hasSub (out.outOspreySource, "seek_to : float"),
+                decoded,
+                out.outCert.certAllProved
+            ], \b => b)
+    refusedBad = isErr (Codegen::compile ("screen Bad { stack #r (width: hug) { button #b (width: fill) {} } }", ts, ""))
+    expectAll [ok, refusedBad])
+
+test ("LSP service provides diagnostics, token/field completions, hover, gotoDef, formatOnSave and hotReloadPack", \() =>
+    ts = Tokens::load (sampleTokensJson (), [])
+    src = playerScreen ()
+    td = "type PlayerData {\n  title: String\n  position: Float\n}\n"
+    tokComps = Lsp::complete (src, ts, "@space")
+    fieldComps = Lsp::complete (src, ts, "ti")
+    hovTok = Lsp::hover (src, ts, "@color.accent")
+    hovField = Lsp::hover (src, ts, "title")
+    hovCmd = Lsp::hover (src, ts, "seek")
+    defTdOk = match Lsp::gotoDef (src, td, "title")
+        Success d => d.defFile == "contract.td" && d.defLine == 2
+        Error _ => false
+    defLocalOk = match Lsp::gotoDef (src, "", "playback")
+        Success d => d.defFile == "screen" && d.defLine > 0
+        Error _ => false
+    hot = Lsp::hotReloadPack (src, ts, "")
+    hotOk = match hot
+        Success bs => match PackDecode::decode bs
+            Success p => p.header.screenName == "Player"
+            Error _ => false
+        Error _ => false
+    expectAll [
+        length (Lsp::diagnostics (src, ts, "")) == 0,
+        length tokComps == 3,
+        length fieldComps == 1,
+        (hovTok ?: "") == "@color.accent: color = #0265DC",
+        (hovField ?: "") == "title: text",
+        (hovCmd ?: "") == "command seek (1 params)",
+        defTdOk,
+        defLocalOk,
+        length (Lsp::formatOnSave src) > 50,
+        hotOk
+    ])
+
+fullVocabScreen () = join [
+    "screen SignalFlow {",
+    "  data {",
+    "    title: text",
+    "    level: number",
+    "    bypassed: bool",
+    "    strike: trigger",
+    "    nodes: list of FlowNode",
+    "    selected: optional text",
+    "  }",
+    "  commands {",
+    "    toggleBypass(node: text, on: bool)",
+    "    setParam(value: number)",
+    "    record",
+    "    undo",
+    "    redo",
+    "  }",
+    "  states menu {",
+    "    initial closed",
+    "    state closed {}",
+    "    state open { enter record\n exit undo }",
+    "    closed -> open on strike ease @motion.snappy",
+    "    open -> closed on strike",
+    "    blend meter by level {",
+    "      0.0: alpha = 0.0",
+    "      1.0: alpha = 1.0",
+    "    }",
+    "  }",
+    "  screen #app (title: \"Signal Flow\") {",
+    "    split #split {",
+    "      aside #inspector (width: 320) {",
+    "        stack #col (direction: column, gap: @space.s, padding: @space.m, align: start, cross: stretch) {",
+    "          label #hdr (symbol: \"wave\") { title }",
+    "          badge #health (tone: @tone.accent, symbol: \"ok\") { menu }",
+    "          meter #lvl (value: level, of: 100, label: \"Level\")",
+    "          progress #prog (value: level, of: 100, label: \"Progress\")",
+    "          toggle #byp (label: \"Bypass\") { on toggle -> toggleBypass(node: \"src\", on: true) }",
+    "          field #edit (label: \"Name\", value: title)",
+    "          picker #pick (items: nodes, key: .key, shows: .label, label: \"Node\")",
+    "          grid #btns (columns: [fill, hug], gap: @space.s) {",
+    "            button #undoBtn (label: \"Undo\") { on press -> undo }",
+    "            button #redoBtn (label: \"Redo\") { on press -> redo }",
+    "          }",
+    "          spacer #sp",
+    "          divider #div",
+    "          image #img (alt: \"Diagram\")",
+    "          empty #emp (detail: \"None\")",
+    "          framed #frm { scene #scn }",
+    "          tabs #tbs {}",
+    "          disclosure #disc {}",
+    "          dialog #dlg {}",
+    "          alert #alrt (label: \"Info\") {}",
+    "          rows #rws {",
+    "            each n in nodes key .key {",
+    "              text #rowLbl { .label }",
+    "            }",
+    "          }",
+    "        }",
+    "      }",
+    "    }",
+    "  }",
+    "  skin topology {}",
+    "  skin notation {}",
+    "  skin paper {}",
+    "  skin perception {",
+    "    canvas #deck (width: 1200, height: 720, zoom: 1) {",
+    "      area #pad (x: 20, y: 20, w: 48, h: 48, role: button, label: \"Strike C3\") { on press -> record }",
+    "    }",
+    "  }",
+    "}",
+    ""
+] "\n"
+
+test ("full vocabulary SignalFlow screen compiles, formats, verifies, and exercises all wire, token, lens and state edge cases", \() =>
+    ts = Tokens::load (sampleTokensJson (), ["{\"num\":{\"$type\":\"number\",\"n\":{\"$value\":42}},\"flag\":{\"$type\":\"bool\",\"b\":{\"$value\":true}}}"])
+    sf = fullVocabScreen ()
+    compiled = Codegen::compile (sf, ts, "")
+    compOk = match compiled
+        Error _ => false
+        Success out =>
+            decoded = match PackDecode::decode out.outPackBytes
+                Success p => length p.skins == 5 && length p.templates > 15 && length p.layers == 1
+                Error _ => false
+            decoded && hasSub (out.outOspreySource, "type SignalFlowData =") && hasSub (out.outOspreySource, "ToggleBypass")
+    fmtOk = length (Formatter::format sf) > 100
+    // UTF-8 2-byte (é), 3-byte (♪), 4-byte (🚀) round-trip + malformed UTF-8 & WireTreeCodec error paths:
+    uStr = "café ♪ 🚀"
+    uDec = match Wire::getString (Wire::putString ([], uStr), 0)
+        Success c => c.cursorValue == uStr
+        Error _ => false
+    badU2 = isErr (Wire::getString ([2, 0, 0, 0, 195, 40], 0))
+    badU3 = isErr (Wire::getString ([3, 0, 0, 0, 237, 160, 128], 0))
+    badLen = isErr (Wire::getString ([99, 0, 0, 0, 65], 0))
+    badTree = ListOps::all ([
+        isErr (markup::WireTreeCodec::verify (markup::WLeaf(leafAtom = markup::WInt(wInt = 9)), markup::SEnum(enumCount = 2))),
+        isErr (markup::WireTreeCodec::verify (markup::WLeaf(leafAtom = markup::WStr(wStr = "x")), markup::SInt)),
+        isErr (markup::WireTreeCodec::verify (markup::WNode(nodeTag = 0, nodeKids = []), markup::SRec(fieldShapes = [markup::SInt]))),
+        isErr (markup::WireTreeCodec::verify (markup::WNode(nodeTag = 9, nodeKids = []), markup::SUnion(variantShapes = [[]]))),
+        isErr (markup::WireTreeCodec::verify (markup::WNode(nodeTag = 0, nodeKids = []), markup::SInt))
+    ], \b => b)
+    // Token edge cases (bad JSON, bad context JSON, unresolved alias):
+    badTokJson = length (Tokens::load ("{oops", [])).tokenDiags > 0
+    badCtxJson = length (Tokens::load ("{}", ["{bad"])).tokenDiags > 0
+    badAlias = length (Tokens::load ("{\"a\":{\"$value\":\"{nope}\"}}", [])).tokenDiags > 0
+    // Statechart settle 32-round cycle fault + blend edge cases:
+    cycLayer = States::extractLayers (Parser::parse "screen C { states l { initial a\n a -> b\n b -> a } stack #r {} }").parsedGreen
+    cycFault = (States::settle (cycLayer, ["a"], [])).ssFault != ""
+    badBlends = States::verify (Parser::parse "screen B { data { s: text } states l { initial a\n blend b1 by nope { 2.0: x = 1.0 }\n blend b2 by s { 0.0: x = 0.0\n 1.0: x = 1.0 } } stack #r {} }").parsedGreen
+    emptyBlend = States::evalBlend (markup::BlendSpec(blendName = "e", blendInput = "x", blendPoses = []), 0.5) == 0.0
+    // Lens edge cases (missing #id, add attr to node without attr list, syntax error input):
+    noAttrSrc = "screen M {\n  stack #root {\n    text #t { title }\n  }\n}\n"
+    addedAttr = match Lens::put ([markup::SetAttr(editId = "root", editAttr = "gap", editValue = "@space.s")], noAttrSrc)
+        Success s => hasSub (s, "(gap: @space.s)")
+        Error _ => false
+    lensErrs = ListOps::all ([
+        isErr (Lens::put ([markup::SetAttr(editId = "missing", editAttr = "gap", editValue = "4")], noAttrSrc)),
+        isErr (Lens::put ([markup::DeleteNode(editId = "missing")], noAttrSrc)),
+        isErr (Lens::get "screen { broken"),
+        isErr (Lsp::hover (sf, ts, "unknownSym")),
+        isErr (Lsp::gotoDef (sf, "", "noSuchSym"))
+    ], \b => b)
+    // Contract edge cases (bad data type, fit on number, count on text, items on text, value on unknown, missing ->):
+    badContracts = checkCases ([
+        { src = "screen S { data { x: bogus } stack #r {} }", code = contractType () },
+        { src = "screen S { data { x: number } stack #r { text #t { x | fit 5 } } }", code = "E-CONTRACT-FMT" },
+        { src = "screen S { data { x: text } stack #r { text #t { x | count 1 0 } } }", code = "E-CONTRACT-FMT" },
+        { src = "screen S { data { x: text } stack #r { picker #p (items: x, label: \"P\") {} } }", code = contractType () },
+        { src = "screen S { data {} stack #r { progress #p (value: nope, label: \"P\") {} } }", code = contractField () },
+        { src = "screen S { data {} commands {} stack #r { button #b (label: \"B\") { on press bad } } }", code = "E-HANDLER" }
+    ], \s => Contract::check ((Parser::parse s).parsedGreen, ""))
+    expectAll [compOk, fmtOk, uDec, badU2, badU3, badLen, badTree, badTokJson, badCtxJson, badAlias, cycFault, length badBlends >= 3, emptyBlend, addedAttr, lensErrs, badContracts])
+
+test ("coverage of remaining pack variants, token attributes, multi-pose blends, CST red spans and error guards", \() =>
+    // Cover NoLever, Put, Unslid, Undragged in ScreenPack round-trip:
+    basePack = samplePack ()
+    extraArea = markup::Area(areaId = "bg", areaBounds = markup::AreaBounds(areaX = fx 0.0, areaY = fx 0.0, areaW = fx 40.0, areaH = fx 40.0), areaRole = markup::Unannounced, areaLabel = "", areaLever = markup::Put(payload = markup::PutBox(putName = "x", putValue = markup::Unset, putFire = "")), areaSlide = markup::Unslid, areaDrag = markup::Undragged, areaWhen = 0, areaEach = markup::Once)
+    extraBoard = markup::Boarded(payload = markup::BoardBox(boardWidth = fx 100.0, boardHeight = fx 100.0, boardZoom = fx 1.0, boardAtlas = [], boardMarks = [], boardAreas = [extraArea]))
+    extraPack = basePack(skins = listAppend basePack.skins (markup::Skin(skinName = "extra", skinTheme = markup::Theme(tokens = [], spacing = [], feedback = 0, settle = 0), skinBoard = extraBoard)))
+    extraOk = match PackDecode::decode (PackEncode::encode extraPack)
+        Success got => structuralEquals (got, extraPack)
+        Error _ => false
+    // Cover all token-checked attribute kinds + float DTCG value:
+    ts = Tokens::load (sampleTokensJson (), ["{\"f\":{\"$type\":\"number\",\"v\":{\"$value\":1.5}}}"])
+    allAttrsSrc = "screen T { stack #r (padding: @space.m, width: @space.l, height: @space.s, stroke: @space.s, dash: @space.s, colour: @color.canvas, ink: @color.accent, line: @color.canvas) {} }"
+    allAttrsOk = length (Tokens::checkScreen (ts, (Parser::parse allAttrsSrc).parsedGreen)) == 0
+    // Cover multi-pose blend clamping, motionDuration negative ms, and Proofs::certify on broken syntax:
+    b3 = markup::BlendSpec(blendName = "b", blendInput = "x", blendPoses = [markup::BlendPose(poseAt = 0.0, poseProperty = "a", poseValue = 0.0), markup::BlendPose(poseAt = 0.5, poseProperty = "a", poseValue = 0.5), markup::BlendPose(poseAt = 1.0, poseProperty = "a", poseValue = 1.0)])
+    blendEdges = States::evalBlend (b3, 0.75) == 0.75 && States::evalBlend (b3, 1.5) == 1.0 && States::evalBlend (b3, 0.0 - 0.5) == 0.0 && markup::ProofMath::motionDuration (0.0 - 5.0, false) == 0.0
+    badProof = (Proofs::certify ("screen { broken", ts, "")).certAllProved == false
+    // Cover Cst::toRed, greenWidth, spanAt, Wire::getList overflow & bad envelope mismatch:
+    red = Cst::toRed (Parser::parse "screen R {\n  stack #r {}\n}\n").parsedGreen
+    sp = Cst::spanAt ("a\nb", 2, 3)
+    redOk = red.redSpan.spanEnd > 10 && sp.spanLine == 2
+    listOverflow = isErr (Wire::getList ([99, 0, 0, 0, 1], 0, Wire::getU32))
+    envMismatch = isErr (PackDecode::decode (Wire::frame (SchemaInfo::major (), 0, "wrong-fp", markup::WireTreeCodec::encodeTree ([], markup::WNode(nodeTag = 0, nodeKids = [])))))
+    // Empty data/commands codegen, text roles & tones lowering, Lens first-attr removal & empty-body SetText:
+    ts2 = Tokens::load (sampleTokensJson (), ["{\"type\":{\"$type\":\"typography\",\"title\":{\"$value\":\"18px\"},\"caption\":{\"$value\":\"12px\"},\"mono\":{\"$value\":\"13px\"}},\"tone\":{\"$type\":\"color\",\"good\":{\"$value\":\"#15803D\"},\"caution\":{\"$value\":\"#B45309\"},\"danger\":{\"$value\":\"#DC2626\"},\"secondary\":{\"$value\":\"#64748B\"}}}"])
+    minCompiled = Codegen::compile ("screen Empty { data {} commands {} stack #r (direction: row) { text #t1 (style: @type.title, tone: @tone.good) { \"A\" } text #t2 (style: @type.caption, tone: @tone.caution) { \"B\" } text #t3 (style: @type.mono, tone: @tone.danger) { \"C\" } text #t4 (tone: @tone.secondary) { \"D\" } } }", ts2, "")
+    minOk = match minCompiled
+        Success o => hasSub (o.outOspreySource, "NoOp") && hasSub (o.outOspreySource, "_unit : bool") && length o.outPack.templates == 5
+        Error _ => false
+    tokHelperOk = length (Cst::tokTexts (Parser::parse "screen K { stack #r {} }").parsedGreen) > 3 && length (Cst::screenKids (markup::GreenNode(greenKind = markup::GkRoot, greenKids = []), markup::GkSkinBlock)) == 0
+    rmFirst = match Lens::put ([markup::RemoveAttr(editId = "r", editAttr = "direction"), markup::SetText(editId = "r", editText = "\"Hi\"")], "screen E { stack #r (direction: row, gap: @space.s) {} }")
+        Success s => hasSub (s, "\"Hi\"") && hasSub (s, "gap: @space.s")
+        Error _ => false
+    noInit = hasCode (States::verify (Parser::parse "screen N { states s { a -> b on go } stack #r {} }").parsedGreen, "E-STATE-INITIAL")
+    badTokMiss = Tokens::valueOf (ts, "@none.x") == ""
+    badAtomTag = isErr (markup::WireTreeCodec::decodeTree ([0, 99, 0, 0, 0], 0))
+    badFloat = isErr (Wire::getFloat (Wire::putString ([], "nan_x"), 0))
+    truncU32 = isErr (Wire::getU32 ([1, 2], 0))
+    emptyNd = markup::WNode(nodeTag = 0, nodeKids = [])
+    wrongLeaf = markup::WLeaf(leafAtom = markup::WBool(wBool = false))
+    fallbacks = markup::WireTreeCodec::asInt wrongLeaf == 0 && markup::WireTreeCodec::asFloat wrongLeaf == 0.0 && markup::WireTreeCodec::asBool (markup::WLeaf(leafAtom = markup::WInt(wInt = 0))) == false && markup::WireTreeCodec::asStr wrongLeaf == "" && structuralEquals (markup::WireTreeCodec::asMeasure wrongLeaf, fx 0.0) && length (markup::WireTreeCodec::kidsOf wrongLeaf) == 0 && markup::WireTreeCodec::tagOf wrongLeaf == 0 && markup::WireTreeCodec::asInt emptyNd == 0
+    badListRefs = checkCases ([
+        { src = "screen S { data {} stack #r { each x in missing key .key { text #t { .label } } } }", code = contractField () },
+        { src = "screen S { data {} stack #r { picker #p (items: missing, label: \"P\") {} } }", code = contractField () },
+        { src = "screen S { data { x: list of Item } stack #r { progress #p (value: x, label: \"P\") {} } }", code = contractType () }
+    ], \s => Contract::check ((Parser::parse s).parsedGreen, ""))
+    expectAll [extraOk, allAttrsOk, blendEdges, badProof, redOk, listOverflow, envMismatch, minOk, tokHelperOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])

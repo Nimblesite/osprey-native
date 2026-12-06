@@ -24,19 +24,10 @@ module Api
     (** The reply held under `ticket`. *)
     export body ticket = perform ui::Slices.fetch ticket
 
-    (** The HTTP status a completed request names; zero when the host refused it. *)
-    export status outcome = match outcome
-        Success receipt => Doc::number (Doc::parse receipt, "status")
-        Error _ => 0
-
-    (** Whether a completed request is a 2xx success. *)
-    export ok outcome =
-        code = status outcome
-        code >= 200 && code < 300
 
     (** What a failed request means, from its `{"error"}` or its bare status. *)
     export refusal (ticket, outcome) = match Doc::text (Doc::parse (body ticket), "error")
-        "" => bare (status outcome)
+        "" => bare (Requests::status outcome)
         reason => reason
 
     bare code = match code

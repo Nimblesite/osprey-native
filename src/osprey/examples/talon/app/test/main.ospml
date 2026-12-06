@@ -28,8 +28,11 @@ accountsReply () = "[{\"id\":1,\"owner\":\"Amelia Chen\",\"cents\":246240,\"bala
 
 activityReply () = "[{\"id\":3,\"account\":2,\"kind\":\"refused\",\"cents\":999900,\"note\":\"vintage synthesizer\",\"owner\":\"Marcus Webb\"},{\"id\":2,\"account\":1,\"kind\":\"debit\",\"cents\":185000,\"note\":\"rent — 12 Fern St\",\"owner\":\"Amelia Chen\"},{\"id\":1,\"account\":1,\"kind\":\"credit\",\"cents\":425000,\"note\":\"March salary\",\"owner\":\"Amelia Chen\"}]"
 
+// The surface before any launch.
+idling () = Drive::idle (App::program (), Update::launched "")
+
 // The surface the tests drive, and the replies the host holds by ticket.
-mut driven = Drive::idle (App::program (), Update::launched "")
+mut driven = idling ()
 mut replies = [Held(heldTicket = "", heldText = "")]
 
 (** One reply the host holds under its ticket. *)
@@ -57,7 +60,7 @@ hosted work =
         fetch key => heldUnder key
     bench work
 
-launchWith arguments = hosted (\() => perform Host.drive (Drive::launched (Drive::idle (App::program (), Update::launched ""), "web", arguments)))
+launchWith arguments = hosted (\() => perform Host.drive (Drive::launched (idling (), "web", arguments)))
 
 press label = hosted (\() => perform Host.drive (Drive::press (driven, label)))
 
@@ -77,10 +80,15 @@ reply (ticket, status, body) =
 
 refusedBy (ticket, why) = hosted (\() => perform Host.drive (Drive::completed (driven, ticket, false, why)))
 
-loaded () =
-    launchWith []
+// Both listings answered with the demo server's fixtures.
+listingsAnswered () =
     reply ("accounts", 200, accountsReply ())
     reply ("activity", 200, activityReply ())
+
+// A launch with both listings answered.
+loaded () =
+    launchWith []
+    listingsAnswered ()
 
 store () = Drive::holding driven
 
@@ -97,11 +105,19 @@ asked () = join (mapList (driven.drivenSurface.surfaceAsked, described)) ";"
 
 askedNothing () = expect (asked (), "")
 
+// Both listings asked of the demo server, with both still in flight.
+listingsAsked () =
+    expect (asked (), demoListings)
+    expect ((store ()).bankLoads, 2)
+
 // Every label in `labels` must be rendered on screen.
 showsAll (labels) = forEachList (labels, \label => shows label)
 
-// The movement notes currently shown, comma-joined, must be exactly `expected`.
-showsNotes (expected) = expect (join (mapList (talon::Forms::shown (store ()), \line => line.movementNote)) ",", expected)
+// The movement notes currently shown, comma-joined.
+notesShown () = join (mapList (talon::Forms::shown (store ()), \line => line.movementNote)) ","
+
+// The movement notes currently shown must be exactly `expected`.
+showsNotes (expected) = expect (notesShown (), expected)
 
 // A deposit of `amount` with `note` sent once from the move form, asking for `expectedAsk`.
 depositSent (amount, note, expectedAsk) =
@@ -115,12 +131,21 @@ depositAskedNothing () =
     press confirmDeposit
     askedNothing ()
 
-// The transfer form from `from` to `to` for `amount`, confirmed before anything may be asked.
-transferAskedNothing (from, to, amount) =
+// The pending deposit answered, leaving the app free for the next movement.
+depositAnswered () =
+    reply ("deposit", 200, "{}")
+    expect ((store ()).bankBusy, false)
+
+// The transfer form from `from` to `to` for `amount`, confirmed.
+transferForm (from, to, amount) =
     typed ("From account", from)
     typed ("To account", to)
     typed ("Amount", amount)
     press confirmTransfer
+
+// The same, confirmed before anything may be asked.
+transferAskedNothing (from, to, amount) =
+    transferForm (from, to, amount)
     askedNothing ()
 
 // The withdrawal form taken from `from` for `amount`, confirmed.
@@ -153,9 +178,14 @@ choices (label, expected) = match Lists::find (Views::labelled (driven.drivenSee
 // Both listings answered again, as every mutation's reply asks for them.
 reloaded () =
     expect ((store ()).bankLoads, 2)
-    reply ("accounts", 200, accountsReply ())
-    reply ("activity", 200, activityReply ())
+    listingsAnswered ()
     expect ((store ()).bankLoads, 0)
+
+// A withdrawal of `amount` from `account` that the ledger refuses for want of funds, its notice shown.
+refusedForFunds (account, amount, cents) =
+    withdrawalForm (account, amount)
+    expect (asked (), "POST http://127.0.0.1:18790/api/withdraw {\"account\":${account},\"cents\":${cents},\"note\":\"\"} withdraw")
+    answeredNotice ("withdraw", 422, "{\"error\":\"insufficient funds\"}", operationRefused)
 
 // A one-dollar withdrawal the ledger answers with HTTP `code` and `body`, then its notice dismissed.
 refusedWith (code, body, detail) =
@@ -183,8 +213,7 @@ test ("typed amounts read as whole cents, and anything else as zero", \() =>
     forEachList ([{ text = "1,2", cents = 0 }, { text = "12,34", cents = 0 }, { text = "-5", cents = 0 }, { text = "+5", cents = 0 }, { text = "1.234", cents = 0 }, { text = "1.", cents = 0 }, { text = "abc", cents = 0 }, { text = "9223372036854775807.50", cents = 0 }, { text = "92233720368547758.08", cents = 0 }, { text = "92233720368547758.07", cents = 9223372036854775807 }, { text = "99999999999999999999", cents = 0 }, { text = "", cents = 0 }], \row => expect (Amounts::cents row.text, row.cents)))
 test ("a launch asks for both listings from the demo server and shows progress", \() => bench (\() =>
     launchWith []
-    expect (asked (), demoListings)
-    expect ((store ()).bankLoads, 2)
+    listingsAsked ()
     showsAll (["Contacting the ledger", "Overview"])
     expect (driven.drivenSurface.surfaceProblem, "")))
 test ("the first launch argument names the server", \() => bench (\() =>
@@ -251,17 +280,14 @@ test ("a deposit is validated before anything is sent, then sent once", \() => b
     depositSent ("$1,250.50", " bonus ", "POST http://127.0.0.1:18790/api/deposit {\"account\":1,\"cents\":125050,\"note\":\"bonus\"} deposit")
     expect ((store ()).bankBusy, true)
     depositAskedNothing ()
-    reply ("deposit", 200, "{}")
-    expect ((store ()).bankBusy, false)
+    depositAnswered ()
     shows "Deposit complete"
     expect ((store ()).bankLoads, 2)))
 test ("a refused withdrawal reports the ledger's reason and reloads the journal", \() => bench (\() =>
     loaded ()
     pressPage ("Withdraw", "move")
     expect ((store ()).bankMode, "withdraw")
-    withdrawalForm ("2", "99999")
-    expect (asked (), "POST http://127.0.0.1:18790/api/withdraw {\"account\":2,\"cents\":9999900,\"note\":\"\"} withdraw")
-    answeredNotice ("withdraw", 422, "{\"error\":\"insufficient funds\"}", operationRefused)
+    refusedForFunds ("2", "99999", 9999900)
     expect ((store ()).bankNotice.noticeDetail, "insufficient funds")
     expect ((store ()).bankLoads, 2)))
 // The iOS journey: the transfer's listings are still in flight when the refused withdrawal lands. The
@@ -270,29 +296,21 @@ test ("a refused withdrawal reports the ledger's reason and reloads the journal"
 test ("a refused withdrawal keeps its notice while the transfer's reload is still in flight", \() => bench (\() =>
     openPage ("Move")
     press "Transfer"
-    typed ("From account", "1")
-    typed ("To account", "2")
-    typed ("Amount", "10")
-    press confirmTransfer
+    transferForm ("1", "2", "10")
     expect (asked (), "POST http://127.0.0.1:18790/api/transfer {\"from\":1,\"to\":2,\"cents\":1000,\"note\":\"\"} transfer")
     answeredNotice ("transfer", 200, "{}", "Transfer complete")
-    expect (asked (), demoListings)
-    expect ((store ()).bankLoads, 2)
+    listingsAsked ()
     press "Withdraw"
-    withdrawalForm ("3", "99999.99")
-    expect (asked (), "POST http://127.0.0.1:18790/api/withdraw {\"account\":3,\"cents\":9999999,\"note\":\"\"} withdraw")
-    answeredNotice ("withdraw", 422, "{\"error\":\"insufficient funds\"}", operationRefused)
+    refusedForFunds ("3", "99999.99", 9999999)
     askedNothing ()
     expect ((store ()).bankReload, true)
     reply ("accounts", 200, accountsReply ())
     askedNothing ()
     expect ((store ()).bankLoads, 1)
     reply ("activity", 200, activityReply ())
-    expect (asked (), demoListings)
-    expect ((store ()).bankLoads, 2)
+    listingsAsked ()
     expect ((store ()).bankReload, false)
-    reply ("accounts", 200, accountsReply ())
-    reply ("activity", 200, activityReply ())
+    listingsAnswered ()
     expect ((store ()).bankLoads, 0)
     shows operationRefused
     expect ((store ()).bankNotice.noticeDetail, "insufficient funds")
@@ -338,8 +356,7 @@ test ("a pending movement is sent once, and another movement waits for its reply
     press "Transfer"
     transferAskedNothing ("1", "2", "5")
     expect ((store ()).bankBusy, true)
-    reply ("deposit", 200, "{}")
-    expect ((store ()).bankBusy, false)
+    depositAnswered ()
     press confirmTransfer
     expect (asked (), "POST http://127.0.0.1:18790/api/transfer {\"from\":1,\"to\":2,\"cents\":500,\"note\":\"One tap\"} transfer")))
 test ("every refused or unreachable reply becomes a notice that names its cause", \() => bench (\() =>
@@ -372,11 +389,11 @@ test ("filter and search intersect while the journal's totals stay complete", \(
     shows "All 3"
     shows "Declined 1"
     typed ("Search", "salary")
-    expect (join (mapList (talon::Forms::shown (store ()), \line => line.movementNote)) ",", "March salary")
+    showsNotes "March salary"
     press "Declined 1"
     shows noMatchingActivity
     typed ("Search", "")
-    expect (join (mapList (talon::Forms::shown (store ()), \line => line.movementNote)) ",", vintageSynthesizer)))
+    showsNotes vintageSynthesizer))
 test ("an empty ledger draws usable empty states", \() => bench (\() =>
     launchWith []
     reply ("accounts", 200, "[]")

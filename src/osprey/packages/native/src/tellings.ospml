@@ -22,13 +22,6 @@ module Tellings
     ```output
     34
     ```
-    # Examples
-    ```osprey
-    print "${Tellings::record}"
-    ```
-    ```output
-    34
-    ```
     *)
     export record = 34
 
@@ -75,11 +68,14 @@ module Tellings
             seated = row (walk, record, parent, name, "", valued (0, 0.0, 0))
             each (seated(walkSketches = listAppend seated.walkSketches (Sketched(sketchedRow = walk.walkNext, sketchedAs = sketch))), walk.walkNext, members, 0)
 
+    // A region told: its key, then the node under it.
+    rooted (key, told) = ToldRecord(recordName = "region", members = [ToldText(wordsName = "key", wordsText = key), Tell::named ("node", told)])
+
     // Every region told under its key, so a `slot` finds the region it names.
     regionTold<A> : (Walked<A>, KeyedSnapshot<Node<A>>) -> Walked<A>
     regionTold (walked, region) =
         inner = Tell::walk (walked.bindings, region.snapshotValue)
-        Walked(bindings = inner.bindings, nodes = listAppend walked.nodes (ToldRecord(recordName = "region", members = [ToldText(wordsName = "key", wordsText = region.snapshotKey), Tell::named ("node", Tell::first inner)])))
+        Walked(bindings = inner.bindings, nodes = listAppend walked.nodes (rooted (region.snapshotKey, Tell::first inner)))
 
     (** Every region told under its key, with the bindings their controls deliver in ordinal order: the trees a host rebuilds from the frame's rows.
     # Examples
@@ -108,7 +104,7 @@ module Tellings
     export alone<A> : Node<A> -> Walk<Binding<A>>
     alone node =
         inner = Tell::walk ([], node)
-        told = ToldRecord(recordName = "region", members = [ToldText(wordsName = "key", wordsText = "root"), Tell::named ("node", Tell::first inner)])
+        told = rooted ("root", Tell::first inner)
         each (Walk(walkBound = inner.bindings, walkNext = 0, walkRows = [], walkFits = [], walkSketches = []), Views::none, [told], 0)
 
     (** The frame of `regions` under `theme`: the theme first, then every region with the key a `slot` names it by, and the bindings their controls deliver in ordinal order. Pure: a test reads exactly what a host is sent.

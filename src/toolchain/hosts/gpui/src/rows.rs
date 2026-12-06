@@ -723,6 +723,49 @@ pub(crate) fn checked(
     })
 }
 
+/// Controls as the test frames build them.
+#[cfg(test)]
+pub(crate) mod fixtures {
+    use super::{Control, Fit, Kind, Look};
+
+    /// One control in the default look and fit, carrying no told value; a suite sets what differs.
+    pub(crate) fn control(
+        kind: Kind,
+        action: Option<i64>,
+        words: &str,
+        hint: &str,
+        children: Vec<usize>,
+    ) -> Control {
+        Control {
+            kind,
+            action,
+            words: words.to_owned(),
+            hint: hint.to_owned(),
+            look: Look::default(),
+            fit: Fit::default(),
+            value: 0,
+            children,
+        }
+    }
+
+    /// One told row ([NATIVE-SHM-NODES]): named by its hint, typed by its look's weight, carrying
+    /// `value`, its words and the rows inside it.
+    pub(crate) fn told_control(
+        kind: Kind,
+        name: &str,
+        look: Look,
+        value: i64,
+        words: &str,
+        children: Vec<usize>,
+    ) -> Control {
+        Control {
+            look,
+            value,
+            ..control(kind, None, words, name, children)
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "rows_tests.rs"]
 mod tests;

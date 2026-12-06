@@ -1,0 +1,67 @@
+// Implements [UI-MARKUP-VERIFY]: four-tier proof obligation certification combining
+// Lean-generated `ProofMath` predicates with live static checkers and retentive lens law checks.
+namespace markup
+
+(** Verdict of the four verification tiers on a `.screen` document ([UI-MARKUP-VERIFY]). *)
+type ProofCertificate =
+    certTier1Refs : bool
+    certTier2A11yLayout : bool
+    certTier3Statecharts : bool
+    certTier4LensLaws : bool
+    certAllProved : bool
+    certDiags : List<Diag>
+
+(** Four-tier proof verifier for `.screen` documents ([UI-MARKUP-VERIFY]). *)
+module Proofs
+    proofAttr () = "@design.proofCheck"
+
+    checkGetPut src = match Lens::put ([], src)
+        Success out => out == src
+        Error _ => false
+
+    checkPutGetAndRetentive src = match Lens::get src
+        Error _ => false
+        Success tree => match listGet tree.dRoots 0
+            Error _ => true
+            Success root =>
+                tag = proofAttr ()
+                edit = SetAttr(editId = root.dNodeId, editAttr = tag, editValue = "1")
+                match Lens::put ([edit], src)
+                    Error _ => false
+                    Success edited => match Lens::get edited
+                        Error _ => false
+                        Success tree2 =>
+                            putGetOk = match Lens::findNode (tree2, root.dNodeId)
+                                Error _ => false
+                                Success n => ListOps::any (n.dNodeAttrs, \a => a.dAttrName == tag && a.dAttrValue == "1")
+                            retOk = match Lens::put ([RemoveAttr(editId = root.dNodeId, editAttr = tag)], edited)
+                                Success restored => Cst::printGreen (Parser::parse restored).parsedGreen == restored
+                                Error _ => false
+                            putGetOk && retOk
+
+    (** Certify all four verification tiers on `source` against `tokenSet` and optional `tdSource` ([UI-MARKUP-VERIFY]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"12px\"}}}", [])
+    src = "screen Ok { data { title: text } commands { go } states s { initial a\n a -> b on go } stack #r (gap: @space.m) { button #b (label: \"Go\") { on press -> go } } }"
+    cert = Proofs::certify (src, ts, "")
+    print "${cert.certAllProved}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export certify (source, tokenSet, tdSource) =
+        parsed = Parser::parse source
+        t1Tok = Tokens::checkScreen (tokenSet, parsed.parsedGreen)
+        t1Con = Contract::check (parsed.parsedGreen, tdSource)
+        t2 = Verify::check parsed.parsedGreen
+        t3 = States::verify parsed.parsedGreen
+        allDiags = listConcat (listConcat parsed.parsedDiags (listConcat t1Tok t1Con)) (listConcat t2 t3)
+        tier1 = length parsed.parsedDiags == 0 && ProofMath::tier1Sound (toFloat (length t1Con), toFloat (length t1Tok))
+        tier2 = length t2 == 0
+        tier3 = length t3 == 0 && ProofMath::settleWithinBound (toFloat (States::maxRounds ()))
+        gp = checkGetPut source
+        pgRet = checkPutGetAndRetentive source
+        tier4 = ProofMath::lensLawsHold (gp, pgRet, pgRet)
+        ProofCertificate(certTier1Refs = tier1, certTier2A11yLayout = tier2, certTier3Statecharts = tier3, certTier4LensLaws = tier4, certAllProved = tier1 && tier2 && tier3 && tier4, certDiags = allDiags)

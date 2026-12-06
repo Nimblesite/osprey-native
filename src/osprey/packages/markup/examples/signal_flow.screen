@@ -1,0 +1,89 @@
+// Signal Flow & Perception studio graph editor example [UI-MARKUP] [UI-MACHINE-FLOW]
+// Demonstrates split/aside layout, keyed `each` rows, Rive blends, and 4 switchable skins.
+screen SignalFlow {
+  data {
+    title: text
+    level: number
+    delivered: number
+    monitored: number
+    bypassed: bool
+    canUndo: bool
+    canRedo: bool
+    strike: trigger
+    nodes: list of FlowNode
+    selected: optional text
+  }
+
+  commands {
+    toggleBypass(node: text, on: bool)
+    setParam(value: number)
+    record
+    undo
+    redo
+    strikeNote(note: number)
+  }
+
+  states menu {
+    initial closed
+    state closed {}
+    state open {
+      enter record
+      exit undo
+    }
+    closed -> open on strike ease @motion.snappy
+    open -> closed on strike ease @motion.settle
+
+    blend meterGlow by level {
+      0.0: alpha = 0.0
+      1.0: alpha = 1.0
+    }
+  }
+
+  screen #app (title: "Signal Flow") {
+    split #workspace {
+      aside #inspector (width: 320) {
+        stack #panel (direction: column, gap: @space.s, padding: @space.m, align: start, cross: stretch) {
+          label #header (symbol: "waveform") { title }
+          badge #health (tone: @tone.good, symbol: "check") { menu }
+          meter #levelMeter (value: level, of: 100, label: "Output level")
+          toggle #bypassToggle (label: "Bypass selected node") {
+            on toggle -> toggleBypass(node: "process", on: true)
+          }
+          picker #nodePicker (items: nodes, key: .key, shows: .label, label: "Active node")
+          grid #history (columns: [fill, fill], gap: @space.s) {
+            button #undoBtn (label: "Undo", enabled: canUndo) {
+              on press -> undo
+            }
+            button #redoBtn (label: "Redo", enabled: canRedo) {
+              on press -> redo
+            }
+          }
+          divider #sep
+          rows #nodeList {
+            each n in nodes key .key {
+              text #nodeRow { .label }
+            }
+          }
+        }
+      }
+      framed #stage {
+        scene #graphView
+      }
+    }
+  }
+
+  skin topology {}
+  skin notation {}
+  skin paper {}
+  skin perception {
+    canvas #perceptionDeck (width: 1200, height: 720, zoom: 1) {
+      rounded #gridBg (x: 0, y: 0, w: fill, h: fill, radius: @radius.m, fill: @color.canvas)
+      area #c3Key (x: 24, y: 600, w: 44, h: 96, role: button, label: "Key C3") {
+        on press -> strikeNote(note: 48)
+      }
+      area #d3Key (x: 72, y: 600, w: 44, h: 96, role: button, label: "Key D3") {
+        on press -> strikeNote(note: 50)
+      }
+    }
+  }
+}

@@ -9,39 +9,37 @@ use gpui_kit::*;
 
 use super::{fitted, id, Ctx};
 use crate::events::Touch;
+use crate::host::HostView;
 use crate::rows::{flags, Control, Kind};
 
 /// The editor kept for `control`, made again when the application's text moved under an idle field.
 fn editor(ctx: &mut Ctx, control: &Control) -> Entity<InputState> {
     let ordinal = control.action.unwrap_or(-1);
-    let kept = ctx.view.inputs.get(&ordinal).cloned().filter(|input| {
-        let state = input.read(ctx.cx);
-        state.value().as_ref() == control.words || state.focus_handle(ctx.cx).is_focused(ctx.window)
-    });
-    if let Some(input) = kept {
+    if let Some(input) = ctx
+        .view
+        .kept_input(ordinal, &control.words, ctx.window, ctx.cx)
+    {
         return input;
     }
-    let (words, prompt) = (control.words.clone(), control.hint.clone());
     let secret = control.fit.flags & flags::SECRET != 0;
-    let window = &mut *ctx.window;
-    let input = ctx.cx.new(|cx| {
-        InputState::new(window, cx)
-            .default_value(words)
-            .placeholder(prompt)
-            .masked(secret)
-    });
-    let commit = control.fit.flags & flags::ON_COMMIT != 0;
+    let input = HostView::new_input(
+        control.words.clone(),
+        control.hint.clone(),
+        secret,
+        ctx.window,
+        ctx.cx,
+    );
+    let commit = if control.fit.flags & flags::ON_COMMIT != 0 {
+        "submit"
+    } else {
+        "edit"
+    };
     ctx.cx
         .subscribe_in(
             &input,
             ctx.window,
             move |view, input, event: &InputEvent, window, cx| {
-                let wanted = match event {
-                    InputEvent::Change => !commit,
-                    InputEvent::PressEnter { .. } => commit,
-                    _ => false,
-                };
-                if wanted {
+                if crate::host::forwards(commit, event) {
                     let text = input.read(cx).value().to_string();
                     view.send(Touch::control(ordinal, &text), window, cx);
                 }

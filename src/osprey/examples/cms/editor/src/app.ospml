@@ -17,7 +17,9 @@ module App
     (** Applies one message: a tap, an edit or choice, a caret move or a completed request. *)
     export update (_, store, message) = match message
         ui::Placed action start reach => Update::placed (store, action, start, reach)
-        _ => Messages::route (message, \action => Update::tapped (store, action), \(action, words) => Update::typed (store, action, words), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \(ticket, outcome) => Replies::completed (store, ticket, outcome), \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store)
+        _ =>
+            still = Messages::ignoring (message, Runtime::step store)
+            Messages::dispatch (message, still(onTap = \action => Update::tapped (store, action), onText = \(action, words) => Update::typed (store, action, words), onCompleted = \(ticket, outcome) => Replies::completed (store, ticket, outcome)))
 
     work store = match store.opened
         "" => Screens::welcome ()

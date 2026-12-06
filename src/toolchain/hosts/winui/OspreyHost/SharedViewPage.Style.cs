@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using XamlControl = Microsoft.UI.Xaml.Controls.Control;
@@ -97,6 +98,25 @@ sealed partial class SharedViewPage
                 break;
         }
     }
+
+    // A control's letters, face and extents, every trait from its row.
+    static void Dressed(XamlControl control, ShownControl row)
+    {
+        Lettered(control, row);
+        Faced(control, row);
+        Measured(control, row);
+    }
+
+    // A card's face and extents, from the row it wraps.
+    static void Carded(Border card, ShownControl row)
+    {
+        Faced(card, row);
+        Measured(card, row);
+    }
+
+    // A field's accessible name: its hint, or its words when it has none.
+    static void Hinted(XamlControl control, ShownControl row) =>
+        AutomationProperties.SetName(control, row.Hint.Length == 0 ? row.Words : row.Hint);
 
     // How a control sits: the fixed extents its row names (zero keeps its natural ones) and, when
     // the row centres it, that.

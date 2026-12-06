@@ -1,0 +1,98 @@
+// Implements [UI-MARKUP-CST]: canonical `osprey-markup fmt` preserving all comments and `@design.*` metadata.
+namespace markup
+
+(** Canonical formatter for `.screen` CSTs ([UI-MARKUP-CST]). *)
+module Formatter
+    spaces n = join (mapList (toList (range (0, n)), \_ => " ")) ""
+
+    commentTrivia items = filterList (items, \t => t.triviaKind == TrLineComment || t.triviaKind == TrBlockComment)
+
+    renderComments (items, indent) =
+        cs = commentTrivia items
+        join (mapList (cs, \c => spaces indent + c.triviaText + "\n")) ""
+
+    firstToken node = match listGet (Cst::allTokens node) 0
+        Success t => t
+        Error _ => GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])
+
+    formatExprText node = join (mapList (Cst::allTokens node, \t => t.tokText)) " "
+
+    formatAttr node = "${Cst::tokenAt (node, 0)}: ${Cst::kindText (node, GkExpr)}"
+
+    formatAttrList node = "(" + join (mapList (Cst::kidsOfKind (node, GkAttr), formatAttr)) ", " + ")"
+
+    formatLineNode (node, indent) =
+        lead = renderComments ((firstToken node).tokLeading, indent)
+        lead + spaces indent + Cst::normText node + "\n"
+
+    formatNode (node, indent) =
+        lead = renderComments ((firstToken node).tokLeading, indent)
+        head = Cst::headIdent node
+        id = Cst::nodeId node
+        idPart = ListOps::pick (id == "", "", " #${id}")
+        attrPart = match Cst::findKind (node, GkAttrList)
+            Success al => " " + formatAttrList al
+            Error _ => ""
+        bodyKids = filterList (Cst::childNodes node, \n => n.greenKind != GkAttrList)
+        hasBraces = ListOps::any (Cst::childTokens node, \t => t.tokKind == TkLBrace)
+        match hasBraces
+            false => lead + spaces indent + "${head}${idPart}${attrPart}\n"
+            true => formatNodeBraced (lead, indent, head, idPart, attrPart, bodyKids)
+
+    isSingleBody kids =
+        first = listGet kids 0 ?: GreenNode(greenKind = GkRoot, greenKids = [])
+        length kids == 1 && first.greenKind == GkBodyText
+
+    formatNodeBraced (lead, indent, head, idPart, attrPart, bodyKids) = match length bodyKids == 0
+        true => lead + spaces indent + "${head}${idPart}${attrPart} {}\n"
+        false => match isSingleBody bodyKids
+            true =>
+                txt = trim (formatExprText (listGet bodyKids 0 ?: GreenNode(greenKind = GkRoot, greenKids = [])))
+                lead + spaces indent + "${head}${idPart}${attrPart} { ${txt} }\n"
+            false =>
+                inner = join (mapList (bodyKids, \k => formatItem (k, satAdd indent 2))) ""
+                lead + spaces indent + "${head}${idPart}${attrPart} {\n" + inner + spaces indent + "}\n"
+
+    formatBlock (node, indent, headerText) =
+        lead = renderComments ((firstToken node).tokLeading, indent)
+        inner = join (mapList (Cst::childNodes node, \k => formatItem (k, satAdd indent 2))) ""
+        lead + spaces indent + headerText + " {\n" + inner + spaces indent + "}\n"
+
+    formatEachHeader node =
+        toks = filterList (Cst::childTokens node, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace)
+        Cst::normText (GreenNode(greenKind = GkExpr, greenKids = mapList (toks, \t => GToken(gToken = t))))
+
+    formatNamedBlock (node, indent, kw) = formatBlock (node, indent, "${kw} ${Cst::tokenAt (node, 1)}")
+
+    formatItem (node, indent) = match node.greenKind
+        GkScreen => formatNamedBlock (node, indent, "screen")
+        GkDataBlock => formatBlock (node, indent, "data")
+        GkCommandsBlock => formatBlock (node, indent, "commands")
+        GkStatesBlock => formatNamedBlock (node, indent, "states")
+        GkStateDecl => formatNamedBlock (node, indent, "state")
+        GkBlendDecl => formatBlock (node, indent, formatEachHeader node)
+        GkSkinBlock => formatNamedBlock (node, indent, "skin")
+        GkEachBlock => formatBlock (node, indent, formatEachHeader node)
+        GkNode => formatNode (node, indent)
+        _ => formatLineNode (node, indent)
+
+    (** Format `.screen` source canonically while preserving all comments and `@design.*` attributes ([UI-MARKUP-CST]).
+    # Examples
+    ```osprey
+    src = "screen Demo{stack #root(direction:column){}}"
+    print "${Formatter::format src}"
+    ```
+    ```output
+    screen Demo {
+      stack #root (direction: column) {}
+    }
+
+    ```
+    *)
+    export format src =
+        parsed = Parser::parse src
+        screens = Cst::kidsOfKind (parsed.parsedGreen, GkScreen)
+        trailing = match ListOps::find (Cst::childTokens parsed.parsedGreen, \t => t.tokKind == TkEof)
+            Success eof => renderComments (eof.tokLeading, 0)
+            Error _ => ""
+        join (mapList (screens, \s => formatItem (s, 0))) "\n" + trailing

@@ -108,7 +108,7 @@ if [ "$mode" = live ]; then
         export MCP_LIVE_WORD="word-$RANDOM$RANDOM"
         if [ -f "$task/mcp.json" ]; then sed -e "s|@SERVER@|$here/self-test/mcp_server.py|" -e "s|@WORD@|$MCP_LIVE_WORD|" "$task/mcp.json" > "$work/store-$task_name/mcp.json"; fi
         "$host" --self-test "$task/task.json" "$records/$task_name" --store "$work/store-$task_name" --patience 400 "$work/$task_name" "$work/key.env"
-        python3 "$task/verify.py" "$work/$task_name"
+        PYTHONPATH="$here/self-test/tasks" python3 "$task/verify.py" "$work/$task_name"
     done
     while IFS= read -r key; do
         if grep -rqF -- "$key" "$records"; then echo "FAILED: a key reached the records" >&2; exit 1; fi

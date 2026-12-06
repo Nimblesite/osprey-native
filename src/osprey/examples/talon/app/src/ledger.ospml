@@ -22,15 +22,6 @@ module Ledger
     (** Both listings, fetched together. *)
     export hydrate server = [call (server, "accounts", "GET", "/api/accounts", ""), call (server, "activity", "GET", "/api/activity", "")]
 
-    (** The HTTP status a completed request's receipt names; zero when the host refused it. *)
-    export status outcome = match outcome
-        Success receipt => Doc::number (Doc::parse receipt, "status")
-        Error _ => 0
-
-    (** Whether a completed request's status is a 2xx success. *)
-    export ok outcome =
-        code = status outcome
-        code >= 200 && code < 300
 
     account item = Account(accountId = Doc::number (item, "id"), accountOwner = Doc::text (item, "owner"), accountCents = Doc::number (item, "cents"))
 

@@ -82,101 +82,93 @@ def block_after(text: str, anchor: str, end_pattern: str) -> str:
     return rest[: end.start()] if end else rest
 
 
-def ferroui_nodes() -> set[str]:
-    text = read("src/osprey/packages/ferroui/view.rs")
-    body = block_after(text, 'match tree::string(node, "kind")', r"^\s*other\s*=>|^\s*_\s*=>")
-    return set(re.findall(r'"([a-z-]+)"', body))
+def kinds_in(text: str) -> set[str]:
+    return set(re.findall(r'"([a-z-]+)"', text))
 
 
-def ferroui_caps() -> set[str]:
-    text = read("src/osprey/packages/ferroui/host.rs")
-    body = block_after(text, "match ask.kind()", r"^\s*kind\s*=>")
-    return set(re.findall(r'"([a-z-]+)"', body))
+def block_kinds(rel: str, anchor: str, end_pattern: str) -> set[str]:
+    return kinds_in(block_after(read(rel), anchor, end_pattern))
 
 
-def gpui_nodes() -> set[str]:
-    text = read("src/toolchain/hosts/gpui/src/render.rs")
-    body = block_after(text, 'match string(node, "kind")', r"^\s*other\s*=>|^\s*_\s*=>")
-    return set(re.findall(r'"([a-z-]+)"', body))
+def listed_kinds(text: str, pattern: "str | re.Pattern[str]") -> set[str]:
+    """The kinds in every list `pattern`'s first group captures."""
+    return {kind for match in re.finditer(pattern, text) for kind in kinds_in(match.group(1))}
 
 
-def gpui_caps() -> set[str]:
-    text = read("src/toolchain/hosts/gpui/src/coverage.rs")
-    match = re.search(r"const ANSWERED:\s*&\[&str\]\s*=\s*&\[([^\]]+)\]", text)
-    if not match:
-        raise ValueError("ANSWERED not found in gpui/src/coverage.rs")
-    return set(re.findall(r'"([a-z-]+)"', match.group(1)))
-
-
-def winui_nodes() -> set[str]:
-    text = read("src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs")
-    match = re.search(r"Drawn\s*\{\s*get;\s*\}\s*=\s*\[([^\]]+)\]", text)
-    if not match:
-        raise ValueError("Drawn not found in winui Coverage.cs")
-    return set(re.findall(r'"([a-z-]+)"', match.group(1)))
-
-
-def winui_caps() -> set[str]:
-    caps = read("src/toolchain/hosts/winui/OspreyHost.Core/Capabilities.cs")
-    cov = read("src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs")
-    match = re.search(r"Answered\s*\{\s*get;\s*\}\s*=\s*\[([^\]]+)\]", caps)
-    if not match:
-        raise ValueError("Answered not found in winui Capabilities.cs")
-    found = set(re.findall(r'"([a-z-]+)"', match.group(1)))
-    if "ChildPool.Kinds" in match.group(1):
-        pool = read("src/toolchain/hosts/winui/OspreyHost.Core/ChildPool.cs")
-        pm = re.search(r"Kinds\s*\{\s*get;\s*\}\s*=\s*\[([^\]]+)\]", pool)
-        if pm:
-            found.update(re.findall(r'"([a-z-]+)"', pm.group(1)))
-    cm = re.search(r"Answered\s*\{\s*get;\s*\}\s*=\s*\[([^\]]+)\]", cov)
-    if cm:
-        found.update(re.findall(r'"([a-z-]+)"', cm.group(1)))
+def required_kinds(rel: str, pattern: str, name: str) -> set[str]:
+    found = listed_kinds(read(rel), pattern)
+    if not found:
+        raise ValueError(f"{name} not found in {rel}")
     return found
 
 
+def marked(found: set[str], rel: str, needle: str, kind: str) -> set[str]:
+    """`found`, plus `kind` when `rel` holds `needle`."""
+    return found | {kind} if needle in read(rel) else found
+
+
+ARM_END = r"^\s*other\s*=>|^\s*_\s*=>"
+CS_LIST = r"{name}\s*\{{\s*get;\s*\}}\s*=\s*\[([^\]]+)\]"
+WINUI = "src/toolchain/hosts/winui/OspreyHost.Core/"
+SWIFT = "src/toolchain/hosts/swift/Sources/OspreyShared/"
+ANDROID = "src/toolchain/hosts/android/host/src/main/java/org/ospreylang/host/"
+
+
+def ferroui_nodes() -> set[str]:
+    return block_kinds("src/osprey/packages/ferroui/view.rs", 'match tree::string(node, "kind")', ARM_END)
+
+
+def ferroui_caps() -> set[str]:
+    return block_kinds("src/osprey/packages/ferroui/host.rs", "match ask.kind()", r"^\s*kind\s*=>")
+
+
+def gpui_nodes() -> set[str]:
+    return block_kinds("src/toolchain/hosts/gpui/src/render.rs", 'match string(node, "kind")', ARM_END)
+
+
+def gpui_caps() -> set[str]:
+    return required_kinds("src/toolchain/hosts/gpui/src/coverage.rs", r"const ANSWERED:\s*&\[&str\]\s*=\s*&\[([^\]]+)\]", "ANSWERED")
+
+
+def winui_nodes() -> set[str]:
+    return required_kinds(WINUI + "Coverage.cs", CS_LIST.format(name="Drawn"), "Drawn")
+
+
+def winui_caps() -> set[str]:
+    answered = CS_LIST.format(name="Answered")
+    found = required_kinds(WINUI + "Capabilities.cs", answered, "Answered")
+    if "ChildPool.Kinds" in read(WINUI + "Capabilities.cs"):
+        found |= listed_kinds(read(WINUI + "ChildPool.cs"), CS_LIST.format(name="Kinds"))
+    return found | listed_kinds(read(WINUI + "Coverage.cs"), answered)
+
+
 def swift_nodes() -> set[str]:
-    text = read("src/toolchain/hosts/swift/Sources/OspreyShared/Nodes/Render.swift")
-    body = block_after(text, 'switch node.text("kind")', r"^\s*default:")
-    return set(re.findall(r'"([a-z-]+)"', body))
+    return block_kinds(SWIFT + "Nodes/Render.swift", 'switch node.text("kind")', r"^\s*default:")
 
 
 def swift_caps() -> set[str]:
     found: set[str] = set()
-    folder = ROOT / "src/toolchain/hosts/swift/Sources/OspreyShared"
-    for path in sorted(folder.glob("*Adapter*.swift")):
-        for match in re.finditer(r"public let kinds\s*=\s*\[([^\]]+)\]", path.read_text(encoding="utf-8")):
-            found.update(re.findall(r'"([a-z-]+)"', match.group(1)))
-    if 'kind == "cancel"' in read("src/toolchain/hosts/swift/Sources/OspreyShared/Capabilities.swift"):
-        found.add("cancel")
-    if 'case "animate":' in read("src/toolchain/hosts/swift/Sources/OspreyShared/SharedStore.swift"):
-        found.add("animate")
-    return found
+    for path in sorted((ROOT / SWIFT).glob("*Adapter*.swift")):
+        found |= listed_kinds(path.read_text(encoding="utf-8"), r"public let kinds\s*=\s*\[([^\]]+)\]")
+    found = marked(found, SWIFT + "Capabilities.swift", 'kind == "cancel"', "cancel")
+    return marked(found, SWIFT + "SharedStore.swift", 'case "animate":', "animate")
 
 
 def android_nodes() -> set[str]:
     found: set[str] = set()
-    folder = ROOT / "src/toolchain/hosts/android/host/src/main/java/org/ospreylang/host"
-    for path in sorted(folder.glob("Render*.kt")):
+    for path in sorted((ROOT / ANDROID).glob("Render*.kt")):
         text = path.read_text(encoding="utf-8")
         for match in re.finditer(r"fun (?:make|draw)\b.*?\{(.*?)^\s*\}", text, re.MULTILINE | re.DOTALL):
-            for arm in re.finditer(r'^(\s*(?:"[a-z-]+",\s*)*"[a-z-]+")\s*->', match.group(1), re.MULTILINE):
-                found.update(re.findall(r'"([a-z-]+)"', arm.group(1)))
+            found |= listed_kinds(match.group(1), re.compile(r'^(\s*(?:"[a-z-]+",\s*)*"[a-z-]+")\s*->', re.MULTILINE))
     return found
 
 
 def android_caps() -> set[str]:
     found: set[str] = set()
-    for rel in [
-        "src/toolchain/hosts/android/host/src/main/java/org/ospreylang/host/Adapters.kt",
-        "src/toolchain/hosts/android/host/src/main/java/org/ospreylang/host/MeasureAdapter.kt",
-    ]:
-        for match in re.finditer(r"override val kinds\s*=\s*setOf\(([^)]+)\)", read(rel)):
-            found.update(re.findall(r'"([a-z-]+)"', match.group(1)))
-    if 'kind == "cancel"' in read("src/toolchain/hosts/android/host/src/main/java/org/ospreylang/host/Capabilities.kt"):
-        found.add("cancel")
-    if 'ask.kind == "animate"' in read("src/toolchain/hosts/android/host/src/main/java/org/ospreylang/host/Store.kt"):
-        found.add("animate")
-    return found
+    for name in ("Adapters.kt", "MeasureAdapter.kt"):
+        found |= listed_kinds(read(ANDROID + name), r"override val kinds\s*=\s*setOf\(([^)]+)\)")
+    found = marked(found, ANDROID + "Capabilities.kt", 'kind == "cancel"', "cancel")
+    return marked(found, ANDROID + "Store.kt", 'ask.kind == "animate"', "animate")
 
 
 def web_nodes() -> set[str]:
@@ -187,16 +179,10 @@ def web_nodes() -> set[str]:
 
 
 def web_caps() -> set[str]:
-    found = {"http"}
     session = read("src/toolchain/hosts/web/src/session.ts")
-    for kind in ("choose-file", "save-file", "host-call", "cancel"):
-        if f'"{kind}"' in session:
-            found.add(kind)
+    found = {"http"} | {kind for kind in ("choose-file", "save-file", "host-call", "cancel") if f'"{kind}"' in session}
     if "isStore(" in session:
-        store = read("src/toolchain/hosts/web/src/store.ts")
-        match = re.search(r"const KINDS\s*=\s*new Set\(\[([^\]]+)\]\)", store)
-        if match:
-            found.update(re.findall(r'"([a-z-]+)"', match.group(1)))
+        found |= listed_kinds(read("src/toolchain/hosts/web/src/store.ts"), r"const KINDS\s*=\s*new Set\(\[([^\]]+)\]\)")
     return found
 
 

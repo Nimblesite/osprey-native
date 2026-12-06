@@ -231,8 +231,7 @@ module Hosting
     *)
     export event<S, A> : (Surface<S, A>, Program<S, A>, Touch) -> Surface<S, A> ![ViewStream | e]
     event (held, program, touch) = match touch.touchKind
-        4 => Surfaces::redrawn (gathered (held, touch), program)
-        6 => Surfaces::redrawn (gathered (held, touch), program)
+        4 | 6 => Surfaces::redrawn (gathered (held, touch), program)
         11 => Surfaces::redrawn (held(surfaceDark = touch.touchDown), program)
         _ => delivered (held, program, touch)
 

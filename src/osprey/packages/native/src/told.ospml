@@ -47,13 +47,7 @@ module Tell
     ```
     *)
     export nameOf value = match value
-        ToldText name _ => name
-        ToldCount name _ => name
-        ToldReal name _ => name
-        ToldFlag name _ => name
-        ToldRecord name _ => name
-        ToldList name _ => name
-        ToldScene name _ _ => name
+        ToldText name _ | ToldCount name _ | ToldReal name _ | ToldFlag name _ | ToldRecord name _ | ToldList name _ | ToldScene name _ _ => name
 
     (** The nested values in a told record, scene or list.
     # Examples
@@ -65,9 +59,7 @@ module Tell
     ```
     *)
     export childrenOf value = match value
-        ToldRecord _ members => members
-        ToldScene _ members _ => members
-        ToldList _ items => items
+        ToldRecord _ members | ToldScene _ members _ | ToldList _ members => members
         _ => []
 
     (** The name of a tone, as hosts read it.
@@ -336,17 +328,31 @@ module Tell
     themed<A> : (List<Binding<A>>, Theme, Node<A>) -> Walked<A>
     themed (bindings, theme, content) = wrapped (bindings, "themed", [themeTold ("theme", theme)], content)
 
-    memberAsTold entry = match entry
-        JsonMember key item => jsonAsTold (key, item)
+    mathKind (key, kind, fields) = ToldRecord(recordName = key, members = listPrepend fields (str "kind" kind))
 
-    jsonAsTold (name, value) = match value
-        JsonString text => str name text
-        JsonArray items => many name (mapList (items, \item => jsonAsTold ("", item)))
-        JsonObject members => ToldRecord(recordName = name, members = mapList (members, memberAsTold))
-        _ => str name ""
+    mathPair (key, kind, aKey, a, bKey, b) = mathKind (key, kind, [mathTold (aKey, a), mathTold (bKey, b)])
 
-    // [UI-COMPONENTS-MATH] One record per mathematics node, derived from `Maths::encode` so JSON and told wire shapes stay identical.
-    math tree = jsonAsTold ("", Maths::encode tree)
+    mathList (key, items) = many key (mapList (items, \item => mathTold ("", item)))
+
+    mathBody (key, kind, body) = mathKind (key, kind, [mathTold ("body", body)])
+
+    mathSym (key, kind, sym, extra, body) = mathKind (key, kind, listConcat (listPrepend extra (str "symbol" sym)) [mathTold ("body", body)])
+
+    // [UI-COMPONENTS-MATH] [UI-MARKUP-TYPED-CORE] Direct typed told record per mathematics node without intermediate JSON.
+    mathTold (key, tree) = match tree
+        Sym text => mathKind (key, "sym", [str "text" text])
+        Num text => mathKind (key, "num", [str "text" text])
+        Seq items => mathKind (key, "seq", [mathList ("items", items)])
+        Sup base script => mathPair (key, "sup", "base", base, "script", script)
+        Sub base script => mathPair (key, "sub", "base", base, "script", script)
+        Frac top bottom => mathPair (key, "frac", "top", top, "bottom", bottom)
+        Root body => mathBody (key, "root", body)
+        Binder symbol names body => mathSym (key, "binder", symbol, [mathList ("names", names)], body)
+        Op symbol left right => mathKind (key, "op", [str "symbol" symbol, mathTold ("left", left), mathTold ("right", right)])
+        Paren body => mathBody (key, "paren", body)
+        Big symbol lower upper body => mathSym (key, "big", symbol, [mathTold ("lower", lower), mathTold ("upper", upper)], body)
+
+    math tree = mathTold ("", tree)
 
     // [UI-SCENE] A scene's shapes, atlas and accessibility tree ride beside its record as scene rows; the record carries its size and its input binding.
     scene<A> : (List<Binding<A>>, float, float, float, List<string>, List<Primitive>, A, List<Accessible>) -> Walked<A>

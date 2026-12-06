@@ -18,7 +18,8 @@ pub fn shapes(shown: &Shown) -> usize {
     shown.scenes.values().map(|scene| scene.shapes.len()).sum()
 }
 
-/// The control number of the first scene at or below `node`, checking `"body"` first.
+/// The control number of the first scene at or below `node`, checking `"body"` and `"pane"` first
+/// so a split or aside's primary canvas is chosen ahead of its side panel.
 pub fn scene(node: &Tree) -> Option<i64> {
     match node {
         Tree::Record(members) => match members.get("kind") {
@@ -29,6 +30,7 @@ pub fn scene(node: &Tree) -> Option<i64> {
             _ => members
                 .get("body")
                 .and_then(scene)
+                .or_else(|| members.get("pane").and_then(scene))
                 .or_else(|| members.values().find_map(scene)),
         },
         Tree::Items(items) => items.iter().find_map(scene),

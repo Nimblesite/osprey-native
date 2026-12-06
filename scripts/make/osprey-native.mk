@@ -56,9 +56,9 @@ PERCEPTION ?= .perception
 STUDIO_APP = $(CURDIR)/target/perception-studio-app
 ferroui-studio: _runtime_macos
 	git -C "$(PERCEPTION)" ls-files -z -- src/studio src/synth src/osc | tar -C "$(PERCEPTION)" --null -T - -cf - | tar -xf -
-	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)"
+	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" "$(abspath $(BIN))"
 	mkdir -p $(STUDIO_APP)
-	nice -n 10 $(BIN) src/studio --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
+	nice -n 10 $(BIN) src/studio/.osprey/build --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
 	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture

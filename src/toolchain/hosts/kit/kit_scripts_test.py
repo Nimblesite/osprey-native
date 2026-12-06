@@ -172,7 +172,11 @@ class KitScriptsTests(unittest.TestCase):
             self.assertIn("has no build for FreeBSD-riscv64", unsup.stderr)
 
     def test_host_kits_workflow_always_reports_required_check(self) -> None:
-        workflow = (KIT.parents[3] / ".github" / "workflows" / "host-kits.yml").read_text(encoding="utf-8")
+        root = KIT.parents[3]
+        workflow_path = root / ".github" / "workflows" / "host-kits.yml"
+        if not workflow_path.exists():
+            workflow_path = root / ".split" / ".github" / "workflows" / "host-kits.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
         # pull_request must NOT use a top-level `paths:` filter, or non-kit PRs never produce the required check (#32).
         on_block = workflow.split("jobs:", 1)[0]
         self.assertNotIn("paths:", on_block)

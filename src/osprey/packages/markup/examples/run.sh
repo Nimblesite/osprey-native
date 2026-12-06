@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Compiles and opens the @osprey/markup .screen examples in real native macOS SwiftUI controls
+# (zero canvas) via OspreyViewHost.
+# Usage:
+#   bash src/osprey/packages/markup/examples/run.sh                    # open native SwiftUI window
+#   bash src/osprey/packages/markup/examples/run.sh --test             # headless self-test vs goldens
+#   bash src/osprey/packages/markup/examples/run.sh --update-goldens   # capture/refresh goldens
+set -euo pipefail
+examples=$(cd "$(dirname "$0")" && pwd)
+app="$examples/native_preview"
+workspace="${OSPREY_NATIVE_WORKSPACE:-$HOME/.cache/osprey-native/workspace}"
+view_sh="$workspace/src/toolchain/hosts/swift/view.sh"
+
+if [ ! -x "$view_sh" ]; then
+    echo "Run 'make _workspace' once first so $view_sh exists." >&2
+    exit 1
+fi
+
+export OSPREY_SWIFT_APP="$app"
+case "${1:-}" in
+    --test)
+        shots="${OSPREY_MARKUP_SHOTS:-/tmp/osprey-markup-shots}"
+        rm -rf "$shots"
+        exec bash "$view_sh" --self-test "$app/self-test.json" "$shots" --headless --goldens "$app/goldens" --examples "$examples"
+        ;;
+    --update-goldens)
+        shots="${OSPREY_MARKUP_SHOTS:-/tmp/osprey-markup-shots}"
+        rm -rf "$shots"
+        mkdir -p "$app/goldens"
+        exec bash "$view_sh" --self-test "$app/self-test.json" "$shots" --headless --goldens "$app/goldens" --update-goldens --examples "$examples"
+        ;;
+    *)
+        exec bash "$view_sh" --examples "$examples" "$@"
+        ;;
+esac

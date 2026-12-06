@@ -131,13 +131,41 @@ module Codegen
 
     zeroMeasure () = Fixed(payload = FixedBox(fixedAt = 0.0))
 
+    lowerTextRole style = match endsWith style "headline"
+        true => Headline
+        false => match endsWith style "title"
+            true => Title
+            false => match endsWith style "caption"
+                true => Caption
+                false => match endsWith style "mono"
+                    true => Mono
+                    false => Body
+
+    lowerTone tone = match endsWith tone "accent"
+        true => Accent
+        false => match endsWith tone "good"
+            true => Good
+            false => match endsWith tone "caution"
+                true => Caution
+                false => match endsWith tone "danger"
+                    true => Danger
+                    false => match endsWith tone "secondary"
+                        true => Secondary
+                        false => Primary
+
+    unquote s = match length s >= 2 && startsWith s "\"" && endsWith s "\""
+        true => substring s 1 (satSub (length s) 1) ?: s
+        false => s
+
     lowerTemplateNode (node, childIdxs) =
         z = zeroMeasure ()
         axis = ListOps::pick (Cst::attrValue (node, "direction") == "row", Horizontal, Vertical)
         layout = TemplateLayout(tplAxis = axis, tplSide = Leading, tplWidth = z, tplHeight = z, tplGap = z, tplPadding = z, tplRadius = z)
         align = TemplateAlign(tplAlign = Cst::attrValue (node, "align"), tplCross = Cst::attrValue (node, "cross"), tplGrow = Cst::attrValue (node, "width") == "fill", tplColumns = [], tplFill = Cst::attrValue (node, "fill"), tplInk = Cst::attrValue (node, "ink"), tplLine = "", tplShadow = "")
-        txt = TemplateText(tplText = Cst::kindText (node, GkBodyText), tplSymbol = Cst::attrValue (node, "symbol"), tplDetail = Cst::attrValue (node, "detail"), tplTextRole = Body, tplButtonRole = Prominent, tplTone = Primary)
-        bind = TemplateBinding(tplEnabled = 0, tplCommit = OnEdit, tplLever = NoLever, tplChoices = Cst::attrValue (node, "items"), tplSelected = Cst::attrValue (node, "selected"), tplValue = Cst::attrValue (node, "value"), tplAmount = z, tplTotal = z, tplSource = "", tplAlt = Cst::attrValue (node, "alt"))
+        bodyText = Cst::kindText (node, GkBodyText)
+        shownText = unquote (ListOps::pick (bodyText == "", Cst::attrValue (node, "label"), bodyText))
+        txt = TemplateText(tplText = shownText, tplSymbol = unquote (Cst::attrValue (node, "symbol")), tplDetail = unquote (Cst::attrValue (node, "detail")), tplTextRole = lowerTextRole (Cst::attrValue (node, "style")), tplButtonRole = Prominent, tplTone = lowerTone (Cst::attrValue (node, "tone")))
+        bind = TemplateBinding(tplEnabled = 0, tplCommit = OnEdit, tplLever = NoLever, tplChoices = Cst::attrValue (node, "items"), tplSelected = Cst::attrValue (node, "selected"), tplValue = Cst::attrValue (node, "value"), tplAmount = z, tplTotal = z, tplSource = "", tplAlt = unquote (Cst::attrValue (node, "alt")))
         TemplateNode(tplId = Cst::nodeId node, tplSort = lowerSort (Cst::headIdent node), tplWhen = 0, tplChildren = childIdxs, tplLayout = layout, tplAlign = align, tplText = txt, tplBinding = bind, tplMarks = [], tplEach = Once)
 
     lowerChildStep (st, child) =

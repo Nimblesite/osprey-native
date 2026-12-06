@@ -1,0 +1,256 @@
+// Live native-controls preview of `.screen` markup files (`player.screen` & `signal_flow.screen`) [UI-MARKUP].
+// Parses, verifies (4 proof tiers), compiles to `ScreenPack` `tdbin`, and lowers `ScreenPack.templates`
+// directly to `@osprey/native` semantic controls — zero canvas rendering.
+namespace preview
+
+import ui::Ui
+import ui::Frames
+import ui::Keyed
+import ui::Runtime
+import ui::Lists
+import markup::Tokens
+import markup::Codegen
+import markup::Parser
+import markup::States
+
+type Store =
+    examplesDir : string
+    screenFile : string
+    screenName : string
+    phase : string
+    title : string
+    position : int
+    duration : int
+    level : int
+    bypassed : bool
+    chosen : string
+    packBytes : int
+    tplCount : int
+    skinCount : int
+    proved : bool
+    errorText : string
+    pack : markup::ScreenPack
+    layers : List<markup::ParsedLayer>
+
+type Act = SelectScreen | PickItem | PrimaryPress | ToggleFlag | SeekStep | PauseAction | ResetAction | EditField
+
+module App
+    defaultDir () = "src/osprey/packages/markup/examples"
+
+    playerFile () = "player.screen"
+
+    signalFile () = "signal_flow.screen"
+
+    emptyPack () =
+        hdr = markup::ScreenPackHeader(schemaMajor = 1, schemaMinor = 0, fingerprint = "", screenName = "None")
+        markup::ScreenPack(header = hdr, knobs = [], commands = [], conditions = [markup::Always], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
+
+    (** Empty initial store before `initial` loads the `.screen` file. *)
+    export empty () = Store(examplesDir = defaultDir (), screenFile = playerFile (), screenName = "Player", phase = "ready", title = "Loading...", position = 42, duration = 210, level = 68, bypassed = false, chosen = "living-room", packBytes = 0, tplCount = 0, skinCount = 0, proved = false, errorText = "", pack = emptyPack (), layers = [])
+
+    readOr (path, fallback) = match readFile path
+        Success text => text
+        Error _ => fallback
+
+    isSignal store = store.screenFile == signalFile ()
+
+    defaultChosen fileName = match fileName == signalFile ()
+        true => "osc-1"
+        false => "living-room"
+
+    defaultTitle fileName = match fileName == signalFile ()
+        true => "Osprey Synth Graph"
+        false => "Midnight Acoustic Session"
+
+    loadScreen (dir, fileName) =
+        baseToks = readOr ("${dir}/tokens.json", "{}")
+        darkToks = readOr ("${dir}/tokens.dark.json", "{}")
+        tokSet = Tokens::load (baseToks, [darkToks])
+        src = readOr ("${dir}/${fileName}", "")
+        base = empty ()
+        match Codegen::compile (src, tokSet, "")
+            Error msg => base(examplesDir = dir, screenFile = fileName, title = defaultTitle fileName, chosen = defaultChosen fileName, errorText = msg)
+            Success out =>
+                parsed = Parser::parse src
+                ls = States::extractLayers parsed.parsedGreen
+                firstPhase = match listGet ls 0
+                    Success l => l.plInitial
+                    Error _ => "ready"
+                Store(examplesDir = dir, screenFile = fileName, screenName = out.outScreenName, phase = firstPhase, title = defaultTitle fileName, position = 42, duration = 210, level = 68, bypassed = false, chosen = defaultChosen fileName, packBytes = length out.outPackBytes, tplCount = length out.outPack.templates, skinCount = length out.outPack.skins, proved = out.outCert.certAllProved, errorText = "", pack = out.outPack, layers = ls)
+
+    mapTextRole role = match role
+        markup::Headline => ui::Headline
+        markup::Title => ui::Title
+        markup::Caption => ui::Caption
+        markup::Mono => ui::Mono
+        _ => ui::Body
+
+    mapTone tone = match tone
+        markup::Accent => ui::Accent
+        markup::Good => ui::Good
+        markup::Caution => ui::Caution
+        markup::Danger => ui::Danger
+        markup::Secondary => ui::Secondary
+        _ => ui::Primary
+
+    phaseTone phase = match phase
+        "playing" => ui::Good
+        "open" => ui::Good
+        "failed" => ui::Danger
+        "connecting" => ui::Caution
+        _ => ui::Accent
+
+    resolveBody (store, raw) = match contains raw "title"
+        true => store.title
+        false => match contains raw "playback" || contains raw "menu"
+            true => store.phase
+            false => raw
+
+    choicesFor store = match isSignal store
+        true => [Ui::choice ("osc-1", "Oscillator 1 (Saw)"), Ui::choice ("flt-1", "Ladder Filter"), Ui::choice ("out-1", "Master Bus")]
+        false => [Ui::choice ("living-room", "Living Room TV"), Ui::choice ("studio", "Studio Monitor"), Ui::choice ("kitchen", "Kitchen Speaker")]
+
+    buttonEnabled (store, tpl) = match tpl.tplId
+        "play" => store.phase == "ready"
+        "undoBtn" => store.position > 42
+        "redoBtn" => store.bypassed
+        _ => true
+
+    renderStack (tpl, kids) = match tpl.tplLayout.tplAxis
+        markup::Horizontal => Ui::spacedRow (12, kids)
+        markup::Vertical => Ui::spaced (12, kids)
+
+    renderLeaf (store, tpl, kids) = match tpl.tplSort
+        markup::Stacked => renderStack (tpl, kids)
+        markup::Gridded => Ui::spacedRow (12, kids)
+        markup::Screened => Ui::spaced (12, kids)
+        markup::SplitView => Ui::spacedRow (16, kids)
+        markup::AsideView => Ui::spaced (12, kids)
+        markup::Framing => Ui::spaced (12, kids)
+        markup::Worded => Ui::styled (resolveBody (store, tpl.tplText.tplText), mapTextRole tpl.tplText.tplTextRole, mapTone tpl.tplText.tplTone)
+        markup::Labelled => Ui::label (resolveBody (store, tpl.tplText.tplText), tpl.tplText.tplSymbol)
+        markup::Badged => Ui::badge (resolveBody (store, tpl.tplText.tplText), tpl.tplText.tplSymbol, phaseTone store.phase)
+        markup::Progressing => Ui::meter ("${tpl.tplText.tplText} (${store.position}s / ${store.duration}s)", store.position, store.duration, ui::Accent)
+        markup::Metered => Ui::meter ("${tpl.tplText.tplText} (${store.level}%)", store.level, 100, ui::Good)
+        markup::Picked => Ui::picker (tpl.tplText.tplText, choicesFor store, store.chosen, PickItem)
+        markup::Pressed => Ui::action (tpl.tplText.tplText, tpl.tplText.tplSymbol, ui::Prominent, buttonEnabled (store, tpl), PrimaryPress)
+        markup::Toggled => Ui::toggle (tpl.tplText.tplText, store.bypassed, ToggleFlag)
+        markup::Fielded => Ui::field (tpl.tplText.tplText, store.title, "", EditField)
+        markup::Divided => ui::Divider
+        markup::Rowed => Ui::rows (mapList (choicesFor store, \c => Ui::item (c.choiceKey, Ui::text c.choiceLabel)), store.chosen, PickItem)
+        markup::Drawn => Ui::empty ("waveform", "Native Controls Preview", "Canvas scene omitted — all controls above are native host controls.")
+        _ => Ui::spaced (8, kids)
+
+    renderAt (store, idx, depth) = match depth <= 0
+        true => ui::Divider
+        false => match listGet store.pack.templates idx
+            Error _ => Ui::caption "No template at index ${idx}"
+            Success tpl =>
+                kids = mapList (tpl.tplChildren, \c => renderAt (store, c, satSub depth 1))
+                renderLeaf (store, tpl, kids)
+
+    storeSlice () = perform Signal<Store>.read ()
+
+    proofLabel store = match store.proved
+        true => "4/4 proof tiers passed"
+        false => "Failed: ${store.errorText}"
+
+    screenChoices () = [Ui::choice (playerFile (), playerFile ()), Ui::choice (signalFile (), signalFile ())]
+
+    toolbarOf store = [
+        Ui::picker ("Screen", screenChoices (), store.screenFile, SelectScreen),
+        Ui::button ("Seek +15s", "", SeekStep),
+        Ui::button ("Pause", "", PauseAction),
+        Ui::button ("Reset", "", ResetAction),
+    ]
+
+    cardStyle () =
+        s = Frames::inset (16, 16, 16, 16)
+        s(frameFill = "surface", frameLine = "outline", frameRadius = 12, frameGap = 12)
+
+    pageStyle () =
+        s = Frames::inset (24, 24, 24, 24)
+        s(frameFill = "canvas", frameGrow = true, frameGap = 16)
+
+    rootView () =
+        store = storeSlice ()
+        nativeTree = renderAt (store, store.pack.rootTemplateIndex, 16)
+        Ui::framed (pageStyle (), Ui::screen ("Osprey Markup Native Preview", "${store.screenName} · native SwiftUI controls (zero canvas)", toolbarOf store, [
+            Ui::framed (cardStyle (), Ui::section ("Native Controls from ${store.screenFile}", "Lowered live from @osprey/markup ScreenPack.templates", [nativeTree])),
+            Ui::framed (cardStyle (), Ui::section ("Live .screen Verification & Statechart", "", [
+                Ui::pair ("Proof Kernel", proofLabel store),
+                Ui::pair ("tdbin Wire Pack", "${store.packBytes} bytes · ${store.tplCount} templates · ${store.skinCount} skins"),
+                Ui::pair ("Active State", store.phase),
+                Ui::pair ("Selection", store.chosen),
+            ])),
+        ]))
+
+    storeJson store = JsonString "${store.screenFile}|${store.phase}|${store.position}|${store.level}|${store.bypassed}|${store.chosen}|${store.packBytes}"
+
+    export regions (before, store, frames, _) =
+        handle static Signal<Store>
+            read => store
+        changed = signalChanges before store storeJson (signalDependencies storeSlice)
+        [Keyed::region (frames, "root", changed, rootView)]
+
+    export initial context =
+        dir = Lists::after (context.arguments, "--examples", defaultDir ())
+        fileName = Lists::after (context.arguments, "--screen", playerFile ())
+        Runtime::step (loadScreen (dir, fileName))
+
+    stepPlayerPrimary store = match store.phase
+        "ready" => store(phase = "playing", position = satAdd store.position 10)
+        _ => store
+
+    stepSignalPrimary store =
+        res = States::settle (store.layers, [store.phase], ["strike"])
+        nextPhase = listGet res.ssCurrents 0 ?: store.phase
+        store(phase = nextPhase, position = satAdd store.position 5)
+
+    tapped (store, act) = match act
+        PrimaryPress => match isSignal store
+            true => Runtime::step (stepSignalPrimary store)
+            false => Runtime::step (stepPlayerPrimary store)
+        SeekStep => Runtime::step (store(position = satAdd store.position 15, level = 84))
+        PauseAction => Runtime::step (store(phase = "ready"))
+        ResetAction => Runtime::step (loadScreen (store.examplesDir, store.screenFile))
+        _ => Runtime::step store
+
+    texted (store, act, text) = match act
+        SelectScreen => Runtime::step (loadScreen (store.examplesDir, text))
+        PickItem => Runtime::step (store(chosen = text))
+        EditField => Runtime::step (store(title = text))
+        _ => Runtime::step store
+
+    flagged (store, act, on) = match act
+        ToggleFlag => Runtime::step (store(bypassed = on))
+        _ => Runtime::step store
+
+    export update (_, store, message) = match message
+        ui::Act act => tapped (store, act)
+        ui::Entered act text => texted (store, act, text)
+        ui::Chose act text => texted (store, act, text)
+        ui::Switched act on => flagged (store, act, on)
+        _ => Runtime::step store
+
+    tok (name, light, dark) = ui::Token(tokenName = name, tokenLight = light, tokenDark = dark)
+
+    export theme () = ui::Theme(tokens = [
+        tok ("canvas", "#F8FAFC", "#0F172A"),
+        tok ("background", "#F8FAFC", "#0F172A"),
+        tok ("inset", "#F1F5F9", "#162032"),
+        tok ("surface", "#FFFFFF", "#1E293B"),
+        tok ("primary", "#0F172A", "#F8FAFC"),
+        tok ("text", "#0F172A", "#F8FAFC"),
+        tok ("secondary", "#475569", "#94A3B8"),
+        tok ("border", "#CBD5E1", "#334155"),
+        tok ("outline", "#CBD5E1", "#334155"),
+        tok ("divider", "#CBD5E1", "#334155"),
+        tok ("selection", "#DBEAFE", "#1E3A5F"),
+        tok ("accent", "#0265DC", "#38BDF8"),
+        tok ("good", "#15803D", "#4ADE80"),
+        tok ("caution", "#B45309", "#FBBF24"),
+        tok ("danger", "#DC2626", "#F87171"),
+    ], spacing = [4, 8, 12, 16, 24, 32], feedback = 120, settle = 240)
+
+    export program () = ui::Surfaces::themed (initial, update, regions, theme ())

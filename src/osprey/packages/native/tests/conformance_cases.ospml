@@ -33,22 +33,11 @@ expectedDigest expected =
     rows = join (mapList (Doc::items (Doc::field (expected, "rows")), jsonText)) "|"
     "${Doc::flag (expected, "dark")}|${Doc::text (expected, "problem")}|${Doc::text (expected, "asked")}|${Doc::text (expected, "tickets")}|${Doc::text (expected, "written")}|${rows}"
 
-conformanceOpen start =
-    now = Doc::number (start, "now")
-    offset = Doc::number (start, "offset")
-    platform = Doc::text (start, "platform")
-    home = Doc::text (start, "home")
-    dark = Doc::flag (start, "dark")
-    Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), Runtime::host (now, offset, platform, home, []), dark))
+// The probe application opened as the fixture's `start` says: on that host, at that clock, in that appearance.
+conformanceOpen start = Probes::opened (Runtime::host (Doc::number (start, "now"), Doc::number (start, "offset"), Doc::text (start, "platform"), Doc::text (start, "home"), []), Doc::flag (start, "dark"))
 
-conformanceTouch event =
-    now = Doc::number (event, "now")
-    kind = Doc::number (event, "kind")
-    ordinal = Doc::number (event, "ordinal")
-    words = Doc::text (event, "words")
-    detail = Doc::text (event, "detail")
-    down = Doc::flag (event, "down")
-    Probes::touchAt (now, kind, ordinal, words, detail, 0.0, 0.0, down)
+// The host event the fixture's `event` names: of its kind, for its control, carrying its words and detail, with the pointer `down` at the origin.
+conformanceTouch event = Probes::touchAt (Doc::number (event, "now"), Doc::number (event, "kind"), Doc::number (event, "ordinal"), Doc::text (event, "words"), Doc::text (event, "detail"), 0.0, 0.0, Doc::flag (event, "down"))
 
 conformanceStep (held, entry) =
     next = Probes::sent (held, conformanceTouch (Doc::field (entry, "event")))
@@ -97,14 +86,12 @@ boundaryExtrasCase () =
     // Machines::sets matches Assign levers by target name.
     expect (Machines::sets (ui::Assign(assignName = "gain", assignFire = ""), "gain"), true)
     expect (Machines::sets (ui::Assign(assignName = "gain", assignFire = ""), "pan"), false)
-    // Templates::fill evaluates the `count` modifier over list choices, and Canvases::chooses handles Idle, Holding-outside and Moving grips.
+    // Templates::fill evaluates the `count` modifier over list choices; Canvases::chooses handles Idle, Holding-outside and Moving grips.
     dial = MachineDocs::load "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"items\":{\"type\":\"list\",\"value\":[\"a\",\"b\",\"c\"]},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[],\"view\":{\"kind\":\"text\",\"text\":\"ok\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}" ?: MachineDocs::faulty "bad"
     expect (Templates::fill (dial, "{{items|count:10:2}}"), "32.0")
     expect (Canvases::chooses (dial, "level", 10.0, 10.0, false), false)
-    held = Canvases::pointer (dial, 10.0, 10.0, true)
-    expect (Canvases::chooses (held, "level", 999.0, 999.0, false), false)
-    slid = Canvases::pointer (dial, 10.0, 70.0, true)
-    expect (Canvases::chooses (slid, "level", 999.0, 999.0, false), false)
+    // A pointer held on the button or the slider still never chooses a slider the pointer is far from.
+    forEachList ([10.0, 70.0], \y => expect (Canvases::chooses (Canvases::pointer (dial, 10.0, y, true), "level", 999.0, 999.0, false), false))
     // Tell::named renames every Told variant without altering its value.
     expect (spelled (Tell::named ("items", ui::ToldList(listName = "", items = [ui::ToldText(wordsName = "", wordsText = "a")]))), "items=[\"a\"]")
     expect (spelled (Tell::named ("label", ui::ToldText(wordsName = "", wordsText = "hi"))), "label=\"hi\"")

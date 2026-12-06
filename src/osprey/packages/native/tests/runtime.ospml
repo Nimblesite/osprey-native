@@ -209,8 +209,23 @@ toldOf node = Tell::first (Tell::walk ([], node))
 // The members of `node`'s one told record.
 membersOf node = insideTold (toldOf node)
 
+// The told members of the style `style` frames a leaf with, so a table can read each as a host is told it ([UI-COMPONENTS-FRAME]).
+frameMembers style = insideTold (memberTold (membersOf (Ui::framed (style, Ui::text "")), "style"))
+
 // The member called `name` of `members`, spelt as `spelled` spells it.
 memberSpelled (members, name) = spelled (memberTold (members, name))
+
+// The whole numbers of `members`' `name`d fields, each beside the value it carries, in order.
+expectCounts (members, fields) = expectRead (\name => memberCount (members, name, 0), fields)
+
+// The texts of `members`' `name`d fields, each beside the value it carries, in order.
+expectTexts (members, fields) = expectRead (\name => memberText (members, name), fields)
+
+// The flags of `members`' `name`d fields, each beside the value it carries, in order.
+expectFlags (members, fields) = expectRead (\name => memberFlag (members, name, false), fields)
+
+// The reals of `members`' `name`d fields, each beside the value it carries, in order.
+expectReals (members, fields) = expectRead (\name => memberReal (members, name, 0.0), fields)
 
 // Compare the whole component record sent to the host, with the wire fields in order.
 expectTold (node, wanted) = expect (spelled (toldOf node), wanted)
@@ -251,8 +266,11 @@ deliversBinding (node, ordinal, binding) = match listGet ((Tell::walk ([], node)
 
 (** Drives the probe application through the real surface open and event path, and reads its surfaces. *)
 module Probes
-    (** The probe application's first surface, opened on a Linux host at clock 1. *)
-    export started () = Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), Runtime::host (1, 0, "linux", "", []), false))
+    (** The probe application's first surface, opened on `host`, in `dark` or light. *)
+    export opened (host, dark) = Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), host, dark))
+
+    (** The probe application's first surface, opened on a Linux host at clock 1, in light. *)
+    export started () = opened (Runtime::host (1, 0, "linux", "", []), false)
 
     (** Build a host event with the supplied clock, payload and pointer state. *)
     export touchAt (now, kind, ordinal, words, detail, x, y, down) = ui::Touch(touchNow = now, touchKind = kind, touchOrdinal = ordinal, touchWords = words, touchDetail = detail, touchX = x, touchY = y, touchDown = down, touchShift = false)

@@ -21,11 +21,7 @@ type NativePoint =
     nativeX : float
     nativeY : float
 
-nativeLoaded work = match MachineDocs::load (readFile "src/osprey/packages/native/tests/fixture.machine.json" ?: "")
-    Success machine => work machine
-    Error problem => expect ("fixture loads: ${problem}", "fixture loads")
-
-withNativeFixture work = Runtime::guarded (\() => nativeLoaded work)
+withNativeFixture work = Runtime::guarded (\() => work (realMachine "src/osprey/packages/native/tests/fixture.machine.json"))
 
 // A Fire-acted node drawn as the rows of one root region. Monomorphic at the machine's action union: the telling walk is instantiated at one action type (Nimblesite/osprey#278).
 fireDrawn : ui::Node<ui::Lever> -> ui::Walk<ui::Binding<ui::Lever>>
@@ -72,11 +68,14 @@ nativeSelected (machine, label) = (nativeElement (machine, label)).accessSelecte
 
 nativePoint (element, fraction) = NativePoint(nativeX = element.accessLeft + element.accessWidth * fraction, nativeY = element.accessTop + element.accessHeight / 2.0)
 
+// `machine`, checked so `label`'s control reads back `fraction`.
+reading (machine, label, fraction) =
+    expect (nativeValue (machine, label), fraction)
+    machine
+
 nativeReleaseAt (machine, label, fraction) =
     point = nativePoint (nativeElement (machine, label), fraction)
-    released = Canvases::released (machine, point.nativeX, point.nativeY)
-    expect (nativeValue (released, label), fraction)
-    released
+    reading (Canvases::released (machine, point.nativeX, point.nativeY), label, fraction)
 
 // Whether the view shows `text`: as any told row's words — a label, text, title, prompt, symbol or key.
 nativeShows (machine, text) =
@@ -122,11 +121,8 @@ nativeLever binding = match binding
 // The lever bound to `walked`'s `index`th control.
 nativeBound (walked, index) = nativeLever (listGet walked.walkBound index ?: ui::Tap(action = ui::Fire(fireName = "")))
 
-// The state after `act` sets `label`'s slider to `fraction`, checked to read back as that fraction.
-slidTo (machine, label, fraction) =
-    slid = Canvases::act (machine, label, fraction)
-    expect (nativeValue (slid, label), fraction)
-    slid
+// The state after `label`'s slider slides to `fraction`, checked to read back.
+slidTo (machine, label, fraction) = reading (Canvases::act (machine, label, fraction), label, fraction)
 
 // The state after `label`'s slider slides through every `fraction`, each checked to read back.
 slidThrough (machine, fractions) = foldList (fractions, machine, \(before, fraction) => slidTo (before, "Level", fraction))
@@ -134,7 +130,7 @@ slidThrough (machine, fractions) = foldList (fractions, machine, \(before, fract
 machineCaseCanvasUseCase () = withNativeFixture (\fresh =>
     expect (nativeLabels fresh, menuPressLevel)
     expectVia (nativeOffered, fresh, [{ name = "Menu", value = true }, { name = "Dismiss", value = false }])
-    expectRead (\name => nativeRole (fresh, name), [{ name = "Menu", value = "popup" }, { name = "Press", value = "button" }, { name = "Level", value = "slider" }, { name = "Missing", value = "none" }])
+    expectVia (nativeRole, fresh, [{ name = "Menu", value = "popup" }, { name = "Press", value = "button" }, { name = "Level", value = "slider" }, { name = "Missing", value = "none" }])
     expect (nativeValue (fresh, "Level"), 0.25)
     expectVia (nativeLetters, fresh, [{ name = "Hello", value = true }])
     slider = nativeElement (fresh, "Level")
@@ -187,11 +183,11 @@ machineCaseNativeViews () = withNativeFixture (\fresh =>
     expect (nativeChosen native, "Two")
     expect (nativeChosen chosen, "Three")
     expect (length (Machines::choicesOf (chosen, "choices")), 3)
-    expectRead (\name => Machines::textual (chosen, name), [{ name = "caption", value = true }, { name = "level", value = false }])
-    expectRead (\name => Machines::number (chosen, name), [{ name = "level", value = 0.25 }, { name = "caption", value = 0.0 }])
+    expectVia (Machines::textual, chosen, [{ name = "caption", value = true }, { name = "level", value = false }])
+    expectVia (Machines::number, chosen, [{ name = "level", value = 0.25 }, { name = "caption", value = 0.0 }])
     expect (Machines::flag (chosen, "missing"), false)
-    expectRead (\name => Machines::text (chosen, name), [{ name = "level", value = "0.25" }, { name = "toggleMenu", value = "false" }, { name = "choices", value = "" }])
-    expectRead (\name => Machines::current (chosen, name), [{ name = "menu", value = "closed" }, { name = "missing", value = "" }]))
+    expectVia (Machines::text, chosen, [{ name = "level", value = "0.25" }, { name = "toggleMenu", value = "false" }, { name = "choices", value = "" }])
+    expectVia (Machines::current, chosen, [{ name = "menu", value = "closed" }, { name = "missing", value = "" }]))
 
 machineCaseBrokenDocuments () = Runtime::guarded (\() =>
     expect (problemOr (MachineDocs::load "not json", "loaded"), "the machine document is not JSON")

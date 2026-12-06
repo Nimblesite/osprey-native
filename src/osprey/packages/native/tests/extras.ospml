@@ -26,11 +26,8 @@ module Extras
     (** "a resolved edit updates the current state (extra: a completion lands on the state the tap changed)". *)
     export resolvedEdit () =
         counted = Probes::tapped (Probes::posted (Probes::started (), 2, "hello"), 0)
-        asked = Probes::tapped (counted, 0)
-        expect (Probes::asked asked, "store-read")
-        done = Probes::finished (asked, "load:1", true, "from disk")
-        expectClean (done, 1)
-        expectMemo (done, "from disk")
+        asked = tappedAsked (counted, 0)
+        expectClean (finishedLoad (asked, "from disk"), 1)
 
     (** "a tap refreshes only the region whose signal changed (extra: a note edit leaves the root region's rows untouched)". *)
     export tapRegion () =
@@ -63,7 +60,7 @@ module Extras
     export impossibleOriginals () =
         first = Probes::started ()
         forEachList ([0 - 2, 6, 99], \ordinal => refusedPosted (first, ordinal))
-        expectClean (Probes::tapped (first, 0), 1)
+        _ = tappedClean first
 
     (** "stale, unknown and mismatched events are rejected without change (extra: the stale numbers refuse while the frame's own still deliver)". *)
     export staleNumbers () =
@@ -118,11 +115,8 @@ module Extras
             ui::Segments(tones = [ui::Good, ui::Caution, ui::Danger], label = "3 states"),
         ]
         binds (drawnOf paged, 4)
-        expect (spelled (childTold (toldOf paged, 0)), "{kind=\"tabs\",selected=\"three\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"First\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"picker\",label=\"Pick\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#1}},{key=\"three\",label=\"Three\",symbol=\"3.circle\",child={kind=\"toggle\",label=\"On\",on=?false,event=#2}}],event=#3}")
-        expect (deliversBinding (paged, 0, ui::Tap(action = Increment)), true)
-        expect (deliversBinding (paged, 1, ui::ChoiceInput(action = Load)), true)
-        expect (deliversBinding (paged, 2, ui::FlagInput(action = Typed)), true)
-        expect (deliversBinding (paged, 3, ui::ChoiceInput(action = Load)), true)
+        expectChild (paged, 0, "{kind=\"tabs\",selected=\"three\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"First\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"picker\",label=\"Pick\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#1}},{key=\"three\",label=\"Three\",symbol=\"3.circle\",child={kind=\"toggle\",label=\"On\",on=?false,event=#2}}],event=#3}")
+        delivers (paged, [ui::Tap(action = Increment), ui::ChoiceInput(action = Load), ui::FlagInput(action = Typed), ui::ChoiceInput(action = Load)])
 
     (** "inline text retains mathematical emphasis and semantic source colours without bindings (extra: explicit emphasis tells under its own name)". *)
     export inlineEmphasis () =
@@ -226,11 +220,9 @@ module Extras
 
     (** "real machine documents render every skin and drive pointers sliders drags menus room and native lettering (extra: playback lettering renders on every skin)". *)
     export realPlayback () = Runtime::guarded (\() =>
-        native = realSkinned (playerMachine (), "midnight")
-        ready = Machines::feed (native, [Machines::fact ("receiver", Values::text "192.168.1.20:8009"), Machines::fact ("receiverName", Values::text "Living Room TV"), Machines::fact ("file", Values::text "/music/demo.mp3"), Machines::fact ("title", Values::text "Demo track")])
-        connecting = realFire (ready, "play")
+        connecting = realFire (playerReady (realSkinned (playerMachine (), "midnight"), "Demo track"), "play")
         expect (length (Machines::requests connecting) > 0, true)
-        fed = Machines::feed (Machines::taken connecting, [Machines::fact ("player", Values::text "PLAYING"), Machines::fact ("position", Values::number 25.0), Machines::fact ("duration", Values::number 100.0), Machines::fact ("volume", Values::number 0.5), Machines::fact ("rate", Values::number 1.5)])
+        fed = playerPlaying (connecting, 25.0, 100.0)
         expectVia (nativeShows, fed, [{ name = "00:25", value = true }, { name = "01:40", value = true }])
         expect (nativeLetters (realSkinned (fed, "sherbet"), "00:25"), true)
         forEachList (["sherbet", "midnight", "poolside"], \skin => skinCarries (fed, skin)))

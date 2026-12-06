@@ -66,12 +66,10 @@ module AdditionCases
         expectTold (sample, "{kind=\"editor\",label=\"Proof\",value=\"one\ntwo\",inline=?false,cursor=#3,focusEpoch=#0,marks=[{line=#2,underlined=?true,tone=\"danger\",badge=\"E\",note=\"Expected a premise\"}],event=#0,placeEvent=#1}")
         delivers (afterButton sample, listPrepend (editorEvents ()) (ui::Tap(action = Increment)))
 
-    // `node` spells `nodeSpelled` as an editor, and its told record spells `toldSpelled` with the text binding before the cursor's.
+    // `node` spells `nodeSpelled` as an editor, and tells `toldSpelled` with the text binding before the cursor's.
     editorDrawn (node, nodeSpelled, toldSpelled) =
         expect (editorSpelled node, nodeSpelled)
-        expectTold (node, toldSpelled)
-        binds (drawnOf node, 2)
-        delivers (node, editorEvents ())
+        checked (node, 2, toldSpelled, editorEvents ())
 
     focusedEditorEncoding () =
         editorDrawn (Editors::focused ("Formula", "p\u2192q", length "p\u2192", 3, Typed, Load), "Formula|p\u2192q|true|${length "p\u2192"}|3|0|false|primary||", "{kind=\"editor\",label=\"Formula\",value=\"p\u2192q\",inline=?true,cursor=#${length "p\u2192"},focusEpoch=#3,marks=[],event=#0,placeEvent=#1}")
@@ -101,20 +99,16 @@ module AdditionCases
         expect (reached "4 junk", "4..4")
         expect (reached "junk", "0..0")
 
-    // `node`'s board fields, spelt as one string a table can hold.
-    boardSpelled node = match node
+    (** `node`'s board fields, spelt as one string a table can hold. *)
+    export boardSpelled node = match node
         ui::Board slice count lassoing backdrop panning panBound _ _ _ => "${slice}|${count}|${lassoing}|${backdrop}|${panning}|${panBound}"
         _ => "not a board"
-
-    // `board` spells its fields, and its told record spells `toldSpelled` with the stroke, lasso and camera bindings in the walk's order.
-    boardDrawn (board, fieldsSpelled, toldSpelled) =
-        expect (boardSpelled board, fieldsSpelled)
-        expectTold (board, toldSpelled)
 
     (** [UI-COMPONENTS-BOARD]: the board names its host slice and binds strokes before the lasso. *)
     export boardEncoding () =
         board = Boards::illustrated ("proof/strokes", 2, true, "chalk-study.png", Typed, Load)
-        boardDrawn (board, "proof/strokes|2|true|chalk-study.png|false|false", "{kind=\"board\",slice=\"proof/strokes\",count=#2,lasso=?true,backdrop=\"chalk-study.png\",panning=?false,event=#0,lassoEvent=#1}")
+        expect (boardSpelled board, "proof/strokes|2|true|chalk-study.png|false|false")
+        expectTold (board, "{kind=\"board\",slice=\"proof/strokes\",count=#2,lasso=?true,backdrop=\"chalk-study.png\",panning=?false,event=#0,lassoEvent=#1}")
         binds (drawnOf (afterButton board), 3)
         delivers (afterButton board, [ui::Tap(action = Increment), ui::StrokeInput(action = Typed), ui::LassoInput(action = Load)])
         boardCamera ()
@@ -184,21 +178,19 @@ module AdditionCases
     refusedCase tested = expect (decodeError tested.source, tested.expected)
 
     (** [UI-COMPONENTS-MATH]: decoding refuses an unknown kind, a missing kind, field or child, a non-array `items`, a non-object node and non-string text or symbol with the exact diagnostic. *)
-    export mathRefusals () = forEachList (listConcat [
+    export mathRefusals () = forEachList ([
         { source = "{\"kind\":\"foo\"}", expected = "a math node has the unknown kind `foo`" }, { source = "{\"kind\":\"root\"}", expected = "a math node of kind `root` is missing its child `body`" },
         { source = "{\"kind\":\"seq\",\"items\":7}", expected = "a math node of kind `seq` has a non-array `items`" }, { source = "7", expected = "a math node must be an object" },
         { source = "{\"kind\":\"sym\",\"text\":7}", expected = "a math node of kind `sym` has a non-string `text`" }, { source = "{\"kind\":\"op\",\"symbol\":7,\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}", expected = "a math node of kind `op` has a non-string `symbol`" },
-    ] (listConcat [
         { source = "{}", expected = aMathNodeIs }, { source = "{\"kind\":7}", expected = aMathNodeIs },
         { source = "{\"kind\":\"sym\"}", expected = "a math node of kind `sym` is missing its `text`" }, { source = "{\"kind\":\"seq\"}", expected = "a math node of kind `seq` is missing its `items`" },
         { source = "{\"kind\":\"seq\",\"items\":[{},{}]}", expected = aMathNodeIs }, { source = "{\"kind\":\"binder\"}", expected = "a math node of kind `binder` is missing its `symbol`" },
         { source = "{\"kind\":\"binder\",\"symbol\":\"∀\"}", expected = "a math node of kind `binder` is missing its `names`" }, { source = "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[]}", expected = "a math node of kind `binder` is missing its child `body`" },
-    ] [
         { source = "{\"kind\":\"sup\"}", expected = "a math node of kind `sup` is missing its child `base`" }, { source = "{\"kind\":\"sup\",\"base\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `sup` is missing its child `script`" },
         { source = "{\"kind\":\"op\",\"symbol\":\"=\"}", expected = "a math node of kind `op` is missing its child `left`" }, { source = "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `op` is missing its child `right`" },
         { source = "{\"kind\":\"big\"}", expected = "a math node of kind `big` is missing its `symbol`" }, { source = "{\"kind\":\"big\",\"symbol\":\"∑\"}", expected = "a math node of kind `big` is missing its child `lower`" },
         { source = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `big` is missing its child `upper`" }, { source = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}}", expected = "a math node of kind `big` is missing its child `body`" },
-    ]), refusedCase)
+    ], refusedCase)
 
     (** [UI-COMPONENTS-MEDIA]: an image and a video tell as leaves with their media fields and take no control ordinal. *)
     export mediaEncoding () =
@@ -211,46 +203,31 @@ module AdditionCases
         expect (childEvent (media, 1), 0 - 1)
         expect (childEvent (media, 2), 0 - 1)
 
-    (** [UI-COMPONENTS-FRAME] A frame's authored fields, checked as the typed record it is. *)
+    (** [UI-COMPONENTS-FRAME] A frame's authored fields, each read back as the frame tells it. *)
     export frameTypography style =
-        expect (style.frameFont, "serif")
-        expect (style.frameAlign, "center")
-        expect (style.frameCross, "end")
-        expect (style.frameShadow, "floating")
-        expect (style.frameTextSize, 27)
-        expect (style.frameControlHeight, 40)
-        expect (style.frameControlPadding, 12)
-        expect (style.frameItalic, true)
-        expect (style.frameHug, true)
-        expect (style.frameQuietControls, true)
-        expect (style.frameFadeBackdrop, true)
-        expect (style.frameTrailingSymbols, true)
-        expect (style.frameLineHeight, 34.72)
-        expect (style.frameTracking, 0.0 - 0.6)
-        expect (style.frameMathScale, 1.08)
+        members = frameMembers style
+        expectTexts (members, [{ name = "font", value = "serif" }, { name = "align", value = "center" }, { name = "cross", value = "end" }, { name = "shadow", value = "floating" }])
+        expectCounts (members, [{ name = "textSize", value = 27 }, { name = "controlHeight", value = 40 }, { name = "controlPadding", value = 12 }])
+        expectFlags (members, [{ name = "italic", value = true }, { name = "hug", value = true }, { name = "quietControls", value = true }, { name = "fadeBackdrop", value = true }, { name = "trailingSymbols", value = true }])
+        expectReals (members, [{ name = "lineHeight", value = 34.72 }, { name = "tracking", value = 0.0 - 0.6 }, { name = "mathScale", value = 1.08 }])
         filledButton ()
         frameHelpers ()
 
+    // The frame helpers `inset`, `bar` and `text` each set the members they name, as the frame tells them.
     frameHelpers () =
-        padded = inset (3, 5, 7, 11)
-        expect (padded.frameTop, 3)
-        expect (padded.frameRight, 5)
-        expect (padded.frameBottom, 7)
-        expect (padded.frameLeft, 11)
-        strip = bar 75
-        expect (strip.frameHeight, 75)
-        expect (strip.frameGrow, false)
-        typography = text ("serif", 29, true)
-        expect (typography.frameFont, "serif")
-        expect (typography.frameTextSize, 29)
-        expect (typography.frameItalic, true)
-        expect (typography.frameHug, true)
+        expectCounts (frameMembers (inset (3, 5, 7, 11)), [{ name = "top", value = 3 }, { name = "right", value = 5 }, { name = "bottom", value = 7 }, { name = "left", value = 11 }])
+        strip = frameMembers (bar 75)
+        expect (memberCount (strip, "height", 0), 75)
+        expect (memberFlag (strip, "grow", true), false)
+        typography = frameMembers (text ("serif", 29, true))
+        expect (memberText (typography, "font"), "serif")
+        expect (memberCount (typography, "textSize", 0), 29)
+        expectFlags (typography, [{ name = "italic", value = true }, { name = "hug", value = true }])
 
     boardCamera () =
         board = Boards::interactive ("board", 0, true, "chalk-study.png", true, Increment, Typed, Load)
-        boardDrawn (board, "board|0|true|chalk-study.png|true|true", "{kind=\"board\",slice=\"board\",count=#0,lasso=?true,backdrop=\"chalk-study.png\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}")
-        binds (drawnOf board, 3)
-        delivers (board, cameraEvents ())
+        expect (boardSpelled board, "board|0|true|chalk-study.png|true|true")
+        checked (board, 3, "{kind=\"board\",slice=\"board\",count=#0,lasso=?true,backdrop=\"chalk-study.png\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}", cameraEvents ())
         expect (delivered (Surfaces::told (ui::TextInput(action = Load), "{x:12}")), "text load:{x:12}")
         narrowMargin ()
 
@@ -366,7 +343,7 @@ module AdditionCases
         leading = Ui::aside (Ui::text "Pane", ui::Leading, Ui::text "Column", 300, Typed)
         members = membersOf leading
         expect (memberText (members, "side"), "leading")
-        expectRead (\name => memberCount (members, name, 0), [{ name = "width", value = 300 }, { name = "least", value = Splitters::least }])
+        expectCounts (members, [{ name = "width", value = 300 }, { name = "least", value = Splitters::least }])
         delivers (leading, [ui::SizeInput(action = Typed)])
 
     (** [NATIVE-SHM-NODES] Tabs tell every page with its key; the chosen key names the page the host shows, and the choice binds after every page's controls. *)

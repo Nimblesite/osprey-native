@@ -3,15 +3,10 @@ namespace markup
 
 (** Generated canonical `tdbin` encoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)
 module PackEncode
-    li : int -> WireTree
     li v = WLeaf(leafAtom = WInt(wInt = v))
-    lf : float -> WireTree
     lf v = WLeaf(leafAtom = WFloat(wFloat = v))
-    lb : bool -> WireTree
     lb v = WLeaf(leafAtom = WBool(wBool = v))
-    ls : string -> WireTree
     ls v = WLeaf(leafAtom = WStr(wStr = v))
-    lm : Measure -> WireTree
     lm v = WLeaf(leafAtom = WMeasure(wMeasure = v))
     nd (t, ks) = WNode(nodeTag = t, nodeKids = ks)
     rec ks = nd (0, ks)
@@ -21,27 +16,16 @@ module PackEncode
 
     eScreenPackHeader : ScreenPackHeader -> WireTree
     eScreenPackHeader v = rec [li v.schemaMajor, li v.schemaMinor, ls v.fingerprint, ls v.screenName]
-    eTone : Tone -> WireTree
     eTone v = en (v, [Primary, Secondary, Accent, Good, Caution, Danger])
-    eTextRole : TextRole -> WireTree
     eTextRole v = en (v, [Display, Large, Title, Heading, Lead, Headline, Body, Callout, Caption, Eyebrow, Mono])
-    eButtonRole : ButtonRole -> WireTree
     eButtonRole v = en (v, [Prominent, Plain, Destructive, Filled])
-    eAxis : Axis -> WireTree
     eAxis v = en (v, [Vertical, Horizontal])
-    eSide : Side -> WireTree
     eSide v = en (v, [Leading, Trailing])
-    eCommit : Commit -> WireTree
     eCommit v = en (v, [OnEdit, OnSubmit])
-    eInputKind : InputKind -> WireTree
     eInputKind v = en (v, [IsBool, IsNumber, IsText, IsTrigger, IsList])
-    eComparison : Comparison -> WireTree
     eComparison v = en (v, [Equal, Unequal, Below, Above])
-    eFigure : Figure -> WireTree
     eFigure v = en (v, [DiscFigure, TextFigure, SpriteFigure, RoundedFigure, TriangleFigure, RectFigure, PolylineFigure, CableFigure])
-    eAccessRole : AccessRole -> WireTree
     eAccessRole v = en (v, [Pressable, Slidable, Popup, MenuItem, Unannounced])
-    eSort : Sort -> WireTree
     eSort v = en (v, [Stacked, Gridded, Worded, Labelled, Badged, Pressed, Picked, Toggled, Fielded, Metered, Progressing, Pictured, Blank, Framing, Drawn, Spaced, Divided, Screened, SplitView, AsideView, Tabbed, Disclosed, Dialoged, Alerted, Rowed])
     eChoice : Choice -> WireTree
     eChoice v = rec [ls v.choiceKey, ls v.choiceLabel]
@@ -49,14 +33,12 @@ module PackEncode
     eToken v = rec [ls v.tokenName, ls v.tokenLight, ls v.tokenDark]
     eTheme : Theme -> WireTree
     eTheme v = rec [ll (v.tokens, eToken), ll (v.spacing, li), li v.feedback, li v.settle]
-    eValue : Value -> WireTree
     eValue v = match v
         Unset => nd (0, [])
         Flag p => nd (1, [lb p.valueFlag])
         Amount p => nd (2, [lf p.valueAmount])
         Words p => nd (3, [ls p.valueWords])
         Choices p => nd (4, [ll (p.valueChoices, eChoice)])
-    eConditionNode : ConditionNode -> WireTree
     eConditionNode v = match v
         Always => nd (0, [])
         AllOf p => nd (1, [ll (p.childIndices, li)])
@@ -77,7 +59,6 @@ module PackEncode
     eStateSpec v = rec [ls v.phaseName, ll (v.phaseEnter, eEntry), ll (v.phaseExit, eEntry)]
     eMachineLayer : MachineLayer -> WireTree
     eMachineLayer v = rec [ls v.layerName, ls v.layerInitial, ll (v.layerPhases, eStateSpec), ll (v.layerMoves, eTransition), ll (v.layerBlends, eBlendSpec)]
-    eRepeat : Repeat -> WireTree
     eRepeat v = match v
         Once => nd (0, [])
         Each p => nd (1, [ls p.eachIn, ls p.eachKey, lf p.eachDx, lf p.eachDy])
@@ -89,17 +70,14 @@ module PackEncode
     eStampPaint v = rec [lm v.markAlpha, lm v.markStroke, lm v.markDash, lb v.markStroked, ls v.markColour, ls v.markText]
     eStamp : Stamp -> WireTree
     eStamp v = rec [ls v.stampId, eFigure v.markFigure, eStampGeom v.markGeom, eStampMetrics v.markMetrics, eStampPaint v.markPaint, ll (v.markPoints, lm), li v.markWhen, eRepeat v.markEach]
-    eLever : Lever -> WireTree
     eLever v = match v
         NoLever => nd (0, [])
         Fire p => nd (1, [ls p.fireName])
         Assign p => nd (2, [ls p.assignName, ls p.assignFire])
         Put p => nd (3, [ls p.putName, eValue p.putValue, ls p.putFire])
-    eSlide : Slide -> WireTree
     eSlide v = match v
         Unslid => nd (0, [])
         Slider p => nd (1, [lm p.slideMin, lm p.slideMax, ls p.slideSet, ls p.slideFire, ls p.slideOf])
-    eDrag : Drag -> WireTree
     eDrag v = match v
         Undragged => nd (0, [])
         Dragger p => nd (1, [ls p.dragX, ls p.dragY])
@@ -107,7 +85,6 @@ module PackEncode
     eAreaBounds v = lmAll [v.areaX, v.areaY, v.areaW, v.areaH]
     eArea : Area -> WireTree
     eArea v = rec [ls v.areaId, eAreaBounds v.areaBounds, eAccessRole v.areaRole, ls v.areaLabel, eLever v.areaLever, eSlide v.areaSlide, eDrag v.areaDrag, li v.areaWhen, eRepeat v.areaEach]
-    eArtwork : Artwork -> WireTree
     eArtwork v = match v
         Unboarded => nd (0, [])
         Boarded p => nd (1, [lm p.boardWidth, lm p.boardHeight, lm p.boardZoom, ll (p.boardAtlas, ls), ll (p.boardMarks, eStamp), ll (p.boardAreas, eArea)])

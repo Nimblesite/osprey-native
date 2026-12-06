@@ -173,7 +173,7 @@ app-suites:
 ##            its bundled proof exports staged and byte-checked.
 ui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	for package in uitest signal_flow graphics vscode; do \
+	for package in uitest signal_flow graphics vscode markup; do \
 	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
 	$(BIN) test src/osprey/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json

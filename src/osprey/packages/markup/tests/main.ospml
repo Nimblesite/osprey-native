@@ -24,6 +24,11 @@ isErr r = match r
 
 fx x = markup::Fixed(payload = markup::FixedBox(fixedAt = x))
 
+// The contract checker's diagnostic codes for an unknown field and a mistyped one.
+contractField () = "E-CONTRACT-FIELD"
+
+contractType () = "E-CONTRACT-TYPE"
+
 sampleStamp () =
     z = fx 0.0
     geom = markup::StampGeom(markX = fx 12.5, markY = markup::Templated(payload = markup::TemplatedBox(filledFrom = "{{dy}}")), markW = fx 120.0, markH = fx 48.0, markRadius = fx 8.0, markAngle = z)
@@ -241,7 +246,7 @@ test ("W3C DTCG 2025.10 loader resolves aliases and contexts and rejects cycles,
 test ("contract checker validates data, commands, closed formatters, keyed each and external typeDiagram contracts", \() =>
     clean = Contract::check ((Parser::parse (playerScreen ())).parsedGreen, "type PlayerData { title: String position: Float duration: Float receivers: List<String> chosen: String }")
     negCases = [
-        { src = "screen S { data { a: text } commands {} stack #r { text #t { nope } } }", code = "E-CONTRACT-FIELD" },
+        { src = "screen S { data { a: text } commands {} stack #r { text #t { nope } } }", code = contractField () },
         { src = "screen S { data { a: number } commands {} stack #r { text #t { a + 1 } } }", code = "E-NO-CODE" },
         { src = "screen S { data { a: text } commands {} stack #r { text #t { a | evalJs } } }", code = "E-NO-CODE" },
         { src = "screen S { data {} commands { seek(to: seconds) } stack #r { button #b (label: \"Go\") { on press -> seek(wrong: 1) } } }", code = "E-CONTRACT-CMD-ARG" },
@@ -482,11 +487,11 @@ test ("full vocabulary SignalFlow screen compiles, formats, verifies, and exerci
     ], \b => b)
     // Contract edge cases (bad data type, fit on number, count on text, items on text, value on unknown, missing ->):
     badContracts = checkCases ([
-        { src = "screen S { data { x: bogus } stack #r {} }", code = "E-CONTRACT-TYPE" },
+        { src = "screen S { data { x: bogus } stack #r {} }", code = contractType () },
         { src = "screen S { data { x: number } stack #r { text #t { x | fit 5 } } }", code = "E-CONTRACT-FMT" },
         { src = "screen S { data { x: text } stack #r { text #t { x | count 1 0 } } }", code = "E-CONTRACT-FMT" },
-        { src = "screen S { data { x: text } stack #r { picker #p (items: x, label: \"P\") {} } }", code = "E-CONTRACT-TYPE" },
-        { src = "screen S { data {} stack #r { progress #p (value: nope, label: \"P\") {} } }", code = "E-CONTRACT-FIELD" },
+        { src = "screen S { data { x: text } stack #r { picker #p (items: x, label: \"P\") {} } }", code = contractType () },
+        { src = "screen S { data {} stack #r { progress #p (value: nope, label: \"P\") {} } }", code = contractField () },
         { src = "screen S { data {} commands {} stack #r { button #b (label: \"B\") { on press bad } } }", code = "E-HANDLER" }
     ], \s => Contract::check ((Parser::parse s).parsedGreen, ""))
     expectAll [compOk, fmtOk, uDec, badU2, badU3, badLen, badTree, badTokJson, badCtxJson, badAlias, cycFault, length badBlends >= 3, emptyBlend, addedAttr, lensErrs, badContracts])
@@ -531,8 +536,8 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     wrongLeaf = markup::WLeaf(leafAtom = markup::WBool(wBool = false))
     fallbacks = markup::WireTreeCodec::asInt wrongLeaf == 0 && markup::WireTreeCodec::asFloat wrongLeaf == 0.0 && markup::WireTreeCodec::asBool (markup::WLeaf(leafAtom = markup::WInt(wInt = 0))) == false && markup::WireTreeCodec::asStr wrongLeaf == "" && structuralEquals (markup::WireTreeCodec::asMeasure wrongLeaf, fx 0.0) && length (markup::WireTreeCodec::kidsOf wrongLeaf) == 0 && markup::WireTreeCodec::tagOf wrongLeaf == 0 && markup::WireTreeCodec::asInt emptyNd == 0
     badListRefs = checkCases ([
-        { src = "screen S { data {} stack #r { each x in missing key .key { text #t { .label } } } }", code = "E-CONTRACT-FIELD" },
-        { src = "screen S { data {} stack #r { picker #p (items: missing, label: \"P\") {} } }", code = "E-CONTRACT-FIELD" },
-        { src = "screen S { data { x: list of Item } stack #r { progress #p (value: x, label: \"P\") {} } }", code = "E-CONTRACT-TYPE" }
+        { src = "screen S { data {} stack #r { each x in missing key .key { text #t { .label } } } }", code = contractField () },
+        { src = "screen S { data {} stack #r { picker #p (items: missing, label: \"P\") {} } }", code = contractField () },
+        { src = "screen S { data { x: list of Item } stack #r { progress #p (value: x, label: \"P\") {} } }", code = contractType () }
     ], \s => Contract::check ((Parser::parse s).parsedGreen, ""))
     expectAll [extraOk, allAttrsOk, blendEdges, badProof, redOk, listOverflow, envMismatch, minOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])

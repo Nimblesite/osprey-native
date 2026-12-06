@@ -131,15 +131,10 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
         "",
         "(** Generated canonical `tdbin` encoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)",
         "module PackEncode",
-        "    li : int -> WireTree",
         "    li v = WLeaf(leafAtom = WInt(wInt = v))",
-        "    lf : float -> WireTree",
         "    lf v = WLeaf(leafAtom = WFloat(wFloat = v))",
-        "    lb : bool -> WireTree",
         "    lb v = WLeaf(leafAtom = WBool(wBool = v))",
-        "    ls : string -> WireTree",
         "    ls v = WLeaf(leafAtom = WStr(wStr = v))",
-        "    lm : Measure -> WireTree",
         "    lm v = WLeaf(leafAtom = WMeasure(wMeasure = v))",
         "    nd (t, ks) = WNode(nodeTag = t, nodeKids = ks)",
         "    rec ks = nd (0, ks)",
@@ -161,8 +156,9 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
     for kind, name, items in decls:
         if (kind == "type" and name in box_names) or name == "Measure":
             continue
-        enc.append(f"    e{name} : {name} -> WireTree")
+        # A record encoder reads fields, so it needs its type; a union's match infers its own.
         if kind == "type":
+            enc.append(f"    e{name} : {name} -> WireTree")
             if all(ft == "Measure" for _, ft in items):
                 vals = ", ".join(f"v.{fn}" for fn, _ in items)
                 enc.append(f"    e{name} v = lmAll [{vals}]")

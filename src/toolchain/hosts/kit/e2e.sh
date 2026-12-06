@@ -18,11 +18,26 @@ refused() {
     if "$@" 2> refused.err; then echo "e2e: $what passed" >&2; exit 1; fi
     grep -Eq "$pattern" refused.err || { echo "e2e: $what: $(cat refused.err)" >&2; exit 1; }
 }
+# retry_registry <command>...: retries transient registry transport errors (http.transport) up to 4 times.
+retry_registry() {
+    local attempt=1 log="$work/registry.log"
+    while true; do
+        if "$@" 2>&1 | tee "$log"; then
+            return 0
+        fi
+        if [ "$attempt" -ge 4 ] || ! grep -q "http\.transport" "$log"; then
+            return 1
+        fi
+        echo "e2e: transient registry transport error (attempt $attempt/4), retrying in $((attempt * 3))s..." >&2
+        sleep $((attempt * 3))
+        attempt=$((attempt + 1))
+    done
+}
 "$launcher" --version
 "$launcher" hosts
 for host in "$@"; do
     name="app$host"
-    "$launcher" new "$name" --host "$host"
+    retry_registry "$launcher" new "$name" --host "$host"
     (
         cd "$name"
         "$launcher" doctor

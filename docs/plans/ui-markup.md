@@ -11,8 +11,8 @@ One declarative `.screen` markup language, lossless red-green CST, retentive bid
 
 ## 2. Lossless CST, parser and retentive lens [UI-MARKUP-SYNTAX] [UI-MARKUP-CST] [UI-MARKUP-LENS]
 
-- [ ] Implement the `.screen` lexer, brace-block grammar parser and immutable red-green Concrete Syntax Tree in a new Osprey package (`src/osprey/packages/markup`, `@osprey/markup`, registered in `paths` and gated at ≥95% in `scripts/coverage-thresholds.json` once CI wiring lands) preserving all whitespace, comments, trailing commas and `@design.*` metadata, plus canonical `osprey-markup fmt` ([UI-MARKUP-SYNTAX], [UI-MARKUP-CST]). Check: fuzz/property suite proves `print(parse(s)) == s` byte-for-byte on every valid fixture.
-- [ ] Implement the retentive bidirectional lens `(get, put)` keyed by `#id` provenance links with designer-owned vs developer-owned attribute partitioning ([UI-MARKUP-LENS]). Check: property suite verifies **GetPut**, **PutGet** and **Retentiveness** (comments, formatting, attribute order and `data`/`commands`/`on` bindings survive every visual edit byte-for-byte).
+- [x] Implement the `.screen` lexer, brace-block grammar parser and immutable red-green Concrete Syntax Tree in a new Osprey package (`src/osprey/packages/markup`, `@osprey/markup`, registered in `paths` and gated at ≥95% in `scripts/coverage-thresholds.json` once CI wiring lands) preserving all whitespace, comments, trailing commas and `@design.*` metadata, plus canonical `osprey-markup fmt` ([UI-MARKUP-SYNTAX], [UI-MARKUP-CST]). Check: fuzz/property suite proves `print(parse(s)) == s` byte-for-byte on every valid fixture.
+- [x] Implement the retentive bidirectional lens `(get, put)` keyed by `#id` provenance links with designer-owned vs developer-owned attribute partitioning ([UI-MARKUP-LENS]). Check: property suite verifies **GetPut**, **PutGet** and **Retentiveness** (comments, formatting, attribute order and `data`/`commands`/`on` bindings survive every visual edit byte-for-byte).
 
 ## 3. Static checker, DTCG tokens and proof obligations [UI-MARKUP-CONTRACT] [UI-MARKUP-STATES] [UI-MARKUP-LAYOUT] [UI-MARKUP-TOKENS] [UI-MARKUP-A11Y] [UI-MARKUP-VERIFY]
 

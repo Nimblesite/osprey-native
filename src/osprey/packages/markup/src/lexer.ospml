@@ -1,0 +1,141 @@
+// Implements [UI-MARKUP-SYNTAX] and [UI-MARKUP-CST]: lossless trivia-preserving lexer for `.screen` files.
+namespace markup
+
+(** Scan cursor returning a list of tokens and next byte offset. *)
+type TriviaScan =
+    scanTrivia : List<Trivia>
+    scanPos : int
+
+(** Lossless `.screen` tokenizer preserving every byte as token text or trivia ([UI-MARKUP-CST]). *)
+module Lexer
+    charAt (src, i) = substring src i (satAdd i 1) ?: ""
+
+    isDigit ch = ch >= "0" && ch <= "9"
+
+    isAlpha ch = (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch == "_"
+
+    isIdentCont ch = isAlpha ch || isDigit ch || ch == "-"
+
+    isTokenPathCont ch = isIdentCont ch || ch == "."
+
+    scanWhile (src, i, pred) = match i >= length src
+        true => i
+        false => match pred (charAt (src, i))
+            true => scanWhile (src, satAdd i 1, pred)
+            false => i
+
+    scanLineComment (src, i) = scanWhile (src, satAdd i 2, \ch => ch != "\n")
+
+    scanBlockComment (src, i) = match satAdd i 2 > length src
+        true => length src
+        false => match (substring src i (satAdd i 2) ?: "") == "*/"
+            true => satAdd i 2
+            false => scanBlockComment (src, satAdd i 1)
+
+    isSpace ch = ch == " " || ch == "\t" || ch == "\r"
+
+    scanTriviaLoop (src, i, acc) = match i >= length src
+        true => TriviaScan(scanTrivia = acc, scanPos = i)
+        false => scanTriviaStep (src, i, acc, charAt (src, i))
+
+    scanTriviaStep (src, i, acc, ch) = match isSpace ch
+        true =>
+            stop = scanWhile (src, i, isSpace)
+            scanTriviaLoop (src, stop, listAppend acc (Trivia(triviaKind = TrSpace, triviaText = substring src i stop ?: "")))
+        false => match ch == "\n"
+            true => scanTriviaLoop (src, satAdd i 1, listAppend acc (Trivia(triviaKind = TrNewline, triviaText = "\n")))
+            false => scanCommentTrivia (src, i, acc)
+
+    scanCommentTrivia (src, i, acc) = match substring src i (satAdd i 2) ?: ""
+        "//" =>
+            stop = scanLineComment (src, i)
+            scanTriviaLoop (src, stop, listAppend acc (Trivia(triviaKind = TrLineComment, triviaText = substring src i stop ?: "")))
+        "/*" =>
+            stop = scanBlockComment (src, satAdd i 2)
+            scanTriviaLoop (src, stop, listAppend acc (Trivia(triviaKind = TrBlockComment, triviaText = substring src i stop ?: "")))
+        _ => TriviaScan(scanTrivia = acc, scanPos = i)
+
+    scanStringBody (src, i) = match i >= length src
+        true => i
+        false => match charAt (src, i)
+            "\"" => satAdd i 1
+            "\\" => scanStringBody (src, satAdd i 2)
+            _ => scanStringBody (src, satAdd i 1)
+
+    scanNumberEnd (src, i) =
+        intEnd = scanWhile (src, i, isDigit)
+        match charAt (src, intEnd) == "." && isDigit (charAt (src, satAdd intEnd 1))
+            true => scanWhile (src, satAdd intEnd 1, isDigit)
+            false => intEnd
+
+    punctKind ch = match ch
+        "{" => TkLBrace
+        "}" => TkRBrace
+        "(" => TkLParen
+        ")" => TkRParen
+        "[" => TkLBracket
+        "]" => TkRBracket
+        ":" => TkColon
+        "," => TkComma
+        "|" => TkPipe
+        "." => TkDot
+        "*" => TkStar
+        _ => TkError
+
+    scanToken (src, i, leading) =
+        ch = charAt (src, i)
+        two = substring src i (satAdd i 2) ?: ""
+        match two == "->"
+            true => Cursor(cursorValue = GreenToken(tokKind = TkArrow, tokText = "->", tokLeading = leading, tokTrailing = []), cursorNext = satAdd i 2)
+            false => scanSingleStart (src, i, leading, ch)
+
+    scanSingleStart (src, i, leading, ch) = match ch == "\""
+        true =>
+            stop = scanStringBody (src, satAdd i 1)
+            Cursor(cursorValue = GreenToken(tokKind = TkString, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+        false => match ch == "#"
+            true =>
+                stop = scanWhile (src, satAdd i 1, isIdentCont)
+                Cursor(cursorValue = GreenToken(tokKind = TkHashId, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+            false => match ch == "@"
+                true =>
+                    stop = scanWhile (src, satAdd i 1, isTokenPathCont)
+                    Cursor(cursorValue = GreenToken(tokKind = TkAtToken, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+                false => scanWordOrNum (src, i, leading, ch)
+
+    scanWordOrNum (src, i, leading, ch) = match isAlpha ch
+        true =>
+            stop = scanWhile (src, satAdd i 1, isIdentCont)
+            Cursor(cursorValue = GreenToken(tokKind = TkIdent, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+        false => match isDigit ch || (ch == "-" && isDigit (charAt (src, satAdd i 1)))
+            true =>
+                stop = scanNumberEnd (src, ListOps::pick (ch == "-", satAdd i 1, i))
+                Cursor(cursorValue = GreenToken(tokKind = TkNumber, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+            false =>
+                // Consume one full UTF-8 codepoint on unexpected characters so print(lex(s)) == s.
+                step = match codePointAt src i
+                    Success cp => ListOps::pick (cp < 128, 1, ListOps::pick (cp < 2048, 2, ListOps::pick (cp < 65536, 3, 4)))
+                    Error _ => 1
+                stop = satAdd i step
+                Cursor(cursorValue = GreenToken(tokKind = punctKind ch, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+
+    lexLoop (src, i, acc) =
+        tr = scanTriviaLoop (src, i, [])
+        match tr.scanPos >= length src
+            true => listAppend acc (GreenToken(tokKind = TkEof, tokText = "", tokLeading = tr.scanTrivia, tokTrailing = []))
+            false =>
+                cur = scanToken (src, tr.scanPos, tr.scanTrivia)
+                lexLoop (src, cur.cursorNext, listAppend acc cur.cursorValue)
+
+    (** Tokenize `.screen` source losslessly into green tokens ending with `TkEof` ([UI-MARKUP-CST]).
+    # Examples
+    ```osprey
+    src = "// hi\nscreen Demo { }"
+    toks = Lexer::tokenize src
+    print "${join (mapList (toks, Cst::printToken)) "" == src}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export tokenize src = lexLoop (src, 0, [])

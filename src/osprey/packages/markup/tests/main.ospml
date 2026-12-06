@@ -6,6 +6,10 @@ import markup::Wire
 import markup::PackEncode
 import markup::PackDecode
 import markup::ListOps
+import markup::Cst
+import markup::Parser
+import markup::Formatter
+import markup::Lens
 
 isErr r = match r
     Error _ => true
@@ -101,3 +105,107 @@ test ("tdbin screen pack rejects major-version mismatch, bad magic, truncation, 
         isErr (Wire::getBool (badBool, 0)),
         isErr (Wire::getInt (badSign, 0))
     ])
+
+playerScreen () = join [
+    "// Player screen comment",
+    "screen Player {",
+    "  data {",
+    "    title: text",
+    "    position: seconds",
+    "    duration: seconds",
+    "    receivers: list of Receiver",
+    "    chosen: optional text",
+    "  }",
+    "  commands {",
+    "    play",
+    "    seek(to: seconds)",
+    "    choose(receiver: text)",
+    "  }",
+    "  states playback {",
+    "    initial ready",
+    "    ready -> connecting on play when chosen is some ease @motion.snappy",
+    "    connecting -> playing on started ease @motion.settle",
+    "  }",
+    "  /* Responsive root */",
+    "  stack #root (direction: column, width: fill, gap: @space.m, @design.grid: 8,) {",
+    "    text #title (style: @type.headline, width: fill) { title | fit 30 }",
+    "    button #play (width: hug, label: \"Play\", enabled: playback in [ready]) {",
+    "      on press -> play",
+    "    }",
+    "  }",
+    "  skin deck {",
+    "    canvas #artboard (width: 1200, height: 720, zoom: 1) {",
+    "      rounded #backdrop (x: 0, y: 0, w: fill, h: fill, radius: @radius.l, fill: @color.canvas)",
+    "      area #playHit (right: 32, bottom: 44, w: 88, h: 56, role: button, label: \"Play\") {",
+    "        on press -> play",
+    "      }",
+    "    }",
+    "  }",
+    "}",
+    ""
+] "\n"
+
+hasSub (hay, needle) = match indexOf hay needle
+    Success _ => true
+    Error _ => false
+
+attrVal (node, name) = match ListOps::find (node.dNodeAttrs, \a => a.dAttrName == name)
+    Success a => a.dAttrValue
+    Error _ => ""
+
+test ("lossless CST print(parse(s)) == s byte-for-byte across valid, commented, trailing-comma and malformed fixtures", \() =>
+    fixtures = [
+        playerScreen (),
+        "  // leading\nscreen Minimal {\n  stack #s (gap: @space.s,) {}\n}\n// trailing\n",
+        "screen Bad { stack (gap: 4) { broken @@@ } }\n",
+        "screen Unicode {\n  text #t (label: \"♪ café\") { title }\n}\n"
+    ]
+    exact = ListOps::all (fixtures, \s => Cst::printGreen (Parser::parse s).parsedGreen == s)
+    cleanMain = length (Parser::parse (playerScreen ())).parsedDiags == 0
+    missingId = length (Parser::parse "screen Bad { stack (gap: 4) {} }").parsedDiags > 0
+    fmtOnce = Formatter::format "screen Demo{// keep\nstack #root(direction:column,@design.x:10){}}"
+    fmtTwice = Formatter::format fmtOnce
+    expectAll [exact, cleanMain, missingId, fmtOnce == fmtTwice, hasSub (fmtOnce, "// keep"), hasSub (fmtOnce, "@design.x: 10")])
+
+test ("retentive bidirectional lens satisfies GetPut, PutGet, Retentiveness and refuses developer-owned edits", \() =>
+    src = playerScreen ()
+    getPutOk = match Lens::put ([], src)
+        Success out => out == src
+        Error _ => false
+    edits = [
+        markup::SetAttr(editId = "root", editAttr = "gap", editValue = "@space.l"),
+        markup::SetAttr(editId = "play", editAttr = "label", editValue = "\"Resume\""),
+        markup::SetAttr(editId = "play", editAttr = "@design.pin", editValue = "true"),
+        markup::SetText(editId = "title", editText = "title | fit 40"),
+        markup::InsertChild(editParentId = "root", editChildSrc = "badge #status (tone: @tone.accent) { playback }")
+    ]
+    edited = Lens::put (edits, src) ?: ""
+    putGetOk = match Lens::get edited
+        Error _ => false
+        Success tree =>
+            rootGap = match Lens::findNode (tree, "root")
+                Success n => attrVal (n, "gap") == "@space.l"
+                Error _ => false
+            playOk = match Lens::findNode (tree, "play")
+                Success n => attrVal (n, "label") == "\"Resume\"" && attrVal (n, "@design.pin") == "true" && length n.dNodeHandlers == 1
+                Error _ => false
+            titleOk = match Lens::findNode (tree, "title")
+                Success n => n.dNodeText == "title | fit 40"
+                Error _ => false
+            badgeOk = match Lens::findNode (tree, "status")
+                Success n => n.dNodeKind == "badge"
+                Error _ => false
+            rootGap && playOk && titleOk && badgeOk
+    retained = ListOps::all (["// Player screen comment", "/* Responsive root */", "@design.grid: 8,", "enabled: playback in [ready]", "on press -> play"], \frag => hasSub (edited, frag))
+    refusedEnabled = isErr (Lens::put ([markup::SetAttr(editId = "play", editAttr = "enabled", editValue = "true")], src))
+    refusedRemoveDev = isErr (Lens::put ([markup::RemoveAttr(editId = "play", editAttr = "enabled")], src))
+    removedOk = match Lens::put ([markup::RemoveAttr(editId = "root", editAttr = "gap"), markup::DeleteNode(editId = "status")], edited)
+        Error _ => false
+        Success s2 => match Lens::get s2
+            Error _ => false
+            Success t2 =>
+                noGap = match Lens::findNode (t2, "root")
+                    Success n => attrVal (n, "gap") == ""
+                    Error _ => false
+                noGap && isErr (Lens::findNode (t2, "status"))
+    expectAll [getPutOk, putGetOk, retained, refusedEnabled, refusedRemoveDev, removedOk])

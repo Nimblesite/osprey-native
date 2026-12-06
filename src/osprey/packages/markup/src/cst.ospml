@@ -1,0 +1,288 @@
+// Implements [UI-MARKUP-CST]: immutable lossless red-green Concrete Syntax Tree (Roslyn / rowan style).
+// Every byte of source text (whitespace, newlines, comments, trailing commas, `@design.*`) is preserved.
+namespace markup
+
+(** Source span in byte offsets plus 1-based line and column. *)
+type Span =
+    spanStart : int
+    spanEnd : int
+    spanLine : int
+    spanCol : int
+
+(** Diagnostic produced by parsing, token checking, contract checking or verification. *)
+type Diag =
+    diagCode : string
+    diagMessage : string
+    diagSpan : Span
+    diagRelated : string
+
+(** Lossless trivia attached to a green token ([UI-MARKUP-CST]). *)
+type TriviaKind = TrSpace | TrNewline | TrLineComment | TrBlockComment
+
+(** One piece of preserved source trivia. *)
+type Trivia =
+    triviaKind : TriviaKind
+    triviaText : string
+
+(** Lexical token kinds of the `.screen` grammar ([UI-MARKUP-SYNTAX]). *)
+type TokenKind = TkIdent | TkHashId | TkAtToken | TkString | TkNumber | TkLBrace | TkRBrace | TkLParen | TkRParen | TkLBracket | TkRBracket | TkColon | TkComma | TkPipe | TkDot | TkArrow | TkStar | TkEof | TkError
+
+(** Immutable green token carrying exact text and surrounding trivia. *)
+type GreenToken =
+    tokKind : TokenKind
+    tokText : string
+    tokLeading : List<Trivia>
+    tokTrailing : List<Trivia>
+
+(** Syntax node kinds of the `.screen` CST ([UI-MARKUP-CST]). *)
+type GreenKind = GkRoot | GkScreen | GkDataBlock | GkDataField | GkCommandsBlock | GkCommandDecl | GkStatesBlock | GkStateDecl | GkTransition | GkBlendDecl | GkBlendPose | GkSkinBlock | GkNode | GkAttrList | GkAttr | GkExpr | GkHandler | GkEachBlock | GkBodyText
+
+(** Child of an immutable green CST node: either a token or a nested green node. *)
+type GreenElem =
+    GToken
+        gToken : GreenToken
+    GNode
+        gNode : GreenNode
+
+(** Immutable green CST node (offset-independent for structural sharing). *)
+type GreenNode =
+    greenKind : GreenKind
+    greenKids : List<GreenElem>
+
+(** Red facade wrapping a green node with its exact source span in the document. *)
+type RedNode =
+    redGreen : GreenNode
+    redSpan : Span
+
+(** Operations over immutable red-green CSTs ([UI-MARKUP-CST]). *)
+module Cst
+    printTrivia items = join (mapList (items, \t => t.triviaText)) ""
+
+    (** Reconstruct the exact source bytes of a single green token including all trivia.
+    # Examples
+    ```osprey
+    tok = GreenToken(tokKind = TkIdent, tokText = "stack", tokLeading = [Trivia(triviaKind = TrSpace, triviaText = "  ")], tokTrailing = [])
+    print "[${Cst::printToken tok}]"
+    ```
+    ```output
+    [  stack]
+    ```
+    *)
+    export printToken tok = printTrivia tok.tokLeading + tok.tokText + printTrivia tok.tokTrailing
+
+    printElem elem = match elem
+        GToken tok => printToken tok
+        GNode node => printGreen node
+
+    (** Lossless byte-exact printer: `Cst::printGreen (Parser::parse s).parsedGreen == s`.
+    # Examples
+    ```osprey
+    tok = GreenToken(tokKind = TkIdent, tokText = "ok", tokLeading = [], tokTrailing = [])
+    node = GreenNode(greenKind = GkRoot, greenKids = [GToken(gToken = tok)])
+    print "${Cst::printGreen node}"
+    ```
+    ```output
+    ok
+    ```
+    *)
+    export printGreen node = join (mapList (node.greenKids, printElem)) ""
+
+    (** Exact byte width of a green node.
+    # Examples
+    ```osprey
+    tok = GreenToken(tokKind = TkIdent, tokText = "abc", tokLeading = [], tokTrailing = [])
+    node = GreenNode(greenKind = GkRoot, greenKids = [GToken(gToken = tok)])
+    print "${Cst::greenWidth node}"
+    ```
+    ```output
+    3
+    ```
+    *)
+    export greenWidth node = length (printGreen node)
+
+    (** Construct a red root node spanning the entire green tree from offset 0, line 1, col 1.
+    # Examples
+    ```osprey
+    tok = GreenToken(tokKind = TkIdent, tokText = "hi", tokLeading = [], tokTrailing = [])
+    red = Cst::toRed (GreenNode(greenKind = GkRoot, greenKids = [GToken(gToken = tok)]))
+    print "${red.redSpan.spanStart}..${red.redSpan.spanEnd}"
+    ```
+    ```output
+    0..2
+    ```
+    *)
+    export toRed green = RedNode(redGreen = green, redSpan = Span(spanStart = 0, spanEnd = greenWidth green, spanLine = 1, spanCol = 1))
+
+    (** Construct a zero-width placeholder span at byte offset 0.
+    # Examples
+    ```osprey
+    s = Cst::emptySpan ()
+    print "${s.spanLine}:${s.spanCol}"
+    ```
+    ```output
+    1:1
+    ```
+    *)
+    export emptySpan () = Span(spanStart = 0, spanEnd = 0, spanLine = 1, spanCol = 1)
+
+    (** Compute line and column at byte offset `target` inside `source`.
+    # Examples
+    ```osprey
+    s = Cst::spanAt ("ab\ncd", 3, 5)
+    print "${s.spanLine}:${s.spanCol}"
+    ```
+    ```output
+    2:1
+    ```
+    *)
+    export spanAt (source, start, stop) = spanScan (source, 0, start, stop, 1, 1)
+
+    spanScan (source, idx, start, stop, line, col) = match idx >= start || idx >= length source
+        true => Span(spanStart = start, spanEnd = stop, spanLine = line, spanCol = col)
+        false => match substring source idx (satAdd idx 1)
+            Success ch => match ch == "\n"
+                true => spanScan (source, satAdd idx 1, start, stop, satAdd line 1, 1)
+                false => spanScan (source, satAdd idx 1, start, stop, line, satAdd col 1)
+            Error _ => Span(spanStart = start, spanEnd = stop, spanLine = line, spanCol = col)
+
+    keepNode (acc, el) = match el
+        GNode n => listAppend acc n
+        GToken _ => acc
+
+    (** Direct child green nodes of `node` (skipping tokens).
+    # Examples
+    ```osprey
+    child = GreenNode(greenKind = GkAttr, greenKids = [])
+    root = GreenNode(greenKind = GkRoot, greenKids = [GNode(gNode = child)])
+    print "${length (Cst::childNodes root)}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export childNodes node = foldList (node.greenKids, [], keepNode)
+
+    keepTok (acc, el) = match el
+        GToken t => listAppend acc t
+        GNode _ => acc
+
+    (** Direct child tokens of `node` (skipping nested nodes).
+    # Examples
+    ```osprey
+    tok = GreenToken(tokKind = TkIdent, tokText = "x", tokLeading = [], tokTrailing = [])
+    root = GreenNode(greenKind = GkRoot, greenKids = [GToken(gToken = tok)])
+    print "${length (Cst::childTokens root)}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export childTokens node = foldList (node.greenKids, [], keepTok)
+
+    (** Extract the `#id` text (without leading `#`) of a `GkNode`, or `""` if none.
+    # Examples
+    ```osprey
+    tok = GreenToken(tokKind = TkHashId, tokText = "#play", tokLeading = [], tokTrailing = [])
+    node = GreenNode(greenKind = GkNode, greenKids = [GToken(gToken = tok)])
+    print "${Cst::nodeId node}"
+    ```
+    ```output
+    play
+    ```
+    *)
+    export nodeId node = match ListOps::find (childTokens node, \t => t.tokKind == TkHashId)
+        Error _ => ""
+        Success tok => substring tok.tokText 1 (length tok.tokText) ?: ""
+
+    (** Extract the keyword/head identifier of a green node, or `""` if none.
+    # Examples
+    ```osprey
+    tok = GreenToken(tokKind = TkIdent, tokText = "button", tokLeading = [], tokTrailing = [])
+    node = GreenNode(greenKind = GkNode, greenKids = [GToken(gToken = tok)])
+    print "${Cst::headIdent node}"
+    ```
+    ```output
+    button
+    ```
+    *)
+    export headIdent node = match ListOps::find (childTokens node, \t => t.tokKind == TkIdent)
+        Error _ => ""
+        Success tok => tok.tokText
+
+    collectAllToks (acc, el) = match el
+        GToken t => listAppend acc t
+        GNode sub => listConcat acc (allTokens sub)
+
+    (** Return all tokens inside a green subtree in source order.
+    # Examples
+    ```osprey
+    t = GreenToken(tokKind = TkIdent, tokText = "a", tokLeading = [], tokTrailing = [])
+    n = GreenNode(greenKind = GkExpr, greenKids = [GToken(gToken = t)])
+    print "${length (Cst::allTokens n)}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export allTokens node = foldList (node.greenKids, [], collectAllToks)
+
+    (** Rewrite any descendant `GkNode` whose `#id` equals `targetId` using `rewrite`, leaving all other subtrees structurally shared and byte-identical ([UI-MARKUP-LENS]).
+    # Examples
+    ```osprey
+    t = GreenToken(tokKind = TkHashId, tokText = "#ok", tokLeading = [], tokTrailing = [])
+    n = GreenNode(greenKind = GkNode, greenKids = [GToken(gToken = t)])
+    out = Cst::rewriteById (n, "ok", \x => x)
+    print "${Cst::printGreen out}"
+    ```
+    ```output
+    #ok
+    ```
+    *)
+    export rewriteById (node, targetId, rewrite) =
+        rewrittenKids = mapList (node.greenKids, \el => rewriteElem (el, targetId, rewrite))
+        updated = node(greenKids = rewrittenKids)
+        ListOps::pick (updated.greenKind == GkNode && nodeId updated == targetId, rewrite updated, updated)
+
+    rewriteElem (el, targetId, rewrite) = match el
+        GToken _ => el
+        GNode sub => GNode(gNode = rewriteById (sub, targetId, rewrite))
+
+    (** Direct child nodes whose `greenKind` equals `kind`.
+    # Examples
+    ```osprey
+    c = GreenNode(greenKind = GkAttr, greenKids = [])
+    p = GreenNode(greenKind = GkAttrList, greenKids = [GNode(gNode = c)])
+    print "${length (Cst::kidsOfKind (p, GkAttr))}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export kidsOfKind (node, kind) = filterList (childNodes node, \n => n.greenKind == kind)
+
+    (** First direct child node whose `greenKind` equals `kind`.
+    # Examples
+    ```osprey
+    c = GreenNode(greenKind = GkAttr, greenKids = [])
+    p = GreenNode(greenKind = GkAttrList, greenKids = [GNode(gNode = c)])
+    print "${length (Cst::childTokens (Cst::findKind (p, GkAttr) ?: p))}"
+    ```
+    ```output
+    0
+    ```
+    *)
+    export findKind (node, kind) = ListOps::find (childNodes node, \n => n.greenKind == kind)
+
+    spacedTok tok = ListOps::pick (ListOps::any (tok.tokLeading, \tr => tr.triviaKind == TrSpace), " ", "") + tok.tokText
+
+    (** Normalized single-space text of all tokens in `node`, dropping comments and newlines.
+    # Examples
+    ```osprey
+    t = GreenToken(tokKind = TkIdent, tokText = "play", tokLeading = [], tokTrailing = [])
+    print "${Cst::normText (GreenNode(greenKind = GkExpr, greenKids = [GToken(gToken = t)]))}"
+    ```
+    ```output
+    play
+    ```
+    *)
+    export normText node = trim (join (mapList (allTokens node, spacedTok)) "")

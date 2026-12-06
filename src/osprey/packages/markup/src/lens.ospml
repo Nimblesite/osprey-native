@@ -1,0 +1,326 @@
+// Implements [UI-MARKUP-LENS] and [UI-MARKUP-ROUNDTRIP]: retentive bidirectional lens `(get, put)`
+// keyed by `#id` provenance links with designer-owned vs developer-owned attribute partitioning.
+// Satisfies GetPut, PutGet and Retentiveness (Zhu et al. 2020; Foster et al. TOPLAS 2007).
+namespace markup
+
+(** One attribute projected into `DesignTree`, tagged with whether the visual designer may edit it. *)
+type DesignAttr =
+    dAttrName : string
+    dAttrValue : string
+    dAttrWritable : bool
+
+(** Visual-editor projection of a `.screen` CST node keyed by its `#id` provenance link ([UI-MARKUP-LENS]). *)
+type DesignNode =
+    dNodeId : string
+    dNodeKind : string
+    dNodeAttrs : List<DesignAttr>
+    dNodeText : string
+    dNodeHandlers : List<string>
+    dNodeChildren : List<DesignNode>
+
+(** Complete design projection returned by `Lens::get`. *)
+type DesignTree =
+    dScreenName : string
+    dRoots : List<DesignNode>
+
+(** Structured visual edit targeting a node by its `#id` provenance link ([UI-MARKUP-LENS]). *)
+type DesignEdit =
+    SetAttr
+        editId : string
+        editAttr : string
+        editValue : string
+    RemoveAttr
+        editId : string
+        editAttr : string
+    SetText
+        editId : string
+        editText : string
+    InsertChild
+        editParentId : string
+        editChildSrc : string
+    DeleteNode
+        editId : string
+
+(** Retentive bidirectional lens between `.screen` CSTs and Osprey UI Designer trees ([UI-MARKUP-LENS]). *)
+module Lens
+    designerAttrs () = [
+        "direction", "width", "height", "gap", "padding", "align", "cross", "columns",
+        "style", "tone", "label", "symbol", "alt", "detail", "title", "subtitle",
+        "x", "y", "w", "h", "right", "bottom", "radius", "fill", "colour", "alpha",
+        "depth", "angle", "turn", "stroke", "dash", "size", "anchor", "weight", "zoom", "role"
+    ]
+
+    (** True when `attrName` is designer-owned and writable through `Lens::put` ([UI-MARKUP-LENS]).
+    # Examples
+    ```osprey
+    print "${Lens::isWritable "gap"} ${Lens::isWritable "@design.x"} ${Lens::isWritable "enabled"}"
+    ```
+    ```output
+    true true false
+    ```
+    *)
+    export isWritable attrName = startsWith attrName "@design." || ListOps::contains (designerAttrs (), attrName)
+
+    attrNameOf node = match listGet (Cst::childTokens node) 0
+        Success t => t.tokText
+        Error _ => ""
+
+    attrValOf node = match Cst::findKind (node, GkExpr)
+        Success e => Cst::normText e
+        Error _ => ""
+
+    projectAttr node =
+        name = attrNameOf node
+        DesignAttr(dAttrName = name, dAttrValue = attrValOf node, dAttrWritable = isWritable name)
+
+    projectAttrs node = match Cst::findKind (node, GkAttrList)
+        Error _ => []
+        Success al => mapList (Cst::kidsOfKind (al, GkAttr), projectAttr)
+
+    projectText node = match Cst::findKind (node, GkBodyText)
+        Error _ => ""
+        Success b => Cst::normText b
+
+    projectHandlers node = mapList (Cst::kidsOfKind (node, GkHandler), Cst::normText)
+
+    projectNode node =
+        kids = filterList (Cst::childNodes node, \n => n.greenKind == GkNode || n.greenKind == GkEachBlock)
+        childNodes = ListOps::flatten (mapList (kids, projectChildGroup))
+        DesignNode(dNodeId = Cst::nodeId node, dNodeKind = Cst::headIdent node, dNodeAttrs = projectAttrs node, dNodeText = projectText node, dNodeHandlers = projectHandlers node, dNodeChildren = childNodes)
+
+    projectChildGroup node = match node.greenKind
+        GkNode => [projectNode node]
+        _ => mapList (Cst::kidsOfKind (node, GkNode), projectNode)
+
+    collectRoots screenNode = ListOps::flatten (mapList (Cst::childNodes screenNode, collectFromMember))
+
+    collectFromMember m = match m.greenKind
+        GkNode => [projectNode m]
+        GkSkinBlock => mapList (Cst::kidsOfKind (m, GkNode), projectNode)
+        _ => []
+
+    screenNameOf screenNode = match listGet (Cst::childTokens screenNode) 1
+        Success t => t.tokText
+        Error _ => ""
+
+    (** Forward lens (`get : Source -> Result<DesignTree, string>`): project `.screen` source into a `#id`-keyed `DesignTree` ([UI-MARKUP-LENS]).
+    # Examples
+    ```osprey
+    src = "screen Demo {\n  stack #root (gap: @space.m) {}\n}\n"
+    name = match Lens::get src
+        Success t => t.dScreenName
+        Error _ => ""
+    print "${name}"
+    ```
+    ```output
+    Demo
+    ```
+    *)
+    export get src =
+        parsed = Parser::parse src
+        match length parsed.parsedDiags == 0
+            false => Error(message = "cannot project source with syntax errors")
+            true => match ListOps::find (Cst::childNodes parsed.parsedGreen, \n => n.greenKind == GkScreen)
+                Error _ => Error(message = "no top-level screen declaration found")
+                Success sc => Success(value = DesignTree(dScreenName = screenNameOf sc, dRoots = collectRoots sc))
+
+    findInNodes (nodes, targetId) = ListOps::find (flattenDesign nodes, \n => n.dNodeId == targetId)
+
+    flattenDesign nodes = ListOps::flatten (mapList (nodes, \n => listConcat [n] (flattenDesign n.dNodeChildren)))
+
+    (** Find a `DesignNode` by its `#id` inside a `DesignTree`.
+    # Examples
+    ```osprey
+    src = "screen Demo {\n  stack #root (gap: @space.m) {}\n}\n"
+    found = Res::bind (Lens::get src, \t => Lens::findNode (t, "root"))
+    print "${Res::map (found, \n => n.dNodeKind)}"
+    ```
+    ```output
+    Success(stack)
+    ```
+    *)
+    export findNode (tree, targetId) = findInNodes (tree.dRoots, targetId)
+
+    // ---- retentive CST rewriters ----
+
+    makeSpace () = Trivia(triviaKind = TrSpace, triviaText = " ")
+
+    rawExprNode valSrc =
+        toks = filterList (Lexer::tokenize valSrc, \t => t.tokKind != TkEof)
+        // Preserve leading single space before attribute value.
+        spaced = match listGet toks 0
+            Error _ => []
+            Success first =>
+                lead = ListOps::pick (length first.tokLeading == 0, [makeSpace ()], first.tokLeading)
+                listConcat [GToken(gToken = first(tokLeading = lead))] (mapList (ListOps::slice (toks, 1, length toks), \t => GToken(gToken = t)))
+        GreenNode(greenKind = GkExpr, greenKids = spaced)
+
+    replaceExprElem (el, newVal) = match el
+        GNode sub => ListOps::pick (sub.greenKind == GkExpr, GNode(gNode = rawExprNode newVal), el)
+        GToken _ => el
+
+    replaceAttrVal (attrNode, newVal) = attrNode(greenKids = mapList (attrNode.greenKids, \el => replaceExprElem (el, newVal)))
+
+    makeAttrNode (attrName, newVal, withLeadingSpace) =
+        lead = ListOps::pick (withLeadingSpace, [makeSpace ()], [])
+        nameTok = GreenToken(tokKind = ListOps::pick (startsWith attrName "@", TkAtToken, TkIdent), tokText = attrName, tokLeading = lead, tokTrailing = [])
+        colTok = GreenToken(tokKind = TkColon, tokText = ":", tokLeading = [], tokTrailing = [])
+        GreenNode(greenKind = GkAttr, greenKids = [GToken(gToken = nameTok), GToken(gToken = colTok), GNode(gNode = rawExprNode newVal)])
+
+    hasAttrNamed (alNode, name) = ListOps::any (Cst::childNodes alNode, \n => n.greenKind == GkAttr && attrNameOf n == name)
+
+    replaceAttrElem (el, attrName, newVal) = match el
+        GNode sub => ListOps::pick (sub.greenKind == GkAttr && attrNameOf sub == attrName, GNode(gNode = replaceAttrVal (sub, newVal)), el)
+        GToken _ => el
+
+    updateAttrList (alNode, attrName, newVal) = match hasAttrNamed (alNode, attrName)
+        true => alNode(greenKids = mapList (alNode.greenKids, \el => replaceAttrElem (el, attrName, newVal)))
+        false => insertAttrIntoList (alNode, attrName, newVal)
+
+    insertAttrIntoList (alNode, attrName, newVal) =
+        hasExisting = ListOps::any (Cst::childNodes alNode, \n => n.greenKind == GkAttr)
+        comma = GreenToken(tokKind = TkComma, tokText = ",", tokLeading = [], tokTrailing = [])
+        added = ListOps::pick (hasExisting, [GToken(gToken = comma), GNode(gNode = makeAttrNode (attrName, newVal, true))], [GNode(gNode = makeAttrNode (attrName, newVal, false))])
+        alNode(greenKids = insertBeforeKind (alNode.greenKids, TkRParen, added))
+
+    insertBeforeStep (acc, el, stopKind, added) = match el
+        GToken tok => ListOps::pick (tok.tokKind == stopKind, listConcat (listConcat acc added) [el], listAppend acc el)
+        GNode _ => listAppend acc el
+
+    insertBeforeKind (elems, stopKind, added) = foldList (elems, [], \(acc, el) => insertBeforeStep (acc, el, stopKind, added))
+
+    makeNewAttrList (attrName, newVal) =
+        open = GreenToken(tokKind = TkLParen, tokText = "(", tokLeading = [makeSpace ()], tokTrailing = [])
+        close = GreenToken(tokKind = TkRParen, tokText = ")", tokLeading = [], tokTrailing = [])
+        GreenNode(greenKind = GkAttrList, greenKids = [GToken(gToken = open), GNode(gNode = makeAttrNode (attrName, newVal, false)), GToken(gToken = close)])
+
+    updateAttrListElem (el, attrName, newVal) = match el
+        GNode sub => ListOps::pick (sub.greenKind == GkAttrList, GNode(gNode = updateAttrList (sub, attrName, newVal)), el)
+        GToken _ => el
+
+    insertAfterIdStep (acc, el, attrName, newVal) = match el
+        GToken tok => ListOps::pick (tok.tokKind == TkHashId, listConcat acc [el, GNode(gNode = makeNewAttrList (attrName, newVal))], listAppend acc el)
+        GNode _ => listAppend acc el
+
+    applySetAttr (node, attrName, newVal) =
+        hasList = ListOps::any (Cst::childNodes node, \n => n.greenKind == GkAttrList)
+        match hasList
+            true => node(greenKids = mapList (node.greenKids, \el => updateAttrListElem (el, attrName, newVal)))
+            false => node(greenKids = foldList (node.greenKids, [], \(acc, el) => insertAfterIdStep (acc, el, attrName, newVal)))
+
+    stripAttrFromElems (elems, attrName, idx, acc, skipNextComma) = match listGet elems idx
+        Error _ => acc
+        Success el => stripAttrStep (elems, attrName, idx, acc, skipNextComma, el)
+
+    stripAttrStep (elems, attrName, idx, acc, skipNextComma, el) = match el
+        GNode sub =>
+            isMatch = sub.greenKind == GkAttr && attrNameOf sub == attrName
+            match isMatch
+                true =>
+                    trimmed = dropTrailingComma acc
+                    needSkip = length trimmed == length acc
+                    stripAttrFromElems (elems, attrName, satAdd idx 1, trimmed, needSkip)
+                false => stripAttrFromElems (elems, attrName, satAdd idx 1, listAppend acc el, false)
+        GToken tok =>
+            skipNow = skipNextComma && tok.tokKind == TkComma
+            match skipNow
+                true => stripAttrFromElems (elems, attrName, satAdd idx 1, acc, false)
+                false => stripAttrFromElems (elems, attrName, satAdd idx 1, listAppend acc el, false)
+
+    dropTrailingComma acc = match length acc == 0
+        true => acc
+        false => match listGet acc (satSub (length acc) 1)
+            Success el => match el
+                GToken tok => ListOps::pick (tok.tokKind == TkComma, ListOps::slice (acc, 0, satSub (length acc) 1), acc)
+                GNode _ => acc
+            Error _ => acc
+
+    removeAttrElem (el, attrName) = match el
+        GNode sub => ListOps::pick (sub.greenKind == GkAttrList, GNode(gNode = sub(greenKids = stripAttrFromElems (sub.greenKids, attrName, 0, [], false))), el)
+        GToken _ => el
+
+    applyRemoveAttr (node, attrName) = node(greenKids = mapList (node.greenKids, \el => removeAttrElem (el, attrName)))
+
+    replaceBodyElem (el, bodyNode) = match el
+        GNode sub => ListOps::pick (sub.greenKind == GkBodyText, GNode(gNode = bodyNode), el)
+        GToken _ => el
+
+    applySetText (node, newText) =
+        toks = filterList (Lexer::tokenize newText, \t => t.tokKind != TkEof)
+        leadSpaced = match listGet toks 0
+            Error _ => []
+            Success first =>
+                lead = ListOps::pick (length first.tokLeading == 0, [makeSpace ()], first.tokLeading)
+                listConcat [GToken(gToken = first(tokLeading = lead))] (mapList (ListOps::slice (toks, 1, length toks), \t => GToken(gToken = t)))
+        bodyNode = GreenNode(greenKind = GkBodyText, greenKids = leadSpaced)
+        hasBody = ListOps::any (Cst::childNodes node, \n => n.greenKind == GkBodyText)
+        match hasBody
+            true => node(greenKids = mapList (node.greenKids, \el => replaceBodyElem (el, bodyNode)))
+            false => node(greenKids = insertBeforeKind (node.greenKids, TkRBrace, [GNode(gNode = bodyNode)]))
+
+    applyInsertChild (node, childSrc) =
+        toks = filterList (Lexer::tokenize ("\n    " + trim childSrc), \t => t.tokKind != TkEof)
+        added = mapList (toks, \t => GToken(gToken = t))
+        node(greenKids = insertBeforeKind (node.greenKids, TkRBrace, added))
+
+    keepNotTarget (el, targetId) = match el
+        GNode sub => (sub.greenKind == GkNode && Cst::nodeId sub == targetId) == false
+        GToken _ => true
+
+    deleteElem (el, targetId) = match el
+        GNode sub => GNode(gNode = deleteById (sub, targetId))
+        GToken _ => el
+
+    deleteById (node, targetId) =
+        kept = filterList (node.greenKids, \el => keepNotTarget (el, targetId))
+        node(greenKids = mapList (kept, \el => deleteElem (el, targetId)))
+
+    hasNodeId (green, targetId) = match green.greenKind == GkNode && Cst::nodeId green == targetId
+        true => true
+        false => ListOps::any (Cst::childNodes green, \c => hasNodeId (c, targetId))
+
+    applyOneEdit (green, edit) = match edit
+        SetAttr id attr val => match isWritable attr
+            false => Error(message = "attribute `${attr}` is developer-owned and cannot be overwritten by visual edits ([UI-MARKUP-LENS])")
+            true => match hasNodeId (green, id)
+                false => Error(message = "unknown provenance handle `#${id}`")
+                true => Success(value = Cst::rewriteById (green, id, \n => applySetAttr (n, attr, val)))
+        RemoveAttr id attr => match isWritable attr
+            false => Error(message = "attribute `${attr}` is developer-owned and cannot be removed by visual edits ([UI-MARKUP-LENS])")
+            true => match hasNodeId (green, id)
+                false => Error(message = "unknown provenance handle `#${id}`")
+                true => Success(value = Cst::rewriteById (green, id, \n => applyRemoveAttr (n, attr)))
+        SetText id txt => match hasNodeId (green, id)
+            false => Error(message = "unknown provenance handle `#${id}`")
+            true => Success(value = Cst::rewriteById (green, id, \n => applySetText (n, txt)))
+        InsertChild parentId childSrc => match hasNodeId (green, parentId)
+            false => Error(message = "unknown parent provenance handle `#${parentId}`")
+            true => Success(value = Cst::rewriteById (green, parentId, \n => applyInsertChild (n, childSrc)))
+        DeleteNode id => match hasNodeId (green, id)
+            false => Error(message = "unknown provenance handle `#${id}`")
+            true => Success(value = deleteById (green, id))
+
+    applyEditsLoop (green, edits, idx) = match listGet edits idx
+        Error _ => Success(value = green)
+        Success ed => Res::bind (applyOneEdit (green, ed), \next => applyEditsLoop (next, edits, satAdd idx 1))
+
+    (** Backward retentive lens (`put : (List<DesignEdit>, Source) -> Result<Source, string>`): apply visual edits by `#id` provenance while keeping untouched subtrees, comments, whitespace and developer-owned attributes byte-identical ([UI-MARKUP-LENS]).
+    # Examples
+    ```osprey
+    src = "screen Demo {\n  // keep\n  stack #root (gap: @space.m) {}\n}\n"
+    out = Lens::put ([SetAttr(editId = "root", editAttr = "gap", editValue = "@space.l")], src)
+    print "${out}"
+    ```
+    ```output
+    Success(screen Demo {
+      // keep
+      stack #root (gap: @space.l) {}
+    }
+    )
+    ```
+    *)
+    export put (edits, src) =
+        parsed = Parser::parse src
+        match length parsed.parsedDiags == 0
+            false => Error(message = "cannot apply visual edits to source with syntax errors")
+            true => Res::map (applyEditsLoop (parsed.parsedGreen, edits, 0), Cst::printGreen)

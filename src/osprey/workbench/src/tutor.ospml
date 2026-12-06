@@ -125,13 +125,21 @@ module Tries
         Unmarked => JsonNull
         Marked grade => graded grade
 
+    gradeObj (k, said) = JsonObject [Doc::str ("kind", k), Doc::str ("said", said)]
+
     graded grade = match grade
-        Correct said => JsonObject [Doc::str ("kind", "correct"), Doc::str ("said", said)]
-        Incorrect said => JsonObject [Doc::str ("kind", "incorrect"), Doc::str ("said", said)]
-        Unfinished said => JsonObject [Doc::str ("kind", "unfinished"), Doc::str ("said", said)]
+        Correct said => gradeObj ("correct", said)
+        Incorrect said => gradeObj ("incorrect", said)
+        Unfinished said => gradeObj ("unfinished", said)
+
+    numPairs (keys, vals) = mapList (toList (range (0, length keys)), \i => Doc::num (listGet keys i ?: "", listGet vals i ?: 0))
 
     (** One attempt as the session carries it; also the signal encoding of one `challenge:<id>` region ([LESSONS-VERIFICATION]). *)
-    export attemptJson item = JsonObject [Doc::str ("key", item.attemptKey), Doc::str ("answer", item.attemptAnswer), Doc::num ("cursor", item.attemptCursor), Doc::num ("focusEpoch", Tutors::focusOf item), Doc::num ("count", item.attemptCount), Doc::num ("hints", item.attemptHints), JsonMember "mark" (gradeJson item.attemptMarking)]
+    export attemptJson item = JsonObject (ui::Lists::flatten [
+        [Doc::str ("key", item.attemptKey), Doc::str ("answer", item.attemptAnswer)],
+        numPairs (["cursor", "focusEpoch", "count", "hints"], [item.attemptCursor, Tutors::focusOf item, item.attemptCount, item.attemptHints]),
+        [JsonMember "mark" (gradeJson item.attemptMarking)],
+    ])
 
     (** Every attempt and the completed keys. *)
     export save tutor = JsonObject [JsonMember "tries" (JsonArray (mapList (tutor.tutorTries, \item => attemptJson item))), JsonMember "completed" (JsonArray (mapList (tutor.tutorCompleted, \key => JsonString key)))]

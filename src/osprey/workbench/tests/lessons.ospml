@@ -72,20 +72,20 @@ module LessonCases
     (** The focus epoch the app drew on one challenge's editor. *)
     epochIs (envelope, region, expected) = expect (Doc::number (editorOf (envelope, region), "focusEpoch"), expected)
 
+    checkInsert (tutor, at, key, wantText, caretText) =
+        next = inserted (tutor, "l/two", at, key)
+        answersAs (next, wantText)
+        caretAt (next, length caretText)
+
     (** [LESSONS-STATE] [WORKBENCH-NOTATION]: a formula key inserts at the caret and advances it, preserving the text around it, at the start, in the middle and past the end. *)
     keypadTyping () =
         tutor = answered ("l/two", "pq")
         caretAt (tutor, length "pq")
         caretAt (Tutors::answer (tutor, "l/two", "p ∧ q"), length "p ∧ q")
         caretAt (Tutors::answer (tutor, "l/two", ""), 0)
-        atStart = inserted (tutor, "l/two", 0, "¬")
-        answersAs (atStart, "¬pq")
-        caretAt (atStart, length "¬")
-        atMiddle = inserted (tutor, "l/two", 1, "∧")
-        answersAs (atMiddle, "p∧q")
-        caretAt (atMiddle, length "p∧")
-        atEnd = inserted (tutor, "l/two", 999, "→")
-        answersAs (atEnd, "pq→")
+        checkInsert (tutor, 0, "¬", "¬pq", "¬")
+        checkInsert (tutor, 1, "∧", "p∧q", "p∧")
+        answersAs (inserted (tutor, "l/two", 999, "→"), "pq→")
         answersAs (inserted (tutor, "l/two", -5, "¬"), "¬pq")
         expect (Tutors::cursorOf (Tutors::attempt (Tutors::moved (tutor, "l/two", -5), "l/two")), 0)
         expect (Tutors::cursorOf (Tutors::attempt (Tutors::moved (tutor, "l/two", 999), "l/two")), 2)
@@ -145,11 +145,13 @@ module LessonCases
         epochIs (next, challengeAndSwapState, 1)
         repeatedFocus next
 
+    checkEditor (env, region, epoch, field, want) =
+        epochIs (env, region, epoch)
+        expect (Doc::text (editorOf (env, region), field), want)
+
     repeatedFocus previous =
         region = challengeAndSwapState
-        next = Drive::press (previous, region, "q")
-        epochIs (next, region, 2)
-        expect (Doc::text (editorOf (next, region), "value"), "p→qq")
+        checkEditor (Drive::press (previous, region, "q"), region, 2, "value", "p→qq")
 
     (** Actual App regions separate equal challenge ids across lessons, including their focus epochs. *)
     crossLessonFocus () =
@@ -164,11 +166,9 @@ module LessonCases
 
     secondLessonFocus (first, opened, previousRegion) =
         region = "challenge:what-is-a-proof/state-swapped-goal"
-        epochIs (opened, region, 0)
-        expect (Doc::text (editorOf (opened, region), "kind"), "editor")
+        checkEditor (opened, region, 0, "kind", "editor")
         Drive::after (Drive::press (Drive::shared opened, region, "p"), \next =>
-            epochIs (next, region, 1)
-            expect (Doc::text (editorOf (next, region), "value"), "p")
+            checkEditor (next, region, 1, "value", "p")
             expect (Drive::draws (first, previousRegion, "p"), true)
             Drive::after (Drive::stale (Drive::shared next, first, previousRegion, "p"), \stale => FixtureFiles::ok (expect (Doc::write (Drive::stored stale), Doc::write (Drive::stored next)))))
 

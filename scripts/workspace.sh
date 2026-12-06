@@ -18,7 +18,12 @@ if [ -z "$pinned" ] || [ "$pinned" != "$(git -C "$workspace" rev-parse -q --veri
     if [ -n "${GH_TOKEN:-}" ]; then
         auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')")
     fi
-    git ${auth[@]+"${auth[@]}"} -C "$workspace" fetch --quiet --depth 1 https://github.com/Nimblesite/osprey.git "+refs/tags/$tag:refs/tags/$tag"
+    # A runner's connection to GitHub can drop for a moment: three tries, 10 s apart, before giving up.
+    for try in 1 2 3; do
+        git ${auth[@]+"${auth[@]}"} -C "$workspace" fetch --quiet --depth 1 https://github.com/Nimblesite/osprey.git "+refs/tags/$tag:refs/tags/$tag" && break
+        [ "$try" -lt 3 ] || exit 1
+        sleep 10
+    done
     GIT_LFS_SKIP_SMUDGE=1 git -C "$workspace" -c advice.detachedHead=false checkout --quiet --force "refs/tags/$tag"
 fi
 overlay() {

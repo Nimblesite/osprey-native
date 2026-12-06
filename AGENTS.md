@@ -21,6 +21,7 @@ This is a production system and the entire Osprey ecosystem depends on it. If th
 ## 📦 Distribution [NATIVE-DISTRIBUTION]
 - 🚫 **BANNED:** Osprey packages (`@osprey/native`, graphics, json, signal_flow, uitest, any `.osp`/`.ospml` source package) inside a compiler tarball, a host kit, a GitHub Release asset, brew or scoop. Packages ship ONLY through the Osprey package registry (packages.ospreylang.dev)
 - 🧱 Brew, scoop and GitHub Release assets carry only artifacts holding binaries other than Osprey files: the osprey-native launcher and the host kits
+- 🔒 **NEVER revoke, rebind or replace a registry grant** (packages.ospreylang.dev → package → Release from GitHub Actions). `Nimblesite/osprey-native` · `.github/workflows/registry-release.yml` · `refs/heads/main` · environment `registry-release` is the user's own grant; only the user changes it
 
 ## 🔒 Safety
 - 1️⃣ Memory safety + security first. 0️⃣ tolerance. Attack first

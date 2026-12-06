@@ -2,7 +2,7 @@
 
 <p align="center"><b>An Osprey app, compiled as a C library, drawn by <a href="https://github.com/wieslawsoltes/FerroUI">FerroUI</a> on the GPU.</b></p>
 
-The host reads each call's frame in place from the shared-memory bridge ([NATIVE-SHM-BOUNDARY]). It draws the told regions with FerroUI controls and each scene with FerroUI's drawing context. No JSON crosses the boundary. FerroUI is the preferred GPU-canvas renderer: GPUI is retired, and each GPUI app moves here as it is touched ([NATIVE-FERROUI-RETARGET]). Coverage: [FerroUI column](../native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
+The host reads each call's frame in place from the shared-memory bridge ([NATIVE-SHM-BOUNDARY]). It draws the told regions with FerroUI controls and each scene with FerroUI's drawing context. No JSON crosses the boundary. FerroUI is the preferred GPU-canvas renderer: GPUI is retired, and each GPUI app moves here as it is touched ([NATIVE-FERROUI-RETARGET]). Coverage: [FerroUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
 
 It began as FerroUI's `ferroui-osprey-native` by Wiesław Šoltés ([PR #967](https://github.com/wieslawsoltes/FerroUI/pull/967)). FerroUI is MIT: see [NOTICE.md](NOTICE.md) and [LICENSE-FerroUI](LICENSE-FerroUI).
 

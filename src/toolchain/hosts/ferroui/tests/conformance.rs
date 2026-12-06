@@ -22,7 +22,7 @@ use super::{collect_controls, shown_from_json, texts_of};
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../native/conformance/probe.json")
+        .join("../../../osprey/packages/native/conformance/probe.json")
 }
 
 fn assert_valid_wire_rows(rows: &[Value], label: &str) {

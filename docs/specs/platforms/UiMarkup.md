@@ -224,7 +224,7 @@ Static guarantees are proved in staged order and enforced in CI:
 
 ## Tooling and Osprey UI Designer [UI-MARKUP-TOOLING]
 
-- **Osprey UI Designer (our visual editor product):** A native Osprey application (rendered on FerroUI) that opens `.screen` + DTCG token files directly for live **two-way editing** (`Edit → Markup → Osprey Native Code` and `Markup → Edit`): visual layout & canvas manipulation, DTCG token picker, Rive-style state-machine & blend editor, live interactive preview using `tdbin` screen packs, and lossless CST write-back with full undo/redo.
+- **Osprey UI Designer (our visual editor product):** An Osprey application compiled to **Osprey WASM inside VS Code (`osprey` VSIX)** that opens `.screen` + DTCG token files directly for live **two-way editing** (`Edit → Markup → Osprey Native Code` and `Markup → Edit`): visual layout & canvas manipulation, DTCG token picker, Rive-style state-machine & blend editor, live interactive preview using `tdbin` screen packs, and lossless CST write-back with full undo/redo.
 - **LSP:** Diagnostics with dual-side spans (markup + contract), token/field/command completion, hover showing resolved DTCG values and types, go-to-definition to the typeDiagram contract, and `osprey-markup fmt`.
 - **Live preview:** Watches `.screen` and DTCG files, recompiles to a `tdbin` screen pack in milliseconds, and hot-reloads both the Osprey UI Designer canvas and standalone app preview windows without rebuilding app code.
 - **Later (non-priority):** Optional Figma plugin speaking the same `#id` structured edits over the shared retentive lens once Osprey UI Designer ships.

@@ -55,12 +55,14 @@ module WireTreeCodec
         WStr s => Wire::putString (Wire::putU32 (buf, 3), s)
         WMeasure m => putMeasure (Wire::putU32 (buf, 4), m)
 
+    leafCur (res, wrapAtom) = Res::map (res, \c => Cursor(cursorValue = WLeaf(leafAtom = wrapAtom c.cursorValue), cursorNext = c.cursorNext))
+
     getAtomTag (data, tag, off) = match tag
-        0 => Res::map (Wire::getInt (data, off), \c => Cursor(cursorValue = WLeaf(leafAtom = WInt(wInt = c.cursorValue)), cursorNext = c.cursorNext))
-        1 => Res::map (Wire::getFloat (data, off), \c => Cursor(cursorValue = WLeaf(leafAtom = WFloat(wFloat = c.cursorValue)), cursorNext = c.cursorNext))
-        2 => Res::map (Wire::getBool (data, off), \c => Cursor(cursorValue = WLeaf(leafAtom = WBool(wBool = c.cursorValue)), cursorNext = c.cursorNext))
-        3 => Res::map (Wire::getString (data, off), \c => Cursor(cursorValue = WLeaf(leafAtom = WStr(wStr = c.cursorValue)), cursorNext = c.cursorNext))
-        4 => Res::bind (Wire::getBool (data, off), \fc => Res::map (getMeasureVal (data, fc), \c => Cursor(cursorValue = WLeaf(leafAtom = WMeasure(wMeasure = c.cursorValue)), cursorNext = c.cursorNext)))
+        0 => leafCur (Wire::getInt (data, off), \v => WInt(wInt = v))
+        1 => leafCur (Wire::getFloat (data, off), \v => WFloat(wFloat = v))
+        2 => leafCur (Wire::getBool (data, off), \v => WBool(wBool = v))
+        3 => leafCur (Wire::getString (data, off), \v => WStr(wStr = v))
+        4 => Res::bind (Wire::getBool (data, off), \fc => leafCur (getMeasureVal (data, fc), \v => WMeasure(wMeasure = v)))
         bad => Error(message = "invalid wire atom tag ${bad} at offset ${off}")
 
     (** Encode a `WireTree` into canonical binary bytes.

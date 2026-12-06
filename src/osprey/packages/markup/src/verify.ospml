@@ -25,13 +25,7 @@ module Verify
 
     statusKinds () = ["badge", "meter", "alert"]
 
-    attrOf (node, targetName) = match Cst::findKind (node, GkAttrList)
-        Error _ => ""
-        Success al => match ListOps::find (Cst::kidsOfKind (al, GkAttr), \a => (listGet (Cst::childTokens a) 0 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText == targetName)
-            Error _ => ""
-            Success a => match Cst::findKind (a, GkExpr)
-                Success e => Cst::normText e
-                Error _ => ""
+    attrOf (node, targetName) = Cst::attrValue (node, targetName)
 
     unquote s = match startsWith s "\"" && endsWith s "\"" && length s >= 2
         true => substring s 1 (satSub (length s) 1) ?: ""
@@ -60,9 +54,7 @@ module Verify
         label = unquote (attrOf (node, "label"))
         role = attrOf (node, "role")
         sym = attrOf (node, "symbol")
-        body = match Cst::findKind (node, GkBodyText)
-            Success b => Cst::normText b
-            Error _ => ""
+        body = Cst::kindText (node, GkBodyText)
         labelErr = match ListOps::contains (interactiveKinds (), kind) && role != "none" && trim label == ""
             true => [diag ("E-A11Y-LABEL", "interactive `${kind} #${id}` requires a non-empty accessible `label` ([UI-MARKUP-A11Y])")]
             false => []

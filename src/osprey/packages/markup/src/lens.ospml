@@ -61,32 +61,22 @@ module Lens
     *)
     export isWritable attrName = startsWith attrName "@design." || ListOps::contains (designerAttrs (), attrName)
 
-    attrNameOf node = match listGet (Cst::childTokens node) 0
-        Success t => t.tokText
-        Error _ => ""
-
-    attrValOf node = match Cst::findKind (node, GkExpr)
-        Success e => Cst::normText e
-        Error _ => ""
+    attrNameOf node = Cst::tokenAt (node, 0)
 
     projectAttr node =
         name = attrNameOf node
-        DesignAttr(dAttrName = name, dAttrValue = attrValOf node, dAttrWritable = isWritable name)
+        DesignAttr(dAttrName = name, dAttrValue = Cst::kindText (node, GkExpr), dAttrWritable = isWritable name)
 
     projectAttrs node = match Cst::findKind (node, GkAttrList)
         Error _ => []
         Success al => mapList (Cst::kidsOfKind (al, GkAttr), projectAttr)
-
-    projectText node = match Cst::findKind (node, GkBodyText)
-        Error _ => ""
-        Success b => Cst::normText b
 
     projectHandlers node = mapList (Cst::kidsOfKind (node, GkHandler), Cst::normText)
 
     projectNode node =
         kids = filterList (Cst::childNodes node, \n => n.greenKind == GkNode || n.greenKind == GkEachBlock)
         childNodes = ListOps::flatten (mapList (kids, projectChildGroup))
-        DesignNode(dNodeId = Cst::nodeId node, dNodeKind = Cst::headIdent node, dNodeAttrs = projectAttrs node, dNodeText = projectText node, dNodeHandlers = projectHandlers node, dNodeChildren = childNodes)
+        DesignNode(dNodeId = Cst::nodeId node, dNodeKind = Cst::headIdent node, dNodeAttrs = projectAttrs node, dNodeText = Cst::kindText (node, GkBodyText), dNodeHandlers = projectHandlers node, dNodeChildren = childNodes)
 
     projectChildGroup node = match node.greenKind
         GkNode => [projectNode node]
@@ -98,10 +88,6 @@ module Lens
         GkNode => [projectNode m]
         GkSkinBlock => mapList (Cst::kidsOfKind (m, GkNode), projectNode)
         _ => []
-
-    screenNameOf screenNode = match listGet (Cst::childTokens screenNode) 1
-        Success t => t.tokText
-        Error _ => ""
 
     (** Forward lens (`get : Source -> Result<DesignTree, string>`): project `.screen` source into a `#id`-keyed `DesignTree` ([UI-MARKUP-LENS]).
     # Examples
@@ -122,7 +108,7 @@ module Lens
             false => Error(message = "cannot project source with syntax errors")
             true => match ListOps::find (Cst::childNodes parsed.parsedGreen, \n => n.greenKind == GkScreen)
                 Error _ => Error(message = "no top-level screen declaration found")
-                Success sc => Success(value = DesignTree(dScreenName = screenNameOf sc, dRoots = collectRoots sc))
+                Success sc => Success(value = DesignTree(dScreenName = Cst::tokenAt (sc, 1), dRoots = collectRoots sc))
 
     findInNodes (nodes, targetId) = ListOps::find (flattenDesign nodes, \n => n.dNodeId == targetId)
 
@@ -145,36 +131,33 @@ module Lens
 
     makeSpace () = Trivia(triviaKind = TrSpace, triviaText = " ")
 
-    rawExprNode valSrc =
+    spacedGreen (valSrc, kind) =
         toks = filterList (Lexer::tokenize valSrc, \t => t.tokKind != TkEof)
-        // Preserve leading single space before attribute value.
         spaced = match listGet toks 0
             Error _ => []
             Success first =>
                 lead = ListOps::pick (length first.tokLeading == 0, [makeSpace ()], first.tokLeading)
                 listConcat [GToken(gToken = first(tokLeading = lead))] (mapList (ListOps::slice (toks, 1, length toks), \t => GToken(gToken = t)))
-        GreenNode(greenKind = GkExpr, greenKids = spaced)
+        GreenNode(greenKind = kind, greenKids = spaced)
 
-    replaceExprElem (el, newVal) = match el
-        GNode sub => ListOps::pick (sub.greenKind == GkExpr, GNode(gNode = rawExprNode newVal), el)
+    mapKindElem (el, kind, fn) = match el
+        GNode sub => ListOps::pick (sub.greenKind == kind, GNode(gNode = fn sub), el)
         GToken _ => el
 
-    replaceAttrVal (attrNode, newVal) = attrNode(greenKids = mapList (attrNode.greenKids, \el => replaceExprElem (el, newVal)))
+    mapChildKind (node, kind, fn) = node(greenKids = mapList (node.greenKids, \el => mapKindElem (el, kind, fn)))
+
+    replaceAttrVal (attrNode, newVal) = mapChildKind (attrNode, GkExpr, \_ => spacedGreen (newVal, GkExpr))
 
     makeAttrNode (attrName, newVal, withLeadingSpace) =
         lead = ListOps::pick (withLeadingSpace, [makeSpace ()], [])
         nameTok = GreenToken(tokKind = ListOps::pick (startsWith attrName "@", TkAtToken, TkIdent), tokText = attrName, tokLeading = lead, tokTrailing = [])
         colTok = GreenToken(tokKind = TkColon, tokText = ":", tokLeading = [], tokTrailing = [])
-        GreenNode(greenKind = GkAttr, greenKids = [GToken(gToken = nameTok), GToken(gToken = colTok), GNode(gNode = rawExprNode newVal)])
+        GreenNode(greenKind = GkAttr, greenKids = [GToken(gToken = nameTok), GToken(gToken = colTok), GNode(gNode = spacedGreen (newVal, GkExpr))])
 
     hasAttrNamed (alNode, name) = ListOps::any (Cst::childNodes alNode, \n => n.greenKind == GkAttr && attrNameOf n == name)
 
-    replaceAttrElem (el, attrName, newVal) = match el
-        GNode sub => ListOps::pick (sub.greenKind == GkAttr && attrNameOf sub == attrName, GNode(gNode = replaceAttrVal (sub, newVal)), el)
-        GToken _ => el
-
     updateAttrList (alNode, attrName, newVal) = match hasAttrNamed (alNode, attrName)
-        true => alNode(greenKids = mapList (alNode.greenKids, \el => replaceAttrElem (el, attrName, newVal)))
+        true => mapChildKind (alNode, GkAttr, \sub => ListOps::pick (attrNameOf sub == attrName, replaceAttrVal (sub, newVal), sub))
         false => insertAttrIntoList (alNode, attrName, newVal)
 
     insertAttrIntoList (alNode, attrName, newVal) =
@@ -194,10 +177,6 @@ module Lens
         close = GreenToken(tokKind = TkRParen, tokText = ")", tokLeading = [], tokTrailing = [])
         GreenNode(greenKind = GkAttrList, greenKids = [GToken(gToken = open), GNode(gNode = makeAttrNode (attrName, newVal, false)), GToken(gToken = close)])
 
-    updateAttrListElem (el, attrName, newVal) = match el
-        GNode sub => ListOps::pick (sub.greenKind == GkAttrList, GNode(gNode = updateAttrList (sub, attrName, newVal)), el)
-        GToken _ => el
-
     insertAfterIdStep (acc, el, attrName, newVal) = match el
         GToken tok => ListOps::pick (tok.tokKind == TkHashId, listConcat acc [el, GNode(gNode = makeNewAttrList (attrName, newVal))], listAppend acc el)
         GNode _ => listAppend acc el
@@ -205,7 +184,7 @@ module Lens
     applySetAttr (node, attrName, newVal) =
         hasList = ListOps::any (Cst::childNodes node, \n => n.greenKind == GkAttrList)
         match hasList
-            true => node(greenKids = mapList (node.greenKids, \el => updateAttrListElem (el, attrName, newVal)))
+            true => mapChildKind (node, GkAttrList, \sub => updateAttrList (sub, attrName, newVal))
             false => node(greenKids = foldList (node.greenKids, [], \(acc, el) => insertAfterIdStep (acc, el, attrName, newVal)))
 
     stripAttrFromElems (elems, attrName, idx, acc, skipNextComma) = match listGet elems idx
@@ -235,27 +214,13 @@ module Lens
                 GNode _ => acc
             Error _ => acc
 
-    removeAttrElem (el, attrName) = match el
-        GNode sub => ListOps::pick (sub.greenKind == GkAttrList, GNode(gNode = sub(greenKids = stripAttrFromElems (sub.greenKids, attrName, 0, [], false))), el)
-        GToken _ => el
-
-    applyRemoveAttr (node, attrName) = node(greenKids = mapList (node.greenKids, \el => removeAttrElem (el, attrName)))
-
-    replaceBodyElem (el, bodyNode) = match el
-        GNode sub => ListOps::pick (sub.greenKind == GkBodyText, GNode(gNode = bodyNode), el)
-        GToken _ => el
+    applyRemoveAttr (node, attrName) = mapChildKind (node, GkAttrList, \sub => sub(greenKids = stripAttrFromElems (sub.greenKids, attrName, 0, [], false)))
 
     applySetText (node, newText) =
-        toks = filterList (Lexer::tokenize newText, \t => t.tokKind != TkEof)
-        leadSpaced = match listGet toks 0
-            Error _ => []
-            Success first =>
-                lead = ListOps::pick (length first.tokLeading == 0, [makeSpace ()], first.tokLeading)
-                listConcat [GToken(gToken = first(tokLeading = lead))] (mapList (ListOps::slice (toks, 1, length toks), \t => GToken(gToken = t)))
-        bodyNode = GreenNode(greenKind = GkBodyText, greenKids = leadSpaced)
+        bodyNode = spacedGreen (newText, GkBodyText)
         hasBody = ListOps::any (Cst::childNodes node, \n => n.greenKind == GkBodyText)
         match hasBody
-            true => node(greenKids = mapList (node.greenKids, \el => replaceBodyElem (el, bodyNode)))
+            true => mapChildKind (node, GkBodyText, \_ => bodyNode)
             false => node(greenKids = insertBeforeKind (node.greenKids, TkRBrace, [GNode(gNode = bodyNode)]))
 
     applyInsertChild (node, childSrc) =
@@ -279,26 +244,20 @@ module Lens
         true => true
         false => ListOps::any (Cst::childNodes green, \c => hasNodeId (c, targetId))
 
+    editTarget (green, id, rewrite) = match hasNodeId (green, id)
+        false => Error(message = "unknown provenance handle `#${id}`")
+        true => Success(value = Cst::rewriteById (green, id, rewrite))
+
+    editWritable (green, id, attr, rewrite) = match isWritable attr
+        false => Error(message = "attribute `${attr}` is developer-owned and cannot be edited visually ([UI-MARKUP-LENS])")
+        true => editTarget (green, id, rewrite)
+
     applyOneEdit (green, edit) = match edit
-        SetAttr id attr val => match isWritable attr
-            false => Error(message = "attribute `${attr}` is developer-owned and cannot be overwritten by visual edits ([UI-MARKUP-LENS])")
-            true => match hasNodeId (green, id)
-                false => Error(message = "unknown provenance handle `#${id}`")
-                true => Success(value = Cst::rewriteById (green, id, \n => applySetAttr (n, attr, val)))
-        RemoveAttr id attr => match isWritable attr
-            false => Error(message = "attribute `${attr}` is developer-owned and cannot be removed by visual edits ([UI-MARKUP-LENS])")
-            true => match hasNodeId (green, id)
-                false => Error(message = "unknown provenance handle `#${id}`")
-                true => Success(value = Cst::rewriteById (green, id, \n => applyRemoveAttr (n, attr)))
-        SetText id txt => match hasNodeId (green, id)
-            false => Error(message = "unknown provenance handle `#${id}`")
-            true => Success(value = Cst::rewriteById (green, id, \n => applySetText (n, txt)))
-        InsertChild parentId childSrc => match hasNodeId (green, parentId)
-            false => Error(message = "unknown parent provenance handle `#${parentId}`")
-            true => Success(value = Cst::rewriteById (green, parentId, \n => applyInsertChild (n, childSrc)))
-        DeleteNode id => match hasNodeId (green, id)
-            false => Error(message = "unknown provenance handle `#${id}`")
-            true => Success(value = deleteById (green, id))
+        SetAttr id attr val => editWritable (green, id, attr, \n => applySetAttr (n, attr, val))
+        RemoveAttr id attr => editWritable (green, id, attr, \n => applyRemoveAttr (n, attr))
+        SetText id txt => editTarget (green, id, \n => applySetText (n, txt))
+        InsertChild parentId childSrc => editTarget (green, parentId, \n => applyInsertChild (n, childSrc))
+        DeleteNode id => ListOps::pick (hasNodeId (green, id), Success(value = deleteById (green, id)), Error(message = "unknown provenance handle `#${id}`"))
 
     applyEditsLoop (green, edits, idx) = match listGet edits idx
         Error _ => Success(value = green)

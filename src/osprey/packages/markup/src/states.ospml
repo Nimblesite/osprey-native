@@ -48,22 +48,20 @@ module States
     export maxRounds () = 32
 
     parsePhaseBody bodyNode =
-        toks = mapList (Cst::allTokens bodyNode, \t => t.tokText)
+        toks = Cst::tokenTexts bodyNode
         head = listGet toks 0 ?: ""
         cmd = listGet toks 1 ?: ""
         { kind = head, cmd = cmd }
 
     parseStateDecl node =
-        name = match listGet (Cst::childTokens node) 1
-            Success t => t.tokText
-            Error _ => ""
+        name = Cst::tokenAt (node, 1)
         items = mapList (Cst::kidsOfKind (node, GkExpr), parsePhaseBody)
         enters = mapList (filterList (items, \x => x.kind == "enter"), \x => x.cmd)
         exits = mapList (filterList (items, \x => x.kind == "exit"), \x => x.cmd)
         ParsedPhase(ppName = name, ppEnter = enters, ppExit = exits)
 
     parseBlendPose node =
-        toks = mapList (Cst::allTokens node, \t => t.tokText)
+        toks = Cst::tokenTexts node
         atVal = parseFloat (listGet toks 0 ?: "0.0") ?: 0.0
         prop = listGet toks 2 ?: ""
         val = parseFloat (listGet toks 4 ?: "0.0") ?: 0.0
@@ -71,34 +69,23 @@ module States
 
     parseBlendDecl node =
         toks = mapList (filterList (Cst::childTokens node, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace), \t => t.tokText)
-        name = listGet toks 1 ?: ""
-        byIdx = ListOps::indexWhere (toks, \t => t == "by")
-        inp = ListOps::pick (byIdx >= 0, listGet toks (satAdd byIdx 1) ?: "", "")
         poses = mapList (Cst::kidsOfKind (node, GkBlendPose), parseBlendPose)
-        BlendSpec(blendName = name, blendInput = inp, blendPoses = poses)
+        BlendSpec(blendName = listGet toks 1 ?: "", blendInput = ListOps::after (toks, "by"), blendPoses = poses)
 
     parseMoveLine node =
-        toks = mapList (Cst::allTokens node, \t => t.tokText)
-        arrow = ListOps::indexWhere (toks, \t => t == "->")
-        onIdx = ListOps::indexWhere (toks, \t => t == "on")
+        toks = Cst::tokenTexts node
         whenIdx = ListOps::indexWhere (toks, \t => t == "when")
         easeIdx = ListOps::indexWhere (toks, \t => t == "ease")
-        fromSt = listGet toks 0 ?: ""
-        toSt = ListOps::pick (arrow >= 0, listGet toks (satAdd arrow 1) ?: "", "")
-        trig = ListOps::pick (onIdx >= 0, listGet toks (satAdd onIdx 1) ?: "", "")
-        easeTok = ListOps::pick (easeIdx >= 0, listGet toks (satAdd easeIdx 1) ?: "", "")
         guardEnd = ListOps::pick (easeIdx >= 0, easeIdx, length toks)
         guard = ListOps::pick (whenIdx >= 0, join (ListOps::slice (toks, satAdd whenIdx 1, guardEnd)) " ", "")
-        ParsedMove(pmFrom = fromSt, pmTo = toSt, pmTrigger = trig, pmGuard = guard, pmEase = easeTok)
+        ParsedMove(pmFrom = listGet toks 0 ?: "", pmTo = ListOps::after (toks, "->"), pmTrigger = ListOps::after (toks, "on"), pmGuard = guard, pmEase = ListOps::after (toks, "ease"))
 
     isInitialLine node = (listGet (Cst::allTokens node) 0 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText == "initial"
 
     initialNameOf node = (listGet (Cst::allTokens node) 1 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText
 
     extractLayer stNode =
-        name = match listGet (Cst::childTokens stNode) 1
-            Success t => t.tokText
-            Error _ => ""
+        name = Cst::tokenAt (stNode, 1)
         lines = Cst::kidsOfKind (stNode, GkTransition)
         initName = match ListOps::find (lines, isInitialLine)
             Success l => initialNameOf l

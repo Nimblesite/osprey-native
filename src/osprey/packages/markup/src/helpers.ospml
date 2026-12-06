@@ -39,12 +39,11 @@ module Res
 
 (** Pure list helpers used across the markup compiler and verifier. *)
 module ListOps
-    sought<T> : (List<T>, (T) -> bool, int) -> int
-    sought (items, pred, idx) = match listGet items idx
-        Error _ => 0 - 1
-        Success item => match pred item
-            true => idx
-            false => sought (items, pred, satAdd idx 1)
+    stepIndex (acc, item, pred) = match acc.cursorValue >= 0
+        true => acc
+        false => match pred item
+            true => Cursor(cursorValue = acc.cursorNext, cursorNext = satAdd acc.cursorNext 1)
+            false => Cursor(cursorValue = acc.cursorValue, cursorNext = satAdd acc.cursorNext 1)
 
     (** Index of the first item matching `pred`, or -1 when none matches.
     # Examples
@@ -56,7 +55,7 @@ module ListOps
     ```
     *)
     export indexWhere<T> : (List<T>, (T) -> bool) -> int
-    indexWhere (items, pred) = sought (items, pred, 0)
+    indexWhere (items, pred) = (foldList (items, Cursor(cursorValue = satSub 0 1, cursorNext = 0), \(acc, item) => stepIndex (acc, item, pred))).cursorValue
 
     (** First item matching `pred`, or `Error` when none matches.
     # Examples
@@ -70,7 +69,20 @@ module ListOps
     export find<T> : (List<T>, (T) -> bool) -> Result<T, string>
     find (items, pred) = match listGet items (indexWhere (items, pred))
         Success item => Success(value = item)
-        Error _ => Error(message = "not found")
+        Error _ => Error(message = "missing")
+
+    (** Token immediately following `keyword` in `tokens`, or `""` if absent.
+    # Examples
+    ```osprey
+    print "${ListOps::after (["a", "on", "play"], "on")}"
+    ```
+    ```output
+    play
+    ```
+    *)
+    export after (tokens, keyword) =
+        pos = indexWhere (tokens, \t => t == keyword)
+        pick (pos >= 0, listGet tokens (satAdd pos 1) ?: "", "")
 
     (** True when at least one item satisfies `pred`.
     # Examples

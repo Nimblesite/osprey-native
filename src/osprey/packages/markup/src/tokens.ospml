@@ -163,9 +163,7 @@ module Tokens
                     false => [Diag(diagCode = "E-TOKEN-TYPE", diagMessage = "token `${tokText}` has type `${tok.dtcgType}`, expected `${want}` for `${attrName}`", diagSpan = span, diagRelated = "")]
 
     checkAttrNode (ts, attrNode) =
-        name = match listGet (Cst::childTokens attrNode) 0
-            Success t => t.tokText
-            Error _ => ""
+        name = Cst::tokenAt (attrNode, 0)
         match startsWith name "@design."
             true => []
             false =>

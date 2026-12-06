@@ -286,3 +286,62 @@ module Cst
     ```
     *)
     export normText node = trim (join (mapList (allTokens node, spacedTok)) "")
+
+    (** Text of direct child token `idx` of `node`, or `""` when absent.
+    # Examples
+    ```osprey
+    t = GreenToken(tokKind = TkIdent, tokText = "Demo", tokLeading = [], tokTrailing = [])
+    print "${Cst::tokenAt (GreenNode(greenKind = GkScreen, greenKids = [GToken(gToken = t)]), 0)}"
+    ```
+    ```output
+    Demo
+    ```
+    *)
+    export tokenAt (node, idx) = match listGet (childTokens node) idx
+        Success t => t.tokText
+        Error _ => ""
+
+    (** Normalized text of the first child node of `kind`, or `""` when absent.
+    # Examples
+    ```osprey
+    t = GreenToken(tokKind = TkIdent, tokText = "hi", tokLeading = [], tokTrailing = [])
+    e = GreenNode(greenKind = GkExpr, greenKids = [GToken(gToken = t)])
+    print "${Cst::kindText (GreenNode(greenKind = GkAttr, greenKids = [GNode(gNode = e)]), GkExpr)}"
+    ```
+    ```output
+    hi
+    ```
+    *)
+    export kindText (node, kind) = match findKind (node, kind)
+        Success sub => normText sub
+        Error _ => ""
+
+    (** Value text of attribute `attrName` on a `GkNode`, or `""` when absent.
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { stack #r (gap: @space.m) {} }"
+    sc = Cst::findKind (p.parsedGreen, GkScreen) ?: p.parsedGreen
+    nd = Cst::findKind (sc, GkNode) ?: sc
+    print "${Cst::attrValue (nd, "gap")}"
+    ```
+    ```output
+    @space.m
+    ```
+    *)
+    export attrValue (node, attrName) = match findKind (node, GkAttrList)
+        Error _ => ""
+        Success al => match ListOps::find (kidsOfKind (al, GkAttr), \a => tokenAt (a, 0) == attrName)
+            Error _ => ""
+            Success a => kindText (a, GkExpr)
+
+    (** All token text strings inside `node` in source order.
+    # Examples
+    ```osprey
+    t = GreenToken(tokKind = TkIdent, tokText = "ok", tokLeading = [], tokTrailing = [])
+    print "${Cst::tokenTexts (GreenNode(greenKind = GkExpr, greenKids = [GToken(gToken = t)]))}"
+    ```
+    ```output
+    ["ok"]
+    ```
+    *)
+    export tokenTexts node = mapList (allTokens node, \t => t.tokText)

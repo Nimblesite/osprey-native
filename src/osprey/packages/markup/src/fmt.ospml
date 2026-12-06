@@ -17,15 +17,7 @@ module Formatter
 
     formatExprText node = join (mapList (Cst::allTokens node, \t => t.tokText)) " "
 
-    formatAttr node =
-        toks = Cst::childTokens node
-        name = match listGet toks 0
-            Success t => t.tokText
-            Error _ => ""
-        val = match Cst::findKind (node, GkExpr)
-            Success expr => Cst::normText expr
-            Error _ => ""
-        "${name}: ${val}"
+    formatAttr node = "${Cst::tokenAt (node, 0)}: ${Cst::kindText (node, GkExpr)}"
 
     formatAttrList node = "(" + join (mapList (Cst::kidsOfKind (node, GkAttr), formatAttr)) ", " + ")"
 
@@ -70,12 +62,7 @@ module Formatter
         toks = filterList (Cst::childTokens node, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace)
         Cst::normText (GreenNode(greenKind = GkExpr, greenKids = mapList (toks, \t => GToken(gToken = t))))
 
-    formatNamedBlock (node, indent, kw) =
-        toks = Cst::childTokens node
-        name = match listGet toks 1
-            Success t => t.tokText
-            Error _ => ""
-        formatBlock (node, indent, "${kw} ${name}")
+    formatNamedBlock (node, indent, kw) = formatBlock (node, indent, "${kw} ${Cst::tokenAt (node, 1)}")
 
     formatItem (node, indent) = match node.greenKind
         GkScreen => formatNamedBlock (node, indent, "screen")

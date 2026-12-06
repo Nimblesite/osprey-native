@@ -35,7 +35,7 @@ module Contract
     errFmt () = "E-CONTRACT-FMT"
 
     parseDataField node =
-        toks = mapList (Cst::allTokens node, \t => t.tokText)
+        toks = Cst::tokenTexts node
         name = listGet toks 0 ?: ""
         t2 = listGet toks 2 ?: ""
         t3 = listGet toks 3 ?: ""
@@ -56,20 +56,12 @@ module Contract
                     parseParamTokens (toks, satAdd idx 3, listAppend acc (CmdParamDecl(cpName = t, cpType = ptype)))
 
     parseCommandDecl node =
-        toks = mapList (Cst::allTokens node, \t => t.tokText)
+        toks = Cst::tokenTexts node
         name = listGet toks 0 ?: ""
         params = match (listGet toks 1 ?: "") == "("
             true => parseParamTokens (toks, 2, [])
             false => []
         CommandDecl(cdName = name, cdParams = params)
-
-    layerNameOf stNode = match listGet (Cst::childTokens stNode) 1
-        Success t => t.tokText
-        Error _ => ""
-
-    screenNameOf scNode = match listGet (Cst::childTokens scNode) 1
-        Success t => t.tokText
-        Error _ => ""
 
     (** Extract `data`, `commands` and `states` declarations from a parsed `.screen` CST ([UI-MARKUP-CONTRACT]).
     # Examples
@@ -87,8 +79,8 @@ module Contract
         Success sc =>
             dataFields = ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkDataBlock), \b => mapList (Cst::kidsOfKind (b, GkDataField), parseDataField)))
             cmds = ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkCommandsBlock), \b => mapList (Cst::kidsOfKind (b, GkCommandDecl), parseCommandDecl)))
-            layers = mapList (Cst::kidsOfKind (sc, GkStatesBlock), layerNameOf)
-            ScreenContract(scName = screenNameOf sc, scData = dataFields, scCommands = cmds, scLayers = layers)
+            layers = mapList (Cst::kidsOfKind (sc, GkStatesBlock), \s => Cst::tokenAt (s, 1))
+            ScreenContract(scName = Cst::tokenAt (sc, 1), scData = dataFields, scCommands = cmds, scLayers = layers)
 
     isNumericType t = t == "number" || t == "seconds" || t == "float" || t == "int"
 
@@ -106,8 +98,7 @@ module Contract
 
     // Check `{ field | formatter args }` text expressions: closed formatters only, no arbitrary expressions ([UI-MARKUP-NO-CODE]).
     checkBodyExpr (contract, bodyNode, inEach) =
-        rawToks = Cst::allTokens bodyNode
-        texts = mapList (rawToks, \t => t.tokText)
+        texts = Cst::tokenTexts bodyNode
         match listGet texts 0
             Error _ => []
             Success head => checkBodyHead (contract, texts, head, inEach)
@@ -150,7 +141,7 @@ module Contract
 
     // Check `on <event> -> <cmd>(arg: val)` handler against declared `commands`.
     checkHandler (contract, hNode) =
-        texts = mapList (Cst::allTokens hNode, \t => t.tokText)
+        texts = Cst::tokenTexts hNode
         arrowIdx = ListOps::indexWhere (texts, \t => t == "->")
         match arrowIdx < 0
             true => [diag ("E-HANDLER", "event handler missing `-> <command>`", "")]
@@ -180,10 +171,8 @@ module Contract
     // Check `each <item> in <list> key <selector>` has `key` and references a declared `list`.
     checkEachHeader (contract, eachNode) =
         toks = mapList (filterList (Cst::childTokens eachNode, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace), \t => t.tokText)
-        inIdx = ListOps::indexWhere (toks, \t => t == "in")
-        keyIdx = ListOps::indexWhere (toks, \t => t == "key")
-        listName = ListOps::pick (inIdx >= 0, listGet toks (satAdd inIdx 1) ?: "", "")
-        keyErr = ListOps::pick (keyIdx < 0, [diag ("E-EACH-KEY", "`each` repetition requires an explicit `key <selector>` ([UI-MARKUP-LAYOUT])", "")], [])
+        listName = ListOps::after (toks, "in")
+        keyErr = ListOps::pick (ListOps::contains (toks, "key"), [], [diag ("E-EACH-KEY", "`each` repetition requires an explicit `key <selector>` ([UI-MARKUP-LAYOUT])", "")])
         listErr = match fieldOf (contract, listName)
             Error _ => [diag (errField (), "`each` references unknown list field `${listName}`", "")]
             Success f => ListOps::pick (f.dfType == "list", [], [diag (errType (), "`each` requires a `list` field, got `${f.dfType}` for `${listName}`", "")])
@@ -195,12 +184,8 @@ module Contract
         Success al => ListOps::flatten (mapList (Cst::kidsOfKind (al, GkAttr), \a => checkOneAttr (contract, a)))
 
     checkOneAttr (contract, attrNode) =
-        name = match listGet (Cst::childTokens attrNode) 0
-            Success t => t.tokText
-            Error _ => ""
-        val = match Cst::findKind (attrNode, GkExpr)
-            Success e => Cst::normText e
-            Error _ => ""
+        name = Cst::tokenAt (attrNode, 0)
+        val = Cst::kindText (attrNode, GkExpr)
         match name
             "items" => match fieldOf (contract, val)
                 Error _ => [diag (errField (), "unknown `items` list field `${val}`", "")]

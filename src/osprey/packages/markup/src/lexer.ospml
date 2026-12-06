@@ -82,42 +82,32 @@ module Lexer
         "*" => TkStar
         _ => TkError
 
+    emitTok (src, start, stop, kind, leading) =
+        Cursor(cursorValue = GreenToken(tokKind = kind, tokText = substring src start stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+
+    emitPred (src, start, scanFrom, pred, kind, leading) = emitTok (src, start, scanWhile (src, scanFrom, pred), kind, leading)
+
     scanToken (src, i, leading) =
         ch = charAt (src, i)
-        two = substring src i (satAdd i 2) ?: ""
-        match two == "->"
-            true => Cursor(cursorValue = GreenToken(tokKind = TkArrow, tokText = "->", tokLeading = leading, tokTrailing = []), cursorNext = satAdd i 2)
+        match (substring src i (satAdd i 2) ?: "") == "->"
+            true => emitTok (src, i, satAdd i 2, TkArrow, leading)
             false => scanSingleStart (src, i, leading, ch)
 
-    scanSingleStart (src, i, leading, ch) = match ch == "\""
-        true =>
-            stop = scanStringBody (src, satAdd i 1)
-            Cursor(cursorValue = GreenToken(tokKind = TkString, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
-        false => match ch == "#"
-            true =>
-                stop = scanWhile (src, satAdd i 1, isIdentCont)
-                Cursor(cursorValue = GreenToken(tokKind = TkHashId, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
-            false => match ch == "@"
-                true =>
-                    stop = scanWhile (src, satAdd i 1, isTokenPathCont)
-                    Cursor(cursorValue = GreenToken(tokKind = TkAtToken, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
-                false => scanWordOrNum (src, i, leading, ch)
+    scanSingleStart (src, i, leading, ch) = match ch
+        "\"" => emitTok (src, i, scanStringBody (src, satAdd i 1), TkString, leading)
+        "#" => emitPred (src, i, satAdd i 1, isIdentCont, TkHashId, leading)
+        "@" => emitPred (src, i, satAdd i 1, isTokenPathCont, TkAtToken, leading)
+        _ => scanWordOrNum (src, i, leading, ch)
 
     scanWordOrNum (src, i, leading, ch) = match isAlpha ch
-        true =>
-            stop = scanWhile (src, satAdd i 1, isIdentCont)
-            Cursor(cursorValue = GreenToken(tokKind = TkIdent, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+        true => emitPred (src, i, satAdd i 1, isIdentCont, TkIdent, leading)
         false => match isDigit ch || (ch == "-" && isDigit (charAt (src, satAdd i 1)))
-            true =>
-                stop = scanNumberEnd (src, ListOps::pick (ch == "-", satAdd i 1, i))
-                Cursor(cursorValue = GreenToken(tokKind = TkNumber, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+            true => emitTok (src, i, scanNumberEnd (src, ListOps::pick (ch == "-", satAdd i 1, i)), TkNumber, leading)
             false =>
-                // Consume one full UTF-8 codepoint on unexpected characters so print(lex(s)) == s.
                 step = match codePointAt src i
                     Success cp => ListOps::pick (cp < 128, 1, ListOps::pick (cp < 2048, 2, ListOps::pick (cp < 65536, 3, 4)))
                     Error _ => 1
-                stop = satAdd i step
-                Cursor(cursorValue = GreenToken(tokKind = punctKind ch, tokText = substring src i stop ?: "", tokLeading = leading, tokTrailing = []), cursorNext = stop)
+                emitTok (src, i, satAdd i step, punctKind ch, leading)
 
     lexLoop (src, i, acc) =
         tr = scanTriviaLoop (src, i, [])

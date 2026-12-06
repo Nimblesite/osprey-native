@@ -138,6 +138,7 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
         "    lm v = WLeaf(leafAtom = WMeasure(wMeasure = v))",
         "    nd (t, ks) = WNode(nodeTag = t, nodeKids = ks)",
         "    ll (xs, f) = nd (0, mapList (xs, f))",
+        "    en = WireTreeCodec::enumNode",
         "",
     ]
 
@@ -158,7 +159,7 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
             enc.append(f"    e{name} v = nd (0, [{kids}])")
         elif all(payload is None for _, payload in items):
             table = ", ".join(v for v, _ in items)
-            enc.append(f"    e{name} v = WireTreeCodec::enumNode (v, [{table}])")
+            enc.append(f"    e{name} v = en (v, [{table}])")
         else:
             enc.append(f"    e{name} v = match v")
             for idx, (vname, payload) in enumerate(items):

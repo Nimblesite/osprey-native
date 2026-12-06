@@ -98,18 +98,17 @@ module Parser
         close = seq (body, \s => expectKind (s, TkRParen, "E-SYNTAX", "expected `)` to close attribute list"))
         wrap (GkAttrList, close)
 
-    // Consume tokens on a single line inside a block (until a token whose leading trivia contains a newline, or `}`).
-    hasNewline tok = ListOps::any (tok.tokLeading, \t => t.triviaKind == TrNewline)
-
-    eatLineLoop (st, acc) = match isEof st || (peek st).tokKind == TkRBrace || hasNewline (peek st)
+    eatUntil (st, stopFn, acc) = match isEof st || stopFn st
         true => pushElem (st, acc)
         false =>
             step = bump st
-            eatLineLoop (step.outState, listConcat acc step.outElems)
+            eatUntil (step.outState, stopFn, listConcat acc step.outElems)
 
-    eatLineFromFirst st =
-        first = bump st
-        seq (first, \s => eatLineLoop (s, []))
+    hasNewline tok = ListOps::any (tok.tokLeading, \t => t.triviaKind == TrNewline)
+
+    eatLineFromFirst st = seq (bump st, \s => eatUntil (s, \s2 => (peek s2).tokKind == TkRBrace || hasNewline (peek s2), []))
+
+    eatUntilBrace st = eatUntil (st, \s => (peek s).tokKind == TkLBrace || (peek s).tokKind == TkRBrace, [])
 
     parseBraceBlock (st, itemFn) =
         open = expectKind (st, TkLBrace, "E-SYNTAX", "expected `{`")
@@ -127,64 +126,22 @@ module Parser
                 progressed = ListOps::pick (item.outState.pPos > before, item, bump (addDiag (item.outState, "E-SYNTAX", "unexpected token `${(peek item.outState).tokText}`")))
                 parseBraceLoop (progressed.outState, itemFn, listConcat acc progressed.outElems)
 
-    parseDataBlock st =
-        kw = bump st
-        block = seq (kw, \s => parseBraceBlock (s, \s2 => wrap (GkDataField, eatLineFromFirst s2)))
-        wrap (GkDataBlock, block)
+    parseKeywordBlock (st, kind, itemKind) =
+        block = seq (bump st, \s => parseBraceBlock (s, \s2 => wrap (itemKind, eatLineFromFirst s2)))
+        wrap (kind, block)
 
-    parseCommandsBlock st =
-        kw = bump st
-        block = seq (kw, \s => parseBraceBlock (s, \s2 => wrap (GkCommandDecl, eatLineFromFirst s2)))
-        wrap (GkCommandsBlock, block)
+    parseNamedBlock (st, kind, errMsg, itemFn) =
+        named = seq (bump st, \s => expectKind (s, TkIdent, "E-SYNTAX", errMsg))
+        wrap (kind, seq (named, \s => parseBraceBlock (s, itemFn)))
 
-    parseStateItem st =
-        head = (peek st).tokText
-        match head == "blend"
-            true => parseBlendDecl st
-            false => match head == "state"
-                true => parseStateDecl st
-                false => wrap (GkTransition, eatLineFromFirst st)
+    parseHeaderBlock (st, kind, itemFn) =
+        head = seq (bump st, eatUntilBrace)
+        wrap (kind, seq (head, \s => parseBraceBlock (s, itemFn)))
 
-    parseStateDecl st =
-        kw = bump st
-        name = seq (kw, \s => expectKind (s, TkIdent, "E-SYNTAX", "expected state name"))
-        body = seq (name, \s => parseBraceBlock (s, \s2 => wrap (GkExpr, eatLineFromFirst s2)))
-        wrap (GkStateDecl, body)
-
-    parseBlendDecl st =
-        kw = bump st
-        head = seq (kw, \s => eatUntilBrace (s, []))
-        body = seq (head, \s => parseBraceBlock (s, \s2 => wrap (GkBlendPose, eatLineFromFirst s2)))
-        wrap (GkBlendDecl, body)
-
-    eatUntilBrace (st, acc) =
-        k = (peek st).tokKind
-        done = isEof st || k == TkLBrace || k == TkRBrace
-        match done
-            true => pushElem (st, acc)
-            false =>
-                step = bump st
-                eatUntilBrace (step.outState, listConcat acc step.outElems)
-
-    parseStatesBlock st =
-        kw = bump st
-        name = seq (kw, \s => expectKind (s, TkIdent, "E-SYNTAX", "expected state layer name"))
-        body = seq (name, \s => parseBraceBlock (s, parseStateItem))
-        wrap (GkStatesBlock, body)
-
-    parseSkinBlock st =
-        kw = bump st
-        name = seq (kw, \s => expectKind (s, TkIdent, "E-SYNTAX", "expected skin name"))
-        body = seq (name, \s => parseBraceBlock (s, parseViewItem))
-        wrap (GkSkinBlock, body)
-
-    parseHandler st = wrap (GkHandler, eatLineFromFirst st)
-
-    parseEachBlock st =
-        kw = bump st
-        head = seq (kw, \s => eatUntilBrace (s, []))
-        body = seq (head, \s => parseBraceBlock (s, parseViewItem))
-        wrap (GkEachBlock, body)
+    parseStateItem st = match (peek st).tokText
+        "blend" => parseHeaderBlock (st, GkBlendDecl, \s => wrap (GkBlendPose, eatLineFromFirst s))
+        "state" => parseNamedBlock (st, GkStateDecl, "expected state name", \s => wrap (GkExpr, eatLineFromFirst s))
+        _ => wrap (GkTransition, eatLineFromFirst st)
 
     isViewNodeStart st =
         t0 = peek st
@@ -194,9 +151,9 @@ module Parser
     parseViewItem st =
         t0 = peek st
         match t0.tokKind == TkIdent && t0.tokText == "on"
-            true => parseHandler st
+            true => wrap (GkHandler, eatLineFromFirst st)
             false => match t0.tokKind == TkIdent && t0.tokText == "each"
-                true => parseEachBlock st
+                true => parseHeaderBlock (st, GkEachBlock, parseViewItem)
                 false => match isViewNodeStart st
                     true => parseNode st
                     false => wrap (GkBodyText, eatLineFromFirst st)
@@ -224,18 +181,14 @@ module Parser
         t = peek st
         match t.tokKind
             TkIdent => match t.tokText
-                "data" => parseDataBlock st
-                "commands" => parseCommandsBlock st
-                "states" => parseStatesBlock st
-                "skin" => parseSkinBlock st
+                "data" => parseKeywordBlock (st, GkDataBlock, GkDataField)
+                "commands" => parseKeywordBlock (st, GkCommandsBlock, GkCommandDecl)
+                "states" => parseNamedBlock (st, GkStatesBlock, "expected state layer name", parseStateItem)
+                "skin" => parseNamedBlock (st, GkSkinBlock, "expected skin name", parseViewItem)
                 _ => parseViewItem st
             _ => bump (addDiag (st, "E-SYNTAX", "expected member declaration inside `screen` block"))
 
-    parseScreen st =
-        kw = bump st
-        name = seq (kw, \s => expectKind (s, TkIdent, "E-SYNTAX", "expected PascalCase screen name after `screen`"))
-        body = seq (name, \s => parseBraceBlock (s, parseScreenMember))
-        wrap (GkScreen, body)
+    parseScreen st = parseNamedBlock (st, GkScreen, "expected PascalCase screen name after `screen`", parseScreenMember)
 
     parseTopLoop (st, acc) = match isEof st
         true =>

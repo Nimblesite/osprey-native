@@ -1,7 +1,7 @@
 ---
 paths:
   - "src/toolchain/hosts/**"
-  - "src/osprey/packages/ferroui/**"
+  - "src/toolchain/hosts/ferroui/**"
 ---
 
 # Hosts 🖥️

@@ -41,7 +41,7 @@ kit-lint:
 	python3 src/toolchain/hosts/gpui/dependencies.py
 	cd src/toolchain/hosts/gpui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --target-dir target -- -D warnings
-	cd src/osprey/packages/ferroui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+	cd src/toolchain/hosts/ferroui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
 
 ## kits: This system's host kits [NATIVE-KIT-ARCHIVE] in $(KITS_OUT) (KIT_HOSTS= narrows them). The Mac kits need

@@ -5,13 +5,13 @@
 //! archive ([NATIVE-SHM-OWNERSHIP]). Both are the GPUI host's own modules.
 
 #[cfg(not(app_dll))]
-#[path = "../../../toolchain/hosts/gpui/src/app.rs"]
+#[path = "../gpui/src/app.rs"]
 mod linked;
 #[cfg(not(app_dll))]
 pub(crate) use linked::*;
 
 #[cfg(app_dll)]
-#[path = "../../../toolchain/hosts/gpui/src/app_loaded.rs"]
+#[path = "../gpui/src/app_loaded.rs"]
 mod loaded;
 #[cfg(app_dll)]
 pub(crate) use loaded::*;

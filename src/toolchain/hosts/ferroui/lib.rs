@@ -20,44 +20,44 @@ pub mod adapters;
 mod app;
 /// `--bundle`: a macOS application bundle of a kit's host and the library it loads.
 #[cfg(all(app_dll, feature = "desktop"))]
-#[path = "../../../toolchain/hosts/gpui/src/bundle.rs"]
+#[path = "../gpui/src/bundle.rs"]
 pub mod bundle;
-#[path = "../../../toolchain/hosts/gpui/src/events.rs"]
+#[path = "../gpui/src/events.rs"]
 pub mod events;
-#[path = "../../../toolchain/hosts/gpui/src/ffi.rs"]
+#[path = "../gpui/src/ffi.rs"]
 pub mod ffi;
-#[path = "../../../toolchain/hosts/gpui/src/frame.rs"]
+#[path = "../gpui/src/frame.rs"]
 mod frame;
 pub mod host;
-#[path = "../../../toolchain/hosts/gpui/src/regions.rs"]
+#[path = "../gpui/src/regions.rs"]
 pub mod regions;
 // Both desktop renderers consume the same checked native scene protocol.
-#[path = "../../../toolchain/hosts/gpui/src/rows.rs"]
+#[path = "../gpui/src/rows.rs"]
 pub mod rows;
 pub mod scene;
 pub mod smoke;
 /// A recorded journey replayed through the boundary, `--smoke --journey <script>` ([NATIVE-KIT-JOURNEY]):
 /// the GPUI host's own replay, with its launch arguments and the screen it reads.
 #[cfg(feature = "desktop")]
-#[path = "../../../toolchain/hosts/gpui/src/smoke.rs"]
+#[path = "../gpui/src/smoke.rs"]
 pub mod replay;
 #[cfg(feature = "desktop")]
-#[path = "../../../toolchain/hosts/gpui/src/launch.rs"]
+#[path = "../gpui/src/launch.rs"]
 mod launch;
 #[cfg(feature = "desktop")]
-#[path = "../../../toolchain/hosts/gpui/src/screen.rs"]
+#[path = "../gpui/src/screen.rs"]
 mod screen;
 /// `--self-test <script> <records> --headless` ([UI-MACHINE-SELF-TEST]): the GPUI host's script
 /// against the C boundary alone.
 #[cfg(feature = "desktop")]
-#[path = "../../../toolchain/hosts/gpui/src/self_test.rs"]
+#[path = "../gpui/src/self_test.rs"]
 mod self_test;
-#[path = "../../../toolchain/hosts/gpui/src/store.rs"]
+#[path = "../gpui/src/store.rs"]
 pub mod store;
 pub mod surface;
 pub mod symbols;
 pub mod theme;
-#[path = "../../../toolchain/hosts/gpui/src/tree.rs"]
+#[path = "../gpui/src/tree.rs"]
 pub mod tree;
 pub mod view;
 

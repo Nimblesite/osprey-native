@@ -115,11 +115,11 @@ ANDROID = "src/toolchain/hosts/android/host/src/main/java/org/ospreylang/host/"
 
 
 def ferroui_nodes() -> set[str]:
-    return block_kinds("src/osprey/packages/ferroui/view.rs", 'match tree::string(node, "kind")', ARM_END)
+    return block_kinds("src/toolchain/hosts/ferroui/view.rs", 'match tree::string(node, "kind")', ARM_END)
 
 
 def ferroui_caps() -> set[str]:
-    return block_kinds("src/osprey/packages/ferroui/host.rs", "match ask.kind()", r"^\s*kind\s*=>")
+    return block_kinds("src/toolchain/hosts/ferroui/host.rs", "match ask.kind()", r"^\s*kind\s*=>")
 
 
 def gpui_nodes() -> set[str]:

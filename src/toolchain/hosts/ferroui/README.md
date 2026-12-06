@@ -33,7 +33,7 @@ On Windows, and in a host kit's build (`OSPREY_HOST_KIT=1`, [NATIVE-KIT-LOAD]), 
 
 ## Source
 
-The bridge is the GPUI host's, compiled in by path, so both hosts read a frame identically: `ffi.rs`, `frame.rs`, `rows.rs`, `tree.rs`, `regions.rs`, `events.rs` and `store.rs` in [`../../../toolchain/hosts/gpui/src`](../../../toolchain/hosts/gpui/src).
+The bridge is the GPUI host's, compiled in by path, so both hosts read a frame identically: `ffi.rs`, `frame.rs`, `rows.rs`, `tree.rs`, `regions.rs`, `events.rs` and `store.rs` in [`../gpui/src`](../gpui/src).
 
 | File | Role |
 |---|---|

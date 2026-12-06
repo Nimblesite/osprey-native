@@ -31,7 +31,7 @@
 | Path | What it is |
 |---|---|
 | `src/osprey/packages/native` | `@osprey/native`: views, signals, the bridge's Osprey side |
-| `src/osprey/packages/ferroui` | FerroUI, the preferred desktop renderer (Rust) |
+| `src/toolchain/hosts/ferroui` | FerroUI, the preferred desktop renderer (Rust) |
 | `src/osprey/examples/gpui` | The desktop example apps: Flock, the herding game, and Painting, GPUI's painting example ported |
 | `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
 | `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |

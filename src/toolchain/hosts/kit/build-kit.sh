@@ -55,7 +55,7 @@ case "$host" in
         python3 "$hosts/gpui/dependencies.py"
         desktop "$hosts/gpui" osprey-gpui ;;
     ferroui)
-        desktop "$root/src/osprey/packages/ferroui" ferroui-osprey-native --features desktop ;;
+        desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop ;;
     winui)
         dotnet publish "$hosts/winui/OspreyHost" -c Release --nologo -v quiet
         mkdir -p "$stage/host"

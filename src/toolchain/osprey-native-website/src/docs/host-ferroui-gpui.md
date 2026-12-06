@@ -16,7 +16,7 @@ They share their bridge. FerroUI compiles in the GPUI host's `ffi.rs`, `frame.rs
 
 | | FerroUI | GPUI |
 | --- | --- | --- |
-| Crate | `ferroui-osprey-native` in `src/osprey/packages/ferroui` | `osprey-gpui` in `src/toolchain/hosts/gpui` |
+| Crate | `ferroui-osprey-native` in `src/toolchain/hosts/ferroui` | `osprey-gpui` in `src/toolchain/hosts/gpui` |
 | Targets | macOS, Linux, Windows | `macos`, `linux-x64`, `linux-arm64`, `windows-x64` |
 | Draws with | FerroUI controls; scenes with FerroUI's drawing context | GPUI through `gpui-kit`; Lucide icons; AccessKit for accessibility |
 | Links the app | `libOspreyApp.a` beside the ARC runtime, or loads `app.dll` on Windows | `libOspreyApp.a` through `build.rs` |
@@ -95,8 +95,8 @@ From the repository root, `make _rust-hosts` runs both Rust hosts over the GPUI 
 ```sh
 make _rust-hosts
 # which runs, in part:
-cd src/osprey/packages/ferroui && cargo clippy --release --all-targets -- -D warnings
-cd src/osprey/packages/ferroui && cargo llvm-cov --release --lib --lcov --output-path target/coverage/ferroui.lcov
+cd src/toolchain/hosts/ferroui && cargo clippy --release --all-targets -- -D warnings
+cd src/toolchain/hosts/ferroui && cargo llvm-cov --release --lib --lcov --output-path target/coverage/ferroui.lcov
 ```
 
 ## GPUI

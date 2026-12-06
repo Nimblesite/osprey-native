@@ -124,7 +124,7 @@ The GPUI and FerroUI kits answer these after `osprey-native run --`; the host st
 | `--smoke` | Starts with no window, loads the app and taps its button; prints `smoke ok` |
 | `--smoke --journey <jsonl>` | Replays a recorded journey through the boundary; prints `smoke ok (N steps)` or `smoke failed: step N: …` |
 | `--self-test <script> <records> --headless` | Drives the app by accessible labels with no window ([UI-MACHINE-SELF-TEST]) and writes each shot's accessibility tree to `<records>/<shot>.access.txt`. FerroUI's windowed self-test arrives in 0.3.0; until then it refuses one by name |
-| `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist]` | FerroUI on macOS: `<out>/<Name>.app` holding the host, the app's library, an icon, `Info.plist` and a launcher baking every `OSPREY_FERROUI_*` variable and the machine file; its last stdout line is the bundle's path. A name that could leave `<out>` is refused |
+| `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist]` | FerroUI on macOS: `<out>/<Name>.app` holding the host, the app's library, an icon, `Info.plist` and the machine file in `Resources`, and a launcher baking every `OSPREY_FERROUI_*` variable that names only paths inside the bundle, so it runs wherever it is moved. At launch the host appends `Contents/MacOS/osprey-arguments.json` (a JSON array of strings, `${RESOURCES}` naming that folder) to its arguments, as the GPUI host does. Its last stdout line is the bundle's path. A name that could leave `<out>` is refused |
 
 ## Releasing [NATIVE-KIT-RELEASE]
 

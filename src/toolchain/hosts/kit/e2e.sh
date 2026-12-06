@@ -73,7 +73,20 @@ JOURNEY
                     done
                     [ -x "$contents/MacOS/Probe App" ] || { echo "e2e: the bundle's launcher is not executable" >&2; exit 1; }
                     grep -qF 'export OSPREY_FERROUI_TITLE="Probe \"one\" \$HOME"' "$contents/MacOS/Probe App" || { echo "e2e: launcher: $(cat "$contents/MacOS/Probe App")" >&2; exit 1; }
-                    grep -qF -- "--machine \"$PWD/machine.json\"" "$contents/MacOS/Probe App" || { echo "e2e: the launcher names no machine file" >&2; exit 1; }
+                    # Relocatable: the machine travels in Resources and the launcher names no path outside the bundle.
+                    cmp -s machine.json "$contents/Resources/machine.json" || { echo "e2e: the bundle carries no machine file" >&2; exit 1; }
+                    grep -qF -- '--machine "$here/../Resources/machine.json"' "$contents/MacOS/Probe App" || { echo "e2e: the launcher names no bundled machine file" >&2; exit 1; }
+                    if grep -qF "$PWD" "$contents/MacOS/Probe App"; then echo "e2e: the launcher names the build folder: $(cat "$contents/MacOS/Probe App")" >&2; exit 1; fi
+                    # Moved elsewhere, the bundle still loads its own library and replays the journey; its
+                    # osprey-arguments.json is read, so a malformed one is refused.
+                    mkdir moved && mv "$bundled" moved/
+                    moved="$PWD/moved/Probe App.app/Contents/MacOS"
+                    passed=$(env -u OSPREY_NATIVE_APP "$moved/Probe App" --smoke --journey "$PWD/journey.jsonl")
+                    [ "$(printf '%s\n' "$passed" | tail -1)" = "smoke ok (5 steps)" ] || { echo "e2e: the moved bundle: $passed" >&2; exit 1; }
+                    printf '[1]\n' > "$moved/osprey-arguments.json"
+                    refused "a bundle with malformed osprey-arguments.json" 'Invalid application arguments' env -u OSPREY_NATIVE_APP "$moved/Probe App" --smoke --journey "$PWD/journey.jsonl"
+                    rm "$moved/osprey-arguments.json"
+                    contents="$PWD/moved/Probe App.app/Contents"
                     plutil -lint "$contents/Info.plist" >/dev/null
                     [ "$(plutil -extract CFBundleIdentifier raw "$contents/Info.plist")" = org.example.probe ]
                     [ "$(plutil -extract LSUIElement raw "$contents/Info.plist")" = true ]

@@ -57,7 +57,10 @@ pub fn run(arguments: &[String]) -> i32 {
         }
         return crate::smoke::run(arguments);
     }
-    if let Err(problem) = Library::init().and_then(|()| Library::arguments(arguments)) {
+    // A bundle's osprey-arguments.json follows the command line, as the GPUI host's does.
+    let started = crate::launch::arguments()
+        .and_then(|launched| Library::init().and_then(|()| Library::arguments(&launched)));
+    if let Err(problem) = started {
         eprintln!("the Osprey application did not start: {problem}");
         return 1;
     }

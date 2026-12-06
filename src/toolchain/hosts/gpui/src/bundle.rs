@@ -1,9 +1,10 @@
 //! `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist fragment]`: a macOS application
 //! bundle of a kit's host and the application library it loads ([NATIVE-KIT-BUNDLE]). The
-//! launcher carries the host's prefixed environment and the application's machine file; the last
-//! line printed is the bundle's path.
+//! launcher carries the host's prefixed environment; the machine file is copied into Resources and
+//! every path the launcher names is relative to the bundle, so the bundle runs wherever it is
+//! moved. The last line printed is the bundle's path.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -234,14 +235,30 @@ fn write_code(
     prefix: &str,
 ) -> Result<(), String> {
     copy_application(application, macos)?;
-    let machine = absolute(&config.machine)?;
+    let machine = copy_machine(&config.machine, app)?;
     write_launcher(app, copied, &machine, &config.name, prefix)
+}
+
+/// The machine file goes into Resources under its own name, which the launcher names.
+fn copy_machine(machine: &Path, app: &Path) -> Result<OsString, String> {
+    require_file(machine, "machine file")?;
+    let name = machine
+        .file_name()
+        .ok_or_else(|| "the machine file has no file name".to_owned())?;
+    let copied = app.join("Contents/Resources").join(name);
+    std::fs::copy(machine, &copied).map_err(|problem| {
+        format!(
+            "could not copy the machine file to {}: {problem}",
+            copied.display()
+        )
+    })?;
+    Ok(name.to_owned())
 }
 
 fn write_launcher(
     app: &Path,
     executable: &Path,
-    machine: &Path,
+    machine: &OsStr,
     name: &str,
     prefix: &str,
 ) -> Result<(), String> {
@@ -281,14 +298,22 @@ fn selected_variable(key: OsString, value: OsString) -> Result<(String, String),
     Ok((key, value))
 }
 
+/// The launcher finds the host beside itself and the machine in Resources, wherever the bundle is.
 fn render_launcher(
     executable: &Path,
-    machine: &Path,
+    machine: &OsStr,
     variables: &[(String, String)],
 ) -> Result<String, String> {
-    let executable = path_text(executable, "host executable")?;
-    let machine = path_text(machine, "machine file")?;
-    let mut script = String::from("#!/usr/bin/env bash\nset -euo pipefail\n");
+    let executable = executable
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or_else(|| "the host executable's name is not UTF-8".to_owned())?;
+    let machine = machine
+        .to_str()
+        .ok_or_else(|| "the machine file's name is not UTF-8".to_owned())?;
+    let mut script = String::from(
+        "#!/usr/bin/env bash\nset -euo pipefail\nhere=$(cd \"$(dirname \"$0\")\" && pwd)\n",
+    );
     for (key, value) in variables {
         script.push_str(&format!("export {key}=\"{}\"\n", shell_quote(value)));
     }
@@ -298,15 +323,10 @@ fn render_launcher(
 
 fn exec_line(executable: &str, machine: &str) -> String {
     format!(
-        "exec \"{}\" \"$@\" --machine \"{}\"\n",
+        "exec \"$here/{}\" \"$@\" --machine \"$here/../Resources/{}\"\n",
         shell_quote(executable),
         shell_quote(machine)
     )
-}
-
-fn path_text<'a>(path: &'a Path, description: &str) -> Result<&'a str, String> {
-    path.to_str()
-        .ok_or_else(|| format!("the {description} path is not UTF-8"))
 }
 
 fn shell_quote(value: &str) -> String {

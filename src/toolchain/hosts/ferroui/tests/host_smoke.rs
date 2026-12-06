@@ -126,6 +126,21 @@ impl IStorageFile for TestStorageItem {
     }
 }
 
+fn ready_ok_none<T: 'static>() -> LocalBoxFuture<std::io::Result<Option<T>>> {
+    Box::pin(std::future::ready(Ok(None)))
+}
+
+fn storage_items<T: ?Sized>(
+    paths: &[Option<String>],
+    disposed: &Rc<Cell<usize>>,
+    wrap: impl Fn(TestStorageItem) -> Rc<T>,
+) -> Vec<Rc<T>> {
+    paths
+        .iter()
+        .map(|path| wrap(TestStorageItem::new(path, disposed)))
+        .collect()
+}
+
 impl IStorageFolder for TestStorageItem {
     fn get_items_async(&self) -> LocalBoxFuture<std::io::Result<Vec<Rc<dyn IStorageItem>>>> {
         Box::pin(std::future::ready(Ok(Vec::new())))
@@ -134,13 +149,13 @@ impl IStorageFolder for TestStorageItem {
         &self,
         _name: &str,
     ) -> LocalBoxFuture<std::io::Result<Option<Rc<dyn IStorageFile>>>> {
-        Box::pin(std::future::ready(Ok(None)))
+        ready_ok_none()
     }
     fn create_folder_async(
         &self,
         _name: &str,
     ) -> LocalBoxFuture<std::io::Result<Option<Rc<dyn IStorageFolder>>>> {
-        Box::pin(std::future::ready(Ok(None)))
+        ready_ok_none()
     }
     fn get_folder_async(&self, _name: &str) -> LocalBoxFuture<Option<Rc<dyn IStorageFolder>>> {
         Box::pin(std::future::ready(None))
@@ -173,12 +188,9 @@ impl ferroui_base::platform::storage::file_io::BclStorageProvider for FakeStorag
     ) -> LocalBoxFuture<std::io::Result<OpenFilePickerResult>> {
         let out = match &self.files {
             Ok(paths) => Ok(OpenFilePickerResult {
-                files: paths
-                    .iter()
-                    .map(|path| -> Rc<dyn IStorageFile> {
-                        Rc::new(TestStorageItem::new(path, &self.disposed))
-                    })
-                    .collect(),
+                files: storage_items(paths, &self.disposed, |item| -> Rc<dyn IStorageFile> {
+                    Rc::new(item)
+                }),
                 selected_file_type: None,
             }),
             Err(msg) => Err(std::io::Error::other(msg.clone())),
@@ -210,12 +222,11 @@ impl ferroui_base::platform::storage::file_io::BclStorageProvider for FakeStorag
         _options: FolderPickerOpenOptions,
     ) -> LocalBoxFuture<std::io::Result<Vec<Rc<dyn IStorageFolder>>>> {
         let out = match &self.folders {
-            Ok(paths) => Ok(paths
-                .iter()
-                .map(|path| -> Rc<dyn IStorageFolder> {
-                    Rc::new(TestStorageItem::new(path, &self.disposed))
-                })
-                .collect()),
+            Ok(paths) => Ok(storage_items(
+                paths,
+                &self.disposed,
+                |item| -> Rc<dyn IStorageFolder> { Rc::new(item) },
+            )),
             Err(msg) => Err(std::io::Error::other(msg.clone())),
         };
         Box::pin(std::future::ready(out))

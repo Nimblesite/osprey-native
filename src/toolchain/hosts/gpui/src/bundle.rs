@@ -207,7 +207,7 @@ fn remove_old(app: &Path) -> Result<(), String> {
 /// Copies `from` into `folder` as `name`, naming `what` when it cannot be read or written.
 fn copy_into(from: &Path, folder: &Path, name: &OsStr, what: &str) -> Result<(), String> {
     let copied = folder.join(name);
-    std::fs::copy(from, &copied).map_err(|problem| {
+    std::fs::copy(from, &copied).map(drop).map_err(|problem| {
         format!(
             "could not copy the {what} to {}: {problem}",
             copied.display()

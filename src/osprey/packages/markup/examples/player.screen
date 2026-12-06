@@ -1,0 +1,74 @@
+// Casting / Media Player screen example [UI-MARKUP] [UI-MACHINE]
+// Renders natively on FerroUI, SwiftUI, WinUI, Android and Web — plus an optional canvas deck skin.
+screen Player {
+  data {
+    title: text
+    position: seconds
+    duration: seconds
+    level: number
+    receivers: list of Receiver
+    chosen: optional text
+    error: optional text
+  }
+
+  commands {
+    play
+    pause
+    seek(to: seconds)
+    choose(receiver: text)
+    announce
+  }
+
+  states playback {
+    initial ready
+    state ready {}
+    state connecting {
+      enter announce
+    }
+    state playing {}
+    state failed {}
+
+    ready -> connecting on play when chosen is some ease @motion.snappy
+    connecting -> playing on started ease @motion.settle
+    playing -> ready on pause ease @motion.snappy
+    * -> failed when error is some
+
+    blend vuGlow by level {
+      0.0: alpha = 0.25
+      1.0: alpha = 1.0
+    }
+  }
+
+  /* Responsive native layout root (single-pass box layout: stack + grid, hug/fill) */
+  stack #root (direction: column, width: fill, height: fill, gap: @space.m, padding: @space.l, cross: stretch) {
+    stack #header (direction: row, align: center, gap: @space.s) {
+      text #title (style: @type.headline, width: fill) { title | fit 30 }
+      badge #state (tone: @tone.accent, width: hug) { playback }
+    }
+
+    progress #position (width: fill, value: position, of: duration, label: "Playback position") {
+      on drag -> seek(to: value)
+    }
+
+    grid #controls (columns: [fill, hug], gap: @space.s, cross: center) {
+      picker #receiver (width: fill, items: receivers, key: .key, shows: .label, label: "Cast to") {
+        on pick -> choose(receiver: key)
+      }
+      button #play (width: hug, label: "Play", enabled: playback in [ready]) {
+        on press -> play
+      }
+    }
+  }
+
+  // Free-positioned canvas skin with declarative edge pinning (fill, right, bottom)
+  skin deck {
+    canvas #artboard (width: 1200, height: 720, zoom: 1) {
+      rounded #backdrop (x: 0, y: 0, w: fill, h: fill, radius: @radius.l, fill: @color.canvas)
+      disc #turntable (x: 180, y: 360, radius: 120, fill: @color.surface)
+      text #deckTitle (x: 340, y: 120, style: @type.headline) { title | fit 30 }
+      area #playHit (right: 32, bottom: 44, w: 88, h: 56, role: button, label: "Play on deck") {
+        on press -> play
+      }
+    }
+  }
+}

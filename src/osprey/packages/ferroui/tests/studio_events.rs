@@ -9,12 +9,11 @@
 
 use ferroui_osprey_native::events::Touch;
 use ferroui_osprey_native::ffi::Library;
-use ferroui_osprey_native::regions::Regions;
 use ferroui_osprey_native::rows::Shown;
 use ferroui_osprey_native::scene::Shape;
 
 mod common;
-use common::{center, repo, scene, shapes};
+use common::{access, assert_frame_budget, center, open_session, repo, shapes};
 
 /// One display frame at 120 Hz, in milliseconds.
 const FRAME_MS: f64 = 1000.0 / 120.0;
@@ -132,45 +131,12 @@ fn drag_across_resized_canvas(canvas: i64) {
 
 #[test]
 fn dragging_a_studio_module_answers_every_pointer_event_within_one_display_frame() {
-    assert_eq!(
-        Library::init(),
-        Ok(()),
-        "Perception Studio's top level must run"
-    );
     let arguments = vec!["--machine".to_owned(), machine()];
-    assert_eq!(
-        Library::arguments(&arguments),
-        Ok(()),
-        "Perception Studio takes its machine document"
-    );
-    let opened = Library::open(0, 0, "macos", "/tmp", true);
-    let Ok(first) = opened else {
-        panic!("Perception Studio must draw its first frame: {opened:?}");
-    };
-    assert!(
-        shapes(&first) >= STUDIO_SHAPES,
-        "the studio draws {} shapes",
-        shapes(&first)
-    );
+    let (first, _regions, canvas) =
+        open_session("Perception Studio", &arguments, "/tmp", STUDIO_SHAPES);
     for label in STUDIO_LABELS {
-        assert!(
-            first
-                .scenes
-                .values()
-                .flat_map(|scene| &scene.access)
-                .any(|area| area.label == label),
-            "the studio draws {label}"
-        );
+        assert!(access(&first, label).is_some(), "the studio draws {label}");
     }
-    let mut regions = Regions::new();
-    assert_eq!(
-        regions.adopt(&first),
-        Ok(()),
-        "the first frame tells its regions"
-    );
-    let Some(canvas) = regions.get("root").and_then(|root| scene(&root.node)) else {
-        panic!("Perception Studio's studio must draw a canvas");
-    };
 
     let (pressed, _) = point(canvas, OSCILLATOR, true);
     assert!(
@@ -196,21 +162,6 @@ fn dragging_a_studio_module_answers_every_pointer_event_within_one_display_frame
         "releasing keeps the studio drawn"
     );
 
-    let measured = &costs[WARM_UP..];
-    let mean = measured.iter().sum::<f64>() / measured.len() as f64;
-    let worst = measured.iter().copied().fold(0.0, f64::max);
-    println!(
-        "studio drag: mean {mean:.2} ms, worst {worst:.2} ms over {} moves",
-        measured.len()
-    );
-    assert!(
-        mean < FRAME_MS,
-        "a drag move takes {mean:.2} ms on average; one frame is {FRAME_MS:.2} ms"
-    );
-    assert!(
-        worst < 2.0 * FRAME_MS,
-        "the slowest drag move takes {worst:.2} ms; two frames are {:.2} ms",
-        2.0 * FRAME_MS
-    );
+    assert_frame_budget("studio drag", &costs[WARM_UP..], FRAME_MS);
     drag_across_resized_canvas(canvas);
 }

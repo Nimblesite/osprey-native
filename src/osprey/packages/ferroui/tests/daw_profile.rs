@@ -12,7 +12,7 @@ use ferroui_osprey_native::rows::Shown;
 use ferroui_osprey_native::tree::Tree;
 
 mod common;
-use common::{repo, scene, shapes};
+use common::{open_session, repo, shapes};
 
 fn named(node: &Tree, label: &str) -> Option<i64> {
     match node {
@@ -135,7 +135,6 @@ fn touches(name: &str, canvas: i64, i: usize) -> Vec<Touch> {
 #[test]
 #[ignore = "a measurement, run by scripts/make/daw-profile.sh"]
 fn profile() {
-    assert_eq!(Library::init(), Ok(()));
     let folder = std::env::temp_dir().join(format!("osprey-daw-profile-{}", std::process::id()));
     let song = folder.join("song.json");
     std::fs::create_dir_all(&folder).expect("folder");
@@ -148,20 +147,14 @@ fn profile() {
         "--song".to_owned(),
         song.display().to_string(),
     ];
-    assert_eq!(Library::arguments(&arguments), Ok(()));
     let started = Instant::now();
-    let first = Library::open(0, 0, "macos", folder.to_str().expect("utf8"), true).expect("open");
+    let (first, mut regions, canvas) =
+        open_session("daw profile", &arguments, folder.to_str().expect("utf8"), 0);
     println!(
         "PROBE open: {:.1} ms, {} shapes",
         started.elapsed().as_secs_f64() * 1000.0,
         shapes(&first)
     );
-    let mut regions = Regions::new();
-    regions.adopt(&first).expect("adopt");
-    let canvas = regions
-        .get("root")
-        .and_then(|root| scene(&root.node))
-        .expect("canvas");
     // Select the keys track so the roll and the patch have content.
     send(&Touch::pointer(canvas, 380.0, 391.0, true, false));
     send(&Touch::pointer(canvas, 380.0, 391.0, false, false));

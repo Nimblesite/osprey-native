@@ -17,7 +17,7 @@ use ferroui_osprey_native::tree::Tree;
 use ferroui_osprey_native::view::window_menus;
 
 mod common;
-use common::{center, repo, shapes};
+use common::{access, assert_frame_budget, center, open_session, repo, scene, shapes};
 
 /// One display frame at 60 Hz, in milliseconds.
 const FRAME_MS: f64 = 1000.0 / 60.0;
@@ -30,22 +30,13 @@ const TIMELINE_SHAPES: usize = 300;
 const MIX_SHAPES: usize = 200;
 const MIX_TAB: (f64, f64) = (560.0, 29.0);
 
-/// The control number of the first scene at or below `node`, depth first.
-fn scene(node: &Tree) -> Option<i64> {
-    match node {
-        Tree::Record(members) => match members.get("kind") {
-            Some(Tree::Text(kind)) if kind == "scene" => match members.get("event") {
-                Some(Tree::Whole(ordinal)) => Some(*ordinal),
-                _ => None,
-            },
-            _ => members
-                .get("body")
-                .and_then(scene)
-                .or_else(|| members.values().find_map(scene)),
-        },
-        Tree::Items(items) => items.iter().find_map(scene),
-        _ => None,
-    }
+fn read_json(path: &std::path::Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(path).expect("read saved project")).expect("decode JSON")
+}
+
+fn tap_adopt(regions: &mut Regions, canvas: i64, at: (f64, f64), reason: &str) {
+    point(canvas, at, true);
+    regions.adopt(&point(canvas, at, false).0).expect(reason);
 }
 
 fn scene_event(node: &Tree, row: i64) -> Option<i64> {
@@ -403,14 +394,8 @@ fn shows_label(shown: &Shown, label: &str) -> bool {
 
 /// [DAW-MIX-BUS] Choose both destinations from the selected track's native menu.
 fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
-    let read = || -> serde_json::Value {
-        serde_json::from_slice(&std::fs::read(song).expect("read the saved project"))
-            .expect("decode the project")
-    };
-    point(canvas, (665.0, 251.0), true);
-    regions
-        .adopt(&point(canvas, (665.0, 251.0), false).0)
-        .expect("select glow");
+    let read = || read_json(song);
+    tap_adopt(regions, canvas, (665.0, 251.0), "select glow");
     let mut expected = read();
     assert_eq!(expected["tracks"][0]["bus"], "pads");
     for at in [(900.0, 466.0), (1238.0, 356.0)] {
@@ -486,10 +471,7 @@ fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         expected["tracks"][0]["bus"] = serde_json::Value::String(bus.to_owned());
         assert_eq!(read(), expected, "only glow's dry output changes");
     }
-    point(canvas, (665.0, 437.0), true);
-    regions
-        .adopt(&point(canvas, (665.0, 437.0), false).0)
-        .expect("select keysL");
+    tap_adopt(regions, canvas, (665.0, 437.0), "select keysL");
     add_send(regions, "pads", "25", false);
     expected["tracks"][5]["sends"] = serde_json::json!([
         {"sendId":1,"source":3,"outlet":0,"bus":"pads","level":0.25,"enabled":true}
@@ -514,10 +496,7 @@ fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         "pads receives glow, tablepad, keysR and the new keysL outlet"
     );
     point(canvas, (665.0, 251.0), false);
-    point(canvas, (665.0, 437.0), true);
-    regions
-        .adopt(&point(canvas, (665.0, 437.0), false).0)
-        .expect("return to keysL");
+    tap_adopt(regions, canvas, (665.0, 437.0), "return to keysL");
     add_send(regions, "Keys bus", "75", true);
     let second = serde_json::json!({"sendId":2,"source":3,"outlet":0,"bus":"Keys bus","level":0.75,"enabled":false});
     expected["tracks"][5]["sends"]
@@ -537,10 +516,12 @@ fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
             .expect("keysL sends")
             .push(tap);
     }
-    point(canvas, (836.0, 244.0), true);
-    regions
-        .adopt(&point(canvas, (836.0, 244.0), false).0)
-        .expect("inspect every tap from the graph");
+    tap_adopt(
+        regions,
+        canvas,
+        (836.0, 244.0),
+        "inspect every tap from the graph",
+    );
     choose_control(regions, "button", "Next", "");
     choose_control(regions, "button", "Previous", "");
     choose_control(regions, "button", "Edit send 2 · Keys bus…", "");
@@ -804,10 +785,7 @@ fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
     let loaded = open_song(regions, &copy);
     regions.adopt(&loaded).expect("load timeline");
     let mix = choose_menu(regions, "View", "Bus Routing");
-    let read = || {
-        serde_json::from_slice::<serde_json::Value>(&std::fs::read(&copy).expect("project"))
-            .expect("JSON")
-    };
+    let read = || read_json(&copy);
     let project = read();
     let tracks = project["tracks"].as_array().expect("tracks");
     let index = tracks
@@ -819,23 +797,13 @@ fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
         .and_then(|r| scene(&r.node))
         .expect("mix canvas");
     let target = format!("Mix track {}", index + 1);
-    let lane = mix
-        .scenes
-        .values()
-        .flat_map(|s| &s.access)
-        .find(|a| a.label == target)
-        .expect("routed track");
+    let lane = access(&mix, &target).expect("routed track");
     let row = lane.y + lane.h / 2.0;
     point(canvas, (80.0, row), true);
     let patch = point(canvas, (80.0, row), false).0;
     regions.adopt(&patch).expect("open spectral patch window");
     let canvas = scene(patch_region(regions)).expect("spectral patch canvas");
-    let card = patch
-        .scenes
-        .values()
-        .flat_map(|s| &s.access)
-        .find(|a| a.label == "Canvas Spectral processor 2")
-        .expect("spectral card");
+    let card = access(&patch, "Canvas Spectral processor 2").expect("spectral card");
     let title = (card.x + 55.0, card.y + 28.0);
     point(canvas, title, true);
     let inspector = point(canvas, title, false).0;
@@ -844,12 +812,7 @@ fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
         "the inspector shows the active transform by name"
     );
     // The inspector is its own scene beside the patch canvas: the press goes to the scene that draws the dial.
-    let mode = inspector
-        .scenes
-        .values()
-        .flat_map(|s| &s.access)
-        .find(|a| a.label == "Spectral processor 2 Transform")
-        .expect("transform selector");
+    let mode = access(&inspector, "Spectral processor 2 Transform").expect("transform selector");
     regions.adopt(&inspector).expect("select the spectral card");
     let dials = scenes(patch_region(regions))
         .into_iter()
@@ -1080,12 +1043,7 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
     let (target_x, target_y, _, _) = card(&moved, 4);
     let menu = Library::event(0, &Touch::secondary(canvas, target_x, target_y))
         .expect("right-click another node");
-    let action = menu
-        .scenes
-        .values()
-        .flat_map(|s| &s.access)
-        .find(|a| a.label == "Delete node")
-        .expect("node menu");
+    let action = access(&menu, "Delete node").expect("node menu");
     let deleted = point(
         canvas,
         (action.x + action.w / 2.0, action.y + action.h / 2.0),
@@ -1105,10 +1063,7 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
 fn position_on_release(regions: &mut Regions, song: &std::path::Path) {
     let (canvas, (x, y), outlet) = tablepad_card(regions, false);
     choose_menu(regions, "File", "Save");
-    let read = || {
-        serde_json::from_slice::<serde_json::Value>(&std::fs::read(song).expect("saved project"))
-            .expect("valid project")
-    };
+    let read = || read_json(song);
     let original = read();
     let off = (-55.0, -45.0);
     let start = (x + off.0, y + off.1);
@@ -1213,10 +1168,7 @@ fn type_into_canvas_dial(regions: &mut Regions, song: &std::path::Path) {
     );
     let at = (dial.x + dial.w / 2.0, dial.y + dial.h / 2.0);
     let original = std::fs::read(song).expect("open project");
-    point(dial_canvas, at, true);
-    regions
-        .adopt(&point(dial_canvas, at, false).0)
-        .expect("tap the level dial");
+    tap_adopt(regions, dial_canvas, at, "tap the level dial");
     choose_control(regions, "field", "Level", "99");
     assert_eq!(
         std::fs::read(song).expect("project after refused value"),
@@ -1224,11 +1176,7 @@ fn type_into_canvas_dial(regions: &mut Regions, song: &std::path::Path) {
     );
     choose_control(regions, "field", "Level", "0.375");
     choose_menu(regions, "File", "Save");
-    let read = || {
-        serde_json::from_slice::<serde_json::Value>(&std::fs::read(song).expect("saved project"))
-            .expect("project JSON")
-    };
-    let saved = read();
+    let saved = read_json(song);
     let routing = &saved["tracks"][1]["instrument"]["routing"];
     let level = routing["nodes"][0]["settings"]
         .as_array()
@@ -1307,7 +1255,6 @@ fn dense_timeline_drag(
 
 #[test]
 fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
-    assert_eq!(Library::init(), Ok(()), "the daw's top level must run");
     // A copy: a Mix edit saves into the project it opened, and the tracked song must stay as it is.
     let folder = std::env::temp_dir().join(format!("osprey-daw-events-{}", std::process::id()));
     let song = folder.join("song.json");
@@ -1324,29 +1271,7 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
         "--song".to_owned(),
         song.display().to_string(),
     ];
-    assert_eq!(
-        Library::arguments(&arguments),
-        Ok(()),
-        "the daw takes its machine and song"
-    );
-    let opened = Library::open(0, 0, "macos", "/tmp", true);
-    let Ok(first) = opened else {
-        panic!("the daw must draw its first frame: {opened:?}");
-    };
-    assert!(
-        shapes(&first) >= TIMELINE_SHAPES,
-        "the Timeline draws {} shapes",
-        shapes(&first)
-    );
-    let mut regions = Regions::new();
-    assert_eq!(
-        regions.adopt(&first),
-        Ok(()),
-        "the first frame tells its regions"
-    );
-    let Some(canvas) = regions.get("root").and_then(|root| scene(&root.node)) else {
-        panic!("the Timeline must draw a canvas");
-    };
+    let (first, mut regions, canvas) = open_session("the daw", &arguments, "/tmp", TIMELINE_SHAPES);
 
     // [DAW-HEADER-TIMING] Edit the header through native controls and verify the persisted project.
     let timing = point(canvas, (900.0, 105.0), true).0;
@@ -1494,21 +1419,7 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
             track["name"]
         );
     }
-    let mean = drags.iter().sum::<f64>() / drags.len() as f64;
-    let worst = drags.iter().copied().fold(0.0, f64::max);
-    println!(
-        "mix fader drags: mean {mean:.2} ms, worst {worst:.2} ms over {} events",
-        drags.len()
-    );
-    assert!(
-        mean < FRAME_MS,
-        "a Mix fader event takes {mean:.2} ms on average; one frame is {FRAME_MS:.2} ms"
-    );
-    assert!(
-        worst < 2.0 * FRAME_MS,
-        "the slowest Mix fader event takes {worst:.2} ms; two frames are {:.2} ms",
-        2.0 * FRAME_MS
-    );
+    assert_frame_budget("mix fader drags", &drags, FRAME_MS);
 
     // Each track's piano roll draws its own notes, so taps that select tracks redraw different scenes.
     assert!(
@@ -1516,22 +1427,7 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
         "the taps selected tracks: {} distinct scenes",
         drawn.len()
     );
-    let measured = &costs[WARM_UP..];
-    let mean = measured.iter().sum::<f64>() / measured.len() as f64;
-    let worst = measured.iter().copied().fold(0.0, f64::max);
-    println!(
-        "timeline taps: mean {mean:.2} ms, worst {worst:.2} ms over {} events",
-        measured.len()
-    );
-    assert!(
-        mean < FRAME_MS,
-        "a Timeline tap takes {mean:.2} ms on average; one frame is {FRAME_MS:.2} ms"
-    );
-    assert!(
-        worst < 2.0 * FRAME_MS,
-        "the slowest Timeline tap takes {worst:.2} ms; two frames are {:.2} ms",
-        2.0 * FRAME_MS
-    );
+    assert_frame_budget("timeline taps", &costs[WARM_UP..], FRAME_MS);
     dense_timeline_drag(&mut regions, &song, rendered);
     std::fs::remove_file(&song).expect("remove this run's project");
     std::fs::remove_dir(&folder).expect("remove this run's folder");

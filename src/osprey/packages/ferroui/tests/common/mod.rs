@@ -1,16 +1,16 @@
 //! Test-support helpers the FerroUI host's application tests share: the
 //! whole-frame shape count, the depth-first scene-ordinal lookup, a
-//! repo-root-relative path and the pointer event that reports its
-//! application's own refusal. Each binary links exactly one application, so
-//! the helpers stay app-agnostic and the app name travels with the call.
-//! Each binary imports only its subset; the rest is inert in that binary.
+//! repo-root-relative path, shared session open / frame-budget checks and
+//! pointer events that report the application's own refusal.
 #![allow(dead_code)]
 
 use std::sync::atomic::Ordering;
 
 use ferroui_osprey_native::events::Touch;
 use ferroui_osprey_native::ffi::{self, Library};
+use ferroui_osprey_native::regions::Regions;
 use ferroui_osprey_native::rows::Shown;
+use ferroui_osprey_native::scene::AccessArea;
 use ferroui_osprey_native::tree::Tree;
 
 /// Every shape the linked application drew in its last frame.
@@ -18,7 +18,7 @@ pub fn shapes(shown: &Shown) -> usize {
     shown.scenes.values().map(|scene| scene.shapes.len()).sum()
 }
 
-/// The control number of the first scene at or below `node`, depth first.
+/// The control number of the first scene at or below `node`, checking `"body"` first.
 pub fn scene(node: &Tree) -> Option<i64> {
     match node {
         Tree::Record(members) => match members.get("kind") {
@@ -26,7 +26,10 @@ pub fn scene(node: &Tree) -> Option<i64> {
                 Some(Tree::Whole(ordinal)) => Some(*ordinal),
                 _ => None,
             },
-            _ => members.values().find_map(scene),
+            _ => members
+                .get("body")
+                .and_then(scene)
+                .or_else(|| members.values().find_map(scene)),
         },
         Tree::Items(items) => items.iter().find_map(scene),
         _ => None,
@@ -38,14 +41,18 @@ pub fn repo(path: &str) -> String {
     format!("{}/../../../{path}", env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The centre of the access element `label` names, in scene units.
-pub fn center(shown: &Shown, label: &str) -> (f64, f64) {
-    let area = shown
+/// Find the first accessible canvas area whose label equals `label`.
+pub fn access<'a>(shown: &'a Shown, label: &str) -> Option<&'a AccessArea> {
+    shown
         .scenes
         .values()
         .flat_map(|scene| &scene.access)
         .find(|area| area.label == label)
-        .unwrap_or_else(|| panic!("missing {label}"));
+}
+
+/// The centre of the access element `label` names, in scene units.
+pub fn center(shown: &Shown, label: &str) -> (f64, f64) {
+    let area = access(shown, label).unwrap_or_else(|| panic!("missing {label}"));
     (area.x + area.w / 2.0, area.y + area.h / 2.0)
 }
 
@@ -58,4 +65,57 @@ pub fn point(app: &str, canvas: i64, x: f64, y: f64, down: bool) -> (Shown, f64)
         ),
         Err(problem) => panic!("{app} refused a pointer event at {x},{y}: {problem}"),
     }
+}
+
+/// Open the linked application with `arguments`, adopt its first frame and return `(first, regions, canvas)`.
+pub fn open_session(
+    app: &str,
+    arguments: &[String],
+    root_dir: &str,
+    min_shapes: usize,
+) -> (Shown, Regions, i64) {
+    assert_eq!(Library::init(), Ok(()), "{app}'s top level must run");
+    assert_eq!(
+        Library::arguments(arguments),
+        Ok(()),
+        "{app} takes its arguments"
+    );
+    let opened = Library::open(0, 0, "macos", root_dir, true);
+    let Ok(first) = opened else {
+        panic!("{app} must draw its first frame: {opened:?}");
+    };
+    assert!(
+        shapes(&first) >= min_shapes,
+        "{app} draws {} shapes (expected >= {min_shapes})",
+        shapes(&first)
+    );
+    let mut regions = Regions::new();
+    assert_eq!(
+        regions.adopt(&first),
+        Ok(()),
+        "the first frame tells its regions"
+    );
+    let Some(canvas) = regions.get("root").and_then(|root| scene(&root.node)) else {
+        panic!("{app} must draw a canvas");
+    };
+    (first, regions, canvas)
+}
+
+/// Assert mean and worst event timings against one display frame budget.
+pub fn assert_frame_budget(label: &str, samples: &[f64], frame_ms: f64) {
+    let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+    let worst = samples.iter().copied().fold(0.0, f64::max);
+    println!(
+        "{label}: mean {mean:.2} ms, worst {worst:.2} ms over {} events",
+        samples.len()
+    );
+    assert!(
+        mean < frame_ms,
+        "{label} takes {mean:.2} ms on average; one frame is {frame_ms:.2} ms"
+    );
+    assert!(
+        worst < 2.0 * frame_ms,
+        "the slowest {label} takes {worst:.2} ms; two frames are {:.2} ms",
+        2.0 * frame_ms
+    );
 }

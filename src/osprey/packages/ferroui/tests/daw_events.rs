@@ -1197,7 +1197,7 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
 
     let mut costs = Vec::new();
     let mut drawn = std::collections::BTreeSet::new();
-    let tap_timeline = |at: (f64, f64), check_down: bool, costs: &mut Vec<std::time::Duration>, label: &str| {
+    let tap_timeline = |at: (f64, f64), check_down: bool, costs: &mut Vec<f64>, label: &str| {
         let (pressed, down) = point(canvas, at, true);
         if check_down {
             assert!(shapes(&pressed) >= TIMELINE_SHAPES, "{label} keeps the Timeline drawn");

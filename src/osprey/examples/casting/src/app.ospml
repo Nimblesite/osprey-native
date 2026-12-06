@@ -86,7 +86,8 @@ module App
         next = Link::phased (store, phase)
         ui::Pick::either (startsWith phase "skin:" && drop phase 5 == selected next.stepStore, chosen (store, next), next)
     export update (_, store, message) =
-        next = Messages::route (message, \lever => pulled (store, lever, Values::none ()), \(lever, text) => pulled (store, lever, Values::text text), \(lever, on) => pulled (store, lever, Values::flag on), \(_, _) => Runtime::step store, \(ticket, outcome) => completed (store, ticket, outcome), \phase => phased (store, phase), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \seconds => Link::ticked (store, seconds), \(_, input) => pointed (store, input))
+        still = Messages::ignoring (message, Runtime::step store)
+        next = Messages::dispatch (message, still(onTap = \lever => pulled (store, lever, Values::none ()), onText = \(lever, text) => pulled (store, lever, Values::text text), onToggle = \(lever, on) => pulled (store, lever, Values::flag on), onCompleted = \(ticket, outcome) => completed (store, ticket, outcome), onPhase = \phase => phased (store, phase), onFrame = \seconds => Link::ticked (store, seconds), onControl = \(_, input) => pointed (store, input)))
         match selected store == selected next.stepStore
             true => next
             false => remember next

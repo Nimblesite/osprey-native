@@ -211,7 +211,9 @@ completeRequestPayloads () =
     expectAskedNumbers (asked (seeking, "cast.seek"), [{ name = "position", value = 50.0 }, { name = "skip", value = 0.0 }])
 
 deniedOf : ui::Message<Act> -> string
-deniedOf message = Messages::route (message, \_ => wrongMessage, \(_, _) => wrongMessage, \(_, _) => wrongMessage, \(_, _) => wrongMessage, \(_, outcome) => loaded outcome, \_ => wrongMessage, \(_, _) => wrongMessage, \(_, _) => wrongMessage, \_ => wrongMessage, \(_, _) => wrongMessage)
+deniedOf message =
+    still = Messages::ignoring (message, wrongMessage)
+    Messages::dispatch (message, still(onCompleted = \(_, outcome) => loaded outcome))
 
 completeEventAndConvenienceCases () =
     expect (deniedOf (Surfaces::completed ("job", false, "denied")), "denied")

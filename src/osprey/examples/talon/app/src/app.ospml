@@ -20,7 +20,9 @@ module App
     export initial context = Update::hydrate (Update::launched (listGet context.arguments 0 ?: local ()))
 
     (** Applies one message: a tap, an edit or choice, or a completed request. *)
-    export update (_, store, message) = Messages::route (message, \action => Update::tapped (store, action), \(action, words) => Update::typed (store, action, words), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \(ticket, outcome) => Replies::completed (store, ticket, outcome), \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store)
+    export update (_, store, message) =
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \action => Update::tapped (store, action), onText = \(action, words) => Update::typed (store, action, words), onCompleted = \(ticket, outcome) => Replies::completed (store, ticket, outcome)))
 
     waiting store = store.bankLoads > 0 || store.bankBusy
 

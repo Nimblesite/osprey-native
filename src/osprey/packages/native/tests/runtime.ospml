@@ -81,7 +81,9 @@ tapped (store, action) = match action
     Load => Runtime::asking (store, [Requests::ask ("load:1", ui::StoreRead(readName = "memo.txt", readLimit = 100, readSlice = "memo"))])
     Typed => Runtime::step store
 
-update (_, store, message) = Messages::route (message, \action => tapped (store, action), \(_, text) => typed (store, text), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \(_, outcome) => Runtime::step (probe (store.counter.tally, loaded outcome)), \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store)
+update (_, store, message) =
+    still = Messages::ignoring (message, Runtime::step store)
+    Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(_, text) => typed (store, text), onCompleted = \(_, outcome) => Runtime::step (probe (store.counter.tally, loaded outcome))))
 
 countJson value = JsonInt value.tally
 
@@ -94,7 +96,9 @@ acted action = match action
     Load => "load"
 
 // One message spelt as its handler sees it, so a table can hold it.
-routed message = Messages::route (message, \a => "tap ${acted a}", \(a, text) => "text ${acted a}:${text}", \(a, flag) => "flag ${acted a}:${flag}", \(a, points) => "integer ${acted a}:${points}", \(ticket, _) => "completed ${ticket}", \phase => "phase ${phase}", \(a, stroke) => "stroke ${acted a}:${length stroke.strokePoints}/${stroke.strokeWidth}/${stroke.strokeAt}", \(a, indices) => "lasso ${acted a}:${join (mapList (indices, \index => "${index}")) ","}", \_ => "frame", \(_, _) => "controlled")
+routed message =
+    still = Messages::ignoring (message, "frame")
+    Messages::dispatch (message, still(onTap = \a => "tap ${acted a}", onText = \(a, text) => "text ${acted a}:${text}", onToggle = \(a, flag) => "flag ${acted a}:${flag}", onSize = \(a, points) => "integer ${acted a}:${points}", onCompleted = \(ticket, _) => "completed ${ticket}", onPhase = \phase => "phase ${phase}", onStroke = \(a, stroke) => "stroke ${acted a}:${length stroke.strokePoints}/${stroke.strokeWidth}/${stroke.strokeAt}", onLasso = \(a, indices) => "lasso ${acted a}:${join (mapList (indices, \index => "${index}")) ","}", onControl = \(_, _) => "controlled"))
 
 // `result`'s problem, or `accepted` when it succeeded: the word a refusal case reads.
 problemOr (result, accepted) = match result

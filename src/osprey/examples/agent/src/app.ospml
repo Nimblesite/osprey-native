@@ -435,7 +435,8 @@ module App
     (** Applies one message: a tap, text or a choice, a flag, a splitter's width or a completion. *)
     export update (context, before, message) =
         store = before(clock = context.now)
-        Messages::route (message, \action => Answers::tapped (store, action), \(action, text) => Answers::typed (store, action, text), \(action, on) => Answers::toggled (store, action, on), \(action, points) => Answers::sized (store, action, points), \(ticket, outcome) => Answers::completed (store, ticket, outcome), \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store)
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \action => Answers::tapped (store, action), onText = \(action, text) => Answers::typed (store, action, text), onToggle = \(action, on) => Answers::toggled (store, action, on), onSize = \(action, points) => Answers::sized (store, action, points), onCompleted = \(ticket, outcome) => Answers::completed (store, ticket, outcome)))
 
     // Whether the slice read by `read` changed from `before` to `now`, as `encode` writes it.
     changedSince (before, now, encode, read) = signalChanges before now encode (signalDependencies read)

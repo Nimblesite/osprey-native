@@ -43,7 +43,7 @@ Mix native controls and GPU canvas scenes inside the same application whenever a
 ### Guides
 
 - [Views: Every Control &rarr;](/docs/views/) — layout, text, status indicators, buttons, fields, pickers, tables, and navigation containers.
-- [State &amp; Update &rarr;](/docs/state-and-update/) — slices, closed action unions, `Runtime::step`, `Messages::route`, and keyed regions.
+- [State &amp; Update &rarr;](/docs/state-and-update/) — slices, closed action unions, `Runtime::step`, `Messages::dispatch`, and keyed regions.
 - [Capabilities &rarr;](/docs/capabilities/) — file dialogs, store reads, HTTP, clipboard, timers, and host-held slices.
 - [Canvas &amp; Scenes &rarr;](/docs/canvas-and-scenes/) — GPU primitives, sprites, lettering, hit-testing, and validated UI machines.
 - [Themes &rarr;](/docs/themes/) — semantic tokens, light/dark resolution, spacing scales, and motion durations.

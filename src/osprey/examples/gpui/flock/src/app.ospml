@@ -32,7 +32,9 @@ module App
         _ => Runtime::step store
 
     (** Routes every framework message without matching cross-namespace constructors. *)
-    export update (_, store, message) = Messages::route (message, \action => tapped (store, action), \(action, key) => typed (store, action, key), \(action, on) => toggled (store, action, on), \(_, _) => Runtime::step store, \(ticket, outcome) => completed (store, ticket, outcome), \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \elapsed => Simulation::frame (store, elapsed), \(action, input) => controlled (store, action, input))
+    export update (_, store, message) =
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(action, key) => typed (store, action, key), onToggle = \(action, on) => toggled (store, action, on), onCompleted = \(ticket, outcome) => completed (store, ticket, outcome), onFrame = \elapsed => Simulation::frame (store, elapsed), onControl = \(action, input) => controlled (store, action, input)))
 
     (** Refreshes Flock's field, HUD, panel and stable root regions. *)
     export regions (before, after, frames, writes) = View::regions (before, after, frames, writes)

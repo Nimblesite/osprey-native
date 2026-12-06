@@ -113,7 +113,9 @@ webNode store = Ui::column [Ui::text "Count ${store.count}", Ui::button ("Add", 
 
 webRegions (_, store, frames, _) = [Keyed::region (frames, Surfaces::rootKey, [], \() => webNode store)]
 
-webUpdate (_, store, message) = Messages::route (message, \_ => Runtime::step (store(count = satAdd store.count 1)), \(_, text) => Runtime::step (store(note = text)), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store)
+webUpdate (_, store, message) =
+    still = Messages::ignoring (message, Runtime::step store)
+    Messages::dispatch (message, still(onTap = \_ => Runtime::step (store(count = satAdd store.count 1)), onText = \(_, text) => Runtime::step (store(note = text))))
 
 webProgram () = ui::Program(programInit = \context => Runtime::step (Web(count = 0, note = join context.arguments ",")), programUpdate = webUpdate, programRender = webRegions, programTheme = \_ => ui::Theme(tokens = [ui::Token(tokenName = "canvas", tokenLight = "#FFFFFF", tokenDark = "#000000")], spacing = [4, 8], feedback = 120, settle = 220))
 

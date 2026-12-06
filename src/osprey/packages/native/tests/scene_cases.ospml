@@ -122,7 +122,9 @@ sceneHeld binding =
 sceneSaid : (ui::Binding<Act>, ui::Input) -> string
 sceneSaid (binding, input) = match Surfaces::scene (sceneHeld (binding), 0, input)
     Error problem => problem
-    Success message => Messages::route (message, \_ => "tap", \(_, _) => "text", \(_, _) => "flag", \(_, _) => "size", \(_, _) => "done", \_ => "phase", \(_, _) => "stroke", \(_, _) => "lasso", \_ => "frame", \(_, theInput) => Inputs::route (theInput, \(name, down) => "key ${name} ${down}", \(x, y, down, shift) => "pointer ${x} ${y} ${down} ${shift}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary"))
+    Success message =>
+        still = Messages::ignoring (message, "tap")
+        Messages::dispatch (message, still(onText = \(_, _) => "text", onToggle = \(_, _) => "flag", onSize = \(_, _) => "size", onCompleted = \(_, _) => "done", onPhase = \_ => "phase", onStroke = \(_, _) => "stroke", onLasso = \(_, _) => "lasso", onFrame = \_ => "frame", onControl = \(_, theInput) => Inputs::route (theInput, \(name, down) => "key ${name} ${down}", \(x, y, down, shift) => "pointer ${x} ${y} ${down} ${shift}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))
 
 // `binding`, which owns no scene, refuses `value` as the wrong kind.
 notScene (binding, value) = expect (sceneSaid (binding, value), "A non-scene control was sent a value of the wrong kind")
@@ -169,7 +171,9 @@ sceneCaseASceneBindingDeliversKeysAndPointer () =
 
 // The elapsed seconds a delivered `Frame` message carried, with sentinels for other messages.
 elapsedOf : ui::Message<Act> -> float
-elapsedOf message = Messages::route (message, \_ => 0.0 - 1.0, \(_, _) => 0.0 - 2.0, \(_, _) => 0.0 - 3.0, \(_, _) => 0.0 - 4.0, \(_, _) => 0.0 - 5.0, \_ => 0.0 - 6.0, \(_, _) => 0.0 - 7.0, \(_, _) => 0.0 - 8.0, \elapsed => elapsed, \(_, _) => 0.0 - 9.0)
+elapsedOf message =
+    still = Messages::ignoring (message, 0.0 - 1.0)
+    Messages::dispatch (message, still(onText = \(_, _) => 0.0 - 2.0, onToggle = \(_, _) => 0.0 - 3.0, onSize = \(_, _) => 0.0 - 4.0, onCompleted = \(_, _) => 0.0 - 5.0, onPhase = \_ => 0.0 - 6.0, onStroke = \(_, _) => 0.0 - 7.0, onLasso = \(_, _) => 0.0 - 8.0, onFrame = \elapsed => elapsed, onControl = \(_, _) => 0.0 - 9.0))
 
 // A frame's refusal, or `accepted` when it was not refused.
 frameRefusal elapsed = refusal (Surfaces::framed elapsed)

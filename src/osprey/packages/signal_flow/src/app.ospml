@@ -130,7 +130,9 @@ module App
     0.48999999999999994 Bypassed true 0.48999999999999994 true
     ```
     *)
-    export update (_, store, message) = Messages::route (message, \lever => Flow::pulled (store, lever, Values::none ()), \(lever, text) => Flow::pulled (store, lever, Values::text text), \(lever, on) => Flow::pulled (store, lever, Values::flag on), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, _) => Runtime::step store, \(_, _) => Runtime::step store, \_ => Runtime::step store, \(_, input) => Flow::pointed (store, input))
+    export update (_, store, message) =
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \lever => Flow::pulled (store, lever, Values::none ()), onText = \(lever, text) => Flow::pulled (store, lever, Values::text text), onToggle = \(lever, on) => Flow::pulled (store, lever, Values::flag on), onControl = \(_, input) => Flow::pointed (store, input)))
 
     screenSlice () = perform Signal<Screen>.read ()
 

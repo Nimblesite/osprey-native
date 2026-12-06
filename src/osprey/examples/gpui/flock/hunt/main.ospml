@@ -27,11 +27,14 @@ keyName line = match amount line
     5 => "escape"
     _ => "space"
 
-pointing (ordinal, x, y, down) = ui::Touch(touchNow = 2, touchKind = Hosting::pointer, touchOrdinal = ordinal, touchWords = "", touchDetail = "", touchX = x, touchY = y, touchDown = down, touchShift = false)
+// One typed host input: the frame it arrives on, its kind, which pointer or key, its words, where and whether it is down.
+touch (now, kind, ordinal, words, x, y, down) = ui::Touch(touchNow = now, touchKind = kind, touchOrdinal = ordinal, touchWords = words, touchDetail = "", touchX = x, touchY = y, touchDown = down, touchShift = false)
 
-pressing (ordinal, name) = ui::Touch(touchNow = 2, touchKind = Hosting::key, touchOrdinal = ordinal, touchWords = name, touchDetail = "", touchX = 0.0, touchY = 0.0, touchDown = true, touchShift = false)
+pointing (ordinal, x, y, down) = touch (2, Hosting::pointer, ordinal, "", x, y, down)
 
-timed elapsed = ui::Touch(touchNow = 3, touchKind = Hosting::frame, touchOrdinal = 0, touchWords = "", touchDetail = "", touchX = elapsed, touchY = 0.0, touchDown = false, touchShift = false)
+pressing (ordinal, name) = touch (2, Hosting::key, ordinal, name, 0.0, 0.0, true)
+
+timed elapsed = touch (3, Hosting::frame, 0, "", elapsed, 0.0, false)
 
 // The input the line names, over the scene the canvas row `ordinal` carries ([NATIVE-SHM-VIEW]).
 touchOf (line, ordinal) = match kindOf line
@@ -45,7 +48,10 @@ sceneAt walk = match listGet walk.walkSketches 0
     Success first => (listGet walk.walkRows first.sketchedRow ?: Views::blank).placedAction
     Error _ => Views::none
 
-small () = flock::Store(world = flock::World(birds = [flock::Bird(birdX = 40.0, birdY = 40.0, birdVx = 0.5, birdVy = 0.1), flock::Bird(birdX = 45.0, birdY = 42.0, birdVx = 0.4, birdVy = 0.2)], hawks = [flock::Hawk(hawkX = 60.0, hawkY = 40.0)], player = flock::Player(playerX = 160.0, playerY = 100.0), held = flock::Held(heldLeft = false, heldRight = false, heldUp = false, heldDown = false), targetX = 0.0, targetY = 0.0, targetActive = false, roundNumber = 1, scoreValue = 0, elapsedTotal = 0.0, frameCount = 0, fps = 0), settings = flock::Settings(flockSize = 2, soundOn = true, paused = false), scores = flock::Scores(best = [], loaded = false))
+// The scene the harness drives: a two-bird round's own store, its world replaced by two birds beside a hawk.
+small () =
+    launched = Simulation::sizedStore 2
+    launched(world = flock::World(birds = [flock::Bird(birdX = 40.0, birdY = 40.0, birdVx = 0.5, birdVy = 0.1), flock::Bird(birdX = 45.0, birdY = 42.0, birdVx = 0.4, birdVy = 0.2)], hawks = [flock::Hawk(hawkX = 60.0, hawkY = 40.0)], player = flock::Player(playerX = 160.0, playerY = 100.0), held = flock::Held(heldLeft = false, heldRight = false, heldUp = false, heldDown = false), targetX = 0.0, targetY = 0.0, targetActive = false, roundNumber = 1, scoreValue = 0, elapsedTotal = 0.0, frameCount = 0, fps = 0))
 
 // A frame is walked but not written: the harness reads the rows a host would be sent, so it needs
 // no host runtime ([NATIVE-SHM-VIEW]).

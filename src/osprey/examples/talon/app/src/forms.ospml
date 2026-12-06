@@ -12,9 +12,9 @@ module Forms
 
     modes store = Look::segments [mode (store, "deposit", "Deposit"), mode (store, "withdraw", "Withdraw"), mode (store, "transfer", "Transfer")]
 
-    amount draft = Look::field (Ui::field ("Amount", draft.draftAmount, "0.00", EditAmount))
+    amount draft = Look::field ("Amount", draft.draftAmount, "0.00", EditAmount)
 
-    note draft = Look::field (Ui::field ("Description", draft.draftNote, "What is this for?", EditNote))
+    note draft = Look::field ("Description", draft.draftNote, "What is this for?", EditNote)
 
     // The fields of the chosen mode: one account for a deposit or withdrawal, two for a transfer.
     accounts store =
@@ -25,27 +25,24 @@ module Forms
             "withdraw" => [Parts::picker ("Withdraw from", held, draft.draftAccount, PickAccount)]
             _ => [Parts::picker ("From account", held, draft.draftFrom, PickFrom), Parts::picker ("To account", held, draft.draftTo, PickTo)]
 
-    heading mode = match mode
-        "deposit" => "Deposit funds"
-        "withdraw" => "Withdraw funds"
-        _ => "Transfer money"
+    // The copy of each mode: a deposit or a withdrawal has its own, every other mode transfers.
+    byMode (mode, depositing, withdrawing, transferring) = match mode
+        "deposit" => depositing
+        "withdraw" => withdrawing
+        _ => transferring
 
-    lead mode = match mode
-        "deposit" => "Credit an account instantly and journal the movement."
-        "withdraw" => "Debit securely. Overdraft attempts are refused and audited."
-        _ => "Move funds atomically between Talon accounts."
+    heading mode = byMode (mode, "Deposit funds", "Withdraw funds", "Transfer money")
 
-    verb mode = match mode
-        "deposit" => "Confirm deposit"
-        "withdraw" => "Confirm withdrawal"
-        _ => "Confirm transfer"
+    lead mode = byMode (mode, "Credit an account instantly and journal the movement.", "Debit securely. Overdraft attempts are refused and audited.", "Move funds atomically between Talon accounts.")
+
+    verb mode = byMode (mode, "Confirm deposit", "Confirm withdrawal", "Confirm transfer")
 
     form store =
         mode = store.bankMode
         head = Ui::spaced (4, [Look::heading (heading mode, 22), Look::words (lead mode, 14, "ink500")])
         Look::card (Ui::spaced (16, listConcat (listConcat [head] (accounts store)) [amount store.bankDraft, note store.bankDraft, Look::primary (verb mode, Symbols::name ui::Send, store.bankBusy == false, SubmitMove)]))
 
-    tip (heading, detail) = Ui::spacedRow (12, [Look::chip (Symbols::name ui::Check, "ink700", "mint", 32), Ui::share (Ui::spaced (2, [Look::strong (heading, 14, "white"), Look::words (detail, 13, "ink300")]))])
+    tip (heading, detail) = Parts::noted (Look::chip (Symbols::name ui::Check, "ink700", "mint", 32), Look::caption (heading, "white", detail, 13, "ink300"), [])
 
     guidance () = Look::dark (Ui::spaced (16, [Look::eyebrow ("Every movement is protected", "coral"), tip ("Atomic transfers", "Both sides land together, or not at all."), tip ("Complete journal", "Successful and refused attempts are recorded."), tip ("Integer precision", "Money stays in whole cents from form to ledger.")]))
 
@@ -72,7 +69,7 @@ module Forms
         Look::segments [kind (store, "all", "All ${length journal}"), kind (store, "in", "In ${Parts::counted (journal, "credit")}"), kind (store, "out", "Out ${Parts::counted (journal, "debit")}"), kind (store, "refused", "Declined ${Parts::counted (journal, "refused")}")]
 
     (** Every credit, debit and refusal, searchable and filtered by kind. *)
-    export activity store = Ui::spaced (16, [Look::field (Ui::field ("Search", store.bankSearch, "Search description or owner", EditSearch)), filters store, Parts::journal (shown store, 100, Symbols::name ui::Search, "No matching activity", "Try another search or broaden the filter.")])
+    export activity store = Ui::spaced (16, [Look::field ("Search", store.bankSearch, "Search description or owner", EditSearch), filters store, Parts::journal (shown store, 100, Symbols::name ui::Search, "No matching activity", "Try another search or broaden the filter.")])
 
     (** The new-account dialog. *)
-    export opening store = Ui::dialog ("Open account", Ui::column [Ui::spaced (16, [Look::heading ("Open account", 22), Look::words ("Create a protected client account in one step. Storage stays on the server.", 14, "ink500"), Look::field (Ui::field ("Account owner", store.bankDraft.draftOwner, "Full legal name", EditOwner)), Ui::spacedRow (10, [Look::secondary ("Cancel", Symbols::name ui::Dismiss, CloseDialog), Look::primary ("Create account", Symbols::name ui::Add, store.bankBusy == false, SubmitOpen)])])], CloseDialog)
+    export opening store = Ui::dialog ("Open account", Ui::column [Ui::spaced (16, [Look::heading ("Open account", 22), Look::words ("Create a protected client account in one step. Storage stays on the server.", 14, "ink500"), Look::field ("Account owner", store.bankDraft.draftOwner, "Full legal name", EditOwner), Ui::spacedRow (10, [Look::secondary ("Cancel", Symbols::name ui::Dismiss, CloseDialog), Look::primary ("Create account", Symbols::name ui::Add, store.bankBusy == false, SubmitOpen)])])], CloseDialog)

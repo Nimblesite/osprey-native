@@ -104,30 +104,47 @@ requestField (request, key) = match key
     "kind" => Requests::kind request.capability
     _ => capabilityField (request.capability, key)
 
-// The `name<mark>value` lines a list of entries reads as, each entry read by `nameOf` and `valueOf`.
-linesOf (entries, mark, nameOf, valueOf) = join (mapList (entries, \one => "${nameOf one}${mark}${valueOf one}")) "\n"
+// One named field of a request, as text.
+named (name, text) = { name = name, text = text }
 
-// The text of the entry named `name` among `fields` as {name, text} records, empty when there is none.
+// The entries capabilities share: arguments joined by spaces, a slice, a byte limit, a deadline, a name.
+argumentsEntry arguments = named ("arguments", join arguments " ")
+sliceEntry slice = named ("slice", slice)
+limitEntry limit = named ("limit", toString limit)
+deadlineEntry deadline = named ("deadline", toString deadline)
+nameEntry name = named ("name", name)
+
+// The `name<mark>value` lines a list of entries reads as.
+linesOf (entries, mark) = join (mapList (entries, \one => "${one.name}${mark}${one.text}")) "\n"
+
+// The text of the entry named `name` among `fields`, empty when there is none.
 namedOf (fields, name) = join (mapList (filterList (fields, \one => one.name == name), \one => one.text), "")
 
-// A capability's own field under `key`: the text of the entry `key` names among the {name, text} records it carries.
+// An HTTP request's headers, or a process start's variables, as entries.
+headerEntries headers = mapList (headers, \one => named (one.headerName, one.headerValue))
+envEntries env = mapList (env, \one => named (one.envName, one.envValue))
+
+// A capability's own field under `key`: the text of the entry `key` names among those it carries.
 capabilityField (capability, key) = match capability
-    ui::Run executable arguments timeout limit _ slice => namedOf ([{ name = "executable", text = executable }, { name = "arguments", text = join arguments " " }, { name = "timeout", text = toString timeout }, { name = "limit", text = toString limit }, { name = "slice", text = slice }], key)
-    ui::StoreRead name limit slice => namedOf ([{ name = "name", text = name }, { name = "limit", text = toString limit }, { name = "slice", text = slice }], key)
-    ui::StoreWrite name slice => namedOf ([{ name = "name", text = name }, { name = "slice", text = slice }], key)
-    ui::Http method url headers body limit deadline slice => namedOf ([{ name = "method", text = method }, { name = "url", text = url }, { name = "headers", text = linesOf (headers, ": ", \one => one.headerName, \one => one.headerValue) }, { name = "body", text = body }, { name = "limit", text = toString limit }, { name = "deadline", text = toString deadline }, { name = "slice", text = slice }], key)
-    ui::ProcessStart command arguments env name => namedOf ([{ name = "command", text = command }, { name = "arguments", text = join arguments " " }, { name = "env", text = linesOf (env, "=", \one => one.envName, \one => one.envValue) }, { name = "name", text = name }], key)
-    ui::ProcessWrite name input => namedOf ([{ name = "name", text = name }, { name = "input", text = input }], key)
-    ui::ProcessRead name limit deadline => namedOf ([{ name = "name", text = name }, { name = "limit", text = toString limit }, { name = "deadline", text = toString deadline }], key)
-    ui::ProcessStop name => namedOf ([{ name = "name", text = name }], key)
-    ui::ChooseFile _ _ slice => namedOf ([{ name = "slice", text = slice }], key)
+    ui::Run executable arguments timeout limit _ slice => namedOf ([named ("executable", executable), argumentsEntry arguments, named ("timeout", toString timeout), limitEntry limit, sliceEntry slice], key)
+    ui::StoreRead name limit slice => namedOf ([nameEntry name, limitEntry limit, sliceEntry slice], key)
+    ui::StoreWrite name slice => namedOf ([nameEntry name, sliceEntry slice], key)
+    ui::Http method url headers body limit deadline slice => namedOf ([named ("method", method), named ("url", url), named ("headers", linesOf (headerEntries headers, ": ")), named ("body", body), limitEntry limit, deadlineEntry deadline, sliceEntry slice], key)
+    ui::ProcessStart command arguments env name => namedOf ([named ("command", command), argumentsEntry arguments, named ("env", linesOf (envEntries env, "=")), nameEntry name], key)
+    ui::ProcessWrite name input => namedOf ([nameEntry name, named ("input", input)], key)
+    ui::ProcessRead name limit deadline => namedOf ([nameEntry name, limitEntry limit, deadlineEntry deadline], key)
+    ui::ProcessStop name => namedOf ([nameEntry name], key)
+    ui::ChooseFile _ _ slice => namedOf ([sliceEntry slice], key)
     _ => ""
 
 // The value of the entry named `name` a step's request carries: an HTTP header, or a process start's variable.
 entryOf (request, name) = match request.capability
-    ui::Http _ _ headers _ _ _ _ => namedOf (mapList (headers, \one => { name = one.headerName, text = one.headerValue }), name)
-    ui::ProcessStart _ _ env _ => namedOf (mapList (env, \one => { name = one.envName, text = one.envValue }), name)
+    ui::Http _ _ headers _ _ _ _ => namedOf (headerEntries headers, name)
+    ui::ProcessStart _ _ env _ => namedOf (envEntries env, name)
     _ => ""
+
+// Expect `request` to carry the test key as its Authorization header.
+expectAuthorized request = expect (entryOf (request, "Authorization"), "Bearer sk-test")
 
 // The body of the HTTP request a step made, empty when it made none.
 httpBody step = match Lists::find (step.requests, \request => Requests::kind request.capability == "http")
@@ -376,10 +393,13 @@ toned (name, work) = match ui::Themes::named (App::theme (), name)
     Error _ => expect (name, "a theme token")
     Success tone => work tone
 
-// Expect the ink `name` to read on the code fill at 4.5:1, in light and in dark ([UI-THEME]).
-readsOnCode name = toned ("codeFill", \fill => toned (name, \ink =>
+// Whether `ink` reads on `fill` at 4.5:1, in light and in dark ([UI-THEME]).
+readsOn (fill, ink) =
     expectTrue (ui::Contrast::ratio (fill.tokenLight, ink.tokenLight) >= 4.5)
-    expectTrue (ui::Contrast::ratio (fill.tokenDark, ink.tokenDark) >= 4.5)))
+    expectTrue (ui::Contrast::ratio (fill.tokenDark, ink.tokenDark) >= 4.5)
+
+// Expect the ink `name` to read on the code fill.
+readsOnCode name = toned ("codeFill", \fill => toned (name, \ink => readsOn (fill, ink)))
 
 // Whether `seen` draws a bare glyph: a button or a label carrying a symbol and no words.
 loneGlyph seen = Lists::any (seen.renderedControls, \one => (one.controlKind == "button" || one.controlKind == "label") && one.controlText == "" && one.controlHint != "")
@@ -588,7 +608,7 @@ testing ("Return sends the words to the model with the key, and clears the compo
     expect (requestField (request, "url"), Engine::url deepseekChat)
     expectField (request, "method", "POST")
     expectHas ((requestField (request, "body")), "Fix the bug")
-    expect (entryOf (request, "Authorization"), "Bearer sk-test")
+    expectAuthorized request
     expect (chat.chatStage, "thinking")
     expect (chat.chatTitle, "Fix the bug")
     expect (step.stepStore.draft.draftText, ""))
@@ -705,7 +725,7 @@ testing ("the provider's own API names the models, the pickers cascade and every
     launched = Drive::startedStep ()
     asked = checkedAsked (launched, 0, "method", "GET", "http")
     expectField (asked, "url", "https://api.deepseek.com/models")
-    expect (entryOf (asked, "Authorization"), "Bearer sk-test")
+    expectAuthorized asked
     composerShows (launched.stepStore, "DeepSeek Reasoner")
     composerLacks (launched.stepStore, "DeepSeek V9")
     listed = modelsSettled (launched.stepStore, "deepseek", 200, modelsList ["deepseek-v9", "deepseek-v4-pro", "deepseek-flash"])
@@ -1047,14 +1067,12 @@ projectOnly doc key = match key
 // The step after the project file was read as the standard document.
 projectRead store = settledBy (store, "mcp-project", ok 0, projectOnly (projectDoc))
 
-
 // The store after the save in flight completed, so the next queued document can be written.
 saveDone step = saveTicket (step, ticketOf (step.requests))
 
 ticketOf requests = (listGet (filterList (requests, \r => Requests::kind r.capability == "store-write")) 0 ?: Requests::ask ("none", ui::Cancel(cancelled = ""))).ticket
 
 saveTicket (step, ticket) = settledBy (step.stepStore, ticket, okJson [], mcpSlice)
-
 
 // The local project server's switch in a step's store.
 expectLocalOn step want = match Lists::find (step.stepStore.mcp.stateServers, \one => one.serverName == "local")
@@ -1231,6 +1249,9 @@ withSlices work =
 // Expect the driven host frame `driven` to draw `text` as a control's words.
 drivenShows (driven, text) = expectTrue (uitest::Views::shows (driven.drivenSeen, text))
 
+// Whether the driven host frame `driven` has the settings pane open.
+settingsOpen driven = (uitest::Drive::holding driven).settings.settingsOpen
+
 // The driven frame after the person pressed `label`, with every host-held slice answered empty.
 pressedFrame (driven, label) = withSlices (\() => uitest::Drive::press (driven, label))
 
@@ -1240,9 +1261,9 @@ testing ("the boundary opens the window, draws the regions a host reads and deli
     drivenShows (opened, "Model")
     // A press draws the next frame: the settings pane replaces the conversation column.
     onSettings = pressedFrame (opened, "Settings")
-    expect ((uitest::Drive::holding onSettings).settings.settingsOpen, true)
+    expect (settingsOpen onSettings, true)
     drivenShows (onSettings, "Providers")
     // An event naming no control the application issued is refused, and the store is untouched.
     refused = pressedFrame (onSettings, "No such control")
     expectFalse (refused.drivenSurface.surfaceProblem == "")
-    expect ((uitest::Drive::holding refused).settings.settingsOpen, true))
+    expect (settingsOpen refused, true))

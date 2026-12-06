@@ -32,6 +32,9 @@ module Turn
     // `store` with `chat` put back and one ticket spent.
     charged (store, chat) = Model::putChat (store(ticketCount = satAdd store.ticketCount 1), chat)
 
+    // A ticket for `chat`'s next ask of `kind`, numbered with the store's next ticket.
+    ticketOf (kind, store, chat) = "${kind}:${chat.chatId}:${store.ticketCount}"
+
     (** The model request for `chat`'s next step, under a new ticket, with the key of its provider. *)
     export asking (store, chat) =
         body = bodyOf (store, chat)
@@ -39,7 +42,7 @@ module Turn
         match length names == 0
             true => sending (store, chat, body)
             false =>
-                ticket = "images:${chat.chatId}:${store.ticketCount}"
+                ticket = ticketOf ("images", store, chat)
                 Runtime::asking (thinking (store, chat, ticket), [Model::imagesRead (store.settings, ticket, names)])
 
     bodyOf (store, chat) = Engine::request_body_with_mcp (chat.chatHistory, chat.chatModel, chat.chatEffort, McpModel::toolsDocument store.mcp)
@@ -56,7 +59,7 @@ module Turn
     thinking (store, chat, ticket) = charged (store, chat(chatStage = "thinking", chatTicket = ticket, chatProblem = ""))
 
     sending (store, chat, body) =
-        ticket = "model:${chat.chatId}:${store.ticketCount}"
+        ticket = ticketOf ("model", store, chat)
         key = Model::keyOf (store.settings, Engine::provider_id_of chat.chatModel)
         auth = Pick::either (key == "", [], [ui::Header(headerName = "Authorization", headerValue = "Bearer ${key}")])
         request = Requests::ask (ticket, ui::Http(method = "POST", url = Engine::url chat.chatModel, headers = listPrepend auth (ui::Header(headerName = "Content-Type", headerValue = "application/json")), body = body, responseLimit = responseLimit (), deadline = deadline (), responseSlice = ticket))
@@ -65,7 +68,7 @@ module Turn
 
     // The process for one call, under a ticket naming the call.
     runCall (store, chat, call) =
-        ticket = "tool:${chat.chatId}:${store.ticketCount}"
+        ticket = ticketOf ("tool", store, chat)
         command = Engine::tool_command (store.settings.platform, chat.chatFolder, call.callName, call.callArgs)
         request = Requests::ask (ticket, ui::Run(executable = command.executable, arguments = command.arguments, timeout = toolDeadline (), outputLimit = toolLimit (), plist = false, runSlice = ticket))
         moved = charged (store, chat(chatStage = "tools", chatTicket = ticket, chatCall = call.callId))
@@ -80,19 +83,21 @@ module Turn
             true => asking (store, chat(chatHistory = Engine::add_returns (chat.chatHistory, chat.chatResults), chatResults = []))
             false => finished (store, chat)
 
-    // A turn over: the agent idle and the conversations kept.
-    finished (store, chat) =
-        moved = Model::putChat (store, chat(chatStage = "idle", chatTicket = "", chatCall = ""))
-        Model::persisting (moved, "chats.json")
+    // `chat` at `stage` with nothing asked of the host any more, and the conversations kept.
+    rested (store, chat, stage) = Model::persisting (Model::putChat (store, chat(chatStage = stage, chatTicket = "", chatCall = "")), "chats.json")
 
-    failed (store, chat, problem, status) = Model::persisting (Model::putChat (store, chat(chatStage = "failed", chatTicket = "", chatCall = "", chatProblem = problem, chatProblemStatus = status)), "chats.json")
+    // A turn over: the agent idle.
+    finished (store, chat) = rested (store, chat, "idle")
+
+    // A turn that failed: the agent told `problem`, as `status` says.
+    failed (store, chat, problem, status) = rested (store, chat(chatProblem = problem, chatProblemStatus = status), "failed")
 
     (** A model answer: add the response and run what it asks for. *)
     export modelAnswered (store, chat, ticket, outcome) = match outcome
         Error problem => failed (store, chat, problem, 0)
         Success result =>
             body = perform ui::Slices.fetch ticket
-            status = Doc::number (Doc::parse result, "status")
+            status = Model::statusOf result
             reply = Engine::accept (chat.chatHistory, chat.chatModel, status, body)
             match reply.replyOk
                 false => failed (store, chat, reply.replyProblem, status)
@@ -102,7 +107,7 @@ module Turn
     export toolAnswered (store, chat, ticket, outcome) =
         call = Model::callNamed (chat, chat.chatCall)
         output = match outcome
-            Success result => Engine::tool_result_text (call.callName, Doc::number (Doc::parse result, "status"), perform ui::Slices.fetch ticket, "")
+            Success result => Engine::tool_result_text (call.callName, Model::statusOf result, perform ui::Slices.fetch ticket, "")
             Error problem => Engine::tool_result_text (call.callName, 1, "", problem)
         advance (store, gathered (chat, call, output))
 
@@ -153,29 +158,24 @@ module Turn
         missing = Model::ready (store.settings, Engine::provider_id_of chat.chatModel) == false
         problem = Model::modelProblem (store.settings, chat.chatModel)
         match words == "" || Model::busy chat || missing || problem != ""
-            true => Runtime::step (store(draft = Draft(draftText = words)))
+            true => Runtime::step (Model::drafting (store, words))
             false =>
                 titled = Pick::either (length (Transcript::items_of chat.chatHistory) == 0, chat(chatTitle = Transcript::title_of words), chat)
                 opened = titled(chatHistory = Engine::add_user (chat.chatHistory, chat.chatFolder, words))
-                asking (store(draft = Draft(draftText = "")), opened)
+                asking (Model::drafting (store, ""), opened)
 
     (** Stops the turn: whatever was asked is cancelled, and the conversation comes to rest. A call in flight through an MCP server cancels that server's outstanding request. *)
     export stop store =
         chat = Model::active store
-        mcpCancels = match startsWith chat.chatTicket "mcpcall:"
+        match startsWith chat.chatTicket "mcpcall:"
             true => match McpModel::named (store.mcp, drop chat.chatTicket 8)
-                Success server => [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = Pick::either (server.serverKind == "url", "mcphttp:${server.serverName}", Pick::either (server.serverReadTicket == "", "mcpread:${server.serverName}", server.serverReadTicket))))]
-                Error _ => []
-            false => []
-        plainCancels = Pick::either (chat.chatTicket == "" || startsWith chat.chatTicket "mcpcall:", [], [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = chat.chatTicket))])
-        cancels = listConcat plainCancels mcpCancels
-        cleared = match startsWith chat.chatTicket "mcpcall:"
-            true => match McpModel::named (store.mcp, drop chat.chatTicket 8)
-                Success server => store(mcp = McpModel::putServer (store.mcp, McpRun::resting (server, true)))
-                Error _ => store
-            false => store
-        moved = charged (cleared, Model::halted chat)
-        saving = Model::persisting (moved, "chats.json")
+                Success server => stopping (store(mcp = McpModel::putServer (store.mcp, McpRun::resting (server, true))), chat, [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = Pick::either (server.serverKind == "url", "mcphttp:${server.serverName}", Pick::either (server.serverReadTicket == "", "mcpread:${server.serverName}", server.serverReadTicket))))])
+                Error _ => stopping (store, chat, [])
+            false => stopping (store, chat, Pick::either (chat.chatTicket == "", [], [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = chat.chatTicket))]))
+
+    // `store` with `chat`'s turn stopped and `cancels` asked of the host: the conversation at rest, each call it owed answered, and the conversations kept.
+    stopping (store, chat, cancels) =
+        saving = Model::persisting (charged (store, Model::halted chat), "chats.json")
         saving(requests = listConcat cancels saving.requests)
 
 (** How Osprey Agent answers each message: taps, text, choices, flags and completions. *)
@@ -246,7 +246,7 @@ module Answers
     export typed (store, action, text) = match action
         Typed => match endsWith text "\n"
             true => Turn::submit (store, text)
-            false => Runtime::step (store(draft = Draft(draftText = text)))
+            false => Runtime::step (Model::drafting (store, text))
         PickChat => panelStep (store, \panel => panel(panelActive = text))
         PickModel => chatStep (store, \chat => chat(chatModel = text, chatEffort = Model::effortFor (text, chat.chatEffort)))
         PickEffort => chatStep (store, \chat => chat(chatEffort = text))
@@ -256,30 +256,24 @@ module Answers
         PickDefaultModel => settingsSaved (store, \settings => settings(defaultModel = text, defaultEffort = Model::effortFor (text, settings.defaultEffort)))
         PickDefaultEffort => settingsSaved (store, \settings => settings(defaultEffort = text))
         TypedKey provider => settingsStep (store, \settings => Model::withDraft (settings, provider, text))
-        McpName => withFormField (store, "name", text)
-        McpCommand => withFormField (store, "command", text)
-        McpArguments => withFormField (store, "arguments", text)
-        McpUrl => withFormField (store, "url", text)
-        McpEnvironment => withFormField (store, "environment", text)
-        McpHeaders => withFormField (store, "headers", text)
-        McpPaste => withFormField (store, "paste", text)
-        PickMcpType => withFormField (store, "type", text)
+        McpName | McpCommand | McpArguments | McpUrl | McpEnvironment | McpHeaders | McpPaste | PickMcpType => formTyped (store, action, text)
         _ => Runtime::step store
 
-    // The Add server form with `field` set to `text`, and its problem cleared.
-    withFormField (store, field, text) =
-        changed = fieldNamed (store.mcp.stateForm, field, text)
+    // The Add server form with the field `action` edits set to `text`, and its problem cleared.
+    formTyped (store, action, text) =
+        changed = fieldNamed (store.mcp.stateForm, action, text)
         mcpStep (store, \mcp => mcp(stateForm = changed(formProblem = "")))
 
-    fieldNamed (form, field, text) = match field
-        "name" => form(formName = text)
-        "command" => form(formCommand = text)
-        "arguments" => form(formArguments = text)
-        "url" => form(formUrl = text)
-        "environment" => form(formEnvironment = text)
-        "headers" => form(formHeaders = text)
-        "paste" => form(formPaste = text)
-        "type" => form(formType = text)
+    // The form with the field `action` edits set to `text`; an action that edits none of its fields leaves it as it is.
+    fieldNamed (form, action, text) = match action
+        McpName => form(formName = text)
+        McpCommand => form(formCommand = text)
+        McpArguments => form(formArguments = text)
+        McpUrl => form(formUrl = text)
+        McpEnvironment => form(formEnvironment = text)
+        McpHeaders => form(formHeaders = text)
+        McpPaste => form(formPaste = text)
+        PickMcpType => form(formType = text)
         _ => form
 
     // Adding through the form: validate in words, then write mcp.json and connect at once.
@@ -349,27 +343,21 @@ module Answers
                 saving = Model::persisting (moved, "chats.json")
                 saving(requests = listAppend saving.requests (Requests::ask ("mcp-project", Model::readTextAt (moved.settings.platform, "${folder}/.mcp.json", mcpProjectFile))))
 
-    // The MCP state from the document read for `slice`: `load` of its words when the read was `found` with words, else `missing`.
-    mcpDocument (_store, slice, found, load, missing) =
-        text = perform ui::Slices.fetch slice
-        Pick::either (found && text != "", load text, missing)
+    // The MCP state from the answer to the read for `slice`: `load` of its words when the read succeeded and `isFound` says the document was there with words, else `missing`.
+    mcpDocument (slice, outcome, isFound, load, missing) = match outcome
+        Error _ => missing
+        Success result =>
+            text = perform ui::Slices.fetch slice
+            Pick::either (isFound result && text != "", load text, missing)
 
     // The three MCP documents answered: merge, stop what left the list, connect what is new.
-    mcpGlobalLoaded (store, outcome) = match outcome
-        Error _ => afterMcp (McpModel::globalMissing (store.mcp), store, [])
-        Success result => afterMcp (mcpDocument (store, "mcp-file", found result, \text => McpModel::globalLoaded (store.mcp, text), McpModel::globalMissing (store.mcp)), store, [])
+    mcpGlobalLoaded (store, outcome) = afterMcp (mcpDocument ("mcp-file", outcome, found, \text => McpModel::globalLoaded (store.mcp, text), McpModel::globalMissing (store.mcp)), store, [])
 
-    mcpStateLoaded (store, outcome) = match outcome
-        Error _ => afterMcp (McpModel::memoriesOf (store.mcp, JsonObject []), store, [])
-        Success result => afterMcp (mcpDocument (store, "mcp-state-file", found result, \text => McpModel::memoriesOf (store.mcp, Doc::parse text), McpModel::memoriesOf (store.mcp, JsonObject [])), store, [])
+    mcpStateLoaded (store, outcome) = afterMcp (mcpDocument ("mcp-state-file", outcome, found, \text => McpModel::memoriesOf (store.mcp, Doc::parse text), McpModel::memoriesOf (store.mcp, JsonObject [])), store, [])
 
-    mcpProjectLoaded (store, outcome) = match outcome
-        Error _ =>
-            loaded = McpModel::projectMissing (store.mcp)
-            afterMcp (loaded, store, McpRun::stopsFor (store.mcp, loaded))
-        Success result =>
-            loaded = mcpDocument (store, mcpProjectFile, Doc::number (Doc::parse result, "status") == 0, \text => McpModel::projectLoaded (store.mcp, text), McpModel::projectMissing (store.mcp))
-            afterMcp (loaded, store, McpRun::stopsFor (store.mcp, loaded))
+    mcpProjectLoaded (store, outcome) =
+        loaded = mcpDocument (mcpProjectFile, outcome, \result => Model::statusOf result == 0, \text => McpModel::projectLoaded (store.mcp, text), McpModel::projectMissing (store.mcp))
+        afterMcp (loaded, store, McpRun::stopsFor (store.mcp, loaded))
 
     // Once every document has answered, connect what is enabled and off.
     afterMcp (loaded, store, extra) = match McpModel::ready loaded
@@ -378,17 +366,16 @@ module Answers
             connected = McpRun::connectAll (store(mcp = loaded))
             Runtime::asking (connected.stepStore, listConcat extra connected.requests)
 
-    // One MCP ticket's kind and server name, as `mcpread:demo`.
-    mcpParts ticket =
-        rest = drop ticket 3
-        match indexOf rest ":"
-            Success at => JsonObject [Doc::str ("kind", take rest at), Doc::str ("name", drop rest (satAdd at 1))]
-            Error _ => JsonObject []
+    // `text` split at its first colon into its kind and the rest; a text without one is all rest, with no kind.
+    split text = match indexOf text ":"
+        Success at => { kind = take text at, rest = drop text (satAdd at 1) }
+        Error _ => { kind = "", rest = text }
 
+    // One MCP ticket, `mcp<kind>:<server>`, answered by its kind for its server.
     mcpAnswerOf (store, ticket, outcome) =
-        parts = mcpParts ticket
-        name = Doc::text (parts, "name")
-        match Doc::text (parts, "kind")
+        parts = split (drop ticket 3)
+        name = parts.rest
+        match parts.kind
             "start" => McpRun::started (store, name, outcome)
             "write" => McpRun::written (store, name, outcome)
             "read" => Turn::handOver (McpRun::readDone (store, name, outcome))
@@ -426,11 +413,10 @@ module Answers
             true => saved (store, outcome)
             false => match chatOf (store, ticket)
                 Error _ => Runtime::step store
-                Success chat => match startsWith ticket "images:"
-                    true => Turn::imagesRead (store, chat, ticket, outcome)
-                    false => match startsWith ticket "model:"
-                        true => Turn::modelAnswered (store, chat, ticket, outcome)
-                        false => Turn::toolAnswered (store, chat, ticket, outcome)
+                Success chat => match (split ticket).kind
+                    "images" => Turn::imagesRead (store, chat, ticket, outcome)
+                    "model" => Turn::modelAnswered (store, chat, ticket, outcome)
+                    _ => Turn::toolAnswered (store, chat, ticket, outcome)
 
 (** Osprey Agent as the framework runs it: launch, update, regions, the session document and the theme ([UI-STORE], [UI-REGIONS]). *)
 module App
@@ -454,16 +440,6 @@ module App
     // Whether the slice read by `read` changed from `before` to `now`, as `encode` writes it.
     changedSince (before, now, encode, read) = signalChanges before now encode (signalDependencies read)
 
-    chatsSlice () = perform Signal<Chats>.read ()
-
-    draftSlice () = perform Signal<Draft>.read ()
-
-    panelSlice () = perform Signal<Panel>.read ()
-
-    settingsSlice () = perform Signal<Settings>.read ()
-
-    mcpSlice () = (perform Signal<McpSignal>.read ()).signalState
-
     (** The regions: the window's split, the sidebar, the conversation's header and transcript, the composer, the inspector and the settings pane, each rebuilt only when a slice it read changed. *)
     export regions (before, store, frames, _) =
         chats = Chats(chatList = store.chats)
@@ -478,8 +454,13 @@ module App
             read => store.settings
         handle static Signal<McpSignal>
             read => McpSignal(signalState = store.mcp)
-        mcpChanged = changedSince (before.mcp, store.mcp, McpModel::storeJson, mcpSlice)
-        changed = listConcat (changedSince (previous, chats, Model::chatsJson, chatsSlice)) (listConcat (changedSince (before.draft, store.draft, Model::draftJson, draftSlice)) (listConcat (changedSince (before.panel, store.panel, Model::panelJson, panelSlice)) (listConcat (changedSince (before.settings, store.settings, Model::settingsJson, settingsSlice)) mcpChanged)))
+        changed = Lists::flatten [
+            changedSince (previous, chats, Model::chatsJson, View::chatsNow),
+            changedSince (before.draft, store.draft, Model::draftJson, View::draftNow),
+            changedSince (before.panel, store.panel, Model::panelJson, View::panelNow),
+            changedSince (before.settings, store.settings, Model::settingsJson, View::settingsNow),
+            changedSince (before.mcp, store.mcp, McpModel::storeJson, View::mcpNow),
+        ]
         [Keyed::region (frames, "root", changed, View::root), Keyed::region (frames, "sidebar", changed, View::sidebar), Keyed::region (frames, "header", changed, View::header), Keyed::region (frames, "transcript", changed, View::transcript), Keyed::region (frames, "composer", changed, View::composer), Keyed::region (frames, "inspector", changed, View::inspector), Keyed::region (frames, "settings", changed, View::settings)]
 
     (** The store as the opaque session document. *)

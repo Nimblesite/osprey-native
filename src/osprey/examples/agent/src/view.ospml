@@ -70,6 +70,17 @@ module Look
         style = Frames::plain
         style(frameGap = gap)
 
+    (** A title bar: `right` and `left` points in from its window's edges, a title and its controls `gap` apart over a hairline. *)
+    export titleBar (right, left, gap) =
+        style = Frames::inset (10, right, 10, left)
+        style(frameHeight = 52, frameLine = "line", frameLineEdge = "bottom", frameAlign = "center", frameGap = gap)
+
+    (** `words` as a title at `size` in the text `style`, in the primary ink and hugging them. *)
+    export title (size, style, words) = Ui::framed (sized (size, ""), Ui::styled (words, style, ui::Primary))
+
+    (** A panel holding `items` one under the other. *)
+    export panelled items = Ui::framed (panel (), Ui::column items)
+
 (** How long ago, in the fewest words. *)
 module Ago
     (** `then` read from `now`, both Unix seconds. *)
@@ -134,10 +145,12 @@ module Blocks
         style = Frames::inset (2, 0, 2, 12)
         Ui::framed (style(frameLine = "line", frameLineEdge = "left", frameInk = "secondary"), paragraph block.blockSpans)
 
+    (** `code` in `language` at the reading size: one run per token, in the `ink` token. *)
+    export highlighted (ink, language, code) = Ui::framed (Look::mono (12, ink), Ui::rich (mapList (Highlight::tokens_of (language, code), tokenRun), ui::Body))
+
     code block =
         head = Ui::framed (Look::sized (11, "secondary"), Ui::text (Pick::either (block.blockLanguage == "", "code", block.blockLanguage)))
-        body = Ui::framed (Look::mono (12, "primary"), Ui::rich (mapList (Highlight::tokens_of (block.blockLanguage, block.blockCode), tokenRun), ui::Body))
-        Ui::framed (Look::card ("codeFill", 12, 14, 10), Ui::column [head, body])
+        Ui::framed (Look::card ("codeFill", 12, 14, 10), Ui::column [head, highlighted ("primary", block.blockLanguage, block.blockCode)])
 
     cell (spans, header) =
         style = Frames::inset (7, 10, 7, 10)
@@ -205,7 +218,7 @@ module Items
 
     stepLines item =
         language = Pick::either (item.stepTool == "read_file", Highlight::language_of_path (item.stepSummary), "")
-        Ui::framed (Look::mono (12, "secondary"), Ui::rich (mapList (Highlight::tokens_of (language, shown (trim item.stepOutput)), Blocks::tokenRun), ui::Body))
+        Blocks::highlighted ("secondary", language, shown (trim item.stepOutput))
 
     step item =
         mcp = View::mcpNow ()
@@ -229,16 +242,20 @@ module Items
 
 (** The regions of the window. *)
 module View
-    chatsNow () = (perform Signal<Chats>.read ()).chatList
+    (** The conversations, as the chats signal last wrote them. *)
+    export chatsNow () = (perform Signal<Chats>.read ()).chatList
 
-    panelNow () = perform Signal<Panel>.read ()
+    (** The panel, as its signal last wrote it. *)
+    export panelNow () = perform Signal<Panel>.read ()
 
-    settingsNow () = perform Signal<Settings>.read ()
+    (** The settings, as their signal last wrote them. *)
+    export settingsNow () = perform Signal<Settings>.read ()
 
     (** The MCP state as the MCP signal slice last wrote it. *)
     export mcpNow () = (perform Signal<McpSignal>.read ()).signalState
 
-    draftNow () = (perform Signal<Draft>.read ()).draftText
+    (** The draft's words, as the draft signal last wrote them. *)
+    export draftNow () = (perform Signal<Draft>.read ()).draftText
 
     // A live action with a symbol, in the `style` it reads as.
     liveAction (label, symbol, style, action) = Ui::action (label, Symbols::name symbol, style, true, action)
@@ -254,22 +271,34 @@ module View
         base = Frames::plain
         Ui::framed (base(frameHug = true), item)
 
+    // `control` in a plain frame grown to its row's width.
+    grown control =
+        base = Frames::plain
+        Ui::framed (base(frameGrow = true), control)
+
+    // `control` at the composer's small size, hugging its content.
+    small control =
+        base = Frames::plain
+        Ui::framed (base(frameControlHeight = 26, frameTextSize = 12, frameHug = true), control)
+
     // The list holding `items` when `on`, and nothing otherwise.
     shown (on, items) = filterList (items, \_ => on)
 
-    // A small icon-only button, framing `button`.
-    iconButton (base, button) = Ui::framed (base(frameQuietControls = true, frameIconOnly = true, frameControlHeight = 28, frameSymbolSize = 14, frameHug = true), button)
+    // A small icon-only button.
+    iconButton button =
+        base = Frames::plain
+        Ui::framed (base(frameQuietControls = true, frameIconOnly = true, frameControlHeight = 28, frameSymbolSize = 14, frameHug = true), button)
 
     // The one line `words` draws when a list has nothing in it.
     emptyNote words = [Ui::framed (Look::sized (12, "faint"), Ui::text words)]
 
+    // `items` each drawn by `of`, or the one line `words` when there are none.
+    eachOr (items, words, of) = Pick::either (length items == 0, emptyNote words, mapList (items, of))
+
     // A card's title row: `name`, then `extra`, then its badge on the right.
     titleRow (name, extra, mark) = Ui::row (listConcat [Ui::framed (Look::sized (14, "primary"), Ui::text name)] (listConcat extra [ui::Spacer, mark]))
 
-    activeChat () =
-        panel = panelNow ()
-        chats = chatsNow ()
-        Lists::find (chats, \chat => chat.chatId == panel.panelActive) ?: (listGet chats 0 ?: Model::blank ("c0", "", "", "", 0))
+    activeChat () = Model::opened (chatsNow (), panelNow (), \() => Model::blank ("c0", "", "", "", 0))
 
     // The folder's own name: the last part of its path, whichever separator the platform writes.
     folderName path =
@@ -282,8 +311,7 @@ module View
         panel = panelNow ()
         settings = settingsNow ()
         base1 = Look::filled "canvas"
-        base2 = Frames::plain
-        conversation = Pick::either (settings.settingsOpen, Ui::slot "settings", Ui::framed (base1(frameGrow = true), Ui::column [Ui::slot "header", Ui::framed (base2(frameGrow = true), Ui::slot "transcript"), Ui::slot "composer"]))
+        conversation = Pick::either (settings.settingsOpen, Ui::slot "settings", Ui::framed (base1(frameGrow = true), Ui::column [Ui::slot "header", grown (Ui::slot "transcript"), Ui::slot "composer"]))
         detail = match panel.panelOpen
             true => Ui::boundedAside (conversation, ui::Trailing, Ui::slot "inspector", panel.panelWidth, 220, 420, 480, ResizePanel)
             false => conversation
@@ -292,8 +320,7 @@ module View
     chatRow chat =
         busy = Model::busy chat
         note = Pick::either (busy, "Working…", Pick::either (chat.chatStage == "failed", "Stopped by an error", Engine::model_label chat.chatModel))
-        base3 = Frames::plain
-        words = Ui::column [Ui::framed (base3(frameHug = true, frameTextSize = 13), Ui::text chat.chatTitle), Ui::framed (Look::sized (11, Pick::either (busy, "accent", "secondary")), Ui::text note)]
+        words = Ui::column [Ui::framed (Look::sized (13, ""), Ui::text chat.chatTitle), Ui::framed (Look::sized (11, Pick::either (busy, "accent", "secondary")), Ui::text note)]
         base4 = Look::gapped 2
         Ui::entry (chat.chatId, Pick::either (busy, Symbols::name ui::Clock, Symbols::name ui::Sparkle), folderName chat.chatFolder, Ui::framed (base4(frameTop = 3, frameBottom = 3), words))
 
@@ -308,26 +335,22 @@ module View
         symbol = Pick::either (missingKey (chat, settings), Symbols::name ui::Warning, Symbols::name ui::Settings)
         base5 = Frames::plain
         settingsButton = Ui::framed (base5(frameQuietControls = true), Ui::button ("Settings", symbol, OpenSettings))
-        Ui::column [actions, Ui::framed (base5(frameGrow = true), Ui::rows (mapList (chatsNow (), \chat => chatRow chat), panel.panelActive, PickChat)), Ui::framed (foot, settingsButton)]
+        Ui::column [actions, grown (Ui::rows (mapList (chatsNow (), \chat => chatRow chat), panel.panelActive, PickChat)), Ui::framed (foot, settingsButton)]
 
     (** The conversation's title bar. *)
     export header () =
         chat = activeChat ()
         panel = panelNow ()
-        bar = Frames::inset (10, 12, 10, 24)
-        base6 = Frames::plain
-        titles = Ui::framed (base6(frameTextSize = 14, frameHug = true), Ui::styled (chat.chatTitle, ui::Headline, ui::Primary))
-        base7 = Frames::plain
-        toggle = iconButton (base7, Ui::button (Pick::either (panel.panelOpen, "Hide inspector", "Show inspector"), Symbols::name ui::Panel, TogglePanel))
-        Ui::framed (bar(frameHeight = 52, frameLine = "line", frameLineEdge = "bottom", frameAlign = "center", frameGap = 2), Ui::row [titles, ui::Spacer, toggle])
+        titles = Look::title (14, ui::Headline, chat.chatTitle)
+        toggle = iconButton (Ui::button (Pick::either (panel.panelOpen, "Hide inspector", "Show inspector"), Symbols::name ui::Panel, TogglePanel))
+        Ui::framed (Look::titleBar (12, 24, 2), Ui::row [titles, ui::Spacer, toggle])
 
     suggestion (title, detail, prompt) =
         base8 = Frames::plain
         Ui::framed (Look::card ("surface", 2, 2, 12), Ui::framed (base8(frameQuietControls = true, frameControlHeight = 52, frameControlPadding = 12), Ui::button ("${title} — ${detail}", Symbols::name ui::Sparkle, Suggest(suggestion = prompt))))
 
     welcome chat =
-        base9 = Frames::plain
-        big = Ui::framed (base9(frameTextSize = 28, frameHug = true), Ui::styled ("What should we build?", ui::Large, ui::Primary))
+        big = Look::title (28, ui::Large, "What should we build?")
         where = Ui::framed (Look::sized (13, "secondary"), Ui::text "Working in ${folderName chat.chatFolder}")
         base10 = Look::gapped 8
         ideas = Ui::framed (base10(frameTop = 18), Ui::column [
@@ -338,19 +361,23 @@ module View
         base11 = Frames::inset (0, 0, 0, 0)
         Ui::framed (base11(frameGrow = true, frameAlign = "center", frameGap = 6, frameCross = "stretch"), Ui::column [big, where, ideas])
 
+    // What a working conversation says it is doing; nothing when it is at rest or has failed.
+    doing chat = match chat.chatStage
+        "thinking" => "Thinking"
+        "tools" => "Working"
+        _ => ""
+
     working chat =
         spaced = Frames::inset (2, 0, 2, 0)
         look = spaced(frameTextSize = 13)
-        match chat.chatStage
-            "thinking" => [Ui::framed (look, ui::Progress(label = "Thinking", detail = ""))]
-            "tools" => [Ui::framed (look, ui::Progress(label = "Working", detail = ""))]
-            _ => []
+        match doing chat
+            "" => []
+            label => [Ui::framed (look, ui::Progress(label = label, detail = ""))]
 
     troubleWords chat =
         provider = Engine::provider_label (Engine::provider_id_of chat.chatModel)
         match chat.chatProblemStatus
-            401 => "This key was refused."
-            403 => "This key was refused."
+            401 | 403 => "This key was refused."
             402 => "${provider} has no credit left. Pick another model, or add credit."
             429 => "${provider} is rate limiting: try again shortly."
             _ => ""
@@ -358,13 +385,14 @@ module View
     trouble chat = match chat.chatStage == "failed"
         false => []
         true =>
+            why = troubleWords chat
             card = Look::panel ()
             base14 = Frames::plain
             title = Ui::framed (base14(frameInk = "danger", frameTextSize = 13), Ui::styled ("The request failed", ui::Headline, ui::Primary))
             detail = Ui::framed (Look::mono (12, "secondary"), Ui::text chat.chatProblem)
-            sentence = shown (troubleWords chat != "", [Ui::framed (Look::sized (13, "primary"), Ui::text (troubleWords chat))])
+            sentence = shown (why != "", [Ui::framed (Look::sized (13, "primary"), Ui::text why)])
             base15 = Frames::plain
-            buttons = listConcat [Ui::framed (base15(frameHug = true), Ui::button ("Try again", Symbols::name ui::Refresh, Retry))] (shown (troubleWords chat != "", [Ui::framed (base15(frameHug = true), Ui::button ("Open Settings", Symbols::name ui::Settings, OpenSettings))]))
+            buttons = listConcat [Ui::framed (base15(frameHug = true), Ui::button ("Try again", Symbols::name ui::Refresh, Retry))] (shown (why != "", [Ui::framed (base15(frameHug = true), Ui::button ("Open Settings", Symbols::name ui::Settings, OpenSettings))]))
             words = Ui::column (listConcat [title, detail] sentence)
             [Ui::framed (card(frameLine = "danger"), Ui::column [words, Ui::framed (Look::gapped 8, Ui::row buttons)])]
 
@@ -381,7 +409,7 @@ module View
         reading = Look::gapped 18
         body = match length items == 0
             true => welcome chat
-            false => Ui::column (listConcat (mapList (items, \item => Items::node (panel.panelExpanded, item))) (listConcat (working chat) (listConcat (trouble chat) (saveTrouble ()))))
+            false => Ui::column (Lists::flatten [mapList (items, \item => Items::node (panel.panelExpanded, item)), working chat, trouble chat, saveTrouble ()])
         centred = Frames::inset (28, 24, 18, 24)
         Ui::framed (centred(frameGrow = true, frameScrollY = length items > 0, frameAlign = Pick::either (length items > 0, "end", "center"), frameCross = "center"), Ui::framed (reading(frameWidth = Look::column, frameSelectionGroup = length items > 0, frameGrow = length items == 0), body))
 
@@ -400,10 +428,13 @@ module View
         label = Engine::model_label model
         "${provider} · ${label}"
 
+    // `provider`'s models as choices, each keyed by its full model and named by `label` of it.
+    modelChoicesOf (settings, provider, label) = mapList (Model::modelsOf (settings, provider), \model => Ui::choice (Engine::full_model (provider, model), label (Engine::full_model (provider, model))))
+
     modelChoices (chat, settings) =
         current = chat.chatModel
         keyed = filterList (Engine::provider_ids (), \provider => Model::ready (settings, provider))
-        offered = foldList (keyed, [], \(acc, provider) => listConcat acc (mapList (Model::modelsOf (settings, provider), \model => Ui::choice (Engine::full_model (provider, model), modelLine (Engine::full_model (provider, model))))))
+        offered = foldList (keyed, [], \(acc, provider) => listConcat acc (modelChoicesOf (settings, provider, modelLine)))
         Pick::either (Lists::any (offered, \choice => choice.choiceKey == current), offered, listPrepend offered (Ui::choice (current, modelLine current)))
 
     (** The picker for `model`'s effort, when it has any: each choice names itself, and the empty level leaves the choice to the provider. *)
@@ -418,10 +449,12 @@ module View
     (** Why nothing can be sent, in words. Only a missing key stops a send: a provider's own answer decides everything else. *)
     keyProblem (chat, settings) =
         provider = Engine::provider_label (Engine::provider_id_of chat.chatModel)
-        note = Frames::inset (4, 0, 0, 0)
-        match missingKey (chat, settings)
-            true => [Ui::framed (note(frameTextSize = 11, frameInk = "caution", frameHug = true), Ui::label ("No API key for ${provider}. Add one to send.", Symbols::name ui::Warning))]
-            false => []
+        shown (missingKey (chat, settings), [warning ("caution", "No API key for ${provider}. Add one to send.")])
+
+    // One line of warning under what it explains, in the `ink` of its message.
+    warning (ink, words) =
+        above = Frames::inset (4, 0, 0, 0)
+        Ui::framed (above(frameTextSize = 11, frameInk = ink, frameHug = true), Ui::label (words, Symbols::name ui::Warning))
 
     primary (chat, words, settings) =
         match Model::busy chat
@@ -431,9 +464,7 @@ module View
                 false => Ui::action ("Send", Symbols::name ui::Send, ui::Filled, trim words != "", SendDraft)
 
     (** The one-line truth about the agent's power, always on show under the composer. *)
-    access () =
-        above = Frames::inset (4, 0, 0, 0)
-        Ui::framed (above(frameTextSize = 11, frameInk = "secondary", frameHug = true), Ui::label ("Not sandboxed: the agent can run any command and change any file your account can.", Symbols::name ui::Warning))
+    access () = warning ("secondary", "Not sandboxed: the agent can run any command and change any file your account can.")
 
     (** The floating composer: the words, the model, its effort and the one action that matters. *)
     export composer () =
@@ -442,63 +473,67 @@ module View
         words = draftNow ()
         base17 = Frames::plain
         field = Ui::framed (base17(frameTextSize = 14, frameLineHeight = 21.0, frameQuietControls = true), ui::Field(label = "Message", value = words, prompt = "Ask Osprey to change something…", secure = false, multiline = true, commit = ui::OnEdit, bind = Typed))
-        base18 = Frames::plain
-        model = Ui::framed (base18(frameControlHeight = 26, frameTextSize = 12, frameHug = true), Ui::picker ("Model", modelChoices (chat, settings), chat.chatModel, PickModel))
-        effort = mapList (effortPicker (chat.chatModel, chat.chatEffort, PickEffort), \picker => Ui::framed (base18(frameControlHeight = 26, frameTextSize = 12, frameHug = true), picker))
-        place = Ui::framed (base18(frameControlHeight = 26, frameTextSize = 12, frameHug = true), Ui::action (folderName chat.chatFolder, Symbols::name ui::Folder, ui::Plain, Model::busy chat == false, ChangeFolder))
+        model = small (Ui::picker ("Model", modelChoices (chat, settings), chat.chatModel, PickModel))
+        effort = mapList (effortPicker (chat.chatModel, chat.chatEffort, PickEffort), small)
+        place = small (Ui::action (folderName chat.chatFolder, Symbols::name ui::Folder, ui::Plain, Model::busy chat == false, ChangeFolder))
         base19 = Frames::plain
         sending = Ui::framed (base19(frameIconOnly = Model::busy chat || missingKey (chat, settings) == false, frameControlHeight = 30, frameSymbolSize = 13, frameHug = true), primary (chat, words, settings))
-        controls = Ui::row (listConcat [place, model] (listConcat effort [ui::Spacer, sending]))
+        controls = Ui::row (Lists::flatten [[place, model], effort, [ui::Spacer, sending]])
         box = Look::card ("surface", 12, 14, 18)
         outer = Frames::inset (0, 24, 2, 24)
         inner = (Look::gapped 10)
         Ui::framed (outer(frameCross = "center"), Ui::column [Ui::framed (box(frameWidth = Look::column, frameShadow = "floating"), Ui::framed (inner, Ui::column (listConcat [field, controls] (keyProblem (chat, settings))))), access ()])
 
+    // A provider card's head: its name and `badge`, over the endpoint of its API.
+    providerHead (provider, badge) = [titleRow (Engine::provider_label provider, [], badge), Look::endpoint (Engine::provider_base provider)]
+
     providerCard (settings, provider) =
         match provider == "osprey"
-            true => Ui::framed (Look::panel (), Ui::column [titleRow (Engine::provider_label provider, [], Look::badge ("No API key required", ui::Check, ui::Good)), Look::endpoint (Engine::provider_base provider)])
+            true => Look::panelled (providerHead (provider, Look::badge ("No API key required", ui::Check, ui::Good)))
             false => keyProviderCard (settings, provider)
 
     keyProviderCard (settings, provider) =
         keySaved = Model::hasKey (settings, provider)
         label = Engine::provider_label provider
         badge = Pick::either (keySaved, Look::badge ("Key saved", ui::Check, ui::Good), Look::badge ("No key", ui::Warning, ui::Caution))
-        base21 = Frames::plain
-        head = titleRow (label, [], badge)
-        endpoint = Look::endpoint (Engine::provider_base provider)
         draft = Model::draftOf (settings, provider)
         field = ui::Field(label = "${label} key", value = draft, prompt = "Paste the key", secure = true, multiline = false, commit = ui::OnEdit, bind = TypedKey(keyProvider = provider))
         save = Ui::action ("Save ${label} key", "", ui::Filled, draft != "", SaveKey(keyProvider = provider))
         remove = Ui::action ("Remove ${label} key", "", ui::Destructive, true, RemoveKey(keyProvider = provider))
-        controls = listConcat [Ui::framed (base21(frameGrow = true), field), save] (Pick::either (keySaved, [remove], []))
-        Ui::framed (Look::panel (), Ui::column [head, endpoint, Ui::framed (Look::gapped 8, Ui::row controls)])
+        controls = listConcat [grown field, save] (shown (keySaved, [remove]))
+        Look::panelled (listAppend (providerHead (provider, badge)) (Ui::framed (Look::gapped 8, Ui::row controls)))
 
     defaultModelSection settings =
-        base22 = Frames::plain
         heading = Look::eyebrow "Default model"
         providers = mapList (Engine::provider_ids (), \provider => Ui::choice (provider, Engine::provider_label provider))
-        providerPicker = Ui::framed (base22(frameGrow = true), Ui::picker ("Provider", providers, settings.providerOpen, PickProvider))
-        models = mapList (Model::modelsOf (settings, settings.providerOpen), \model => Ui::choice (Engine::full_model (settings.providerOpen, model), Engine::model_label (Engine::full_model (settings.providerOpen, model))))
-        modelPicker = Ui::framed (base22(frameGrow = true), Ui::picker ("Model", models, settings.defaultModel, PickDefaultModel))
-        effort = mapList (effortPicker (settings.defaultModel, settings.defaultEffort, PickDefaultEffort), \picker => Ui::framed (base22(frameGrow = true), picker))
-        Ui::framed (Look::panel (), Ui::column [heading, Ui::framed (Look::gapped 12, Ui::row (listConcat [providerPicker, modelPicker] effort))])
+        providerPicker = grown (Ui::picker ("Provider", providers, settings.providerOpen, PickProvider))
+        models = modelChoicesOf (settings, settings.providerOpen, Engine::model_label)
+        modelPicker = grown (Ui::picker ("Model", models, settings.defaultModel, PickDefaultModel))
+        effort = mapList (effortPicker (settings.defaultModel, settings.defaultEffort, PickDefaultEffort), grown)
+        Look::panelled [heading, Ui::framed (Look::gapped 12, Ui::row (listConcat [providerPicker, modelPicker] effort))]
 
     providersPane settings =
         cards = Ui::framed (Look::gapped 12, Ui::column (mapList (Engine::provider_ids (), \provider => providerCard (settings, provider))))
         Ui::column [cards, defaultModelSection settings]
 
-    // One server's coloured state, with its tool count when connected.
+    // One server's state in words, with its tool count when connected.
+    phaseWords server = match server.serverPhase
+        "connected" => "Connected · ${toString (toolCount server)} tools"
+        "connecting" => "Connecting"
+        "failed" => "Failed"
+        _ => "Off"
+
+    // One server's coloured state badge.
     mcpBadge server = match server.serverPhase
-        "connected" => Look::badge ("Connected · ${toString (toolCount server)} tools", ui::Check, ui::Good)
-        "connecting" => Look::badge ("Connecting", ui::Clock, ui::Caution)
-        "failed" => Look::badge ("Failed", ui::Warning, ui::Danger)
-        _ => Look::badge ("Off", ui::NoSymbol, ui::Secondary)
+        "connected" => Look::badge (phaseWords server, ui::Check, ui::Good)
+        "connecting" => Look::badge (phaseWords server, ui::Clock, ui::Caution)
+        "failed" => Look::badge (phaseWords server, ui::Warning, ui::Danger)
+        _ => Look::badge (phaseWords server, ui::NoSymbol, ui::Secondary)
 
     mcpProblem server = problemNote server.serverProblem
 
     mcpToolRow tool =
-        base = Frames::plain
-        Ui::framed (Look::gapped 4, Ui::column [Ui::framed (base(frameHug = true, frameTextSize = 12), Ui::styled (Doc::text (tool, "name"), ui::Headline, ui::Primary)), Ui::framed (Look::sized (12, "secondary"), Ui::text (Pick::either (Doc::text (tool, "description") == "", "No description.", Doc::text (tool, "description"))))])
+        Ui::framed (Look::gapped 4, Ui::column [Look::title (12, ui::Headline, Doc::text (tool, "name")), Ui::framed (Look::sized (12, "secondary"), Ui::text (Pick::either (Doc::text (tool, "description") == "", "No description.", Doc::text (tool, "description"))))])
 
     mcpCard server =
         mcp = mcpNow ()
@@ -509,14 +544,12 @@ module View
         reconnect = shown (server.serverPhase == "failed" || server.serverPhase == "connected", [plainHug (liveAction ("Reconnect ${server.serverName}", ui::Refresh, ui::Plain, ReconnectMcp(mcpActionName = server.serverName)))])
         remove = shown (server.serverOrigin == "global", [plainHug (liveAction ("Remove ${server.serverName}", ui::Delete, ui::Destructive, RemoveMcp(mcpActionName = server.serverName)))])
         tools = Ui::disclosure ("${server.serverName} tools", listContains (mcp.stateExpanded, server.serverName), ToggleMcpTools(mcpActionName = server.serverName), mapList (Doc::items (Doc::parse (server.serverTools)), \tool => mcpToolRow tool))
-        Ui::framed (Look::panel (), Ui::column (listConcat [head, endpoint] (listConcat (mcpProblem server) [Ui::framed (Look::gapped 8, Ui::row (listConcat (listPrepend reconnect switch) remove)), tools])))
+        Look::panelled (Lists::flatten [[head, endpoint], mcpProblem server, [Ui::framed (Look::gapped 8, Ui::row (listConcat (listPrepend reconnect switch) remove)), tools]])
 
     mcpProblems mcp = mapList (mcp.stateProblems, \problem => Look::trouble problem)
 
     // An editable field grown to its row, one line high unless it takes more.
-    formField (label, value, prompt, multiline, bind) =
-        base = Frames::plain
-        Ui::framed (base(frameGrow = true), ui::Field(label = label, value = value, prompt = prompt, secure = false, multiline = multiline, commit = ui::OnEdit, bind = bind))
+    formField (label, value, prompt, multiline, bind) = grown (ui::Field(label = label, value = value, prompt = prompt, secure = false, multiline = multiline, commit = ui::OnEdit, bind = bind))
 
     // A labelled, bordered box for what takes several lines.
     mcpBox (label, value, prompt, bind) =
@@ -537,7 +570,7 @@ module View
         add = plainHug (liveAction ("Add", ui::Add, ui::Filled, AddMcpServer))
         paste = mcpBox ("JSON config", form.formPaste, "{\"mcpServers\":{...}}", McpPaste)
         pasteButton = plainHug (Ui::action ("Paste JSON", Symbols::name ui::Document, ui::Plain, trim form.formPaste != "", PasteMcpServers))
-        Ui::framed (Look::panel (), Ui::column (listConcat [heading, Ui::framed (Look::gapped 8, Ui::row [name, typePicker])] (listConcat command (listConcat [environment] (listConcat problem [Ui::framed (Look::gapped 8, Ui::row [ui::Spacer, add]), paste, pasteButton])))))
+        Look::panelled (Lists::flatten [[heading, Ui::framed (Look::gapped 8, Ui::row [name, typePicker])], command, [environment], problem, [Ui::framed (Look::gapped 8, Ui::row [ui::Spacer, add]), paste, pasteButton]])
 
     (** The MCP servers tab: a card per server, the problems from both files, and the Add server form. The empty state is one function. *)
     mcpState () =
@@ -547,30 +580,22 @@ module View
             false => listConcat (mcpProblems mcp) (mapList (mcp.stateServers, \server => mcpCard server))
         Ui::column (listConcat servers [mcpForm mcp])
 
-
     settingsTab (settings, key, label, symbol) = Ui::action (label, Symbols::name symbol, Pick::either (settings.settingsTab == key, ui::Filled, ui::Plain), true, ShowSettingsTab(tabKey = key))
 
     (** The settings pane, in place of the conversation column: providers first, then MCP servers. *)
     export settings () =
         settings = settingsNow ()
-        bar = Frames::inset (10, 24, 10, 24)
-        base23 = Frames::plain
-        title = Ui::framed (base23(frameTextSize = 17, frameHug = true), Ui::styled ("Settings", ui::Headline, ui::Primary))
-        close = iconButton (base23, Ui::button ("Close", Symbols::name ui::Dismiss, CloseSettings))
+        title = Look::title (17, ui::Headline, "Settings")
+        close = iconButton (Ui::button ("Close", Symbols::name ui::Dismiss, CloseSettings))
         tabs = Ui::framed (Look::gapped 8, Ui::row [settingsTab (settings, "providers", "Providers", ui::Shield), settingsTab (settings, "mcp", "MCP servers", ui::Package), ui::Spacer])
         pane = Pick::either (settings.settingsTab == "mcp", mcpState (), providersPane settings)
         body = Frames::inset (20, 24, 20, 24)
-        Ui::framed (Look::filled "canvas", Ui::column [Ui::framed (bar(frameHeight = 52, frameLine = "line", frameLineEdge = "bottom", frameAlign = "center"), Ui::row [title, ui::Spacer, close]), Ui::framed (body(frameGrow = true, frameScrollY = true), Ui::framed (Look::gapped 16, Ui::column [tabs, pane]))])
+        Ui::framed (Look::filled "canvas", Ui::column [Ui::framed (Look::titleBar (24, 24, 0), Ui::row [title, ui::Spacer, close]), Ui::framed (body(frameGrow = true, frameScrollY = true), Ui::framed (Look::gapped 16, Ui::column [tabs, pane]))])
 
     (** One enabled server's line in the inspector: its state and tool count, opening Settings when pressed. *)
     mcpLine one =
-        words = match one.serverPhase
-            "connected" => "Connected · ${toString (toolCount one)} tools"
-            "connecting" => "Connecting"
-            "failed" => "Failed"
-            _ => "Off"
         look = Frames::plain
-        Ui::framed (look(frameQuietControls = true, frameTextSize = 12, frameControlHeight = 24, frameCross = "start"), Ui::button ("${one.serverName} — ${words}", Symbols::name ui::Package, OpenMcpSettings))
+        Ui::framed (look(frameQuietControls = true, frameTextSize = 12, frameControlHeight = 24, frameCross = "start"), Ui::button ("${one.serverName} — ${phaseWords one}", Symbols::name ui::Package, OpenMcpSettings))
 
     fact (label, value) = Ui::pair (label, value)
 
@@ -591,15 +616,20 @@ module View
         files = Engine::files_changed chat.chatHistory
         side = Frames::inset (58, 18, 18, 18)
         fileLook = Frames::plain
-        changed = Pick::either (length files == 0, emptyNote "Nothing yet", mapList (files, \file => Ui::framed (fileLook(frameTextSize = 12), Ui::label (file, Symbols::name ui::Document))))
+        changed = eachOr (files, "Nothing yet", \file => Ui::framed (fileLook(frameTextSize = 12), Ui::label (file, Symbols::name ui::Document)))
         mcp = mcpNow ()
-        servers = Pick::either (length (filterList (mcp.stateServers, \server => server.serverEnabled)) == 0, emptyNote "None enabled", mapList (filterList (mcp.stateServers, \server => server.serverEnabled), \server => mcpLine server))
-        Ui::framed (side(frameFill = "inset", frameLine = "line", frameLineEdge = "left", frameGrow = true, frameGap = 8, frameTextSize = 12), Ui::column (listConcat (listConcat [
-            heading "Usage",
-            fact ("Context", grouped usage.lastInput),
-            fact ("Requests", toString usage.totalRequests),
-            fact ("Tool calls", toString usage.totalTools),
-            fact ("Tokens in", grouped usage.totalInput),
-            fact ("Tokens out", grouped usage.totalOutput),
-            heading "Files changed",
-        ] changed) (listConcat [heading "MCP"] servers)))
+        servers = eachOr (filterList (mcp.stateServers, \server => server.serverEnabled), "None enabled", mcpLine)
+        Ui::framed (side(frameFill = "inset", frameLine = "line", frameLineEdge = "left", frameGrow = true, frameGap = 8, frameTextSize = 12), Ui::column (Lists::flatten [
+            [heading "Usage"],
+            [
+                fact ("Context", grouped usage.lastInput),
+                fact ("Requests", toString usage.totalRequests),
+                fact ("Tool calls", toString usage.totalTools),
+                fact ("Tokens in", grouped usage.totalInput),
+                fact ("Tokens out", grouped usage.totalOutput),
+            ],
+            [heading "Files changed"],
+            changed,
+            [heading "MCP"],
+            servers,
+        ]))

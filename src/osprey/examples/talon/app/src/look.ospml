@@ -47,6 +47,9 @@ module Look
     (** A small spaced capital label above a heading. *)
     export eyebrow (words, ink) = said (toUpperCase words, 11, 1.6, ink, "strong", ui::Body)
 
+    (** A caption: a bold `heading` in `ink` over its `detail` at `size` in `detailInk`. *)
+    export caption (heading, ink, detail, size, detailInk) = Ui::spaced (2, [strong (heading, 14, ink), words (detail, size, detailInk)])
+
     // ---- surfaces ----
 
     (** A frame with `fill`, a `line` border, `radius` corners and `pad` points inside. *)
@@ -105,9 +108,9 @@ module Look
         style = pill ("", "mintDark", "")
         Ui::framed (style(frameControlPadding = 0, frameTrailingSymbols = true), Ui::button (label, symbol, act))
 
-    // One choice on a track, filling its share: `fill` and `ink` as chosen or not.
-    choice (fill, ink, label, act) =
-        style = pill (fill, ink, "")
+    // One choice on a track, filling its share: the chosen one on `fill` in `chosenInk`, the rest unfilled in `restInk`.
+    choice (chosen, fill, chosenInk, restInk, label, act) =
+        style = pill (Pick::either (chosen, fill, ""), Pick::either (chosen, chosenInk, restInk), "")
         Ui::framed (style(frameHug = false, frameGrow = true, frameCross = "center", frameControlHeight = 38, frameControlPadding = 2, frameRadius = 10, frameTextSize = 12), Ui::button (label, "", act))
 
     // A row of choices on a rounded track of `fill`.
@@ -117,7 +120,7 @@ module Look
 
     (** One segment: the chosen one on white, the rest quiet on the track. *)
     export segment<A> : (string, bool, A) -> ui::Node<A>
-    segment (label, chosen, act) = choice (Pick::either (chosen, "white", ""), Pick::either (chosen, "ink950", "ink600"), label, act)
+    segment (label, chosen, act) = choice (chosen, "white", "ink950", "ink600", label, act)
 
     (** A segmented control: its segments on a soft track. *)
     export segments<A> : List<ui::Node<A>> -> ui::Node<A>
@@ -125,17 +128,17 @@ module Look
 
     (** One page in the dark band: the chosen one on coral. *)
     export page<A> : (string, bool, A) -> ui::Node<A>
-    page (label, chosen, act) = choice (Pick::either (chosen, "coral", ""), Pick::either (chosen, "white", "ink300"), label, act)
+    page (label, chosen, act) = choice (chosen, "coral", "white", "ink300", label, act)
 
     (** The pages on the dark band's own track. *)
     export pages<A> : List<ui::Node<A>> -> ui::Node<A>
     pages items = track ("ink850", items)
 
-    (** A form field on a white box. *)
-    export field<A> : ui::Node<A> -> ui::Node<A>
-    field content =
+    (** A form field on a white box: its label, value, prompt and the action of each edit. *)
+    export field<A> : (string, string, string, A) -> ui::Node<A>
+    field (label, value, prompt, bind) =
         style = Frames::plain
-        Ui::framed (style(frameFont = "Inter", frameTextSize = 15, frameControlHeight = 44), content)
+        Ui::framed (style(frameFont = "Inter", frameTextSize = 15, frameControlHeight = 44), Ui::field (label, value, prompt, bind))
 
     (** A menu of choices under its own label, on a white box: `heading` names it as `content` does. *)
     export choices<A> : (string, ui::Node<A>) -> ui::Node<A>

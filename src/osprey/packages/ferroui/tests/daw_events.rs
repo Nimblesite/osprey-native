@@ -514,117 +514,70 @@ fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         let tap = serde_json::json!({"sendId":id,"source":3,"outlet":0,"bus":"pads","level":0.4,"enabled":true});
         sends(&mut expected).push(tap);
     }
+    let press_all = |regions: &mut Regions, buttons: &[&str]| {
+        for label in buttons {
+            choose_control(regions, "button", label, "");
+        }
+    };
     tap_adopt(regions, canvas, (836.0, 244.0), "inspect every tap from the graph");
-    choose_control(regions, "button", "Next", "");
-    choose_control(regions, "button", "Previous", "");
-    choose_control(regions, "button", "Edit send 2 · Keys bus…", "");
+    press_all(regions, &["Next", "Previous", "Edit send 2 · Keys bus…"]);
     choose_control(regions, "field", "Send level (%)", "42");
-    choose_control(regions, "button", "Next", "");
-    choose_control(regions, "button", "Previous", "");
-    assert_eq!(
-        read(),
-        expected,
-        "paging the outlet connections keeps the project unchanged"
-    );
+    press_all(regions, &["Next", "Previous"]);
+    assert_eq!(read(), expected, "paging the outlet connections keeps the project unchanged");
     choose_control(regions, "button", "Save send", "");
     expected["tracks"][5]["sends"][1]["level"] = serde_json::json!(0.42);
-    assert_eq!(
-        read(),
-        expected,
-        "the pending level survives both navigation directions"
-    );
+    assert_eq!(read(), expected, "the pending level survives both navigation directions");
     open_send(regions, 2, "Keys bus");
     choose_control(regions, "field", "Send level (%)", "75");
     choose_control(regions, "button", "Save send", "");
     expected["tracks"][5]["sends"][1] = second.clone();
-    assert_eq!(
-        read(),
-        expected,
-        "restoring the level changes only this tap"
-    );
+    assert_eq!(read(), expected, "restoring the level changes only this tap");
     open_send(regions, 2, "Keys bus");
-    choose_control(regions, "button", "Enable send", "");
-    choose_control(regions, "button", "Cancel", "");
-    assert_eq!(
-        read(),
-        expected,
-        "browsing and cancelling preserves all four independent sends"
-    );
+    press_all(regions, &["Enable send", "Cancel"]);
+    assert_eq!(read(), expected, "browsing and cancelling preserves all four independent sends");
     for id in [4, 3] {
         choose_control(regions, "button", "Patch sends…", "");
         if id == 4 {
             choose_control(regions, "button", "Next", "");
         }
-        choose_control(regions, "button", &format!("Edit send {id} · pads…"), "");
-        choose_control(regions, "button", "Remove send", "");
+        press_all(regions, &[&format!("Edit send {id} · pads…"), "Remove send"]);
         sends(&mut expected).pop();
-        assert_eq!(
-            read(),
-            expected,
-            "removing a tap on either page preserves all siblings"
-        );
+        assert_eq!(read(), expected, "removing a tap on either page preserves all siblings");
     }
     open_send(regions, 1, "pads");
     choose_control(regions, "button", "Remove send", "");
     expected["tracks"][5]["sends"] = serde_json::json!([second]);
-    assert_eq!(
-        read(),
-        expected,
-        "removing the first send preserves the muted sibling and its identity"
-    );
-    choose_control(regions, "button", "Patch sends…", "");
-    choose_control(regions, "button", "Edit send 2 · Keys bus…", "");
-    choose_control(regions, "button", "Enable send", "");
+    assert_eq!(read(), expected, "removing the first send preserves the muted sibling and its identity");
+    press_all(regions, &["Patch sends…", "Edit send 2 · Keys bus…", "Enable send"]);
     choose_control(regions, "field", "Send level (%)", "50");
     choose_control(regions, "button", "Save send", "");
     expected["tracks"][5]["sends"][0]["enabled"] = serde_json::json!(true);
     expected["tracks"][5]["sends"][0]["level"] = serde_json::json!(0.5);
-    assert_eq!(
-        read(),
-        expected,
-        "the surviving send responds to its own level and mute control"
-    );
+    assert_eq!(read(), expected, "the surviving send responds to its own level and mute control");
     open_send(regions, 2, "Keys bus");
     choose_control(regions, "button", "Remove send", "");
     expected["tracks"][5]["sends"] = serde_json::json!([]);
-    assert_eq!(
-        read(),
-        expected,
-        "removing both sends restores the complete project"
-    );
+    assert_eq!(read(), expected, "removing both sends restores the complete project");
     choose_control(regions, "button", "Bus outputs…", "");
-    choose_control(regions, "picker", "Group bus", "Keys bus");
-    choose_control(regions, "picker", "Stereo output", "pads");
-    expected["buses"][1]["output"] = "pads".into();
-    assert_eq!(
-        read(),
-        expected,
-        "the group goes through pads, preserving track and send destinations"
-    );
-    choose_control(regions, "picker", "Group bus", "pads");
-    choose_control(regions, "picker", "Stereo output", "Keys bus");
-    assert_eq!(
-        read(),
-        expected,
-        "a cycle retains the previous route and every audio setting"
-    );
-    choose_control(regions, "picker", "Group bus", "Keys bus");
-    choose_control(regions, "picker", "Stereo output", "Master");
-    expected["buses"][1]["output"] = "".into();
-    choose_control(regions, "button", "Close", "");
-    assert_eq!(
-        read(),
-        expected,
-        "returning the group to Master restores its dry output"
-    );
+    for (bus, output, saved, msg) in [
+        ("Keys bus", "pads", Some("pads"), "the group goes through pads, preserving track and send destinations"),
+        ("pads", "Keys bus", None, "a cycle retains the previous route and every audio setting"),
+        ("Keys bus", "Master", Some(""), "returning the group to Master restores its dry output"),
+    ] {
+        choose_control(regions, "picker", "Group bus", bus);
+        choose_control(regions, "picker", "Stereo output", output);
+        if let Some(next) = saved {
+            expected["buses"][1]["output"] = next.into();
+        }
+        if output == "Master" {
+            choose_control(regions, "button", "Close", "");
+        }
+        assert_eq!(read(), expected, "{msg}");
+    }
     tap_adopt(regions, canvas, (820.0, 875.0), "open group output from the inspector");
     choose_control(regions, "picker", "Stereo output", "pads");
     expected["buses"][1]["output"] = "pads".into();
-    assert_eq!(
-        read(),
-        expected,
-        "the group inspector edits the same route as the menu"
-    );
+    assert_eq!(read(), expected, "the group inspector edits the same route as the menu");
     choose_control(regions, "button", "Close", "");
 }
 
@@ -717,29 +670,19 @@ fn drag_piano_note(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
     choose_menu(regions, "Edit", "Undo");
     std::fs::remove_dir(song).expect("clear the failed save destination");
     std::fs::rename(&backup, song).expect("restore the saved project");
-    assert!(
-        read() == expected,
-        "a failed history write preserves the saved project"
-    );
-    choose_menu(regions, "Edit", "Undo");
-    assert!(
-        read() == softer,
-        "Undo from a different patch restores the note's pitch and time on disk"
-    );
-    choose_menu(regions, "View", "Bus Routing");
-    choose_menu(regions, "Edit", "Undo");
-    assert!(
-        read() == original,
-        "one more Undo restores only the note's previous velocity"
-    );
-    choose_menu(regions, "Edit", "Redo");
-    assert!(read() == softer, "Redo from Mix restores the released stem");
-    choose_menu(regions, "View", "Timeline");
-    choose_menu(regions, "Edit", "Redo");
-    assert!(
-        read() == expected,
-        "Redo restores the complete saved project after navigating"
-    );
+    assert!(read() == expected, "a failed history write preserves the saved project");
+    for (view, action, want, msg) in [
+        (None, "Undo", &softer, "Undo from a different patch restores the note's pitch and time on disk"),
+        (Some("Bus Routing"), "Undo", &original, "one more Undo restores only the note's previous velocity"),
+        (None, "Redo", &softer, "Redo from Mix restores the released stem"),
+        (Some("Timeline"), "Redo", &expected, "Redo restores the complete saved project after navigating"),
+    ] {
+        if let Some(screen) = view {
+            choose_menu(regions, "View", screen);
+        }
+        choose_menu(regions, "Edit", action);
+        assert!(read() == *want, "{msg}");
+    }
     // A mixer gesture on another track must not reinterpret a selected note's index.
     choose_menu(regions, "View", "Bus Routing");
     let snare_gain = (225.0, 235.0 + 14.5 * 37.0);
@@ -1254,6 +1197,18 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
 
     let mut costs = Vec::new();
     let mut drawn = std::collections::BTreeSet::new();
+    let tap_timeline = |at: (f64, f64), check_down: bool, costs: &mut Vec<std::time::Duration>, label: &str| {
+        let (pressed, down) = point(canvas, at, true);
+        if check_down {
+            assert!(shapes(&pressed) >= TIMELINE_SHAPES, "{label} keeps the Timeline drawn");
+        }
+        assert!(pressed.diagnostics().next().is_none(), "{label} is not refused");
+        let (released, up) = point(canvas, at, false);
+        assert!(shapes(&released) >= TIMELINE_SHAPES, "releasing {label} keeps the Timeline drawn");
+        costs.push(down);
+        costs.push(up);
+        shapes(&released)
+    };
     for round in 0..3 {
         for track in 0..TRACKS {
             let top = (track / 7 * 7).min(TRACKS - 7);
@@ -1263,41 +1218,14 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
                 point(canvas, rail, false);
             }
             let at = lane(track - top, (track * 5 + round * 13) as f64 % 40.0 / 40.0);
-            let (pressed, down) = point(canvas, at, true);
-            assert!(
-                shapes(&pressed) >= TIMELINE_SHAPES,
-                "track {track} keeps the Timeline drawn"
-            );
-            assert!(
-                pressed.diagnostics().next().is_none(),
-                "the tap on track {track} is not refused"
-            );
-            let (released, up) = point(canvas, at, false);
-            assert!(
-                shapes(&released) >= TIMELINE_SHAPES,
-                "releasing keeps the Timeline drawn"
-            );
-            drawn.insert(shapes(&released));
-            costs.push(down);
-            costs.push(up);
+            drawn.insert(tap_timeline(at, true, &mut costs, &format!("track {track}")));
         }
     }
 
     // [DAW-TRANSPORT-PLAYHEAD] Ruler taps move the playhead; the lanes stay drawn.
     for bar in 0..10 {
         let at = (198.0 + f64::from(bar) * 89.4, 207.0);
-        let (pressed, down) = point(canvas, at, true);
-        assert!(
-            pressed.diagnostics().next().is_none(),
-            "the ruler tap at bar step {bar} is not refused"
-        );
-        let (released, up) = point(canvas, at, false);
-        assert!(
-            shapes(&released) >= TIMELINE_SHAPES,
-            "moving the playhead keeps the Timeline drawn"
-        );
-        costs.push(down);
-        costs.push(up);
+        tap_timeline(at, false, &mut costs, &format!("ruler tap at bar step {bar}"));
     }
 
     // The Mix tab, then every track's gain fader pressed, dragged and released (rows start at y 235,

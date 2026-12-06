@@ -278,11 +278,16 @@ module Model
     (** The capability reading the text file `path` into the `env` slice, as the launch's dotenv file is read. *)
     export readText (system, path) = readTextAt (system, path, "env")
 
-    resultJson result = JsonObject [Doc::str ("id", result.resultId), Doc::str ("name", result.resultName), Doc::str ("content", result.resultContent)]
+    resultJson result = JsonObject (McpModel::strPairs (["id", "name", "content"], [result.resultId, result.resultName, result.resultContent]))
 
     resultOf doc = Engine::ToolResult(resultId = Doc::text (doc, "id"), resultName = Doc::text (doc, "name"), resultContent = Doc::text (doc, "content"))
 
-    chatJson chat = JsonObject [Doc::str ("id", chat.chatId), Doc::str ("title", chat.chatTitle), Doc::str ("folder", chat.chatFolder), Doc::str ("model", chat.chatModel), Doc::str ("effort", chat.chatEffort), JsonMember "history" chat.chatHistory, Doc::str ("stage", chat.chatStage), Doc::str ("ticket", chat.chatTicket), Doc::str ("call", chat.chatCall), JsonMember "results" (McpModel::arrayOf (chat.chatResults, \result => resultJson result)), Doc::str ("problem", chat.chatProblem), Doc::num ("status", chat.chatProblemStatus), Doc::num ("started", chat.chatStarted)]
+    chatJson chat = JsonObject (Lists::flatten [
+        McpModel::strPairs (["id", "title", "folder", "model", "effort"], [chat.chatId, chat.chatTitle, chat.chatFolder, chat.chatModel, chat.chatEffort]),
+        [JsonMember "history" chat.chatHistory],
+        McpModel::strPairs (["stage", "ticket", "call"], [chat.chatStage, chat.chatTicket, chat.chatCall]),
+        [JsonMember "results" (McpModel::arrayOf (chat.chatResults, \result => resultJson result)), Doc::str ("problem", chat.chatProblem), Doc::num ("status", chat.chatProblemStatus), Doc::num ("started", chat.chatStarted)],
+    ])
 
     chatOf doc = Chat(chatId = Doc::text (doc, "id"), chatTitle = Doc::text (doc, "title"), chatFolder = Doc::text (doc, "folder"), chatModel = Doc::text (doc, "model"), chatEffort = Doc::text (doc, "effort"), chatHistory = Doc::field (doc, "history"), chatStage = Doc::text (doc, "stage"), chatTicket = Doc::text (doc, "ticket"), chatCall = Doc::text (doc, "call"), chatResults = McpModel::listField (doc, "results", \item => resultOf item), chatProblem = Doc::text (doc, "problem"), chatProblemStatus = Doc::number (doc, "status"), chatStarted = Doc::number (doc, "started"))
 
@@ -295,7 +300,7 @@ module Model
     (** The panel signal's encoding. *)
     export panelJson panel = JsonObject [Doc::str ("active", panel.panelActive), Doc::bit ("open", panel.panelOpen), Doc::num ("width", panel.panelWidth), JsonMember "expanded" (Doc::strings panel.panelExpanded)]
 
-    keyJson key = JsonObject [Doc::str ("provider", key.keyProvider), Doc::str ("value", key.keyValue)]
+    keyJson key = JsonObject (McpModel::strPairs (["provider", "value"], [key.keyProvider, key.keyValue]))
 
     (** One provider's listed model ids. *)
     listedJson list = JsonObject [Doc::str ("provider", list.listedProvider), JsonMember "ids" (Doc::strings list.listedIds)]
@@ -303,19 +308,13 @@ module Model
     keyOfJson doc = ProviderKey(keyProvider = Doc::text (doc, "provider"), keyValue = Doc::text (doc, "value"))
 
     (** The settings signal's encoding, covering everything a view draws. *)
-    export settingsJson settings = JsonObject [
-        Doc::str ("platform", settings.platform),
-        Doc::str ("home", settings.homeFolder),
-        JsonMember "keys" (McpModel::arrayOf (settings.keys, keyJson)),
-        JsonMember "drafts" (McpModel::arrayOf (settings.keyDrafts, keyJson)),
-        JsonMember "listed" (McpModel::arrayOf (settings.listed, listedJson)),
-        Doc::str ("model", settings.defaultModel),
-        Doc::str ("effort", settings.defaultEffort),
-        Doc::bit ("open", settings.settingsOpen),
-        Doc::str ("tab", settings.settingsTab),
-        Doc::str ("provider", settings.providerOpen),
-        Doc::str ("saveProblem", settings.saveProblem),
-    ]
+    export settingsJson settings = JsonObject (Lists::flatten [
+        McpModel::strPairs (["platform", "home"], [settings.platform, settings.homeFolder]),
+        [JsonMember "keys" (McpModel::arrayOf (settings.keys, keyJson)), JsonMember "drafts" (McpModel::arrayOf (settings.keyDrafts, keyJson)), JsonMember "listed" (McpModel::arrayOf (settings.listed, listedJson))],
+        McpModel::strPairs (["model", "effort"], [settings.defaultModel, settings.defaultEffort]),
+        [Doc::bit ("open", settings.settingsOpen)],
+        McpModel::strPairs (["tab", "provider", "saveProblem"], [settings.settingsTab, settings.providerOpen, settings.saveProblem]),
+    ])
 
     (** The store as the session document, which lives only in this process. *)
     export storeJson store = JsonObject [JsonMember "mcp" (McpModel::storeJson store.mcp), JsonMember "chats" (McpModel::arrayOf (store.chats, \chat => chatJson chat)), Doc::str ("draft", store.draft.draftText), JsonMember "panel" (panelJson store.panel), JsonMember "settings" (settingsJson store.settings), Doc::num ("tickets", store.ticketCount), Doc::num ("clock", store.clock)]

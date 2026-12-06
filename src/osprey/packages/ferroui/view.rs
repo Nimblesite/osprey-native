@@ -1288,17 +1288,11 @@ mod tests {
 
     /// Every kind the framework tells, in the wire names of its `Tell::walk`
     /// (src/osprey/packages/native/src/told.ospml).
-    const TOLD: &[&str] = &[
-        "rich-text", "text", "pair", "badge", "label", "icon", "link", "spacer", "divider",
-        "segments", "empty", "progress", "meter", "swatch", "slot", "button", "field", "toggle",
-        "picker", "disclosure", "alert", "stack", "section", "screen", "split", "layer",
-        "framed", "themed", "dialog", "context-menu", "aside", "tabs", "rows", "math", "image",
-        "video", "editor", "board", "scene",
-    ];
+    const TOLD: &str = "rich-text text pair badge label icon link spacer divider segments empty progress meter swatch slot button field toggle picker disclosure alert stack section screen split layer framed themed dialog context-menu aside tabs rows math image video editor board scene";
 
     #[test]
     fn every_told_kind_is_drawn_or_refused_exactly_once() {
-        let mut told: Vec<&str> = TOLD.to_vec();
+        let mut told: Vec<&str> = TOLD.split_whitespace().collect();
         told.sort_unstable();
         let mut declared: Vec<&str> = DRAWN.iter().chain(REFUSED).copied().collect();
         declared.sort_unstable();

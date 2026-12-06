@@ -64,14 +64,11 @@ class KitScriptsTests(unittest.TestCase):
         self.assertEqual(swift["launch"][0], "open")
         self.assertIn("swift", swift["needs"])
 
-        ios = self.run_manifest("ios", "macos")
-        self.assertEqual(ios["launch"], ["bash", "%kit%/run.sh", "%build%", "%name%"])
-        self.assertIn("swift", ios["needs"])
-        self.assertIn("xcrun", ios["needs"])
-
-        android = self.run_manifest("android", "any")
-        self.assertEqual(android["launch"], ["bash", "%kit%/run.sh", "%build%", "%name%"])
-        self.assertIn("adb", android["needs"])
+        for host, platform, needs in (("ios", "macos", ("swift", "xcrun")), ("android", "any", ("adb",))):
+            scripted = self.run_manifest(host, platform)
+            self.assertEqual(scripted["launch"], ["bash", "%kit%/run.sh", "%build%", "%name%"])
+            for need in needs:
+                self.assertIn(need, scripted["needs"])
 
     def test_index_writes_digests_and_pins_and_refuses_malformed_archives(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,28 +85,18 @@ class KitScriptsTests(unittest.TestCase):
                 [{"host": "ios", "platform": "macos", "file": archive.name, "sha256": digest, "osprey": "0.37.1"}],
             )
 
-            # Missing kit.json is refused.
-            bad_no_manifest = dist / "osprey-host-web-any.tar.gz"
-            make_archive(bad_no_manifest, {"host.js": b""})
-            res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("has no kit.json", res.stderr)
-            bad_no_manifest.unlink()
-
-            # Empty osprey pin is refused.
-            bad_pin = dist / "osprey-host-web-any.tar.gz"
-            make_archive(bad_pin, {"kit.json": json.dumps({"host": "web", "osprey": ""}).encode()})
-            res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("names no osprey release", res.stderr)
-            bad_pin.unlink()
-
-            # Bad filename is refused.
-            bad_name = dist / "osprey-host-BAD_NAME.tar.gz"
-            make_archive(bad_name, {"kit.json": json.dumps(manifest).encode()})
-            res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("is not osprey-host-<host>-<platform>.tar.gz", res.stderr)
+            # A missing kit.json, an empty osprey pin and a bad filename are each refused.
+            for name, files, refusal in (
+                ("osprey-host-web-any.tar.gz", {"host.js": b""}, "has no kit.json"),
+                ("osprey-host-web-any.tar.gz", {"kit.json": json.dumps({"host": "web", "osprey": ""}).encode()}, "names no osprey release"),
+                ("osprey-host-BAD_NAME.tar.gz", {"kit.json": json.dumps(manifest).encode()}, "is not osprey-host-<host>-<platform>.tar.gz"),
+            ):
+                bad = dist / name
+                make_archive(bad, files)
+                res = subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], capture_output=True, text=True)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn(refusal, res.stderr)
+                bad.unlink()
 
     def test_osprey_pkg_sh_crlf_pin_download_and_refusals(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -7,7 +7,7 @@ import XCTest
 
 // Implements [NATIVE-HOSTS-MOBILE]: verifies compact phone layout collapsing for SplitView and AsideView.
 @MainActor
-final class CompactLayoutTests: XCTestCase {
+final class CompactLayoutTests: RenderingTestCase {
     func testCompactLayoutHelpersClampIndicesAndResolvePaneTitles() {
         XCTAssertTrue(CompactLayout.isCompact(override: true, horizontalCompact: false))
         XCTAssertFalse(CompactLayout.isCompact(override: false, horizontalCompact: true))

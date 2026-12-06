@@ -7,9 +7,11 @@ use std::sync::Arc;
 
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
-use crate::drawn_test_support::{at, click, hunt, messages, sent, serial, show, value, window};
+use crate::drawn_test_support::{
+    at, click, commits_on_enter, hunt, messages, sent, serial, show, typed_into, value, window,
+};
 use crate::host::HostView;
-use crate::rows::{flags, Control, Fit, Kind, Look, Scene, Shown};
+use crate::rows::{fixtures::control, flags, Control, Fit, Kind, Look, Scene, Shown};
 
 /// Each row's fixed height.
 const ROW: f32 = 40.;
@@ -35,10 +37,6 @@ fn row(
     children: Vec<usize>,
 ) -> Control {
     Control {
-        kind,
-        action,
-        words: words.to_owned(),
-        hint: hint.to_owned(),
         look: look(),
         fit: Fit {
             width: 300.,
@@ -47,8 +45,7 @@ fn row(
             flags: set,
             border: 0x0000_00ff,
         },
-        value: 0,
-        children,
+        ..control(kind, action, words, hint, children)
     }
 }
 
@@ -211,29 +208,13 @@ fn every_view_row_draws_and_its_controls_deliver(app: &mut TestAppContext) {
     );
 
     let held = shows(cx, &view, &alone(&frame, 3));
-    click(cx, at(20., 8.));
-    assert!(!sent(cx, &view, &held), "focusing an entry sends nothing");
-    cx.simulate_input("!");
-    cx.run_until_parked();
+    typed_into(cx, &view, &held, at(20., 8.), "!");
     assert!(
         sent(cx, &view, &held),
         "a change in an entry sends its text"
     );
 
-    let held = shows(cx, &view, &alone(&frame, 4));
-    click(cx, at(20., 8.));
-    cx.simulate_input("x");
-    cx.run_until_parked();
-    assert!(!sent(cx, &view, &held), "a commit field waits for enter");
-    let held = shows(cx, &view, &alone(&frame, 4));
-    let typed = value(cx, &view, 6);
-    assert!(
-        typed != "many" && typed.replace('x', "") == "many",
-        "a focused field keeps its typing: {typed}"
-    );
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert!(sent(cx, &view, &held), "enter commits the field");
+    commits_on_enter(cx, &view, &alone(&frame, 4), at(20., 8.), 6, "many");
 
     let mut idle = alone(&frame, 3);
     idle.roots.push(5);

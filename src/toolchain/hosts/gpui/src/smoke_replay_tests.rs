@@ -4,9 +4,10 @@
 //! frame without its Add button.
 
 use super::{answer_all, answer_deferred, completion, drive, replay, run, settled};
+use crate::adapters::tests::{ask, field};
 use crate::ffi::test_support::serial;
 use crate::ffi::tests::{canvas_each_time, exports, quiet};
-use crate::rows::{Ask, Field, Shown, DIAGNOSTIC};
+use crate::rows::{Shown, DIAGNOSTIC};
 
 /// The lines of a script, one record each.
 fn script(records: &[&str]) -> String {
@@ -103,22 +104,6 @@ fn every_failed_expectation_names_its_step() {
     );
 }
 
-fn ask(code: i64, ticket: &str, fields: Vec<Field>) -> Ask {
-    Ask {
-        code,
-        ticket: ticket.to_owned(),
-        fields,
-    }
-}
-
-fn named(text: &str) -> Vec<Field> {
-    vec![Field {
-        field: 1,
-        number: 0,
-        text: text.to_owned(),
-    }]
-}
-
 #[test]
 /// The run answers an animation, a store write and a run, a store read as a missing entry, and
 /// refuses every capability it cannot answer by name.
@@ -129,7 +114,7 @@ fn the_run_answers_only_what_it_can() {
     }
     let ran = completion(&ask(1, "run", vec![])).expect("run");
     assert_eq!(ran.detail, r#"{"status":0,"stderr":""}"#);
-    let read = completion(&ask(6, "read", named("notes.txt"))).expect("store-read");
+    let read = completion(&ask(6, "read", vec![field(1, 0, "notes.txt")])).expect("store-read");
     assert!(!read.down);
     assert_eq!(read.detail, "no such store entry notes.txt");
     assert_eq!(

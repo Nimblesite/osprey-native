@@ -36,9 +36,7 @@ fn none_pending(note: &str) {
 /// The next export after a failed one succeeds and its frame holds none of the failed call's rows.
 fn assert_clean_frame() {
     none_pending("a failed export left a frame");
-    MODE.store(1, Ordering::SeqCst);
-    let shown = opened().expect("the healthy call's frame");
-    assert_eq!(shown.controls.len(), 1, "{shown:?}");
+    let shown = healthy_call();
     let scene = shown.scenes.get(&0).expect("the healthy frame's scene");
     assert_eq!(scene.shapes.len(), 1, "{scene:?}");
     none_pending("the healthy frame was left pending");

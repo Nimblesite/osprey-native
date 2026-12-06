@@ -1,32 +1,9 @@
 //! Component trees told as the shared frame's rows ([NATIVE-SHM-NODES]), for the suites that draw
 //! told regions in a headless window.
 
-use std::collections::BTreeMap;
-
-use crate::rows::{Control, Fit, Kind, Look, Shown};
+use crate::rows::{fixtures::told_control, Control, Kind, Look, Shown};
+use crate::tree::fixtures::{record, text};
 use crate::tree::Tree;
-
-/// A record of `members`, by name.
-pub(crate) fn record(members: &[(&str, Tree)]) -> Tree {
-    Tree::Record(
-        members
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), value.clone()))
-            .collect::<BTreeMap<_, _>>(),
-    )
-}
-
-/// Told text.
-pub(crate) fn text(words: &str) -> Tree {
-    Tree::Text(words.to_owned())
-}
-
-/// A node of `kind` with `members`.
-pub(crate) fn node(kind: &str, members: &[(&str, Tree)]) -> Tree {
-    let mut all = vec![("kind", text(kind))];
-    all.extend_from_slice(members);
-    record(&all)
-}
 
 /// Writes `value` as told rows named `name` ([NATIVE-SHM-NODES]) and returns its row.
 pub(crate) fn tell(controls: &mut Vec<Control>, name: &str, value: &Tree) -> usize {
@@ -39,20 +16,18 @@ pub(crate) fn tell(controls: &mut Vec<Control>, name: &str, value: &Tree) -> usi
         Tree::Items(_) => (Kind::List, 0., 0., "", 0),
         Tree::Record(_) => (Kind::Record, 0., 0., "", 0),
     };
-    controls.push(Control {
+    controls.push(told_control(
         kind,
-        action: None,
-        words: words.to_owned(),
-        hint: name.to_owned(),
-        look: Look {
+        name,
+        Look {
             size,
             weight,
             ..Look::default()
         },
-        fit: Fit::default(),
-        value: number,
-        children: vec![],
-    });
+        number,
+        words,
+        vec![],
+    ));
     let at = controls.len() - 1;
     let children: Vec<usize> = match value {
         Tree::Items(items) => items

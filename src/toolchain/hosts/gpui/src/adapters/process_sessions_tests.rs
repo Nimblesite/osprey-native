@@ -1,13 +1,12 @@
 #![cfg(unix)]
 
-use super::{answer, pairs, sessions, Cleanup};
+use super::{answer, pairs, sessions, Cleanup, Session};
 use crate::adapters::process_input;
-use crate::adapters::tests::session_test_guard;
-use crate::adapters::tests::field;
+use crate::adapters::tests::{field, session_test_guard, without};
 use crate::ffi;
 use crate::rows::Ask;
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 
 fn call(operation: &str, arguments: &[&str]) -> Ask {
@@ -50,6 +49,16 @@ fn open_cat() -> String {
 
 fn put_input(key: &str, text: &str) {
     ffi::put_slice(key, text).expect("session input slice");
+}
+
+/// The registry's handle to the worker opened under `key`.
+fn handle(key: &str) -> Arc<Mutex<Session>> {
+    sessions()
+        .lock()
+        .expect("registry")
+        .get(key)
+        .cloned()
+        .expect("held session")
 }
 
 #[cfg(unix)]
@@ -137,14 +146,21 @@ fn session_calls_validate_shapes_numbers_and_handles() {
     let key = open_cat();
     put_input("session-validation-input", "x");
     for (position, name) in [(4, "timeout"), (5, "limit"), (6, "slice")] {
-        let mut invalid = call("session-exchange", &["session", &key, "stdinSlice", "session-validation-input"]);
-        invalid.fields.retain(|field| field.field != position);
+        let invalid = without(
+            call(
+                "session-exchange",
+                &["session", &key, "stdinSlice", "session-validation-input"],
+            ),
+            position,
+        );
         assert_call_error(&invalid, &format!("host-call has no valid {name}"));
     }
-    let mut unsupported = call("unsupported", &[]);
+    let unsupported = call("unsupported", &[]);
     assert_eq!(answer(&unsupported).err().as_deref(), Some("Unsupported process operation"));
-    unsupported.fields.retain(|field| field.field != 2);
-    assert_eq!(answer(&unsupported).err().as_deref(), Some("host-call has no valid operation"));
+    assert_eq!(
+        answer(&without(unsupported, 2)).err().as_deref(),
+        Some("host-call has no valid operation")
+    );
     drop(Cleanup);
 }
 
@@ -165,7 +181,7 @@ fn session_registry_enforces_capacity_busy_ownership_and_cleanup() {
     drop(Cleanup);
     assert!(sessions().lock().expect("empty registry").is_empty());
     let key = open_cat();
-    let held = sessions().lock().expect("registry").get(&key).cloned().expect("held session");
+    let held = handle(&key);
     let guard = held.lock().expect("busy session");
     put_input("session-busy-input", "x");
     assert_session_error("session-exchange", &["session", &key, "stdinSlice", "session-busy-input"], "Process session is busy");
@@ -173,7 +189,7 @@ fn session_registry_enforces_capacity_busy_ownership_and_cleanup() {
     drop(guard);
     drop(Cleanup);
     let key = open_cat();
-    let held = sessions().lock().expect("registry").get(&key).cloned().expect("held session");
+    let held = handle(&key);
     drop(Cleanup);
     assert!(held.lock().expect("stopped session").exited().expect("cleanup wait"), "Cleanup kills and reaps retained workers");
 }
@@ -210,7 +226,7 @@ fn session_registry_recovers_from_poison_after_cleanup() {
     drop(Cleanup);
     sessions().clear_poison();
     let key = open_cat();
-    let held = sessions().lock().expect("registry").get(&key).cloned().expect("held session");
+    let held = handle(&key);
     let worker = Arc::clone(&held);
     let poisoned = std::thread::spawn(move || {
         let _session = worker.lock().expect("worker before panic");

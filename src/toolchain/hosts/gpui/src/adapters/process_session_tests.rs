@@ -2,10 +2,11 @@ use super::{
     absorb, drain_diagnostics, read_lines, write_requests, Event, Session, OUTPUT_LIMIT,
     STDERR_LIMIT,
 };
-use std::io::{Cursor, Read, Write};
-use std::sync::mpsc;
+use crate::adapters::tests::BrokenReader;
 #[cfg(unix)]
-use std::process::{Command, Stdio};
+use crate::adapters::tests::sleeping_child;
+use std::io::{Cursor, Write};
+use std::sync::mpsc;
 
 fn line(receiver: &mpsc::Receiver<Event>) -> Vec<u8> {
     match receiver.recv().expect("line event") {
@@ -94,20 +95,6 @@ fn session_input_worker_reports_all_pipe_outcomes() {
     write_requests(std::io::sink(), requests, sender);
 }
 
-struct BrokenReader {
-    data: Cursor<Vec<u8>>,
-}
-
-impl Read for BrokenReader {
-    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        if self.data.position() < self.data.get_ref().len() as u64 {
-            self.data.read(buffer)
-        } else {
-            Err(std::io::Error::other("deliberate session read failure"))
-        }
-    }
-}
-
 #[test]
 /// Line framing accepts newline-terminated bounded lines and rejects EOF, oversized lines and I/O errors.
 fn session_output_framing_enforces_the_hard_line_limit() {
@@ -122,7 +109,10 @@ fn session_output_framing_enforces_the_hard_line_limit() {
         assert_eq!(failed(&events), "Session stdout ended or exceeded its line limit");
     }
     let (sender, events) = mpsc::sync_channel(2);
-    read_lines(BrokenReader { data: Cursor::new(b"partial".to_vec()) }, sender);
+    read_lines(
+        BrokenReader::new(b"partial", "deliberate session read failure"),
+        sender,
+    );
     assert_eq!(failed(&events), "deliberate session read failure");
     for extra in [0, 1] {
         let mut bytes = vec![b'x'; OUTPUT_LIMIT + extra];
@@ -157,7 +147,10 @@ fn session_diagnostic_worker_covers_blocks_eof_and_errors() {
     }
     assert!(events.recv().is_err(), "EOF closes diagnostics without a failure");
     let (sender, events) = mpsc::sync_channel(2);
-    drain_diagnostics(BrokenReader { data: Cursor::new(Vec::new()) }, sender);
+    drain_diagnostics(
+        BrokenReader::new(b"", "deliberate session read failure"),
+        sender,
+    );
     assert_eq!(failed(&events), "deliberate session read failure");
     let (sender, events) = mpsc::sync_channel(1);
     drop(events);
@@ -232,26 +225,17 @@ fn retained_sessions_fail_closed_and_reap_every_failed_worker() {
 #[test]
 /// Closed request/event channels and an already-expired transaction fail before receiving output.
 fn session_transaction_reports_disconnected_input_missing_events_and_expired_deadline() {
-    let child = || {
-        Command::new("/bin/sleep")
-            .arg("10")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("transaction child")
-    };
     let (input, requests) = mpsc::sync_channel(1);
     drop(requests);
     let (_sender, events) = mpsc::sync_channel(1);
-    let mut disconnected = Session { child: child(), input: Some(input), events: Some(events), diagnostics: Vec::new() };
+    let mut disconnected = Session { child: sleeping_child(), input: Some(input), events: Some(events), diagnostics: Vec::new() };
     assert_eq!(disconnected.exchange("x", 1_000, 100).err().as_deref(), Some("sending on a closed channel; stderr: "));
     let (input, _requests) = mpsc::sync_channel(1);
-    let mut missing = Session { child: child(), input: Some(input), events: None, diagnostics: Vec::new() };
+    let mut missing = Session { child: sleeping_child(), input: Some(input), events: None, diagnostics: Vec::new() };
     assert_eq!(missing.exchange("x", 1_000, 100).err().as_deref(), Some("Session is closed; stderr: "));
     let (input, _requests) = mpsc::sync_channel(1);
     let (_sender, events) = mpsc::sync_channel(1);
-    let mut expired = Session { child: child(), input: Some(input), events: Some(events), diagnostics: Vec::new() };
+    let mut expired = Session { child: sleeping_child(), input: Some(input), events: Some(events), diagnostics: Vec::new() };
     assert_eq!(expired.transaction("x", std::time::Duration::ZERO, 100).err().as_deref(), Some("Session timed out"));
     expired.stop();
 }

@@ -1,8 +1,8 @@
 use super::{
     accepted, chosen, completion, dispatch, options, publish_chosen, reply, write_chosen,
 };
-use crate::events::{kind, Touch};
-use crate::adapters::tests::field;
+use crate::adapters::tests::{completed, field, TestDir};
+use crate::events::kind;
 use crate::ffi;
 use crate::host::HostView;
 use crate::rows::Ask;
@@ -10,35 +10,7 @@ use gpui_kit::TestAppContext;
 use crate::store;
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll, Waker};
-
-static NEXT: AtomicU64 = AtomicU64::new(0);
-
-struct TestDir(PathBuf);
-
-impl TestDir {
-    fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "osprey-gpui-platform-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir(&path).expect("platform sandbox");
-        Self(path)
-    }
-
-    fn join(&self, name: &str) -> PathBuf {
-        self.0.join(name)
-    }
-}
-
-impl Drop for TestDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 fn block_on<F: Future>(future: F) -> F::Output {
     let mut context = Context::from_waker(Waker::noop());
@@ -108,7 +80,7 @@ fn prompt_options_are_single_selection_and_explicit() {
 #[test]
 /// Chosen-file publication skips disabled reads and otherwise shares strict bounded file reads.
 fn chosen_content_is_published_only_when_requested() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("platform");
     let path = dir.join("choice.txt");
     std::fs::write(&path, "chosen text").expect("chosen input");
     let missing = dir.join("missing");
@@ -127,7 +99,7 @@ fn chosen_content_is_published_only_when_requested() {
 #[test]
 /// Save writes replace the destination through its sibling and preserve filesystem failures.
 fn chosen_save_writes_atomically_and_reports_refusals() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("platform");
     let path = dir.join("saved.txt");
     std::fs::write(&path, "old").expect("old save");
     assert_eq!(write_chosen(&path, "new\n🦀"), Ok(()));
@@ -177,22 +149,13 @@ fn platform_completion_preserves_success_and_failure_receipts() {
         assert_eq!(touch.down, result.is_ok());
         assert_eq!((touch.ordinal, touch.x, touch.y, touch.shift), (0, 0.0, 0.0, false));
     }
-    assert_eq!(completion(&ask(19, "cancel",), Ok(String::new())), Touch {
-        kind: kind::COMPLETED,
-        ordinal: 0,
-        words: "cancel".to_owned(),
-        detail: String::new(),
-        x: 0.0,
-        y: 0.0,
-        down: true,
-        shift: false,
-    });
+    assert_eq!(completion(&ask(19, "cancel"), Ok(String::new())), completed("cancel", Ok("")));
 }
 
 #[gpui_kit::test]
 /// Headless GPUI windows drive reveal, validation and every native prompt through real replies.
 fn native_dispatch_covers_reveal_prompt_choices_cancellation_and_save(app: &mut TestAppContext) {
-    let dir = TestDir::new();
+    let dir = TestDir::new("platform");
     let text_file = dir.join("CHOICE.TXT");
     let image_file = dir.join("choice.png");
     std::fs::write(&text_file, "native panel text").expect("chosen text");

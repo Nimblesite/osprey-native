@@ -3,7 +3,8 @@
 //! a focused scene sends only the keys of the scene contract, and its size is told after it paints.
 
 use gpui_kit::{
-    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, TestAppContext,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    TestAppContext,
 };
 
 use super::key_name;
@@ -60,16 +61,17 @@ fn a_scenes_pointer_and_keys_reach_the_application(app: &mut TestAppContext) {
         cx.run_until_parked();
         exports() - before
     };
-    let pressed = sends(cx, &|cx| {
-        cx.simulate_event(MouseDownEvent {
-            button: MouseButton::Left,
-            position: inside,
-            modifiers: Modifiers::shift(),
-            click_count: 1,
-            first_mouse: false,
-        })
+    let pressed = |button: MouseButton, position: Point<Pixels>, modifiers| MouseDownEvent {
+        button,
+        position,
+        modifiers,
+        click_count: 1,
+        first_mouse: false,
+    };
+    let presses = sends(cx, &|cx| {
+        cx.simulate_event(pressed(MouseButton::Left, inside, Modifiers::shift()))
     });
-    assert!(pressed >= 1, "a press is sent");
+    assert!(presses >= 1, "a press is sent");
     let dragged = sends(cx, &|cx| {
         cx.simulate_event(MouseMoveEvent {
             position: at(40., 40.),
@@ -104,13 +106,7 @@ fn a_scenes_pointer_and_keys_reach_the_application(app: &mut TestAppContext) {
     );
 
     let secondary = sends(cx, &|cx| {
-        cx.simulate_event(MouseDownEvent {
-            button: MouseButton::Right,
-            position: inside,
-            modifiers: Modifiers::none(),
-            click_count: 1,
-            first_mouse: false,
-        })
+        cx.simulate_event(pressed(MouseButton::Right, inside, Modifiers::none()))
     });
     assert!(secondary >= 1, "a secondary click is sent");
 

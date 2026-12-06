@@ -4,15 +4,15 @@ use super::{
 };
 use crate::adapters::answer;
 use crate::adapters::tests::field;
+#[cfg(unix)]
+use crate::adapters::tests::{sleeping_child, BrokenReader};
 use crate::ffi;
 use crate::rows::Ask;
 use serde_json::{json, Value};
-use std::io::{Cursor, Read};
-use std::process::{Command, Stdio};
+use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
-
 
 fn request(executable: &str, arguments: &[&str], timeout: i64, limit: i64, key: &str) -> Ask {
     let mut fields = vec![field(1, 0, executable)];
@@ -40,17 +40,6 @@ fn assert_process_error(request: &Ask, message: &str) {
 fn receipt(result: Result<String, String>) -> Value {
     let text = result.expect("successful process receipt");
     serde_json::from_str(&text).expect("process receipt JSON")
-}
-
-#[cfg(unix)]
-fn sleeping_child() -> std::process::Child {
-    Command::new("/bin/sleep")
-        .arg("10")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("sleeping child")
 }
 
 #[cfg(unix)]
@@ -167,26 +156,16 @@ fn stderr_prefix_and_lossy_decoding_are_exact() {
     assert_eq!(stderr_text(&[b'a', 0xff, b'b']), "a�b");
 }
 
-struct BrokenReader {
-    bytes: Cursor<Vec<u8>>,
-}
-
-impl Read for BrokenReader {
-    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        if self.bytes.position() < self.bytes.get_ref().len() as u64 {
-            self.bytes.read(buffer)
-        } else {
-            Err(std::io::Error::other("deliberate read failure"))
-        }
-    }
-}
-
 #[cfg(unix)]
 #[test]
 /// Pipe events, collection failures and stream truncation cover their internal boundaries.
 fn process_pipe_machinery_handles_read_errors_disconnection_and_absorb_bounds() {
     let (sender, receiver) = mpsc::sync_channel(4);
-    drain(BrokenReader { bytes: Cursor::new(b"abc".to_vec()) }, Stream::Stdout, sender);
+    drain(
+        BrokenReader::new(b"abc", "deliberate read failure"),
+        Stream::Stdout,
+        sender,
+    );
     match receiver.recv().expect("bytes event") {
         Event::Bytes(Stream::Stdout, bytes) => assert_eq!(bytes, b"abc"),
         _ => panic!("wrong first drain event"),

@@ -97,14 +97,16 @@ fn bound_field(ctx: &mut Ctx, node: &Tree, ordinal: i64) -> AnyElement {
 /// under an idle field, which is the store's truth.
 fn input(ctx: &mut Ctx, node: &Tree, ordinal: i64) -> Entity<InputState> {
     let value = string(node, "value").to_owned();
-    let kept = ctx.view.inputs.get(&ordinal).cloned().filter(|input| {
-        let state = input.read(ctx.cx);
-        state.value().as_ref() == value || state.focus_handle(ctx.cx).is_focused(ctx.window)
-    });
-    if let Some(input) = kept {
+    if let Some(input) = ctx.view.kept_input(ordinal, &value, ctx.window, ctx.cx) {
         return input;
     }
-    let input = new_input(ctx, node);
+    let input = HostView::new_input(
+        value,
+        string(node, "prompt").to_owned(),
+        flag(node, "secure"),
+        ctx.window,
+        ctx.cx,
+    );
     subscribe(
         ctx.cx,
         ctx.window,
@@ -114,20 +116,6 @@ fn input(ctx: &mut Ctx, node: &Tree, ordinal: i64) -> Entity<InputState> {
     );
     ctx.view.inputs.insert(ordinal, input.clone());
     input
-}
-
-/// Creates an editor with the initial framework value and presentation.
-fn new_input(ctx: &mut Ctx, node: &Tree) -> Entity<InputState> {
-    let value = string(node, "value").to_owned();
-    let prompt = string(node, "prompt").to_owned();
-    let secure = flag(node, "secure");
-    let window = &mut *ctx.window;
-    ctx.cx.new(|cx| {
-        InputState::new(window, cx)
-            .default_value(value)
-            .placeholder(prompt)
-            .masked(secure)
-    })
 }
 
 /// Forwards only Change for edit fields and PressEnter for submit fields.
@@ -142,11 +130,7 @@ fn subscribe(
         input,
         window,
         move |view, input, event: &InputEvent, window, cx| {
-            let send = matches!(
-                (commit.as_str(), event),
-                ("edit", InputEvent::Change) | ("submit", InputEvent::PressEnter { .. })
-            );
-            if send {
+            if crate::host::forwards(&commit, event) {
                 let value = Tree::Text(input.read(cx).value().to_string());
                 forward(view, &binding, &value, window, cx);
             }

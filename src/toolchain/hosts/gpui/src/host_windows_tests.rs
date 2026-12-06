@@ -8,7 +8,8 @@ use super::HostView;
 use crate::drawn_test_support::{serial, show, window};
 use crate::ffi::tests::exports;
 use crate::rows::Shown;
-use crate::told_test_support::{node, text, told};
+use crate::told_test_support::told;
+use crate::tree::fixtures::{node, text};
 use crate::tree::Tree;
 
 /// The frame telling the root region and, when `detached`, the patch editor's window.

@@ -1,10 +1,9 @@
 use super::{
     answer, completion, linux_root, macos_root, root, root_from, temporary, windows_root,
 };
-use crate::events::{kind, Touch};
-use crate::adapters::tests::field;
+use crate::adapters::tests::{ask, completed, field};
 use crate::ffi;
-use crate::rows::{Ask, Field};
+use crate::rows::Ask;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -62,15 +61,6 @@ fn failure<T: std::fmt::Debug>(attempt: impl FnOnce() -> std::io::Result<T>) -> 
 }
 
 
-/// A capability request under `ticket` carrying exactly these fields.
-fn ask(code: i64, ticket: &str, fields: Vec<Field>) -> Ask {
-    Ask {
-        code,
-        ticket: ticket.to_owned(),
-        fields,
-    }
-}
-
 /// A `store-read` of `name` bounded by `limit` bytes into the slice `slice`.
 fn read(name: &str, limit: i64, slice: &str) -> Ask {
     ask(
@@ -110,24 +100,6 @@ fn reticketed(ask: &Ask, ticket: &str) -> Ask {
 /// Holds `text` under `key` for the runtime, as the application's slice write would.
 fn put(key: &str, text: &str) {
     ffi::put_slice(key, text).expect("a host slice");
-}
-
-/// The completion of `ticket` with `outcome`, as the whole event.
-fn completed(ticket: &str, outcome: Result<&str, &str>) -> Touch {
-    let (down, detail) = match outcome {
-        Ok(text) => (true, text),
-        Err(reason) => (false, reason),
-    };
-    Touch {
-        kind: kind::COMPLETED,
-        ordinal: 0,
-        words: ticket.to_owned(),
-        detail: detail.to_owned(),
-        x: 0.,
-        y: 0.,
-        down,
-        shift: false,
-    }
 }
 
 /// Both the direct answer and its completion carry the same refusal under the ask's ticket.
@@ -212,49 +184,35 @@ fn root_resolves_the_sandbox_and_temporary_names_the_sibling() {
 fn write_then_read_round_trips_nested_text_through_slices() {
     let root = store_root();
     let path = root.join("w2/deeper/still/notes.txt");
-    put("w2-in", "héllo\nwörld\n");
-    assert_eq!(
-        answer(&write("w2/deeper/still/notes.txt", "w2-in")),
-        Ok(String::new())
-    );
-    assert_eq!(
-        std::fs::read_to_string(&path).ok().as_deref(),
-        Some("héllo\nwörld\n")
-    );
-    assert!(
-        !temporary(&path).exists(),
-        "the staged sibling is renamed away"
-    );
     assert_eq!(ffi::get_slice("w2-out"), None);
-    let limit = "héllo\nwörld\n".len() as i64;
-    assert_eq!(
-        answer(&read("w2/deeper/still/notes.txt", limit, "w2-out")),
-        Ok(String::new())
-    );
-    assert_eq!(ffi::get_slice("w2-out").as_deref(), Some("héllo\nwörld\n"));
-    put("w2-in", "second");
-    assert_eq!(
-        answer(&write("w2/deeper/still/notes.txt", "w2-in")),
-        Ok(String::new())
-    );
-    assert_eq!(
-        std::fs::read_to_string(&path).ok().as_deref(),
-        Some("second")
-    );
-    assert_eq!(
-        answer(&read("w2/deeper/still/notes.txt", 6, "w2-out")),
-        Ok(String::new())
-    );
-    assert_eq!(ffi::get_slice("w2-out").as_deref(), Some("second"));
-    put("w2-in", "./same");
-    assert_eq!(
-        answer(&write("./w2//deeper/still/notes.txt", "w2-in")),
-        Ok(String::new())
-    );
-    assert_eq!(
-        std::fs::read_to_string(&path).ok().as_deref(),
-        Some("./same")
-    );
+    let whole = "héllo\nwörld\n".len() as i64;
+    for (name, text, limit) in [
+        ("w2/deeper/still/notes.txt", "héllo\nwörld\n", whole),
+        ("w2/deeper/still/notes.txt", "second", 6),
+        ("./w2//deeper/still/notes.txt", "./same", 7),
+    ] {
+        put("w2-in", text);
+        assert_eq!(
+            answer(&write(name, "w2-in")),
+            Ok(String::new()),
+            "{name}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&path).ok().as_deref(),
+            Some(text),
+            "{name}"
+        );
+        assert!(
+            !temporary(&path).exists(),
+            "the staged sibling is renamed away"
+        );
+        assert_eq!(
+            answer(&read(name, limit, "w2-out")),
+            Ok(String::new()),
+            "{name}"
+        );
+        assert_eq!(ffi::get_slice("w2-out").as_deref(), Some(text), "{name}");
+    }
     put("w2-in", "");
     assert_eq!(answer(&write("w2/empty", "w2-in")), Ok(String::new()));
     assert_eq!(answer(&read("w2/empty", 0, "w2-empty")), Ok(String::new()));
@@ -446,14 +404,12 @@ fn list_names_a_folder_in_byte_order_as_json() {
             "{folder}"
         );
     }
-    assert_eq!(
-        answer(&list("w7-absent")),
-        Err(failure(|| std::fs::read_dir(root.join("w7-absent"))))
-    );
-    assert_eq!(
-        answer(&list("w7/a")),
-        Err(failure(|| std::fs::read_dir(root.join("w7/a"))))
-    );
+    for entry in ["w7-absent", "w7/a"] {
+        assert_eq!(
+            answer(&list(entry)),
+            Err(failure(|| std::fs::read_dir(root.join(entry))))
+        );
+    }
     let no_folder = ask(LIST, "t", vec![field(2, 0, "w7")]);
     assert_refused(&no_folder, "t", "store-list has no valid folder");
 }
@@ -546,16 +502,7 @@ fn completion_carries_the_ticket_of_every_store_outcome() {
     let root = store_root();
     put("w11-in", "v");
     let ticket = "ticket-7f3a";
-    let ok = Touch {
-        kind: kind::COMPLETED,
-        ordinal: 0,
-        words: ticket.to_owned(),
-        detail: String::new(),
-        x: 0.,
-        y: 0.,
-        down: true,
-        shift: false,
-    };
+    let ok = completed(ticket, Ok(""));
     for request in [
         write("w11-folder/x", "w11-in"),
         write("w11", "w11-in"),

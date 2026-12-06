@@ -430,6 +430,8 @@ fn ask_fields_read_lists_pairs_and_flags_by_position() {
 /// hints of the rows under it ([NATIVE-SHM-NODES]).
 #[test]
 fn told_rows_read_as_the_component_tree() {
+    use crate::tree::fixtures::{record, text};
+    use crate::tree::Tree;
     let mut frame = Frame::default();
     let region = frame.view(34, -1, -1, "", "region");
     let key = frame.view(33, region as i64, -1, "root", "key");
@@ -454,22 +456,12 @@ fn told_rows_read_as_the_component_tree() {
     let told = crate::tree::frame(&shown)
         .expect("a drawable told frame")
         .expect("a frame that tells components");
-    let mut members = std::collections::BTreeMap::new();
-    members.insert(
-        "kind".to_owned(),
-        crate::tree::Tree::Text("stack".to_owned()),
-    );
-    members.insert("count".to_owned(), crate::tree::Tree::Whole(-7));
-    members.insert("real".to_owned(), crate::tree::Tree::Real(0.5));
-    members.insert("on".to_owned(), crate::tree::Tree::Bool(true));
-    members.insert(
-        "children".to_owned(),
-        crate::tree::Tree::Items(vec![crate::tree::Tree::Record(
-            std::collections::BTreeMap::new(),
-        )]),
-    );
-    assert_eq!(
-        told.regions,
-        vec![("root".to_owned(), crate::tree::Tree::Record(members))]
-    );
+    let node = record(&[
+        ("kind", text("stack")),
+        ("count", Tree::Whole(-7)),
+        ("real", Tree::Real(0.5)),
+        ("on", Tree::Bool(true)),
+        ("children", Tree::Items(vec![record(&[])])),
+    ]);
+    assert_eq!(told.regions, vec![("root".to_owned(), node)]);
 }

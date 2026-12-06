@@ -4,7 +4,10 @@ use std::collections::HashMap;
 
 use super::{attempt, parse, tree, Attempt};
 use crate::events::Touch;
-use crate::rows::{flags, Control, Fit, Kind, Look, Scene, Shown};
+use crate::rows::{
+    fixtures::{control, told_control},
+    flags, Control, Fit, Kind, Look, Scene, Shown,
+};
 use crate::scene::access::fixtures::{button, slider};
 
 #[test]
@@ -40,7 +43,7 @@ fn packaged_launch_keeps_overrides_and_rejects_invalid_argument_documents() {
     }
 }
 
-/// One control as the shared frame carries it.
+/// One control as the shared frame carries it, its fit's flags set to `traits`.
 fn named(
     kind: Kind,
     action: Option<i64>,
@@ -50,17 +53,11 @@ fn named(
     children: Vec<usize>,
 ) -> Control {
     Control {
-        kind,
-        action,
-        words: words.to_owned(),
-        hint: hint.to_owned(),
-        look: Look::default(),
         fit: Fit {
             flags: traits,
             ..Fit::default()
         },
-        value: 0,
-        children,
+        ..control(kind, action, words, hint, children)
     }
 }
 
@@ -105,16 +102,17 @@ fn told_row(
     (weight, words, value): (f32, &str, i64),
     children: Vec<usize>,
 ) -> Control {
-    Control {
-        words: words.to_owned(),
-        hint: name.to_owned(),
-        look: Look {
+    told_control(
+        kind,
+        name,
+        Look {
             weight,
             ..Look::default()
         },
         value,
-        ..named(kind, None, "", "", 0, children)
-    }
+        words,
+        children,
+    )
 }
 
 /// One told row to be: its kind, the row it names as its parent, its weight, its words, its value

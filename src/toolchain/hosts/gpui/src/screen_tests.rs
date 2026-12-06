@@ -7,37 +7,16 @@ use std::collections::HashMap;
 use gpui_kit::accesskit::Role;
 
 use super::Screen;
-use crate::rows::{flags, Control, Fit, Kind, Look, Scene, Shown};
-use crate::scene::access::Access;
-use crate::told_test_support::{node, told};
+use crate::rows::fixtures::control;
+use crate::rows::{flags, Kind, Scene, Shown};
+use crate::scene::access::{fixtures, Access};
+use crate::told_test_support::told;
+use crate::tree::fixtures::node;
 use crate::tree::Tree;
 
-fn row(kind: Kind, action: Option<i64>, words: &str, hint: &str, children: Vec<usize>) -> Control {
-    Control {
-        kind,
-        action,
-        words: words.to_owned(),
-        hint: hint.to_owned(),
-        look: Look::default(),
-        fit: Fit::default(),
-        value: 0,
-        children,
-    }
-}
-
+/// One announced element of `role` named `label`, 10 by 10 at the origin, holding 3 of 0 to 9.
 fn element(role: Role, label: &str) -> Access {
-    Access {
-        role,
-        label: label.to_owned(),
-        x: 0.,
-        y: 0.,
-        w: 10.,
-        h: 10.,
-        value: 3.,
-        min: 0.,
-        max: 9.,
-        selected: false,
-    }
+    fixtures::element(role, label, [0., 0., 10., 10.], [3., 0., 9.], false)
 }
 
 /// A scene announcing one element of every role an agent reads.
@@ -60,30 +39,30 @@ fn announcing() -> Scene {
 /// A plain row frame: a heading over an entry, a named entry, a bare editor, a picker of two
 /// options, a listed row over its press, a toggle, every other control, and a canvas.
 fn plain() -> Shown {
-    let mut chosen = row(Kind::Toggle, Some(6), "Lights", "", vec![]);
+    let mut chosen = control(Kind::Toggle, Some(6), "Lights", "", vec![]);
     chosen.fit.flags = flags::CHOSEN;
     let controls = vec![
-        row(Kind::Label, None, "Your name", "", vec![]),
-        row(Kind::Entry, Some(1), "Ada", "", vec![]),
-        row(Kind::Entry, Some(2), "", "Email", vec![]),
-        row(Kind::Editor, Some(3), "notes", "", vec![]),
-        row(Kind::Picker, Some(4), "Colour", "Shade", vec![5, 6]),
-        row(Kind::Choice, None, "Red", "red", vec![]),
-        row(Kind::Choice, None, "Blue", "blue", vec![]),
-        row(Kind::Line, None, "", "row-7", vec![8, 9]),
-        row(Kind::Label, None, "Seventh", "", vec![]),
-        row(Kind::Press, Some(5), "Open", "", vec![]),
+        control(Kind::Label, None, "Your name", "", vec![]),
+        control(Kind::Entry, Some(1), "Ada", "", vec![]),
+        control(Kind::Entry, Some(2), "", "Email", vec![]),
+        control(Kind::Editor, Some(3), "notes", "", vec![]),
+        control(Kind::Picker, Some(4), "Colour", "Shade", vec![5, 6]),
+        control(Kind::Choice, None, "Red", "red", vec![]),
+        control(Kind::Choice, None, "Blue", "blue", vec![]),
+        control(Kind::Line, None, "", "row-7", vec![8, 9]),
+        control(Kind::Label, None, "Seventh", "", vec![]),
+        control(Kind::Press, Some(5), "Open", "", vec![]),
         chosen,
-        row(Kind::Column, Some(7), "", "stacked", vec![]),
-        row(Kind::Gap, Some(8), "", "", vec![]),
-        row(Kind::Scroll, Some(9), "Scroller", "", vec![]),
-        row(Kind::Layer, Some(10), "Layered", "", vec![]),
-        row(Kind::Rule, Some(11), "Ruled", "", vec![]),
-        row(Kind::Image, Some(12), "Pictured", "", vec![]),
-        row(Kind::Menu, Some(13), "Menu", "", vec![]),
-        row(Kind::Sheet, Some(14), "Sheet", "", vec![]),
-        row(Kind::Picker, Some(15), "Unnamed", "", vec![]),
-        row(Kind::Canvas, Some(16), "", "", vec![]),
+        control(Kind::Column, Some(7), "", "stacked", vec![]),
+        control(Kind::Gap, Some(8), "", "", vec![]),
+        control(Kind::Scroll, Some(9), "Scroller", "", vec![]),
+        control(Kind::Layer, Some(10), "Layered", "", vec![]),
+        control(Kind::Rule, Some(11), "Ruled", "", vec![]),
+        control(Kind::Image, Some(12), "Pictured", "", vec![]),
+        control(Kind::Menu, Some(13), "Menu", "", vec![]),
+        control(Kind::Sheet, Some(14), "Sheet", "", vec![]),
+        control(Kind::Picker, Some(15), "Unnamed", "", vec![]),
+        control(Kind::Canvas, Some(16), "", "", vec![]),
     ];
     let roots = (0..controls.len()).collect();
     let scenes = HashMap::from([(20, announcing())]);

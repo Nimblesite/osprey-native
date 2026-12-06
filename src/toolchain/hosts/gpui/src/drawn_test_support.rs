@@ -66,6 +66,49 @@ pub(crate) fn click(cx: &mut VisualTestContext, spot: Point<Pixels>) {
     cx.run_until_parked();
 }
 
+/// Focuses the field at `spot` and types `keys`: focusing alone sends nothing to the bridge.
+pub(crate) fn typed_into(
+    cx: &mut VisualTestContext,
+    view: &Entity<HostView>,
+    held: &Arc<Shown>,
+    spot: Point<Pixels>,
+    keys: &str,
+) {
+    click(cx, spot);
+    assert!(!sent(cx, view, held), "focusing a field sends nothing");
+    cx.simulate_input(keys);
+    cx.run_until_parked();
+}
+
+/// A field committing on enter: typing sends nothing, a redraw keeps what was typed over the
+/// application's `draft`, and enter sends it.
+pub(crate) fn commits_on_enter(
+    cx: &mut VisualTestContext,
+    view: &Entity<HostView>,
+    shown: &Shown,
+    spot: Point<Pixels>,
+    ordinal: i64,
+    draft: &str,
+) {
+    let held = show(cx, view, shown, shown);
+    click(cx, spot);
+    cx.simulate_input("x");
+    cx.run_until_parked();
+    assert!(
+        !sent(cx, view, &held),
+        "a field committing on enter sends no change"
+    );
+    let held = show(cx, view, shown, shown);
+    let typed = value(cx, view, ordinal);
+    assert!(
+        typed != draft && typed.replace('x', "") == draft,
+        "a focused field keeps its typing: {typed}"
+    );
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(sent(cx, view, &held), "enter commits the field");
+}
+
 /// Clicks along the top of the drawing, then down its left edge, until an event is sent; the frame
 /// is shown again after each miss.
 pub(crate) fn hunt(cx: &mut VisualTestContext, view: &Entity<HostView>, held: &Arc<Shown>) -> bool {

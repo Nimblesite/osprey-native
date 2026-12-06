@@ -1,4 +1,5 @@
 use super::{answer, arguments, field, one, request};
+use crate::adapters::tests::without;
 use crate::ffi;
 use crate::rows::{Ask, Field};
 use serde_json::{json, Value};
@@ -65,12 +66,13 @@ fn process_input_validates_the_complete_host_call_shape() {
     ] {
         assert_eq!(answer(&call("input", pairs, "out")).err().as_deref(), Some("Invalid process.input argument pairs"), "{pairs:?}");
     }
-    let mut missing_namespace = call("input", &[], "out");
-    missing_namespace.fields.retain(|field| field.field != 1);
-    assert_eq!(answer(&missing_namespace).err().as_deref(), Some("host-call has no valid namespace"));
-    let mut missing_operation = call("input", &[], "out");
-    missing_operation.fields.retain(|field| field.field != 2);
-    assert_eq!(answer(&missing_operation).err().as_deref(), Some("host-call has no valid operation"));
+    for (position, expected) in [
+        (1, "host-call has no valid namespace"),
+        (2, "host-call has no valid operation"),
+    ] {
+        let missing = without(call("input", &[], "out"), position);
+        assert_eq!(answer(&missing).err().as_deref(), Some(expected));
+    }
 }
 
 #[test]
@@ -91,8 +93,7 @@ fn process_input_builds_the_same_bounded_run_request() {
     assert_eq!(translated.texts(6), ["translated-output"]);
     assert_eq!(translated.fields.len(), 6);
     for (position, name) in [(4, "timeout"), (5, "limit"), (6, "slice")] {
-        let mut invalid = ask.clone();
-        invalid.fields.retain(|field| field.field != position);
+        let invalid = without(ask.clone(), position);
         assert_eq!(request(&invalid, &invalid.texts(3)).err().as_deref(), Some(format!("host-call has no valid {name}").as_str()));
     }
     assert_eq!(request(&ask, &[]).err().as_deref(), Some("Process call requires exactly one executable"));

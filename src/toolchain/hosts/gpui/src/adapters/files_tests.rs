@@ -1,66 +1,13 @@
 use super::{list_directories, listing, platform_hidden, read_listing, read_text, read_texts};
+use crate::adapters::tests::{field, without, TestDir};
 use crate::ffi;
-use crate::rows::{Ask, Field};
+use crate::rows::Ask;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static NEXT: AtomicU64 = AtomicU64::new(0);
-
-struct TestDir(PathBuf);
-
-impl TestDir {
-    fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "osprey-gpui-files-suite-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir(&path).expect("isolated files sandbox");
-        Self(path)
-    }
-
-    fn join(&self, name: &str) -> PathBuf {
-        self.0.join(name)
-    }
-
-    fn text(&self, name: &str) -> String {
-        self.join(name).to_string_lossy().into_owned()
-    }
-
-    fn root(&self) -> String {
-        self.0.to_string_lossy().into_owned()
-    }
-}
-
-impl Drop for TestDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+use std::path::Path;
 
 fn request(code: i64, paths: &[&str], limit: i64, slice: &str) -> Ask {
-    let mut fields = paths
-        .iter()
-        .map(|path| Field {
-            field: 1,
-            number: 0,
-            text: (*path).to_owned(),
-        })
-        .collect::<Vec<_>>();
-    fields.extend([
-        Field {
-            field: 2,
-            number: limit,
-            text: String::new(),
-        },
-        Field {
-            field: 3,
-            number: 0,
-            text: slice.to_owned(),
-        },
-    ]);
+    let mut fields: Vec<_> = paths.iter().map(|path| field(1, 0, path)).collect();
+    fields.extend([field(2, limit, ""), field(3, 0, slice)]);
     Ask {
         code,
         ticket: format!("files-{code}"),
@@ -106,7 +53,7 @@ fn named<'a>(listing: &'a Value, name: &str) -> &'a Value {
 #[test]
 /// Real directories report mechanical facts, bounded lookahead and per-path failures.
 fn directories_publish_facts_limits_and_errors_for_every_requested_path() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("files-suite");
     std::fs::write(dir.join("plain"), "text").expect("plain file");
     std::fs::write(dir.join(".hidden"), "").expect("hidden file");
     std::fs::create_dir(dir.join("folder")).expect("folder");
@@ -153,7 +100,7 @@ fn directories_publish_facts_limits_and_errors_for_every_requested_path() {
 #[test]
 /// Links are identified without following them, including directory and dangling targets.
 fn directories_distinguish_links_from_their_targets() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("files-suite");
     std::fs::write(dir.join("plain"), "text").expect("plain file");
     std::fs::create_dir(dir.join("folder")).expect("target folder");
     for (link, target) in [("file-link", "plain"), ("dir-link", "folder"), ("broken", "none")] {
@@ -172,7 +119,7 @@ fn directories_distinguish_links_from_their_targets() {
 #[test]
 /// Bounded reads cover exact boundaries, UTF-8, non-regular files and argument failures.
 fn text_reads_enforce_every_boundary_and_publish_per_file_results() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("files-suite");
     for (name, bytes) in [
         ("good", &b"hello"[..]),
         ("empty", &b""[..]),
@@ -210,7 +157,7 @@ fn text_reads_enforce_every_boundary_and_publish_per_file_results() {
 #[test]
 /// Validation happens around publication and bad host slice keys remain explicit errors.
 fn publication_validates_numbers_and_slice_names() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("files-suite");
     std::fs::write(dir.join("good"), "abc").expect("good file");
     let path = dir.text("good");
     for (code, limit, expected) in [(4, -1, "read-texts has no valid limit"), (2, -2, "list-directories has no valid limit")] {
@@ -220,12 +167,13 @@ fn publication_validates_numbers_and_slice_names() {
         };
         assert_eq!(error.err().as_deref(), Some(expected));
     }
-    let mut no_limit = request(4, &[&path], 10, "never-published");
-    no_limit.fields.retain(|field| field.field != 2);
-    assert_eq!(read_texts(&no_limit).err().as_deref(), Some("read-texts has no valid limit"));
-    let mut no_slice = request(4, &[&path], 10, "never-published");
-    no_slice.fields.retain(|field| field.field != 3);
-    assert_eq!(read_texts(&no_slice).err().as_deref(), Some("read-texts has no valid slice"));
+    for (position, expected) in [
+        (2, "read-texts has no valid limit"),
+        (3, "read-texts has no valid slice"),
+    ] {
+        let missing = without(request(4, &[&path], 10, "never-published"), position);
+        assert_eq!(read_texts(&missing).err().as_deref(), Some(expected));
+    }
     assert_eq!(read_texts(&request(4, &[&path], 10, "bad\0key")), Ok(String::new()));
     assert_eq!(published("bad\0key")["files"][0]["text"], json!("abc"));
     assert_eq!(list_directories(&request(2, &[], 0, "files-no-paths")), Ok(String::new()));
@@ -237,7 +185,7 @@ fn publication_validates_numbers_and_slice_names() {
 /// A regular file whose permissions refuse open reports the open error after metadata succeeds.
 fn text_reads_report_an_operating_system_open_failure() {
     use std::os::unix::fs::PermissionsExt;
-    let dir = TestDir::new();
+    let dir = TestDir::new("files-suite");
     let path = dir.join("unreadable");
     std::fs::write(&path, "secret").expect("unreadable input");
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("deny reads");

@@ -15,7 +15,7 @@ fn prepare_snapshot() -> std::sync::MutexGuard<'static, ()> {
     guard
 }
 
-/// A healthy re-open after the failed one restores the snapshot it left pinned.
+/// Opens once more in the pinning mode, whose snapshot answers `before|before|after`.
 fn healthy_reopen() {
     MODE.store(3, Ordering::SeqCst);
     assert!(Library::open(0, 0, "test", "/home", false).is_ok());
@@ -35,8 +35,7 @@ fn rejected_without_import(which: &str, result: &Result<crate::rows::Shown, Stri
 #[test]
 fn start_pins_imports_across_a_concurrent_slice_replacement() {
     let _serial = prepare_snapshot();
-    assert!(Library::open(0, 0, "test", "/home", false).is_ok());
-    assert_eq!(snapshot().as_deref(), Some("before|before|after"));
+    healthy_reopen();
     assert!(Library::open(0, 0, "test", "/home", false).is_ok());
     assert_eq!(snapshot().as_deref(), Some("after|after|after"));
 }
@@ -186,9 +185,7 @@ fn a_rust_unwind_releases_the_import_scope() {
         panic!("unwind cleanup control");
     });
     assert!(result.is_err());
-    MODE.store(1, Ordering::SeqCst);
-    let shown = Library::open(0, 0, "test", "/home", false).expect("the next call's frame");
-    assert_eq!(shown.controls.len(), 1);
+    healthy_call();
 }
 
 #[test]
@@ -220,9 +217,7 @@ fn a_poisoned_import_reports_failure_and_releases_the_export_result() {
         return;
     }
     let _serial = assert_import_failure(8);
-    MODE.store(1, Ordering::SeqCst);
-    let shown = Library::open(0, 0, "test", "/home", false).expect("the next call's frame");
-    assert_eq!(shown.controls.len(), 1);
+    healthy_call();
 }
 
 #[test]
@@ -266,8 +261,7 @@ fn stream_poison_without_a_later_callback_still_rejects_the_export() {
     let result = Library::open(0, 0, "test", "/home", false);
     slices().clear_poison();
     rejected_without_import("call", &result);
-    let shown = Library::open(0, 0, "test", "/home", false).expect("the next call's frame");
-    assert_eq!(shown.controls.len(), 1);
+    healthy_call();
 }
 
 #[test]

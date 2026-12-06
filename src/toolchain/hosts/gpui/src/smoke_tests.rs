@@ -1,4 +1,5 @@
 use super::{parse_script, Send};
+use crate::adapters::tests::ask;
 
 /// Blank lines and comments do not become replay steps.
 #[test]
@@ -42,19 +43,14 @@ fn typed_steps_name_what_they_send() {
 /// [SYNTH-DEVICE-QUEUE] Deferred completions preserve FIFO order and enforce bounded work.
 #[test]
 fn deferred_completion_queue_retains_order_and_rejects_overflow() -> Result<(), String> {
-    use crate::rows::Ask;
-    let ask = |ticket: &str| Ask {
-        code: 1,
-        ticket: ticket.to_owned(),
-        fields: Vec::new(),
-    };
-    assert!(super::queued(&[ask("first"), ask("second")], false)?.is_none());
+    let run = |ticket: &str| ask(1, ticket, vec![]);
+    assert!(super::queued(&[run("first"), run("second")], false)?.is_none());
     assert_eq!(
         super::queued(&[], true)?.map(|a| a.ticket).as_deref(),
         Some("first")
     );
     assert_eq!(
-        super::queued(&[ask("third")], true)?
+        super::queued(&[run("third")], true)?
             .map(|a| a.ticket)
             .as_deref(),
         Some("second")
@@ -63,8 +59,8 @@ fn deferred_completion_queue_retains_order_and_rejects_overflow() -> Result<(), 
         super::queued(&[], true)?.map(|a| a.ticket).as_deref(),
         Some("third")
     );
-    assert!(super::queued(&vec![ask("held"); 1024], false)?.is_none());
-    assert!(super::queued(&[ask("overflow")], true).is_err());
+    assert!(super::queued(&vec![run("held"); 1024], false)?.is_none());
+    assert!(super::queued(&[run("overflow")], true).is_err());
     for _ in 0..1024 {
         assert_eq!(
             super::queued(&[], true)?.map(|a| a.ticket).as_deref(),

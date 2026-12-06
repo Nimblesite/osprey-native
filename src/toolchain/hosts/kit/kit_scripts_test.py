@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -169,6 +170,41 @@ class KitScriptsTests(unittest.TestCase):
             unsup = run_pkg(bad_cache)
             self.assertEqual(unsup.returncode, 2)
             self.assertIn("has no build for FreeBSD-riscv64", unsup.stderr)
+
+    def test_host_kits_workflow_always_reports_required_check(self) -> None:
+        workflow = (KIT.parents[3] / ".github" / "workflows" / "host-kits.yml").read_text(encoding="utf-8")
+        # pull_request must NOT use a top-level `paths:` filter, or non-kit PRs never produce the required check (#32).
+        on_block = workflow.split("jobs:", 1)[0]
+        self.assertNotIn("paths:", on_block)
+        self.assertIn("name: Kits and a developer's journey (ubuntu-latest)", workflow)
+        self.assertIn('test "${{ needs.changes.result }}" = success', workflow)
+        self.assertIn('test "${{ needs.kits-build.result }}" = success', workflow)
+
+        match = re.search(r"KIT_PATH_REGEX='([^']+)'", workflow)
+        self.assertIsNotNone(match, "host-kits.yml must define KIT_PATH_REGEX")
+        pattern = re.compile(match.group(1))
+        for kit_path in (
+            "src/toolchain/hosts/kit/src/main.rs",
+            "src/toolchain/hosts/gpui/src/main.rs",
+            "src/toolchain/hosts/ferroui/src/lib.rs",
+            "src/toolchain/hosts/web/src/host.ts",
+            "src/osprey/packages/signal_flow/osprey.toml",
+            "src/osprey/packages/markup/osprey.toml",
+            "scripts/workspace.sh",
+            "scripts/make/host-kits.mk",
+            "scripts/make/osprey-native.mk",
+            "scripts/osprey-version",
+            ".github/workflows/host-kits.yml",
+            ".github/actions/released-osprey/action.yml",
+        ):
+            self.assertRegex(kit_path, pattern, f"kit-affecting path must trigger kits-build: {kit_path}")
+        for non_kit_path in (
+            ".github/workflows/registry-release.yml",
+            "docs/plans/ui-markup.md",
+            "src/toolchain/osprey-native-website/src/index.njk",
+            "AGENTS.md",
+        ):
+            self.assertNotRegex(non_kit_path, pattern, f"non-kit path should skip kits-build: {non_kit_path}")
 
 
 if __name__ == "__main__":

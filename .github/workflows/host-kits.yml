@@ -3,23 +3,11 @@ name: Host kits
 # The kits a release ships, built and driven on a pull request that touches them [NATIVE-KIT-E2E]: the
 # launcher, GPUI's and FerroUI's kits and the browser kit on Linux, then a developer's journey
 # against those archives. It is the one place the Linux shared-library link is proven before a tag.
-# Path-filtered, so a change elsewhere does not pay for a second GPUI build; release.yml runs the same
-# journey on every platform.
+# Runs on every pull request so the required check (`Kits and a developer's journey (ubuntu-latest)`)
+# always reports a result (#32): PRs outside the kit-affecting paths finish in seconds without paying
+# for a second GPUI/FerroUI build, while any kit-affecting PR runs the full build and blocks merge on failure.
 on:
   pull_request:
-    paths:
-      - src/toolchain/hosts/kit/**
-      - src/toolchain/hosts/gpui/**
-      - src/toolchain/hosts/ferroui/**
-      # Every package: the kits build against them, and this check is required on every pull request
-      # that touches one, so a package-only change must still produce it.
-      - src/osprey/packages/**
-      - scripts/workspace.sh
-      - src/toolchain/hosts/web/**
-      - scripts/make/host-kits.mk
-      - scripts/make/osprey-native.mk
-      - scripts/osprey-version
-      - .github/workflows/host-kits.yml
   workflow_dispatch:
 
 permissions:
@@ -30,8 +18,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  kits:
-    name: Kits and a developer's journey (ubuntu-latest)
+  changes:
+    name: Detect kit-affecting changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.detect.outputs.run }}
+    steps:
+      - name: Check whether this change affects host kits
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          KIT_PATH_REGEX='^(src/toolchain/hosts/(kit|gpui|ferroui|web)/|src/osprey/packages/|scripts/workspace\.sh$|scripts/make/(host-kits|osprey-native)\.mk$|scripts/osprey-version$|\.github/workflows/host-kits\.yml$|\.github/actions/released-osprey/)'
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+          if grep -Eq "$KIT_PATH_REGEX" <<< "$files"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  kits-build:
+    name: Build host kits and run developer journey (ubuntu-latest)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -88,3 +109,22 @@ jobs:
       # The FerroUI and GPUI hosts open a window, so the journey runs on a virtual display.
       - name: A developer's journey against these kits
         run: xvfb-run -a make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui web"
+
+  # The required status check on main (#32): always runs so non-kit PRs never stall, and fails if
+  # change detection fails or if a kit-affecting PR's build/journey fails or is cancelled.
+  kits:
+    name: Kits and a developer's journey (ubuntu-latest)
+    needs: [changes, kits-build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require host-kits result
+        run: |
+          set -euo pipefail
+          test "${{ needs.changes.result }}" = success
+          if [ "${{ needs.changes.outputs.run }}" = true ]; then
+            test "${{ needs.kits-build.result }}" = success
+          else
+            echo "No kit-affecting files changed; full host-kits build not required."
+          fi

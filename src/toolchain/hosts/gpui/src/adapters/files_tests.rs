@@ -130,7 +130,10 @@ fn directories_publish_facts_limits_and_errors_for_every_requested_path() {
         assert_eq!(bounded["entries"].as_array().map(Vec::len), Some(count));
         assert_eq!(bounded["truncated"], json!(truncated), "limit {limit}");
     }
-    assert_eq!(list(&dir.text("empty"), 0, "files-list-empty")["entries"], json!([]));
+    assert_eq!(
+        list(&dir.text("empty"), 0, "files-list-empty")["entries"],
+        json!([])
+    );
     let absent = dir.text("absent");
     let missing = listing(&absent, 5);
     assert_eq!(missing["path"], json!(absent));
@@ -156,7 +159,11 @@ fn directories_distinguish_links_from_their_targets() {
     let dir = TestDir::new();
     std::fs::write(dir.join("plain"), "text").expect("plain file");
     std::fs::create_dir(dir.join("folder")).expect("target folder");
-    for (link, target) in [("file-link", "plain"), ("dir-link", "folder"), ("broken", "none")] {
+    for (link, target) in [
+        ("file-link", "plain"),
+        ("dir-link", "folder"),
+        ("broken", "none"),
+    ] {
         std::os::unix::fs::symlink(Path::new(target), dir.join(link)).expect("symbolic link");
     }
     let listed = list(&dir.root(), 10, "files-list-links");
@@ -166,7 +173,10 @@ fn directories_distinguish_links_from_their_targets() {
         assert_eq!(link["directory"], json!(directory), "{name}");
         assert_eq!(link["path"], json!(dir.text(name)), "{name}");
     }
-    assert_eq!(read_text(&dir.text("file-link"), 10).err().as_deref(), Some(format!("{} is not a regular file", dir.text("file-link")).as_str()));
+    assert_eq!(
+        read_text(&dir.text("file-link"), 10).err().as_deref(),
+        Some(format!("{} is not a regular file", dir.text("file-link")).as_str())
+    );
 }
 
 #[test]
@@ -186,23 +196,53 @@ fn text_reads_enforce_every_boundary_and_publish_per_file_results() {
     let utf8 = dir.text("utf8");
     let binary = dir.text("binary");
     let missing = dir.text("missing");
-    let files = read(&[&good, &empty, &utf8, &binary, &missing, &dir.root()], 100, "files-read-all");
+    let files = read(
+        &[&good, &empty, &utf8, &binary, &missing, &dir.root()],
+        100,
+        "files-read-all",
+    );
     assert_eq!(files.len(), 6, "one answer per input in input order");
-    for (index, path) in [&good, &empty, &utf8, &binary, &missing, &dir.root()].iter().enumerate() {
+    for (index, path) in [&good, &empty, &utf8, &binary, &missing, &dir.root()]
+        .iter()
+        .enumerate()
+    {
         assert_eq!(files[index]["path"], json!(path), "path {index}");
     }
-    assert_eq!(files[0], json!({"path": good, "error": "", "text": "hello"}));
+    assert_eq!(
+        files[0],
+        json!({"path": good, "error": "", "text": "hello"})
+    );
     assert_eq!(files[1]["text"], json!(""));
     assert_eq!(files[2]["text"], json!("héllo 🦀"));
-    assert_eq!(files[3], json!({"path": binary, "error": "Not UTF-8 text", "text": ""}));
+    assert_eq!(
+        files[3],
+        json!({"path": binary, "error": "Not UTF-8 text", "text": ""})
+    );
     assert_eq!(files[4]["text"], json!(""));
-    assert_eq!(files[4]["error"], json!(std::fs::symlink_metadata(&missing).expect_err("absent").to_string()));
-    assert_eq!(files[5]["error"], json!(format!("{} is not a regular file", dir.root())));
+    assert_eq!(
+        files[4]["error"],
+        json!(std::fs::symlink_metadata(&missing)
+            .expect_err("absent")
+            .to_string())
+    );
+    assert_eq!(
+        files[5]["error"],
+        json!(format!("{} is not a regular file", dir.root()))
+    );
     assert_eq!(read_text(&good, 5).as_deref(), Ok("hello"));
-    assert_eq!(read_text(&good, 4).err().as_deref(), Some("5 bytes exceeds the 4 byte limit"));
-    assert_eq!(read_text(&good, 0).err().as_deref(), Some("1 bytes exceeds the 0 byte limit"));
+    assert_eq!(
+        read_text(&good, 4).err().as_deref(),
+        Some("5 bytes exceeds the 4 byte limit")
+    );
+    assert_eq!(
+        read_text(&good, 0).err().as_deref(),
+        Some("1 bytes exceeds the 0 byte limit")
+    );
     assert_eq!(read_text(&empty, 0).as_deref(), Ok(""));
-    assert_eq!(read_text(&utf8, "héllo 🦀".len() as u64).as_deref(), Ok("héllo 🦀"));
+    assert_eq!(
+        read_text(&utf8, "héllo 🦀".len() as u64).as_deref(),
+        Ok("héllo 🦀")
+    );
     assert!(read_text(&missing, u64::MAX).is_err());
     assert_eq!(read(&[], 10, "files-read-none").len(), 0);
 }
@@ -213,7 +253,10 @@ fn publication_validates_numbers_and_slice_names() {
     let dir = TestDir::new();
     std::fs::write(dir.join("good"), "abc").expect("good file");
     let path = dir.text("good");
-    for (code, limit, expected) in [(4, -1, "read-texts has no valid limit"), (2, -2, "list-directories has no valid limit")] {
+    for (code, limit, expected) in [
+        (4, -1, "read-texts has no valid limit"),
+        (2, -2, "list-directories has no valid limit"),
+    ] {
         let error = match code {
             2 => list_directories(&request(code, &[&dir.root()], limit, "never-published")),
             _ => read_texts(&request(code, &[&path], limit, "never-published")),
@@ -222,13 +265,25 @@ fn publication_validates_numbers_and_slice_names() {
     }
     let mut no_limit = request(4, &[&path], 10, "never-published");
     no_limit.fields.retain(|field| field.field != 2);
-    assert_eq!(read_texts(&no_limit).err().as_deref(), Some("read-texts has no valid limit"));
+    assert_eq!(
+        read_texts(&no_limit).err().as_deref(),
+        Some("read-texts has no valid limit")
+    );
     let mut no_slice = request(4, &[&path], 10, "never-published");
     no_slice.fields.retain(|field| field.field != 3);
-    assert_eq!(read_texts(&no_slice).err().as_deref(), Some("read-texts has no valid slice"));
-    assert_eq!(read_texts(&request(4, &[&path], 10, "bad\0key")), Ok(String::new()));
+    assert_eq!(
+        read_texts(&no_slice).err().as_deref(),
+        Some("read-texts has no valid slice")
+    );
+    assert_eq!(
+        read_texts(&request(4, &[&path], 10, "bad\0key")),
+        Ok(String::new())
+    );
     assert_eq!(published("bad\0key")["files"][0]["text"], json!("abc"));
-    assert_eq!(list_directories(&request(2, &[], 0, "files-no-paths")), Ok(String::new()));
+    assert_eq!(
+        list_directories(&request(2, &[], 0, "files-no-paths")),
+        Ok(String::new())
+    );
     assert_eq!(published("files-no-paths"), json!({"paths": []}));
 }
 
@@ -241,7 +296,12 @@ fn text_reads_report_an_operating_system_open_failure() {
     let path = dir.join("unreadable");
     std::fs::write(&path, "secret").expect("unreadable input");
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("deny reads");
-    let expected = std::fs::File::open(&path).expect_err("permission refusal").to_string();
-    assert_eq!(read_text(&dir.text("unreadable"), 100).err().as_deref(), Some(expected.as_str()));
+    let expected = std::fs::File::open(&path)
+        .expect_err("permission refusal")
+        .to_string();
+    assert_eq!(
+        read_text(&dir.text("unreadable"), 100).err().as_deref(),
+        Some(expected.as_str())
+    );
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("restore reads");
 }

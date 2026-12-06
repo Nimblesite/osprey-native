@@ -294,7 +294,11 @@ fn tone(cx: &Cx, tone: &str, fallback: &str) -> Option<Color> {
 }
 
 /// `panel` with the node's symbol added first, when the node names one.
-fn with_symbol(cx: &mut Cx, panel: El<ferroui_controls::StackPanel>, node: &Tree) -> El<ferroui_controls::StackPanel> {
+fn with_symbol(
+    cx: &mut Cx,
+    panel: El<ferroui_controls::StackPanel>,
+    node: &Tree,
+) -> El<ferroui_controls::StackPanel> {
     match tree::string(node, "symbol") {
         "" => panel,
         name => panel.child(symbol(cx, name)),
@@ -378,9 +382,7 @@ fn field(cx: &mut Cx, node: &Tree) -> Element {
         input = input.password_char('\u{2022}');
     }
     if tree::flag(node, "multiline") {
-        input = input
-            .text_wrapping(TextWrapping::Wrap)
-            .min_height(64.0);
+        input = input.text_wrapping(TextWrapping::Wrap).min_height(64.0);
     }
     let typed = Rc::new(RefCell::new(value.clone()));
     let seen = typed.clone();
@@ -462,7 +464,13 @@ fn pair(cx: &mut Cx, node: &Tree) -> Element {
 /// A symbol and a label.
 fn label_node(cx: &mut Cx, node: &Tree) -> Element {
     let gap = cx.look.gap();
-    let row = with_symbol(cx, stack_panel().orientation(Orientation::Horizontal).spacing(gap), node);
+    let row = with_symbol(
+        cx,
+        stack_panel()
+            .orientation(Orientation::Horizontal)
+            .spacing(gap),
+        node,
+    );
     row.child(
         text_block()
             .text(tree::string(node, "label").to_owned())
@@ -484,7 +492,13 @@ fn icon(cx: &mut Cx, node: &Tree) -> Element {
 
 /// A small rounded label in its tone's colour, its symbol before it.
 fn badge(cx: &mut Cx, node: &Tree) -> Element {
-    let content = with_symbol(cx, stack_panel().orientation(Orientation::Horizontal).spacing(4.0), node);
+    let content = with_symbol(
+        cx,
+        stack_panel()
+            .orientation(Orientation::Horizontal)
+            .spacing(4.0),
+        node,
+    );
     let mut label = text_block()
         .text(tree::string(node, "label").to_owned())
         .font_size(12.0);
@@ -648,7 +662,9 @@ fn toggle(cx: &mut Cx, node: &Tree) -> Element {
 
 /// Each item's key, in order, as a choice control holds them.
 fn keys_of<'a>(items: impl Iterator<Item = &'a Tree>) -> Vec<Option<String>> {
-    items.map(|item| Some(tree::string(item, "key").to_owned())).collect()
+    items
+        .map(|item| Some(tree::string(item, "key").to_owned()))
+        .collect()
 }
 
 /// The index of the key `selected` among `keys`, or -1.
@@ -781,13 +797,11 @@ fn card(cx: &Cx, line: &str) -> El<ferroui_controls::Border> {
 
 /// A stack at the theme's gap, led by the node's title in a semibold weight.
 fn titled(cx: &Cx, node: &Tree) -> El<ferroui_controls::StackPanel> {
-    stack_panel()
-        .spacing(cx.look.gap())
-        .child(
-            text_block()
-                .text(tree::string(node, "title").to_owned())
-                .font_weight(FontWeight::SemiBold),
-        )
+    stack_panel().spacing(cx.look.gap()).child(
+        text_block()
+            .text(tree::string(node, "title").to_owned())
+            .font_weight(FontWeight::SemiBold),
+    )
 }
 
 /// While visible, the alert's title and message and a button that dismisses it (one tap).
@@ -1148,7 +1162,13 @@ fn rows(cx: &mut Cx, node: &Tree) -> Element {
         }
         let content = child(cx, row, "child");
         let gap = cx.look.gap();
-        let line = with_symbol(cx, stack_panel().orientation(Orientation::Horizontal).spacing(gap), row);
+        let line = with_symbol(
+            cx,
+            stack_panel()
+                .orientation(Orientation::Horizontal)
+                .spacing(gap),
+            row,
+        );
         keys.push(Some(tree::string(row, "key").to_owned()));
         items.push(
             list_box_item()
@@ -1279,11 +1299,45 @@ mod tests {
     /// Every kind the framework tells, in the wire names of its `Tell::walk`
     /// (src/osprey/packages/native/src/told.ospml).
     const TOLD: &[&str] = &[
-        "rich-text", "text", "pair", "badge", "label", "icon", "link", "spacer", "divider",
-        "segments", "empty", "progress", "meter", "swatch", "slot", "button", "field", "toggle",
-        "picker", "disclosure", "alert", "stack", "section", "screen", "split", "layer",
-        "framed", "themed", "dialog", "context-menu", "aside", "tabs", "rows", "math", "image",
-        "video", "editor", "board", "scene",
+        "rich-text",
+        "text",
+        "pair",
+        "badge",
+        "label",
+        "icon",
+        "link",
+        "spacer",
+        "divider",
+        "segments",
+        "empty",
+        "progress",
+        "meter",
+        "swatch",
+        "slot",
+        "button",
+        "field",
+        "toggle",
+        "picker",
+        "disclosure",
+        "alert",
+        "stack",
+        "section",
+        "screen",
+        "split",
+        "layer",
+        "framed",
+        "themed",
+        "dialog",
+        "context-menu",
+        "aside",
+        "tabs",
+        "rows",
+        "math",
+        "image",
+        "video",
+        "editor",
+        "board",
+        "scene",
     ];
 
     #[test]

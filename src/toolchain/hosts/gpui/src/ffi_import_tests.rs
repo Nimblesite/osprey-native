@@ -95,6 +95,8 @@ fn incompatible_import_ownership_versions_are_refused_before_exports() {
         );
         assert_eq!(exports(), 0, "an export ran");
     }
+    // The fake application answers ABI 1 again: a suite run after this one inherits no refusal.
+    ABI.store(1, Ordering::SeqCst);
 }
 
 #[test]

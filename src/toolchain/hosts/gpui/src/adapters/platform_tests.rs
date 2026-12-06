@@ -2,9 +2,10 @@ use super::{
     accepted, chosen, completion, dispatch, options, publish_chosen, reply, write_chosen,
 };
 use crate::events::{kind, Touch};
+use crate::adapters::tests::field;
 use crate::ffi;
 use crate::host::HostView;
-use crate::rows::{Ask, Field};
+use crate::rows::Ask;
 use gpui_kit::TestAppContext;
 use crate::store;
 use std::future::Future;
@@ -50,13 +51,6 @@ fn block_on<F: Future>(future: F) -> F::Output {
     }
 }
 
-fn field(position: i64, number: i64, text: &str) -> Field {
-    Field {
-        field: position,
-        number,
-        text: text.to_owned(),
-    }
-}
 
 fn ask(code: i64, ticket: &str) -> Ask {
     Ask {

@@ -3,18 +3,12 @@
 use super::{answer, pairs, sessions, Cleanup};
 use crate::adapters::process_input;
 use crate::adapters::tests::session_test_guard;
+use crate::adapters::tests::field;
 use crate::ffi;
-use crate::rows::{Ask, Field};
+use crate::rows::Ask;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-fn field(position: i64, number: i64, text: &str) -> Field {
-    Field {
-        field: position,
-        number,
-        text: text.to_owned(),
-    }
-}
 
 fn call(operation: &str, arguments: &[&str]) -> Ask {
     let mut fields = vec![

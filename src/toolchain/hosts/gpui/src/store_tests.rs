@@ -2,6 +2,7 @@ use super::{
     answer, completion, linux_root, macos_root, root, root_from, temporary, windows_root,
 };
 use crate::events::{kind, Touch};
+use crate::adapters::tests::field;
 use crate::ffi;
 use crate::rows::{Ask, Field};
 use std::path::{Path, PathBuf};
@@ -60,14 +61,6 @@ fn failure<T: std::fmt::Debug>(attempt: impl FnOnce() -> std::io::Result<T>) -> 
     format!("store operation failed: {error}")
 }
 
-/// One ask field at argument position `field`.
-fn field(field: i64, number: i64, text: &str) -> Field {
-    Field {
-        field,
-        number,
-        text: text.to_owned(),
-    }
-}
 
 /// A capability request under `ticket` carrying exactly these fields.
 fn ask(code: i64, ticket: &str, fields: Vec<Field>) -> Ask {

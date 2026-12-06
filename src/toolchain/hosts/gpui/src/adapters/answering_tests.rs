@@ -19,7 +19,8 @@ pub(crate) fn session_test_guard() -> MutexGuard<'static, ()> {
         .unwrap_or_else(PoisonError::into_inner)
 }
 
-fn field(position: i64, number: i64, text: &str) -> Field {
+/// One ask field at argument position `position`, shared by every adapter's tests.
+pub(crate) fn field(position: i64, number: i64, text: &str) -> Field {
     Field {
         field: position,
         number,

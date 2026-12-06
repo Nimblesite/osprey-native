@@ -3,8 +3,9 @@ use super::{
     Stream, STDERR_LIMIT,
 };
 use crate::adapters::answer;
+use crate::adapters::tests::field;
 use crate::ffi;
-use crate::rows::{Ask, Field};
+use crate::rows::Ask;
 use serde_json::{json, Value};
 use std::io::{Cursor, Read};
 use std::process::{Command, Stdio};
@@ -12,13 +13,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-fn field(position: i64, number: i64, text: &str) -> Field {
-    Field {
-        field: position,
-        number,
-        text: text.to_owned(),
-    }
-}
 
 fn request(executable: &str, arguments: &[&str], timeout: i64, limit: i64, key: &str) -> Ask {
     let mut fields = vec![field(1, 0, executable)];

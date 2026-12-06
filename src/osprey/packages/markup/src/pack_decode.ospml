@@ -1,541 +1,164 @@
 // GENERATED from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit by hand.
 namespace markup
 
-(** Generated canonical `tdbin` decoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)
+(** Generated verify-once canonical `tdbin` decoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)
 module PackDecode
-    decScreenPackHeader (data, off) =
-        use f0 <- Res::bind (Wire::getInt (data, off))
-        use f1 <- Res::bind (Wire::getInt (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getString (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getString (data, f2.cursorNext))
-        Success(value = Cursor(cursorValue = ScreenPackHeader(schemaMajor = f0.cursorValue, schemaMinor = f1.cursorValue, fingerprint = f2.cursorValue, screenName = f3.cursorValue), cursorNext = f3.cursorNext))
-
-    decToneTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Primary, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Secondary, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = Accent, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = Good, cursorNext = next))
-        4 => Success(value = Cursor(cursorValue = Caution, cursorNext = next))
-        5 => Success(value = Cursor(cursorValue = Danger, cursorNext = next))
-        bad => Error(message = "invalid Tone union tag ${bad} at offset ${off}")
-
-    decTone (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decToneTag (data, off, t.cursorValue, t.cursorNext)
-
-    decTextRoleTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Display, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Large, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = Title, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = Heading, cursorNext = next))
-        4 => Success(value = Cursor(cursorValue = Lead, cursorNext = next))
-        5 => Success(value = Cursor(cursorValue = Headline, cursorNext = next))
-        6 => Success(value = Cursor(cursorValue = Body, cursorNext = next))
-        7 => Success(value = Cursor(cursorValue = Callout, cursorNext = next))
-        8 => Success(value = Cursor(cursorValue = Caption, cursorNext = next))
-        9 => Success(value = Cursor(cursorValue = Eyebrow, cursorNext = next))
-        10 => Success(value = Cursor(cursorValue = Mono, cursorNext = next))
-        bad => Error(message = "invalid TextRole union tag ${bad} at offset ${off}")
-
-    decTextRole (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decTextRoleTag (data, off, t.cursorValue, t.cursorNext)
-
-    decButtonRoleTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Prominent, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Plain, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = Destructive, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = Filled, cursorNext = next))
-        bad => Error(message = "invalid ButtonRole union tag ${bad} at offset ${off}")
-
-    decButtonRole (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decButtonRoleTag (data, off, t.cursorValue, t.cursorNext)
-
-    decAxisTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Vertical, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Horizontal, cursorNext = next))
-        bad => Error(message = "invalid Axis union tag ${bad} at offset ${off}")
-
-    decAxis (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decAxisTag (data, off, t.cursorValue, t.cursorNext)
-
-    decSideTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Leading, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Trailing, cursorNext = next))
-        bad => Error(message = "invalid Side union tag ${bad} at offset ${off}")
-
-    decSide (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decSideTag (data, off, t.cursorValue, t.cursorNext)
-
-    decCommitTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = OnEdit, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = OnSubmit, cursorNext = next))
-        bad => Error(message = "invalid Commit union tag ${bad} at offset ${off}")
-
-    decCommit (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decCommitTag (data, off, t.cursorValue, t.cursorNext)
-
-    decInputKindTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = IsBool, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = IsNumber, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = IsText, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = IsTrigger, cursorNext = next))
-        4 => Success(value = Cursor(cursorValue = IsList, cursorNext = next))
-        bad => Error(message = "invalid InputKind union tag ${bad} at offset ${off}")
-
-    decInputKind (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decInputKindTag (data, off, t.cursorValue, t.cursorNext)
-
-    decComparisonTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Equal, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Unequal, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = Below, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = Above, cursorNext = next))
-        bad => Error(message = "invalid Comparison union tag ${bad} at offset ${off}")
-
-    decComparison (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decComparisonTag (data, off, t.cursorValue, t.cursorNext)
-
-    decFigureTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = DiscFigure, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = TextFigure, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = SpriteFigure, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = RoundedFigure, cursorNext = next))
-        4 => Success(value = Cursor(cursorValue = TriangleFigure, cursorNext = next))
-        5 => Success(value = Cursor(cursorValue = RectFigure, cursorNext = next))
-        6 => Success(value = Cursor(cursorValue = PolylineFigure, cursorNext = next))
-        7 => Success(value = Cursor(cursorValue = CableFigure, cursorNext = next))
-        bad => Error(message = "invalid Figure union tag ${bad} at offset ${off}")
-
-    decFigure (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decFigureTag (data, off, t.cursorValue, t.cursorNext)
-
-    decAccessRoleTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Pressable, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Slidable, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = Popup, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = MenuItem, cursorNext = next))
-        4 => Success(value = Cursor(cursorValue = Unannounced, cursorNext = next))
-        bad => Error(message = "invalid AccessRole union tag ${bad} at offset ${off}")
-
-    decAccessRole (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decAccessRoleTag (data, off, t.cursorValue, t.cursorNext)
-
-    decSortTag (_data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Stacked, cursorNext = next))
-        1 => Success(value = Cursor(cursorValue = Gridded, cursorNext = next))
-        2 => Success(value = Cursor(cursorValue = Worded, cursorNext = next))
-        3 => Success(value = Cursor(cursorValue = Labelled, cursorNext = next))
-        4 => Success(value = Cursor(cursorValue = Badged, cursorNext = next))
-        5 => Success(value = Cursor(cursorValue = Pressed, cursorNext = next))
-        6 => Success(value = Cursor(cursorValue = Picked, cursorNext = next))
-        7 => Success(value = Cursor(cursorValue = Toggled, cursorNext = next))
-        8 => Success(value = Cursor(cursorValue = Fielded, cursorNext = next))
-        9 => Success(value = Cursor(cursorValue = Metered, cursorNext = next))
-        10 => Success(value = Cursor(cursorValue = Progressing, cursorNext = next))
-        11 => Success(value = Cursor(cursorValue = Pictured, cursorNext = next))
-        12 => Success(value = Cursor(cursorValue = Blank, cursorNext = next))
-        13 => Success(value = Cursor(cursorValue = Framing, cursorNext = next))
-        14 => Success(value = Cursor(cursorValue = Drawn, cursorNext = next))
-        15 => Success(value = Cursor(cursorValue = Spaced, cursorNext = next))
-        16 => Success(value = Cursor(cursorValue = Divided, cursorNext = next))
-        17 => Success(value = Cursor(cursorValue = Screened, cursorNext = next))
-        18 => Success(value = Cursor(cursorValue = SplitView, cursorNext = next))
-        19 => Success(value = Cursor(cursorValue = AsideView, cursorNext = next))
-        20 => Success(value = Cursor(cursorValue = Tabbed, cursorNext = next))
-        21 => Success(value = Cursor(cursorValue = Disclosed, cursorNext = next))
-        22 => Success(value = Cursor(cursorValue = Dialoged, cursorNext = next))
-        23 => Success(value = Cursor(cursorValue = Alerted, cursorNext = next))
-        24 => Success(value = Cursor(cursorValue = Rowed, cursorNext = next))
-        bad => Error(message = "invalid Sort union tag ${bad} at offset ${off}")
-
-    decSort (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decSortTag (data, off, t.cursorValue, t.cursorNext)
-
-    decChoice (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        Success(value = Cursor(cursorValue = Choice(choiceKey = f0.cursorValue, choiceLabel = f1.cursorValue), cursorNext = f1.cursorNext))
-
-    decToken (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getString (data, f1.cursorNext))
-        Success(value = Cursor(cursorValue = Token(tokenName = f0.cursorValue, tokenLight = f1.cursorValue, tokenDark = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decTheme (data, off) =
-        use f0 <- Res::bind (Wire::getList (data, off, \(d, o) => decToken (d, o)))
-        use f1 <- Res::bind (Wire::getList (data, f0.cursorNext, \(d, o) => Wire::getInt (d, o)))
-        use f2 <- Res::bind (Wire::getInt (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getInt (data, f2.cursorNext))
-        Success(value = Cursor(cursorValue = Theme(tokens = f0.cursorValue, spacing = f1.cursorValue, feedback = f2.cursorValue, settle = f3.cursorValue), cursorNext = f3.cursorNext))
-
-    decFlagBox (data, off) =
-        use f0 <- Res::bind (Wire::getBool (data, off))
-        Success(value = Cursor(cursorValue = FlagBox(valueFlag = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decAmountBox (data, off) =
-        use f0 <- Res::bind (Wire::getFloat (data, off))
-        Success(value = Cursor(cursorValue = AmountBox(valueAmount = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decWordsBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        Success(value = Cursor(cursorValue = WordsBox(valueWords = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decChoicesBox (data, off) =
-        use f0 <- Res::bind (Wire::getList (data, off, \(d, o) => decChoice (d, o)))
-        Success(value = Cursor(cursorValue = ChoicesBox(valueChoices = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decValueTag (data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Unset, cursorNext = next))
-        1 => Res::map (decFlagBox (data, next), \p => Cursor(cursorValue = Flag(payload = p.cursorValue), cursorNext = p.cursorNext))
-        2 => Res::map (decAmountBox (data, next), \p => Cursor(cursorValue = Amount(payload = p.cursorValue), cursorNext = p.cursorNext))
-        3 => Res::map (decWordsBox (data, next), \p => Cursor(cursorValue = Words(payload = p.cursorValue), cursorNext = p.cursorNext))
-        4 => Res::map (decChoicesBox (data, next), \p => Cursor(cursorValue = Choices(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid Value union tag ${bad} at offset ${off}")
-
-    decValue (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decValueTag (data, off, t.cursorValue, t.cursorNext)
-
-    decCondChildrenBox (data, off) =
-        use f0 <- Res::bind (Wire::getList (data, off, \(d, o) => Wire::getInt (d, o)))
-        Success(value = Cursor(cursorValue = CondChildrenBox(childIndices = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decCondNotBox (data, off) =
-        use f0 <- Res::bind (Wire::getInt (data, off))
-        Success(value = Cursor(cursorValue = CondNotBox(negatedIndex = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decFiredBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        Success(value = Cursor(cursorValue = FiredBox(firedName = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decInStateBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getList (data, f0.cursorNext, \(d, o) => Wire::getString (d, o)))
-        Success(value = Cursor(cursorValue = InStateBox(inLayer = f0.cursorValue, inStates = f1.cursorValue), cursorNext = f1.cursorNext))
-
-    decComparedBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (decComparison (data, f0.cursorNext))
-        use f2 <- Res::bind (decValue (data, f1.cursorNext))
-        Success(value = Cursor(cursorValue = ComparedBox(comparedInput = f0.cursorValue, comparedBy = f1.cursorValue, comparedWith = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decConditionNodeTag (data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Always, cursorNext = next))
-        1 => Res::map (decCondChildrenBox (data, next), \p => Cursor(cursorValue = AllOf(payload = p.cursorValue), cursorNext = p.cursorNext))
-        2 => Res::map (decCondChildrenBox (data, next), \p => Cursor(cursorValue = AnyOf(payload = p.cursorValue), cursorNext = p.cursorNext))
-        3 => Res::map (decCondNotBox (data, next), \p => Cursor(cursorValue = Negated(payload = p.cursorValue), cursorNext = p.cursorNext))
-        4 => Res::map (decFiredBox (data, next), \p => Cursor(cursorValue = Fired(payload = p.cursorValue), cursorNext = p.cursorNext))
-        5 => Res::map (decInStateBox (data, next), \p => Cursor(cursorValue = InState(payload = p.cursorValue), cursorNext = p.cursorNext))
-        6 => Res::map (decComparedBox (data, next), \p => Cursor(cursorValue = Compared(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid ConditionNode union tag ${bad} at offset ${off}")
-
-    decConditionNode (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decConditionNodeTag (data, off, t.cursorValue, t.cursorNext)
-
-    decEntry (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getList (data, f0.cursorNext, \(d, o) => Wire::getString (d, o)))
-        Success(value = Cursor(cursorValue = Entry(entryRequest = f0.cursorValue, entryWith = f1.cursorValue), cursorNext = f1.cursorNext))
-
-    decTransition (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getInt (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getString (data, f2.cursorNext))
-        Success(value = Cursor(cursorValue = Transition(moveFrom = f0.cursorValue, moveTo = f1.cursorValue, moveWhen = f2.cursorValue, moveEase = f3.cursorValue), cursorNext = f3.cursorNext))
-
-    decBlendPose (data, off) =
-        use f0 <- Res::bind (Wire::getFloat (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getFloat (data, f1.cursorNext))
-        Success(value = Cursor(cursorValue = BlendPose(poseAt = f0.cursorValue, poseProperty = f1.cursorValue, poseValue = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decBlendSpec (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getList (data, f1.cursorNext, \(d, o) => decBlendPose (d, o)))
-        Success(value = Cursor(cursorValue = BlendSpec(blendName = f0.cursorValue, blendInput = f1.cursorValue, blendPoses = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decStateSpec (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getList (data, f0.cursorNext, \(d, o) => decEntry (d, o)))
-        use f2 <- Res::bind (Wire::getList (data, f1.cursorNext, \(d, o) => decEntry (d, o)))
-        Success(value = Cursor(cursorValue = StateSpec(phaseName = f0.cursorValue, phaseEnter = f1.cursorValue, phaseExit = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decMachineLayer (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getList (data, f1.cursorNext, \(d, o) => decStateSpec (d, o)))
-        use f3 <- Res::bind (Wire::getList (data, f2.cursorNext, \(d, o) => decTransition (d, o)))
-        use f4 <- Res::bind (Wire::getList (data, f3.cursorNext, \(d, o) => decBlendSpec (d, o)))
-        Success(value = Cursor(cursorValue = MachineLayer(layerName = f0.cursorValue, layerInitial = f1.cursorValue, layerPhases = f2.cursorValue, layerMoves = f3.cursorValue, layerBlends = f4.cursorValue), cursorNext = f4.cursorNext))
-
-    decFixedBox (data, off) =
-        use f0 <- Res::bind (Wire::getFloat (data, off))
-        Success(value = Cursor(cursorValue = FixedBox(fixedAt = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decTemplatedBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        Success(value = Cursor(cursorValue = TemplatedBox(filledFrom = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decMeasureTag (data, off, tag, next) = match tag
-        0 => Res::map (decFixedBox (data, next), \p => Cursor(cursorValue = Fixed(payload = p.cursorValue), cursorNext = p.cursorNext))
-        1 => Res::map (decTemplatedBox (data, next), \p => Cursor(cursorValue = Templated(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid Measure union tag ${bad} at offset ${off}")
-
-    decMeasure (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decMeasureTag (data, off, t.cursorValue, t.cursorNext)
-
-    decEachBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getFloat (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getFloat (data, f2.cursorNext))
-        Success(value = Cursor(cursorValue = EachBox(eachIn = f0.cursorValue, eachKey = f1.cursorValue, eachDx = f2.cursorValue, eachDy = f3.cursorValue), cursorNext = f3.cursorNext))
-
-    decRepeatTag (data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Once, cursorNext = next))
-        1 => Res::map (decEachBox (data, next), \p => Cursor(cursorValue = Each(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid Repeat union tag ${bad} at offset ${off}")
-
-    decRepeat (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decRepeatTag (data, off, t.cursorValue, t.cursorNext)
-
-    decStampGeom (data, off) =
-        use f0 <- Res::bind (decMeasure (data, off))
-        use f1 <- Res::bind (decMeasure (data, f0.cursorNext))
-        use f2 <- Res::bind (decMeasure (data, f1.cursorNext))
-        use f3 <- Res::bind (decMeasure (data, f2.cursorNext))
-        use f4 <- Res::bind (decMeasure (data, f3.cursorNext))
-        use f5 <- Res::bind (decMeasure (data, f4.cursorNext))
-        Success(value = Cursor(cursorValue = StampGeom(markX = f0.cursorValue, markY = f1.cursorValue, markW = f2.cursorValue, markH = f3.cursorValue, markRadius = f4.cursorValue, markAngle = f5.cursorValue), cursorNext = f5.cursorNext))
-
-    decStampMetrics (data, off) =
-        use f0 <- Res::bind (decMeasure (data, off))
-        use f1 <- Res::bind (decMeasure (data, f0.cursorNext))
-        use f2 <- Res::bind (decMeasure (data, f1.cursorNext))
-        use f3 <- Res::bind (decMeasure (data, f2.cursorNext))
-        use f4 <- Res::bind (decMeasure (data, f3.cursorNext))
-        use f5 <- Res::bind (decMeasure (data, f4.cursorNext))
-        Success(value = Cursor(cursorValue = StampMetrics(markSize = f0.cursorValue, markAnchor = f1.cursorValue, markWeight = f2.cursorValue, markIndex = f3.cursorValue, markTurn = f4.cursorValue, markDepth = f5.cursorValue), cursorNext = f5.cursorNext))
-
-    decStampPaint (data, off) =
-        use f0 <- Res::bind (decMeasure (data, off))
-        use f1 <- Res::bind (decMeasure (data, f0.cursorNext))
-        use f2 <- Res::bind (decMeasure (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getBool (data, f2.cursorNext))
-        use f4 <- Res::bind (Wire::getString (data, f3.cursorNext))
-        use f5 <- Res::bind (Wire::getString (data, f4.cursorNext))
-        Success(value = Cursor(cursorValue = StampPaint(markAlpha = f0.cursorValue, markStroke = f1.cursorValue, markDash = f2.cursorValue, markStroked = f3.cursorValue, markColour = f4.cursorValue, markText = f5.cursorValue), cursorNext = f5.cursorNext))
-
-    decStamp (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (decFigure (data, f0.cursorNext))
-        use f2 <- Res::bind (decStampGeom (data, f1.cursorNext))
-        use f3 <- Res::bind (decStampMetrics (data, f2.cursorNext))
-        use f4 <- Res::bind (decStampPaint (data, f3.cursorNext))
-        use f5 <- Res::bind (Wire::getList (data, f4.cursorNext, \(d, o) => decMeasure (d, o)))
-        use f6 <- Res::bind (Wire::getInt (data, f5.cursorNext))
-        use f7 <- Res::bind (decRepeat (data, f6.cursorNext))
-        Success(value = Cursor(cursorValue = Stamp(stampId = f0.cursorValue, markFigure = f1.cursorValue, markGeom = f2.cursorValue, markMetrics = f3.cursorValue, markPaint = f4.cursorValue, markPoints = f5.cursorValue, markWhen = f6.cursorValue, markEach = f7.cursorValue), cursorNext = f7.cursorNext))
-
-    decFireBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        Success(value = Cursor(cursorValue = FireBox(fireName = f0.cursorValue), cursorNext = f0.cursorNext))
-
-    decAssignBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        Success(value = Cursor(cursorValue = AssignBox(assignName = f0.cursorValue, assignFire = f1.cursorValue), cursorNext = f1.cursorNext))
-
-    decPutBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (decValue (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getString (data, f1.cursorNext))
-        Success(value = Cursor(cursorValue = PutBox(putName = f0.cursorValue, putValue = f1.cursorValue, putFire = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decLeverTag (data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = NoLever, cursorNext = next))
-        1 => Res::map (decFireBox (data, next), \p => Cursor(cursorValue = Fire(payload = p.cursorValue), cursorNext = p.cursorNext))
-        2 => Res::map (decAssignBox (data, next), \p => Cursor(cursorValue = Assign(payload = p.cursorValue), cursorNext = p.cursorNext))
-        3 => Res::map (decPutBox (data, next), \p => Cursor(cursorValue = Put(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid Lever union tag ${bad} at offset ${off}")
-
-    decLever (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decLeverTag (data, off, t.cursorValue, t.cursorNext)
-
-    decSliderBox (data, off) =
-        use f0 <- Res::bind (decMeasure (data, off))
-        use f1 <- Res::bind (decMeasure (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getString (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getString (data, f2.cursorNext))
-        use f4 <- Res::bind (Wire::getString (data, f3.cursorNext))
-        Success(value = Cursor(cursorValue = SliderBox(slideMin = f0.cursorValue, slideMax = f1.cursorValue, slideSet = f2.cursorValue, slideFire = f3.cursorValue, slideOf = f4.cursorValue), cursorNext = f4.cursorNext))
-
-    decSlideTag (data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Unslid, cursorNext = next))
-        1 => Res::map (decSliderBox (data, next), \p => Cursor(cursorValue = Slider(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid Slide union tag ${bad} at offset ${off}")
-
-    decSlide (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decSlideTag (data, off, t.cursorValue, t.cursorNext)
-
-    decDraggerBox (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        Success(value = Cursor(cursorValue = DraggerBox(dragX = f0.cursorValue, dragY = f1.cursorValue), cursorNext = f1.cursorNext))
-
-    decDragTag (data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Undragged, cursorNext = next))
-        1 => Res::map (decDraggerBox (data, next), \p => Cursor(cursorValue = Dragger(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid Drag union tag ${bad} at offset ${off}")
-
-    decDrag (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decDragTag (data, off, t.cursorValue, t.cursorNext)
-
-    decAreaBounds (data, off) =
-        use f0 <- Res::bind (decMeasure (data, off))
-        use f1 <- Res::bind (decMeasure (data, f0.cursorNext))
-        use f2 <- Res::bind (decMeasure (data, f1.cursorNext))
-        use f3 <- Res::bind (decMeasure (data, f2.cursorNext))
-        Success(value = Cursor(cursorValue = AreaBounds(areaX = f0.cursorValue, areaY = f1.cursorValue, areaW = f2.cursorValue, areaH = f3.cursorValue), cursorNext = f3.cursorNext))
-
-    decArea (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (decAreaBounds (data, f0.cursorNext))
-        use f2 <- Res::bind (decAccessRole (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getString (data, f2.cursorNext))
-        use f4 <- Res::bind (decLever (data, f3.cursorNext))
-        use f5 <- Res::bind (decSlide (data, f4.cursorNext))
-        use f6 <- Res::bind (decDrag (data, f5.cursorNext))
-        use f7 <- Res::bind (Wire::getInt (data, f6.cursorNext))
-        use f8 <- Res::bind (decRepeat (data, f7.cursorNext))
-        Success(value = Cursor(cursorValue = Area(areaId = f0.cursorValue, areaBounds = f1.cursorValue, areaRole = f2.cursorValue, areaLabel = f3.cursorValue, areaLever = f4.cursorValue, areaSlide = f5.cursorValue, areaDrag = f6.cursorValue, areaWhen = f7.cursorValue, areaEach = f8.cursorValue), cursorNext = f8.cursorNext))
-
-    decBoardBox (data, off) =
-        use f0 <- Res::bind (decMeasure (data, off))
-        use f1 <- Res::bind (decMeasure (data, f0.cursorNext))
-        use f2 <- Res::bind (decMeasure (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getList (data, f2.cursorNext, \(d, o) => Wire::getString (d, o)))
-        use f4 <- Res::bind (Wire::getList (data, f3.cursorNext, \(d, o) => decStamp (d, o)))
-        use f5 <- Res::bind (Wire::getList (data, f4.cursorNext, \(d, o) => decArea (d, o)))
-        Success(value = Cursor(cursorValue = BoardBox(boardWidth = f0.cursorValue, boardHeight = f1.cursorValue, boardZoom = f2.cursorValue, boardAtlas = f3.cursorValue, boardMarks = f4.cursorValue, boardAreas = f5.cursorValue), cursorNext = f5.cursorNext))
-
-    decArtworkTag (data, off, tag, next) = match tag
-        0 => Success(value = Cursor(cursorValue = Unboarded, cursorNext = next))
-        1 => Res::map (decBoardBox (data, next), \p => Cursor(cursorValue = Boarded(payload = p.cursorValue), cursorNext = p.cursorNext))
-        bad => Error(message = "invalid Artwork union tag ${bad} at offset ${off}")
-
-    decArtwork (data, off) =
-        use t <- Res::bind (Wire::getU32 (data, off))
-        decArtworkTag (data, off, t.cursorValue, t.cursorNext)
-
-    decSkin (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (decTheme (data, f0.cursorNext))
-        use f2 <- Res::bind (decArtwork (data, f1.cursorNext))
-        Success(value = Cursor(cursorValue = Skin(skinName = f0.cursorValue, skinTheme = f1.cursorValue, skinBoard = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decTemplateLayout (data, off) =
-        use f0 <- Res::bind (decAxis (data, off))
-        use f1 <- Res::bind (decSide (data, f0.cursorNext))
-        use f2 <- Res::bind (decMeasure (data, f1.cursorNext))
-        use f3 <- Res::bind (decMeasure (data, f2.cursorNext))
-        use f4 <- Res::bind (decMeasure (data, f3.cursorNext))
-        use f5 <- Res::bind (decMeasure (data, f4.cursorNext))
-        use f6 <- Res::bind (decMeasure (data, f5.cursorNext))
-        Success(value = Cursor(cursorValue = TemplateLayout(tplAxis = f0.cursorValue, tplSide = f1.cursorValue, tplWidth = f2.cursorValue, tplHeight = f3.cursorValue, tplGap = f4.cursorValue, tplPadding = f5.cursorValue, tplRadius = f6.cursorValue), cursorNext = f6.cursorNext))
-
-    decTemplateAlign (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getBool (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getList (data, f2.cursorNext, \(d, o) => Wire::getString (d, o)))
-        use f4 <- Res::bind (Wire::getString (data, f3.cursorNext))
-        use f5 <- Res::bind (Wire::getString (data, f4.cursorNext))
-        use f6 <- Res::bind (Wire::getString (data, f5.cursorNext))
-        use f7 <- Res::bind (Wire::getString (data, f6.cursorNext))
-        Success(value = Cursor(cursorValue = TemplateAlign(tplAlign = f0.cursorValue, tplCross = f1.cursorValue, tplGrow = f2.cursorValue, tplColumns = f3.cursorValue, tplFill = f4.cursorValue, tplInk = f5.cursorValue, tplLine = f6.cursorValue, tplShadow = f7.cursorValue), cursorNext = f7.cursorNext))
-
-    decTemplateText (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getString (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getString (data, f1.cursorNext))
-        use f3 <- Res::bind (decTextRole (data, f2.cursorNext))
-        use f4 <- Res::bind (decButtonRole (data, f3.cursorNext))
-        use f5 <- Res::bind (decTone (data, f4.cursorNext))
-        Success(value = Cursor(cursorValue = TemplateText(tplText = f0.cursorValue, tplSymbol = f1.cursorValue, tplDetail = f2.cursorValue, tplTextRole = f3.cursorValue, tplButtonRole = f4.cursorValue, tplTone = f5.cursorValue), cursorNext = f5.cursorNext))
-
-    decTemplateBinding (data, off) =
-        use f0 <- Res::bind (Wire::getInt (data, off))
-        use f1 <- Res::bind (decCommit (data, f0.cursorNext))
-        use f2 <- Res::bind (decLever (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getString (data, f2.cursorNext))
-        use f4 <- Res::bind (Wire::getString (data, f3.cursorNext))
-        use f5 <- Res::bind (Wire::getString (data, f4.cursorNext))
-        use f6 <- Res::bind (decMeasure (data, f5.cursorNext))
-        use f7 <- Res::bind (decMeasure (data, f6.cursorNext))
-        use f8 <- Res::bind (Wire::getString (data, f7.cursorNext))
-        use f9 <- Res::bind (Wire::getString (data, f8.cursorNext))
-        Success(value = Cursor(cursorValue = TemplateBinding(tplEnabled = f0.cursorValue, tplCommit = f1.cursorValue, tplLever = f2.cursorValue, tplChoices = f3.cursorValue, tplSelected = f4.cursorValue, tplValue = f5.cursorValue, tplAmount = f6.cursorValue, tplTotal = f7.cursorValue, tplSource = f8.cursorValue, tplAlt = f9.cursorValue), cursorNext = f9.cursorNext))
-
-    decTemplateNode (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (decSort (data, f0.cursorNext))
-        use f2 <- Res::bind (Wire::getInt (data, f1.cursorNext))
-        use f3 <- Res::bind (Wire::getList (data, f2.cursorNext, \(d, o) => Wire::getInt (d, o)))
-        use f4 <- Res::bind (decTemplateLayout (data, f3.cursorNext))
-        use f5 <- Res::bind (decTemplateAlign (data, f4.cursorNext))
-        use f6 <- Res::bind (decTemplateText (data, f5.cursorNext))
-        use f7 <- Res::bind (decTemplateBinding (data, f6.cursorNext))
-        use f8 <- Res::bind (Wire::getList (data, f7.cursorNext, \(d, o) => decStamp (d, o)))
-        use f9 <- Res::bind (decRepeat (data, f8.cursorNext))
-        Success(value = Cursor(cursorValue = TemplateNode(tplId = f0.cursorValue, tplSort = f1.cursorValue, tplWhen = f2.cursorValue, tplChildren = f3.cursorValue, tplLayout = f4.cursorValue, tplAlign = f5.cursorValue, tplText = f6.cursorValue, tplBinding = f7.cursorValue, tplMarks = f8.cursorValue, tplEach = f9.cursorValue), cursorNext = f9.cursorNext))
-
-    decKnobSpec (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (decInputKind (data, f0.cursorNext))
-        use f2 <- Res::bind (decValue (data, f1.cursorNext))
-        Success(value = Cursor(cursorValue = KnobSpec(knobName = f0.cursorValue, knobType = f1.cursorValue, knobDefault = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decCommandSpec (data, off) =
-        use f0 <- Res::bind (Wire::getString (data, off))
-        use f1 <- Res::bind (Wire::getList (data, f0.cursorNext, \(d, o) => Wire::getString (d, o)))
-        use f2 <- Res::bind (Wire::getList (data, f1.cursorNext, \(d, o) => Wire::getString (d, o)))
-        Success(value = Cursor(cursorValue = CommandSpec(cmdName = f0.cursorValue, cmdParamNames = f1.cursorValue, cmdParamTypes = f2.cursorValue), cursorNext = f2.cursorNext))
-
-    decScreenPack (data, off) =
-        use f0 <- Res::bind (decScreenPackHeader (data, off))
-        use f1 <- Res::bind (Wire::getList (data, f0.cursorNext, \(d, o) => decKnobSpec (d, o)))
-        use f2 <- Res::bind (Wire::getList (data, f1.cursorNext, \(d, o) => decCommandSpec (d, o)))
-        use f3 <- Res::bind (Wire::getList (data, f2.cursorNext, \(d, o) => decConditionNode (d, o)))
-        use f4 <- Res::bind (Wire::getList (data, f3.cursorNext, \(d, o) => decMachineLayer (d, o)))
-        use f5 <- Res::bind (Wire::getList (data, f4.cursorNext, \(d, o) => decTemplateNode (d, o)))
-        use f6 <- Res::bind (Wire::getInt (data, f5.cursorNext))
-        use f7 <- Res::bind (Wire::getList (data, f6.cursorNext, \(d, o) => decSkin (d, o)))
-        Success(value = Cursor(cursorValue = ScreenPack(header = f0.cursorValue, knobs = f1.cursorValue, commands = f2.cursorValue, conditions = f3.cursorValue, layers = f4.cursorValue, templates = f5.cursorValue, rootTemplateIndex = f6.cursorValue, skins = f7.cursorValue), cursorNext = f7.cursorNext))
-
-    checkDecoded (env, res) = match res.cursorNext == env.envPayloadEnd
+    ri = WireTreeCodec::asInt
+    rf = WireTreeCodec::asFloat
+    rb = WireTreeCodec::asBool
+    rs = WireTreeCodec::asStr
+    rm = WireTreeCodec::asMeasure
+    at = WireTreeCodec::at
+    ks = WireTreeCodec::kidsOf
+    ls (t, f) = WireTreeCodec::asList (t, f)
+
+    sScreenPackHeader () = SRec(fieldShapes = [SInt, SInt, SStr, SStr])
+    dScreenPackHeader t = match ks t
+        c => ScreenPackHeader(schemaMajor = ri (at (c, 0)), schemaMinor = ri (at (c, 1)), fingerprint = rs (at (c, 2)), screenName = rs (at (c, 3)))
+    sTone () = SEnum(enumCount = 6)
+    dTone t = WireTreeCodec::asEnum (t, [Primary, Secondary, Accent, Good, Caution, Danger], Primary)
+    sTextRole () = SEnum(enumCount = 11)
+    dTextRole t = WireTreeCodec::asEnum (t, [Display, Large, Title, Heading, Lead, Headline, Body, Callout, Caption, Eyebrow, Mono], Display)
+    sButtonRole () = SEnum(enumCount = 4)
+    dButtonRole t = WireTreeCodec::asEnum (t, [Prominent, Plain, Destructive, Filled], Prominent)
+    sAxis () = SEnum(enumCount = 2)
+    dAxis t = WireTreeCodec::asEnum (t, [Vertical, Horizontal], Vertical)
+    sSide () = SEnum(enumCount = 2)
+    dSide t = WireTreeCodec::asEnum (t, [Leading, Trailing], Leading)
+    sCommit () = SEnum(enumCount = 2)
+    dCommit t = WireTreeCodec::asEnum (t, [OnEdit, OnSubmit], OnEdit)
+    sInputKind () = SEnum(enumCount = 5)
+    dInputKind t = WireTreeCodec::asEnum (t, [IsBool, IsNumber, IsText, IsTrigger, IsList], IsBool)
+    sComparison () = SEnum(enumCount = 4)
+    dComparison t = WireTreeCodec::asEnum (t, [Equal, Unequal, Below, Above], Equal)
+    sFigure () = SEnum(enumCount = 8)
+    dFigure t = WireTreeCodec::asEnum (t, [DiscFigure, TextFigure, SpriteFigure, RoundedFigure, TriangleFigure, RectFigure, PolylineFigure, CableFigure], DiscFigure)
+    sAccessRole () = SEnum(enumCount = 5)
+    dAccessRole t = WireTreeCodec::asEnum (t, [Pressable, Slidable, Popup, MenuItem, Unannounced], Pressable)
+    sSort () = SEnum(enumCount = 25)
+    dSort t = WireTreeCodec::asEnum (t, [Stacked, Gridded, Worded, Labelled, Badged, Pressed, Picked, Toggled, Fielded, Metered, Progressing, Pictured, Blank, Framing, Drawn, Spaced, Divided, Screened, SplitView, AsideView, Tabbed, Disclosed, Dialoged, Alerted, Rowed], Stacked)
+    sChoice () = SRec(fieldShapes = [SStr, SStr])
+    dChoice t = match ks t
+        c => Choice(choiceKey = rs (at (c, 0)), choiceLabel = rs (at (c, 1)))
+    sToken () = SRec(fieldShapes = [SStr, SStr, SStr])
+    dToken t = match ks t
+        c => Token(tokenName = rs (at (c, 0)), tokenLight = rs (at (c, 1)), tokenDark = rs (at (c, 2)))
+    sTheme () = SRec(fieldShapes = [SList(elemShape = sToken ()), SList(elemShape = SInt), SInt, SInt])
+    dTheme t = match ks t
+        c => Theme(tokens = ls (at (c, 0), \x => dToken x), spacing = ls (at (c, 1), \x => ri x), feedback = ri (at (c, 2)), settle = ri (at (c, 3)))
+    sValue () = SUnion(variantShapes = [[], [SBool], [SFloat], [SStr], [SList(elemShape = sChoice ())]])
+    dValue t = match WireTreeCodec::tagOf t
+        0 => Unset
+        1 => Flag(payload = FlagBox(valueFlag = rb (at (ks t, 0))))
+        2 => Amount(payload = AmountBox(valueAmount = rf (at (ks t, 0))))
+        3 => Words(payload = WordsBox(valueWords = rs (at (ks t, 0))))
+        4 => Choices(payload = ChoicesBox(valueChoices = ls (at (ks t, 0), \x => dChoice x)))
+        _ => Unset
+    sConditionNode () = SUnion(variantShapes = [[], [SList(elemShape = SInt)], [SList(elemShape = SInt)], [SInt], [SStr], [SStr, SList(elemShape = SStr)], [SStr, sComparison (), sValue ()]])
+    dConditionNode t = match WireTreeCodec::tagOf t
+        0 => Always
+        1 => AllOf(payload = CondChildrenBox(childIndices = ls (at (ks t, 0), \x => ri x)))
+        2 => AnyOf(payload = CondChildrenBox(childIndices = ls (at (ks t, 0), \x => ri x)))
+        3 => Negated(payload = CondNotBox(negatedIndex = ri (at (ks t, 0))))
+        4 => Fired(payload = FiredBox(firedName = rs (at (ks t, 0))))
+        5 => InState(payload = InStateBox(inLayer = rs (at (ks t, 0)), inStates = ls (at (ks t, 1), \x => rs x)))
+        6 => Compared(payload = ComparedBox(comparedInput = rs (at (ks t, 0)), comparedBy = dComparison (at (ks t, 1)), comparedWith = dValue (at (ks t, 2))))
+        _ => Always
+    sEntry () = SRec(fieldShapes = [SStr, SList(elemShape = SStr)])
+    dEntry t = match ks t
+        c => Entry(entryRequest = rs (at (c, 0)), entryWith = ls (at (c, 1), \x => rs x))
+    sTransition () = SRec(fieldShapes = [SStr, SStr, SInt, SStr])
+    dTransition t = match ks t
+        c => Transition(moveFrom = rs (at (c, 0)), moveTo = rs (at (c, 1)), moveWhen = ri (at (c, 2)), moveEase = rs (at (c, 3)))
+    sBlendPose () = SRec(fieldShapes = [SFloat, SStr, SFloat])
+    dBlendPose t = match ks t
+        c => BlendPose(poseAt = rf (at (c, 0)), poseProperty = rs (at (c, 1)), poseValue = rf (at (c, 2)))
+    sBlendSpec () = SRec(fieldShapes = [SStr, SStr, SList(elemShape = sBlendPose ())])
+    dBlendSpec t = match ks t
+        c => BlendSpec(blendName = rs (at (c, 0)), blendInput = rs (at (c, 1)), blendPoses = ls (at (c, 2), \x => dBlendPose x))
+    sStateSpec () = SRec(fieldShapes = [SStr, SList(elemShape = sEntry ()), SList(elemShape = sEntry ())])
+    dStateSpec t = match ks t
+        c => StateSpec(phaseName = rs (at (c, 0)), phaseEnter = ls (at (c, 1), \x => dEntry x), phaseExit = ls (at (c, 2), \x => dEntry x))
+    sMachineLayer () = SRec(fieldShapes = [SStr, SStr, SList(elemShape = sStateSpec ()), SList(elemShape = sTransition ()), SList(elemShape = sBlendSpec ())])
+    dMachineLayer t = match ks t
+        c => MachineLayer(layerName = rs (at (c, 0)), layerInitial = rs (at (c, 1)), layerPhases = ls (at (c, 2), \x => dStateSpec x), layerMoves = ls (at (c, 3), \x => dTransition x), layerBlends = ls (at (c, 4), \x => dBlendSpec x))
+    sRepeat () = SUnion(variantShapes = [[], [SStr, SStr, SFloat, SFloat]])
+    dRepeat t = match WireTreeCodec::tagOf t
+        0 => Once
+        1 => Each(payload = EachBox(eachIn = rs (at (ks t, 0)), eachKey = rs (at (ks t, 1)), eachDx = rf (at (ks t, 2)), eachDy = rf (at (ks t, 3))))
+        _ => Once
+    sStampGeom () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SMeasure, SMeasure, SMeasure])
+    dStampGeom t = match ks t
+        c => StampGeom(markX = rm (at (c, 0)), markY = rm (at (c, 1)), markW = rm (at (c, 2)), markH = rm (at (c, 3)), markRadius = rm (at (c, 4)), markAngle = rm (at (c, 5)))
+    sStampMetrics () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SMeasure, SMeasure, SMeasure])
+    dStampMetrics t = match ks t
+        c => StampMetrics(markSize = rm (at (c, 0)), markAnchor = rm (at (c, 1)), markWeight = rm (at (c, 2)), markIndex = rm (at (c, 3)), markTurn = rm (at (c, 4)), markDepth = rm (at (c, 5)))
+    sStampPaint () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SBool, SStr, SStr])
+    dStampPaint t = match ks t
+        c => StampPaint(markAlpha = rm (at (c, 0)), markStroke = rm (at (c, 1)), markDash = rm (at (c, 2)), markStroked = rb (at (c, 3)), markColour = rs (at (c, 4)), markText = rs (at (c, 5)))
+    sStamp () = SRec(fieldShapes = [SStr, sFigure (), sStampGeom (), sStampMetrics (), sStampPaint (), SList(elemShape = SMeasure), SInt, sRepeat ()])
+    dStamp t = match ks t
+        c => Stamp(stampId = rs (at (c, 0)), markFigure = dFigure (at (c, 1)), markGeom = dStampGeom (at (c, 2)), markMetrics = dStampMetrics (at (c, 3)), markPaint = dStampPaint (at (c, 4)), markPoints = ls (at (c, 5), \x => rm x), markWhen = ri (at (c, 6)), markEach = dRepeat (at (c, 7)))
+    sLever () = SUnion(variantShapes = [[], [SStr], [SStr, SStr], [SStr, sValue (), SStr]])
+    dLever t = match WireTreeCodec::tagOf t
+        0 => NoLever
+        1 => Fire(payload = FireBox(fireName = rs (at (ks t, 0))))
+        2 => Assign(payload = AssignBox(assignName = rs (at (ks t, 0)), assignFire = rs (at (ks t, 1))))
+        3 => Put(payload = PutBox(putName = rs (at (ks t, 0)), putValue = dValue (at (ks t, 1)), putFire = rs (at (ks t, 2))))
+        _ => NoLever
+    sSlide () = SUnion(variantShapes = [[], [SMeasure, SMeasure, SStr, SStr, SStr]])
+    dSlide t = match WireTreeCodec::tagOf t
+        0 => Unslid
+        1 => Slider(payload = SliderBox(slideMin = rm (at (ks t, 0)), slideMax = rm (at (ks t, 1)), slideSet = rs (at (ks t, 2)), slideFire = rs (at (ks t, 3)), slideOf = rs (at (ks t, 4))))
+        _ => Unslid
+    sDrag () = SUnion(variantShapes = [[], [SStr, SStr]])
+    dDrag t = match WireTreeCodec::tagOf t
+        0 => Undragged
+        1 => Dragger(payload = DraggerBox(dragX = rs (at (ks t, 0)), dragY = rs (at (ks t, 1))))
+        _ => Undragged
+    sAreaBounds () = SRec(fieldShapes = [SMeasure, SMeasure, SMeasure, SMeasure])
+    dAreaBounds t = match ks t
+        c => AreaBounds(areaX = rm (at (c, 0)), areaY = rm (at (c, 1)), areaW = rm (at (c, 2)), areaH = rm (at (c, 3)))
+    sArea () = SRec(fieldShapes = [SStr, sAreaBounds (), sAccessRole (), SStr, sLever (), sSlide (), sDrag (), SInt, sRepeat ()])
+    dArea t = match ks t
+        c => Area(areaId = rs (at (c, 0)), areaBounds = dAreaBounds (at (c, 1)), areaRole = dAccessRole (at (c, 2)), areaLabel = rs (at (c, 3)), areaLever = dLever (at (c, 4)), areaSlide = dSlide (at (c, 5)), areaDrag = dDrag (at (c, 6)), areaWhen = ri (at (c, 7)), areaEach = dRepeat (at (c, 8)))
+    sArtwork () = SUnion(variantShapes = [[], [SMeasure, SMeasure, SMeasure, SList(elemShape = SStr), SList(elemShape = sStamp ()), SList(elemShape = sArea ())]])
+    dArtwork t = match WireTreeCodec::tagOf t
+        0 => Unboarded
+        1 => Boarded(payload = BoardBox(boardWidth = rm (at (ks t, 0)), boardHeight = rm (at (ks t, 1)), boardZoom = rm (at (ks t, 2)), boardAtlas = ls (at (ks t, 3), \x => rs x), boardMarks = ls (at (ks t, 4), \x => dStamp x), boardAreas = ls (at (ks t, 5), \x => dArea x)))
+        _ => Unboarded
+    sSkin () = SRec(fieldShapes = [SStr, sTheme (), sArtwork ()])
+    dSkin t = match ks t
+        c => Skin(skinName = rs (at (c, 0)), skinTheme = dTheme (at (c, 1)), skinBoard = dArtwork (at (c, 2)))
+    sTemplateLayout () = SRec(fieldShapes = [sAxis (), sSide (), SMeasure, SMeasure, SMeasure, SMeasure, SMeasure])
+    dTemplateLayout t = match ks t
+        c => TemplateLayout(tplAxis = dAxis (at (c, 0)), tplSide = dSide (at (c, 1)), tplWidth = rm (at (c, 2)), tplHeight = rm (at (c, 3)), tplGap = rm (at (c, 4)), tplPadding = rm (at (c, 5)), tplRadius = rm (at (c, 6)))
+    sTemplateAlign () = SRec(fieldShapes = [SStr, SStr, SBool, SList(elemShape = SStr), SStr, SStr, SStr, SStr])
+    dTemplateAlign t = match ks t
+        c => TemplateAlign(tplAlign = rs (at (c, 0)), tplCross = rs (at (c, 1)), tplGrow = rb (at (c, 2)), tplColumns = ls (at (c, 3), \x => rs x), tplFill = rs (at (c, 4)), tplInk = rs (at (c, 5)), tplLine = rs (at (c, 6)), tplShadow = rs (at (c, 7)))
+    sTemplateText () = SRec(fieldShapes = [SStr, SStr, SStr, sTextRole (), sButtonRole (), sTone ()])
+    dTemplateText t = match ks t
+        c => TemplateText(tplText = rs (at (c, 0)), tplSymbol = rs (at (c, 1)), tplDetail = rs (at (c, 2)), tplTextRole = dTextRole (at (c, 3)), tplButtonRole = dButtonRole (at (c, 4)), tplTone = dTone (at (c, 5)))
+    sTemplateBinding () = SRec(fieldShapes = [SInt, sCommit (), sLever (), SStr, SStr, SStr, SMeasure, SMeasure, SStr, SStr])
+    dTemplateBinding t = match ks t
+        c => TemplateBinding(tplEnabled = ri (at (c, 0)), tplCommit = dCommit (at (c, 1)), tplLever = dLever (at (c, 2)), tplChoices = rs (at (c, 3)), tplSelected = rs (at (c, 4)), tplValue = rs (at (c, 5)), tplAmount = rm (at (c, 6)), tplTotal = rm (at (c, 7)), tplSource = rs (at (c, 8)), tplAlt = rs (at (c, 9)))
+    sTemplateNode () = SRec(fieldShapes = [SStr, sSort (), SInt, SList(elemShape = SInt), sTemplateLayout (), sTemplateAlign (), sTemplateText (), sTemplateBinding (), SList(elemShape = sStamp ()), sRepeat ()])
+    dTemplateNode t = match ks t
+        c => TemplateNode(tplId = rs (at (c, 0)), tplSort = dSort (at (c, 1)), tplWhen = ri (at (c, 2)), tplChildren = ls (at (c, 3), \x => ri x), tplLayout = dTemplateLayout (at (c, 4)), tplAlign = dTemplateAlign (at (c, 5)), tplText = dTemplateText (at (c, 6)), tplBinding = dTemplateBinding (at (c, 7)), tplMarks = ls (at (c, 8), \x => dStamp x), tplEach = dRepeat (at (c, 9)))
+    sKnobSpec () = SRec(fieldShapes = [SStr, sInputKind (), sValue ()])
+    dKnobSpec t = match ks t
+        c => KnobSpec(knobName = rs (at (c, 0)), knobType = dInputKind (at (c, 1)), knobDefault = dValue (at (c, 2)))
+    sCommandSpec () = SRec(fieldShapes = [SStr, SList(elemShape = SStr), SList(elemShape = SStr)])
+    dCommandSpec t = match ks t
+        c => CommandSpec(cmdName = rs (at (c, 0)), cmdParamNames = ls (at (c, 1), \x => rs x), cmdParamTypes = ls (at (c, 2), \x => rs x))
+    sScreenPack () = SRec(fieldShapes = [sScreenPackHeader (), SList(elemShape = sKnobSpec ()), SList(elemShape = sCommandSpec ()), SList(elemShape = sConditionNode ()), SList(elemShape = sMachineLayer ()), SList(elemShape = sTemplateNode ()), SInt, SList(elemShape = sSkin ())])
+    dScreenPack t = match ks t
+        c => ScreenPack(header = dScreenPackHeader (at (c, 0)), knobs = ls (at (c, 1), \x => dKnobSpec x), commands = ls (at (c, 2), \x => dCommandSpec x), conditions = ls (at (c, 3), \x => dConditionNode x), layers = ls (at (c, 4), \x => dMachineLayer x), templates = ls (at (c, 5), \x => dTemplateNode x), rootTemplateIndex = ri (at (c, 6)), skins = ls (at (c, 7), \x => dSkin x))
+
+    checkDecoded (env, treeCur, pack) = match treeCur.cursorNext == env.envPayloadEnd
         false => Error(message = "trailing bytes after screen pack payload")
-        true => match res.cursorValue.header.schemaMajor == env.envMajor && res.cursorValue.header.fingerprint == env.envFingerprint
-            true => Success(value = res.cursorValue)
+        true => match pack.header.schemaMajor == env.envMajor && pack.header.fingerprint == env.envFingerprint
+            true => Success(value = pack)
             false => Error(message = "screen pack envelope header disagrees with payload header")
 
     (** Decode and validate a canonical `OSPM` `tdbin` screen pack, rejecting major-version mismatch or malformed framing ([UI-MARKUP-WIRE]).
@@ -543,8 +166,7 @@ module PackDecode
     ```osprey
     hdr = ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = "Demo")
     pack = ScreenPack(header = hdr, knobs = [], commands = [], conditions = [], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
-    decoded = PackDecode::decode (PackEncode::encode pack)
-    same = match decoded
+    same = match PackDecode::decode (PackEncode::encode pack)
         Success got => structuralEquals (got, pack)
         Error _ => false
     print "${same}"
@@ -555,5 +177,6 @@ module PackDecode
     *)
     export decode data =
         use env <- Res::bind (Wire::unframe (data, SchemaInfo::major ()))
-        use res <- Res::bind (decScreenPack (data, env.envPayloadStart))
-        checkDecoded (env, res)
+        use treeCur <- Res::bind (WireTreeCodec::decodeTree (data, env.envPayloadStart))
+        use _ <- Res::bind (WireTreeCodec::verify (treeCur.cursorValue, sScreenPack ()))
+        checkDecoded (env, treeCur, dScreenPack treeCur.cursorValue)

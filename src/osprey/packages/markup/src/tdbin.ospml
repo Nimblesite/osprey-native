@@ -156,7 +156,16 @@ module Wire
             false => Error(message = "byte out of range at offset ${idx}")
         Error _ => Error(message = "unexpected end of screen pack at offset ${idx}")
 
-    readBytes (data, off, count) = match satAdd off count > length data
+    (** Read `count` consecutive valid bytes starting at `off`.
+    # Examples
+    ```osprey
+    print "${Wire::readSlice ([10, 20, 30], 1, 2)}"
+    ```
+    ```output
+    Success([20, 30])
+    ```
+    *)
+    export readSlice (data, off, count) = match satAdd off count > length data
         true => Error(message = "unexpected end of screen pack at offset ${off}")
         false => readBytesLoop (data, off, count, [])
 
@@ -179,7 +188,7 @@ module Wire
     Success({ cursorValue: 305419896, cursorNext: 4 })
     ```
     *)
-    export getU32 (data, off) = Res::map (readBytes (data, off, 4), \bs => decodeU32Bytes (bs, off))
+    export getU32 (data, off) = Res::map (readSlice (data, off, 4), \bs => decodeU32Bytes (bs, off))
 
     decodeIntBytes (bs, off) =
         sign = atOrZero (bs, 0)
@@ -198,7 +207,7 @@ module Wire
     Success({ cursorValue: -42, cursorNext: 8 })
     ```
     *)
-    export getInt (data, off) = Res::bind (readBytes (data, off, 8), \bs => decodeIntBytes (bs, off))
+    export getInt (data, off) = Res::bind (readSlice (data, off, 8), \bs => decodeIntBytes (bs, off))
 
     decodeBoolByte (b, off) = match b
         0 => Success(value = Cursor(cursorValue = false, cursorNext = satAdd off 1))
@@ -237,7 +246,7 @@ module Wire
 
     utf8Three (data, i, stop, b0) = match satAdd i 3 > stop
         true => Error(message = "truncated 3-byte utf-8 at offset ${i}")
-        false => Res::bind (readBytes (data, satAdd i 1, 2), \bs => utf8ThreeBytes (i, b0, bs))
+        false => Res::bind (readSlice (data, satAdd i 1, 2), \bs => utf8ThreeBytes (i, b0, bs))
 
     utf8FourBytes (i, b0, bs) =
         b1 = atOrZero (bs, 0)
@@ -251,7 +260,7 @@ module Wire
 
     utf8Four (data, i, stop, b0) = match satAdd i 4 > stop
         true => Error(message = "truncated 4-byte utf-8 at offset ${i}")
-        false => Res::bind (readBytes (data, satAdd i 1, 3), \bs => utf8FourBytes (i, b0, bs))
+        false => Res::bind (readSlice (data, satAdd i 1, 3), \bs => utf8FourBytes (i, b0, bs))
 
     utf8Multi (data, i, stop, b0) = match b0 >= 194 && b0 <= 223
         true => utf8Two (data, i, stop, b0)
@@ -328,7 +337,7 @@ module Wire
         true => Success(value = true)
         false => Error(message = "invalid screen pack magic header")
 
-    checkMagic data = Res::bind (readBytes (data, 0, 4), checkMagicBytes)
+    checkMagic data = Res::bind (readSlice (data, 0, 4), checkMagicBytes)
 
     unframeLen (data, expectedMajor, majVal, minVal, fpVal, plen) =
         payloadStart = plen.cursorNext

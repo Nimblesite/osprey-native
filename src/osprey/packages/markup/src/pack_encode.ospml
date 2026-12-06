@@ -3,452 +3,91 @@ namespace markup
 
 (** Generated canonical `tdbin` encoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)
 module PackEncode
-    encScreenPackHeader (buf, v) =
-        b0 = Wire::putInt (buf, v.schemaMajor)
-        b1 = Wire::putInt (b0, v.schemaMinor)
-        b2 = Wire::putString (b1, v.fingerprint)
-        b3 = Wire::putString (b2, v.screenName)
-        b3
+    li v = WLeaf(leafAtom = WInt(wInt = v))
+    lf v = WLeaf(leafAtom = WFloat(wFloat = v))
+    lb v = WLeaf(leafAtom = WBool(wBool = v))
+    ls v = WLeaf(leafAtom = WStr(wStr = v))
+    lm v = WLeaf(leafAtom = WMeasure(wMeasure = v))
+    nd (t, ks) = WNode(nodeTag = t, nodeKids = ks)
+    ll (xs, f) = nd (0, mapList (xs, f))
 
-    encTone (buf, v) = match v
-        Primary => Wire::putU32 (buf, 0)
-        Secondary => Wire::putU32 (buf, 1)
-        Accent => Wire::putU32 (buf, 2)
-        Good => Wire::putU32 (buf, 3)
-        Caution => Wire::putU32 (buf, 4)
-        Danger => Wire::putU32 (buf, 5)
-
-    encTextRole (buf, v) = match v
-        Display => Wire::putU32 (buf, 0)
-        Large => Wire::putU32 (buf, 1)
-        Title => Wire::putU32 (buf, 2)
-        Heading => Wire::putU32 (buf, 3)
-        Lead => Wire::putU32 (buf, 4)
-        Headline => Wire::putU32 (buf, 5)
-        Body => Wire::putU32 (buf, 6)
-        Callout => Wire::putU32 (buf, 7)
-        Caption => Wire::putU32 (buf, 8)
-        Eyebrow => Wire::putU32 (buf, 9)
-        Mono => Wire::putU32 (buf, 10)
-
-    encButtonRole (buf, v) = match v
-        Prominent => Wire::putU32 (buf, 0)
-        Plain => Wire::putU32 (buf, 1)
-        Destructive => Wire::putU32 (buf, 2)
-        Filled => Wire::putU32 (buf, 3)
-
-    encAxis (buf, v) = match v
-        Vertical => Wire::putU32 (buf, 0)
-        Horizontal => Wire::putU32 (buf, 1)
-
-    encSide (buf, v) = match v
-        Leading => Wire::putU32 (buf, 0)
-        Trailing => Wire::putU32 (buf, 1)
-
-    encCommit (buf, v) = match v
-        OnEdit => Wire::putU32 (buf, 0)
-        OnSubmit => Wire::putU32 (buf, 1)
-
-    encInputKind (buf, v) = match v
-        IsBool => Wire::putU32 (buf, 0)
-        IsNumber => Wire::putU32 (buf, 1)
-        IsText => Wire::putU32 (buf, 2)
-        IsTrigger => Wire::putU32 (buf, 3)
-        IsList => Wire::putU32 (buf, 4)
-
-    encComparison (buf, v) = match v
-        Equal => Wire::putU32 (buf, 0)
-        Unequal => Wire::putU32 (buf, 1)
-        Below => Wire::putU32 (buf, 2)
-        Above => Wire::putU32 (buf, 3)
-
-    encFigure (buf, v) = match v
-        DiscFigure => Wire::putU32 (buf, 0)
-        TextFigure => Wire::putU32 (buf, 1)
-        SpriteFigure => Wire::putU32 (buf, 2)
-        RoundedFigure => Wire::putU32 (buf, 3)
-        TriangleFigure => Wire::putU32 (buf, 4)
-        RectFigure => Wire::putU32 (buf, 5)
-        PolylineFigure => Wire::putU32 (buf, 6)
-        CableFigure => Wire::putU32 (buf, 7)
-
-    encAccessRole (buf, v) = match v
-        Pressable => Wire::putU32 (buf, 0)
-        Slidable => Wire::putU32 (buf, 1)
-        Popup => Wire::putU32 (buf, 2)
-        MenuItem => Wire::putU32 (buf, 3)
-        Unannounced => Wire::putU32 (buf, 4)
-
-    encSort (buf, v) = match v
-        Stacked => Wire::putU32 (buf, 0)
-        Gridded => Wire::putU32 (buf, 1)
-        Worded => Wire::putU32 (buf, 2)
-        Labelled => Wire::putU32 (buf, 3)
-        Badged => Wire::putU32 (buf, 4)
-        Pressed => Wire::putU32 (buf, 5)
-        Picked => Wire::putU32 (buf, 6)
-        Toggled => Wire::putU32 (buf, 7)
-        Fielded => Wire::putU32 (buf, 8)
-        Metered => Wire::putU32 (buf, 9)
-        Progressing => Wire::putU32 (buf, 10)
-        Pictured => Wire::putU32 (buf, 11)
-        Blank => Wire::putU32 (buf, 12)
-        Framing => Wire::putU32 (buf, 13)
-        Drawn => Wire::putU32 (buf, 14)
-        Spaced => Wire::putU32 (buf, 15)
-        Divided => Wire::putU32 (buf, 16)
-        Screened => Wire::putU32 (buf, 17)
-        SplitView => Wire::putU32 (buf, 18)
-        AsideView => Wire::putU32 (buf, 19)
-        Tabbed => Wire::putU32 (buf, 20)
-        Disclosed => Wire::putU32 (buf, 21)
-        Dialoged => Wire::putU32 (buf, 22)
-        Alerted => Wire::putU32 (buf, 23)
-        Rowed => Wire::putU32 (buf, 24)
-
-    encChoice (buf, v) =
-        b0 = Wire::putString (buf, v.choiceKey)
-        b1 = Wire::putString (b0, v.choiceLabel)
-        b1
-
-    encToken (buf, v) =
-        b0 = Wire::putString (buf, v.tokenName)
-        b1 = Wire::putString (b0, v.tokenLight)
-        b2 = Wire::putString (b1, v.tokenDark)
-        b2
-
-    encTheme (buf, v) =
-        b0 = Wire::putList (buf, v.tokens, \(b, x) => encToken (b, x))
-        b1 = Wire::putList (b0, v.spacing, \(b, x) => Wire::putInt (b, x))
-        b2 = Wire::putInt (b1, v.feedback)
-        b3 = Wire::putInt (b2, v.settle)
-        b3
-
-    encFlagBox (buf, v) =
-        b0 = Wire::putBool (buf, v.valueFlag)
-        b0
-
-    encAmountBox (buf, v) =
-        b0 = Wire::putFloat (buf, v.valueAmount)
-        b0
-
-    encWordsBox (buf, v) =
-        b0 = Wire::putString (buf, v.valueWords)
-        b0
-
-    encChoicesBox (buf, v) =
-        b0 = Wire::putList (buf, v.valueChoices, \(b, x) => encChoice (b, x))
-        b0
-
-    encValue (buf, v) = match v
-        Unset => Wire::putU32 (buf, 0)
-        Flag p => encFlagBox (Wire::putU32 (buf, 1), p)
-        Amount p => encAmountBox (Wire::putU32 (buf, 2), p)
-        Words p => encWordsBox (Wire::putU32 (buf, 3), p)
-        Choices p => encChoicesBox (Wire::putU32 (buf, 4), p)
-
-    encCondChildrenBox (buf, v) =
-        b0 = Wire::putList (buf, v.childIndices, \(b, x) => Wire::putInt (b, x))
-        b0
-
-    encCondNotBox (buf, v) =
-        b0 = Wire::putInt (buf, v.negatedIndex)
-        b0
-
-    encFiredBox (buf, v) =
-        b0 = Wire::putString (buf, v.firedName)
-        b0
-
-    encInStateBox (buf, v) =
-        b0 = Wire::putString (buf, v.inLayer)
-        b1 = Wire::putList (b0, v.inStates, \(b, x) => Wire::putString (b, x))
-        b1
-
-    encComparedBox (buf, v) =
-        b0 = Wire::putString (buf, v.comparedInput)
-        b1 = encComparison (b0, v.comparedBy)
-        b2 = encValue (b1, v.comparedWith)
-        b2
-
-    encConditionNode (buf, v) = match v
-        Always => Wire::putU32 (buf, 0)
-        AllOf p => encCondChildrenBox (Wire::putU32 (buf, 1), p)
-        AnyOf p => encCondChildrenBox (Wire::putU32 (buf, 2), p)
-        Negated p => encCondNotBox (Wire::putU32 (buf, 3), p)
-        Fired p => encFiredBox (Wire::putU32 (buf, 4), p)
-        InState p => encInStateBox (Wire::putU32 (buf, 5), p)
-        Compared p => encComparedBox (Wire::putU32 (buf, 6), p)
-
-    encEntry (buf, v) =
-        b0 = Wire::putString (buf, v.entryRequest)
-        b1 = Wire::putList (b0, v.entryWith, \(b, x) => Wire::putString (b, x))
-        b1
-
-    encTransition (buf, v) =
-        b0 = Wire::putString (buf, v.moveFrom)
-        b1 = Wire::putString (b0, v.moveTo)
-        b2 = Wire::putInt (b1, v.moveWhen)
-        b3 = Wire::putString (b2, v.moveEase)
-        b3
-
-    encBlendPose (buf, v) =
-        b0 = Wire::putFloat (buf, v.poseAt)
-        b1 = Wire::putString (b0, v.poseProperty)
-        b2 = Wire::putFloat (b1, v.poseValue)
-        b2
-
-    encBlendSpec (buf, v) =
-        b0 = Wire::putString (buf, v.blendName)
-        b1 = Wire::putString (b0, v.blendInput)
-        b2 = Wire::putList (b1, v.blendPoses, \(b, x) => encBlendPose (b, x))
-        b2
-
-    encStateSpec (buf, v) =
-        b0 = Wire::putString (buf, v.phaseName)
-        b1 = Wire::putList (b0, v.phaseEnter, \(b, x) => encEntry (b, x))
-        b2 = Wire::putList (b1, v.phaseExit, \(b, x) => encEntry (b, x))
-        b2
-
-    encMachineLayer (buf, v) =
-        b0 = Wire::putString (buf, v.layerName)
-        b1 = Wire::putString (b0, v.layerInitial)
-        b2 = Wire::putList (b1, v.layerPhases, \(b, x) => encStateSpec (b, x))
-        b3 = Wire::putList (b2, v.layerMoves, \(b, x) => encTransition (b, x))
-        b4 = Wire::putList (b3, v.layerBlends, \(b, x) => encBlendSpec (b, x))
-        b4
-
-    encFixedBox (buf, v) =
-        b0 = Wire::putFloat (buf, v.fixedAt)
-        b0
-
-    encTemplatedBox (buf, v) =
-        b0 = Wire::putString (buf, v.filledFrom)
-        b0
-
-    encMeasure (buf, v) = match v
-        Fixed p => encFixedBox (Wire::putU32 (buf, 0), p)
-        Templated p => encTemplatedBox (Wire::putU32 (buf, 1), p)
-
-    encEachBox (buf, v) =
-        b0 = Wire::putString (buf, v.eachIn)
-        b1 = Wire::putString (b0, v.eachKey)
-        b2 = Wire::putFloat (b1, v.eachDx)
-        b3 = Wire::putFloat (b2, v.eachDy)
-        b3
-
-    encRepeat (buf, v) = match v
-        Once => Wire::putU32 (buf, 0)
-        Each p => encEachBox (Wire::putU32 (buf, 1), p)
-
-    encStampGeom (buf, v) =
-        b0 = encMeasure (buf, v.markX)
-        b1 = encMeasure (b0, v.markY)
-        b2 = encMeasure (b1, v.markW)
-        b3 = encMeasure (b2, v.markH)
-        b4 = encMeasure (b3, v.markRadius)
-        b5 = encMeasure (b4, v.markAngle)
-        b5
-
-    encStampMetrics (buf, v) =
-        b0 = encMeasure (buf, v.markSize)
-        b1 = encMeasure (b0, v.markAnchor)
-        b2 = encMeasure (b1, v.markWeight)
-        b3 = encMeasure (b2, v.markIndex)
-        b4 = encMeasure (b3, v.markTurn)
-        b5 = encMeasure (b4, v.markDepth)
-        b5
-
-    encStampPaint (buf, v) =
-        b0 = encMeasure (buf, v.markAlpha)
-        b1 = encMeasure (b0, v.markStroke)
-        b2 = encMeasure (b1, v.markDash)
-        b3 = Wire::putBool (b2, v.markStroked)
-        b4 = Wire::putString (b3, v.markColour)
-        b5 = Wire::putString (b4, v.markText)
-        b5
-
-    encStamp (buf, v) =
-        b0 = Wire::putString (buf, v.stampId)
-        b1 = encFigure (b0, v.markFigure)
-        b2 = encStampGeom (b1, v.markGeom)
-        b3 = encStampMetrics (b2, v.markMetrics)
-        b4 = encStampPaint (b3, v.markPaint)
-        b5 = Wire::putList (b4, v.markPoints, \(b, x) => encMeasure (b, x))
-        b6 = Wire::putInt (b5, v.markWhen)
-        b7 = encRepeat (b6, v.markEach)
-        b7
-
-    encFireBox (buf, v) =
-        b0 = Wire::putString (buf, v.fireName)
-        b0
-
-    encAssignBox (buf, v) =
-        b0 = Wire::putString (buf, v.assignName)
-        b1 = Wire::putString (b0, v.assignFire)
-        b1
-
-    encPutBox (buf, v) =
-        b0 = Wire::putString (buf, v.putName)
-        b1 = encValue (b0, v.putValue)
-        b2 = Wire::putString (b1, v.putFire)
-        b2
-
-    encLever (buf, v) = match v
-        NoLever => Wire::putU32 (buf, 0)
-        Fire p => encFireBox (Wire::putU32 (buf, 1), p)
-        Assign p => encAssignBox (Wire::putU32 (buf, 2), p)
-        Put p => encPutBox (Wire::putU32 (buf, 3), p)
-
-    encSliderBox (buf, v) =
-        b0 = encMeasure (buf, v.slideMin)
-        b1 = encMeasure (b0, v.slideMax)
-        b2 = Wire::putString (b1, v.slideSet)
-        b3 = Wire::putString (b2, v.slideFire)
-        b4 = Wire::putString (b3, v.slideOf)
-        b4
-
-    encSlide (buf, v) = match v
-        Unslid => Wire::putU32 (buf, 0)
-        Slider p => encSliderBox (Wire::putU32 (buf, 1), p)
-
-    encDraggerBox (buf, v) =
-        b0 = Wire::putString (buf, v.dragX)
-        b1 = Wire::putString (b0, v.dragY)
-        b1
-
-    encDrag (buf, v) = match v
-        Undragged => Wire::putU32 (buf, 0)
-        Dragger p => encDraggerBox (Wire::putU32 (buf, 1), p)
-
-    encAreaBounds (buf, v) =
-        b0 = encMeasure (buf, v.areaX)
-        b1 = encMeasure (b0, v.areaY)
-        b2 = encMeasure (b1, v.areaW)
-        b3 = encMeasure (b2, v.areaH)
-        b3
-
-    encArea (buf, v) =
-        b0 = Wire::putString (buf, v.areaId)
-        b1 = encAreaBounds (b0, v.areaBounds)
-        b2 = encAccessRole (b1, v.areaRole)
-        b3 = Wire::putString (b2, v.areaLabel)
-        b4 = encLever (b3, v.areaLever)
-        b5 = encSlide (b4, v.areaSlide)
-        b6 = encDrag (b5, v.areaDrag)
-        b7 = Wire::putInt (b6, v.areaWhen)
-        b8 = encRepeat (b7, v.areaEach)
-        b8
-
-    encBoardBox (buf, v) =
-        b0 = encMeasure (buf, v.boardWidth)
-        b1 = encMeasure (b0, v.boardHeight)
-        b2 = encMeasure (b1, v.boardZoom)
-        b3 = Wire::putList (b2, v.boardAtlas, \(b, x) => Wire::putString (b, x))
-        b4 = Wire::putList (b3, v.boardMarks, \(b, x) => encStamp (b, x))
-        b5 = Wire::putList (b4, v.boardAreas, \(b, x) => encArea (b, x))
-        b5
-
-    encArtwork (buf, v) = match v
-        Unboarded => Wire::putU32 (buf, 0)
-        Boarded p => encBoardBox (Wire::putU32 (buf, 1), p)
-
-    encSkin (buf, v) =
-        b0 = Wire::putString (buf, v.skinName)
-        b1 = encTheme (b0, v.skinTheme)
-        b2 = encArtwork (b1, v.skinBoard)
-        b2
-
-    encTemplateLayout (buf, v) =
-        b0 = encAxis (buf, v.tplAxis)
-        b1 = encSide (b0, v.tplSide)
-        b2 = encMeasure (b1, v.tplWidth)
-        b3 = encMeasure (b2, v.tplHeight)
-        b4 = encMeasure (b3, v.tplGap)
-        b5 = encMeasure (b4, v.tplPadding)
-        b6 = encMeasure (b5, v.tplRadius)
-        b6
-
-    encTemplateAlign (buf, v) =
-        b0 = Wire::putString (buf, v.tplAlign)
-        b1 = Wire::putString (b0, v.tplCross)
-        b2 = Wire::putBool (b1, v.tplGrow)
-        b3 = Wire::putList (b2, v.tplColumns, \(b, x) => Wire::putString (b, x))
-        b4 = Wire::putString (b3, v.tplFill)
-        b5 = Wire::putString (b4, v.tplInk)
-        b6 = Wire::putString (b5, v.tplLine)
-        b7 = Wire::putString (b6, v.tplShadow)
-        b7
-
-    encTemplateText (buf, v) =
-        b0 = Wire::putString (buf, v.tplText)
-        b1 = Wire::putString (b0, v.tplSymbol)
-        b2 = Wire::putString (b1, v.tplDetail)
-        b3 = encTextRole (b2, v.tplTextRole)
-        b4 = encButtonRole (b3, v.tplButtonRole)
-        b5 = encTone (b4, v.tplTone)
-        b5
-
-    encTemplateBinding (buf, v) =
-        b0 = Wire::putInt (buf, v.tplEnabled)
-        b1 = encCommit (b0, v.tplCommit)
-        b2 = encLever (b1, v.tplLever)
-        b3 = Wire::putString (b2, v.tplChoices)
-        b4 = Wire::putString (b3, v.tplSelected)
-        b5 = Wire::putString (b4, v.tplValue)
-        b6 = encMeasure (b5, v.tplAmount)
-        b7 = encMeasure (b6, v.tplTotal)
-        b8 = Wire::putString (b7, v.tplSource)
-        b9 = Wire::putString (b8, v.tplAlt)
-        b9
-
-    encTemplateNode (buf, v) =
-        b0 = Wire::putString (buf, v.tplId)
-        b1 = encSort (b0, v.tplSort)
-        b2 = Wire::putInt (b1, v.tplWhen)
-        b3 = Wire::putList (b2, v.tplChildren, \(b, x) => Wire::putInt (b, x))
-        b4 = encTemplateLayout (b3, v.tplLayout)
-        b5 = encTemplateAlign (b4, v.tplAlign)
-        b6 = encTemplateText (b5, v.tplText)
-        b7 = encTemplateBinding (b6, v.tplBinding)
-        b8 = Wire::putList (b7, v.tplMarks, \(b, x) => encStamp (b, x))
-        b9 = encRepeat (b8, v.tplEach)
-        b9
-
-    encKnobSpec (buf, v) =
-        b0 = Wire::putString (buf, v.knobName)
-        b1 = encInputKind (b0, v.knobType)
-        b2 = encValue (b1, v.knobDefault)
-        b2
-
-    encCommandSpec (buf, v) =
-        b0 = Wire::putString (buf, v.cmdName)
-        b1 = Wire::putList (b0, v.cmdParamNames, \(b, x) => Wire::putString (b, x))
-        b2 = Wire::putList (b1, v.cmdParamTypes, \(b, x) => Wire::putString (b, x))
-        b2
-
-    encScreenPack (buf, v) =
-        b0 = encScreenPackHeader (buf, v.header)
-        b1 = Wire::putList (b0, v.knobs, \(b, x) => encKnobSpec (b, x))
-        b2 = Wire::putList (b1, v.commands, \(b, x) => encCommandSpec (b, x))
-        b3 = Wire::putList (b2, v.conditions, \(b, x) => encConditionNode (b, x))
-        b4 = Wire::putList (b3, v.layers, \(b, x) => encMachineLayer (b, x))
-        b5 = Wire::putList (b4, v.templates, \(b, x) => encTemplateNode (b, x))
-        b6 = Wire::putInt (b5, v.rootTemplateIndex)
-        b7 = Wire::putList (b6, v.skins, \(b, x) => encSkin (b, x))
-        b7
+    eScreenPackHeader v = nd (0, [li v.schemaMajor, li v.schemaMinor, ls v.fingerprint, ls v.screenName])
+    eTone v = WireTreeCodec::enumNode (v, [Primary, Secondary, Accent, Good, Caution, Danger])
+    eTextRole v = WireTreeCodec::enumNode (v, [Display, Large, Title, Heading, Lead, Headline, Body, Callout, Caption, Eyebrow, Mono])
+    eButtonRole v = WireTreeCodec::enumNode (v, [Prominent, Plain, Destructive, Filled])
+    eAxis v = WireTreeCodec::enumNode (v, [Vertical, Horizontal])
+    eSide v = WireTreeCodec::enumNode (v, [Leading, Trailing])
+    eCommit v = WireTreeCodec::enumNode (v, [OnEdit, OnSubmit])
+    eInputKind v = WireTreeCodec::enumNode (v, [IsBool, IsNumber, IsText, IsTrigger, IsList])
+    eComparison v = WireTreeCodec::enumNode (v, [Equal, Unequal, Below, Above])
+    eFigure v = WireTreeCodec::enumNode (v, [DiscFigure, TextFigure, SpriteFigure, RoundedFigure, TriangleFigure, RectFigure, PolylineFigure, CableFigure])
+    eAccessRole v = WireTreeCodec::enumNode (v, [Pressable, Slidable, Popup, MenuItem, Unannounced])
+    eSort v = WireTreeCodec::enumNode (v, [Stacked, Gridded, Worded, Labelled, Badged, Pressed, Picked, Toggled, Fielded, Metered, Progressing, Pictured, Blank, Framing, Drawn, Spaced, Divided, Screened, SplitView, AsideView, Tabbed, Disclosed, Dialoged, Alerted, Rowed])
+    eChoice v = nd (0, [ls v.choiceKey, ls v.choiceLabel])
+    eToken v = nd (0, [ls v.tokenName, ls v.tokenLight, ls v.tokenDark])
+    eTheme v = nd (0, [ll (v.tokens, \x => eToken x), ll (v.spacing, \x => li x), li v.feedback, li v.settle])
+    eValue v = match v
+        Unset => nd (0, [])
+        Flag p => nd (1, [lb p.valueFlag])
+        Amount p => nd (2, [lf p.valueAmount])
+        Words p => nd (3, [ls p.valueWords])
+        Choices p => nd (4, [ll (p.valueChoices, \x => eChoice x)])
+    eConditionNode v = match v
+        Always => nd (0, [])
+        AllOf p => nd (1, [ll (p.childIndices, \x => li x)])
+        AnyOf p => nd (2, [ll (p.childIndices, \x => li x)])
+        Negated p => nd (3, [li p.negatedIndex])
+        Fired p => nd (4, [ls p.firedName])
+        InState p => nd (5, [ls p.inLayer, ll (p.inStates, \x => ls x)])
+        Compared p => nd (6, [ls p.comparedInput, eComparison p.comparedBy, eValue p.comparedWith])
+    eEntry v = nd (0, [ls v.entryRequest, ll (v.entryWith, \x => ls x)])
+    eTransition v = nd (0, [ls v.moveFrom, ls v.moveTo, li v.moveWhen, ls v.moveEase])
+    eBlendPose v = nd (0, [lf v.poseAt, ls v.poseProperty, lf v.poseValue])
+    eBlendSpec v = nd (0, [ls v.blendName, ls v.blendInput, ll (v.blendPoses, \x => eBlendPose x)])
+    eStateSpec v = nd (0, [ls v.phaseName, ll (v.phaseEnter, \x => eEntry x), ll (v.phaseExit, \x => eEntry x)])
+    eMachineLayer v = nd (0, [ls v.layerName, ls v.layerInitial, ll (v.layerPhases, \x => eStateSpec x), ll (v.layerMoves, \x => eTransition x), ll (v.layerBlends, \x => eBlendSpec x)])
+    eRepeat v = match v
+        Once => nd (0, [])
+        Each p => nd (1, [ls p.eachIn, ls p.eachKey, lf p.eachDx, lf p.eachDy])
+    eStampGeom v = nd (0, [lm v.markX, lm v.markY, lm v.markW, lm v.markH, lm v.markRadius, lm v.markAngle])
+    eStampMetrics v = nd (0, [lm v.markSize, lm v.markAnchor, lm v.markWeight, lm v.markIndex, lm v.markTurn, lm v.markDepth])
+    eStampPaint v = nd (0, [lm v.markAlpha, lm v.markStroke, lm v.markDash, lb v.markStroked, ls v.markColour, ls v.markText])
+    eStamp v = nd (0, [ls v.stampId, eFigure v.markFigure, eStampGeom v.markGeom, eStampMetrics v.markMetrics, eStampPaint v.markPaint, ll (v.markPoints, \x => lm x), li v.markWhen, eRepeat v.markEach])
+    eLever v = match v
+        NoLever => nd (0, [])
+        Fire p => nd (1, [ls p.fireName])
+        Assign p => nd (2, [ls p.assignName, ls p.assignFire])
+        Put p => nd (3, [ls p.putName, eValue p.putValue, ls p.putFire])
+    eSlide v = match v
+        Unslid => nd (0, [])
+        Slider p => nd (1, [lm p.slideMin, lm p.slideMax, ls p.slideSet, ls p.slideFire, ls p.slideOf])
+    eDrag v = match v
+        Undragged => nd (0, [])
+        Dragger p => nd (1, [ls p.dragX, ls p.dragY])
+    eAreaBounds v = nd (0, [lm v.areaX, lm v.areaY, lm v.areaW, lm v.areaH])
+    eArea v = nd (0, [ls v.areaId, eAreaBounds v.areaBounds, eAccessRole v.areaRole, ls v.areaLabel, eLever v.areaLever, eSlide v.areaSlide, eDrag v.areaDrag, li v.areaWhen, eRepeat v.areaEach])
+    eArtwork v = match v
+        Unboarded => nd (0, [])
+        Boarded p => nd (1, [lm p.boardWidth, lm p.boardHeight, lm p.boardZoom, ll (p.boardAtlas, \x => ls x), ll (p.boardMarks, \x => eStamp x), ll (p.boardAreas, \x => eArea x)])
+    eSkin v = nd (0, [ls v.skinName, eTheme v.skinTheme, eArtwork v.skinBoard])
+    eTemplateLayout v = nd (0, [eAxis v.tplAxis, eSide v.tplSide, lm v.tplWidth, lm v.tplHeight, lm v.tplGap, lm v.tplPadding, lm v.tplRadius])
+    eTemplateAlign v = nd (0, [ls v.tplAlign, ls v.tplCross, lb v.tplGrow, ll (v.tplColumns, \x => ls x), ls v.tplFill, ls v.tplInk, ls v.tplLine, ls v.tplShadow])
+    eTemplateText v = nd (0, [ls v.tplText, ls v.tplSymbol, ls v.tplDetail, eTextRole v.tplTextRole, eButtonRole v.tplButtonRole, eTone v.tplTone])
+    eTemplateBinding v = nd (0, [li v.tplEnabled, eCommit v.tplCommit, eLever v.tplLever, ls v.tplChoices, ls v.tplSelected, ls v.tplValue, lm v.tplAmount, lm v.tplTotal, ls v.tplSource, ls v.tplAlt])
+    eTemplateNode v = nd (0, [ls v.tplId, eSort v.tplSort, li v.tplWhen, ll (v.tplChildren, \x => li x), eTemplateLayout v.tplLayout, eTemplateAlign v.tplAlign, eTemplateText v.tplText, eTemplateBinding v.tplBinding, ll (v.tplMarks, \x => eStamp x), eRepeat v.tplEach])
+    eKnobSpec v = nd (0, [ls v.knobName, eInputKind v.knobType, eValue v.knobDefault])
+    eCommandSpec v = nd (0, [ls v.cmdName, ll (v.cmdParamNames, \x => ls x), ll (v.cmdParamTypes, \x => ls x)])
+    eScreenPack v = nd (0, [eScreenPackHeader v.header, ll (v.knobs, \x => eKnobSpec x), ll (v.commands, \x => eCommandSpec x), ll (v.conditions, \x => eConditionNode x), ll (v.layers, \x => eMachineLayer x), ll (v.templates, \x => eTemplateNode x), li v.rootTemplateIndex, ll (v.skins, \x => eSkin x)])
 
     (** Encode a `ScreenPack` into a canonical, versioned `OSPM` `tdbin` byte stream ([UI-MARKUP-WIRE]).
     # Examples
     ```osprey
     hdr = ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = "Demo")
     pack = ScreenPack(header = hdr, knobs = [], commands = [], conditions = [], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
-    bytes = PackEncode::encode pack
-    print "${length bytes > 20}"
+    print "${length (PackEncode::encode pack) > 20}"
     ```
     ```output
     true
     ```
     *)
-    export encode pack =
-        payload = encScreenPack ([], pack)
-        Wire::frame (pack.header.schemaMajor, pack.header.schemaMinor, pack.header.fingerprint, payload)
+    export encode pack = Wire::frame (pack.header.schemaMajor, pack.header.schemaMinor, pack.header.fingerprint, WireTreeCodec::encodeTree ([], eScreenPack pack))

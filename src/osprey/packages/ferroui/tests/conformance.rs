@@ -14,11 +14,11 @@ use serde_json::{json, Value};
 
 use crate::ffi;
 use crate::host::Host;
-use crate::rows::{Ask, Field};
 use crate::store;
 use crate::view;
 
-use super::{collect_controls, shown_from_json};
+use super::host_smoke::{argument, request};
+use super::{collect_controls, shown_from_json, texts_of};
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -118,15 +118,11 @@ fn verify_store_read_capability(ticket: &str) {
     std::env::set_var("OSPREY_GPUI_APP_NAME", app);
     std::env::set_var(env_key, &base);
 
-    let ask = Ask {
-        code: 6,
-        ticket: ticket.to_owned(),
-        fields: vec![
-            Field { field: 1, number: 0, text: "memo.txt".to_owned() },
-            Field { field: 2, number: 100, text: String::new() },
-            Field { field: 3, number: 0, text: "memo".to_owned() },
-        ],
-    };
+    let ask = request(
+        6,
+        ticket,
+        vec![argument(1, 0, "memo.txt"), argument(2, 100, ""), argument(3, 0, "memo")],
+    );
     let answer = store::answer(&ask);
     let slice = ffi::get_slice("memo");
 
@@ -186,17 +182,11 @@ fn verify_probe_tree_renders() {
         host.adopt_for_test(frame);
         host.redraw();
         let controls = collect_controls(&root);
-        let texts: Vec<String> = controls
-            .iter()
-            .filter_map(|c| c.cast::<TextBlock>().and_then(|t| t.text()))
-            .collect();
+        let texts = texts_of(&controls, TextBlock::text);
         assert!(texts.iter().any(|t| t == "Count 1"), "rendered texts: {texts:?}");
         let buttons = controls.iter().filter(|c| c.cast::<Button>().is_some()).count();
         assert_eq!(buttons, 2);
-        let boxes: Vec<String> = controls
-            .iter()
-            .filter_map(|c| c.cast::<TextBox>().and_then(|t| t.text()))
-            .collect();
+        let boxes = texts_of(&controls, TextBox::text);
         assert!(boxes.iter().any(|t| t == "from-store"), "rendered boxes: {boxes:?}");
         assert!(host.diagnostics().is_empty());
     });

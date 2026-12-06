@@ -10,7 +10,7 @@ use ferroui_osprey_native::events::Touch;
 use ferroui_osprey_native::ffi::{self, Library};
 use ferroui_osprey_native::regions::Regions;
 use ferroui_osprey_native::rows::Shown;
-use ferroui_osprey_native::scene::AccessArea;
+use ferroui_osprey_native::scene::Access;
 use ferroui_osprey_native::tree::Tree;
 
 /// Every shape the linked application drew in its last frame.
@@ -41,8 +41,26 @@ pub fn repo(path: &str) -> String {
     format!("{}/../../../{path}", env!("CARGO_MANIFEST_DIR"))
 }
 
+/// The arguments that open the daw on `song`: its machine document, then the song.
+pub fn song_arguments(song: &std::path::Path) -> Vec<String> {
+    vec![
+        "--machine".to_owned(),
+        repo("osprey/packages/signal_flow/signal_flow.machine.json"),
+        "--song".to_owned(),
+        song.display().to_string(),
+    ]
+}
+
+/// The control number of the canvas the root region draws; `note` names the workspace wanted.
+pub fn root_canvas(regions: &Regions, note: &str) -> i64 {
+    regions
+        .get("root")
+        .and_then(|root| scene(&root.node))
+        .expect(note)
+}
+
 /// Find the first accessible canvas area whose label equals `label`.
-pub fn access<'a>(shown: &'a Shown, label: &str) -> Option<&'a AccessArea> {
+pub fn access<'a>(shown: &'a Shown, label: &str) -> Option<&'a Access> {
     shown
         .scenes
         .values()
@@ -95,9 +113,7 @@ pub fn open_session(
         Ok(()),
         "the first frame tells its regions"
     );
-    let Some(canvas) = regions.get("root").and_then(|root| scene(&root.node)) else {
-        panic!("{app} must draw a canvas");
-    };
+    let canvas = root_canvas(&regions, &format!("{app} must draw a canvas"));
     (first, regions, canvas)
 }
 
@@ -111,11 +127,11 @@ pub fn assert_frame_budget(label: &str, samples: &[f64], frame_ms: f64) {
     );
     assert!(
         mean < frame_ms,
-        "{label} takes {mean:.2} ms on average; one frame is {frame_ms:.2} ms"
+        "{label} average {mean:.2} ms; one frame is {frame_ms:.2} ms"
     );
     assert!(
         worst < 2.0 * frame_ms,
-        "the slowest {label} takes {worst:.2} ms; two frames are {:.2} ms",
+        "the slowest of {label} takes {worst:.2} ms; two frames are {:.2} ms",
         2.0 * frame_ms
     );
 }

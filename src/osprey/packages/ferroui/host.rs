@@ -202,12 +202,12 @@ impl Host {
         self.patching.get()
     }
 
-    /// Records a host diagnostic once.
     /// Every problem reported so far, oldest first.
     pub fn diagnostics(&self) -> Vec<String> {
         self.messages.borrow().clone()
     }
 
+    /// Records a host diagnostic once.
     pub fn diagnose(&self, message: String) {
         Self::once(&self.messages, message);
     }
@@ -260,9 +260,7 @@ impl Host {
             Ok(shown) => self.adopt(shown),
             Err(problem) => self.diagnose(problem),
         }
-        self.patching.set(true);
-        self.version.update(|version| *version += 1);
-        self.patching.set(false);
+        self.redraw();
         #[cfg(feature = "desktop")]
         if let Some(sync) = self.windows.borrow().as_ref() { sync(self); }
         self.answer_pending();

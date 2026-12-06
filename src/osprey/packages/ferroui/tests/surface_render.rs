@@ -158,32 +158,23 @@ fn rich_scene(width: f32, height: f32, zoom: f32) -> Scene {
         zoom,
         atlas: vec!["/nonexistent-sprite.png".to_owned()],
         shapes,
-        access: vec![
-            Access {
-                role: Role::Button,
-                label: "Play".to_owned(),
-                x: 0.0,
-                y: 0.0,
-                w: 50.0,
-                h: 30.0,
-                value: 0.0,
-                min: 0.0,
-                max: 0.0,
-                selected: false,
-            },
-            Access {
-                role: Role::Label,
-                label: "Title".to_owned(),
-                x: 60.0,
-                y: 0.0,
-                w: 50.0,
-                h: 30.0,
-                value: 0.0,
-                min: 0.0,
-                max: 0.0,
-                selected: false,
-            },
-        ],
+        access: vec![area(Role::Button, "Play", 0.0), area(Role::Label, "Title", 60.0)],
+    }
+}
+
+/// A control of the scene's accessibility tree at `(x, 0)`, 50 by 30 scene units.
+fn area(role: Role, label: &str, x: f64) -> Access {
+    Access {
+        role,
+        label: label.to_owned(),
+        x,
+        y: 0.0,
+        w: 50.0,
+        h: 30.0,
+        value: 0.0,
+        min: 0.0,
+        max: 0.0,
+        selected: false,
     }
 }
 

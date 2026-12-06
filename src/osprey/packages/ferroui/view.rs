@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use ferroui_base::input::Key as KeyName;
+use ferroui_base::interactivity::RoutedEventArgs;
 use ferroui_base::layout::{HorizontalAlignment, Orientation, VerticalAlignment};
 use ferroui_base::media::{Color, FontFamily, FontStyle, FontWeight, TextWrapping};
 use ferroui_base::utilities::UriRef;
@@ -71,6 +72,12 @@ pub struct Cx<'s> {
     /// The regions being embedded, to refuse a slot cycle.
     stack: Vec<String>,
 }
+
+/// Half-transparent grey: what a badge or a segments block is drawn in when the theme has
+/// neither its tone nor an accent.
+const UNTONED: Color = Color::from_argb(0x80, 0x80, 0x80, 0x80);
+/// A faint grey outline: a card or a swatch whose line the theme does not name.
+const HAIRLINE: Color = Color::from_argb(0x40, 0x80, 0x80, 0x80);
 
 /// The element of the root region; a frame that told no components is drawn as an empty border.
 pub fn root(host: &Rc<Host>, look: Look) -> Element {
@@ -270,22 +277,32 @@ fn spacer() -> Element {
 /// Text in its role's size and weight and its tone's colour.
 fn text_node(cx: &mut Cx, node: &Tree) -> Element {
     let role = tree::string(node, "role");
-    let mut element = text_block()
-        .text(tree::string(node, "text").to_owned())
-        .text_wrapping(TextWrapping::Wrap);
-    if let Some(size) = theme::role_size(role) {
-        element = element.font_size(size);
-    }
+    let mut element = roled(
+        cx,
+        tree::string(node, "text"),
+        role,
+        tree::string(node, "tone"),
+    )
+    .text_wrapping(TextWrapping::Wrap);
     if theme::role_bold(role) {
         element = element.font_weight(FontWeight::SemiBold);
     }
     if role == "mono" {
         element = element.font_family(FontFamily::from("Menlo, Consolas, monospace"));
     }
-    if let Some(ink) = tone(cx, tree::string(node, "tone"), theme::role_tone(role)) {
+    element.into()
+}
+
+/// A text block of `text` in its role's size, in its tone's colour or else its role's own.
+fn roled(cx: &Cx, text: &str, role: &str, toned: &str) -> El<ferroui_controls::TextBlock> {
+    let mut element = text_block().text(text.to_owned());
+    if let Some(size) = theme::role_size(role) {
+        element = element.font_size(size);
+    }
+    if let Some(ink) = tone(cx, toned, theme::role_tone(role)) {
         element = element.foreground(ink);
     }
-    element.into()
+    element
 }
 
 /// The colour of a tone, else of the role's fallback token; `None` leaves FerroUI's colour.
@@ -293,12 +310,21 @@ fn tone(cx: &Cx, tone: &str, fallback: &str) -> Option<Color> {
     cx.look.colour(tone).or_else(|| cx.look.colour(fallback))
 }
 
-/// `panel` with the node's symbol added first, when the node names one.
-fn with_symbol(cx: &mut Cx, panel: El<ferroui_controls::StackPanel>, node: &Tree) -> El<ferroui_controls::StackPanel> {
+/// A row `spacing` apart with the node's symbol first, when the node names one.
+fn symbol_row(cx: &mut Cx, node: &Tree, spacing: f64) -> El<ferroui_controls::StackPanel> {
+    let row = stack_panel()
+        .orientation(Orientation::Horizontal)
+        .spacing(spacing);
     match tree::string(node, "symbol") {
-        "" => panel,
-        name => panel.child(symbol(cx, name)),
+        "" => row,
+        name => row.child(symbol(cx, name)),
     }
+}
+
+/// A click that sends one tap of `event`.
+fn tapping(host: &Rc<Host>, event: i64) -> impl Fn(&RoutedEventArgs) + 'static {
+    let host = host.clone();
+    move |_| host.control(event, "")
 }
 
 /// A symbol's glyph, or a box naming a symbol the framework does not define.
@@ -333,11 +359,10 @@ fn button_node(cx: &mut Cx, node: &Tree) -> Element {
             )
             .into()
     };
-    let host = cx.host.clone();
     let mut element = button()
         .child(content)
         .is_enabled(tree::flag(node, "enabled"))
-        .on_click(move |_| host.control(event, ""));
+        .on_click(tapping(cx.host, event));
     match tree::string(node, "role") {
         "prominent" => {
             element = element.class("accent");
@@ -401,12 +426,17 @@ fn field(cx: &mut Cx, node: &Tree) -> Element {
             }
         });
     }
+    labelled(node, input)
+}
+
+/// A control under its label, when the node has one, `4` apart.
+fn labelled(node: &Tree, input: El<TextBox>) -> Element {
+    let mut panel = stack_panel().spacing(4.0);
     let label = tree::string(node, "label");
-    let mut column = stack_panel().spacing(4.0);
     if !label.is_empty() {
-        column = column.child(text_block().text(label.to_owned()));
+        panel = panel.child(text_block().text(label.to_owned()));
     }
-    column.child(input).into()
+    panel.child(input).into()
 }
 
 /// Muted text: the theme's `secondary` colour, else FerroUI's text at lower opacity.
@@ -444,9 +474,29 @@ fn column(cx: &mut Cx, node: &Tree, member: &str) -> Element {
         .into()
 }
 
+/// A small rounded tile filled with `fill`: a segments block, or a swatch's colour.
+fn tile(extent: (f64, f64), radius: f64, fill: Color) -> El<ferroui_controls::Border> {
+    border()
+        .width(extent.0)
+        .height(extent.1)
+        .corner_radius(CornerRadius::uniform(radius))
+        .background(fill)
+}
+
 /// The theme colour of a semantic tone, else of the accent.
 fn tone_or_accent(cx: &Cx, tone: &str) -> Option<Color> {
     cx.look.colour(tone).or_else(|| cx.look.colour("accent"))
+}
+
+/// The surface over the theme's `background` colour, when the theme names one.
+fn on_background(
+    cx: &Cx,
+    surface: El<ferroui_controls::Border>,
+) -> El<ferroui_controls::Border> {
+    match cx.look.colour("background") {
+        Some(fill) => surface.background(fill),
+        None => surface,
+    }
 }
 
 /// A muted label and its value on one line (`pair`).
@@ -462,13 +512,13 @@ fn pair(cx: &mut Cx, node: &Tree) -> Element {
 /// A symbol and a label.
 fn label_node(cx: &mut Cx, node: &Tree) -> Element {
     let gap = cx.look.gap();
-    let row = with_symbol(cx, stack_panel().orientation(Orientation::Horizontal).spacing(gap), node);
-    row.child(
-        text_block()
-            .text(tree::string(node, "label").to_owned())
-            .vertical_alignment(VerticalAlignment::Center),
-    )
-    .into()
+    symbol_row(cx, node, gap)
+        .child(
+            text_block()
+                .text(tree::string(node, "label").to_owned())
+                .vertical_alignment(VerticalAlignment::Center),
+        )
+        .into()
 }
 
 /// A large decorative symbol.
@@ -484,7 +534,7 @@ fn icon(cx: &mut Cx, node: &Tree) -> Element {
 
 /// A small rounded label in its tone's colour, its symbol before it.
 fn badge(cx: &mut Cx, node: &Tree) -> Element {
-    let content = with_symbol(cx, stack_panel().orientation(Orientation::Horizontal).spacing(4.0), node);
+    let content = symbol_row(cx, node, 4.0);
     let mut label = text_block()
         .text(tree::string(node, "label").to_owned())
         .font_size(12.0);
@@ -498,7 +548,7 @@ fn badge(cx: &mut Cx, node: &Tree) -> Element {
             label = label.foreground(tone);
             chip = chip.border_brush(tone);
         }
-        None => chip = chip.border_brush(Color::from_argb(0x80, 0x80, 0x80, 0x80)),
+        None => chip = chip.border_brush(UNTONED),
     }
     chip.child(content.child(label)).into()
 }
@@ -527,14 +577,8 @@ fn segments(cx: &mut Cx, node: &Tree) -> Element {
     let blocks: Vec<Element> = tree::list(node, "tones")
         .iter()
         .map(|tone| {
-            let fill = tone_or_accent(cx, tone.as_str().unwrap_or(""))
-                .unwrap_or(Color::from_argb(0x80, 0x80, 0x80, 0x80));
-            border()
-                .width(16.0)
-                .height(8.0)
-                .corner_radius(CornerRadius::uniform(2.0))
-                .background(fill)
-                .into()
+            let fill = tone_or_accent(cx, tone.as_str().unwrap_or("")).unwrap_or(UNTONED);
+            tile((16.0, 8.0), 2.0, fill).into()
         })
         .collect();
     stack_panel()
@@ -608,13 +652,9 @@ fn swatch(cx: &mut Cx, node: &Tree) -> Element {
         .orientation(Orientation::Horizontal)
         .spacing(cx.look.gap())
         .child(
-            border()
-                .width(16.0)
-                .height(16.0)
-                .corner_radius(CornerRadius::uniform(3.0))
-                .background(fill)
+            tile((16.0, 16.0), 3.0, fill)
                 .border_thickness(1.0)
-                .border_brush(Color::from_argb(0x40, 0x80, 0x80, 0x80)),
+                .border_brush(HAIRLINE),
         )
         .child(
             text_block()
@@ -667,11 +707,11 @@ fn title(node: &Tree, size: f64) -> El<ferroui_controls::TextBlock> {
 }
 
 /// A trailing button that sends one tap of `event`, dismissing the surface `label` names.
-fn dismissing(label: &str, host: Rc<Host>, event: i64) -> El<ferroui_controls::Button> {
+fn dismissing(label: &str, host: &Rc<Host>, event: i64) -> El<ferroui_controls::Button> {
     button()
         .child(label.to_owned())
         .horizontal_alignment(HorizontalAlignment::Right)
-        .on_click(move |_| host.control(event, ""))
+        .on_click(tapping(host, event))
 }
 
 /// Sends the key at a newly selected index of a choice control, when it is not the selected one.
@@ -768,10 +808,7 @@ fn disclosure(cx: &mut Cx, node: &Tree) -> Element {
 
 /// A card with an outline, padding and rounded corners: sections, alerts and dialogs.
 fn card(cx: &Cx, line: &str) -> El<ferroui_controls::Border> {
-    let edge = cx
-        .look
-        .colour(line)
-        .unwrap_or(Color::from_argb(0x40, 0x80, 0x80, 0x80));
+    let edge = cx.look.colour(line).unwrap_or(HAIRLINE);
     border()
         .border_thickness(1.0)
         .border_brush(edge)
@@ -798,7 +835,6 @@ fn alert(cx: &mut Cx, node: &Tree) -> Element {
     if !tree::flag(node, "visible") {
         return Element::Empty;
     }
-    let host = cx.host.clone();
     card(cx, "caution")
         .child(
             titled(cx, node)
@@ -807,7 +843,7 @@ fn alert(cx: &mut Cx, node: &Tree) -> Element {
                         .text(tree::string(node, "message").to_owned())
                         .text_wrapping(TextWrapping::Wrap),
                 )
-                .child(dismissing("OK", host, event)),
+                .child(dismissing("OK", cx.host, event)),
         )
         .into()
 }
@@ -938,12 +974,8 @@ fn themed(cx: &mut Cx, node: &Tree) -> Element {
         },
     );
     let gap = cx.look.gap();
-    let fill = cx.look.colour("background");
     let body = child(cx, node, "body");
-    let mut surface = border().padding(Thickness::uniform(gap * 3.0)).child(body);
-    if let Some(fill) = fill {
-        surface = surface.background(fill);
-    }
+    let surface = on_background(cx, border().padding(Thickness::uniform(gap * 3.0)).child(body));
     cx.look = outer;
     surface.into()
 }
@@ -953,19 +985,14 @@ fn dialog(cx: &mut Cx, node: &Tree) -> Element {
     let Some(event) = tree::ordinal(node) else {
         return unbound(cx, "a dialog");
     };
-    let host = cx.host.clone();
     let body = child(cx, node, "body");
-    let mut surface = card(cx, "separator");
-    if let Some(fill) = cx.look.colour("background") {
-        surface = surface.background(fill);
-    }
-    surface
+    on_background(cx, card(cx, "separator"))
         .child(
             stack_panel()
                 .spacing(cx.look.gap())
                 .child(title(node, 17.0))
                 .child(body)
-                .child(dismissing("Close", host, event)),
+                .child(dismissing("Close", cx.host, event)),
         )
         .into()
 }
@@ -1028,12 +1055,11 @@ fn context_menu(cx: &mut Cx, node: &Tree) -> Element {
         let Some(event) = tree::ordinal(item) else {
             continue;
         };
-        let host = cx.host.clone();
         items.push(
             menu_item()
                 .header(text_block().text(tree::string(item, "label").to_owned()))
                 .is_enabled(tree::flag(item, "enabled"))
-                .on_click(move |_| host.control(event, ""))
+                .on_click(tapping(cx.host, event))
                 .into(),
         );
     }
@@ -1053,14 +1079,8 @@ fn aside(cx: &mut Cx, node: &Tree) -> Element {
         return unbound(cx, "an aside");
     };
     let width = tree::whole(node, "width").max(0) as f64;
-    let pane = match node.get("pane") {
-        Some(pane) => self::node(cx, pane),
-        None => Element::Empty,
-    };
-    let beside = match node.get("aside") {
-        Some(beside) => self::node(cx, beside),
-        None => Element::Empty,
-    };
+    let pane = child(cx, node, "pane");
+    let beside = child(cx, node, "aside");
     let leading = tree::string(node, "side") == "leading";
     let (aside_column, pane_column) = if leading { (0, 2) } else { (2, 0) };
     let host = cx.host.clone();
@@ -1148,11 +1168,12 @@ fn rows(cx: &mut Cx, node: &Tree) -> Element {
         }
         let content = child(cx, row, "child");
         let gap = cx.look.gap();
-        let line = with_symbol(cx, stack_panel().orientation(Orientation::Horizontal).spacing(gap), row);
-        keys.push(Some(tree::string(row, "key").to_owned()));
+        let line = symbol_row(cx, row, gap);
+        let key = tree::string(row, "key");
+        keys.push(Some(key.to_owned()));
         items.push(
             list_box_item()
-                .key(format!("row:{}", tree::string(row, "key")))
+                .key(format!("row:{key}"))
                 .child(line.child(content))
                 .into(),
         );
@@ -1198,27 +1219,16 @@ fn editor(cx: &mut Cx, node: &Tree) -> Element {
     if !inline {
         input = input.min_height(120.0);
     }
-    let mut panel = stack_panel().spacing(4.0);
-    if !tree::string(node, "label").is_empty() {
-        panel = panel.child(text_block().text(tree::string(node, "label").to_owned()));
-    }
-    panel.child(input).into()
+    labelled(node, input)
 }
 
 /// A paragraph of runs: each run's ink, italics and emphasis (`strong`, `code`).
 fn rich_text(cx: &mut Cx, node: &Tree) -> Element {
     let role = tree::string(node, "role");
-    let size = theme::role_size(role);
     let runs: Vec<Element> = tree::list(node, "runs")
         .iter()
         .map(|run| {
-            let mut piece = text_block().text(tree::string(run, "text").to_owned());
-            if let Some(size) = size {
-                piece = piece.font_size(size);
-            }
-            if let Some(ink) = tone(cx, tree::string(run, "ink"), theme::role_tone(role)) {
-                piece = piece.foreground(ink);
-            }
+            let mut piece = roled(cx, tree::string(run, "text"), role, tree::string(run, "ink"));
             if tree::flag(run, "italic") {
                 piece = piece.font_style(FontStyle::Italic);
             }

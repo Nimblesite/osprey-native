@@ -26,16 +26,12 @@ pub(crate) async fn choose(
         .open_file_picker_async(options)
         .await
         .map_err(|e| e.to_string())?;
-    let Some(file) = files.first() else {
-        return Ok(String::new());
-    };
-    let item: &dyn IStorageItem = file.as_ref();
-    let path = item.try_get_local_path();
-    for file in files {
-        file.dispose();
+    let items: Vec<&dyn IStorageItem> = files.iter().map(|file| -> &dyn IStorageItem { file.as_ref() }).collect();
+    let path = local_path(items, "file")?;
+    // A cancelled picker answers the empty path and reads nothing.
+    if !path.is_empty() {
+        selected(&path, &types, &slice, limit)?;
     }
-    let path = path.ok_or("The selected file has no local path.")?;
-    selected(&path, &types, &slice, limit)?;
     Ok(path)
 }
 
@@ -47,15 +43,8 @@ pub(crate) async fn choose_folder(provider: Rc<dyn IStorageProvider>) -> Result<
         .open_folder_picker_async(FolderPickerOpenOptions::new())
         .await
         .map_err(|e| e.to_string())?;
-    let Some(folder) = folders.first() else {
-        return Ok(String::new());
-    };
-    let item: &dyn IStorageItem = folder.as_ref();
-    let path = item.try_get_local_path();
-    for folder in folders {
-        folder.dispose();
-    }
-    path.ok_or_else(|| "The selected folder has no local path.".to_owned())
+    let items: Vec<&dyn IStorageItem> = folders.iter().map(|folder| -> &dyn IStorageItem { folder.as_ref() }).collect();
+    local_path(items, "folder")
 }
 
 pub(crate) async fn save(
@@ -79,12 +68,23 @@ pub(crate) async fn save(
     let Some(file) = result.file else {
         return Ok(String::new());
     };
-    let item: &dyn IStorageItem = file.as_ref();
-    let path = item.try_get_local_path();
-    file.dispose();
-    let path = path.ok_or("The selected destination has no local path.")?;
+    let items: Vec<&dyn IStorageItem> = vec![file.as_ref()];
+    let path = local_path(items, "destination")?;
     write_atomic(Path::new(&path), &staged)?;
     Ok(path)
+}
+
+/// The local path of the first of a picker's `items`, `what` the person selected: an empty path
+/// when it picked nothing, a refusal when the first has none. Every item is released exactly once.
+fn local_path(items: Vec<&dyn IStorageItem>, what: &str) -> Result<String, String> {
+    let Some(first) = items.first() else {
+        return Ok(String::new());
+    };
+    let path = first.try_get_local_path();
+    for item in items {
+        item.dispose();
+    }
+    path.ok_or_else(|| format!("The selected {what} has no local path."))
 }
 
 pub(crate) fn reveal(ask: &Ask) -> Result<String, String> {

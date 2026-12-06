@@ -9,7 +9,7 @@ mod view_gallery;
 
 use std::collections::HashMap;
 
-use ferroui_base::{BoxedValue, Ref};
+use ferroui_base::{BoxedValue, ObjectType, Ref};
 use ferroui_controls::{Border, ContentControl, Control, Panel};
 use serde_json::Value;
 
@@ -144,4 +144,15 @@ fn walk_controls(control: &Ref<Control>, found: &mut Vec<Ref<Control>>) {
             walk_controls(&child, found);
         }
     }
+}
+
+/// The text of every `T` among `controls` that has one, in tree order.
+pub(crate) fn texts_of<T: ObjectType>(
+    controls: &[Ref<Control>],
+    text: fn(&T) -> Option<String>,
+) -> Vec<String> {
+    controls
+        .iter()
+        .filter_map(|control| control.cast::<T>().and_then(|found| text(&found)))
+        .collect()
 }

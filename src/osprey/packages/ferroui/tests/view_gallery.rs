@@ -24,40 +24,43 @@ use crate::view;
 
 use super::{collect_controls, shown_from_json};
 
+/// Every token of the full theme: its name, then its light and dark colours.
+const TOKENS: [(&str, &str, &str); 9] = [
+    ("text", "#111111", "#EEEEEE"),
+    ("secondary", "#666666", "#AAAAAA"),
+    ("accent", "#2563EB", "#60A5FA"),
+    ("danger", "#DC2626", "#F87171"),
+    ("caution", "#D97706", "#FBBF24"),
+    ("separator", "#DDDDDD", "#333333"),
+    ("background", "#FFFFFF", "#111111"),
+    ("button", "#F3F4F6", "#1F2937"),
+    ("buttonText", "#111827", "#F9FAFB"),
+];
+
 fn full_theme_json() -> serde_json::Value {
     json!({
-        "tokens": [
-            {"name": "text", "light": "#111111", "dark": "#EEEEEE"},
-            {"name": "secondary", "light": "#666666", "dark": "#AAAAAA"},
-            {"name": "accent", "light": "#2563EB", "dark": "#60A5FA"},
-            {"name": "danger", "light": "#DC2626", "dark": "#F87171"},
-            {"name": "caution", "light": "#D97706", "dark": "#FBBF24"},
-            {"name": "separator", "light": "#DDDDDD", "dark": "#333333"},
-            {"name": "background", "light": "#FFFFFF", "dark": "#111111"},
-            {"name": "button", "light": "#F3F4F6", "dark": "#1F2937"},
-            {"name": "buttonText", "light": "#111827", "dark": "#F9FAFB"}
-        ],
+        "tokens": TOKENS
+            .iter()
+            .map(|(name, light, dark)| json!({"name": name, "light": light, "dark": dark}))
+            .collect::<Vec<_>>(),
         "spacing": [4, 8, 16]
     })
 }
 
 fn full_look(dark: bool) -> Look {
-    let theme = Theme {
-        tokens: vec![
-            Token { name: "text".into(), light: "#111111".into(), dark: "#EEEEEE".into() },
-            Token { name: "secondary".into(), light: "#666666".into(), dark: "#AAAAAA".into() },
-            Token { name: "accent".into(), light: "#2563EB".into(), dark: "#60A5FA".into() },
-            Token { name: "danger".into(), light: "#DC2626".into(), dark: "#F87171".into() },
-            Token { name: "caution".into(), light: "#D97706".into(), dark: "#FBBF24".into() },
-            Token { name: "separator".into(), light: "#DDDDDD".into(), dark: "#333333".into() },
-            Token { name: "background".into(), light: "#FFFFFF".into(), dark: "#111111".into() },
-            Token { name: "button".into(), light: "#F3F4F6".into(), dark: "#1F2937".into() },
-            Token { name: "buttonText".into(), light: "#111827".into(), dark: "#F9FAFB".into() },
-        ],
-        spacing: vec![4, 8, 16],
-    };
+    let tokens = TOKENS
+        .iter()
+        .map(|(name, light, dark)| Token {
+            name: (*name).into(),
+            light: (*light).into(),
+            dark: (*dark).into(),
+        })
+        .collect();
     Look {
-        theme: Some(Rc::new(theme)),
+        theme: Some(Rc::new(Theme {
+            tokens,
+            spacing: vec![4, 8, 16],
+        })),
         dark,
     }
 }

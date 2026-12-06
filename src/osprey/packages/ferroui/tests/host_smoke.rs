@@ -20,13 +20,14 @@ use ferroui_controls::{Button, TextBlock};
 use ferroui_view::reactive::Owner;
 use serde_json::json;
 
+use crate::adapters::picker;
 use crate::events::Touch;
 use crate::host::{Command, Host, Menu};
 use crate::rows::{Ask, Field, DIAGNOSTIC, SLICE_WRITE};
 use crate::theme::{hex, role_bold, role_size, role_tone, Look};
 use crate::tree::{Theme, Token};
 
-use super::{collect_controls, shown_from_json};
+use super::{collect_controls, shown_from_json, texts_of};
 
 pub(super) fn argument(field: i64, number: i64, text: &str) -> Field {
     Field {
@@ -51,6 +52,19 @@ pub(super) fn poll_ready<F: std::future::Future>(future: F) -> F::Output {
         Poll::Ready(value) => value,
         Poll::Pending => panic!("picker future must complete immediately"),
     }
+}
+
+/// The path a picker answers once its `future` completes.
+pub(super) fn answer<F: std::future::Future<Output = Result<String, String>>>(future: F) -> String {
+    poll_ready(Box::pin(future)).unwrap()
+}
+
+/// The picker's `future` completes with a refusal holding `part`.
+pub(super) fn refuses<F: std::future::Future<Output = Result<String, String>>>(
+    future: F,
+    part: &str,
+) {
+    assert!(poll_ready(Box::pin(future)).unwrap_err().contains(part));
 }
 
 pub(super) struct TestStorageItem {
@@ -136,9 +150,16 @@ impl IStorageFolder for TestStorageItem {
     }
 }
 
+/// The storage provider behind every picker test: which of its pickers the window has, what each
+/// answers (`Ok` with the local paths of its items, `None` for an item without one; `Err` with the
+/// picker's failure), and how many items it has released.
 struct FakeStorage {
     can_open: bool,
-    result: Result<Vec<Option<String>>, String>,
+    files: Result<Vec<Option<String>>, String>,
+    can_save: bool,
+    saved: Result<Option<Option<String>>, String>,
+    can_pick_folder: bool,
+    folders: Result<Vec<Option<String>>, String>,
     disposed: Rc<Cell<usize>>,
 }
 
@@ -150,51 +171,89 @@ impl ferroui_base::platform::storage::file_io::BclStorageProvider for FakeStorag
         &self,
         _options: FilePickerOpenOptions,
     ) -> LocalBoxFuture<std::io::Result<OpenFilePickerResult>> {
-        let out = match &self.result {
-            Ok(paths) => {
-                let files: Vec<Rc<dyn IStorageFile>> = paths
+        let out = match &self.files {
+            Ok(paths) => Ok(OpenFilePickerResult {
+                files: paths
                     .iter()
-                    .map(|p| -> Rc<dyn IStorageFile> {
-                        Rc::new(TestStorageItem::new(p, &self.disposed))
+                    .map(|path| -> Rc<dyn IStorageFile> {
+                        Rc::new(TestStorageItem::new(path, &self.disposed))
                     })
-                    .collect();
-                Ok(OpenFilePickerResult {
-                    files,
-                    selected_file_type: None,
-                })
-            }
+                    .collect(),
+                selected_file_type: None,
+            }),
             Err(msg) => Err(std::io::Error::other(msg.clone())),
         };
         Box::pin(std::future::ready(out))
     }
     fn can_save(&self) -> bool {
-        false
+        self.can_save
     }
     fn save_file_picker_with_result_async(
         &self,
         _options: FilePickerSaveOptions,
     ) -> LocalBoxFuture<std::io::Result<SaveFilePickerResult>> {
-        Box::pin(std::future::ready(Ok(SaveFilePickerResult::default())))
+        let out = match &self.saved {
+            Ok(Some(path)) => Ok(SaveFilePickerResult {
+                file: Some(Rc::new(TestStorageItem::new(path, &self.disposed))),
+                selected_file_type: None,
+            }),
+            Ok(None) => Ok(SaveFilePickerResult::default()),
+            Err(msg) => Err(std::io::Error::other(msg.clone())),
+        };
+        Box::pin(std::future::ready(out))
     }
     fn can_pick_folder(&self) -> bool {
-        false
+        self.can_pick_folder
     }
     fn open_folder_picker_async(
         &self,
         _options: FolderPickerOpenOptions,
     ) -> LocalBoxFuture<std::io::Result<Vec<Rc<dyn IStorageFolder>>>> {
-        Box::pin(std::future::ready(Ok(Vec::new())))
+        let out = match &self.folders {
+            Ok(paths) => Ok(paths
+                .iter()
+                .map(|path| -> Rc<dyn IStorageFolder> {
+                    Rc::new(TestStorageItem::new(path, &self.disposed))
+                })
+                .collect()),
+            Err(msg) => Err(std::io::Error::other(msg.clone())),
+        };
+        Box::pin(std::future::ready(out))
     }
 }
 
+/// A provider whose file picker answers `files`; it has no save or folder picker.
 fn file_provider(
     can_open: bool,
-    result: Result<Vec<Option<String>>, String>,
+    files: Result<Vec<Option<String>>, String>,
     disposed: &Rc<Cell<usize>>,
 ) -> Rc<dyn IStorageProvider> {
     Rc::new(FakeStorage {
         can_open,
-        result,
+        files,
+        can_save: false,
+        saved: Ok(None),
+        can_pick_folder: false,
+        folders: Ok(Vec::new()),
+        disposed: disposed.clone(),
+    })
+}
+
+/// A provider whose folder and save pickers answer `folders` and `saved`; it has no file picker.
+pub(super) fn folder_provider(
+    can_pick_folder: bool,
+    folders: Result<Vec<Option<String>>, String>,
+    can_save: bool,
+    saved: Result<Option<Option<String>>, String>,
+    disposed: &Rc<Cell<usize>>,
+) -> Rc<dyn IStorageProvider> {
+    Rc::new(FakeStorage {
+        can_open: false,
+        files: Ok(Vec::new()),
+        can_save,
+        saved,
+        can_pick_folder,
+        folders,
         disposed: disposed.clone(),
     })
 }
@@ -309,10 +368,7 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
         assert_eq!(host.menus().len(), 1);
 
         let all = collect_controls(&root_control);
-        let texts: Vec<String> = all
-            .iter()
-            .filter_map(|c| c.cast::<TextBlock>().and_then(|t| t.text()))
-            .collect();
+        let texts = texts_of(&all, TextBlock::text);
         assert!(texts.iter().any(|t| t == "Count 0"), "texts: {texts:?}");
 
         let add = all
@@ -443,12 +499,10 @@ fn picker_handles_all_outcomes_and_extension_filters() {
     // 1. Provider cannot open.
     let disposed = Rc::new(Cell::new(0));
     let cant = file_provider(false, Ok(vec![]), &disposed);
-    let err = poll_ready(Box::pin(crate::adapters::picker::choose(
-        cant,
-        &ask_with_filter("s", 100, "txt"),
-    )))
-    .unwrap_err();
-    assert!(err.contains("no file picker"));
+    refuses(
+        picker::choose(cant, &ask_with_filter("s", 100, "txt")),
+        "no file picker",
+    );
 
     // 2. Cancelled (empty list) + no extension filter.
     let cancel_ask = request(
@@ -457,14 +511,11 @@ fn picker_handles_all_outcomes_and_extension_filters() {
         vec![argument(2, 100, ""), argument(3, 0, "s")],
     );
     let cancelled = file_provider(true, Ok(vec![]), &disposed);
-    assert_eq!(
-        poll_ready(Box::pin(crate::adapters::picker::choose(cancelled, &cancel_ask))).unwrap(),
-        ""
-    );
+    assert_eq!(answer(picker::choose(cancelled, &cancel_ask)), "");
 
     // 3. Picker IO error.
     let io_err = file_provider(true, Err("boom".to_owned()), &disposed);
-    assert!(poll_ready(Box::pin(crate::adapters::picker::choose(
+    assert!(poll_ready(Box::pin(picker::choose(
         io_err,
         &ask_with_filter("s", 100, "txt"),
     )))
@@ -472,61 +523,56 @@ fn picker_handles_all_outcomes_and_extension_filters() {
 
     // 4. File without local path.
     let no_local = file_provider(true, Ok(vec![None]), &disposed);
-    assert!(poll_ready(Box::pin(crate::adapters::picker::choose(
-        no_local,
-        &ask_with_filter("s", 100, "txt"),
-    )))
-    .unwrap_err()
-    .contains("no local path"));
+    refuses(
+        picker::choose(no_local, &ask_with_filter("s", 100, "txt")),
+        "no local path",
+    );
     assert_eq!(disposed.get(), 1);
 
     // 5. Wrong extension.
     let wrong_ext = file_provider(true, Ok(vec![Some(txt_str.clone())]), &disposed);
-    assert!(poll_ready(Box::pin(crate::adapters::picker::choose(
-        wrong_ext,
-        &ask_with_filter("s", 100, ".png"),
-    )))
-    .unwrap_err()
-    .contains("is not one of"));
+    refuses(
+        picker::choose(wrong_ext, &ask_with_filter("s", 100, ".png")),
+        "is not one of",
+    );
 
     // 6. Valid extension and slice read.
     let ok_pick = file_provider(true, Ok(vec![Some(txt_str.clone())]), &disposed);
-    let chosen = poll_ready(Box::pin(crate::adapters::picker::choose(
+    let chosen = answer(picker::choose(
         ok_pick,
         &ask_with_filter("picker_slice", 1024, "txt"),
-    )))
-    .unwrap();
+    ));
     assert_eq!(chosen, txt_str);
 
-        // Also test `adapters::completion` on list-directories, read-texts, and host-call.
-        for code in [2, 4, 11, 99] {
-            let ask = request(code, "u", vec![]);
-            let _ = crate::adapters::completion(&ask);
-        }
+    // Also test `adapters::completion` on list-directories, read-texts, and host-call.
+    for code in [2, 4, 11, 99] {
+        let ask = request(code, "u", vec![]);
+        let _ = crate::adapters::completion(&ask);
+    }
 
-        // Dropping a host with an in-flight `run` cancels and joins the worker cleanly.
-        let _app = UnitTestApplication::start(TestServices::styled_window());
-        Owner::new_root().with(|| {
-            let drop_host = Host::new();
-            let sleep_ask = request(
-                1,
-                "t-drop",
-                vec![
-                    argument(1, 0, "sleep"),
-                    argument(2, 0, "0.05"),
-                    argument(3, 5000, ""),
-                    argument(4, 4096, ""),
-                ],
-            );
-            drop_host.adopt_for_test(shown_from_json(
-                &[("root", json!({"kind": "text", "text": "drop"}))],
-                None,
-                HashMap::new(),
-                vec![sleep_ask],
-            ));
-            drop_host.answer_pending_for_test();
-            drop(drop_host);
-        });
+    // Dropping a host with an in-flight `run` cancels and joins the worker cleanly.
+    let _app = UnitTestApplication::start(TestServices::styled_window());
+    Owner::new_root().with(|| {
+        let drop_host = Host::new();
+        let sleep_ask = request(
+            1,
+            "t-drop",
+            vec![
+                argument(1, 0, "sleep"),
+                argument(2, 0, "0.05"),
+                argument(3, 5000, ""),
+                argument(4, 4096, ""),
+            ],
+        );
+        drop_host.adopt_for_test(shown_from_json(
+            &[("root", json!({"kind": "text", "text": "drop"}))],
+            None,
+            HashMap::new(),
+            vec![sleep_ask],
+        ));
+        drop_host.answer_pending_for_test();
+        drop(drop_host);
+    });
 
-        let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
 }

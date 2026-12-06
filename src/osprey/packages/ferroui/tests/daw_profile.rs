@@ -12,7 +12,7 @@ use ferroui_osprey_native::rows::Shown;
 use ferroui_osprey_native::tree::Tree;
 
 mod common;
-use common::{open_session, repo, shapes};
+use common::{open_session, repo, root_canvas, shapes, song_arguments};
 
 fn named(node: &Tree, label: &str) -> Option<i64> {
     match node {
@@ -48,6 +48,21 @@ fn command(regions: &mut Regions, label: &str) -> (f64, f64, usize) {
     let count = shapes(&shown);
     regions.adopt(&shown).expect("adopt");
     (app, whole, count)
+}
+
+/// One row of the probe: `name`, its `events`, then the application's mean, 95th percentile and
+/// worst milliseconds, the whole call's mean, and the shapes it drew.
+fn row(name: &str, events: usize, stats: [f64; 4], shapes: usize) {
+    println!(
+        "PROBE {:<22} {:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>7}",
+        name,
+        events,
+        stats[0],
+        stats[1],
+        stats[2],
+        stats[3],
+        shapes
+    );
 }
 
 const SCENARIOS: &[(&str, &str)] = &[
@@ -141,12 +156,7 @@ fn profile() {
     let project =
         std::env::var("PROBE_SONG").unwrap_or_else(|_| repo("studio/tracks/codex-version.json"));
     std::fs::copy(project, &song).expect("copy");
-    let arguments = vec![
-        "--machine".to_owned(),
-        repo("osprey/packages/signal_flow/signal_flow.machine.json"),
-        "--song".to_owned(),
-        song.display().to_string(),
-    ];
+    let arguments = song_arguments(&song);
     let started = Instant::now();
     let (first, mut regions, canvas) =
         open_session("daw profile", &arguments, folder.to_str().expect("utf8"), 0);
@@ -174,22 +184,10 @@ fn profile() {
         }
         if page != *wanted {
             let (app, whole, count) = command(&mut regions, wanted);
-            println!(
-                "PROBE {:<22} {:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>7}",
-                format!("open page {wanted}"),
-                1,
-                app,
-                app,
-                app,
-                whole,
-                count
-            );
+            row(&format!("open page {wanted}"), 1, [app, app, app, whole], count);
             page = wanted;
         }
-        let canvas = regions
-            .get("root")
-            .and_then(|root| scene(&root.node))
-            .expect("canvas");
+        let canvas = root_canvas(&regions, "canvas");
         let (mut apps, mut wholes, mut count) = (Vec::new(), Vec::new(), 0);
         let begun = Instant::now();
         let mut i = 0;
@@ -211,15 +209,11 @@ fn profile() {
         apps.sort_by(f64::total_cmp);
         let mean = apps.iter().sum::<f64>() / apps.len().max(1) as f64;
         let call = wholes.iter().sum::<f64>() / wholes.len().max(1) as f64;
-        println!(
-            "PROBE {:<22} {:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>7}",
+        row(
             name,
             apps.len(),
-            mean,
-            apps[apps.len() * 95 / 100],
-            apps[apps.len() - 1],
-            call,
-            count
+            [mean, apps[apps.len() * 95 / 100], apps[apps.len() - 1], call],
+            count,
         );
     }
     if hold.is_none() {
@@ -237,16 +231,7 @@ fn profile() {
                 }
                 let (app, whole, count) = command(&mut regions, label);
                 if round == 5 {
-                    println!(
-                        "PROBE {:<22} {:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>7}",
-                        format!("command {label}"),
-                        1,
-                        app,
-                        app,
-                        app,
-                        whole,
-                        count
-                    );
+                    row(&format!("command {label}"), 1, [app, app, app, whole], count);
                 }
             }
         }

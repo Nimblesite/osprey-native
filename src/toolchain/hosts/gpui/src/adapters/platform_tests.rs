@@ -50,15 +50,19 @@ fn block_on<F: Future>(future: F) -> F::Output {
     }
 }
 
+fn field(position: i64, number: i64, text: &str) -> Field {
+    Field {
+        field: position,
+        number,
+        text: text.to_owned(),
+    }
+}
+
 fn ask(code: i64, ticket: &str) -> Ask {
     Ask {
         code,
         ticket: ticket.to_owned(),
-        fields: vec![Field {
-            field: 1,
-            number: 0,
-            text: "unused".to_owned(),
-        }],
+        fields: vec![field(1, 0, "unused")],
     }
 }
 
@@ -153,12 +157,16 @@ fn chosen_save_writes_atomically_and_reports_refusals() {
 #[test]
 /// Both prompt-channel failure layers keep their original messages.
 fn prompt_replies_surface_cancellation_and_refusal() {
-    let ok = std::future::ready(Ok::<Result<&str, &str>, &str>(Ok("selected")));
-    assert_eq!(block_on(reply(ok)), Ok("selected"));
-    let refused = std::future::ready(Ok::<Result<&str, &str>, &str>(Err("refused")));
-    assert_eq!(block_on(reply(refused)).err().as_deref(), Some("refused"));
-    let cancelled = std::future::ready(Err::<Result<&str, &str>, &str>("cancelled"));
-    assert_eq!(block_on(reply(cancelled)).err().as_deref(), Some("cancelled"));
+    for (outcome, expected) in [
+        (Ok(Ok("selected")), Ok("selected")),
+        (Ok(Err("refused")), Err("refused")),
+        (Err("cancelled"), Err("cancelled")),
+    ] {
+        assert_eq!(
+            block_on(reply(std::future::ready(outcome))),
+            expected.map_err(str::to_owned)
+        );
+    }
 }
 
 #[test]
@@ -212,21 +220,28 @@ fn native_dispatch_covers_reveal_prompt_choices_cancellation_and_save(app: &mut 
             assert_eq!(touch.detail, "choose-file has no valid limit");
             let mut save = ask(15, "missing-save-input");
             save.fields = vec![
-                Field { field: 1, number: 0, text: "name.txt".to_owned() },
-                Field { field: 2, number: 0, text: "absent-save-slice".to_owned() },
+                field(1, 0, "name.txt"),
+                field(2, 0, "absent-save-slice"),
             ];
             let touch = dispatch(&save, window, cx).expect("save refusal");
             assert_eq!(touch.detail, "save-file slice is missing");
         }).expect("host window")
     });
+    let dispatch_prompt = |app: &mut TestAppContext, request: &Ask| {
+        let pending = app.update(|cx| {
+            window
+                .update(cx, |_, window, cx| dispatch(request, window, cx))
+                .expect("window")
+        });
+        assert!(pending.is_none(), "native prompts complete asynchronously");
+    };
     let mut choose = ask(13, "choose-accepted");
     choose.fields = vec![
-        Field { field: 1, number: 0, text: ".TXT".to_owned() },
-        Field { field: 2, number: 100, text: String::new() },
-        Field { field: 3, number: 0, text: "native-choice-output".to_owned() },
+        field(1, 0, ".TXT"),
+        field(2, 100, ""),
+        field(3, 0, "native-choice-output"),
     ];
-    let pending = app.update(|cx| window.update(cx, |_, window, cx| dispatch(&choose, window, cx)).expect("window"));
-    assert!(pending.is_none(), "accepted prompt completes asynchronously");
+    dispatch_prompt(app, &choose);
     assert!(app.did_prompt_for_paths());
     app.simulate_path_prompt_response(|options| {
         assert!(options.files && !options.directories && !options.multiple);
@@ -237,18 +252,15 @@ fn native_dispatch_covers_reveal_prompt_choices_cancellation_and_save(app: &mut 
     let mut reject = choose.clone();
     reject.ticket = "choose-rejected".to_owned();
     reject.fields[2].text = "native-rejected-output".to_owned();
-    let pending = app.update(|cx| window.update(cx, |_, window, cx| dispatch(&reject, window, cx)).expect("window"));
-    assert!(pending.is_none());
+    dispatch_prompt(app, &reject);
     app.simulate_path_prompt_response(|_| Some(vec![image_file.clone()]));
     app.run_until_parked();
     assert_eq!(ffi::get_slice("native-rejected-output"), None);
-    let pending = app.update(|cx| window.update(cx, |_, window, cx| dispatch(&choose, window, cx)).expect("window"));
-    assert!(pending.is_none());
+    dispatch_prompt(app, &choose);
     app.simulate_path_prompt_response(|_| None);
     app.run_until_parked();
     let folder = ask(14, "choose-folder");
-    let pending = app.update(|cx| window.update(cx, |_, window, cx| dispatch(&folder, window, cx)).expect("window"));
-    assert!(pending.is_none());
+    dispatch_prompt(app, &folder);
     app.simulate_path_prompt_response(|options| {
         assert!(!options.files && options.directories && !options.multiple);
         Some(vec![dir.0.clone()])
@@ -256,12 +268,8 @@ fn native_dispatch_covers_reveal_prompt_choices_cancellation_and_save(app: &mut 
     app.run_until_parked();
     ffi::put_slice("native-save-input", "saved through GPUI").expect("save input");
     let mut save = ask(15, "save-accepted");
-    save.fields = vec![
-        Field { field: 1, number: 0, text: "suggested.txt".to_owned() },
-        Field { field: 2, number: 0, text: "native-save-input".to_owned() },
-    ];
-    let pending = app.update(|cx| window.update(cx, |_, window, cx| dispatch(&save, window, cx)).expect("window"));
-    assert!(pending.is_none());
+    save.fields = vec![field(1, 0, "suggested.txt"), field(2, 0, "native-save-input")];
+    dispatch_prompt(app, &save);
     assert!(app.did_prompt_for_new_path());
     let destination = dir.join("actual.txt");
     app.simulate_new_path_selection(|suggested| {
@@ -270,8 +278,7 @@ fn native_dispatch_covers_reveal_prompt_choices_cancellation_and_save(app: &mut 
     });
     app.run_until_parked();
     assert_eq!(std::fs::read_to_string(&destination).ok().as_deref(), Some("saved through GPUI"));
-    let pending = app.update(|cx| window.update(cx, |_, window, cx| dispatch(&save, window, cx)).expect("window"));
-    assert!(pending.is_none());
+    dispatch_prompt(app, &save);
     app.simulate_new_path_selection(|_| None);
     app.run_until_parked();
 }

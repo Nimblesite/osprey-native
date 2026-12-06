@@ -31,6 +31,18 @@ fn call(operation: &str, arguments: &[&str]) -> Ask {
     }
 }
 
+fn assert_call_error(request: &Ask, message: &str) {
+    assert_eq!(
+        process_input::answer(request).err().as_deref(),
+        Some(message),
+        "{request:?}"
+    );
+}
+
+fn assert_session_error(operation: &str, arguments: &[&str], message: &str) {
+    assert_call_error(&call(operation, arguments), message);
+}
+
 fn opened_key(result: Result<String, String>) -> String {
     let receipt = result.expect("session opens");
     let value: Value = serde_json::from_str(&receipt).expect("open receipt JSON");
@@ -71,19 +83,19 @@ fn session_registry_owns_real_workers_through_success_and_failure() {
         } else {
             &["session", &key, "stdinSlice", "session-suite-input-0"]
         };
-        assert_eq!(process_input::answer(&call(operation, arguments)).err().as_deref(), Some("Unknown process session"));
+        assert_session_error(operation, arguments, "Unknown process session");
     }
     let key = open_cat();
     put_input("session-suite-small", "too large");
     let mut small = call("session-exchange", &["session", &key, "stdinSlice", "session-suite-small"]);
     small.fields.iter_mut().find(|field| field.field == 5).expect("limit").number = 3;
-    assert_eq!(process_input::answer(&small).err().as_deref(), Some("Unexpected or oversized session response; stderr: "));
-    assert_eq!(process_input::answer(&call("session-close", &["session", &key])).err().as_deref(), Some("Unknown process session"), "failed exchange removes its handle");
+    assert_call_error(&small, "Unexpected or oversized session response; stderr: ");
+    assert_session_error("session-close", &["session", &key], "Unknown process session");
     let opened = process_input::answer(&call("session-open", &["executable", "/bin/sh", "argv", "-c", "argv", "IFS= read -r line; printf '\\000\\n'; exec sleep 2"]));
     let key = opened_key(opened);
     put_input("session-suite-nul-input", "x");
-    assert_eq!(process_input::answer(&call("session-exchange", &["session", &key, "stdinSlice", "session-suite-nul-input"])).err().as_deref(), Some("Host text contained a NUL byte, which no C string can carry"));
-    assert_eq!(process_input::answer(&call("session-close", &["session", &key])).err().as_deref(), Some("Unknown process session"));
+    assert_session_error("session-exchange", &["session", &key, "stdinSlice", "session-suite-nul-input"], "Host text contained a NUL byte, which no C string can carry");
+    assert_session_error("session-close", &["session", &key], "Unknown process session");
     drop(Cleanup);
 }
 
@@ -99,7 +111,7 @@ fn session_calls_validate_shapes_numbers_and_handles() {
         &["unknown", "x"][..],
         &["stdinSlice", "x"][..],
     ] {
-        assert_eq!(process_input::answer(&call("session-open", arguments)).err().as_deref(), Some("Invalid process session argument pairs"), "{arguments:?}");
+        assert_session_error("session-open", arguments, "Invalid process session argument pairs");
     }
     for operation in ["session-open", "session-exchange", "session-close"] {
         let allowed = match operation {
@@ -111,21 +123,29 @@ fn session_calls_validate_shapes_numbers_and_handles() {
     }
     assert_eq!(super::exchange(&call("session-exchange", &["bad", "x"])).err().as_deref(), Some("Invalid process session argument pairs"));
     assert_eq!(super::exchange(&call("session-exchange", &[])).err().as_deref(), Some("Process call requires exactly one session"));
-    assert_eq!(process_input::answer(&call("session-open", &[])).err().as_deref(), Some("Process call requires exactly one executable"));
-    assert_eq!(process_input::answer(&call("session-open", &["executable", "cat"])).err().as_deref(), Some("Executable must be an absolute path"));
-    assert_eq!(process_input::answer(&call("session-close", &[])).err().as_deref(), Some("Process call requires exactly one session"));
-    assert_eq!(process_input::answer(&call("session-close", &["session", "a", "session", "b"])).err().as_deref(), Some("Process call requires exactly one session"));
-    assert_eq!(process_input::answer(&call("session-close", &["session", "unknown"])).err().as_deref(), Some("Unknown process session"));
+    for (operation, arguments, message) in [
+        ("session-open", &[][..], "Process call requires exactly one executable"),
+        ("session-open", &["executable", "cat"][..], "Executable must be an absolute path"),
+        ("session-close", &[][..], "Process call requires exactly one session"),
+        ("session-close", &["session", "a", "session", "b"][..], "Process call requires exactly one session"),
+        ("session-close", &["session", "unknown"][..], "Unknown process session"),
+    ] {
+        assert_session_error(operation, arguments, message);
+    }
     put_input("session-validation-input", "x");
-    assert_eq!(process_input::answer(&call("session-exchange", &["session", "unknown", "stdinSlice", "session-validation-input"])).err().as_deref(), Some("Unknown process session"));
-    assert_eq!(process_input::answer(&call("session-exchange", &["session", "unknown"])).err().as_deref(), Some("Process call requires exactly one stdinSlice"));
-    assert_eq!(process_input::answer(&call("session-exchange", &["session", "unknown", "stdinSlice", "absent"])).err().as_deref(), Some("Session input slice is missing"));
+    for (operation, arguments, message) in [
+        ("session-exchange", &["session", "unknown", "stdinSlice", "session-validation-input"][..], "Unknown process session"),
+        ("session-exchange", &["session", "unknown"][..], "Process call requires exactly one stdinSlice"),
+        ("session-exchange", &["session", "unknown", "stdinSlice", "absent"][..], "Session input slice is missing"),
+    ] {
+        assert_session_error(operation, arguments, message);
+    }
     let key = open_cat();
     put_input("session-validation-input", "x");
     for (position, name) in [(4, "timeout"), (5, "limit"), (6, "slice")] {
         let mut invalid = call("session-exchange", &["session", &key, "stdinSlice", "session-validation-input"]);
         invalid.fields.retain(|field| field.field != position);
-        assert_eq!(process_input::answer(&invalid).err().as_deref(), Some(format!("host-call has no valid {name}").as_str()));
+        assert_call_error(&invalid, &format!("host-call has no valid {name}"));
     }
     let mut unsupported = call("unsupported", &[]);
     assert_eq!(answer(&unsupported).err().as_deref(), Some("Unsupported process operation"));
@@ -147,15 +167,15 @@ fn session_registry_enforces_capacity_busy_ownership_and_cleanup() {
     keys.sort();
     keys.dedup();
     assert_eq!(keys.len(), 16, "all handles are unique");
-    assert_eq!(process_input::answer(&call("session-open", &["executable", "/bin/cat"])).err().as_deref(), Some("All 16 process session slots are occupied"));
+    assert_session_error("session-open", &["executable", "/bin/cat"], "All 16 process session slots are occupied");
     drop(Cleanup);
     assert!(sessions().lock().expect("empty registry").is_empty());
     let key = open_cat();
     let held = sessions().lock().expect("registry").get(&key).cloned().expect("held session");
     let guard = held.lock().expect("busy session");
     put_input("session-busy-input", "x");
-    assert_eq!(process_input::answer(&call("session-exchange", &["session", &key, "stdinSlice", "session-busy-input"])).err().as_deref(), Some("Process session is busy"));
-    assert_eq!(process_input::answer(&call("session-close", &["session", &key])).err().as_deref(), Some("Process session is busy"));
+    assert_session_error("session-exchange", &["session", &key, "stdinSlice", "session-busy-input"], "Process session is busy");
+    assert_session_error("session-close", &["session", &key], "Process session is busy");
     drop(guard);
     drop(Cleanup);
     let key = open_cat();
@@ -176,9 +196,9 @@ fn session_registry_recovers_from_poison_after_cleanup() {
     });
     assert!(poisoned.join().is_err());
     put_input("session-poison-input", "x");
-    assert_eq!(process_input::answer(&call("session-open", &["executable", "/bin/cat"])).err().as_deref(), Some("Session registry unavailable"));
-    assert_eq!(process_input::answer(&call("session-exchange", &["session", "unknown", "stdinSlice", "session-poison-input"])).err().as_deref(), Some("Session registry unavailable"));
-    assert_eq!(process_input::answer(&call("session-close", &["session", "unknown"])).err().as_deref(), Some("Session registry unavailable"));
+    assert_session_error("session-open", &["executable", "/bin/cat"], "Session registry unavailable");
+    assert_session_error("session-exchange", &["session", "unknown", "stdinSlice", "session-poison-input"], "Session registry unavailable");
+    assert_session_error("session-close", &["session", "unknown"], "Session registry unavailable");
     drop(Cleanup);
     sessions().clear_poison();
     let key = opened_key(process_input::answer(&call("session-open", &["executable", "/bin/sleep", "argv", "2"])));
@@ -191,7 +211,7 @@ fn session_registry_recovers_from_poison_after_cleanup() {
         let _registry = sessions().lock().expect("registry during exchange");
         panic!("poison registry during failed exchange cleanup");
     });
-    assert_eq!(process_input::answer(&timed).err().as_deref(), Some("Session registry unavailable"));
+    assert_call_error(&timed, "Session registry unavailable");
     assert!(poisoned.join().is_err());
     drop(Cleanup);
     sessions().clear_poison();
@@ -204,8 +224,8 @@ fn session_registry_recovers_from_poison_after_cleanup() {
     });
     assert!(poisoned.join().is_err());
     put_input("session-poison-input", "x");
-    assert_eq!(process_input::answer(&call("session-exchange", &["session", &key, "stdinSlice", "session-poison-input"])).err().as_deref(), Some("Process session is busy"));
-    assert_eq!(process_input::answer(&call("session-close", &["session", &key])).err().as_deref(), Some("Process session is busy"));
+    assert_session_error("session-exchange", &["session", &key, "stdinSlice", "session-poison-input"], "Process session is busy");
+    assert_session_error("session-close", &["session", &key], "Process session is busy");
     drop(Cleanup);
     held.clear_poison();
     assert!(held.lock().expect("cleaned worker").exited().expect("poisoned cleanup wait"));

@@ -137,6 +137,16 @@ fn completed(ticket: &str, outcome: Result<&str, &str>) -> Touch {
     }
 }
 
+/// Both the direct answer and its completion carry the same refusal under the ask's ticket.
+fn assert_refused(request: &Ask, ticket: &str, reason: &str) {
+    assert_eq!(answer(request), Err(reason.to_owned()), "{request:?}");
+    assert_eq!(
+        completion(request),
+        completed(ticket, Err(reason)),
+        "{request:?}"
+    );
+}
+
 #[test]
 /// Selects each platform's root from environment values alone, never the disk.
 fn root_selection_is_pure_over_environment_values() {
@@ -275,26 +285,16 @@ fn read_refuses_sizes_over_the_limit_missing_entries_and_arguments() {
     );
     assert_eq!(ffi::get_slice("w3-small"), None);
     let missing = "no such store entry w3-absent";
-    assert_eq!(
-        answer(&read("w3-absent", 8, "w3-refused")),
-        Err(missing.to_owned())
-    );
-    assert_eq!(
-        completion(&read("w3-absent", 8, "w3-refused")),
-        completed("read-ticket", Err(missing))
-    );
+    assert_refused(&read("w3-absent", 8, "w3-refused"), "read-ticket", missing);
     std::fs::create_dir_all(root.join("w3-folder")).expect("a folder entry");
     let folder = format!(
         "could not read store entry w3-folder: {}",
         std::fs::read(root.join("w3-folder")).expect_err("a folder cannot be read")
     );
-    assert_eq!(
-        answer(&read("w3-folder", 1 << 20, "w3-refused")),
-        Err(folder.clone())
-    );
-    assert_eq!(
-        completion(&read("w3-folder", 1 << 20, "w3-refused")),
-        completed("read-ticket", Err(&folder))
+    assert_refused(
+        &read("w3-folder", 1 << 20, "w3-refused"),
+        "read-ticket",
+        &folder,
     );
     let no_name = ask(READ, "t", vec![field(2, 8, ""), field(3, 0, "w3-refused")]);
     let no_limit = ask(
@@ -314,14 +314,7 @@ fn read_refuses_sizes_over_the_limit_missing_entries_and_arguments() {
             "store-read has no valid limit",
         ),
     ] {
-        let reason = reason.to_owned();
-        let ticket = request.ticket.clone();
-        assert_eq!(answer(&request), Err(reason.clone()), "{request:?}");
-        assert_eq!(
-            completion(&request),
-            completed(&ticket, Err(&reason)),
-            "{request:?}"
-        );
+        assert_refused(&request, &request.ticket, reason);
     }
     assert_eq!(
         ffi::get_slice("w3-refused"),
@@ -337,18 +330,10 @@ fn read_refuses_non_utf8_and_nul_bearing_entries() {
     let root = store_root();
     std::fs::write(root.join("w4-bytes"), [0xFF, 0xFE, b'a']).expect("raw bytes");
     let not_utf8 = "store entry w4-bytes is not UTF-8";
-    assert_eq!(answer(&read("w4-bytes", 3, "w4")), Err(not_utf8.to_owned()));
-    assert_eq!(
-        completion(&read("w4-bytes", 3, "w4")),
-        completed("read-ticket", Err(not_utf8))
-    );
+    assert_refused(&read("w4-bytes", 3, "w4"), "read-ticket", not_utf8);
     std::fs::write(root.join("w4-nul"), b"a\0b").expect("a NUL-bearing entry");
     let nul = "Host text contained a NUL byte, which no C string can carry";
-    assert_eq!(answer(&read("w4-nul", 3, "w4")), Err(nul.to_owned()));
-    assert_eq!(
-        completion(&read("w4-nul", 3, "w4")),
-        completed("read-ticket", Err(nul))
-    );
+    assert_refused(&read("w4-nul", 3, "w4"), "read-ticket", nul);
     assert_eq!(ffi::get_slice("w4"), None);
 }
 
@@ -359,22 +344,12 @@ fn writes_reads_lists_and_deletes_refuse_names_that_escape_the_root() {
     let root = store_root();
     put("w5-in", "never");
     let no_name = ask(WRITE, "t", vec![field(2, 0, "w5-in")]);
-    assert_eq!(
-        answer(&no_name),
-        Err("store-write has no valid name".to_owned())
-    );
-    assert_eq!(
-        completion(&no_name),
-        completed("t", Err("store-write has no valid name"))
-    );
+    assert_refused(&no_name, "t", "store-write has no valid name");
     let no_slice = "store-write slice is missing";
-    assert_eq!(
-        answer(&write("w5-noslice", "w5-absent")),
-        Err(no_slice.to_owned())
-    );
-    assert_eq!(
-        completion(&write("w5-noslice", "w5-absent")),
-        completed("write-ticket", Err(no_slice))
+    assert_refused(
+        &write("w5-noslice", "w5-absent"),
+        "write-ticket",
+        no_slice,
     );
     assert!(!root.join("w5-noslice").exists());
     for name in ["..", "../w5", "/w5", "a/../w5", "a/b/../../../w5"] {
@@ -385,12 +360,7 @@ fn writes_reads_lists_and_deletes_refuse_names_that_escape_the_root() {
             list(name),
             delete(name),
         ] {
-            assert_eq!(answer(&request), Err(invalid.clone()), "{request:?}");
-            assert_eq!(
-                completion(&request),
-                completed(&request.ticket, Err(&invalid)),
-                "{request:?}"
-            );
+            assert_refused(&request, &request.ticket, &invalid);
         }
     }
     assert!(
@@ -492,14 +462,7 @@ fn list_names_a_folder_in_byte_order_as_json() {
         Err(failure(|| std::fs::read_dir(root.join("w7/a"))))
     );
     let no_folder = ask(LIST, "t", vec![field(2, 0, "w7")]);
-    assert_eq!(
-        answer(&no_folder),
-        Err("store-list has no valid folder".to_owned())
-    );
-    assert_eq!(
-        completion(&no_folder),
-        completed("t", Err("store-list has no valid folder"))
-    );
+    assert_refused(&no_folder, "t", "store-list has no valid folder");
 }
 
 /// A file name no UTF-8 decoding accepts, on a volume that holds such names (APFS refuses
@@ -525,8 +488,7 @@ fn list_refuses_a_folder_holding_a_name_that_is_not_utf8() {
     assert_eq!(answer(&write("w8/ok", "w8-in")), Ok(String::new()));
     std::fs::write(root.join("w8").join(raw_name()), "x").expect("a raw name");
     let raw = "store entry name is not UTF-8";
-    assert_eq!(answer(&list("w8")), Err(raw.to_owned()));
-    assert_eq!(completion(&list("w8")), completed("list-ticket", Err(raw)));
+    assert_refused(&list("w8"), "list-ticket", raw);
 }
 
 #[test]
@@ -542,20 +504,9 @@ fn delete_removes_present_entries_and_reports_absent_ones() {
     );
     assert!(!root.join("w9").exists());
     let absent = failure(|| std::fs::remove_file(root.join("w9")));
-    assert_eq!(answer(&delete("w9")), Err(absent.clone()));
-    assert_eq!(
-        completion(&delete("w9")),
-        completed("delete-ticket", Err(&absent))
-    );
+    assert_refused(&delete("w9"), "delete-ticket", &absent);
     let no_name = ask(DELETE, "t", vec![field(2, 0, "w9")]);
-    assert_eq!(
-        answer(&no_name),
-        Err("store-delete has no valid name".to_owned())
-    );
-    assert_eq!(
-        completion(&no_name),
-        completed("t", Err("store-delete has no valid name"))
-    );
+    assert_refused(&no_name, "t", "store-delete has no valid name");
     std::fs::create_dir_all(root.join("w9-folder")).expect("a folder entry");
     assert_eq!(
         answer(&delete("w9-folder")),
@@ -585,12 +536,7 @@ fn answer_refuses_capabilities_beyond_the_store() {
     ] {
         let request = ask(code, "other-ticket", vec![field(1, 0, "x")]);
         let reason = format!("unsupported capability {name}");
-        assert_eq!(answer(&request), Err(reason.clone()), "code {code}");
-        assert_eq!(
-            completion(&request),
-            completed("other-ticket", Err(&reason)),
-            "code {code}"
-        );
+        assert_refused(&request, "other-ticket", &reason);
         let bare = ask(code, "bare", vec![]);
         assert_eq!(
             completion(&bare),

@@ -5,17 +5,13 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::task::{Context, Poll, Waker};
 
 use ferroui_base::input::LocalBoxFuture;
 use ferroui_base::platform::storage::{
-    FilePickerOpenOptions, FilePickerSaveOptions, FolderPickerOpenOptions, IStorageFile,
-    IStorageFolder, IStorageItem, IStorageProvider, OpenFilePickerResult, SaveFilePickerResult,
-    StorageItemProperties,
+    FilePickerOpenOptions, FilePickerSaveOptions, FolderPickerOpenOptions, IStorageFolder,
+    IStorageProvider, OpenFilePickerResult, SaveFilePickerResult,
 };
-use ferroui_base::reactive::IDisposable;
 use ferroui_base::threading::Dispatcher;
-use ferroui_base::utilities::UriRef;
 use ferroui_controls::testing::{TestServices, UnitTestApplication};
 use ferroui_view::reactive::Owner;
 use serde_json::json;
@@ -23,95 +19,9 @@ use serde_json::json;
 use crate::adapters::picker;
 use crate::ffi;
 use crate::host::Host;
-use crate::rows::{Ask, Field};
 
+use super::host_smoke::{argument, poll_ready, request, TestStorageItem};
 use super::shown_from_json;
-
-fn poll_ready<F: std::future::Future>(future: F) -> F::Output {
-    let mut pinned = std::pin::pin!(future);
-    let mut cx = Context::from_waker(Waker::noop());
-    match pinned.as_mut().poll(&mut cx) {
-        Poll::Ready(value) => value,
-        Poll::Pending => panic!("future must complete immediately"),
-    }
-}
-
-struct StubItem {
-    path: Option<String>,
-    disposed: Rc<Cell<usize>>,
-}
-
-impl IDisposable for StubItem {
-    fn dispose(&self) {
-        self.disposed.set(self.disposed.get() + 1);
-    }
-}
-
-impl IStorageItem for StubItem {
-    fn name(&self) -> String {
-        self.path.clone().unwrap_or_else(|| "virtual".to_owned())
-    }
-    fn path(&self) -> UriRef {
-        match &self.path {
-            Some(p) => UriRef::parse(&format!("file://{p}")).unwrap_or_else(|_| UriRef::Relative("bad".into())),
-            None => UriRef::Relative("virtual".into()),
-        }
-    }
-    fn get_basic_properties_async(&self) -> LocalBoxFuture<StorageItemProperties> {
-        Box::pin(std::future::ready(StorageItemProperties::new(None, None, None)))
-    }
-    fn can_bookmark(&self) -> bool {
-        false
-    }
-    fn save_bookmark_async(&self) -> LocalBoxFuture<Option<String>> {
-        Box::pin(std::future::ready(None))
-    }
-    fn get_parent_async(&self) -> LocalBoxFuture<Option<Rc<dyn IStorageFolder>>> {
-        Box::pin(std::future::ready(None))
-    }
-    fn delete_async(&self) -> LocalBoxFuture<std::io::Result<()>> {
-        Box::pin(std::future::ready(Ok(())))
-    }
-    fn move_async(
-        &self,
-        _destination: Rc<dyn IStorageFolder>,
-    ) -> LocalBoxFuture<std::io::Result<Option<Rc<dyn IStorageItem>>>> {
-        Box::pin(std::future::ready(Ok(None)))
-    }
-}
-
-impl IStorageFile for StubItem {
-    fn open_read_async(&self) -> LocalBoxFuture<std::io::Result<Box<dyn std::io::Read>>> {
-        Box::pin(std::future::ready(Err(std::io::Error::other("unused"))))
-    }
-    fn open_write_async(&self) -> LocalBoxFuture<std::io::Result<Box<dyn std::io::Write>>> {
-        Box::pin(std::future::ready(Err(std::io::Error::other("unused"))))
-    }
-}
-
-impl IStorageFolder for StubItem {
-    fn get_items_async(&self) -> LocalBoxFuture<std::io::Result<Vec<Rc<dyn IStorageItem>>>> {
-        Box::pin(std::future::ready(Ok(Vec::new())))
-    }
-    fn create_file_async(
-        &self,
-        _name: &str,
-    ) -> LocalBoxFuture<std::io::Result<Option<Rc<dyn IStorageFile>>>> {
-        Box::pin(std::future::ready(Ok(None)))
-    }
-    fn create_folder_async(
-        &self,
-        _name: &str,
-    ) -> LocalBoxFuture<std::io::Result<Option<Rc<dyn IStorageFolder>>>> {
-        Box::pin(std::future::ready(Ok(None)))
-    }
-    fn get_folder_async(&self, _name: &str) -> LocalBoxFuture<Option<Rc<dyn IStorageFolder>>> {
-        Box::pin(std::future::ready(None))
-    }
-    fn get_file_async(&self, _name: &str) -> LocalBoxFuture<Option<Rc<dyn IStorageFile>>> {
-        Box::pin(std::future::ready(None))
-    }
-}
 
 struct StubProvider {
     can_pick_folder: bool,
@@ -140,10 +50,7 @@ impl ferroui_base::platform::storage::file_io::BclStorageProvider for StubProvid
     ) -> LocalBoxFuture<std::io::Result<SaveFilePickerResult>> {
         let out = match &self.saved {
             Ok(Some(path)) => Ok(SaveFilePickerResult {
-                file: Some(Rc::new(StubItem {
-                    path: path.clone(),
-                    disposed: self.disposed.clone(),
-                })),
+                file: Some(Rc::new(TestStorageItem::new(path, &self.disposed))),
                 selected_file_type: None,
             }),
             Ok(None) => Ok(SaveFilePickerResult::default()),
@@ -162,10 +69,7 @@ impl ferroui_base::platform::storage::file_io::BclStorageProvider for StubProvid
             Ok(paths) => Ok(paths
                 .iter()
                 .map(|p| -> Rc<dyn IStorageFolder> {
-                    Rc::new(StubItem {
-                        path: p.clone(),
-                        disposed: self.disposed.clone(),
-                    })
+                    Rc::new(TestStorageItem::new(p, &self.disposed))
                 })
                 .collect()),
             Err(msg) => Err(std::io::Error::other(msg.clone())),
@@ -225,13 +129,12 @@ fn save_file_writes_staged_slice_atomically_and_handles_all_outcomes() {
     let dest_str = dest.to_string_lossy().into_owned();
     let disposed = Rc::new(Cell::new(0));
 
-    let ask = |name: &str, slice: &str| Ask {
-        code: 15,
-        ticket: "s1".into(),
-        fields: vec![
-            Field { field: 1, number: 0, text: name.into() },
-            Field { field: 2, number: 0, text: slice.into() },
-        ],
+    let ask = |name: &str, slice: &str| {
+        request(
+            15,
+            "s1",
+            vec![argument(1, 0, name), argument(2, 0, slice)],
+        )
     };
 
     let cant = provider(false, Ok(vec![]), false, Ok(None), &disposed);
@@ -279,11 +182,7 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
     let target = dir.join("item.txt");
     std::fs::write(&target, "hi").expect("write target");
 
-    let reveal_ask = |path: &str| Ask {
-        code: 17,
-        ticket: "r1".into(),
-        fields: vec![Field { field: 1, number: 0, text: path.into() }],
-    };
+    let reveal_ask = |path: &str| request(17, "r1", vec![argument(1, 0, path)]);
 
     assert!(picker::reveal_with(&reveal_ask("relative/file.txt"), |_| Ok(()))
         .unwrap_err()
@@ -311,8 +210,8 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
         let host = Host::new();
         let _root = host.element().mount();
         let asks = vec![
-            Ask { code: 14, ticket: "t-folder".into(), fields: vec![] },
-            Ask { code: 15, ticket: "t-save".into(), fields: vec![] },
+            request(14, "t-folder", vec![]),
+            request(15, "t-save", vec![]),
             reveal_ask("relative-only"),
         ];
         host.adopt_for_test(shown_from_json(

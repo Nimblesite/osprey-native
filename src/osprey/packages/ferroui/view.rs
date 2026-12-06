@@ -421,6 +421,12 @@ fn muted(cx: &Cx, text: &str) -> Element {
     }
 }
 
+/// The child at `member`, or an empty element when the member is absent.
+fn child(cx: &mut Cx, node: &Tree, member: &str) -> Element {
+    node.get(member)
+        .map_or(Element::Empty, |child| self::node(cx, child))
+}
+
 /// The children of `member`, mapped in order.
 fn children(cx: &mut Cx, node: &Tree, member: &str) -> Vec<Element> {
     tree::list(node, member)
@@ -887,10 +893,7 @@ fn layer(cx: &mut Cx, node: &Tree) -> Element {
 /// frame carries are not applied: FerroUI's controls keep their theme's metrics.
 fn framed(cx: &mut Cx, node: &Tree) -> Element {
     let style = node.get("style").unwrap_or(&Tree::Null);
-    let body = match node.get("body") {
-        Some(body) => self::node(cx, body),
-        None => Element::Empty,
-    };
+    let body = child(cx, node, "body");
     let edge = |value: i64| value.max(0) as f64;
     let mut frame = border().padding(Thickness::new(
         edge(tree::whole(style, "left")),
@@ -936,10 +939,7 @@ fn themed(cx: &mut Cx, node: &Tree) -> Element {
     );
     let gap = cx.look.gap();
     let fill = cx.look.colour("background");
-    let body = match node.get("body") {
-        Some(body) => self::node(cx, body),
-        None => Element::Empty,
-    };
+    let body = child(cx, node, "body");
     let mut surface = border().padding(Thickness::uniform(gap * 3.0)).child(body);
     if let Some(fill) = fill {
         surface = surface.background(fill);
@@ -954,10 +954,7 @@ fn dialog(cx: &mut Cx, node: &Tree) -> Element {
         return unbound(cx, "a dialog");
     };
     let host = cx.host.clone();
-    let body = match node.get("body") {
-        Some(body) => self::node(cx, body),
-        None => Element::Empty,
-    };
+    let body = child(cx, node, "body");
     let mut surface = card(cx, "separator");
     if let Some(fill) = cx.look.colour("background") {
         surface = surface.background(fill);
@@ -1009,10 +1006,7 @@ pub fn window_menus(node: &Tree) -> Vec<Menu> {
 /// sends its tap, each section is a menu of the window's menu bar, and an action of another
 /// kind is refused.
 fn context_menu(cx: &mut Cx, node: &Tree) -> Element {
-    let body = match node.get("body") {
-        Some(body) => self::node(cx, body),
-        None => Element::Empty,
-    };
+    let body = child(cx, node, "body");
     window_menus(node)
         .into_iter()
         .for_each(|menu| cx.host.gather(menu));
@@ -1113,10 +1107,7 @@ fn tabs(cx: &mut Cx, node: &Tree) -> Element {
     let items: Vec<Element> = entries
         .iter()
         .map(|entry| {
-            let content = match entry.get("child") {
-                Some(child) => self::node(cx, child),
-                None => Element::Empty,
-            };
+            let content = child(cx, entry, "child");
             tab_item()
                 .key(format!("tab:{}", tree::string(entry, "key")))
                 .header(text_block().text(tree::string(entry, "label").to_owned()))
@@ -1155,10 +1146,7 @@ fn rows(cx: &mut Cx, node: &Tree) -> Element {
                     .into(),
             );
         }
-        let content = match row.get("child") {
-            Some(child) => self::node(cx, child),
-            None => Element::Empty,
-        };
+        let content = child(cx, row, "child");
         let gap = cx.look.gap();
         let line = with_symbol(cx, stack_panel().orientation(Orientation::Horizontal).spacing(gap), row);
         keys.push(Some(tree::string(row, "key").to_owned()));
@@ -1228,11 +1216,7 @@ fn rich_text(cx: &mut Cx, node: &Tree) -> Element {
             if let Some(size) = size {
                 piece = piece.font_size(size);
             }
-            if let Some(ink) = cx
-                .look
-                .colour(tree::string(run, "ink"))
-                .or_else(|| cx.look.colour(theme::role_tone(role)))
-            {
+            if let Some(ink) = tone(cx, tree::string(run, "ink"), theme::role_tone(role)) {
                 piece = piece.foreground(ink);
             }
             if tree::flag(run, "italic") {

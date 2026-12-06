@@ -17,22 +17,17 @@ module Codegen
         true => ""
         false => toUpperCase (substring s 0 1 ?: "") + (substring s 1 (length s) ?: "")
 
-    ospFieldType f = match f.dfType
-        "text" => "string"
-        "number" => "float"
-        "seconds" => "float"
-        "bool" => "bool"
-        "trigger" => "bool"
-        "optional" => "string"
-        "list" => "List<string>"
-        _ => "string"
-
     ospParamType t = match t
         "text" => "string"
         "number" => "float"
         "seconds" => "float"
         "bool" => "bool"
         _ => "string"
+
+    ospFieldType f = match f.dfType
+        "trigger" => "bool"
+        "list" => "List<string>"
+        other => ospParamType other
 
     emitDataType contract =
         fields = mapList (contract.scData, \f => "    ${f.dfName} : ${ospFieldType f}")
@@ -153,9 +148,7 @@ module Codegen
                         true => Secondary
                         false => Primary
 
-    unquote s = match length s >= 2 && startsWith s "\"" && endsWith s "\""
-        true => substring s 1 (satSub (length s) 1) ?: s
-        false => s
+    unquote s = Cst::unquote s
 
     lowerTemplateNode (node, childIdxs) =
         z = zeroMeasure ()

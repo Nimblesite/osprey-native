@@ -34,7 +34,7 @@ type SettleState =
 
 (** Bounded RTC statechart static verifier, settle oracle and Rive blend evaluator ([UI-MARKUP-STATES]). *)
 module States
-    diag (code, msg) = Diag(diagCode = code, diagMessage = msg, diagSpan = Cst::emptySpan (), diagRelated = "")
+    diag (code, msg) = Cst::diag (code, msg)
 
     (** Maximum microstep settle rounds before reporting a cycle fault (`Machines::rounds`).
     # Examples
@@ -105,9 +105,7 @@ module States
     1
     ```
     *)
-    export extractLayers green = match Cst::findKind (green, GkScreen)
-        Error _ => []
-        Success sc => mapList (Cst::kidsOfKind (sc, GkStatesBlock), extractLayer)
+    export extractLayers green = mapList (Cst::screenKids (green, GkStatesBlock), extractLayer)
 
     addUnique (xs, s) = ListOps::pick (s == "" || s == "*" || ListOps::contains (xs, s), xs, listAppend xs s)
 

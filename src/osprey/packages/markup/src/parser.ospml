@@ -84,13 +84,11 @@ module Parser
             true => pushElem (st, acc)
             false => parseAttrListItem (st, acc)
 
+    feedStep (step, acc, cont) = cont (step.outState, listConcat acc step.outElems)
+
     parseAttrListItem (st, acc) = match (peek st).tokKind
-        TkComma =>
-            c = bump st
-            parseAttrListLoop (c.outState, listConcat acc c.outElems)
-        _ =>
-            a = parseAttr st
-            parseAttrListLoop (a.outState, listConcat acc a.outElems)
+        TkComma => feedStep (bump st, acc, parseAttrListLoop)
+        _ => feedStep (parseAttr st, acc, parseAttrListLoop)
 
     parseAttrList st =
         open = bump st
@@ -191,16 +189,10 @@ module Parser
     parseScreen st = parseNamedBlock (st, GkScreen, "expected PascalCase screen name after `screen`", parseScreenMember)
 
     parseTopLoop (st, acc) = match isEof st
-        true =>
-            eof = bump st
-            pushElem (eof.outState, listConcat acc eof.outElems)
+        true => feedStep (bump st, acc, pushElem)
         false => match (peek st).tokKind == TkIdent && (peek st).tokText == "screen"
-            true =>
-                sc = parseScreen st
-                parseTopLoop (sc.outState, listConcat acc sc.outElems)
-            false =>
-                bad = bump (addDiag (st, "E-SYNTAX", "expected top-level `screen <Name> { ... }` declaration"))
-                parseTopLoop (bad.outState, listConcat acc bad.outElems)
+            true => feedStep (parseScreen st, acc, parseTopLoop)
+            false => feedStep (bump (addDiag (st, "E-SYNTAX", "expected top-level `screen <Name> { ... }` declaration")), acc, parseTopLoop)
 
     (** Parse `.screen` source into a lossless red-green CST and syntax diagnostics ([UI-MARKUP-SYNTAX], [UI-MARKUP-CST]).
     # Examples

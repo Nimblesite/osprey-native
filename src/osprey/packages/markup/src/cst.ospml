@@ -145,9 +145,11 @@ module Cst
                 false => spanScan (source, satAdd idx 1, start, stop, line, satAdd col 1)
             Error _ => Span(spanStart = start, spanEnd = stop, spanLine = line, spanCol = col)
 
-    keepNode (acc, el) = match el
-        GNode n => listAppend acc n
-        GToken _ => acc
+    splitKid (acc, el) = match el
+        GNode n => { nodes = listAppend acc.nodes n, tokens = acc.tokens }
+        GToken t => { nodes = acc.nodes, tokens = listAppend acc.tokens t }
+
+    splitKids node = foldList (node.greenKids, { nodes = [], tokens = [] }, splitKid)
 
     (** Direct child green nodes of `node` (skipping tokens).
     # Examples
@@ -160,11 +162,7 @@ module Cst
     1
     ```
     *)
-    export childNodes node = foldList (node.greenKids, [], keepNode)
-
-    keepTok (acc, el) = match el
-        GToken t => listAppend acc t
-        GNode _ => acc
+    export childNodes node = (splitKids node).nodes
 
     (** Direct child tokens of `node` (skipping nested nodes).
     # Examples
@@ -177,7 +175,55 @@ module Cst
     1
     ```
     *)
-    export childTokens node = foldList (node.greenKids, [], keepTok)
+    export childTokens node = (splitKids node).tokens
+
+    (** Strip matching surrounding double quotes from a string literal token.
+    # Examples
+    ```osprey
+    print "${Cst::unquote "\"Play\""} ${Cst::unquote "raw"}"
+    ```
+    ```output
+    Play raw
+    ```
+    *)
+    export unquote s = ListOps::pick (length s >= 2 && startsWith s "\"" && endsWith s "\"", substring s 1 (satSub (length s) 1) ?: s, s)
+
+    (** Construct a diagnostic with an empty span.
+    # Examples
+    ```osprey
+    d = Cst::diag ("E-TEST", "bad")
+    print "${d.diagCode}:${d.diagMessage}"
+    ```
+    ```output
+    E-TEST:bad
+    ```
+    *)
+    export diag (code, msg) = Diag(diagCode = code, diagMessage = msg, diagSpan = emptySpan (), diagRelated = "")
+
+    (** All descendant token texts of `node` in source order.
+    # Examples
+    ```osprey
+    t = GreenToken(tokKind = TkIdent, tokText = "a", tokLeading = [], tokTrailing = [])
+    print "${Cst::tokTexts (GreenNode(greenKind = GkRoot, greenKids = [GToken(gToken = t)]))}"
+    ```
+    ```output
+    ["a"]
+    ```
+    *)
+    export tokTexts node = mapList (allTokens node, \t => t.tokText)
+
+    (** Direct children of kind `kind` inside the root `GkScreen`, or `[]` if absent.
+    # Examples
+    ```osprey
+    print "${length (Cst::screenKids (GreenNode(greenKind = GkRoot, greenKids = []), GkSkinBlock))}"
+    ```
+    ```output
+    0
+    ```
+    *)
+    export screenKids (green, kind) = match findKind (green, GkScreen)
+        Error _ => []
+        Success sc => kidsOfKind (sc, kind)
 
     (** Extract the `#id` text (without leading `#`) of a `GkNode`, or `""` if none.
     # Examples

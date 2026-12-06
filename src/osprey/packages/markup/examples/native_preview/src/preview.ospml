@@ -54,13 +54,9 @@ module App
 
     isSignal store = store.screenFile == signalFile ()
 
-    defaultChosen fileName = match fileName == signalFile ()
-        true => "osc-1"
-        false => "living-room"
-
-    defaultTitle fileName = match fileName == signalFile ()
-        true => "Osprey Synth Graph"
-        false => "Midnight Acoustic Session"
+    defaultsFor fileName = match fileName == signalFile ()
+        true => { chosen = "osc-1", title = "Osprey Synth Graph" }
+        false => { chosen = "living-room", title = "Midnight Acoustic Session" }
 
     loadScreen (dir, fileName) =
         baseToks = readOr ("${dir}/tokens.json", "{}")
@@ -68,15 +64,16 @@ module App
         tokSet = Tokens::load (baseToks, [darkToks])
         src = readOr ("${dir}/${fileName}", "")
         base = empty ()
+        defs = defaultsFor fileName
         match Codegen::compile (src, tokSet, "")
-            Error msg => base(examplesDir = dir, screenFile = fileName, title = defaultTitle fileName, chosen = defaultChosen fileName, errorText = msg)
+            Error msg => base(examplesDir = dir, screenFile = fileName, title = defs.title, chosen = defs.chosen, errorText = msg)
             Success out =>
                 parsed = Parser::parse src
                 ls = States::extractLayers parsed.parsedGreen
                 firstPhase = match listGet ls 0
                     Success l => l.plInitial
                     Error _ => "ready"
-                Store(examplesDir = dir, screenFile = fileName, screenName = out.outScreenName, phase = firstPhase, title = defaultTitle fileName, position = 42, duration = 210, level = 68, bypassed = false, chosen = defaultChosen fileName, packBytes = length out.outPackBytes, tplCount = length out.outPack.templates, skinCount = length out.outPack.skins, proved = out.outCert.certAllProved, errorText = "", pack = out.outPack, layers = ls)
+                Store(examplesDir = dir, screenFile = fileName, screenName = out.outScreenName, phase = firstPhase, title = defs.title, position = 42, duration = 210, level = 68, bypassed = false, chosen = defs.chosen, packBytes = length out.outPackBytes, tplCount = length out.outPack.templates, skinCount = length out.outPack.skins, proved = out.outCert.certAllProved, errorText = "", pack = out.outPack, layers = ls)
 
     mapTextRole role = match role
         markup::Headline => ui::Headline

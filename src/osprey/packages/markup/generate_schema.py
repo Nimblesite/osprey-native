@@ -131,13 +131,19 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
         "",
         "(** Generated canonical `tdbin` encoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)",
         "module PackEncode",
+        "    li : int -> WireTree",
         "    li v = WLeaf(leafAtom = WInt(wInt = v))",
+        "    lf : float -> WireTree",
         "    lf v = WLeaf(leafAtom = WFloat(wFloat = v))",
+        "    lb : bool -> WireTree",
         "    lb v = WLeaf(leafAtom = WBool(wBool = v))",
+        "    ls : string -> WireTree",
         "    ls v = WLeaf(leafAtom = WStr(wStr = v))",
+        "    lm : Measure -> WireTree",
         "    lm v = WLeaf(leafAtom = WMeasure(wMeasure = v))",
         "    nd (t, ks) = WNode(nodeTag = t, nodeKids = ks)",
-        "    ll (xs, f) = nd (0, mapList (xs, f))",
+        "    rec ks = nd (0, ks)",
+        "    ll (xs, f) = rec (mapList (xs, f))",
         "    lmAll xs = ll (xs, lm)",
         "    en = WireTreeCodec::enumNode",
         "",
@@ -148,20 +154,21 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
             return f"{LEAF_ENC[ft]} {vx}"
         if ft.startswith("List<") and ft.endswith(">"):
             inner = ft[5:-1]
-            fn = f"\\x => {LEAF_ENC[inner]} x" if inner in LEAF_ENC else f"\\x => e{inner} x"
+            fn = LEAF_ENC[inner] if inner in LEAF_ENC else f"e{inner}"
             return f"ll ({vx}, {fn})"
         return f"e{ft} {vx}"
 
     for kind, name, items in decls:
         if (kind == "type" and name in box_names) or name == "Measure":
             continue
+        enc.append(f"    e{name} : {name} -> WireTree")
         if kind == "type":
             if all(ft == "Measure" for _, ft in items):
                 vals = ", ".join(f"v.{fn}" for fn, _ in items)
                 enc.append(f"    e{name} v = lmAll [{vals}]")
             else:
                 kids = ", ".join(enc_expr(ft, f"v.{fn}") for fn, ft in items)
-                enc.append(f"    e{name} v = nd (0, [{kids}])")
+                enc.append(f"    e{name} v = rec [{kids}]")
         elif all(payload is None for _, payload in items):
             table = ", ".join(v for v, _ in items)
             enc.append(f"    e{name} v = en (v, [{table}])")

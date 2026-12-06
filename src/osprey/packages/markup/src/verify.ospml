@@ -17,7 +17,7 @@ type AreaRect =
 
 (** Layout and WCAG 2.2 / WAI-ARIA 1.2 static verifier ([UI-MARKUP-A11Y], [UI-MARKUP-LAYOUT]). *)
 module Verify
-    diag (code, msg) = Diag(diagCode = code, diagMessage = msg, diagSpan = Cst::emptySpan (), diagRelated = "")
+    diag (code, msg) = Cst::diag (code, msg)
 
     closedAriaRoles () = ["button", "switch", "combobox", "slider", "tab", "menuitem", "dialog", "alert", "textbox", "link", "none"]
 
@@ -27,9 +27,7 @@ module Verify
 
     attrOf (node, targetName) = Cst::attrValue (node, targetName)
 
-    unquote s = match startsWith s "\"" && endsWith s "\"" && length s >= 2
-        true => substring s 1 (satSub (length s) 1) ?: ""
-        false => s
+    unquote s = Cst::unquote s
 
     collectNodes node =
         own = ListOps::pick (node.greenKind == GkNode, [node], [])
@@ -80,6 +78,10 @@ module Verify
             nextSeen = ListOps::pick (isLive, listAppend seen lbl, seen)
             checkLabelLoop (nodes, satAdd idx 1, nextSeen, nextErrs, scopeName)
 
+    isOk r = match r
+        Success _ => true
+        Error _ => false
+
     // 4. Canvas hit-target size (>=24x24 pt WCAG 2.2 SC 2.5.8) and unguarded overlap checks.
     parseAreaRect node =
         id = Cst::nodeId node
@@ -89,19 +91,7 @@ module Verify
         hRes = parseFloat (attrOf (node, "h"))
         xRes = parseFloat (attrOf (node, "x"))
         yRes = parseFloat (attrOf (node, "y"))
-        w = wRes ?: 0.0
-        h = hRes ?: 0.0
-        hasSize = match wRes
-            Success _ => match hRes
-                Success _ => true
-                Error _ => false
-            Error _ => false
-        hasXY = match xRes
-            Success _ => match yRes
-                Success _ => true
-                Error _ => false
-            Error _ => false
-        AreaRect(arId = id, arX = xRes ?: 0.0, arY = yRes ?: 0.0, arW = w, arH = h, arRole = role, arWhen = whenGuard, arHasCoords = hasSize && hasXY)
+        AreaRect(arId = id, arX = xRes ?: 0.0, arY = yRes ?: 0.0, arW = wRes ?: 0.0, arH = hRes ?: 0.0, arRole = role, arWhen = whenGuard, arHasCoords = isOk wRes && isOk hRes && isOk xRes && isOk yRes)
 
     rectsOverlap (a, b) = ProofMath::disjointRects (a.arX, a.arY, a.arW, a.arH, b.arX, b.arY, b.arW, b.arH) == false
 

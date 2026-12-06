@@ -16,11 +16,14 @@ public sealed class BoundaryTests
 {
     const int Rounds = 8;
 
-    static string Built => Path.Combine(Framework.Root, "src", "osprey", "examples", "storage", "build", "storage.dll");
+    static string Built => Dll("storage", "storage");
 
-    static string Example(string name) => Path.Combine(Framework.Root, "src", "osprey", "examples", "gpui", name, "build", $"{name}.dll");
+    static string Example(string name) => Dll("gpui", name);
 
-    static string Tally => Path.Combine(Framework.Root, "src", "osprey", "examples", "tally", "build", "tally.dll");
+    static string Tally => Dll("tally", "tally");
+
+    // The DLL an example was built to, by its folder under the examples.
+    static string Dll(string group, string name) => Path.Combine(Framework.Root, "src", "osprey", "examples", group, "build", $"{name}.dll");
 
     static void OnWindows(string path)
     {
@@ -34,8 +37,7 @@ public sealed class BoundaryTests
     {
         var path = Example("flock");
         OnWindows(path);
-        var library = Library.Open(path);
-        var shown = Received(library.Open(Now(), 0, "windows", Path.GetTempPath(), false));
+        var (library, shown) = Opened(path, Path.GetTempPath());
         Assert.Contains(shown.Requests, ask => ask.Kind() == "animate" && ask.Flag(1));
         Assert.NotEmpty(shown.Scenes);
         Assert.True(shown.Scenes.Values.Sum(scene => scene.Shapes.Count) >= 1000, $"{shown.Scenes.Values.Sum(scene => scene.Shapes.Count)} shapes streamed for a flock of 1000");
@@ -53,8 +55,7 @@ public sealed class BoundaryTests
     {
         var path = Example("painting");
         OnWindows(path);
-        var library = Library.Open(path);
-        var shown = Received(library.Open(Now(), 0, "windows", Path.GetTempPath(), false));
+        var (library, shown) = Opened(path, Path.GetTempPath());
         var canvas = shown.Scenes.Single();
         var ordinal = SceneOrdinal(shown, canvas.Key);
         var before = canvas.Value.Shapes.OfType<PathShape>().Count();
@@ -136,13 +137,15 @@ public sealed class BoundaryTests
     // Counting, renaming and restyling, each read back from the frame the call wrote.
     static Shown Journey(Shown shown, Library library)
     {
-        for (var add = 0; add < 3; add++)
+        // Three adds count to three, and a take counts back to two.
+        foreach (var (presses, row, count) in new[] { (3, 5, "3"), (1, 4, "2") })
         {
-            shown = After(shown, library, 5, "");
+            for (var press = 0; press < presses; press++)
+            {
+                shown = After(shown, library, row, "");
+            }
+            Assert.Equal(count, Words(shown, 2));
         }
-        Assert.Equal("3", Words(shown, 2));
-        shown = After(shown, library, 4, "");
-        Assert.Equal("2", Words(shown, 2));
         shown = After(shown, library, 7, "Zoë");
         Assert.Equal(("Zoë's tally", "Zoë", "2"), (Words(shown, 1), Words(shown, 7), Words(shown, 2)));
         Assert.Equal((RowKind.Entry, "Zoë"), (shown.Controls[7].Kind, shown.Controls[7].Words));
@@ -184,8 +187,7 @@ public sealed class BoundaryTests
         try
         {
             await File.WriteAllBytesAsync(Path.Combine(home.FullName, "big.bin"), new byte[64 * 1024], TestContext.Current.CancellationToken);
-            var library = Library.Open(Built);
-            var shown = Received(library.Open(Now(), 0, "windows", home.FullName, false));
+            var (library, shown) = Opened(Built, home.FullName);
             Assert.Equal("measure-folders", Assert.Single(shown.Requests).Kind());
             shown = await Settled(library, shown);
             Assert.Empty(shown.Requests);
@@ -218,6 +220,13 @@ public sealed class BoundaryTests
         }
         Assert.Empty(pending);
         return shown;
+    }
+
+    // Opens the application at `path` without a window, its home at `home`, and reads its first frame.
+    static (Library Library, Shown Shown) Opened(string path, string home)
+    {
+        var library = Library.Open(path);
+        return (library, Received(library.Open(Now(), 0, "windows", home, false)));
     }
 
     static Shown Received(Sealed call)

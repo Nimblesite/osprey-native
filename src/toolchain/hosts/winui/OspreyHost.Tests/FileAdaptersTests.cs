@@ -1,6 +1,5 @@
 using System.Runtime.Versioning;
 using System.Text;
-using System.Text.Json;
 using static Osprey.Host.Tests.CapabilitiesTests;
 
 namespace Osprey.Host.Tests;
@@ -18,6 +17,35 @@ public sealed class FileAdaptersTests : IDisposable
     /// <summary>Deletes the temporary fixture folder.</summary>
     public void Dispose() => fixture.Delete(recursive: true);
 
+    // Windows without Developer Mode may disallow symlink creation: whether the link was made, as
+    // the other entries still run.
+    static bool Linked(string path, string target)
+    {
+        try
+        {
+            _ = File.CreateSymbolicLink(path, target);
+            return true;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
+    }
+
+    // Writes `text` in `encoding`: the listing fixtures carry a byte order mark, the read fixtures none.
+    static Task Write(string path, string text, Encoding encoding) => File.WriteAllTextAsync(path, text, encoding, TestContext.Current.CancellationToken);
+
+    // A limit below zero, or an empty slice name, is refused naming the offender.
+    static async Task BoundsRefused(long capability, string ticket, string path)
+    {
+        foreach (var (at, limit, slice, refused) in new[] { (1L, -1L, "s", "limit"), (2L, 5L, "", "slice") })
+        {
+            var bad = await CapabilitiesTests.Host().Answer(Asked(capability, $"{ticket}-{at}", Text(1, path), Number(2, limit), Text(3, slice)));
+            Assert.False(bad.Ok);
+            Assert.Contains(refused, bad.Error, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>
     /// <c>list-directories</c> reports immediate children with flags, honours the entry limit with
     /// <c>truncated</c>, separates missing folders from errors, and refuses invalid bounds.
@@ -29,35 +57,20 @@ public sealed class FileAdaptersTests : IDisposable
         var sub = folder.CreateSubdirectory("sub");
         var plain = Path.Combine(folder.FullName, "alpha.txt");
         var hidden = Path.Combine(folder.FullName, ".secret");
-        await File.WriteAllTextAsync(plain, "hi", Encoding.UTF8, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(hidden, "shh", Encoding.UTF8, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(sub.FullName, "deep.txt"), "nested", Encoding.UTF8, TestContext.Current.CancellationToken);
+        await Write(plain, "hi", Encoding.UTF8);
+        await Write(hidden, "shh", Encoding.UTF8);
+        await Write(Path.Combine(sub.FullName, "deep.txt"), "nested", Encoding.UTF8);
 
         var linkPath = Path.Combine(folder.FullName, "alias.txt");
-        var symlinkCreated = false;
-        try
-        {
-            _ = File.CreateSymbolicLink(linkPath, plain);
-            symlinkCreated = true;
-        }
-        catch (Exception error) when (error is UnauthorizedAccessException or IOException)
-        {
-            // Windows without Developer Mode may disallow symlink creation; other entries still run.
-        }
+        var symlinkCreated = Linked(linkPath, plain);
 
         var missing = Path.Combine(fixture.FullName, "missing-folder");
-        var done = await CapabilitiesTests.Host().Answer(Asked(2, "ls-1",
+        using var doc = await TestSupport.Written(Asked(2, "ls-1",
             Text(1, folder.FullName),
             Text(1, missing),
             Text(1, plain),
             Number(2, 10),
-            Text(3, "dir-slice")));
-        Assert.True(done.Ok, done.Error);
-        Assert.Equal("{}", done.Result);
-        var written = Assert.Single(done.Writes);
-        Assert.Equal("dir-slice", written.Key);
-
-        using var doc = JsonDocument.Parse(written.Text);
+            Text(3, "dir-slice")), "dir-slice", "{}");
         var paths = doc.RootElement.GetProperty("paths");
         Assert.Equal(3, paths.GetArrayLength());
 
@@ -90,26 +103,16 @@ public sealed class FileAdaptersTests : IDisposable
         Assert.False(third.GetProperty("missing").GetBoolean());
         Assert.NotEmpty(third.GetProperty("error").GetString() ?? "");
 
-        var capped = await CapabilitiesTests.Host().Answer(Asked(2, "ls-2", Text(1, folder.FullName), Number(2, 1), Text(3, "cap")));
-        Assert.True(capped.Ok, capped.Error);
-        using var cappedDoc = JsonDocument.Parse(Assert.Single(capped.Writes).Text);
-        var cappedEntry = cappedDoc.RootElement.GetProperty("paths")[0];
-        Assert.True(cappedEntry.GetProperty("truncated").GetBoolean());
-        Assert.Equal(1, cappedEntry.GetProperty("entries").GetArrayLength());
+        // A limit at or below the folder's three entries truncates the listing to it.
+        foreach (var (at, limit, key, listed) in new[] { (2L, 1L, "cap", 1), (3L, 0L, "z", 0) })
+        {
+            using var capped = await TestSupport.Written(Asked(2, $"ls-{at}", Text(1, folder.FullName), Number(2, limit), Text(3, key)), key, "{}");
+            var entry = capped.RootElement.GetProperty("paths")[0];
+            Assert.True(entry.GetProperty("truncated").GetBoolean());
+            Assert.Equal(listed, entry.GetProperty("entries").GetArrayLength());
+        }
 
-        var zero = await CapabilitiesTests.Host().Answer(Asked(2, "ls-3", Text(1, folder.FullName), Number(2, 0), Text(3, "z")));
-        Assert.True(zero.Ok, zero.Error);
-        using var zeroDoc = JsonDocument.Parse(Assert.Single(zero.Writes).Text);
-        Assert.True(zeroDoc.RootElement.GetProperty("paths")[0].GetProperty("truncated").GetBoolean());
-        Assert.Equal(0, zeroDoc.RootElement.GetProperty("paths")[0].GetProperty("entries").GetArrayLength());
-
-        var badLimit = await CapabilitiesTests.Host().Answer(Asked(2, "ls-bad-1", Text(1, folder.FullName), Number(2, -1), Text(3, "s")));
-        Assert.False(badLimit.Ok);
-        Assert.Contains("limit", badLimit.Error, StringComparison.Ordinal);
-
-        var badSlice = await CapabilitiesTests.Host().Answer(Asked(2, "ls-bad-2", Text(1, folder.FullName), Number(2, 5), Text(3, "")));
-        Assert.False(badSlice.Ok);
-        Assert.Contains("slice", badSlice.Error, StringComparison.Ordinal);
+        await BoundsRefused(2, "ls-bad", folder.FullName);
     }
 
     /// <summary>
@@ -125,24 +128,15 @@ public sealed class FileAdaptersTests : IDisposable
         var badUtf8 = Path.Combine(fixture.FullName, "bad.bin");
         var missing = Path.Combine(fixture.FullName, "nope.txt");
         var sub = fixture.CreateSubdirectory("folder");
-
         var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        await File.WriteAllTextAsync(good, "Zoë", utf8NoBom, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(empty, "", utf8NoBom, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(big, "123456", utf8NoBom, TestContext.Current.CancellationToken);
+
+        await Write(good, "Zoë", utf8NoBom);
+        await Write(empty, "", utf8NoBom);
+        await Write(big, "123456", utf8NoBom);
         await File.WriteAllBytesAsync(badUtf8, [0xFF, 0xFE, 0x80], TestContext.Current.CancellationToken);
 
         var linkPath = Path.Combine(fixture.FullName, "link.txt");
-        var symlinkCreated = false;
-        try
-        {
-            _ = File.CreateSymbolicLink(linkPath, good);
-            symlinkCreated = true;
-        }
-        catch (Exception error) when (error is UnauthorizedAccessException or IOException)
-        {
-            // Windows without Developer Mode may disallow symlink creation; other checks still run.
-        }
+        var symlinkCreated = Linked(linkPath, good);
 
         var fields = new List<AskField>
         {
@@ -160,13 +154,7 @@ public sealed class FileAdaptersTests : IDisposable
         fields.Add(Number(2, 4));
         fields.Add(Text(3, "texts-slice"));
 
-        var done = await CapabilitiesTests.Host().Answer(Asked(4, "rt-1", [.. fields]));
-        Assert.True(done.Ok, done.Error);
-        Assert.Equal("{}", done.Result);
-        var written = Assert.Single(done.Writes);
-        Assert.Equal("texts-slice", written.Key);
-
-        using var doc = JsonDocument.Parse(written.Text);
+        using var doc = await TestSupport.Written(Asked(4, "rt-1", [.. fields]), "texts-slice", "{}");
         var files = doc.RootElement.GetProperty("files");
         Assert.Equal(symlinkCreated ? 7 : 6, files.GetArrayLength());
 
@@ -182,12 +170,6 @@ public sealed class FileAdaptersTests : IDisposable
             Assert.Contains("not a regular file", files[6].GetProperty("error").GetString() ?? "", StringComparison.Ordinal);
         }
 
-        var badLimit = await CapabilitiesTests.Host().Answer(Asked(4, "rt-bad-1", Text(1, good), Number(2, -1), Text(3, "s")));
-        Assert.False(badLimit.Ok);
-        Assert.Contains("limit", badLimit.Error, StringComparison.Ordinal);
-
-        var badSlice = await CapabilitiesTests.Host().Answer(Asked(4, "rt-bad-2", Text(1, good), Number(2, 10), Text(3, "")));
-        Assert.False(badSlice.Ok);
-        Assert.Contains("slice", badSlice.Error, StringComparison.Ordinal);
+        await BoundsRefused(4, "rt-bad", good);
     }
 }

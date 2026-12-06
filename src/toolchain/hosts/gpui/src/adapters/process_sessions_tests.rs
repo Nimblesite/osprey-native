@@ -96,10 +96,14 @@ fn session_registry_owns_real_workers_through_success_and_failure() {
     assert_session_error("session-close", &["session", &key], "Unknown process session");
     let opened = process_input::answer(&call("session-open", &["executable", "/bin/sh", "argv", "-c", "argv", "IFS= read -r line; printf '\\000\\n'; exec sleep 2"]));
     let key = opened_key(opened);
-    put_input("session-suite-nul-input", "x");
-    assert_session_error("session-exchange", &["session", &key, "stdinSlice", "session-suite-nul-input"], "Host text contained a NUL byte, which no C string can carry");
-    assert_session_error("session-close", &["session", &key], "Unknown process session");
+    assert_exchange_and_close_errors(&key, "session-suite-nul-input", "Host text contained a NUL byte, which no C string can carry", "Unknown process session");
     drop(Cleanup);
+}
+
+fn assert_exchange_and_close_errors(key: &str, slice: &str, exchange_msg: &str, close_msg: &str) {
+    put_input(slice, "x");
+    assert_session_error("session-exchange", &["session", key, "stdinSlice", slice], exchange_msg);
+    assert_session_error("session-close", &["session", key], close_msg);
 }
 
 #[cfg(unix)]
@@ -183,9 +187,7 @@ fn session_registry_enforces_capacity_busy_ownership_and_cleanup() {
     let key = open_cat();
     let held = handle(&key);
     let guard = held.lock().expect("busy session");
-    put_input("session-busy-input", "x");
-    assert_session_error("session-exchange", &["session", &key, "stdinSlice", "session-busy-input"], "Process session is busy");
-    assert_session_error("session-close", &["session", &key], "Process session is busy");
+    assert_exchange_and_close_errors(&key, "session-busy-input", "Process session is busy", "Process session is busy");
     drop(guard);
     drop(Cleanup);
     let key = open_cat();
@@ -233,9 +235,7 @@ fn session_registry_recovers_from_poison_after_cleanup() {
         panic!("deliberately poison session worker");
     });
     assert!(poisoned.join().is_err());
-    put_input("session-poison-input", "x");
-    assert_session_error("session-exchange", &["session", &key, "stdinSlice", "session-poison-input"], "Process session is busy");
-    assert_session_error("session-close", &["session", &key], "Process session is busy");
+    assert_exchange_and_close_errors(&key, "session-poison-input", "Process session is busy", "Process session is busy");
     drop(Cleanup);
     held.clear_poison();
     assert!(held.lock().expect("cleaned worker").exited().expect("poisoned cleanup wait"));

@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use super::{attempt, parse, tree, Attempt};
 use crate::events::Touch;
 use crate::rows::{
-    fixtures::{control, told_control},
-    flags, Control, Fit, Kind, Look, Scene, Shown,
+    fixtures::{control, told_row},
+    flags, Control, Fit, Kind, Scene, Shown,
 };
 use crate::scene::access::fixtures::{button, slider};
 
@@ -95,26 +95,6 @@ fn shown() -> Shown {
     }
 }
 
-/// One told row: its kind, the row it names as its parent, its name and the value its weight types.
-fn told_row(
-    kind: Kind,
-    name: &str,
-    (weight, words, value): (f32, &str, i64),
-    children: Vec<usize>,
-) -> Control {
-    told_control(
-        kind,
-        name,
-        Look {
-            weight,
-            ..Look::default()
-        },
-        value,
-        words,
-        children,
-    )
-}
-
 /// One told row to be: its kind, the row it names as its parent, its weight, its words, its value
 /// and the rows it holds.
 type ToldSpec = (
@@ -179,7 +159,9 @@ fn told() -> Shown {
     Shown {
         controls: rows
             .iter()
-            .map(|&(kind, name, typed, children)| told_row(kind, name, typed, children.to_vec()))
+            .map(|&(kind, name, (weight, words, value), children)| {
+                told_row(kind, name, (weight, 0., words, value), children.to_vec())
+            })
             .collect(),
         roots: vec![0],
         scenes: HashMap::from([(29, scene())]),
@@ -273,9 +255,9 @@ fn invoke_presses_scene_elements_and_controls_by_label() {
         if told {
             frame.controls[4].children.push(row);
             frame.controls.extend([
-                told_row(Kind::Record, "", (0., "", 0), vec![row + 1, row + 2]),
-                told_row(Kind::Field, "kind", (0., "scene", 0), vec![]),
-                told_row(Kind::Field, "event", (1., "", 17), vec![]),
+                told_row(Kind::Record, "", (0., 0., "", 0), vec![row + 1, row + 2]),
+                told_row(Kind::Field, "kind", (0., 0., "scene", 0), vec![]),
+                told_row(Kind::Field, "event", (1., 0., "", 17), vec![]),
             ]);
         } else {
             frame.controls[0].children.push(row);

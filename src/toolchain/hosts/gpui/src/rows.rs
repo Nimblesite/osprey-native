@@ -764,6 +764,27 @@ pub(crate) mod fixtures {
             ..control(kind, None, words, name, children)
         }
     }
+
+    /// One told row with weight and size in its look: shared by tree and self-test suites.
+    pub(crate) fn told_row(
+        kind: Kind,
+        name: &str,
+        (weight, size, words, value): (f32, f32, &str, i64),
+        children: Vec<usize>,
+    ) -> Control {
+        told_control(
+            kind,
+            name,
+            Look {
+                size,
+                weight,
+                ..Look::default()
+            },
+            value,
+            words,
+            children,
+        )
+    }
 }
 
 #[cfg(test)]

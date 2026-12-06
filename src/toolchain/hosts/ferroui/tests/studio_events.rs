@@ -22,8 +22,9 @@ const OSCILLATOR: (f64, f64) = (131.0, 376.0);
 /// Drag moves per run, and the first few left out of the budget while caches fill.
 const MOVES: usize = 60;
 const WARM_UP: usize = 5;
-/// The shapes the studio preset's module cards and cables draw, at least.
-const STUDIO_SHAPES: usize = 200;
+/// The shapes the studio preset's module cards and cables draw, at least (198 once a card is
+/// selected and `[DAW-INSPECTOR]` docks its inspector off the canvas).
+const STUDIO_SHAPES: usize = 190;
 /// Every module card, socket and cable of the studio preset, by its accessible label.
 const STUDIO_LABELS: [&str; 15] = [
     "Canvas Oscillator 0",
@@ -93,25 +94,35 @@ fn drag_across_resized_canvas(canvas: i64) {
         point(canvas, end, true);
         let release = point(canvas, end, false).0;
         let (sx, sy) = sprite(&start);
-        assert_eq!(
-            sprite(&release),
-            (sx + dx, sy + dy),
-            "painted card follows its sockets"
+        let (rx, ry) = sprite(&release);
+        assert!(
+            (rx - (sx + dx)).abs() < 1e-6 && (ry - (sy + dy)).abs() < 1e-6,
+            "painted card follows its sockets: got ({rx}, {ry}), expected ({}, {})",
+            sx + dx,
+            sy + dy
         );
+        // [DAW-INSPECTOR] The docked inspector panel stays pinned while the card drags, and never draws on the canvas.
         assert_eq!(
-            center(&release, "Inspector: Bypass Oscillator"),
-            center(&start, "Inspector: Bypass Oscillator")
+            center(&release, "Oscillator 0 Frequency"),
+            center(&start, "Oscillator 0 Frequency")
+        );
+        assert!(
+            access(&release, "Inspector: Bypass Oscillator").is_none(),
+            "the docked inspector never draws on the canvas"
         );
         for label in [
             "Canvas Oscillator 0",
             "Canvas output 0:0",
+            "Oscillator Wave: Sine",
             "Bypass Oscillator",
         ] {
             let (x, y) = center(&start, label);
-            assert_eq!(
-                center(&release, label),
-                (x + dx, y + dy),
-                "{label} after drag in {width} × {height}"
+            let (nx, ny) = center(&release, label);
+            assert!(
+                (nx - (x + dx)).abs() < 1e-6 && (ny - (y + dy)).abs() < 1e-6,
+                "{label} after drag in {width} × {height}: got ({nx}, {ny}), expected ({}, {})",
+                x + dx,
+                y + dy
             );
         }
         if width > 2000.0 {

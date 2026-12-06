@@ -6,7 +6,7 @@ use super::{
     fixtures::{node, record, text},
     frame, inside, viewports, Frame, Theme, Token, Tree,
 };
-use crate::rows::{fixtures::told_control, Control, Kind, Look, Shown};
+use crate::rows::{fixtures::told_row as row, Control, Kind, Shown};
 
 /// A framed component with the given style, or with no style at all.
 fn framed(style: Option<Tree>) -> Tree {
@@ -136,27 +136,6 @@ fn a_content_sized_frame_keeps_the_defaults() {
     ] {
         assert_eq!(viewports(&node, "root"), Ok(()));
     }
-}
-
-/// One told row: its kind, its name, the type its weight gives, its value and the rows inside it.
-fn row(
-    kind: Kind,
-    name: &str,
-    (weight, size, words, value): (f32, f32, &str, i64),
-    children: Vec<usize>,
-) -> Control {
-    told_control(
-        kind,
-        name,
-        Look {
-            size,
-            weight,
-            ..Look::default()
-        },
-        value,
-        words,
-        children,
-    )
 }
 
 fn shown(controls: Vec<Control>) -> Shown {

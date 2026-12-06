@@ -43,7 +43,7 @@ overlay "$here"
 if [ -z "${CI:-}" ]; then
     for path in src/osprey/packages/chromecast src/osprey/packages/json \
         src/osprey/packages/pydantic_ai src/osprey/packages/testing \
-        src/osprey/examples/talon/backend; do
+        src/osprey/examples/talon/backend src/osprey/examples/proof; do
         if [ -L "$here/$path" ] || [ ! -e "$here/$path" ]; then ln -sfn "$workspace/$path" "$here/$path"; fi
     done
 fi

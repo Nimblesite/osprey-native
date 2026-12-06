@@ -1,7 +1,8 @@
 use super::{
-    absorb, drain_diagnostics, read_lines, write_requests, Event, Session, OUTPUT_LIMIT,
-    STDERR_LIMIT,
+    absorb, drain_diagnostics, read_lines, write_requests, Event, OUTPUT_LIMIT, STDERR_LIMIT,
 };
+#[cfg(unix)]
+use super::Session;
 use crate::adapters::tests::BrokenReader;
 #[cfg(unix)]
 use crate::adapters::tests::sleeping_child;

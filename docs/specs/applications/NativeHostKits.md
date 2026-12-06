@@ -150,7 +150,7 @@ Every action is pinned to a commit, and each job has only the permissions it use
 | `new`, then `build` with the SwiftUI kit: a signed `.app` | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `run --host web`: the page opens in a browser, and tapping Add moves the count from 0 to 1 | by hand in Chromium, macOS arm64 | passing |
 | `new`, then `run -- --smoke` with the GPUI kit and a build with the browser kit, on Linux | `host-kits.yml` on a pull request | passing |
-| The same journey on Windows; a build with the FerroUI and WinUI kits | `release.yml` | passing on macOS and Linux; Windows kit journey fixed for v0.2.2; Windows FerroUI tracked in #17 |
+| The same journey on Windows; a build with the FerroUI and WinUI kits | `ci.yml` (`ferroui-windows`), `release.yml` | passing on macOS and Linux; Windows FerroUI MSVC kit and PR CI restored (#17); Windows kit journey runs in `release.yml` |
 | The Android kit | none: the archive is built, and no journey builds a project with it yet | not verified |
 
 Known gaps: Windows binaries are not Authenticode-signed and the macOS host binaries are not notarised, so the first launch of a downloaded host may need the operating system's approval; iOS has no kit yet and still builds from this repository's `ios.sh`.

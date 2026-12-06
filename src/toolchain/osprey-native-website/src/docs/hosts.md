@@ -110,7 +110,7 @@ OSPREY_GPUI_APP=$PWD/my-app src/toolchain/hosts/gpui/run.sh
 
 # FerroUI (macOS): compile, then cargo with the archive, runtime and ABI header
 osprey my-app --compile --target=macos -o my-app/build/libOspreyApp.a
-cd src/osprey/packages/ferroui
+cd src/toolchain/hosts/ferroui
 OSPREY_NATIVE_APP_DIR=<dir> \
 OSPREY_RUNTIME_DIR=<workspace>/src/toolchain/compiler/lib \
 OSPREY_NATIVE_ABI=<workspace>/src/toolchain/compiler/runtime/native_abi.h \

@@ -13,13 +13,13 @@ public static class FileAdapters
 
     /// <summary>Lists immediate children of each requested directory up to its entry limit into the named slice.</summary>
     public static Completion ListDirectories(string ticket, Ask ask) =>
-        Answer(ticket, ask, "list-directories", WriteListings);
+        Answer(ticket, ask, "list-directories", "paths", WriteListing);
 
     /// <summary>Reads each requested regular file up to its byte limit as strict UTF-8 into the named slice.</summary>
     public static Completion ReadTexts(string ticket, Ask ask) =>
-        Answer(ticket, ask, "read-texts", WriteTexts);
+        Answer(ticket, ask, "read-texts", "files", WriteText);
 
-    static Completion Answer(string ticket, Ask ask, string kind, Action<Utf8JsonWriter, IReadOnlyList<string>, int> write)
+    static Completion Answer(string ticket, Ask ask, string kind, string arrayProperty, Action<Utf8JsonWriter, string, int> writeItem)
     {
         ArgumentNullException.ThrowIfNull(ask);
         if (!TryBounds(ask, kind, out var limit, out var slice, out var problem))
@@ -27,7 +27,15 @@ public static class FileAdapters
             return Completion.Failed(ticket, problem);
         }
         var paths = ask.Texts(1);
-        var json = Docs.Members(writer => write(writer, paths, limit));
+        var json = Docs.Members(writer =>
+        {
+            writer.WriteStartArray(arrayProperty);
+            foreach (var path in paths)
+            {
+                writeItem(writer, path, limit);
+            }
+            writer.WriteEndArray();
+        });
         return Completion.Done(ticket, "{}", new SliceWrite(slice, json));
     }
 
@@ -47,16 +55,6 @@ public static class FileAdapters
         }
         (limit, slice, problem) = ((int)raw, target, "");
         return true;
-    }
-
-    static void WriteListings(Utf8JsonWriter writer, IReadOnlyList<string> paths, int limit)
-    {
-        writer.WriteStartArray("paths");
-        foreach (var path in paths)
-        {
-            WriteListing(writer, path, limit);
-        }
-        writer.WriteEndArray();
     }
 
     static void WriteListing(Utf8JsonWriter writer, string path, int limit)
@@ -130,16 +128,6 @@ public static class FileAdapters
             hidden = (File.GetAttributes(child) & FileAttributes.Hidden) != 0;
         }
         return (directory, link, hidden);
-    }
-
-    static void WriteTexts(Utf8JsonWriter writer, IReadOnlyList<string> paths, int limit)
-    {
-        writer.WriteStartArray("files");
-        foreach (var path in paths)
-        {
-            WriteText(writer, path, limit);
-        }
-        writer.WriteEndArray();
     }
 
     static void WriteText(Utf8JsonWriter writer, string path, int limit)

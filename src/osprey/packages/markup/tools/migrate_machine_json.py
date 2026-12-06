@@ -96,14 +96,8 @@ def emit_view(node: dict, ids: list[int], indent: str) -> list[str]:
             attrs.append(f"{key}: {node[key]}")
     if node.get("grow"):
         attrs.append("width: fill")
-    if "when" in node:
-        expr = fmt_cond(node["when"])
-        if expr:
-            attrs.append(f"when: {expr}")
-    if "enabled" in node:
-        expr = fmt_cond(node["enabled"])
-        if expr:
-            attrs.append(f"enabled: {expr}")
+    append_cond(attrs, node, "when")
+    append_cond(attrs, node, "enabled")
     text = node.get("text", "")
     if kind in ("button", "picker", "toggle", "field", "meter", "progress", "empty") and text:
         attrs.append(f"label: {q(text)}")
@@ -122,6 +116,13 @@ def emit_view(node: dict, ids: list[int], indent: str) -> list[str]:
     return [f"{head} {{", *body, f"{indent}}}"]
 
 
+def append_cond(attrs: list[str], mapping: dict, key: str) -> None:
+    if key in mapping:
+        expr = fmt_cond(mapping[key])
+        if expr:
+            attrs.append(f"{key}: {expr}")
+
+
 def emit_canvas_item(item: dict, is_area: bool, ids: list[int], indent: str) -> list[str]:
     ids[0] += 1
     kind = "area" if is_area else safe_ident(item.get("shape", "rect"), "shape")
@@ -131,10 +132,7 @@ def emit_canvas_item(item: dict, is_area: bool, ids: list[int], indent: str) -> 
         if key in item and item[key] not in ("", None):
             val = item[key]
             attrs.append(f"{key}: {q(val) if isinstance(val, str) else val}")
-    if "when" in item:
-        expr = fmt_cond(item["when"])
-        if expr:
-            attrs.append(f"when: {expr}")
+    append_cond(attrs, item, "when")
     head = f"{indent}{kind} #{nid}" + (f" ({', '.join(attrs)})" if attrs else "")
     if is_area and isinstance(item.get("on"), dict):
         target = item["on"].get("fire") or item["on"].get("set") or "trigger"

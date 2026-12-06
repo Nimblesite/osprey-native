@@ -56,12 +56,15 @@ PERCEPTION ?= .perception
 STUDIO_APP = $(CURDIR)/target/perception-studio-app
 ferroui-studio: _runtime_macos
 	git -C "$(PERCEPTION)" ls-files -z -- src/studio src/synth src/osc | tar -C "$(PERCEPTION)" --null -T - -cf - | tar -xf -
-	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)"
+	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" "$(abspath $(BIN))"
 	mkdir -p $(STUDIO_APP)
-	nice -n 10 $(BIN) src/studio --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
-	cd src/osprey/packages/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	nice -n 10 $(BIN) src/studio/.osprey/build --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
+	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
-	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
+	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events --no-run
+	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+	    cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
 
 ## gpui-host-test: The GPUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                 then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/gpui.lcov.
@@ -78,9 +81,9 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 ferroui-host-test: $(if $(MAC),_runtime_macos)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/toolchain/hosts/gpui/run.sh --compile
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo clippy --all-targets -- -D warnings
-	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
-	cd src/osprey/packages/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
+	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo clippy --all-targets -- -D warnings
+	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
+	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 
 ## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
 ##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.

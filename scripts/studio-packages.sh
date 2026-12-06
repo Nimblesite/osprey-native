@@ -4,9 +4,10 @@
 # THIS checkout's, so each is overridden (osprey.local.toml) to a staged copy holding only what the package
 # publishes (its manifest, sources, licence files and declared assets). osprey-pkg then re-resolves the
 # development lock and fetches the rest; the compiler reads what it wrote under src/studio/.osprey.
-#   scripts/studio-packages.sh <osprey-pkg>
+#   scripts/studio-packages.sh <osprey-pkg> [osprey]
 set -euo pipefail
 pkg=$1
+compiler=${2:-$(command -v osprey)}
 staged=src/osprey-staged
 rm -rf "$staged"
 for name in native graphics json signal_flow; do
@@ -18,8 +19,10 @@ for name in native graphics json signal_flow; do
     done
     # Declared assets ship with the package; the binary goldens and suites beside them do not.
     sed -n 's/^path = "\(.*\)"$/\1/p' "$from/osprey.toml" | while read -r asset; do cp "$from/$asset" "$staged/$name/"; done
-    echo "\"@osprey/${name//_/-}\" = { path = \"../osprey-staged/$name\", epoch = 1 }" >> src/studio/osprey.local.toml
+    key="\"@osprey/${name//_/-}\""
+    grep -Fq "$key" src/studio/osprey.local.toml || echo "$key = { path = \"../osprey-staged/$name\", epoch = 1 }" >> src/studio/osprey.local.toml
 done
 cd src/studio
 "$pkg" update
 "$pkg" fetch
+"$pkg" build --compiler "$compiler"

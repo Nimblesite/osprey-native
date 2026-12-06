@@ -2,7 +2,7 @@
 
 <p align="center"><b>An Osprey app, compiled as a C library, drawn by <a href="https://github.com/wieslawsoltes/FerroUI">FerroUI</a> on the GPU.</b></p>
 
-The host reads each call's frame in place from the shared-memory bridge ([NATIVE-SHM-BOUNDARY]). It draws the told regions with FerroUI controls and each scene with FerroUI's drawing context. No JSON crosses the boundary. FerroUI is the preferred GPU-canvas renderer: GPUI is retired, and each GPUI app moves here as it is touched ([NATIVE-FERROUI-RETARGET]). Coverage: [FerroUI column](../native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
+The host reads each call's frame in place from the shared-memory bridge ([NATIVE-SHM-BOUNDARY]). It draws the told regions with FerroUI controls and each scene with FerroUI's drawing context. No JSON crosses the boundary. FerroUI is the preferred GPU-canvas renderer: GPUI is retired, and each GPUI app moves here as it is touched ([NATIVE-FERROUI-RETARGET]). Coverage: [FerroUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
 
 It began as FerroUI's `ferroui-osprey-native` by Wiesław Šoltés ([PR #967](https://github.com/wieslawsoltes/FerroUI/pull/967)). FerroUI is MIT: see [NOTICE.md](NOTICE.md) and [LICENSE-FerroUI](LICENSE-FerroUI).
 
@@ -33,7 +33,7 @@ On Windows, and in a host kit's build (`OSPREY_HOST_KIT=1`, [NATIVE-KIT-LOAD]), 
 
 ## Source
 
-The bridge is the GPUI host's, compiled in by path, so both hosts read a frame identically: `ffi.rs`, `frame.rs`, `rows.rs`, `tree.rs`, `regions.rs`, `events.rs` and `store.rs` in [`../../../toolchain/hosts/gpui/src`](../../../toolchain/hosts/gpui/src).
+The bridge is the GPUI host's, compiled in by path, so both hosts read a frame identically: `ffi.rs`, `frame.rs`, `rows.rs`, `tree.rs`, `regions.rs`, `events.rs` and `store.rs` in [`../gpui/src`](../gpui/src).
 
 | File | Role |
 |---|---|

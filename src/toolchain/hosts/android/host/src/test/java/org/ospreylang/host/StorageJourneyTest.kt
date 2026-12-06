@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
@@ -22,6 +23,7 @@ import java.io.File
 // action reaches Storage as its typed event.
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w800dp")
 class StorageJourneyTest {
     private fun views(root: View): List<View> =
         listOf(root) + ((root as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } } ?: emptyList())

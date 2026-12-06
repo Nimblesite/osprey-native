@@ -43,15 +43,16 @@ async function chooseIn(page, picker, words) {
 }
 
 /** Types `words` into the field `label` and returns once the host has answered the edit, as the app
- * suites' `type` sends it at once. The client sends a field's draft 160ms after the last keystroke,
- * and the host pauses every control while it answers: a click whose mousedown met that pause was
- * dropped, so `Confirm deposit` never pressed (#18). The host's next `busy: false` ends the answer. */
+ * suites' `type` sends it at once. The client sends a field's draft 160ms after the last keystroke;
+ * a click landing before the host answered it was dropped, so `Confirm deposit` never pressed (#18).
+ * A draft pauses no control (Nimblesite/osprey#491), so no `busy` brackets it: the host's next
+ * rendered frame is its answer. */
 async function typeInto(page, label, words) {
   // Wrapped: a handle to a bare promise would wait for it before the fill that settles it.
   const answer = await page.evaluateHandle(() => ({
     settled: new Promise((resolve) => {
       const heard = (event) => {
-        if (event.data?.type !== 'busy' || event.data.active !== false) return;
+        if (event.data?.type !== 'render') return;
         window.removeEventListener('message', heard);
         resolve();
       };

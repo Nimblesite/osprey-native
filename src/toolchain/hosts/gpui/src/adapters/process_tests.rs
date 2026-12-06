@@ -1,19 +1,28 @@
-use super::{
-    absorb, cancellable, collect, drain, launch, stderr_text, stop, with_input, Collected, Event,
-    Stream, STDERR_LIMIT,
-};
-use crate::adapters::answer;
-use crate::adapters::tests::field;
+use super::{stderr_text, STDERR_LIMIT};
 #[cfg(unix)]
-use crate::adapters::tests::{sleeping_child, BrokenReader};
+use super::{
+    absorb, cancellable, collect, drain, launch, stop, with_input, Collected, Event, Stream,
+};
+#[cfg(unix)]
+use crate::adapters::answer;
+#[cfg(unix)]
+use crate::adapters::tests::{field, sleeping_child, BrokenReader};
+#[cfg(unix)]
 use crate::ffi;
+#[cfg(unix)]
 use crate::rows::Ask;
+#[cfg(unix)]
 use serde_json::{json, Value};
+#[cfg(unix)]
 use std::io::Cursor;
+#[cfg(unix)]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(unix)]
 use std::sync::mpsc;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
 fn request(executable: &str, arguments: &[&str], timeout: i64, limit: i64, key: &str) -> Ask {
     let mut fields = vec![field(1, 0, executable)];
     fields.extend(arguments.iter().map(|argument| field(2, 0, argument)));
@@ -29,6 +38,7 @@ fn request(executable: &str, arguments: &[&str], timeout: i64, limit: i64, key: 
     }
 }
 
+#[cfg(unix)]
 fn assert_process_error(request: &Ask, message: &str) {
     assert_eq!(
         answer(request).err().as_deref(),
@@ -37,6 +47,7 @@ fn assert_process_error(request: &Ask, message: &str) {
     );
 }
 
+#[cfg(unix)]
 fn receipt(result: Result<String, String>) -> Value {
     let text = result.expect("successful process receipt");
     serde_json::from_str(&text).expect("process receipt JSON")

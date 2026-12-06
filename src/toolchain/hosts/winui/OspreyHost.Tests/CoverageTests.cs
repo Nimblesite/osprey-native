@@ -32,13 +32,16 @@ public sealed class CoverageTests
         Assert.Contains("export list = 35", told, StringComparison.Ordinal);
     }
 
+    static void AssertPartition(IEnumerable<string> expected, IEnumerable<string> handled, IEnumerable<string> refused)
+    {
+        Assert.Equal(expected.Order(), handled.Concat(refused).Order());
+        Assert.Empty(handled.Intersect(refused));
+    }
+
     /// <summary>Every node kind is drawn or refused exactly once.</summary>
     [Fact]
-    public void EveryNodeKindIsDrawnOrRefusedExactlyOnce()
-    {
-        Assert.Equal(Framework.NodeKinds.Order(), Coverage.Drawn.Concat(Coverage.Refused).Order());
-        Assert.Empty(Coverage.Drawn.Intersect(Coverage.Refused));
-    }
+    public void EveryNodeKindIsDrawnOrRefusedExactlyOnce() =>
+        AssertPartition(Framework.NodeKinds, Coverage.Drawn, Coverage.Refused);
 
     /// <summary>Every node kind is the one the framework tells.</summary>
     [Fact]
@@ -57,11 +60,8 @@ public sealed class CoverageTests
 
     /// <summary>Every capability kind is answered or refused exactly once.</summary>
     [Fact]
-    public void EveryCapabilityKindIsAnsweredOrRefusedExactlyOnce()
-    {
-        Assert.Equal(Framework.CapabilityKinds.Order(), Coverage.Answered.Concat(Coverage.Unanswered).Order());
-        Assert.Empty(Coverage.Answered.Intersect(Coverage.Unanswered));
-    }
+    public void EveryCapabilityKindIsAnsweredOrRefusedExactlyOnce() =>
+        AssertPartition(Framework.CapabilityKinds, Coverage.Answered, Coverage.Unanswered);
 
     /// <summary>The capability codes follow the framework's own order.</summary>
     [Fact]

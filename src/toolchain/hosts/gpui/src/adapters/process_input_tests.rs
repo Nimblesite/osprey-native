@@ -1,7 +1,9 @@
 use super::{answer, arguments, field, one, request};
 use crate::adapters::tests::without;
+#[cfg(unix)]
 use crate::ffi;
 use crate::rows::{Ask, Field};
+#[cfg(unix)]
 use serde_json::{json, Value};
 
 fn call(operation: &str, pairs: &[&str], output: &str) -> Ask {

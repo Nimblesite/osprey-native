@@ -4,6 +4,13 @@ use crate::support::*;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
+enum Check {
+    Exact(&'static str),
+    Starts(&'static str),
+    Ends(&'static str),
+    Contains(&'static str),
+}
+
 pub(crate) fn remote(journey: &Journey) {
     let Journey {
         root,
@@ -61,30 +68,34 @@ pub(crate) fn refusals(journey: &Journey) {
     } = journey;
     let _ = (root, dist, home, work, project);
     // A kit this command cannot follow, or one that is not what it says, is refused by name.
-    assert_eq!(
-        run(&["build", "--host", "odd"]).unwrap_err(),
-        "this osprey-native does not know the kit step @teleport"
-    );
-    assert_eq!(
-        run(&["build", "--host", "empty"]).unwrap_err(),
-        "a kit step names no program"
-    );
-    assert!(run(&["build", "--host", "failing"])
-        .unwrap_err()
-        .starts_with("sh -c exit 3 failed"));
-    assert!(run(&["build", "--host", "badfill"])
-        .unwrap_err()
-        .ends_with("host.js has no __ABSENT__ to fill"));
-    assert_eq!(
-        run(&["build", "--host", "badspec"]).unwrap_err(),
-        "a @fill value is text:<words>, base64:<file> or fonts:<folder>, not hex:1"
-    );
-    assert!(run(&["build", "--host", "ghost"])
-        .unwrap_err()
-        .starts_with("no-such-program-anywhere: cannot start: "));
-    assert!(run(&["build", "--host", "liar"])
-        .unwrap_err()
-        .contains("holds the truthful kit"));
+    for (host, want) in [
+        (
+            "odd",
+            Check::Exact("this osprey-native does not know the kit step @teleport"),
+        ),
+        ("empty", Check::Exact("a kit step names no program")),
+        ("failing", Check::Starts("sh -c exit 3 failed")),
+        ("badfill", Check::Ends("host.js has no __ABSENT__ to fill")),
+        (
+            "badspec",
+            Check::Exact(
+                "a @fill value is text:<words>, base64:<file> or fonts:<folder>, not hex:1",
+            ),
+        ),
+        (
+            "ghost",
+            Check::Starts("no-such-program-anywhere: cannot start: "),
+        ),
+        ("liar", Check::Contains("holds the truthful kit")),
+    ] {
+        let err = run(&["build", "--host", host]).unwrap_err();
+        match want {
+            Check::Exact(s) => assert_eq!(err, s, "{host}"),
+            Check::Starts(s) => assert!(err.starts_with(s), "{host}: {err}"),
+            Check::Ends(s) => assert!(err.ends_with(s), "{host}: {err}"),
+            Check::Contains(s) => assert!(err.contains(s), "{host}: {err}"),
+        }
+    }
 
     // A kit is pinned to its compiler release: another compiler is named before anything is built.
     std::env::set_var("OSPREY_BIN", compiler(root, "2.0.0"));
@@ -468,7 +479,10 @@ pub(crate) fn binary(journey: &Journey) {
     std::env::remove_var("OSPREY_NATIVE_KITS");
     std::env::remove_var("OSPREY_BIN");
     std::env::remove_var("OSPREY_PKG");
-    assert_eq!(run(&["--version"]).unwrap(), format!("osprey-native {VERSION}\n"));
+    assert_eq!(
+        run(&["--version"]).unwrap(),
+        format!("osprey-native {VERSION}\n")
+    );
     if let Some(value) = saved_home {
         std::env::set_var("OSPREY_NATIVE_HOME", value);
     }

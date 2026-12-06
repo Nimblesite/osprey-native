@@ -1,7 +1,9 @@
 use super::{answer, completion, number, text};
 use crate::events::{kind, Touch};
+#[cfg(unix)]
 use crate::ffi;
 use crate::rows::{Ask, Field};
+#[cfg(unix)]
 use serde_json::{json, Value};
 use std::io::{Cursor, Read};
 use std::path::PathBuf;

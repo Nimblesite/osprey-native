@@ -13,8 +13,8 @@ OSPREY_NATIVE_VERSION ?= 0.0.0-dev
 KIT_ENV = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_PIN="$(OSPREY_PIN)" OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" \
 	OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib"
 WINDOWS = $(filter MINGW% MSYS% CYGWIN%,$(shell uname -s))
-# The hosts built for this system: GPUI everywhere, FerroUI off Windows (#17), SwiftUI's source kit on a Mac, WinUI on Windows.
-KIT_HOSTS ?= gpui $(if $(WINDOWS),winui,ferroui) $(if $(MAC),swift)
+# The hosts built for this system: GPUI and FerroUI everywhere (#17), SwiftUI's source kit on a Mac, WinUI on Windows.
+KIT_HOSTS ?= gpui ferroui $(if $(WINDOWS),winui) $(if $(MAC),swift)
 # The hosts whose kit is the same on every system.
 KIT_HOSTS_ANY ?= web android
 # The hosts the journey drives on this system.
@@ -41,7 +41,7 @@ kit-lint:
 	python3 src/toolchain/hosts/gpui/dependencies.py
 	cd src/toolchain/hosts/gpui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --target-dir target -- -D warnings
-	cd src/osprey/packages/ferroui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+	cd src/toolchain/hosts/ferroui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
 
 ## kits: This system's host kits [NATIVE-KIT-ARCHIVE] in $(KITS_OUT) (KIT_HOSTS= narrows them). The Mac kits need

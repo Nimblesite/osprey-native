@@ -38,10 +38,13 @@ runtime_archive() {
 
 # A Rust host that loads the application: <crate folder> <binary> [cargo arguments].
 desktop() {
-    local crate=$1 binary=$2 suffix='' target=${CARGO_TARGET_DIR:-$1/target}
-    [ "$system" = windows ] && suffix=.exe
+    local crate=$1 binary=$2 suffix='' target=${CARGO_TARGET_DIR:-$1/target} abi="$runtime/native_abi.h"
+    if [ "$system" = windows ]; then
+        suffix=.exe
+        abi=$(cygpath -m "$abi")
+    fi
     # The target folder is named: a workspace's cargo configuration may point a crate's build elsewhere.
-    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$runtime/native_abi.h" cargo build --release --target-dir "$target" "${@:3}")
+    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$abi" cargo build --release --target-dir "$target" "${@:3}")
     mkdir -p "$stage/bin"
     cp "$target/release/$binary$suffix" "$stage/bin/"
     [ "$system" = windows ] && return
@@ -55,7 +58,16 @@ case "$host" in
         python3 "$hosts/gpui/dependencies.py"
         desktop "$hosts/gpui" osprey-gpui ;;
     ferroui)
-        desktop "$root/src/osprey/packages/ferroui" ferroui-osprey-native --features desktop ;;
+        if [ "$system" = windows ]; then
+            # Strip MSYS2 bin directories and target MSVC so mozangle's bindgen never emits Itanium
+            # C++ names or trips MSVC 14.52's <yvals_core.h> STL1000 clang-version check (#17).
+            clean_path=$(printf '%s' "$PATH" | awk -v RS=: -v ORS=: 'tolower($0) !~ /(^|\/)(ucrt64|mingw64|mingw32)\/bin$/ { print }' | sed 's/:$//')
+            PATH="$clean_path" \
+                BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-pc-windows-msvc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" \
+                desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
+        else
+            desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
+        fi ;;
     winui)
         dotnet publish "$hosts/winui/OspreyHost" -c Release --nologo -v quiet
         mkdir -p "$stage/host"

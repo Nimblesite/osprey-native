@@ -47,9 +47,11 @@ module Update
 
     storageFailure model event = unchanged (storageError (ready model) event)
 
-    schema model event = match eventValue event "ok" == "true"
+    sqlOk (model, event, onOk) = match eventValue event "ok" == "true"
         false => storageFailure model event
-        true => result (Model::set (Model::set (Model::set model "stage" "load") "dbReady" "true") "status" "Reading the SQLite cache…") (perform Storage::Requests.sql (Storage::load ()))
+        true => onOk ()
+
+    schema model event = sqlOk (model, event, \() => result (Model::set (Model::set (Model::set model "stage" "load") "dbReady" "true") "status" "Reading the SQLite cache…") (perform Storage::Requests.sql (Storage::load ())))
 
     restore model source =
         cached = Storage::restore (ready model) source
@@ -57,16 +59,16 @@ module Update
             false => failure (Model::set (ready model) "status" "Cache needs a refresh") cached.error
             true => unchanged (Model::set cached.model "status" "Loaded from SQLite · refresh when ready")
 
-    loaded model event = match eventValue event "ok" == "true"
-        false => storageFailure model event
-        true =>
-            doc = jsonParse event ?: 0
-            count = jsonLength doc "rows"
-            _freed = jsonFree doc ?: 0
-            match count
-                0 => fetch (ready model)
-                1 => restore model (eventValue event "rows[0].value")
-                _ => failure (ready model) "SQLite returned an invalid cache result. Refresh to replace it."
+    loadedOk model event =
+        doc = jsonParse event ?: 0
+        count = jsonLength doc "rows"
+        _freed = jsonFree doc ?: 0
+        match count
+            0 => fetch (ready model)
+            1 => restore model (eventValue event "rows[0].value")
+            _ => failure (ready model) "SQLite returned an invalid cache result. Refresh to replace it."
+
+    loaded model event = sqlOk (model, event, \() => loadedOk model event)
 
     savedResult model event = match eventValue event "ok" == "true"
         false => unchanged (storageError (Model::set model "write" "") event)
@@ -123,21 +125,22 @@ module Update
         false => failure model "Cannot annotate this issue: it is missing or the 200-issue local note limit is reached."
         true => persist (Model::set model "annotations" (Annotations::set model.annotations id note priority))
 
-    note model event =
+    withAnnotation (model, event, apply) =
         id = eventValue event "id"
         value = eventValue event "value"
-        current = Annotations::get model.annotations id
-        match !Text::within value 2000
-            true => failure model "Keep local notes within 2000 characters."
-            false => annotate model id value current.priority
+        apply (id, value, Annotations::get model.annotations id)
 
-    priority model event =
-        id = eventValue event "id"
-        value = eventValue event "value"
-        current = Annotations::get model.annotations id
-        match value == "normal" || value == "high"
-            true => annotate model id current.note value
-            false => failure model "Choose Normal or High priority."
+    applyNote (model, id, value, current) = match !Text::within value 2000
+        true => failure model "Keep local notes within 2000 characters."
+        false => annotate model id value current.priority
+
+    applyPriority (model, id, value, current) = match value == "normal" || value == "high"
+        true => annotate model id current.note value
+        false => failure model "Choose Normal or High priority."
+
+    note model event = withAnnotation (model, event, \(id, value, current) => applyNote (model, id, value, current))
+
+    priority model event = withAnnotation (model, event, \(id, value, current) => applyPriority (model, id, value, current))
 
     openIssue model id = match View::exists model id
         true => unchanged (Model::set model "selected" id)

@@ -61,7 +61,10 @@ ferroui-studio: _runtime_macos
 	nice -n 10 $(BIN) src/studio/.osprey/build --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
 	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
-	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
+	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events --no-run
+	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
+	    cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
 
 ## gpui-host-test: The GPUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                 then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/gpui.lcov.

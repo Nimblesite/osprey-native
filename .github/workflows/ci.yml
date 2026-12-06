@@ -505,7 +505,8 @@ jobs:
           if-no-files-found: warn
 
   # FerroUI on Windows MSVC (#17): proves mozangle bindgen + ANGLE link under MSVC, strict clippy,
-  # unit tests and the Windows kit archive on every PR before a release tag.
+  # unit tests (including loading a real Windows probe DLL) and the Windows kit archive on every PR
+  # before a release tag.
   ferroui-windows:
     name: FerroUI host (windows-latest)
     needs: build
@@ -518,6 +519,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-llvm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-sqlite3
+      - name: Build C runtime archives (MinGW)
+        shell: msys2 {0}
+        run: make _runtime CC=gcc AR=ar
+      - *compiler
+      - name: Compile probe DLL for FerroUI kit-mode unit tests
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export OSPREY_CC="$(cygpath -m /ucrt64/bin/clang.exe)"
+          export OSPREY_AR="$(cygpath -m /ucrt64/bin/llvm-ar.exe)"
+          target/release/osprey.exe build src/toolchain/hosts/gpui/probe --target=windows-x64 --no-warnings -o "$(cygpath -m "$RUNNER_TEMP")/probe.dll"
+          echo "MSYS2_UCRT64_BIN=$(cygpath -u /ucrt64/bin)" >> "$GITHUB_ENV"
       - name: Restore FerroUI Windows build cache
         id: ferroui-win-cache
         uses: actions/cache/restore@v6
@@ -534,7 +560,9 @@ jobs:
           export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-pc-windows-msvc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
           cd src/toolchain/hosts/ferroui
           cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
-          cargo test --release --lib --features desktop --target-dir target
+          cargo test --release --lib --features desktop --target-dir target --no-run
+          PATH="$PATH:$MSYS2_UCRT64_BIN" OSPREY_NATIVE_APP="$(cygpath -m "$RUNNER_TEMP/probe.dll")" \
+            cargo test --release --lib --features desktop --target-dir target
           cd "$GITHUB_WORKSPACE"
           OSPREY_PIN="$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" \
             bash src/toolchain/hosts/kit/build-kit.sh ferroui "$RUNNER_TEMP/ferroui-kit"

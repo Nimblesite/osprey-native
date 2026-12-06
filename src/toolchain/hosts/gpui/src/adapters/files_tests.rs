@@ -1,8 +1,11 @@
-use super::{list_directories, listing, platform_hidden, read_listing, read_text, read_texts};
+use super::{list_directories, listing, read_listing, read_text, read_texts};
+#[cfg(not(windows))]
+use super::platform_hidden;
 use crate::adapters::tests::{field, without, TestDir};
 use crate::ffi;
 use crate::rows::Ask;
 use serde_json::{json, Value};
+#[cfg(unix)]
 use std::path::Path;
 
 fn request(code: i64, paths: &[&str], limit: i64, slice: &str) -> Ask {
@@ -91,9 +94,11 @@ fn directories_publish_facts_limits_and_errors_for_every_requested_path() {
     assert_eq!(not_folder["truncated"], json!(false));
     let (direct, truncated) = read_listing(&root, 100).expect("direct listing");
     assert_eq!((direct.len(), truncated), (4, false));
-    let metadata = std::fs::symlink_metadata(dir.join("plain")).expect("metadata");
     #[cfg(not(windows))]
-    assert!(!platform_hidden(&metadata), "Unix has no hidden attribute");
+    {
+        let metadata = std::fs::symlink_metadata(dir.join("plain")).expect("metadata");
+        assert!(!platform_hidden(&metadata), "Unix has no hidden attribute");
+    }
 }
 
 #[cfg(unix)]

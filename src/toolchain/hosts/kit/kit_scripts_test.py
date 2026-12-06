@@ -120,24 +120,24 @@ class KitScriptsTests(unittest.TestCase):
                 tar.addfile(info, io.BytesIO(payload))
             good_digest = hashlib.sha256(archive_src.read_bytes()).hexdigest()
 
+            def run_pkg(cache_dir: Path) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(["bash", str(script), str(cache_dir)], env=env, capture_output=True, text=True)
+
+            curl_copy = (
+                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n'
+                f'  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n'
+            )
+
             # Stub uname (Darwin / arm64) and curl (copies archive_src to --output).
-            write_exec(
-                fake_bin / "uname",
-                '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
-            )
-            write_exec(
-                fake_bin / "curl",
-                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n',
-            )
+            write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n')
+            write_exec(fake_bin / "curl", curl_copy)
             env = {**os.environ, "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}"}
 
             # CRLF osprey-pkg-version with valid digest downloads, verifies, extracts, and caches.
             version_file = root / "osprey-pkg-version"
-            version_file.write_bytes(
-                f"v9.9.9\r\n{good_digest}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8")
-            )
+            version_file.write_bytes(f"v9.9.9\r\n{good_digest}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8"))
             cache = root / "cache"
-            res = subprocess.run(["bash", str(script), str(cache)], env=env, capture_output=True, text=True)
+            res = run_pkg(cache)
             self.assertEqual(res.returncode, 0, res.stderr)
             expected_bin = cache / "v9.9.9" / "osprey-pkg-v9.9.9-darwin-arm64" / "osprey-pkg"
             self.assertEqual(res.stdout.strip(), str(expected_bin))
@@ -145,36 +145,28 @@ class KitScriptsTests(unittest.TestCase):
 
             # Second run uses cache without invoking curl.
             write_exec(fake_bin / "curl", "#!/bin/sh\necho curl-should-not-run >&2\nexit 99\n")
-            cached = subprocess.run(["bash", str(script), str(cache)], env=env, capture_output=True, text=True)
+            cached = run_pkg(cache)
             self.assertEqual(cached.returncode, 0, cached.stderr)
             self.assertEqual(cached.stdout.strip(), str(expected_bin))
 
             # Wrong digest is refused and deletes the downloaded archive.
-            write_exec(
-                fake_bin / "curl",
-                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n',
-            )
-            version_file.write_bytes(
-                f"v9.9.9\r\n{'0' * 64}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8")
-            )
+            write_exec(fake_bin / "curl", curl_copy)
+            version_file.write_bytes(f"v9.9.9\r\n{'0' * 64}  osprey-pkg-v9.9.9-darwin-arm64.tar.gz\r\n".encode("utf-8"))
             bad_cache = root / "bad-cache"
-            bad = subprocess.run(["bash", str(script), str(bad_cache)], env=env, capture_output=True, text=True)
+            bad = run_pkg(bad_cache)
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("not the pinned", bad.stderr)
             self.assertFalse((bad_cache / "v9.9.9" / "osprey-pkg-v9.9.9-darwin-arm64.tar.gz").exists())
 
             # Missing digest entry for the platform is refused.
             version_file.write_bytes(b"v9.9.9\r\n")
-            missing = subprocess.run(["bash", str(script), str(bad_cache)], env=env, capture_output=True, text=True)
+            missing = run_pkg(bad_cache)
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("pins no digest", missing.stderr)
 
             # Unsupported platform exits with status 2.
-            write_exec(
-                fake_bin / "uname",
-                '#!/bin/sh\nif [ "$1" = "-s" ]; then echo FreeBSD; else echo riscv64; fi\n',
-            )
-            unsup = subprocess.run(["bash", str(script), str(bad_cache)], env=env, capture_output=True, text=True)
+            write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo FreeBSD; else echo riscv64; fi\n')
+            unsup = run_pkg(bad_cache)
             self.assertEqual(unsup.returncode, 2)
             self.assertIn("has no build for FreeBSD-riscv64", unsup.stderr)
 

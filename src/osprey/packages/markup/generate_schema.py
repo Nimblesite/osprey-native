@@ -62,7 +62,7 @@ def osp_type(td_type: str) -> str:
 
 def emit_schema(decls: list[tuple[str, str, list]], fingerprint: str) -> str:
     lines = [
-        "// GENERATED from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit by hand.",
+        "// @generated from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit.",
         "namespace markup",
         "",
         "(** Canonical schema version and fingerprint for compiled `.screen` `tdbin` packs ([UI-MARKUP-WIRE]). *)",
@@ -126,7 +126,7 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
     type_map = {name: items for kind, name, items in decls if kind == "type"}
     box_names = {payload for kind, _, items in decls if kind == "union" for _, payload in items if payload is not None and payload.endswith("Box")}
     enc = [
-        "// GENERATED from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit by hand.",
+        "// @generated from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit.",
         "namespace markup",
         "",
         "(** Generated canonical `tdbin` encoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)",
@@ -200,7 +200,7 @@ def emit_codecs(decls: list[tuple[str, str, list]]) -> tuple[str, str]:
     ])
 
     dec = [
-        "// GENERATED from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit by hand.",
+        "// @generated from ui_markup.td by generate_schema.py [UI-MARKUP-WIRE]. Do not edit.",
         "namespace markup",
         "",
         "(** Generated verify-once canonical `tdbin` decoder for `ScreenPack` ([UI-MARKUP-WIRE]). *)",

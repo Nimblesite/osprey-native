@@ -13,7 +13,7 @@ import shutil
 
 PROOF = importlib.import_module("proof-openai")
 ROOT = PROOF.ROOT
-MANIFEST = ROOT / "src/osprey/workbench/assets/proof-libraries.json"
+MANIFEST = ROOT / "src/osprey/packages/workbench/assets/proof-libraries.json"
 LIBRARIES = "assets/proof-libraries"
 LICENSES = "LICENSES"
 

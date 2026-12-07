@@ -12,7 +12,7 @@ include Makefile
 ##               is shown, never counted. The @osprey/workbench manifest resolves its dependencies only through the
 ##               registry; its app project checks the same sources here.
 osprey-lints:
-	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | grep -vx 'src/osprey/workbench' | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
+	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | grep -vx 'src/osprey/packages/workbench' | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line
@@ -100,7 +100,7 @@ define swift-lcov
 endef
 
 # The suites that need another application linked than Tally: <name>:<app folder>:<the suites' class prefix>.
-SWIFT_LINKED = workbench:src/osprey/workbench/app:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
+SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
 
 ## swift-host-tally: The SwiftUI host in Swift 6 mode linked to Tally, with line coverage to
 ##                   $(NATIVE_COVERAGE_DIR)/swift.lcov, then its launcher's packaging test. macOS only.
@@ -136,7 +136,7 @@ endef
 ##               of ANDROID_APPS, each run's line coverage as lcov to $(NATIVE_COVERAGE_DIR)/android-<app>.lcov.
 ##               Needs ANDROID_HOME and JAVA_HOME.
 ANDROID_HOST = src/toolchain/hosts/android
-ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/gpui/painting src/osprey/workbench/app src/osprey/examples/agent
+ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/gpui/painting src/osprey/packages/workbench/app src/osprey/examples/agent
 android-host:
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug
 	mkdir -p $(NATIVE_COVERAGE_DIR)
@@ -182,13 +182,13 @@ ui-suites:
 	for package in uitest signal_flow graphics vscode markup; do \
 	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
-	$(BIN) test src/osprey/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
+	$(BIN) test src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \
-	  $(BIN) src/osprey/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
+	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
 	  grep -q define target/workbench-$$target.ll || exit 1; \
 	done
 	bash scripts/workbench-goal-fault.sh $(BIN)
-	python3 scripts/proof/workbench-proof-assets.py src/osprey/workbench --check
+	python3 scripts/proof/workbench-proof-assets.py src/osprey/packages/workbench --check
 	python3 scripts/workbench-package.py --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
@@ -201,7 +201,7 @@ WORKBENCH_OUT ?= $(CURDIR)/target/workbench-bundle
 workbench-bundle:
 	OSPREY_BIN="$(CURDIR)/$(BIN)" python3 scripts/test-workbench-bundle.py
 	rm -rf target/workbench-registry
-	"$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" publish --folder target/workbench-registry --project src/osprey/workbench
+	"$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" publish --folder target/workbench-registry --project src/osprey/packages/workbench
 	OSPREY_BIN="$(CURDIR)/$(BIN)" python3 scripts/workbench-bundle.py "$(WORKBENCH_OUT)"
 
 ## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey

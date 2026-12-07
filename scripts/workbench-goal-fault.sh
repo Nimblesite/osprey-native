@@ -7,7 +7,7 @@
 # Usage: scripts/workbench-goal-fault.sh <osprey binary>
 set -euo pipefail
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-tests=$(cd "$(dirname "$0")/../src/osprey/workbench/tests" && pwd)
+tests=$(cd "$(dirname "$0")/../src/osprey/packages/workbench/tests" && pwd)
 stage=$(mktemp -d "${TMPDIR:-/tmp}/goal-fault.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 fail() { echo "workbench-goal-fault: $*" >&2; exit 1; }

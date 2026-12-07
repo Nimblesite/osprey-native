@@ -3,14 +3,14 @@
 package's assets/ and lessons/, and its VS Code host manifest, declared with its kind, size and SHA-256, so the
 registry ships exactly what the workbench reads at run time.
 
-    workbench-package.py           rewrites src/osprey/workbench/osprey.toml's [[assets]]
+    workbench-package.py           rewrites src/osprey/packages/workbench/osprey.toml's [[assets]]
     workbench-package.py --check   refuses a manifest whose [[assets]] differ from the files
 """
 import hashlib
 import sys
 from pathlib import Path
 
-PACKAGE = Path("src/osprey/workbench")
+PACKAGE = Path("src/osprey/packages/workbench")
 MANIFEST = PACKAGE / "osprey.toml"
 DECLARED = ("assets", "lessons")
 HOST = "vscode-host.json"

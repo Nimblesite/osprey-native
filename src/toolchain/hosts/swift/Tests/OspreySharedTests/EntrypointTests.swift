@@ -113,7 +113,7 @@ final class EntrypointTests: RenderingTestCase {
     // component vocabulary (`@osprey/native`, whose told rows and renderer this host reads)
     // is compiled in.
     func testNativeEntrypointIncludesEverySharedApplicationModule() throws {
-        let app = Repo.src.appendingPathComponent("osprey/workbench")
+        let app = Repo.src.appendingPathComponent("osprey/packages/workbench")
         let manifest = try String(contentsOf: app.appendingPathComponent("osprey.toml"), encoding: .utf8)
         let line = try XCTUnwrap(manifest.split(separator: "\n").first { $0.hasPrefix("source_roots = ") })
         let roots = line.dropFirst("source_roots = ".count).split(separator: ",").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " []\"")) }
@@ -236,7 +236,7 @@ final class EntrypointTests: RenderingTestCase {
 
     // Extra: the application's declared entry module is exactly the one its manifest names.
     func testNativeEntrypointIncludesEverySharedApplicationModule_extraTheManifestNamesOneEntryPoint() throws {
-        let app = Repo.src.appendingPathComponent("osprey/workbench")
+        let app = Repo.src.appendingPathComponent("osprey/packages/workbench")
         let manifest = try String(contentsOf: app.appendingPathComponent("osprey.toml"), encoding: .utf8)
         let entry = try XCTUnwrap(manifest.split(separator: "\n").first { $0.hasPrefix("entry = ") }).dropFirst("entry = ".count).trimmingCharacters(in: CharacterSet(charactersIn: " \""))
         XCTAssertTrue(FileManager.default.fileExists(atPath: app.appendingPathComponent(entry).path), "the manifest's entry module must exist")

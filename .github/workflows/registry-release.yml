@@ -1,6 +1,6 @@
 name: Registry release
 
-# Releases one package of src/osprey/packages, or the proof workbench at src/osprey/workbench, at main's commit, to the Osprey package registry: the only
+# Releases one package of src/osprey/packages, or the proof workbench at src/osprey/packages/workbench, at main's commit, to the Osprey package registry: the only
 # way a package ships ([NATIVE-DISTRIBUTION]) [NATIVE-REGISTRY-RELEASE]. The registry's own action proves
 # the run with GitHub Actions OIDC and a Sigstore-signed intent; the package's settings grant this
 # workflow, the `registry-release` environment (deployable from main only) and `refs/heads/main`. The
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: The package under src/osprey/packages to release, or workbench (src/osprey/workbench)
+        description: The package under src/osprey/packages to release, or workbench (src/osprey/packages/workbench)
         required: true
         type: choice
         options: [native, graphics, signal_flow, uitest, vscode, workbench]
@@ -39,4 +39,4 @@ jobs:
       - uses: Nimblesite/osprey-packages/.github/actions/release@ab44d6677059606657a857bde37c677b931df8ec
         with:
           osprey-pkg-version: v0.8.0
-          project: ${{ inputs.package == 'workbench' && 'src/osprey/workbench' || format('src/osprey/packages/{0}', inputs.package) }}
+          project: ${{ inputs.package == 'workbench' && 'src/osprey/packages/workbench' || format('src/osprey/packages/{0}', inputs.package) }}

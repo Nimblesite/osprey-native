@@ -49,11 +49,11 @@ class WorkbenchProofTests(unittest.TestCase):
         controls = json.loads((PROOF.ROOT / "src/osprey/examples/proof/kernel/exports/notation_cases.json").read_text())
         self.assertEqual(controls["toolchain"], "leanprover/lean4:v4.25.0")
         cases = {group["embedded"]: group for group in controls["groups"]}
-        self.assert_embedded_twins([cases.pop("counterfeitAddition")], "src/osprey/workbench/tests/imported.ospml")
+        self.assert_embedded_twins([cases.pop("counterfeitAddition")], "src/osprey/packages/workbench/tests/imported.ospml")
         self.assert_workbench_equality_exports(list(cases.values()))
 
     def assert_workbench_equality_exports(self, groups):
-        tests = (PROOF.ROOT / "src/osprey/workbench/tests/imported.ospml").read_text()
+        tests = (PROOF.ROOT / "src/osprey/packages/workbench/tests/imported.ospml").read_text()
         definition = re.search(r"^    (counterfeitEquality \([^\n]+\) = .+)$", tests, re.MULTILINE)
         driver = re.search(r"^    customEquality \(\) = (.+)$", tests, re.MULTILINE)
         self.assertIsNotNone(definition)
@@ -110,7 +110,7 @@ class WorkbenchProofTests(unittest.TestCase):
 
     def test_the_workbench_package_commits_exactly_the_pinned_exports_and_their_licences(self):
         assets = load_script("proof_assets", PROOF.ROOT / "scripts/proof/workbench-proof-assets.py")
-        package = PROOF.ROOT / "src/osprey/workbench"
+        package = PROOF.ROOT / "src/osprey/packages/workbench"
         assets.stage(package, check=True)
         for name in ("lean4.txt", "openai-math.txt"):
             self.assertIn(b"Apache License", (package / "LICENSES" / name).read_bytes())

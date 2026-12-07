@@ -2,9 +2,9 @@
 
 Inspect checked theorems from bundled and imported proof libraries, and answer lesson challenges in mathematical notation, `p ∧ q → q ∧ p`, which the Osprey kernel judges. Formula keys help enter symbols.
 
-The workbench never reads or writes English as mathematics or proof ([WORKBENCH-NO-ENGLISH](../../../docs/specs/applications/0051-ProofWorkbench.md#no-english-source-workbench-no-english)). A proof may be rendered as English words on screen, one way, but never parsed, saved or exported as English. The English-sentence proof document, its readers, the free-form draft editor, workspace files and the generated `// osprey: types=lean4` source are deleted. The goal engine, kernel bridge and notation reader are kept ([WORKBENCH-DELETED-HOLD](../../../docs/specs/applications/0051-ProofWorkbench.md#no-english-source-workbench-no-english)) while an Osprey-owned mathematics format is considered beside Lean.
+The workbench never reads or writes English as mathematics or proof ([WORKBENCH-NO-ENGLISH](../../../../docs/specs/applications/0051-ProofWorkbench.md#no-english-source-workbench-no-english)). A proof may be rendered as English words on screen, one way, but never parsed, saved or exported as English. The English-sentence proof document, its readers, the free-form draft editor, workspace files and the generated `// osprey: types=lean4` source are deleted. The goal engine, kernel bridge and notation reader are kept ([WORKBENCH-DELETED-HOLD](../../../../docs/specs/applications/0051-ProofWorkbench.md#no-english-source-workbench-no-english)) while an Osprey-owned mathematics format is considered beside Lean.
 
-Contract: [spec 0051](../../../docs/specs/applications/0051-ProofWorkbench.md). Delivery: [the proof plan](../../../docs/plans/proof-kernel-lean-bridge-and-mathlib.md#proof-workbench-and-lessons-workbench-aim). Lean is the development oracle for compatible statements and certificates; Osprey's kernel makes the Workbench's proof decisions. Follow the [oracle, independent-operation and discipline-correction contract](../../../docs/messaging/osprey.md#proof-development-and-the-lean-oracle).
+Contract: [spec 0051](../../../../docs/specs/applications/0051-ProofWorkbench.md). Delivery: [the proof plan](../../../../docs/plans/proof-kernel-lean-bridge-and-mathlib.md#proof-workbench-and-lessons-workbench-aim). Lean is the development oracle for compatible statements and certificates; Osprey's kernel makes the Workbench's proof decisions. Follow the [oracle, independent-operation and discipline-correction contract](../../../../docs/messaging/osprey.md#proof-development-and-the-lean-oracle).
 
 The browser and native app share the Osprey application built on `@osprey/native`: one store, one update function, one proof model and the same typed UI trees. Hosts render and execute platform capabilities. The React design study is a reference artifact, not application logic.
 
@@ -25,16 +25,16 @@ The browser and native app share the Osprey application built on `@osprey/native
 | `assets/`, `lessons/`, `vscode-host.json` | Every file the workbench reads at run time, declared as the package's `[[assets]]` |
 | `assets/proof-libraries/`, `LICENSES/` | The bundled proof exports and their licences, byte-checked against ospreylang's pinned corpus |
 
-`osprey.toml` is the registry package `@osprey/workbench` ([WORKBENCH-VSIX-DEPLOY](../../../docs/specs/applications/0051-ProofWorkbench.md#deployed-bundle-workbench-vsix-deploy)): its sources, the proof kernel modules under `kernel/`, its dependencies on `@osprey/native`, `graphics`, `json` and `vscode`, and its assets. `python3 scripts/workbench-package.py` rewrites the `[[assets]]` after an asset changes; CI refuses a stale one. A consuming application supplies the native host entry, as a kit project does.
+`osprey.toml` is the registry package `@osprey/workbench` ([WORKBENCH-VSIX-DEPLOY](../../../../docs/specs/applications/0051-ProofWorkbench.md#deployed-bundle-workbench-vsix-deploy)): its sources, the proof kernel modules under `kernel/`, its dependencies on `@osprey/native`, `graphics`, `json` and `vscode`, and its assets. `python3 scripts/workbench-package.py` rewrites the `[[assets]]` after an asset changes; CI refuses a stale one. A consuming application supplies the native host entry, as a kit project does.
 
 ## Running
 
 Run the suite from its test directory, where the lesson fixture paths resolve. From the repository root:
 
 ```sh
-(cd src/osprey/workbench/tests && osprey . --run --quiet --memory=gc)
-(cd src/osprey/workbench/tests && osprey . --run --quiet --memory=arc)
-osprey src/osprey/workbench/app --check
+(cd src/osprey/packages/workbench/tests && osprey . --run --quiet --memory=gc)
+(cd src/osprey/packages/workbench/tests && osprey . --run --quiet --memory=arc)
+osprey src/osprey/packages/workbench/app --check
 ```
 
 Hosts, in delivery order: VS Code through [`@osprey/vscode`](../packages/vscode/README.md), the browser through `hosts/web/`, macOS and iPadOS through `hosts/apple/`. One application, the same `update` and regions on each; a host draws and completes capabilities and decides nothing.

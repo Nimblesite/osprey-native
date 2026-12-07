@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 ARCHIVE = "osprey-workbench-any.tar.gz"
-PACKAGE = Path("src/osprey/workbench")
+PACKAGE = Path("src/osprey/packages/workbench")
 APP = PACKAGE / "app"
 ABI_HEADER = Path("src/toolchain/compiler/runtime/native_abi.h")
 MANIFEST = "bundle.json"

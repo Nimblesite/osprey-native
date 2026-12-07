@@ -114,7 +114,7 @@ class WorkbenchBundleTests(unittest.TestCase):
         kinds = {kind["pattern"]: kind["priority"] for kind in opens["files"]}
         self.assertEqual(kinds, {"*.proof.ndjson": "default", "*.proof.jsonl": "default", "*.proof.json": "default",
                                  "*.ndjson": "option", "*.jsonl": "option"})
-        source = (Path.cwd() / "src/osprey/workbench/src").glob("*.ospml")
+        source = (Path.cwd() / "src/osprey/packages/workbench/src").glob("*.ospml")
         self.assertTrue(any('"--open"' in path.read_text() for path in source), "the application reads the argument the manifest names")
 
     def test_a_missing_extra_empty_stale_or_pointer_file_is_refused(self):

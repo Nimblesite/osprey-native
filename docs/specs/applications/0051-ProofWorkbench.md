@@ -23,7 +23,7 @@ Before 2026-10-31 the workbench had its own English-sentence proof document (`Th
 
 ## Layout [WORKBENCH-LAYOUT]
 
-The application lives at [`src/osprey/workbench/`](../../../src/osprey/workbench/README.md), ML flavor, namespace `workbench`, source roots `src`, the shared `@osprey/native`, `graphics`, `json` and `vscode` packages, and the proof kernel sources under `src/osprey/examples/proof/kernel/src/` ([`osprey.toml`](../../../src/osprey/workbench/osprey.toml)).
+The application lives at [`src/osprey/workbench/`](../../../src/osprey/workbench/README.md), ML flavor, namespace `workbench`, source roots `src` and `kernel`, and the shared `@osprey/native`, `graphics`, `json` and `vscode` packages. `kernel/` holds the 20 proof kernel modules it checks with (namespace `proof`), its own copy of ospreylang's `src/osprey/examples/proof/kernel/src/` ([`osprey.toml`](../../../src/osprey/workbench/osprey.toml)).
 
 | Path | Module | Owns |
 | --- | --- | --- |
@@ -147,9 +147,9 @@ This repository deploys the workbench; the Osprey VSIX picks up one pinned relea
 
 ### Registry package [WORKBENCH-VSIX-DEPLOY-PACKAGE]
 
-`src/osprey/workbench/osprey.toml` is also the registry package `@osprey/workbench`, released from `main` by `registry-release.yml` (`package=workbench`) and approved by a reviewer's passkey. It carries the workbench's sources, its dependencies (`@osprey/native`, `graphics`, `json`, `vscode` and `@osprey/proof-kernel`, which ospreylang publishes) and every file it reads at run time as `[[assets]]`: the asset root, the lessons with their media, the proof exports (kind `ndjson`) and `vscode-host.json`, each with its kind, size and SHA-256, written by `scripts/workbench-package.py`. Their licences ship from `LICENSES/`. The registry ships no raw `extern`, so the package carries no host entry: a consuming application supplies it, as a kit project does ([NATIVE-KIT]), and `app/` builds the workbench here from the same sources by path. CI publishes the package into a folder registry with the pinned `osprey-pkg`, the same checks the hosted registry makes, and refuses a stale `[[assets]]`.
+`src/osprey/workbench/osprey.toml` is also the registry package `@osprey/workbench`, released from `main` by `registry-release.yml` (`package=workbench`) and approved by a reviewer's passkey. It carries the workbench's sources, the proof kernel modules under `kernel/`, its dependencies (`@osprey/native`, `graphics`, `json` and `vscode`) and every file it reads at run time as `[[assets]]`: the asset root, the lessons with their media, the proof exports (kind `ndjson`) and `vscode-host.json`, each with its kind, size and SHA-256, written by `scripts/workbench-package.py`. Their licences ship from `LICENSES/`. The registry ships no raw `extern`, so the package carries no host entry: a consuming application supplies it, as a kit project does ([NATIVE-KIT]), and `app/` builds the workbench here from the same sources by path. CI publishes the package into a folder registry with the pinned `osprey-pkg`, the same checks the hosted registry makes, and refuses a stale `[[assets]]`.
 
-The release bundle stays the VSIX's channel until `@osprey/proof-kernel` and `@osprey/workbench` both have approved releases; the VSIX then builds the package with the compiler it ships ([WORKBENCH-VSIX-ABI]).
+The release bundle stays the VSIX's channel until `@osprey/workbench` has an approved release; the VSIX then builds the package with the compiler it ships ([WORKBENCH-VSIX-ABI]).
 
 ### VS Code host manifest [WORKBENCH-VSIX-MANIFEST]
 

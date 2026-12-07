@@ -25,7 +25,7 @@ The browser and native app share the Osprey application built on `@osprey/native
 | `assets/`, `lessons/`, `vscode-host.json` | Every file the workbench reads at run time, declared as the package's `[[assets]]` |
 | `assets/proof-libraries/`, `LICENSES/` | The bundled proof exports and their licences, byte-checked against ospreylang's pinned corpus |
 
-`osprey.toml` is the registry package `@osprey/workbench` ([WORKBENCH-VSIX-DEPLOY](../../../docs/specs/applications/0051-ProofWorkbench.md#deployed-bundle-workbench-vsix-deploy)): its sources, its dependencies on `@osprey/native`, `graphics`, `json`, `vscode` and `proof-kernel`, and its assets. `python3 scripts/workbench-package.py` rewrites the `[[assets]]` after an asset changes; CI refuses a stale one. A consuming application supplies the native host entry, as a kit project does.
+`osprey.toml` is the registry package `@osprey/workbench` ([WORKBENCH-VSIX-DEPLOY](../../../docs/specs/applications/0051-ProofWorkbench.md#deployed-bundle-workbench-vsix-deploy)): its sources, the proof kernel modules under `kernel/`, its dependencies on `@osprey/native`, `graphics`, `json` and `vscode`, and its assets. `python3 scripts/workbench-package.py` rewrites the `[[assets]]` after an asset changes; CI refuses a stale one. A consuming application supplies the native host entry, as a kit project does.
 
 ## Running
 

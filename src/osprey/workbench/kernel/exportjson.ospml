@@ -1,0 +1,113 @@
+namespace proof
+
+
+(** The three tables of a `lean4export` NDJSON file: injective name spellings, universe
+    levels and expressions, each numbered in its own space. Map keys are
+    strings because that is the one key the builtin maps take. *)
+type Tables =
+    names : Map<string, string>
+    levels : Map<string, Level>
+    exprs : Map<string, Term>
+
+(** JSON access and table lookup, shared by every line handler of the
+    `lean4export` reader ([PROOF-EXPORT]): every accessor names the member it
+    cannot read, `upon` runs the next step only on success, and an index is
+    resolved through the table that owns it, so a reference to an index the
+    file never defined is refused rather than guessed. *)
+module ExportJson
+
+    (** The member `name`, which must be present. *)
+    export fieldIn (json, name) = match jsonField (json, name)
+        Success value => Success(value = value)
+        Error _ => Error(message = "no ${name}")
+
+    (** Whether the object carries `name`. *)
+    export hasField (json, name) = match jsonField (json, name)
+        Success _ => true
+        Error _ => false
+
+    (** The string member `name`, which must be present. *)
+    export textIn (json, name) = asIn (json, name, textAs)
+
+    // The member `name`, read by `read`.
+    asIn (json, name, read) = Terms::upon (fieldIn (json, name), \value => read (value, name))
+
+    // `value` read by `read`, which names the `kind` it is not.
+    readAs (value, name, read, kind) = match read (value)
+        Success v => Success(value = v)
+        Error _ => Error(message = "${name} is not ${kind}")
+
+    textAs (value, name) = readAs (value, name, jsonText, "a string")
+
+    (** The integer member `name`, which must be present. *)
+    export intIn (json, name) = asIn (json, name, intAs)
+
+    (** The integer `value`, which `name` names. *)
+    export intAs (value, name) = readAs (value, name, jsonInt, "an integer")
+
+    (** The array member `name`, which must be present. *)
+    export arrayIn (json, name) = asIn (json, name, arrayAs)
+
+    arrayAs (value, name) = match value
+        JsonArray items => Success(value = items)
+        _ => Error(message = "${name} is not an array")
+
+    (** The boolean member `name`, which must be present. *)
+    export boolIn (json, name) = asIn (json, name, boolAs)
+
+    boolAs (value, name) = readAs (value, name, jsonBool, "a boolean")
+
+    (** The entry `index` of `table`, or an error naming the `kind` of table
+        that does not hold it. *)
+    entryOf (table, kind, index) = match mapGet (table, toString index)
+        Success value => Success(value = value)
+        Error _ => Error(message = "unknown ${kind} ${toString index}")
+
+    (** Name 0 is the anonymous root and prints as the empty prefix. *)
+    export nameOf (tables, index) = match index == 0
+        true => Success(value = "")
+        false => entryOf (tables.names, "name", index)
+
+    (** Level 0 is `Zero`. *)
+    export levelOf (tables, index) = match index == 0
+        true => Success(value = Zero)
+        false => entryOf (tables.levels, "level", index)
+
+    (** The expression `index` of the expression table; an index the file never
+        defined is an error, as for names and levels. *)
+    export exprOf (tables, index) = entryOf (tables.exprs, "expr", index)
+
+    (** A declaration's name, through the name table. *)
+    export declName (tables, json) = Terms::upon (intIn (json, "name"), \ref => declarationName (tables, ref))
+
+    declarationName (tables, index) = match index == 0
+        true => Error(message = "name 0 is the anonymous root, not a declaration name")
+        false => nameOf (tables, index)
+
+    (** Legacy flagless declarations remain readable; any supplied safety metadata must be safe. *)
+    export safeField (json, key) = Terms::upon (fieldIn (json, key), \raw => Terms::upon (safeFlag raw, \safe => safeMode safe))
+
+    safeFlag raw = match hasField (raw, "isUnsafe")
+        true => Terms::upon (boolIn (raw, "isUnsafe"), \unsafe => safeDeclaration (raw, !unsafe))
+        false => Success(value = raw)
+
+    safeMode raw = match hasField (raw, "safety")
+        true => Terms::upon (textIn (raw, "safety"), \mode => safeDeclaration (raw, mode == "safe"))
+        false => Success(value = raw)
+
+    safeDeclaration (raw, safe) = match safe
+        true => Success(value = raw)
+        false => Error(message = "unsafe declarations are refused")
+
+    (** A declaration's statement, through the expression table. *)
+    export typedOf (tables, json) = Terms::upon (intIn (json, "type"), \ref => exprOf (tables, ref))
+
+    (** The universe parameters of a declaration, in file order: an array
+        of name-table indices. *)
+    export paramsOf (tables, json) = Terms::upon (arrayIn (json, "levelParams"), \items => nameList (tables, items, "level parameter"))
+
+    (** Every element of a name-index list, in order; `label` names an
+        element that is not an index. *)
+    export nameList (tables, items, label) = match items
+        [] => Success(value = [])
+        [first, ...rest] => Terms::upon (intAs (first, label), \index => Terms::upon (nameOf (tables, index), \name => Terms::upon (nameList (tables, rest, label), \names => Success(value = listPrepend (names, name)))))

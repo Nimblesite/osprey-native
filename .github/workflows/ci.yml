@@ -58,6 +58,9 @@ jobs:
           xargs -d "\n" git add -f -- < .split/paths
           git grep -l --no-index -e "native/src" -e "hosts/kit/app" -- 'src/osprey/examples/**/osprey.toml' 'src/osprey/packages/**/osprey.toml' 'src/osprey/workbench/**osprey.toml' \
             | xargs -n 1 dirname | xargs git add -f --
+          # The @osprey/workbench package manifest resolves dependencies only through the registry;
+          # src/osprey/workbench/app and src/osprey/workbench/tests check every workbench module here.
+          git rm -q --cached src/osprey/workbench/osprey.toml
           make _check_programs
       - name: One Osprey warning anywhere fails the build; info findings pass ([NATIVE-LINTS])
         run: make -f scripts/make/osprey-native.mk osprey-lints

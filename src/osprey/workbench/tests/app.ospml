@@ -185,7 +185,12 @@ module Drive
     exported (case, message) = step (case, \d => seenIn (d, heldIn (case.caseHeld, \() => Surfaces::deliver (d.drivenSurface, d.drivenProgram, d.drivenNow, message))))
 
     // The launch: the platform, the appearance and the arguments the host was opened with.
-    openedOn (platform, dark) = step (fresh (), \d => seenIn (d, heldIn (held (), \() => Hosting::opened (d.drivenSurface, d.drivenProgram, d.drivenNow, 0, platform, "/home/tester", dark))))
+    openedOn (platform, dark) = openedWith (platform, dark, [])
+
+    openedWith (platform, dark, arguments) = step (fresh (), \d => seenIn (d, heldIn (held (), \() => Hosting::opened (foldList (arguments, d.drivenSurface, \(surface, text) => Surfaces::argued (surface, text)), d.drivenProgram, d.drivenNow, 0, platform, "/home/tester", dark))))
+
+    (** The first frame of a VS Code session launched with `arguments`. *)
+    export launched arguments = openedWith ("vscode", false, arguments)
 
     (** The first frame of a new session on macOS, light. *)
     export started () = openedOn ("macos", false)

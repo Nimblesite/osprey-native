@@ -177,6 +177,27 @@ module ImportedFlowCases
         customAddition ()
         bundled ()
 
+    (** [WORKBENCH-OPEN-FILE] A session launched with `--open <path>` reads that one file as its first import and checks it; a launch without a path reads none, and a wrong, broken or unreadable file is refused. *)
+    export launchedFile () =
+        path = "/home/tester/proofs/identity.ndjson"
+        forEachList ([[], ["--open"], [path], ["--theme", path]], \arguments =>
+            plain = Drive::launched arguments
+            expect (endsWith (Drive::tickets plain) proofCatalogue, true)
+            expect (Doc::text (current plain, "source"), ""))
+        forEachList ([["--open", path], ["--theme", "dark", "--open", path], ["--open", path, "--open", "ignored.ndjson"]], \arguments =>
+            opened = Drive::launched arguments
+            expect (endsWith (Drive::tickets opened) "${proofCatalogue},proof:bundled:1", true)
+            checked = Drive::readCompleted (opened, "proof:bundled:1", path, Fixtures::idImp ())
+            readsSource (checked, Fixtures::idImp ())
+            readsSelection (checked, "id_imp")
+            shows (checked, [checkedTheorem, "(∀ (p : Prop), (p → p))", axiomsNone])
+            catalogued = Drive::readCompleted (opened, proofCatalogue, "proof-libraries.json", "{\"libraries\":[{\"title\":\"Identity fixture\",\"path\":\"proof-libraries/identity.ndjson\"}]}")
+            shows (Drive::readCompleted (catalogued, "proof:bundled:1", path, Fixtures::idImp ()), [checkedTheorem])
+            forEachList ([Fixtures::idImpBad (), ""], \source => refusedWith (Drive::readCompleted (opened, "proof:bundled:1", path, source), importRefused))
+            refusedWith (Drive::readCompleted (opened, "proof:bundled:1", "/home/tester/other.ndjson", Fixtures::idImp ()), importRefused)
+            refusedWith (Drive::failed (opened, "proof:bundled:1", permissionDenied), importRefused)
+            AppCases::undrawn (Drive::readCompleted (opened, "proof:bundled:9", path, Fixtures::idImp ())))
+
     (** [WORKBENCH-LIBRARY] Work is the checked library at full width; Lessons and back keep the imported selection. *)
     export inspectionLayout () =
         before = Drive::started ()

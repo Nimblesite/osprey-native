@@ -184,10 +184,13 @@ module BundledLibraries
     (** A step that asks the host to read the bundled library at `path` as the next import, or records that the catalogue does not list it. *)
     export open (bench, path) = match listed (bench.imports, path)
         false => failure (bench, "proof:bundled", "The selected library is absent from the catalogue.")
-        true =>
-            current = bench.imports
-            pending = current(exportText = "", exportLarge = false, exportSelected = "", exportProblem = "", libraryPending = path, libraryTicket = "proof:bundled:${satAdd current.exportRevision 1}", exportRevision = satAdd current.exportRevision 1, libraryExpanded = false)
-            Runtime::asking (bench(imports = pending), [read (pending.libraryTicket, path, 8388608)])
+        true => reading (bench, path)
+
+    (** [WORKBENCH-OPEN-FILE] A step that asks the host to read the proof export at `path` as the next import: a catalogued library, or the file the host was launched to open with `--open`. *)
+    export reading (bench, path) =
+        current = bench.imports
+        pending = current(exportText = "", exportLarge = false, exportSelected = "", exportProblem = "", libraryPending = path, libraryTicket = "proof:bundled:${satAdd current.exportRevision 1}", exportRevision = satAdd current.exportRevision 1, libraryExpanded = false)
+        Runtime::asking (bench(imports = pending), [read (pending.libraryTicket, path, 8388608)])
 
     (** The collapsible bundled-libraries region, open or closed as `current` records, listing a button per catalogued library. *)
     export pane current = Ui::disclosure ("Bundled proof libraries", current.libraryExpanded, ToggleProofLibraries, catalogueContent current)

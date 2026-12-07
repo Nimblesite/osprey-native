@@ -27,11 +27,11 @@ pub const VERSION: &str = match option_env!("OSPREY_NATIVE_VERSION") {
 };
 
 const USAGE: &str = "usage:
-  osprey-native new <name> [--host <host>]     start a project and fetch its host
-  osprey-native run [--host <host>] [-- args]  build the application and open it in the host
-  osprey-native build [--host <host>]          build the application for the host
+  osprey-native new <name> [--host <host>|none]  start a project (and fetch its host)
+  osprey-native run [--host <host>] [-- args]    build the application and open it in the host
+  osprey-native build [--host <host>]            build the application for the host
   osprey-native hosts [list|add <host>|remove <host>]
-  osprey-native doctor                         say what each host needs on this machine
+  osprey-native doctor                           say what each host needs on this machine
   osprey-native --version";
 
 /// Where kits come from, where they are kept and which compiler builds applications.

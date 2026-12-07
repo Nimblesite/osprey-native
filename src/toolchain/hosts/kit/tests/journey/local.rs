@@ -69,6 +69,50 @@ pub(crate) fn basics(journey: &Journey) {
     assert!(run(&["new", "taken"])
         .unwrap_err()
         .ends_with("taken already exists"));
+
+    // `--host none` scaffolds the project and its host entry with neither osprey-pkg nor a kit
+    // nor a compiler check ([NATIVE-KIT-TEMPLATE]).
+    let saved_pkg = std::env::var_os("OSPREY_PKG");
+    let saved_bin = std::env::var_os("OSPREY_BIN");
+    let saved_kits = std::env::var_os("OSPREY_NATIVE_KITS");
+    std::env::set_var("OSPREY_PKG", root.join("missing-osprey-pkg"));
+    std::env::set_var("OSPREY_BIN", root.join("missing-osprey"));
+    std::env::set_var("OSPREY_NATIVE_KITS", root.join("missing-kits"));
+    let scaffolded = run(&["new", "scaffold", "--host", "none"]);
+    for (key, value) in [
+        ("OSPREY_PKG", saved_pkg),
+        ("OSPREY_BIN", saved_bin),
+        ("OSPREY_NATIVE_KITS", saved_kits),
+    ] {
+        match value {
+            Some(v) => std::env::set_var(key, v),
+            None => std::env::remove_var(key),
+        }
+    }
+    let scaffolded = scaffolded.unwrap();
+    assert!(
+        !scaffolded.contains("Fetching") && scaffolded.contains("Created scaffold."),
+        "{scaffolded}"
+    );
+    let scaffold = work.join("scaffold");
+    assert_eq!(
+        std::fs::read_to_string(scaffold.join("native.toml")).unwrap(),
+        "# The hosts this application ships to; the first is the one `osprey-native run` opens.\n[native]\nhosts = []\n"
+    );
+    assert!(std::fs::read_to_string(scaffold.join("osprey.toml"))
+        .unwrap()
+        .contains("name = \"scaffold\""));
+    assert!(std::fs::read_to_string(scaffold.join("host/entry.ospml"))
+        .unwrap()
+        .contains("Surfaces::idle"));
+    assert!(std::fs::read_to_string(scaffold.join("host/slices.ospml"))
+        .unwrap()
+        .contains("extern native_slice"));
+    assert!(scaffold.join("src/main.ospml").is_file());
+    assert!(scaffold.join("src/probe.ospml").is_file());
+    assert!(scaffold.join(".gitignore").is_file());
+    assert!(!home.join("none").exists());
+    std::fs::remove_dir_all(&scaffold).unwrap();
 }
 
 pub(crate) fn starting(journey: &Journey) {

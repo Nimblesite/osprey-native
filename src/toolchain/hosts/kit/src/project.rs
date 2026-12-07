@@ -40,6 +40,8 @@ pub(crate) fn named(name: &str) -> Result<(), String> {
 }
 
 /// `osprey-native new <name>`: writes the project, locks its packages and fetches the host.
+/// With `--host none`, writes the starter project and host entry alone, without running
+/// `osprey-pkg` or fetching a host kit ([NATIVE-KIT-TEMPLATE]).
 pub(crate) fn create(
     context: &Context,
     here: &Path,
@@ -70,12 +72,25 @@ fn written(
     host: &str,
     out: &mut dyn Write,
 ) -> Result<(), String> {
-    let manifest = MANIFEST.replace("%name%", name);
-    files::write(&folder.join("osprey.toml"), manifest.as_bytes())?;
+    write_template(folder, name, host)?;
+    if host == "none" {
+        return Ok(());
+    }
+    packages(context, folder, &["lock"])?;
+    ensure(context, host, out).map(|_| ())
+}
+
+fn write_template(folder: &Path, name: &str, host: &str) -> Result<(), String> {
+    let hosts = if host == "none" {
+        HOSTS.replace("\"%host%\"", "")
+    } else {
+        HOSTS.replace("%host%", host)
+    };
     files::write(
-        &folder.join("native.toml"),
-        HOSTS.replace("%host%", host).as_bytes(),
+        &folder.join("osprey.toml"),
+        MANIFEST.replace("%name%", name).as_bytes(),
     )?;
+    files::write(&folder.join("native.toml"), hosts.as_bytes())?;
     files::write(&folder.join(".gitignore"), IGNORE.as_bytes())?;
     files::write(&folder.join("src").join("main.ospml"), BOUNDARY.as_bytes())?;
     files::write(
@@ -84,9 +99,7 @@ fn written(
     )?;
     let entry = folder.join("host");
     files::write(&entry.join("entry.ospml"), ENTRY.as_bytes())?;
-    files::write(&entry.join("slices.ospml"), SLICES.as_bytes())?;
-    packages(context, folder, &["lock"])?;
-    ensure(context, host, out).map(|_| ())
+    files::write(&entry.join("slices.ospml"), SLICES.as_bytes())
 }
 
 /// The first host in `native.toml`'s `[native] hosts` list.

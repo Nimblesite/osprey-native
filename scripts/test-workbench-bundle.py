@@ -50,20 +50,20 @@ class WorkbenchBundleTests(unittest.TestCase):
             BUNDLE.check(self.changed(change))
         self.assertIn(reason, str(refusal.exception))
 
-    def host(self, edit):
+    def edited(self, name, edit, restamp=None):
+        """A change that rewrites the JSON document `name` through `edit`."""
         def change(folder):
-            host = json.loads((folder / BUNDLE.HOST).read_text())
-            edit(host)
-            (folder / BUNDLE.HOST).write_text(json.dumps(host))
+            document = json.loads((folder / name).read_text())
+            edit(document)
+            (folder / name).write_text(json.dumps(document))
+            return restamp
         return change
 
+    def host(self, edit):
+        return self.edited(BUNDLE.HOST, edit)
+
     def described(self, edit):
-        def change(folder):
-            described = json.loads((folder / BUNDLE.MANIFEST).read_text())
-            edit(described)
-            (folder / BUNDLE.MANIFEST).write_text(json.dumps(described))
-            return False
-        return change
+        return self.edited(BUNDLE.MANIFEST, edit, False)
 
     def test_the_built_bundle_is_complete_and_names_its_release(self):
         described = BUNDLE.check_archive(self.archive)
@@ -204,6 +204,10 @@ class WorkbenchBundleTests(unittest.TestCase):
         self.assertIn("workbench-bundle.py: ../escape.txt is not a regular file inside the bundle", failed.stderr)
         passed = subprocess.run([sys.executable, str(SCRIPT), "--check", str(self.archive)], capture_output=True, text=True, check=True)
         self.assertIn("PASS", passed.stdout)
+        for arguments in ([], ["--check"], ["a", "b"], ["--check", "a", "b"]):
+            usage = subprocess.run([sys.executable, str(SCRIPT), *arguments], capture_output=True, text=True)
+            self.assertNotEqual(usage.returncode, 0)
+            self.assertIn("workbench-bundle.py <dist>", usage.stderr)
 
     def test_a_compiler_or_header_that_names_no_version_is_refused(self):
         with tempfile.TemporaryDirectory() as scratch:

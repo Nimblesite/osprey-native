@@ -9,7 +9,6 @@ bundle.json naming the release, the compiler, the native ABI and every file's SH
 Run from the root of an Osprey workspace (scripts/workspace.sh). OSPREY_BIN names the compiler,
 OSPREY_PIN the compiler release and OSPREY_NATIVE_VERSION this release (0.0.0-dev otherwise).
 """
-import argparse
 import gzip
 import hashlib
 import io
@@ -145,19 +144,24 @@ def exports(data):
     return names
 
 
-def text(document, key):
+def text(document, key, name=HOST):
     value = document.get(key)
     if not isinstance(value, str) or not value:
-        raise Refused(f"{HOST} names no {key}")
+        raise Refused(f"{name} names no {key}")
     return value
+
+
+def loaded(folder, name):
+    """The JSON document `name` in `folder`."""
+    try:
+        return json.loads((folder / name).read_text())
+    except (OSError, ValueError) as problem:
+        raise Refused(f"{name} is missing or invalid") from problem
 
 
 def check_host(folder, files):
     """The VS Code host manifest names only files the bundle carries and file types it can open."""
-    try:
-        host = json.loads((folder / HOST).read_text())
-    except (OSError, ValueError) as problem:
-        raise Refused(f"{HOST} is missing or invalid") from problem
+    host = loaded(folder, HOST)
     if not isinstance(host, dict):
         raise Refused(f"{HOST} is not an object")
     for key in ("key", "command", "commandTitle", "view", "title", "loading"):
@@ -188,15 +192,11 @@ def check_host(folder, files):
 
 def check(folder):
     """Refuses a folder that is not exactly one complete bundle; answers its bundle.json."""
-    try:
-        described = json.loads((folder / MANIFEST).read_text())
-    except (OSError, ValueError) as problem:
-        raise Refused(f"{MANIFEST} is missing or invalid") from problem
+    described = loaded(folder, MANIFEST)
     if not isinstance(described, dict) or described.get("name") != "workbench":
         raise Refused(f"{MANIFEST} does not describe the workbench")
     for key in ("version", "osprey"):
-        if not isinstance(described.get(key), str) or not described[key]:
-            raise Refused(f"{MANIFEST} names no {key}")
+        text(described, key, MANIFEST)
     if not re.fullmatch(r"[0-9a-f]{64}", str(described.get("abi"))):
         raise Refused(f"{MANIFEST} names no native ABI fingerprint")
     listed = described.get("files")
@@ -240,19 +240,17 @@ def build(root, dist, compiler, version):
     return dist / ARCHIVE
 
 
-def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("path", type=Path)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args(arguments)
+def main():
     try:
-        if args.check:
-            described = check_archive(args.path)
-        else:
-            compiler = os.environ.get("OSPREY_BIN", "osprey")
-            archive = build(Path.cwd(), args.path, compiler, os.environ.get("OSPREY_NATIVE_VERSION", "0.0.0-dev"))
+        if sys.argv[1:2] == ["--check"] and len(sys.argv) == 3:
+            described = check_archive(Path(sys.argv[2]))
+        elif len(sys.argv) == 2 and not sys.argv[1].startswith("-"):
+            archive = build(Path.cwd(), Path(sys.argv[1]), os.environ.get("OSPREY_BIN", "osprey"),
+                            os.environ.get("OSPREY_NATIVE_VERSION", "0.0.0-dev"))
             described = check_archive(archive)
             print(archive)
+        else:
+            sys.exit(__doc__)
     except Refused as problem:
         sys.exit(f"workbench-bundle.py: {problem}")
     print(f"Workbench bundle {described['version']}: {len(described['files'])} files, osprey {described['osprey']}, "

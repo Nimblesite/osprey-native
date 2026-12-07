@@ -565,11 +565,11 @@ jobs:
           export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-pc-windows-msvc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
           cd src/toolchain/hosts/ferroui
           cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
-          cargo test --release --lib --features desktop --target-dir target --no-run
           PATH="$PATH:$MSYS2_UCRT64_BIN" OSPREY_NATIVE_APP="$(cygpath -m "$RUNNER_TEMP/probe.dll")" \
             cargo test --release --lib --features desktop --target-dir target
           cd "$GITHUB_WORKSPACE"
-          OSPREY_PIN="$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" \
+          # The kit builds with the tests' feature set, so FerroUI is compiled once for both (#38).
+          OSPREY_KIT_CARGO_ARGS="--features testing" OSPREY_PIN="$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" \
             bash src/toolchain/hosts/kit/build-kit.sh ferroui "$RUNNER_TEMP/ferroui-kit"
           test -f "$RUNNER_TEMP/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
       - name: Save FerroUI Windows build cache

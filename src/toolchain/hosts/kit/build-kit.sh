@@ -36,7 +36,8 @@ runtime_archive() {
     cp "$folder/libosprey_runtime_macos_arc.a" "$1"
 }
 
-# A Rust host that loads the application: <crate folder> <binary> [cargo arguments].
+# A Rust host that loads the application: <crate folder> <binary> [cargo arguments]. OSPREY_KIT_CARGO_ARGS adds
+# cargo arguments for a CI build that shares the unit tests' compiled crates (#38).
 desktop() {
     local crate=$1 binary=$2 suffix='' target=${CARGO_TARGET_DIR:-$1/target} abi="$runtime/native_abi.h"
     if [ "$system" = windows ]; then
@@ -44,7 +45,7 @@ desktop() {
         abi=$(cygpath -m "$abi")
     fi
     # The target folder is named: a workspace's cargo configuration may point a crate's build elsewhere.
-    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$abi" cargo build --release --target-dir "$target" "${@:3}")
+    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$abi" cargo build --release --target-dir "$target" "${@:3}" ${OSPREY_KIT_CARGO_ARGS:-})
     mkdir -p "$stage/bin"
     cp "$target/release/$binary$suffix" "$stage/bin/"
     [ "$system" = windows ] && return

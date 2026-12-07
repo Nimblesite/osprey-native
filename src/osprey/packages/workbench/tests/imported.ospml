@@ -199,6 +199,29 @@ module ImportedFlowCases
             refusedWith (Drive::readCompleted (opened, proofBundled1, "/home/tester/other.ndjson", Fixtures::idImp ()), importRefused)
             refusedWith (Drive::failed (opened, proofBundled1, permissionDenied), importRefused)
             AppCases::undrawn (Drive::readCompleted (opened, "proof:bundled:9", path, Fixtures::idImp ())))
+        leanFile ()
+
+    leanFile () =
+        leanPath = "/home/tester/proofs/Main.lean"
+        leanSource = "theorem id_imp (p : Prop) : p -> p := fun h => h"
+        launched = Drive::launched ["--open", leanPath]
+        opened = Drive::readCompleted (launched, proofBundled1, leanPath, leanSource)
+        readsSource (opened, leanSource)
+        expect (Doc::text (current opened, "leanPath"), leanPath)
+        shows (opened, [leanPath, "Lean source · not kernel-checked"])
+        hides (opened, [checkedTheorem, importRefused])
+        editedLean = Drive::post (opened, Drive::labelled (opened, opened, "library", "Edit Lean 4 source", Drive::quoted (leanSource + "\n")))
+        readsSource (editedLean, leanSource + "\n")
+        shows (editedLean, [leanPath, "Lean source · not kernel-checked"])
+        hides (editedLean, [checkedTheorem, importRefused])
+        refusedWith (Drive::readCompleted (launched, proofBundled1, leanPath, ""), "The Lean file is empty.")
+        pickedLean = Drive::completedHeld (asked (Drive::started ()), proofOpened, "/home/tester/proofs/Sample.lean", JsonObject [Doc::str (proofImport, leanSource)])
+        expect (Doc::text (current pickedLean, "leanPath"), "/home/tester/proofs/Sample.lean")
+        shows (pickedLean, ["/home/tester/proofs/Sample.lean", "Lean source · not kernel-checked"])
+        hides (pickedLean, [checkedTheorem, importRefused])
+        switched = loaded (asked opened, Fixtures::idImp ())
+        expect (Doc::text (current switched, "leanPath"), "")
+        shows (switched, [checkedTheorem, "(∀ (p : Prop), (p → p))", axiomsNone])
 
     (** [WORKBENCH-LIBRARY] Work is the checked library at full width; Lessons and back keep the imported selection. *)
     export inspectionLayout () =

@@ -187,7 +187,7 @@ jobs:
         if: runner.os == 'Linux'
         run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
       - name: Save GPUI unit and launcher build cache
-        if: ${{ !cancelled() && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |
@@ -225,7 +225,7 @@ jobs:
       - name: FerroUI host, strict clippy, then its suites with line coverage
         run: make -f scripts/make/osprey-native.mk ferroui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
       - name: Save FerroUI build cache
-        if: ${{ !cancelled() && steps.ferroui-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: src/toolchain/hosts/ferroui/target
@@ -262,7 +262,7 @@ jobs:
       - name: SwiftUI host suites (${{ matrix.suite }}), with line coverage
         run: make -f scripts/make/osprey-native.mk swift-host-${{ matrix.suite }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift-${{ matrix.suite }}
       - name: Save SwiftUI build cache
-        if: ${{ !cancelled() && steps.swift-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |
@@ -381,7 +381,7 @@ jobs:
       # Saved once the host is built, not in a post step: a cold build that used the job's budget lost its post-step
       # save to the timeout, so every rerun started cold again.
       - name: Save GPUI host
-        if: steps.gpui-cache.outputs.cache-hit != 'true'
+        if: ${{ github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: src/toolchain/hosts/gpui/target
@@ -459,7 +459,7 @@ jobs:
       # Restore and save are separate so the host build is cached as soon as it exists: a run that ends later, red or
       # cancelled, still leaves it for the next.
       - name: Save GPUI host
-        if: ${{ !cancelled() && steps.gpui-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: src/toolchain/hosts/gpui/target
@@ -573,7 +573,7 @@ jobs:
             bash src/toolchain/hosts/kit/build-kit.sh ferroui "$RUNNER_TEMP/ferroui-kit"
           test -f "$RUNNER_TEMP/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
       - name: Save FerroUI Windows build cache
-        if: ${{ !cancelled() && steps.ferroui-win-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-win-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: src/toolchain/hosts/ferroui/target
@@ -607,7 +607,7 @@ jobs:
       - name: Studio's drag, taps and faders each answer within one display frame
         run: make -f scripts/make/osprey-native.mk ferroui-studio OSPREY_PREBUILT=1
       - name: Save FerroUI Studio build cache
-        if: ${{ !cancelled() && steps.ferroui-studio-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-studio-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |

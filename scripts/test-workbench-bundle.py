@@ -112,8 +112,8 @@ class WorkbenchBundleTests(unittest.TestCase):
         opens = host["opens"]
         self.assertEqual((opens["argument"], opens["limit"]), ("--open", 8388608))
         kinds = {kind["pattern"]: kind["priority"] for kind in opens["files"]}
-        self.assertEqual(kinds, {"*.proof.ndjson": "default", "*.proof.jsonl": "default", "*.proof.json": "default",
-                                 "*.ndjson": "option", "*.jsonl": "option"})
+        self.assertEqual(kinds, {"*.lean": "option", "*.proof.ndjson": "default", "*.proof.jsonl": "default",
+                                 "*.proof.json": "default", "*.ndjson": "option", "*.jsonl": "option"})
         source = (Path.cwd() / "src/osprey/packages/workbench/src").glob("*.ospml")
         self.assertTrue(any('"--open"' in path.read_text() for path in source), "the application reads the argument the manifest names")
 

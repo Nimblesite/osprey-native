@@ -41,6 +41,7 @@ type ImportedState =
     exportProblem : string
     exportExpanded : bool
     exportRevision : int
+    leanPath : string
     libraryCatalogue : string
     libraryProblem : string
     libraryPending : string
@@ -83,10 +84,10 @@ module Benches
         [Doc::num ("stage", entry.entryStage), Doc::num ("minutes", entry.entryMinutes), JsonMember "challenges" (Doc::strings entry.entryChallenges), Doc::str ("fault", entry.entryFault)],
     ])
 
-    emptyImports () = ImportedState(exportText = "", exportLarge = false, exportSelected = "", exportProblem = "", exportExpanded = false, exportRevision = 0, libraryCatalogue = "", libraryProblem = "", libraryPending = "", libraryTicket = "", libraryExpanded = true)
+    emptyImports () = ImportedState(exportText = "", exportLarge = false, exportSelected = "", exportProblem = "", exportExpanded = false, exportRevision = 0, leanPath = "", libraryCatalogue = "", libraryProblem = "", libraryPending = "", libraryTicket = "", libraryExpanded = true)
 
     importsJson current = JsonObject (ui::Lists::flatten [
-        strPairs (["source", "selected", "problem"], [current.exportText, current.exportSelected, current.exportProblem]),
+        strPairs (["source", "selected", "problem", "leanPath"], [current.exportText, current.exportSelected, current.exportProblem, current.leanPath]),
         [flag ("large", current.exportLarge), flag ("expanded", current.exportExpanded), Doc::num ("revision", current.exportRevision)],
         strPairs (["catalogue", "catalogueProblem", "pending", "ticket"], [current.libraryCatalogue, current.libraryProblem, current.libraryPending, current.libraryTicket]),
         [flag ("librariesExpanded", current.libraryExpanded)],

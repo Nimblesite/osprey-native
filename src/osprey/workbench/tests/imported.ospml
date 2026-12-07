@@ -112,6 +112,8 @@ module ImportedFlowCases
     proofCatalogue = "proof:catalogue"
     identityFixture = "Identity fixture"
     proofBundled2 = "proof:bundled:2"
+    proofBundled1 = "proof:bundled:1"
+    cataloguePath = "proof-libraries.json"
 
     pane envelope = Drive::node (envelope, "library")
 
@@ -176,6 +178,27 @@ module ImportedFlowCases
         customEquality ()
         customAddition ()
         bundled ()
+
+    (** [WORKBENCH-OPEN-FILE] A session launched with `--open <path>` reads that one file as its first import and checks it; a launch without a path reads none, and a wrong, broken or unreadable file is refused. *)
+    export launchedFile () =
+        path = "/home/tester/proofs/identity.ndjson"
+        forEachList ([[], ["--open"], [path], ["--theme", path]], \arguments =>
+            plain = Drive::launched arguments
+            expect (endsWith (Drive::tickets plain) proofCatalogue, true)
+            expect (Doc::text (current plain, "source"), ""))
+        forEachList ([["--open", path], ["--theme", "dark", "--open", path], ["--open", path, "--open", "ignored.ndjson"]], \arguments =>
+            opened = Drive::launched arguments
+            expect (endsWith (Drive::tickets opened) "${proofCatalogue},${proofBundled1}", true)
+            checked = Drive::readCompleted (opened, proofBundled1, path, Fixtures::idImp ())
+            readsSource (checked, Fixtures::idImp ())
+            readsSelection (checked, "id_imp")
+            shows (checked, [checkedTheorem, "(∀ (p : Prop), (p → p))", axiomsNone])
+            catalogued = Drive::readCompleted (opened, proofCatalogue, cataloguePath, "{\"libraries\":[{\"title\":\"Identity fixture\",\"path\":\"proof-libraries/identity.ndjson\"}]}")
+            shows (Drive::readCompleted (catalogued, proofBundled1, path, Fixtures::idImp ()), [checkedTheorem])
+            forEachList ([Fixtures::idImpBad (), ""], \source => refusedWith (Drive::readCompleted (opened, proofBundled1, path, source), importRefused))
+            refusedWith (Drive::readCompleted (opened, proofBundled1, "/home/tester/other.ndjson", Fixtures::idImp ()), importRefused)
+            refusedWith (Drive::failed (opened, proofBundled1, permissionDenied), importRefused)
+            AppCases::undrawn (Drive::readCompleted (opened, "proof:bundled:9", path, Fixtures::idImp ())))
 
     (** [WORKBENCH-LIBRARY] Work is the checked library at full width; Lessons and back keep the imported selection. *)
     export inspectionLayout () =
@@ -293,7 +316,7 @@ module ImportedFlowCases
         requested = Drive::started ()
         AppCases::present (Drive::tickets requested, [proofCatalogue])
         manifest = "{\"libraries\":[{\"title\":\"Identity fixture\",\"path\":\"proof-libraries/identity.ndjson\"}]}"
-        listed = Drive::readCompleted (requested, proofCatalogue, "proof-libraries.json", manifest)
+        listed = Drive::readCompleted (requested, proofCatalogue, cataloguePath, manifest)
         AppCases::holds (Drive::findLabel (identityFixture, actions listed), ["event"])
         hides (listed, [checkedTheorem])
         selected = Drive::requested (listed, libraryActions, identityFixture, proofBundled2)
@@ -347,7 +370,7 @@ module ImportedFlowCases
     catalogueRefusals requested =
         sources = ["{", "{}", "{\"libraries\":[]}", "{\"libraries\":[{\"title\":\"Escape\",\"path\":\"proof-libraries/../secret.ndjson\"}]}"]
         forEachList (sources, \source =>
-            refused = Drive::readCompleted (requested, proofCatalogue, "proof-libraries.json", source)
+            refused = Drive::readCompleted (requested, proofCatalogue, cataloguePath, source)
             told (refused, ["Bundled libraries could not be loaded"])
             hides (refused, [checkedTheorem]))
         wrong = Drive::readCompleted (requested, proofCatalogue, "wrong.json", "{}")

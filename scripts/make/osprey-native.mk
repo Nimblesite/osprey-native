@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -191,6 +191,14 @@ ui-suites:
 	python3 scripts/proof/workbench-proof-assets.py target/workbench-proof-assets --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
+
+## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that
+##                   refuses every malformed bundle, then osprey-workbench-any.tar.gz in $(WORKBENCH_OUT). Needs the
+##                   wasm32 toolchain (a WASI sysroot, wasm-ld and _runtime_wasm).
+WORKBENCH_OUT ?= $(CURDIR)/target/workbench-bundle
+workbench-bundle:
+	OSPREY_BIN="$(CURDIR)/$(BIN)" python3 scripts/test-workbench-bundle.py
+	OSPREY_BIN="$(CURDIR)/$(BIN)" python3 scripts/workbench-bundle.py "$(WORKBENCH_OUT)"
 
 ## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey
 ##            against its goldens.

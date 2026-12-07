@@ -132,6 +132,31 @@ One application, three hosts, proved by the same fixture-driven `update` tests; 
 
 Acceptance uses the compiled application in the real webview: open and reuse the panel, open a `.lean` file, see Lean's goals and diagnostics, a `Checked` badge from the kernel, the actual rejection of a corrupted proof, lesson navigation, accessible MathML and progress persistence. The bundled-library gate of the proof plan (the complete `Nat.add_comm` closure and the pinned OpenAI corpus checked in-process, corrupted proofs refused, axioms per root) stands; a CLI recording does not satisfy the host gate. The captures in [`docs/designs/proof-workbench/screens/`](../../designs/proof-workbench/screens/) are the visual oracle for every screen that survives the format change; screens that showed the deleted document or its generated pane are re-captured by the proof plan before they bind. The production VSIX matches the surviving reference screens pixel for pixel at identical viewport and state.
 
+### Deployed bundle [WORKBENCH-VSIX-DEPLOY]
+
+This repository deploys the workbench; the Osprey VSIX picks up one pinned release and holds no workbench code ([ospreylang's plan](https://github.com/Nimblesite/osprey/blob/main/docs/plans/workbench-vsix-bundle.md)). Every release tag `v<version>` carries `osprey-workbench-any.tar.gz` beside the host kits, listed in the release's cosign-signed `SHA256SUMS` and attested with build provenance. `scripts/workbench-bundle.py` builds it once on Linux, reproducibly, with the compiler at `scripts/osprey-version`; `make _workbench-bundle` builds it locally. The bundle holds binaries and data only, never Osprey source ([NATIVE-DISTRIBUTION]).
+
+| Path | Contents |
+| --- | --- |
+| `bundle.json` | `name` (`workbench`), `version` (this release), `osprey` (the compiler release it was built with), `abi` (the `TD_SHARED_FINGERPRINT_32` of ospreylang's `src/toolchain/compiler/runtime/native_abi.h` at that compiler release) and `files`: every other file's SHA-256 |
+| `workbench.wasm` | the application, exporting `osprey_app_argument`, `osprey_app_open` and `osprey_app_event` |
+| `workbench/` | the asset root: the stylesheet, symbols, fonts, icons, logo, `lessons/` with their media, `proof-libraries.json` and the staged `proof-libraries/` exports with their licences |
+| `vscode-host.json` | the VS Code host manifest ([WORKBENCH-VSIX-MANIFEST]) |
+
+`workbench-bundle.py --check <archive>` refuses a bundle with a missing, extra, empty, stale or Git LFS pointer file, a symlink or a path outside the bundle, a `workbench.wasm` without the native-boundary exports, a `bundle.json` that names no release, compiler or ABI, and a host manifest that names a file the bundle lacks. The pickup stages `workbench.wasm` and `workbench/` into `bin/<platform>/` and refuses a bundle whose `abi` differs from the extension's own fingerprint. An ABI change in ospreylang therefore needs a compiler release, `scripts/osprey-version` moved to it and a release here before the VSIX can bundle the workbench again.
+
+The registry package `@osprey/workbench` replaces this bundle as the channel once the registry carries the workbench's fonts, films and stills and the proof kernel is a package; until then the release bundle is the only channel.
+
+### VS Code host manifest [WORKBENCH-VSIX-MANIFEST]
+
+`src/osprey/workbench/vscode-host.json` is everything the extension's generic native-app launcher needs, so no TypeScript names the workbench: `key`, `command` (`osprey.workbench.open`) and `commandTitle`, the panel's `view`, `title` and `loading` text, the `artifact`, the `assets` root with its `stylesheet`, `symbols` and `icon`, and the `capabilities` granted (`read-texts`, `store-read`, `store-write`, `choose-file`, `save-file`), nothing else.
+
+### Opening files [WORKBENCH-OPEN-FILE]
+
+The manifest's `opens` associates file types with the workbench. Each `files` entry is a `pattern` and a `priority`: `default` opens the file straight in the workbench when it is opened in VS Code, `option` offers the workbench under **Open With…**. `*.proof.ndjson`, `*.proof.jsonl` and `*.proof.json` are `default`; plain `*.ndjson` and `*.jsonl` are `option`, because most of them are not proof exports. Every listed type also gets **Open in Workbench** (`openTitle`) in the explorer and editor title menus. VS Code reads contributions only from the extension's own `package.json`, so the extension declares one custom editor (`displayName`) for these patterns and a packaging gate keeps it equal to the bundled manifest.
+
+The launcher passes the chosen file as the launch arguments `--open <path>` (`argument`) and grants a bounded read of that one file, at most `limit` bytes. A session launched that way asks the host for that file as its first import and checks it through the same path as a bundled library; a wrong, unreadable or broken file is refused in the library pane. `.lean` files join the list when [WORKBENCH-DOCUMENT] ships.
+
 ## Beautiful, or not shipped [WORKBENCH-DESIGN]
 
 The workbench has its own **Paper & Slate** identity. The Lean source editor and its goal pane are the working surface; Read is a continuous page. The implementation handoff is [the design system and workflow gallery](../../designs/proof-workbench/README.md); its screenshots are design references, not evidence.

@@ -46,10 +46,16 @@ module Changes
 (** The workbench application: its program for the shared boundary ([WORKBENCH-STORE]). *)
 module App
     // Start requests the lesson catalogue, learner progress and the bundled proof libraries; lessons follow the catalogue.
-    initial (slate, _) =
+    // A file the host was launched to open follows as the first import ([WORKBENCH-OPEN-FILE]).
+    initial (slate, host) =
         fresh = Benches::fresh ()
         layout = fresh.layout
-        ui::Step(stepStore = fresh(layout = layout(slate = slate)), requests = [Shelves::catalogue (), Shelves::progress (), BundledLibraries::request ()], writes = [])
+        opened = launched (fresh(layout = layout(slate = slate)), Lists::after (host.arguments, "--open", ""))
+        ui::Step(stepStore = opened.stepStore, requests = listConcat [Shelves::catalogue (), Shelves::progress (), BundledLibraries::request ()] opened.requests, writes = [])
+
+    launched (bench, path) = match isEmpty path
+        true => ui::Step(stepStore = bench, requests = [], writes = [])
+        false => BundledLibraries::reading (bench, path)
 
     // [LESSONS-VERIFICATION]: named callbacks retain precise compiler-derived dependencies.
     challengeRegion (before, current, frames, id) =

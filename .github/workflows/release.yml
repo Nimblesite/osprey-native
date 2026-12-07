@@ -176,6 +176,10 @@ jobs:
       - name: The kits every system shares (browser host, Android)
         if: matrix.any
         run: make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
+      # The proof workbench the Osprey VSIX picks up at this tag [WORKBENCH-VSIX-DEPLOY]: one build for every platform.
+      - name: The proof workbench bundle
+        if: matrix.any
+        run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1 WORKBENCH_OUT="$GITHUB_WORKSPACE/dist"
       # The journey a developer takes, with these archives and a launcher built beside them.
       - name: A developer's journey against these kits
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
@@ -183,7 +187,9 @@ jobs:
         run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
-          subject-path: dist/osprey-host-*.tar.gz
+          subject-path: |
+            dist/osprey-host-*.tar.gz
+            dist/osprey-workbench-*.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kits-${{ matrix.platform }}
@@ -293,6 +299,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 ../.split/src/toolchain/hosts/kit/index.py . "$VERSION"
+          python3 ../.split/scripts/workbench-bundle.py --check osprey-workbench-any.tar.gz | grep -F "Workbench bundle $VERSION:"
           for archive in osprey-native-*.tar.gz; do sha256sum "$archive" > "$archive.sha256"; done
           sha256sum kits.json osprey-*.tar.gz > SHA256SUMS
           cat SHA256SUMS

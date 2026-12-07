@@ -76,12 +76,12 @@ pub fn center(shown: &Shown, label: &str) -> (f64, f64) {
     (area.x + area.w / 2.0, area.y + area.h / 2.0)
 }
 
-/// One pointer event; returns its frame and the milliseconds the application took.
+/// One pointer event; returns its frame and the milliseconds of processor time the application took (#41).
 pub fn point(app: &str, canvas: i64, x: f64, y: f64, down: bool) -> (Shown, f64) {
     match Library::event(0, &Touch::pointer(canvas, x, y, down, false)) {
         Ok(shown) => (
             shown,
-            ffi::APP_MICROS.load(Ordering::Relaxed) as f64 / 1000.0,
+            ffi::APP_CPU_MICROS.load(Ordering::Relaxed) as f64 / 1000.0,
         ),
         Err(problem) => panic!("{app} refused a pointer event at {x},{y}: {problem}"),
     }

@@ -212,7 +212,7 @@ impl Library {
     pub fn event(now: i64, touch: &Touch) -> Result<Shown, String> {
         let (words, detail) = (held(&touch.words)?, held(&touch.detail)?);
         let _snapshot = ImportSnapshot::begin()?;
-        let started = std::time::Instant::now();
+        let (started, cpu) = (std::time::Instant::now(), thread_cpu_micros());
         // SAFETY: both strings outlive the call; the export returns a scalar.
         let status = unsafe {
             osprey_app_event(
@@ -227,13 +227,37 @@ impl Library {
                 touch.shift,
             )
         };
-        APP_MICROS.store(started.elapsed().as_micros() as u64, Ordering::Relaxed);
+        let wall = started.elapsed().as_micros() as u64;
+        APP_MICROS.store(wall, Ordering::Relaxed);
+        let spent = cpu.zip(thread_cpu_micros()).map(|(before, after)| after.saturating_sub(before));
+        APP_CPU_MICROS.store(spent.unwrap_or(wall), Ordering::Relaxed);
         sealed(callback_result(Ok(status)), true)
     }
 }
 
 /// Microseconds the application's last `event` export ran, before its frame was read.
 pub static APP_MICROS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Microseconds of processor time the calling thread spent in the application's last `event` export: what a
+/// frame budget judges, since a preempted thread is not the application's work (#41). The wall-clock time
+/// where the system has no thread clock.
+pub static APP_CPU_MICROS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The calling thread's processor time in microseconds, where the system keeps a thread clock.
+#[cfg(unix)]
+fn thread_cpu_micros() -> Option<u64> {
+    let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: `time` is a valid timespec this call alone writes.
+    let read = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &raw mut time) };
+    let (seconds, nanos) = (u64::try_from(time.tv_sec).ok()?, u64::try_from(time.tv_nsec).ok()?);
+    (read == 0).then(|| seconds.saturating_mul(1_000_000).saturating_add(nanos / 1000))
+}
+
+/// No thread clock is read here: the budget falls back to wall-clock time.
+#[cfg(not(unix))]
+const fn thread_cpu_micros() -> Option<u64> {
+    None
+}
 
 /// Seals the frame an export wrote once it has returned and checks it ([NATIVE-SHM-SAFETY]). The
 /// runs are consumed even when the export failed, and a refused or malformed frame fails the call.

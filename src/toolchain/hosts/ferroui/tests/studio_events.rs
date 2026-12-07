@@ -2,7 +2,7 @@
 //! ([NATIVE-SHM-EVENT], [STUDIO-ROUTING-EDITOR]): the linked Perception Studio opens its studio, a module is
 //! dragged the way a hand drags it, and every pointer event must leave the application's `event`
 //! export within one 120 Hz display frame. Only the export's own time is measured
-//! (`ffi::APP_MICROS`), so the host and its toolkit are not part of the budget.
+//! (`ffi::APP_CPU_MICROS`, the calling thread's processor time), so a preempted runner, the host and its toolkit are not part of the budget.
 //!
 //! Needs Perception Studio linked: `scripts/studio.sh` builds `target/perception-studio-app/libOspreyApp.a`, and the test
 //! runs with `OSPREY_NATIVE_APP_DIR` naming it (README.md).

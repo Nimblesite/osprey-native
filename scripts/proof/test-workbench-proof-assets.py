@@ -71,9 +71,10 @@ class WorkbenchProofTests(unittest.TestCase):
 
     def test_bundled_proofs_reject_stale_exports_missing_licenses_and_unlisted_files(self):
         with staging_workspace() as (assets, destination):
-            for relative, value in (("proof-libraries/stacks.ndjson", b"corrupt"),
-                                    ("proof-libraries/LICENSE.lean4", None),
-                                    ("proof-libraries/unlisted.ndjson", b"unexpected")):
+            for relative, value in (("assets/proof-libraries/stacks.ndjson", b"corrupt"),
+                                    ("LICENSES/lean4.txt", None),
+                                    ("LICENSES/openai-math.txt", b"changed"),
+                                    ("assets/proof-libraries/unlisted.ndjson", b"unexpected")):
                 assets.stage(destination)
                 assets.stage(destination, check=True)
                 path = destination / relative
@@ -96,14 +97,23 @@ class WorkbenchProofTests(unittest.TestCase):
     def test_proof_staging_refuses_a_symlink_without_touching_its_destination(self):
         with staging_workspace() as (assets, root):
             bundle, outside = root / "bundle", root / "outside"
-            bundle.mkdir()
+            (bundle / "assets").mkdir(parents=True)
             outside.mkdir()
             sentinel = outside / "keep"
             sentinel.write_text("untouched")
-            (bundle / "proof-libraries").symlink_to(outside, target_is_directory=True)
-            with self.assertRaisesRegex(ValueError, "symlink"):
-                assets.stage(bundle)
-            self.assertEqual(sentinel.read_text(), "untouched")
+            for link in (bundle / "assets" / "proof-libraries", bundle / "LICENSES"):
+                link.symlink_to(outside, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "symlink"):
+                    assets.stage(bundle)
+                self.assertEqual(sentinel.read_text(), "untouched")
+                link.unlink()
+
+    def test_the_workbench_package_commits_exactly_the_pinned_exports_and_their_licences(self):
+        assets = load_script("proof_assets", PROOF.ROOT / "scripts/proof/workbench-proof-assets.py")
+        package = PROOF.ROOT / "src/osprey/workbench"
+        assets.stage(package, check=True)
+        for name in ("lean4.txt", "openai-math.txt"):
+            self.assertIn(b"Apache License", (package / "LICENSES" / name).read_bytes())
 
     def test_packaging_committed_proofs_does_not_require_a_lean_installation(self):
         with staging_workspace() as (assets, destination):

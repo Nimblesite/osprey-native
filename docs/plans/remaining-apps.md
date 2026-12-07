@@ -19,7 +19,9 @@ Contract: [spec 0051](../specs/applications/0051-ProofWorkbench.md#deployed-bund
 - [x] A session launched with `--open <path>` checks that proof export first.
 - [x] `release.yml` ships the bundle on every tag, under the signed `SHA256SUMS`.
 - [ ] A released tag carries the bundle, and its downloaded archive passes `workbench-bundle.py --check`.
+- [x] `@osprey/workbench` package form: `[package]`, dependencies, generated `[[assets]]`, committed proof exports and `LICENSES/`, `app/` for local builds; CI publishes it into a folder registry.
+- [ ] `@osprey/workbench` created on the registry, bound to `src/osprey/workbench` on `main` (the user's console action).
+- [ ] `@osprey/proof-kernel` released by ospreylang; then `registry-release.yml package=workbench` and a reviewer's approval.
 - [ ] ospreylang's VSIX picks up that tag and its installed-VSIX test opens the workbench and a `*.proof.ndjson` file.
-- [ ] `@osprey/workbench` on the registry replaces the bundle, once the registry carries fonts, films and stills and the proof kernel is a package.
 - [ ] The 19 VS Code webview journeys ospreylang deleted in v0.37.0 run in this repository's required CI.
 

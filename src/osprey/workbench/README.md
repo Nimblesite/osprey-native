@@ -21,6 +21,11 @@ The browser and native app share the Osprey application built on `@osprey/native
 | `src/shelf.ospml`, `src/learnview.ospml` | Lesson catalogue and guided exercises |
 | `src/app.ospml`, `src/main.ospml` | The store, `update`, regions and host entry points over [`@osprey/native`](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md) |
 | `tests/` | Fixture-driven suite |
+| `app/` | The application built here, by path, for every host and suite in this repository |
+| `assets/`, `lessons/`, `vscode-host.json` | Every file the workbench reads at run time, declared as the package's `[[assets]]` |
+| `assets/proof-libraries/`, `LICENSES/` | The bundled proof exports and their licences, byte-checked against ospreylang's pinned corpus |
+
+`osprey.toml` is the registry package `@osprey/workbench` ([WORKBENCH-VSIX-DEPLOY](../../../docs/specs/applications/0051-ProofWorkbench.md#deployed-bundle-workbench-vsix-deploy)): its sources, its dependencies on `@osprey/native`, `graphics`, `json`, `vscode` and `proof-kernel`, and its assets. `python3 scripts/workbench-package.py` rewrites the `[[assets]]` after an asset changes; CI refuses a stale one. A consuming application supplies the native host entry, as a kit project does.
 
 ## Running
 
@@ -29,7 +34,7 @@ Run the suite from its test directory, where the lesson fixture paths resolve. F
 ```sh
 (cd src/osprey/workbench/tests && osprey . --run --quiet --memory=gc)
 (cd src/osprey/workbench/tests && osprey . --run --quiet --memory=arc)
-osprey src/osprey/workbench --check
+osprey src/osprey/workbench/app --check
 ```
 
 Hosts, in delivery order: VS Code through [`@osprey/vscode`](../packages/vscode/README.md), the browser through `hosts/web/`, macOS and iPadOS through `hosts/apple/`. One application, the same `update` and regions on each; a host draws and completes capabilities and decides nothing.

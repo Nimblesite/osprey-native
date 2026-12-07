@@ -2,6 +2,7 @@
 """The workbench bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: built once with the real
 compiler, then every way a bundle can be wrong is refused by name.
 Usage: OSPREY_BIN=<compiler> python3 scripts/test-workbench-bundle.py (from the workspace root)."""
+import hashlib
 import importlib.util
 import json
 import os
@@ -13,10 +14,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+def loaded(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 SCRIPT = Path(__file__).with_name("workbench-bundle.py")
-SPEC = importlib.util.spec_from_file_location("workbench_bundle", SCRIPT)
-BUNDLE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(BUNDLE)
+BUNDLE = loaded("workbench_bundle", SCRIPT)
+PACKAGE = loaded("workbench_package", Path(__file__).with_name("workbench-package.py"))
 
 
 class WorkbenchBundleTests(unittest.TestCase):
@@ -74,7 +81,7 @@ class WorkbenchBundleTests(unittest.TestCase):
         files = described["files"]
         for name in ("workbench.wasm", "vscode-host.json", "workbench/workbench.css", "workbench/symbols.json",
                      "workbench/osprey-logo.png", "workbench/lessons/catalogue.json", "workbench/proof-libraries.json",
-                     "workbench/proof-libraries/LICENSE.lean4", "workbench/proof-libraries/LICENSE.openai-math"):
+                     "workbench/LICENSES/lean4.txt", "workbench/LICENSES/openai-math.txt"):
             self.assertIn(name, files)
         self.assertNotIn(BUNDLE.MANIFEST, files)
         libraries = json.loads((self.good / "workbench/proof-libraries.json").read_text())["libraries"]
@@ -231,6 +238,57 @@ class WorkbenchBundleTests(unittest.TestCase):
                 os.environ.pop("OSPREY_PIN", None)
                 if saved is not None:
                     os.environ["OSPREY_PIN"] = saved
+
+
+class WorkbenchPackageTests(unittest.TestCase):
+    """The @osprey/workbench manifest declares exactly the files the workbench reads, as the registry checks them."""
+
+    def package(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        for name, data in (("vscode-host.json", b"{}"), ("assets/a.css", b"a{}"), ("assets/fonts/f.woff2", b"wOF2"),
+                           ("assets/proof-libraries/p.ndjson", b"{}\n"), ("lessons/catalogue.json", b"{}"),
+                           ("lessons/media/x/still.jpg", b"\xff\xd8"), ("lessons/media/x/film.en.vtt", b"WEBVTT")):
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(data)
+        (folder / "osprey.toml").write_text('[project]\nname = "workbench"\n\n[[assets]]\npath = "stale"\n')
+        return folder
+
+    def test_every_read_file_is_declared_with_its_kind_size_and_digest(self):
+        folder = self.package()
+        text = PACKAGE.written(folder / "osprey.toml", folder)
+        self.assertTrue(text.startswith('[project]\nname = "workbench"\n\n[[assets]]\npath = "assets/a.css"\nkind = "css"\n'))
+        self.assertNotIn('"stale"', text)
+        self.assertEqual(text.count("[[assets]]"), 7)
+        for name, kind in (("assets/fonts/f.woff2", "woff2"), ("assets/proof-libraries/p.ndjson", "ndjson"),
+                           ("lessons/media/x/still.jpg", "jpeg"), ("lessons/media/x/film.en.vtt", "vtt"), ("vscode-host.json", "json")):
+            data = (folder / name).read_bytes()
+            self.assertIn(f'path = "{name}"\nkind = "{kind}"\nrole = "runtime-data"\nrequired_capability = "asset.read"\n'
+                          f'byte_length = {len(data)}\ndigest = "sha256:{hashlib.sha256(data).hexdigest()}"\n', text)
+        self.assertEqual(PACKAGE.written(folder / "osprey.toml", folder), text, "the same files declare the same manifest")
+        (folder / "osprey.toml").write_text(text)
+        self.assertEqual(PACKAGE.written(folder / "osprey.toml", folder), text, "a written manifest is its own fixed point")
+
+    def test_a_file_the_registry_cannot_carry_is_refused(self):
+        for name in ("assets/notes.md", "lessons/x.gif", "assets/README", "lessons/source.ospml"):
+            folder = self.package()
+            (folder / name).write_text("x")
+            with self.assertRaisesRegex(PACKAGE.Refused, "has no registry asset kind"):
+                PACKAGE.declarations(folder)
+        folder = self.package()
+        (folder / "assets/link.css").symlink_to(folder / "assets/a.css")
+        with self.assertRaisesRegex(PACKAGE.Refused, "assets/link.css is a symlink"):
+            PACKAGE.declarations(folder)
+
+    def test_the_committed_manifest_matches_the_package_and_the_command_checks_it(self):
+        self.assertEqual(PACKAGE.MANIFEST.read_text(), PACKAGE.written(PACKAGE.MANIFEST, PACKAGE.PACKAGE))
+        command = [sys.executable, str(Path(__file__).with_name("workbench-package.py"))]
+        passed = subprocess.run([*command, "--check"], capture_output=True, text=True, check=True)
+        self.assertRegex(passed.stdout, r"@osprey/workbench: \d+ assets declared PASS")
+        for arguments in (["--write"], ["--check", "extra"]):
+            refused = subprocess.run([*command, *arguments], capture_output=True, text=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("workbench-package.py --check", refused.stderr)
 
 
 if __name__ == "__main__":

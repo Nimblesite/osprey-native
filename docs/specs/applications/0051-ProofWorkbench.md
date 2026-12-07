@@ -145,7 +145,11 @@ This repository deploys the workbench; the Osprey VSIX picks up one pinned relea
 
 `workbench-bundle.py --check <archive>` refuses a bundle with a missing, extra, empty, stale or Git LFS pointer file, a symlink or a path outside the bundle, a `workbench.wasm` without the native-boundary exports, a `bundle.json` that names no release, compiler or ABI, and a host manifest that names a file the bundle lacks. The pickup stages `workbench.wasm` and `workbench/` into `bin/<platform>/` and refuses a bundle whose `abi` differs from the extension's own fingerprint. An ABI change in ospreylang therefore needs a compiler release, `scripts/osprey-version` moved to it and a release here before the VSIX can bundle the workbench again.
 
-The registry package `@osprey/workbench` replaces this bundle as the channel once the registry carries the workbench's fonts, films and stills and the proof kernel is a package; until then the release bundle is the only channel.
+### Registry package [WORKBENCH-VSIX-DEPLOY-PACKAGE]
+
+`src/osprey/workbench/osprey.toml` is also the registry package `@osprey/workbench`, released from `main` by `registry-release.yml` (`package=workbench`) and approved by a reviewer's passkey. It carries the workbench's sources, its dependencies (`@osprey/native`, `graphics`, `json`, `vscode` and `@osprey/proof-kernel`, which ospreylang publishes) and every file it reads at run time as `[[assets]]`: the asset root, the lessons with their media, the proof exports (kind `ndjson`) and `vscode-host.json`, each with its kind, size and SHA-256, written by `scripts/workbench-package.py`. Their licences ship from `LICENSES/`. The registry ships no raw `extern`, so the package carries no host entry: a consuming application supplies it, as a kit project does ([NATIVE-KIT]), and `app/` builds the workbench here from the same sources by path. CI publishes the package into a folder registry with the pinned `osprey-pkg`, the same checks the hosted registry makes, and refuses a stale `[[assets]]`.
+
+The release bundle stays the VSIX's channel until `@osprey/proof-kernel` and `@osprey/workbench` both have approved releases; the VSIX then builds the package with the compiler it ships ([WORKBENCH-VSIX-ABI]).
 
 ### VS Code host manifest [WORKBENCH-VSIX-MANIFEST]
 

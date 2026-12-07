@@ -664,6 +664,13 @@ fn swatch(cx: &mut Cx, node: &Tree) -> Element {
         .into()
 }
 
+/// Sends a boolean control update only when `now` differs from `was`.
+fn send_flag_change(host: &Rc<Host>, event: i64, was: bool, now: bool) {
+    if now != was {
+        host.control(event, if now { "true" } else { "false" });
+    }
+}
+
 /// A switch with its label; a change sends the new state.
 fn toggle(cx: &mut Cx, node: &Tree) -> Element {
     let Some(event) = tree::ordinal(node) else {
@@ -677,10 +684,7 @@ fn toggle(cx: &mut Cx, node: &Tree) -> Element {
         .on_changed(
             ToggleButton::is_checked_property(),
             move |checked: &Option<bool>| {
-                let checked = checked.unwrap_or(false);
-                if checked != on {
-                    host.control(event, if checked { "true" } else { "false" });
-                }
+                send_flag_change(&host, event, on, checked.unwrap_or(false));
             },
         )
         .into()
@@ -799,9 +803,7 @@ fn disclosure(cx: &mut Cx, node: &Tree) -> Element {
         .horizontal_alignment(HorizontalAlignment::Stretch)
         .child(body)
         .on_changed(Expander::is_expanded_property(), move |now: &bool| {
-            if *now != expanded {
-                host.control(event, if *now { "true" } else { "false" });
-            }
+            send_flag_change(&host, event, expanded, *now);
         })
         .into()
 }
@@ -848,22 +850,37 @@ fn alert(cx: &mut Cx, node: &Tree) -> Element {
         .into()
 }
 
+/// Appends a muted text line for `field` when `node` carries a non-empty string for it.
+fn with_muted_field(
+    cx: &Cx,
+    panel: El<ferroui_controls::StackPanel>,
+    node: &Tree,
+    field: &str,
+) -> El<ferroui_controls::StackPanel> {
+    let text = tree::string(node, field);
+    if text.is_empty() {
+        panel
+    } else {
+        panel.child(muted(cx, text))
+    }
+}
+
 /// A titled group: its title, children and footer caption.
 fn section(cx: &mut Cx, node: &Tree) -> Element {
-    let mut panel = titled(cx, node).children(children(cx, node, "children"));
-    if !tree::string(node, "footer").is_empty() {
-        panel = panel.child(muted(cx, tree::string(node, "footer")));
-    }
+    let body = children(cx, node, "children");
+    let panel = with_muted_field(cx, titled(cx, node).children(body), node, "footer");
     card(cx, "separator").child(panel).into()
 }
 
 /// A screen: its title and subtitle with the toolbar at the trailing edge, above its body.
 fn screen(cx: &mut Cx, node: &Tree) -> Element {
     let gap = cx.look.gap();
-    let mut heading = stack_panel().grid_column(0).child(title(node, 20.0));
-    if !tree::string(node, "subtitle").is_empty() {
-        heading = heading.child(muted(cx, tree::string(node, "subtitle")));
-    }
+    let heading = with_muted_field(
+        cx,
+        stack_panel().grid_column(0).child(title(node, 20.0)),
+        node,
+        "subtitle",
+    );
     let toolbar = stack_panel()
         .grid_column(1)
         .orientation(Orientation::Horizontal)

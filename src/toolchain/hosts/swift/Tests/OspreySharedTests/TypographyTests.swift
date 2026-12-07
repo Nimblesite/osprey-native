@@ -277,7 +277,7 @@ final class TypographyTests: RenderingTestCase {
 
 extension TypographyTests {
     var sourceStyle: [String: Tree] { ["font": "mono", "textSize": 14, "lineHeight": .number(26.6)] }
-    var lessons: URL { Repo.src.appendingPathComponent("osprey/workbench/lessons") }
+    var lessons: URL { Repo.src.appendingPathComponent("osprey/packages/workbench/lessons") }
     var link: Tree { .object(["kind": "link", "label": "Built with Osprey", "url": "https://ospreylang.dev/"]) }
 
     /// (p ∧ q) → (q ∧ p), the reference's displayed formula.

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The host's own JNI bridge, linked with an application for this computer's JVM, so the suites under
 # host/src/test drive the real application through the same bridge.c an APK carries [NATIVE-SHM-VIEW].
-# Each application's bridge lands in build/jvm/<its folder's name>, where `gradlew -Posprey.jvm=<name>` runs its suites.
-#   [OSPREY_ANDROID_APP=<application folder>] [OSPREY_BIN=<osprey>] jvm-bridge.sh   # Tally by default
+# Each application's bridge lands in build/jvm/<name>, where `gradlew -Posprey.jvm=<name>` runs its suites: its folder's
+# name, or OSPREY_ANDROID_NAME for an application built from an `app` folder inside its package.
+#   [OSPREY_ANDROID_APP=<application folder>] [OSPREY_ANDROID_NAME=<name>] [OSPREY_BIN=<osprey>] jvm-bridge.sh   # Tally by default
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../../.." && pwd)
@@ -15,7 +16,7 @@ case "$(uname -s)-$(uname -m)" in
     Linux-aarch64 | Linux-arm64) target=linux-arm64; system=linux; library=libosprey_host.so ;;
     *) echo "jvm-bridge.sh: no Osprey desktop target for $(uname -s) $(uname -m)" >&2; exit 2 ;;
 esac
-out="$here/build/jvm/$(basename "$app")"
+out="$here/build/jvm/${OSPREY_ANDROID_NAME:-$(basename "$app")}"
 mkdir -p "$out"
 "$compiler" build "$app" --target="$target" --no-warnings -o "$out/app.a"
 # glibc hides strdup and arc4random_buf under strict C11, where bionic and macOS show them.

@@ -5,8 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem("osprey-native-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
-  <title>{{ title }}{% if title != "Osprey Native" %} | Osprey Native{% endif %}</title>
-  <meta name="description" content="{{ description or 'Build native apps for any device: macOS, Windows, iOS, Android, and Web. Render genuine SwiftUI, WinUI, and Android controls or a Custom Canvas from one AOT codebase.' }}">
+  {% set fullTitle %}{{ title }}{% if title != "Osprey Native" %} | Osprey Native{% endif %}{% endset %}
+  {% set metaDescription = description or lead or 'Build native apps for any device: macOS, Windows, iOS, Android, and Web. Render genuine SwiftUI, WinUI, and Android controls or a Custom Canvas from one AOT codebase.' %}
+  {% set canonicalUrl = 'https://nimblesite.github.io/osprey-native' + (page.url or '/') %}
+  <title>{{ fullTitle }}</title>
+  <meta name="description" content="{{ metaDescription }}">
+  <link rel="canonical" href="{{ canonicalUrl }}">
+  <meta property="og:site_name" content="Osprey Native">
+  <meta property="og:type" content="{% if layout == 'layouts/post.njk' %}article{% else %}website{% endif %}">
+  <meta property="og:title" content="{{ fullTitle }}">
+  <meta property="og:description" content="{{ metaDescription }}">
+  <meta property="og:url" content="{{ canonicalUrl }}">
+  {% if image %}<meta property="og:image" content="https://nimblesite.github.io/osprey-native{{ image }}">{% endif %}
+  <meta name="twitter:card" content="{% if image %}summary_large_image{% else %}summary{% endif %}">
+  <meta name="twitter:title" content="{{ fullTitle }}">
+  <meta name="twitter:description" content="{{ metaDescription }}">
+  {% if image %}<meta name="twitter:image" content="https://nimblesite.github.io/osprey-native{{ image }}">{% endif %}
   <link rel="icon" type="image/svg+xml" href="{{ 'assets/brand/favicon.svg' | assetUrl }}">
   <link rel="stylesheet" href="{{ 'css/tokens.css' | assetUrl }}">
   <link rel="stylesheet" href="{{ 'css/base.css' | assetUrl }}">
@@ -78,7 +92,7 @@
           <h2 class="footer-heading">Source &amp; Specs</h2>
           <ul class="footer-links">
             <li><a href="https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/native">@osprey/native Package</a></li>
-            <li><a href="https://github.com/Nimblesite/osprey/tree/main/src/osprey/packages/uitest">@osprey/uitest Package</a></li>
+            <li><a href="https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/uitest">@osprey/uitest Package</a></li>
             <li><a href="https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/0047-OspreyNativeHosts.md">Host Contract (Spec 0047)</a></li>
             <li><a href="https://github.com/Nimblesite/osprey-native/blob/main/docs/messaging/osprey-native.md">Messaging Brief</a></li>
           </ul>

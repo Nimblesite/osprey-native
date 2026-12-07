@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the application
 compiled to WebAssembly, its lessons, assets and staged proof exports, its VS Code host manifest and a
-bundle.json naming the release, the compiler, the native ABI and every file's SHA-256.
+bundle.json naming the release, the compiler, the native ABI and every file's SHA-256: the files of the
+@osprey/workbench package, with workbench.wasm built from its app project.
 
     workbench-bundle.py <dist>             writes <dist>/osprey-workbench-any.tar.gz
     workbench-bundle.py --check <archive>  refuses an archive that is not exactly such a bundle
@@ -23,9 +24,9 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 ARCHIVE = "osprey-workbench-any.tar.gz"
-APP = Path("src/osprey/workbench")
+PACKAGE = Path("src/osprey/packages/workbench")
+APP = PACKAGE / "app"
 ABI_HEADER = Path("src/toolchain/compiler/runtime/native_abi.h")
-STAGER = Path("scripts/proof/workbench-proof-assets.py")
 MANIFEST = "bundle.json"
 HOST = "vscode-host.json"
 # The boundary every native application exports [NATIVE-SHM-WASM]; a module without them opens nothing.
@@ -77,10 +78,10 @@ def stage(root, folder, compiler, version):
     subprocess.run([compiler, "build", str(APP), "--target=wasm32", "--quiet", "--no-warnings",
                     "-o", str(folder / "workbench.wasm")], cwd=root, check=True)
     assets = folder / "workbench"
-    shutil.copytree(root / APP / "assets", assets)
-    shutil.copytree(root / APP / "lessons", assets / "lessons")
-    subprocess.run([sys.executable, str(STAGER), str(assets)], cwd=root, check=True, stdout=subprocess.DEVNULL)
-    shutil.copyfile(root / APP / HOST, folder / HOST)
+    shutil.copytree(root / PACKAGE / "assets", assets)
+    for part in ("lessons", "LICENSES"):
+        shutil.copytree(root / PACKAGE / part, assets / part)
+    shutil.copyfile(root / PACKAGE / HOST, folder / HOST)
     described = {"name": "workbench", "version": version, "osprey": compiler_release(compiler),
                  "abi": fingerprint(root), "files": {name: digest(path) for name, path in files_of(folder).items()}}
     (folder / MANIFEST).write_text(json.dumps(described, indent=2) + "\n")

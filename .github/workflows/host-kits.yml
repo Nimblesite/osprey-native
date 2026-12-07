@@ -98,6 +98,8 @@ jobs:
             src/toolchain/hosts/ferroui
             src/toolchain/hosts/kit
           key: host-kits
+          # Only main saves: a pull request's caches evict main's from the 10 GB quota.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: GPUI and FerroUI as their kits build them are lint-clean
         run: make -f scripts/make/host-kits.mk kit-lint OSPREY_PREBUILT=1
       - name: GPUI's and FerroUI's kits and the browser kit

@@ -30,7 +30,7 @@ enum Repo {
         var folder = URL(fileURLWithPath: #filePath)
         for _ in 0..<12 {
             folder.deleteLastPathComponent()
-            if FileManager.default.fileExists(atPath: folder.appendingPathComponent("src/osprey/workbench/osprey.toml").path) {
+            if FileManager.default.fileExists(atPath: folder.appendingPathComponent("src/osprey/packages/workbench/osprey.toml").path) {
                 return folder.appendingPathComponent("src")
             }
         }
@@ -38,7 +38,7 @@ enum Repo {
     }()
 
     /// The Workbench application's bundled assets: fonts, symbols, artwork and lessons.
-    static let assets = src.appendingPathComponent("osprey/workbench/assets")
+    static let assets = src.appendingPathComponent("osprey/packages/workbench/assets")
 
     /// How many tests hold each bundled face; a face registers with its first holder.
     private static let fontHolders = Mutex<[String: Int]>([:])

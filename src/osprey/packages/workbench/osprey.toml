@@ -1,0 +1,983 @@
+# @osprey/workbench, the registry package the Osprey VSIX builds the workbench from [WORKBENCH-VSIX-DEPLOY]:
+# its sources, the proof kernel's modules it checks with (kernel/, namespace proof), and every file it reads at run time. A consuming application supplies the native host entry, as a kit
+# project does ([NATIVE-KIT]): the registry ships no raw `extern`.
+# `scripts/workbench-package.py` writes the [[assets]]; app/ builds it here from this repository's sources.
+[project]
+name = "workbench"
+source_roots = ["src", "kernel"]
+default_namespace = "workbench"
+
+[package]
+name = "@osprey/workbench"
+license = "MIT AND OFL-1.1 AND Apache-2.0"
+summary = "The Osprey proof workbench: theorems from Lean exports checked by the Osprey kernel, and lessons it judges, on @osprey/native"
+keywords = ["proof", "ui"]
+
+[dependencies]
+"@osprey/native" = { epoch = 1, min_release = 11 }
+"@osprey/graphics" = { epoch = 1, min_release = 2 }
+"@osprey/json" = { epoch = 1, min_release = 1 }
+"@osprey/vscode" = { epoch = 1, min_release = 2 }
+
+[modules]
+allow_wildcard_imports = false
+
+[[assets]]
+path = "assets/chalk-study.png"
+kind = "png"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2318252
+digest = "sha256:7c71a820fd815219c6767788d5bf2d8cce727a87bcfb1dbdc8ae51b0024587b1"
+
+[[assets]]
+path = "assets/fonts/Geist-400-normal-0.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 3160
+digest = "sha256:a5b134618310275222f14413c8e0a944a8db258fa6f80c35a2378715a7aab975"
+
+[[assets]]
+path = "assets/fonts/Geist-400-normal-1.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 6124
+digest = "sha256:a84e32ccb6abf96b931d1dd242bd95b00433e3efb721c7345e7713747a050ca1"
+
+[[assets]]
+path = "assets/fonts/Geist-400-normal-2.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 3980
+digest = "sha256:27b07da23b7642200561395e748f40e2675e91306e8544c66ec087607c6a990b"
+
+[[assets]]
+path = "assets/fonts/Geist-400-normal-3.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 7828
+digest = "sha256:6e4c9792d82ae0ddb7e0e4c83afa7deb9fcf785ca373c25f63cfe577d0f78fd7"
+
+[[assets]]
+path = "assets/fonts/Geist-400-normal-4.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 12956
+digest = "sha256:ead637fd0b6b887d829b3ce3f25fdc242b1de0cfb69c0d97987933675d1315ba"
+
+[[assets]]
+path = "assets/fonts/Geist-500-normal-0.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 3276
+digest = "sha256:6db7ba23cc07da2ccf565559598c7ee6c82a374907b3e3b123cdd289d173b2c9"
+
+[[assets]]
+path = "assets/fonts/Geist-500-normal-1.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 6328
+digest = "sha256:2f6cfec71f9f8ec8efc18fd3d8e9cfc2b4c8dd073ef0189758ef8d0df9d44a91"
+
+[[assets]]
+path = "assets/fonts/Geist-500-normal-2.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 4080
+digest = "sha256:0578edffc70c8119005a410a2ac661a102118e5b1288419547cb78af824f158a"
+
+[[assets]]
+path = "assets/fonts/Geist-500-normal-3.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 7940
+digest = "sha256:b35a1f6ecc3923cc5edfcc45b4394e5905168fe10bf6f507c1d752962f69cbc2"
+
+[[assets]]
+path = "assets/fonts/Geist-500-normal-4.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 13296
+digest = "sha256:6145bf6706dbc1b6686f04f871489cf724951f00b752745896ccdcac07639a53"
+
+[[assets]]
+path = "assets/fonts/Geist-LICENSE.txt"
+kind = "text"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 4486
+digest = "sha256:71609cbb5c78b5870d712eab73a31d76622635c6ed034ab5cee3b9ecbda8685f"
+
+[[assets]]
+path = "assets/fonts/Geist.ttf"
+kind = "ttf"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 169056
+digest = "sha256:73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659"
+
+[[assets]]
+path = "assets/fonts/STIX-Two-Math-LICENSE.txt"
+kind = "text"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 4519
+digest = "sha256:0c8825913b60d858aacdb33c4ca6660a7d64b0d6464702efbb19313f5765861a"
+
+[[assets]]
+path = "assets/fonts/STIX-Two-Text-LICENSE.txt"
+kind = "text"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 4520
+digest = "sha256:62c0967a997b9691326d35b1f90baf085a557327b711618bc4161325ce1bb1b2"
+
+[[assets]]
+path = "assets/fonts/STIXTwoMath-400-normal-0.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 403344
+digest = "sha256:8b2a6834cfe1f4e0f3724ffa59fe92000013fc5a4c41e6a3f438006c26c60f0d"
+
+[[assets]]
+path = "assets/fonts/STIXTwoMath-Regular.ttf"
+kind = "ttf"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1517976
+digest = "sha256:562551b15b836e6e01d1b7350909baf3c8c8d83260c1190fbf4544333e6936de"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-italic-0.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2152
+digest = "sha256:82726fc539d1018d80186891460b09b52b4986a733bff28235f9311e658a3af5"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-italic-1.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 11844
+digest = "sha256:5f79d6230a8b60ec98e88644a50b01365304446e3c540661fe4a363970df402d"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-italic-2.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 9972
+digest = "sha256:3aa23c0216f6627144e74feab57bb68edff09f6e987dda84e7c83a0123fd7d81"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-italic-3.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 6028
+digest = "sha256:c2f64b2ae8ef09ebc079ff0c1ae941cdb6c6eb0d35a46e52e4f12249af71c939"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-italic-4.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 34060
+digest = "sha256:7c3087a0f4fd17134c01ee7f39b7640e3bb6ca4c8cb5ee7a6a607b74dd25c3ad"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-italic-5.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 18192
+digest = "sha256:3d76ab92269582b8e11f3d969eaf93bb9609f1e08d5433fd18633e78e7900638"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-normal-0.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2100
+digest = "sha256:26a9fa341175e14cfccaf66e7d344291682043c93063d4713921ecee463f635c"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-normal-1.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 10264
+digest = "sha256:ed475aca7f79a01cbaf71e9776fe8a47eb3162e50de3a46cce125b8526e3f31f"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-normal-2.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 9532
+digest = "sha256:4fa4bffcebed38c4f8637ee8f6328c533e7a3e299cd81b2641af7921c78384a1"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-normal-3.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 5572
+digest = "sha256:9f2133e3887618f290200781fe52b6913016a13cdac592fb99fa86be8a7eb4df"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-normal-4.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 31468
+digest = "sha256:b1ce8c984ee4de6bad9b549092ba402b919414a6c86c2cdc57203c7f2d4c7d84"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-400-normal-5.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 16776
+digest = "sha256:65f8cdee99e0c883fa05a493812ad15fd93e3af5510276661e34c204f771e514"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-600-normal-0.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2084
+digest = "sha256:046299778cc3ce2f33ffa99d113220976d797598d11c8f047df163aa69073aff"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-600-normal-1.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 10392
+digest = "sha256:113b5387abcb85e8f13477be915d1acfabfc4c1b10019f7774d682a73577b2eb"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-600-normal-2.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 9588
+digest = "sha256:193982ba71f7f701d04c517dc4d5d315fdbe58dc1d20df508dd0aff06d525b9b"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-600-normal-3.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 5908
+digest = "sha256:59e65356163a5703988328421d18fa8bf9dd7f14954c57ac8096a2537735ed0e"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-600-normal-4.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 32712
+digest = "sha256:6b4ebdf12c6898c172674f2508d2d04845bc05d2ad9639640f1595fa652ea2ce"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-600-normal-5.woff2"
+kind = "woff2"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 17148
+digest = "sha256:c81c437a0d17a895f9d82f62611c1af238f04b0c996e6ef75c5441dd07769997"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText-Italic.ttf"
+kind = "ttf"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 454368
+digest = "sha256:88c0e2e316eaff56eddc9e51e4850317e2a1e490bbf758b2dec4793aedba9c74"
+
+[[assets]]
+path = "assets/fonts/STIXTwoText.ttf"
+kind = "ttf"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 418956
+digest = "sha256:7962b8b7811e6a896c9a91a0bccbb5241047770eb24d4997c5cb5fe21d5c0df2"
+
+[[assets]]
+path = "assets/icons/LICENSE.txt"
+kind = "text"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2288
+digest = "sha256:bb73e4f8440795f26c2b564966508f7e221ab546b0254c65d5917b36d6160866"
+
+[[assets]]
+path = "assets/icons/arrow-clockwise.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 296
+digest = "sha256:4a78a777b692cb74826e3071ae7049cc0d3927e68a7b8272e7251b1760cd771f"
+
+[[assets]]
+path = "assets/icons/arrow-counter-clockwise.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 325
+digest = "sha256:4eb160d5ae781107c674481ac081962e6bce6281a646129e6c3f960b9dd5dac6"
+
+[[assets]]
+path = "assets/icons/arrow-left.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 248
+digest = "sha256:3c2001cf957d182fc54927e4b286cc8cf66dd97830f441ca2650d42a63a9006a"
+
+[[assets]]
+path = "assets/icons/arrow-right.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 245
+digest = "sha256:e45bc4a12592b8723110db42c6deffdf177e4fe7704cf50324963fa0a59b2d74"
+
+[[assets]]
+path = "assets/icons/arrow-square-out.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 347
+digest = "sha256:8610e8f5c7d4952ae1ada34ef56fa7cbab1780bc85f25a5c9482b74144790fc8"
+
+[[assets]]
+path = "assets/icons/arrows-out.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 570
+digest = "sha256:f6cc35278b35b8bf1ab115ad65ad9925b75fc014eb47e81169a04cd24c6417fd"
+
+[[assets]]
+path = "assets/icons/book-open.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 396
+digest = "sha256:b38cdb3a15dcf00cfa4811e318b021e25c6a87b47acbb11888e16d107a5642da"
+
+[[assets]]
+path = "assets/icons/caret-left.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 200
+digest = "sha256:623bf248fe21a8170344e168aaac2e174119cea5d7c5d0fb0dc84f581009475f"
+
+[[assets]]
+path = "assets/icons/caret-right.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 219
+digest = "sha256:e6dec01e074807965b7f3146b976a9b5e82c31d9c2c88aeb52e77cc2ab16c1d7"
+
+[[assets]]
+path = "assets/icons/chalkboard-simple.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 280
+digest = "sha256:9e53c7c7096f9c089129570bba029b9d327d6d81447e8cca2a11b5b5392e4344"
+
+[[assets]]
+path = "assets/icons/chat-text.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 448
+digest = "sha256:efdb68b49cb030dcc6d04abf6f4e9368a0a9e7870d0145e62badcc99e58ca288"
+
+[[assets]]
+path = "assets/icons/check.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 215
+digest = "sha256:cbb89a8c42f283d4f846eb935e05d88c1be04462f16480e068c0f82b9ce40b12"
+
+[[assets]]
+path = "assets/icons/circle-half.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 396
+digest = "sha256:4e5376acc240190bf951be566c4649b69936c928f679eba6793412295bb90736"
+
+[[assets]]
+path = "assets/icons/clock.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 287
+digest = "sha256:b8c6c2899d2b9af48a55ba02ba6d7faf89b757915772dd24f5397f7b0d02aa5c"
+
+[[assets]]
+path = "assets/icons/code.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 451
+digest = "sha256:882462ff89cc7b864cb2af1a3a2660bd796f01bdac35b6d4cff7c131fb74e3dc"
+
+[[assets]]
+path = "assets/icons/cube.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 402
+digest = "sha256:7c0f13cb492d0dd212e48ab259dabec4627df32d71aa00ce31b3228c0f35112b"
+
+[[assets]]
+path = "assets/icons/export.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 383
+digest = "sha256:b3323cae86c93d7a4d344e921dc1500f97a73c66e5d9f0e6c46aab64e4a6f616"
+
+[[assets]]
+path = "assets/icons/file.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 296
+digest = "sha256:eb2dcc530fb0727a1718dfdc55a466479bb5ad7c8f0e45f1993541093c747e06"
+
+[[assets]]
+path = "assets/icons/floppy-disk.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 406
+digest = "sha256:067b385ee62469be500d2d5bcd10e2aedd7529cd615ed180fa8414aaef0e40ab"
+
+[[assets]]
+path = "assets/icons/folder-open.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 423
+digest = "sha256:9157518d00547242d3986c4fdaaf44a62ef056caf3ecee0c88137529947170ea"
+
+[[assets]]
+path = "assets/icons/folder.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 305
+digest = "sha256:4a882bcd4a91ae0a01887024f08d358932f183b6b171e87a3e48c5910364d507"
+
+[[assets]]
+path = "assets/icons/gear.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1977
+digest = "sha256:5c0cb3ba307c72babf78d952d9140c682ff30307fedc7fbb87c9a293c1e2fd64"
+
+[[assets]]
+path = "assets/icons/globe.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 856
+digest = "sha256:3b53d207c09fc72de699c8b2149892e065b570b3ae144412ae53244b0a0f7977"
+
+[[assets]]
+path = "assets/icons/graph.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 754
+digest = "sha256:0a863bd9d39960eb220400400332ee1b3ada0e6ce309b89b202bb0784e4e28aa"
+
+[[assets]]
+path = "assets/icons/hand.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 610
+digest = "sha256:b845c51acbe69c5ac2ec208c5648806f33c0a86b06d2dfa53ebe599ccb0f9c65"
+
+[[assets]]
+path = "assets/icons/info.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 348
+digest = "sha256:438a1f319d53d86e840af73fb7b1d224c9224a437b9fa449a4e2cb45a82a3552"
+
+[[assets]]
+path = "assets/icons/magnifying-glass.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 243
+digest = "sha256:f9fa2561978a9a3291e8ae0ebfcb651104f5069fade8f84871627bca68889cde"
+
+[[assets]]
+path = "assets/icons/minus.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 163
+digest = "sha256:5a068d1cfd707fde5ddb0ce0623958123b6a5afba98401318983aeb0fdad6382"
+
+[[assets]]
+path = "assets/icons/moon.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 467
+digest = "sha256:5c91f82aea4e7b53305bf29628caebc22a1198ba9fa46c62eef13fb8b3c3f21d"
+
+[[assets]]
+path = "assets/icons/note-pencil.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 432
+digest = "sha256:85f05d1a02f8d808ca9b023e765e7dec7ec2d706313dddf464010f35c9469264"
+
+[[assets]]
+path = "assets/icons/package.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 486
+digest = "sha256:b190e7e8f5c6e68be08e9fca1310d0f2c341aa7f1384aa99457206fab755e1f6"
+
+[[assets]]
+path = "assets/icons/pencil-simple.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 348
+digest = "sha256:999530da442f44d8cf0054364373d16150f3e082c2ac294a4988a9c3a4295c28"
+
+[[assets]]
+path = "assets/icons/play-fill.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 290
+digest = "sha256:6d2a75bc5700a68dec50516ebae121c307807e4e6fcca5c863e5b4af006df880"
+
+[[assets]]
+path = "assets/icons/play.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 293
+digest = "sha256:885b3ed2095889c4ff063dac35dc424cb9f6c00273ab44e2f90dc9dadbee661a"
+
+[[assets]]
+path = "assets/icons/plus.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 212
+digest = "sha256:d688feb9dd2e41c1721d6906a05a2a42e18cd774762fe706d72b2bdfd91cddc4"
+
+[[assets]]
+path = "assets/icons/star.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 810
+digest = "sha256:165cd96e51d60442fb9c7aa89592fa6ef28f22d18368c85771be302c2e977101"
+
+[[assets]]
+path = "assets/icons/sun.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 685
+digest = "sha256:8df1c7b747774f8b2c1fe353b1b785c74aac35bfa50f2ed7d8d9a85a4191b2ac"
+
+[[assets]]
+path = "assets/icons/text-aa.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 562
+digest = "sha256:e964560ce335191f6bfc660ee8be894d6459561516152f9fceaddb0b8d00b0d2"
+
+[[assets]]
+path = "assets/icons/trash.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 391
+digest = "sha256:e6a830c0409f9e101e3695c981eef98427d39fd01f502b9cbd6900930b01f19c"
+
+[[assets]]
+path = "assets/icons/user.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 340
+digest = "sha256:787434f7fef95f20e137d309d3c6b8b471548c55c9dfc137ae10625d70959d11"
+
+[[assets]]
+path = "assets/icons/warning-circle.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 294
+digest = "sha256:e48a90760a68659fd3f06dd9187e471aead4877c72e915339071b2c7f7bd714c"
+
+[[assets]]
+path = "assets/icons/x.svg"
+kind = "svg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 284
+digest = "sha256:7397b15e1fa66eaf6ff9b59fe91d483cb5c3bcf75b2fe052097ab6f0593b513a"
+
+[[assets]]
+path = "assets/osprey-logo.png"
+kind = "png"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 372419
+digest = "sha256:e3e11d9a3dcdc01b415ff409f9e7eda754f694fbc8f4cb0f95182590be8d8aa3"
+
+[[assets]]
+path = "assets/proof-libraries.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1367
+digest = "sha256:0fc0a81b3d698fadd827d991b7e44433fb6606dc3ab0dbac50cda778dec3cf4c"
+
+[[assets]]
+path = "assets/proof-libraries/ambient-polar.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 539668
+digest = "sha256:b3cef268b53ce335e0df7eec9fa50d0fa7fdf6118748d62fc421b4c24bf7a177"
+
+[[assets]]
+path = "assets/proof-libraries/bool.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 195077
+digest = "sha256:3cb63d4e758e50c94de6733f19d8cbab85badde3cc3a9d77b83614e02734af5f"
+
+[[assets]]
+path = "assets/proof-libraries/five-color-orientation.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2164665
+digest = "sha256:23bbe06b52c7d70a395d0d0facf821735953a88a071888fff64ca4358c50b756"
+
+[[assets]]
+path = "assets/proof-libraries/list-basic.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 207935
+digest = "sha256:f734675df9b89ac4c4c2e3a3d2cbe834010f3b96c4170f4605f929fea975e493"
+
+[[assets]]
+path = "assets/proof-libraries/list-lemmas.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 809122
+digest = "sha256:fee152f2ed6fb2748ccdeb4129ebe9cd9f30dabcd46c09eb2b00e88bf9603d71"
+
+[[assets]]
+path = "assets/proof-libraries/nat-basic.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 373119
+digest = "sha256:b145edce16d1503bde6ee60fea861491957e5bf9d50eeb00c981ef718a033882"
+
+[[assets]]
+path = "assets/proof-libraries/nat-compatible.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 314727
+digest = "sha256:d50e2b317f2f0f5728ea824c7e68b8544aa0dddf666106cb2d872b29f290a3ef"
+
+[[assets]]
+path = "assets/proof-libraries/nat-lemmas.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 551257
+digest = "sha256:b0ef4493d37ae7990d4e968ab5e1d270808e3912a4812e7001dddb6cca43ccc3"
+
+[[assets]]
+path = "assets/proof-libraries/option-basic.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 100744
+digest = "sha256:075fc7f2cd0e0098ba1a9882731936823043e4d77f5707593a0723fab5121484"
+
+[[assets]]
+path = "assets/proof-libraries/prod.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 125362
+digest = "sha256:722d81d4811cf432a1c9ab378fe70128465eaf038736d141c656a241dda9f089"
+
+[[assets]]
+path = "assets/proof-libraries/stacks.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 132300
+digest = "sha256:f2256725919162d349eca2454b26ebc23fe939caec07650db4f1a9ccc83855f3"
+
+[[assets]]
+path = "assets/proof-libraries/string_cases.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 581352
+digest = "sha256:20a1f12d49625f999e1e4aaa0972ce38d9cc93521b9c73a3f7f794fe2cd9fd89"
+
+[[assets]]
+path = "assets/proof-libraries/word-seed.ndjson"
+kind = "ndjson"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 218919
+digest = "sha256:14b3950c6e2ea1e73ed3fa529baf236346cb397da4bfa5d695c0049511b81a33"
+
+[[assets]]
+path = "assets/symbols.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1715
+digest = "sha256:aa8f695344daf943442ba2b81ae4d56287d63b24054d7e372b3cb0d6a8d99412"
+
+[[assets]]
+path = "assets/workbench-fonts.css"
+kind = "css"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 9580
+digest = "sha256:3166dfb9ba6fff3573322902ef3e2c3c6759ec32aa4c7d386d312fc20e128d02"
+
+[[assets]]
+path = "assets/workbench.css"
+kind = "css"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 22480
+digest = "sha256:28c6735d286e12e2956e7b86d851002cbc5d9f270181d9536035def48ec45846"
+
+[[assets]]
+path = "lessons/and-swap.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1859
+digest = "sha256:af91985f23054689c414ef04557e021956cd986aef68eed5ec8a5b865a37d584"
+
+[[assets]]
+path = "lessons/catalogue.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 334
+digest = "sha256:77632ec3d9e71cd708e9a092ff62bd27c74b23f2713a8767364329d2a3cf1f8f"
+
+[[assets]]
+path = "lessons/either-way.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1557
+digest = "sha256:c7c08258c00c092c15f2e8d9e761f138310e6e2eac2e71e506c0b0df0ec6667a"
+
+[[assets]]
+path = "lessons/media/and-swap/goal.jpg"
+kind = "jpeg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 104219
+digest = "sha256:59224e796696f0558d5d74399baaccca1a3850c18e6c0d6190550e4b00f7ea5e"
+
+[[assets]]
+path = "lessons/media/navier-stokes/equations.jpg"
+kind = "jpeg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 84613
+digest = "sha256:7b26d9f89032b7e560c2d88eef80adc814d1085aeaf1ba37b0eced419e332a01"
+
+[[assets]]
+path = "lessons/media/navier-stokes/film.en.vtt"
+kind = "vtt"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 889
+digest = "sha256:1c846a936d5f9d930a37047e735d984d53a2456d8d2225303e415df9319a8626"
+
+[[assets]]
+path = "lessons/media/navier-stokes/film.mp4"
+kind = "mp4"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1724400
+digest = "sha256:0eb580f3b96e284f557717d9a009eaa2e0a13d50e73639b4cded4ee3d62d9cf3"
+
+[[assets]]
+path = "lessons/media/navier-stokes/poster.jpg"
+kind = "jpeg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 119823
+digest = "sha256:3fb97fb75b40fca61e213b418b30a117ca4ef9f9c731e85255a8d307327685f1"
+
+[[assets]]
+path = "lessons/media/what-is-a-proof/film.en.vtt"
+kind = "vtt"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 750
+digest = "sha256:9e36e288fff7a137c174566ec3a18f1dcc0acf65069539276d159ead7021718c"
+
+[[assets]]
+path = "lessons/media/what-is-a-proof/film.mp4"
+kind = "mp4"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1653798
+digest = "sha256:be3792618d6e8364a75d92ada7bf3cec4451b9195baace484e8185e976e862e0"
+
+[[assets]]
+path = "lessons/media/what-is-a-proof/poster.jpg"
+kind = "jpeg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 141353
+digest = "sha256:71bcb9ce7b33dc38962c93170b5cbcc301d2818b2cca2803323856b606e146d8"
+
+[[assets]]
+path = "lessons/media/what-is-a-solution/problem.jpg"
+kind = "jpeg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 93800
+digest = "sha256:9984a8c222e806b8090c24b7f1525bdcccf679cda1b2ee9fe7af37edfdc6d623"
+
+[[assets]]
+path = "lessons/media/what-is-a-solver/film.en.vtt"
+kind = "vtt"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 639
+digest = "sha256:3f70e9255767bbc496f8fb29d73e30594418ef3ef1288ab353dcb9a2dc475598"
+
+[[assets]]
+path = "lessons/media/what-is-a-solver/film.mp4"
+kind = "mp4"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1627616
+digest = "sha256:8c18a3eedaf1f2dc852a5548b8e65eb6186ace1fccabfadbb6215234f44eeff9"
+
+[[assets]]
+path = "lessons/media/what-is-a-solver/maze.jpg"
+kind = "jpeg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 85869
+digest = "sha256:a2cc9377f0c14d358cb200363c92596bdaec946d1ca19d3070e2636b8f38066d"
+
+[[assets]]
+path = "lessons/media/what-is-a-solver/poster.jpg"
+kind = "jpeg"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 114327
+digest = "sha256:578222f091f9ce40f7e4df4f3fd5490476eaf66e0f9ae5c317248adfca5b5058"
+
+[[assets]]
+path = "lessons/navier-stokes.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 7372
+digest = "sha256:3fc9979219a6ca5f20332e15a2e11d7f9c4a84e47a20f64623c70ea75afb9f1d"
+
+[[assets]]
+path = "lessons/not-and-contradiction.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1801
+digest = "sha256:5cfee01511471f6f7aa42aee343ef2cab91a178ba79f8b74b722ab378d33046e"
+
+[[assets]]
+path = "lessons/what-is-a-proof.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 1966
+digest = "sha256:ddcae1eb101669b291a2fe953cc10de40fcf42d6c42be5d229ce9af656c69976"
+
+[[assets]]
+path = "lessons/what-is-a-solution.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2029
+digest = "sha256:3c87e3cc210b7a3971eeea177a4839ad5bdd7c04549566fe6208316d6b3eaf1b"
+
+[[assets]]
+path = "lessons/what-is-a-solver.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 2269
+digest = "sha256:bd77a2bee4b708943670e870e1a781980d0623de11ef8623b59faa986c6dd1c4"
+
+[[assets]]
+path = "vscode-host.json"
+kind = "json"
+role = "runtime-data"
+required_capability = "asset.read"
+byte_length = 963
+digest = "sha256:fb91709b68e3f8c1d44d768dfc0e440414604780741bb52a6e690a55cafd0270"

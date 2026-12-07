@@ -9,9 +9,10 @@ include Makefile
 
 ## osprey-lints: Every project this repository tracks checks with every analyzer rule, and one warning fails it
 ##               [NATIVE-LINTS]: --warnings-as-errors counts each warning as an error; an info-level finding
-##               is shown, never counted.
+##               is shown, never counted. The @osprey/workbench manifest resolves its dependencies only through the
+##               registry; its app project checks the same sources here.
 osprey-lints:
-	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
+	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | grep -vx 'src/osprey/packages/workbench' | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line
@@ -99,7 +100,7 @@ define swift-lcov
 endef
 
 # The suites that need another application linked than Tally: <name>:<app folder>:<the suites' class prefix>.
-SWIFT_LINKED = workbench:src/osprey/workbench:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
+SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
 
 ## swift-host-tally: The SwiftUI host in Swift 6 mode linked to Tally, with line coverage to
 ##                   $(NATIVE_COVERAGE_DIR)/swift.lcov, then its launcher's packaging test. macOS only.
@@ -135,15 +136,15 @@ endef
 ##               of ANDROID_APPS, each run's line coverage as lcov to $(NATIVE_COVERAGE_DIR)/android-<app>.lcov.
 ##               Needs ANDROID_HOME and JAVA_HOME.
 ANDROID_HOST = src/toolchain/hosts/android
-ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/gpui/painting src/osprey/workbench src/osprey/examples/agent
+ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/gpui/painting src/osprey/packages/workbench/app src/osprey/examples/agent
 android-host:
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(foreach app,$(ANDROID_APPS),$(call android-suites,$(app),$(notdir $(app))))
+	$(foreach app,$(ANDROID_APPS),$(call android-suites,$(app),$(notdir $(patsubst %/app,%,$(app)))))
 
 # One application's suites over the host's bridge linked with it, given its folder and name.
 define android-suites
-	OSPREY_ANDROID_APP=$(1) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh
+	OSPREY_ANDROID_APP=$(1) OSPREY_ANDROID_NAME=$(2) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain -Posprey.jvm=$(2) :host:testDebugUnitTest :host:createDebugUnitTestCoverageReport
 	tr '<' '\n' < $(ANDROID_HOST)/host/build/reports/coverage/test/debug/report.xml | awk -F'"' -v root=$(ANDROID_HOST)/host/src/main/java/ \
 	    '/^package name=/ {package = $$2} /^sourcefile name=/ {print "SF:" root package "/" $$2} \
@@ -175,29 +176,32 @@ app-suites:
 ## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
-##            its bundled proof exports staged and byte-checked.
+##            its committed proof exports byte-checked against the pinned corpus and its package [[assets]] against its files.
 ui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	for package in uitest signal_flow graphics vscode markup; do \
 	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
-	$(BIN) test src/osprey/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
+	$(BIN) test src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \
-	  $(BIN) src/osprey/workbench --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
+	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
 	  grep -q define target/workbench-$$target.ll || exit 1; \
 	done
 	bash scripts/workbench-goal-fault.sh $(BIN)
-	python3 scripts/proof/workbench-proof-assets.py target/workbench-proof-assets
-	python3 scripts/proof/workbench-proof-assets.py target/workbench-proof-assets --check
+	python3 scripts/proof/workbench-proof-assets.py src/osprey/packages/workbench --check
+	python3 scripts/workbench-package.py --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
 
 ## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that
-##                   refuses every malformed bundle, then osprey-workbench-any.tar.gz in $(WORKBENCH_OUT). Needs the
+##                   refuses every malformed bundle, the @osprey/workbench package published into a folder registry as the
+##                   registry checks it, then osprey-workbench-any.tar.gz in $(WORKBENCH_OUT). Needs the
 ##                   wasm32 toolchain (a WASI sysroot, wasm-ld and _runtime_wasm).
 WORKBENCH_OUT ?= $(CURDIR)/target/workbench-bundle
 workbench-bundle:
 	OSPREY_BIN="$(CURDIR)/$(BIN)" python3 scripts/test-workbench-bundle.py
+	rm -rf target/workbench-registry
+	"$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" publish --folder target/workbench-registry --project src/osprey/packages/workbench
 	OSPREY_BIN="$(CURDIR)/$(BIN)" python3 scripts/workbench-bundle.py "$(WORKBENCH_OUT)"
 
 ## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey

@@ -41,23 +41,36 @@ module ProofLibraries
         true => Error(message = unavailable)
         false => CachedImports::check (source current, name)
 
-    (** A step that marks the bench as awaiting a chosen export and asks the host for a proof export file of up to 8 MiB. *)
+    (** A step that marks the bench as awaiting a chosen proof export or Lean file of up to 8 MiB. *)
     export open bench =
         current = bench.imports
         ready = bench(imports = current(libraryPending = fileKey, libraryTicket = proofOpened))
-        Runtime::asking (ready, [Requests::ask (proofOpened, ui::ChooseFile(types = ["json", "ndjson", "jsonl"], chosenLimit = 8388608, chosenSlice = fileKey))])
+        Runtime::asking (ready, [Requests::ask (proofOpened, ui::ChooseFile(types = ["json", "ndjson", "jsonl", "lean"], chosenLimit = 8388608, chosenSlice = fileKey))])
+
+    (** Whether `path` names a Lean 4 source file ([WORKBENCH-OPEN-FILE]). *)
+    export isLean path = endsWith path ".lean"
 
     (** A step that makes `content` the current export, re-checks it, and asks the host to keep its bytes under the import slice. *)
     export imported (bench, content) = ui::Step(stepStore = bench(imports = replaced (bench.imports, content)), requests = [], writes = [ui::SliceWrite(sliceKey = fileKey, sliceText = content)])
+
+    (** A step that opens a `.lean` source file at `path` for inspection and editing without inventing a kernel verdict ([WORKBENCH-OPEN-FILE], [WORKBENCH-VERDICT]). *)
+    export openedLean (bench, path, content) = ui::Step(stepStore = bench(imports = replacedLean (bench.imports, path, content)), requests = [], writes = [ui::SliceWrite(sliceKey = fileKey, sliceText = content)])
 
     revised current = current(exportRevision = satAdd current.exportRevision 1)
 
     replaced (current, content) =
         changed = revised current
-        next = changed(exportText = retained content, exportLarge = byteLength content > inlineLimit, exportProblem = "", libraryPending = "", libraryTicket = "", libraryExpanded = false)
+        next = changed(exportText = retained content, exportLarge = byteLength content > inlineLimit, exportProblem = "", leanPath = "", libraryPending = "", libraryTicket = "", libraryExpanded = false)
         match CachedImports::catalogue content
             Error problem => next(exportProblem = problem)
             Success entries => selectedEntry (next, entries)
+
+    replacedLean (current, path, content) =
+        changed = revised current
+        next = changed(exportText = retained content, exportLarge = byteLength content > inlineLimit, exportSelected = "", exportProblem = "", exportExpanded = true, leanPath = path, libraryPending = "", libraryTicket = "", libraryExpanded = false)
+        match isEmpty content
+            true => next(exportProblem = "The Lean file is empty.")
+            false => next
 
     retained content = match byteLength content > inlineLimit
         true => ""
@@ -82,7 +95,9 @@ module ProofLibraries
     // A chosen file the host kept no bytes for is a host fault, said rather than read as an empty library.
     fetched (bench, path, content) = match isEmpty content
         true => failed (bench, "the host kept no data for " + path)
-        false => Runtime::step (bench(imports = replaced (bench.imports, content)))
+        false => match isLean path
+            true => Runtime::step (bench(imports = replacedLean (bench.imports, path, content)))
+            false => Runtime::step (bench(imports = replaced (bench.imports, content)))
 
     settled bench =
         current = bench.imports
@@ -91,12 +106,14 @@ module ProofLibraries
     (** A step that clears the pending request and reports the library could not be opened, with `problem`, as a bad notice. *)
     export failed (bench, problem) = Runtime::step (Workspaces::notice (settled bench, "The proof library could not be opened: " + problem, true))
 
-    (** The bench with the edited `content` re-checked as the current export, or a refusal when it exceeds the 1 MiB inline limit. *)
+    (** The bench with the edited `content` re-checked as the current export (or retained as Lean source), or a refusal when it exceeds the 1 MiB inline limit. *)
     export edited (bench, content) = match byteLength content > inlineLimit
         true =>
             changed = revised bench.imports
             bench(imports = changed(exportProblem = "Inline source editing is limited to 1 MiB. Import the updated file instead."))
-        false => bench(imports = replaced (bench.imports, content))
+        false => match isEmpty bench.imports.leanPath
+            true => bench(imports = replaced (bench.imports, content))
+            false => bench(imports = replacedLean (bench.imports, bench.imports.leanPath, content))
 
     (** The bench with `name` selected as the theorem to inspect, its earlier problem cleared when the current source checks it or the refusal recorded. *)
     export selected (bench, name) =
@@ -121,8 +138,10 @@ module ProofLibraries
     sourceFields current = match current.exportExpanded
         false => []
         true => match current.exportLarge
-            true => [Ui::caption "This export is too large for inline editing. Import an updated file to check changes."]
-            false => [Ui::framed (plain(frameFont = "mono", frameTextSize = 14), Ui::multiline ("Current proof export", current.exportText, "Paste an exported proof library", EditProofSource))]
+            true => [Ui::caption "This file is too large for inline editing. Import the updated file instead."]
+            false => match isEmpty current.leanPath
+                true => [Ui::framed (plain(frameFont = "mono", frameTextSize = 14), Ui::multiline ("Current proof export", current.exportText, "Paste an exported proof library", EditProofSource))]
+                false => [Ui::framed (plain(frameFont = "mono", frameTextSize = 14), Ui::multiline ("Lean source", current.exportText, "Edit Lean 4 source", EditProofSource))]
 
     content current = match isEmpty current.libraryPending
         true => currentContent current
@@ -133,12 +152,16 @@ module ProofLibraries
         false => availableContent current
 
     availableContent current = match isEmpty current.exportText && !current.exportLarge && current.exportRevision == 0
-        true => Ui::caption "Open a proof export to inspect its theorems and assumptions."
+        true => Ui::caption "Open a proof export or Lean file to inspect it in the workbench."
         false => match isEmpty current.exportProblem
             false => previousRefusal (current, current.exportProblem)
-            true => match CachedImports::catalogue (source current)
-                Error problem => previousRefusal (current, problem)
-                Success entries => checked (current, entries)
+            true => match isEmpty current.leanPath
+                false => leanView current
+                true => match CachedImports::catalogue (source current)
+                    Error problem => previousRefusal (current, problem)
+                    Success entries => checked (current, entries)
+
+    leanView current = Ui::framed (plain(frameName = "lean-source-view", frameGap = 12), Ui::column [Ui::styled (current.leanPath, ui::Headline, ui::Primary), Ui::badge ("Lean source · not kernel-checked", "", ui::Caution), Ui::caption "Opened in the workbench. Export to .proof.ndjson with osprey prove or lean4export to check theorems in the kernel."])
 
     refused problem = Ui::framed (plain(frameGap = 8), Ui::column [Ui::badge ("Import refused", "", ui::Danger), Ui::text problem])
 
@@ -256,8 +279,12 @@ module BundledLibraries
     imported (bench, file) = match !isEmpty bench.imports.libraryPending && Doc::text (file, "path") == bench.imports.libraryPending
         false => failed (bench, bench.imports.libraryTicket, "The host returned a different proof library.")
         true =>
+            path = Doc::text (file, "path")
             current = bench.imports
-            ProofLibraries::imported (bench(imports = current(libraryPending = "")), Doc::text (file, "text"))
+            cleared = bench(imports = current(libraryPending = ""))
+            match ProofLibraries::isLean path
+                true => ProofLibraries::openedLean (cleared, path, Doc::text (file, "text"))
+                false => ProofLibraries::imported (cleared, Doc::text (file, "text"))
 
     (** A step that records `problem` against the catalogue or the pending library that `ticket` names, or takes a plain step when `ticket` is neither. *)
     export failed (bench, ticket, problem) = match currentTicket (bench.imports, ticket)

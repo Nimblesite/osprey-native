@@ -22,11 +22,11 @@ effect FixtureReport
 (** Fallible fixtures keep their errors until the test boundary or an explicit host-error payload. *)
 module FixtureFiles
     (** The lessons directory, found from the repository root or one level up, or an `Error` naming both paths it failed to read. *)
-    export root () = match readFile "src/osprey/workbench/lessons/catalogue.json"
-        Success _ => Success(value = "src/osprey/workbench/lessons/")
+    export root () = match readFile "src/osprey/packages/workbench/lessons/catalogue.json"
+        Success _ => Success(value = "src/osprey/packages/workbench/lessons/")
         Error repositoryProblem => match readFile "../lessons/catalogue.json"
             Success _ => Success(value = "../lessons/")
-            Error suiteProblem => Error(message = "No workbench fixtures: src/osprey/workbench/lessons/catalogue.json: ${repositoryProblem}; ../lessons/catalogue.json: ${suiteProblem}")
+            Error suiteProblem => Error(message = "No workbench fixtures: src/osprey/packages/workbench/lessons/catalogue.json: ${repositoryProblem}; ../lessons/catalogue.json: ${suiteProblem}")
 
     (** The text of fixture `path` under the lessons directory, or an `Error` naming the fixture. *)
     export read path = bind (root (), \directory => readAt (directory, path))

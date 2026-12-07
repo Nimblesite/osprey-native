@@ -8,7 +8,7 @@ import re
 import unittest
 from pathlib import Path
 
-LESSONS = Path(__file__).resolve().parents[2] / "src/osprey/workbench/lessons"
+LESSONS = Path(__file__).resolve().parents[2] / "src/osprey/packages/workbench/lessons"
 SOURCE = "https://openai.com/index/navier-stokes-solution/"
 
 

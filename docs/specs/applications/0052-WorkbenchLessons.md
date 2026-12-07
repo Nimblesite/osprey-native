@@ -27,12 +27,12 @@ A lesson is two files. `lessons/<slug>.lean` is an ordinary Lean file holding ev
 
 | Path | Holds |
 | --- | --- |
-| `src/osprey/workbench/lessons/catalogue.json` | the ordered list of lesson slugs and the stage names |
-| `src/osprey/workbench/lessons/<slug>.lean` | the lesson's declarations |
-| `src/osprey/workbench/lessons/<slug>.json` | the extension |
-| `src/osprey/workbench/lessons/media/<slug>/` | images; films, posters and captions are copied from the Videos repository with `make media` and committed ([MEDIA-VIDEOS-REPO]) |
+| `src/osprey/packages/workbench/lessons/catalogue.json` | the ordered list of lesson slugs and the stage names |
+| `src/osprey/packages/workbench/lessons/<slug>.lean` | the lesson's declarations |
+| `src/osprey/packages/workbench/lessons/<slug>.json` | the extension |
+| `src/osprey/packages/workbench/lessons/media/<slug>/` | images; films, posters and captions are copied from the Videos repository with `make media` and committed ([MEDIA-VIDEOS-REPO]) |
 
-At start the application reads `catalogue.json` with `ReadTexts` into host-held slice `lessons:catalogue`, then every lesson's two files into `lessons:texts`; each read stores `{ files: [{ path, text, error }] }`. A lesson that fails to read is listed with its fault and cannot be opened. Hosts contain no lesson judgement or proof logic. Media paths are relative to `src/osprey/workbench/lessons/`, must start with `media/<slug>/`, and may not contain `..`, a backslash or a leading `/`.
+At start the application reads `catalogue.json` with `ReadTexts` into host-held slice `lessons:catalogue`, then every lesson's two files into `lessons:texts`; each read stores `{ files: [{ path, text, error }] }`. A lesson that fails to read is listed with its fault and cannot be opened. Hosts contain no lesson judgement or proof logic. Media paths are relative to `src/osprey/packages/workbench/lessons/`, must start with `media/<slug>/`, and may not contain `..`, a backslash or a leading `/`.
 
 ## The lesson format [LESSONS-FORMAT]
 
@@ -130,7 +130,7 @@ Every `Incorrect` adds one attempt. Hint *n* appears after *n* wrong attempts or
 
 ### Every shipped lesson is checked [LESSONS-INTEGRITY]
 
-The suite refuses the build when any of these fails for any lesson in `src/osprey/workbench/lessons/`:
+The suite refuses the build when any of these fails for any lesson in `src/osprey/packages/workbench/lessons/`:
 
 - the `.json` reads with no fault and its slug, `after` list and challenge ids follow [LESSONS-FORMAT]; every referenced `decl` exists in the `.lean`;
 - the `.lean` checks under `osprey prove check` with every `statement` declaration `Unchecked` (its body is `sorry`), every `solution` and `expected` declaration `Checked`, and every judge `proof` `Checked` or `Rejected`, never `Unchecked`;
@@ -179,7 +179,7 @@ The action union carries `ToLearn`, `ToWork`, `Open slug`, `Answer id`, `Formula
 
 ## Verification [LESSONS-VERIFICATION]
 
-In `src/osprey/workbench/tests/`, each a fixture through the real `start`/`dispatch` where it concerns the application:
+In `src/osprey/packages/workbench/tests/`, each a fixture through the real `start`/`dispatch` where it concerns the application:
 
 - the reader accepts every block and challenge kind and refuses each broken form: unknown `kind`, missing field, bad slug, unsafe media path, unknown `decl`, `format` 1;
 - `Maths::decode (Maths::encode t) = t` over a corpus of trees, in `src/osprey/packages/native/tests/`;

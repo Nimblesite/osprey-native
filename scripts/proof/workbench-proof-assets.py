@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Stage canonical proof exports for every workbench host [WORKBENCH-VSIX]."""
+"""Stage the canonical proof exports into the workbench package, or check the committed copies, for every host
+[WORKBENCH-VSIX] [WORKBENCH-VSIX-DEPLOY]: assets/proof-libraries/<id>.ndjson and LICENSES/<name>.txt under the
+package root, each byte-equal to ospreylang's pinned corpus.
+
+    workbench-proof-assets.py <package root> [--check]
+"""
 import argparse
 import importlib
 import json
@@ -8,8 +13,9 @@ import shutil
 
 PROOF = importlib.import_module("proof-openai")
 ROOT = PROOF.ROOT
-MANIFEST = ROOT / "src/osprey/workbench/assets/proof-libraries.json"
-LIBRARIES = "proof-libraries"
+MANIFEST = ROOT / "src/osprey/packages/workbench/assets/proof-libraries.json"
+LIBRARIES = "assets/proof-libraries"
+LICENSES = "LICENSES"
 
 
 def groups():
@@ -34,17 +40,15 @@ def approved_exports():
 
 def payloads():
     exports = approved_exports()
-    manifest = MANIFEST.read_bytes()
-    entries = json.loads(manifest)["libraries"]
+    entries = json.loads(MANIFEST.read_bytes())["libraries"]
     paths = [entry["path"] for entry in entries]
-    if len(paths) != len(set(paths)) or set(paths) != set(exports):
+    if len(paths) != len(set(paths)) or {f"assets/{path}" for path in paths} != set(exports):
         raise ValueError("proof library manifest inventory differs from approved exports")
     if any(not isinstance(entry["title"], str) or not entry["title"].strip() for entry in entries):
         raise ValueError("proof library titles must be nonempty")
-    licenses = {"LICENSE.lean4": PROOF.CORE / "LICENSE.lean4",
-                "LICENSE.openai-math": PROOF.CORPUS / "LICENSE.openai-math"}
-    return {"proof-libraries.json": manifest, **exports,
-            **{f"{LIBRARIES}/{name}": path.read_bytes() for name, path in licenses.items()}}
+    licenses = {"lean4.txt": PROOF.CORE / "LICENSE.lean4",
+                "openai-math.txt": PROOF.CORPUS / "LICENSE.openai-math"}
+    return {**exports, **{f"{LICENSES}/{name}": path.read_bytes() for name, path in licenses.items()}}
 
 
 def safe_target(destination, relative):
@@ -74,7 +78,7 @@ def stage(destination, check=False):
     destination = Path(destination)
     files = payloads()
     folder = safe_target(destination, LIBRARIES)
-    safe_target(destination, "proof-libraries.json")
+    safe_target(destination, LICENSES)
     if not check:
         if folder.exists():
             shutil.rmtree(folder)

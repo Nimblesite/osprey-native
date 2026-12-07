@@ -114,7 +114,7 @@ final class Workbench {
 
     /// The Workbench from its own folder, as its launcher names it, with `chosen` answering the file panel.
     init(chosen: String = "") {
-        Bundled.appFolder = Repo.src.appendingPathComponent("osprey/workbench", isDirectory: true)
+        Bundled.appFolder = Repo.src.appendingPathComponent("osprey/packages/workbench", isDirectory: true)
         let panel = DocumentAdapter(panel: { _ in chosen })
         store = RegionStore(shared: SharedStore(adapters: Adapters.standard(store: StoreAdapter(root: folder)) + [panel]))
         store.start(dark: false)

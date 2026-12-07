@@ -117,12 +117,21 @@ impl IStorageItem for TestStorageItem {
     }
 }
 
+fn ready_unused<T: 'static>() -> LocalBoxFuture<std::io::Result<T>> {
+    Box::pin(std::future::ready(Err(std::io::Error::other("unused"))))
+}
+
+fn count_clock(host: &Rc<Host>, hits: &Rc<Cell<usize>>) {
+    let hits = hits.clone();
+    host.on_clock(Box::new(move |_| hits.set(hits.get() + 1)));
+}
+
 impl IStorageFile for TestStorageItem {
     fn open_read_async(&self) -> LocalBoxFuture<std::io::Result<Box<dyn std::io::Read>>> {
-        Box::pin(std::future::ready(Err(std::io::Error::other("unused"))))
+        ready_unused()
     }
     fn open_write_async(&self) -> LocalBoxFuture<std::io::Result<Box<dyn std::io::Write>>> {
-        Box::pin(std::future::ready(Err(std::io::Error::other("unused"))))
+        ready_unused()
     }
 }
 
@@ -331,8 +340,7 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
     owner.with(|| {
         let host = Host::new();
         let clock_hits = Rc::new(Cell::new(0));
-        let ch = clock_hits.clone();
-        host.on_clock(Box::new(move |_| ch.set(ch.get() + 1)));
+        count_clock(&host, &clock_hits);
 
         let menu_hits = Rc::new(Cell::new(0));
         let mh = menu_hits.clone();
@@ -419,8 +427,7 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
     owner.with(|| {
         let host = Host::new();
         let clock_hits = Rc::new(Cell::new(0));
-        let ch = clock_hits.clone();
-        host.on_clock(Box::new(move |_| ch.set(ch.get() + 1)));
+        count_clock(&host, &clock_hits);
         let _root = host.element().mount();
 
         // Adopt a frame carrying slice writes, diagnostics, and every ask kind.
@@ -468,8 +475,7 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
 
         // Register on_clock while animating is already true.
         host.set_animating_for_test(true);
-        let ch2 = clock_hits.clone();
-        host.on_clock(Box::new(move |_| ch2.set(ch2.get() + 1)));
+        count_clock(&host, &clock_hits);
         assert!(clock_hits.get() >= 2);
 
         // Re-entrant send is dropped and diagnosed.

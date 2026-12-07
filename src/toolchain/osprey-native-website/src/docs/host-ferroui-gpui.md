@@ -63,14 +63,14 @@ A window opens at 1200 by 800 unless `OSPREY_NATIVE_WINDOW` says otherwise. `OSP
 
 ### What it draws
 
-Every Osprey Native node kind has one FerroUI element: layout, text, status, controls, frames, editors, boards, mathematics and media. Scenes are drawn from the scene rows on the GPU: rects, discs, strips, sprites, glyphs and lettering, and paths with gradients and dashes. A `Ui::section` among a context menu's actions becomes one menu of the window's menu bar on macOS: the section's title names the menu, its buttons are the commands, and a button's symbol spells its shortcut, such as `Cmd+S`.
+FerroUI draws 35 of the 39 Osprey Native node kinds with FerroUI elements: layout, text, status, controls, frames, editors and scenes. `math`, `image`, `video` and `board` are refused visibly with a diagnostic rather than guessed. Scenes are drawn from the scene rows on the GPU: rects, discs, strips, sprites, glyphs and lettering, and paths with gradients and dashes. A `Ui::section` among a context menu's actions becomes one menu of the window's menu bar on macOS: the section's title names the menu, its buttons are the commands, and a button's symbol spells its shortcut, such as `Cmd+S`.
 
 | File | Role |
 | --- | --- |
 | `lib.rs`, `main.rs` | The crate and the binary that opens the application's window |
 | `app.rs` | The application's entry points and the bridge on this platform: linked on macOS and Linux, loaded on Windows |
 | `host.rs` | The last checked frame and the FerroUI tree that shows it |
-| `view.rs` | Every node kind as a FerroUI element |
+| `view.rs` | Supported node kinds as FerroUI elements |
 | `scene.rs`, `surface.rs` | Scene rows drawn on the GPU |
 | `theme.rs`, `symbols.rs` | The application's colour roles and spacing, and its symbols as glyphs |
 | `adapters.rs` | Process, file, picker and platform capabilities, compiled in from the GPUI host |

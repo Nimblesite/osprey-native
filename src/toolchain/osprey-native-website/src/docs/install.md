@@ -265,7 +265,7 @@ The bridge film runs the reference host and then shows the same frame drawn by e
 
 | Host | Drawn with | Runs on |
 | --- | --- | --- |
-| FerroUI | GPU-accelerated Rust canvas and controls | macOS, Linux |
+| FerroUI | GPU-accelerated Rust canvas and controls | macOS, Linux, Windows |
 | GPUI | Zed's GPU-accelerated Rust UI framework through `gpui-kit` | macOS, Linux, Windows |
 | SwiftUI | SwiftUI and SF Symbols | macOS, iOS |
 | WinUI | WinUI controls and Segoe Fluent Icons, in a sandboxed MSIX AppContainer | Windows |

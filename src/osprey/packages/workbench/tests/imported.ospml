@@ -55,7 +55,7 @@ module ImportedCases
             Error message => expect (message, "a checked theorem catalogue")
 
     // The theorem `SameSyntax.lean` proves, opened as a user's own export, then with another theorem's proof.
-    sameSyntax () = match FixtureFiles::read "../../examples/proof/kernel/exports/same_syntax.ndjson"
+    sameSyntax () = match FixtureFiles::read "../../../examples/proof/kernel/exports/same_syntax.ndjson"
         Error problem => expect (problem, "the same_syntax export")
         Success source =>
             expect (axiomsOf (ImportedProofs::check (source, "SameSyntax.same_syntax")), "Classical.choice,Quot.sound")
@@ -114,6 +114,9 @@ module ImportedFlowCases
     proofBundled2 = "proof:bundled:2"
     proofBundled1 = "proof:bundled:1"
     cataloguePath = "proof-libraries.json"
+    idImpStatement = "(∀ (p : Prop), (p → p))"
+    leanBadge = "Lean source · not kernel-checked"
+    sampleLeanPath = "/home/tester/proofs/Sample.lean"
 
     pane envelope = Drive::node (envelope, "library")
 
@@ -172,7 +175,7 @@ module ImportedFlowCases
         after = askLoaded source
         readsSource (after, source)
         readsSelection (after, "id_imp")
-        shows (after, [checkedTheorem, "(∀ (p : Prop), (p → p))", axiomsNone])
+        shows (after, [checkedTheorem, idImpStatement, axiomsNone])
         expect (Doc::text (selectedMath after, "kind"), "math")
         arithmetic ()
         customEquality ()
@@ -192,13 +195,36 @@ module ImportedFlowCases
             checked = Drive::readCompleted (opened, proofBundled1, path, Fixtures::idImp ())
             readsSource (checked, Fixtures::idImp ())
             readsSelection (checked, "id_imp")
-            shows (checked, [checkedTheorem, "(∀ (p : Prop), (p → p))", axiomsNone])
+            shows (checked, [checkedTheorem, idImpStatement, axiomsNone])
             catalogued = Drive::readCompleted (opened, proofCatalogue, cataloguePath, "{\"libraries\":[{\"title\":\"Identity fixture\",\"path\":\"proof-libraries/identity.ndjson\"}]}")
             shows (Drive::readCompleted (catalogued, proofBundled1, path, Fixtures::idImp ()), [checkedTheorem])
             forEachList ([Fixtures::idImpBad (), ""], \source => refusedWith (Drive::readCompleted (opened, proofBundled1, path, source), importRefused))
             refusedWith (Drive::readCompleted (opened, proofBundled1, "/home/tester/other.ndjson", Fixtures::idImp ()), importRefused)
             refusedWith (Drive::failed (opened, proofBundled1, permissionDenied), importRefused)
             AppCases::undrawn (Drive::readCompleted (opened, "proof:bundled:9", path, Fixtures::idImp ())))
+        leanFile ()
+
+    leanFile () =
+        leanPath = "/home/tester/proofs/Main.lean"
+        leanSource = "theorem id_imp (p : Prop) : p -> p := fun h => h"
+        launched = Drive::launched ["--open", leanPath]
+        opened = Drive::readCompleted (launched, proofBundled1, leanPath, leanSource)
+        readsSource (opened, leanSource)
+        expect (Doc::text (current opened, "leanPath"), leanPath)
+        shows (opened, [leanPath, leanBadge])
+        hides (opened, [checkedTheorem, importRefused])
+        editedLean = Drive::post (opened, Drive::labelled (opened, opened, "library", "Edit Lean 4 source", Drive::quoted (leanSource + "\n")))
+        readsSource (editedLean, leanSource + "\n")
+        shows (editedLean, [leanPath, leanBadge])
+        hides (editedLean, [checkedTheorem, importRefused])
+        refusedWith (Drive::readCompleted (launched, proofBundled1, leanPath, ""), "The Lean file is empty.")
+        pickedLean = Drive::completedHeld (asked (Drive::started ()), proofOpened, sampleLeanPath, JsonObject [Doc::str (proofImport, leanSource)])
+        expect (Doc::text (current pickedLean, "leanPath"), sampleLeanPath)
+        shows (pickedLean, [sampleLeanPath, leanBadge])
+        hides (pickedLean, [checkedTheorem, importRefused])
+        switched = loaded (asked (Drive::forgetting (opened, proofImport)), Fixtures::idImp ())
+        expect (Doc::text (current switched, "leanPath"), "")
+        shows (switched, [checkedTheorem, idImpStatement, axiomsNone])
 
     (** [WORKBENCH-LIBRARY] Work is the checked library at full width; Lessons and back keep the imported selection. *)
     export inspectionLayout () =

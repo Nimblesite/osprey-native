@@ -40,9 +40,34 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator("h1")).toHaveText("Build native apps for any device.");
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Build native apps for any device: /);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://nimblesite.github.io/osprey-native/");
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Osprey Native");
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "website");
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", "https://nimblesite.github.io/osprey-native/");
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary");
   await expect(page.locator("header, nav[aria-label='Primary'], main, footer")).toHaveCount(4);
   await expect(page.locator(".footer-note")).toContainText("NIMBLESITE PTY LTD");
   await expect(page.locator('.footer-note a[href="https://nimblesite.co"]')).toHaveText("NIMBLESITE PTY LTD");
+  await expect(page.locator('.footer-links a[href="https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/uitest"]')).toHaveText("@osprey/uitest Package");
+
+  const robotsRes = await request.get(`${serverHandle.url}/robots.txt`);
+  expect(robotsRes.status()).toBe(200);
+  const robotsText = await robotsRes.text();
+  expect(robotsText).toContain("Allow: /");
+  expect(robotsText).toContain("Sitemap: https://nimblesite.github.io/osprey-native/sitemap.xml");
+
+  const sitemapRes = await request.get(`${serverHandle.url}/sitemap.xml`);
+  expect(sitemapRes.status()).toBe(200);
+  const sitemapText = await sitemapRes.text();
+  for (const expectedLoc of [
+    "https://nimblesite.github.io/osprey-native/",
+    "https://nimblesite.github.io/osprey-native/docs/",
+    "https://nimblesite.github.io/osprey-native/docs/host-kits/",
+    "https://nimblesite.github.io/osprey-native/docs/host-ferroui-gpui/",
+    "https://nimblesite.github.io/osprey-native/blog/",
+  ]) {
+    expect(sitemapText, expectedLoc).toContain(`<loc>${expectedLoc}</loc>`);
+  }
 
   const faviconHref = await page.locator('link[rel="icon"]').getAttribute("href");
   expect(faviconHref).toMatch(/^\/assets\/brand\/favicon\.svg\?v=[0-9a-f]{12}$/);
@@ -237,8 +262,13 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
     await expect(kits.locator("table").first().locator("td code", { hasText: new RegExp(`^${host}$`) }), host).toHaveCount(1);
   }
   await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(6);
+  await expect(kits.locator("table").first().locator("tbody tr").first()).toContainText("macOS, Linux, Windows");
   await expect(kits.locator("table").nth(1).locator("tbody tr")).toHaveCount(7);
   await expect(kits.locator("table").nth(2).locator("tbody tr")).toHaveCount(4);
+  await expect(kits.locator("table").nth(2).locator("tbody tr").first()).toContainText("Windows (WinUI, FerroUI, GPUI)");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^How a host reaches your machine:/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://nimblesite.github.io/osprey-native/docs/host-kits/");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Get a Host | Osprey Native");
   for (const command of ["osprey-native new <name> [--host <h>]", "osprey-native run [--host <h>] [-- args]", "osprey-native build [--host <h>]", "osprey-native hosts list", "osprey-native hosts add <h>", "osprey-native hosts remove <h>", "osprey-native doctor"]) {
     await expect(kits.locator("table").nth(1).locator("td code", { hasText: command }).first(), command).toBeVisible();
   }
@@ -282,6 +312,9 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator(".prose-article-body")).toContainText("Issue Inbox");
   await expect(page.locator(".prose-article-body")).toContainText("Talon Bank");
   await expect(page.locator(".prose-article-body")).toContainText("Sherbet Signal");
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "article");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", "https://nimblesite.github.io/osprey-native/assets/images/macos-synth.png");
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
   const postImgWidth = await page.locator(".post-hero-figure img").first().evaluate((el) => el.naturalWidth);
   expect(postImgWidth).toBeGreaterThan(0);
 
@@ -302,16 +335,19 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no overflow on side-by-side post at 375px").toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // Newly filled docs pages load cleanly
+  // Newly filled docs pages load cleanly and host docs match the host coverage matrix
   for (const [docPath, heading] of [
     ["/docs/first-app/", "Build Your First App"],
     ["/docs/testing-and-accessibility/", "Accessibility & Automated Testing"],
+    ["/docs/host-ferroui-gpui/", "FerroUI and GPUI: the Rust desktop hosts"],
   ]) {
     await coverage.checkpoint(page);
     await page.goto(`${serverHandle.url}${docPath}`, { waitUntil: "networkidle" });
     await expect(page.locator("article h1")).toHaveText(heading);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no overflow on ${docPath}`).toBe(true);
   }
+  await expect(page.locator("article")).toContainText("35 of the 39 Osprey Native node kinds");
+  await expect(page.locator("article")).toContainText("refused visibly with a diagnostic");
 
   expect(errors).toEqual([]);
   await coverage.collect(page);

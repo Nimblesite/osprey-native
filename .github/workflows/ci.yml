@@ -330,6 +330,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y lld
           make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
+      - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused
+        run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1
       - name: Talon Bank on the web host, its Playwright suites and its journey goldens
         run: make -f scripts/make/osprey-native.mk talon-e2e OSPREY_PREBUILT=1
       # A failed Talon journey keeps its evidence: each failing step's screenshot and error context (#18).

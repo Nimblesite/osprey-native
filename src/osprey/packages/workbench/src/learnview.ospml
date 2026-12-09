@@ -37,12 +37,16 @@ module LearnViews
     (** [LESSONS-MODE] Every lesson in catalogue order, with its minutes, a tick when every challenge in it is right, and why it failed to load.
     # Examples
     ```osprey
-    handle static Signal<Shelf>
-        read => Shelf(entries = [], openSlug = "", openSource = "", focused = "", shelfProblem = "")
-    count = match LearnViews::catalogue ()
-        ui::Stack _ children => length children
-        _ => 0
-    print "${count}"
+    draw = \() =>
+        handle static Signal<Achieved>
+            read => Achieved(doneKeys = [])
+        handle static Signal<Shelf>
+            read => Shelf(entries = [], openSlug = "", openSource = "", focused = "", shelfProblem = "")
+        count = match LearnViews::catalogue ()
+            ui::Stack _ children => length children
+            _ => 0
+        print "${count}"
+    ui::Runtime::guarded draw
     ```
     ```output
     2
@@ -75,12 +79,14 @@ module LearnViews
     (** [LESSONS-FORMAT] The open lesson as one page: its blocks in order, each challenge a slot of its own.
     # Examples
     ```osprey
-    handle static Signal<Shelf>
-        read => Shelf(entries = [], openSlug = "", openSource = "", focused = "", shelfProblem = "")
-    count = match LearnViews::lesson ()
-        ui::Stack _ children => length children
-        _ => 0
-    print "${count}"
+    draw = \() =>
+        handle static Signal<Shelf>
+            read => Shelf(entries = [], openSlug = "", openSource = "", focused = "", shelfProblem = "")
+        count = match LearnViews::lesson ()
+            ui::Stack _ children => length children
+            _ => 0
+        print "${count}"
+    ui::Runtime::guarded draw
     ```
     ```output
     2
@@ -119,12 +125,14 @@ module LearnViews
     (** [LESSONS-CHALLENGES] Challenge `id`: its prompt, what is given, the answer, the kernel's mark, the hints shown and the controls.
     # Examples
     ```osprey
-    handle static Signal<ChallengeState>
-        read => MissingChallenge "Choose a challenge."
-    text = match LearnViews::challenge ()
-        ui::Text content _ _ => content
-        _ => ""
-    print "${text}"
+    draw = \() =>
+        handle static Signal<ChallengeState>
+            read => MissingChallenge "Choose a challenge."
+        text = match LearnViews::challenge ()
+            ui::Text content _ _ => content
+            _ => ""
+        print "${text}"
+    ui::Runtime::guarded draw
     ```
     ```output
     Choose a challenge.
@@ -137,8 +145,8 @@ module LearnViews
     (** The complete inputs for the challenge's named signal view.
     # Examples
     ```osprey
-    state = LearnViews::challengeState (Benches::fresh (), "state")
-    said = match state
+    selection = LearnViews::challengeState (Benches::fresh (), "state")
+    said = match selection
         MissingChallenge problem => problem
         ReadyChallenge item _ => item.challengePrompt
     print "${said}"
@@ -177,7 +185,7 @@ module FormulaKeys
     ```osprey
     stating = Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p")
     keys = FormulaKeys::buttons (stating, "swap")
-    label node = match node
+    label = \node => match node
         ui::Button text _ _ _ _ => text
         _ => ""
     print "${join (mapList (keys, label), "|")}"

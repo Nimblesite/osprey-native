@@ -102,6 +102,29 @@ jobs:
       - name: Every dependency tree this repository owns has no known vulnerability
         run: xargs -d "\n" osv-scanner scan source --recursive --no-ignore --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
 
+  ferroui-capi-build:
+    name: Build pinned FerroUI C library
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - name: Look up the compiled C library
+        id: capi-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: &ferroui-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
+          lookup-only: true
+      - name: Build the library from the pinned FerroUI source
+        if: steps.capi-cache.outputs.cache-hit != 'true'
+        run: bash .split/scripts/fetch-ferroui-capi.sh
+      - name: Save the compiled library and header
+        if: steps.capi-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: *ferroui-capi-key
+
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
 
   canary:
@@ -202,7 +225,7 @@ jobs:
 
   ferroui-host:
     name: "FerroUI host (${{ matrix.os }})"
-    needs: build
+    needs: [build, ferroui-capi-build]
     strategy:
       fail-fast: false
       matrix:
@@ -215,12 +238,13 @@ jobs:
       - *compiler
       - *gpui-libraries
       - *llvm-cov
-      - name: Cache the pinned FerroUI C library and header
+      - name: Restore the verified FerroUI C library and header
         if: runner.os == 'macOS'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/osprey-native/ferroui-capi
-          key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
+          key: *ferroui-capi-key
+          fail-on-cache-miss: true
       - name: Lean and compiled tag proofs and real headless and windowed C ABI journeys
         if: runner.os == 'macOS'
         run: |

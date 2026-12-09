@@ -66,6 +66,7 @@ So a host is a part of the toolchain instead, the way a compile target is. Addin
 | Host | `--host` | Default on | Runs on |
 | --- | --- | --- | --- |
 | FerroUI | `ferroui` | macOS, Linux | macOS, Linux, Windows |
+| FerroUI on its C ABI (preview: no scenes, images or slices yet) | `ferroui-capi` | | macOS, Linux |
 | WinUI | `winui` | Windows | Windows |
 | GPUI | `gpui` | | macOS, Linux, Windows |
 | SwiftUI | `swift` | | macOS |
@@ -132,7 +133,7 @@ A desktop host loads your app as a shared library, so the kit links your app onc
 | You want to run on | You also need |
 | --- | --- |
 | Windows (WinUI, FerroUI, GPUI) or the web | nothing |
-| macOS or Linux (FerroUI, GPUI) | a C compiler: `xcode-select --install`, or `apt install gcc` |
+| macOS or Linux (FerroUI, FerroUI on its C ABI, GPUI) | a C compiler: `xcode-select --install`, or `apt install gcc` |
 | macOS with SwiftUI | Xcode |
 | Android | Android Studio |
 

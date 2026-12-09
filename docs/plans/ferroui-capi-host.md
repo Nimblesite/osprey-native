@@ -36,6 +36,11 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives
 - [ ] Capabilities (`surfaceAsked`) and slices: animate (frame clock), store-read/write/list/delete, cancel
 - [ ] Probe, tally, painting and flock run; their `smoke.jsonl` replay passes
-- [ ] Kit: `build-kit.sh` links `libferroui` + the Osprey archive; no Rust build of ours
-- [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches
+- [x] Kit `ferroui-capi` (macOS, Linux): `build-kit.sh` packs `libferroui_capi` alone; the launcher's `@capi`
+      step lays `host.ospml`, `nodes.ospml` and `ferro.ospml` beside the derived project and `osprey build` links
+      the application with them; no Rust build of ours. The host holds any application through its own `Keep`.
+      `osprey-native new app --host ferroui-capi`; `e2e.sh` builds it and keeps its window open
+- [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)
+- [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches, once
+      Perception Studio (scenes, audio, `smoke.jsonl`) runs on `ferroui-capi`
 - [ ] Switch to the prebuilt FerroUI 0.7 C ABI archive when it is released

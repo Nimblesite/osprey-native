@@ -62,7 +62,12 @@ case "$host" in
         fetch_script="$root/scripts/fetch-ferroui-capi.sh"
         [ -f "$fetch_script" ] || fetch_script="$root/.split/scripts/fetch-ferroui-capi.sh"
         capi_prefix=${FERROUI_CAPI_PREFIX:-$(bash "$fetch_script")}
-        FERROUI_CAPI_PREFIX="$capi_prefix" desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
+        capi_env="$capi_prefix"
+        if [ "$system" = windows ]; then
+            capi_env=$(cygpath -m "$capi_prefix")
+            capi_prefix=$(cygpath -u "$capi_prefix")
+        fi
+        FERROUI_CAPI_PREFIX="$capi_env" desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
         case "$system" in
             macos)
                 mkdir -p "$stage/lib"

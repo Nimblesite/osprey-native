@@ -153,6 +153,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
+      - name: Restore or build pinned FerroUI C ABI library
+        id: capi-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: &release-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
+      - name: Build pinned FerroUI C ABI library on cache miss
+        if: steps.capi-cache.outputs.cache-hit != 'true'
+        run: bash .split/scripts/fetch-ferroui-capi.sh
+      - name: Save pinned FerroUI C ABI library
+        if: steps.capi-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: *release-capi-key
       # The browser kit compiles the app to wasm32-wasi, which needs WASI's C library [NATIVE-KIT-MANIFEST].
       - name: WASI sysroot for the browser kit
         if: matrix.any
@@ -252,6 +267,25 @@ jobs:
           set -euo pipefail
           echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
           echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
+      - name: Restore pinned FerroUI C ABI library (Windows)
+        id: capi-cache-win
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: *release-capi-key
+      - name: Build pinned FerroUI C ABI library on cache miss (Windows)
+        if: steps.capi-cache-win.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash .split/scripts/fetch-ferroui-capi.sh
+      - name: Save pinned FerroUI C ABI library (Windows)
+        if: steps.capi-cache-win.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: *release-capi-key
+      - name: Export pinned FerroUI C ABI prefix (Windows)
+        shell: bash
+        run: echo "FERROUI_CAPI_PREFIX=$(cygpath -m "$(bash .split/scripts/fetch-ferroui-capi.sh)")" >> "$GITHUB_ENV"
       - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"

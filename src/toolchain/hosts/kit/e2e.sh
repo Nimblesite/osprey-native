@@ -83,7 +83,7 @@ JOURNEY
                     bundled=$(OSPREY_FERROUI_TITLE='Probe "one" $HOME' "$launcher" run -- --bundle "$PWD/out" "Probe App" org.example.probe "$PWD/icon.png" "$PWD/machine.json" "$PWD/extra.plist" | tail -1)
                     [ "$bundled" = "$PWD/out/Probe App.app" ] || { echo "e2e: bundle printed $bundled" >&2; exit 1; }
                     contents="$bundled/Contents"
-                    for file in "MacOS/Probe App" MacOS/ferroui-osprey-native MacOS/libOspreyApp.dylib "Resources/Probe App.icns" Info.plist; do
+                    for file in "MacOS/Probe App" MacOS/ferroui-osprey-native MacOS/libferroui_capi.dylib MacOS/libOspreyApp.dylib "Resources/Probe App.icns" Info.plist; do
                         [ -s "$contents/$file" ] || { echo "e2e: the bundle has no $file" >&2; exit 1; }
                     done
                     [ -x "$contents/MacOS/Probe App" ] || { echo "e2e: the bundle's launcher is not executable" >&2; exit 1; }

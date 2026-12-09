@@ -103,9 +103,13 @@ jobs:
         run: xargs -d "\n" osv-scanner scan source --recursive --no-ignore --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
 
   ferroui-capi-build:
-    name: Build pinned FerroUI C library
-    runs-on: macos-latest
-    timeout-minutes: 30
+    name: "Build pinned FerroUI C library (${{ matrix.os }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - *checkout
       - name: Look up the compiled C library
@@ -115,8 +119,15 @@ jobs:
           path: ~/.cache/osprey-native/ferroui-capi
           key: &ferroui-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
           lookup-only: true
+      - name: Linux libraries for building ferroui-capi
+        if: runner.os == 'Linux' && steps.capi-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - name: Build the library from the pinned FerroUI source
         if: steps.capi-cache.outputs.cache-hit != 'true'
+        shell: bash
         run: bash .split/scripts/fetch-ferroui-capi.sh
       - name: Save the compiled library and header
         if: steps.capi-cache.outputs.cache-hit != 'true'
@@ -239,7 +250,6 @@ jobs:
       - *gpui-libraries
       - *llvm-cov
       - name: Restore the verified FerroUI C library and header
-        if: runner.os == 'macOS'
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/osprey-native/ferroui-capi
@@ -555,14 +565,14 @@ jobs:
           path: ${{ runner.temp }}/gpui
           if-no-files-found: warn
 
-  # FerroUI on Windows MSVC (#17): proves mozangle bindgen + ANGLE link under MSVC, strict clippy,
-  # unit tests (including loading a real Windows probe DLL) and the Windows kit archive on every PR
-  # before a release tag.
+  # FerroUI C ABI on Windows MSVC (#17, #38): restores cached ferroui_capi.dll + ferroui.h,
+  # builds ferroui-osprey-native in seconds without any FerroUI Rust crates, runs strict clippy,
+  # unit tests (loading a real Windows probe DLL), and packs the Windows kit archive.
   ferroui-windows:
     name: FerroUI host (windows-latest)
-    needs: build
+    needs: [build, ferroui-capi-build]
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - *checkout
       - name: Lay the Osprey workspace
@@ -570,6 +580,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
+      - name: Restore the verified FerroUI C library and header
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: *ferroui-capi-key
+          fail-on-cache-miss: true
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -602,22 +618,25 @@ jobs:
           path: src/toolchain/hosts/ferroui/target
           key: Windows-ferroui-host-${{ hashFiles('src/toolchain/hosts/ferroui/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: Windows-ferroui-host-
-      - name: FerroUI Windows MSVC strict clippy, unit tests and kit archive
+      - name: FerroUI Windows MSVC strict clippy, unit tests and C ABI kit archive
         shell: bash
         run: |
           set -euo pipefail
+          capi_unix=$(bash .split/scripts/fetch-ferroui-capi.sh)
+          export FERROUI_CAPI_PREFIX="$(cygpath -m "$capi_unix")"
           export OSPREY_HOST_KIT=1
           export OSPREY_NATIVE_ABI="$(cygpath -m "$GITHUB_WORKSPACE/src/toolchain/compiler/runtime/native_abi.h")"
-          export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-pc-windows-msvc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
           cd src/toolchain/hosts/ferroui
-          # One unified feature set (desktop,testing) across clippy, unit tests and CI kit build so FerroUI compiles once (#38).
-          cargo clippy --release --all-targets --features desktop,testing --target-dir target -- -D warnings
-          PATH="$PATH:$MSYS2_UCRT64_BIN" OSPREY_NATIVE_APP="$(cygpath -m "$RUNNER_TEMP/probe.dll")" \
-            cargo test --release --lib --features desktop,testing --target-dir target
+          cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
+          PATH="$PATH:$capi_unix/lib:$MSYS2_UCRT64_BIN" OSPREY_NATIVE_APP="$(cygpath -m "$RUNNER_TEMP/probe.dll")" \
+            cargo test --release --lib --features desktop --target-dir target
           cd "$GITHUB_WORKSPACE"
-          OSPREY_KIT_CARGO_ARGS="--features testing" OSPREY_PIN="$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" \
+          OSPREY_PIN="$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" \
             bash src/toolchain/hosts/kit/build-kit.sh ferroui "$RUNNER_TEMP/ferroui-kit"
-          test -f "$RUNNER_TEMP/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
+          archive="$RUNNER_TEMP/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
+          test -f "$archive"
+          tar -tzf "$archive" | grep -q 'bin/ferroui-osprey-native\.exe$'
+          tar -tzf "$archive" | grep -q 'bin/ferroui_capi\.dll$'
       - name: Trim FerroUI Windows cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-win-cache.outputs.cache-hit != 'true' }}
         shell: bash
@@ -629,16 +648,22 @@ jobs:
           path: src/toolchain/hosts/ferroui/target
           key: ${{ steps.ferroui-win-cache.outputs.cache-primary-key }}
 
-  # Perception Studio's event budgets on the FerroUI host [NATIVE-SHM-EVENT] (#4, #30).
+  # Perception Studio's event budgets on the FerroUI C ABI host [NATIVE-SHM-EVENT] (#4, #30).
   ferroui-studio:
     name: FerroUI with Perception Studio, event budgets (macos-latest)
-    needs: build
+    needs: [build, ferroui-capi-build]
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - *checkout
       - *workspace
       - *compiler
+      - name: Restore the verified FerroUI C library and header
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: *ferroui-capi-key
+          fail-on-cache-miss: true
       - uses: actions/checkout@v7
         with:
           repository: Nimblesite/perception

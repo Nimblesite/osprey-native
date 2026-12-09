@@ -72,7 +72,10 @@ case "$host" in
     ferroui-capi)
         # [FERROUI-CAPI-HOST] FerroUI's C library alone: the host is Osprey source the launcher lays (`@capi`).
         [ "$system" != windows ] || { echo "build-kit.sh: the FerroUI C ABI kit is built on macOS and Linux" >&2; exit 2; }
-        prefix=${FERROUI_CAPI_PREFIX:-$(bash "$root/scripts/fetch-ferroui-capi.sh")}
+        # This repository's scripts sit in .split when the workspace is laid over ospreylang (scripts/workspace.sh).
+        fetch="$root/.split/scripts/fetch-ferroui-capi.sh"
+        [ -f "$fetch" ] || fetch="$root/scripts/fetch-ferroui-capi.sh"
+        prefix=${FERROUI_CAPI_PREFIX:-$(bash "$fetch")}
         mkdir -p "$stage/lib"
         cp "$prefix"/lib/libferroui_capi.* "$stage/lib/"
         cp "$prefix/LICENSE" "$stage/LICENSE-FerroUI"

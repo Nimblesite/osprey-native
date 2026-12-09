@@ -16,7 +16,11 @@ module ImportedProofs
     (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; an `Error` when the export fails to check, declares no such name, or the name is not a theorem.
     # Examples
     ```osprey
-    print "${ImportedProofs::check ("", "id_imp")}"
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        ImportedProofs::check ("", "id_imp")
+    print "${shown ()}"
     ```
     ```output
     Error(the export declares no `id_imp`)
@@ -29,7 +33,11 @@ module ImportedProofs
     (** Every theorem in the proof export `source`, each with its own assumptions; an `Error` when the export fails to check or declares no theorem.
     # Examples
     ```osprey
-    print "${ImportedProofs::catalogue ""}"
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        ImportedProofs::catalogue ""
+    print "${shown ()}"
     ```
     ```output
     Error(the export declares no theorems)
@@ -89,7 +97,11 @@ module ProofNotation
     (** The notation heads `env` may render with: each of `Eq`, `HAdd.hAdd`, `HMul.hMul`, `OfNat.ofNat` and `Prod.snd` whose every pinned declaration `env` declares with matching parameters and types.
     # Examples
     ```osprey
-    print "${ProofNotation::permitted (Environment::empty ())}"
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        ProofNotation::permitted (Environment::empty ())
+    print "${shown ()}"
     ```
     ```output
     []
@@ -198,7 +210,11 @@ module CachedImports
     (** Every theorem in the proof export `source`, as the frame's `CatalogueQuery` handler answers.
     # Examples
     ```osprey
-    print "${CachedImports::run (\() => CachedImports::catalogue "")}"
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        CachedImports::run (\() => CachedImports::catalogue "")
+    print "${shown ()}"
     ```
     ```output
     Error(the export declares no theorems)
@@ -209,7 +225,11 @@ module CachedImports
     (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Error`.
     # Examples
     ```osprey
-    print "${CachedImports::run (\() => CachedImports::check ("", "id_imp"))}"
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        CachedImports::run (\() => CachedImports::check ("", "id_imp"))
+    print "${shown ()}"
     ```
     ```output
     Error(the export declares no theorems)
@@ -228,7 +248,11 @@ module CachedImports
     (** `work ()` under a handler that answers every `CatalogueQuery` with the pure checker, each source computed once.
     # Examples
     ```osprey
-    print "${CachedImports::run (\() => CachedImports::catalogue "")}"
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        CachedImports::run (\() => CachedImports::catalogue "")
+    print "${shown ()}"
     ```
     ```output
     Error(the export declares no theorems)

@@ -89,3 +89,33 @@ test ("a frame reconciles in place: changed words update the same controls, remo
     expect (Nodes::message (shorter, 1, ""), Error(message = "FerroUI sent tag 1, which this frame did not issue"))
     Reading::closed root))
 
+
+test ("layout wrappers preserve order, fallback labels identify each medium, and nested controls issue their own messages", \() => ui::Runtime::guarded (\() =>
+    root = Reading::panel ()
+    sidebar = Ui::styled ("Sidebar", ui::Eyebrow, ui::Primary)
+    pane = Ui::styled ("Pane", ui::Large, ui::Primary)
+    theme = ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0)
+    view = Ui::column [
+        Ui::aside (pane, ui::Leading, sidebar, 240, 10),
+        Ui::aside (pane, ui::Trailing, sidebar, 240, 10),
+        Ui::themed (theme, Ui::share (Ui::styled ("Headline", ui::Headline, ui::Primary))),
+        ui::Dialog(dialogTitle = "Edit", dialogBody = ui::ContextMenu(menuBody = Ui::text "Options", menuActions = []), dialogDismiss = 11),
+        Ui::rows ([Ui::item ("first", Ui::text "One"), Ui::item ("second", Ui::text "Two")], "second", 12),
+        ui::Tabs(tabs = [], selected = "absent", bind = 13),
+        ui::Editors::editor ("Source", "Initial", 0, [], 14, 15),
+        ui::RichText(textRuns = [], richRole = ui::Body),
+        ui::Image(imageSource = "image.png", imageAlt = "Photo", imageWidth = 20, imageHeight = 10),
+        ui::Video(videoSource = "clip.mp4", videoPoster = "", videoCaptions = "", videoAlt = "Clip", videoSeconds = 2),
+        ui::Boards::board ("canvas", 0, false, 16, 17),
+        Ui::scene (20.0, 30.0, [], [], 18)]
+    issued = Reading::drawn (root, view)
+    expect (Reading::labels root, ["Sidebar", "Pane", "Pane", "Sidebar", "Headline", "Edit", "Options", "Close", "first", "second", "Source", "Initial", "[rich-text is not drawn by the FerroUI host yet]", "[image is not drawn by the FerroUI host yet]", "[video is not drawn by the FerroUI host yet]", "[board is not drawn by the FerroUI host yet]", "[scene is not drawn by the FerroUI host yet]"])
+    expect (Reading::number (Reading::control (root, "Sidebar"), "FontSize"), 12.0)
+    expect (Reading::number (Reading::control (root, "Pane"), "FontSize"), 28.0)
+    expect (Reading::number (Reading::control (root, "Headline"), "FontSize"), 17.0)
+    expect (length issued, 4)
+    expect (Nodes::message (issued, 1, ""), Success(value = ui::Act(act = 11)))
+    expect (Nodes::message (issued, 2, ""), Success(value = ui::Chose(chooser = 12, chosen = "first")))
+    expect (Nodes::message (issued, 3, ""), Success(value = ui::Chose(chooser = 12, chosen = "second")))
+    expect (Nodes::message (issued, 4, "λ"), Success(value = ui::Entered(entry = 14, entered = "λ")))
+    Reading::closed root))

@@ -46,6 +46,12 @@ test ("windowless frames reconcile controls and route only valid events", \() =>
     expect (toInt (ferro_init ()), 0)
     root = ferro_create (Ferro::kind "StackPanel")
     expect (root > 0, true)
+    expect (Ferro::begin (), 0)
+    _ = Ferro::open ("UnknownOspreyControl", 0)
+    _ = Ferro::close ()
+    match Ferro::commit ()
+        Error message => expect (contains message "UnknownOspreyControl", true)
+        Success _ => expect (false, true)
     alpha = Ui::choice ("α", "Alpha")
     full = draw (root, [alpha, Ui::choice ("β", "Beta")])
     checkEvents full

@@ -21,8 +21,7 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 
 - [x] Build `ferroui-capi` from FerroUI main (`0.7.0-preview.1`); the prebuilt `ferroui-capi-<ver>-<target>.tar.gz`
       archives arrive with FerroUI 0.7
-- [x] FerroUI's generated Osprey selection compiles on 0.38 but warns (40); the host declares the 14 `ferro_*`
-      calls it makes (`ferro.ospml`) and finds IDs by name instead
+- [x] FerroUI's generated Osprey selection compiles on 0.38 but warns (40); the host declares its 16 `ferro_*` calls in `ferro.ospml` and `host.ospml`; the compiler-emitted declarations and both callbacks match Clang’s lowering of the pinned header on GC and ARC
 - [x] `host.ospml`: opens the application, writes its view, delivers each tag's typed message; the probe draws
       ("Count 0", Add, the Note field, Load) and two Add taps take the store to 2, every frame committed
 - [x] `nodes.ospml`: every `Node` kind has one mapping; image, video, board, scene and rich text are drawn as

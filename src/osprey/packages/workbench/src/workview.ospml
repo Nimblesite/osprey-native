@@ -17,12 +17,14 @@ module WorkViews
     (** The current layout, read from the signal the store retains.
     # Examples
     ```osprey
-    handle static Signal<Layout>
-        read => (Benches::fresh ()).layout
-    print (WorkViews::layout ()).slate
+    drawn = \() =>
+        handle static Signal<Layout>
+            read => (Benches::fresh ()).layout
+        WorkViews::layout ()
+    print "${drawn ()}"
     ```
     ```output
-    false
+    { mode: Working, slate: false, noticeText: "", noticeBad: false }
     ```
     *)
     export layout () = perform Signal<Layout>.read ()
@@ -40,17 +42,19 @@ module WorkViews
     (** [WORKBENCH-REGIONS] [LESSONS-MODE] The Library and Lessons segment over the surface the mode shows.
     # Examples
     ```osprey
-    handle static Signal<Layout>
-        read => (Benches::fresh ()).layout
-    handle static Signal<Shelf>
-        read => (Benches::fresh ()).shelf
-    name = match WorkViews::root ()
-        ui::Themed _ (ui::Framed style _) => style.frameName
+    drawn = \() =>
+        handle static Signal<Layout>
+            read => (Benches::fresh ()).layout
+        handle static Signal<Shelf>
+            read => (Benches::fresh ()).shelf
+        WorkViews::root ()
+    slot = match drawn ()
+        ui::Themed _ (ui::Framed _ (ui::Stack _ [_, _, _, _, _, ui::Framed _ (ui::Slot key), _])) => key
         _ => ""
-    print name
+    print "${slot}"
     ```
     ```output
-    workbench
+    library
     ```
     *)
     export root () =
@@ -69,15 +73,17 @@ module WorkViews
     (** The app header: the wordmark, a walkthrough button and the appearance toggle.
     # Examples
     ```osprey
-    handle static Signal<Layout>
-        read => (Benches::fresh ()).layout
-    name = match WorkViews::header ()
-        ui::Framed style _ => style.frameName
+    drawn = \() =>
+        handle static Signal<Layout>
+            read => (Benches::fresh ()).layout
+        WorkViews::header ()
+    actions = match drawn ()
+        ui::Framed _ (ui::Stack _ [_, ui::Spacer, ui::Framed _ (ui::Stack _ [ui::Button play _ _ _ _, ui::Framed _ (ui::Button toggle _ _ _ _)])]) => play + " / " + toggle
         _ => ""
-    print name
+    print "${actions}"
     ```
     ```output
-    app-header
+    Play walkthrough / Switch appearance
     ```
     *)
     export header () = Ui::framed (controlBar ("app-header", 12, 75, 0), Ui::row [wordmark (), ui::Spacer, headerActions (layout ())])
@@ -158,15 +164,17 @@ module WorkViews
     (** [WORKBENCH-REGIONS] The proof library's bundled libraries and file action.
     # Examples
     ```osprey
-    handle static Signal<ImportedState>
-        read => (Benches::fresh ()).imports
-    name = match WorkViews::libraryActions ()
-        ui::Framed style _ => style.frameName
+    drawn = \() =>
+        handle static Signal<ImportedState>
+            read => (Benches::fresh ()).imports
+        WorkViews::libraryActions ()
+    pressed = match drawn ()
+        ui::Framed _ (ui::Stack _ [_, ui::Section _ _ [ui::Button label _ _ _ _]]) => label
         _ => ""
-    print name
+    print "${pressed}"
     ```
     ```output
-    proof-library-actions
+    Open proof library
     ```
     *)
     export libraryActions () = ProofLibraries::actions (perform Signal<ImportedState>.read ())
@@ -174,19 +182,21 @@ module WorkViews
     (** [WORKBENCH-REGIONS] The checked library, the prelude's rules, which the kernel itself checked, and the symbol abbreviations, read only.
     # Examples
     ```osprey
-    handle static Signal<ImportedState>
-        read => (Benches::fresh ()).imports
-    handle ui::Slices
-        fetch _ => ""
-    handle proof::CatalogueQuery
-        catalogue _ => Success(value = [])
-    blocks = match WorkViews::library ()
-        ui::Stack _ children => length children
-        _ => 0
-    print "${blocks}"
+    drawn = \() =>
+        handle static Signal<ImportedState>
+            read => (Benches::fresh ()).imports
+        handle ui::Slices
+            fetch _ => ""
+        handle proof::CatalogueQuery
+            catalogue _ => Error(message = "loading")
+        WorkViews::library ()
+    headings = match drawn ()
+        ui::Stack _ [_, ui::Section first _ _, ui::Section second _ _, ui::Section third _ _] => first + ", " + second + ", " + third
+        _ => ""
+    print "${headings}"
     ```
     ```output
-    4
+    Rules, Typing symbols, Built with Osprey
     ```
     *)
     export library () = Ui::column [ProofLibraries::pane (perform Signal<ImportedState>.read ()), Ui::section ("Rules", "Checked by the kernel when the workbench starts.", mapList (rules (), \item => ruled item)), Ui::section ("Typing symbols", "Type a backslash and the name.", mapList (Notation::table, \entry => Ui::caption ("\\" + entry.abbreviation + "  " + entry.symbol))), about ()]

@@ -1,24 +1,23 @@
 //! Implements `[NATIVE-HOSTS-CONFORMANCE]`: loads the checked-in `@osprey/native` probe
 //! conformance fixture (`src/osprey/packages/native/conformance/probe.json`), verifies every
-//! frame's told-row wire integrity, checks every state transition and drawn node kind, and
-//! executes the fixture's `store-read` capability through FerroUI's `store` adapter.
+//! frame's told-row wire integrity, checks every state transition and drawn node kind, executes
+//! the fixture's `store-read` capability through FerroUI's `store` adapter, and renders the
+//! fixture tree through the real `libferroui_capi` frame reconciler.
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-use ferroui_controls::testing::{TestServices, UnitTestApplication};
-use ferroui_controls::{Button, TextBlock, TextBox};
-use ferroui_view::reactive::Owner;
 use serde_json::{json, Value};
 
+use crate::cabi;
 use crate::ffi;
 use crate::host::Host;
 use crate::store;
 use crate::view;
 
 use super::host_smoke::{argument, request};
-use super::{collect_controls, shown_from_json, texts_of};
+use super::{collect_handles, on_ui_thread, release_all, shown_from_json, texts_of};
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -37,8 +36,7 @@ fn assert_valid_wire_rows(rows: &[Value], label: &str) {
             matches!(kind, 33..=35),
             "{label} row {index} kind {kind} is a told row kind"
         );
-        let in_bounds = parent == -1
-            || usize::try_from(parent).is_ok_and(|p| p < index);
+        let in_bounds = parent == -1 || usize::try_from(parent).is_ok_and(|p| p < index);
         assert!(in_bounds, "{label} row {index} parent {parent} in bounds");
     }
 }
@@ -99,7 +97,8 @@ fn store_root(base: &std::path::Path, app: &str) -> PathBuf {
 }
 
 fn verify_store_read_capability(ticket: &str) {
-    let base = std::env::temp_dir().join(format!("osprey-ferroui-conformance-{}", std::process::id()));
+    let base =
+        std::env::temp_dir().join(format!("osprey-ferroui-conformance-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     let app = "conformance-probe";
     let root = store_root(&base, app);
@@ -121,7 +120,11 @@ fn verify_store_read_capability(ticket: &str) {
     let ask = request(
         6,
         ticket,
-        vec![argument(1, 0, "memo.txt"), argument(2, 100, ""), argument(3, 0, "memo")],
+        vec![
+            argument(1, 0, "memo.txt"),
+            argument(2, 100, ""),
+            argument(3, 0, "memo"),
+        ],
     );
     let answer = store::answer(&ask);
     let slice = ffi::get_slice("memo");
@@ -141,11 +144,10 @@ fn verify_store_read_capability(ticket: &str) {
 }
 
 fn verify_probe_tree_renders() {
-    let _app = UnitTestApplication::start(TestServices::styled_window());
-    let owner = Owner::new_root();
-    owner.with(|| {
+    on_ui_thread(|| {
+        let root = cabi::create("Border").expect("root border");
         let host = Host::new();
-        let root = host.element().mount();
+        host.attach(root).expect("attach root");
         let frame = shown_from_json(
             &[
                 (
@@ -155,7 +157,7 @@ fn verify_probe_tree_renders() {
                         "axis": "vertical",
                         "children": [
                             {"kind": "text", "text": "Count 1", "role": "body", "tone": "primary"},
-                            {"kind": "button", "title": "Go", "icon": "play", "style": "plain", "event": 0},
+                            {"kind": "button", "label": "Go", "symbol": "play", "role": "plain", "enabled": true, "event": 0},
                             {"kind": "slot", "key": "note"}
                         ]
                     }),
@@ -166,8 +168,8 @@ fn verify_probe_tree_renders() {
                         "kind": "stack",
                         "axis": "vertical",
                         "children": [
-                            {"kind": "field", "title": "Note", "value": "from-store", "commit": "edit", "event": 1},
-                            {"kind": "button", "title": "Load", "icon": "tray", "style": "plain", "event": 2}
+                            {"kind": "field", "label": "Note", "value": "from-store", "commit": "edit", "event": 1},
+                            {"kind": "button", "label": "Load", "symbol": "inbox", "role": "plain", "enabled": true, "event": 2}
                         ]
                     }),
                 ),
@@ -181,14 +183,18 @@ fn verify_probe_tree_renders() {
         );
         host.adopt_for_test(frame);
         host.redraw();
-        let controls = collect_controls(&root);
-        let texts = texts_of(&controls, TextBlock::text);
+        let handles = collect_handles(root);
+        let texts = texts_of(&handles, "TextBlock", "Text");
         assert!(texts.iter().any(|t| t == "Count 1"), "rendered texts: {texts:?}");
-        let buttons = controls.iter().filter(|c| c.cast::<Button>().is_some()).count();
+        let button_tid = cabi::type_id("Button");
+        let buttons = handles.iter().filter(|&&h| cabi::type_of(h) == button_tid).count();
         assert_eq!(buttons, 2);
-        let boxes = texts_of(&controls, TextBox::text);
+        let boxes = texts_of(&handles, "TextBox", "Text");
         assert!(boxes.iter().any(|t| t == "from-store"), "rendered boxes: {boxes:?}");
-        assert!(host.diagnostics().is_empty());
+        assert!(host.diagnostics().is_empty(), "diagnostics: {:?}", host.diagnostics());
+        release_all(handles);
+        cabi::frame_clear(root);
+        cabi::release(root);
     });
 }
 

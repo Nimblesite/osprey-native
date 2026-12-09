@@ -1,5 +1,6 @@
-//! End-to-end tests of the FerroUI Osprey Native host: smoke, host lifecycle, every told view
-//! node kind, scene surface rendering and input, file picker, and theme resolution.
+//! End-to-end tests of the FerroUI C ABI Osprey Native host: smoke, host lifecycle, every told
+//! view node kind via `ferro_frame_*`, scene surface registration/drawing/input, file picker,
+//! and theme resolution.
 
 mod capabilities;
 mod conformance;
@@ -8,12 +9,42 @@ mod surface_render;
 mod view_gallery;
 
 use std::collections::HashMap;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::sync::{mpsc, OnceLock};
 
-use ferroui_base::{BoxedValue, ObjectType, Ref};
-use ferroui_controls::{Border, ContentControl, Control, Panel};
 use serde_json::Value;
 
+use crate::cabi::{self, FerroHandle};
 use crate::rows::{Ask, Control as Row, Fit, Kind, Look as RowLook, Scene, Shown};
+
+type UiJob = Box<dyn FnOnce() + Send>;
+
+static UI_TX: OnceLock<mpsc::Sender<UiJob>> = OnceLock::new();
+
+/// Runs `work` on the single persistent FerroUI UI thread so every parallel test shares one
+/// initialized `ferro_init()` thread without `FERRO_WRONG_THREAD`.
+pub(crate) fn on_ui_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    let tx = UI_TX.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<UiJob>();
+        std::thread::spawn(move || {
+            cabi::init().expect("initialize FerroUI C ABI UI thread");
+            while let Ok(job) = rx.recv() {
+                job();
+            }
+        });
+        tx
+    });
+    let (done_tx, done_rx) = mpsc::sync_channel(1);
+    tx.send(Box::new(move || {
+        let result = catch_unwind(AssertUnwindSafe(work));
+        let _ = done_tx.send(result);
+    }))
+    .expect("UI thread alive");
+    match done_rx.recv().expect("UI thread returned") {
+        Ok(value) => value,
+        Err(payload) => resume_unwind(payload),
+    }
+}
 
 /// Builds a checked `Shown` frame from a JSON description of regions, optional theme, scenes, and
 /// asks, encoding the told component trees as `Kind::Record` / `Kind::List` / `Kind::Field` rows.
@@ -117,42 +148,41 @@ fn push_value(controls: &mut Vec<Row>, name: &str, value: &Value) -> usize {
     }
 }
 
-/// Walks a mounted FerroUI control tree and collects every reachable `Control`.
-pub(crate) fn collect_controls(root: &Ref<Control>) -> Vec<Ref<Control>> {
+/// Walks a FerroUI C ABI handle tree and collects every reachable descendant handle (caller must
+/// release via `release_all`).
+pub(crate) fn collect_handles(root: FerroHandle) -> Vec<FerroHandle> {
     let mut out = Vec::new();
-    walk_controls(root, &mut out);
+    walk_handles(root, &mut out);
     out
 }
 
-fn walk_controls(control: &Ref<Control>, found: &mut Vec<Ref<Control>>) {
-    found.push(control.clone());
-    if let Some(panel) = control.cast::<Panel>() {
-        for child in panel.children().to_vec() {
-            walk_controls(&child, found);
-        }
+fn walk_handles(handle: FerroHandle, found: &mut Vec<FerroHandle>) {
+    for child in cabi::panel_children(handle) {
+        found.push(child);
+        walk_handles(child, found);
     }
-    if let Some(border) = control.cast::<Border>() {
-        if let Some(child) = border.child() {
-            walk_controls(&child, found);
-        }
+    if let Some(child) = cabi::get_handle(handle, "Child") {
+        found.push(child);
+        walk_handles(child, found);
     }
-    if let Some(content) = control.cast::<ContentControl>() {
-        if let Some(child) = content
-            .content()
-            .and_then(|value: BoxedValue| value.downcast_ref::<Ref<Control>>().cloned())
-        {
-            walk_controls(&child, found);
-        }
+    if let Some(child) = cabi::get_handle(handle, "Content") {
+        found.push(child);
+        walk_handles(child, found);
     }
 }
 
-/// The text of every `T` among `controls` that has one, in tree order.
-pub(crate) fn texts_of<T: ObjectType>(
-    controls: &[Ref<Control>],
-    text: fn(&T) -> Option<String>,
-) -> Vec<String> {
-    controls
+pub(crate) fn release_all(handles: Vec<FerroHandle>) {
+    for handle in handles {
+        cabi::release(handle);
+    }
+}
+
+/// All text values of handles whose FerroUI type matches `type_name`.
+pub(crate) fn texts_of(handles: &[FerroHandle], type_name: &str, prop: &str) -> Vec<String> {
+    let target = cabi::type_id(type_name);
+    handles
         .iter()
-        .filter_map(|control| control.cast::<T>().and_then(|found| text(&found)))
+        .filter(|&&h| cabi::type_of(h) == target)
+        .map(|&h| cabi::get_str(h, prop))
         .collect()
 }

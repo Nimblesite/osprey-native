@@ -1,27 +1,21 @@
-//! An Osprey Native host on FerroUI over the shared-memory boundary (docs/specs/applications/0047-OspreyNativeHosts.md).
+//! An Osprey Native host on FerroUI's universal C ABI (`ferroui.h`, `libferroui_capi`,
+//! [FERROUI-CAPI-HOST], docs/specs/applications/0047-OspreyNativeHosts.md).
 //!
-//! An Osprey application compiled as a C library (`osprey <app> --compile --target=macos`)
-//! exports `argument`, `open` and `event`. Each call's frame (view rows, scene rows, asks and
-//! their text) is written once by the Osprey runtime into a shared bridge; when the call returns
-//! the host seals it, leases it and reads the same bytes in place. Nothing is encoded or parsed
-//! in either direction ([NATIVE-SHM-BOUNDARY]). The boundary modules are ported from Osprey's
-//! GPUI host (MIT) and are toolkit-free:
+//! An Osprey application compiled as a C library exports `argument`, `open` and `event` over the
+//! shared-memory bridge ([NATIVE-SHM-BOUNDARY]). This host links ZERO FerroUI Rust crates:
 //!
-//! - [`ffi`], [`frame`], [`rows`]: the C calls, the leased frame and its whole-frame check;
-//! - [`tree`], [`regions`]: the told component trees by region;
-//! - [`events`]: the typed host events; [`adapters`], [`store`]: the capabilities answered;
-//!
-//! and the FerroUI side is:
-//!
-//! - [`view`]: one mapping per told node kind to FerroUI controls, in one tree [`host`] keeps;
-//! - [`surface`]: a scene's shapes drawn with FerroUI's drawing context, its input sent back.
+//! - [`cabi`]: safe bindings over `ferroui.h` (`libferroui_capi`);
+//! - [`view`], [`view_controls`], [`view_layout`]: every told node kind written via `ferro_frame_*`;
+//! - [`surface`], [`surface_draw`]: scenes registered via `ferro_class_register` and drawn with `ferro_draw_*`;
+//! - [`host`], [`desktop`]: window lifecycle, menus, frame clock, and capabilities via `ferro_app_run`.
 
 pub mod adapters;
 mod app;
-/// `--bundle`: a macOS application bundle of a kit's host and the library it loads.
+/// `--bundle`: a macOS application bundle of a kit's host, `libferroui_capi`, and the app library.
 #[cfg(all(app_dll, feature = "desktop"))]
 #[path = "../gpui/src/bundle.rs"]
 pub mod bundle;
+pub mod cabi;
 #[path = "../gpui/src/events.rs"]
 pub mod events;
 #[path = "../gpui/src/ffi.rs"]
@@ -31,13 +25,10 @@ mod frame;
 pub mod host;
 #[path = "../gpui/src/regions.rs"]
 pub mod regions;
-// Both desktop renderers consume the same checked native scene protocol.
 #[path = "../gpui/src/rows.rs"]
 pub mod rows;
 pub mod scene;
 pub mod smoke;
-/// A recorded journey replayed through the boundary, `--smoke --journey <script>` ([NATIVE-KIT-JOURNEY]):
-/// the GPUI host's own replay, with its launch arguments and the screen it reads.
 #[cfg(feature = "desktop")]
 #[path = "../gpui/src/smoke.rs"]
 pub mod replay;
@@ -47,19 +38,20 @@ mod launch;
 #[cfg(feature = "desktop")]
 #[path = "../gpui/src/screen.rs"]
 mod screen;
-/// `--self-test <script> <records> --headless` ([UI-MACHINE-SELF-TEST]): the GPUI host's script
-/// against the C boundary alone.
 #[cfg(feature = "desktop")]
 #[path = "../gpui/src/self_test.rs"]
 mod self_test;
 #[path = "../gpui/src/store.rs"]
 pub mod store;
 pub mod surface;
+pub mod surface_draw;
 pub mod symbols;
 pub mod theme;
 #[path = "../gpui/src/tree.rs"]
 pub mod tree;
 pub mod view;
+pub(crate) mod view_controls;
+pub(crate) mod view_layout;
 
 #[cfg(feature = "desktop")]
 pub mod desktop;
@@ -98,12 +90,9 @@ pub fn local_offset() -> i64 {
 }
 
 /// The local UTC offset in seconds, daylight saving included, 0 when the system cannot tell.
-/// The C runtime's local wall-clock time for now, read back as if it were UTC, is ahead of now by
-/// exactly the offset.
 #[cfg(windows)]
 pub fn local_offset() -> i64 {
     extern "C" {
-        /// The UCRT's inverse of `gmtime`: a broken-down UTC time to seconds since the epoch.
         fn _mkgmtime64(time: *mut libc::tm) -> i64;
     }
     let timestamp: libc::time_t = now();
@@ -125,8 +114,6 @@ pub fn local_offset() -> i64 {
 
 #[cfg(all(test, windows))]
 mod windows_tests {
-    /// The application's clock is local time on Windows, not UTC: the offset handed to it at
-    /// launch is the one Windows itself reports for now, daylight saving included.
     #[test]
     fn local_offset_matches_the_windows_time_zone() {
         let reported = std::process::Command::new("powershell")

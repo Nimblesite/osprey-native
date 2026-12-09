@@ -1,12 +1,25 @@
 //! The application's look: the colour roles and spacing scale of its theme, resolved in the
-//! current appearance (docs/specs/applications/0047-OspreyNativeHosts.md). A role the theme names is applied
-//! to the control; a role it leaves out is not set, so FerroUI's theme draws that part.
+//! current appearance (docs/specs/applications/0047-OspreyNativeHosts.md). A role the theme names
+//! is applied to the control via FerroUI's C ABI; a role it leaves out is not set, so FerroUI's
+//! Fluent theme draws that part.
 
 use std::rc::Rc;
 
-use ferroui_base::media::Color;
-
 use crate::tree::Theme;
+
+/// A packed `0xAARRGGBB` colour matching FerroUI's C ABI `ferro_draw_brush`/`#AARRGGBB` text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Color(pub u32);
+
+impl Color {
+    pub const fn from_argb(a: u8, r: u8, g: u8, b: u8) -> Self {
+        Self(((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (b as u32))
+    }
+
+    pub fn to_hex(self) -> String {
+        format!("#{:08X}", self.0)
+    }
+}
 
 /// A `#RRGGBB` colour.
 pub fn hex(text: &str) -> Option<Color> {
@@ -14,9 +27,9 @@ pub fn hex(text: &str) -> Option<Color> {
     let value = u32::from_str_radix(digits, 16).ok()?;
     Some(Color::from_argb(
         0xFF,
-        (value >> 16) as u8,
-        (value >> 8) as u8,
-        value as u8,
+        ((value >> 16) & 0xFF) as u8,
+        ((value >> 8) & 0xFF) as u8,
+        (value & 0xFF) as u8,
     ))
 }
 

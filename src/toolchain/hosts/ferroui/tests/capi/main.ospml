@@ -58,8 +58,9 @@ tabFrame (root, selected, page) =
     tabs = ui::Tabs(tabs = [Ui::tab ("α", "Alpha", "", Ui::text "First page"), Ui::tab ("β", "Beta", "", Ui::text "Second page")], selected = selected, bind = 77)
     issued = Reading::drawn (root, tabs)
     expect (length issued, 2)
-    expect (Nodes::message (issued, 1, ""), Success(value = ui::Chose(chooser = 77, chosen = "α")))
-    expect (Nodes::message (issued, 2, ""), Success(value = ui::Chose(chooser = 77, chosen = "β")))
+    Reading::routed (issued, [
+        {tag = 1, value = "", message = ui::Chose(chooser = 77, chosen = "α")},
+        {tag = 2, value = "", message = ui::Chose(chooser = 77, chosen = "β")}])
     bar = Reading::nth (root, 0)
     expect (Reading::text (bar, "Orientation"), "Horizontal")
     expect (Reading::count bar, 2)

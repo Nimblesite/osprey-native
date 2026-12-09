@@ -1,0 +1,376 @@
+//! C ABI frame writers for leaf, display, and interactive controls ([FERROUI-CAPI-HOST]).
+
+use crate::cabi;
+use crate::host::Action;
+use crate::theme;
+use crate::tree::{self, Tree};
+use crate::view::{
+    self, emit_muted, emit_roled_text, emit_symbol, emit_tile, refused, tone_or_accent, unbound,
+    Cx, HAIRLINE, UNTONED,
+};
+
+pub(crate) fn text_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let role = tree::string(node, "role");
+    cabi::frame_open("TextBlock", 0)?;
+    emit_roled_text(cx, tree::string(node, "text"), role, tree::string(node, "tone"))?;
+    cabi::frame_str("TextWrapping", "Wrap")?;
+    if theme::role_bold(role) {
+        cabi::frame_str("FontWeight", "SemiBold")?;
+    }
+    if role == "mono" {
+        cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?;
+    }
+    cabi::frame_close()
+}
+
+pub(crate) fn rich_text(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let role = tree::string(node, "role");
+    cabi::frame_open("WrapPanel", 0)?;
+    for run in tree::list(node, "runs") {
+        cabi::frame_open("TextBlock", 0)?;
+        emit_roled_text(cx, tree::string(run, "text"), role, tree::string(run, "ink"))?;
+        if tree::flag(run, "italic") {
+            cabi::frame_str("FontStyle", "Italic")?;
+        }
+        match tree::string(run, "emphasis") {
+            "strong" => cabi::frame_str("FontWeight", "SemiBold")?,
+            "code" => cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?,
+            _ => {}
+        }
+        cabi::frame_close()?;
+    }
+    cabi::frame_close()
+}
+
+fn open_row(spacing: f64) -> Result<(), String> {
+    cabi::frame_open("StackPanel", 0)?;
+    cabi::frame_str("Orientation", "Horizontal")?;
+    cabi::frame_f64("Spacing", spacing)
+}
+
+fn emit_plain_text(text: &str, centered: bool) -> Result<(), String> {
+    cabi::frame_open("TextBlock", 0)?;
+    cabi::frame_str("Text", text)?;
+    if centered {
+        cabi::frame_str("VerticalAlignment", "Center")?;
+    }
+    cabi::frame_close()
+}
+
+pub(crate) fn pair(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    open_row(cx.look.gap())?;
+    emit_muted(cx, tree::string(node, "label"))?;
+    emit_plain_text(tree::string(node, "value"), false)?;
+    cabi::frame_close()
+}
+
+pub(crate) fn label_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    open_row(cx.look.gap())?;
+    let sym = tree::string(node, "symbol");
+    if !sym.is_empty() {
+        emit_symbol(cx, sym)?;
+    }
+    emit_plain_text(tree::string(node, "label"), true)?;
+    cabi::frame_close()
+}
+
+pub(crate) fn icon(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let name = tree::string(node, "symbol");
+    match crate::symbols::glyph(name) {
+        Some(glyph) => {
+            cabi::frame_open("TextBlock", 0)?;
+            cabi::frame_str("Text", glyph)?;
+            cabi::frame_f64("FontSize", 28.0)?;
+            cabi::frame_close()
+        }
+        None => refused(cx, format!("unknown symbol {name}")),
+    }
+}
+
+pub(crate) fn badge(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let tone = tone_or_accent(cx, tree::string(node, "tone"));
+    view::open_bordered(tone.unwrap_or(UNTONED), "1", Some("9"), "8,2,8,2")?;
+    cabi::frame_str("HorizontalAlignment", "Left")?;
+    open_row(4.0)?;
+    let sym = tree::string(node, "symbol");
+    if !sym.is_empty() {
+        emit_symbol(cx, sym)?;
+    }
+    cabi::frame_open("TextBlock", 0)?;
+    cabi::frame_str("Text", tree::string(node, "label"))?;
+    cabi::frame_f64("FontSize", 12.0)?;
+    if let Some(ink) = tone {
+        cabi::frame_str("Foreground", &ink.to_hex())?;
+    }
+    cabi::frame_close()?;
+    cabi::frame_close()?;
+    cabi::frame_close()
+}
+
+pub(crate) fn link(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let url = tree::string(node, "url");
+    if !is_valid_https(url) {
+        return refused(cx, format!("a link to {url}, which is not an https address"));
+    }
+    cabi::frame_open("HyperlinkButton", 0)?;
+    cabi::frame_str("NavigateUri", url)?;
+    cabi::frame_str("Content", tree::string(node, "label"))?;
+    cabi::frame_close()
+}
+
+fn is_valid_https(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    !rest.is_empty() && !rest.chars().any(char::is_whitespace)
+}
+
+pub(crate) fn segments(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    open_row(cx.look.gap())?;
+    open_row(2.0)?;
+    for tone in tree::list(node, "tones") {
+        let fill = tone_or_accent(cx, tone.as_str().unwrap_or("")).unwrap_or(UNTONED);
+        emit_tile((16.0, 8.0), 2.0, fill, None)?;
+    }
+    cabi::frame_close()?;
+    emit_muted(cx, tree::string(node, "label"))?;
+    cabi::frame_close()
+}
+
+pub(crate) fn empty(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    cabi::frame_open("StackPanel", 0)?;
+    cabi::frame_f64("Spacing", cx.look.gap())?;
+    cabi::frame_str("HorizontalAlignment", "Center")?;
+    cabi::frame_str("VerticalAlignment", "Center")?;
+    if !tree::string(node, "symbol").is_empty() {
+        icon(cx, node)?;
+    }
+    cabi::frame_open("TextBlock", 0)?;
+    cabi::frame_str("Text", tree::string(node, "title"))?;
+    cabi::frame_str("FontWeight", "SemiBold")?;
+    cabi::frame_close()?;
+    emit_muted(cx, tree::string(node, "detail"))?;
+    cabi::frame_close()
+}
+
+pub(crate) fn progress(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    cabi::frame_open("StackPanel", 0)?;
+    cabi::frame_f64("Spacing", 4.0)?;
+    emit_plain_text(tree::string(node, "label"), false)?;
+    emit_muted(cx, tree::string(node, "detail"))?;
+    cabi::frame_open("ProgressBar", 0)?;
+    cabi::frame_bool("IsIndeterminate", true)?;
+    cabi::frame_close()?;
+    cabi::frame_close()
+}
+
+pub(crate) fn meter(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let total = tree::whole(node, "total").max(1) as f64;
+    let value = (tree::whole(node, "value").max(0) as f64).min(total);
+    cabi::frame_open("ProgressBar", 0)?;
+    cabi::frame_f64("Minimum", 0.0)?;
+    cabi::frame_f64("Maximum", total)?;
+    cabi::frame_f64("Value", value)?;
+    cabi::frame_f64("MinWidth", 120.0)?;
+    if let Some(tone) = tone_or_accent(cx, tree::string(node, "tone")) {
+        cabi::frame_str("Foreground", &tone.to_hex())?;
+    }
+    cabi::frame_close()
+}
+
+pub(crate) fn swatch(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let shown = if cx.look.dark {
+        tree::string(node, "dark")
+    } else {
+        tree::string(node, "light")
+    };
+    let Some(fill) = theme::hex(shown) else {
+        return refused(cx, format!("a swatch has the colour {shown}"));
+    };
+    open_row(cx.look.gap())?;
+    emit_tile((16.0, 16.0), 3.0, fill, Some(HAIRLINE))?;
+    emit_plain_text(tree::string(node, "name"), true)?;
+    cabi::frame_close()
+}
+
+pub(crate) fn button_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let Some(event) = tree::ordinal(node) else {
+        return unbound(cx, "a button");
+    };
+    let label = tree::string(node, "label");
+    let sym = tree::string(node, "symbol");
+    let tag = cx.issue(Action::Tap { event });
+    cabi::frame_open("Button", 0)?;
+    cabi::frame_bool("IsEnabled", tree::flag(node, "enabled"))?;
+    cabi::frame_on("Click", tag, "")?;
+    apply_button_role(cx, tree::string(node, "role"))?;
+    if sym.is_empty() {
+        cabi::frame_str("Content", label)?;
+    } else {
+        open_row(6.0)?;
+        emit_symbol(cx, sym)?;
+        emit_plain_text(label, true)?;
+        cabi::frame_close()?;
+    }
+    cabi::frame_close()
+}
+
+fn apply_button_role(cx: &Cx<'_>, role: &str) -> Result<(), String> {
+    match role {
+        "prominent" => view::emit_colour(cx, "Background", "accent"),
+        "destructive" => view::emit_colour(cx, "Foreground", "danger"),
+        _ => {
+            if let (Some(fill), Some(ink)) = (cx.look.colour("button"), cx.look.colour("buttonText"))
+            {
+                cabi::frame_str("Background", &fill.to_hex())?;
+                cabi::frame_str("Foreground", &ink.to_hex())?;
+            }
+            Ok(())
+        }
+    }
+}
+
+fn open_labelled_box(label: &str) -> Result<(), String> {
+    cabi::frame_open("StackPanel", 0)?;
+    cabi::frame_f64("Spacing", 4.0)?;
+    if !label.is_empty() {
+        emit_plain_text(label, false)?;
+    }
+    cabi::frame_open("TextBox", 0)
+}
+
+pub(crate) fn open_selector(
+    cx: &mut Cx<'_>,
+    kind: &str,
+    event: i64,
+    keys: Vec<Option<String>>,
+    selected: String,
+) -> Result<(), String> {
+    let index = index_of(&keys, &selected);
+    let tag = cx.issue(Action::Choice { event, keys, current: selected });
+    cabi::frame_open(kind, 0)?;
+    cabi::frame_i64("SelectedIndex", i64::from(index))?;
+    cabi::frame_on("SelectionChanged", tag, "SelectedIndex")
+}
+
+pub(crate) fn field(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let Some(event) = tree::ordinal(node) else {
+        return unbound(cx, "a field");
+    };
+    let value = tree::string(node, "value");
+    let edit = tree::string(node, "commit") == "edit";
+    let multiline = tree::flag(node, "multiline");
+    open_labelled_box(tree::string(node, "label"))?;
+    cabi::frame_str("Text", value)?;
+    cabi::frame_str("PlaceholderText", tree::string(node, "prompt"))?;
+    cabi::frame_bool("AcceptsReturn", multiline)?;
+    cabi::frame_str("HorizontalAlignment", "Stretch")?;
+    if tree::flag(node, "secure") {
+        cabi::frame_str("PasswordChar", "\u{2022}")?;
+    }
+    if multiline {
+        cabi::frame_str("TextWrapping", "Wrap")?;
+        cabi::frame_f64("MinHeight", 64.0)?;
+    }
+    if edit {
+        let tag = cx.issue(Action::Text { event, current: value.to_owned() });
+        cabi::frame_on("TextChanged", tag, "Text")?;
+    } else {
+        let tag = cx.issue(Action::Submit { event });
+        cabi::frame_on("KeyDown", tag, "")?;
+    }
+    cabi::frame_close()?;
+    cabi::frame_close()
+}
+
+pub(crate) fn toggle(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let Some(event) = tree::ordinal(node) else {
+        return unbound(cx, "a toggle");
+    };
+    let on = tree::flag(node, "on");
+    let tag = cx.issue(Action::Flag { event, current: on });
+    cabi::frame_open("CheckBox", 0)?;
+    cabi::frame_str("Content", tree::string(node, "label"))?;
+    cabi::frame_bool("IsChecked", on)?;
+    cabi::frame_on("IsCheckedChanged", tag, "IsChecked")?;
+    cabi::frame_close()
+}
+
+pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let Some(event) = tree::ordinal(node) else {
+        return unbound(cx, "a picker");
+    };
+    let choices = tree::list(node, "choices");
+    let keys: Vec<Option<String>> = choices
+        .iter()
+        .map(|choice| Some(tree::string(choice, "key").to_owned()))
+        .collect();
+    open_row(cx.look.gap())?;
+    let label = tree::string(node, "label");
+    if !label.is_empty() {
+        emit_plain_text(label, true)?;
+    }
+    open_selector(cx, "ComboBox", event, keys, tree::string(node, "selected").to_owned())?;
+    cabi::frame_f64("MinWidth", 120.0)?;
+    for choice in choices {
+        cabi::frame_open("ComboBoxItem", 0)?;
+        cabi::frame_str("Content", tree::string(choice, "label"))?;
+        cabi::frame_close()?;
+    }
+    cabi::frame_close()?;
+    cabi::frame_close()
+}
+
+pub(crate) fn disclosure(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let Some(event) = tree::ordinal(node) else {
+        return unbound(cx, "a disclosure");
+    };
+    let expanded = tree::flag(node, "expanded");
+    let tag = cx.issue(Action::Flag { event, current: expanded });
+    cabi::frame_open("Expander", 0)?;
+    cabi::frame_str("Header", tree::string(node, "title"))?;
+    cabi::frame_bool("IsExpanded", expanded)?;
+    cabi::frame_str("HorizontalAlignment", "Stretch")?;
+    cabi::frame_on("Expanded", tag, "IsExpanded")?;
+    cabi::frame_on("Collapsed", tag, "IsExpanded")?;
+    cabi::frame_open("StackPanel", 0)?;
+    cabi::frame_f64("Spacing", cx.look.gap())?;
+    for item in tree::list(node, "children") {
+        view::node(cx, item)?;
+    }
+    cabi::frame_close()?;
+    cabi::frame_close()
+}
+
+pub(crate) fn editor(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
+    let (Some(edit), Some(place)) = (
+        tree::ordinal(node),
+        node.get("placeEvent").and_then(Tree::as_i64),
+    ) else {
+        return refused(cx, "an editor has no event ordinals".to_owned());
+    };
+    let value = tree::string(node, "value");
+    let cursor = tree::whole(node, "cursor").clamp(0, i64::from(i32::MAX));
+    let inline = tree::flag(node, "inline");
+    let edit_tag = cx.issue(Action::Text { event: edit, current: value.to_owned() });
+    let _place_tag = cx.issue(Action::Caret { event: place, current: cursor });
+    open_labelled_box(tree::string(node, "label"))?;
+    cabi::frame_str("Text", value)?;
+    cabi::frame_i64("CaretIndex", cursor)?;
+    cabi::frame_bool("AcceptsReturn", !inline)?;
+    cabi::frame_bool("AcceptsTab", !inline)?;
+    cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?;
+    if !inline {
+        cabi::frame_f64("MinHeight", 120.0)?;
+    }
+    cabi::frame_on("TextChanged", edit_tag, "Text")?;
+    cabi::frame_close()?;
+    cabi::frame_close()
+}
+
+pub(crate) fn index_of(keys: &[Option<String>], selected: &str) -> i32 {
+    keys.iter()
+        .position(|key| key.as_deref() == Some(selected))
+        .and_then(|index| i32::try_from(index).ok())
+        .unwrap_or(-1)
+}

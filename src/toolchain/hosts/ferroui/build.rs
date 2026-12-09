@@ -1,22 +1,24 @@
-//! Links the Osprey application the host runs over the shared-memory boundary
-//! ([NATIVE-SHM-BOUNDARY], docs/specs/applications/0047-OspreyNativeHosts.md).
+//! Links `libferroui_capi` (FerroUI's universal C ABI, `ferroui.h`) and the Osprey application
+//! the host runs over the shared-memory boundary ([NATIVE-SHM-BOUNDARY], [FERROUI-CAPI-HOST]).
+//!
+//! `FERROUI_CAPI_PREFIX` names the folder holding `lib/` (`libferroui_capi.{dylib,so}` or
+//! `ferroui_capi.lib` + `ferroui_capi.dll`) and `include/ferroui.h`; when unset, the pinned
+//! cache folder under `$HOME/.cache/osprey-native/ferroui-capi` is used.
 //!
 //! `OSPREY_NATIVE_APP_DIR` holds `libOspreyApp.a`, compiled with
-//! `osprey <app> --compile --target=macos -o <folder>/libOspreyApp.a`. On macOS it links beside the
-//! Mac ARC runtime `libosprey_runtime_macos_arc.a` from `OSPREY_RUNTIME_DIR`. `OSPREY_NATIVE_ABI`
-//! names the runtime's generated `native_abi.h`: its shared fingerprint is compiled into the host,
-//! and the linked runtime refuses to open a bridge for any other layout ([NATIVE-SHM-LAYOUT]).
-//! On Windows, and anywhere with `OSPREY_HOST_KIT=1`, nothing is linked: the host loads the
-//! application's shared library when it starts ([NATIVE-KIT-LOAD]), from `OSPREY_NATIVE_APP` or
-//! beside the executable, so only `OSPREY_NATIVE_ABI` is needed to build.
-//! More libraries an application needs are named in `OSPREY_NATIVE_LINK_SEARCH` (folders
-//! separated as in `PATH`: `:` on Unix, `;` on Windows) and `OSPREY_NATIVE_LINK_LIBS`
-//! (`,`-separated cargo link specs).
+//! `osprey <app> --compile --target=macos -o <folder>/libOspreyApp.a`. On macOS it links beside
+//! the Mac ARC runtime `libosprey_runtime_macos_arc.a` from `OSPREY_RUNTIME_DIR`.
+//! `OSPREY_NATIVE_ABI` names the runtime's generated `native_abi.h`: its shared fingerprint is
+//! compiled into the host, and the linked runtime refuses to open a bridge for any other layout.
+//! On Windows, and anywhere with `OSPREY_HOST_KIT=1`, no app archive is linked: the host loads
+//! the application's shared library when it starts ([NATIVE-KIT-LOAD], [WINUI-HOST-DLL]).
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-const VARIABLES: [&str; 6] = [
+const VARIABLES: [&str; 8] = [
+    "FERROUI_CAPI_PREFIX",
+    "FERROUI_CAPI_CACHE",
     "OSPREY_HOST_KIT",
     "OSPREY_NATIVE_APP_DIR",
     "OSPREY_RUNTIME_DIR",
@@ -26,9 +28,7 @@ const VARIABLES: [&str; 6] = [
 ];
 
 fn main() {
-    // `app_dll`: the application is a DLL the host loads, so only its boundary can be tested.
     println!("cargo::rustc-check-cfg=cfg(app_dll)");
-    // `gpui_host` is the GPUI host's own: the modules shared from it gate GPUI-only code on it.
     println!("cargo::rustc-check-cfg=cfg(gpui_host)");
     for name in VARIABLES {
         println!("cargo::rerun-if-env-changed={name}");
@@ -39,29 +39,106 @@ fn main() {
             .unwrap_or_else(|| panic!("{name} must be set (see the crate's README)"))
     };
     fingerprint(&required("OSPREY_NATIVE_ABI"));
+    let kit_mode = env::var("OSPREY_HOST_KIT").as_deref() == Ok("1");
+    link_ferroui_capi(kit_mode);
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo::rustc-link-lib=framework=AudioToolbox");
     }
-    // A kit build, and every Windows build, loads the application's shared library when the host
-    // starts (`app.rs`, [NATIVE-KIT-LOAD], [WINUI-HOST-DLL]): the library carries its own runtime,
-    // so nothing is linked here.
     let windows = env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
-    if windows {
-        // FerroUI's ANGLE ships libEGL and libGLESv2 as static libraries, and libEGL still calls
-        // libGLESv2 through DLL-import stubs. MSVC resolves each one locally and notes it (LNK4217,
-        // once per EGL entry point); only that note is silenced, every other linker message stands.
-        println!("cargo::rustc-link-arg=/IGNORE:4217");
-    }
-    if windows || env::var("OSPREY_HOST_KIT").as_deref() == Ok("1") {
+    if windows || kit_mode {
         println!("cargo::rustc-cfg=app_dll");
         return;
     }
-    let app = required("OSPREY_NATIVE_APP_DIR");
-    let runtime = required("OSPREY_RUNTIME_DIR");
+    link_static_app(&required("OSPREY_NATIVE_APP_DIR"), &required("OSPREY_RUNTIME_DIR"));
+}
+
+fn link_ferroui_capi(kit_mode: bool) {
+    let prefix = capi_prefix();
+    let lib_dir = prefix.join("lib");
+    let header = prefix.join("include").join("ferroui.h");
+    assert!(
+        header.is_file(),
+        "ferroui.h not found at {} (run scripts/fetch-ferroui-capi.sh or set FERROUI_CAPI_PREFIX)",
+        header.display()
+    );
+    abi_version(&header);
+    println!("cargo::rustc-link-search=native={}", lib_dir.display());
+    println!("cargo::rustc-link-lib=dylib=ferroui_capi");
+    match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("macos") => {
+            println!("cargo::rustc-link-arg=-Wl,-rpath,@executable_path/../lib");
+            println!("cargo::rustc-link-arg=-Wl,-rpath,@executable_path");
+            if !kit_mode {
+                println!("cargo::rustc-link-arg=-Wl,-rpath,{}", lib_dir.display());
+            }
+        }
+        Ok("linux") => {
+            println!("cargo::rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib");
+            println!("cargo::rustc-link-arg=-Wl,-rpath,$ORIGIN");
+            if !kit_mode {
+                println!("cargo::rustc-link-arg=-Wl,-rpath,{}", lib_dir.display());
+            }
+        }
+        _ => {}
+    }
+}
+
+fn capi_prefix() -> PathBuf {
+    if let Some(prefix) = env::var_os("FERROUI_CAPI_PREFIX") {
+        return PathBuf::from(prefix);
+    }
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let root = manifest_dir.join("../../../..");
+    let rev_file = [
+        root.join("scripts/ferroui-capi-version"),
+        root.join(".split/scripts/ferroui-capi-version"),
+    ]
+    .into_iter()
+    .find(|path| path.is_file())
+    .expect("scripts/ferroui-capi-version not found");
+    println!("cargo::rerun-if-changed={}", rev_file.display());
+    let rev = std::fs::read_to_string(&rev_file)
+        .expect("read scripts/ferroui-capi-version")
+        .trim()
+        .to_owned();
+    let cache_root = env::var_os("FERROUI_CAPI_CACHE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            let home = env::var_os("HOME")
+                .or_else(|| env::var_os("USERPROFILE"))
+                .expect("HOME or USERPROFILE must be set");
+            PathBuf::from(home).join(".cache/osprey-native/ferroui-capi")
+        });
+    let os = match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("macos") => "darwin",
+        Ok("linux") => "linux",
+        Ok("windows") => "windows",
+        other => panic!("unsupported target OS for ferroui-capi: {other:?}"),
+    };
+    let raw_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_else(|_| "x86_64".to_owned());
+    let arch = match (os, raw_arch.as_str()) {
+        ("darwin", "aarch64") => "arm64",
+        (_, other) => other,
+    };
+    cache_root.join(format!("{rev}-{os}-{arch}"))
+}
+
+fn abi_version(header: &Path) {
+    println!("cargo::rerun-if-changed={}", header.display());
+    let text = std::fs::read_to_string(header)
+        .unwrap_or_else(|problem| panic!("{}: {problem}", header.display()));
+    let value = text
+        .lines()
+        .find_map(|line| line.strip_prefix("#define FERRO_ABI_VERSION "))
+        .expect("FERRO_ABI_VERSION in ferroui.h")
+        .trim();
+    println!("cargo::rustc-env=FERRO_ABI_VERSION={value}");
+}
+
+fn link_static_app(app: &Path, runtime: &Path) {
     println!("cargo::rerun-if-changed={}", app.join("libOspreyApp.a").display());
     println!("cargo::rustc-link-search=native={}", app.display());
     println!("cargo::rustc-link-search=native={}", runtime.display());
-    // The platform's own separator: `:` would cut a Windows path such as `C:/msys64` in two.
     let search = env::var_os("OSPREY_NATIVE_LINK_SEARCH").unwrap_or_default();
     for folder in env::split_paths(&search).filter(|folder| !folder.as_os_str().is_empty()) {
         println!("cargo::rustc-link-search=native={}", folder.display());
@@ -87,7 +164,7 @@ fn main() {
 }
 
 /// Passes the shared layout this host is compiled against to `frame.rs` ([NATIVE-SHM-LAYOUT]).
-fn fingerprint(header: &std::path::Path) {
+fn fingerprint(header: &Path) {
     println!("cargo::rerun-if-changed={}", header.display());
     let text = std::fs::read_to_string(header)
         .unwrap_or_else(|problem| panic!("{}: {problem}", header.display()));

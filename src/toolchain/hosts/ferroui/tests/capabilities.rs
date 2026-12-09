@@ -1,59 +1,103 @@
-//! Tests for FerroUI's `choose-folder`, `save-file`, and `reveal` capabilities
+//! Tests for FerroUI C ABI host's `choose-folder`, `save-file`, `reveal`, and process capabilities
 //! ([GPUI-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]).
 
-use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 
-use ferroui_base::threading::Dispatcher;
-use ferroui_controls::testing::{TestServices, UnitTestApplication};
-use ferroui_view::reactive::Owner;
 use serde_json::json;
 
-use crate::adapters::picker;
+use crate::adapters::picker::{self, PickerBackend};
+use crate::cabi;
 use crate::ffi;
 use crate::host::Host;
 
-use super::host_smoke::{answer, argument, folder_provider, poll_ready, refuses, request};
-use super::shown_from_json;
+use super::host_smoke::{argument, request};
+use super::{on_ui_thread, shown_from_json};
+
+#[derive(Default)]
+pub(super) struct FakePicker {
+    pub can_open: bool,
+    pub can_pick_folder: bool,
+    pub can_save: bool,
+    pub file: Result<Option<PathBuf>, String>,
+    pub folder: Result<Option<PathBuf>, String>,
+    pub save: Result<Option<PathBuf>, String>,
+}
+
+impl FakePicker {
+    pub(super) fn none() -> Self {
+        Self {
+            can_open: false,
+            can_pick_folder: false,
+            can_save: false,
+            file: Ok(None),
+            folder: Ok(None),
+            save: Ok(None),
+        }
+    }
+}
+
+impl PickerBackend for FakePicker {
+    fn can_open(&self) -> bool {
+        self.can_open
+    }
+    fn can_pick_folder(&self) -> bool {
+        self.can_pick_folder
+    }
+    fn can_save(&self) -> bool {
+        self.can_save
+    }
+    fn open_file(&self, _types: &[String]) -> Result<Option<PathBuf>, String> {
+        self.file.clone()
+    }
+    fn open_folder(&self) -> Result<Option<PathBuf>, String> {
+        self.folder.clone()
+    }
+    fn save_file(&self, _suggested: &str) -> Result<Option<PathBuf>, String> {
+        self.save.clone()
+    }
+}
 
 #[test]
 fn choose_folder_handles_all_outcomes() {
-    let disposed = Rc::new(Cell::new(0));
-    let cant = folder_provider(false, Ok(vec![]), false, Ok(None), &disposed);
-    refuses(picker::choose_folder(cant), "no folder picker");
+    let cant = FakePicker::none();
+    assert!(picker::choose_folder_with(&cant)
+        .unwrap_err()
+        .contains("no folder picker"));
 
-    let cancelled = folder_provider(true, Ok(vec![]), false, Ok(None), &disposed);
-    assert_eq!(answer(picker::choose_folder(cancelled)), "");
+    let cancelled = FakePicker {
+        can_pick_folder: true,
+        ..cant
+    };
+    assert_eq!(picker::choose_folder_with(&cancelled).unwrap(), "");
 
-    let io_err = folder_provider(true, Err("denied".into()), false, Ok(None), &disposed);
-    assert!(poll_ready(Box::pin(picker::choose_folder(io_err))).is_err());
+    let io_err = FakePicker {
+        folder: Err("denied".into()),
+        ..cancelled
+    };
+    assert!(picker::choose_folder_with(&io_err).is_err());
 
-    let no_local = folder_provider(true, Ok(vec![None]), false, Ok(None), &disposed);
-    refuses(picker::choose_folder(no_local), "no local path");
-    assert_eq!(disposed.get(), 1);
+    let ok = FakePicker {
+        folder: Ok(Some(PathBuf::from("/tmp/media"))),
+        ..io_err
+    };
+    assert_eq!(picker::choose_folder_with(&ok).unwrap(), "/tmp/media");
+}
 
-    let ok = folder_provider(
-        true,
-        Ok(vec![Some("/tmp/media".into())]),
-        false,
-        Ok(None),
-        &disposed,
-    );
-    assert_eq!(answer(picker::choose_folder(ok)), "/tmp/media");
-    assert_eq!(disposed.get(), 2);
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("ferroui-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    dir
 }
 
 #[test]
 fn save_file_writes_staged_slice_atomically_and_handles_all_outcomes() {
     let _serial = crate::ffi::test_support::serial();
-    let dir = std::env::temp_dir().join(format!("ferroui-save-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = temp_dir("save-test");
     let dest = dir.join("export.txt");
     let dest_str = dest.to_string_lossy().into_owned();
-    let disposed = Rc::new(Cell::new(0));
 
     let ask = |name: &str, slice: &str| {
         request(
@@ -63,29 +107,38 @@ fn save_file_writes_staged_slice_atomically_and_handles_all_outcomes() {
         )
     };
 
-    let cant = folder_provider(false, Ok(vec![]), false, Ok(None), &disposed);
-    refuses(picker::save(cant, &ask("export.txt", "k")), "no save picker");
+    let base = FakePicker::none();
+    assert!(picker::save_with(&base, &ask("export.txt", "k"))
+        .unwrap_err()
+        .contains("no save picker"));
 
-    let missing_slice = folder_provider(false, Ok(vec![]), true, Ok(None), &disposed);
-    refuses(picker::save(missing_slice, &ask("export.txt", "no_such_slice")), "slice is missing");
+    let can_save = FakePicker { can_save: true, ..base };
+    assert!(picker::save_with(&can_save, &ask("export.txt", "no_such_slice"))
+        .unwrap_err()
+        .contains("slice is missing"));
 
     ffi::put_slice("save_slice", "saved content Zoë").expect("put slice");
+    assert_eq!(
+        picker::save_with(&can_save, &ask("export.txt", "save_slice")).unwrap(),
+        ""
+    );
 
-    let cancelled = folder_provider(false, Ok(vec![]), true, Ok(None), &disposed);
-    assert_eq!(answer(picker::save(cancelled, &ask("export.txt", "save_slice"))), "");
+    let io_err = FakePicker {
+        save: Err("disk".into()),
+        ..can_save
+    };
+    assert!(picker::save_with(&io_err, &ask("", "save_slice")).is_err());
 
-    let io_err = folder_provider(false, Ok(vec![]), true, Err("disk".into()), &disposed);
-    assert!(poll_ready(Box::pin(picker::save(io_err, &ask("", "save_slice")))).is_err());
-
-    let no_local = folder_provider(false, Ok(vec![]), true, Ok(Some(None)), &disposed);
-    refuses(picker::save(no_local, &ask("export.txt", "save_slice")), "no local path");
-    assert_eq!(disposed.get(), 1);
-
-    let ok = folder_provider(false, Ok(vec![]), true, Ok(Some(Some(dest_str.clone()))), &disposed);
-    let written_path = answer(picker::save(ok, &ask("export.txt", "save_slice")));
+    let ok = FakePicker {
+        save: Ok(Some(dest.clone())),
+        ..io_err
+    };
+    let written_path = picker::save_with(&ok, &ask("export.txt", "save_slice")).unwrap();
     assert_eq!(written_path, dest_str);
-    assert_eq!(std::fs::read_to_string(&dest).expect("read saved"), "saved content Zoë");
-    assert_eq!(disposed.get(), 2);
+    assert_eq!(
+        std::fs::read_to_string(&dest).expect("read saved"),
+        "saved content Zoë"
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -93,9 +146,7 @@ fn save_file_writes_staged_slice_atomically_and_handles_all_outcomes() {
 #[test]
 fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
     let _serial = crate::ffi::test_support::serial();
-    let dir = std::env::temp_dir().join(format!("ferroui-reveal-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("create reveal dir");
+    let dir = temp_dir("reveal-test");
     let target = dir.join("item.txt");
     std::fs::write(&target, "hi").expect("write target");
 
@@ -105,12 +156,16 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
         .unwrap_err()
         .contains("absolute path"));
     let missing = dir.join("missing.txt");
-    assert!(picker::reveal_with(&reveal_ask(&missing.to_string_lossy()), |_| Ok(()))
-        .unwrap_err()
-        .contains("cannot find"));
-    assert!(picker::reveal_with(&reveal_ask(&target.to_string_lossy()), |_| Err("viewer failed".into()))
-        .unwrap_err()
-        .contains("viewer failed"));
+    assert!(
+        picker::reveal_with(&reveal_ask(&missing.to_string_lossy()), |_| Ok(()))
+            .unwrap_err()
+            .contains("cannot find")
+    );
+    assert!(
+        picker::reveal_with(&reveal_ask(&target.to_string_lossy()), |_| Err("viewer failed".into()))
+            .unwrap_err()
+            .contains("viewer failed")
+    );
 
     let mut seen: Option<PathBuf> = None;
     let ok = picker::reveal_with(&reveal_ask(&target.to_string_lossy()), |p| {
@@ -119,17 +174,24 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
     });
     assert_eq!(ok, Ok("{}".into()));
     assert_eq!(seen.as_deref(), Some(target.as_path()));
+    let _ = picker::reveal_command(&target);
 
-    // Dispatch choose-folder, save-file, and reveal through Host::answer_pending without opening UI panels.
-    let _app = UnitTestApplication::start(TestServices::mock_platform_render_interface());
-    let _ = ffi::Library::init();
-    Owner::new_root().with(|| {
+    on_ui_thread(|| {
+        let _ = ffi::Library::init();
+        let root = cabi::create("Border").expect("root");
         let host = Host::new();
-        let _root = host.element().mount();
+        host.attach(root).expect("attach");
+        host.set_picker(Arc::new(FakePicker {
+            can_open: true,
+            can_pick_folder: true,
+            can_save: true,
+            ..FakePicker::none()
+        }));
         let asks = vec![
+            request(13, "t-file", vec![argument(2, 100, ""), argument(3, 0, "s")]),
             request(14, "t-folder", vec![]),
             request(15, "t-save", vec![]),
-            reveal_ask("relative-only"),
+            request(17, "r-rel", vec![argument(1, 0, "relative-only")]),
             request(
                 11,
                 "t-process-run-ok",
@@ -168,7 +230,9 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
         ));
         host.answer_pending_for_test();
         std::thread::sleep(std::time::Duration::from_millis(80));
-        Dispatcher::ui_thread().run_jobs(None);
+        cabi::run_jobs().expect("run UI jobs");
+        cabi::frame_clear(root);
+        cabi::release(root);
     });
 
     let _ = std::fs::remove_dir_all(&dir);

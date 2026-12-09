@@ -7,7 +7,7 @@
 //! Needs the daw linked: `scripts/studio.sh` builds `target/perception-studio-app/libOspreyApp.a`, and the test
 //! runs with `OSPREY_NATIVE_APP_DIR` naming it (README.md).
 
-use ferroui_base::input::KeyGesture;
+use ferroui_osprey_native::desktop::valid_shortcut;
 use ferroui_osprey_native::events::Touch;
 use ferroui_osprey_native::ffi::Library;
 use ferroui_osprey_native::host::Menu;
@@ -100,7 +100,7 @@ fn shortcuts(menus: &[Menu], keymap: &str) {
     let mut owners: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
     for command in menus.iter().take(4).flat_map(|menu| &menu.commands) {
         assert!(
-            KeyGesture::parse(&command.keys).is_ok(),
+            valid_shortcut(&command.keys),
             "{keymap}: {} has the shortcut {}",
             command.label,
             command.keys

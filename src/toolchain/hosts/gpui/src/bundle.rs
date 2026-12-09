@@ -165,6 +165,16 @@ fn build(
         .file_name()
         .ok_or_else(|| "the host executable has no file name".to_owned())?;
     copy_into(executable, &macos, name, "host executable")?;
+    // A FerroUI C ABI kit ships `libferroui_capi.dylib` in `../lib/` beside `bin/`; copy it into
+    // `Contents/MacOS/` so the bundled app resolves `@executable_path/libferroui_capi.dylib` anywhere.
+    if let Some(capi) = executable
+        .parent()
+        .and_then(Path::parent)
+        .map(|kit| kit.join("lib").join("libferroui_capi.dylib"))
+        .filter(|path| path.is_file())
+    {
+        copy_into(&capi, &macos, OsStr::new("libferroui_capi.dylib"), "FerroUI C ABI library")?;
+    }
     let launcher = macos.join(name);
     write_code(config, &app, &macos, &launcher, application, prefix)?;
     render_icons(config, &app)?;

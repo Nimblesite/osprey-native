@@ -242,6 +242,11 @@ final class MediaBoardPanelsTests: RenderingTestCase {
         XCTAssertEqual(starts, 2)
         clock.setRunning(false)
         XCTAssertEqual(stops, 2)
+        do {
+            let transient = SharedClock { _ in { stops += 1 } }
+            transient.setRunning(true)
+        }
+        XCTAssertEqual(stops, 3, "Releasing the clock invalidates its active display link")
     }
 
     func testShimmeringAndSharedPictureRender() throws {

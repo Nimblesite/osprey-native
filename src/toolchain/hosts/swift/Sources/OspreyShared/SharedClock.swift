@@ -27,6 +27,8 @@ final class SharedClock {
         self.subscribe = subscribe
     }
 
+    isolated deinit { cancel?() }
+
     /// Adds one display link while active. A missing screen can be retried on the next start.
     func setRunning(_ on: Bool) {
         guard on != (cancel != nil) else { return }

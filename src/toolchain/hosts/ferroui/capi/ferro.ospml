@@ -1,9 +1,10 @@
 // [FERROUI-CAPI-HOST] The calls of FerroUI's C ABI (ferroui.h, docs/c-abi.md of FerroUI) this host makes:
-// the frame writer, the one dispatcher, the main loop, and type, property and event IDs found by name.
+// the frame writer and type, property and event IDs found by name. The calls that take a callback
+// (the dispatcher, the main loop) are made where their callback is named, in host.ospml.
+// @link: ferroui_capi
 namespace ferro
 
-extern osprey_ffi_null -> Ptr
-extern ferro_app_run (options : Ptr) (onStart : (int) -> int) (token : int) -> int32
+
 extern ferro_frame_begin -> int32
 extern ferro_frame_open (typeId : int) (key : int) -> int32
 extern ferro_frame_close -> int32
@@ -11,7 +12,6 @@ extern ferro_frame_str (property : int) (text : string) (length : int) -> int32
 extern ferro_frame_f64 (property : int) (value : float) -> int32
 extern ferro_frame_on (event : int) (tag : int) (valueProperty : int) -> int32
 extern ferro_frame_commit (root : int) -> int32
-extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
 extern ferro_frame_event_text -> string
 extern ferro_type_id (name : string) (length : int) -> int
 extern ferro_property_id (name : string) (length : int) -> int
@@ -42,17 +42,15 @@ module Ferro
     (** Sets the number property `name` of the open element. *)
     export number (name, value) = toInt (ferro_frame_f64 (property name) value)
 
+    valued name = match name == ""
+        true => 0
+        false => property name
+
     (** Binds the event `name` of the open element to `tag`; `value` names the property read as its value ("" for none). *)
-    export on (name, tag, value) = toInt (ferro_frame_on (event name) tag (Pick::either (value == "", 0, property value)))
+    export on (name, tag, value) = toInt (ferro_frame_on (event name) tag (valued value))
 
     (** Reconciles the frame written since `begin` into the windows. *)
     export commit () = toInt (ferro_frame_commit 0)
 
     (** The value of the event being dispatched: the text of a field, the state of a toggle. *)
     export eventText () = ferro_frame_event_text ()
-
-    (** Makes `dispatch` the one dispatcher of the process. *)
-    export dispatcher dispatch = toInt (ferro_frame_dispatcher dispatch)
-
-    (** Runs FerroUI's main loop; `start` is called on the UI thread once it runs. *)
-    export run start = toInt (ferro_app_run (osprey_ffi_null ()) start 0)

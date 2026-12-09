@@ -1,48 +1,61 @@
-// [FERROUI-CAPI-HOST] The FerroUI host as an Osprey program: the application's `ViewStream` is handled in
-// this process, each view written as a FerroUI frame (frames.ospml) through FerroUI's C ABI; FerroUI's one
-// dispatcher delivers each control's event back to the shared entry (kit/app/entry.ospml). No bridge, no
-// Rust of this repository.
+// [FERROUI-CAPI-HOST] The FerroUI host as an Osprey program: it runs the application in this process and
+// writes each view's typed `Node` tree as a FerroUI frame through FerroUI's C ABI (nodes.ospml). FerroUI's one
+// dispatcher hands back the tag of the control that fired; the host turns it into the typed message that
+// control was issued and delivers it. No bridge, no rows and no Rust of this repository.
 namespace app
 
 import ui::Hosting
 import ui::Runtime
+import ui::Surfaces
+import ui::Views
 import ferro::Ferro
-import ferro::Frames
+import ferro::Nodes
 
 extern time (out : Ptr) -> int
 extern getenv (name : string) -> string
+extern osprey_ffi_null -> Ptr
+extern ferro_app_run (options : Ptr) (onStart : (int) -> int) (token : int) -> int32
+extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
 
-mut seats = [Frames::blank ()]
+(** What the host keeps between FerroUI's calls: the application's surface and the controls its frame issued. *)
+type Hosted S A =
+    hostedSurface : ui::Surface<S, A>
+    hostedIssued : List<ferro::Issued<A>>
 
-started work =
-    perform ui::ViewStream.place (Frames::blank ())
-    work ()
+(** Retains what the host keeps between FerroUI's calls. *)
+effect Held
+    keep : Hosted<probe::Store, probe::Act> => Unit
 
-drawn work =
-    handle ui::ViewStream
-        place seat => seats := Frames::framed (seats, seat)
-        size _ => 0
-        sketch _ => 0
-        ask _ => 0
-    started work
+mut hosted = Hosted(hostedSurface = Surfaces::idle (initial ()), hostedIssued = [])
 
-painted work =
-    answer = drawn work
-    _ = Frames::write (seats, "Osprey")
-    answer
-
-(** Runs one boundary call with its view written into FerroUI's window. *)
-platform work =
+// Runs one step of the application: its arithmetic guarded, slices refused, and nothing drawn through rows.
+stepped work =
     handle ui::Slices
         fetch key => "slice ${key} is not held by the FerroUI host yet"
-    Runtime::guarded (\() => painted work)
+    Runtime::guarded (\() => Views::quiet work)
+
+// Writes `surface`'s view as FerroUI's frame and keeps both; 0 when the application took the step.
+shown surface =
+    store = surface.surfaceSession.sessionStore
+    application = program ()
+    issued = Nodes::frame (application.programRender (store, store, [], []), "Osprey")
+    handle Held
+        keep next => hosted := next
+    perform Held.keep (Hosted(hostedSurface = surface, hostedIssued = issued))
+    Hosting::answer surface
 
 now () = time (osprey_ffi_null ())
 
-begun _ = open (now (), 0, "macos", getenv "HOME", false)
+begun _ = Runtime::guarded (\() => shown (stepped (\() => Hosting::opened (hosted.hostedSurface, program (), now (), 0, "macos", getenv "HOME", false))))
 
-delivered (tag, _sender, _value) = event (now (), Hosting::control, Frames::actionOf tag, Ferro::eventText (), "", 0.0, 0.0, false, false)
+delivered (tag, _sender, _value) = Runtime::guarded (\() => answered tag)
+
+answered tag = match Nodes::message (hosted.hostedIssued, tag, Ferro::eventText ())
+    Error problem =>
+        print problem
+        1
+    Success message => shown (stepped (\() => Surfaces::deliver (hosted.hostedSurface, program (), now (), message)))
 
 main () =
-    _ = Ferro::dispatcher delivered
-    print "FerroUI returned ${Ferro::run begun}"
+    _ = ferro_frame_dispatcher delivered
+    print "FerroUI returned ${ferro_app_run (osprey_ffi_null ()) begun 0}"

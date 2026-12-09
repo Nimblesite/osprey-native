@@ -1,0 +1,215 @@
+// [FERROUI-CAPI-HOST] An application's regions written as one FerroUI frame, straight from its typed `Node`
+// tree: no rows, no wire format. Every control that delivers something is issued an event tag, its place
+// in the frame's issued list plus one (FerroUI keeps tag 0 for its start), with the binding it delivers
+// and, for a choice, the keys its value indexes. A kind this host does not draw yet is drawn as red text
+// naming it, never as something else.
+namespace ferro
+
+import ui::Lists
+import ui::Pick
+import ui::Surfaces
+
+(** A control's binding and the keys its event value picks from (empty: the value is delivered as is). *)
+type Issued A =
+    issuedBinding : ui::Binding<A>
+    issuedKeys : List<string>
+
+(** A frame being written: what has been issued, and the regions a `Slot` can name. *)
+type Writing A =
+    writingIssued : List<Issued<A>>
+    writingRegions : List<KeyedSnapshot<ui::Node<A>>>
+
+module Nodes
+    none () = 0
+
+    leaf (writing, kind, setup) =
+        _ = Ferro::open (kind, 0)
+        _ = setup ()
+        _ = Ferro::close ()
+        writing
+
+    container (writing, kind, setup, children) =
+        _ = Ferro::open (kind, 0)
+        _ = setup ()
+        after = foldList (children, writing, node)
+        _ = Ferro::close ()
+        after
+
+    // Binds `event` of the open element to the next tag and issues `binding` for it.
+    issue (writing, binding, keys, event, value) =
+        _ = Ferro::on (event, satAdd (length writing.writingIssued) 1, value)
+        writing(writingIssued = listAppend writing.writingIssued (Issued(issuedBinding = binding, issuedKeys = keys)))
+
+    control (writing, kind, setup, issued) =
+        _ = Ferro::open (kind, 0)
+        _ = setup ()
+        after = issued writing
+        _ = Ferro::close ()
+        after
+
+    sizeOf role = match role
+        ui::Display => 34.0
+        ui::Large => 28.0
+        ui::Title => 20.0
+        ui::Heading => 17.0
+        ui::Headline => 17.0
+        ui::Caption => 12.0
+        ui::Eyebrow => 12.0
+        _ => 14.0
+
+    inkOf tone = match tone
+        ui::Danger => "#FFD13438"
+        ui::Good => "#FF107C10"
+        ui::Caution => "#FFC19C00"
+        ui::Secondary => "#FF6E6E6E"
+        _ => ""
+
+    words (content, role, tone) =
+        _ = Ferro::text ("Text", content)
+        _ = Ferro::text ("TextWrapping", "Wrap")
+        _ = Ferro::number ("FontSize", sizeOf role)
+        ink = inkOf tone
+        match ink == ""
+            true => 0
+            false => Ferro::text ("Foreground", ink)
+
+    orientation axis = match axis
+        ui::Horizontal => "Horizontal"
+        ui::Vertical => "Vertical"
+
+    stacked axis =
+        _ = Ferro::text ("Orientation", orientation axis)
+        Ferro::number ("Spacing", 8.0)
+
+    padded () =
+        _ = stacked ui::Vertical
+        Ferro::text ("Margin", "24")
+
+    said (writing, content, role, tone) = leaf (writing, "TextBlock", \() => words (content, role, tone))
+
+    text (content, role) = ui::Text(content = content, role = role, tone = ui::Primary)
+
+    unsupported (writing, kind) = said (writing, "[${kind} is not drawn by the FerroUI host yet]", ui::Body, ui::Danger)
+
+    // The region a slot names, drawn in place.
+    slotted (writing, key) = match Lists::find (writing.writingRegions, \region => region.snapshotKey == key)
+        Error _ => said (writing, "[no region ${key}]", ui::Body, ui::Danger)
+        Success region => node (writing, region.snapshotValue)
+
+    button (writing, label, enabled, action) = control (writing, "Button", \() => labelled (label, enabled), \w => issue (w, ui::Tap(action = action), [], "Click", ""))
+
+    labelled (label, enabled) =
+        _ = Ferro::text ("Content", label)
+        Ferro::text ("IsEnabled", Pick::either (enabled, "True", "False"))
+
+    // A press that delivers `key` to the choice `bind`: a tab, a row, a disclosure.
+    choosing (writing, label, bind, key) = control (writing, "Button", \() => Ferro::text ("Content", label), \w => issue (w, ui::ChoiceInput(action = bind), [key], "Click", ""))
+
+    flagging (writing, label, on, bind) = control (writing, "CheckBox", \() => labelled (label, true) + Ferro::text ("IsChecked", Pick::either (on, "True", "False")), \w => issue (w, ui::FlagInput(action = bind), [], "IsCheckedChanged", "IsChecked"))
+
+    field (writing, value, prompt, bind) = control (writing, "TextBox", \() => typed (value, prompt), \w => issue (w, ui::TextInput(action = bind), [], "TextChanged", "Text"))
+
+    typed (value, prompt) =
+        _ = Ferro::text ("Text", value)
+        Ferro::text ("PlaceholderText", prompt)
+
+    keyOf choice = choice.choiceKey
+
+    picked (choices, selected) = Lists::position (choices, \choice => choice.choiceKey == selected)
+
+    picker (writing, choices, selected, bind) = control (writing, "ComboBox", \() => Ferro::number ("SelectedIndex", toFloat (picked (choices, selected))), \w => options (issue (w, ui::ChoiceInput(action = bind), mapList (choices, keyOf), "SelectionChanged", "SelectedIndex"), choices))
+
+    options (writing, choices) = foldList (choices, writing, \(w, choice) => leaf (w, "ComboBoxItem", \() => Ferro::text ("Content", choice.choiceLabel)))
+
+    tabbed (writing, tabs, selected, bind) =
+        bar = container (writing, "StackPanel", \() => stacked ui::Horizontal, [])
+        pressed = foldList (tabs, bar, \(w, tab) => choosing (w, tab.tabLabel, bind, tab.tabKey))
+        match Lists::find (tabs, \tab => tab.tabKey == selected)
+            Error _ => pressed
+            Success tab => node (pressed, tab.page)
+
+    listed (writing, rows, bind) = foldList (rows, writing, \(w, row) => choosing (w, row.rowKey, bind, row.rowKey))
+
+    disclosed (writing, title, expanded, bind, children) =
+        pressed = choosing (writing, "${Pick::either (expanded, "▾", "▸")} ${title}", bind, Pick::either (expanded, "false", "true"))
+        match expanded
+            true => foldList (children, pressed, node)
+            false => pressed
+
+    alerted (writing, title, message, visible, dismiss) = match visible
+        false => writing
+        true => container (writing, "StackPanel", padded, [text (title, ui::Title), text (message, ui::Body), ui::Button(label = "OK", symbol = "", role = ui::Prominent, enabled = true, action = dismiss)])
+
+    sided (side, aside, pane) = match side
+        ui::Leading => [aside, pane]
+        ui::Trailing => [pane, aside]
+
+    (** Writes `n` and everything under it into the open frame. *)
+    export node (writing, n) = match n
+        ui::Text content role tone => said (writing, content, role, tone)
+        ui::Stack axis children => container (writing, "StackPanel", \() => stacked axis, children)
+        ui::Section title footer children => container (writing, "StackPanel", padded, listConcat [text (title, ui::Heading)] (listConcat children [text (footer, ui::Caption)]))
+        ui::Screen title subtitle toolbar children => container (writing, "StackPanel", padded, listConcat [text (title, ui::Title), text (subtitle, ui::Caption), ui::Stack(axis = ui::Horizontal, children = toolbar)] children)
+        ui::Split panes => container (writing, "StackPanel", \() => stacked ui::Horizontal, panes)
+        ui::Layer children => container (writing, "Grid", none, children)
+        ui::Framed _ content => node (writing, content)
+        ui::Themed _ content => node (writing, content)
+        ui::Dialog title body dismiss => container (writing, "StackPanel", padded, [text (title, ui::Title), body, ui::Button(label = "Close", symbol = "", role = ui::Plain, enabled = true, action = dismiss)])
+        ui::ContextMenu body _ => node (writing, body)
+        ui::Aside side aside pane _ _ _ _ _ => container (writing, "StackPanel", \() => stacked ui::Horizontal, sided (side, aside, pane))
+        ui::Tabs tabs selected bind => tabbed (writing, tabs, selected, bind)
+        ui::Slot key => slotted (writing, key)
+        ui::Pair label value => said (writing, "${label}  ${value}", ui::Body, ui::Primary)
+        ui::Badge label _ tone => said (writing, label, ui::Caption, tone)
+        ui::Label label _ => said (writing, label, ui::Body, ui::Primary)
+        ui::Icon symbol => said (writing, symbol, ui::Caption, ui::Secondary)
+        ui::Link label address => said (writing, "${label} (${address})", ui::Body, ui::Accent)
+        ui::Spacer => leaf (writing, "Border", none)
+        ui::Divider => leaf (writing, "Separator", none)
+        ui::Segments _ label => said (writing, label, ui::Caption, ui::Secondary)
+        ui::Empty _ title detail => container (writing, "StackPanel", padded, [text (title, ui::Heading), text (detail, ui::Caption)])
+        ui::Progress label detail => container (writing, "StackPanel", \() => stacked ui::Vertical, [text (label, ui::Body), text (detail, ui::Caption)])
+        ui::Meter label amount total tone => said (writing, "${label} ${amount}/${total}", ui::Body, tone)
+        ui::Swatch name _ _ => said (writing, name, ui::Body, ui::Primary)
+        ui::Rows rows _ bind => listed (writing, rows, bind)
+        ui::Button label _ _ enabled action => button (writing, label, enabled, action)
+        ui::Field label value prompt _ _ _ bind => field (said (writing, label, ui::Caption, ui::Secondary), value, prompt, bind)
+        ui::Toggle label on bind => flagging (writing, label, on, bind)
+        ui::Picker label choices selected bind => picker (said (writing, label, ui::Caption, ui::Secondary), choices, selected, bind)
+        ui::Disclosure title expanded bind children => disclosed (writing, title, expanded, bind, children)
+        ui::Alert title message visible dismiss => alerted (writing, title, message, visible, dismiss)
+        ui::Editor label value _ _ _ _ edit _ => field (said (writing, label, ui::Caption, ui::Secondary), value, "", edit)
+        ui::RichText _ _ => unsupported (writing, "rich-text")
+        ui::Typeset _ spoken => said (writing, spoken, ui::Body, ui::Primary)
+        ui::Image _ _ _ _ => unsupported (writing, "image")
+        ui::Video _ _ _ _ _ => unsupported (writing, "video")
+        ui::Board _ _ _ _ _ _ _ _ _ => unsupported (writing, "board")
+        ui::Scene _ _ _ _ _ _ _ => unsupported (writing, "scene")
+
+    (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued. *)
+    export frame (regions, title) =
+        _ = Ferro::begin ()
+        _ = Ferro::open ("Window", 0)
+        _ = Ferro::text ("Title", title)
+        _ = Ferro::number ("Width", 1200.0)
+        _ = Ferro::number ("Height", 800.0)
+        written = slotted (Writing(writingIssued = [], writingRegions = regions), Surfaces::rootKey)
+        _ = Ferro::close ()
+        _ = Ferro::commit ()
+        written.writingIssued
+
+    // The value an issued control delivers: a key picked by index or by the press, or the value itself.
+    valued (issued, words) = match length issued.issuedKeys == 0
+        true => words
+        false => listGet issued.issuedKeys (parseInt words ?: 0) ?: ""
+
+    delivered (control, words) = match control.issuedBinding
+        ui::FlagInput _ => flag words
+        _ => valued (control, words)
+
+    flag words = Pick::either (words == "True" || words == "true", "true", "false")
+
+    (** The message the control tagged `tag` delivers with the event value `words`. *)
+    export message (issued, tag, words) = match listGet issued (satSub tag 1)
+        Error _ => Error(message = "FerroUI sent tag ${tag}, which this frame did not issue")
+        Success control => Surfaces::told (control.issuedBinding, delivered (control, words))

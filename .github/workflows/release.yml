@@ -171,6 +171,12 @@ jobs:
         if: matrix.any
         with:
           node-version: 24
+      # FerroUI's C library for the C ABI kit [FERROUI-CAPI-HOST], built once per pinned FerroUI revision.
+      - name: FerroUI's C library
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
       - name: This system's host kits
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
       - name: The kits every system shares (browser host, Android)
@@ -182,7 +188,7 @@ jobs:
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1 WORKBENCH_OUT="$GITHUB_WORKSPACE/dist"
       # The journey a developer takes, with these archives and a launcher built beside them.
       - name: A developer's journey against these kits
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui ferroui-capi${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
       - name: Drop the journey's index; the release writes one
         run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2

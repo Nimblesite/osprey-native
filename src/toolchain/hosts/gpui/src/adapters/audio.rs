@@ -315,6 +315,9 @@ fn step(ask: &Ask) -> Result<String, String> {
         ),
         None => None,
     };
+    if frames.is_some_and(|count| count > MAX_BUFFER_FRAMES) {
+        return Err(format!("Audio step exceeds {MAX_BUFFER_FRAMES} frames"));
+    }
     let present = match optional_one(&args, "presentFrames")? {
         Some(raw) => Some(
             raw.parse::<u64>()

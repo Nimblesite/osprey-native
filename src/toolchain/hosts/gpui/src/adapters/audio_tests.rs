@@ -279,6 +279,10 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
     let wrote_csv = call_ok("write", &["handle", "mix-1", "slice", "pcm-csv", "format", "f32csv"]);
     assert_eq!((wrote_csv["writtenFrames"].as_u64(), wrote_csv["submittedFrames"].as_u64()), (Some(4), Some(516)));
 
+    let oversized = call("step", &["handle", "mix-1", "frames", "16385"], 1_000);
+    assert_eq!(answer(&oversized).unwrap_err(), "Audio step exceeds 16384 frames");
+    assert_clocks(&call_ok("status", &["handle", "mix-1"]), 516, 0, 0, 516, 0, 0);
+
     // Step 256 frames with presentation lagging at 128 -> all three clocks distinct!
     let s1 = call_ok("step", &["handle", "mix-1", "frames", "256", "presentFrames", "128"]);
     assert_clocks(&s1, 516, 256, 128, 260, 0, 0);
@@ -298,6 +302,9 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
     let closed = call_ok("write", &["handle", "mix-1", "slice", "pcm-csv", "format", "f32csv"]);
     assert_eq!(closed["writtenFrames"], json!(0));
     assert_eq!(closed["submittedFrames"], json!(516));
+    for frames in ["0", "16384"] {
+        assert_clocks(&call_ok("step", &["handle", "mix-1", "frames", frames]), 516, 516, 516, 0, 1, 1);
+    }
     assert_eq!(call_ok("stop", &["handle", "mix-1"])["running"], json!(false));
 
     // Slot cap of 8 concurrent streams is enforced explicitly, and reap() clears all of them.

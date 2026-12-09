@@ -27,6 +27,8 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
       ("Count 0", Add, the Note field, Load) and two Add taps take the store to 2, every frame committed
 - [x] `nodes.ospml`: every `Node` kind has one mapping; image, video, board, scene and rich text are drawn as
       red text naming them
+- [x] Check the compiled GC and ARC tag arithmetic with Z3 over all 64-bit inputs.
+- [x] Run the real windowless picker, toggle, field and button journey and a macOS window journey that finds Add by label, raises Click and reads each new count.
 - [ ] Theme tokens, tones, symbols, `Framed`/`Themed` styles, aside widths, field `OnSubmit`
 - [ ] A windowless self-test (`ferro_raise` on keyed controls) in CI, replacing the Rust host's suites
 - [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives

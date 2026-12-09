@@ -1,0 +1,67 @@
+// [FERROUI-CAPI-HOST] The FerroUI host as an Osprey program: it runs the application in this process and
+// writes each view's typed `Node` tree as a FerroUI frame through FerroUI's C ABI (nodes.ospml). FerroUI's one
+// dispatcher hands back the tag of the control that fired; the host turns it into the typed message that
+// control was issued and delivers it. No bridge, no rows and no Rust of this repository.
+namespace app
+
+import ui::Hosting
+import ui::Runtime
+import ui::Surfaces
+import ui::Views
+import ferro::Ferro
+import ferro::Nodes
+
+extern time (out : Ptr) -> int
+extern getenv (name : string) -> string
+extern osprey_ffi_null -> Ptr
+extern ferro_app_run (options : Ptr) (onStart : (int) -> int) (token : int) -> int32
+extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
+
+(** What the host keeps between FerroUI's calls: the application's surface and the controls its frame issued. *)
+type Hosted S A =
+    hostedSurface : ui::Surface<S, A>
+    hostedIssued : List<ferro::Issued<A>>
+
+(** Retains what the host keeps between FerroUI's calls. *)
+effect Held
+    keep : Hosted<probe::Store, probe::Act> => Unit
+
+mut hosted = Hosted(hostedSurface = Surfaces::idle (initial ()), hostedIssued = [])
+
+// Runs one step of the application: its arithmetic guarded, slices refused, and nothing drawn through rows.
+stepped work =
+    handle ui::Slices
+        fetch key => "slice ${key} is not held by the FerroUI host yet"
+    Runtime::guarded (\() => Views::quiet work)
+
+// Writes `surface`'s view as FerroUI's frame and keeps both; 0 when the application took the step.
+shown surface =
+    store = surface.surfaceSession.sessionStore
+    application = program ()
+    match Nodes::frame (application.programRender (store, store, [], []), "Osprey")
+        Error problem => refused problem
+        Success issued => kept (surface, issued)
+
+kept (surface, issued) =
+    handle Held
+        keep next => hosted := next
+    perform Held.keep (Hosted(hostedSurface = surface, hostedIssued = issued))
+    Hosting::answer surface
+
+refused problem =
+    print problem
+    1
+
+now () = time (osprey_ffi_null ())
+
+begun _ = Runtime::guarded (\() => shown (stepped (\() => Hosting::opened (hosted.hostedSurface, program (), now (), 0, "macos", getenv "HOME", false))))
+
+delivered (tag, _sender, _value) = Runtime::guarded (\() => answered tag)
+
+answered tag = match Nodes::message (hosted.hostedIssued, tag, Ferro::eventText ())
+    Error problem => refused problem
+    Success message => shown (stepped (\() => Surfaces::deliver (hosted.hostedSurface, program (), now (), message)))
+
+main () =
+    _ = ferro_frame_dispatcher delivered
+    print "FerroUI returned ${ferro_app_run (osprey_ffi_null ()) begun 0}"

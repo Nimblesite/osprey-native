@@ -38,7 +38,20 @@ module Elaborate
         Holed at reason => Holed at reason
         Proved left next => wrap (prove (second, steps, next), \right => make (left, right))
 
-    (** The proof term of `steps` from step `at` for `goal`. *)
+    (** The proof term of `steps` from step `at` for `goal`.
+    # Examples
+    ```osprey
+    goal = Goal(hypotheses = [Hypothesis(name = "h", formula = Var "p")], target = Var "p")
+    built = Elaborate::prove (goal, [Exact "h"], 0)
+    next = match built
+        Proved _ at => toString at
+        Holed _ reason => reason
+    print "${next}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export prove (goal, steps, at) = match listGet steps at
         Error _ => Holed at ("the goal `" + Formulas::show goal.target + "` is still open")
         Success step => stepped (goal, steps, at, step)
@@ -131,10 +144,36 @@ module Verdicts
         Done => true
         _ => false
 
-    (** The statement as a kernel type: `∀ (variables : Prop), claim`. *)
+    (** The statement as a kernel type: `∀ (variables : Prop), claim`.
+    # Examples
+    ```osprey
+    statement = Statement(name = "identity", named = true, variables = ["p"], claim = Imp (Var "p") (Var "p"))
+    bound = match Verdicts::statementTerm statement
+        proof::Pi name _ _ => name
+        _ => ""
+    print "${bound}"
+    ```
+    ```output
+    p
+    ```
+    *)
     export statementTerm statement = Closing::close (Propositions::props (statement.variables, Propositions::of statement.claim), [])
 
-    (** The kernel's verdict on `steps` as a proof of `statement` in the prelude environment. *)
+    (** The kernel's verdict on `steps` as a proof of `statement` in the prelude environment.
+    # Examples
+    ```osprey
+    statement = Statement(name = "identity", named = true, variables = ["p"], claim = Imp (Var "p") (Var "p"))
+    verdict = Verdicts::decide (statement, [Assume "h" (Var "p"), Exact "h"])
+    said = match verdict
+        Checked => "checked"
+        Rejected at reason => "rejected ${at}: ${reason}"
+        Unchecked reason => "unchecked: " + reason
+    print "${said}"
+    ```
+    ```output
+    checked
+    ```
+    *)
     export decide (statement, steps) = match Preludes::build ()
         Refused message => Unchecked ("the prelude was refused: " + message)
         Admitted env => built (env, statement, steps, Elaborate::prove (Goal(hypotheses = [], target = statement.claim), steps, 0))

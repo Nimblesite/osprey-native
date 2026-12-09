@@ -61,7 +61,16 @@ type Act = ToWork | ToLearn | OpenProofLibrary | OpenBundledProof string | Selec
 
 (** Creates and saves the store. *)
 module Benches
-    (** The checked library, no lessons yet. *)
+    (** The checked library, no lessons yet.
+    # Examples
+    ```osprey
+    bench = Benches::fresh ()
+    print "${length bench.tutor.tutorTries} ${length bench.tutor.tutorCompleted}"
+    ```
+    ```output
+    0 0
+    ```
+    *)
     export fresh () = Bench(layout = Layout(mode = Working, slate = false, noticeText = "", noticeBad = false), shelf = Shelf(entries = [], openSlug = "", openSource = "", focused = "", shelfProblem = ""), tutor = Tutors::empty (), imports = emptyImports ())
 
     flag (key, value) = JsonMember key (JsonBool value)
@@ -72,7 +81,18 @@ module Benches
 
     strPairs (keys, vals) = mapList (toList (range (0, length keys)), \i => Doc::str (listGet keys i ?: "", listGet vals i ?: ""))
 
-    (** The saved store: every slice ([UI-STORE]). *)
+    (** The saved store: every slice ([UI-STORE]).
+    # Examples
+    ```osprey
+    bench = Benches::fresh ()
+    board = bench.layout
+    noted = bench(layout = board(noticeText = "Proof checked"))
+    print "${Doc::text (Benches::save noted, "notice")}"
+    ```
+    ```output
+    Proof checked
+    ```
+    *)
     export save bench = JsonObject (ui::Lists::flatten [
         [Doc::str ("problem", bench.shelf.shelfProblem), flag ("learning", learning bench.layout), flag ("slate", bench.layout.slate), Doc::str ("notice", bench.layout.noticeText), flag ("noticeBad", bench.layout.noticeBad)],
         strPairs (["lesson", "source", "focused"], [bench.shelf.openSlug, bench.shelf.openSource, bench.shelf.focused]),

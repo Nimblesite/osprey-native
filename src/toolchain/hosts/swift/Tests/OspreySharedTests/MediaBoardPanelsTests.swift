@@ -214,22 +214,39 @@ final class MediaBoardPanelsTests: RenderingTestCase {
         XCTAssertEqual(DocumentAdapter.panel(ask(15, [])).nameFieldStringValue, "", "An unnamed save offers no name")
     }
 
-    func testTheFrameClockTicksOnlyWhileItRuns() async throws {
-        let clock = SharedClock()
+    func testTheFrameClockTicksOnlyWhileItRuns() throws {
+        var refresh: SharedClock.Tick?
+        var starts = 0
+        var stops = 0
+        let clock = SharedClock { tick in
+            starts += 1
+            refresh = tick
+            return { stops += 1 }
+        }
         var ticks: [Double] = []
         clock.onTick = { ticks.append($0) }
         clock.setRunning(true)
         clock.setRunning(true)
-        let deadline = Date().addingTimeInterval(5)
-        while ticks.count < 3, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertGreaterThanOrEqual(ticks.count, 3, "The running clock ticks every display refresh")
-        XCTAssertEqual(ticks.first ?? 0, 1.0 / 60, accuracy: 0.0001, "The first tick is a sixtieth of a second")
-        XCTAssertTrue(ticks.allSatisfy { $0 > 0 && $0 <= 0.1 }, "No tick is longer than a tenth: \(ticks)")
+        let deliver = try XCTUnwrap(refresh)
+        for timestamp in [1.0, 1.03125, 2.0] { deliver(timestamp) }
+        XCTAssertEqual(ticks, [1.0 / 60, 0.03125, 0.1])
+        XCTAssertEqual(starts, 1)
         clock.setRunning(false)
-        try await Task.sleep(for: .milliseconds(100))
-        let stopped = ticks.count
-        try await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(ticks.count, stopped, "A stopped clock is silent")
+        clock.setRunning(false)
+        deliver(3)
+        XCTAssertEqual(stops, 1)
+        XCTAssertEqual(ticks.count, 3, "A stopped clock is silent")
+        clock.setRunning(true)
+        try XCTUnwrap(refresh)(4)
+        XCTAssertEqual(ticks, [1.0 / 60, 0.03125, 0.1, 1.0 / 60])
+        XCTAssertEqual(starts, 2)
+        clock.setRunning(false)
+        XCTAssertEqual(stops, 2)
+        do {
+            let transient = SharedClock { _ in { stops += 1 } }
+            transient.setRunning(true)
+        }
+        XCTAssertEqual(stops, 3, "Releasing the clock invalidates its active display link")
     }
 
     func testShimmeringAndSharedPictureRender() throws {

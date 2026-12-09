@@ -127,4 +127,61 @@ fn process_input_uses_real_stdin_and_reports_missing_slices() {
     let no_executable = call("input", &["stdinSlice", "process-input-suite-input"], "unused");
     assert_eq!(answer(&no_executable).err().as_deref(), Some("Process call requires exactly one executable"));
     assert_eq!(answer(&call("unknown", &[], "unused")).err().as_deref(), Some("Unsupported process operation"));
+
+    // process.run supports QoS policy, non-fatal tail stderr, optional stdin and cooperative cancel (#44).
+    let run_tail = call(
+        "run",
+        &[
+            "executable",
+            "/bin/sh",
+            "argv",
+            "-c",
+            "argv",
+            "printf '1234567890' >&2; printf 'done'",
+            "qos",
+            "audio",
+            "stderrMode",
+            "tail",
+        ],
+        "process-run-tail",
+    );
+    let mut small_limit = run_tail;
+    for field_row in &mut small_limit.fields {
+        if field_row.field == 5 {
+            field_row.number = 4;
+        }
+    }
+    let receipt: Value = serde_json::from_str(&answer(&small_limit).expect("process.run tail")).expect("json");
+    assert_eq!(receipt, json!({"status": 0, "stderr": "1234567890"}));
+    assert_eq!(ffi::get_slice("process-run-tail").as_deref(), Some("done"));
+
+    let run_stdin = call(
+        "run",
+        &[
+            "executable",
+            "/bin/cat",
+            "qos",
+            "interactive",
+            "stderrMode",
+            "strict",
+            "stdinSlice",
+            "process-input-suite-input",
+        ],
+        "process-run-stdin",
+    );
+    let stdin_receipt: Value = serde_json::from_str(&answer(&run_stdin).expect("process.run stdin")).expect("json");
+    assert_eq!(stdin_receipt, json!({"status": 0, "stderr": ""}));
+    assert_eq!(ffi::get_slice("process-run-stdin").as_deref(), Some(input));
+
+    for (args, expected) in [
+        (&["executable", "/bin/echo", "qos", "audio", "qos", "interactive"][..], "Process call requires at most one qos"),
+        (&["executable", "/bin/echo", "qos", "invalid"][..], "Unknown process qos policy: invalid"),
+        (&["executable", "/bin/echo", "stderrMode", "invalid"][..], "Unknown process stderr mode: invalid"),
+        (&["executable", "/bin/cat", "stdinSlice", "absent-run-slice"][..], "Process input slice is missing"),
+    ] {
+        assert_eq!(answer(&call("run", args, "unused")).err().as_deref(), Some(expected));
+    }
+    let mut audio_ask = call("status", &["handle", "missing-via-dispatch"], "unused");
+    audio_ask.fields[0].text = "audio".to_owned();
+    assert!(answer(&audio_ask).is_err());
 }

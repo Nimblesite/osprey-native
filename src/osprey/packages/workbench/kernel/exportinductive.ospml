@@ -14,7 +14,19 @@ namespace proof
     error carries: an unsafe declaration, a group with no family or no
     recursor, and any member the format does not define. *)
 module ExportInductive
-    (** The block the line states, or why it cannot be read. *)
+    (** The block the line states, or why it cannot be read.
+    # Examples
+    ```osprey
+    names = mapSet (mapSet (mapSet (Map(), "1", "True"), "2", "True.intro"), "3", "True.rec")
+    exprs = mapSet (mapSet (mapSet (mapSet (Map(), "0", Sort Zero), "1", Const "True" []), "2", Pi "m" (Pi "t" (Const "True" []) (Sort Zero)) (Pi "h" (App (BVar 1) (Const "True.intro" [])) (Pi "t" (Const "True" []) (App (BVar 2) (BVar 0))))), "3", Lam "m" (Pi "t" (Const "True" []) (Sort Zero)) (Lam "h" (App (BVar 1) (Const "True.intro" [])) (Lam "t" (Const "True" []) (BVar 1))))
+    tables = Tables(names = names, levels = Map(), exprs = exprs)
+    line = jsonDecode "{\"inductive\": {\"types\": [{\"all\": [1], \"ctors\": [2], \"isRec\": false, \"isReflexive\": false, \"isUnsafe\": false, \"levelParams\": [], \"name\": 1, \"numIndices\": 0, \"numNested\": 0, \"numParams\": 0, \"type\": 0}], \"ctors\": [{\"cidx\": 0, \"induct\": 1, \"isUnsafe\": false, \"levelParams\": [], \"name\": 2, \"numFields\": 0, \"numParams\": 0, \"type\": 1}], \"recs\": [{\"all\": [1], \"isUnsafe\": false, \"k\": true, \"levelParams\": [], \"name\": 3, \"numIndices\": 0, \"numMinors\": 1, \"numMotives\": 1, \"numParams\": 0, \"rules\": [{\"ctor\": 2, \"nfields\": 0, \"rhs\": 3}], \"type\": 2}]}}" ?: JsonNull
+    print "${ExportInductive::blocked (tables, line)} ${ExportInductive::blocked (tables, jsonDecode "{\"inductive\": {\"types\": [], \"ctors\": [], \"recs\": []}}" ?: JsonNull)}"
+    ```
+    ```output
+    Success({ formers: [{ name: "True", params: [], ty: Sort(Zero), body: TypeFormer({ familyParams: 0, familyIndices: 0, familyCtors: ["True.intro"], familyRecursive: false, familyReflexive: false, familyAll: ["True"], familyNested: 0 }) }], ctors: [{ name: "True.intro", params: [], ty: Const("True", []), body: Constructor({ ctorFamily: "True", ctorIndex: 0, ctorParams: 0, ctorFields: 0 }) }], recursors: [{ name: "True.rec", params: [], ty: Pi("m", Pi("t", Const("True", []), Sort(Zero)), Pi("h", App(BVar(1), Const("True.intro", [])), Pi("t", Const("True", []), App(BVar(2), BVar(0))))), body: Recursor({ elimFamily: "True", elimAll: ["True"], elimMotives: 1, elimParams: 0, elimIndices: 0, elimMinors: 1, elimRules: [{ ruleCtor: "True.intro", ruleFields: 0, ruleRhs: Lam("m", Pi("t", Const("True", []), Sort(Zero)), Lam("h", App(BVar(1), Const("True.intro", [])), Lam("t", Const("True", []), BVar(1)))) }], elimK: true }) }] }) Error(no type)
+    ```
+    *)
     export blocked (tables, json) = Terms::upon (ExportJson::fieldIn (json, "inductive"), \group => Terms::upon (strict (group, groupMembers (), "inductive"), \_known => grouped (tables, group)))
 
     (** Each reads one export field and continues with it, or stops at the first failure. *)

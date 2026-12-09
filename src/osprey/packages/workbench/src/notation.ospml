@@ -10,7 +10,16 @@ type Entry =
 
 (** The abbreviation table and the expansion of a buffer through it ([WORKBENCH-NOTATION]). *)
 module Notation
-    (** Every abbreviation and its symbol, in palette order: the Lean editor's spellings. *)
+    (** Every abbreviation and its symbol, in palette order: the Lean editor's spellings.
+    # Examples
+    ```osprey
+    entry = listGet Notation::table 0 ?: Entry(abbreviation = "", symbol = "")
+    print "\\${entry.abbreviation} ${entry.symbol}"
+    ```
+    ```output
+    \forall ∀
+    ```
+    *)
     export table = [
         Entry(abbreviation = "forall", symbol = "∀"),
         Entry(abbreviation = "all", symbol = "∀"),
@@ -114,13 +123,38 @@ module Notation
         Error _ => done + text
         Success at => replaced (drop (text, satAdd at 1), done + take (text, at))
 
-    (** The buffer with every completed abbreviation replaced by its symbol; total and idempotent. *)
+    (** The buffer with every completed abbreviation replaced by its symbol; total and idempotent.
+    # Examples
+    ```osprey
+    print "${Notation::expand "\\forall p, p \\to p"}"
+    ```
+    ```output
+    ∀ p, p → p
+    ```
+    *)
     export expand text = scan (text, "")
 
-    (** The table rows whose abbreviation starts with `typed`, the text after a trailing backslash; every row when it is empty. *)
+    (** The table rows whose abbreviation starts with `typed`, the text after a trailing backslash; every row when it is empty.
+    # Examples
+    ```osprey
+    symbols = mapList (Notation::palette "not", \entry => entry.symbol)
+    print "${join (symbols, ",")}"
+    ```
+    ```output
+    ¬,∉
+    ```
+    *)
     export palette typed = filterList (table, \entry => startsWith (entry.abbreviation, typed))
 
-    (** The symbol the table spells `abbreviation` as, or empty text when no row does. *)
+    (** The symbol the table spells `abbreviation` as, or empty text when no row does.
+    # Examples
+    ```osprey
+    print "${Notation::symbolOf "forall"}"
+    ```
+    ```output
+    ∀
+    ```
+    *)
     export symbolOf abbreviation = foldList (filterList (table, \entry => entry.abbreviation == abbreviation), "", \(found, entry) => kept (found, entry))
 
     kept (found, entry) = match isEmpty found

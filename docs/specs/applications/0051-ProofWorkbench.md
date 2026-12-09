@@ -31,7 +31,7 @@ The application lives at [`src/osprey/packages/workbench/`](../../../src/osprey/
 | `src/document.ospml` | `Document` | The `.lean` text, cursor, per-declaration ranges found by Lean's server, save and open ([WORKBENCH-DOCUMENT]) |
 | `src/lean.ospml` | `Lean` | The toolchain adapter: check, export, goals and diagnostics through the capabilities of [WORKBENCH-CHECK] |
 | `src/verdict.ospml` | `Verdicts` | Osprey's kernel verdict over the file's export ([WORKBENCH-VERDICT]) |
-| `src/imported.ospml`, `src/proofterm.ospml` | `ImportedProofs`, `ProofTerms` | Checking a bundled export and presenting a checked statement as a `Math` tree ([WORKBENCH-LIBRARY]) |
+| `kernel/imported.ospml`, `src/proofterm.ospml` | `ImportedProofs`, `ProofTerms` | Checking a bundled export and presenting a checked statement as a `Math` tree ([WORKBENCH-LIBRARY]) |
 | `src/theme.ospml` | `Palettes` | The `paper` and `chalk` themes ([WORKBENCH-DESIGN-COLOUR]) |
 | `src/lesson.ospml`, `src/judge.ospml`, `src/tutor.ospml`, `lessons/` | `Lessons`, `Judge`, `Tutor` | Learn mode ([spec 0052](0052-WorkbenchLessons.md)) |
 | `src/library.ospml` | `Library` | Search over the checked environment by name and shape ([WORKBENCH-LIBRARY]) |

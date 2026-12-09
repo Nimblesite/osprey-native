@@ -429,3 +429,15 @@ module AdditionCases
         binds (drawnOf (Boards::board ("board", 2, true, Increment, Typed)), 2)
         toldAndDelivered (Ui::zoomed (2.0, 100.0, 50.0, [], [], Typed), "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0}", [ui::SceneInput(action = Typed)])
         expect (memberReal (membersOf (Ui::zoomed (0.0, 100.0, 50.0, [], [], Typed)), "zoom", 1.0), 0.0)
+
+    rowTexts cap = join (mapList (Requests::rows (Requests::ask ("t", cap)), \row => "${row.askedField}:${row.askedNumber}:${row.askedText}")) "|"
+
+    (** Policy-aware process launch and native binary PCM audio helpers encode exact host-call ask rows (#44, #45). *)
+    export hostAudioAndPolicyRequestsCase () =
+        expect (rowTexts (Requests::runWithPolicy ("/bin/daw", ["--live", "48000"], "audio", "tail", 30000, 4096, "out")), "0:11:t|1:0:process|2:0:run|3:0:executable|3:0:/bin/daw|3:0:qos|3:0:audio|3:0:stderrMode|3:0:tail|3:0:argv|3:0:--live|3:0:argv|3:0:48000|4:30000:|5:4096:|6:0:out")
+        expect (rowTexts (Requests::audioOpen ("mix", 48000, 2, "headless")), "0:11:t|1:0:audio|2:0:open|3:0:handle|3:0:mix|3:0:sampleRate|3:0:48000|3:0:channels|3:0:2|3:0:backend|3:0:headless|4:5000:|5:65536:|6:0:")
+        expect (rowTexts (Requests::audioStream ("mix", "/bin/daw", ["--pcm"], 48000, 2, "device")), "0:11:t|1:0:audio|2:0:stream|3:0:handle|3:0:mix|3:0:executable|3:0:/bin/daw|3:0:sampleRate|3:0:48000|3:0:channels|3:0:2|3:0:qos|3:0:audio|3:0:backend|3:0:device|3:0:argv|3:0:--pcm|4:5000:|5:65536:|6:0:")
+        expect (rowTexts (Requests::audioWrite ("mix", "pcm", "hex")), "0:11:t|1:0:audio|2:0:write|3:0:handle|3:0:mix|3:0:slice|3:0:pcm|3:0:format|3:0:hex|4:5000:|5:65536:|6:0:")
+        expect (rowTexts (Requests::audioStatus "mix"), "0:11:t|1:0:audio|2:0:status|3:0:handle|3:0:mix|4:2000:|5:65536:|6:0:")
+        expect (rowTexts (Requests::audioDrain ("mix", 9000)), "0:11:t|1:0:audio|2:0:drain|3:0:handle|3:0:mix|4:9000:|5:65536:|6:0:")
+        expect (rowTexts (Requests::audioStop "mix"), "0:11:t|1:0:audio|2:0:stop|3:0:handle|3:0:mix|4:2000:|5:65536:|6:0:")

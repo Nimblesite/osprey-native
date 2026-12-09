@@ -9,7 +9,15 @@ namespace proof
     the terms, printed with the binder names in scope; the kind is what a
     caller may branch on, the rendering is for people. *)
 module Infer
-    (** The type of `term` in `env` under `context`. *)
+    (** The type of `term` in `env` under `context`.
+    # Examples
+    ```osprey
+    print "${Infer::infer (Environment::empty (), [], Sort Zero)}"
+    ```
+    ```output
+    Success(Sort(Succ(Zero)))
+    ```
+    *)
     export infer (env, context, term) = match term
         Sort level => Success(value = Sort (Succ level))
         BVar index => variable (context, index)
@@ -48,7 +56,15 @@ module Infer
         Constructor info => info.ctorFamily == "Nat" && info.ctorIndex == index && info.ctorParams == 0 && info.ctorFields == fields
         _ => false
 
-    (** Check that `term` has type `expected`. *)
+    (** Check that `term` has type `expected`.
+    # Examples
+    ```osprey
+    print "${Infer::check (Environment::empty (), [], Sort Zero, Sort (Succ Zero))}"
+    ```
+    ```output
+    Success(Sort(Succ(Zero)))
+    ```
+    *)
     export check (env, context, term, expected) = match infer (env, context, term)
         Success found => matches (env, context, term, found, expected)
         Error message => Error(message = message)
@@ -64,7 +80,19 @@ module Infer
 
     (** Proof irrelevance: both terms must have propositions as their types,
         and those proposition types must themselves be definitionally equal.
-        A type such as `P` is not a proof, so it is never admitted here. *)
+        A type such as `P` is not a proof, so it is never admitted here.
+    # Examples
+    ```osprey
+    p = Decl(name = "p", params = [], ty = Sort Zero, body = Axiom)
+    hp = Decl(name = "hp", params = [], ty = Const "p" [], body = Axiom)
+    hq = Decl(name = "hq", params = [], ty = Const "p" [], body = Axiom)
+    env = Environment::add (Environment::add (Environment::add (Environment::empty (), p) ?: Environment::empty (), hp) ?: Environment::empty (), hq) ?: Environment::empty ()
+    print "${Infer::proofEqual (env, [], Const "hp" [], Const "hq" [])}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export proofEqual (env, context, left, right) = inferred (env, context, left, \leftType => proofRight (env, context, leftType, right))
 
     proofRight (env, context, leftType, right) = inferred (env, context, right, \rightType => proofTypes (env, context, leftType, rightType))
@@ -126,7 +154,15 @@ module Infer
         Success _ => infer (env, context, Terms::instantiate (body, value))
         Error message => Error(message = message)
 
-    (** The universe level of a type, or an error when `term` is not a type. *)
+    (** The universe level of a type, or an error when `term` is not a type.
+    # Examples
+    ```osprey
+    print "${Infer::sort (Environment::empty (), [], Sort Zero)}"
+    ```
+    ```output
+    Success(Succ(Zero))
+    ```
+    *)
     export sort (env, context, term) = match infer (env, context, term)
         Success ty => sortOf (context, term, Reduce::whnf (env, ty))
         Error message => Error(message = message)

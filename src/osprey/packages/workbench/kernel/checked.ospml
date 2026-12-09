@@ -7,7 +7,18 @@ namespace proof
     re-check an export by the same code ([PROOF-EXPORT], [PROOF-SPEED]). *)
 module Checked
     (** Add `name : ty := value` as a theorem: the statement must be a type
-        and the proof must have it. *)
+        and the proof must have it.
+    # Examples
+    ```osprey
+    ty = Pi "p" (Sort Zero) (Pi "h" (BVar 0) (BVar 1))
+    proof = Lam "p" (Sort Zero) (Lam "h" (BVar 0) (BVar 0))
+    checked = Checked::theorem (Environment::empty (), "id", ty, proof)
+    print "${Terms::upon (checked, \env => Success(value = env.order))}"
+    ```
+    ```output
+    Success(["id"])
+    ```
+    *)
     export theorem (env, name, ty, value) = match Infer::sort (env, [], ty)
         Success _ => proved (env, name, ty, value)
         Error message => Error(message = message)
@@ -18,7 +29,16 @@ module Checked
 
     (** Every declaration of a `lean4export` text, in file order; the first
         rejection stops the file. An inductive block goes through
-        `Inductive::add`, which re-derives and compares its every claim. *)
+        `Inductive::add`, which re-derives and compares its every claim.
+    # Examples
+    ```osprey
+    checked = Checked::exported (Environment::empty (), "")
+    print "${Terms::upon (checked, \env => Success(value = env.order))}"
+    ```
+    ```output
+    Success([])
+    ```
+    *)
     export exported (env, text) = match Export::read text
         Success items => foldList (items, Success(value = env), \(so_far, item) => itemised (so_far, item))
         Error message => Error(message = message)
@@ -27,13 +47,34 @@ module Checked
         Success env => itemDeclared (env, item)
         Error message => Error(message = message)
 
-    (** One constant through `declare`, one block through the theory. *)
+    (** One constant through `declare`, one block through the theory.
+    # Examples
+    ```osprey
+    p = Decl(name = "p", params = [], ty = Sort Zero, body = Axiom)
+    checked = Checked::itemDeclared (Environment::empty (), Single p)
+    print "${Terms::upon (checked, \env => Success(value = env.order))}"
+    ```
+    ```output
+    Success(["p"])
+    ```
+    *)
     export itemDeclared (env, item) = match item
         Single decl => declare (env, decl)
         Group block => Inductive::add (env, block)
 
     (** `exported`, and the export must have declared `name`: an empty or
-        unrelated file checks nothing and is a rejection, never a pass. *)
+        unrelated file checks nothing and is a rejection, never a pass.
+    # Examples
+    ```osprey
+    described outcome = match outcome
+        Success _ => "checked"
+        Error message => message
+    print "${described (Checked::exportedDeclaring (Environment::empty (), "", "id"))}"
+    ```
+    ```output
+    the export declares no `id`
+    ```
+    *)
     export exportedDeclaring (env, text, name) = Terms::upon (exported (env, text), \checked => declaredIn (checked, name))
 
     declaredIn (env, name) = match Environment::find (env, name)
@@ -45,7 +86,17 @@ module Checked
         its value must have that type; `Environment::add` then holds the
         parameters to the scoping rule. A definition stays a definition, so
         later declarations unfold it; an opaque keeps its checked value but
-        never unfolds. *)
+        never unfolds.
+    # Examples
+    ```osprey
+    p = Decl(name = "p", params = [], ty = Sort Zero, body = Axiom)
+    checked = Checked::declare (Environment::empty (), p)
+    print "${Terms::upon (checked, \env => Success(value = env.order))}"
+    ```
+    ```output
+    Success(["p"])
+    ```
+    *)
     export declare (env, decl) = match Quotients::reserved decl.name
         true => Quotients::declare (env, decl)
         false => ordinaryDeclaration (env, decl)

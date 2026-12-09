@@ -76,7 +76,16 @@ module Lexer
         true => nameEnd (text, after (text, at), satAdd count 1)
         false => Run(stop = at, count = count)
 
-    (** The tokens of `text`, the last one `End` at the column after the text. *)
+    (** The tokens of `text`, the last one `End` at the column after the text.
+    # Examples
+    ```osprey
+    words = Lexer::tokens "p ∧ q"
+    print (join (mapList (words, \token => "${token.column}:${token.text}")) ", ")
+    ```
+    ```output
+    1:p, 3:∧, 5:q, 6:
+    ```
+    *)
     export tokens text = scan (text, 0, 1, [])
 
     scan (text, at, column, done) = match at >= length text
@@ -223,7 +232,18 @@ module Formulas
             Stray => Faulted (Fault(column = (token (tokens, next)).column, expected = "a connective in place of `" + (token (tokens, next)).text + "`"))
             _ => Faulted (Fault(column = (token (tokens, next)).column, expected = "the end of the formula or a connective before `" + (token (tokens, next)).text + "`"))
 
-    (** Reads a formula written in mathematical notation, `p ∧ q → q ∧ p`; English is never read ([WORKBENCH-NO-ENGLISH]). *)
+    (** Reads a formula written in mathematical notation, `p ∧ q → q ∧ p`; English is never read ([WORKBENCH-NO-ENGLISH]).
+    # Examples
+    ```osprey
+    result = match Formulas::read "p → q"
+        Read formula => Formulas::show formula
+        Faulted fault => fault.expected
+    print result
+    ```
+    ```output
+    p → q
+    ```
+    *)
     export read text =
         tokens = Lexer::tokens text
         whole (tokens, climb (tokens, 0, 0))
@@ -259,7 +279,15 @@ module Formulas
         Iff left right => infix (left, "↔", right, { left = 1, right = 2 }, open)
         Forall names inner => "∀ " + join (names, " ") + ", " + written (inner, true)
 
-    (** The Unicode form with the fewest parentheses that read back to the same formula. *)
+    (** The Unicode form with the fewest parentheses that read back to the same formula.
+    # Examples
+    ```osprey
+    print (Formulas::show (And (Var "p") (Or (Var "q") (Var "r"))))
+    ```
+    ```output
+    p ∧ (q ∨ r)
+    ```
+    *)
     export show formula = written (formula, true)
 
     // Implements [WORKBENCH-MATH]: share the writer's precedence and scope;
@@ -281,15 +309,42 @@ module Formulas
         Iff left right => layoutOp (left, "↔", right, { left = 1, right = 2 }, open)
         Forall names inner => ui::Binder "∀" (mapList (names, \name => ui::Sym name)) (layout (inner, true))
 
-    (** A typed mathematics tree with the same grouping as `show`; pass `show formula` as its accessible text to `Maths::typeset`. *)
+    (** A typed mathematics tree with the same grouping as `show`; pass `show formula` as its accessible text to `Maths::typeset`.
+    # Examples
+    ```osprey
+    glyph = match Formulas::typeset (And (Var "p") (Var "q"))
+        ui::Op symbol _ _ => symbol
+        _ => ""
+    print glyph
+    ```
+    ```output
+    ∧
+    ```
+    *)
     export typeset formula = layout (formula, true)
 
     (** Structural equality of the AST: constructor, payload and binder order, never the displayed
         text and never logical equivalence ([BUILTIN-STRUCTURAL-EQUALS]). A variable named `¬p`
-        is therefore not the formula `¬p`. *)
+        is therefore not the formula `¬p`.
+    # Examples
+    ```osprey
+    print "${Formulas::equal (Not (Var "p"), Var "¬p")}"
+    ```
+    ```output
+    false
+    ```
+    *)
     export equal (first, second) = structuralEquals (first, second)
 
-    (** The implication a negated head is defined to be ([WORKBENCH-FORMULA]); nothing else changes. *)
+    (** The implication a negated head is defined to be ([WORKBENCH-FORMULA]); nothing else changes.
+    # Examples
+    ```osprey
+    print (Formulas::show (Formulas::expandNot (Not (Var "p"))))
+    ```
+    ```output
+    p → ⊥
+    ```
+    *)
     export expandNot formula = match formula
         Not inner => Imp (inner, Bot)
         _ => formula
@@ -303,15 +358,32 @@ module Formulas
         Forall names inner => Forall names (comparable inner)
         other => other
 
-    (** Whether two propositions are the same once negation heads are expanded; `equal` stays syntactic. *)
+    (** Whether two propositions are the same once negation heads are expanded; `equal` stays syntactic.
+    # Examples
+    ```osprey
+    print "${Formulas::equivalent (Not (Var "q"), Imp (Var "q") Bot)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export equivalent (first, second) = equal (comparable first, comparable second)
 
-    (** The distinct atoms of `formula`, in first-appearance order ([WORKBENCH-FORMULA]). *)
+    (** The distinct atoms of `formula`, in first-appearance order ([WORKBENCH-FORMULA]).
+    # Examples
+    ```osprey
+    formula = And (Var "p") (Or (Var "q") (Var "p"))
+    print (join (Formulas::atoms formula) ", ")
+    ```
+    ```output
+    p, q
+    ```
+    *)
     export atoms formula = free (formula, [], [])
 
     // The distinct atoms of `formula` that `bound` does not name, first appearance first.
     free (formula, bound, found) = match formula
-        Var name => match listContains (bound, name)
+        Var name => match listContains (bound, name) || listContains (found, name)
             true => found
             false => listAppend (found, name)
         Not inner => free (inner, bound, found)
@@ -319,5 +391,5 @@ module Formulas
         Or left right => free (right, bound, free (left, bound, found))
         Imp left right => free (right, bound, free (left, bound, found))
         Iff left right => free (right, bound, free (left, bound, found))
-        Forall names inner => free (inner, foldList (names, bound, \(all, name) => listAppend (all, name)), found)
+        Forall names inner => free (inner, listConcat bound names, found)
         _ => found

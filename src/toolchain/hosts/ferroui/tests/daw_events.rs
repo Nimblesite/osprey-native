@@ -143,8 +143,14 @@ fn menu_bar(regions: &mut Regions) {
     let sizes: Vec<usize> = menus.iter().map(|menu| menu.commands.len()).collect();
     assert_eq!(
         sizes,
-        [4, 2, 8, 8, 4],
+        [4, 2, 9, 8, 4],
         "the commands of each menu ([DAW-GRAPH-OUTPUT]: no Keyboard, Play Patch or Audition)"
+    );
+    let view: Vec<_> = menus[2].commands.iter().map(|command| command.label.as_str()).collect();
+    assert_eq!(
+        view,
+        ["Timeline", "Track Patch", "Bus Routing", "Modules", "Patch Controls",
+         "Zoom In", "Zoom Out", "Zoom to Fit", "Command Palette…"]
     );
     for (keymap, routing, play, zoom) in [
         ("Logic Style", "X", "Space", ["Cmd+Right", "Cmd+Left", "Z"]),
@@ -397,9 +403,15 @@ fn shows_label(shown: &Shown, label: &str) -> bool {
 }
 
 /// [DAW-MIX-BUS] Choose both destinations from the selected track's native menu.
-fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
+fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::path::Path) {
     let read = || read_json(song);
-    tap_adopt(regions, canvas, (665.0, 251.0), "select glow");
+    let select = |label| {
+        let lane = access(mix, label).expect("mix track");
+        (lane.x + 0.71 * lane.w, lane.y + lane.h / 2.0)
+    };
+    let glow = select("Mix track 1");
+    let keys = select("Mix track 6");
+    tap_adopt(regions, canvas, glow, "select glow");
     let mut expected = read();
     assert_eq!(expected["tracks"][0]["bus"], "pads");
     for at in [(900.0, 466.0), (1238.0, 356.0)] {
@@ -475,7 +487,7 @@ fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         expected["tracks"][0]["bus"] = serde_json::Value::String(bus.to_owned());
         assert_eq!(read(), expected, "only glow's dry output changes");
     }
-    tap_adopt(regions, canvas, (665.0, 437.0), "select keysL");
+    tap_adopt(regions, canvas, keys, "select keysL");
     add_send(regions, "pads", "25", false);
     expected["tracks"][5]["sends"] = serde_json::json!([
         {"sendId":1,"source":3,"outlet":0,"bus":"pads","level":0.25,"enabled":true}
@@ -494,13 +506,13 @@ fn output_routing(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         read() == expected,
         "Redo restores its outlet, destination, level and enabled state"
     );
-    let (pads, _) = point(canvas, (665.0, 251.0), true);
+    let (pads, _) = point(canvas, glow, true);
     assert!(
         shows_label(&pads, "4 tracks"),
         "pads receives glow, tablepad, keysR and the new keysL outlet"
     );
-    point(canvas, (665.0, 251.0), false);
-    tap_adopt(regions, canvas, (665.0, 437.0), "return to keysL");
+    point(canvas, glow, false);
+    tap_adopt(regions, canvas, keys, "return to keysL");
     add_send(regions, "Keys bus", "75", true);
     let second = serde_json::json!({"sendId":2,"source":3,"outlet":0,"bus":"Keys bus","level":0.75,"enabled":false});
     sends(&mut expected).push(second.clone());
@@ -773,13 +785,14 @@ fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
 }
 
 fn tablepad_patch(regions: &mut Regions, from_signal_flow: bool) -> (i64, Shown) {
-    choose_menu(regions, "View", "Bus Routing");
+    let mix = choose_menu(regions, "View", "Bus Routing");
     let canvas = root_canvas(regions, "Bus Routing canvas");
-    let row_y = 235.0 + 1.5 * 37.0;
+    let lane = access(&mix, "Mix track 2").expect("tablepad lane");
+    let row_y = lane.y + lane.h / 2.0;
     let open = if from_signal_flow {
-        point(canvas, (680.0, row_y), true);
-        point(canvas, (680.0, row_y), false);
-        (1074.0, 245.0)
+        let select = (lane.x + lane.w * 0.71, row_y);
+        let selected = tap_adopt(regions, canvas, select, "select tablepad");
+        center(&selected, "Open tablepad patch")
     } else {
         (80.0, row_y)
     };
@@ -1237,7 +1250,7 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
         "the Mix page draws {} shapes",
         shapes(&mix)
     );
-    output_routing(&mut regions, canvas, &song);
+    output_routing(&mut regions, &mix, canvas, &song);
     let read_mix = || read_json(&song);
     let before_drag = read_mix();
     let mut drags = Vec::new();

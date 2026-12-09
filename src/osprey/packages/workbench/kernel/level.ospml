@@ -12,7 +12,15 @@ type LevelArm =
 
 (** Normalisation, equality, instantiation and printing of levels. *)
 module Levels
-    (** Whether a level mentions no parameter. *)
+    (** Whether a level mentions no parameter.
+    # Examples
+    ```osprey
+    print "${Levels::closed (Succ Zero)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export closed level = match level
         Zero => true
         Succ inner => closed inner
@@ -20,7 +28,15 @@ module Levels
         IMax left right => closed left && closed right
         Param _name => false
 
-    (** Whether every parameter of `level` is one of `params`. *)
+    (** Whether every parameter of `level` is one of `params`.
+    # Examples
+    ```osprey
+    print "${Levels::declared (Param "u", ["u"])}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export declared (level, params) = match level
         Zero => true
         Succ inner => declared (inner, params)
@@ -29,7 +45,16 @@ module Levels
         Param name => listContains (params, name)
 
     (** `level` with each `Param` of `params` replaced by the argument at
-        the same position; a parameter not in `params` is left alone. *)
+        the same position; a parameter not in `params` is left alone.
+    # Examples
+    ```osprey
+    level = Succ (Param "u")
+    print "${Levels::show (Levels::instantiate (level, ["u"], [Succ Zero]))}"
+    ```
+    ```output
+    2
+    ```
+    *)
     export instantiate (level, params, args) = match level
         Zero => Zero
         Succ inner => Succ (instantiate (inner, params, args))
@@ -49,7 +74,15 @@ module Levels
         true => arg
         false => argument (name, rest, more, fallback)
 
-    (** The height of a closed level; a parameter counts as zero. *)
+    (** The height of a closed level; a parameter counts as zero.
+    # Examples
+    ```osprey
+    print "${Levels::height (Max (Succ Zero) (Succ (Succ Zero)))}"
+    ```
+    ```output
+    2
+    ```
+    *)
     export height level = match level
         Zero => 0
         Succ inner => satAdd (height inner) 1
@@ -65,7 +98,15 @@ module Levels
         keeps its parameters, with `max`/`imax` simplified where a side is
         `0` or the sides agree. Equality on this form is sound: two levels
         with the same normal form are equal under every assignment, and
-        incompleteness only rejects, never accepts. *)
+        incompleteness only rejects, never accepts.
+    # Examples
+    ```osprey
+    print "${Levels::show (Levels::normal (Max (Param "u") (Param "u")))}"
+    ```
+    ```output
+    u
+    ```
+    *)
     export normal level = match closed level
         true => ofHeight (height level)
         false => normalOpen level
@@ -119,7 +160,15 @@ module Levels
         ([PROOF-KERNEL-THEORY]). While an `imax` may vanish on a parameter `p`,
         both `p := 0` and `p := p+1` must agree; the successor case makes that
         `imax` a `max`. Then both sides are max-plus levels, equal exactly when
-        their canonical forms are. Printed names never decide equality. *)
+        their canonical forms are. Printed names never decide equality.
+    # Examples
+    ```osprey
+    print "${Levels::equal (Max (Param "u") Zero) (Param "u")}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export equal left right = decided (left, right, 32)
 
     decided (left, right, budget) = split (left, right, budget, firstOf (pending left, pending right))
@@ -217,7 +266,15 @@ module Levels
         an inductive the rule cannot place is rejected, never one that is
         too big accepted ([PROOF-KERNEL-THEORY]). Bounding `imax a b` by its
         arms is sufficient but not necessary, so a `max` holding that very
-        `imax` among its arms is also tried. *)
+        `imax` among its arms is also tried.
+    # Examples
+    ```osprey
+    print "${Levels::geq (Succ (Param "u")) (Param "u")}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export geq left right = atLeast (normal left) (normal right)
 
     atLeast left right = match same left right
@@ -240,17 +297,41 @@ module Levels
         Succ other => atLeast inner other
         other => atLeast inner other
 
-    (** Whether `level` is above zero under every assignment. *)
+    (** Whether `level` is above zero under every assignment.
+    # Examples
+    ```osprey
+    print "${Levels::isNotZero (Max Zero (Succ Zero))}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export isNotZero level = match level
         Succ _inner => true
         Max a b => isNotZero a || isNotZero b
         IMax _ b => isNotZero b
         _ => false
 
-    (** Whether `level` is zero under every assignment. *)
+    (** Whether `level` is zero under every assignment.
+    # Examples
+    ```osprey
+    print "${Levels::isZero (Max Zero Zero)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export isZero level = zeroForm (normal level)
 
-    (** `0`, `1`, `max u v`, `imax u v`, `u`. *)
+    (** `0`, `1`, `max u v`, `imax u v`, `u`.
+    # Examples
+    ```osprey
+    print "${Levels::show (IMax (Param "u") (Succ (Param "v")))}"
+    ```
+    ```output
+    imax u v+1
+    ```
+    *)
     export show level = match closed level
         true => toString (height level)
         false => showOpen level

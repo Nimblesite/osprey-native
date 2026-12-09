@@ -19,7 +19,19 @@ type TrustWalk =
 module Trust
     (** Compute every root's assumptions in one validated reverse-dependency
         inventory. Each axiom is propagated once, while `env.order` supplies
-        both root coverage and each result's axiom order. *)
+        both root coverage and each result's axiom order.
+    # Examples
+    ```osprey
+    p = Decl(name = "p", params = [], ty = Sort Zero, body = Axiom)
+    h = Decl(name = "h", params = [], ty = Const "p" [], body = Axiom)
+    env = Environment::add (Environment::add (Environment::empty (), p) ?: Environment::empty (), h) ?: Environment::empty ()
+    roots = Trust::allAxioms env
+    print "${Terms::upon (roots, \byName => mapGet (byName, "h"))}"
+    ```
+    ```output
+    Success(["p", "h"])
+    ```
+    *)
     export allAxioms env = Terms::upon (reverseDependents env, \dependents => foldList (env.order, Success(value = emptyRoots env), \(progress, name) => propagateRoot (env, dependents, name, progress)))
 
     emptyRoots env = foldList (env.order, Map(), \(roots, name) => mapSet (roots, name, []))
@@ -56,7 +68,18 @@ module Trust
     (** Enqueue each name once, then process at most the environment size
         plus one item. A checked environment's declaration order contains
         every name; the extra step diagnoses an unresolved dependency.
-        Explicit folds keep graph depth off the native/WASM call stack. *)
+        Explicit folds keep graph depth off the native/WASM call stack.
+    # Examples
+    ```osprey
+    p = Decl(name = "p", params = [], ty = Sort Zero, body = Axiom)
+    h = Decl(name = "h", params = [], ty = Const "p" [], body = Axiom)
+    env = Environment::add (Environment::add (Environment::empty (), p) ?: Environment::empty (), h) ?: Environment::empty ()
+    print "${Trust::axioms (env, "h")}"
+    ```
+    ```output
+    Success(["p", "h"])
+    ```
+    *)
     export axioms (env, name) = finished (env, step (env, foldList (env.order, Success(value = starting name), \(progress, _entry) => step (env, progress))))
 
     starting name = TrustWalk(trustSeen = mapSet (Map(), name, true), trustPending = [name], trustAxioms = Map())
@@ -113,7 +136,17 @@ module Trust
     ruleRefs (rules) = foldList (rules, [], \(refs, rule) => listConcat (refs, listPrepend (Terms::constants rule.ruleRhs, rule.ruleCtor)))
 
     (** The axioms as the batch entry prints them: `none` for no assumptions;
-        ambiguous nonempty entries are JSON-quoted before joining with `, `. *)
+        ambiguous nonempty entries are JSON-quoted before joining with `, `.
+    # Examples
+    ```osprey
+    used = Trust::described (Success(value = ["Classical.choice", "Quot.sound"]))
+    unused = Trust::described (Success(value = []))
+    print "${used} ${unused}"
+    ```
+    ```output
+    Success(Classical.choice, Quot.sound) Success(none)
+    ```
+    *)
     export described (outcome) = Terms::upon (outcome, listed)
 
     listed (names) = match names

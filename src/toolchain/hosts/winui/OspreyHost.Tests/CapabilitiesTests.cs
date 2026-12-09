@@ -239,17 +239,22 @@ public sealed class CapabilitiesTests
                 await Task.Delay(3000);
             }
             return request.Contains("/moved", StringComparison.Ordinal)
-                ? Loopback.Reply("302 Found", "", ("Location", "https://example.test/elsewhere"))
+                ? Loopback.Reply("302 Found", "", ("Location", "/elsewhere"))
                 : Loopback.Reply("200 OK", "twenty bytes of body");
         });
         var loud = await Host().Answer(Http("a", "GET", server.Url("/big"), limit: 4));
         Assert.False(loud.Ok);
         Assert.Contains("passed its limit of 4 bytes", loud.Error, StringComparison.Ordinal);
-        var late = await Host().Answer(Http("b", "GET", server.Url("/slow"), deadline: 200));
-        Assert.Contains("deadline of 200 ms", late.Error, StringComparison.Ordinal);
         var moved = await Host().Answer(Http("c", "GET", server.Url("/moved")));
         Assert.Equal((true, 302L), (moved.Ok, Docs.Number(Receipt(moved), "status")));
-        Assert.Equal(3, server.Heard.Count);
+        Assert.Collection(server.Heard,
+            request => Assert.StartsWith("GET /big HTTP/1.1", request, StringComparison.Ordinal),
+            request => Assert.StartsWith("GET /moved HTTP/1.1", request, StringComparison.Ordinal));
+        // The deadline covers connection setup too, so the listener may never see this request.
+        var late = await Host().Answer(Http("b", "GET", server.Url("/slow"), deadline: 200));
+        Assert.False(late.Ok);
+        Assert.Empty(late.Writes);
+        Assert.Contains("deadline of 200 ms", late.Error, StringComparison.Ordinal);
         foreach (var refused in new[] { "http://example.test/v1", "ftp://127.0.0.1/x", "not a url", "https:///nohost" })
         {
             var done = await Host().Answer(Http("r", "GET", refused));

@@ -13,59 +13,56 @@ import UIKit
 // system paused cannot deliver a jump the application did not ask for.
 
 /// The host's frame clock, off until an `animate` ask turns it on.
-final class SharedClock: @unchecked Sendable {
-    /// One tick, on the main thread: the seconds since the last.
-    var onTick: (@MainActor (Double) -> Void)?
+@MainActor
+final class SharedClock {
+    typealias Tick = @MainActor (Double) -> Void
+    typealias Subscribe = @MainActor (@escaping Tick) -> (() -> Void)?
 
-    private var running = false
-    private var last: Double = 0
-    private var link: CADisplayLink?
+    var onTick: Tick?
+    private let subscribe: Subscribe
+    private var cancel: (() -> Void)?
+    private var last: Double?
 
-    /// Turns the clock on or off; nothing changes while it already sits that way.
+    init(subscribe: @escaping Subscribe = SharedClock.displayRefreshes) {
+        self.subscribe = subscribe
+    }
+
+    isolated deinit { cancel?() }
+
+    /// Adds one display link while active. A missing screen can be retried on the next start.
     func setRunning(_ on: Bool) {
-        DispatchQueue.main.async { [self] in
-            guard on != running else { return }
-            on ? start() : stop()
+        guard on != (cancel != nil) else { return }
+        last = nil
+        if on {
+            cancel = subscribe { [weak self] at in self?.arrive(at) }
+        } else {
+            cancel?()
+            cancel = nil
         }
     }
 
-    @MainActor
-    private func start() {
-        running = true
-        last = 0
-        #if os(macOS)
-        link = NSScreen.main?.displayLink(target: ClockProxy(self), selector: #selector(ClockProxy.tick))
-        #else
-        link = CADisplayLink(target: ClockProxy(self), selector: #selector(ClockProxy.tick))
-        #endif
-        link?.add(to: .main, forMode: .common)
-    }
-
-    @MainActor
-    private func stop() {
-        running = false
-        link?.invalidate()
-        link = nil
-    }
-
-    /// One display refresh arrived; its elapsed time is measured on the main thread, where the
-    /// tick is delivered, so a paused window's backlog cannot bunch up.
-    @MainActor
-    fileprivate func arrive() {
-        guard running else { return }
-        let at = CFAbsoluteTimeGetCurrent()
-        let elapsed = last == 0 ? 1.0 / 60 : min(at - last, 0.1)
+    private func arrive(_ at: Double) {
+        guard cancel != nil else { return }
+        let elapsed = last.map { min(at - $0, 0.1) } ?? (1.0 / 60)
         last = at
         onTick?(elapsed)
     }
 
-    /// A weak target, so the display link never keeps the clock alive.
+    private static func displayRefreshes(_ tick: @escaping Tick) -> (() -> Void)? {
+        let proxy = ClockProxy(tick)
+        #if os(macOS)
+        guard let link = NSScreen.main?.displayLink(target: proxy, selector: #selector(ClockProxy.tick)) else { return nil }
+        #else
+        let link = CADisplayLink(target: proxy, selector: #selector(ClockProxy.tick))
+        #endif
+        link.add(to: .main, forMode: .common)
+        return { link.invalidate() }
+    }
+
+    @MainActor
     private final class ClockProxy: NSObject {
-        weak var clock: SharedClock?
-        init(_ clock: SharedClock) { self.clock = clock }
-        @objc func tick() {
-            let clock = clock
-            Task { @MainActor [weak clock] in clock?.arrive() }
-        }
+        private let receive: Tick
+        init(_ receive: @escaping Tick) { self.receive = receive }
+        @objc func tick(_ link: CADisplayLink) { receive(link.timestamp) }
     }
 }

@@ -39,6 +39,9 @@ fn main() {
             .unwrap_or_else(|| panic!("{name} must be set (see the crate's README)"))
     };
     fingerprint(&required("OSPREY_NATIVE_ABI"));
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo::rustc-link-lib=framework=AudioToolbox");
+    }
     // A kit build, and every Windows build, loads the application's shared library when the host
     // starts (`app.rs`, [NATIVE-KIT-LOAD], [WINUI-HOST-DLL]): the library carries its own runtime,
     // so nothing is linked here.

@@ -8,7 +8,15 @@ module NumericCanonical
 
     (** Lean 4.25.0 `Nat.below`, the `Nat.beq` matcher, `Nat.ble`, `Nat.brecOn`
         with its `go`, `Nat.casesOn`, and `Unit` with its `unit`, as exact
-        declaration trees. *)
+        declaration trees.
+    # Examples
+    ```osprey
+    print "${listLength (NumericCanonical::definitions ())}"
+    ```
+    ```output
+    8
+    ```
+    *)
     export definitions () = [
         Decl(name = "Nat.below", params = ["u"], ty = Pi "x" (Pi "x" (Const "Nat" []) (Sort (Param "u"))) (Pi "x" (Const "Nat" []) (Sort (Max (Succ (Zero)) (Param "u")))), body = Definition (Lam "x" (Pi "x" (Const "Nat" []) (Sort (Param "u"))) (Lam "x" (Const "Nat" []) (App (App (App (App (Const "Nat.rec" [Succ (Max (Succ (Zero)) (Param "u"))]) (Lam "x" (Const "Nat" []) (Sort (Max (Succ (Zero)) (Param "u"))))) (Const "PUnit" [Max (Succ (Zero)) (Param "u")])) (Lam "x" (Const "Nat" []) (Lam "x" (Sort (Max (Succ (Zero)) (Param "u"))) (App (App (Const "PProd" [Param "u", Max (Succ (Zero)) (Param "u")]) (App (BVar 3) (BVar 1))) (BVar 0))))) (BVar 0))))),
         Decl(name = natBeqMatchName, params = ["u_1"], ty = Pi "x" (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Sort (Param "u_1")))) (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Pi "x" (Pi "x" (Const "Unit" []) (App (App (BVar 3) (Const "Nat.zero" [])) (Const "Nat.zero" []))) (Pi "x" (Pi "x" (Const "Nat" []) (App (App (BVar 4) (Const "Nat.zero" [])) (App (Const "Nat.succ" []) (BVar 0)))) (Pi "x" (Pi "x" (Const "Nat" []) (App (App (BVar 5) (App (Const "Nat.succ" []) (BVar 0))) (Const "Nat.zero" []))) (Pi "x" (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (App (App (BVar 7) (App (Const "Nat.succ" []) (BVar 1))) (App (Const "Nat.succ" []) (BVar 0))))) (App (App (BVar 6) (BVar 5)) (BVar 4
@@ -24,7 +32,15 @@ module NumericCanonical
         Decl(name = "Unit.unit", params = [], ty = Const "Unit" [], body = Definition (Const "PUnit.unit" [Succ (Zero)]))]
 
     (** Lean 4.25.0 `Nat`, `PUnit`, `PProd` and `Bool` as exact inductive
-        blocks: each type former, its constructors and its recursor. *)
+        blocks: each type former, its constructors and its recursor.
+    # Examples
+    ```osprey
+    print "${listLength (NumericCanonical::inductives ())}"
+    ```
+    ```output
+    14
+    ```
+    *)
     export inductives () = [
         Decl(name = "Nat", params = [], ty = Sort (Succ (Zero)), body = TypeFormer (Family(familyParams = 0, familyIndices = 0, familyCtors = ["Nat.zero", "Nat.succ"], familyRecursive = true, familyReflexive = false, familyAll = ["Nat"], familyNested = 0))),
         Decl(name = "Nat.zero", params = [], ty = Const "Nat" [], body = Constructor (Ctor(ctorFamily = "Nat", ctorIndex = 0, ctorParams = 0, ctorFields = 0))),
@@ -46,7 +62,15 @@ module NumericCanonical
         Decl(name = "Bool.rec", params = ["u"], ty = Pi "x" (Pi "x" (Const "Bool" []) (Sort (Param "u"))) (Pi "x" (App (BVar 0) (Const "Bool.false" [])) (Pi "x" (App (BVar 1) (Const "Bool.true" [])) (Pi "x" (Const "Bool" []) (App (BVar 3) (BVar 0))))), body = Recursor (Eliminator(elimFamily = "Bool", elimParams = 0, elimIndices = 0, elimMinors = 2, elimRules = [Rule(ruleCtor = "Bool.false", ruleFields = 0, ruleRhs = Lam "x" (Pi "x" (Const "Bool" []) (Sort (Param "u"))) (Lam "x" (App (BVar 0) (Const "Bool.false" [])) (Lam "x" (App (BVar 1) (Const "Bool.true" [])) (BVar 1)))), Rule(ruleCtor = "Bool.true", ruleFields = 0, ruleRhs = Lam "x" (Pi "x" (Const "Bool" []) (Sort (Param "u"))) (Lam "x" (App (BVar 0) (Const "Bool.false" [])) (Lam "x" (App (BVar 1) (Const "Bool.true" [])) (BVar 0))))], elimK = false, elimAll = ["Bool"], elimMotives = 1)))]
 
     (** The rest of the exact arithmetic closure: `Nat.add`, `Nat.mul` and both
-        matchers, with `OfNat.ofNat`, `instOfNatNat` and the `OfNat` block. *)
+        matchers, with `OfNat.ofNat`, `instOfNatNat` and the `OfNat` block.
+    # Examples
+    ```osprey
+    print "${listLength (NumericCanonical::multiplication ())}"
+    ```
+    ```output
+    9
+    ```
+    *)
     export multiplication () = [
         Decl(name = "Nat.add", params = [], ty = Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Nat" [])), body = Definition (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (App (App (App (App (Const "Nat.brecOn" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Nat" [])))) (BVar 0)) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Nat" [])))) (BVar 0)) (Lam "x" (Const "Nat" []) (App (App (App (App (App (App (Const "Nat.add.match_1" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (Pi "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Nat" [])))) (BVar 0)) (Const "Nat" []))))) (BVar 0)) (BVar 2)) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Nat" [])))) (Const "Nat.zero" [])) (BVar 1)))) (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Nat" [])))) (App (Const "Nat.succ" []) (BVar 0))) (App (Const "Nat.succ" []) (App (Proj "PProd" 0 (BVar 0)) (BVar 2))))))) (BVar 1)))))) (BVar 1))))),
         Decl(name = "Nat.add.match_1", params = ["u_1"], ty = Pi "x" (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Sort (Param "u_1")))) (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Pi "x" (Pi "x" (Const "Nat" []) (App (App (BVar 3) (BVar 0)) (Const "Nat.zero" []))) (Pi "x" (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (App (App (BVar 5) (BVar 1)) (App (Const "Nat.succ" []) (BVar 0))))) (App (App (BVar 4) (BVar 3)) (BVar 2)))))), body = Definition (Lam "x" (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Sort (Param "u_1")))) (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (Lam "x" (Pi "x" (Const "Nat" []) (App (App (BVar 3) (BVar 0)) (Const "Nat.zero" []))) (Lam "x" (Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (App (App (BVar 5) (BVar 1)) (App (Const "Nat.succ" []) (BVar 0))))) (App (App (App (App (Const "Nat.casesOn" [Param "u_1"]) (Lam "x" (Const "Nat" []) (App (App (BVar 5) (BVar 4)) (BVar 0)))) (BVar 2)) (App (BVar 1) (BVar 3))) (Lam "x" (Const "Nat" []) (App (App (BVar 1) (BVar 4)) (BVar 0
@@ -71,7 +95,15 @@ module NumericCanonical
         ], elimK = false, elimAll = ["OfNat"], elimMotives = 1)))]
 
     (** Lean 4.25.0 `Nat.pow` and its matcher, printed from the Init.Prelude export by
-        src/osprey/examples/proof/canonical ([PROOF-KERNEL]). *)
+        src/osprey/examples/proof/canonical ([PROOF-KERNEL]).
+    # Examples
+    ```osprey
+    print "${listLength (NumericCanonical::power ())}"
+    ```
+    ```output
+    2
+    ```
+    *)
     export power () = [
         Decl(name = "Nat.pow", params = [], ty = Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Nat" [])), body = Definition (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (App (App (App (Const "Nat.brecOn" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Const "Nat" []))) (BVar 0)) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Const "Nat" []))) (BVar 0)) (App (App (App (App (App (Const "Nat.pow.match_1" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Const "Nat" []))) (BVar 0)) (Const "Nat" [])))) (BVar 1)) (Lam "x" (Const "Unit" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Const "Nat" []))) (App (App (App (Const "OfNat.ofNat" [Zero]) (Const "Nat" [])) (NatLit (Natural(naturalLimbs = [])))) (App (Const instOfNatNatName []) (NatLit (Natural(naturalLimbs = [])))))) (App (App (App (Const "OfNat.ofNat" [Zero]) (Const "Nat" [])) (NatLit (Natural(naturalLimbs = [1])))) (App (Const instOfNatNatName []) (NatLit (Natural(naturalLimbs = [1
         ]))))))
@@ -87,6 +119,14 @@ module NumericCanonical
         ))]
 
     (** Lean 4.25.0 `Nat.beq`, printed from the Init.Prelude export by
-        src/osprey/examples/proof/canonical; its matcher is pinned in `definitions`. *)
+        src/osprey/examples/proof/canonical; its matcher is pinned in `definitions`.
+    # Examples
+    ```osprey
+    print "${listLength (NumericCanonical::equality ())}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export equality () = [
         Decl(name = "Nat.beq", params = [], ty = Pi "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])), body = Definition (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (App (App (App (App (Const "Nat.brecOn" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])))) (BVar 1)) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])))) (BVar 0)) (Lam "x" (Const "Nat" []) (App (App (App (App (App (App (App (App (Const natBeqMatchName [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (Pi "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])))) (BVar 1)) (Const "Bool" []))))) (BVar 2)) (BVar 0)) (Lam "x" (Const "Unit" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])))) (Const "Nat.zero" [])) (Const "Bool.true" [])))) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])))) (Const "Nat.zero" [])) (Const "Bool.false" [])))) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])))) (App (Const "Nat.succ" []) (BVar 0))) (Const "Bool.false" [])))) (Lam "x" (Const "Nat" []) (Lam "x" (Const "Nat" []) (Lam "x" (App (App (Const "Nat.below" [Succ (Zero)]) (Lam "x" (Const "Nat" []) (Pi "x" (Const "Nat" []) (Const "Bool" [])))) (App (Const "Nat.succ" []) (BVar 1))) (App (Proj "PProd" 0 (BVar 0)) (BVar 1)))))) (BVar 1)))))) (BVar 0)))))]

@@ -1,20 +1,27 @@
 //! Direct process launch with bounded, concurrently drained output.
 
 use std::io::{Read, Write};
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
 use serde_json::json;
 
+use super::process_policy::{
+    require_absolute, spawn_child, QosPolicy, StderrMode, TailBuffer, STDERR_LIMIT,
+};
 use super::{number, text};
 use crate::ffi;
 use crate::rows::Ask;
 
-const STDERR_LIMIT: usize = 65_536;
 const READ_BLOCK: usize = 65_536;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct RunPolicy {
+    qos: QosPolicy,
+    stderr_mode: StderrMode,
+}
 
 #[derive(Clone, Copy)]
 enum Stream {
@@ -30,7 +37,7 @@ enum Event {
 struct Launched {
     status: i32,
     stdout: Vec<u8>,
-    stderr: Vec<u8>,
+    stderr: String,
 }
 
 #[derive(Default)]
@@ -49,29 +56,42 @@ pub(crate) fn cancellable(ask: &Ask, cancelled: &AtomicBool) -> Result<String, S
 }
 
 /// Writes bounded UTF-8 input while draining both outputs concurrently.
+#[cfg(all(test, unix))]
 pub(super) fn with_input(ask: &Ask, input: String) -> Result<String, String> {
+    with_input_cancellable(ask, input, &AtomicBool::new(false))
+}
+
+/// Writes bounded UTF-8 input with cooperative cancellation support.
+pub(super) fn with_input_cancellable(
+    ask: &Ask,
+    input: String,
+    cancelled: &AtomicBool,
+) -> Result<String, String> {
     if input.len() > 2 * 1024 * 1024 {
         return Err("Process input exceeds the 2 MiB limit".to_owned());
     }
-    execute(ask, Some(input), &AtomicBool::new(false))
+    execute(ask, Some(input), cancelled)
 }
 
 fn execute(ask: &Ask, input: Option<String>, cancelled: &AtomicBool) -> Result<String, String> {
     let executable = text(ask, 1, "executable")?;
-    if !Path::new(&executable).is_absolute() {
-        return Err("Executable must be an absolute path".to_owned());
-    }
+    require_absolute(&executable)?;
+    let policy = RunPolicy {
+        qos: QosPolicy::from_ask(ask)?,
+        stderr_mode: StderrMode::from_ask(ask)?,
+    };
     let launched = launch(
         &executable,
         &ask.texts(2),
         number(ask, 3, "timeout")?,
         number(ask, 4, "limit")?,
         input,
+        policy,
         cancelled,
     )?;
     let stdout = String::from_utf8(launched.stdout).map_err(|_| "Not UTF-8 text".to_owned())?;
     ffi::put_slice(&text(ask, 6, "slice")?, &stdout)?;
-    Ok(json!({"status": launched.status, "stderr": stderr_text(&launched.stderr)}).to_string())
+    Ok(json!({"status": launched.status, "stderr": launched.stderr}).to_string())
 }
 
 /// Launches a child and enforces its wall-clock deadline and per-stream byte limit.
@@ -81,25 +101,18 @@ fn launch(
     timeout: u64,
     limit: u64,
     input: Option<String>,
+    policy: RunPolicy,
     cancelled: &AtomicBool,
 ) -> Result<Launched, String> {
     if cancelled.load(Ordering::Acquire) {
         return Err("Run cancelled".into());
     }
-    let mut command = Command::new(executable);
-    #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    let mut child = command
-        .args(arguments)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|problem| problem.to_string())?;
+    let stdin = if input.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    };
+    let mut child = spawn_child(executable, arguments, policy.qos, stdin)?;
     let stdout = child.stdout.take().ok_or("run stdout is unavailable")?;
     let stderr = child.stderr.take().ok_or("run stderr is unavailable")?;
     let (sender, receiver) = mpsc::sync_channel(4);
@@ -123,7 +136,15 @@ fn launch(
     let outbox = sender.clone();
     std::thread::spawn(move || drain(stdout, Stream::Stdout, outbox));
     std::thread::spawn(move || drain(stderr, Stream::Stderr, sender));
-    collect(&mut child, receiver, timeout, limit, streams, cancelled)
+    collect(
+        &mut child,
+        receiver,
+        timeout,
+        limit,
+        streams,
+        policy.stderr_mode,
+        cancelled,
+    )
 }
 
 /// Drains one pipe in blocks so neither output stream can deadlock the child.
@@ -158,26 +179,33 @@ fn collect(
     timeout: u64,
     limit: u64,
     streams: usize,
+    stderr_mode: StderrMode,
     cancelled: &AtomicBool,
 ) -> Result<Launched, String> {
     let started = Instant::now();
     let duration = Duration::from_millis(timeout.max(1));
     let (mut stdout, mut stderr) = (Collected::default(), Collected::default());
+    let mut stderr_tail = TailBuffer::with_limit(STDERR_LIMIT);
     let mut open = streams;
     let mut failure = None;
     while open > 0 {
         match receiver.recv_timeout(
             remaining(child, started, duration, timeout, cancelled)?.min(Duration::from_millis(40)),
         ) {
-            Ok(Event::Bytes(stream, bytes)) => absorb(
-                child,
-                stream,
-                bytes,
-                limit,
-                &mut stdout,
-                &mut stderr,
-                &mut failure,
-            ),
+            Ok(Event::Bytes(stream, bytes)) => match (stream, stderr_mode) {
+                (Stream::Stderr, StderrMode::Tail) if failure.is_none() => {
+                    stderr_tail.push(&bytes);
+                }
+                _ => absorb(
+                    child,
+                    stream,
+                    bytes,
+                    limit,
+                    &mut stdout,
+                    &mut stderr,
+                    &mut failure,
+                ),
+            },
             Ok(Event::Finished(result)) => {
                 open -= 1;
                 if let Err(problem) = result {
@@ -193,12 +221,16 @@ fn collect(
         }
     }
     let status = wait_before_deadline(child, started, duration, timeout, cancelled)?;
+    let stderr_output = match stderr_mode {
+        StderrMode::Strict => stderr_text(&stderr.bytes),
+        StderrMode::Tail => stderr_tail.text(),
+    };
     match failure {
         Some(problem) => Err(problem),
         None => Ok(Launched {
             status: status.code().unwrap_or(-1),
             stdout: stdout.bytes,
-            stderr: stderr.bytes,
+            stderr: stderr_output,
         }),
     }
 }
@@ -275,7 +307,7 @@ fn absorb(
 }
 
 /// Each Run starts a new process group; its renderer may itself be running an encoder.
-fn stop_group(child: &mut Child) {
+pub(super) fn stop_group(child: &mut Child) {
     #[cfg(unix)]
     if let Ok(pid) = i32::try_from(child.id()) {
         // SAFETY: launch set this unreaped child's process group to its own positive PID.

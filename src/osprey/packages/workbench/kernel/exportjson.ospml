@@ -16,17 +16,44 @@ type Tables =
     file never defined is refused rather than guessed. *)
 module ExportJson
 
-    (** The member `name`, which must be present. *)
+    (** The member `name`, which must be present.
+    # Examples
+    ```osprey
+    line = jsonDecode "{\"ie\": 0, \"sort\": 0}" ?: JsonNull
+    print "${ExportJson::fieldIn (line, "sort")} ${ExportJson::fieldIn (line, "level")}"
+    ```
+    ```output
+    Success(JsonInt(0)) Error(no level)
+    ```
+    *)
     export fieldIn (json, name) = match jsonField (json, name)
         Success value => Success(value = value)
         Error _ => Error(message = "no ${name}")
 
-    (** Whether the object carries `name`. *)
+    (** Whether the object carries `name`.
+    # Examples
+    ```osprey
+    name = jsonDecode "{\"in\": 1, \"str\": {\"pre\": 0, \"str\": \"id_imp\"}}" ?: JsonNull
+    print "${ExportJson::hasField (name, "str")} ${ExportJson::hasField (name, "num")}"
+    ```
+    ```output
+    true false
+    ```
+    *)
     export hasField (json, name) = match jsonField (json, name)
         Success _ => true
         Error _ => false
 
-    (** The string member `name`, which must be present. *)
+    (** The string member `name`, which must be present.
+    # Examples
+    ```osprey
+    meta = jsonDecode "{\"format\": {\"version\": \"3.1.0\"}}" ?: JsonNull
+    print "${Terms::upon (ExportJson::fieldIn (meta, "format"), \format => ExportJson::textIn (format, "version"))} ${ExportJson::textIn (meta, "format")}"
+    ```
+    ```output
+    Success(3.1.0) Error(format is not a string)
+    ```
+    *)
     export textIn (json, name) = asIn (json, name, textAs)
 
     // The member `name`, read by `read`.
@@ -39,20 +66,55 @@ module ExportJson
 
     textAs (value, name) = readAs (value, name, jsonText, "a string")
 
-    (** The integer member `name`, which must be present. *)
+    (** The integer member `name`, which must be present.
+    # Examples
+    ```osprey
+    name = jsonDecode "{\"in\": 7, \"num\": {\"i\": 0, \"pre\": 6}}" ?: JsonNull
+    print "${ExportJson::intIn (name, "in")} ${ExportJson::intIn (name, "str")}"
+    ```
+    ```output
+    Success(7) Error(no str)
+    ```
+    *)
     export intIn (json, name) = asIn (json, name, intAs)
 
-    (** The integer `value`, which `name` names. *)
+    (** The integer `value`, which `name` names.
+    # Examples
+    ```osprey
+    print "${ExportJson::intAs (JsonInt(3), "ie")} ${ExportJson::intAs (JsonString("x"), "ie")}"
+    ```
+    ```output
+    Success(3) Error(ie is not an integer)
+    ```
+    *)
     export intAs (value, name) = readAs (value, name, jsonInt, "an integer")
 
-    (** The array member `name`, which must be present. *)
+    (** The array member `name`, which must be present.
+    # Examples
+    ```osprey
+    level = jsonDecode "{\"il\": 1, \"max\": [0, 1]}" ?: JsonNull
+    print "${ExportJson::arrayIn (level, "max")} ${ExportJson::arrayIn (level, "il")}"
+    ```
+    ```output
+    Success([JsonInt(0), JsonInt(1)]) Error(il is not an array)
+    ```
+    *)
     export arrayIn (json, name) = asIn (json, name, arrayAs)
 
     arrayAs (value, name) = match value
         JsonArray items => Success(value = items)
         _ => Error(message = "${name} is not an array")
 
-    (** The boolean member `name`, which must be present. *)
+    (** The boolean member `name`, which must be present.
+    # Examples
+    ```osprey
+    ctor = jsonDecode "{\"isUnsafe\": false, \"numFields\": 0}" ?: JsonNull
+    print "${ExportJson::boolIn (ctor, "isUnsafe")} ${ExportJson::boolIn (ctor, "numFields")}"
+    ```
+    ```output
+    Success(false) Error(numFields is not a boolean)
+    ```
+    *)
     export boolIn (json, name) = asIn (json, name, boolAs)
 
     boolAs (value, name) = readAs (value, name, jsonBool, "a boolean")
@@ -63,28 +125,77 @@ module ExportJson
         Success value => Success(value = value)
         Error _ => Error(message = "unknown ${kind} ${toString index}")
 
-    (** Name 0 is the anonymous root and prints as the empty prefix. *)
+    (** Name 0 is the anonymous root and prints as the empty prefix.
+    # Examples
+    ```osprey
+    names = mapSet (mapSet (Map(), "1", "id_imp"), "2", "id_imp.p")
+    tables = Tables(names = names, levels = Map(), exprs = Map())
+    print "${ExportJson::nameOf (tables, 0)} ${ExportJson::nameOf (tables, 2)} ${ExportJson::nameOf (tables, 3)}"
+    ```
+    ```output
+    Success() Success(id_imp.p) Error(unknown name 3)
+    ```
+    *)
     export nameOf (tables, index) = match index == 0
         true => Success(value = "")
         false => entryOf (tables.names, "name", index)
 
-    (** Level 0 is `Zero`. *)
+    (** Level 0 is `Zero`.
+    # Examples
+    ```osprey
+    levels = mapSet (Map(), "1", Param "u")
+    tables = Tables(names = Map(), levels = levels, exprs = Map())
+    print "${ExportJson::levelOf (tables, 0)} ${ExportJson::levelOf (tables, 1)} ${ExportJson::levelOf (tables, 2)}"
+    ```
+    ```output
+    Success(Zero) Success(Param("u")) Error(unknown level 2)
+    ```
+    *)
     export levelOf (tables, index) = match index == 0
         true => Success(value = Zero)
         false => entryOf (tables.levels, "level", index)
 
     (** The expression `index` of the expression table; an index the file never
-        defined is an error, as for names and levels. *)
+        defined is an error, as for names and levels.
+    # Examples
+    ```osprey
+    exprs = mapSet (Map(), "0", Sort Zero)
+    tables = Tables(names = Map(), levels = Map(), exprs = exprs)
+    print "${ExportJson::exprOf (tables, 0)} ${ExportJson::exprOf (tables, 1)}"
+    ```
+    ```output
+    Success(Sort(Zero)) Error(unknown expr 1)
+    ```
+    *)
     export exprOf (tables, index) = entryOf (tables.exprs, "expr", index)
 
-    (** A declaration's name, through the name table. *)
+    (** A declaration's name, through the name table.
+    # Examples
+    ```osprey
+    tables = Tables(names = mapSet (Map(), "1", "id_imp"), levels = Map(), exprs = Map())
+    print "${ExportJson::declName (tables, jsonDecode "{\"name\": 1}" ?: JsonNull)} ${ExportJson::declName (tables, jsonDecode "{\"name\": 0}" ?: JsonNull)}"
+    ```
+    ```output
+    Success(id_imp) Error(name 0 is the anonymous root, not a declaration name)
+    ```
+    *)
     export declName (tables, json) = Terms::upon (intIn (json, "name"), \ref => declarationName (tables, ref))
 
     declarationName (tables, index) = match index == 0
         true => Error(message = "name 0 is the anonymous root, not a declaration name")
         false => nameOf (tables, index)
 
-    (** Legacy flagless declarations remain readable; any supplied safety metadata must be safe. *)
+    (** Legacy flagless declarations remain readable; any supplied safety metadata must be safe.
+    # Examples
+    ```osprey
+    legacy = jsonDecode "{\"thm\": {\"name\": 1}}" ?: JsonNull
+    unsafe = jsonDecode "{\"thm\": {\"name\": 1, \"isUnsafe\": true}}" ?: JsonNull
+    print "${ExportJson::safeField (legacy, "thm")} ${ExportJson::safeField (unsafe, "thm")}"
+    ```
+    ```output
+    Success(JsonObject([{ 0: "name", 1: JsonInt(1) }])) Error(unsafe declarations are refused)
+    ```
+    *)
     export safeField (json, key) = Terms::upon (fieldIn (json, key), \raw => Terms::upon (safeFlag raw, \safe => safeMode safe))
 
     safeFlag raw = match hasField (raw, "isUnsafe")
@@ -99,15 +210,45 @@ module ExportJson
         true => Success(value = raw)
         false => Error(message = "unsafe declarations are refused")
 
-    (** A declaration's statement, through the expression table. *)
+    (** A declaration's statement, through the expression table.
+    # Examples
+    ```osprey
+    exprs = mapSet (Map(), "4", Pi "p" (Sort Zero) (Pi "h" (BVar 0) (BVar 1)))
+    tables = Tables(names = Map(), levels = Map(), exprs = exprs)
+    print "${ExportJson::typedOf (tables, jsonDecode "{\"name\": 1, \"type\": 4}" ?: JsonNull)}"
+    ```
+    ```output
+    Success(Pi("p", Sort(Zero), Pi("h", BVar(0), BVar(1))))
+    ```
+    *)
     export typedOf (tables, json) = Terms::upon (intIn (json, "type"), \ref => exprOf (tables, ref))
 
     (** The universe parameters of a declaration, in file order: an array
-        of name-table indices. *)
+        of name-table indices.
+    # Examples
+    ```osprey
+    names = mapSet (mapSet (Map(), "2", "u"), "11", "u_1")
+    tables = Tables(names = names, levels = Map(), exprs = Map())
+    print "${ExportJson::paramsOf (tables, jsonDecode "{\"name\": 10, \"levelParams\": [11, 2]}" ?: JsonNull)} ${ExportJson::paramsOf (tables, jsonDecode "{\"levelParams\": [2, \"u\"]}" ?: JsonNull)}"
+    ```
+    ```output
+    Success(["u_1", "u"]) Error(level parameter is not an integer)
+    ```
+    *)
     export paramsOf (tables, json) = Terms::upon (arrayIn (json, "levelParams"), \items => nameList (tables, items, "level parameter"))
 
     (** Every element of a name-index list, in order; `label` names an
-        element that is not an index. *)
+        element that is not an index.
+    # Examples
+    ```osprey
+    names = mapSet (mapSet (Map(), "1", "Eq"), "9", "Eq.refl")
+    tables = Tables(names = names, levels = Map(), exprs = Map())
+    print "${ExportJson::nameList (tables, [JsonInt(9), JsonInt(1)], "constructor")} ${ExportJson::nameList (tables, [JsonInt(9), JsonInt(10)], "constructor")}"
+    ```
+    ```output
+    Success(["Eq.refl", "Eq"]) Error(unknown name 10)
+    ```
+    *)
     export nameList (tables, items, label) = match items
         [] => Success(value = [])
         [first, ...rest] => Terms::upon (intAs (first, label), \index => Terms::upon (nameOf (tables, index), \name => Terms::upon (nameList (tables, rest, label), \names => Success(value = listPrepend (names, name)))))

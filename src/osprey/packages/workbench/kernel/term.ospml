@@ -14,29 +14,70 @@ type Spine =
 (** Shifting, substitution, universe instantiation, structural equality and
     printing of terms. *)
 module Terms
-    (** `next` applied to the value, or the error passed through. *)
+    (** `next` applied to the value, or the error passed through.
+    # Examples
+    ```osprey
+    print "${Terms::upon (Success(value = 2), \n => Success(value = satAdd n 1))}"
+    ```
+    ```output
+    Success(3)
+    ```
+    *)
     export upon (outcome, next) = match outcome
         Success value => next value
         Error message => Error(message = message)
 
-    (** `head` applied to `args`, first argument first. *)
+    (** `head` applied to `args`, first argument first.
+    # Examples
+    ```osprey
+    print "${Terms::show (Terms::apps (Const "f" [], [Const "x" [], Const "y" []]), [])}"
+    ```
+    ```output
+    ((f x) y)
+    ```
+    *)
     export apps (head, args) = foldList (args, head, \(applied, arg) => App applied arg)
 
     (** The variables of `count` binders, outermost first, seen from under
         `offset` further binders: `BVar (offset + count - 1)` down to
-        `BVar offset`. *)
+        `BVar offset`.
+    # Examples
+    ```osprey
+    print "${Terms::vars (1, 2)}"
+    ```
+    ```output
+    [BVar(2), BVar(1)]
+    ```
+    *)
     export vars (offset, count) = match count <= 0
         true => []
         false => listPrepend (vars (offset, satSub count 1), BVar (satAdd offset (satSub count 1)))
 
-    (** `term` taken apart into its head and arguments. *)
+    (** `term` taken apart into its head and arguments.
+    # Examples
+    ```osprey
+    term = App (App (Const "f" []) (Const "x" [])) (Const "y" [])
+    print "${Terms::spine term}"
+    ```
+    ```output
+    { spineHead: Const("f", []), spineArgs: [Const("x", []), Const("y", [])] }
+    ```
+    *)
     export spine (term) = spineInto (term, [])
 
     spineInto (term, args) = match term
         App head arg => spineInto (head, listPrepend (args, arg))
         other => Spine(spineHead = other, spineArgs = args)
 
-    (** Whether the constant `name` occurs anywhere in `term`. *)
+    (** Whether the constant `name` occurs anywhere in `term`.
+    # Examples
+    ```osprey
+    print "${Terms::occurs (App (Const "f" []) (Const "x" []), "x")}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export occurs (term, name) = match term
         Const found _ => found == name
         App head arg => occurs (head, name) || occurs (arg, name)
@@ -48,7 +89,15 @@ module Terms
 
     (** Every constant name `term` mentions, in traversal order and with
         repetitions: a projection names its family, and a natural literal
-        names the checked `Nat` family and its two constructors. *)
+        names the checked `Nat` family and its two constructors.
+    # Examples
+    ```osprey
+    print "${Terms::constants (NatLit (Natural(naturalLimbs = [7])))}"
+    ```
+    ```output
+    ["Nat", "Nat.zero", "Nat.succ"]
+    ```
+    *)
     export constants (term) = symbols (term, [])
 
     symbols (term, found) = match term
@@ -61,14 +110,32 @@ module Terms
         NatLit _ => listAppend (listAppend (listAppend (found, "Nat"), "Nat.zero"), "Nat.succ")
         _ => found
 
-    (** The first `count` of `items`, polymorphic across term and family lists. *)
+    (** The first `count` of `items`, polymorphic across term and family lists.
+    # Examples
+    ```osprey
+    items = [Const "a" [], Const "b" [], Const "c" []]
+    print "${Terms::prefix (items, 2)}"
+    ```
+    ```output
+    [Const("a", []), Const("b", [])]
+    ```
+    *)
     export prefix (items, count) = match count <= 0
         true => []
         false => match items
             [] => []
             [first, ...rest] => listPrepend (prefix (rest, satSub count 1), first)
 
-    (** `items` without its first `count`. *)
+    (** `items` without its first `count`.
+    # Examples
+    ```osprey
+    items = [Const "a" [], Const "b" [], Const "c" []]
+    print "${Terms::suffix (items, 2)}"
+    ```
+    ```output
+    [Const("c", [])]
+    ```
+    *)
     export suffix (items, count) = match count <= 0
         true => items
         false => suffixed (items, count)
@@ -84,10 +151,26 @@ module Terms
             [] => false
             [b, ...lb] => same (a, b) && equalBy (same, la, lb)
 
-    (** Whether two term lists are equal position by position. *)
+    (** Whether two term lists are equal position by position.
+    # Examples
+    ```osprey
+    print "${Terms::equalAll ([BVar 0], [BVar 0])}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export equalAll (left, right) = equalBy (equal, left, right)
 
-    (** Add `by` to every bound variable at index `cutoff` or above. *)
+    (** Add `by` to every bound variable at index `cutoff` or above.
+    # Examples
+    ```osprey
+    print "${Terms::shift (BVar 0, 0, 2)}"
+    ```
+    ```output
+    BVar(2)
+    ```
+    *)
     export shift (term, cutoff, by) = match by == 0 || !mentioned (term, cutoff, true)
         true => term
         false => shifted (term, cutoff, by)
@@ -117,7 +200,15 @@ module Terms
         false => BVar index
 
     (** Replace `BVar depth` in `term` by `value` (lifted past `depth`
-        binders) and lower the free variables above it. *)
+        binders) and lower the free variables above it.
+    # Examples
+    ```osprey
+    print "${Terms::show (Terms::substitute (BVar 0, 0, Const "x" []), [])}"
+    ```
+    ```output
+    x
+    ```
+    *)
     export substitute (term, depth, value) = whereMentioned (term, depth, \() => substituted (term, depth, value))
 
     substituted (term, depth, value) = underBinders (term, depth, \(index, depth) => substituteVar (index, depth, value))
@@ -130,12 +221,29 @@ module Terms
         true => BVar (satSub index 1)
         false => BVar index
 
-    (** The body of a binder with its variable replaced by `value`. *)
+    (** The body of a binder with its variable replaced by `value`.
+    # Examples
+    ```osprey
+    print "${Terms::show (Terms::instantiate (BVar 0, Const "x" []), [])}"
+    ```
+    ```output
+    x
+    ```
+    *)
     export instantiate (body, value) = substitute (body, 0, value)
 
     (** Consume lambda arguments in one pass; values are innermost first.
         This is the same capture-avoiding beta substitution as `instantiate`.
-        Implements [PROOF-KERNEL-THEORY]. *)
+        Implements [PROOF-KERNEL-THEORY].
+    # Examples
+    ```osprey
+    body = App (BVar 1) (BVar 0)
+    print "${Terms::show (Terms::instantiateMany (body, [Const "x" [], Const "y" []]), [])}"
+    ```
+    ```output
+    (y x)
+    ```
+    *)
     export instantiateMany (body, values) = match values
         [] => body
         [single] => instantiate (body, single)
@@ -156,7 +264,16 @@ module Terms
             false => manyFree (satSub index 1, depth, rest)
 
     (** `term` with the universe parameters `params` replaced by `args`
-        in every sort and every constant instantiation. *)
+        in every sort and every constant instantiation.
+    # Examples
+    ```osprey
+    term = Sort (Param "u")
+    print "${Terms::show (Terms::instantiateLevels (term, ["u"], [Succ Zero]), [])}"
+    ```
+    ```output
+    Type
+    ```
+    *)
     export instantiateLevels (term, params, args) = match isEmpty params || identityLevels (params, args)
         true => term
         false => instantiatedLevels (term, params, args)
@@ -181,7 +298,15 @@ module Terms
         Let name ty value body => Let name (instantiatedLevels (ty, params, args)) (instantiatedLevels (value, params, args)) (instantiatedLevels (body, params, args))
         other => other
 
-    (** Whether every universe parameter in `term` is one of `params`. *)
+    (** Whether every universe parameter in `term` is one of `params`.
+    # Examples
+    ```osprey
+    print "${Terms::declared (Const "f" [Param "u"], ["u"])}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export declared (term, params) = match term
         Sort level => Levels::declared (level, params)
         Const _ levels => foldList (levels, true, \(ok, level) => ok && Levels::declared (level, params))
@@ -192,7 +317,15 @@ module Terms
         Let _ ty value body => declared (ty, params) && declared (value, params) && declared (body, params)
         _ => true
 
-    (** Whether `BVar index` occurs free in `term`. *)
+    (** Whether `BVar index` occurs free in `term`.
+    # Examples
+    ```osprey
+    print "${Terms::mentions (App (BVar 0) (Const "x" []), 0)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export mentions (term, index) = mentioned (term, index, false)
 
     mentioned (term, index, above) = match term
@@ -205,7 +338,15 @@ module Terms
         _ => false
 
     (** Print with the binder names in scope, innermost first. A constant
-        shows its universe arguments as `name.{u, v}`. *)
+        shows its universe arguments as `name.{u, v}`.
+    # Examples
+    ```osprey
+    print "${Terms::show (Pi "A" (Sort Zero) (Sort Zero), [])}"
+    ```
+    ```output
+    (Prop → Prop)
+    ```
+    *)
     export show (term, names) = match term
         Sort level => showSort level
         BVar index => listGet (names, index) ?: "#${toString index}"
@@ -238,7 +379,17 @@ module Terms
 
     (** Structural equality: binder names are ignored (the indices carry the
         binding structure), universe levels are compared up to normal form,
-        and nothing is printed. *)
+        and nothing is printed.
+    # Examples
+    ```osprey
+    left = Lam "x" (Sort Zero) (BVar 0)
+    right = Lam "y" (Sort Zero) (BVar 0)
+    print "${Terms::equal (left, right)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export equal (left, right) = match left
         Sort u => equalSort (u, right)
         BVar i => equalVar (i, right)
@@ -278,7 +429,17 @@ module Terms
         Let _ t2 v2 b2 => equal (t, t2) && equal (v, v2) && equal (b, b2)
         _ => false
 
-    (** Whether two universe argument lists agree position by position. *)
+    (** Whether two universe argument lists agree position by position.
+    # Examples
+    ```osprey
+    left = [Max Zero (Succ Zero)]
+    right = [Succ Zero]
+    print "${Terms::equalLevels (left, right)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export equalLevels (left, right) = equalBy (\(a, b) => Levels::equal a b, left, right)
 
     equalProj (family, index, target, right) = match right

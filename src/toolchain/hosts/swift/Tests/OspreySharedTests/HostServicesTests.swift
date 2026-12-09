@@ -12,7 +12,11 @@ final class HostServicesTests: XCTestCase {
     private func server(serving files: [String: String]) throws -> (URL, Process) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("http-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        for (name, text) in files { try text.write(to: root.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+        for (name, text) in files {
+            let file = root.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        }
         let port = Int.random(in: 20_000..<60_000)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
@@ -54,7 +58,7 @@ final class HostServicesTests: XCTestCase {
     }
 
     func testHttpOnThisMachineReturnsStatusHeadersAndBodyWithinItsLimits() async throws {
-        let (base, _) = try server(serving: ["hello.txt": "hello, osprey", "big.txt": String(repeating: "x", count: 5000)])
+        let (base, _) = try server(serving: ["hello.txt": "hello, osprey", "big.txt": String(repeating: "x", count: 5000), "redirect/index.html": "followed"])
         let slices = SliceStore()
         let result = try await HttpAdapter().perform(get(base.appendingPathComponent("hello.txt").absoluteString, headers: [("Accept", "text/plain")]), slices: slices)
         XCTAssertEqual(slices.text("page"), "hello, osprey")
@@ -67,6 +71,14 @@ final class HostServicesTests: XCTestCase {
         let missing = try await HttpAdapter().perform(get(base.appendingPathComponent("absent.txt").absoluteString), slices: slices)
         guard case let .document(gone) = missing, case let .object(fields) = gone else { return XCTFail("not a document") }
         XCTAssertEqual(fields["status"], .number(404), "A missing page is a status, not a failure")
+
+        let redirectSlices = SliceStore()
+        let moved = try await HttpAdapter().perform(get(base.absoluteString + "redirect"), slices: redirectSlices)
+        guard case let .document(redirect) = moved else { return XCTFail("Expected redirect receipt") }
+        XCTAssertEqual(redirect.object?["status"], .number(301))
+        let location = redirect.object?["headers"]?.array?.first { $0.object?["name"]?.string?.lowercased() == "location" }
+        XCTAssertEqual(location?.object?["value"], .string("/redirect/"))
+        XCTAssertEqual(redirectSlices.text("page"), "")
 
         let flooded = SliceStore()
         let tooBig = await refusal(get(base.appendingPathComponent("big.txt").absoluteString, limit: 100), HttpAdapter(), slices: flooded)

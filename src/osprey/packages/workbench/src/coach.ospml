@@ -8,14 +8,37 @@ import ui::Lists
 
 (** Learn-mode transitions over the open lesson ([LESSONS-STORE]). *)
 module Coach
-    (** Challenge `id` of the open lesson, or why there is none. *)
+    (** Challenge `id` of the open lesson, or why there is none.
+    # Examples
+    ```osprey
+    found = Coach::challengeOf (Benches::fresh (), "state")
+    said = match found
+        Success item => item.challengePrompt
+        Error problem => problem
+    print "${said}"
+    ```
+    ```output
+    the lesson is not JSON
+    ```
+    *)
     export challengeOf (bench, id) = match Lessons::read bench.shelf.openSource
         Error problem => Error(message = problem)
         Success lesson => Lists::find (Blocks::challenges lesson.lessonBlocks, \challenge => challenge.challengeId == id)
 
     keyed (bench, id) = Tutors::keyOf (bench.shelf.openSlug, id)
 
-    (** The challenge id the lesson-qualified `ref` names, when its lesson is the open one. *)
+    (** The challenge id the lesson-qualified `ref` names, when its lesson is the open one.
+    # Examples
+    ```osprey
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
+    print "${Coach::local (bench, "intro/state") ?: ""}"
+    ```
+    ```output
+    state
+    ```
+    *)
     export local (bench, ref) =
         prefix = keyed (bench, "")
         match startsWith ref prefix
@@ -37,16 +60,69 @@ module Coach
         Error _ => bench
         Success challenge => step challenge
 
-    (** The answer to challenge `id` replaced by `text`; that challenge takes the focus. *)
+    (** The answer to challenge `id` replaced by `text`; that challenge takes the focus.
+    # Examples
+    ```osprey
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
+    next = Coach::answer (bench, "state", "p → p")
+    print "${(Tutors::attempt (next.tutor, "intro/state")).attemptAnswer} ${next.shelf.focused}"
+    ```
+    ```output
+    p → p state
+    ```
+    *)
     export answer (bench, id, text) = tutored (bench, id, Tutors::answer, text)
 
-    (** The caret of challenge `id` moved to `offset`, kept within its answer; that challenge takes the focus. *)
+    (** The caret of challenge `id` moved to `offset`, kept within its answer; that challenge takes the focus.
+    # Examples
+    ```osprey
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
+    answered = Coach::answer (bench, "state", "pq")
+    next = Coach::moved (answered, "state", 1)
+    print "${(Tutors::attempt (next.tutor, "intro/state")).attemptCursor}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export moved (bench, id, offset) = tutored (bench, id, Tutors::moved, offset)
 
-    (** A formula key's `text` inserted at the answer's caret; the text around it stays and the caret follows the key. *)
+    (** A formula key's `text` inserted at the answer's caret; the text around it stays and the caret follows the key.
+    # Examples
+    ```osprey
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
+    answered = Coach::answer (bench, "state", "pq")
+    moved = Coach::moved (answered, "state", 1)
+    next = Coach::insert (moved, "state", "∧")
+    print "${(Tutors::attempt (next.tutor, "intro/state")).attemptAnswer}"
+    ```
+    ```output
+    p∧q
+    ```
+    *)
     export insert (bench, id, text) = tutored (bench, id, Tutors::insert, text)
 
-    (** Challenge `id` submitted to the kernel; a newly right answer writes progress ([LESSONS-PROGRESS]). *)
+    (** Challenge `id` submitted to the kernel; a newly right answer writes progress ([LESSONS-PROGRESS]).
+    # Examples
+    ```osprey
+    source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
+    answered = Coach::answer (bench, "state", "p → p")
+    step = ui::Runtime::guarded (\() => Coach::submit (answered, "state"))
+    print "${toString step.stepStore.tutor.tutorCompleted} ${length step.requests} ${length step.writes}"
+    ```
+    ```output
+    ["intro/state"] 1 1
+    ```
+    *)
     export submit (bench, id) = match challengeOf (bench, id)
         Error _ => Runtime::step bench
         Success challenge => submitted (bench, Tutors::submit (bench.tutor, keyed (bench, id), challenge))
@@ -55,10 +131,38 @@ module Coach
         false => Runtime::step (bench(tutor = tutor))
         true => ui::Step(stepStore = bench(tutor = tutor), requests = [Shelves::store ()], writes = [Shelves::progressWrite tutor])
 
-    (** One more hint shown on challenge `id`. *)
+    (** One more hint shown on challenge `id`.
+    # Examples
+    ```osprey
+    source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[\"Try p.\"]}}]}"
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
+    next = ui::Runtime::guarded (\() => Coach::hint (bench, "state"))
+    print "${(Tutors::attempt (next.tutor, "intro/state")).attemptHints}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export hint (bench, id) = applied (bench, id, Tutors::hint)
 
-    (** Lesson `slug` opened from the host's lesson slice; a lesson that does not read stays closed. *)
+    (** Lesson `slug` opened from the host's lesson slice; a lesson that does not read stays closed.
+    # Examples
+    ```osprey
+    source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
+    text = ui::Doc::write (JsonObject [JsonMember "files" (JsonArray [JsonObject [ui::Doc::str ("path", "lessons/intro.json"), ui::Doc::str ("text", source)]])])
+    openLesson = \() =>
+        handle ui::Slices
+            fetch _ => text
+        Coach::open (Benches::fresh (), "intro")
+    next = ui::Runtime::guarded openLesson
+    print "${next.shelf.openSlug}"
+    ```
+    ```output
+    intro
+    ```
+    *)
     export open (bench, slug) = opened (bench, slug, Shelves::sourceOf (perform ui::Slices.fetch Shelves::textsKey, slug))
 
     opened (bench, slug, source) = match Lessons::read source
@@ -69,7 +173,19 @@ module Coach
 
     hidden shelf = shelf(openSlug = "", openSource = "", focused = "")
 
-    (** Back to the catalogue. *)
+    (** Back to the catalogue.
+    # Examples
+    ```osprey
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro", openSource = "source", focused = "state"))
+    next = Coach::close bench
+    print "[${next.shelf.openSlug}] [${next.shelf.focused}]"
+    ```
+    ```output
+    [] []
+    ```
+    *)
     export close bench = bench(shelf = hidden bench.shelf)
 
 (** The host's lesson, progress and file completions ([LESSONS-FILES]). *)
@@ -119,7 +235,20 @@ module Completions
         "lessons:progress" => progressed bench
         _ => Runtime::step bench
 
-    (** The store after the host completed `ticket` with `outcome`. *)
+    (** The store after the host completed `ticket` with `outcome`.
+    # Examples
+    ```osprey
+    complete = \() =>
+        handle ui::Slices
+            fetch _ => ""
+        proof::CachedImports::run (\() => Completions::completed (Benches::fresh (), Shelves::savedKey, Error(message = "disk full")))
+    step = ui::Runtime::guarded complete
+    print step.stepStore.shelf.shelfProblem
+    ```
+    ```output
+    Your progress was not saved: disk full
+    ```
+    *)
     export completed (bench, ticket, outcome) = match outcome
         Error said => failed (bench, ticket, said)
         Success result => succeeded (bench, ticket, result)

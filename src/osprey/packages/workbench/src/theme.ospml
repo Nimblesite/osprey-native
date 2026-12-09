@@ -41,13 +41,46 @@ module Palettes
     // The table as tokens: `light` and `dark` pick each role's appearance value.
     tokensOf (light, dark) = mapList (roles, \role => ui::Token(tokenName = role.roleName, tokenLight = light role, tokenDark = dark role))
 
-    (** The paper theme: ink on off-white. `tokenLight` holds the Paper column and `tokenDark` the Slate column, so the paper layout follows the system appearance ([WORKBENCH-DESIGN-COLOUR]). *)
+    (** The paper theme: ink on off-white. `tokenLight` holds the Paper column and `tokenDark` the Slate column, so the paper layout follows the system appearance ([WORKBENCH-DESIGN-COLOUR]).
+    # Examples
+    ```osprey
+    canvas = match listGet (Palettes::paper ()).tokens 0
+        Success token => token.tokenLight + "/" + token.tokenDark
+        Error _ => ""
+    print "${canvas}"
+    ```
+    ```output
+    #FAFAF7/#202723
+    ```
+    *)
     export paper () = themeOf (tokensOf (\role => role.rolePaper, \role => role.roleSlate))
 
-    (** The chalk theme: the board-first layout, slate in both appearances. Every token's light and dark value is the Slate column, so the board never follows the system appearance ([WORKBENCH-DESIGN-COLOUR]). *)
+    (** The chalk theme: the board-first layout, slate in both appearances. Every token's light and dark value is the Slate column, so the board never follows the system appearance ([WORKBENCH-DESIGN-COLOUR]).
+    # Examples
+    ```osprey
+    canvas = match listGet (Palettes::chalk ()).tokens 0
+        Success token => token.tokenLight + "/" + token.tokenDark
+        Error _ => ""
+    print "${canvas}"
+    ```
+    ```output
+    #202723/#202723
+    ```
+    *)
     export chalk () = themeOf (tokensOf (\role => role.roleSlate, \role => role.roleSlate))
 
-    (** The reference's initial Paper appearance, independent of the host's current appearance. *)
+    (** The reference's initial Paper appearance, independent of the host's current appearance.
+    # Examples
+    ```osprey
+    canvas = match listGet (Palettes::initial ()).tokens 0
+        Success token => token.tokenLight + "/" + token.tokenDark
+        Error _ => ""
+    print "${canvas}"
+    ```
+    ```output
+    #FAFAF7/#FAFAF7
+    ```
+    *)
     export initial () =
         base = paper ()
         base(tokens = mapList (base.tokens, \item => item(tokenDark = item.tokenLight)))

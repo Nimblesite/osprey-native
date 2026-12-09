@@ -191,3 +191,42 @@ fn requests_are_answered_and_the_probe_drive_refuses_a_frame_without_add() {
     quiet();
     assert_eq!(drive(), Err("the first frame draws no root".to_owned()));
 }
+
+#[test]
+fn explicit_journeys_override_the_app_script_and_report_unreadable_inputs() {
+    let _serial = serial();
+    let dir = crate::adapters::tests::TestDir::new("journey-selection");
+    let load = |arguments: &[&str]| {
+        super::load_script(arguments.iter().map(|s| (*s).to_owned()), Some(&dir.0))
+    };
+    assert_eq!(load(&[]), Ok(None));
+    let default = dir.join("smoke.jsonl");
+    let explicit = dir.text("selected.jsonl");
+    let start = r#"{"send":null,"expect":{"root":true}}"#;
+    std::fs::write(&default, start).expect("default journey");
+    std::fs::write(
+        &explicit,
+        format!("{start}\n{{\"send\":{{\"frame\":0.016}},\"expect\":{{}}}}"),
+    )
+    .expect("explicit journey");
+    for (args, expected) in [(vec![], 1), (vec!["--journey", &explicit], 2)] {
+        canvas_each_time();
+        let selected = load(&args)
+            .expect("read journey")
+            .expect("selected journey");
+        assert_eq!(replay(&selected), Ok(expected));
+    }
+    quiet();
+    assert_eq!(
+        load(&["--journey"]).unwrap_err(),
+        "--journey needs the path of a recorded journey"
+    );
+    std::fs::remove_file(&explicit).expect("remove explicit journey");
+    assert!(load(&["--journey", &explicit])
+        .unwrap_err()
+        .contains(&explicit));
+    std::fs::write(&default, [0xff]).expect("invalid UTF-8");
+    assert!(load(&[])
+        .unwrap_err()
+        .starts_with(&format!("step 1: could not read {}", default.display())));
+}

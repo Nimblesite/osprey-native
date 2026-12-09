@@ -1,0 +1,41 @@
+# The FerroUI host on FerroUI's C ABI, written in Osprey [FERROUI-CAPI-HOST]
+
+The FerroUI host is ~7,500 lines of Rust (`src/toolchain/hosts/ferroui`) that reads the shared bridge rows
+and maps them onto FerroUI controls through FerroUI's Rust crates. FerroUI now has a universal C ABI
+(`ferroui.h`, crate `ferroui-capi`, [docs/c-abi.md](https://github.com/wieslawsoltes/FerroUI/blob/main/docs/c-abi.md))
+with **frames** (`ferro_frame_*`): a tree described again on every update and reconciled by the library.
+FerroUI also generates Osprey bindings for it (`bindings/osprey`, docs/osprey.md).
+
+The new host is an Osprey program (`src/toolchain/hosts/ferroui/capi`), not Rust. It runs the application
+in process and writes the application's typed `Node` tree straight into a FerroUI frame: no shared bridge,
+no rows, no JSON and no Rust of ours. Each control that delivers something is issued a tag; FerroUI's one
+dispatcher hands the tag back and the host delivers the typed message (`Surfaces::told`, `Surfaces::deliver`).
+
+```
+program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open/str/f64/on … commit(0) ──▶ libferroui_capi
+        ▲                                                                                     │
+        └── Surfaces::deliver ◀── Nodes::message (issued tag, ferro_frame_event_text) ◀───────┘
+```
+
+## Checklist
+
+- [x] Build `ferroui-capi` from FerroUI main (`0.7.0-preview.1`); the prebuilt `ferroui-capi-<ver>-<target>.tar.gz`
+      archives arrive with FerroUI 0.7
+- [x] FerroUI's generated Osprey selection compiles on 0.38 but warns (40); the host declares its 16 `ferro_*` calls in `ferro.ospml` and `host.ospml`; the compiler-emitted declarations and both callbacks match Clang’s lowering of the pinned header on GC and ARC
+- [x] `host.ospml`: opens the application, writes its view, delivers each tag's typed message; the probe draws
+      ("Count 0", Add, the Note field, Load) and two Add taps take the store to 2, every frame committed
+- [x] `nodes.ospml`: every `Node` kind has one mapping; image, video, board, scene and rich text are drawn as
+      red text naming them
+- [x] Check the compiled GC and ARC tag arithmetic with Z3 over all 64-bit inputs.
+- [x] Run the real windowless picker, toggle, field and button journey and a macOS window journey that finds Add by label, raises Click and reads each new count.
+- [ ] Theme tokens, tones, symbols, `Framed`/`Themed` styles, aside widths, field `OnSubmit`
+- [x] A windowless self-test (`ferro_raise` on keyed controls) in CI: `tests/kinds` draws every Node kind and reads it back by label, `tests/probe` counts and types notes through FerroUI's own Click and TextChanged, on GC and ARC
+- [x] Lean proofs (`tests/proofs/FerrouiCapi.lean`, Lean pinned by its `lean-toolchain`): issued tags name their control, unissued tags are refused, keyed and flag values are sound and complete; `ferroui-capi-test` fails on any warning or `sorryAx`
+- [x] Prove that the modeled frame operations for nested controls, tabs, disclosures and windows balance and advance tag counts monotonically in `tests/proofs/FrameBalance.lean`.
+- [x] Gate the Osprey C ABI host separately at 97.9% line coverage. The frame reconciliation test checks that a removed button’s handle expires after the last release.
+- [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives
+- [ ] Capabilities (`surfaceAsked`) and slices: animate (frame clock), store-read/write/list/delete, cancel
+- [ ] Probe, tally, painting and flock run; their `smoke.jsonl` replay passes
+- [ ] Kit: `build-kit.sh` links `libferroui` + the Osprey archive; no Rust build of ours
+- [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches
+- [ ] Switch to the prebuilt FerroUI 0.7 C ABI archive when it is released

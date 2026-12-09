@@ -26,6 +26,9 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|_| manifest.join("../../compiler/bin"));
     fingerprint(&manifest.join("../../compiler/runtime/native_abi.h"));
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo::rustc-link-lib=framework=AudioToolbox");
+    }
     println!("cargo:rerun-if-env-changed=OSPREY_HOST_KIT");
     if env::var("OSPREY_HOST_KIT").as_deref() == Ok("1") {
         println!("cargo::rustc-cfg=app_dll");

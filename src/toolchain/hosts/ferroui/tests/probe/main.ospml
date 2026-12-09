@@ -1,0 +1,85 @@
+// [FERROUI-CAPI-HOST] The probe application driven windowless through the real FerroUI library: counted up by
+// FerroUI's own Click and given a note by its TextBox, every frame read back by label and every event delivered
+// through the bindings the frame issued.
+namespace probe
+
+import ferro::Ferro
+import ferro::Nodes
+
+import reading::Reading
+
+// What FerroUI's dispatcher heard, oldest first: "tag:value".
+effect Heard
+    hear : string => Unit
+
+mut heard = [""]
+
+listened (tag, _sender, _value) =
+    handle Heard
+        hear note => heard := listConcat heard [note]
+    perform Heard.hear "${tag}:${Ferro::eventText ()}"
+    0
+
+// The probe application's view, written under `root`, and what it issued.
+probed (root, held) =
+    store = held.surfaceSession.sessionStore
+    application = app::program ()
+    Reading::written (root, application.programRender (store, store, [], []), ui::Slot(key = ui::Surfaces::rootKey))
+
+stepped work =
+    handle ui::Slices
+        fetch key => "unheld ${key}"
+    ui::Views::quiet work
+
+// The surface after the last event FerroUI's dispatcher heard is delivered.
+answered (held, issued) = match listGet heard (satSub (length heard) 1)
+    Error _ => Error(message = "FerroUI's dispatcher heard nothing")
+    Success note => match Nodes::message (issued, parseInt (take note (indexOf note ":" ?: 0)) ?: 0, drop note (satAdd (indexOf note ":" ?: 0) 1))
+        Error problem => Error(message = problem)
+        Success message => Success(value = stepped (\() => ui::Surfaces::deliver (held, app::program (), 1700000100, message)))
+
+// Clicks the control labelled `label` through FerroUI and delivers what it issued.
+clicked (root, held, label) =
+    Reading::raised (root, label, "Click")
+    answered (held, probed (root, held))
+
+// The surface a delivery produced; a refusal fails the journey and keeps `held`.
+taken (held, result) = match result
+    Error problem =>
+        expect (problem, "")
+        held
+    Success next => next
+
+// One click of Add, then the count it shows.
+counting (root, held, n) =
+    next = taken (held, clicked (root, held, "Add"))
+    _ = probed (root, next)
+    expect (Reading::labels root, ["Count ${n}", "Add", "Note", "macos", "Load"])
+    next
+
+// Types `words` over the note showing `shown`, delivers the TextChanged FerroUI raised, and reads it back.
+noting (root, held, shown, words) =
+    Reading::typed (root, shown, words)
+    next = taken (held, answered (held, probed (root, held)))
+    expect (next.surfaceSession.sessionStore.note.memo, words)
+    _ = probed (root, next)
+    Reading::settled ()
+    expect (Reading::labels root, ["Count 5", "Add", "Note", words, "Load"])
+    next
+
+test ("the probe application counts and takes a note through FerroUI's own events, every frame read by label", \() => ui::Runtime::guarded (\() =>
+    root = Reading::panel ()
+    expect (toInt (reading::ferro_frame_dispatcher listened), 0)
+    opened = stepped (\() => ui::Hosting::opened (ui::Surfaces::idle (app::initial ()), app::program (), 1700000000, 0, "macos", "/Users/ada", false))
+    expect (opened.surfaceProblem, "")
+    expect (length (probed (root, opened)), 3)
+    expect (Reading::labels root, ["Count 0", "Add", "Note", "macos", "Load"])
+    Reading::settled ()
+    expect (heard, [""])
+    counted = range (1, 6) |> fold opened (\(held, n) => counting (root, held, n))
+    expect (counted.surfaceSession.sessionStore.counter.tally, 5)
+    noted = noting (root, counted, "macos", "osprey 🐦")
+    renoted = noting (root, noting (root, noted, "osprey 🐦", "日本語 ✓"), "日本語 ✓", "a much longer note, with commas: and colons")
+    expect (renoted.surfaceSession.sessionStore.counter.tally, 5)
+    expect (heard, ["", "1:", "1:", "1:", "1:", "1:", "2:osprey 🐦", "2:日本語 ✓", "2:a much longer note, with commas: and colons"])
+    Reading::closed root))

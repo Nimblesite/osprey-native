@@ -1,0 +1,75 @@
+// [FERROUI-CAPI-HOST] Draw a real frame into a windowless panel and route its issued bindings.
+namespace journey
+
+import ferro::Ferro
+import ferro::Nodes
+import ui::Ui
+
+import reading::Reading
+
+controls choices = Ui::column [
+    Ui::button ("Add", "", 11),
+    ui::Field(label = "Note", value = "🐦", prompt = "Enter", secure = false, multiline = false, commit = ui::OnEdit, bind = 22),
+    ui::Toggle(label = "Active", on = true, bind = 33),
+    ui::Picker(label = "Pick", choices = choices, selected = "α", bind = 44),
+    ui::Disclosure(title = "Details", expanded = false, bind = 55, children = [])]
+
+draw (root, choices) =
+    issued = Reading::drawn (root, controls choices)
+    expect (Reading::count root, 1)
+    expect (length issued, 5)
+    issued
+
+refused result = match result
+    Error _ => true
+    Success _ => false
+
+checkEvents issued =
+    expect (Nodes::message (issued, 1, ""), Success(value = ui::Act(act = 11)))
+    forEachList (["", "🐦 é", "line one\nline two"], \value => expect (Nodes::message (issued, 2, value), Success(value = ui::Entered(entry = 22, entered = value))))
+    forEachList (["true", "True", "false", "False"], \value => expect (Nodes::message (issued, 3, value), Success(value = ui::Switched(toggle = 33, switched = value == "true" || value == "True"))))
+    forEachList (["", "perhaps", "2"], \value => expect (refused (Nodes::message (issued, 3, value)), true))
+    expect (Nodes::message (issued, 5, ""), Success(value = ui::Chose(chooser = 55, chosen = "true")))
+    forEachList ([-1, 0, 6, 9223372036854775807], \tag => expect (refused (Nodes::message (issued, tag, "")), true))
+
+checkPicker (issued, keys) =
+    forEachList (["", "wrong", "-1", "99"], \value => expect (refused (Nodes::message (issued, 4, value)), true))
+    forEachList (keys, \entry => expect (Nodes::message (issued, 4, entry.index), Success(value = ui::Chose(chooser = 44, chosen = entry.key))))
+
+test ("windowless frames reconcile controls and route only valid events", \() => ui::Runtime::guarded (\() =>
+    root = Reading::panel ()
+    expect (root > 0, true)
+    expect (Ferro::begin (), 0)
+    _ = Ferro::open ("UnknownOspreyControl", 0)
+    _ = Ferro::close ()
+    match Ferro::commit ()
+        Error message => expect (contains message "UnknownOspreyControl", true)
+        Success _ => expect (false, true)
+    alpha = Ui::choice ("α", "Alpha")
+    full = draw (root, [alpha, Ui::choice ("β", "Beta")])
+    checkEvents full
+    checkPicker (full, [{index = "0", key = "α"}, {index = "1", key = "β"}])
+    checkPicker (draw (root, [alpha]), [{index = "0", key = "α"}])
+    empty = draw (root, [])
+    expect (refused (Nodes::message (empty, 4, "0")), true)
+    Reading::closed root))
+
+tabFrame (root, selected, page) =
+    tabs = ui::Tabs(tabs = [Ui::tab ("α", "Alpha", "", Ui::text "First page"), Ui::tab ("β", "Beta", "", Ui::text "Second page")], selected = selected, bind = 77)
+    issued = Reading::drawn (root, tabs)
+    expect (length issued, 2)
+    expect (Nodes::message (issued, 1, ""), Success(value = ui::Chose(chooser = 77, chosen = "α")))
+    expect (Nodes::message (issued, 2, ""), Success(value = ui::Chose(chooser = 77, chosen = "β")))
+    bar = Reading::nth (root, 0)
+    expect (Reading::text (bar, "Orientation"), "Horizontal")
+    expect (Reading::count bar, 2)
+    expect (Reading::childText (bar, 0, "Content"), "Alpha")
+    expect (Reading::released (bar, Reading::childText (bar, 1, "Content")), "Beta")
+    expect (Reading::count root, 2)
+    expect (Reading::childText (root, 1, "Text"), page)
+
+test ("tab headers stay inside their horizontal bar while selected pages change", \() => ui::Runtime::guarded (\() =>
+    root = Reading::panel ()
+    tabFrame (root, "α", "First page")
+    tabFrame (root, "β", "Second page")
+    Reading::closed root))

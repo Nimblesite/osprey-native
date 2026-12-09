@@ -94,6 +94,15 @@ pub fn open_session(
     root_dir: &str,
     min_shapes: usize,
 ) -> (Shown, Regions, i64) {
+    // A desktop delivers pointer events on its interactive UI thread. libtest creates a worker instead.
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: this sets the documented QoS class on the calling test thread only.
+        let status = unsafe {
+            libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
+        };
+        assert_eq!(status, 0, "set the UI thread's scheduling class");
+    }
     assert_eq!(Library::init(), Ok(()), "{app}'s top level must run");
     assert_eq!(
         Library::arguments(arguments),

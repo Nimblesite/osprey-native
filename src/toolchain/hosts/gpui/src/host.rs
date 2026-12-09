@@ -345,6 +345,7 @@ fn open(bench: Option<clock::Bench>) {
         gpui_kit::init(cx);
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
         cx.on_app_quit(|_| {
+            crate::adapters::reap_audio();
             drop(crate::adapters::Cleanup);
             async {}
         })

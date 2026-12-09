@@ -23,10 +23,35 @@ module LearnViews
 
     shelf () = perform Signal<Shelf>.read ()
 
-    (** Challenge identifiers are scoped to their lesson, including their host region identity. *)
+    (** Challenge identifiers are scoped to their lesson, including their host region identity.
+    # Examples
+    ```osprey
+    print "${LearnViews::regionKey ("and-swap", "swap")}"
+    ```
+    ```output
+    challenge:and-swap/swap
+    ```
+    *)
     export regionKey (slug, id) = "challenge:" + Tutors::keyOf (slug, id)
 
-    (** [LESSONS-MODE] Every lesson in catalogue order, with its minutes, a tick when every challenge in it is right, and why it failed to load. *)
+    (** [LESSONS-MODE] Every lesson in catalogue order, with its minutes, a tick when every challenge in it is right, and why it failed to load.
+    # Examples
+    ```osprey
+    draw = \() =>
+        handle static Signal<Achieved>
+            read => Achieved(doneKeys = [])
+        handle static Signal<Shelf>
+            read => Shelf(entries = [], openSlug = "", openSource = "", focused = "", shelfProblem = "")
+        count = match LearnViews::catalogue ()
+            ui::Stack _ children => length children
+            _ => 0
+        print "${count}"
+    ui::Runtime::guarded draw
+    ```
+    ```output
+    2
+    ```
+    *)
     export catalogue () =
         current = shelf ()
         Ui::column (listConcat ([Ui::styled ("Lessons", ui::Title, ui::Primary), status current], catalogueEntries current))
@@ -51,7 +76,22 @@ module LearnViews
         true => [Ui::badge ("Complete", "checkmark.seal", ui::Good)]
         false => []
 
-    (** [LESSONS-FORMAT] The open lesson as one page: its blocks in order, each challenge a slot of its own. *)
+    (** [LESSONS-FORMAT] The open lesson as one page: its blocks in order, each challenge a slot of its own.
+    # Examples
+    ```osprey
+    draw = \() =>
+        handle static Signal<Shelf>
+            read => Shelf(entries = [], openSlug = "", openSource = "", focused = "", shelfProblem = "")
+        count = match LearnViews::lesson ()
+            ui::Stack _ children => length children
+            _ => 0
+        print "${count}"
+    ui::Runtime::guarded draw
+    ```
+    ```output
+    2
+    ```
+    *)
     export lesson () = match Lessons::read (shelf ()).openSource
         Error said => Ui::column [Ui::button ("All lessons", "chevron.left", Close), Ui::badge (said, exclamationmarkTriangle, ui::Danger)]
         Success found => Ui::column (listConcat ([Ui::button ("All lessons", "chevron.left", Close), Ui::styled (found.lessonTitle, ui::Title, ui::Primary), Ui::styled (found.lessonSummary, ui::Lead, ui::Secondary)], mapList (found.lessonBlocks, \block => shown block)))
@@ -65,17 +105,56 @@ module LearnViews
         Clip film => Media::video ("lessons/" + film.filmSource, "lessons/" + film.filmPoster, "lessons/" + film.filmCaptions, film.filmAlt, film.filmSeconds)
         Exercise item => Ui::slot (regionKey ((shelf ()).openSlug, item.challengeId))
 
-    (** The challenge `id` of the open lesson, or why there is none. *)
+    (** The challenge `id` of the open lesson, or why there is none.
+    # Examples
+    ```osprey
+    source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
+    prompt = match LearnViews::find (source, "state")
+        Success item => item.challengePrompt
+        Error problem => problem
+    print "${prompt}"
+    ```
+    ```output
+    Write it.
+    ```
+    *)
     export find (source, id) = match Lessons::read source
         Error said => Error(message = said)
         Success found => Lists::find (Blocks::challenges found.lessonBlocks, \item => item.challengeId == id)
 
-    (** [LESSONS-CHALLENGES] Challenge `id`: its prompt, what is given, the answer, the kernel's mark, the hints shown and the controls. *)
+    (** [LESSONS-CHALLENGES] Challenge `id`: its prompt, what is given, the answer, the kernel's mark, the hints shown and the controls.
+    # Examples
+    ```osprey
+    draw = \() =>
+        handle static Signal<ChallengeState>
+            read => MissingChallenge "Choose a challenge."
+        text = match LearnViews::challenge ()
+            ui::Text content _ _ => content
+            _ => ""
+        print "${text}"
+    ui::Runtime::guarded draw
+    ```
+    ```output
+    Choose a challenge.
+    ```
+    *)
     export challenge () = match perform Signal<ChallengeState>.read ()
         MissingChallenge said => Ui::caption said
         ReadyChallenge item work => posed (item, work)
 
-    (** The complete inputs for the challenge's named signal view. *)
+    (** The complete inputs for the challenge's named signal view.
+    # Examples
+    ```osprey
+    selection = LearnViews::challengeState (Benches::fresh (), "state")
+    said = match selection
+        MissingChallenge problem => problem
+        ReadyChallenge item _ => item.challengePrompt
+    print "${said}"
+    ```
+    ```output
+    the lesson is not JSON
+    ```
+    *)
     export challengeState (bench, id) = match find (bench.shelf.openSource, id)
         Error said => MissingChallenge said
         Success item => ReadyChallenge item (Tutors::attempt (bench.tutor, Tutors::keyOf (bench.shelf.openSlug, id)))
@@ -101,7 +180,20 @@ module FormulaKeys
 
     symbolButtons id = listConcat (mapList (named (), \pair => symbolButton (id, pair)), [keyButton (id, "(", "("), keyButton (id, ")", ")")])
 
-    (** Every key of a state challenge in display order. *)
+    (** Every key of a state challenge in display order.
+    # Examples
+    ```osprey
+    stating = Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p")
+    keys = FormulaKeys::buttons (stating, "swap")
+    label = \node => match node
+        ui::Button text _ _ _ _ => text
+        _ => ""
+    print "${join (mapList (keys, label), "|")}"
+    ```
+    ```output
+    p|q|→ implies|¬ not|∧ and|∨ or|↔ both ways|(|)
+    ```
+    *)
     export buttons (stating, id) = listConcat (variableButtons (stating, id), symbolButtons id)
 
     paired keys = pairedFrom (keys, 0)
@@ -110,12 +202,33 @@ module FormulaKeys
         true => []
         false => listPrepend (pairedFrom (keys, satAdd index 2), Ui::row (Lists::slice (keys, index, satAdd index 2)))
 
-    (** The visible keypad follows the formula field; short key rows fit narrow lesson panes. *)
+    (** The visible keypad follows the formula field; short key rows fit narrow lesson panes.
+    # Examples
+    ```osprey
+    stating = Stating(statedVariables = ["p"], statedExpected = "p → p")
+    title = match listGet (FormulaKeys::pad (stating, "state")) 0
+        Success (ui::Section heading _ _) => heading
+        _ => ""
+    print "${title}"
+    ```
+    ```output
+    Insert a symbol
+    ```
+    *)
     export pad (stating, id) = [Ui::section ("Insert a symbol", "Click a key to insert at the caret.", listConcat (paired (variableButtons (stating, id)), paired (symbolButtons id)))]
 
 (** The kernel's mark, hints and controls of one challenge ([LESSONS-FEEDBACK]). *)
 module Feedback
-    (** The badge and the kernel's words for the last submission, nothing since the last edit. *)
+    (** The badge and the kernel's words for the last submission, nothing since the last edit.
+    # Examples
+    ```osprey
+    work = Attempt(attemptKey = "intro/state", attemptAnswer = "p → p", attemptCursor = 7, attemptFocusEpoch = 0, attemptCount = 0, attemptHints = 0, attemptMarking = Marked (Correct "Right by definition."))
+    print "${length (Feedback::marks work)}"
+    ```
+    ```output
+    2
+    ```
+    *)
     export marks work = graded work.attemptMarking
 
     graded marking = match marking
@@ -127,7 +240,17 @@ module Feedback
         Incorrect said => [Ui::badge ("Not yet", "xmark.circle", ui::Danger), Ui::text said]
         Unfinished said => [Ui::badge ("Unfinished", "ellipsis.circle", ui::Caution), Ui::text said]
 
-    (** The hints shown so far, then Submit and Hint. *)
+    (** The hints shown so far, then Submit and Hint.
+    # Examples
+    ```osprey
+    item = Challenge(challengeId = "state", challengePrompt = "Write it.", challengeHints = ["Use p.", "Try again."], challengeTask = StateTask (Stating(statedVariables = ["p"], statedExpected = "p → p")))
+    work = Attempt(attemptKey = "intro/state", attemptAnswer = "p → p", attemptCursor = 7, attemptFocusEpoch = 0, attemptCount = 0, attemptHints = 1, attemptMarking = Unmarked)
+    print "${length (Feedback::controls (item, work))}"
+    ```
+    ```output
+    2
+    ```
+    *)
     export controls (item, work) =
         hints = Lists::slice (item.challengeHints, 0, work.attemptHints)
         listAppend (mapList (hints, \hint => Ui::label (hint, "lightbulb")), Ui::row [Ui::action ("Submit", "paperplane", ui::Prominent, Tutors::readyAttempt work, Submit work.attemptKey), Ui::action ("Hint", "lightbulb", ui::Plain, work.attemptHints < length item.challengeHints, Hint work.attemptKey)])

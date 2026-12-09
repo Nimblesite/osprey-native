@@ -26,63 +26,203 @@ type Tutor =
 
 (** Transitions over the learner's work ([LESSONS-FEEDBACK]). *)
 module Tutors
-    (** No work and nothing completed. *)
+    (** No work and nothing completed.
+    # Examples
+    ```osprey
+    print "${Tutors::empty ()}"
+    ```
+    ```output
+    { tutorTries: [], tutorCompleted: [] }
+    ```
+    *)
     export empty () = Tutor(tutorTries = [], tutorCompleted = [])
 
-    (** The key of challenge `id` in lesson `slug`. *)
+    (** The key of challenge `id` in lesson `slug`.
+    # Examples
+    ```osprey
+    print "${Tutors::keyOf ("and-swap", "state-swapped-goal")}"
+    ```
+    ```output
+    and-swap/state-swapped-goal
+    ```
+    *)
     export keyOf (slug, id) = slug + "/" + id
 
     fresh key = Attempt(attemptKey = key, attemptAnswer = "", attemptCursor = 0, attemptFocusEpoch = 0, attemptCount = 0, attemptHints = 0, attemptMarking = Unmarked)
 
-    (** `offset` kept within `limit` bytes, so a stale caret can never address outside its answer. *)
+    (** `offset` kept within `limit` bytes, so a stale caret can never address outside its answer.
+    # Examples
+    ```osprey
+    print "${Tutors::clamped (-5, 3)} ${Tutors::clamped (2, 3)} ${Tutors::clamped (999, 3)}"
+    ```
+    ```output
+    0 2 3
+    ```
+    *)
     export clamped (offset, limit) = match offset < 0
         true => 0
         false => match offset > limit
             true => limit
             false => offset
 
-    (** `value` as a focus epoch, which an increase asks the host to focus the editor by, kept within the integers a JSON host carries exactly. *)
+    (** `value` as a focus epoch, which an increase asks the host to focus the editor by, kept within the integers a JSON host carries exactly.
+    # Examples
+    ```osprey
+    print "${Tutors::focusEpoch (-1)} ${Tutors::focusEpoch 4} ${Tutors::focusEpoch 9007199254740992}"
+    ```
+    ```output
+    0 4 9007199254740991
+    ```
+    *)
     export focusEpoch value = clamped (value, 9007199254740991)
 
-    (** The focus epoch recorded on attempt `item`, read within the exact-integer range. *)
+    (** The focus epoch recorded on attempt `item`, read within the exact-integer range.
+    # Examples
+    ```osprey
+    tutor = Tutors::insert (Tutors::empty (), "and-swap/state", "p")
+    print "${Tutors::focusOf (Tutors::attempt (tutor, "and-swap/state"))}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export focusOf item = focusEpoch item.attemptFocusEpoch
 
-    (** The attempt's caret, read within its current answer. *)
+    (** The attempt's caret, read within its current answer.
+    # Examples
+    ```osprey
+    key = "and-swap/state"
+    tutor = Tutors::moved (Tutors::answer (Tutors::empty (), key, "pq"), key, 1)
+    print "${Tutors::cursorOf (Tutors::attempt (tutor, key))}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export cursorOf item = clamped (item.attemptCursor, length item.attemptAnswer)
 
-    (** The attempt's caret moved to `offset`, clamped to its answer. *)
+    (** The attempt's caret moved to `offset`, clamped to its answer.
+    # Examples
+    ```osprey
+    key = "and-swap/state"
+    typed = Tutors::answer (Tutors::empty (), key, "pq")
+    moved = Tutors::attempt (Tutors::moved (typed, key, 99), key)
+    print "${moved.attemptCursor} ${moved.attemptAnswer}"
+    ```
+    ```output
+    2 pq
+    ```
+    *)
     export moved (tutor, key, offset) =
         item = attempt (tutor, key)
         put (tutor, item(attemptCursor = clamped (offset, length item.attemptAnswer)))
 
-    (** The work on challenge `key`, blank when there is none yet. *)
+    (** The work on challenge `key`, blank when there is none yet.
+    # Examples
+    ```osprey
+    print "${Tutors::attempt (Tutors::empty (), "and-swap/state")}"
+    ```
+    ```output
+    { attemptKey: "and-swap/state", attemptAnswer: "", attemptCursor: 0, attemptFocusEpoch: 0, attemptCount: 0, attemptHints: 0, attemptMarking: Unmarked }
+    ```
+    *)
     export attempt (tutor, key) = Lists::find (tutor.tutorTries, \item => item.attemptKey == key) ?: fresh key
 
     put (tutor, item) = tutor(tutorTries = listAppend (filterList (tutor.tutorTries, \other => other.attemptKey != item.attemptKey), item))
 
-    (** The answer text replaced, as typing replaces it: the caret follows the typed text to its end and any mark is cleared, so a badge never describes text that is gone. A later host placement moves the caret. *)
+    (** The answer text replaced, as typing replaces it: the caret follows the typed text to its end and any mark is cleared, so a badge never describes text that is gone. A later host placement moves the caret.
+    # Examples
+    ```osprey
+    key = "and-swap/state"
+    first = Tutors::answer (Tutors::empty (), key, "p → q")
+    replaced = Tutors::answer (first, key, "q")
+    item = Tutors::attempt (replaced, key)
+    print "${length replaced.tutorTries} ${item.attemptAnswer} ${Tutors::cursorOf item}"
+    ```
+    ```output
+    1 q 1
+    ```
+    *)
     export answer (tutor, key, text) =
         item = attempt (tutor, key)
         put (tutor, item(attemptAnswer = text, attemptCursor = length text, attemptMarking = Unmarked))
 
-    (** `text` inserted at the caret; the caret advances past it, the surrounding answer stays, and any mark is cleared. *)
+    (** `text` inserted at the caret; the caret advances past it, the surrounding answer stays, and any mark is cleared.
+    # Examples
+    ```osprey
+    key = "and-swap/state"
+    base = Tutors::answer (Tutors::empty (), key, "pq")
+    inserted = Tutors::insert (Tutors::moved (base, key, 1), key, " ∧ ")
+    item = Tutors::attempt (inserted, key)
+    print "${item.attemptAnswer} ${Tutors::cursorOf item} ${Tutors::focusOf item}"
+    ```
+    ```output
+    p ∧ q 6 1
+    ```
+    *)
     export insert (tutor, key, text) =
         item = attempt (tutor, key)
         at = cursorOf item
         answer = take item.attemptAnswer at + text + drop item.attemptAnswer at
         put (tutor, item(attemptAnswer = answer, attemptCursor = satAdd at (length text), attemptFocusEpoch = focusEpoch (satAdd (focusOf item) 1), attemptMarking = Unmarked))
 
-    (** Whether a challenge can be submitted: its answer is not blank. *)
+    (** Whether a challenge can be submitted: its answer is not blank.
+    # Examples
+    ```osprey
+    key = "and-swap/state"
+    blank = Tutors::answer (Tutors::empty (), key, "  ")
+    typed = Tutors::answer (blank, key, "p")
+    print "${Tutors::ready (blank, key)} ${Tutors::ready (typed, key)}"
+    ```
+    ```output
+    false true
+    ```
+    *)
     export ready (tutor, key) = readyAttempt (attempt (tutor, key))
 
-    (** Readiness depends only on the displayed attempt. *)
+    (** Readiness depends only on the displayed attempt.
+    # Examples
+    ```osprey
+    key = "and-swap/state"
+    typed = Tutors::answer (Tutors::empty (), key, "p")
+    blank = Tutors::attempt (Tutors::empty (), key)
+    print "${Tutors::readyAttempt blank} ${Tutors::readyAttempt (Tutors::attempt (typed, key))}"
+    ```
+    ```output
+    false true
+    ```
+    *)
     export readyAttempt item = !isEmpty (trim item.attemptAnswer)
 
-    (** The kernel's mark for the work on `challenge` ([LESSONS-CHALLENGES]). *)
+    (** The kernel's mark for the work on `challenge` ([LESSONS-CHALLENGES]).
+    # Examples
+    ```osprey
+    task = StateTask (Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p"))
+    challenge = Challenge(challengeId = "swap", challengePrompt = "Swap it.", challengeHints = [], challengeTask = task)
+    item = Tutors::attempt (Tutors::answer (Tutors::empty (), "and-swap/swap", "q ∧ p"), "and-swap/swap")
+    print "${Tutors::judged (item, challenge)}"
+    ```
+    ```output
+    Correct("Right. The kernel finds it the same proposition.")
+    ```
+    *)
     export judged (item, challenge) = match challenge.challengeTask
         StateTask task => Judge::written (task, item.attemptAnswer)
 
-    (** The work on `challenge` submitted and marked; a wrong mark counts an attempt and shows the next hint. *)
+    (** The work on `challenge` submitted and marked; a wrong mark counts an attempt and shows the next hint.
+    # Examples
+    ```osprey
+    key = "and-swap/swap"
+    task = StateTask (Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p"))
+    challenge = Challenge(challengeId = "swap", challengePrompt = "Swap it.", challengeHints = ["one", "two"], challengeTask = task)
+    wrong = Tutors::submit (Tutors::answer (Tutors::empty (), key, "p ∧ q"), key, challenge)
+    right = Tutors::submit (Tutors::answer (wrong, key, "q ∧ p"), key, challenge)
+    print "${(Tutors::attempt (wrong, key)).attemptHints} ${join (right.tutorCompleted, ",")}"
+    ```
+    ```output
+    1 and-swap/swap
+    ```
+    *)
     export submit (tutor, key, challenge) = match ready (tutor, key)
         false => tutor
         true => marked (tutor, attempt (tutor, key), judged (attempt (tutor, key), challenge), length challenge.challengeHints)
@@ -94,7 +234,16 @@ module Tutors
 
     completing (tutor, key) = tutor(tutorCompleted = including (tutor.tutorCompleted, key))
 
-    (** `keys` with `key` appended unless it is already there. *)
+    (** `keys` with `key` appended unless it is already there.
+    # Examples
+    ```osprey
+    keys = Tutors::including (["and-swap/swap"], "what-is-a-proof/proof")
+    print "${keys} ${Tutors::including (keys, "and-swap/swap")}"
+    ```
+    ```output
+    ["and-swap/swap", "what-is-a-proof/proof"] ["and-swap/swap", "what-is-a-proof/proof"]
+    ```
+    *)
     export including (keys, key) = match listContains (keys, key)
         true => keys
         false => listAppend (keys, key)
@@ -103,18 +252,62 @@ module Tutors
         true => limit
         false => count
 
-    (** One more hint of `challenge` shown, up to the number it has. *)
+    (** One more hint of `challenge` shown, up to the number it has.
+    # Examples
+    ```osprey
+    key = "and-swap/swap"
+    task = StateTask (Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p"))
+    challenge = Challenge(challengeId = "swap", challengePrompt = "Swap it.", challengeHints = ["one", "two"], challengeTask = task)
+    once = Tutors::hint (Tutors::empty (), key, challenge)
+    thrice = Tutors::hint (Tutors::hint (once, key, challenge), key, challenge)
+    print "${(Tutors::attempt (once, key)).attemptHints} ${(Tutors::attempt (thrice, key)).attemptHints}"
+    ```
+    ```output
+    1 2
+    ```
+    *)
     export hint (tutor, key, challenge) =
         item = attempt (tutor, key)
         put (tutor, item(attemptHints = bounded (satAdd item.attemptHints 1, length challenge.challengeHints)))
 
-    (** Whether every challenge of `lesson` is answered right. *)
+    (** Whether every challenge of `lesson` is answered right.
+    # Examples
+    ```osprey
+    task = StateTask (Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p"))
+    challenge = Challenge(challengeId = "swap", challengePrompt = "Swap it.", challengeHints = [], challengeTask = task)
+    lesson = Lesson(lessonSlug = "and-swap", lessonTitle = "And swap", lessonSummary = "Swap it.", lessonStage = 1, lessonMinutes = 3, lessonAfter = [], lessonBlocks = [Prose "Read.", Exercise challenge])
+    key = Tutors::keyOf (lesson.lessonSlug, "swap")
+    done = Tutors::submit (Tutors::answer (Tutors::empty (), key, "q ∧ p"), key, challenge)
+    print "${Tutors::finished (Tutors::empty (), lesson)} ${Tutors::finished (done, lesson)}"
+    ```
+    ```output
+    false true
+    ```
+    *)
     export finished (tutor, lesson) = Lists::all (Blocks::challenges lesson.lessonBlocks, \challenge => listContains (tutor.tutorCompleted, keyOf (lesson.lessonSlug, challenge.challengeId)))
 
-    (** The saved form of progress: the completed keys and nothing else ([LESSONS-PROGRESS]). *)
+    (** The saved form of progress: the completed keys and nothing else ([LESSONS-PROGRESS]).
+    # Examples
+    ```osprey
+    done = Tutor(tutorTries = [], tutorCompleted = [Tutors::keyOf ("and-swap", "swap")])
+    print "${Doc::write (Tutors::save done)}"
+    ```
+    ```output
+    {"completed":["and-swap/swap"]}
+    ```
+    *)
     export save tutor = JsonObject [JsonMember "completed" (JsonArray (mapList (tutor.tutorCompleted, \key => JsonString key)))]
 
-    (** Progress restored from its saved text; text that does not read is no progress, never an error. *)
+    (** Progress restored from its saved text; text that does not read is no progress, never an error.
+    # Examples
+    ```osprey
+    done = Tutors::restore "{\"completed\":[\"and-swap/swap\",\"\"]}"
+    print "${done.tutorCompleted} ${length (Tutors::restore "not json").tutorCompleted}"
+    ```
+    ```output
+    ["and-swap/swap"] 0
+    ```
+    *)
     export restore text = match jsonDecode text
         Error _ => empty ()
         Success doc => Tutor(tutorTries = [], tutorCompleted = filterList (Doc::texts (doc, "completed"), \key => !isEmpty key))
@@ -134,13 +327,33 @@ module Tries
 
     numPairs (keys, vals) = mapList (toList (range (0, length keys)), \i => Doc::num (listGet keys i ?: "", listGet vals i ?: 0))
 
-    (** One attempt as the session carries it; also the signal encoding of one `challenge:<id>` region ([LESSONS-VERIFICATION]). *)
+    (** One attempt as the session carries it; also the signal encoding of one `challenge:<id>` region ([LESSONS-VERIFICATION]).
+    # Examples
+    ```osprey
+    key = "and-swap/swap"
+    typed = Tutors::answer (Tutors::empty (), key, "pq")
+    tutor = Tutors::insert (Tutors::moved (typed, key, 1), key, " ∧ ")
+    print "${Doc::write (Tries::attemptJson (Tutors::attempt (tutor, key)))}"
+    ```
+    ```output
+    {"key":"and-swap/swap","answer":"p ∧ q","cursor":6,"focusEpoch":1,"count":0,"hints":0,"mark":null}
+    ```
+    *)
     export attemptJson item = JsonObject (ui::Lists::flatten [
         [Doc::str ("key", item.attemptKey), Doc::str ("answer", item.attemptAnswer)],
         numPairs (["cursor", "focusEpoch", "count", "hints"], [item.attemptCursor, Tutors::focusOf item, item.attemptCount, item.attemptHints]),
         [JsonMember "mark" (gradeJson item.attemptMarking)],
     ])
 
-    (** Every attempt and the completed keys. *)
+    (** Every attempt and the completed keys.
+    # Examples
+    ```osprey
+    tutor = Tutors::answer (Tutors::empty (), "and-swap/swap", "p ∧ q")
+    print "${Doc::write (Tries::save tutor)}"
+    ```
+    ```output
+    {"tries":[{"key":"and-swap/swap","answer":"p ∧ q","cursor":7,"focusEpoch":0,"count":0,"hints":0,"mark":null}],"completed":[]}
+    ```
+    *)
     export save tutor = JsonObject [JsonMember "tries" (JsonArray (mapList (tutor.tutorTries, \item => attemptJson item))), JsonMember "completed" (JsonArray (mapList (tutor.tutorCompleted, \key => JsonString key)))]
 

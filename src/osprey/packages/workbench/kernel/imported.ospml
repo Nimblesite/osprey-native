@@ -13,12 +13,36 @@ type ImportedProof =
 (** Checks a proof export and lists its theorems, each with the axioms it
     actually depends on. *)
 module ImportedProofs
-    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; an `Error` when the export fails to check, declares no such name, or the name is not a theorem. *)
+    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; an `Error` when the export fails to check, declares no such name, or the name is not a theorem.
+    # Examples
+    ```osprey
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        ImportedProofs::check ("", "id_imp")
+    print "${shown ()}"
+    ```
+    ```output
+    Error(the export declares no `id_imp`)
+    ```
+    *)
     export check (source, name) = match checked source
         Success env => named (env, name)
         Error message => Error(message = message)
 
-    (** Every theorem in the proof export `source`, each with its own assumptions; an `Error` when the export fails to check or declares no theorem. *)
+    (** Every theorem in the proof export `source`, each with its own assumptions; an `Error` when the export fails to check or declares no theorem.
+    # Examples
+    ```osprey
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        ImportedProofs::catalogue ""
+    print "${shown ()}"
+    ```
+    ```output
+    Error(the export declares no theorems)
+    ```
+    *)
     export catalogue source = match checked source
         Success env => batched (env, Trust::allAxioms env)
         Error message => Error(message = message)
@@ -70,7 +94,19 @@ module ProofNotation
 
     uvwNames = ["u", "v", "w"]
 
-    (** The notation heads `env` may render with: each of `Eq`, `HAdd.hAdd`, `HMul.hMul`, `OfNat.ofNat` and `Prod.snd` whose every pinned declaration `env` declares with matching parameters and types. *)
+    (** The notation heads `env` may render with: each of `Eq`, `HAdd.hAdd`, `HMul.hMul`, `OfNat.ofNat` and `Prod.snd` whose every pinned declaration `env` declares with matching parameters and types.
+    # Examples
+    ```osprey
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        ProofNotation::permitted (Environment::empty ())
+    print "${shown ()}"
+    ```
+    ```output
+    []
+    ```
+    *)
     export permitted env = listConcat (listConcat (allowed (env, "Eq", ["Eq", "Eq.refl"], equality ()), permission (env, "HAdd.hAdd", additionNames ())), listConcat (permission (env, "HMul.hMul", multiplicationNames ()), listConcat (permission (env, "OfNat.ofNat", numeralNames ()), permission (env, "Prod.snd", ["Prod", "Prod.mk", "Prod.snd"]))))
 
     permission (env, head, names) = allowed (env, head, names, selected names)
@@ -171,10 +207,34 @@ type CatalogueMemo =
 
 (** Proof-import queries answered through the frame's `CatalogueQuery`, each source computed once per callback. *)
 module CachedImports
-    (** Every theorem in the proof export `source`, as the frame's `CatalogueQuery` handler answers. *)
+    (** Every theorem in the proof export `source`, as the frame's `CatalogueQuery` handler answers.
+    # Examples
+    ```osprey
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        CachedImports::run (\() => CachedImports::catalogue "")
+    print "${shown ()}"
+    ```
+    ```output
+    Error(the export declares no theorems)
+    ```
+    *)
     export catalogue source = perform CatalogueQuery.catalogue source
 
-    (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Error`. *)
+    (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Error`.
+    # Examples
+    ```osprey
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        CachedImports::run (\() => CachedImports::check ("", "id_imp"))
+    print "${shown ()}"
+    ```
+    ```output
+    Error(the export declares no theorems)
+    ```
+    *)
     export check (source, name) = match catalogue source
         Error message => Error(message = message)
         Success entries => selected (source, name, entries)
@@ -185,10 +245,32 @@ module CachedImports
             true => Success(value = entry)
             false => selected (source, name, rest)
 
-    (** `work ()` under a handler that answers every `CatalogueQuery` with the pure checker, each source computed once. *)
+    (** `work ()` under a handler that answers every `CatalogueQuery` with the pure checker, each source computed once.
+    # Examples
+    ```osprey
+    shown () =
+        handle Arith
+            overflow _ _ _ wrapped => wrapped
+        CachedImports::run (\() => CachedImports::catalogue "")
+    print "${shown ()}"
+    ```
+    ```output
+    Error(the export declares no theorems)
+    ```
+    *)
     export run work = memoized (ImportedProofs::catalogue, work)
 
-    (** `work ()` under a handler that answers each `CatalogueQuery` source with `compute`, keeping the outcome for later asks in the same run. *)
+    (** `work ()` under a handler that answers each `CatalogueQuery` source with `compute`, keeping the outcome for later asks in the same run.
+    # Examples
+    ```osprey
+    compute = \_source => Success(value = [])
+    work = \() => CachedImports::catalogue "proof"
+    print "${CachedImports::memoized (compute, work)}"
+    ```
+    ```output
+    Success([])
+    ```
+    *)
     export memoized (compute, work) =
         mut memos = []
         handle CatalogueQuery

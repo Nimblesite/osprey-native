@@ -3,16 +3,17 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
 ## osprey-lints: Every project this repository tracks checks with every analyzer rule, and one warning fails it
 ##               [NATIVE-LINTS]: --warnings-as-errors counts each warning as an error; an info-level finding
-##               is shown, never counted. The @osprey/workbench manifest resolves its dependencies only through the
-##               registry; its app project checks the same sources here.
+##               is shown, never counted. Every package manifest denies unexampled-export.
 osprey-lints:
-	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | grep -vx 'src/osprey/packages/workbench' | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
+	for m in $$(git -C .split ls-files '*osprey.toml'); do grep -q '^\[package\]' $$m || continue; \
+	  grep -qx 'unexampled-export = "deny"' $$m || { echo "$$m: a package must deny unexampled-export [DOC-EXPORT-EXAMPLE-REQUIRED]"; exit 1; }; done
+	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line
@@ -65,7 +66,7 @@ ferroui-studio: _runtime_macos
 	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events --no-run
 	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
-	    cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
+	    /usr/sbin/taskpolicy -a cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
 
 ## gpui-host-test: The GPUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                 then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/gpui.lcov.
@@ -76,6 +77,25 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo clippy --all-targets -- -D warnings
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
+
+## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
+ferroui-capi-test:
+	mkdir -p $(COVERAGE_OUT)
+	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/fetch-ferroui-capi.sh)}"; \
+	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
+	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
+	  tests=src/toolchain/hosts/ferroui/tests; \
+	  python3 "$$tests/prove_tags.py"; \
+	  for proof in $$tests/proofs/*.lean; do \
+	    proved=$$(cd $$tests/proofs && lean -DwarningAsError=true $$(basename $$proof)); \
+	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
+	  done; \
+	  for memory in gc arc; do \
+	    for suite in capi kinds probe; do \
+	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
+	    done; \
+	    python3 "$$tests/window/run.py" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
+	  done
 
 ## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov.
@@ -221,7 +241,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host) web-host website-test app-suites talon-e2e
+native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host ferroui-capi-test) web-host website-test app-suites talon-e2e
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

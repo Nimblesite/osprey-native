@@ -88,6 +88,16 @@ mod lib_tests;
 pub fn run() -> i32 {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let _sessions = adapters::Cleanup;
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    struct AudioGuard;
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    impl Drop for AudioGuard {
+        fn drop(&mut self) {
+            adapters::reap_audio();
+        }
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    let _audio = AudioGuard;
     log_panics();
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|arg| arg == "--smoke") {

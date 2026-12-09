@@ -149,6 +149,8 @@ enum TestResources {
         let host = NSHostingView(rootView: view)
         let window = suppliedWindow ?? UnclampedTestWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                                                styleMask: keyboard ? .titled : [.titled, .resizable], backing: .buffered, defer: false)
+        // Ordering fixture windows must finish even when macOS suspends display refreshes.
+        window.animationBehavior = .none
         window.isReleasedWhenClosed = false
         window.contentView = host
         if keyboard { window.makeKeyAndOrderFront(nil) } else { window.orderFrontRegardless() }

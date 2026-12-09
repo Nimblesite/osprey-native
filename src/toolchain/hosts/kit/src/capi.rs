@@ -22,11 +22,11 @@ const SOURCES: [(&str, &str); 3] = [
 
 /// Lays the host beside `derived`, with a manifest of its own.
 pub(crate) fn lay(derived: &Path) -> Result<(), String> {
-    let manifest = files::text(&derived.join("osprey.toml"))?;
     let folder = derived
         .parent()
         .ok_or_else(|| format!("{} has no parent folder", derived.display()))?
         .join("ferroui-capi");
+    let manifest = files::text(&derived.join("osprey.toml"))?;
     let hosted = hosted(&manifest)
         .map_err(|problem| format!("{}: {problem}", derived.join("osprey.toml").display()))?;
     files::unlinked(&folder)?;

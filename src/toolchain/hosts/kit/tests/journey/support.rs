@@ -159,6 +159,24 @@ const KITS: &[(&str, &str, &str, Files)] = &[
         &[],
     ),
     (
+        "capiroot",
+        "capiroot",
+        r#""steps":[["@capi","/"]],"launch":[]"#,
+        &[],
+    ),
+    (
+        "capinoentry",
+        "capinoentry",
+        r#""steps":[["sh","-c","printf '[project]\\nname = \"x\"\\n' > \"$0/osprey.toml\"","%derived%"],["@capi","%derived%"]],"launch":[]"#,
+        &[],
+    ),
+    (
+        "capinoroot",
+        "capinoroot",
+        r#""steps":[["sh","-c","printf 'entry = \"../../host/entry.ospml\"\\nsource_roots = [\"../../src\"]\\n' > \"$0/osprey.toml\"","%derived%"],["@capi","%derived%"]],"launch":[]"#,
+        &[],
+    ),
+    (
         "ghost",
         "ghost",
         r#""steps":[["no-such-program-anywhere"]],"launch":[]"#,

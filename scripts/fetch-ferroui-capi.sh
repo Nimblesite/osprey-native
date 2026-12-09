@@ -42,7 +42,9 @@ else
 fi
 
 target_dir="${FERROUI_CAPI_TARGET_DIR:-$work/target}"
-CARGO_TARGET_DIR="$target_dir" cargo build --manifest-path "$src/Cargo.toml" --release --locked -p ferroui-capi >&2
+# Run from inside $src so Cargo never inherits an enclosing Osprey workspace's .cargo/config.toml
+# (which sets build.warnings = "deny" and would fail on upstream FerroUI crate warnings).
+(cd "$src" && CARGO_TARGET_DIR="$target_dir" cargo build --release --locked -p ferroui-capi >&2)
 
 mkdir -p "$prefix/lib" "$prefix/include"
 cp "$target_dir/release/$lib_name" "$prefix/lib/$lib_name"

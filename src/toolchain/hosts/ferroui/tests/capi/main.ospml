@@ -5,11 +5,7 @@ import ferro::Ferro
 import ferro::Nodes
 import ui::Ui
 
-extern ferro_init -> int32
-extern ferro_create (kind : int) -> int
-extern ferro_release (element : int) -> int32
-extern ferro_frame_clear (root : int) -> int32
-extern ferro_panel_child_count (panel : int) -> int
+import reading::Reading
 
 controls choices = Ui::column [
     Ui::button ("Add", "", 11),
@@ -19,12 +15,10 @@ controls choices = Ui::column [
     ui::Disclosure(title = "Details", expanded = false, bind = 55, children = [])]
 
 draw (root, choices) =
-    expect (Ferro::begin (), 0)
-    written = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = []), controls choices)
-    expect (toInt (ferro::ferro_frame_commit root), 0)
-    expect (ferro_panel_child_count root, 1)
-    expect (length written.writingIssued, 5)
-    written.writingIssued
+    issued = Reading::drawn (root, controls choices)
+    expect (Reading::count root, 1)
+    expect (length issued, 5)
+    issued
 
 refused result = match result
     Error _ => true
@@ -43,8 +37,7 @@ checkPicker (issued, keys) =
     forEachList (keys, \entry => expect (Nodes::message (issued, 4, entry.index), Success(value = ui::Chose(chooser = 44, chosen = entry.key))))
 
 test ("windowless frames reconcile controls and route only valid events", \() => ui::Runtime::guarded (\() =>
-    expect (toInt (ferro_init ()), 0)
-    root = ferro_create (Ferro::kind "StackPanel")
+    root = Reading::panel ()
     expect (root > 0, true)
     expect (Ferro::begin (), 0)
     _ = Ferro::open ("UnknownOspreyControl", 0)
@@ -59,41 +52,24 @@ test ("windowless frames reconcile controls and route only valid events", \() =>
     checkPicker (draw (root, [alpha]), [{index = "0", key = "α"}])
     empty = draw (root, [])
     expect (refused (Nodes::message (empty, 4, "0")), true)
-    expect (toInt (ferro_frame_clear root), 0)
-    expect (toInt (ferro_release root), 0)))
-
-extern ferro_panel_child (panel : int) (index : int) -> int
-extern ferro_get_cstr_or (element : int) (property : int) (fallback : string) -> string
-
-childText (panel, index, property) =
-    child = ferro_panel_child panel index
-    expect (child > 0, true)
-    text = ferro_get_cstr_or child (Ferro::property property) "<missing>"
-    expect (toInt (ferro_release child), 0)
-    text
+    Reading::closed root))
 
 tabFrame (root, selected, page) =
     tabs = ui::Tabs(tabs = [Ui::tab ("α", "Alpha", "", Ui::text "First page"), Ui::tab ("β", "Beta", "", Ui::text "Second page")], selected = selected, bind = 77)
-    expect (Ferro::begin (), 0)
-    drawn = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = []), tabs)
-    expect (toInt (ferro::ferro_frame_commit root), 0)
-    expect (length drawn.writingIssued, 2)
-    expect (Nodes::message (drawn.writingIssued, 1, ""), Success(value = ui::Chose(chooser = 77, chosen = "α")))
-    expect (Nodes::message (drawn.writingIssued, 2, ""), Success(value = ui::Chose(chooser = 77, chosen = "β")))
-    bar = ferro_panel_child root 0
-    expect (bar > 0, true)
-    expect (ferro_get_cstr_or bar (Ferro::property "Orientation") "<missing>", "Horizontal")
-    expect (ferro_panel_child_count bar, 2)
-    expect (childText (bar, 0, "Content"), "Alpha")
-    expect (childText (bar, 1, "Content"), "Beta")
-    expect (toInt (ferro_release bar), 0)
-    expect (ferro_panel_child_count root, 2)
-    expect (childText (root, 1, "Text"), page)
+    issued = Reading::drawn (root, tabs)
+    expect (length issued, 2)
+    expect (Nodes::message (issued, 1, ""), Success(value = ui::Chose(chooser = 77, chosen = "α")))
+    expect (Nodes::message (issued, 2, ""), Success(value = ui::Chose(chooser = 77, chosen = "β")))
+    bar = Reading::nth (root, 0)
+    expect (Reading::text (bar, "Orientation"), "Horizontal")
+    expect (Reading::count bar, 2)
+    expect (Reading::childText (bar, 0, "Content"), "Alpha")
+    expect (Reading::released (bar, Reading::childText (bar, 1, "Content")), "Beta")
+    expect (Reading::count root, 2)
+    expect (Reading::childText (root, 1, "Text"), page)
 
 test ("tab headers stay inside their horizontal bar while selected pages change", \() => ui::Runtime::guarded (\() =>
-    expect (toInt (ferro_init ()), 0)
-    root = ferro_create (Ferro::kind "StackPanel")
+    root = Reading::panel ()
     tabFrame (root, "α", "First page")
     tabFrame (root, "β", "Second page")
-    expect (toInt (ferro_frame_clear root), 0)
-    expect (toInt (ferro_release root), 0)))
+    Reading::closed root))

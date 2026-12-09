@@ -37,6 +37,8 @@ else
     git -C "$src" init --quiet
     git -C "$src" fetch --quiet --depth 1 https://github.com/wieslawsoltes/FerroUI.git "$rev"
     git -C "$src" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+    # ferroui-capi links ProGPU's Rust bindings, which live in that submodule (not its nested ones).
+    git -C "$src" submodule update --quiet --init --depth 1 third_party/ProGPU
 fi
 
 target_dir="${FERROUI_CAPI_TARGET_DIR:-$work/target}"

@@ -27,18 +27,20 @@ module Reading
         expect (toInt (ferro_init ()), 0)
         ferro_create (Ferro::kind "StackPanel")
 
-    (** Empties and releases the panel `root`. *)
+    (** Empties the panel `root`, checks nothing is left drawn under it, and releases it. *)
     export closed root =
         expect (toInt (ferro_frame_clear root), 0)
+        expect (labels root, [])
         expect (toInt (ferro_release root), 0)
 
     (** The text an element shows: its Text, or its Content when it holds text. *)
     shows element = "${text (element, "Text")}${text (element, "Content")}"
 
     (** The string property `name` of `element`, empty when it has none. *)
-    text (element, name) = ferro_get_cstr_or element (Ferro::property name) ""
+    export text (element, name) = ferro_get_cstr_or element (Ferro::property name) ""
 
-    released (element, result) =
+    (** Releases the handle `element` once `result` is read from it. *)
+    export released (element, result) =
         expect (toInt (ferro_release element), 0)
         result
 
@@ -64,6 +66,20 @@ module Reading
     (** Runs the UI thread's queue: the events FerroUI raises after a change. *)
     export settled () = expect (toInt (ferro_run_jobs ()), 0)
 
+    (** How many elements the panel `element` holds. *)
+    export count element = ferro_panel_child_count element
+
+    (** The retained element at `index` of the panel `element`; failing the test when there is none. *)
+    export nth (element, index) =
+        child = ferro_panel_child element index
+        expect (child > 0, true)
+        child
+
+    (** The string property `name` of the element at `index` of `panel`, its handle released. *)
+    export childText (panel, index, name) =
+        child = nth (panel, index)
+        released (child, text (child, name))
+
     (** The elements a panel holds, in order. *)
     children element = range (0, ferro_panel_child_count element) |> map (\i => ferro_panel_child element i) |> toList
 
@@ -88,6 +104,9 @@ module Reading
     export raised (root, label, event) =
         element = control (root, label)
         expect (released (element, toInt (ferro_raise element (Ferro::event event))), 0)
+
+    (** Each of `routes` ({tag, value, message}) is the message FerroUI's event with that tag and value delivers. *)
+    export routed (issued, routes) = forEachList (routes, \route => expect (Nodes::message (issued, route.tag, route.value), Success(value = route.message)))
 
     (** Writes `view` as one frame under `root` and returns the bindings it issued. *)
     export drawn (root, view) = written (root, [], view)

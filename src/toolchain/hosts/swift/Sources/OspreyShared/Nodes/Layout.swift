@@ -355,7 +355,7 @@ struct DialogView: View {
     private var content: some View {
         NodeView(node: node["body"] ?? .null, drawing: drawing)
             .environment(\.ospreyModalFocusBoundary, boundary)
-            .background(DialogWindow { window in if let window { boundary.attach(to: window) } })
+            .background(DialogWindow(boundary: boundary))
     }
 
     private func appear() {
@@ -385,16 +385,25 @@ struct DialogView: View {
 #if os(macOS)
 /// The window a dialog is drawn in, so its focus boundary guards exactly that window.
 private struct DialogWindow: NSViewRepresentable {
-    let found: (NSWindow?) -> Void
+    let boundary: ModalFocusBoundary
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async { self.found(view.window) }
+    final class Attachment: NSView {
+        weak var boundary: ModalFocusBoundary?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { boundary?.attach(to: window) }
+        }
+    }
+
+    func makeNSView(context: Context) -> Attachment {
+        let view = Attachment()
+        view.boundary = boundary
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) {
-        DispatchQueue.main.async { self.found(view.window) }
+    func updateNSView(_ view: Attachment, context: Context) {
+        view.boundary = boundary
+        if let window = view.window { boundary.attach(to: window) }
     }
 }
 #endif

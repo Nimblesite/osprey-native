@@ -200,7 +200,9 @@ final class FrameInheritanceTests: RenderingTestCase {
     private func assertDismissalRestoresFocusAndReleasesGuard(_ host: NSHostingView<ModalFocusFixture>, _ window: NSWindow, _ background: NSTextView) throws {
         update(host, ModalFocusFixture(focusEpoch: 1, modalEpoch: 1, showsModal: false))
         XCTAssertTrue(window.makeFirstResponder(background))
-        update(host, ModalFocusFixture(background: "ordinary", focusEpoch: 1, modalEpoch: 1))
+        host.rootView = ModalFocusFixture(background: "ordinary", focusEpoch: 1, modalEpoch: 1)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertFalse(ModalFocusBoundary.permits(nil, in: window), "The dialog must guard focus as soon as it joins the window")
         let reopened = try editor(host, named: "modal")
         XCTAssertTrue(window.makeFirstResponder(reopened))
         update(host, ModalFocusFixture(background: "ordinary", focusEpoch: 1, modalEpoch: 1, showsModal: false))

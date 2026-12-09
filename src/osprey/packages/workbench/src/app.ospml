@@ -30,15 +30,43 @@ module Changes
 
     doneJson done = JsonArray (mapList (done.doneKeys, \key => JsonString key))
 
-    (** The completed keys of `bench`, the catalogue's signal. *)
+    (** The completed keys of `bench`, the catalogue's signal.
+    # Examples
+    ```osprey
+    bench = Benches::fresh ()
+    tutor = bench.tutor
+    solved = bench(tutor = tutor(tutorCompleted = ["intro", "identity"]))
+    print (join (Changes::done solved).doneKeys ", ")
+    ```
+    ```output
+    intro, identity
+    ```
+    *)
     export done bench = Achieved(doneKeys = bench.tutor.tutorCompleted)
 
     pair (first, second) = listConcat (first, second)
 
-    (** The identities whose slice differs between `before` and `after`; the tutor's are left to each challenge. *)
+    (** The identities whose slice differs between `before` and `after`; the tutor's are left to each challenge.
+    # Examples
+    ```osprey
+    bench = Benches::fresh ()
+    print (length (Changes::slices (bench, bench)))
+    ```
+    ```output
+    0
+    ```
+    *)
     export slices (before, after) = pair (signalChanges before.layout after.layout layoutJson (signalDependencies layoutSlice), pair (signalChanges before.shelf after.shelf shelfJson (signalDependencies shelfSlice), pair (signalChanges (done before) (done after) doneJson (signalDependencies doneSlice), signalChanges before.imports after.imports importedJson (signalDependencies importedSlice))))
 
-    (** The challenge identifiers of the open lesson in `bench`, none when no lesson is open. *)
+    (** The challenge identifiers of the open lesson in `bench`, none when no lesson is open.
+    # Examples
+    ```osprey
+    print (length (Changes::challenges (Benches::fresh ())))
+    ```
+    ```output
+    0
+    ```
+    *)
     export challenges bench = match Lessons::read bench.shelf.openSource
         Error _ => []
         Success found => mapList (Blocks::challenges found.lessonBlocks, \item => item.challengeId)
@@ -92,5 +120,15 @@ module App
         true => Palettes::chalk ()
         false => Palettes::initial ()
 
-    (** The workbench as every host runs it ([NATIVE-SHM-BOUNDARY]): a new session opens in the host's appearance, Chalk when it is dark and Paper otherwise, and the store's own choice of slate picks the palette after that ([WORKBENCH-STORE]). Proof imports are cached for the run of each step. *)
+    (** The workbench as every host runs it ([NATIVE-SHM-BOUNDARY]): a new session opens in the host's appearance, Chalk when it is dark and Paper otherwise, and the store's own choice of slate picks the palette after that ([WORKBENCH-STORE]). Proof imports are cached for the run of each step.
+    # Examples
+    ```osprey
+    app = App::program ()
+    theme = app.programTheme (Benches::fresh ())
+    print (structuralEquals(theme, Palettes::initial ()))
+    ```
+    ```output
+    true
+    ```
+    *)
     export program () = ui::Program(programInit = \host => CachedImports::run (\() => initial (host.hostDark, host)), programUpdate = \(host, bench, message) => CachedImports::run (\() => Update::apply (host, bench, message)), programRender = \(before, current, frames, writes) => CachedImports::run (\() => regions (before, current, frames, writes)), programTheme = \bench => initialPalette bench.layout.slate)

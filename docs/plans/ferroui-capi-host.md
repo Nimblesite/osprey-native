@@ -31,6 +31,8 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [ ] Theme tokens, tones, symbols, `Framed`/`Themed` styles, aside widths, field `OnSubmit`
 - [x] A windowless self-test (`ferro_raise` on keyed controls) in CI: `tests/kinds` draws every Node kind and reads it back by label, `tests/probe` counts and types notes through FerroUI's own Click and TextChanged, on GC and ARC
 - [x] Lean proofs (`tests/proofs/FerrouiCapi.lean`, Lean pinned by its `lean-toolchain`): issued tags name their control, unissued tags are refused, keyed and flag values are sound and complete; `ferroui-capi-test` fails on any warning or `sorryAx`
+- [x] Prove that the modeled frame operations for nested controls, tabs, disclosures and windows balance and advance tag counts monotonically in `tests/proofs/FrameBalance.lean`.
+- [x] Gate the Osprey C ABI host separately at 97.9% line coverage. The frame reconciliation test checks that a removed button’s handle expires after the last release.
 - [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives
 - [ ] Capabilities (`surfaceAsked`) and slices: animate (frame clock), store-read/write/list/delete, cancel
 - [ ] Probe, tally, painting and flock run; their `smoke.jsonl` replay passes

@@ -654,6 +654,8 @@ jobs:
             macOS-ferroui-studio-v2-
             macOS-ferroui-studio-
       - name: Studio's drag, taps and faders each answer within one display frame
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src/toolchain/hosts/ferroui/target
         run: make -f scripts/make/osprey-native.mk ferroui-studio OSPREY_PREBUILT=1
       - name: Trim FerroUI Studio cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-studio-cache.outputs.cache-hit != 'true' }}

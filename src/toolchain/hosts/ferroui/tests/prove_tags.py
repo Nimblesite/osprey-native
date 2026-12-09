@@ -4,6 +4,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from signatures import check_signatures
+
 HOST = Path(__file__).resolve().parents[1] / "capi"
 
 
@@ -67,6 +69,7 @@ def verify(body, start, stop, invariant):
 def prove_backend(memory):
     ir = subprocess.check_output([os.environ.get("OSPREY_BIN", "osprey"), HOST, "--llvm",
                                   f"--memory={memory}"], text=True, timeout=90)
+    check_signatures(ir)
     for body in functions(ir, "issue"):
         verify(body, r"(%\w+) = call i64 @osprey_list_length", r"call i64 @\S+_2x6f6e\(i8\* [^,]+, i64 (%\w+),",
                "(=> (and (bvsge input (_ bv0 64)) (bvslt input #x7fffffffffffffff)) "

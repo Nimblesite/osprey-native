@@ -1,4 +1,5 @@
-use super::{stderr_text, STDERR_LIMIT};
+use super::super::process_policy::{QosPolicy, StderrMode, TailBuffer};
+use super::{stderr_text, RunPolicy, STDERR_LIMIT};
 #[cfg(unix)]
 use super::{
     absorb, cancellable, collect, drain, launch, stop, with_input, Collected, Event, Stream,
@@ -115,7 +116,7 @@ fn process_validation_and_output_bounds_fail_closed() {
     }
     let cancelled = AtomicBool::new(true);
     assert_eq!(cancellable(&request("/bin/echo", &[], 1_000, 100, "unused"), &cancelled).err().as_deref(), Some("Run cancelled"));
-    assert_eq!(launch("/bin/echo", &[], 1_000, 100, None, &cancelled).err().as_deref(), Some("Run cancelled"));
+    assert_eq!(launch("/bin/echo", &[], 1_000, 100, None, RunPolicy::default(), &cancelled).err().as_deref(), Some("Run cancelled"));
 }
 
 #[cfg(unix)]
@@ -191,13 +192,13 @@ fn process_pipe_machinery_handles_read_errors_disconnection_and_absorb_bounds() 
     let mut child = sleeping_child();
     let (sender, receiver) = mpsc::sync_channel(1);
     drop(sender);
-    assert_eq!(collect(&mut child, receiver, 1_000, 100, 1, &AtomicBool::new(false)).err().as_deref(), Some("run output channel closed"));
+    assert_eq!(collect(&mut child, receiver, 1_000, 100, 1, StderrMode::Strict, &AtomicBool::new(false)).err().as_deref(), Some("run output channel closed"));
     assert!(child.try_wait().expect("reaped child").is_some());
     let mut child = sleeping_child();
     let (sender, receiver) = mpsc::sync_channel(1);
     sender.send(Event::Finished(Err("deliberate stream failure".to_owned()))).expect("failure event");
     drop(sender);
-    assert_eq!(collect(&mut child, receiver, 1_000, 100, 1, &AtomicBool::new(false)).err().as_deref(), Some("deliberate stream failure"));
+    assert_eq!(collect(&mut child, receiver, 1_000, 100, 1, StderrMode::Strict, &AtomicBool::new(false)).err().as_deref(), Some("deliberate stream failure"));
     assert!(child.try_wait().expect("reaped child").is_some());
     let mut child = sleeping_child();
     let (mut stdout, mut stderr) = (Collected::default(), Collected::default());
@@ -215,4 +216,91 @@ fn process_pipe_machinery_handles_read_errors_disconnection_and_absorb_bounds() 
     stop(&mut child);
     stop(&mut child);
     assert!(child.try_wait().expect("wait after stop").is_some());
+}
+
+#[test]
+/// QoS policy, stderr mode parsing and circular tail retention cover every boundary (#44).
+fn qos_policy_and_tail_stderr_buffer_handle_all_boundaries() {
+    assert_eq!(QosPolicy::parse(""), Ok(QosPolicy::Default));
+    assert_eq!(QosPolicy::parse("default"), Ok(QosPolicy::Default));
+    assert_eq!(QosPolicy::parse("interactive"), Ok(QosPolicy::Interactive));
+    assert_eq!(QosPolicy::parse("audio"), Ok(QosPolicy::Audio));
+    assert_eq!(
+        QosPolicy::parse("realtime").err().as_deref(),
+        Some("Unknown process qos policy: realtime")
+    );
+    assert_eq!(StderrMode::parse(""), Ok(StderrMode::Strict));
+    assert_eq!(StderrMode::parse("strict"), Ok(StderrMode::Strict));
+    assert_eq!(StderrMode::parse("tail"), Ok(StderrMode::Tail));
+    assert_eq!(
+        StderrMode::parse("drop").err().as_deref(),
+        Some("Unknown process stderr mode: drop")
+    );
+    assert_eq!(StderrMode::Strict.flag(), 0);
+    assert_eq!(StderrMode::Tail.flag(), 1);
+
+    let mut zero = TailBuffer::with_limit(0);
+    zero.push(b"abc");
+    assert_eq!(zero.text(), "");
+
+    let mut ring = TailBuffer::with_limit(8);
+    ring.push(b"hello");
+    assert_eq!(ring.text(), "hello");
+    ring.push(b" world");
+    assert_eq!(ring.text(), "lo world");
+    ring.push(b"0123456789abcdef");
+    assert_eq!(ring.text(), "89abcdef");
+
+    let mut utf8 = TailBuffer::with_limit(5);
+    // "a🦀b" is [b'a', 0xF0, 0x9F, 0xA6, 0x80, b'b'] (6 bytes); keeping last 5 drops 'a' cleanly,
+    // keeping last 4 drops lead byte 0xF0 so continuation bytes 0x9F, 0xA6, 0x80 are skipped cleanly.
+    utf8.push("a🦀b".as_bytes());
+    assert_eq!(utf8.text(), "🦀b");
+    let mut split = TailBuffer::with_limit(4);
+    split.push("a🦀b".as_bytes());
+    assert_eq!(split.text(), "b");
+}
+
+#[cfg(unix)]
+#[test]
+/// Streaming processes with audio QoS and tail stderr survive diagnostic volume above outputLimit (#44).
+fn real_process_qos_and_non_fatal_tail_stderr_survive_diagnostic_bursts() {
+    for qos in ["default", "interactive", "audio"] {
+        let mut ask = request("/bin/sh", &["-c", "printf ok"], 2_000, 64, "process-qos");
+        ask.fields.push(field(7, 0, qos));
+        let result = receipt(answer(&ask));
+        assert_eq!(result["status"], json!(0), "qos {qos}");
+        assert_eq!(ffi::get_slice("process-qos").as_deref(), Some("ok"));
+    }
+
+    let mut bad_qos = request("/bin/echo", &[], 1_000, 64, "unused");
+    bad_qos.fields.push(field(7, 0, "bogus"));
+    assert_process_error(&bad_qos, "Unknown process qos policy: bogus");
+
+    let mut bad_mode = request("/bin/echo", &[], 1_000, 64, "unused");
+    bad_mode.fields.push(field(8, 2, ""));
+    assert_process_error(&bad_mode, "Unknown process stderr mode: 2");
+
+    // Emit ~140 KiB of stderr while stdout is tiny and outputLimit is 4096.
+    let noisy = "i=0; while [ $i -lt 2200 ]; do printf 'diag-line-%04d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\n' $i >&2; i=$((i+1)); done; printf 'final-stderr-marker' >&2; printf 'clean-stdout'";
+    let strict = request("/bin/sh", &["-c", noisy], 5_000, 4_096, "process-noisy-strict");
+    assert!(
+        answer(&strict)
+            .err()
+            .as_deref()
+            .unwrap_or("")
+            .contains("exceeds the 4096 byte limit"),
+        "strict mode must still fail on stderr > outputLimit"
+    );
+
+    let mut tail = request("/bin/sh", &["-c", noisy], 5_000, 4_096, "process-noisy-tail");
+    tail.fields.push(field(7, 0, "audio"));
+    tail.fields.push(field(8, 1, ""));
+    let result = receipt(answer(&tail));
+    assert_eq!(result["status"], json!(0));
+    assert_eq!(ffi::get_slice("process-noisy-tail").as_deref(), Some("clean-stdout"));
+    let stderr = result["stderr"].as_str().expect("stderr text");
+    assert!(stderr.len() <= STDERR_LIMIT, "tail bounded to 64 KiB");
+    assert!(stderr.ends_with("final-stderr-marker"), "tail keeps newest diagnostics");
+    assert!(!stderr.contains("diag-line-0000"), "oldest diagnostics evicted");
 }

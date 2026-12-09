@@ -293,6 +293,7 @@ impl Host {
                 "choose-file" | "choose-folder" | "save-file" => self.pick(ask),
                 "reveal" => self.send(Touch::completed(&ask.ticket, adapters::picker::reveal(&ask))),
                 "run" => self.run(ask),
+                "host-call" if adapters::process_input::is_cancellable_run(&ask) => self.run(ask),
                 "list-directories" | "read-texts" | "host-call" => background(ask),
                 "cancel" => self.cancel(&ask),
                 "store-read" | "store-write" | "store-list" | "store-delete" => {
@@ -314,7 +315,11 @@ impl Host {
         let stop = cancelled.clone();
         let dispatcher = Dispatcher::ui_thread();
         let worker = std::thread::spawn(move || {
-            let answer = adapters::process::cancellable(&ask, &stop);
+            let answer = if ask.kind() == "host-call" {
+                adapters::process_input::answer_cancellable(&ask, &stop)
+            } else {
+                adapters::process::cancellable(&ask, &stop)
+            };
             dispatcher.post(
                 move || {
                     if let Some(host) = CURRENT.with(|current| current.borrow().upgrade()) {

@@ -271,3 +271,90 @@ module Requests
     ```
     *)
     export write (key, text) = SliceWrite(sliceKey = key, sliceText = text)
+
+    pair (name, value) = Header(headerName = name, headerValue = value)
+
+    argvPairs args = mapList (args, \arg => pair ("argv", arg))
+
+    audioCall (operation, args, timeout) = HostCall(hostNamespace = "audio", hostOperation = operation, hostArguments = args, hostTimeout = timeout, hostLimit = 65536, hostSlice = "")
+
+    (** Launches an absolute `executable` with an explicit scheduling `qos` (`"default"`, `"interactive"`, `"audio"`) and `stderrMode` (`"strict"` or `"tail"`), avoiding shell wrappers for live streaming processes.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (Requests::runWithPolicy ("/bin/echo", ["hi"], "audio", "tail", 5000, 4096, "out")))}"
+    ```
+    ```output
+    host-call
+    ```
+    *)
+    export runWithPolicy (executable, arguments, qos, stderrMode, timeout, limit, slice) =
+        HostCall(hostNamespace = "process", hostOperation = "run", hostArguments = listConcat [pair ("executable", executable), pair ("qos", qos), pair ("stderrMode", stderrMode)] (argvPairs arguments), hostTimeout = timeout, hostLimit = limit, hostSlice = slice)
+
+    (** Opens a native lock-free binary PCM audio output stream under `stream` (`backend`: `"device"` or `"headless"`).
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (Requests::audioOpen ("mix", 48000, 2, "headless")))}"
+    ```
+    ```output
+    host-call
+    ```
+    *)
+    export audioOpen (stream, sampleRate, channels, backend) =
+        audioCall ("open", [pair ("handle", stream), pair ("sampleRate", "${sampleRate}"), pair ("channels", "${channels}"), pair ("backend", backend)], 5000)
+
+    (** Streams raw interleaved `f32le` PCM directly from an absolute `executable`'s stdout pipe into a native lock-free audio ring with audio QoS and bounded tail stderr.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (Requests::audioStream ("mix", "/bin/cat", [], 48000, 2, "headless")))}"
+    ```
+    ```output
+    host-call
+    ```
+    *)
+    export audioStream (stream, executable, arguments, sampleRate, channels, backend) =
+        audioCall ("stream", listConcat [pair ("handle", stream), pair ("executable", executable), pair ("sampleRate", "${sampleRate}"), pair ("channels", "${channels}"), pair ("qos", "audio"), pair ("backend", backend)] (argvPairs arguments), 5000)
+
+    (** Writes PCM samples held in host `slice` (`format`: `"hex"` or `"f32csv"`) into an open native audio stream.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (Requests::audioWrite ("mix", "pcm", "hex")))}"
+    ```
+    ```output
+    host-call
+    ```
+    *)
+    export audioWrite (stream, slice, format) =
+        audioCall ("write", [pair ("handle", stream), pair ("slice", slice), pair ("format", format)], 5000)
+
+    (** Reads lock-free O(1) audio telemetry (`submittedFrames`, `returnedFrames`, `presentedFrames`, `queuedFrames`, `underruns`, `emptyCallbacks`) for `stream`.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (Requests::audioStatus "mix"))}"
+    ```
+    ```output
+    host-call
+    ```
+    *)
+    export audioStatus stream = audioCall ("status", [pair ("handle", stream)], 2000)
+
+    (** Marks input EOF on `stream` and waits up to `timeout` ms for queued audio and any streaming producer to drain.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (Requests::audioDrain ("mix", 5000)))}"
+    ```
+    ```output
+    host-call
+    ```
+    *)
+    export audioDrain (stream, timeout) = audioCall ("drain", [pair ("handle", stream)], timeout)
+
+    (** Stops playback on `stream`, terminates any streaming producer process group, and releases audio resources.
+    # Examples
+    ```osprey
+    print "${Runtime::guarded (\() => Requests::kind (Requests::audioStop "mix"))}"
+    ```
+    ```output
+    host-call
+    ```
+    *)
+    export audioStop stream = audioCall ("stop", [pair ("handle", stream)], 2000)

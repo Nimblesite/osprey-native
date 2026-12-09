@@ -13,15 +13,27 @@ mod mobile;
 mod platform;
 // iOS launches no processes: its `run` capability is OS discovery across the bridge.
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
+mod audio;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+mod audio_device;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+mod audio_ring;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod process;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod process_input;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+mod process_policy;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod process_session;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod process_sessions;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub(crate) use process_sessions::Cleanup;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+pub(crate) fn reap_audio() {
+    audio::reap();
+}
 
 use crate::events::Touch;
 use crate::rows::Ask;

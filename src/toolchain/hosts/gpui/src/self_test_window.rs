@@ -58,6 +58,8 @@ pub fn in_window(run: Run, window: &mut Window, cx: &mut Context<HostView>) {
             println!("self-test ok ({} steps, in a window)", run.steps.len());
         }
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
+        crate::adapters::reap_audio();
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         drop(crate::adapters::Cleanup);
         std::process::exit(i32::from(verdict.is_err()));
     })

@@ -183,6 +183,9 @@ jobs:
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
+      - name: Trim GPUI unit and launcher cache before saving (#38)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
+        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target src/toolchain/hosts/kit/target
       - name: Save GPUI unit and launcher build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
@@ -221,6 +224,9 @@ jobs:
           restore-keys: ${{ runner.os }}-ferroui-host-
       - name: FerroUI host, strict clippy, then its suites with line coverage
         run: make -f scripts/make/osprey-native.mk ferroui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+      - name: Trim FerroUI cache before saving (#38)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-cache.outputs.cache-hit != 'true' }}
+        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/ferroui/target
       - name: Save FerroUI build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
@@ -377,6 +383,9 @@ jobs:
           OSPREY_GPUI_PREBUILT=1 bash src/toolchain/hosts/gpui/run.sh --build
       # Saved once the host is built, not in a post step: a cold build that used the job's budget lost its post-step
       # save to the timeout, so every rerun started cold again.
+      - name: Trim GPUI host cache before saving (#38)
+        if: ${{ github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
+        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target
       - name: Save GPUI host
         if: ${{ github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
@@ -455,6 +464,10 @@ jobs:
           make -f scripts/make/osprey-native.mk gpui-smoke GPUI_APPS=src/toolchain/hosts/gpui BIN=target/release/osprey.exe
       # Restore and save are separate so the host build is cached as soon as it exists: a run that ends later, red or
       # cancelled, still leaves it for the next.
+      - name: Trim GPUI Windows cache before saving (#38)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
+        shell: bash
+        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target
       - name: Save GPUI host
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
@@ -561,14 +574,18 @@ jobs:
           export OSPREY_NATIVE_ABI="$(cygpath -m "$GITHUB_WORKSPACE/src/toolchain/compiler/runtime/native_abi.h")"
           export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-pc-windows-msvc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
           cd src/toolchain/hosts/ferroui
-          cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
+          # One unified feature set (desktop,testing) across clippy, unit tests and CI kit build so FerroUI compiles once (#38).
+          cargo clippy --release --all-targets --features desktop,testing --target-dir target -- -D warnings
           PATH="$PATH:$MSYS2_UCRT64_BIN" OSPREY_NATIVE_APP="$(cygpath -m "$RUNNER_TEMP/probe.dll")" \
-            cargo test --release --lib --features desktop --target-dir target
+            cargo test --release --lib --features desktop,testing --target-dir target
           cd "$GITHUB_WORKSPACE"
-          # The kit builds with the tests' feature set, so FerroUI is compiled once for both (#38).
           OSPREY_KIT_CARGO_ARGS="--features testing" OSPREY_PIN="$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" \
             bash src/toolchain/hosts/kit/build-kit.sh ferroui "$RUNNER_TEMP/ferroui-kit"
           test -f "$RUNNER_TEMP/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
+      - name: Trim FerroUI Windows cache before saving (#38)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-win-cache.outputs.cache-hit != 'true' }}
+        shell: bash
+        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/ferroui/target
       - name: Save FerroUI Windows build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-win-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
@@ -595,22 +612,21 @@ jobs:
         id: ferroui-studio-cache
         uses: actions/cache/restore@v6
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            src/toolchain/hosts/ferroui/target
-          key: macOS-ferroui-studio-${{ hashFiles('src/toolchain/hosts/ferroui/Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: macOS-ferroui-studio-
+          path: src/toolchain/hosts/ferroui/target
+          key: macOS-ferroui-studio-v2-${{ hashFiles('src/toolchain/hosts/ferroui/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            macOS-ferroui-studio-v2-
+            macOS-ferroui-studio-
       - name: Studio's drag, taps and faders each answer within one display frame
         run: make -f scripts/make/osprey-native.mk ferroui-studio OSPREY_PREBUILT=1
+      - name: Trim FerroUI Studio cache before saving (#38)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-studio-cache.outputs.cache-hit != 'true' }}
+        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/ferroui/target
       - name: Save FerroUI Studio build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-studio-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            src/toolchain/hosts/ferroui/target
+          path: src/toolchain/hosts/ferroui/target
           key: ${{ steps.ferroui-studio-cache.outputs.cache-primary-key }}
 
   # ── Phase 3: coverage gate ───────────────────────────────────────────────────────────────────────────────────────

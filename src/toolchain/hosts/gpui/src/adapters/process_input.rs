@@ -1,19 +1,41 @@
-//! Bounded process.stdin work uses host-held text slices, never command-line payloads.
+//! Bounded process.stdin and policy-aware process.run host calls (#44).
+use std::sync::atomic::AtomicBool;
+
+use super::process_policy::{QosPolicy, StderrMode};
 use super::{number, process, text};
 use crate::ffi;
 use crate::rows::{Ask, Field};
 
-pub(super) fn one(pairs: &[String], key: &str) -> Result<String, String> {
-    let values: Vec<_> = pairs
+fn values_for<'a>(pairs: &'a [String], key: &str) -> Vec<&'a str> {
+    pairs
         .as_chunks::<2>()
         .0
         .iter()
         .filter(|pair| pair[0] == key)
-        .collect();
-    match values.as_slice() {
-        [pair] => Ok(pair[1].clone()),
+        .map(|pair| pair[1].as_str())
+        .collect()
+}
+
+pub(super) fn one(pairs: &[String], key: &str) -> Result<String, String> {
+    match values_for(pairs, key).as_slice() {
+        [value] => Ok((*value).to_owned()),
         _ => Err(format!("Process call requires exactly one {key}")),
     }
+}
+
+pub(super) fn optional_one(pairs: &[String], key: &str) -> Result<Option<String>, String> {
+    match values_for(pairs, key).as_slice() {
+        [] => Ok(None),
+        [value] => Ok(Some((*value).to_owned())),
+        _ => Err(format!("Process call requires at most one {key}")),
+    }
+}
+
+pub(super) fn argv(pairs: &[String]) -> Vec<String> {
+    values_for(pairs, "argv")
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
 }
 
 fn field(code: i64, value: String) -> Field {
@@ -31,26 +53,24 @@ pub(super) fn paired(pairs: &[String], keys: &[&str]) -> bool {
 }
 
 fn arguments(ask: &Ask) -> Result<Vec<String>, String> {
-    if text(ask, 1, "namespace")? != "process" || text(ask, 2, "operation")? != "input" {
+    if text(ask, 1, "namespace")? != "process" {
+        return Err("Unsupported host call; expected process.input".to_owned());
+    }
+    let operation = text(ask, 2, "operation")?;
+    if operation != "input" && operation != "run" {
         return Err("Unsupported host call; expected process.input".to_owned());
     }
     let pairs = ask.texts(3);
-    if !paired(&pairs, &["executable", "argv", "stdinSlice"]) {
-        return Err("Invalid process.input argument pairs".to_owned());
+    let allowed = ["executable", "argv", "stdinSlice", "qos", "stderrMode"];
+    if !paired(&pairs, &allowed) {
+        return Err(format!("Invalid process.{operation} argument pairs"));
     }
     Ok(pairs)
 }
 
 fn request(ask: &Ask, pairs: &[String]) -> Result<Ask, String> {
     let mut fields = vec![field(1, one(pairs, "executable")?)];
-    fields.extend(
-        pairs
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .filter(|p| p[0] == "argv")
-            .map(|p| field(2, p[1].clone())),
-    );
+    fields.extend(argv(pairs).into_iter().map(|arg| field(2, arg)));
     for (source, destination, name) in [(4, 3, "timeout"), (5, 4, "limit")] {
         fields.push(Field {
             field: destination,
@@ -59,6 +79,18 @@ fn request(ask: &Ask, pairs: &[String]) -> Result<Ask, String> {
         });
     }
     fields.push(field(6, text(ask, 6, "slice")?));
+    if let Some(qos) = optional_one(pairs, "qos")? {
+        let _ = QosPolicy::parse(&qos)?;
+        fields.push(field(7, qos));
+    }
+    if let Some(stderr_mode) = optional_one(pairs, "stderrMode")? {
+        let mode = StderrMode::parse(&stderr_mode)?;
+        fields.push(Field {
+            field: 8,
+            number: mode.flag(),
+            text: String::new(),
+        });
+    }
     Ok(Ask {
         code: 1,
         ticket: ask.ticket.clone(),
@@ -66,15 +98,49 @@ fn request(ask: &Ask, pairs: &[String]) -> Result<Ask, String> {
     })
 }
 
-/// Shares Run's process lifecycle, output limits and receipt; only stdin delivery differs.
+/// Whether `ask` is a `process.run` host call that supports cooperative cancellation.
+#[cfg(not(gpui_host))]
+pub(crate) fn is_cancellable_run(ask: &Ask) -> bool {
+    ask.kind() == "host-call"
+        && text(ask, 1, "namespace").as_deref() == Ok("process")
+        && text(ask, 2, "operation").as_deref() == Ok("run")
+}
+
+/// Shares Run's process lifecycle, output limits, QoS and stderr tail policy.
 pub fn answer(ask: &Ask) -> Result<String, String> {
-    if text(ask, 1, "namespace")? == "process" && text(ask, 2, "operation")? != "input" {
-        return super::process_sessions::answer(ask);
+    answer_cancellable(ask, &AtomicBool::new(false))
+}
+
+/// Answers a `process.*` host call with cooperative cancellation support.
+pub(crate) fn answer_cancellable(ask: &Ask, cancelled: &AtomicBool) -> Result<String, String> {
+    let namespace = text(ask, 1, "namespace")?;
+    let operation = text(ask, 2, "operation")?;
+    if namespace == "audio" {
+        return super::audio::answer(ask);
     }
-    let pairs = arguments(ask)?;
-    let input =
-        ffi::get_slice(&one(&pairs, "stdinSlice")?).ok_or("Process input slice is missing")?;
-    process::with_input(&request(ask, &pairs)?, input)
+    if namespace != "process" {
+        return Err("Unsupported host call; expected process.input".to_owned());
+    }
+    match operation.as_str() {
+        "input" => {
+            let pairs = arguments(ask)?;
+            let input = ffi::get_slice(&one(&pairs, "stdinSlice")?)
+                .ok_or("Process input slice is missing")?;
+            process::with_input_cancellable(&request(ask, &pairs)?, input, cancelled)
+        }
+        "run" => {
+            let pairs = arguments(ask)?;
+            let run_ask = request(ask, &pairs)?;
+            match optional_one(&pairs, "stdinSlice")? {
+                Some(slice) => {
+                    let input = ffi::get_slice(&slice).ok_or("Process input slice is missing")?;
+                    process::with_input_cancellable(&run_ask, input, cancelled)
+                }
+                None => process::cancellable(&run_ask, cancelled),
+            }
+        }
+        _ => super::process_sessions::answer(ask),
+    }
 }
 
 #[cfg(test)]

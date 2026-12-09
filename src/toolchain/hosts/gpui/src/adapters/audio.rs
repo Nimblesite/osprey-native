@@ -280,6 +280,9 @@ fn write(ask: &Ask) -> Result<String, String> {
     let stream = entry
         .lock()
         .map_err(|_| "Audio stream lock poisoned".to_owned())?;
+    if stream.producer.is_some() {
+        return Err("Audio stream input belongs to its producer".to_owned());
+    }
     let written = stream.ring.write_frames(&samples);
     let telemetry = stream.ring.telemetry();
     Ok(json!({

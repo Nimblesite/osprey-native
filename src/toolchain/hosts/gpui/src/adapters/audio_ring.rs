@@ -107,7 +107,7 @@ impl AudioRing {
     /// Pushes interleaved float32 frames from the producer thread; returns frames written.
     pub(super) fn write_frames(&self, interleaved: &[f32]) -> usize {
         let input_frames = interleaved.len() / self.channels;
-        if input_frames == 0 {
+        if input_frames == 0 || self.input_eof.load(Ordering::Acquire) {
             return 0;
         }
         let write = self.write_pos.load(Ordering::Relaxed);

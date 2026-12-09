@@ -295,6 +295,9 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
     assert_clocks(&status, 516, 516, 516, 0, 1, 1);
 
     assert_eq!(call_ok("drain", &["handle", "mix-1"])["drained"], json!(true));
+    let closed = call_ok("write", &["handle", "mix-1", "slice", "pcm-csv", "format", "f32csv"]);
+    assert_eq!(closed["writtenFrames"], json!(0));
+    assert_eq!(closed["submittedFrames"], json!(516));
     assert_eq!(call_ok("stop", &["handle", "mix-1"])["running"], json!(false));
 
     // Slot cap of 8 concurrent streams is enforced explicitly, and reap() clears all of them.
@@ -391,6 +394,11 @@ fn audio_stream_reads_raw_binary_pcm_pipe_without_fifo_or_hex_encoding() {
     assert_eq!(drained["producerRunning"], json!(false));
     assert_eq!(drained["producerStatus"], json!(0));
     assert_eq!(drained["stderr"], json!("audio-diag-ok\n"));
+
+    ffi::put_slice("manual-pcm", "0.5, -0.5").expect("put a complete stereo frame");
+    let manual = call("write", &["handle", "stream-1", "slice", "manual-pcm", "format", "f32csv"], 1_000);
+    assert_eq!(answer(&manual).unwrap_err(), "Audio stream input belongs to its producer");
+    assert_eq!(call_ok("status", &["handle", "stream-1"])["submittedFrames"], json!(256));
 
     let stepped = json_ok(answer(&call("step", &["handle", "stream-1", "frames", "256"], 1_000)));
     assert_eq!(stepped["returnedFrames"], json!(256));

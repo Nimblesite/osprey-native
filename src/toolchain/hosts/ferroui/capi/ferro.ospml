@@ -5,6 +5,9 @@
 namespace ferro
 
 
+extern ferro_clear_error -> Unit
+extern ferro_last_error_code -> int32
+extern ferro_last_error -> string
 extern ferro_frame_begin -> int32
 extern ferro_frame_open (typeId : int) (key : int) -> int32
 extern ferro_frame_close -> int32
@@ -28,7 +31,9 @@ module Ferro
     export event name = ferro_event_id name (-1)
 
     (** Empties the frame of the UI thread before a view is written. *)
-    export begin () = toInt (ferro_frame_begin ())
+    export begin () =
+        ferro_clear_error ()
+        toInt (ferro_frame_begin ())
 
     (** Opens an element of the class `name` keyed by `key` (0 keeps it by its position). *)
     export open (name, key) = toInt (ferro_frame_open (kind name) key)
@@ -50,7 +55,11 @@ module Ferro
     export on (name, tag, value) = toInt (ferro_frame_on (event name) tag (valued value))
 
     (** Reconciles the frame written since `begin` into the windows. *)
-    export commit () = toInt (ferro_frame_commit 0)
+    export commit () = match toInt (ferro_last_error_code ()) == 0
+        false => Error(message = ferro_last_error ())
+        true => match toInt (ferro_frame_commit 0) == 0
+            true => Success(value = 0)
+            false => Error(message = ferro_last_error ())
 
     (** The value of the event being dispatched: the text of a field, the state of a toggle. *)
     export eventText () = ferro_frame_event_text ()

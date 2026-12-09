@@ -38,11 +38,19 @@ stepped work =
 shown surface =
     store = surface.surfaceSession.sessionStore
     application = program ()
-    issued = Nodes::frame (application.programRender (store, store, [], []), "Osprey")
+    match Nodes::frame (application.programRender (store, store, [], []), "Osprey")
+        Error problem => refused problem
+        Success issued => kept (surface, issued)
+
+kept (surface, issued) =
     handle Held
         keep next => hosted := next
     perform Held.keep (Hosted(hostedSurface = surface, hostedIssued = issued))
     Hosting::answer surface
+
+refused problem =
+    print problem
+    1
 
 now () = time (osprey_ffi_null ())
 
@@ -51,9 +59,7 @@ begun _ = Runtime::guarded (\() => shown (stepped (\() => Hosting::opened (hoste
 delivered (tag, _sender, _value) = Runtime::guarded (\() => answered tag)
 
 answered tag = match Nodes::message (hosted.hostedIssued, tag, Ferro::eventText ())
-    Error problem =>
-        print problem
-        1
+    Error problem => refused problem
     Success message => shown (stepped (\() => Surfaces::deliver (hosted.hostedSurface, program (), now (), message)))
 
 main () =

@@ -55,3 +55,39 @@ test ("windowless frames reconcile controls and route only valid events", \() =>
     expect (refused (Nodes::message (empty, 4, "0")), true)
     expect (toInt (ferro_frame_clear root), 0)
     expect (toInt (ferro_release root), 0)))
+
+extern ferro_panel_child (panel : int) (index : int) -> int
+extern ferro_get_cstr_or (element : int) (property : int) (fallback : string) -> string
+
+childText (panel, index, property) =
+    child = ferro_panel_child panel index
+    expect (child > 0, true)
+    text = ferro_get_cstr_or child (Ferro::property property) "<missing>"
+    expect (toInt (ferro_release child), 0)
+    text
+
+tabFrame (root, selected, page) =
+    tabs = ui::Tabs(tabs = [Ui::tab ("α", "Alpha", "", Ui::text "First page"), Ui::tab ("β", "Beta", "", Ui::text "Second page")], selected = selected, bind = 77)
+    expect (Ferro::begin (), 0)
+    drawn = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = []), tabs)
+    expect (toInt (ferro::ferro_frame_commit root), 0)
+    expect (length drawn.writingIssued, 2)
+    expect (Nodes::message (drawn.writingIssued, 1, ""), Success(value = ui::Chose(chooser = 77, chosen = "α")))
+    expect (Nodes::message (drawn.writingIssued, 2, ""), Success(value = ui::Chose(chooser = 77, chosen = "β")))
+    bar = ferro_panel_child root 0
+    expect (bar > 0, true)
+    expect (ferro_get_cstr_or bar (Ferro::property "Orientation") "<missing>", "Horizontal")
+    expect (ferro_panel_child_count bar, 2)
+    expect (childText (bar, 0, "Content"), "Alpha")
+    expect (childText (bar, 1, "Content"), "Beta")
+    expect (toInt (ferro_release bar), 0)
+    expect (ferro_panel_child_count root, 2)
+    expect (childText (root, 1, "Text"), page)
+
+test ("tab headers stay inside their horizontal bar while selected pages change", \() => ui::Runtime::guarded (\() =>
+    expect (toInt (ferro_init ()), 0)
+    root = ferro_create (Ferro::kind "StackPanel")
+    tabFrame (root, "α", "First page")
+    tabFrame (root, "β", "Second page")
+    expect (toInt (ferro_frame_clear root), 0)
+    expect (toInt (ferro_release root), 0)))

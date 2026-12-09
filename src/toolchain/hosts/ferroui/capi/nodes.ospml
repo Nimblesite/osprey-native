@@ -132,8 +132,10 @@ module Nodes
     options (writing, choices) = foldList (choices, writing, \(w, choice) => leaf (w, "ComboBoxItem", \() => Ferro::text ("Content", choice.choiceLabel)))
 
     tabbed (writing, tabs, selected, bind) =
-        bar = container (writing, "StackPanel", \() => stacked ui::Horizontal, [])
-        pressed = foldList (tabs, bar, \(w, tab) => choosing (w, tab.tabLabel, bind, tab.tabKey))
+        _ = Ferro::open ("StackPanel", 0)
+        _ = stacked ui::Horizontal
+        pressed = foldList (tabs, writing, \(w, tab) => choosing (w, tab.tabLabel, bind, tab.tabKey))
+        _ = Ferro::close ()
         match Lists::find (tabs, \tab => tab.tabKey == selected)
             Error _ => pressed
             Success tab => node (pressed, tab.page)
@@ -199,14 +201,15 @@ module Nodes
     (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued. *)
     export frame (regions, title) =
         _ = Ferro::begin ()
-        _ = Ferro::open ("Window", 0)
+        _ = Ferro::open ("Window", 1)
         _ = Ferro::text ("Title", title)
         _ = Ferro::number ("Width", 1200.0)
         _ = Ferro::number ("Height", 800.0)
         written = slotted (Writing(writingIssued = [], writingRegions = regions), Surfaces::rootKey)
         _ = Ferro::close ()
-        _ = Ferro::commit ()
-        written.writingIssued
+        match Ferro::commit ()
+            Error problem => Error(message = problem)
+            Success _ => Success(value = written.writingIssued)
 
     // The key the index `words` names among `keys`, or the refusal of a value that names none of them.
     keyed (keys, words) = match parseInt words

@@ -5,13 +5,30 @@ namespace proof
     family and signature. Other assumptions retain their explicit names;
     checking remains relative to those assumptions. Implements [PROOF-KERNEL-AXIOMS]. *)
 module Axioms
-    (** Whether `name` is the one name only the standard choice axiom may take. *)
+    (** Whether `name` is the one name only the standard choice axiom may take.
+    # Examples
+    ```osprey
+    print "${Axioms::reserved "Classical.choice"} ${Axioms::reserved "Quot"}"
+    ```
+    ```output
+    true false
+    ```
+    *)
     export reserved name = name == "Classical.choice"
 
     (** `decl` checked as the standard choice axiom and returned, or an error when
         its body is not an axiom, it does not take exactly one universe parameter,
         or its type is not the derived choice signature over the genuine
-        `Nonempty` family. *)
+        `Nonempty` family.
+    # Examples
+    ```osprey
+    decl = Decl(name = "Classical.choice", params = [], ty = Sort Zero, body = Axiom)
+    print "${Axioms::declare (Environment::empty (), decl)}"
+    ```
+    ```output
+    Error(Classical.choice takes one universe parameter)
+    ```
+    *)
     export declare (env, decl) = match decl.body
         Axiom => universal (env, decl)
         _ => Error(message = "`${decl.name}` is reserved for the standard choice axiom")
@@ -43,29 +60,73 @@ module Axioms
     introType u = overUniverse (u, Pi "val" (BVar 0) (App (Const "Nonempty" [u]) (BVar 1)))
 
     (** Whether the declaration `name` is in `env` and `ok` holds of it; false when
-        it is absent or `ok` refuses it. *)
+        it is absent or `ok` refuses it.
+    # Examples
+    ```osprey
+    axiom = Decl(name = "p", params = [], ty = Sort Zero, body = Axiom)
+    env = Environment::add (Environment::empty (), axiom) ?: Environment::empty ()
+    print "${Axioms::matched (env, "p", \decl => decl.name == "p")}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export matched (env, name, ok) = match Environment::find (env, name)
         Success decl => ok decl
         Error _ => false
 
     (** Whether `decl` takes one universe parameter `u`, its type equals `tyOf` at
-        `u`, and `bodyOk` holds of its body. *)
+        `u`, and `bodyOk` holds of its body.
+    # Examples
+    ```osprey
+    decl = Decl(name = "p", params = ["u"], ty = Axioms::overUniverse (Param "u", Sort Zero), body = Axiom)
+    print "${Axioms::derived (decl, \u => Axioms::overUniverse (u, Sort Zero), \_body => true)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export derived (decl, tyOf, bodyOk) = match decl.params
         [u] => Terms::equal (decl.ty, tyOf (Param u)) && bodyOk decl.body
         _ => false
 
     (** Whether `body` is a type former `formerOk` accepts or a constructor
-        `ctorOk` accepts; any other body is refused. *)
+        `ctorOk` accepts; any other body is refused.
+    # Examples
+    ```osprey
+    print "${Axioms::tagged (Axiom, \_info => true, \_info => true)}"
+    ```
+    ```output
+    false
+    ```
+    *)
     export tagged (body, formerOk, ctorOk) = match body
         TypeFormer info => formerOk info
         Constructor info => ctorOk info
         _ => false
 
     (** Whether a constructor is the first constructor of `family` and takes
-        `params` parameters and `fields` fields. *)
+        `params` parameters and `fields` fields.
+    # Examples
+    ```osprey
+    info = Ctor(ctorFamily = "Unit", ctorIndex = 0, ctorParams = 0, ctorFields = 0)
+    print "${Axioms::ctorShape (info, "Unit", 0, 0)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export ctorShape (info, family, params, fields) = info.ctorFamily == family && info.ctorIndex == 0 && info.ctorParams == params && info.ctorFields == fields
 
-    (** `body` under one more binder, `α : Sort u`. *)
+    (** `body` under one more binder, `α : Sort u`.
+    # Examples
+    ```osprey
+    print "${Terms::show (Axioms::overUniverse (Succ Zero, BVar 0), [])}"
+    ```
+    ```output
+    (∀ (α : Type), α)
+    ```
+    *)
     export overUniverse (u, body) = Pi "α" (Sort u) body
 
 (** The four primitive quotient signatures, independently derived from
@@ -73,13 +134,33 @@ module Axioms
     Implements [PROOF-KERNEL-THEORY] [PROOF-KERNEL-AXIOMS]. *)
 module Quotients
     (** Whether `name` is reserved: `Classical.choice`, or one of `Quot`, `Quot.mk`,
-        `Quot.lift`, `Quot.ind` and `Quot.sound`. *)
+        `Quot.lift`, `Quot.ind` and `Quot.sound`.
+    # Examples
+    ```osprey
+    print "${Quotients::reserved "Quot.sound"} ${Quotients::reserved "Nat"}"
+    ```
+    ```output
+    true false
+    ```
+    *)
     export reserved name = Axioms::reserved name || listContains (["Quot", "Quot.mk", "Quot.lift", "Quot.ind", "Quot.sound"], name)
 
     (** `env` with the reserved `decl` added once it checks, or an error naming what
         is wrong: the choice axiom as `Axioms::declare` checks it, a quotient
         primitive only in initialization order with its derived signature and a
-        checked `Eq` in place, and `Quot.sound` only after `Quot.ind`. *)
+        checked `Eq` in place, and `Quot.sound` only after `Quot.ind`.
+    # Examples
+    ```osprey
+    described outcome = match outcome
+        Success _ => "declared"
+        Error message => message
+    decl = Decl(name = "Quot", params = ["u"], ty = Sort Zero, body = Axiom)
+    print "${described (Quotients::declare (Environment::empty (), decl))}"
+    ```
+    ```output
+    invalid quotient soundness axiom `Quot`
+    ```
+    *)
     export declare (env, decl) = match Axioms::reserved decl.name
         true => choice (env, decl)
         false => listed (env, decl)

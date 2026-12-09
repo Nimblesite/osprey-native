@@ -91,7 +91,20 @@ module Nesting
 
     (** Lower the declaration `formers`/`ctors` with `params` shared
         parameters: a declaration with no nested occurrence lowers to
-        itself with no nests. *)
+        itself with no nests.
+    # Examples
+    ```osprey
+    box = Decl(name = "Box", params = [], ty = Pi "α" (Sort (Succ Zero)) (Sort (Succ Zero)), body = Axiom)
+    mk = Decl(name = "Box.mk", params = [], ty = Pi "α" (Sort (Succ Zero)) (Pi "x" (BVar 0) (App (Const "Box" []) (BVar 1))), body = Axiom)
+    env = Inductive::declare (Environment::empty (), box, [mk], 1) ?: Environment::empty ()
+    tree = Decl(name = "Tree", params = [], ty = Sort (Succ Zero), body = Axiom)
+    node = Decl(name = "Tree.node", params = [], ty = Pi "kids" (App (Const "Box" []) (Const "Tree" [])) (Const "Tree" []), body = Axiom)
+    print "${Terms::upon (Nesting::lower (env, [tree], [node], 0), \lowered => Success(value = mapList (lowered.loweredNests, \nest => nest.nestAux)))}"
+    ```
+    ```output
+    Success(["Box._nest.1"])
+    ```
+    *)
     export lower (env, formers, ctors, params) = Terms::upon (declared (env, formers, params), \known => Terms::upon (rewrittenCtors (started (formers, ctors), env, known, ctors, []), \lowering => Terms::upon (auxed (lowering, env, known, 0), \finished => Success(value = lowered finished))))
 
     (** What the lowering needs to know about the declaration. *)
@@ -327,7 +340,18 @@ module Nesting
         every auxiliary family, constructor and recursor constant
         restored to the nested form it stands for: the container applied
         to the recorded parameter arguments, its constructors, and the
-        restored auxiliary recursor names. *)
+        restored auxiliary recursor names.
+    # Examples
+    ```osprey
+    nest = Nest(nestAux = "List._nest.1", nestContainer = "List", nestLevels = [], nestArgs = [Const "Tree" []], nestRec = "Tree.rec_1", nestCtors = [NestCtor(nestCtorAux = "List._nest.1.1", nestCtorName = "List.cons")], nestParamCount = 0)
+    aux = Const "List._nest.1" []
+    derived = Pi "motive" (Pi "t" aux (Sort Zero)) (Pi "t" aux (App (BVar 1) (BVar 0)))
+    print "${Terms::upon (Nesting::restore ([nest], derived), \term => Success(value = Terms::show (term, [])))}"
+    ```
+    ```output
+    Success((∀ (motive : ((List Tree) → Prop)), (∀ (t : (List Tree)), (motive t))))
+    ```
+    *)
     export restore (nests, term) = restoredChecked (nests, restored (nests, term, 0))
 
     (** A derived term that still names an auxiliary constant is refused:
@@ -410,7 +434,18 @@ module Nesting
             false => findNest (rest, holds)
 
     (** The derived rules of an auxiliary recursor with their constructor
-        names restored; an original family's rules keep theirs. *)
+        names restored; an original family's rules keep theirs.
+    # Examples
+    ```osprey
+    nest = Nest(nestAux = "List._nest.1", nestContainer = "List", nestLevels = [], nestArgs = [Const "Tree" []], nestRec = "Tree.rec_1", nestCtors = [NestCtor(nestCtorAux = "List._nest.1.1", nestCtorName = "List.cons")], nestParamCount = 0)
+    rhs = Lam "motive" (Pi "t" (Const "Tree" []) (Sort Zero)) (App (Const "List._nest.1.rec" []) (BVar 0))
+    rule = Rule(ruleCtor = "List._nest.1.1", ruleFields = 2, ruleRhs = rhs)
+    print "${Terms::upon (Nesting::restoreRules ([nest], [rule]), \rules => Success(value = mapList (rules, \r => "${r.ruleCtor}: ${Terms::show (r.ruleRhs, [])}")))}"
+    ```
+    ```output
+    Success(["List.cons: (fun (motive : (Tree → Prop)) => (Tree.rec_1 motive))"])
+    ```
+    *)
     export restoreRules (nests, rules) = restoredRules (nests, rules, [])
 
     restoredRules (nests, rules, done) = match rules

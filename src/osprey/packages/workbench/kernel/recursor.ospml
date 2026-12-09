@@ -58,31 +58,90 @@ type Recursion =
     `BVar (x + l + d - 1 - e)` for `d` the number of families. *)
 module Recursors
     (** `∀ params motives minors indices (t : family params indices),
-        motive indices t` for the family at index `d` of the group. *)
+        motive indices t` for the family at index `d` of the group.
+    # Examples
+    ```osprey
+    nat = Decl(name = "Nat", params = [], ty = Sort (Succ Zero), body = Axiom)
+    zero = Decl(name = "Nat.zero", params = [], ty = Const "Nat" [], body = Axiom)
+    succ = Decl(name = "Nat.succ", params = [], ty = Pi "n" (Const "Nat" []) (Const "Nat" []), body = Axiom)
+    derived = Inductive::derive (Environment::empty (), [nat], [zero, succ], 0, "")
+    print "${Terms::upon (derived, \spec => Success(value = Terms::show (Recursors::recursorType (Environment::empty (), spec, 0), [])))}"
+    ```
+    ```output
+    Success((∀ (motive : (Nat → Sort u)), ((motive Nat.zero) → ((∀ (n : Nat), ((motive n) → (motive (Nat.succ n)))) → (∀ (t : Nat), (motive t))))))
+    ```
+    *)
     export recursorType (env, spec, d) = Telescope::piOver (spec.specParams, Telescope::piOver (motiveTelescope (spec), Telescope::piOver (minors (env, spec), majorPart (spec, d))))
 
     (** How many families the checked group has, so how many motives each of its
-        recursors takes. *)
+        recursors takes.
+    # Examples
+    ```osprey
+    even = Decl(name = "Even", params = [], ty = Sort Zero, body = Axiom)
+    odd = Decl(name = "Odd", params = [], ty = Sort Zero, body = Axiom)
+    base = Decl(name = "Even.zero", params = [], ty = Const "Even" [], body = Axiom)
+    step = Decl(name = "Odd.succ", params = [], ty = Pi "n" (Const "Even" []) (Const "Odd" []), body = Axiom)
+    group = Inductive::derive (Environment::empty (), [even, odd], [base, step], 0, "")
+    print "${Terms::upon (group, \spec => Success(value = Recursors::familyCount spec))}"
+    ```
+    ```output
+    Success(2)
+    ```
+    *)
     export familyCount (spec) = listLength spec.specFormers
 
     (** How many parameters the group shares, so how many each of its recursors
-        takes before its motives. *)
+        takes before its motives.
+    # Examples
+    ```osprey
+    box = Decl(name = "Box", params = [], ty = Pi "α" (Sort (Succ Zero)) (Sort (Succ Zero)), body = Axiom)
+    mk = Decl(name = "Box.mk", params = [], ty = Pi "α" (Sort (Succ Zero)) (Pi "x" (BVar 0) (App (Const "Box" []) (BVar 1))), body = Axiom)
+    derived = Inductive::derive (Environment::empty (), [box], [mk], 1, "")
+    print "${Terms::upon (derived, \spec => Success(value = Recursors::paramCount spec))}"
+    ```
+    ```output
+    Success(1)
+    ```
+    *)
     export paramCount (spec) = listLength spec.specParams
 
-    (** Every minor premise of the group: one per constructor, family-major. *)
+    (** Every minor premise of the group: one per constructor, family-major.
+    # Examples
+    ```osprey
+    nat = Decl(name = "Nat", params = [], ty = Sort (Succ Zero), body = Axiom)
+    zero = Decl(name = "Nat.zero", params = [], ty = Const "Nat" [], body = Axiom)
+    succ = Decl(name = "Nat.succ", params = [], ty = Pi "n" (Const "Nat" []) (Const "Nat" []), body = Axiom)
+    derived = Inductive::derive (Environment::empty (), [nat], [zero, succ], 0, "")
+    print "${Terms::upon (derived, \spec => Success(value = Recursors::minorCount spec))}"
+    ```
+    ```output
+    Success(2)
+    ```
+    *)
     export minorCount (spec) = foldList (spec.specFormers, 0, \(total, former) => satAdd total (listLength former.formerShapes))
 
-    (** The index count of the family at `d`. *)
+    (** The index count of the family at `d`.
+    # Examples
+    ```osprey
+    eq = Decl(name = "Eq", params = ["u"], ty = Pi "α" (Sort (Param "u")) (Pi "a" (BVar 0) (Pi "b" (BVar 1) (Sort Zero))), body = Axiom)
+    refl = Decl(name = "Eq.refl", params = ["u"], ty = Pi "α" (Sort (Param "u")) (Pi "a" (BVar 0) (Terms::apps (Const "Eq" [Param "u"], [BVar 1, BVar 0, BVar 0]))), body = Axiom)
+    derived = Inductive::derive (Environment::empty (), [eq], [refl], 2, "")
+    print "${Terms::upon (derived, \spec => Success(value = Recursors::indexCount (spec, 0)))}"
+    ```
+    ```output
+    Success(1)
+    ```
+    *)
     export indexCount (spec, d) = listLength (formerIndices (spec, d))
 
-    (** The name, index telescope, recursor name and constructors of the
-        family at `d`. *)
     (** The field `get` of the family at `d`, or `fallback` when the group
         declares no family there. *)
     formerField (spec, d, get, fallback) = match listGet (spec.specFormers, d)
         Success former => get former
         Error _ => fallback
 
+    (** The name, index telescope, recursor name and constructors of the
+        family at `d`. *)
     formerName (spec, d) = formerField (spec, d, \former => former.formerName, "?")
 
     formerIndices (spec, d) = formerField (spec, d, \former => former.formerIndices, [])
@@ -198,7 +257,19 @@ module Recursors
 
     (** One ι rule per constructor of family `d`, in order; each
         right-hand side closes over the shared parameters, every motive
-        and every minor of the group. *)
+        and every minor of the group.
+    # Examples
+    ```osprey
+    nat = Decl(name = "Nat", params = [], ty = Sort (Succ Zero), body = Axiom)
+    zero = Decl(name = "Nat.zero", params = [], ty = Const "Nat" [], body = Axiom)
+    succ = Decl(name = "Nat.succ", params = [], ty = Pi "n" (Const "Nat" []) (Const "Nat" []), body = Axiom)
+    derived = Inductive::derive (Environment::empty (), [nat], [zero, succ], 0, "")
+    print "${Terms::upon (derived, \spec => Success(value = mapList (Recursors::rules (Environment::empty (), spec, 0), \rule => rule.ruleCtor)))}"
+    ```
+    ```output
+    Success(["Nat.zero", "Nat.succ"])
+    ```
+    *)
     export rules (env, spec, d) = rulesFrom (env, spec, formerShapes (spec, d), globalBase (spec, d), [])
 
     (** The number of minor premises before family `d`'s first
@@ -231,7 +302,15 @@ module Recursors
     ruleHypTerm (spec, m, j, rec, s) = Telescope::lamOver (rec.recursionBinders, Terms::apps (Const (formerRec (spec, rec.recursionFamily)) spec.specRecLevels, listConcat (listConcat (listConcat (Terms::vars (satAdd s (satAdd m (satAdd (minorCount spec) (familyCount spec))), paramCount spec), Terms::vars (satAdd s (satAdd m (minorCount spec)), familyCount spec)), Terms::vars (satAdd s m, minorCount spec)), listAppend (rec.recursionIndices, Terms::apps (BVar (satAdd s (satSub (satSub m 1) j)), Terms::vars (0, s))))))
 
     (** `wanted` as a universe parameter name when it is neither empty nor among
-        `taken`; otherwise the first of `u`, `u_1`, `u_2`… that is free. *)
+        `taken`; otherwise the first of `u`, `u_1`, `u_2`… that is free.
+    # Examples
+    ```osprey
+    print "${Recursors::freshElim (["u", "v"], "elim")} ${Recursors::freshElim (["u", "v"], "v")} ${Recursors::freshElim (["v"], "")}"
+    ```
+    ```output
+    elim u_1 u
+    ```
+    *)
     export freshElim (taken, wanted) = pickName (taken, wanted, 0)
 
     pickName (taken, wanted, n) = match wanted == "" || listContains (taken, wanted)

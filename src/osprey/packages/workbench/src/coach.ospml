@@ -30,8 +30,9 @@ module Coach
     (** The challenge id the lesson-qualified `ref` names, when its lesson is the open one.
     # Examples
     ```osprey
-    bench = Benches::fresh ()
-    bench = bench(shelf = bench.shelf(openSlug = "intro"))
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
     print "${Coach::local (bench, "intro/state") ?: ""}"
     ```
     ```output
@@ -62,8 +63,9 @@ module Coach
     (** The answer to challenge `id` replaced by `text`; that challenge takes the focus.
     # Examples
     ```osprey
-    bench = Benches::fresh ()
-    bench = bench(shelf = bench.shelf(openSlug = "intro"))
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
     next = Coach::answer (bench, "state", "p → p")
     print "${(Tutors::attempt (next.tutor, "intro/state")).attemptAnswer} ${next.shelf.focused}"
     ```
@@ -76,8 +78,9 @@ module Coach
     (** The caret of challenge `id` moved to `offset`, kept within its answer; that challenge takes the focus.
     # Examples
     ```osprey
-    bench = Benches::fresh ()
-    bench = bench(shelf = bench.shelf(openSlug = "intro"))
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
     answered = Coach::answer (bench, "state", "pq")
     next = Coach::moved (answered, "state", 1)
     print "${(Tutors::attempt (next.tutor, "intro/state")).attemptCursor}"
@@ -91,8 +94,9 @@ module Coach
     (** A formula key's `text` inserted at the answer's caret; the text around it stays and the caret follows the key.
     # Examples
     ```osprey
-    bench = Benches::fresh ()
-    bench = bench(shelf = bench.shelf(openSlug = "intro"))
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro"))
     answered = Coach::answer (bench, "state", "pq")
     moved = Coach::moved (answered, "state", 1)
     next = Coach::insert (moved, "state", "∧")
@@ -108,10 +112,11 @@ module Coach
     # Examples
     ```osprey
     source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
-    bench = Benches::fresh ()
-    bench = bench(shelf = bench.shelf(openSlug = "intro", openSource = source))
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
     answered = Coach::answer (bench, "state", "p → p")
-    step = Coach::submit (answered, "state")
+    step = ui::Runtime::guarded (\() => Coach::submit (answered, "state"))
     print "${toString step.stepStore.tutor.tutorCompleted} ${length step.requests} ${length step.writes}"
     ```
     ```output
@@ -130,9 +135,10 @@ module Coach
     # Examples
     ```osprey
     source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[\"Try p.\"]}}]}"
-    bench = Benches::fresh ()
-    bench = bench(shelf = bench.shelf(openSlug = "intro", openSource = source))
-    next = Coach::hint (bench, "state")
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
+    next = ui::Runtime::guarded (\() => Coach::hint (bench, "state"))
     print "${(Tutors::attempt (next.tutor, "intro/state")).attemptHints}"
     ```
     ```output
@@ -146,9 +152,11 @@ module Coach
     ```osprey
     source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
     text = ui::Doc::write (JsonObject [JsonMember "files" (JsonArray [JsonObject [ui::Doc::str ("path", "lessons/intro.json"), ui::Doc::str ("text", source)]])])
-    handle ui::Slices
-        fetch _ => text
-    next = Coach::open (Benches::fresh (), "intro")
+    openLesson = \() =>
+        handle ui::Slices
+            fetch _ => text
+        Coach::open (Benches::fresh (), "intro")
+    next = ui::Runtime::guarded openLesson
     print "${next.shelf.openSlug}"
     ```
     ```output
@@ -168,8 +176,9 @@ module Coach
     (** Back to the catalogue.
     # Examples
     ```osprey
-    bench = Benches::fresh ()
-    bench = bench(shelf = bench.shelf(openSlug = "intro", openSource = "source", focused = "state"))
+    initial = Benches::fresh ()
+    shelf = initial.shelf
+    bench = initial(shelf = shelf(openSlug = "intro", openSource = "source", focused = "state"))
     next = Coach::close bench
     print "[${next.shelf.openSlug}] [${next.shelf.focused}]"
     ```
@@ -229,8 +238,12 @@ module Completions
     (** The store after the host completed `ticket` with `outcome`.
     # Examples
     ```osprey
-    step = Completions::completed (Benches::fresh (), Shelves::savedKey, Error(message = "disk full"))
-    print "${step.stepStore.shelfProblem}"
+    complete = \() =>
+        handle ui::Slices
+            fetch _ => ""
+        proof::CachedImports::run (\() => Completions::completed (Benches::fresh (), Shelves::savedKey, Error(message = "disk full")))
+    step = ui::Runtime::guarded complete
+    print step.stepStore.shelf.shelfProblem
     ```
     ```output
     Your progress was not saved: disk full

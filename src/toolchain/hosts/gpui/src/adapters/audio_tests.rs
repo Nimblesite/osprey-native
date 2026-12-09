@@ -433,10 +433,18 @@ fn audio_stream_reads_raw_binary_pcm_pipe_without_fifo_or_hex_encoding() {
         .as_deref()
         .unwrap_or("")
         .contains("timed out"));
+    let stream = super::lookup("stream-cancel").expect("stream registered");
+    let owners = Arc::strong_count(&stream);
+    let drain = std::thread::spawn(|| answer(&call("drain", &["handle", "stream-cancel"], 3_000)));
     let stopping = std::time::Instant::now();
+    while Arc::strong_count(&stream) == owners {
+        assert!(stopping.elapsed() < std::time::Duration::from_secs(2), "drain never started");
+        std::thread::yield_now();
+    }
     let cancelled = json_ok(answer(&call("stop", &["handle", "stream-cancel"], 1_000)));
     assert!(stopping.elapsed() < std::time::Duration::from_secs(2), "stop waited for the sleeping producer to exit naturally");
     assert_eq!(cancelled["running"], json!(false));
+    assert_eq!(drain.join().expect("drain joined").unwrap_err(), "Audio stream stopped during drain");
 
     // Producer writing more frames than ring capacity exercises natural backpressure + cancel cleanly.
     let flood = "i=0; while [ $i -lt 1024 ]; do printf '\\000\\000\\000\\076\\000\\000\\000\\276'; i=$((i+1)); done";

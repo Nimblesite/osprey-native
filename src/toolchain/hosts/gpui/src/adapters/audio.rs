@@ -335,14 +335,16 @@ fn drain(ask: &Ask) -> Result<String, String> {
     let handle = one(&args, "handle")?;
     let timeout = number(ask, 4, "timeout")?;
     let entry = lookup(&handle)?;
-    let deadline = Instant::now() + Duration::from_millis(timeout.max(1));
-    let stream = entry
-        .lock()
-        .map_err(|_| "Audio stream lock poisoned".to_owned())?;
-    if stream.producer.is_none() {
-        stream.ring.mark_input_eof();
-    }
+    let started = Instant::now();
+    let wait = Duration::from_millis(timeout.max(1));
     loop {
+        let stream = entry.lock().map_err(|_| "Audio stream lock poisoned".to_owned())?;
+        if !stream.ring.is_running() {
+            return Err("Audio stream stopped during drain".to_owned());
+        }
+        if stream.producer.is_none() {
+            stream.ring.mark_input_eof();
+        }
         let producer_done = stream
             .producer
             .as_ref()
@@ -351,7 +353,8 @@ fn drain(ask: &Ask) -> Result<String, String> {
         if producer_done && (headless || stream.ring.is_drained()) {
             return Ok(stream.status_json().to_string());
         }
-        if Instant::now() >= deadline {
+        drop(stream);
+        if started.elapsed() >= wait {
             return Err(format!("Audio drain timed out after {timeout} ms"));
         }
         std::thread::sleep(Duration::from_millis(2));

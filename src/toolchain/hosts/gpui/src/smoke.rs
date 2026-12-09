@@ -28,7 +28,13 @@ const FRAME_SECONDS: f64 = 1. / 60.;
 
 /// Drives the selected smoke and returns the process exit status.
 pub fn run() -> i32 {
-    let result = load_script().and_then(|script| match script {
+    let result = load_script(
+        std::env::args(),
+        std::env::var_os("OSPREY_GPUI_APP")
+            .as_deref()
+            .map(Path::new),
+    )
+    .and_then(|script| match script {
         Some(script) => replay(&script).map(|steps| format!("smoke ok ({steps} steps)")),
         None => drive().map(|()| "smoke ok".to_owned()),
     });
@@ -46,20 +52,22 @@ pub fn run() -> i32 {
 
 /// Loads the script `--journey <script>` names, which must exist; else the application folder's
 /// optional `smoke.jsonl`; else none, and the probe's own tap runs.
-fn load_script() -> Result<Option<String>, String> {
-    let arguments: Vec<String> = std::env::args().collect();
-    if let Some(index) = arguments.iter().position(|argument| argument == "--journey") {
+fn load_script(
+    mut arguments: impl Iterator<Item = String>,
+    app: Option<&Path>,
+) -> Result<Option<String>, String> {
+    if arguments.any(|argument| argument == "--journey") {
         let path = arguments
-            .get(index + 1)
+            .next()
             .ok_or("--journey needs the path of a recorded journey")?;
-        return std::fs::read_to_string(path)
+        return std::fs::read_to_string(&path)
             .map(Some)
             .map_err(|problem| format!("could not read the journey {path}: {problem}"));
     }
-    let Ok(app) = std::env::var("OSPREY_GPUI_APP") else {
+    let Some(app) = app else {
         return Ok(None);
     };
-    let path = Path::new(&app).join("smoke.jsonl");
+    let path = app.join("smoke.jsonl");
     match std::fs::read_to_string(&path) {
         Ok(script) => Ok(Some(script)),
         Err(problem) if problem.kind() == std::io::ErrorKind::NotFound => Ok(None),

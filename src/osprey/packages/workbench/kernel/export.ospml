@@ -19,7 +19,16 @@ type Reading =
     opaque lines as non-unfolding `Decl`s, and the quotient kind still to
     come is refused with the line kind named. *)
 module Export
-    (** Every item in the file, in file order. *)
+    (** Every item in the file, in file order.
+    # Examples
+    ```osprey
+    source = "{\"meta\": {\"format\": {\"version\": \"3.1.0\"}}}\n{\"in\": 1, \"str\": {\"pre\": 0, \"str\": \"p\"}}\n{\"ie\": 0, \"sort\": 0}\n{\"axiom\": {\"name\": 1, \"type\": 0, \"levelParams\": []}}"
+    print "${Export::read source} ${Export::read "{\"meta\": {\"format\": {\"version\": \"4.0.0\"}}}"}"
+    ```
+    ```output
+    Success([Single({ name: "p", params: [], ty: Sort(Zero), body: Axiom })]) Error(line 1: unsupported format version 4.0.0)
+    ```
+    *)
     export read source = unfolded (foldList (lines source, Success(value = started ()), \(reading, text) => stepped (reading, text)))
 
     (** Each reads one export field and continues with it, or stops at the first failure. *)

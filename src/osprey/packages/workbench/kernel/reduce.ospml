@@ -35,7 +35,16 @@ module Reduce
         counted loop, and a block that runs out doubles its budget, so the
         stack grows with the logarithm of the step count, the way a balanced
         scan bounds `JsonScan`'s call depth rather than relying on tail calls.
-        Implements [PROOF-KERNEL-THEORY]. *)
+        Implements [PROOF-KERNEL-THEORY].
+    # Examples
+    ```osprey
+    term = App (Lam "x" (Sort Zero) (BVar 0)) (Sort Zero)
+    print "${Reduce::whnf (Environment::empty (), term)}"
+    ```
+    ```output
+    Sort(Zero)
+    ```
+    *)
     export whnf (env, term) = settled (env, focus (env, term))
 
     run (env, progress) = drive (env, progress, 1)
@@ -364,12 +373,30 @@ module Reduce
         false => contextual (env, context, next)
 
     (** Definitional equality without a context: both sides to weak head
-        normal form, then structural comparison with η for lambdas. *)
+        normal form, then structural comparison with η for lambdas.
+    # Examples
+    ```osprey
+    beta = App (Lam "x" (Sort Zero) (BVar 0)) (Sort Zero)
+    print "${Reduce::defeq (Environment::empty (), beta, Sort Zero)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export defeq (env, left, right) = conversion (env, [], left, right, false)
 
     (** Typed definitional equality: the structural comparison runs first,
         and typed proof equality is consulted only for an unsettled node.
-        Direct mutual recursion avoids recursive callback specialization. Implements [PROOF-KERNEL-THEORY]. *)
+        Direct mutual recursion avoids recursive callback specialization. Implements [PROOF-KERNEL-THEORY].
+    # Examples
+    ```osprey
+    beta = App (Lam "x" (Sort Zero) (BVar 0)) (Sort Zero)
+    print "${Reduce::conversion (Environment::empty (), [], beta, Sort Zero, false)}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export conversion (env, context, left, right, proofs) = match structural (env, context, left, right, proofs)
         true => true
         false => (proofs && Infer::proofEqual (env, context, left, right)) || structureEta (env, context, left, right, proofs) || structureEta (env, context, right, left, proofs)

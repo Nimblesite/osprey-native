@@ -11,7 +11,20 @@ type Grade = Correct string | Incorrect string | Unfinished string
 
 (** Judges answers with the proof kernel ([LESSONS-CHALLENGES]). *)
 module Judge
-    (** The kernel's judgement of `answer` as the formula of a state challenge ([LESSONS-STATE]). *)
+    (** The kernel's judgement of `answer` as the formula of a state challenge ([LESSONS-STATE]).
+    # Examples
+    ```osprey
+    task = Stating(statedVariables = ["p"], statedExpected = "p → p")
+    said = match Judge::written (task, "p → p")
+        Correct message => message
+        Incorrect message => message
+        Unfinished message => message
+    print "${said}"
+    ```
+    ```output
+    Right. The kernel finds it the same proposition.
+    ```
+    *)
     export written (task, answer) = match Formulas::read answer
         Faulted fault => Unfinished ("this does not read as a formula yet: expected " + fault.expected + " at column ${fault.column}")
         Read formula => within (task, formula)

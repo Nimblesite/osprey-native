@@ -76,7 +76,18 @@ module Inductive
         `elimName` names the recursors' extra universe parameter when
         the group eliminates into every sort ("" picks `u`, or the first
         `u_n` the group does not use). A constructor's body is ignored;
-        its result names its family. *)
+        its result names its family.
+    # Examples
+    ```osprey
+    former = Decl(name = "True", params = [], ty = Sort Zero, body = Axiom)
+    ctor = Decl(name = "True.intro", params = [], ty = Const "True" [], body = Axiom)
+    derived = Inductive::derive (Environment::empty (), [former], [ctor], 0, "")
+    print "${Terms::upon (derived, \spec => Success(value = mapList (spec.specFormers, \f => f.formerRec)))}"
+    ```
+    ```output
+    Success(["True.rec"])
+    ```
+    *)
     export derive (env, formers, ctors, params, elimName) = Terms::upon (formersRead (env, formers, params), \group => Terms::upon (scratch (env, formers), \withAxioms => Terms::upon (shapesGrouped (withAxioms, group, ctors), \shapeGroups => Success(value = specOf (group, shapeGroups, elimName)))))
 
     (** The group's shared read: every family is a type, takes the first's
@@ -282,11 +293,30 @@ module Inductive
 
     indexed (indices, field) = anyOf (indices, \index => Terms::equal (index, field))
 
-    (** Compatibility entry for ordered name comparison. *)
+    (** Compatibility entry for ordered name comparison.
+    # Examples
+    ```osprey
+    print "${Inductive::sameNames (["u", "v"], ["u", "v"])} ${Inductive::sameNames (["u"], ["v"])}"
+    ```
+    ```output
+    true false
+    ```
+    *)
     export sameNames (left, right) = DeclarationBodies::sameNames (left, right)
 
     (** K: a one-family `Prop` group with exactly one constructor and no
-        fields, the pinned kernel's `init_K_target`. *)
+        fields, the pinned kernel's `init_K_target`.
+    # Examples
+    ```osprey
+    former = Decl(name = "True", params = [], ty = Sort Zero, body = Axiom)
+    ctor = Decl(name = "True.intro", params = [], ty = Const "True" [], body = Axiom)
+    derived = Inductive::derive (Environment::empty (), [former], [ctor], 0, "")
+    print "${Terms::upon (derived, \spec => Success(value = Inductive::k spec))}"
+    ```
+    ```output
+    Success(true)
+    ```
+    *)
     export k (spec) = match spec.specFormers
         [only] => Levels::isZero spec.specSort && fieldless only.formerShapes
         _ => false
@@ -297,7 +327,18 @@ module Inductive
 
     (** Check one family and its constructors, derive its recursor, and
         add all of them: what a declaration written in Osprey goes
-        through, as the one-family case of the group derivation. *)
+        through, as the one-family case of the group derivation.
+    # Examples
+    ```osprey
+    former = Decl(name = "True", params = [], ty = Sort Zero, body = Axiom)
+    ctor = Decl(name = "True.intro", params = [], ty = Const "True" [], body = Axiom)
+    declared = Inductive::declare (Environment::empty (), former, [ctor], 0)
+    print "${Terms::upon (declared, \env => Success(value = env.order))}"
+    ```
+    ```output
+    Success(["True", "True.intro", "True.rec"])
+    ```
+    *)
     export declare (env, former, ctors, params) = Terms::upon (derive (env, [former], ctors, params, ""), \spec => install (env, [former], ctors, spec, []))
 
     (** Add the checked families, their constructors and recursors — the
@@ -372,7 +413,19 @@ module Inductive
         those, and refuse the block unless every claim — counts, group
         inventory, ownership, flags, nested count, each recursor's
         universe parameters, motive count, indices, type, rules and K —
-        is the one derived. *)
+        is the one derived.
+    # Examples
+    ```osprey
+    described outcome = match outcome
+        Success _ => "checked"
+        Error message => message
+    block = Block(formers = [], ctors = [], recursors = [])
+    print "${described (Inductive::add (Environment::empty (), block))}"
+    ```
+    ```output
+    an inductive block with no family
+    ```
+    *)
     export add (env, block) = Terms::upon (firstFamily (block.formers), \family => Terms::upon (firstRecursor (block), \claimed => Terms::upon (sourceChecked (env, block.formers, block.ctors), \_ => Terms::upon (Nesting::lower (env, block.formers, block.ctors, family.familyParams), \lowered => checked (env, block, family, claimed, lowered)))))
 
     sourceChecked (env, formers, ctors) = Terms::upon (sortedDecls (env, formers), \_ => Terms::upon (scratch (env, formers), \withAxioms => sortedDecls (withAxioms, ctors)))

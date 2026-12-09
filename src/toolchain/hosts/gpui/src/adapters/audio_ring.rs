@@ -167,23 +167,23 @@ impl AudioRing {
             self.returned_frames
                 .fetch_add(count as u64, Ordering::Relaxed);
         }
-        self.record_callback_outcome(count, requested, available);
+        self.record_callback_outcome(count, requested);
         count
     }
 
-    fn record_callback_outcome(&self, count: usize, requested: usize, available: usize) {
+    fn record_callback_outcome(&self, count: usize, requested: usize) {
+        // Load `input_eof` (Acquire) BEFORE re-checking `available_frames()` (Acquire on `write_pos`):
+        // since the producer publishes final `write_pos` (Release) before `input_eof` (Release),
+        // observing `eof && available_frames() == 0` guarantees zero unread frames remain.
         let eof = self.input_eof.load(Ordering::Acquire);
-        if count < requested {
-            if eof && available == count {
-                self.drained.store(true, Ordering::Release);
-            } else {
-                self.underruns.fetch_add(1, Ordering::Relaxed);
-                if count == 0 {
-                    self.empty_callbacks.fetch_add(1, Ordering::Relaxed);
-                }
-            }
-        } else if eof && available == count {
+        let empty_now = self.available_frames() == 0;
+        if eof && empty_now {
             self.drained.store(true, Ordering::Release);
+        } else if count < requested {
+            self.underruns.fetch_add(1, Ordering::Relaxed);
+            if count == 0 {
+                self.empty_callbacks.fetch_add(1, Ordering::Relaxed);
+            }
         }
     }
 

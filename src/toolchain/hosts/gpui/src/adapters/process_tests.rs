@@ -1,8 +1,9 @@
 use super::super::process_policy::{QosPolicy, StderrMode, TailBuffer};
-use super::{stderr_text, RunPolicy, STDERR_LIMIT};
+use super::{stderr_text, STDERR_LIMIT};
 #[cfg(unix)]
 use super::{
-    absorb, cancellable, collect, drain, launch, stop, with_input, Collected, Event, Stream,
+    absorb, cancellable, collect, drain, launch, stop, with_input, Collected, Event, RunPolicy,
+    Stream,
 };
 #[cfg(unix)]
 use crate::adapters::answer;

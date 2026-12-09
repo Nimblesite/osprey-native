@@ -3,22 +3,16 @@
 //! Eliminates `/bin/sh` FIFO pipes, hex WAV stdout encoding, and `played.json` disk polling.
 
 use std::collections::HashMap;
-use std::io::Read;
-use std::process::{Child, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 use super::audio_device::{AudioSink, BackendKind};
 use super::audio_ring::AudioRing;
-use super::process::stop_group;
+use super::audio_stream::{parse_samples, spawn_pcm_producer, wait_for_prebuffer, ProducerHandle};
 use super::process_input::{argv, one, optional_one, paired};
-use super::process_policy::{
-    require_absolute, spawn_child, QosPolicy, TailBuffer, STDERR_LIMIT,
-};
+use super::process_policy::{require_absolute, QosPolicy};
 use super::{number, text};
 use crate::{ffi, rows::Ask};
 
@@ -30,7 +24,6 @@ const MAX_BUFFER_FRAMES: usize = 16_384;
 const DEFAULT_RING_FRAMES: usize = 32_768;
 const DEFAULT_BUFFER_FRAMES: usize = 1_024;
 const DEFAULT_PREBUFFER_FRAMES: usize = 4_096;
-const PIPE_CHUNK_BYTES: usize = 16_384;
 
 type HeldStream = Arc<Mutex<AudioStream>>;
 type StreamMap = HashMap<String, HeldStream>;
@@ -45,41 +38,6 @@ fn registry() -> Result<MutexGuard<'static, StreamMap>, String> {
     streams()
         .lock()
         .map_err(|_| "Audio stream registry unavailable".to_owned())
-}
-
-struct ProducerHandle {
-    cancel: Arc<AtomicBool>,
-    running: Arc<AtomicBool>,
-    exit_code: Arc<AtomicI32>,
-    has_exit: Arc<AtomicBool>,
-    stderr: Arc<Mutex<TailBuffer>>,
-    worker: Option<JoinHandle<()>>,
-}
-
-impl ProducerHandle {
-    fn is_running(&self) -> bool {
-        self.running.load(Ordering::Acquire)
-    }
-
-    fn exit_status(&self) -> Option<i32> {
-        self.has_exit
-            .load(Ordering::Acquire)
-            .then(|| self.exit_code.load(Ordering::Acquire))
-    }
-
-    fn stderr_text(&self) -> String {
-        match self.stderr.lock() {
-            Ok(guard) => guard.text(),
-            Err(poisoned) => poisoned.into_inner().text(),
-        }
-    }
-
-    fn stop(&mut self) {
-        self.cancel.store(true, Ordering::Release);
-        if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
-        }
-    }
 }
 
 struct AudioStream {
@@ -304,198 +262,11 @@ fn stream(ask: &Ask) -> Result<String, String> {
     register_stream(stream)
 }
 
-fn spawn_pcm_producer(
-    executable: &str,
-    argv: &[String],
-    qos: QosPolicy,
-    ring: Arc<AudioRing>,
-) -> Result<ProducerHandle, String> {
-    let mut child = spawn_child(executable, argv, qos, Stdio::null())?;
-    let stdout = child.stdout.take().ok_or("audio producer stdout unavailable")?;
-    let stderr = child.stderr.take().ok_or("audio producer stderr unavailable")?;
-    let cancel = Arc::new(AtomicBool::new(false));
-    let running = Arc::new(AtomicBool::new(true));
-    let exit_code = Arc::new(AtomicI32::new(-1));
-    let has_exit = Arc::new(AtomicBool::new(false));
-    let stderr_ring = Arc::new(Mutex::new(TailBuffer::with_limit(STDERR_LIMIT)));
-
-    let stderr_sink = Arc::clone(&stderr_ring);
-    let stderr_thread = std::thread::spawn(move || drain_stderr_tail(stderr, stderr_sink));
-
-    let worker_cancel = Arc::clone(&cancel);
-    let worker_running = Arc::clone(&running);
-    let worker_exit = Arc::clone(&exit_code);
-    let worker_has_exit = Arc::clone(&has_exit);
-    let worker = std::thread::spawn(move || {
-        pump_binary_pcm(
-            child,
-            stdout,
-            ring,
-            &worker_cancel,
-            &worker_exit,
-            &worker_has_exit,
-        );
-        let _ = stderr_thread.join();
-        worker_running.store(false, Ordering::Release);
-    });
-    Ok(ProducerHandle {
-        cancel,
-        running,
-        exit_code,
-        has_exit,
-        stderr: stderr_ring,
-        worker: Some(worker),
-    })
-}
-
-fn drain_stderr_tail(mut pipe: impl Read, buffer: Arc<Mutex<TailBuffer>>) {
-    let mut chunk = [0_u8; 8_192];
-    loop {
-        match pipe.read(&mut chunk) {
-            Ok(0) | Err(_) => return,
-            Ok(read) => {
-                if let Some(slice) = chunk.get(..read) {
-                    if let Ok(mut guard) = buffer.lock() {
-                        guard.push(slice);
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn pump_binary_pcm(
-    mut child: Child,
-    mut stdout: impl Read,
-    ring: Arc<AudioRing>,
-    cancel: &AtomicBool,
-    exit_code: &AtomicI32,
-    has_exit: &AtomicBool,
-) {
-    let frame_bytes = ring.channels().saturating_mul(4);
-    let mut raw = [0_u8; PIPE_CHUNK_BYTES];
-    let mut carry = Vec::with_capacity(frame_bytes);
-    let mut floats = Vec::with_capacity(PIPE_CHUNK_BYTES / 4);
-    loop {
-        if cancel.load(Ordering::Acquire) {
-            stop_group(&mut child);
-            break;
-        }
-        match stdout.read(&mut raw) {
-            Ok(0) | Err(_) => break,
-            Ok(read) => {
-                if let Some(bytes) = raw.get(..read) {
-                    decode_f32le_frames(bytes, frame_bytes, &mut carry, &mut floats);
-                    push_with_backpressure(&ring, &floats, cancel);
-                    floats.clear();
-                }
-            }
-        }
-    }
-    ring.mark_input_eof();
-    if cancel.load(Ordering::Acquire) {
-        stop_group(&mut child);
-    }
-    let code = child
-        .wait()
-        .ok()
-        .and_then(|status| status.code())
-        .unwrap_or(-1);
-    exit_code.store(code, Ordering::Release);
-    has_exit.store(true, Ordering::Release);
-}
-
-fn decode_f32le_frames(bytes: &[u8], frame_bytes: usize, carry: &mut Vec<u8>, out: &mut Vec<f32>) {
-    carry.extend_from_slice(bytes);
-    let complete = (carry.len() / frame_bytes) * frame_bytes;
-    if let Some(aligned) = carry.get(..complete) {
-        for &quad in aligned.as_chunks::<4>().0 {
-            out.push(f32::from_le_bytes(quad));
-        }
-    }
-    carry.drain(..complete);
-}
-
-fn push_with_backpressure(ring: &AudioRing, floats: &[f32], cancel: &AtomicBool) {
-    let channels = ring.channels();
-    let mut offset_samples = 0;
-    while offset_samples < floats.len() && !cancel.load(Ordering::Acquire) {
-        if let Some(remaining) = floats.get(offset_samples..) {
-            let written_frames = ring.write_frames(remaining);
-            if written_frames > 0 {
-                offset_samples = offset_samples.saturating_add(written_frames * channels);
-            } else {
-                std::thread::sleep(Duration::from_millis(1));
-            }
-        }
-    }
-}
-
-fn wait_for_prebuffer(ring: &AudioRing, producer: &ProducerHandle, target_frames: usize) {
-    if target_frames == 0 {
-        return;
-    }
-    let deadline = Instant::now() + Duration::from_millis(250);
-    while ring.available_frames() < target_frames
-        && producer.is_running()
-        && Instant::now() < deadline
-    {
-        std::thread::sleep(Duration::from_millis(1));
-    }
-}
-
 fn lookup(handle: &str) -> Result<HeldStream, String> {
     registry()?
         .get(handle)
         .cloned()
         .ok_or_else(|| format!("Unknown audio stream: {handle}"))
-}
-
-fn parse_samples(payload: &str, format: &str) -> Result<Vec<f32>, String> {
-    match format {
-        "" | "hex" => parse_hex_f32le(payload),
-        "f32csv" => parse_csv_f32(payload),
-        other => Err(format!("Unsupported audio sample format: {other}")),
-    }
-}
-
-fn parse_hex_f32le(payload: &str) -> Result<Vec<f32>, String> {
-    let trimmed = payload.trim();
-    if !trimmed.len().is_multiple_of(8) {
-        return Err("Audio hex payload length must be a multiple of 8 hex digits".to_owned());
-    }
-    let mut out = Vec::with_capacity(trimmed.len() / 8);
-    for chunk in trimmed.as_bytes().as_chunks::<8>().0 {
-        let text = std::str::from_utf8(chunk).map_err(|_| "Invalid hex audio payload".to_owned())?;
-        let mut bytes = [0_u8; 4];
-        for index in 0..4 {
-            let hex = text
-                .get(index * 2..index * 2 + 2)
-                .ok_or_else(|| "Invalid hex audio payload".to_owned())?;
-            let byte = u8::from_str_radix(hex, 16)
-                .map_err(|_| format!("Invalid hex byte in audio payload: {hex}"))?;
-            if let Some(slot) = bytes.get_mut(index) {
-                *slot = byte;
-            }
-        }
-        out.push(f32::from_le_bytes(bytes));
-    }
-    Ok(out)
-}
-
-fn parse_csv_f32(payload: &str) -> Result<Vec<f32>, String> {
-    let trimmed = payload.trim();
-    if trimmed.is_empty() {
-        return Ok(Vec::new());
-    }
-    trimmed
-        .split(',')
-        .map(|item| {
-            item.trim()
-                .parse::<f32>()
-                .map_err(|_| format!("Invalid float audio sample: {}", item.trim()))
-        })
-        .collect()
 }
 
 fn write(ask: &Ask) -> Result<String, String> {

@@ -6,6 +6,8 @@ mod audio;
 mod audio_device;
 #[path = "../gpui/src/adapters/audio_ring.rs"]
 mod audio_ring;
+#[path = "../gpui/src/adapters/audio_stream.rs"]
+mod audio_stream;
 #[path = "../gpui/src/adapters/files.rs"]
 mod files;
 pub(crate) mod picker;

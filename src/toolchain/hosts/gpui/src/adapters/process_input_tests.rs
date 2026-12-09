@@ -177,7 +177,11 @@ fn process_input_uses_real_stdin_and_reports_missing_slices() {
         (&["executable", "/bin/echo", "qos", "audio", "qos", "interactive"][..], "Process call requires at most one qos"),
         (&["executable", "/bin/echo", "qos", "invalid"][..], "Unknown process qos policy: invalid"),
         (&["executable", "/bin/echo", "stderrMode", "invalid"][..], "Unknown process stderr mode: invalid"),
+        (&["executable", "/bin/cat", "stdinSlice", "absent-run-slice"][..], "Process input slice is missing"),
     ] {
         assert_eq!(answer(&call("run", args, "unused")).err().as_deref(), Some(expected));
     }
+    let mut audio_ask = call("status", &["handle", "missing-via-dispatch"], "unused");
+    audio_ask.fields[0].text = "audio".to_owned();
+    assert!(answer(&audio_ask).is_err());
 }

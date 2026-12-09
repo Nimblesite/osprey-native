@@ -19,6 +19,8 @@ mod audio_device;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod audio_ring;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
+mod audio_stream;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod process;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod process_input;

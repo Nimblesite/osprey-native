@@ -400,7 +400,7 @@ mod coreaudio {
         }
 
         pub(super) fn refresh_clock(&self) {
-            if !self.started || self.disposed {
+            if self.disposed {
                 return;
             }
             let mut stamp = AudioTimeStamp::default();

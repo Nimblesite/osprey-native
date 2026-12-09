@@ -130,6 +130,35 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
             request(14, "t-folder", vec![]),
             request(15, "t-save", vec![]),
             reveal_ask("relative-only"),
+            request(
+                11,
+                "t-process-run-ok",
+                vec![
+                    argument(1, 0, "process"),
+                    argument(2, 0, "run"),
+                    argument(3, 0, "executable"),
+                    argument(3, 0, "/bin/echo"),
+                    argument(4, 1_000, ""),
+                    argument(5, 64, ""),
+                    argument(6, 0, "cap-run-slice"),
+                ],
+            ),
+            request(
+                11,
+                "t-process-run-cancel",
+                vec![
+                    argument(1, 0, "process"),
+                    argument(2, 0, "run"),
+                    argument(3, 0, "executable"),
+                    argument(3, 0, "/bin/sleep"),
+                    argument(3, 0, "argv"),
+                    argument(3, 0, "2"),
+                    argument(4, 3_000, ""),
+                    argument(5, 64, ""),
+                    argument(6, 0, "cap-cancel-slice"),
+                ],
+            ),
+            request(19, "t-cancel-run", vec![argument(1, 0, "t-process-run-cancel")]),
         ];
         host.adopt_for_test(shown_from_json(
             &[("root", json!({"kind": "text", "text": "ok"}))],
@@ -138,6 +167,7 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
             asks,
         ));
         host.answer_pending_for_test();
+        std::thread::sleep(std::time::Duration::from_millis(80));
         Dispatcher::ui_thread().run_jobs(None);
     });
 

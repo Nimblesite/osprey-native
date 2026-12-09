@@ -1,6 +1,7 @@
 use super::super::audio_device::{AudioSink, BackendKind};
 use super::super::audio_ring::{AudioRing, MAX_RING_FRAMES, MIN_RING_FRAMES};
-use super::{answer, decode_f32le_frames, parse_samples, reap};
+use super::super::audio_stream::{decode_f32le_frames, parse_samples};
+use super::{answer, reap};
 use crate::ffi;
 use crate::rows::{Ask, Field};
 use serde_json::{json, Value};
@@ -287,7 +288,7 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
     assert_clocks(&s2, 516, 516, 516, 0, 0, 0);
 
     // Step again while empty before EOF -> underrun + emptyCallback recorded, clocks stay at 516!
-    let s3 = call_ok("step", &["handle", "mix-1", "frames", "256"]);
+    let s3 = call_ok("step", &["handle", "mix-1"]);
     assert_clocks(&s3, 516, 516, 516, 0, 1, 1);
 
     let status = call_ok("status", &["handle", "mix-1"]);
@@ -296,16 +297,31 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
     assert_eq!(call_ok("drain", &["handle", "mix-1"])["drained"], json!(true));
     assert_eq!(call_ok("stop", &["handle", "mix-1"])["running"], json!(false));
 
+    // Slot cap of 8 concurrent streams is enforced explicitly, and reap() clears all of them.
+    for slot in 0..8 {
+        let name = format!("slot-{slot}");
+        let _ = call_ok("open", &["handle", &name, "sampleRate", "48000", "backend", "headless"]);
+    }
+    assert!(answer(&call("open", &["handle", "slot-8", "sampleRate", "48000", "backend", "headless"], 1_000))
+        .err()
+        .as_deref()
+        .unwrap_or("")
+        .contains("occupied"));
+    reap();
+
     // Validation & error branches via compact data table.
     let invalid_calls: &[(&str, &[&str])] = &[
         ("bogus", &[]),
         ("status", &["handle", "missing"]),
         ("stop", &["handle", "missing"]),
+        ("drain", &["handle", "missing"]),
         ("write", &["handle", "missing", "slice", "absent"]),
         ("step", &["handle", "missing", "frames", "bad"]),
         ("step", &["handle", "missing", "presentFrames", "bad"]),
         ("open", &["handle", "", "sampleRate", "48000", "backend", "headless"]),
+        ("open", &["handle", "x", "sampleRate", "bad", "backend", "headless"]),
         ("open", &["handle", "x", "sampleRate", "1000", "backend", "headless"]),
+        ("open", &["handle", "x", "sampleRate", "48000", "ringFrames", "bad", "backend", "headless"]),
         ("open", &["handle", "x", "sampleRate", "48000", "channels", "4", "backend", "headless"]),
         ("open", &["handle", "x", "sampleRate", "48000", "bufferFrames", "8", "backend", "headless"]),
         ("open", &["handle", "x", "sampleRate", "48000", "ringFrames", "256", "bufferFrames", "512", "backend", "headless"]),
@@ -338,15 +354,15 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
 /// audio.stream spawns a direct binary f32le PCM producer with audio QoS & tail stderr (#44 + #45).
 fn audio_stream_reads_raw_binary_pcm_pipe_without_fifo_or_hex_encoding() {
     let _guard = serial_audio();
-    // Emit 256 stereo f32le frames (2048 raw binary bytes) to stdout and diagnostic stderr to stderr.
-    let script = "import struct, sys; sys.stderr.write('audio-diag-ok\\n'); sys.stdout.buffer.write(struct.pack('<512f', *[0.125 if i % 2 == 0 else -0.125 for i in range(512)])); sys.stdout.buffer.flush()";
+    // Emit 256 stereo f32le frames (0.125 = 00 00 00 3e, -0.125 = 00 00 00 be) to stdout + diag stderr.
+    let script = "printf 'audio-diag-ok\\n' >&2; i=0; while [ $i -lt 256 ]; do printf '\\000\\000\\000\\076\\000\\000\\000\\276'; i=$((i+1)); done";
     let started = json_ok(answer(&call(
         "stream",
         &[
             "handle",
             "stream-1",
             "executable",
-            "/usr/bin/python3",
+            "/bin/sh",
             "argv",
             "-c",
             "argv",
@@ -384,6 +400,64 @@ fn audio_stream_reads_raw_binary_pcm_pipe_without_fifo_or_hex_encoding() {
     assert_eq!(stepped["emptyCallbacks"], json!(0));
 
     let _ = json_ok(answer(&call("stop", &["handle", "stream-1"], 1_000)));
+
+    // Long-lived producer: drain times out explicitly, then stop cancels & kills its process group.
+    let _ = json_ok(answer(&call(
+        "stream",
+        &[
+            "handle",
+            "stream-cancel",
+            "executable",
+            "/bin/sleep",
+            "argv",
+            "5",
+            "sampleRate",
+            "48000",
+            "prebufferFrames",
+            "0",
+            "backend",
+            "headless",
+        ],
+        1_000,
+    )));
+    assert!(answer(&call("drain", &["handle", "stream-cancel"], 15))
+        .err()
+        .as_deref()
+        .unwrap_or("")
+        .contains("timed out"));
+    let cancelled = json_ok(answer(&call("stop", &["handle", "stream-cancel"], 1_000)));
+    assert_eq!(cancelled["running"], json!(false));
+
+    // Producer writing more frames than ring capacity exercises natural backpressure + cancel cleanly.
+    let flood = "i=0; while [ $i -lt 1024 ]; do printf '\\000\\000\\000\\076\\000\\000\\000\\276'; i=$((i+1)); done";
+    let _ = json_ok(answer(&call(
+        "stream",
+        &[
+            "handle",
+            "stream-backpressure",
+            "executable",
+            "/bin/sh",
+            "argv",
+            "-c",
+            "argv",
+            flood,
+            "sampleRate",
+            "48000",
+            "channels",
+            "2",
+            "ringFrames",
+            "256",
+            "bufferFrames",
+            "128",
+            "prebufferFrames",
+            "128",
+            "backend",
+            "headless",
+        ],
+        1_000,
+    )));
+    let _ = call_ok("step", &["handle", "stream-backpressure", "frames", "256"]);
+    let _ = json_ok(answer(&call("stop", &["handle", "stream-backpressure"], 1_000)));
 
     // Open a stream and prove reap() shuts down active streams and producers cleanly.
     let _ = json_ok(answer(&call(
@@ -429,10 +503,22 @@ fn macos_coreaudio_sink_opens_and_disposes_cleanly() {
             let _ = sink.start();
             sink.refresh_clock();
             sink.stop();
+            sink.stop();
         }
         Err(problem) => {
             // Headless CI macOS runners without an output audio unit may return an explicit OSStatus.
             assert!(problem.contains("OSStatus"), "unexpected CoreAudio error: {problem}");
         }
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+/// Non-macOS platforms refuse the macOS CoreAudio device backend explicitly without silent fallback (#45).
+fn non_macos_coreaudio_device_refuses_explicitly() {
+    let ring = Arc::new(AudioRing::new(1024, 2).expect("ring"));
+    let err = AudioSink::open(BackendKind::CoreAudio, ring, 48_000, 256)
+        .err()
+        .expect("explicit macOS-only refusal");
+    assert!(err.contains("macOS-only"), "unexpected error: {err}");
 }

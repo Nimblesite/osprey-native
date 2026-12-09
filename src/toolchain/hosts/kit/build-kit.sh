@@ -69,6 +69,18 @@ case "$host" in
         else
             desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
         fi ;;
+    ferroui-capi)
+        # [FERROUI-CAPI-HOST] FerroUI's C library alone: the host is Osprey source the launcher lays (`@capi`).
+        [ "$system" != windows ] || { echo "build-kit.sh: the FerroUI C ABI kit is built on macOS and Linux" >&2; exit 2; }
+        prefix=${FERROUI_CAPI_PREFIX:-$(bash "$root/scripts/fetch-ferroui-capi.sh")}
+        mkdir -p "$stage/lib"
+        cp "$prefix"/lib/libferroui_capi.* "$stage/lib/"
+        cp "$prefix/LICENSE" "$stage/LICENSE-FerroUI"
+        if [ "$system" = macos ]; then
+            # Found through the loader path the kit sets, then signed again: arm64 refuses a changed, unsigned library.
+            install_name_tool -id @rpath/libferroui_capi.dylib "$stage/lib/libferroui_capi.dylib" 2>/dev/null
+            codesign --force --sign - "$stage/lib/libferroui_capi.dylib"
+        fi ;;
     winui)
         dotnet publish "$hosts/winui/OspreyHost" -c Release --nologo -v quiet
         mkdir -p "$stage/host"

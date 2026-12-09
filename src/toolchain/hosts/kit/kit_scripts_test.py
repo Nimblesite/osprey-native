@@ -56,6 +56,18 @@ class KitScriptsTests(unittest.TestCase):
             self.assertEqual(m["launch"][0], expected_bin)
             self.assertTrue(m["steps"])
 
+        # [FERROUI-CAPI-HOST] The C ABI kit lays the host, builds the application with it and starts what it built,
+        # finding FerroUI's library in the kit by the loader each system reads.
+        for platform, loader in (("macos-arm64", "DYLD_LIBRARY_PATH"), ("linux-x64", "LD_LIBRARY_PATH")):
+            capi = self.run_manifest("ferroui-capi", platform)
+            self.assertEqual(capi["host"], "ferroui-capi")
+            self.assertEqual(capi["steps"], [["@capi", "%derived%"],
+                                             ["%osprey%", "build", "%project%/.osprey/ferroui-capi", "--no-warnings",
+                                              "-o", "%build%/%name%"]])
+            self.assertEqual(capi["env"], {"LIBRARY_PATH": "%kit%/lib", loader: "%kit%/lib"})
+            self.assertEqual(capi["launch"], ["%build%/%name%"])
+            self.assertIn("FerroUI's library", capi["needs"]["cc"])
+
         web = self.run_manifest("web", "any")
         self.assertEqual(web["launch"], ["@serve", "%build%/site"])
         self.assertIn("clang", web["needs"])
@@ -85,6 +97,15 @@ class KitScriptsTests(unittest.TestCase):
                 index["kits"],
                 [{"host": "ios", "platform": "macos", "file": archive.name, "sha256": digest, "osprey": "0.37.1"}],
             )
+
+            # A host whose name holds a dash keeps it; the platform is what follows it.
+            capi = dist / "osprey-host-ferroui-capi-linux-arm64.tar.gz"
+            make_archive(capi, {"./kit.json": json.dumps(self.run_manifest("ferroui-capi", "linux-arm64")).encode()})
+            subprocess.run([sys.executable, str(KIT / "index.py"), str(dist), "0.2.3"], check=True)
+            listed = json.loads((dist / "kits.json").read_text())["kits"]
+            self.assertEqual([(kit["host"], kit["platform"]) for kit in listed],
+                             [("ferroui-capi", "linux-arm64"), ("ios", "macos")])
+            capi.unlink()
 
             # A missing kit.json, an empty osprey pin and a bad filename are each refused.
             for name, files, refusal in (

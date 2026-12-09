@@ -87,6 +87,10 @@ pub(crate) fn refusals(journey: &Journey) {
             Check::Starts("no-such-program-anywhere: cannot start: "),
         ),
         ("liar", Check::Contains("holds the truthful kit")),
+        (
+            "capiless",
+            Check::Ends("osprey.toml: the entry loose.ospml is in no folder of its own"),
+        ),
     ] {
         let err = run(&["build", "--host", host]).unwrap_err();
         match want {

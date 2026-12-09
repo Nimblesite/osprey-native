@@ -4,10 +4,10 @@
 //! the steps that turn a project into what the host loads, and the host's own command line.
 //! Each step and the launch are argument lists, never shell text. `%kit%`, `%project%`,
 //! `%build%`, `%name%`, `%osprey%` and `%derived%` (the project `osprey-pkg` derives) are filled in. A step whose first word starts with `@` is
-//! one of this command's own: `@copy`, `@fill` and, as a launch, `@serve` ([NATIVE-KIT-WEB]).
+//! one of this command's own: `@copy`, `@fill`, `@capi` ([FERROUI-CAPI-HOST]) and, as a launch, `@serve` ([NATIVE-KIT-WEB]).
 
 use crate::store::{ensure, finish};
-use crate::{files, project, say, web, Context};
+use crate::{capi, files, project, say, web, Context};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -121,6 +121,7 @@ impl Build<'_> {
             .as_slice()
         {
             ["@copy", from, to] => web::copy(Path::new(from), Path::new(to)),
+            ["@capi", derived] => capi::lay(Path::new(derived)),
             ["@fill", from, to, token, value] => {
                 web::fill(Path::new(from), Path::new(to), token, value)
             }

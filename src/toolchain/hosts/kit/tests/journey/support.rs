@@ -36,7 +36,7 @@ pub(crate) fn compiler(folder: &Path, version: &str) -> PathBuf {
 pub(crate) fn package_client(folder: &Path) -> PathBuf {
     let file = folder.join("osprey-pkg");
     let log = folder.join("osprey-pkg.log");
-    write(&file, &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"${{OSPREY_PKG_FAIL:-}}\" ]; then echo \"$1.refused\" >&2; exit 4; fi\nif [ \"$1\" = build ]; then mkdir -p \"$5/.osprey/build\" && echo derived > \"$5/.osprey/build/osprey.toml\"; fi\n", log.display()));
+    write(&file, &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"${{OSPREY_PKG_FAIL:-}}\" ]; then echo \"$1.refused\" >&2; exit 4; fi\nif [ \"$1\" = build ]; then mkdir -p \"$5/.osprey/build\" && printf '[project]\\nname = \"x\"\\nsource_roots = [\"../../host\", \"../../src\"]\\nentry = \"../../host/entry.ospml\"\\n' > \"$5/.osprey/build/osprey.toml\"; fi\n", log.display()));
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
     file
 }
@@ -145,6 +145,18 @@ const KITS: &[(&str, &str, &str, Files)] = &[
         "badspec",
         r#""steps":[["@fill","%kit%/host.js","%build%/x","__WASM__","hex:1"]],"launch":[]"#,
         FILL,
+    ),
+    (
+        "capi",
+        "capi",
+        r#""steps":[["@capi","%derived%"]],"launch":[]"#,
+        &[],
+    ),
+    (
+        "capiless",
+        "capiless",
+        r#""steps":[["sh","-c","echo 'entry = \"loose.ospml\"' > \"$0/osprey.toml\"","%derived%"],["@capi","%derived%"]],"launch":[]"#,
+        &[],
     ),
     (
         "ghost",

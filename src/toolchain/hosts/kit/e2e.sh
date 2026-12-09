@@ -110,6 +110,18 @@ JOURNEY
                     refused "a bundle without its machine file argument" '^bundle failed: expected ' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/icon.png"
                     refused "a bundle with no icon" 'icon is missing' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/none.png" "$PWD/machine.json"
                 fi ;;
+            ferroui-capi)
+                # [FERROUI-CAPI-HOST] The application is compiled with the host the launcher laid, linked to the
+                # kit's FerroUI library; started, it is still running with its window five seconds later.
+                "$launcher" build
+                [ -x "build/native/ferroui-capi/$name" ] || { echo "e2e: $host built no $name" >&2; exit 1; }
+                for source in host nodes ferro; do [ -s ".osprey/ferroui-capi/$source.ospml" ] || { echo "e2e: $host laid no $source.ospml" >&2; exit 1; }; done
+                "$launcher" run > ran.log 2>&1 &
+                started=$!
+                sleep 5
+                kill -0 "$started" 2>/dev/null || { echo "e2e: $host stopped: $(cat ran.log)" >&2; exit 1; }
+                pkill -f "build/native/ferroui-capi/$name" || true
+                wait "$started" || true ;;
             web)
                 "$launcher" build
                 site=build/native/web/site

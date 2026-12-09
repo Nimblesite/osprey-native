@@ -45,6 +45,16 @@ def desktop(binary):
     return build
 
 
+def capi(system, _machine):
+    """[FERROUI-CAPI-HOST] The application compiled with the FerroUI host this command lays (`@capi`), linked to
+    the kit's FerroUI C library and found there when it starts."""
+    folder = "%project%/.osprey/ferroui-capi"
+    loader = "DYLD_LIBRARY_PATH" if system == "macos" else "LD_LIBRARY_PATH"
+    return {"needs": {"cc": NEEDS_CC[system].replace("into the library the host loads", "with FerroUI's library")},
+            "steps": [["@capi", "%derived%"], ["%osprey%", "build", folder, "--no-warnings", "-o", "%build%/%name%"]],
+            "env": {"LIBRARY_PATH": "%kit%/lib", loader: "%kit%/lib"}, "launch": ["%build%/%name%"]}
+
+
 def winui(_system, _machine):
     return {"steps": [DLL], "launch": ["%kit%/host/OspreyHost.exe", "%build%/app.dll"]}
 
@@ -80,7 +90,8 @@ def android(_system, _machine):
             "steps": [SCRIPT], "launch": ["bash", "%kit%/run.sh", "%build%", "%name%"]}
 
 
-HOSTS = {"gpui": desktop("osprey-gpui"), "ferroui": desktop("ferroui-osprey-native"), "winui": winui, "web": web,
+HOSTS = {"gpui": desktop("osprey-gpui"), "ferroui": desktop("ferroui-osprey-native"),
+         "ferroui-capi": capi, "winui": winui, "web": web,
          "swift": swift, "ios": ios, "android": android}
 
 

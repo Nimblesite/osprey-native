@@ -15,14 +15,15 @@ controls choices = Ui::column [
     Ui::button ("Add", "", 11),
     ui::Field(label = "Note", value = "🐦", prompt = "Enter", secure = false, multiline = false, commit = ui::OnEdit, bind = 22),
     ui::Toggle(label = "Active", on = true, bind = 33),
-    ui::Picker(label = "Pick", choices = choices, selected = "α", bind = 44)]
+    ui::Picker(label = "Pick", choices = choices, selected = "α", bind = 44),
+    ui::Disclosure(title = "Details", expanded = false, bind = 55, children = [])]
 
 draw (root, choices) =
     expect (Ferro::begin (), 0)
     written = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = []), controls choices)
     expect (toInt (ferro::ferro_frame_commit root), 0)
     expect (ferro_panel_child_count root, 1)
-    expect (length written.writingIssued, 4)
+    expect (length written.writingIssued, 5)
     written.writingIssued
 
 refused result = match result
@@ -34,7 +35,8 @@ checkEvents issued =
     forEachList (["", "🐦 é", "line one\nline two"], \value => expect (Nodes::message (issued, 2, value), Success(value = ui::Entered(entry = 22, entered = value))))
     forEachList (["true", "True", "false", "False"], \value => expect (Nodes::message (issued, 3, value), Success(value = ui::Switched(toggle = 33, switched = value == "true" || value == "True"))))
     forEachList (["", "perhaps", "2"], \value => expect (refused (Nodes::message (issued, 3, value)), true))
-    forEachList ([-1, 0, 5, 9223372036854775807], \tag => expect (refused (Nodes::message (issued, tag, "")), true))
+    expect (Nodes::message (issued, 5, ""), Success(value = ui::Chose(chooser = 55, chosen = "true")))
+    forEachList ([-1, 0, 6, 9223372036854775807], \tag => expect (refused (Nodes::message (issued, tag, "")), true))
 
 checkPicker (issued, keys) =
     forEachList (["", "wrong", "-1", "99"], \value => expect (refused (Nodes::message (issued, 4, value)), true))

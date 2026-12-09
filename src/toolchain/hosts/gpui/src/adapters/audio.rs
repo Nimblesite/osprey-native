@@ -50,8 +50,9 @@ struct AudioStream {
 }
 
 impl AudioStream {
-    fn status_json(&self) -> Value {
+    fn status_json(&self) -> Result<Value, String> {
         self.sink.refresh_clock();
+        let drained = self.sink.drained()?;
         let telemetry = self.ring.telemetry();
         let (producer_running, producer_status, stderr) = match &self.producer {
             Some(producer) => (
@@ -61,7 +62,7 @@ impl AudioStream {
             ),
             None => (false, None, String::new()),
         };
-        json!({
+        Ok(json!({
             "handle": self.handle,
             "backend": self.sink.backend_label(),
             "sampleRate": self.sample_rate,
@@ -69,7 +70,7 @@ impl AudioStream {
             "running": telemetry.running,
             "producerRunning": producer_running,
             "producerStatus": producer_status,
-            "drained": telemetry.drained,
+            "drained": drained,
             "submittedFrames": telemetry.submitted_frames,
             "returnedFrames": telemetry.returned_frames,
             "presentedFrames": telemetry.presented_frames,
@@ -77,7 +78,7 @@ impl AudioStream {
             "underruns": telemetry.underruns,
             "emptyCallbacks": telemetry.empty_callbacks,
             "stderr": stderr,
-        })
+        }))
     }
 
     fn shutdown(&mut self) {
@@ -205,7 +206,7 @@ fn register_stream(stream: AudioStream) -> Result<String, String> {
         ));
     }
     let handle = stream.handle.clone();
-    let receipt = stream.status_json().to_string();
+    let receipt = stream.status_json()?.to_string();
     map.insert(handle, Arc::new(Mutex::new(stream)));
     Ok(receipt)
 }
@@ -302,7 +303,7 @@ fn status(ask: &Ask) -> Result<String, String> {
     let stream = entry
         .lock()
         .map_err(|_| "Audio stream lock poisoned".to_owned())?;
-    Ok(stream.status_json().to_string())
+    Ok(stream.status_json()?.to_string())
 }
 
 fn step(ask: &Ask) -> Result<String, String> {
@@ -330,7 +331,7 @@ fn step(ask: &Ask) -> Result<String, String> {
         .lock()
         .map_err(|_| "Audio stream lock poisoned".to_owned())?;
     let _ = stream.sink.step(frames, present)?;
-    Ok(stream.status_json().to_string())
+    Ok(stream.status_json()?.to_string())
 }
 
 fn drain(ask: &Ask) -> Result<String, String> {
@@ -353,8 +354,8 @@ fn drain(ask: &Ask) -> Result<String, String> {
             .as_ref()
             .is_none_or(|producer| !producer.is_running());
         let headless = stream.sink.backend_label() == "headless";
-        if producer_done && (headless || stream.ring.is_drained()) {
-            return Ok(stream.status_json().to_string());
+        if producer_done && (headless || stream.sink.drained()?) {
+            return Ok(stream.status_json()?.to_string());
         }
         drop(stream);
         if started.elapsed() >= wait {
@@ -374,7 +375,7 @@ fn stop(ask: &Ask) -> Result<String, String> {
         .lock()
         .map_err(|_| "Audio stream lock poisoned".to_owned())?;
     stream.shutdown();
-    Ok(stream.status_json().to_string())
+    Ok(stream.status_json()?.to_string())
 }
 
 #[cfg(test)]

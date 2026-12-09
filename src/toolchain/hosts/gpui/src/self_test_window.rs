@@ -3,8 +3,6 @@
 //! and each shot rendered to a PNG beside the accessibility tree the headless run records.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::*;
@@ -78,7 +76,13 @@ async fn drive(
 ) -> Result<(), String> {
     for (index, (verb, words)) in run.steps.iter().enumerate() {
         if verb == "shot" {
-            rendered(cx).await?;
+            // A real window can be occluded. Draw its current scene before reading the
+            // screenshot texture instead of waiting for the compositor's next vsync.
+            cx.update(|window, app| {
+                window.refresh();
+                window.draw(app).clear(app);
+            })
+            .map_err(gone)?;
         }
         let began = Instant::now();
         loop {
@@ -102,26 +106,6 @@ async fn drive(
     }
     view.update(cx, |view, _| clean(view.messages.clone()))
         .map_err(gone)?
-}
-
-/// A state assertion may pass before its redraw. Capture only after a real frame,
-/// bounded by the same deadline as every other windowed observation.
-async fn rendered(cx: &mut AsyncWindowContext) -> Result<(), String> {
-    let ready = Arc::new(AtomicBool::new(false));
-    let completed = Arc::clone(&ready);
-    cx.update(move |window, _| {
-        window.refresh();
-        window.on_next_frame(move |_, _| completed.store(true, Ordering::Release));
-    })
-    .map_err(gone)?;
-    let began = Instant::now();
-    while !ready.load(Ordering::Acquire) {
-        if began.elapsed() > PATIENCE {
-            return Err("the window did not render the requested screenshot frame".to_owned());
-        }
-        cx.background_executor().timer(POLL).await;
-    }
-    Ok(())
 }
 
 /// One look at a step: `None` to look again, or how long to let the display run once it is done.

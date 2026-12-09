@@ -9,6 +9,8 @@ import ui::Ui
 
 import reading::Reading
 
+extern ferro_type_of (element : int) -> int
+
 // What FerroUI's dispatcher heard, oldest first: "tag:value".
 effect Heard
     hear : string => Unit
@@ -51,11 +53,11 @@ test ("every Node kind is drawn once, by the label assistive technology reads", 
     issued = Reading::drawn (root, every ())
     expect (Reading::labels root, ["Display", "Danger", "Total  42", "New", "Section", "Label", "Footer", "Screen", "Sub", "Tool", "gear", "Docs (https://ospreylang.dev)", "Segments", "Nothing", "Here", "Loading", "Wait", "Disk 3/4", "Ink", "Add", "Note", "🐦", "Dark", "Pick", "▾ More", "Inside", "Alert", "Careful", "OK", "x squared", "[no region absent]"])
     expect (length issued, 7)
-    expect (Reading::flag (Reading::control (root, "Dark"), "IsChecked"), true)
-    expect (Reading::flag (Reading::control (root, "Add"), "IsEnabled"), true)
-    expect (Reading::number (Reading::control (root, "Display"), "FontSize"), 34.0)
-    expect (Reading::number (Reading::control (root, "Danger"), "FontSize"), 12.0)
-    expect (Reading::number (Reading::control (root, "Inside"), "FontSize"), 14.0)
+    expect (Reading::flag (root, "Dark", "IsChecked"), true)
+    expect (Reading::flag (root, "Add", "IsEnabled"), true)
+    expect (Reading::number (root, "Display", "FontSize"), 34.0)
+    expect (Reading::number (root, "Danger", "FontSize"), 12.0)
+    expect (Reading::number (root, "Inside", "FontSize"), 14.0)
     expect (Nodes::message (issued, 1, ""), Success(value = ui::Act(act = 1)))
     expect (Nodes::message (issued, 2, ""), Success(value = ui::Act(act = 2)))
     expect (Nodes::message (issued, 3, "🐦🐦"), Success(value = ui::Entered(entry = 3, entered = "🐦🐦")))
@@ -79,12 +81,17 @@ test ("FerroUI's own events reach exactly the binding issued for the control tha
 test ("a frame reconciles in place: changed words update the same controls, removed ones go", \() => ui::Runtime::guarded (\() =>
     root = Reading::panel ()
     first = Reading::drawn (root, Ui::column [Ui::button ("Count 0", "", 1), ui::Text(content = "Kept", role = ui::Body, tone = ui::Primary)])
+    panel = reading::ferro_panel_child (root, 0)
+    removed = reading::ferro_panel_child (panel, 0)
+    expect (toInt (reading::ferro_release panel), 0)
     expect (Reading::labels root, ["Count 0", "Kept"])
     forEachList (range (1, 40) |> toList, \n => expect (length (Reading::drawn (root, Ui::column [Ui::button ("Count ${n}", "", 1), ui::Text(content = "Kept", role = ui::Body, tone = ui::Primary)])), 1))
     expect (Reading::labels root, ["Count 39", "Kept"])
     expect (length first, 1)
     shorter = Reading::drawn (root, Ui::column [ui::Text(content = "Alone", role = ui::Body, tone = ui::Primary)])
     expect (Reading::labels root, ["Alone"])
+    expect (toInt (reading::ferro_release removed), 0)
+    expect (ferro_type_of removed < 0, true)
     expect (length shorter, 0)
     expect (Nodes::message (shorter, 1, ""), Error(message = "FerroUI sent tag 1, which this frame did not issue"))
     Reading::closed root))
@@ -110,9 +117,9 @@ test ("layout wrappers preserve order, fallback labels identify each medium, and
         Ui::scene (20.0, 30.0, [], [], 18)]
     issued = Reading::drawn (root, view)
     expect (Reading::labels root, ["Sidebar", "Pane", "Pane", "Sidebar", "Headline", "Edit", "Options", "Close", "first", "second", "Source", "Initial", "[rich-text is not drawn by the FerroUI host yet]", "[image is not drawn by the FerroUI host yet]", "[video is not drawn by the FerroUI host yet]", "[board is not drawn by the FerroUI host yet]", "[scene is not drawn by the FerroUI host yet]"])
-    expect (Reading::number (Reading::control (root, "Sidebar"), "FontSize"), 12.0)
-    expect (Reading::number (Reading::control (root, "Pane"), "FontSize"), 28.0)
-    expect (Reading::number (Reading::control (root, "Headline"), "FontSize"), 17.0)
+    expect (Reading::number (root, "Sidebar", "FontSize"), 12.0)
+    expect (Reading::number (root, "Pane", "FontSize"), 28.0)
+    expect (Reading::number (root, "Headline", "FontSize"), 17.0)
     expect (length issued, 4)
     expect (Nodes::message (issued, 1, ""), Success(value = ui::Act(act = 11)))
     expect (Nodes::message (issued, 2, ""), Success(value = ui::Chose(chooser = 12, chosen = "first")))

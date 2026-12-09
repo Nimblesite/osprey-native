@@ -88,7 +88,7 @@ ferroui-capi-test:
 	  python3 "$$tests/prove_tags.py"; \
 	  for memory in gc arc; do \
 	    "$$OSPREY_BIN" test "$$tests/capi" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/capi-$$memory.json"; \
-	    python3 "$$tests/window/run.py" --memory=$$memory; \
+	    python3 "$$tests/window/run.py" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
 
 ## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],

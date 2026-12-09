@@ -52,3 +52,15 @@ FerroStatus journey_click(FerroHandle window, const char *label) {
     ferro_release(button);
     return status;
 }
+
+FerroStatus journey_edit(FerroHandle window, const char *prompt, const char *value) {
+    FerroHandle field = 0;
+    FerroStatus status = find_in_window(window, ferro_type_text_box(), "PlaceholderText", prompt, &field);
+    if (status != FERRO_OK)
+        return status;
+    status = ferro_set_str(field, ferro_property_id("Text", -1), value, -1);
+    if (status == FERRO_OK)
+        status = ferro_run_jobs();
+    ferro_release(field);
+    return status;
+}

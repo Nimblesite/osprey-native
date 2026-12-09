@@ -1,6 +1,7 @@
 
 // [FERROUI-CAPI-HOST] Exercise the probe's installed dispatcher and reconcile an actual desktop window.
 // @link: journey
+extern journey_edit (window : int) (prompt : string) (value : string) -> int32
 extern journey_text (window : int) (text : string) -> int32
 extern journey_click (window : int) (label : string) -> int32
 
@@ -34,6 +35,10 @@ test ("desktop probe reconciles one titled window and routes repeated Add action
         retained = ferro_frame_find 0 1
         expect (retained, window)
         expect (toInt (ferro_release retained), 0))
+    forEachList (["first note", "🐦 café", ""], \value =>
+        expect (toInt (journey_edit window "Type here" value), 0)
+        expect (hosted.hostedSurface.surfaceSession.sessionStore.note.memo, value)
+        expect (toInt (journey_text window "Count 3"), 0))
     expect (ferro_frame_dispatch 4 0 0, 1)
     expect (tally (), 3)
     expect (toInt (journey_text window "Count 3"), 0)

@@ -15,6 +15,7 @@ const PIPE_CHUNK_BYTES: usize = 16_384;
 
 /// Owns a live binary PCM child process, its stdout pump thread, and its bounded tail stderr.
 pub(super) struct ProducerHandle {
+    child: Arc<Mutex<Option<Child>>>,
     cancel: Arc<AtomicBool>,
     running: Arc<AtomicBool>,
     exit_code: Arc<AtomicI32>,
@@ -43,6 +44,10 @@ impl ProducerHandle {
 
     pub(super) fn stop(&mut self) {
         self.cancel.store(true, Ordering::Release);
+        let child = self.child.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+        if let Some(mut child) = child {
+            stop_group(&mut child);
+        }
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -72,19 +77,18 @@ pub(super) fn spawn_pcm_producer(
     let worker_running = Arc::clone(&running);
     let worker_exit = Arc::clone(&exit_code);
     let worker_has_exit = Arc::clone(&has_exit);
+    let child = Arc::new(Mutex::new(Some(child)));
+    let worker_child = Arc::clone(&child);
     let worker = std::thread::spawn(move || {
-        pump_binary_pcm(
-            child,
-            stdout,
-            ring,
-            &worker_cancel,
-            &worker_exit,
-            &worker_has_exit,
-        );
+        pump_binary_pcm(stdout, &ring, &worker_cancel);
         let _ = stderr_thread.join();
+        let code = wait_for_exit(&worker_child);
+        worker_exit.store(code, Ordering::Release);
+        worker_has_exit.store(true, Ordering::Release);
         worker_running.store(false, Ordering::Release);
     });
     Ok(ProducerHandle {
+        child,
         cancel,
         running,
         exit_code,
@@ -112,21 +116,33 @@ fn drain_stderr_tail(mut pipe: impl Read, buffer: Arc<Mutex<TailBuffer>>) {
     }
 }
 
-fn pump_binary_pcm(
-    mut child: Child,
-    mut stdout: impl Read,
-    ring: Arc<AudioRing>,
-    cancel: &AtomicBool,
-    exit_code: &AtomicI32,
-    has_exit: &AtomicBool,
-) {
+// Keep the group leader unreaped while either pipe is open. The stop path can take it
+// under the same lock and interrupt pipe readers even when the child has produced no PCM.
+fn wait_for_exit(live: &Mutex<Option<Child>>) -> i32 {
+    loop {
+        let mut slot = live.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(child) = slot.as_mut() else { return -1 };
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                *slot = None;
+                return status.code().unwrap_or(-1);
+            }
+            Ok(None) => {}
+            Err(problem) if problem.kind() == ErrorKind::Interrupted => continue,
+            Err(_) => return -1,
+        }
+        drop(slot);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn pump_binary_pcm(mut stdout: impl Read, ring: &AudioRing, cancel: &AtomicBool) {
     let frame_bytes = ring.channels().saturating_mul(4);
     let mut raw = [0_u8; PIPE_CHUNK_BYTES];
     let mut carry = Vec::with_capacity(frame_bytes);
     let mut floats = Vec::with_capacity(PIPE_CHUNK_BYTES / 4);
     loop {
         if cancel.load(Ordering::Acquire) {
-            stop_group(&mut child);
             break;
         }
         match stdout.read(&mut raw) {
@@ -136,23 +152,13 @@ fn pump_binary_pcm(
             Ok(read) => {
                 if let Some(bytes) = raw.get(..read) {
                     decode_f32le_frames(bytes, frame_bytes, &mut carry, &mut floats);
-                    push_with_backpressure(&ring, &floats, cancel);
+                    push_with_backpressure(ring, &floats, cancel);
                     floats.clear();
                 }
             }
         }
     }
     ring.mark_input_eof();
-    if cancel.load(Ordering::Acquire) {
-        stop_group(&mut child);
-    }
-    let code = child
-        .wait()
-        .ok()
-        .and_then(|status| status.code())
-        .unwrap_or(-1);
-    exit_code.store(code, Ordering::Release);
-    has_exit.store(true, Ordering::Release);
 }
 
 /// Decodes raw little-endian f32 bytes into complete aligned audio frames, retaining partial tail bytes.

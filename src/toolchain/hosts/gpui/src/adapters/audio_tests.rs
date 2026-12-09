@@ -433,7 +433,9 @@ fn audio_stream_reads_raw_binary_pcm_pipe_without_fifo_or_hex_encoding() {
         .as_deref()
         .unwrap_or("")
         .contains("timed out"));
+    let stopping = std::time::Instant::now();
     let cancelled = json_ok(answer(&call("stop", &["handle", "stream-cancel"], 1_000)));
+    assert!(stopping.elapsed() < std::time::Duration::from_secs(2), "stop waited for the sleeping producer to exit naturally");
     assert_eq!(cancelled["running"], json!(false));
 
     // Producer writing more frames than ring capacity exercises natural backpressure + cancel cleanly.

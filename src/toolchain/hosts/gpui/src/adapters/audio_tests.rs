@@ -199,6 +199,16 @@ fn lock_free_ring_wraparound_clocks_and_concurrent_spsc_transfer() {
         producer_ring.mark_input_eof();
     });
 
+    let observed_ring = Arc::clone(&spsc);
+    let observer = std::thread::spawn(move || {
+        loop {
+            let snapshot = observed_ring.telemetry();
+            assert!(snapshot.returned_frames <= snapshot.submitted_frames);
+            assert!(snapshot.queued_frames <= observed_ring.capacity_frames() as u64);
+            if snapshot.drained { break; }
+            std::hint::spin_loop();
+        }
+    });
     let mut received = Vec::with_capacity(total_frames * 2);
     let mut chunk = vec![0.0_f32; 128];
     while !spsc.is_drained() {
@@ -210,6 +220,7 @@ fn lock_free_ring_wraparound_clocks_and_concurrent_spsc_transfer() {
         }
     }
     producer.join().expect("producer joined");
+    observer.join().expect("bounded live telemetry");
     assert_eq!(received.len(), total_frames * 2);
     for frame in 0..total_frames {
         assert_eq!(received[frame * 2], frame as f32);

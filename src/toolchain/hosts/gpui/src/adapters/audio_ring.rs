@@ -1,7 +1,6 @@
 //! Lock-free single-producer single-consumer float32 PCM ring and atomic clock telemetry (#45).
 
-use std::cell::UnsafeCell;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 /// Minimum and maximum ring capacity in frames.
 pub(super) const MIN_RING_FRAMES: usize = 256;
@@ -9,7 +8,7 @@ pub(super) const MAX_RING_FRAMES: usize = 1_048_576;
 
 /// Lock-free SPSC float32 ring buffer plus atomic audio callback telemetry.
 pub(super) struct AudioRing {
-    samples: Box<[UnsafeCell<f32>]>,
+    samples: Box<[AtomicU32]>,
     capacity_frames: usize,
     mask: usize,
     channels: usize,
@@ -24,14 +23,6 @@ pub(super) struct AudioRing {
     drained: AtomicBool,
     running: AtomicBool,
 }
-
-// SAFETY: `AudioRing` enforces the SPSC discipline: only the producer writes to indices in
-// `[write_pos, read_pos + capacity_frames)` and publishes `write_pos` with `Release`; only the
-// single audio consumer reads `[read_pos, write_pos)` after `Acquire` on `write_pos` and publishes
-// `read_pos` with `Release`. All telemetry fields are atomics.
-unsafe impl Send for AudioRing {}
-// SAFETY: Same SPSC disjoint-slot invariant as `Send`.
-unsafe impl Sync for AudioRing {}
 
 /// Point-in-time lock-free telemetry snapshot distinguishing all three audio clocks.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -65,7 +56,7 @@ impl AudioRing {
             .checked_mul(channels)
             .ok_or_else(|| "Audio ring sample count overflow".to_owned())?;
         let mut storage = Vec::with_capacity(total_samples);
-        storage.resize_with(total_samples, || UnsafeCell::new(0.0));
+        storage.resize_with(total_samples, || AtomicU32::new(0));
         Ok(Self {
             samples: storage.into_boxed_slice(),
             capacity_frames,
@@ -94,9 +85,10 @@ impl AudioRing {
 
     /// Number of unread frames currently queued in the ring.
     pub(super) fn available_frames(&self) -> usize {
-        let write = self.write_pos.load(Ordering::Acquire);
+        // An independent observer may be preempted between cursor loads for several ring cycles.
         let read = self.read_pos.load(Ordering::Acquire);
-        write.wrapping_sub(read)
+        let write = self.write_pos.load(Ordering::Acquire);
+        write.wrapping_sub(read).min(self.capacity_frames)
     }
 
     /// Free capacity available for the producer without overwriting unread audio.
@@ -123,15 +115,15 @@ impl AudioRing {
                 let src = frame * self.channels + ch;
                 let dst = slot * self.channels + ch;
                 if let (Some(&sample), Some(cell)) = (interleaved.get(src), self.samples.get(dst)) {
-                    // SAFETY: SPSC producer uniquely owns `[write, read + capacity)`.
-                    unsafe { *cell.get() = sample };
+                    cell.store(sample.to_bits(), Ordering::Relaxed);
                 }
             }
         }
-        self.write_pos
-            .store(write.wrapping_add(count), Ordering::Release);
+        // Publish the submitted clock before the consumer can return these frames.
         self.submitted_frames
             .fetch_add(count as u64, Ordering::Relaxed);
+        self.write_pos
+            .store(write.wrapping_add(count), Ordering::Release);
         count
     }
 
@@ -152,8 +144,7 @@ impl AudioRing {
                 let src = slot * self.channels + ch;
                 let dst = frame * self.channels + ch;
                 if let (Some(cell), Some(out)) = (self.samples.get(src), dest.get_mut(dst)) {
-                    // SAFETY: SPSC consumer uniquely reads `[read, write)` after Acquire.
-                    *out = unsafe { *cell.get() };
+                    *out = f32::from_bits(cell.load(Ordering::Relaxed));
                 }
             }
         }
@@ -165,7 +156,7 @@ impl AudioRing {
             self.read_pos
                 .store(read.wrapping_add(count), Ordering::Release);
             self.returned_frames
-                .fetch_add(count as u64, Ordering::Relaxed);
+                .fetch_add(count as u64, Ordering::Release);
         }
         self.record_callback_outcome(count, requested);
         count
@@ -215,6 +206,7 @@ impl AudioRing {
 
     /// Lock-free O(1) snapshot of all three clocks and underrun counters.
     pub(super) fn telemetry(&self) -> Telemetry {
+        let drained = self.drained.load(Ordering::Acquire);
         let returned = self.returned_frames.load(Ordering::Acquire);
         let presented = self.presented_frames.load(Ordering::Acquire).min(returned);
         Telemetry {
@@ -225,7 +217,7 @@ impl AudioRing {
             underruns: self.underruns.load(Ordering::Acquire),
             empty_callbacks: self.empty_callbacks.load(Ordering::Acquire),
             running: self.running.load(Ordering::Acquire),
-            drained: self.drained.load(Ordering::Acquire),
+            drained,
         }
     }
 }

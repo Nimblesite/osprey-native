@@ -1,0 +1,55 @@
+// [FERROUI-CAPI-HOST] Draw a real frame into a windowless panel and route its issued bindings.
+namespace journey
+
+import ferro::Ferro
+import ferro::Nodes
+import ui::Ui
+
+extern ferro_init -> int32
+extern ferro_create (kind : int) -> int
+extern ferro_release (element : int) -> int32
+extern ferro_frame_clear (root : int) -> int32
+extern ferro_panel_child_count (panel : int) -> int
+
+controls choices = Ui::column [
+    Ui::button ("Add", "", 11),
+    ui::Field(label = "Note", value = "🐦", prompt = "Enter", secure = false, multiline = false, commit = ui::OnEdit, bind = 22),
+    ui::Toggle(label = "Active", on = true, bind = 33),
+    ui::Picker(label = "Pick", choices = choices, selected = "α", bind = 44)]
+
+draw (root, choices) =
+    expect (Ferro::begin (), 0)
+    written = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = []), controls choices)
+    expect (toInt (ferro::ferro_frame_commit root), 0)
+    expect (ferro_panel_child_count root, 1)
+    expect (length written.writingIssued, 4)
+    written.writingIssued
+
+refused result = match result
+    Error _ => true
+    Success _ => false
+
+checkEvents issued =
+    expect (Nodes::message (issued, 1, ""), Success(value = ui::Act(act = 11)))
+    forEachList (["", "🐦 é", "line one\nline two"], \value => expect (Nodes::message (issued, 2, value), Success(value = ui::Entered(entry = 22, entered = value))))
+    forEachList (["true", "True", "false", "False"], \value => expect (Nodes::message (issued, 3, value), Success(value = ui::Switched(toggle = 33, switched = value == "true" || value == "True"))))
+    forEachList (["", "perhaps", "2"], \value => expect (refused (Nodes::message (issued, 3, value)), true))
+    forEachList ([-1, 0, 5, 9223372036854775807], \tag => expect (refused (Nodes::message (issued, tag, "")), true))
+
+checkPicker (issued, keys) =
+    forEachList (["", "wrong", "-1", "99"], \value => expect (refused (Nodes::message (issued, 4, value)), true))
+    forEachList (keys, \entry => expect (Nodes::message (issued, 4, entry.index), Success(value = ui::Chose(chooser = 44, chosen = entry.key))))
+
+test ("windowless frames reconcile controls and route only valid events", \() => ui::Runtime::guarded (\() =>
+    expect (toInt (ferro_init ()), 0)
+    root = ferro_create (Ferro::kind "StackPanel")
+    expect (root > 0, true)
+    alpha = Ui::choice ("α", "Alpha")
+    full = draw (root, [alpha, Ui::choice ("β", "Beta")])
+    checkEvents full
+    checkPicker (full, [{index = "0", key = "α"}, {index = "1", key = "β"}])
+    checkPicker (draw (root, [alpha]), [{index = "0", key = "α"}])
+    empty = draw (root, [])
+    expect (refused (Nodes::message (empty, 4, "0")), true)
+    expect (toInt (ferro_frame_clear root), 0)
+    expect (toInt (ferro_release root), 0)))

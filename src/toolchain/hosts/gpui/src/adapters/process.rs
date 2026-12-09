@@ -56,7 +56,7 @@ pub(crate) fn cancellable(ask: &Ask, cancelled: &AtomicBool) -> Result<String, S
 }
 
 /// Writes bounded UTF-8 input while draining both outputs concurrently.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(super) fn with_input(ask: &Ask, input: String) -> Result<String, String> {
     with_input_cancellable(ask, input, &AtomicBool::new(false))
 }

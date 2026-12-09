@@ -1,0 +1,48 @@
+// [FERROUI-CAPI-HOST] The FerroUI host as an Osprey program: the application's `ViewStream` is handled in
+// this process, each view written as a FerroUI frame (frames.ospml) through FerroUI's C ABI; FerroUI's one
+// dispatcher delivers each control's event back to the shared entry (kit/app/entry.ospml). No bridge, no
+// Rust of this repository.
+namespace app
+
+import ui::Hosting
+import ui::Runtime
+import ferro::Ferro
+import ferro::Frames
+
+extern time (out : Ptr) -> int
+extern getenv (name : string) -> string
+
+mut seats = [Frames::blank ()]
+
+started work =
+    perform ui::ViewStream.place (Frames::blank ())
+    work ()
+
+drawn work =
+    handle ui::ViewStream
+        place seat => seats := Frames::framed (seats, seat)
+        size _ => 0
+        sketch _ => 0
+        ask _ => 0
+    started work
+
+painted work =
+    answer = drawn work
+    _ = Frames::write (seats, "Osprey")
+    answer
+
+(** Runs one boundary call with its view written into FerroUI's window. *)
+platform work =
+    handle ui::Slices
+        fetch key => "slice ${key} is not held by the FerroUI host yet"
+    Runtime::guarded (\() => painted work)
+
+now () = time (osprey_ffi_null ())
+
+begun _ = open (now (), 0, "macos", getenv "HOME", false)
+
+delivered (tag, _sender, _value) = event (now (), Hosting::control, Frames::actionOf tag, Ferro::eventText (), "", 0.0, 0.0, false, false)
+
+main () =
+    _ = Ferro::dispatcher delivered
+    print "FerroUI returned ${Ferro::run begun}"

@@ -13,7 +13,17 @@ type NumericStep = NumericReduced Term | NoNumericRule
     This follows Lean's `reduce_nat` boundary without a `decLe`/`decLt`
     proof shortcut. Implements [PROOF-KERNEL-THEORY]. *)
 module Numeric
-    (** The candidate step for one weak-head application spine. *)
+    (** The candidate step for one weak-head application spine.
+    # Examples
+    ```osprey
+    left = NatLit (Naturals::one ())
+    term = App (App (Const "Nat.ble" []) left) left
+    print "${Numeric::step (Environment::empty (), term)}"
+    ```
+    ```output
+    NoNumericRule
+    ```
+    *)
     export step (env, term) = match term
         App head right => binaryHead (env, head, right)
         _ => NoNumericRule
@@ -24,7 +34,15 @@ module Numeric
 
     (** Whether the environment carries the exact pinned closure the
         numeric rules assume; exposed so an integrator and the tests can
-        assert the guard itself, not only its shadow on `step`. *)
+        assert the guard itself, not only its shadow on `step`.
+    # Examples
+    ```osprey
+    print "${Numeric::pinned (Environment::empty ())}"
+    ```
+    ```output
+    false
+    ```
+    *)
     export pinned (env) = canonical env
 
     matched (env, head, left, right) = match head
@@ -134,7 +152,17 @@ module Numeric
     canonical (env) = foldList (NumericCanonical::definitions (), true, \(ok, expected) => ok && declared (env, expected)) && foldList (NumericCanonical::inductives (), true, \(ok, expected) => ok && declared (env, expected))
 
     (** Whether `env` holds `expected` exactly: the same name, universe parameters,
-        type and body, binder names aside; false when it is absent. *)
+        type and body, binder names aside; false when it is absent.
+    # Examples
+    ```osprey
+    expected = Decl(name = "Answer", params = [], ty = Sort Zero, body = Definition (Const "Unit" []))
+    env = Environment::add (Environment::empty (), expected)
+    print "${Terms::upon (env, \withDecl => Success(value = Numeric::declared (withDecl, expected)))}"
+    ```
+    ```output
+    Success(true)
+    ```
+    *)
     export declared (env, expected) = match Environment::find (env, expected.name)
         Error _ => false
         Success actual => actual.name == expected.name && DeclarationBodies::sameNames (actual.params, expected.params) && Terms::equal (actual.ty, expected.ty) && DeclarationBodies::equal (actual.body, expected.body)

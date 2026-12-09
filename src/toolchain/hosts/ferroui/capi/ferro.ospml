@@ -1,0 +1,58 @@
+// [FERROUI-CAPI-HOST] The calls of FerroUI's C ABI (ferroui.h, docs/c-abi.md of FerroUI) this host makes:
+// the frame writer, the one dispatcher, the main loop, and type, property and event IDs found by name.
+namespace ferro
+
+extern osprey_ffi_null -> Ptr
+extern ferro_app_run (options : Ptr) (onStart : (int) -> int) (token : int) -> int32
+extern ferro_frame_begin -> int32
+extern ferro_frame_open (typeId : int) (key : int) -> int32
+extern ferro_frame_close -> int32
+extern ferro_frame_str (property : int) (text : string) (length : int) -> int32
+extern ferro_frame_f64 (property : int) (value : float) -> int32
+extern ferro_frame_on (event : int) (tag : int) (valueProperty : int) -> int32
+extern ferro_frame_commit (root : int) -> int32
+extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
+extern ferro_frame_event_text -> string
+extern ferro_type_id (name : string) (length : int) -> int
+extern ferro_property_id (name : string) (length : int) -> int
+extern ferro_event_id (name : string) (length : int) -> int
+
+module Ferro
+    (** The type ID of a FerroUI class by its name, or 0 when the library has no such class. *)
+    export kind name = ferro_type_id name (-1)
+
+    (** The ID of a FerroUI property by its name, or 0 when the library has none. *)
+    export property name = ferro_property_id name (-1)
+
+    (** The ID of a FerroUI event by its name, or 0 when the library has none. *)
+    export event name = ferro_event_id name (-1)
+
+    (** Empties the frame of the UI thread before a view is written. *)
+    export begin () = toInt (ferro_frame_begin ())
+
+    (** Opens an element of the class `name` keyed by `key` (0 keeps it by its position). *)
+    export open (name, key) = toInt (ferro_frame_open (kind name) key)
+
+    (** Closes the element opened last. *)
+    export close () = toInt (ferro_frame_close ())
+
+    (** Sets the property `name` of the open element from text, as FerroUI parses it. *)
+    export text (name, value) = toInt (ferro_frame_str (property name) value (-1))
+
+    (** Sets the number property `name` of the open element. *)
+    export number (name, value) = toInt (ferro_frame_f64 (property name) value)
+
+    (** Binds the event `name` of the open element to `tag`; `value` names the property read as its value ("" for none). *)
+    export on (name, tag, value) = toInt (ferro_frame_on (event name) tag (Pick::either (value == "", 0, property value)))
+
+    (** Reconciles the frame written since `begin` into the windows. *)
+    export commit () = toInt (ferro_frame_commit 0)
+
+    (** The value of the event being dispatched: the text of a field, the state of a toggle. *)
+    export eventText () = ferro_frame_event_text ()
+
+    (** Makes `dispatch` the one dispatcher of the process. *)
+    export dispatcher dispatch = toInt (ferro_frame_dispatcher dispatch)
+
+    (** Runs FerroUI's main loop; `start` is called on the UI thread once it runs. *)
+    export run start = toInt (ferro_app_run (osprey_ffi_null ()) start 0)

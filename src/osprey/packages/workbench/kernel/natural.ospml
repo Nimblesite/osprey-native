@@ -14,24 +14,64 @@ type Natural =
 module Naturals
     base () = 1000000000
 
-    (** Zero. *)
+    (** Zero.
+    # Examples
+    ```osprey
+    print "${Naturals::show (Naturals::zero ())}"
+    ```
+    ```output
+    0
+    ```
+    *)
     export zero () = Natural(naturalLimbs = [])
 
-    (** One. *)
+    (** One.
+    # Examples
+    ```osprey
+    print "${Naturals::show (Naturals::one ())}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export one () = Natural(naturalLimbs = [1])
 
-    (** Whether `n` is zero. *)
+    (** Whether `n` is zero.
+    # Examples
+    ```osprey
+    print "${Naturals::isZero (Naturals::zero ())}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export isZero (n) = isEmpty n.naturalLimbs
 
     (** Whether the limbs have the canonical literal spelling used by both
-        inference and numeric reduction. Implements [PROOF-KERNEL-THEORY]. *)
+        inference and numeric reduction. Implements [PROOF-KERNEL-THEORY].
+    # Examples
+    ```osprey
+    print "${Naturals::canonical (Naturals::one ())}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export canonical (value) = match parse (show value)
         Success parsed => equal (value, parsed)
         Error _ => false
 
     (** The decimal digits `lean4export` writes for a `natVal`: one or more
         ASCII digits with no sign, no space and no leading zero unless the
-        text is "0". Any other text is refused with the text named. *)
+        text is "0". Any other text is refused with the text named.
+    # Examples
+    ```osprey
+    print "${Naturals::parse "1000000001"}"
+    ```
+    ```output
+    Success({ naturalLimbs: [1, 1] })
+    ```
+    *)
     export parse (text) = match spelled (text)
         true => chunked (text, [])
         false => Error(message = "not a natural literal: \"${text}\"")
@@ -74,7 +114,15 @@ module Naturals
         true => dropZeros rest
         false => limbs
 
-    (** The decimal spelling: `parse (show n)` is `n`. *)
+    (** The decimal spelling: `parse (show n)` is `n`.
+    # Examples
+    ```osprey
+    print "${Naturals::show (Natural(naturalLimbs = [1, 1]))}"
+    ```
+    ```output
+    1000000001
+    ```
+    *)
     export show (n) = match listReverse n.naturalLimbs
         [] => "0"
         [top, ...rest] => foldList (rest, toString top, \(text, limb) => "${text}${padded limb}")
@@ -88,17 +136,41 @@ module Naturals
         false => "0${zeros (satSub count 1)}"
 
     (** `value` as a natural, refused when negative; read through its
-        decimal spelling, so no division is needed. *)
+        decimal spelling, so no division is needed.
+    # Examples
+    ```osprey
+    print "${Naturals::ofInt 42}"
+    ```
+    ```output
+    Success({ naturalLimbs: [42] })
+    ```
+    *)
     export ofInt (value) = match value >= 0
         true => parse (toString value)
         false => Error(message = "${toString value} is negative")
 
-    (** `n` as an `int`, refused when it is 10^18 or more. *)
+    (** `n` as an `int`, refused when it is 10^18 or more.
+    # Examples
+    ```osprey
+    print "${Naturals::toInt (Naturals::one ())}"
+    ```
+    ```output
+    Success(1)
+    ```
+    *)
     export toInt (n) = match listLength n.naturalLimbs <= 2
         true => Success(value = foldList (listReverse n.naturalLimbs, 0, \(total, limb) => satAdd (satMul total (base ())) limb))
         false => Error(message = "${show n} does not fit an int")
 
-    (** -1, 0 or 1 as `left` is below, equal to or above `right`. *)
+    (** -1, 0 or 1 as `left` is below, equal to or above `right`.
+    # Examples
+    ```osprey
+    print "${Naturals::compare (Naturals::one (), Naturals::zero ())}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export compare (left, right) = match listLength left.naturalLimbs == listLength right.naturalLimbs
         true => compareLimbs (listReverse left.naturalLimbs, listReverse right.naturalLimbs)
         false => lengthOrder (listLength left.naturalLimbs, listLength right.naturalLimbs)
@@ -119,13 +191,37 @@ module Naturals
         true => compareLimbs (la, lb)
         false => lengthOrder (a, b)
 
-    (** Lean's `Nat.beq`. *)
+    (** Lean's `Nat.beq`.
+    # Examples
+    ```osprey
+    print "${Naturals::equal (Naturals::one (), Naturals::one ())}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export equal (left, right) = compare (left, right) == 0
 
-    (** Lean's `Nat.ble`. *)
+    (** Lean's `Nat.ble`.
+    # Examples
+    ```osprey
+    print "${Naturals::le (Naturals::zero (), Naturals::one ())}"
+    ```
+    ```output
+    true
+    ```
+    *)
     export le (left, right) = compare (left, right) <= 0
 
-    (** Lean's `Nat.add`. *)
+    (** Lean's `Nat.add`.
+    # Examples
+    ```osprey
+    print "${Naturals::show (Naturals::add (Naturals::one (), Naturals::one ()))}"
+    ```
+    ```output
+    2
+    ```
+    *)
     export add (left, right) = trimmed (sumLimbs (left.naturalLimbs, right.naturalLimbs, 0))
 
     sumLimbs (left, right, carry) = match left
@@ -147,7 +243,15 @@ module Naturals
     (** Grade-school multiplication in base 10^9. Canonical limbs are below
         10^9, so every word product is below 10^18 and fits int exactly.
         Decimal chunking splits that product without division effects.
-        Implements [PROOF-STDLIB] [PROOF-KERNEL-THEORY]. *)
+        Implements [PROOF-STDLIB] [PROOF-KERNEL-THEORY].
+    # Examples
+    ```osprey
+    print "${Naturals::multiply (Natural(naturalLimbs = [2]), Natural(naturalLimbs = [3]))}"
+    ```
+    ```output
+    Success({ naturalLimbs: [6] })
+    ```
+    *)
     export multiply (left, right) = match canonical left && canonical right
         true => productLimbs (left.naturalLimbs, right.naturalLimbs)
         false => Error(message = "invalid natural multiplication operand")
@@ -176,11 +280,27 @@ module Naturals
         Error message => Error(message = message)
         Success second => Success(value = add (first, second))
 
-    (** Lean's `Nat.succ`. *)
+    (** Lean's `Nat.succ`.
+    # Examples
+    ```osprey
+    print "${Naturals::show (Naturals::succ (Naturals::one ()))}"
+    ```
+    ```output
+    2
+    ```
+    *)
     export succ (n) = add (n, one ())
 
     (** Lean's `Nat.sub`, truncated: `left - right` is zero when `right`
-        is larger. *)
+        is larger.
+    # Examples
+    ```osprey
+    print "${Naturals::show (Naturals::sub (Natural(naturalLimbs = [2]), Naturals::one ()))}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export sub (left, right) = match le (right, left)
         true => trimmed (differenceLimbs (left.naturalLimbs, right.naturalLimbs, 0))
         false => zero ()
@@ -200,14 +320,30 @@ module Naturals
         false => listPrepend (differenceLimbs (la, lb, 0), digit)
 
     (** The natural one below `n`, which `Nat.succ` of it is; refused for
-        zero, which is no successor. *)
+        zero, which is no successor.
+    # Examples
+    ```osprey
+    print "${Naturals::predecessor (Naturals::one ())}"
+    ```
+    ```output
+    Success({ naturalLimbs: [] })
+    ```
+    *)
     export predecessor (n) = match isZero n
         true => Error(message = "0 is not a successor")
         false => Success(value = sub (n, one ()))
 
     (** Lean's `Nat.pow` at an exponent of at most 2^24, the bound Lean's own
         kernel computes literals to; a larger exponent is refused, never
-        attempted. Square and multiply, so `2^64` is seven products. *)
+        attempted. Square and multiply, so `2^64` is seven products.
+    # Examples
+    ```osprey
+    print "${Naturals::power (Natural(naturalLimbs = [2]), Natural(naturalLimbs = [3]))}"
+    ```
+    ```output
+    Success({ naturalLimbs: [8] })
+    ```
+    *)
     export power (value, exponent) = match le (exponent, Natural(naturalLimbs = [16777216]))
         false => Error(message = "${show exponent} is above the 2^24 literal exponent bound")
         true => powered (value, toInt exponent ?: 0)

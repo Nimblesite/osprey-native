@@ -10,31 +10,121 @@ import ui::Requests
 
 (** The lesson requests and the reading of their results ([LESSONS-FILES]). *)
 module Shelves
-    (** The ticket and slice of the catalogue read. *)
+    (** The ticket and slice of the catalogue read.
+    # Examples
+    ```osprey
+    print "${Shelves::catalogueKey}"
+    ```
+    ```output
+    lessons:catalogue
+    ```
+    *)
     export catalogueKey = "lessons:catalogue"
 
-    (** The ticket and slice of the read of every lesson. *)
+    (** The ticket and slice of the read of every lesson.
+    # Examples
+    ```osprey
+    print "${Shelves::textsKey}"
+    ```
+    ```output
+    lessons:texts
+    ```
+    *)
     export textsKey = "lessons:texts"
 
-    (** The ticket and slice of the progress read and write ([LESSONS-PROGRESS]). *)
+    (** The ticket and slice of the progress read and write ([LESSONS-PROGRESS]).
+    # Examples
+    ```osprey
+    print "${Shelves::progressKey}"
+    ```
+    ```output
+    lessons:progress
+    ```
+    *)
     export progressKey = "lessons:progress"
 
-    (** The ticket of a progress write. *)
+    (** The ticket of a progress write.
+    # Examples
+    ```osprey
+    print "${Shelves::savedKey}"
+    ```
+    ```output
+    lessons:saved
+    ```
+    *)
     export savedKey = "lessons:saved"
 
-    (** The catalogue read, asked for at start. *)
+    (** The catalogue read, asked for at start.
+    # Examples
+    ```osprey
+    request = Shelves::catalogue ()
+    paths = match request.capability
+        ui::ReadTexts texts _ _ => join (texts, ",")
+        _ => ""
+    print "${request.ticket}: ${paths}"
+    ```
+    ```output
+    lessons:catalogue: lessons/catalogue.json
+    ```
+    *)
     export catalogue () = Requests::ask (catalogueKey, ui::ReadTexts(texts = ["lessons/catalogue.json"], textLimit = 65536, textSlice = catalogueKey))
 
-    (** The read of every lesson the catalogue names, in catalogue order. *)
+    (** The read of every lesson the catalogue names, in catalogue order.
+    # Examples
+    ```osprey
+    request = Shelves::lessons ["intro", "and-swap"]
+    paths = match request.capability
+        ui::ReadTexts texts _ _ => join (texts, ",")
+        _ => ""
+    print "${paths}"
+    ```
+    ```output
+    lessons/intro.json,lessons/and-swap.json
+    ```
+    *)
     export lessons slugs = Requests::ask (textsKey, ui::ReadTexts(texts = mapList (slugs, \slug => "lessons/" + slug + ".json"), textLimit = 1048576, textSlice = textsKey))
 
-    (** The progress read, asked for at start; a missing file completes with an error and means no progress. *)
+    (** The progress read, asked for at start; a missing file completes with an error and means no progress.
+    # Examples
+    ```osprey
+    request = Shelves::progress ()
+    name = match request.capability
+        ui::StoreRead readName _ _ => readName
+        _ => ""
+    print "${name}"
+    ```
+    ```output
+    lessons/progress.json
+    ```
+    *)
     export progress () = Requests::ask (progressKey, ui::StoreRead(readName = "lessons/progress.json", readLimit = 65536, readSlice = progressKey))
 
-    (** The completed keys of `tutor` written to the progress slice, ahead of `store` ([LESSONS-PROGRESS]). *)
+    (** The completed keys of `tutor` written to the progress slice, ahead of `store` ([LESSONS-PROGRESS]).
+    # Examples
+    ```osprey
+    tutor = Tutor(tutorTries = [], tutorCompleted = ["intro/state"])
+    write = Shelves::progressWrite tutor
+    print "${write.sliceKey} ${write.sliceText}"
+    ```
+    ```output
+    lessons:progress {"completed":["intro/state"]}
+    ```
+    *)
     export progressWrite tutor = Requests::write (progressKey, Doc::write (Tutors::save tutor))
 
-    (** The store write of the progress slice to `lessons/progress.json`. *)
+    (** The store write of the progress slice to `lessons/progress.json`.
+    # Examples
+    ```osprey
+    request = Shelves::store ()
+    target = match request.capability
+        ui::StoreWrite name slice => name + " from " + slice
+        _ => ""
+    print "${target}"
+    ```
+    ```output
+    lessons/progress.json from lessons:progress
+    ```
+    *)
     export store () = Requests::ask (savedKey, ui::StoreWrite(writeName = "lessons/progress.json", writeSlice = progressKey))
 
     files text = Doc::fieldItems (Doc::parse text, "files")
@@ -44,14 +134,38 @@ module Shelves
         true => Doc::text (file, "text")
         false => ""
 
-    (** The slugs the catalogue in the host's read result names, or why it does not read. *)
+    (** The slugs the catalogue in the host's read result names, or why it does not read.
+    # Examples
+    ```osprey
+    catalogue = "{\"format\":1,\"stages\":[{\"stage\":1,\"name\":\"Start\"}],\"lessons\":[\"intro\"]}"
+    file = JsonObject [Doc::str ("text", catalogue)]
+    text = Doc::write (JsonObject [JsonMember "files" (JsonArray [file])])
+    slugs = Shelves::slugs text ?: []
+    print "${join (slugs, ",")}"
+    ```
+    ```output
+    intro
+    ```
+    *)
     export slugs text = match listGet (files text) 0
         Error _ => Error(message = "the catalogue was not read")
         Success file => match Catalogues::read (fileText file)
             Error problem => Error(message = problem)
             Success found => Success(value = found.catalogueSlugs)
 
-    (** One catalogue entry per lesson in the host's read result, a lesson that does not read listed with its fault. *)
+    (** One catalogue entry per lesson in the host's read result, a lesson that does not read listed with its fault.
+    # Examples
+    ```osprey
+    source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
+    file = JsonObject [Doc::str ("path", "lessons/intro.json"), Doc::str ("text", source)]
+    text = Doc::write (JsonObject [JsonMember "files" (JsonArray [file])])
+    entries = Shelves::entries (["intro"], text)
+    print "${join (mapList (entries, \entry => entry.entryTitle + ":" + entry.entryFault), ",")}"
+    ```
+    ```output
+    Introduction:
+    ```
+    *)
     export entries (slugs, text) = mapList (slugs, \slug => entry (slug, sourceOf (text, slug)))
 
     entry (slug, source) = match Lessons::read source
@@ -62,10 +176,28 @@ module Shelves
         true => "the lesson file was not read"
         false => problem
 
-    (** The text of lesson `slug` in the host's read result, empty when it was not read. *)
+    (** The text of lesson `slug` in the host's read result, empty when it was not read.
+    # Examples
+    ```osprey
+    file = JsonObject [Doc::str ("path", "lessons/intro.json"), Doc::str ("text", "{\"format\":1}")]
+    text = Doc::write (JsonObject [JsonMember "files" (JsonArray [file])])
+    print "${Shelves::sourceOf (text, "intro")}"
+    ```
+    ```output
+    {"format":1}
+    ```
+    *)
     export sourceOf (text, slug) = match Lists::find (files text, \file => Doc::text (file, "path") == "lessons/" + slug + ".json")
         Success file => fileText file
         Error _ => ""
 
-    (** The completed keys in the host's progress read; unreadable text is no progress. *)
+    (** The completed keys in the host's progress read; unreadable text is no progress.
+    # Examples
+    ```osprey
+    print "${toString (Shelves::completed "{\"completed\":[\"intro/state\"]}")}"
+    ```
+    ```output
+    ["intro/state"]
+    ```
+    *)
     export completed text = (Tutors::restore text).tutorCompleted

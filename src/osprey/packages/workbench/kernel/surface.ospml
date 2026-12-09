@@ -20,7 +20,16 @@ type Parsed =
     constant. `A → B` is the non-dependent `Pi`. Both the Unicode and the
     ASCII spelling of every operator are read. *)
 module Surface
-    (** `theorem name (x : A) ... : type := term` as kernel terms. *)
+    (** `theorem name (x : A) ... : type := term` as kernel terms.
+    # Examples
+    ```osprey
+    outcome = Surface::theorem "theorem id (A : Prop) : A → A := fun (x : A) => x"
+    print "${Terms::upon (outcome, \result => Success(value = result.theoremName))}"
+    ```
+    ```output
+    Success(id)
+    ```
+    *)
     export theorem text = match tokens text
         ["theorem", name, ...rest] => declaration (name, rest)
         _ => Error(message = "expected `theorem <name>`")
@@ -172,7 +181,15 @@ module Surface
 
     at (rest, position) = listGet (rest, position) ?: ""
 
-    (** Whitespace-separated tokens with the punctuation split off. *)
+    (** Whitespace-separated tokens with the punctuation split off.
+    # Examples
+    ```osprey
+    print "${Surface::tokens "theorem id (A : Prop) : A → A := fun x => x"}"
+    ```
+    ```output
+    ["theorem", "id", "(", "A", ":", "Prop", ")", ":", "A", "→", "A", ":=", "fun", "x", "=>", "x"]
+    ```
+    *)
     export tokens text = filterList (split (spaced text, " ") ?: [], \token => token != "")
 
     spaced text = padded (padded (padded (text, "("), ")"), ",")

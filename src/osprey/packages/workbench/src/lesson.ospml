@@ -63,7 +63,15 @@ type Gather = Gathering (List<Block>) | Stopped string
 module Lessons
     lowerOrDigit code = (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code == 45
 
-    (** Whether `text` is a slug: non-empty lowercase letters, digits and hyphens. *)
+    (** Whether `text` is a slug: non-empty lowercase letters, digits and hyphens.
+    # Examples
+    ```osprey
+    print "${Lessons::isSlug "and-swap"} ${Lessons::isSlug "And swap"}"
+    ```
+    ```output
+    true false
+    ```
+    *)
     export isSlug text = !isEmpty text && slugFrom (text, 0)
 
     slugFrom (text, at) = match at >= length text
@@ -74,23 +82,66 @@ module Lessons
         Success _ => true
         Error _ => false
 
-    (** Whether `path` is a safe media path of lesson `slug` ([LESSONS-FILES]): under `media/<slug>/`, with no `..` and no backslash. *)
+    (** Whether `path` is a safe media path of lesson `slug` ([LESSONS-FILES]): under `media/<slug>/`, with no `..` and no backslash.
+    # Examples
+    ```osprey
+    print "${Lessons::safeMedia ("demo", "media/demo/diagram.png")} ${Lessons::safeMedia ("demo", "media/demo/../secret")}"
+    ```
+    ```output
+    true false
+    ```
+    *)
     export safeMedia (slug, path) = startsWith (path, "media/" + slug + "/") && !holds (path, "..") && !holds (path, "\\")
 
-    (** The first non-empty problem of `problems`, or empty. *)
+    (** The first non-empty problem of `problems`, or empty.
+    # Examples
+    ```osprey
+    print "${Lessons::firstOf ["", "title is missing", "summary is missing"]}"
+    ```
+    ```output
+    title is missing
+    ```
+    *)
     export firstOf problems = listGet (filterList (problems, \problem => !isEmpty problem)) 0 ?: ""
 
-    (** The problem when `key` of `doc` at `path` is not non-empty text, or empty. *)
+    (** The problem when `key` of `doc` at `path` is not non-empty text, or empty.
+    # Examples
+    ```osprey
+    doc = Doc::parse "{\"title\":\"\"}"
+    print "${Lessons::needText (doc, "title", "lesson")}"
+    ```
+    ```output
+    lesson.title must be non-empty text
+    ```
+    *)
     export needText (doc, key, path) = match isEmpty (Doc::text (doc, key))
         true => path + "." + key + " must be non-empty text"
         false => ""
 
-    (** The problem when `key` of `doc` at `path` is not a positive whole number, or empty. *)
+    (** The problem when `key` of `doc` at `path` is not a positive whole number, or empty.
+    # Examples
+    ```osprey
+    doc = Doc::parse "{\"minutes\":0}"
+    print "${Lessons::needPositive (doc, "minutes", "lesson")}"
+    ```
+    ```output
+    lesson.minutes must be a positive whole number
+    ```
+    *)
     export needPositive (doc, key, path) = match Doc::number (doc, key) > 0
         true => ""
         false => path + "." + key + " must be a positive whole number"
 
-    (** The problem when `key` of `doc` at `path` is not a safe media path of lesson `slug`, or empty. *)
+    (** The problem when `key` of `doc` at `path` is not a safe media path of lesson `slug`, or empty.
+    # Examples
+    ```osprey
+    doc = Doc::parse "{\"source\":\"../secret.png\"}"
+    print "${Lessons::needMedia ("demo", doc, "source", "blocks[0]")}"
+    ```
+    ```output
+    blocks[0].source must be a path under media/demo/ with no `..`
+    ```
+    *)
     export needMedia (slug, doc, key, path) = match safeMedia (slug, Doc::text (doc, key))
         true => ""
         false => path + "." + key + " must be a path under media/" + slug + "/ with no `..`"
@@ -109,7 +160,16 @@ module Lessons
         afterProblem doc,
     ]
 
-    (** Empty when `doc` carries format 1, else the refusal saying a newer workbench is needed, naming the `kind` of document. *)
+    (** Empty when `doc` carries format 1, else the refusal saying a newer workbench is needed, naming the `kind` of document.
+    # Examples
+    ```osprey
+    doc = Doc::parse "{\"format\":2}"
+    print "${Lessons::formatProblem "lesson" doc}"
+    ```
+    ```output
+    this lesson needs a newer workbench (format must be 1)
+    ```
+    *)
     export formatProblem kind doc = match Doc::number (doc, "format") == 1
         true => ""
         false => "this ${kind} needs a newer workbench (format must be 1)"
@@ -122,7 +182,19 @@ module Lessons
         true => "after must list lesson slugs"
         false => ""
 
-    (** The lesson in `source`, or the first rule it breaks, named by its JSON path ([LESSONS-FORMAT]). *)
+    (** The lesson in `source`, or the first rule it breaks, named by its JSON path ([LESSONS-FORMAT]).
+    # Examples
+    ```osprey
+    source = "{\"format\":1,\"slug\":\"demo\",\"title\":\"Demo\",\"summary\":\"A demo.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
+    title = match Lessons::read source
+        Success lesson => lesson.lessonTitle
+        Error problem => problem
+    print "${title}"
+    ```
+    ```output
+    Demo
+    ```
+    *)
     export read source = match jsonDecode source
         Error _ => Error(message = "the lesson is not JSON")
         Success doc => checked (doc, Doc::text (doc, "slug"))
@@ -149,7 +221,19 @@ module Lessons
 
 (** Reads one block of a lesson and checks the lesson's blocks as a whole ([LESSONS-FORMAT]). *)
 module Blocks
-    (** The block `doc` at `path` of lesson `slug`, or why it is refused. *)
+    (** The block `doc` at `path` of lesson `slug`, or why it is refused.
+    # Examples
+    ```osprey
+    doc = Doc::parse "{\"kind\":\"prose\",\"text\":\"Hello.\"}"
+    text = match Blocks::read ("demo", doc, "blocks[0]")
+        Took (Prose prose) => prose
+        _ => "refused"
+    print "${text}"
+    ```
+    ```output
+    Hello.
+    ```
+    *)
     export read (slug, doc, path) = match Doc::text (doc, "kind")
         "prose" => prose (doc, path)
         "formula" => formula (Doc::text (doc, "formula"), path)
@@ -183,21 +267,48 @@ module Blocks
         "" => Took (Clip (Film(filmSource = Doc::text (doc, "source"), filmPoster = Doc::text (doc, "poster"), filmCaptions = Doc::text (doc, "captions"), filmAlt = Doc::text (doc, "alt"), filmSeconds = Doc::number (doc, "seconds"))))
         problem => Spoiled problem
 
-    (** Every challenge of `blocks`, in order. *)
+    (** Every challenge of `blocks`, in order.
+    # Examples
+    ```osprey
+    item = Challenge(challengeId = "swap", challengePrompt = "Swap it.", challengeHints = [], challengeTask = StateTask (Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p")))
+    found = Blocks::challenges [Prose "Read.", Exercise item]
+    print "${join (mapList (found, \challenge => challenge.challengeId), ",")}"
+    ```
+    ```output
+    swap
+    ```
+    *)
     export challenges blocks = foldList (blocks, [], \(found, block) => withChallenge (found, block))
 
     withChallenge (found, block) = match block
         Exercise challenge => listAppend (found, challenge)
         _ => found
 
-    (** Why `blocks` cannot be a lesson: none at all, or no challenge among them. *)
+    (** Why `blocks` cannot be a lesson: none at all, or no challenge among them.
+    # Examples
+    ```osprey
+    print "${Blocks::problem []} ${Blocks::problem [Prose "Read."]}"
+    ```
+    ```output
+    blocks must not be empty a lesson needs at least one challenge
+    ```
+    *)
     export problem blocks = match isEmpty blocks
         true => "blocks must not be empty"
         false => match isEmpty (challenges blocks)
             true => "a lesson needs at least one challenge"
             false => ""
 
-    (** The first challenge identifier used twice in `challenges`, as a problem, or empty. *)
+    (** The first challenge identifier used twice in `challenges`, as a problem, or empty.
+    # Examples
+    ```osprey
+    item = Challenge(challengeId = "swap", challengePrompt = "Swap it.", challengeHints = [], challengeTask = StateTask (Stating(statedVariables = ["p", "q"], statedExpected = "q ∧ p")))
+    print "${Blocks::duplicate [item, item]}"
+    ```
+    ```output
+    the challenge id `swap` is used twice
+    ```
+    *)
     export duplicate challenges = (foldList (challenges, { ids = [], clash = "" }, \(walk, challenge) => noted (walk, challenge.challengeId))).clash
 
     noted (walk, id) = match isEmpty walk.clash && listContains (walk.ids, id)
@@ -206,7 +317,19 @@ module Blocks
 
 (** Reads one challenge of a lesson ([LESSONS-CHALLENGES]). *)
 module Challenges
-    (** The challenge block `doc` at `path`, or why it is refused. *)
+    (** The challenge block `doc` at `path`, or why it is refused.
+    # Examples
+    ```osprey
+    doc = Doc::parse "{\"kind\":\"state\",\"id\":\"swap\",\"prompt\":\"Swap it.\",\"variables\":[\"p\",\"q\"],\"expected\":\"q ∧ p\",\"hints\":[]}"
+    id = match Challenges::block (doc, "blocks[0].challenge")
+        Took (Exercise item) => item.challengeId
+        Spoiled problem => problem
+    print "${id}"
+    ```
+    ```output
+    swap
+    ```
+    *)
     export block (doc, path) = match Lessons::firstOf [idProblem (doc, path), Lessons::needText (doc, "prompt", path)]
         "" => built (doc, task (doc, path))
         problem => Spoiled problem
@@ -265,7 +388,19 @@ module Catalogues
         true => "stages must each have a number and a name"
         false => ""
 
-    (** The catalogue in `source`, or the first rule it breaks. *)
+    (** The catalogue in `source`, or the first rule it breaks.
+    # Examples
+    ```osprey
+    source = "{\"format\":1,\"stages\":[{\"stage\":1,\"name\":\"Start\"}],\"lessons\":[\"intro\",\"and-swap\"]}"
+    slugs = match Catalogues::read source
+        Success catalogue => join (catalogue.catalogueSlugs, ",")
+        Error problem => problem
+    print "${slugs}"
+    ```
+    ```output
+    intro,and-swap
+    ```
+    *)
     export read source = match jsonDecode source
         Error _ => Error(message = "the catalogue is not JSON")
         Success doc => match problem doc

@@ -23,7 +23,15 @@ type Prelude = Admitted proof::Env | Refused string
 
 (** Named terms to kernel terms. *)
 module Closing
-    (** The kernel term of `term` with the names of `scope` bound, innermost first; a free name becomes a constant the kernel reports as unknown. *)
+    (** The kernel term of `term` with the names of `scope` bound, innermost first; a free name becomes a constant the kernel reports as unknown.
+    # Examples
+    ```osprey
+    print "${Closing::close (NLam "p" NProp (NApp (NVar "p") (NVar "q")), [])} ${Closing::close (NVar "q", ["p", "q"])}"
+    ```
+    ```output
+    Lam("p", Sort(Zero), App(BVar(0), Const("q", []))) BVar(1)
+    ```
+    *)
     export close (term, scope) = match term
         NVar name => position (scope, name, 0)
         NConst name => proof::Const name []
@@ -41,13 +49,38 @@ module Closing
 (** Formulas as kernel propositions, and the prelude that defines their connectives. *)
 module Propositions
     // A non-dependent arrow binds a name no formula can spell.
-    (** `from → to` as a kernel Pi. *)
+    (** `from → to` as a kernel Pi.
+    # Examples
+    ```osprey
+    print "${Propositions::arrow (NVar "p", NVar "q")}"
+    ```
+    ```output
+    NPi("·", NVar("p"), NVar("q"))
+    ```
+    *)
     export arrow (from, to) = NPi "·" from to
 
-    (** `head` applied to each of `args` in order. *)
+    (** `head` applied to each of `args` in order.
+    # Examples
+    ```osprey
+    print "${Propositions::apply (NConst "Or", [NVar "p", NVar "q"])}"
+    ```
+    ```output
+    NApp(NApp(NConst("Or"), NVar("p")), NVar("q"))
+    ```
+    *)
     export apply (head, args) = foldList (args, head, \(done, arg) => NApp done arg)
 
-    (** The kernel proposition of `formula`. *)
+    (** The kernel proposition of `formula`.
+    # Examples
+    ```osprey
+    formula = Imp (And (Var "p") (Var "q")) (Var "q")
+    print "${Propositions::of formula}"
+    ```
+    ```output
+    NPi("·", NApp(NApp(NConst("And"), NVar("p")), NVar("q")), NVar("q"))
+    ```
+    *)
     export of formula = match formula
         Var name => NVar name
         Top => NConst "True"
@@ -59,10 +92,26 @@ module Propositions
         Iff left right => iff (of left, of right)
         Forall names inner => props (names, of inner)
 
-    (** `∀ (names : Prop), body`. *)
+    (** `∀ (names : Prop), body`.
+    # Examples
+    ```osprey
+    print "${Propositions::props (["p", "q"], NApp (NVar "p") (NVar "q"))}"
+    ```
+    ```output
+    NPi("p", NProp, NPi("q", NProp, NApp(NVar("p"), NVar("q"))))
+    ```
+    *)
     export props (names, body) = foldList (listReverse names, body, \(done, name) => NPi name NProp done)
 
-    (** `fun (names : Prop) => body`. *)
+    (** `fun (names : Prop) => body`.
+    # Examples
+    ```osprey
+    print "${Propositions::lambdas (["p"], Propositions::arrow (NVar "p", NVar "p"))}"
+    ```
+    ```output
+    NLam("p", NProp, NPi("·", NVar("p"), NVar("p")))
+    ```
+    *)
     export lambdas (names, body) = foldList (listReverse names, body, \(done, name) => NLam name NProp done)
 
     v name = NVar name
@@ -104,7 +153,16 @@ module Propositions
         Constant(title = "absurd", statement = props (["p", "r"], to3 (v "p", neg (v "p"), v "r")), value = lambdas (["p", "r"], NLam "a" (v "p") (NLam "n" (neg (v "p")) (apply (v "n", [v "a", v "r"])))), unfolds = false),
     ]
 
-    (** Every prelude constant in the order the kernel admits them: the connectives, then their rules. *)
+    (** Every prelude constant in the order the kernel admits them: the connectives, then their rules.
+    # Examples
+    ```osprey
+    first = listGet (Propositions::constants ()) 0
+    print "${length (Propositions::constants ())} constants, the first ${first}"
+    ```
+    ```output
+    13 constants, the first Success({ title: "True", statement: NProp, value: NPi("r", NProp, NPi("·", NVar("r"), NVar("r"))), unfolds: true })
+    ```
+    *)
     export constants () = listConcat (definitions (), theorems ())
 
 (** The prelude environment, every constant admitted by the kernel's own checks. *)
@@ -134,5 +192,15 @@ module Preludes
         Refused message => Refused message
         Admitted env => admit (env, constant)
 
-    (** The kernel environment holding the prelude, or why the kernel refused a constant of it. *)
+    (** The kernel environment holding the prelude, or why the kernel refused a constant of it.
+    # Examples
+    ```osprey
+    match Preludes::build ()
+        Admitted env => print "${env.order}"
+        Refused message => print message
+    ```
+    ```output
+    ["True", "False", "Not", "And", "Or", "Iff", "and_intro", "and_cases", "or_inl", "or_inr", "or_cases", "iff_intro", "absurd"]
+    ```
+    *)
     export build () = foldList (Propositions::constants (), Admitted (Environment::empty ()), \(prelude, constant) => next (prelude, constant))

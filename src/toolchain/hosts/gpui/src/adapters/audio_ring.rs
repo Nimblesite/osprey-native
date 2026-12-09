@@ -206,7 +206,7 @@ impl AudioRing {
 
     /// Lock-free O(1) snapshot of all three clocks and underrun counters.
     pub(super) fn telemetry(&self) -> Telemetry {
-        let drained = self.drained.load(Ordering::Acquire);
+        let drained = self.is_drained();
         let returned = self.returned_frames.load(Ordering::Acquire);
         let presented = self.presented_frames.load(Ordering::Acquire).min(returned);
         Telemetry {

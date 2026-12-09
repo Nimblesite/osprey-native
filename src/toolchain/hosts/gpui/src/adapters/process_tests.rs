@@ -305,3 +305,26 @@ fn real_process_qos_and_non_fatal_tail_stderr_survive_diagnostic_bursts() {
     assert!(stderr.ends_with("final-stderr-marker"), "tail keeps newest diagnostics");
     assert!(!stderr.contains("diag-line-0000"), "oldest diagnostics evicted");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn scheduled_children_observe_the_darwin_application_role_and_literal_arguments() {
+    let query = r#"import ctypes as c, sys
+lib = c.CDLL(None)
+role = c.c_int()
+task = c.c_uint.in_dll(lib, "mach_task_self_").value
+assert lib.task_policy_get(task, 1, c.byref(role), c.byref(c.c_uint(1)), c.byref(c.c_int())) == 0
+print(role.value, sys.argv[1], end="")
+"#;
+    for qos in ["interactive", "audio"] {
+        let mut ask = request("/usr/bin/python3", &["-c", query, "two words"], 10_000, 256, "darwin-policy");
+        ask.fields.push(field(7, 0, qos));
+        assert_eq!(receipt(answer(&ask))["status"], json!(0));
+        assert_eq!(ffi::get_slice("darwin-policy").as_deref(), Some("7 two words"));
+        for invalid in ["/nonexistent-osprey-command", "/tmp"] {
+            let mut missing = request(invalid, &[], 1_000, 64, "darwin-policy");
+            missing.fields.push(field(7, 0, qos));
+            assert!(answer(&missing).is_err());
+        }
+    }
+}

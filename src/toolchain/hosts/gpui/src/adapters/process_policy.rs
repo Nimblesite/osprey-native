@@ -25,9 +25,13 @@ pub(super) fn spawn_child(
     qos: QosPolicy,
     stdin: Stdio,
 ) -> Result<Child, String> {
+    #[cfg(target_os = "macos")]
+    let mut command = macos_command(executable, qos)?;
+    #[cfg(not(target_os = "macos"))]
     let mut command = Command::new(executable);
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    #[cfg(all(unix, not(target_os = "macos")))]
     apply_pre_exec_qos(&mut command, qos);
     let child = command
         .args(arguments)
@@ -166,63 +170,41 @@ impl TailBuffer {
     }
 }
 
-/// Configures pre-exec native scheduling QoS on Unix children before `exec`.
-#[cfg(unix)]
-pub(super) fn apply_pre_exec_qos(command: &mut Command, qos: QosPolicy) {
+/// Darwin applies the application role and latency tiers at exec. Arguments stay separate
+/// and taskpolicy replaces itself, preserving the child's PID, process group and pipes.
+#[cfg(target_os = "macos")]
+fn macos_command(executable: &str, qos: QosPolicy) -> Result<Command, String> {
+    if qos == QosPolicy::Default {
+        return Ok(Command::new(executable));
+    }
+    let path = std::ffi::CString::new(executable).map_err(|error| error.to_string())?;
+    // SAFETY: path is a valid NUL-terminated string throughout the access check.
+    if unsafe { libc::access(path.as_ptr(), libc::X_OK) } != 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    if !Path::new(executable).is_file() {
+        return Err(format!("Expected an executable file: {executable}"));
+    }
+    let mut command = Command::new("/usr/sbin/taskpolicy");
+    command.args(["-a", "-l", "0", "-t", "0", executable]);
+    Ok(command)
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn apply_pre_exec_qos(command: &mut Command, qos: QosPolicy) {
     if qos == QosPolicy::Default {
         return;
     }
-    // SAFETY: only async-signal-safe OS priority/QoS syscalls run between fork and exec.
+    // SAFETY: the forked child only calls setpriority before exec.
     unsafe {
-        std::os::unix::process::CommandExt::pre_exec(command, move || {
-            apply_unix_qos();
+        std::os::unix::process::CommandExt::pre_exec(command, || {
+            let _ = libc::setpriority(libc::PRIO_PROCESS, 0, -5);
             Ok(())
         });
     }
 }
 
-/// No pre-exec hook on non-Unix platforms; Windows sets process priority post-spawn.
-#[cfg(not(unix))]
-pub(super) fn apply_pre_exec_qos(_command: &mut Command, _qos: QosPolicy) {}
-
-#[cfg(target_os = "macos")]
-fn apply_unix_qos() {
-    const PRIO_DARWIN_PROCESS: libc::c_int = 4;
-    const IOPOL_TYPE_DISK: libc::c_int = 0;
-    const IOPOL_SCOPE_PROCESS: libc::c_int = 0;
-    const IOPOL_IMPORTANT: libc::c_int = 1;
-    const QOS_CLASS_USER_INTERACTIVE: libc::c_uint = 0x21;
-
-    extern "C" {
-        fn setiopolicy_np(
-            iotype: libc::c_int,
-            scope: libc::c_int,
-            policy: libc::c_int,
-        ) -> libc::c_int;
-        fn pthread_set_qos_class_self_np(
-            qos_class: libc::c_uint,
-            relative_priority: libc::c_int,
-        ) -> libc::c_int;
-    }
-
-    // SAFETY: standard macOS Darwin syscalls operating on the current forked child process/thread.
-    unsafe {
-        let _ = libc::setpriority(PRIO_DARWIN_PROCESS, 0, 0);
-        let _ = setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, IOPOL_IMPORTANT);
-        let _ = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-        let _ = libc::setpriority(libc::PRIO_PROCESS, 0, -5);
-    }
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn apply_unix_qos() {
-    // SAFETY: best-effort nice adjustment on the current forked child process; EPERM is ignored.
-    unsafe {
-        let _ = libc::setpriority(libc::PRIO_PROCESS, 0, -5);
-    }
-}
-
-/// Applies post-spawn process priority on Windows; Unix applies QoS in `pre_exec`.
+/// Applies post-spawn process priority on Windows; Unix sets scheduling during launch.
 #[cfg(windows)]
 pub(super) fn apply_post_spawn_qos(child: &Child, qos: QosPolicy) {
     use std::os::windows::io::AsRawHandle;
@@ -245,6 +227,6 @@ pub(super) fn apply_post_spawn_qos(child: &Child, qos: QosPolicy) {
     }
 }
 
-/// Post-spawn QoS is a no-op on Unix because `apply_pre_exec_qos` ran before `exec`.
+/// Post-spawn QoS is a no-op on Unix because scheduling is configured during launch.
 #[cfg(not(windows))]
 pub(super) fn apply_post_spawn_qos(_child: &Child, _qos: QosPolicy) {}

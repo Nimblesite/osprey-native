@@ -8,7 +8,17 @@ import ui::Messages
 
 (** Mode and notice taps ([WORKBENCH-STORE], [LESSONS-MODE]). *)
 module Layouts
-    (** The layout after a tap on a mode or notice control. *)
+    (** The layout after a tap on a mode or notice control.
+    # Examples
+    ```osprey
+    bench = Benches::fresh ()
+    next = Layouts::tapped (bench.layout, ToLearn)
+    print "${next.mode} / ${next.noticeBad}"
+    ```
+    ```output
+    Learning / false
+    ```
+    *)
     export tapped (layout, action) = match action
         DismissNotice => layout(noticeText = "", noticeBad = false)
         ToggleTheme => layout(slate = !layout.slate)
@@ -48,7 +58,23 @@ module Update
         ToggleProofSource => Runtime::step (ProofLibraries::expanded (bench, open))
         _ => Runtime::step bench
 
-    (** The next store, requests and slice writes for `message` ([WORKBENCH-STORE]). *)
+    (** The next store, requests and slice writes for `message` ([WORKBENCH-STORE]).
+    # Examples
+    ```osprey
+    bench = Benches::fresh ()
+    host = Runtime::host (1700000000, 0, "macos", "/Users/ada", [])
+    apply = \action =>
+        handle ui::Slices
+            fetch _ => ""
+        ui::Runtime::guarded (\() => proof::CachedImports::run (\() => Update::apply (host, bench, ui::Act(act = action))))
+    themed = apply ToggleTheme
+    opened = apply OpenProofLibrary
+    print "${themed.stepStore.layout.slate} ${opened.stepStore.imports.libraryTicket} ${length opened.requests}"
+    ```
+    ```output
+    true proof:opened 1
+    ```
+    *)
     export apply (_, bench, message) =
         still = Messages::ignoring (message, Runtime::step bench)
         Messages::dispatch (message, still(onTap = \action => tapped (bench, action), onText = \(action, text) => typed (bench, action, text), onToggle = \(action, open) => switched (bench, action, open), onSize = \(action, number) => sized (bench, action, number), onCompleted = \(ticket, outcome) => Completions::completed (bench, ticket, outcome)))

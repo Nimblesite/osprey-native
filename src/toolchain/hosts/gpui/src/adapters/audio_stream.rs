@@ -258,3 +258,41 @@ fn parse_csv_f32(payload: &str) -> Result<Vec<f32>, String> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapters::tests::BrokenReader;
+
+    /// A pipe interrupted before delivering its bytes, then disconnected.
+    struct InterruptedPipe(Option<ErrorKind>, BrokenReader);
+
+    impl Read for InterruptedPipe {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            match self.0.take() {
+                Some(kind) => Err(kind.into()),
+                None => self.1.read(buffer),
+            }
+        }
+    }
+
+    #[test]
+    fn interrupted_audio_and_diagnostic_pipes_keep_their_final_complete_data() {
+        let pipe = |bytes: &[u8]| {
+            InterruptedPipe(Some(ErrorKind::Interrupted), BrokenReader::new(bytes, "disconnected"))
+        };
+        let ring = AudioRing::new(256, 2).expect("stereo ring");
+        let samples = [0.25_f32, -0.5, 0.75];
+        let bytes: Vec<_> = samples.into_iter().flat_map(f32::to_le_bytes).collect();
+        pump_binary_pcm(pipe(&bytes), &ring, &AtomicBool::new(false));
+        let mut frame = [1.0_f32; 4];
+        assert_eq!(ring.fill_callback(&mut frame), 1);
+        assert_eq!(frame.map(f32::to_bits), [0.25_f32, -0.5, 0.0, 0.0].map(f32::to_bits));
+        assert_eq!(ring.telemetry().submitted_frames, 1);
+        assert!(ring.is_drained());
+
+        let tail = Arc::new(Mutex::new(TailBuffer::with_limit(4)));
+        drain_stderr_tail(pipe(b"old:last"), Arc::clone(&tail));
+        assert_eq!(tail.lock().expect("retained diagnostic").text(), "last");
+    }
+}

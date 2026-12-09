@@ -43,14 +43,30 @@ type Lookup = Held Formula | Absent
 
 (** List helpers the builtins lack: `take` and `drop` work on strings only. *)
 module Lists
-    (** Every item after the first; empty for an empty list. *)
+    (** Every item after the first; empty for an empty list.
+    # Examples
+    ```osprey
+    print (join (Lists::rest ["first", "second", "third"]) ", ")
+    ```
+    ```output
+    second, third
+    ```
+    *)
     export rest items = (foldList (items, { index = 0, kept = [] }, \(acc, item) => kept (acc, item))).kept
 
     kept (acc, item) = match acc.index == 0
         true => { index = 1, kept = acc.kept }
         false => { index = 1, kept = listAppend (acc.kept, item) }
 
-    (** The first `count` items, or all of them when there are fewer. *)
+    (** The first `count` items, or all of them when there are fewer.
+    # Examples
+    ```osprey
+    print (join (Lists::first (["a", "b", "c"], 2)) ", ")
+    ```
+    ```output
+    a, b
+    ```
+    *)
     export first (items, count) = (foldList (items, { index = 0, kept = [] }, \(acc, item) => taken (acc, item, count))).kept
 
     taken (acc, item, count) = match acc.index < count
@@ -59,18 +75,65 @@ module Lists
 
 (** The goal engine of [WORKBENCH-GOALS]. *)
 module Goals
-    (** The single open goal of a statement: no hypotheses and the claim as target. *)
+    (** The single open goal of a statement: no hypotheses and the claim as target.
+    # Examples
+    ```osprey
+    p = Var "p"
+    statement = Statement(name = "identity", named = true, variables = ["p"], claim = Imp p p)
+    print "${length (Goals::start statement).open}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export start statement = Progress(done = [], open = [Goal(hypotheses = [], target = statement.claim)])
 
-    (** The progress after `step` on the first open goal, or why the step does not fit it. *)
+    (** The progress after `step` on the first open goal, or why the step does not fit it.
+    # Examples
+    ```osprey
+    p = Var "p"
+    statement = Statement(name = "identity", named = true, variables = ["p"], claim = Imp p p)
+    result = match Goals::apply (Goals::start statement, Assume "h" p)
+        Advanced progress => length progress.open
+        Stuck _ => 0
+    print "${result}"
+    ```
+    ```output
+    1
+    ```
+    *)
     export apply (progress, step) = match listGet progress.open 0
         Error _ => finished (progress, step)
         Success goal => advance (progress, goal, Lists::rest progress.open, step)
 
-    (** The progress after every step in order, stopping at the first mismatch. *)
+    (** The progress after every step in order, stopping at the first mismatch.
+    # Examples
+    ```osprey
+    p = Var "p"
+    statement = Statement(name = "identity", named = true, variables = ["p"], claim = Imp p p)
+    result = match Goals::run (statement, [Assume "h" p, Exact "h"])
+        Advanced progress => "${length progress.open} open"
+        Stuck _ => "stuck"
+    print result
+    ```
+    ```output
+    0 open
+    ```
+    *)
     export run (statement, steps) = (trace (statement, steps)).traceOutcome
 
-    (** The last understood goals and exact number of applied steps; a refused step never advances either. *)
+    (** The last understood goals and exact number of applied steps; a refused step never advances either.
+    # Examples
+    ```osprey
+    p = Var "p"
+    statement = Statement(name = "identity", named = true, variables = ["p"], claim = Imp p p)
+    walk = Goals::trace (statement, [Assume "h" p, Exact "missing"])
+    print "${walk.traceAccepted} accepted, ${length walk.traceProgress.open} still open"
+    ```
+    ```output
+    1 accepted, 1 still open
+    ```
+    *)
     export trace (statement, steps) = foldList (steps, GoalTrace(traceProgress = start statement, traceOutcome = Advanced (start statement), traceAccepted = 0), \(walk, step) => traced (walk, step))
 
     traced (walk, step) = match walk.traceOutcome

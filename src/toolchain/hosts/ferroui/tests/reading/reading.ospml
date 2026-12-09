@@ -1,0 +1,86 @@
+// [FERROUI-CAPI-HOST] What the C ABI suites read back from FerroUI: the windowless calls they make and the
+// label assistive technology reads for every control ([UI-MACHINE-TEST]), never a position.
+namespace reading
+
+import ferro::Ferro
+import ferro::Nodes
+import ui::Pick
+
+extern ferro_init -> int32
+extern ferro_create (kind : int) -> int
+extern ferro_release (element : int) -> int32
+extern ferro_frame_clear (root : int) -> int32
+extern ferro_panel_child_count (panel : int) -> int
+extern ferro_panel_child (panel : int) (index : int) -> int
+extern ferro_get_cstr_or (element : int) (property : int) (fallback : string) -> string
+extern ferro_set_str (element : int) (property : int) (text : string) (length : int) -> int32
+extern ferro_get_f64_or (element : int) (property : int) (fallback : float) -> float
+extern ferro_get_bool_or (element : int) (property : int) (fallback : bool) -> bool
+extern ferro_raise (element : int) (event : int) -> int32
+extern ferro_run_jobs -> int32
+extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
+
+module Reading
+    (** A windowless FerroUI with a fresh StackPanel to write frames under. *)
+    export panel () =
+        expect (toInt (ferro_init ()), 0)
+        ferro_create (Ferro::kind "StackPanel")
+
+    (** Empties and releases the panel `root`. *)
+    export closed root =
+        expect (toInt (ferro_frame_clear root), 0)
+        expect (toInt (ferro_release root), 0)
+
+    (** The text an element shows: its Text, or its Content when it holds text. *)
+    export shows element = "${text (element, "Text")}${text (element, "Content")}"
+
+    (** The string property `name` of `element`, empty when it has none. *)
+    export text (element, name) = ferro_get_cstr_or element (Ferro::property name) ""
+
+    (** Every label under `element`, in drawing order. *)
+    export labels element = listConcat (Pick::either (shows element == "", [], [shows element])) (foldList (children element, [], \(found, child) => listConcat found (labels child)))
+
+    (** The boolean property `name` of `element`, false when it has none. *)
+    export flag (element, name) = ferro_get_bool_or element (Ferro::property name) false
+
+    (** The number property `name` of `element`, 0 when it has none. *)
+    export number (element, name) = ferro_get_f64_or element (Ferro::property name) 0.0
+
+    (** Types `words` into the Text of the control labelled `label` and runs the UI thread's queue, where its TextChanged is raised. *)
+    export typed (root, label, words) =
+        expect (toInt (ferro_set_str (control (root, label)) (Ferro::property "Text") words (-1)), 0)
+        expect (toInt (ferro_run_jobs ()), 0)
+
+    (** Runs the UI thread's queue: the events FerroUI raises after a change. *)
+    export settled () = expect (toInt (ferro_run_jobs ()), 0)
+
+    (** The elements a panel holds, in order. *)
+    export children element = range (0, ferro_panel_child_count element) |> map (\i => ferro_panel_child element i) |> toList
+
+    (** The control under `element` whose label is `label`, or 0 when there is none. *)
+    export find (element, label) = match shows element == label
+        true => element
+        false => foldList (children element, 0, \(found, child) => sought (found, child, label))
+
+    sought (found, child, label) = match found == 0
+        true => find (child, label)
+        false => found
+
+    (** The control labelled `label` under `root`; failing the test when none is drawn. *)
+    export control (root, label) =
+        found = find (root, label)
+        expect ("${label} ${found > 0}", "${label} true")
+        found
+
+    (** Raises FerroUI's event `event` on the control labelled `label`. *)
+    export raised (root, label, event) = expect (toInt (ferro_raise (control (root, label)) (Ferro::event event)), 0)
+
+    (** Writes `view` as one frame under `root` and returns the bindings it issued. *)
+    export drawn (root, view) = written (root, [], view)
+
+    (** Writes `view` as one frame under `root`, its slots filled from `regions`, and returns the bindings it issued. *)
+    export written (root, regions, view) =
+        expect (Ferro::begin (), 0)
+        writing = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = regions), view)
+        expect (toInt (ferro::ferro_frame_commit root), 0)
+        writing.writingIssued

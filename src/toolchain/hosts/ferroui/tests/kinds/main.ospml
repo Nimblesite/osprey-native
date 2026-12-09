@@ -1,0 +1,91 @@
+// [FERROUI-CAPI-HOST] Windowless journeys through the real FerroUI library: every Node kind drawn by the C ABI
+// host and read back by the label assistive technology reads, FerroUI's own events raised on controls found by
+// label and routed to the bindings the frame issued, frames reconciled in place, all with no window.
+namespace kinds
+
+import ferro::Ferro
+import ferro::Nodes
+import ui::Ui
+
+import reading::Reading
+
+// What FerroUI's dispatcher heard, oldest first: "tag:value".
+effect Heard
+    hear : string => Unit
+
+mut heard = [""]
+
+listened (tag, _sender, _value) =
+    handle Heard
+        hear note => heard := listConcat heard [note]
+    perform Heard.hear "${tag}:${Ferro::eventText ()}"
+    0
+
+choices () = [Ui::choice ("α", "Alpha"), Ui::choice ("β", "Beta"), Ui::choice ("γ", "Gamma")]
+
+every () = Ui::column [
+    ui::Text(content = "Display", role = ui::Display, tone = ui::Primary),
+    ui::Text(content = "Danger", role = ui::Caption, tone = ui::Danger),
+    ui::Stack(axis = ui::Horizontal, children = [ui::Pair(label = "Total", value = "42"), ui::Badge(label = "New", symbol = "star", tone = ui::Good)]),
+    ui::Section(title = "Section", footer = "Footer", children = [ui::Label(label = "Label", symbol = "info")]),
+    ui::Screen(title = "Screen", subtitle = "Sub", toolbar = [Ui::button ("Tool", "", 1)], children = [ui::Icon(symbol = "gear")]),
+    ui::Split(panes = [ui::Link(label = "Docs", address = "https://ospreylang.dev")]),
+    ui::Layer(children = [ui::Spacer, ui::Divider]),
+    ui::Segments(tones = [ui::Good], label = "Segments"),
+    ui::Empty(symbol = "tray", title = "Nothing", detail = "Here"),
+    ui::Progress(label = "Loading", detail = "Wait"),
+    ui::Meter(label = "Disk", amount = 3, total = 4, tone = ui::Caution),
+    ui::Swatch(name = "Ink", light = "#000000", dark = "#FFFFFF"),
+    Ui::button ("Add", "", 2),
+    ui::Field(label = "Note", value = "🐦", prompt = "Type", secure = false, multiline = false, commit = ui::OnEdit, bind = 3),
+    ui::Toggle(label = "Dark", on = true, bind = 4),
+    ui::Picker(label = "Pick", choices = choices (), selected = "β", bind = 5),
+    ui::Disclosure(title = "More", expanded = true, bind = 6, children = [ui::Text(content = "Inside", role = ui::Body, tone = ui::Primary)]),
+    ui::Alert(title = "Alert", message = "Careful", visible = true, dismiss = 7),
+    ui::Alert(title = "Hidden", message = "Never", visible = false, dismiss = 8),
+    ui::Typeset(math = ui::Sym "x", spoken = "x squared"),
+    ui::Slot(key = "absent")]
+
+test ("every Node kind is drawn once, by the label assistive technology reads", \() => ui::Runtime::guarded (\() =>
+    root = Reading::panel ()
+    issued = Reading::drawn (root, every ())
+    expect (Reading::labels root, ["Display", "Danger", "Total  42", "New", "Section", "Label", "Footer", "Screen", "Sub", "Tool", "gear", "Docs (https://ospreylang.dev)", "Segments", "Nothing", "Here", "Loading", "Wait", "Disk 3/4", "Ink", "Add", "Note", "🐦", "Dark", "Pick", "▾ More", "Inside", "Alert", "Careful", "OK", "x squared", "[no region absent]"])
+    expect (length issued, 7)
+    expect (Reading::flag (Reading::control (root, "Dark"), "IsChecked"), true)
+    expect (Reading::flag (Reading::control (root, "Add"), "IsEnabled"), true)
+    expect (Reading::number (Reading::control (root, "Display"), "FontSize"), 34.0)
+    expect (Reading::number (Reading::control (root, "Danger"), "FontSize"), 12.0)
+    expect (Reading::number (Reading::control (root, "Inside"), "FontSize"), 14.0)
+    expect (Nodes::message (issued, 1, ""), Success(value = ui::Act(act = 1)))
+    expect (Nodes::message (issued, 2, ""), Success(value = ui::Act(act = 2)))
+    expect (Nodes::message (issued, 3, "🐦🐦"), Success(value = ui::Entered(entry = 3, entered = "🐦🐦")))
+    expect (Nodes::message (issued, 4, "False"), Success(value = ui::Switched(toggle = 4, switched = false)))
+    expect (Nodes::message (issued, 5, "2"), Success(value = ui::Chose(chooser = 5, chosen = "γ")))
+    expect (Nodes::message (issued, 6, ""), Success(value = ui::Chose(chooser = 6, chosen = "false")))
+    expect (Nodes::message (issued, 7, ""), Success(value = ui::Act(act = 7)))
+    expect (toInt (reading::ferro_frame_clear root), 0)
+    expect (Reading::labels root, [])
+    expect (toInt (reading::ferro_release root), 0)))
+
+test ("FerroUI's own events reach exactly the binding issued for the control that raised them", \() => ui::Runtime::guarded (\() =>
+    root = Reading::panel ()
+    expect (toInt (reading::ferro_frame_dispatcher listened), 0)
+    issued = Reading::drawn (root, every ())
+    forEachList (["Tool", "Add", "▾ More", "OK", "Add"], \label => Reading::raised (root, label, "Click"))
+    expect (heard, ["", "1:", "2:", "6:", "7:", "2:"])
+    expect (Nodes::message (issued, 6, ""), Success(value = ui::Chose(chooser = 6, chosen = "false")))
+    Reading::closed root))
+
+test ("a frame reconciles in place: changed words update the same controls, removed ones go", \() => ui::Runtime::guarded (\() =>
+    root = Reading::panel ()
+    first = Reading::drawn (root, Ui::column [Ui::button ("Count 0", "", 1), ui::Text(content = "Kept", role = ui::Body, tone = ui::Primary)])
+    expect (Reading::labels root, ["Count 0", "Kept"])
+    forEachList (range (1, 40) |> toList, \n => expect (length (Reading::drawn (root, Ui::column [Ui::button ("Count ${n}", "", 1), ui::Text(content = "Kept", role = ui::Body, tone = ui::Primary)])), 1))
+    expect (Reading::labels root, ["Count 39", "Kept"])
+    expect (length first, 1)
+    shorter = Reading::drawn (root, Ui::column [ui::Text(content = "Alone", role = ui::Body, tone = ui::Primary)])
+    expect (Reading::labels root, ["Alone"])
+    expect (length shorter, 0)
+    expect (Nodes::message (shorter, 1, ""), Error(message = "FerroUI sent tag 1, which this frame did not issue"))
+    Reading::closed root))
+

@@ -30,7 +30,8 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [x] Check the compiled GC and ARC tag arithmetic with Z3 over all 64-bit inputs.
 - [x] Run the real windowless picker, toggle, field and button journey and a macOS window journey that finds Add by label, raises Click and reads each new count.
 - [ ] Theme tokens, tones, symbols, `Framed`/`Themed` styles, aside widths, field `OnSubmit`
-- [ ] A windowless self-test (`ferro_raise` on keyed controls) in CI, replacing the Rust host's suites
+- [x] A windowless self-test (`ferro_raise` on keyed controls) in CI: `tests/kinds` draws every Node kind and reads it back by label, `tests/probe` counts and types notes through FerroUI's own Click and TextChanged, on GC and ARC
+- [x] Lean proofs (`tests/proofs/FerrouiCapi.lean`, Lean pinned by its `lean-toolchain`): issued tags name their control, unissued tags are refused, keyed and flag values are sound and complete; `ferroui-capi-test` fails on any warning or `sorryAx`
 - [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives
 - [ ] Capabilities (`surfaceAsked`) and slices: animate (frame clock), store-read/write/list/delete, cancel
 - [ ] Probe, tally, painting and flock run; their `smoke.jsonl` replay passes

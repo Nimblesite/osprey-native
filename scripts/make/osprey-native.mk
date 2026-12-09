@@ -78,7 +78,7 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
 
-## ferroui-capi-test: Prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
+## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
 	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/fetch-ferroui-capi.sh)}"; \
@@ -86,8 +86,14 @@ ferroui-capi-test:
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
 	  tests=src/toolchain/hosts/ferroui/tests; \
 	  python3 "$$tests/prove_tags.py"; \
+	  for proof in $$tests/proofs/*.lean; do \
+	    proved=$$(cd $$tests/proofs && lean -DwarningAsError=true $$(basename $$proof)); \
+	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
+	  done; \
 	  for memory in gc arc; do \
-	    "$$OSPREY_BIN" test "$$tests/capi" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/capi-$$memory.json"; \
+	    for suite in capi kinds probe; do \
+	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
+	    done; \
 	    python3 "$$tests/window/run.py" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
 

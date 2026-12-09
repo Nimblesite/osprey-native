@@ -9,10 +9,11 @@ include Makefile
 
 ## osprey-lints: Every project this repository tracks checks with every analyzer rule, and one warning fails it
 ##               [NATIVE-LINTS]: --warnings-as-errors counts each warning as an error; an info-level finding
-##               is shown, never counted. The @osprey/workbench manifest resolves its dependencies only through the
-##               registry; its app project checks the same sources here.
+##               is shown, never counted. Every package manifest denies unexampled-export.
 osprey-lints:
-	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | grep -vx 'src/osprey/packages/workbench' | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
+	for m in $$(git -C .split ls-files '*osprey.toml'); do grep -q '^\[package\]' $$m || continue; \
+	  grep -qx 'unexampled-export = "deny"' $$m || { echo "$$m: a package must deny unexampled-export [DOC-EXPORT-EXAMPLE-REQUIRED]"; exit 1; }; done
+	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line

@@ -4,7 +4,7 @@
 # scripts/make/osprey-native.mk there. Everyday targets have plain names; the rest start with `_`.
 WORKSPACE ?= $(HOME)/.cache/osprey-native/workspace
 RUN = $(MAKE) -C "$(WORKSPACE)" -f scripts/make/osprey-native.mk
-RARE := compiler rust-hosts ferroui-studio swift-host android-host web-host website-test gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites app-suites talon-e2e workbench-bundle
+RARE := ferroui-capi-test compiler rust-hosts ferroui-studio swift-host android-host web-host website-test gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites app-suites talon-e2e workbench-bundle
 
 .PHONY: help test ci website _workspace $(addprefix _,$(RARE))
 

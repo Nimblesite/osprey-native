@@ -215,6 +215,17 @@ jobs:
       - *compiler
       - *gpui-libraries
       - *llvm-cov
+      - name: Cache the pinned FerroUI C library and header
+        if: runner.os == 'macOS'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
+      - name: Compiled tag proofs and real headless and windowed C ABI journeys
+        if: runner.os == 'macOS'
+        run: |
+          command -v z3 >/dev/null || brew install z3
+          make -f scripts/make/osprey-native.mk ferroui-capi-test
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@v6

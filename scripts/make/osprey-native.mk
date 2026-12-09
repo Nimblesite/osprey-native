@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -77,6 +77,19 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo clippy --all-targets -- -D warnings
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
+
+## ferroui-capi-test: Prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
+ferroui-capi-test:
+	mkdir -p $(COVERAGE_OUT)
+	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/fetch-ferroui-capi.sh)}"; \
+	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
+	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
+	  tests=src/toolchain/hosts/ferroui/tests; \
+	  python3 "$$tests/prove_tags.py"; \
+	  for memory in gc arc; do \
+	    "$$OSPREY_BIN" test "$$tests/capi" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/capi-$$memory.json"; \
+	    python3 "$$tests/window/run.py" --memory=$$memory; \
+	  done
 
 ## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov.
@@ -222,7 +235,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host) web-host website-test app-suites talon-e2e
+native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host ferroui-capi-test) web-host website-test app-suites talon-e2e
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

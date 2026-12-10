@@ -38,12 +38,11 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [ ] Probe, tally, painting and flock run; their `smoke.jsonl` replay passes
 - [x] Split into two Osprey packages: `@osprey/ferroui` (`src/osprey/packages/ferroui`, complete raw C ABI wrapper reusing FerroUI's own `bindings/osprey` full bindings + `capi.osp` declaring all 631/631 functions of `ferroui.h` once with C11-exact `bool` ABI verified against Clang, gated at 99.7% line coverage) and `@osprey/ferroui-native` (`src/osprey/packages/ferroui_native`, Osprey Native host writing `Node<A>` trees onto `@osprey/ferroui` with zero raw `extern`s of its own, gated at 97.9%+ line coverage)
 - [x] Kit `ferroui-capi` (macOS, Linux): `build-kit.sh` packs `libferroui_capi` alone; the launcher's `@capi`
-      step lays `host.ospml` alone beside the derived project; `@osprey/ferroui` and `@osprey/ferroui-native`
-      are the project's own registry dependencies (`new --host ferroui-capi` adds them; `@capi` refuses a
-      project without them) [NATIVE-DISTRIBUTION], and `osprey build` links the application with them; no Rust
-      build of ours. The host holds any application
+      step lays `host.ospml`, `@osprey/ferroui-native` (`nodes.ospml`, `ferro.ospml`) and `@osprey/ferroui`
+      (`abi.osp`, `capi.osp`, `core.osp`, `objects.osp`, `runtime.osp`, `views.osp`) beside the derived project
+      and `osprey build` links the application with them; no Rust build of ours. The host holds any application
       through its own `Keep`. `osprey-native new app --host ferroui-capi`; `e2e.sh` builds it and keeps its window open
-- [ ] Publish `@osprey/ferroui` and `@osprey/ferroui-native` to packages.ospreylang.dev (registry grants: the user's)
+- [ ] Publish `@osprey/ferroui` and `@osprey/ferroui-native` to packages.ospreylang.dev (registry grants: the user's), then the launcher stops laying their sources and `new --host ferroui-capi` depends on them (`capabilities = ["io/unknown"]`) [NATIVE-DISTRIBUTION]
 - [ ] `@osprey/ferroui` under `--memory=ownership`: `ferroviews::bound` and `seekAttrs` are refused (they return an attribute or message a borrowed parameter owns), plus 8 test callbacks storing into lists; blocked on ospreylang#521
 - [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)
 - [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches, once

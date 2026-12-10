@@ -31,12 +31,12 @@ pub(crate) fn compiler(folder: &Path, version: &str) -> PathBuf {
     file
 }
 
-/// A package client ([NATIVE-DISTRIBUTION]) that records each call in `<folder>/osprey-pkg.log`
-/// and the manifest it locks last in `<folder>/locked.toml`, derives `.osprey/build` on `build`, and fails with exit 4 when `OSPREY_PKG_FAIL` names its command.
+/// A package client ([NATIVE-DISTRIBUTION]) that records each call in `<folder>/osprey-pkg.log`,
+/// derives `.osprey/build` on `build`, and fails with exit 4 when `OSPREY_PKG_FAIL` names its command.
 pub(crate) fn package_client(folder: &Path) -> PathBuf {
     let file = folder.join("osprey-pkg");
     let log = folder.join("osprey-pkg.log");
-    write(&file, &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"${{OSPREY_PKG_FAIL:-}}\" ]; then echo \"$1.refused\" >&2; exit 4; fi\nif [ \"$1\" = lock ]; then cp \"$3/osprey.toml\" '{}'; fi\nif [ \"$1\" = build ]; then mkdir -p \"$5/.osprey/build\" && printf '[project]\\nname = \"x\"\\nsource_roots = [\"../../host\", \"../../src\"]\\nentry = \"../../host/entry.ospml\"\\n' > \"$5/.osprey/build/osprey.toml\"; fi\n", log.display(), folder.join("locked.toml").display()));
+    write(&file, &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"${{OSPREY_PKG_FAIL:-}}\" ]; then echo \"$1.refused\" >&2; exit 4; fi\nif [ \"$1\" = build ]; then mkdir -p \"$5/.osprey/build\" && printf '[project]\\nname = \"x\"\\nsource_roots = [\"../../host\", \"../../src\"]\\nentry = \"../../host/entry.ospml\"\\n' > \"$5/.osprey/build/osprey.toml\"; fi\n", log.display()));
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
     file
 }
@@ -149,7 +149,7 @@ const KITS: &[(&str, &str, &str, Files)] = &[
     (
         "capi",
         "capi",
-        r#""steps":[["sh","-c","printf '[project]\\nname = \"x\"\\nsource_roots = [\"../../host\", \"../../src\", \"../../.osprey/packages/@osprey/ferroui/1/src\", \"../../.osprey/packages/@osprey/ferroui-native/2/src\"]\\nentry = \"../../host/entry.ospml\"\\n' > \"$0/osprey.toml\"","%derived%"],["@capi","%derived%"]],"launch":[]"#,
+        r#""steps":[["@capi","%derived%"]],"launch":[]"#,
         &[],
     ),
     (
@@ -180,12 +180,6 @@ const KITS: &[(&str, &str, &str, Files)] = &[
         "capinoroot",
         "capinoroot",
         r#""steps":[["sh","-c","printf 'entry = \"../../host/entry.ospml\"\\nsource_roots = [\"../../src\"]\\n' > \"$0/osprey.toml\"","%derived%"],["@capi","%derived%"]],"launch":[]"#,
-        &[],
-    ),
-    (
-        "capinopkg",
-        "capinopkg",
-        r#""steps":[["@capi","%derived%"]],"launch":[]"#,
         &[],
     ),
     (

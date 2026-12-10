@@ -7,7 +7,6 @@
 use crate::kit::default_host;
 use crate::store::{ensure, finish};
 use crate::{files, say, Context};
-use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 use std::process::Command;
@@ -81,21 +80,6 @@ fn written(
     ensure(context, host, out).map(|_| ())
 }
 
-/// The project's manifest; the `FerroUI` C ABI host also depends on the registry packages it is compiled with.
-fn manifest(name: &str, host: &str) -> String {
-    let manifest = MANIFEST.replace("%name%", name);
-    if host != "ferroui-capi" {
-        return manifest;
-    }
-    let packages = crate::capi::PACKAGES
-        .iter()
-        .fold(String::new(), |mut lines, package| {
-            let _ = writeln!(lines, "\"{package}\" = {{ epoch = 1, min_release = 1 }}");
-            lines
-        });
-    manifest.replacen("[dependencies]\n", &format!("[dependencies]\n{packages}"), 1)
-}
-
 fn write_template(folder: &Path, name: &str, host: &str) -> Result<(), String> {
     let hosts = if host == "none" {
         HOSTS.replace("\"%host%\"", "")
@@ -104,7 +88,7 @@ fn write_template(folder: &Path, name: &str, host: &str) -> Result<(), String> {
     };
     files::write(
         &folder.join("osprey.toml"),
-        manifest(name, host).as_bytes(),
+        MANIFEST.replace("%name%", name).as_bytes(),
     )?;
     files::write(&folder.join("native.toml"), hosts.as_bytes())?;
     files::write(&folder.join(".gitignore"), IGNORE.as_bytes())?;

@@ -174,9 +174,10 @@ jobs:
       - name: Build pinned FerroUI C ABI library on cache miss
         if: contains(steps.plan.outputs.build, 'ferroui') && steps.capi-cache.outputs.cache-hit != 'true'
         run: bash .split/scripts/fetch-ferroui-capi.sh
-      # The browser kit compiles the app to wasm32-wasi, which needs WASI's C library [NATIVE-KIT-MANIFEST].
-      - name: WASI sysroot for the browser kit
-        if: matrix.any && contains(steps.plan.outputs.build, 'web')
+      # The browser kit and the proof workbench compile to wasm32-wasi, which needs WASI's C library
+      # [NATIVE-KIT-MANIFEST]: the workbench is built every release, even when the browser kit is carried.
+      - name: WASI sysroot for the browser kit and the workbench
+        if: matrix.any
         run: |
           set -euo pipefail
           curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz

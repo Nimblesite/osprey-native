@@ -27,32 +27,33 @@ fn size() -> (f64, f64) {
         .unwrap_or(DEFAULT_SIZE)
 }
 
-/// Validates a keyboard shortcut string (`Cmd+S`, `Ctrl+Shift+Z`, `Space`, `F5`, etc.).
+/// Whether FerroUI's gesture grammar reads `keys` (`Cmd+S`, `Ctrl+Shift+Z`, `Cmd+OemPlus`, `Cmd+D0`,
+/// `F5`): `+`-separated parts, the last a key, every other a modifier, names case-insensitive.
 pub fn valid_shortcut(keys: &str) -> bool {
-    if keys.is_empty() {
-        return false;
-    }
-    let parts: Vec<&str> = keys.split('+').collect();
-    let Some((key, mods)) = parts.split_last() else {
-        return false;
+    let parts: Vec<&str> = keys.split('+').map(str::trim).collect();
+    parts
+        .split_last()
+        .is_some_and(|(key, modifiers)| gesture_key(key) && modifiers.iter().all(|part| gesture_modifier(part)))
+}
+
+fn gesture_modifier(part: &str) -> bool {
+    part == "⌘" || ["ctrl", "control", "shift", "alt", "meta", "cmd", "win"].iter().any(|name| part.eq_ignore_ascii_case(name))
+}
+
+fn gesture_key(key: &str) -> bool {
+    let lower = key.to_ascii_lowercase();
+    let numbered = |prefix: &str, range: std::ops::RangeInclusive<u8>| {
+        lower.strip_prefix(prefix).and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| range.contains(&n))
     };
-    let mods_ok = mods.iter().all(|m| {
-        matches!(
-            m.to_ascii_lowercase().as_str(),
-            "cmd" | "meta" | "ctrl" | "control" | "alt" | "opt" | "option" | "shift"
-        )
-    });
-    let key_ok = !key.is_empty()
-        && (key.len() == 1
-            || matches!(
-                key.to_ascii_lowercase().as_str(),
-                "space" | "enter" | "return" | "escape" | "esc" | "tab" | "backspace" | "back"
-                    | "delete" | "del" | "left" | "right" | "up" | "down" | "home" | "end"
-                    | "pageup" | "pagedown" | "plus" | "minus" | "oemcomma" | "oemperiod"
-                    | "comma" | "period"
-            )
-            || (key.starts_with(['F', 'f']) && key[1..].parse::<u8>().is_ok_and(|n| (1..=24).contains(&n))));
-    mods_ok && key_ok
+    (key.chars().count() == 1 && key.chars().all(|c| c.is_ascii_alphanumeric() || "+-.,".contains(c)))
+        || numbered("f", 1..=24)
+        || numbered("d", 0..=9)
+        || numbered("numpad", 0..=9)
+        || [
+            "oemplus", "oemminus", "oemcomma", "oemperiod", "space", "enter", "return", "escape", "tab", "back", "delete",
+            "insert", "left", "right", "up", "down", "home", "end", "pageup", "pagedown", "add", "subtract",
+        ]
+        .contains(&lower.as_str())
 }
 
 thread_local! {

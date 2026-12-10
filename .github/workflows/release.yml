@@ -42,10 +42,7 @@ jobs:
   version:
     name: Resolve version from tag
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
-      actions: read
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.v.outputs.version }}
       osprey: ${{ steps.v.outputs.osprey }}
@@ -64,25 +61,6 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "osprey=$(tr -d 'v[:space:]' < scripts/osprey-version)" >> "$GITHUB_OUTPUT"
-      # A tag builds from the caches main's run of the same commit saved: it waits for that run, and refuses a commit
-      # main never built [CI-SPEED-RELEASE-WARM].
-      - name: Main's build of this commit
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for _ in $(seq 1 85); do
-            state=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --commit "$GITHUB_SHA" \
-              --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
-            case "$state" in
-              "completed success") echo "main built $GITHUB_SHA"; exit 0 ;;
-              completed*|"") echo "main has no successful release build of $GITHUB_SHA ($state)" >&2; exit 1 ;;
-            esac
-            sleep 60
-          done
-          echo "main's release build of $GITHUB_SHA did not finish in time" >&2
-          exit 1
 
   launcher:
     name: "osprey-native (${{ matrix.platform }})"

@@ -59,7 +59,7 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
 - [x] [CI-SPEED-RELEASE-WARM] A tag reads only main's caches, and release.yml never ran on main, so every release
       compiled FerroUI (14–23 min) and GPUI (10–12 min) from nothing and saved caches no later tag can read.
       Release.yml now also builds, unpublished, on every main push and saves its Rust and FerroUI caches there; a
-      tag waits for main's build of its commit and builds from those caches. The release runs no journeys: CI
+      tag restores the caches main saved last and never waits on main. The release runs no journeys: CI
       already ran them on that commit. All runners are GitHub-hosted on a public repository, so none of this is
       billed (0 billable ms for v0.9.0)
 - [ ] [CI-SPEED-PERCEPTION-NOISE] Pin the Perception checkout to a SHA bumped by PR, so an app change can't

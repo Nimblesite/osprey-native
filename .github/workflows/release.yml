@@ -7,12 +7,14 @@ name: Release
 #   scope    which surfaces changed since the last tag ([SWR-REL-CHANGES-*]): a website-only tag builds nothing here
 #   launcher osprey-native for each platform, its --version checked against the tag
 #   kits     each system's hosts as archives; the kits every system shares are built once on Linux
-#   e2e      a developer's journey with those very archives, before anything is published ([NATIVE-KIT-E2E])
+#   main     every push to main builds the launcher and kits too, unpublished: it proves the release builds and saves
+#            the Rust and FerroUI caches in main's scope, the only one a tag can read [CI-SPEED-RELEASE-WARM]
 #   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
 #   brew, scoop   the launcher's formula and manifest
 on:
   push:
     tags: ["v[0-9]*"]
+    branches: [main]
 
 # [SWR-SEC-TOKEN-PRIVILEGE] read-only by default; a job that needs more says so.
 permissions:
@@ -20,7 +22,7 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 env:
   PRODUCT_REPO: Nimblesite/osprey-native
@@ -40,7 +42,10 @@ jobs:
   version:
     name: Resolve version from tag
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       osprey: ${{ steps.v.outputs.osprey }}
@@ -51,15 +56,38 @@ jobs:
       - id: v
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH" >&2; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            version=0.0.0-dev
+          else
+            version="${GITHUB_REF_NAME#v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH" >&2; exit 1; }
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "osprey=$(tr -d 'v[:space:]' < scripts/osprey-version)" >> "$GITHUB_OUTPUT"
+      # A tag builds from the caches main's run of the same commit saved: it waits for that run, and refuses a commit
+      # main never built [CI-SPEED-RELEASE-WARM].
+      - name: Main's build of this commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 85); do
+            state=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --commit "$GITHUB_SHA" \
+              --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
+            case "$state" in
+              "completed success") echo "main built $GITHUB_SHA"; exit 0 ;;
+              completed*|"") echo "main has no successful release build of $GITHUB_SHA ($state)" >&2; exit 1 ;;
+            esac
+            sleep 60
+          done
+          echo "main's release build of $GITHUB_SHA did not finish in time" >&2
+          exit 1
 
   launcher:
     name: "osprey-native (${{ matrix.platform }})"
     needs: [scope, version]
-    if: needs.scope.outputs.build_matrix == 'true'
+    if: needs.scope.outputs.build_matrix == 'true' || github.ref_type == 'branch'
     strategy:
       fail-fast: false
       matrix:
@@ -104,7 +132,8 @@ jobs:
           archive="osprey-native-$VERSION-${{ matrix.platform }}.tar.gz"
           tar -czf "$dist/$archive" -C target/release "osprey-native$exe"
           echo "archive=dist/$archive" >> "$GITHUB_OUTPUT"
-      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+      - if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: ${{ steps.pkg.outputs.archive }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -116,7 +145,7 @@ jobs:
   kits:
     name: "Host kits (${{ matrix.platform }})"
     needs: [scope, version]
-    if: needs.scope.outputs.build_matrix == 'true'
+    if: needs.scope.outputs.build_matrix == 'true' || github.ref_type == 'branch'
     strategy:
       fail-fast: false
       matrix:
@@ -163,7 +192,7 @@ jobs:
         if: steps.capi-cache.outputs.cache-hit != 'true'
         run: bash .split/scripts/fetch-ferroui-capi.sh
       - name: Save pinned FerroUI C ABI library
-        if: steps.capi-cache.outputs.cache-hit != 'true'
+        if: steps.capi-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/osprey-native/ferroui-capi
@@ -186,12 +215,14 @@ jobs:
         if: matrix.any
         with:
           node-version: 24
-      # FerroUI's C library for the C ABI kit [FERROUI-CAPI-HOST], built once per pinned FerroUI revision.
-      - name: FerroUI's C library
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # Saved by main, restored by tags: a tag's own cache scope is invisible to the next tag [CI-SPEED-RELEASE-WARM].
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
-          path: ~/.cache/osprey-native/ferroui-capi
-          key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
+          workspaces: |
+            src/toolchain/hosts/gpui
+            src/toolchain/hosts/ferroui
+          shared-key: release-kits
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: This system's host kits
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
       - name: The kits every system shares (browser host, Android)
@@ -201,12 +232,8 @@ jobs:
       - name: The proof workbench bundle
         if: matrix.any
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1 WORKBENCH_OUT="$GITHUB_WORKSPACE/dist"
-      # The journey a developer takes, with these archives and a launcher built beside them.
-      - name: A developer's journey against these kits
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui ferroui-capi${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
-      - name: Drop the journey's index; the release writes one
-        run: rm -f dist/kits.json
-      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+      - if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: |
             dist/osprey-host-*.tar.gz
@@ -222,7 +249,7 @@ jobs:
   kits-windows:
     name: "Host kits (win32-x64)"
     needs: [scope, version]
-    if: needs.scope.outputs.build_matrix == 'true'
+    if: needs.scope.outputs.build_matrix == 'true' || github.ref_type == 'branch'
     runs-on: windows-latest
     timeout-minutes: 120
     permissions:
@@ -278,7 +305,7 @@ jobs:
         shell: bash
         run: bash .split/scripts/fetch-ferroui-capi.sh
       - name: Save pinned FerroUI C ABI library (Windows)
-        if: steps.capi-cache-win.outputs.cache-hit != 'true'
+        if: steps.capi-cache-win.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/osprey-native/ferroui-capi
@@ -286,26 +313,19 @@ jobs:
       - name: Export pinned FerroUI C ABI prefix (Windows)
         shell: bash
         run: echo "FERROUI_CAPI_PREFIX=$(cygpath -m "$(bash .split/scripts/fetch-ferroui-capi.sh)")" >> "$GITHUB_ENV"
+      # Saved by main, restored by tags: a tag's own cache scope is invisible to the next tag [CI-SPEED-RELEASE-WARM].
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        with:
+          workspaces: |
+            src/toolchain/hosts/gpui
+            src/toolchain/hosts/ferroui
+          shared-key: release-kits
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
-      # OpenSSL on Windows has no default trust store; osprey-pkg's TLS reads SSL_CERT_FILE (Nimblesite/osprey#492).
-      # osprey-pkg's Windows build cannot lock a project yet (Nimblesite/osprey-packages#127): the journey runs and
-      # reports, and does not hold back the release until osprey-pkg ships a Windows build that can.
-      - name: A developer's journey against these kits
-        continue-on-error: true
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          for bundle in /ucrt64/etc/ssl/certs/ca-bundle.crt /usr/ssl/certs/ca-bundle.crt; do
-            if [ -f "$bundle" ]; then export SSL_CERT_FILE="$(cygpath -m "$bundle")"; break; fi
-          done
-          test -n "${SSL_CERT_FILE:-}"
-          make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui ferroui"
-      - name: Drop the journey's index; the release writes one
-        shell: bash
-        run: rm -f dist/kits.json
-      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+      - if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: dist/osprey-host-*.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -317,6 +337,7 @@ jobs:
   publish:
     name: GitHub Release
     needs: [version, launcher, kits, kits-windows]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release

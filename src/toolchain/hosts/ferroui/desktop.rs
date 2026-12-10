@@ -67,8 +67,14 @@ thread_local! {
 /// Starts the application, opens its window and runs until the window closes; `--bundle` builds
 /// a macOS app, `--smoke` runs [`crate::smoke`] with no window, and `--journey` replays a recording.
 pub fn run(arguments: &[String]) -> i32 {
-    match crate::self_test::requested() {
-        Some(true) => return crate::self_test::windowless(),
+    let testing = crate::self_test::requested();
+    match testing {
+        Some(true) => {
+            if let Err(problem) = crate::self_test_shots::prepare() {
+                eprintln!("self-test failed: {problem}");
+                return 1;
+            }
+        }
         Some(false) => {
             eprintln!("self-test failed: this FerroUI host runs a self-test only with --headless");
             return 1;
@@ -92,6 +98,10 @@ pub fn run(arguments: &[String]) -> i32 {
     }
     let (width, height) = size();
     let title = std::env::var("OSPREY_NATIVE_TITLE").unwrap_or_else(|_| "Osprey".to_owned());
+    if let Err(problem) = cabi::app_set_name(&title) {
+        eprintln!("the application could not be named {title}: {problem}");
+        return 1;
+    }
     START_CONFIG.with(|slot| *slot.borrow_mut() = Some((title, width, height)));
     let status = match cabi::app_run(on_desktop_start, 0) {
         Ok(()) => 0,
@@ -102,7 +112,10 @@ pub fn run(arguments: &[String]) -> i32 {
     };
     DESKTOP_HOST.with(|slot| *slot.borrow_mut() = None);
     crate::adapters::reap();
-    status
+    match testing {
+        Some(_) => crate::self_test_shots::verdict(status),
+        None => status,
+    }
 }
 
 extern "C" fn on_desktop_start(_token: i64) -> i64 {
@@ -144,6 +157,7 @@ fn start_window(title: &str, width: f64, height: f64) -> Result<(), String> {
     crate::bench::tap(&host);
     crate::bench::repaint(host.clone());
     crate::bench::drag(host.clone());
+    crate::self_test_shots::begin(&host, window)?;
     DESKTOP_HOST.with(|slot| *slot.borrow_mut() = Some(host));
     Ok(())
 }
@@ -227,13 +241,14 @@ fn show_menus(host: &Rc<Host>, window: FerroHandle) {
 pub struct MenuBar {
     window: FerroHandle,
     bar: Cell<Option<FerroHandle>>,
+    attached: Cell<bool>,
     entries: RefCell<Vec<FerroHandle>>,
 }
 
 impl MenuBar {
     #[must_use]
     pub const fn new(window: FerroHandle) -> Self {
-        Self { window, bar: Cell::new(None), entries: RefCell::new(Vec::new()) }
+        Self { window, bar: Cell::new(None), attached: Cell::new(false), entries: RefCell::new(Vec::new()) }
     }
 
     /// Shows `menus`, their commands dispatching through `host`'s menu tags.
@@ -247,26 +262,24 @@ impl MenuBar {
         }
         let active_keys = keyed(menus);
         for menu in menus {
-            if let Ok(entry) = menu_entry(host, menu, &active_keys) {
-                if cabi::add_child(bar, entry).is_ok() {
-                    self.entries.borrow_mut().push(entry);
-                } else {
-                    cabi::release(entry);
-                }
+            let added = menu_entry(host, menu, &active_keys)
+                .and_then(|entry| filled(entry, |entry| cabi::add_child(bar, entry)));
+            match added {
+                Ok(entry) => self.entries.borrow_mut().push(entry),
+                Err(problem) => host.diagnose(format!("the menu {} could not be shown: {problem}", menu.title)),
             }
+        }
+        if !self.attached.get() && cabi::set_handle(self.window, "NativeMenu.Menu", bar).is_ok() {
+            self.attached.set(true);
         }
     }
 
-    /// The bar, made and set on the window the first time menus are shown.
+    /// The bar, made the first time menus are shown.
     fn bar(&self) -> Option<FerroHandle> {
         if let Some(made) = self.bar.get() {
             return Some(made);
         }
         let made = cabi::create("NativeMenu").ok()?;
-        if cabi::set_handle(self.window, "NativeMenu.Menu", made).is_err() {
-            cabi::release(made);
-            return None;
-        }
         self.bar.set(Some(made));
         Some(made)
     }
@@ -274,19 +287,25 @@ impl MenuBar {
 
 /// A top-level menu: its title and the list of its commands.
 fn menu_entry(host: &Host, menu: &Menu, active_keys: &HashSet<i64>) -> Result<FerroHandle, String> {
-    let entry = cabi::create("NativeMenuItem")?;
-    let _ = cabi::set_str(entry, "Header", &menu.title);
-    if let Ok(list) = cabi::create("NativeMenu") {
-        for command in &menu.commands {
-            if let Ok(item) = menu_item(host, command, active_keys.contains(&command.event)) {
-                let _ = cabi::add_child(list, item);
+    filled(cabi::create("NativeMenuItem")?, |entry| {
+        cabi::set_str(entry, "Header", &menu.title)?;
+        let list = filled(cabi::create("NativeMenu")?, |list| {
+            menu.commands.iter().try_for_each(|command| {
+                let item = menu_item(host, command, active_keys.contains(&command.event))?;
+                let added = cabi::add_child(list, item);
                 cabi::release(item);
-            }
-        }
-        let _ = cabi::set_handle(entry, "Menu", list);
+                added
+            })
+        })?;
+        let set = cabi::set_handle(entry, "Menu", list);
         cabi::release(list);
-    }
-    Ok(entry)
+        set
+    })
+}
+
+/// `handle` once `fill` succeeds on it; released when it fails.
+fn filled(handle: FerroHandle, fill: impl FnOnce(FerroHandle) -> Result<(), String>) -> Result<FerroHandle, String> {
+    fill(handle).map(|()| handle).inspect_err(|_| cabi::release(handle))
 }
 
 fn keyed(menus: &[Menu]) -> HashSet<i64> {
@@ -302,19 +321,18 @@ fn keyed(menus: &[Menu]) -> HashSet<i64> {
 }
 
 fn menu_item(host: &Host, command: &Command, keyed: bool) -> Result<FerroHandle, String> {
-    let item = cabi::create("NativeMenuItem")?;
-    let _ = cabi::set_str(item, "Header", &command.label);
-    let _ = cabi::set_bool(item, "IsEnabled", command.enabled);
-    if command.checked {
-        let _ = cabi::set_str(item, "ToggleType", "CheckBox");
-        let _ = cabi::set_bool(item, "IsChecked", true);
-    }
-    if keyed && valid_shortcut(&command.keys) {
-        let _ = cabi::set_str(item, "Gesture", &command.keys);
-    }
-    let tag = host.register_menu_tag(command.event);
-    let _ = cabi::subscribe_dispatch(item, "Click", tag);
-    Ok(item)
+    filled(cabi::create("NativeMenuItem")?, |item| {
+        cabi::set_str(item, "Header", &command.label)?;
+        cabi::set_bool(item, "IsEnabled", command.enabled)?;
+        if command.checked {
+            cabi::set_str(item, "ToggleType", "CheckBox")?;
+            cabi::set_bool(item, "IsChecked", true)?;
+        }
+        if keyed && valid_shortcut(&command.keys) {
+            cabi::set_str(item, "Gesture", &command.keys)?;
+        }
+        cabi::subscribe_dispatch(item, "Click", host.register_menu_tag(command.event)).map(drop)
+    })
 }
 
 #[cfg(app_dll)]

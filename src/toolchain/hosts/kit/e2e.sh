@@ -65,13 +65,16 @@ JOURNEY
                 printf '%s\n' '// a comment' '{"send":' > malformed.jsonl
                 refused "$host malformed journey" '^smoke failed: step 2: malformed line' "$launcher" run -- --smoke --journey "$PWD/malformed.jsonl"
                 refused "$host missing journey" 'missing\.jsonl' "$launcher" run -- --smoke --journey "$PWD/missing.jsonl"
-                # The machine self-test drives the probe by its accessible labels, with no window
+                # The machine self-test drives the probe by its accessible labels, with no display
                 # ([UI-MACHINE-SELF-TEST]), and keeps each shot's accessibility tree.
                 printf '%s\n' '{"steps":[{"wait":"Count 0"},{"shot":"1-started"},{"invoke":"Add"},{"wait":"Count 1"},' \
                     '{"invoke":"Add"},{"wait":"Count 2"},{"type":["Note","typed"]},{"shot":"2-counted"}]}' > self-test.json
                 tested=$("$launcher" run -- --self-test "$PWD/self-test.json" "$PWD/records" --headless)
-                [ "$(printf '%s\n' "$tested" | tail -1)" = "self-test ok (8 steps, no window)" ] || { echo "e2e: $host self-test: $tested" >&2; exit 1; }
-                for shot in 1-started 2-counted; do [ -s "records/$shot.access.txt" ] || { echo "e2e: $host self-test kept no $shot" >&2; ls records >&2; exit 1; }; done
+                # GPUI plays it at the C boundary; FerroUI in a real window on its headless platform, with a PNG per shot.
+                window="no window"; kept="access.txt"
+                [ "$host" = ferroui ] && { window="headless FerroUI window"; kept="access.txt png"; }
+                [ "$(printf '%s\n' "$tested" | tail -1)" = "self-test ok (8 steps, $window)" ] || { echo "e2e: $host self-test: $tested" >&2; exit 1; }
+                for shot in 1-started 2-counted; do for ext in $kept; do [ -s "records/$shot.$ext" ] || { echo "e2e: $host self-test kept no $shot.$ext" >&2; ls records >&2; exit 1; }; done; done
                 grep -q 'Count 2' records/2-counted.access.txt || { echo "e2e: $host shot 2: $(cat records/2-counted.access.txt)" >&2; exit 1; }
                 printf '%s\n' '{"steps":[{"invoke":"Add"},{"wait":"Count 7"}]}' > unreachable.json
                 refused "$host unreachable self-test" '^self-test failed: ' "$launcher" run -- --self-test "$PWD/unreachable.json" "$PWD/records" --headless

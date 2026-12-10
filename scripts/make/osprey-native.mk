@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -101,7 +101,7 @@ ferroui-capi-test:
 
 ## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov; on a Mac, a real
-##                    window's menu bar across menu changes (menu_bar, #51).
+##                    window's menu bar across menu changes (menu_bar, #51); then ferroui-self-test.
 ferroui-host-test: $(if $(MAC),_runtime_macos)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/toolchain/hosts/gpui/run.sh --compile
 	mkdir -p $(NATIVE_COVERAGE_DIR)
@@ -109,6 +109,18 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 	$(if $(MAC),cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo test --features desktop --test menu_bar)
+	$(MAKE) -f scripts/make/osprey-native.mk ferroui-self-test
+
+## ferroui-self-test: The probe's self-test.json in a headless FerroUI window [UI-MACHINE-SELF-TEST] (FerroUI's CPU
+##                    renderer, no display): each shot's PNG held pixel for pixel to the probe's goldens/ferroui/<os>
+##                    (each OS rasterises glyphs its own way: CoreText, FreeType). FERROUI_UPDATE_GOLDENS=1 writes them.
+##                    Needs the probe compiled (ferroui-host-test).
+FERROUI_UPDATE_GOLDENS ?=
+FERROUI_GOLDEN_OS = $(if $(MAC),macos,$(if $(filter Linux,$(shell uname -s)),linux,windows))
+ferroui-self-test:
+	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo run --features desktop -- \
+	    --self-test "$(CURDIR)/src/toolchain/hosts/gpui/probe/self-test.json" "$(CURDIR)/target/ferroui-self-test" --headless \
+	    --goldens "$(CURDIR)/src/toolchain/hosts/gpui/probe/goldens/ferroui/$(FERROUI_GOLDEN_OS)" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)
 
 ## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
 ##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.

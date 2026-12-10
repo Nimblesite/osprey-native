@@ -23,7 +23,7 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | Host | Kit | What the archive holds | What a developer also needs |
 | --- | --- | --- | --- |
 | GPUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS | a C compiler on macOS and Linux, to link the app's library |
-| FerroUI | prebuilt | the same, with FerroUI's binary | the same |
+| FerroUI | prebuilt | the same, with `libferroui_capi` from ospreylang's `ferroui-capi` brew/scoop release at `scripts/osprey-version` ([FERROUI-RAW]); a fault in that chain is an issue in the repo that owns it | the same |
 | WinUI | prebuilt | the published Native AOT host | nothing more |
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |
@@ -113,7 +113,7 @@ The spelling `osprey native run` belongs to the compiler's command line, which l
 
 Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in the project, then the kit's steps compile `%derived%`: the `.osprey/build` project osprey-pkg derives with the packages' source roots. A failing `osprey-pkg` stops the build before any kit step. `osprey-pkg` comes from its [release](https://github.com/Nimblesite/osprey-packages/releases), or `OSPREY_PKG` names it.
 
-**Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
+**Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json`, ospreylang's `@osprey/ferroui` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
 
 ## The desktop hosts' own flags [NATIVE-KIT-JOURNEY] [NATIVE-KIT-BUNDLE]
 
@@ -123,7 +123,7 @@ The GPUI and FerroUI kits answer these after `osprey-native run --`; the host st
 |---|---|
 | `--smoke` | Starts with no window, loads the app and taps its button; prints `smoke ok` |
 | `--smoke --journey <jsonl>` | Replays a recorded journey through the boundary; prints `smoke ok (N steps)` or `smoke failed: step N: …` |
-| `--self-test <script> <records> --headless` | Drives the app by accessible labels with no window ([UI-MACHINE-SELF-TEST]) and writes each shot's accessibility tree to `<records>/<shot>.access.txt`. FerroUI's windowed self-test arrives in 0.3.0; until then it refuses one by name |
+| `--self-test <script> <records> --headless [--goldens <dir> [--update-goldens]]` | Drives the app by accessible labels with no display ([UI-MACHINE-SELF-TEST]) and writes each shot's accessibility tree to `<records>/<shot>.access.txt`. GPUI plays it at the C boundary alone. FerroUI plays it in a real window on FerroUI's headless platform (`FERROUI_HEADLESS=1`: Skia on the CPU, the embedded Inter family) and also writes `<records>/<shot>.png`; `--goldens` holds each picture pixel for pixel to `<dir>/<shot>.png`, writing `<records>/<shot>-diff.png` (differing pixels red) when one differs, and `--update-goldens` writes the goldens. FerroUI refuses a windowed self-test by name |
 | `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist]` | FerroUI on macOS: `<out>/<Name>.app` holding the host, the app's library, an icon, `Info.plist` and the machine file in `Resources`, and a launcher baking every `OSPREY_FERROUI_*` variable that names only paths inside the bundle, so it runs wherever it is moved. At launch the host appends `Contents/MacOS/osprey-arguments.json` (a JSON array of strings, `${RESOURCES}` naming that folder) to its arguments, as the GPUI host does. Its last stdout line is the bundle's path. A name that could leave `<out>` is refused |
 
 ## Releasing [NATIVE-KIT-RELEASE]

@@ -61,9 +61,13 @@ extern "C" {
     #[cfg(feature = "desktop")]
     fn ferro_app_run(options: *const c_void, on_start: StartFn, token: i64) -> FerroStatus;
     #[cfg(feature = "desktop")]
+    fn ferro_app_set_name(name: *const c_char, length: i64) -> FerroStatus;
+    #[cfg(feature = "desktop")]
     fn ferro_show(window: FerroHandle) -> FerroStatus;
     #[cfg(feature = "desktop")]
     fn ferro_close(window: FerroHandle) -> FerroStatus;
+    #[cfg(feature = "desktop")]
+    fn ferro_window_capture_png(window: FerroHandle, path: *const c_char, length: i64) -> FerroStatus;
 
     fn ferro_post_data(function: PostDataFn, user_data: *mut c_void) -> FerroStatus;
     fn ferro_run_jobs() -> FerroStatus;
@@ -277,6 +281,24 @@ pub fn show(window: FerroHandle) -> Result<(), String> {
 pub fn close(window: FerroHandle) -> Result<(), String> {
     // SAFETY: called on the UI thread with a window handle.
     check(unsafe { ferro_close(window) })
+}
+
+/// Names the application the next [`app_run`] sets up: the system's application menu, its Hide and Quit items
+/// and the process name read it instead of "FerroUI Application".
+#[cfg(feature = "desktop")]
+pub fn app_set_name(name: &str) -> Result<(), String> {
+    let (ptr, len) = as_slice_args(name);
+    // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call; any thread.
+    check(unsafe { ferro_app_set_name(ptr, len) })
+}
+
+/// Writes the frame the shown `window` renders now to `path` as a PNG: only on FerroUI's headless platform
+/// (`FERROUI_HEADLESS=1`), whose pixels no machine's fonts or graphics reach.
+#[cfg(feature = "desktop")]
+pub fn capture_png(window: FerroHandle, path: &str) -> Result<(), String> {
+    let (ptr, len) = as_slice_args(path);
+    // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call, made on the UI thread.
+    check(unsafe { ferro_window_capture_png(window, ptr, len) })
 }
 
 /// Posts a boxed Rust closure to run once on FerroUI's UI thread (safe from any thread).

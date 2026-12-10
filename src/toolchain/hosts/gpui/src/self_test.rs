@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::events::Touch;
 use crate::rows::Shown;
 use crate::screen::Screen;
+#[cfg(gpui_host)]
 use crate::replay as smoke;
 
 #[path = "self_test_find.rs"]
@@ -17,7 +18,7 @@ mod find;
 use find::{clicked, contextual, dragged, valued};
 
 /// How many display frames a windowless `wait` or `gone` runs before it fails.
-const FRAMES: usize = 600;
+pub(crate) const FRAMES: usize = 600;
 pub(crate) const FRAME_SECONDS: f64 = 1. / 60.;
 
 /// What a step needs next.
@@ -184,7 +185,9 @@ pub(crate) fn failed(index: usize, verb: &str, words: &[String], why: &str, show
     )
 }
 
-/// Runs the script against the C boundary alone and returns the exit status.
+/// Runs the script against the C boundary alone and returns the exit status. The FerroUI host plays it in a
+/// headless FerroUI window instead, which keeps pictures (`self_test_shots.rs`).
+#[cfg(gpui_host)]
 pub fn windowless() -> i32 {
     match load().and_then(|run| perform_windowless(&run)) {
         Ok(steps) => {
@@ -198,6 +201,7 @@ pub fn windowless() -> i32 {
     }
 }
 
+#[cfg(gpui_host)]
 fn perform_windowless(run: &Run) -> Result<usize, String> {
     let mut shown = smoke::started()?;
     let mut reported: Vec<String> = shown.diagnostics().map(str::to_owned).collect();
@@ -237,6 +241,7 @@ fn perform_windowless(run: &Run) -> Result<usize, String> {
     Ok(run.steps.len())
 }
 
+#[cfg(gpui_host)]
 fn frame(shown: &mut Shown) -> Result<(), String> {
     smoke::dispatched(shown, &Touch::frame(FRAME_SECONDS))
 }

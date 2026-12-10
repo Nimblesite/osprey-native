@@ -633,7 +633,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           OSPREY_PIN="$(tr -d 'v[:space:]' < .split/scripts/osprey-version)" \
             bash src/toolchain/hosts/kit/build-kit.sh ferroui "$RUNNER_TEMP/ferroui-kit"
-          archive="$RUNNER_TEMP/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
+          archive="$(cygpath -u "$RUNNER_TEMP")/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
           test -f "$archive"
           tar -tzf "$archive" | grep -q 'bin/ferroui-osprey-native\.exe$'
           tar -tzf "$archive" | grep -q 'bin/ferroui_capi\.dll$'

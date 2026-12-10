@@ -9,6 +9,24 @@ name: Host kits
 on:
   pull_request:
   workflow_dispatch:
+  # Main saves the Rust cache every pull request restores (save-if below): without a main run it never exists and
+  # each run compiles GPUI from nothing.
+  push:
+    branches: [main]
+    paths:
+      - src/toolchain/hosts/kit/**
+      - src/toolchain/hosts/gpui/**
+      - src/toolchain/hosts/ferroui/**
+      - src/toolchain/hosts/web/**
+      - src/osprey/packages/**
+      - scripts/workspace.sh
+      - scripts/make/host-kits.mk
+      - scripts/make/osprey-native.mk
+      - scripts/osprey-version
+      - scripts/fetch-ferroui-capi.sh
+      - scripts/ferroui-capi-version
+      - .github/workflows/host-kits.yml
+      - .github/actions/released-osprey/**
 
 permissions:
   contents: read
@@ -37,7 +55,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+          if [ "$EVENT_NAME" = workflow_dispatch ] || [ "$EVENT_NAME" = push ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi

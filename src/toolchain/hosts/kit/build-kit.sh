@@ -4,7 +4,9 @@
 #   build-kit.sh <host> <dist>     writes <dist>/osprey-host-<host>-<platform>.tar.gz
 # <host> is gpui, ferroui, winui, web, swift or android. OSPREY_NATIVE_VERSION names the
 # release (0.0.0-dev otherwise), OSPREY_BIN the compiler and OSPREY_PIN the compiler release the kit is
-# pinned to ([NATIVE-KIT-PIN]; what the compiler reports otherwise).
+# pinned to ([NATIVE-KIT-PIN]; what the compiler reports otherwise). With KIT_CARRY_FROM naming the previous
+# release, a kit whose inputs did not change since it (scripts/kits-changed.sh) is that release's archive with
+# this version in its kit.json, not built again [CI-SPEED-RELEASE-CARRY].
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
@@ -45,7 +47,9 @@ desktop() {
         abi=$(cygpath -m "$abi")
     fi
     # The target folder is named: a workspace's cargo configuration may point a crate's build elsewhere.
-    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$abi" cargo build --release --target-dir "$target" "${@:3}" ${OSPREY_KIT_CARGO_ARGS:-})
+    local extra
+    read -ra extra <<< "${OSPREY_KIT_CARGO_ARGS:-}"
+    (cd "$crate" && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$abi" cargo build --release --target-dir "$target" "${@:3}" ${extra[@]+"${extra[@]}"})
     mkdir -p "$stage/bin"
     cp "$target/release/$binary$suffix" "$stage/bin/"
     [ "$system" = windows ] && return
@@ -53,7 +57,35 @@ desktop() {
     if [ "$system" = macos ]; then mkdir -p "$stage/lib" && runtime_archive "$stage/lib/"; fi
 }
 
-platform="$system-$machine"
+case "$host" in
+    web | android) platform=any ;;
+    swift | ios) platform=macos ;;
+    *) platform="$system-$machine" ;;
+esac
+archive="osprey-host-$host-$platform.tar.gz"
+
+# [CI-SPEED-RELEASE-CARRY] The previous release's kit, restamped, when nothing it is built from changed.
+carried() {
+    local repo="$root/.split" from=$stage/carried
+    [ -n "${KIT_CARRY_FROM:-}" ] || return 1
+    [ -d "$repo/scripts" ] || repo=$root
+    [ -z "$(bash "$repo/scripts/kits-changed.sh" "$KIT_CARRY_FROM" "$host")" ] || return 1
+    mkdir -p "$from/kit"
+    gh release download "$KIT_CARRY_FROM" --repo Nimblesite/osprey-native --pattern "$archive" --dir "$from" || return 1
+    tar -xzf "$from/$archive" -C "$from/kit"
+    local kit_json="$from/kit/kit.json"
+    [ "$system" != windows ] || kit_json=$(cygpath -m "$kit_json")
+    python3 -c 'import json, sys
+path, version = sys.argv[1:]
+with open(path, encoding="utf-8") as fh: kit = json.load(fh)
+kit["version"] = version
+with open(path, "w", encoding="utf-8") as fh: json.dump(kit, fh)' "$kit_json" "$version"
+    tar -czf "$dist/$archive" -C "$from/kit" .
+    echo "build-kit.sh: $host carried over from $KIT_CARRY_FROM, unchanged since it" >&2
+    echo "$dist/$archive"
+}
+if carried; then exit 0; fi
+
 case "$host" in
     gpui)
         python3 "$hosts/gpui/dependencies.py"
@@ -98,19 +130,15 @@ case "$host" in
         mkdir -p "$stage/host"
         cp -R "$hosts/winui/OspreyHost/bin/Release/"*/win-x64/publish/. "$stage/host/" ;;
     web)
-        platform=any
         node "$hosts/web/scripts/build.mjs" --kit "$stage"
         rm -f "$stage/styles.cjs" ;;
     swift)
-        platform=macos
         cp -R "$hosts/swift/Package.swift" "$hosts/swift/Sources" "$hosts/swift/app-icon.sh" "$here/swift/build.sh" "$stage/"
         cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/Sources/OspreyViewApp/include/" ;;
     ios)
-        platform=macos
         cp -R "$hosts/swift/Package.swift" "$hosts/swift/Sources" "$here/ios/build.sh" "$here/ios/run.sh" "$stage/"
         cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/Sources/OspreyViewApp/include/" ;;
     android)
-        platform=any
         cp -R "$hosts/android/host" "$hosts/android/build.gradle" "$hosts/android/settings.gradle" "$hosts/android/gradle.properties" "$stage/"
         cp "$here/android/build.sh" "$here/android/run.sh" "$root/scripts/mobile/gradlew" "$root/scripts/mobile/android-env.sh" "$stage/"
         mkdir -p "$stage/include" "$stage/runtime"
@@ -118,12 +146,12 @@ case "$host" in
         # The Android runtime archives no compiler release ships yet, built from this workspace's runtime.
         make -C "$root" _runtime_android_arm64_arc _runtime_android_x64_arc
         for slice in arm64 x64; do
-            archive=$(find "$root/src/toolchain/compiler" -name "libosprey_runtime_android_${slice}_arc.a" -print -quit)
-            [ -n "$archive" ] || { echo "build-kit.sh: no Android $slice runtime archive was built" >&2; exit 1; }
-            cp "$archive" "$stage/runtime/"
+            runtime_lib=$(find "$root/src/toolchain/compiler" -name "libosprey_runtime_android_${slice}_arc.a" -print -quit)
+            [ -n "$runtime_lib" ] || { echo "build-kit.sh: no Android $slice runtime archive was built" >&2; exit 1; }
+            cp "$runtime_lib" "$stage/runtime/"
         done ;;
     *) echo "build-kit.sh: unknown host $host" >&2; exit 2 ;;
 esac
 python3 "$here/manifest.py" "$host" "$platform" "$version" "$osprey" > "$stage/kit.json"
-tar -czf "$dist/osprey-host-$host-$platform.tar.gz" -C "$stage" .
-echo "$dist/osprey-host-$host-$platform.tar.gz"
+tar -czf "$dist/$archive" -C "$stage" .
+echo "$dist/$archive"

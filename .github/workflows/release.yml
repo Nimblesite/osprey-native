@@ -7,7 +7,8 @@ name: Release
 #   scope    which surfaces changed since the last tag ([SWR-REL-CHANGES-*]): a website-only tag builds nothing here
 #   launcher osprey-native for each platform, its --version checked against the tag
 #   kits     each system's hosts as archives; the kits every system shares are built once on Linux
-#   e2e      a developer's journey with those very archives, before anything is published ([NATIVE-KIT-E2E])
+#            no tests: CI ran them on the commit. A kit whose inputs did not change since the previous tag is that
+#            release's archive restamped, not built again (scripts/kits-changed.sh) [CI-SPEED-RELEASE-CARRY]
 #   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
 #   brew, scoop   the launcher's formula and manifest
 on:
@@ -44,17 +45,22 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       osprey: ${{ steps.v.outputs.osprey }}
+      previous: ${{ steps.v.outputs.previous }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - id: v
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH" >&2; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "osprey=$(tr -d 'v[:space:]' < scripts/osprey-version)" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "osprey=$(tr -d 'v[:space:]' < scripts/osprey-version)"
+            echo "previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_SHA^" 2>/dev/null || true)"
+          } >> "$GITHUB_OUTPUT"
 
   launcher:
     name: "osprey-native (${{ matrix.platform }})"
@@ -132,6 +138,8 @@ jobs:
     env:
       OSPREY_NATIVE_VERSION: ${{ needs.version.outputs.version }}
       OSPREY_PIN: ${{ needs.version.outputs.osprey }}
+      KIT_CARRY_FROM: ${{ needs.version.outputs.previous }}
+      GH_TOKEN: ${{ github.token }}
     defaults:
       run:
         shell: bash
@@ -139,38 +147,36 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           path: .split
+          fetch-depth: 0
           lfs: true
           persist-credentials: false
+      - name: The kits that changed since the previous tag; the rest are carried over
+        id: plan
+        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui ferroui-capi ${{ runner.os == 'macOS' && 'swift' || '' }} ${{ matrix.any && 'web android' || '' }} | xargs)" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
       - name: GPUI system libraries
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && (contains(steps.plan.outputs.build, 'gpui') || contains(steps.plan.outputs.build, 'ferroui'))
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
+      # CI on main saves this library under the same key; a tag restores it.
       - name: Restore or build pinned FerroUI C ABI library
         id: capi-cache
+        if: contains(steps.plan.outputs.build, 'ferroui')
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/osprey-native/ferroui-capi
           key: &release-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
       - name: Build pinned FerroUI C ABI library on cache miss
-        if: steps.capi-cache.outputs.cache-hit != 'true'
+        if: contains(steps.plan.outputs.build, 'ferroui') && steps.capi-cache.outputs.cache-hit != 'true'
         run: bash .split/scripts/fetch-ferroui-capi.sh
-      - name: Save pinned FerroUI C ABI library
-        if: steps.capi-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.cache/osprey-native/ferroui-capi
-          key: *release-capi-key
       # The browser kit compiles the app to wasm32-wasi, which needs WASI's C library [NATIVE-KIT-MANIFEST].
       - name: WASI sysroot for the browser kit
-        if: matrix.any
+        if: matrix.any && contains(steps.plan.outputs.build, 'web')
         run: |
           set -euo pipefail
           curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
@@ -186,12 +192,6 @@ jobs:
         if: matrix.any
         with:
           node-version: 24
-      # FerroUI's C library for the C ABI kit [FERROUI-CAPI-HOST], built once per pinned FerroUI revision.
-      - name: FerroUI's C library
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cache/osprey-native/ferroui-capi
-          key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
       - name: This system's host kits
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist"
       - name: The kits every system shares (browser host, Android)
@@ -201,11 +201,6 @@ jobs:
       - name: The proof workbench bundle
         if: matrix.any
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1 WORKBENCH_OUT="$GITHUB_WORKSPACE/dist"
-      # The journey a developer takes, with these archives and a launcher built beside them.
-      - name: A developer's journey against these kits
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$GITHUB_WORKSPACE/dist" KIT_E2E="gpui ferroui ferroui-capi${{ matrix.any && ' web' || '' }}${{ runner.os == 'macOS' && ' swift' || '' }}"
-      - name: Drop the journey's index; the release writes one
-        run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: |
@@ -232,15 +227,20 @@ jobs:
     env:
       OSPREY_NATIVE_VERSION: ${{ needs.version.outputs.version }}
       OSPREY_PIN: ${{ needs.version.outputs.osprey }}
+      KIT_CARRY_FROM: ${{ needs.version.outputs.previous }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           path: .split
+          fetch-depth: 0
           lfs: true
           persist-credentials: false
+      - name: The kits that changed since the previous tag; the rest are carried over
+        id: plan
+        shell: bash
+        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
-        env:
-          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
@@ -257,6 +257,7 @@ jobs:
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-sqlite3
       - name: Build C runtime archives (MinGW)
+        if: steps.plan.outputs.build != ''
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
       - name: The released compiler at scripts/osprey-version
@@ -269,42 +270,22 @@ jobs:
           echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
       - name: Restore pinned FerroUI C ABI library (Windows)
         id: capi-cache-win
+        if: contains(steps.plan.outputs.build, 'ferroui')
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/osprey-native/ferroui-capi
           key: *release-capi-key
       - name: Build pinned FerroUI C ABI library on cache miss (Windows)
-        if: steps.capi-cache-win.outputs.cache-hit != 'true'
+        if: contains(steps.plan.outputs.build, 'ferroui') && steps.capi-cache-win.outputs.cache-hit != 'true'
         shell: bash
         run: bash .split/scripts/fetch-ferroui-capi.sh
-      - name: Save pinned FerroUI C ABI library (Windows)
-        if: steps.capi-cache-win.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.cache/osprey-native/ferroui-capi
-          key: *release-capi-key
       - name: Export pinned FerroUI C ABI prefix (Windows)
+        if: contains(steps.plan.outputs.build, 'ferroui')
         shell: bash
         run: echo "FERROUI_CAPI_PREFIX=$(cygpath -m "$(bash .split/scripts/fetch-ferroui-capi.sh)")" >> "$GITHUB_ENV"
       - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
-      # OpenSSL on Windows has no default trust store; osprey-pkg's TLS reads SSL_CERT_FILE (Nimblesite/osprey#492).
-      # osprey-pkg's Windows build cannot lock a project yet (Nimblesite/osprey-packages#127): the journey runs and
-      # reports, and does not hold back the release until osprey-pkg ships a Windows build that can.
-      - name: A developer's journey against these kits
-        continue-on-error: true
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          for bundle in /ucrt64/etc/ssl/certs/ca-bundle.crt /usr/ssl/certs/ca-bundle.crt; do
-            if [ -f "$bundle" ]; then export SSL_CERT_FILE="$(cygpath -m "$bundle")"; break; fi
-          done
-          test -n "${SSL_CERT_FILE:-}"
-          make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist" KIT_E2E="winui gpui ferroui"
-      - name: Drop the journey's index; the release writes one
-        shell: bash
-        run: rm -f dist/kits.json
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: dist/osprey-host-*.tar.gz
@@ -317,6 +298,7 @@ jobs:
   publish:
     name: GitHub Release
     needs: [version, launcher, kits, kits-windows]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release

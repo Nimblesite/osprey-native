@@ -100,13 +100,15 @@ ferroui-capi-test:
 	  done
 
 ## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
-##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov.
+##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov; on a Mac, a real
+##                    window's menu bar across menu changes (menu_bar, #51).
 ferroui-host-test: $(if $(MAC),_runtime_macos)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/toolchain/hosts/gpui/run.sh --compile
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo clippy --all-targets -- -D warnings
+	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo clippy --all-targets --features desktop -- -D warnings
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
+	$(if $(MAC),cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo test --features desktop --test menu_bar)
 
 ## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
 ##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.
@@ -139,6 +141,12 @@ swift-host-tally:
 swift-host-linked:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(foreach linked,$(SWIFT_LINKED),$(call swift-linked,$(subst :, ,$(linked))))
+
+## swift-host-linked-<name>: One of SWIFT_LINKED's suites (workbench, painting), so CI runs them in parallel [CI-SPEED-SWIFT-SOAK].
+swift-host-linked-%:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(foreach linked,$(filter $*:%,$(SWIFT_LINKED)),$(call swift-linked,$(subst :, ,$(linked))))
+	test -n "$(filter $*:%,$(SWIFT_LINKED))"
 
 ## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
 ##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to

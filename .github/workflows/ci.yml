@@ -6,7 +6,7 @@ name: CI
 # Three phases, each once:
 #   1. Build & Audit: every program compiles, every Osprey lint is an error [NATIVE-LINTS], website build,
 #      coverage matrix check, and dependency audit.
-#   2. Tests: Canary, GPUI unit + launcher, FerroUI, SwiftUI (Tally + linked), Android, Talon E2E,
+#   2. Tests: Canary, GPUI unit + launcher, FerroUI, SwiftUI (Tally + Painting, Workbench), Android, Talon E2E,
 #      GPUI desktop apps and Windows all run in parallel on the released compiler and per-host caches
 #      so every job finishes under 10 minutes.
 #   3. Coverage: each project's merged line coverage against its scripts/coverage-thresholds.json floor.
@@ -291,7 +291,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [tally, linked]
+        # Workbench's memory soak is six minutes on its own; it runs beside Tally and Painting [CI-SPEED-SWIFT-SOAK].
+        include:
+          - suite: tally
+            goals: swift-host-tally swift-host-linked-painting
+          - suite: workbench
+            goals: swift-host-linked-workbench
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -309,7 +314,7 @@ jobs:
           key: macOS-swift-${{ matrix.suite }}-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
           restore-keys: macOS-swift-${{ matrix.suite }}-
       - name: SwiftUI host suites (${{ matrix.suite }}), with line coverage
-        run: make -f scripts/make/osprey-native.mk swift-host-${{ matrix.suite }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift-${{ matrix.suite }}
+        run: make -f scripts/make/osprey-native.mk ${{ matrix.goals }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift-${{ matrix.suite }}
       - name: Save SwiftUI build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
@@ -421,7 +426,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: src/toolchain/hosts/gpui/target
-          key: ${{ runner.os }}-gpui-host-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
+          key: ${{ runner.os }}-gpui-host-${{ env.RUSTC_ID }}-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
           restore-keys: ${{ runner.os }}-gpui-host-
       - name: Every desktop app's archive, then the host
         run: |
@@ -500,6 +505,9 @@ jobs:
           set -euo pipefail
           echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
           echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
+          # MSYS2 updates its Rust with every run: the compiler that built the cache is part of its key, or a new
+          # rustc rebuilds every crate from a cache that matches and is never replaced.
+          echo "RUSTC_ID=$(/ucrt64/bin/rustc -V | tr -c '[:alnum:].\n' '-')" >> "$GITHUB_ENV"
       - *gpui-cache-restore
       - name: Probe smoke
         shell: msys2 {0}
@@ -623,9 +631,11 @@ jobs:
         run: |
           set -euo pipefail
           capi_unix=$(bash .split/scripts/fetch-ferroui-capi.sh)
-          export FERROUI_CAPI_PREFIX="$(cygpath -m "$capi_unix")"
+          FERROUI_CAPI_PREFIX="$(cygpath -m "$capi_unix")"
+          export FERROUI_CAPI_PREFIX
           export OSPREY_HOST_KIT=1
-          export OSPREY_NATIVE_ABI="$(cygpath -m "$GITHUB_WORKSPACE/src/toolchain/compiler/runtime/native_abi.h")"
+          OSPREY_NATIVE_ABI="$(cygpath -m "$GITHUB_WORKSPACE/src/toolchain/compiler/runtime/native_abi.h")"
+          export OSPREY_NATIVE_ABI
           cd src/toolchain/hosts/ferroui
           cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
           PATH="$PATH:$capi_unix/lib:$MSYS2_UCRT64_BIN" OSPREY_NATIVE_APP="$(cygpath -m "$RUNNER_TEMP/probe.dll")" \

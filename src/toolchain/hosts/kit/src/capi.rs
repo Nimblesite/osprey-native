@@ -61,8 +61,9 @@ pub(crate) fn lay(derived: &Path) -> Result<(), String> {
     files::write(&folder.join("osprey.toml"), hosted.as_bytes())
 }
 
-/// `manifest` with the folder of its entry, the bridge entry, swapped for the host's own folder, and the host
-/// as its entry. Both folders sit at the same depth, so every other source root still names its folder.
+/// `manifest` with the source root holding its entry, the bridge entry, swapped for the host's own folder, and the
+/// host as its entry. That root is the entry's folder or, as Perception Studio lists it, the entry file itself; both
+/// sit at the host folder's depth, so every other source root still names its folder.
 fn hosted(manifest: &str) -> Result<String, String> {
     let entry = manifest
         .lines()
@@ -72,11 +73,13 @@ fn hosted(manifest: &str) -> Result<String, String> {
     let (bridge, _) = entry
         .rsplit_once('/')
         .ok_or_else(|| format!("the entry {entry} is in no folder of its own"))?;
-    let quoted = format!("\"{bridge}\"");
-    let roots = manifest
+    let line = manifest
         .lines()
-        .find(|line| line.trim_start().starts_with("source_roots = ["))
-        .filter(|line| line.contains(&quoted))
+        .find(|line| line.trim_start().starts_with("source_roots = ["));
+    let (roots, quoted) = [entry, bridge]
+        .iter()
+        .map(|root| format!("\"{root}\""))
+        .find_map(|quoted| line.filter(|line| line.contains(&quoted)).map(|line| (line, quoted)))
         .ok_or_else(|| format!("no source root names the entry's folder {bridge}"))?;
     Ok(manifest
         .lines()

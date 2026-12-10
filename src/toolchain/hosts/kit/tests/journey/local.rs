@@ -442,6 +442,12 @@ fn capi(project: &std::path::Path) {
     // Laid again over its own files, the host is the same.
     let _ = run(&["build", "--host", "capi"]).unwrap();
     assert!(laid.join("host.ospml").is_file());
+    // An entry file listed as a source root itself (Perception Studio's) gives way to the host folder.
+    assert!(run(&["build", "--host", "capifile"]).unwrap().contains("Built for capifile: "));
+    assert_eq!(
+        std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
+        "[project]\nsource_roots = [\".\", \"../../main.ospml\", \"../../src\"]\nentry = \"host.ospml\"\n"
+    );
 }
 
 /// The web kit's stylesheet carries the typefaces the project bundles.

@@ -79,6 +79,7 @@ extern "C" {
     fn ferro_type_of(object: FerroHandle) -> i64;
     #[cfg(feature = "desktop")]
     fn ferro_add_child(parent: FerroHandle, child: FerroHandle) -> FerroStatus;
+    fn ferro_remove_child(parent: FerroHandle, child: FerroHandle) -> FerroStatus;
 
     fn ferro_set_str(object: FerroHandle, property: i64, text: *const c_char, length: i64) -> FerroStatus;
     #[cfg(feature = "desktop")]
@@ -370,6 +371,12 @@ pub fn type_of(object: FerroHandle) -> i64 {
 pub fn add_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
     // SAFETY: attaches `child` to `parent` on the UI thread.
     check(unsafe { ferro_add_child(parent, child) })
+}
+
+#[cfg(feature = "desktop")]
+pub fn remove_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
+    // SAFETY: detaches `child` from `parent` on the UI thread.
+    check(unsafe { ferro_remove_child(parent, child) })
 }
 
 pub fn set_str(object: FerroHandle, prop: &str, text: &str) -> Result<(), String> {

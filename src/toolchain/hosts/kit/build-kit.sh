@@ -71,7 +71,11 @@ carried() {
     [ -d "$repo/scripts" ] || repo=$root
     [ -z "$(bash "$repo/scripts/kits-changed.sh" "$KIT_CARRY_FROM" "$host")" ] || return 1
     mkdir -p "$from/kit"
-    gh release download "$KIT_CARRY_FROM" --repo Nimblesite/osprey-native --pattern "$archive" --dir "$from" || return 1
+    gh release download "$KIT_CARRY_FROM" --repo Nimblesite/osprey-native --pattern "$archive" --dir "$from" || {
+        # Unchanged, so this job laid nothing to build it with: refuse rather than build without it.
+        echo "build-kit.sh: $host is unchanged since $KIT_CARRY_FROM, whose release has no $archive to carry" >&2
+        exit 1
+    }
     tar -xzf "$from/$archive" -C "$from/kit"
     local kit_json="$from/kit/kit.json"
     [ "$system" != windows ] || kit_json=$(cygpath -m "$kit_json")

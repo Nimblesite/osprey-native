@@ -55,7 +55,7 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
       (`abi.osp`, `capi.osp`, `core.osp`, `objects.osp`, `runtime.osp`, `views.osp`) beside the derived project
       and `osprey build` links the application with them; no Rust build of ours. The host holds any application
       through its own `Keep`. `osprey-native new app --host ferroui-capi`; `e2e.sh` builds it and keeps its window open
-- [ ] ospreylang owns `@osprey/ferroui` ([FERROUI-RAW]): `src/osprey/packages/ferroui`, `scripts/ferroui-bindings.py`, `scripts/fetch-ferroui-capi.sh` and `scripts/ferroui-capi-version` move there and are deleted here
+- [ ] ospreylang owns `@osprey/ferroui` ([FERROUI-RAW], Nimblesite/osprey#523): `src/osprey/packages/ferroui`, `scripts/ferroui-bindings.py`, `scripts/fetch-ferroui-capi.sh` and `scripts/ferroui-capi-version` move there and are deleted here
 - [ ] ospreylang's CI clones FerroUI's `bindings/osprey` at its pin and runs the wrapper's suite headless (`FERROUI_HEADLESS=1`, PNG goldens) and windowed (menus read back from AppKit, `tests/menu_bar`) on macOS, Linux and Windows
 - [ ] ospreylang's release ships `@osprey/ferroui` to packages.ospreylang.dev and `libferroui_capi` + `ferroui.h` as `ferroui-capi` on brew and scoop (FerroUI itself publishes GitHub release archives only); the registry grant is the user's
 - [ ] osprey-native takes both at the release `scripts/osprey-version` names: `@osprey/ferroui-native` depends on `@osprey/ferroui` from the registry, the kits vendor the brew/scoop `libferroui_capi`, and the launcher stops laying wrapper sources [NATIVE-DISTRIBUTION]
@@ -63,7 +63,7 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [ ] `@osprey/ferroui` under `--memory=ownership`: `ferroviews::bound` and `seekAttrs` are refused (they return an attribute or message a borrowed parameter owns), plus 8 test callbacks storing into lists; blocked on ospreylang#521
 - [x] PNG shots and pixel-exact goldens in the FerroUI host's headless self-test (`self_test_shots.rs`, `goldens.rs`, `make ferroui-self-test`), on FerroUI's headless platform (wieslawsoltes/FerroUI#2115) [UI-MACHINE-SELF-TEST]
 - [x] Menus reach macOS: `ferro_add_child` takes `NativeMenuItem`s into a `NativeMenu` and `ferro_app_set_name` names the app (fork branch `capi-native-menus`); `tests/menu_bar.rs` asserts the titles AppKit's main menu holds and the process name [FERROUI-MENUS] (Nimblesite/osprey-native#51)
-- [ ] ospreylang pins upstream FerroUI, not the fork commit a0ff19d5, once wieslawsoltes/FerroUI#2115 and #2131 merge
+- [ ] ospreylang pins upstream FerroUI, not the fork commit a0ff19d5, once wieslawsoltes/FerroUI#2115 and #2131 (issue #2155) merge
 - [ ] Studio's own self-test held to FerroUI goldens in Perception (Nimblesite/osprey-native#53)
 - [ ] WinUI goldens (`goldens/windows`) run in osprey-native's Windows CI: today only ospreylang's targets ran `goldens.ps1`
 - [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)

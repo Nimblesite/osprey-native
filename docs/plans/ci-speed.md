@@ -14,7 +14,7 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
 | SwiftUI host (tally) | 7.2 min | Suites 336 s | Not yet profiled [CI-SPEED-SWIFT-TALLY] |
 | GPUI host (macos) | 6.6 min | Self-tests in a real window 183 s | Each app relinks the host [CI-SPEED-GPUI-RELINK] |
 | Every job using `released-osprey` | +23–57 s each | `brew install llvm openssl@3`, `apt-get update` | Toolchain installed per job [CI-SPEED-TOOLCHAIN] |
-| Release host kits (v0.9.0) | 28.4 min (Windows), 41 min (macOS) | FerroUI C library 846–1404 s, GPUI kit 650–715 s, journeys 17–276 s | No cache a tag can read [CI-SPEED-RELEASE-WARM] |
+| Release host kits (v0.9.0) | 28.4 min (Windows), 41 min (macOS) | FerroUI C library 846–1404 s, GPUI kit 650–715 s, journeys 17–276 s | Every kit rebuilt and journeys rerun on every tag [CI-SPEED-RELEASE-CARRY] |
 
 ### Root causes
 
@@ -56,12 +56,13 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
       `apt-get update` where packages are already installed; saves about 30 s × 10 jobs per run
 - [ ] [CI-SPEED-CACHE-BLOAT] Delete the superseded studio and msys2 caches, and give `trim-cargo-cache.sh` a
       size report so bloat shows up in the logs
-- [x] [CI-SPEED-RELEASE-WARM] A tag reads only main's caches, and release.yml never ran on main, so every release
-      compiled FerroUI (14–23 min) and GPUI (10–12 min) from nothing and saved caches no later tag can read.
-      Release.yml now also builds, unpublished, on every main push and saves its Rust and FerroUI caches there; a
-      tag restores the caches main saved last and never waits on main. The release runs no journeys: CI
-      already ran them on that commit. All runners are GitHub-hosted on a public repository, so none of this is
-      billed (0 billable ms for v0.9.0)
+- [x] [CI-SPEED-RELEASE-CARRY] Every release compiled every kit from nothing (FerroUI 14–23 min, GPUI 10–12 min)
+      and ran journeys. Now a release runs on tags only and runs no tests, because CI ran them on that commit. It
+      builds only the kits whose inputs changed since the previous tag (`scripts/kits-changed.sh`). Every other
+      kit is the previous release's archive with this version stamped in its `kit.json` (`build-kit.sh`
+      `KIT_CARRY_FROM`), and the setup those kits would need (system libraries, FerroUI's C library, WASI, the
+      MinGW runtime) is skipped. FerroUI's C library comes from the cache CI saves on main under the same key.
+      All runners are GitHub-hosted on a public repository, so none of this is billed (0 billable ms for v0.9.0)
 - [ ] [CI-SPEED-PERCEPTION-NOISE] Pin the Perception checkout to a SHA bumped by PR, so an app change can't
       turn an unrelated PR red, and fix the release-save cost upstream (perception#23)
 - [ ] [CI-SPEED-BUDGET] After these land, record each job's wall time on main here, and fail CI when the

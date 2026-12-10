@@ -635,8 +635,9 @@ jobs:
             bash src/toolchain/hosts/kit/build-kit.sh ferroui "$RUNNER_TEMP/ferroui-kit"
           archive="$(cygpath -u "$RUNNER_TEMP")/ferroui-kit/osprey-host-ferroui-windows-x64.tar.gz"
           test -f "$archive"
-          tar -tzf "$archive" | grep -q 'bin/ferroui-osprey-native\.exe$'
-          tar -tzf "$archive" | grep -q 'bin/ferroui_capi\.dll$'
+          listing="$(tar -tzf "$archive")"
+          grep -q 'bin/ferroui-osprey-native\.exe$' <<<"$listing"
+          grep -q 'bin/ferroui_capi\.dll$' <<<"$listing"
       - name: Trim FerroUI Windows cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-win-cache.outputs.cache-hit != 'true' }}
         shell: bash

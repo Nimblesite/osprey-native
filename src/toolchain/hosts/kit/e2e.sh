@@ -83,7 +83,7 @@ JOURNEY
                     bundled=$(OSPREY_FERROUI_TITLE='Probe "one" $HOME' "$launcher" run -- --bundle "$PWD/out" "Probe App" org.example.probe "$PWD/icon.png" "$PWD/machine.json" "$PWD/extra.plist" | tail -1)
                     [ "$bundled" = "$PWD/out/Probe App.app" ] || { echo "e2e: bundle printed $bundled" >&2; exit 1; }
                     contents="$bundled/Contents"
-                    for file in "MacOS/Probe App" MacOS/ferroui-osprey-native MacOS/libOspreyApp.dylib "Resources/Probe App.icns" Info.plist; do
+                    for file in "MacOS/Probe App" MacOS/ferroui-osprey-native MacOS/libferroui_capi.dylib MacOS/libOspreyApp.dylib "Resources/Probe App.icns" Info.plist; do
                         [ -s "$contents/$file" ] || { echo "e2e: the bundle has no $file" >&2; exit 1; }
                     done
                     [ -x "$contents/MacOS/Probe App" ] || { echo "e2e: the bundle's launcher is not executable" >&2; exit 1; }
@@ -110,6 +110,18 @@ JOURNEY
                     refused "a bundle without its machine file argument" '^bundle failed: expected ' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/icon.png"
                     refused "a bundle with no icon" 'icon is missing' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/none.png" "$PWD/machine.json"
                 fi ;;
+            ferroui-capi)
+                # [FERROUI-CAPI-HOST] The application is compiled with the host the launcher laid, linked to the
+                # kit's FerroUI library; started, it is still running with its window five seconds later.
+                "$launcher" build
+                [ -x "build/native/ferroui-capi/$name" ] || { echo "e2e: $host built no $name" >&2; exit 1; }
+                for source in host nodes ferro; do [ -s ".osprey/ferroui-capi/$source.ospml" ] || { echo "e2e: $host laid no $source.ospml" >&2; exit 1; }; done
+                "$launcher" run > ran.log 2>&1 &
+                started=$!
+                sleep 5
+                kill -0 "$started" 2>/dev/null || { echo "e2e: $host stopped: $(cat ran.log)" >&2; exit 1; }
+                pkill -f "build/native/ferroui-capi/$name" || true
+                wait "$started" || true ;;
             web)
                 "$launcher" build
                 site=build/native/web/site

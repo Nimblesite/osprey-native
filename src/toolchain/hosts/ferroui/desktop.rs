@@ -1,30 +1,20 @@
-//! The window of the host (feature `desktop`): the application's regions as the window's content,
-//! the frame clock on FerroUI's animation frames, and the window's appearance choosing the
-//! theme's colours. `OSPREY_NATIVE_TITLE` and `OSPREY_NATIVE_WINDOW` (`WIDTHxHEIGHT`) set the title
-//! and content size, `OSPREY_NATIVE_CHROME=bare` runs the content under the title bar, `OSPREY_NATIVE_APPEARANCE=dark`
-//! keeps the controls dark whatever the system's appearance (an application that draws a dark canvas); `OSPREY_NATIVE_BENCH=<seconds>` prints frame timings and closes the process.
+//! The desktop window on FerroUI's C ABI (`ferro_app_run`, [FERROUI-CAPI-HOST]):
+//! opens the main window, attaches the host's declarative frame tree, wires the menu bar,
+//! detached windows, dark appearance, and animation frame clock (`ferro_timer_start`).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Instant;
 
-use ferroui_base::media::MediaContext;
-use ferroui_base::styling::ThemeVariant;
-use ferroui_base::Ref;
-use ferroui_base::input::KeyGesture;
-use ferroui_controls::{AppBuilder, Application, MenuItemToggleType, NativeMenu, NativeMenuItem, Window};
-use ferroui_controls::application_lifetimes::ClassicDesktopStyleApplicationLifetime;
-use ferroui_desktop::AppBuilderDesktopExtensions;
-use ferroui_themes_fluent::FluentTheme;
-use ferroui_view::prelude::*;
-
+use crate::adapters::picker::SystemPicker;
 use crate::bench::Bench;
+use crate::cabi::{self, FerroHandle};
 use crate::events::Touch;
 use crate::ffi::Library;
 use crate::host::{Command, Host, Menu};
 
-/// Default content size: the GPUI host's.
 const DEFAULT_SIZE: (f64, f64) = (1200.0, 800.0);
 
 fn size() -> (f64, f64) {
@@ -37,13 +27,50 @@ fn size() -> (f64, f64) {
         .unwrap_or(DEFAULT_SIZE)
 }
 
+/// Whether FerroUI's gesture grammar reads `keys` (`Cmd+S`, `Ctrl+Shift+Z`, `Cmd+OemPlus`, `Cmd+D0`,
+/// `F5`): `+`-separated parts, the last a key, every other a modifier, names case-insensitive.
+pub fn valid_shortcut(keys: &str) -> bool {
+    let parts: Vec<&str> = keys.split('+').map(str::trim).collect();
+    parts
+        .split_last()
+        .is_some_and(|(key, modifiers)| gesture_key(key) && modifiers.iter().all(|part| gesture_modifier(part)))
+}
+
+fn gesture_modifier(part: &str) -> bool {
+    part == "⌘" || ["ctrl", "control", "shift", "alt", "meta", "cmd", "win"].iter().any(|name| part.eq_ignore_ascii_case(name))
+}
+
+fn gesture_key(key: &str) -> bool {
+    let lower = key.to_ascii_lowercase();
+    let numbered = |prefix: &str, range: std::ops::RangeInclusive<u8>| {
+        lower.strip_prefix(prefix).and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| range.contains(&n))
+    };
+    (key.chars().count() == 1 && key.chars().all(|c| c.is_ascii_alphanumeric() || "+-.,".contains(c)))
+        || numbered("f", 1..=24)
+        || numbered("d", 0..=9)
+        || numbered("numpad", 0..=9)
+        || [
+            "oemplus", "oemminus", "oemcomma", "oemperiod", "space", "enter", "return", "escape", "tab", "back", "delete",
+            "insert", "left", "right", "up", "down", "home", "end", "pageup", "pagedown", "add", "subtract",
+        ]
+        .contains(&lower.as_str())
+}
+
+thread_local! {
+    static DESKTOP_HOST: RefCell<Option<Rc<Host>>> = const { RefCell::new(None) };
+    static CLOCK_BENCH: RefCell<Option<Bench>> = const { RefCell::new(None) };
+    static CLOCK_LAST: Cell<Option<Instant>> = const { Cell::new(None) };
+    static CLOCK_TIMER: Cell<i64> = const { Cell::new(0) };
+    static START_CONFIG: RefCell<Option<(String, f64, f64)>> = const { RefCell::new(None) };
+}
+
 /// Starts the application, opens its window and runs until the window closes; `--bundle` builds
 /// a macOS app, `--smoke` runs [`crate::smoke`] with no window, and `--journey` replays a recording.
 pub fn run(arguments: &[String]) -> i32 {
     match crate::self_test::requested() {
         Some(true) => return crate::self_test::windowless(),
         Some(false) => {
-            eprintln!("self-test failed: this FerroUI host runs a self-test only with --headless; the windowed self-test arrives in osprey-native 0.3.0");
+            eprintln!("self-test failed: this FerroUI host runs a self-test only with --headless");
             return 1;
         }
         None => {}
@@ -57,7 +84,6 @@ pub fn run(arguments: &[String]) -> i32 {
         }
         return crate::smoke::run(arguments);
     }
-    // A bundle's osprey-arguments.json follows the command line, as the GPUI host's does.
     let started = crate::launch::arguments()
         .and_then(|launched| Library::init().and_then(|()| Library::arguments(&launched)));
     if let Err(problem) = started {
@@ -66,171 +92,157 @@ pub fn run(arguments: &[String]) -> i32 {
     }
     let (width, height) = size();
     let title = std::env::var("OSPREY_NATIVE_TITLE").unwrap_or_else(|_| "Osprey".to_owned());
-    let made: Rc<RefCell<Option<Rc<Host>>>> = Rc::new(RefCell::new(None));
-    let kept = made.clone();
-    let status = launch(
-        title.clone(),
-        move || {
-            let host = Host::new();
-            *kept.borrow_mut() = Some(host.clone());
-            window()
-                .title(title)
-                .width(width)
-                .height(height)
-                .extend_client_area_to_decorations_hint(crate::surface::bare())
-                .extend_client_area_title_bar_height_hint(crate::surface::title_bar())
-                .child(host.element())
-                .into()
-        },
-        move |window| {
-            let Some(host) = made.borrow_mut().take() else {
-                return;
-            };
-            watch_detached(&host, window.clone());
-            host.set_storage(window.storage_provider());
-            host.open(is_dark(window));
-            follow_appearance(&host, window);
-            show_menus(&host, window);
-            let clock = Rc::new(FrameClock::new());
-            host.on_clock(Box::new(move |host| clock.clone().schedule(host.clone())));
-            host.send(Touch::phase("active"));
-            crate::bench::tap(&host);
-            crate::bench::repaint(host.clone());
-            crate::bench::drag(host);
-        },
-    );
+    START_CONFIG.with(|slot| *slot.borrow_mut() = Some((title, width, height)));
+    let status = match cabi::app_run(on_desktop_start, 0) {
+        Ok(()) => 0,
+        Err(problem) => {
+            eprintln!("FerroUI C ABI desktop failed: {problem}");
+            1
+        }
+    };
+    DESKTOP_HOST.with(|slot| *slot.borrow_mut() = None);
     crate::adapters::reap();
     status
 }
 
-/// Each generation opens once, so closing a patch by its title bar lasts until it is reopened.
-fn watch_detached(host: &Rc<Host>, owner: Ref<Window>) {
-    let owner = owner.downgrade();
-    let active = RefCell::new(None::<(String, Ref<Window>)>);
-    *host.windows.borrow_mut() = Some(Box::new(move |host| {
-        let Some(owner) = owner.upgrade() else { return };
-        let key = host.regions().detached();
-        if active.borrow().as_ref().map(|(old, _)| old) == key.as_ref() { return; }
-        let previous = active.borrow_mut().take();
-        if let Some((_, old)) = previous { if old.is_visible() { old.close(); } }
-        if let Some(key) = key {
-            let title = key.splitn(3, ':').nth(2).unwrap_or("Patch").to_owned();
-            let content = host.detached_element(key.clone());
-            let panel = ferroui_view::mount_window(|| window().title(title).width(1200.).height(800.).child(content).into());
-            let weak = Rc::downgrade(host);
-            let closed = key.clone();
-            let subscription = panel.closed(move || {
-                if let Some(host) = weak.upgrade() {
-                    if host.regions().detached().as_ref() == Some(&closed) {
-                        host.send(Touch::phase(&format!("closed:{closed}")));
-                    }
-                }
-            });
-            subscription.detach();
-            panel.show_with_owner(&owner);
-            *active.borrow_mut() = Some((key, panel));
-        }
-    }));
-}
-
-/// Runs the application as `ferroui_view::launch_with` does (the operating system's platform, the
-/// Fluent theme, the main loop until the window closes), named `name` before the platform reads the
-/// name: the application menu is the application's, not the toolkit's.
-fn launch(name: String, view: impl FnOnce() -> Element + 'static, started: impl FnOnce(&Ref<Window>) + 'static) -> i32 {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let lifetime = ClassicDesktopStyleApplicationLifetime::new();
-    lifetime.set_args(Some(arguments.clone()));
-    let builder = AppBuilder::configure::<Application>()
-        .after_setup(move |_| {
-            if let Some(application) = Application::current() {
-                application.set_name(Some(name.clone()));
-            }
-        })
-        .use_platform_detect()
-        .setup_with_lifetime(lifetime.clone());
-    let Some(application) = builder.instance() else {
-        eprintln!("FerroUI did not initialize the desktop application");
+extern "C" fn on_desktop_start(_token: i64) -> i64 {
+    let Some((title, width, height)) = START_CONFIG.with(|slot| slot.borrow_mut().take()) else {
         return 1;
     };
-    own_application_menu(&application);
-    if std::env::var("OSPREY_NATIVE_APPEARANCE").is_ok_and(|look| look == "dark") {
-        application.set_requested_theme_variant(Some(ThemeVariant::dark()));
+    if let Err(problem) = start_window(&title, width, height) {
+        eprintln!("FerroUI window startup failed: {problem}");
+        return 1;
     }
-    application.styles().add(FluentTheme::new().as_style());
-    let window = ferroui_view::mount_window(view);
-    lifetime.set_main_window(Some(window.clone()));
-    started(&window);
-    lifetime.start_with_own_args()
+    0
 }
 
-/// Drops the toolkit's "About FerroUI" and the rule under it from the application menu: its panel
-/// names the toolkit and the toolkit's version, not the application.
-fn own_application_menu(application: &Application) {
-    let Some(menu) = NativeMenu::get_menu(application) else {
+fn start_window(title: &str, width: f64, height: f64) -> Result<(), String> {
+    crate::surface::ensure_registered()?;
+    let window = cabi::create("Window")?;
+    cabi::set_str(window, "Title", title)?;
+    cabi::set_f64(window, "Width", width)?;
+    cabi::set_f64(window, "Height", height)?;
+    if crate::surface::bare() {
+        let _ = cabi::set_bool(window, "ExtendClientAreaToDecorationsHint", true);
+        let _ = cabi::set_f64(window, "ExtendClientAreaTitleBarHeightHint", crate::surface::title_bar());
+    }
+    let force_dark = std::env::var("OSPREY_NATIVE_APPEARANCE").is_ok_and(|look| look == "dark");
+    if force_dark {
+        let _ = cabi::set_str(window, "RequestedThemeVariant", "Dark");
+    }
+    let host = Host::new();
+    host.set_picker(Arc::new(SystemPicker));
+    host.attach(window)?;
+    watch_detached(&host);
+    show_menus(&host, window);
+    CLOCK_BENCH.with(|slot| *slot.borrow_mut() = Bench::requested());
+    host.on_clock(Box::new(|_| arm_clock()));
+    let dark = force_dark || cabi::get_str(window, "ActualThemeVariant").eq_ignore_ascii_case("Dark");
+    host.open(dark);
+    cabi::show(window)?;
+    host.send(Touch::phase("active"));
+    crate::bench::tap(&host);
+    crate::bench::repaint(host.clone());
+    crate::bench::drag(host.clone());
+    DESKTOP_HOST.with(|slot| *slot.borrow_mut() = Some(host));
+    Ok(())
+}
+
+fn arm_clock() {
+    if CLOCK_TIMER.with(Cell::get) != 0 {
         return;
-    };
-    let items = menu.items();
-    let about = (items.count() > 1)
-        .then(|| items.get(0).cast::<NativeMenuItem>())
-        .flatten()
-        .is_some_and(|item| item.header().as_deref() == Some("About FerroUI"));
-    if about {
-        items.remove_at(0);
-        items.remove_at(0);
+    }
+    if let Ok(id) = cabi::timer_start(16, on_clock_tick, 0) {
+        CLOCK_TIMER.with(|timer| timer.set(id));
     }
 }
 
-fn is_dark(window: &Ref<Window>) -> bool {
-    window.actual_theme_variant() == Some(ThemeVariant::dark())
-}
-
-/// Keeps the theme's colours in the window's appearance.
-fn follow_appearance(host: &Rc<Host>, window: &Ref<Window>) {
-    let (weak, host) = (window.downgrade(), host.clone());
-    let subscription = window.actual_theme_variant_changed(move || {
-        if let Some(window) = weak.upgrade() {
-            host.set_dark(is_dark(&window));
+extern "C" fn on_clock_tick(_token: i64, _elapsed_us: i64) -> i64 {
+    let Some(host) = DESKTOP_HOST.with(|slot| slot.borrow().clone()) else {
+        CLOCK_TIMER.with(|timer| timer.set(0));
+        return 1;
+    };
+    if !host.animating() {
+        CLOCK_LAST.with(|last| last.set(None));
+        CLOCK_TIMER.with(|timer| timer.set(0));
+        return 1;
+    }
+    let now = Instant::now();
+    let elapsed = CLOCK_LAST
+        .with(|last| last.replace(Some(now)))
+        .map_or(1.0 / 60.0, |prev| now.duration_since(prev).as_secs_f64())
+        .min(0.1);
+    host.send(Touch::frame(elapsed));
+    CLOCK_BENCH.with(|slot| {
+        if let Some(bench) = slot.borrow_mut().as_mut() {
+            bench.record(&host, now);
         }
     });
-    let subscription = Cell::new(Some(subscription));
-    window.closed(move || drop(subscription.take())).detach();
+    0
 }
 
-/// Keeps the window's menu bar the menus the application names: each command sends its tap, and
-/// its shortcut is the key gesture its symbol spells (none when it spells no gesture).
-fn show_menus(host: &Rc<Host>, window: &Ref<Window>) {
-    let (weak, sender) = (window.downgrade(), Rc::downgrade(host));
-    host.on_menus(Box::new(move |menus| {
-        let Some(window) = weak.upgrade() else {
-            return;
-        };
-        // The platform exporter keeps this root's identity for the life of the window.
-        let bar = match NativeMenu::get_menu(&window) {
-            Some(bar) => bar,
-            None if menus.is_empty() => return,
-            None => {
-                let bar = NativeMenu::new();
-                NativeMenu::set_menu(&window, Some(bar.clone()));
-                bar
+fn watch_detached(host: &Rc<Host>) {
+    let active: RefCell<Option<(String, FerroHandle)>> = RefCell::new(None);
+    *host.windows.borrow_mut() = Some(Box::new(move |host| {
+        let key = host.regions().detached();
+        if let Some((old_key, win)) = active.borrow().as_ref() {
+            if Some(old_key) == key.as_ref() {
+                let _ = host.redraw_detached(*win, old_key);
+                return;
             }
-        };
-        bar.items().clear();
-        let keyed = keyed(menus);
-        for menu in menus {
-            let entry = NativeMenuItem::with_header(&menu.title);
-            let list = NativeMenu::new();
-            for command in &menu.commands {
-                list.add(menu_item(command, keyed.contains(&command.event), &sender));
+        }
+        if let Some((_, old_win)) = active.borrow_mut().take() {
+            cabi::frame_clear(old_win);
+            let _ = cabi::close(old_win);
+            cabi::release(old_win);
+        }
+        if let Some(key) = key {
+            let title = key.splitn(3, ':').nth(2).unwrap_or("Patch");
+            if let Ok(panel) = cabi::create("Window") {
+                let _ = cabi::set_str(panel, "Title", title);
+                let _ = cabi::set_f64(panel, "Width", 1200.0);
+                let _ = cabi::set_f64(panel, "Height", 800.0);
+                let _ = host.redraw_detached(panel, &key);
+                let _ = cabi::show(panel);
+                *active.borrow_mut() = Some((key, panel));
             }
-            entry.set_menu(Some(list));
-            bar.add(entry);
         }
     }));
 }
 
-/// The commands that carry their shortcut. Commands that are never available together may share
-/// one (Play and Stop on Space): of those sharing keys the first that can be chosen has them, so the
-/// keys always run what is possible now.
+fn show_menus(host: &Rc<Host>, window: FerroHandle) {
+    let weak = Rc::downgrade(host);
+    host.on_menus(Box::new(move |menus| {
+        let Some(host) = weak.upgrade() else {
+            return;
+        };
+        host.clear_menu_tags();
+        let Ok(bar) = cabi::create("NativeMenu") else {
+            return;
+        };
+        let active_keys = keyed(menus);
+        for menu in menus {
+            if let Ok(entry) = cabi::create("NativeMenuItem") {
+                let _ = cabi::set_str(entry, "Header", &menu.title);
+                if let Ok(list) = cabi::create("NativeMenu") {
+                    for command in &menu.commands {
+                        if let Ok(item) = menu_item(&host, command, active_keys.contains(&command.event)) {
+                            let _ = cabi::add_child(list, item);
+                            cabi::release(item);
+                        }
+                    }
+                    let _ = cabi::set_handle(entry, "Menu", list);
+                    cabi::release(list);
+                }
+                let _ = cabi::add_child(bar, entry);
+                cabi::release(entry);
+            }
+        }
+        let _ = cabi::set_handle(window, "NativeMenu.Menu", bar);
+        cabi::release(bar);
+    }));
+}
+
 fn keyed(menus: &[Menu]) -> HashSet<i64> {
     let commands: Vec<&Command> = menus.iter().flat_map(|menu| &menu.commands).collect();
     let mut owners: HashMap<&str, &Command> = HashMap::new();
@@ -243,74 +255,27 @@ fn keyed(menus: &[Menu]) -> HashSet<i64> {
     owners.values().map(|command| command.event).collect()
 }
 
-fn menu_item(command: &Command, keyed: bool, host: &Weak<Host>) -> Ref<NativeMenuItem> {
-    let item = NativeMenuItem::with_header(&command.label);
-    item.set_is_enabled(command.enabled);
+fn menu_item(host: &Rc<Host>, command: &Command, keyed: bool) -> Result<FerroHandle, String> {
+    let item = cabi::create("NativeMenuItem")?;
+    let _ = cabi::set_str(item, "Header", &command.label);
+    let _ = cabi::set_bool(item, "IsEnabled", command.enabled);
     if command.checked {
-        item.set_toggle_type(MenuItemToggleType::CheckBox);
-        item.set_is_checked(true);
+        let _ = cabi::set_str(item, "ToggleType", "CheckBox");
+        let _ = cabi::set_bool(item, "IsChecked", true);
     }
-    item.set_gesture(keyed.then(|| KeyGesture::parse(&command.keys).ok()).flatten());
-    let (host, event) = (host.clone(), command.event);
-    item.click(move |_| {
-        if let Some(host) = host.upgrade() {
-            host.control(event, "");
-        }
-    })
-    .detach();
-    item
+    if keyed && valid_shortcut(&command.keys) {
+        let _ = cabi::set_str(item, "Gesture", &command.keys);
+    }
+    let tag = host.register_menu_tag(command.event);
+    let _ = cabi::subscribe_dispatch(item, "Click", tag);
+    Ok(item)
 }
 
-/// The frame clock: while the application has it on, one `frame` event per animation frame, with
-/// the seconds since the one before (at most 0.1), and the optional bench.
-struct FrameClock {
-    scheduled: Cell<bool>,
-    last: Cell<Option<Instant>>,
-    bench: Option<RefCell<Bench>>,
-}
-
-impl FrameClock {
-    fn new() -> Self {
-        Self {
-            scheduled: Cell::new(false),
-            last: Cell::new(None),
-            bench: Bench::requested().map(RefCell::new),
-        }
-    }
-
-    fn schedule(self: Rc<Self>, host: Rc<Host>) {
-        if self.scheduled.replace(true) {
-            return;
-        }
-        MediaContext::instance().request_animation_frame(move |_| {
-            self.scheduled.set(false);
-            if !host.animating() {
-                self.last.set(None);
-                return;
-            }
-            let now = Instant::now();
-            let elapsed = self
-                .last
-                .get()
-                .map_or(1.0 / 60.0, |last| now.duration_since(last).as_secs_f64())
-                .min(0.1);
-            self.last.set(Some(now));
-            host.send(Touch::frame(elapsed));
-            if let Some(bench) = &self.bench {
-                bench.borrow_mut().record(&host, now);
-            }
-            self.schedule(host);
-        });
-    }
-}
-
-/// `--bundle` packs the host with the application library a kit build loads ([NATIVE-KIT-BUNDLE]).
 #[cfg(app_dll)]
 fn bundle(arguments: &[String]) -> i32 {
     crate::bundle::run(arguments, "OSPREY_FERROUI_")
 }
 
-/// A build that links the application has no library to pack.
 #[cfg(not(app_dll))]
 fn bundle(_arguments: &[String]) -> i32 {
     eprintln!("bundle failed: only a kit build, which loads the application's library, bundles");

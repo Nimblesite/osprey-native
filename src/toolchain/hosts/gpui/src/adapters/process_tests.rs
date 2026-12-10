@@ -307,8 +307,25 @@ fn real_process_qos_and_non_fatal_tail_stderr_survive_diagnostic_bursts() {
 }
 
 #[cfg(target_os = "macos")]
+fn darwin_python() -> String {
+    // Prefer the real python3 on PATH (canonicalized) over /usr/bin/python3, which is Apple's
+    // xcrun shim and can stall >10s on first cold launch on fresh macOS CI runners.
+    std::env::var_os("PATH")
+        .into_iter()
+        .flat_map(|paths| std::env::split_paths(&paths).collect::<Vec<_>>())
+        .map(|dir| dir.join("python3"))
+        .find(|candidate| candidate.is_file())
+        .and_then(|candidate| std::fs::canonicalize(&candidate).ok())
+        .map_or_else(
+            || "/usr/bin/python3".to_owned(),
+            |path| path.to_string_lossy().into_owned(),
+        )
+}
+
+#[cfg(target_os = "macos")]
 #[test]
 fn scheduled_children_observe_the_darwin_application_role_and_literal_arguments() {
+    let python = darwin_python();
     let query = r#"import ctypes as c, sys
 lib = c.CDLL(None)
 role = c.c_int()
@@ -317,7 +334,7 @@ assert lib.task_policy_get(task, 1, c.byref(role), c.byref(c.c_uint(1)), c.byref
 print(role.value, sys.argv[1], end="")
 "#;
     for qos in ["interactive", "audio"] {
-        let mut ask = request("/usr/bin/python3", &["-c", query, "two words"], 10_000, 256, "darwin-policy");
+        let mut ask = request(&python, &["-c", query, "two words"], 30_000, 256, "darwin-policy");
         ask.fields.push(field(7, 0, qos));
         assert_eq!(receipt(answer(&ask))["status"], json!(0));
         assert_eq!(ffi::get_slice("darwin-policy").as_deref(), Some("7 two words"));

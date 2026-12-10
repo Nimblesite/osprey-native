@@ -17,16 +17,17 @@ extern osprey_ffi_null -> Ptr
 extern ferro_app_run (options : Ptr) (onStart : (int) -> int) (token : int) -> int32
 extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
 
-(** What the host keeps between FerroUI's calls: the application's surface and the controls its frame issued. *)
-type Hosted S A =
-    hostedSurface : ui::Surface<S, A>
-    hostedIssued : List<ferro::Issued<A>>
+// The application's surface, kept through the application's own `Keep`, and how the frame drawn last answers
+// FerroUI's tags: a function of the tag alone, so the host names none of the application's types.
+mut held = Surfaces::idle (initial ())
+mut answer = unheard
 
-(** Retains what the host keeps between FerroUI's calls. *)
-effect Held
-    keep : Hosted<probe::Store, probe::Act> => Unit
+(** Retains how the frame drawn last answers FerroUI's tags. *)
+effect Answering
+    answering : ((int) -> int) => Unit
 
-mut hosted = Hosted(hostedSurface = Surfaces::idle (initial ()), hostedIssued = [])
+// The answer before any frame is drawn: no tag has been issued yet.
+unheard tag = refused "FerroUI sent tag ${tag} before the host drew a frame"
 
 // Runs one step of the application: its arithmetic guarded, slices refused, and nothing drawn through rows.
 stepped work =
@@ -43,9 +44,12 @@ shown surface =
         Success issued => kept (surface, issued)
 
 kept (surface, issued) =
-    handle Held
-        keep next => hosted := next
-    perform Held.keep (Hosted(hostedSurface = surface, hostedIssued = issued))
+    handle Keep
+        keep next => held := next
+    handle Answering
+        answering next => answer := next
+    perform Keep.keep surface
+    perform Answering.answering (\tag => answered (issued, tag))
     Hosting::answer surface
 
 refused problem =
@@ -54,13 +58,13 @@ refused problem =
 
 now () = time (osprey_ffi_null ())
 
-begun _ = Runtime::guarded (\() => shown (stepped (\() => Hosting::opened (hosted.hostedSurface, program (), now (), 0, "macos", getenv "HOME", false))))
+begun _ = Runtime::guarded (\() => shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false))))
 
-delivered (tag, _sender, _value) = Runtime::guarded (\() => answered tag)
+delivered (tag, _sender, _value) = Runtime::guarded (\() => answer tag)
 
-answered tag = match Nodes::message (hosted.hostedIssued, tag, Ferro::eventText ())
+answered (issued, tag) = match Nodes::message (issued, tag, Ferro::eventText ())
     Error problem => refused problem
-    Success message => shown (stepped (\() => Surfaces::deliver (hosted.hostedSurface, program (), now (), message)))
+    Success message => shown (stepped (\() => Surfaces::deliver (held, program (), now (), message)))
 
 main () =
     _ = ferro_frame_dispatcher delivered

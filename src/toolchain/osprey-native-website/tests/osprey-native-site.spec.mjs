@@ -258,10 +258,10 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(kits.locator("pre").first()).toContainText("osprey-native new my-app");
   await expect(kits.locator("pre").first()).toContainText("osprey-native run");
   await expect(kits.locator("pre").first()).toContainText("brew install nimblesite/tap/osprey-native");
-  for (const host of ["ferroui", "winui", "gpui", "swift", "android", "web"]) {
+  for (const host of ["ferroui", "ferroui-capi", "winui", "gpui", "swift", "android", "web"]) {
     await expect(kits.locator("table").first().locator("td code", { hasText: new RegExp(`^${host}$`) }), host).toHaveCount(1);
   }
-  await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(6);
+  await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(7);
   await expect(kits.locator("table").first().locator("tbody tr").first()).toContainText("macOS, Linux, Windows");
   await expect(kits.locator("table").nth(1).locator("tbody tr")).toHaveCount(7);
   await expect(kits.locator("table").nth(2).locator("tbody tr")).toHaveCount(4);

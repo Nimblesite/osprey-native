@@ -1,30 +1,17 @@
-//! End-to-end tests of `view.rs`: mounts every drawn and refused node kind, exercises light/dark
-//! themes, layout growth, slot cycles, missing regions, unbound controls, and interactive events.
+//! End-to-end tests of `view.rs` / `view_controls.rs` / `view_layout.rs` through FerroUI's C ABI
+//! (`ferro_frame_*`): mounts every drawn and refused node kind, exercises light/dark themes,
+//! layout growth, slot cycles, missing regions, unbound controls, and interactive C ABI events.
 
 use std::collections::HashMap;
-use std::rc::Rc;
 
-use ferroui_base::input::{InputElement, Key, KeyEventArgs};
-use ferroui_base::interactivity::RoutedEventArgs;
-use ferroui_base::{FerroObject, Size};
-use ferroui_controls::primitives::ToggleButton;
-use ferroui_controls::testing::{TestServices, UnitTestApplication};
-use ferroui_controls::{
-    Button, ComboBox, Control, Expander, ListBox, MenuItem, SizeChangedEventArgs, TabControl,
-    TextBox, ToggleSwitch,
-};
-use ferroui_view::reactive::Owner;
 use serde_json::json;
 
+use crate::cabi;
 use crate::host::Host;
 use crate::rows::Scene;
-use crate::theme::Look;
-use crate::tree::{Theme, Token};
-use crate::view;
 
-use super::{collect_controls, shown_from_json};
+use super::{collect_handles, on_ui_thread, release_all, shown_from_json, texts_of};
 
-/// Every token of the full theme: its name, then its light and dark colours.
 const TOKENS: [(&str, &str, &str); 9] = [
     ("text", "#111111", "#EEEEEE"),
     ("secondary", "#666666", "#AAAAAA"),
@@ -47,24 +34,6 @@ fn full_theme_json() -> serde_json::Value {
     })
 }
 
-fn full_look(dark: bool) -> Look {
-    let tokens = TOKENS
-        .iter()
-        .map(|(name, light, dark)| Token {
-            name: (*name).into(),
-            light: (*light).into(),
-            dark: (*dark).into(),
-        })
-        .collect();
-    Look {
-        theme: Some(Rc::new(Theme {
-            tokens,
-            spacing: vec![4, 8, 16],
-        })),
-        dark,
-    }
-}
-
 fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
     let items: Vec<serde_json::Value> = vec![
         json!({"kind": "rich-text", "role": "lead", "runs": [
@@ -72,6 +41,8 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
             {"text": "code", "emphasis": "code", "italic": false, "ink": ""},
             {"text": " plain", "emphasis": "none"}
         ]}),
+        json!({"kind": "text", "text": "Mono", "role": "mono", "tone": "accent"}),
+        json!({"kind": "text", "text": "Headline", "role": "headline", "tone": "primary"}),
         json!({"kind": "pair", "label": "Key", "value": "Val"}),
         json!({"kind": "badge", "label": "Beta", "symbol": "check", "tone": "accent"}),
         json!({"kind": "label", "label": "Tagged", "symbol": "info"}),
@@ -86,6 +57,10 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
         json!({"kind": "meter", "value": 40, "total": 100, "tone": "accent"}),
         json!({"kind": "swatch", "name": "Blue", "light": "#2563EB", "dark": "#60A5FA"}),
         json!({"kind": "swatch", "name": "Bad", "light": "nope", "dark": "nope"}),
+        json!({"kind": "button", "label": "Save", "symbol": "check", "role": "prominent", "enabled": true, "event": 1}),
+        json!({"kind": "button", "label": "Delete", "symbol": "", "role": "destructive", "enabled": true, "event": 2}),
+        json!({"kind": "button", "label": "Plain", "symbol": "", "role": "plain", "enabled": false, "event": 3}),
+        json!({"kind": "button", "label": "Unbound"}),
         json!({"kind": "field", "label": "Edit", "value": "abc", "prompt": "type", "commit": "edit", "multiline": true, "secure": true, "event": 10}),
         json!({"kind": "field", "label": "", "value": "sub", "prompt": "enter", "commit": "submit", "multiline": false, "secure": false, "event": 11}),
         json!({"kind": "field", "label": "NoEvent"}),
@@ -118,156 +93,159 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
         json!({"kind": "themed", "theme": full_theme_json(), "body": {"kind": "text", "text": "Themed"}}),
         json!({"kind": "themed", "theme": full_theme_json()}),
         json!({"kind": "themed"}),
-        json!({"kind": "dialog", "title": "Confirm", "event": 17, "body": {"kind": "text", "text": "Sure?"}}),
-        json!({"kind": "dialog", "title": "EmptyBody", "event": 18}),
+        json!({"kind": "framed", "style": {"left": 4, "top": 4, "right": 4, "bottom": 4, "width": 120, "height": 40, "grow": true, "textSize": 15}, "body": {"kind": "text", "text": "Framed"}}),
+        json!({"kind": "dialog", "title": "Confirm", "body": {"kind": "text", "text": "Sure?"}, "event": 17}),
         json!({"kind": "dialog", "title": "NoEvent"}),
-        json!({"kind": "context-menu", "body": {"kind": "text", "text": "Right click"}, "items": [
-            {"kind": "section", "title": "File", "children": [
-                {"kind": "button", "label": "Save", "symbol": "Cmd+S", "role": "prominent", "enabled": true, "event": 20}
+        json!({"kind": "context-menu", "body": {"kind": "text", "text": "MenuHost"}, "items": [
+            {"kind": "section", "title": "Edit", "children": [
+                {"kind": "button", "label": "Copy", "symbol": "Cmd+C", "role": "plain", "enabled": true, "event": 18}
             ]},
-            {"kind": "button", "label": "Copy", "enabled": true, "event": 21},
-            {"kind": "button", "label": "UnboundAction", "enabled": true},
-            {"kind": "text", "text": "NotAnAction"}
+            {"kind": "button", "label": "Inspect", "enabled": true, "event": 19},
+            {"kind": "text", "text": "InvalidAction"}
         ]}),
-        json!({"kind": "context-menu", "items": []}),
-        json!({"kind": "aside", "side": "leading", "width": 200, "least": 120, "most": 400, "event": 22,
-            "pane": {"kind": "text", "text": "Main"}, "aside": {"kind": "text", "text": "Side"}}),
-        json!({"kind": "aside", "side": "trailing", "width": 180, "least": 0, "most": 0, "event": 23}),
-        json!({"kind": "aside", "side": "leading", "width": 100}),
-        json!({"kind": "tabs", "selected": "t1", "event": 24, "tabs": [
-            {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab 1"}},
-            {"key": "t2", "label": "Two"}
+        json!({"kind": "aside", "side": "leading", "width": 200, "least": 100, "most": 400, "event": 20, "pane": {"kind": "text", "text": "Pane"}, "aside": {"kind": "text", "text": "Side"}}),
+        json!({"kind": "aside", "side": "trailing", "width": 200, "least": 100, "most": 0, "event": 21, "pane": {"kind": "text", "text": "Pane2"}, "aside": {"kind": "text", "text": "Side2"}}),
+        json!({"kind": "aside", "side": "leading"}),
+        json!({"kind": "tabs", "selected": "t1", "event": 22, "tabs": [
+            {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab1"}},
+            {"key": "t2", "label": "Two", "child": {"kind": "text", "text": "Tab2"}}
         ]}),
-        json!({"kind": "tabs", "selected": "t1", "tabs": []}),
-        json!({"kind": "rows", "selected": "r1", "event": 25, "rows": [
-            {"key": "r1", "group": "G1", "symbol": "check", "child": {"kind": "text", "text": "Row 1"}},
-            {"key": "r2", "group": "G2"}
+        json!({"kind": "tabs", "tabs": []}),
+        json!({"kind": "rows", "selected": "r1", "event": 23, "rows": [
+            {"key": "r1", "group": "G1", "symbol": "star", "child": {"kind": "text", "text": "Row1"}},
+            {"key": "r2", "group": "G1", "symbol": "", "child": {"kind": "text", "text": "Row2"}},
+            {"key": "r3", "group": "G2", "symbol": "", "child": {"kind": "text", "text": "Row3"}}
         ]}),
-        json!({"kind": "rows", "selected": "r1", "rows": []}),
-        json!({"kind": "editor", "label": "Code", "value": "fn main() {}", "cursor": 3, "inline": false, "event": 26, "placeEvent": 27}),
-        json!({"kind": "editor", "label": "", "value": "x", "cursor": 0, "inline": true, "event": 28, "placeEvent": 29}),
-        json!({"kind": "editor", "value": "no events"}),
-        json!({"kind": "scene", "sceneRow": 999, "event": 30}),
-        json!({"kind": "scene", "event": 31}),
+        json!({"kind": "rows", "rows": []}),
+        json!({"kind": "editor", "label": "Code", "value": "fn main()", "cursor": 2, "inline": false, "event": 24, "placeEvent": 25}),
+        json!({"kind": "editor", "label": "Inline", "value": "x", "cursor": 0, "inline": true, "event": 26, "placeEvent": 27}),
+        json!({"kind": "editor", "label": "Bad"}),
+        json!({"kind": "scene", "sceneRow": 0, "event": 28}),
+        json!({"kind": "scene", "sceneRow": 99, "event": 29}),
+        json!({"kind": "scene", "event": 30}),
         json!({"kind": "scene"}),
-        json!({"kind": "slot", "key": "missing_region"}),
+        json!({"kind": "stack", "axis": "horizontal", "children": [
+            {"kind": "text", "text": "A"},
+            {"kind": "spacer"},
+            {"kind": "text", "text": "B"}
+        ]}),
+        json!({"kind": "stack", "axis": "vertical", "children": [
+            {"kind": "text", "text": "Top"},
+            {"kind": "slot", "key": "scene_holder"}
+        ]}),
         json!({"kind": "slot", "key": "cycle_a"}),
-        json!({"kind": "math", "text": "x^2"}),
-        json!({"kind": "spacer"}),
+        json!({"kind": "slot", "key": "missing_region"}),
+        json!({"kind": "image"}),
+        json!({"kind": "math"}),
+        json!({"kind": "video"}),
+        json!({"kind": "board"}),
     ];
-    let root = json!({
-        "kind": "screen",
-        "title": "Gallery",
-        "subtitle": "All controls",
-        "toolbar": [
-            {"kind": "button", "label": "Primary", "symbol": "add", "role": "prominent", "enabled": true, "event": 1},
-            {"kind": "button", "label": "Delete", "role": "destructive", "enabled": true, "event": 2},
-            {"kind": "button", "label": "Plain", "role": "plain", "enabled": true, "event": 3},
-            {"kind": "button", "label": "Unbound"}
-        ],
-        "children": [
-            {"kind": "stack", "axis": "horizontal", "children": [
-                {"kind": "text", "text": "Display", "role": "display", "tone": "accent"},
-                {"kind": "text", "text": "Mono", "role": "mono", "tone": "secondary"},
-                {"kind": "spacer"},
-                {"kind": "framed", "style": {"width": 80, "height": 24, "grow": true, "left": 2, "top": 2, "right": 2, "bottom": 2, "textSize": 13},
-                    "body": {"kind": "text", "text": "Framed", "role": "caption", "tone": ""}},
-                {"kind": "framed", "style": {"width": 40, "height": 20}},
-                {"kind": "slot", "key": "scene_region"}
-            ]},
-            {"kind": "stack", "axis": "vertical", "children": items}
-        ]
-    });
-    let scene_region = json!({"kind": "scene", "sceneRow": 0, "event": 40});
-    let cycle_a = json!({"kind": "slot", "key": "cycle_a"});
-    vec![("root", root), ("scene_region", scene_region), ("cycle_a", cycle_a)]
+
+    vec![
+        (
+            "root",
+            json!({
+                "kind": "screen",
+                "title": "Gallery",
+                "subtitle": "Every Node Kind",
+                "toolbar": [{"kind": "button", "label": "Go", "enabled": true, "event": 99}],
+                "children": items
+            }),
+        ),
+        (
+            "scene_holder",
+            json!({"kind": "scene", "sceneRow": 0, "event": 31}),
+        ),
+        ("cycle_a", json!({"kind": "slot", "key": "cycle_b"})),
+        ("cycle_b", json!({"kind": "slot", "key": "cycle_a"})),
+    ]
 }
 
 #[test]
-fn view_mounts_every_node_kind_in_light_dark_and_plain_look_and_fires_controls() {
+fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
     let _serial = crate::ffi::test_support::serial();
-    let _app = UnitTestApplication::start(TestServices::mock_platform_render_interface());
-    let _ = crate::ffi::Library::init();
-    let owner = Owner::new_root();
-    owner.with(|| {
+    on_ui_thread(|| {
+        let root = cabi::create("Border").expect("root");
         let host = Host::new();
+        host.attach(root).expect("attach");
         let mut scenes = HashMap::new();
         scenes.insert(
             0,
             Scene {
-                width: 300.0,
-                height: 200.0,
+                width: 200.0,
+                height: 100.0,
                 zoom: 1.0,
                 atlas: vec![],
                 shapes: vec![],
                 access: vec![],
             },
         );
-        let shown = shown_from_json(&gallery_regions(), Some(full_theme_json()), scenes, vec![]);
-        host.adopt_for_test(shown);
+        let regions = gallery_regions();
+        // Exercise both unthemed light and themed dark renders.
+        host.adopt_for_test(shown_from_json(&regions, None, scenes.clone(), vec![]));
+        host.redraw();
 
-        // Render with full light theme, full dark theme, and empty Look (exercises fallback colors).
-        let mounted = view::root(&host, full_look(false)).mount();
-        let _dark_mounted = view::root(&host, full_look(true)).mount();
-        let _plain_mounted = view::root(&host, Look::default()).mount();
+        host.adopt_for_test(shown_from_json(
+            &regions,
+            Some(full_theme_json()),
+            scenes,
+            vec![],
+        ));
+        host.set_dark(true);
+        host.redraw();
 
-        // Trigger interactive callbacks on every mounted control type.
-        let controls = collect_controls(&mounted);
-        for ctrl in &controls {
-            if ctrl.cast::<Button>().is_some() {
-                ctrl.raise_event(&RoutedEventArgs::with_event(Button::click_event()));
-            }
-            if let Some(tb) = ctrl.cast::<TextBox>() {
-                tb.set_text(Some("updated"));
-                tb.set_caret_index(2);
-                let mut press = KeyEventArgs::new();
-                press.key = Key::Return;
-                press.set_routed_event(Some(InputElement::key_down_event()));
-                tb.raise_event(&press);
-            }
-            if let Some(ts) = ctrl.cast::<ToggleSwitch>() {
-                ts.set_value(ToggleButton::is_checked_property(), Some(true));
-            }
-            if let Some(cb) = ctrl.cast::<ComboBox>() {
-                cb.set_selected_index(1);
-                cb.set_selected_index(-1);
-            }
-            if let Some(exp) = ctrl.cast::<Expander>() {
-                exp.set_value(Expander::is_expanded_property(), true);
-            }
-            if let Some(tc) = ctrl.cast::<TabControl>() {
-                tc.set_selected_index(1);
-            }
-            if let Some(lb) = ctrl.cast::<ListBox>() {
-                lb.set_selected_index(3);
-            }
-            if let Some(mi) = ctrl.cast::<MenuItem>() {
-                mi.raise_event(&RoutedEventArgs::with_event(MenuItem::click_event()));
-            }
-            let sz = SizeChangedEventArgs::new(
-                Control::size_changed_event(),
-                ctrl.clone().upcast::<FerroObject>(),
-                Size::new(200.0, 100.0),
-                Size::new(260.0, 100.0),
+        assert!(
+            host.diagnostics().is_empty(),
+            "unexpected host/C ABI diagnostics: {:?}",
+            host.diagnostics()
+        );
+        let handles = collect_handles(root);
+        let texts = texts_of(&handles, "TextBlock", "Text");
+        for expected in [
+            "Gallery",
+            "Every Node Kind",
+            "Strong ",
+            "Key",
+            "Val",
+            "Beta",
+            "Tagged",
+            "Nothing",
+            "Loading",
+            "Blue",
+            "Warn",
+            "Group",
+            "Framed",
+            "Confirm",
+            "MenuHost",
+            "Pane",
+            "Top",
+        ] {
+            assert!(
+                texts.iter().any(|t| t == expected),
+                "missing rendered TextBlock {expected:?}"
             );
-            ctrl.raise_event(&sz);
         }
 
-        // Also exercise untolded frame (regions().told() == false -> empty border).
-        let empty_host = Host::new();
-        let mut non_told = crate::rows::Shown::default();
-        non_told.controls.push(crate::rows::Control {
-            kind: crate::rows::Kind::Label,
-            action: None,
-            words: "plain".to_owned(),
-            hint: String::new(),
-            look: crate::rows::Look::default(),
-            fit: crate::rows::Fit::default(),
-            value: 0,
-            children: vec![],
-        });
-        non_told.roots.push(0);
-        empty_host.adopt_for_test(non_told);
-        let _ = view::root(&empty_host, Look::default()).mount();
+        // Trigger interactive C ABI controls (Button, CheckBox, ComboBox, TextBox, TabControl, ListBox, Expander).
+        let find = |kind: &str| {
+            let tid = cabi::type_id(kind);
+            handles.iter().copied().find(|&h| cabi::type_of(h) == tid)
+        };
+        if let Some(btn) = find("Button") { cabi::raise(btn, "Click").expect("button Click"); }
+        if let Some(chk) = find("CheckBox") { cabi::set_bool(chk, "IsChecked", true).expect("CheckBox"); }
+        if let Some(cb) = find("ComboBox") { cabi::set_i64(cb, "SelectedIndex", 1).expect("ComboBox"); }
+        if let Some(tb) = find("TextBox") { cabi::set_str(tb, "Text", "edited").expect("TextBox"); }
+        if let Some(tab) = find("TabControl") { cabi::set_i64(tab, "SelectedIndex", 1).expect("TabControl"); }
+        if let Some(lb) = find("ListBox") { cabi::set_i64(lb, "SelectedIndex", 2).expect("ListBox"); }
+        if let Some(exp) = find("Expander") { cabi::set_bool(exp, "IsExpanded", true).expect("Expander"); }
+        // Exercise every issued tag in the gallery (including Submit, Caret, AsideWidth, Flag, Choice).
+        for tag in 1..=32 {
+            let _ = host.dispatch_tag(tag, root, 1);
+        }
+
+        assert!(host.menus().iter().any(|m| m.title == "Edit"));
+        release_all(handles);
+        cabi::frame_clear(root);
+        cabi::release(root);
     });
 }

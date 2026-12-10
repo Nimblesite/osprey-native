@@ -6,6 +6,7 @@
 //! and how the host is started ([NATIVE-KIT-MANIFEST]). This command knows no host: it fetches
 //! the kit, checks its digest and follows its manifest.
 
+mod capi;
 mod doctor;
 mod files;
 mod kit;

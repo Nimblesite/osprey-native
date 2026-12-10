@@ -1,25 +1,25 @@
-# FerroUI's `ferroui-osprey-native` crate (MIT, Copyright (c) Wiesław Šoltés; see NOTICE.md and
-# LICENSE-FerroUI), carried here and since adapted. Only this manifest differs from FerroUI's: the
-# workspace values are written out and the FerroUI crates come from the upstream commit the host
-# was verified against, instead of FerroUI's own workspace.
+# Osprey Native's FerroUI host built strictly on FerroUI's universal C ABI (`ferroui.h`, `libferroui_capi`,
+# MIT, Copyright (c) Wiesław Šoltés; see NOTICE.md and LICENSE-FerroUI). No FerroUI Rust crates or Skia
+# C++ builds are compiled here: the host links `libferroui_capi` from `FERROUI_CAPI_PREFIX` (built once per
+# pinned revision by `scripts/fetch-ferroui-capi.sh`).
 [package]
 name = "ferroui-osprey-native"
-description = "An Osprey Native host on FerroUI: an Osprey application compiled as a C library runs unchanged, its regions drawn with FerroUI controls and its scenes with FerroUI's drawing context"
-version = "0.5.1-preview.1"
+description = "An Osprey Native host on FerroUI's C ABI: an Osprey application compiled as a C library runs unchanged, its regions drawn via ferro_frame_* and its scenes via ferro_class_register and ferro_draw_*"
+version = "0.7.0-preview.1"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/wieslawsoltes/FerroUI"
+repository = "https://github.com/Nimblesite/osprey-native"
 publish = false
 autotests = false
-# Links the Osprey application archive and runtime when `OSPREY_NATIVE_APP_DIR` names them
-# (`build.rs`, README.md). On Windows or with `OSPREY_HOST_KIT=1` nothing is linked: the host loads the
-# application's library at launch; elsewhere the build refuses to run without `OSPREY_NATIVE_APP_DIR`.
+# Links `libferroui_capi` from `FERROUI_CAPI_PREFIX` (or the pinned cache) and links the Osprey
+# application archive when `OSPREY_NATIVE_APP_DIR` names it (`build.rs`, README.md). On Windows or
+# with `OSPREY_HOST_KIT=1`, the host loads the application's shared library at launch.
 build = "build.rs"
 
 [lib]
 path = "lib.rs"
 
-# The host binary: an application window, or `--smoke` without one. It needs the desktop platform.
+# The host binary: an application window, `--smoke`, `--journey`, `--self-test` or `--bundle`.
 [[bin]]
 name = "ferroui-osprey-native"
 path = "main.rs"
@@ -41,32 +41,14 @@ required-features = ["desktop"]
 
 [features]
 default = []
-# The window of the host: the desktop platform of the operating system and the Fluent theme.
-desktop = ["ferroui-view/desktop", "dep:ferroui-desktop", "dep:ferroui-themes-fluent", "dep:serde"]
-# The feature the unit tests build FerroUI's controls with. A CI kit build names it (OSPREY_KIT_CARGO_ARGS) so it
-# reuses the tests' compiled FerroUI instead of compiling it again (#38); a released kit never does.
-testing = ["ferroui-controls/testing"]
+# The desktop host binary: windowing, menus, `--smoke`, `--journey`, `--self-test` and `--bundle`.
+desktop = ["dep:serde"]
 
 [dependencies]
-ferroui-base = { git = "https://github.com/wieslawsoltes/FerroUI", rev = "0cdbd6f730ce618f9731b27b39366c80a3f0fafc" }
-ferroui-controls = { git = "https://github.com/wieslawsoltes/FerroUI", rev = "0cdbd6f730ce618f9731b27b39366c80a3f0fafc" }
-ferroui-view = { git = "https://github.com/wieslawsoltes/FerroUI", rev = "0cdbd6f730ce618f9731b27b39366c80a3f0fafc" }
-# The window's own start (feature `desktop`): the platform and the Fluent theme `ferroui-view` launches with.
-ferroui-desktop = { git = "https://github.com/wieslawsoltes/FerroUI", rev = "0cdbd6f730ce618f9731b27b39366c80a3f0fafc", optional = true }
-ferroui-themes-fluent = { git = "https://github.com/wieslawsoltes/FerroUI", rev = "0cdbd6f730ce618f9731b27b39366c80a3f0fafc", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = "1"
 libc = "0.2"
 
-[dev-dependencies]
-ferroui-controls = { git = "https://github.com/wieslawsoltes/FerroUI", rev = "0cdbd6f730ce618f9731b27b39366c80a3f0fafc", features = ["testing"] }
-
-# FerroUI's workspace patches Skia's bindings with a Graphite Metal hotfix; the same patch, from the
-# same commit.
-[patch.crates-io]
-skia-bindings = { git = "https://github.com/wieslawsoltes/FerroUI", rev = "0cdbd6f730ce618f9731b27b39366c80a3f0fafc" }
-
-# FerroUI's fast-release: optimised, without link-time optimisation, unwinding.
 [profile.release]
 lto = false
 panic = "unwind"

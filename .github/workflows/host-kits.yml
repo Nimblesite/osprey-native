@@ -41,7 +41,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          KIT_PATH_REGEX='^(src/toolchain/hosts/(kit|gpui|ferroui|web)/|src/osprey/packages/|scripts/workspace\.sh$|scripts/make/(host-kits|osprey-native)\.mk$|scripts/osprey-version$|\.github/workflows/host-kits\.yml$|\.github/actions/released-osprey/)'
+          KIT_PATH_REGEX='^(src/toolchain/hosts/(kit|gpui|ferroui|web)/|src/osprey/packages/|scripts/workspace\.sh$|scripts/make/(host-kits|osprey-native)\.mk$|scripts/(osprey-version|fetch-ferroui-capi\.sh|ferroui-capi-version)$|\.github/workflows/host-kits\.yml$|\.github/actions/released-osprey/)'
           files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
           if grep -Eq "$KIT_PATH_REGEX" <<< "$files"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -100,17 +100,23 @@ jobs:
           key: host-kits
           # Only main saves: a pull request's caches evict main's from the 10 GB quota.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # FerroUI's C library for the C ABI kit [FERROUI-CAPI-HOST], built once per pinned FerroUI revision.
+      - name: FerroUI's C library
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/osprey-native/ferroui-capi
+          key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
       - name: GPUI and FerroUI as their kits build them are lint-clean
         run: make -f scripts/make/host-kits.mk kit-lint OSPREY_PREBUILT=1
       - name: GPUI's and FerroUI's kits and the browser kit
         env:
           OSPREY_PIN: ${{ steps.pin.outputs.osprey }}
         run: |
-          make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS="gpui ferroui"
+          make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS="gpui ferroui ferroui-capi"
           make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web"
       # The FerroUI and GPUI hosts open a window, so the journey runs on a virtual display.
       - name: A developer's journey against these kits
-        run: xvfb-run -a make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui web"
+        run: xvfb-run -a make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui ferroui-capi web"
 
   # The required status check on main (#32): always runs so non-kit PRs never stall, and fails if
   # change detection fails or if a kit-affecting PR's build/journey fails or is cancelled.

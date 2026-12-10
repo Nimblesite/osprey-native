@@ -12,7 +12,7 @@ import re
 import sys
 import tarfile
 
-NAME = re.compile(r"osprey-host-([a-z]+)-([a-z0-9-]+)\.tar\.gz")
+NAME = re.compile(r"osprey-host-([a-z][a-z0-9_-]*?)-(any|(?:macos|linux|windows)(?:-(?:arm64|x64))?)\.tar\.gz")
 
 
 def main():

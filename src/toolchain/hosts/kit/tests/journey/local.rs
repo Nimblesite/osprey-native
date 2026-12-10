@@ -282,6 +282,7 @@ pub(crate) fn web(journey: &Journey) {
     );
 
     fonts(project, &site);
+    capi(project);
 
     // Doctor names the compiler and, for each installed host, what this machine lacks.
     let doctor = run(&["doctor"]).unwrap();
@@ -392,6 +393,29 @@ pub(crate) fn web(journey: &Journey) {
     assert!(run(&["run", "--host", "web", "--", "--port", taken])
         .unwrap_err()
         .starts_with(&format!("cannot listen on 127.0.0.1:{taken}: ")));
+}
+
+/// The C ABI kit's `@capi` step lays the `FerroUI` host beside the derived project: its three files exactly as
+/// this repository holds them, and the derived manifest with the host in place of the bridge entry.
+fn capi(project: &std::path::Path) {
+    let built = run(&["build", "--host", "capi"]).unwrap();
+    assert!(built.contains("Built for capi: "), "{built}");
+    let laid = project.join(".osprey/ferroui-capi");
+    let held = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ferroui/capi");
+    for name in ["host.ospml", "nodes.ospml", "ferro.ospml"] {
+        assert_eq!(
+            std::fs::read_to_string(laid.join(name)).unwrap(),
+            std::fs::read_to_string(held.join(name)).unwrap(),
+            "{name}"
+        );
+    }
+    assert_eq!(
+        std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
+        "[project]\nname = \"x\"\nsource_roots = [\".\", \"../../src\"]\nentry = \"host.ospml\"\n"
+    );
+    // Laid again over its own files, the host is the same.
+    let _ = run(&["build", "--host", "capi"]).unwrap();
+    assert!(laid.join("host.ospml").is_file());
 }
 
 /// The web kit's stylesheet carries the typefaces the project bundles.

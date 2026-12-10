@@ -55,9 +55,8 @@ test ("every Node kind is drawn once, by the label assistive technology reads", 
     expect (length issued, 7)
     expect (Reading::flag (root, "Dark", "IsChecked"), true)
     expect (Reading::flag (root, "Add", "IsEnabled"), true)
-    expect (Reading::number (root, "Display", "FontSize"), 34.0)
-    expect (Reading::number (root, "Danger", "FontSize"), 12.0)
-    expect (Reading::number (root, "Inside", "FontSize"), 14.0)
+    expectSizes = \pairs => forEachList (pairs, \pair => expect (Reading::number (root, pair.label, "FontSize"), pair.size))
+    expectSizes [{label = "Display", size = 34.0}, {label = "Danger", size = 12.0}, {label = "Inside", size = 14.0}]
     Reading::routed (issued, [
         {tag = 1, value = "", message = ui::Act(act = 1)},
         {tag = 2, value = "", message = ui::Act(act = 2)},
@@ -115,9 +114,7 @@ test ("layout wrappers preserve order, fallback labels identify each medium, and
         Ui::scene (20.0, 30.0, [], [], 18)]
     issued = Reading::drawn (root, view)
     expect (Reading::labels root, ["Sidebar", "Pane", "Pane", "Sidebar", "Headline", "Edit", "Options", "Close", "first", "second", "Source", "Initial", "[rich-text is not drawn by the FerroUI host yet]", "[image is not drawn by the FerroUI host yet]", "[video is not drawn by the FerroUI host yet]", "[board is not drawn by the FerroUI host yet]", "[scene is not drawn by the FerroUI host yet]"])
-    expect (Reading::number (root, "Sidebar", "FontSize"), 12.0)
-    expect (Reading::number (root, "Pane", "FontSize"), 28.0)
-    expect (Reading::number (root, "Headline", "FontSize"), 17.0)
+    forEachList ([{label = "Sidebar", size = 12.0}, {label = "Pane", size = 28.0}, {label = "Headline", size = 17.0}], \pair => expect (Reading::number (root, pair.label, "FontSize"), pair.size))
     expect (length issued, 4)
     Reading::routed (issued, [
         {tag = 1, value = "", message = ui::Act(act = 11)},

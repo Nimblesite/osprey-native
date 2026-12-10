@@ -59,15 +59,39 @@ case "$host" in
         python3 "$hosts/gpui/dependencies.py"
         desktop "$hosts/gpui" osprey-gpui ;;
     ferroui)
+        fetch_script="$root/scripts/fetch-ferroui-capi.sh"
+        [ -f "$fetch_script" ] || fetch_script="$root/.split/scripts/fetch-ferroui-capi.sh"
+        capi_prefix=${FERROUI_CAPI_PREFIX:-$(bash "$fetch_script")}
+        capi_env="$capi_prefix"
         if [ "$system" = windows ]; then
-            # Strip MSYS2 bin directories and target MSVC so mozangle's bindgen never emits Itanium
-            # C++ names or trips MSVC 14.52's <yvals_core.h> STL1000 clang-version check (#17).
-            clean_path=$(printf '%s' "$PATH" | awk -v RS=: -v ORS=: 'tolower($0) !~ /(^|\/)(ucrt64|mingw64|mingw32)\/bin$/ { print }' | sed 's/:$//')
-            PATH="$clean_path" \
-                BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-pc-windows-msvc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" \
-                desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
-        else
-            desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
+            capi_env=$(cygpath -m "$capi_prefix")
+            capi_prefix=$(cygpath -u "$capi_prefix")
+        fi
+        FERROUI_CAPI_PREFIX="$capi_env" desktop "$root/src/toolchain/hosts/ferroui" ferroui-osprey-native --features desktop
+        case "$system" in
+            macos)
+                mkdir -p "$stage/lib"
+                cp "$capi_prefix/lib/libferroui_capi.dylib" "$stage/lib/" ;;
+            linux)
+                mkdir -p "$stage/lib"
+                cp "$capi_prefix/lib/libferroui_capi.so" "$stage/lib/" ;;
+            windows)
+                cp "$capi_prefix/lib/ferroui_capi.dll" "$stage/bin/" ;;
+        esac ;;
+    ferroui-capi)
+        # [FERROUI-CAPI-HOST] FerroUI's C library alone: the host is Osprey source the launcher lays (`@capi`).
+        [ "$system" != windows ] || { echo "build-kit.sh: the FerroUI C ABI kit is built on macOS and Linux" >&2; exit 2; }
+        # This repository's scripts sit in .split when the workspace is laid over ospreylang (scripts/workspace.sh).
+        fetch="$root/.split/scripts/fetch-ferroui-capi.sh"
+        [ -f "$fetch" ] || fetch="$root/scripts/fetch-ferroui-capi.sh"
+        prefix=${FERROUI_CAPI_PREFIX:-$(bash "$fetch")}
+        mkdir -p "$stage/lib"
+        cp "$prefix"/lib/libferroui_capi.* "$stage/lib/"
+        cp "$prefix/LICENSE" "$stage/LICENSE-FerroUI"
+        if [ "$system" = macos ]; then
+            # Found through the loader path the kit sets, then signed again: arm64 refuses a changed, unsigned library.
+            install_name_tool -id @rpath/libferroui_capi.dylib "$stage/lib/libferroui_capi.dylib" 2>/dev/null
+            codesign --force --sign - "$stage/lib/libferroui_capi.dylib"
         fi ;;
     winui)
         dotnet publish "$hosts/winui/OspreyHost" -c Release --nologo -v quiet

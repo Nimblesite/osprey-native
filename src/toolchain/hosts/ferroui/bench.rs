@@ -1,22 +1,17 @@
-//! Bounded frame measurements (feature `desktop`). `OSPREY_NATIVE_BENCH=<seconds>` measures the
-//! application's own animation frames; `OSPREY_NATIVE_DRAG=<x>,<y>` also drives a pointer drag on
-//! the first canvas from that scene point, one move per animation frame, as a hand dragging a
-//! module would. Each run prints one line of averages and closes the process when it ends.
+//! Bounded frame measurements on FerroUI's C ABI (feature `desktop`): uses `ferro_timer_start`
+//! to drive repaint and drag loops at 60 Hz without touching any FerroUI Rust crates.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use ferroui_base::media::MediaContext;
-
+use crate::cabi;
 use crate::events::Touch;
 use crate::host::Host;
 use crate::tree::{self, Tree};
 
-/// The longest run allowed, whatever is asked.
 const LONGEST: f64 = 600.0;
 
-/// Frame measurements of one run.
 pub struct Bench {
     started: Instant,
     duration: Duration,
@@ -29,30 +24,28 @@ pub struct Bench {
 }
 
 impl Bench {
-    /// The run `OSPREY_NATIVE_BENCH` asks for, if any.
     pub fn requested() -> Option<Self> {
         let seconds: f64 = std::env::var("OSPREY_NATIVE_BENCH").ok()?.parse().ok()?;
         Some(Self {
             started: Instant::now(),
-            duration: Duration::from_secs_f64(seconds.clamp(0., LONGEST)),
+            duration: Duration::from_secs_f64(seconds.clamp(0.0, LONGEST)),
             frames: 0,
-            dispatch: 0.,
-            build: 0.,
-            paint: 0.,
-            send: 0.,
-            app: 0.,
+            dispatch: 0.0,
+            build: 0.0,
+            paint: 0.0,
+            send: 0.0,
+            app: 0.0,
         })
     }
 
-    /// Adds one frame; at the end of the run prints the averages and exits.
     pub fn record(&mut self, host: &Host, now: Instant) {
         self.frames += 1;
         self.dispatch += host.dispatch_ms.get();
         self.build += host.build_ms.get();
         self.send += host.send_ms.get();
         self.app +=
-            crate::ffi::APP_MICROS.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.;
-        self.paint += crate::surface::PAINT_MS.with(|total| total.replace(0.));
+            crate::ffi::APP_MICROS.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0;
+        self.paint += crate::surface::PAINT_MS.with(|total| total.replace(0.0));
         if now.duration_since(self.started) < self.duration {
             return;
         }
@@ -73,8 +66,24 @@ impl Bench {
     }
 }
 
-/// Starts the repaint run `OSPREY_NATIVE_REPAINT=1` asks for: every animation frame rebuilds and
-/// repaints the whole view from the frame already shown, with no call into the application.
+struct RepaintState {
+    host: Rc<Host>,
+    bench: Bench,
+}
+
+struct DragState {
+    host: Rc<Host>,
+    bench: Bench,
+    canvas: i64,
+    origin: (f64, f64),
+    frame: u64,
+}
+
+thread_local! {
+    static REPAINT_STATE: RefCell<Option<RepaintState>> = const { RefCell::new(None) };
+    static DRAG_STATE: RefCell<Option<DragState>> = const { RefCell::new(None) };
+}
+
 pub fn repaint(host: Rc<Host>) {
     if std::env::var("OSPREY_NATIVE_REPAINT").as_deref() != Ok("1") {
         return;
@@ -83,19 +92,22 @@ pub fn repaint(host: Rc<Host>) {
         eprintln!("repaint bench: OSPREY_NATIVE_BENCH is not set");
         std::process::exit(2);
     };
-    again(host, Rc::new(RefCell::new(bench)));
+    REPAINT_STATE.with(|slot| *slot.borrow_mut() = Some(RepaintState { host, bench }));
+    let _ = cabi::timer_start(16, on_repaint_tick, 0);
 }
 
-fn again(host: Rc<Host>, bench: Rc<RefCell<Bench>>) {
-    MediaContext::instance().request_animation_frame(move |_| {
-        host.redraw();
-        bench.borrow_mut().record(&host, Instant::now());
-        again(host, bench);
-    });
+extern "C" fn on_repaint_tick(_token: i64, _elapsed: i64) -> i64 {
+    REPAINT_STATE.with(|slot| {
+        let mut guard = slot.borrow_mut();
+        let Some(state) = guard.as_mut() else {
+            return 1;
+        };
+        state.host.redraw();
+        state.bench.record(&state.host, Instant::now());
+        0
+    })
 }
 
-/// Drives native click events on the current canvas at each scene point in `OSPREY_NATIVE_TAP`.
-/// Semicolon-separated points can change pages between clicks.
 pub fn tap(host: &Rc<Host>) {
     let Ok(sequence) = std::env::var("OSPREY_NATIVE_TAP") else {
         return;
@@ -103,11 +115,7 @@ pub fn tap(host: &Rc<Host>) {
     if sequence.is_empty() {
         return;
     }
-    let Some(points) = sequence
-        .split(';')
-        .map(coordinates)
-        .collect::<Option<Vec<_>>>()
-    else {
+    let Some(points) = sequence.split(';').map(coordinates).collect::<Option<Vec<_>>>() else {
         host.diagnose("Expected a tap sequence of x,y scene coordinates".to_owned());
         return;
     };
@@ -126,12 +134,10 @@ fn coordinates(at: &str) -> Option<(f64, f64)> {
     (point.0.is_finite() && point.1.is_finite()).then_some(point)
 }
 
-/// A scene point `<x>,<y>` an environment variable names.
 fn point(name: &str) -> Option<(f64, f64)> {
     coordinates(&std::env::var(name).ok()?)
 }
 
-/// Starts the drag `OSPREY_NATIVE_DRAG` asks for, if any, measured as `OSPREY_NATIVE_BENCH` says.
 pub fn drag(host: Rc<Host>) {
     let Some((x, y)) = point("OSPREY_NATIVE_DRAG") else {
         return;
@@ -141,21 +147,36 @@ pub fn drag(host: Rc<Host>) {
         std::process::exit(2);
     };
     host.send(Touch::pointer(canvas, x, y, true, false));
-    step(host, Rc::new(RefCell::new(bench)), canvas, (x, y), 0);
-}
-
-/// One drag move per animation frame, around a circle of 120 scene units from the start.
-fn step(host: Rc<Host>, bench: Rc<RefCell<Bench>>, canvas: i64, (x, y): (f64, f64), frame: u64) {
-    MediaContext::instance().request_animation_frame(move |_| {
-        let turn = frame as f64 / 90.0 * std::f64::consts::TAU;
-        let at = (x + 120.0 * turn.sin(), y + 60.0 * (1.0 - turn.cos()));
-        host.send(Touch::pointer(canvas, at.0, at.1, true, false));
-        bench.borrow_mut().record(&host, Instant::now());
-        step(host, bench, canvas, (x, y), frame + 1);
+    DRAG_STATE.with(|slot| {
+        *slot.borrow_mut() = Some(DragState {
+            host,
+            bench,
+            canvas,
+            origin: (x, y),
+            frame: 0,
+        });
     });
+    let _ = cabi::timer_start(16, on_drag_tick, 0);
 }
 
-/// The control number of the first scene in the root region.
+extern "C" fn on_drag_tick(_token: i64, _elapsed: i64) -> i64 {
+    DRAG_STATE.with(|slot| {
+        let mut guard = slot.borrow_mut();
+        let Some(state) = guard.as_mut() else {
+            return 1;
+        };
+        let turn = state.frame as f64 / 90.0 * std::f64::consts::TAU;
+        let at = (
+            state.origin.0 + 120.0 * turn.sin(),
+            state.origin.1 + 60.0 * (1.0 - turn.cos()),
+        );
+        state.host.send(Touch::pointer(state.canvas, at.0, at.1, true, false));
+        state.bench.record(&state.host, Instant::now());
+        state.frame += 1;
+        0
+    })
+}
+
 fn first_canvas(host: &Host) -> Option<i64> {
     let root = host.regions().get("root")?.node.clone();
     find(&root, 0)

@@ -9,8 +9,6 @@ import ui::Ui
 
 import reading::Reading
 
-extern ferro_type_of (element : int) -> int
-
 // What FerroUI's dispatcher heard, oldest first: "tag:value".
 effect Heard
     hear : string => Unit
@@ -69,7 +67,7 @@ test ("every Node kind is drawn once, by the label assistive technology reads", 
 
 test ("FerroUI's own events reach exactly the binding issued for the control that raised them", \() => ui::Runtime::guarded (\() =>
     root = Reading::panel ()
-    expect (toInt (reading::ferro_frame_dispatcher listened), 0)
+    expect (toInt (ferroui::ferro_frame_dispatcher listened), 0)
     issued = Reading::drawn (root, every ())
     forEachList (["Tool", "Add", "▾ More", "OK", "Add"], \label => Reading::raised (root, label, "Click"))
     expect (heard, ["", "1:", "2:", "6:", "7:", "2:"])
@@ -87,8 +85,8 @@ test ("a frame reconciles in place: changed words update the same controls, remo
     expect (length first, 1)
     shorter = Reading::drawn (root, Ui::column [ui::Text(content = "Alone", role = ui::Body, tone = ui::Primary)])
     expect (Reading::labels root, ["Alone"])
-    expect (toInt (reading::ferro_release removed), 0)
-    expect (ferro_type_of removed < 0, true)
+    expect (toInt (ferroui::ferro_release removed), 0)
+    expect (ferroui::ferro_type_of removed < 0, true)
     expect (length shorter, 0)
     expect (Nodes::message (shorter, 1, ""), Error(message = "FerroUI sent tag 1, which this frame did not issue"))
     Reading::closed root))

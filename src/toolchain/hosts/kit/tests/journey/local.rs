@@ -395,17 +395,43 @@ pub(crate) fn web(journey: &Journey) {
         .starts_with(&format!("cannot listen on 127.0.0.1:{taken}: ")));
 }
 
-/// The C ABI kit's `@capi` step lays the `FerroUI` host beside the derived project: its three files exactly as
-/// this repository holds them, and the derived manifest with the host in place of the bridge entry.
+/// The C ABI kit's `@capi` step lays the `FerroUI` host entry, `@osprey/ferroui-native` and `@osprey/ferroui`
+/// beside the derived project, and writes the derived manifest with the host in place of the bridge entry.
 fn capi(project: &std::path::Path) {
     let built = run(&["build", "--host", "capi"]).unwrap();
     assert!(built.contains("Built for capi: "), "{built}");
     let laid = project.join(".osprey/ferroui-capi");
-    let held = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ferroui/capi");
-    for name in ["host.ospml", "nodes.ospml", "ferro.ospml"] {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let expected = [
+        ("host.ospml", "../ferroui/capi/host.ospml"),
+        (
+            "nodes.ospml",
+            "../../../osprey/packages/ferroui_native/src/nodes.ospml",
+        ),
+        (
+            "ferro.ospml",
+            "../../../osprey/packages/ferroui_native/src/ferro.ospml",
+        ),
+        ("abi.osp", "../../../osprey/packages/ferroui/src/abi.osp"),
+        ("capi.osp", "../../../osprey/packages/ferroui/src/capi.osp"),
+        ("core.osp", "../../../osprey/packages/ferroui/src/core.osp"),
+        (
+            "objects.osp",
+            "../../../osprey/packages/ferroui/src/objects.osp",
+        ),
+        (
+            "runtime.osp",
+            "../../../osprey/packages/ferroui/src/runtime.osp",
+        ),
+        (
+            "views.osp",
+            "../../../osprey/packages/ferroui/src/views.osp",
+        ),
+    ];
+    for (name, rel) in expected {
         assert_eq!(
             std::fs::read_to_string(laid.join(name)).unwrap(),
-            std::fs::read_to_string(held.join(name)).unwrap(),
+            std::fs::read_to_string(manifest_dir.join(rel)).unwrap(),
             "{name}"
         );
     }

@@ -79,6 +79,7 @@ extern "C" {
     fn ferro_type_of(object: FerroHandle) -> i64;
     #[cfg(feature = "desktop")]
     fn ferro_add_child(parent: FerroHandle, child: FerroHandle) -> FerroStatus;
+    #[cfg(feature = "desktop")]
     fn ferro_remove_child(parent: FerroHandle, child: FerroHandle) -> FerroStatus;
 
     fn ferro_set_str(object: FerroHandle, property: i64, text: *const c_char, length: i64) -> FerroStatus;

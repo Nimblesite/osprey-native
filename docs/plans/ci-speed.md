@@ -46,8 +46,8 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
       now rebuilds once and saves; expected Windows GPUI time is 16.9 → about 6 min
 - [x] [CI-SPEED-KITS-CACHE] Run `host-kits.yml` on main pushes to kit paths, so main saves the cache PRs
       restore; expected 14.1 → about 6 min
-- [ ] [CI-SPEED-SWIFT-SOAK] Run the Workbench soak tests in their own parallel job, with every iteration and
-      threshold unchanged; SwiftUI linked's wall time goes 11.1 → about 5 min
+- [x] [CI-SPEED-SWIFT-SOAK] Run the Workbench soak tests in their own parallel job, with every iteration and
+      threshold unchanged; the Swift jobs become Tally + Painting (about 8.7 min) and Workbench (about 8 min), down from 11.1 min
 - [ ] [CI-SPEED-SWIFT-TALLY] Profile the tally suites' 336 s per test (same method: `Test Case … passed (n
       seconds)`) and fix the slowest without dropping assertions
 - [ ] [CI-SPEED-GPUI-RELINK] Build `osprey-gpui` once in kit mode for the window self-tests and load each app's

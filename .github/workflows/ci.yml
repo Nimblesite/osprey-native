@@ -6,7 +6,7 @@ name: CI
 # Three phases, each once:
 #   1. Build & Audit: every program compiles, every Osprey lint is an error [NATIVE-LINTS], website build,
 #      coverage matrix check, and dependency audit.
-#   2. Tests: Canary, GPUI unit + launcher, FerroUI, SwiftUI (Tally + linked), Android, Talon E2E,
+#   2. Tests: Canary, GPUI unit + launcher, FerroUI, SwiftUI (Tally + Painting, Workbench), Android, Talon E2E,
 #      GPUI desktop apps and Windows all run in parallel on the released compiler and per-host caches
 #      so every job finishes under 10 minutes.
 #   3. Coverage: each project's merged line coverage against its scripts/coverage-thresholds.json floor.
@@ -291,7 +291,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [tally, linked]
+        # Workbench's memory soak is six minutes on its own; it runs beside Tally and Painting [CI-SPEED-SWIFT-SOAK].
+        include:
+          - suite: tally
+            goals: swift-host-tally swift-host-linked-painting
+          - suite: workbench
+            goals: swift-host-linked-workbench
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -309,7 +314,7 @@ jobs:
           key: macOS-swift-${{ matrix.suite }}-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
           restore-keys: macOS-swift-${{ matrix.suite }}-
       - name: SwiftUI host suites (${{ matrix.suite }}), with line coverage
-        run: make -f scripts/make/osprey-native.mk swift-host-${{ matrix.suite }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift-${{ matrix.suite }}
+        run: make -f scripts/make/osprey-native.mk ${{ matrix.goals }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift-${{ matrix.suite }}
       - name: Save SwiftUI build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6

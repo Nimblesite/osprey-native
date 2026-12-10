@@ -138,6 +138,12 @@ swift-host-linked:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(foreach linked,$(SWIFT_LINKED),$(call swift-linked,$(subst :, ,$(linked))))
 
+## swift-host-linked-<name>: One of SWIFT_LINKED's suites (workbench, painting), so CI runs them in parallel [CI-SPEED-SWIFT-SOAK].
+swift-host-linked-%:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(foreach linked,$(filter $*:%,$(SWIFT_LINKED)),$(call swift-linked,$(subst :, ,$(linked))))
+	test -n "$(filter $*:%,$(SWIFT_LINKED))"
+
 ## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
 ##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
 ##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.

@@ -1,7 +1,8 @@
 // [FERROUI-CAPI-HOST] The FerroUI host as an Osprey program: it runs the application in this process and
-// writes each view's typed `Node` tree as a FerroUI frame through FerroUI's C ABI (nodes.ospml). FerroUI's one
-// dispatcher hands back the tag of the control that fired; the host turns it into the typed message that
-// control was issued and delivers it. No bridge, no rows and no Rust of this repository.
+// writes each view's typed `Node` tree as a FerroUI frame through @osprey/ferroui-native (nodes.ospml)
+// over @osprey/ferroui. FerroUI's one dispatcher hands back the tag of the control that fired; the host
+// turns it into the typed message that control was issued and delivers it. No bridge, no rows and no Rust
+// of this repository.
 namespace app
 
 import ui::Hosting
@@ -13,9 +14,6 @@ import ferro::Nodes
 
 extern time (out : Ptr) -> int
 extern getenv (name : string) -> string
-extern osprey_ffi_null -> Ptr
-extern ferro_app_run (options : Ptr) (onStart : (int) -> int) (token : int) -> int32
-extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
 
 // The application's surface, kept through the application's own `Keep`, and how the frame drawn last answers
 // FerroUI's tags: a function of the tag alone, so the host names none of the application's types.
@@ -56,7 +54,7 @@ refused problem =
     print problem
     1
 
-now () = time (osprey_ffi_null ())
+now () = time (ferroui::osprey_ffi_null ())
 
 begun _ = Runtime::guarded (\() => shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false))))
 
@@ -67,5 +65,5 @@ answered (issued, tag) = match Nodes::message (issued, tag, Ferro::eventText ())
     Success message => shown (stepped (\() => Surfaces::deliver (held, program (), now (), message)))
 
 main () =
-    _ = ferro_frame_dispatcher delivered
-    print "FerroUI returned ${ferro_app_run (osprey_ffi_null ()) begun 0}"
+    _ = ferroui::ferro_frame_dispatcher delivered
+    print "FerroUI returned ${ferroui::ferro_app_run (ferroui::osprey_ffi_null (), begun, 0)}"

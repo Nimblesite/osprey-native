@@ -1,0 +1,180 @@
+// [FERROUI-CAPI-HOST] The FerroUI frame writer the host draws with, over @osprey/ferroui's declarations of
+// FerroUI's C ABI: type, property and event IDs found by name, and the frame's elements, values and events.
+namespace ferro
+
+(** Writes Osprey Native frames into FerroUI's C ABI over `@osprey/ferroui`. *)
+module Ferro
+    (** The type ID of a FerroUI class by its name, or 0 when the library has no such class.
+    # Examples
+    ```osprey
+    init = ferroui::ferro_init ()
+    print "${toInt init}:${Ferro::kind "Button" > 0}"
+    ```
+    ```output
+    0:true
+    ```
+    *)
+    export kind name = ferroui::ferro_type_id (name, -1)
+
+    (** The ID of a FerroUI property by its name, or 0 when the library has none.
+    # Examples
+    ```osprey
+    init = ferroui::ferro_init ()
+    print "${toInt init}:${Ferro::property "Text" > 0}"
+    ```
+    ```output
+    0:true
+    ```
+    *)
+    export property name = ferroui::ferro_property_id (name, -1)
+
+    (** The ID of a FerroUI event by its name, or 0 when the library has none.
+    # Examples
+    ```osprey
+    init = ferroui::ferro_init ()
+    print "${toInt init}:${Ferro::event "Click" > 0}"
+    ```
+    ```output
+    0:true
+    ```
+    *)
+    export event name = ferroui::ferro_event_id (name, -1)
+
+    (** Empties the frame of the UI thread before a view is written.
+    # Examples
+    ```osprey
+    init = ferroui::ferro_init ()
+    print "${toInt init}:${Ferro::begin ()}"
+    ```
+    ```output
+    0:0
+    ```
+    *)
+    export begin () =
+        ferroui::ferro_clear_error ()
+        toInt (ferroui::ferro_frame_begin ())
+
+    (** Opens an element of the class `name` keyed by `key` (0 keeps it by its position).
+    # Examples
+    ```osprey
+    demo () =
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        opened = Ferro::open ("TextBlock", 0)
+        _ = Ferro::close ()
+        opened
+    print (demo ())
+    ```
+    ```output
+    0
+    ```
+    *)
+    export open (name, key) = toInt (ferroui::ferro_frame_open (kind name, key))
+
+    (** Closes the element opened last.
+    # Examples
+    ```osprey
+    demo () =
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        _ = Ferro::open ("TextBlock", 0)
+        Ferro::close ()
+    print (demo ())
+    ```
+    ```output
+    0
+    ```
+    *)
+    export close () = toInt (ferroui::ferro_frame_close ())
+
+    (** Sets the property `name` of the open element from text, as FerroUI parses it.
+    # Examples
+    ```osprey
+    demo () =
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        _ = Ferro::open ("TextBlock", 0)
+        rc = Ferro::text ("Text", "Hello")
+        _ = Ferro::close ()
+        rc
+    print (demo ())
+    ```
+    ```output
+    0
+    ```
+    *)
+    export text (name, value) = toInt (ferroui::ferro_frame_str (property name, value, -1))
+
+    (** Sets the number property `name` of the open element.
+    # Examples
+    ```osprey
+    demo () =
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        _ = Ferro::open ("TextBlock", 0)
+        rc = Ferro::number ("FontSize", 14.0)
+        _ = Ferro::close ()
+        rc
+    print (demo ())
+    ```
+    ```output
+    0
+    ```
+    *)
+    export number (name, value) = toInt (ferroui::ferro_frame_f64 (property name, value))
+
+    valued name = match name == ""
+        true => 0
+        false => property name
+
+    (** Binds the event `name` of the open element to `tag`; `value` names the property read as its value ("" for none).
+    # Examples
+    ```osprey
+    demo () =
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        _ = Ferro::open ("Button", 0)
+        rc = Ferro::on ("Click", 1, "")
+        _ = Ferro::close ()
+        rc
+    print (demo ())
+    ```
+    ```output
+    0
+    ```
+    *)
+    export on (name, tag, value) = toInt (ferroui::ferro_frame_on (event name, tag, valued value))
+
+    (** Reconciles the frame written since `begin` into the windows.
+    # Examples
+    ```osprey
+    outcome result = match result
+        Success _ => "ok"
+        Error _ => "error"
+    demo () =
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        outcome (Ferro::commit ())
+    print (demo ())
+    ```
+    ```output
+    ok
+    ```
+    *)
+    export commit () = match toInt (ferroui::ferro_last_error_code ()) == 0
+        false => Error(message = ferroui::ferro_last_error ())
+        true => match toInt (ferroui::ferro_frame_commit 0) == 0
+            true => Success(value = 0)
+            false => Error(message = ferroui::ferro_last_error ())
+
+    (** The value of the event being dispatched: the text of a field, the state of a toggle.
+    # Examples
+    ```osprey
+    init = ferroui::ferro_init ()
+    print "${toInt init}:[${Ferro::eventText ()}]"
+    ```
+    ```output
+    0:[]
+    ```
+    *)
+    export eventText () = ferroui::ferro_frame_event_text ()

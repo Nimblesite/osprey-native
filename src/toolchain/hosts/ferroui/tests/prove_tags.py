@@ -7,6 +7,7 @@ from pathlib import Path
 from signatures import check_signatures
 
 HOST = Path(__file__).resolve().parents[1] / "capi"
+RAW_TESTS = Path(__file__).resolve().parents[5] / "src/osprey/packages/ferroui/tests"
 
 
 def operand(value, width, terms):
@@ -86,3 +87,6 @@ def prove_backend(memory):
 if __name__ == "__main__":
     for backend in ("gc", "arc"):
         prove_backend(backend)
+    raw_ir = subprocess.check_output([os.environ.get("OSPREY_BIN", "osprey"), RAW_TESTS, "--llvm", "--memory=arc"],
+                                     text=True, timeout=90)
+    check_signatures(raw_ir, check_callbacks=False)

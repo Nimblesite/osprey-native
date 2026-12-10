@@ -6,42 +6,27 @@ import ferro::Ferro
 import ferro::Nodes
 import ui::Pick
 
-extern ferro_init -> int32
-extern ferro_create (kind : int) -> int
-extern ferro_retain (element : int) -> int32
-extern ferro_release (element : int) -> int32
-extern ferro_frame_clear (root : int) -> int32
-extern ferro_panel_child_count (panel : int) -> int
-extern ferro_panel_child (panel : int) (index : int) -> int
-extern ferro_get_cstr_or (element : int) (property : int) (fallback : string) -> string
-extern ferro_set_str (element : int) (property : int) (text : string) (length : int) -> int32
-extern ferro_get_f64_or (element : int) (property : int) (fallback : float) -> float
-extern ferro_get_bool_or (element : int) (property : int) (fallback : bool) -> bool
-extern ferro_raise (element : int) (event : int) -> int32
-extern ferro_run_jobs -> int32
-extern ferro_frame_dispatcher (function : (int, int, int) -> int) -> int32
-
 module Reading
     (** A windowless FerroUI with a fresh StackPanel to write frames under. *)
     export panel () =
-        expect (toInt (ferro_init ()), 0)
-        ferro_create (Ferro::kind "StackPanel")
+        expect (toInt (ferroui::ferro_init ()), 0)
+        ferroui::ferro_create (Ferro::kind "StackPanel")
 
     (** Empties the panel `root`, checks nothing is left drawn under it, and releases it. *)
     export closed root =
-        expect (toInt (ferro_frame_clear root), 0)
+        expect (toInt (ferroui::ferro_frame_clear root), 0)
         expect (labels root, [])
-        expect (toInt (ferro_release root), 0)
+        expect (toInt (ferroui::ferro_release root), 0)
 
     (** The text an element shows: its Text, or its Content when it holds text. *)
     shows element = "${text (element, "Text")}${text (element, "Content")}"
 
     (** The string property `name` of `element`, empty when it has none. *)
-    export text (element, name) = ferro_get_cstr_or element (Ferro::property name) ""
+    export text (element, name) = ferroui::ferro_get_cstr_or (element, Ferro::property name, "")
 
     (** Releases the handle `element` once `result` is read from it. *)
     export released (element, result) =
-        expect (toInt (ferro_release element), 0)
+        expect (toInt (ferroui::ferro_release element), 0)
         result
 
     (** Every label under `element`, in drawing order. *)
@@ -50,28 +35,28 @@ module Reading
     (** The boolean property `name` of `element`, false when it has none. *)
     export flag (root, label, name) =
         element = control (root, label)
-        released (element, ferro_get_bool_or element (Ferro::property name) false)
+        released (element, ferroui::ferro_get_bool_or (element, Ferro::property name, false))
 
     (** The number property `name` of `element`, 0 when it has none. *)
     export number (root, label, name) =
         element = control (root, label)
-        released (element, ferro_get_f64_or element (Ferro::property name) 0.0)
+        released (element, ferroui::ferro_get_f64_or (element, Ferro::property name, 0.0))
 
     (** Types `words` into the Text of the control labelled `label` and runs the UI thread's queue, where its TextChanged is raised. *)
     export typed (root, label, words) =
         element = control (root, label)
-        expect (released (element, toInt (ferro_set_str element (Ferro::property "Text") words (-1))), 0)
-        expect (toInt (ferro_run_jobs ()), 0)
+        expect (released (element, toInt (ferroui::ferro_set_str (element, Ferro::property "Text", words, -1))), 0)
+        expect (toInt (ferroui::ferro_run_jobs ()), 0)
 
     (** Runs the UI thread's queue: the events FerroUI raises after a change. *)
-    export settled () = expect (toInt (ferro_run_jobs ()), 0)
+    export settled () = expect (toInt (ferroui::ferro_run_jobs ()), 0)
 
     (** How many elements the panel `element` holds. *)
-    export count element = ferro_panel_child_count element
+    export count element = ferroui::ferro_panel_child_count element
 
     (** The retained element at `index` of the panel `element`; failing the test when there is none. *)
     export nth (element, index) =
-        child = ferro_panel_child element index
+        child = ferroui::ferro_panel_child (element, index)
         expect (child > 0, true)
         child
 
@@ -81,12 +66,12 @@ module Reading
         released (child, text (child, name))
 
     (** The elements a panel holds, in order. *)
-    children element = range (0, ferro_panel_child_count element) |> map (\i => ferro_panel_child element i) |> toList
+    children element = range (0, ferroui::ferro_panel_child_count element) |> map (\i => ferroui::ferro_panel_child (element, i)) |> toList
 
     (** The control under `element` whose label is `label`, or 0 when there is none. *)
     find (element, label) = match shows element == label
         true =>
-            expect (toInt (ferro_retain element), 0)
+            expect (toInt (ferroui::ferro_retain element), 0)
             element
         false => foldList (children element, 0, \(found, child) => released (child, sought (found, child, label)))
 
@@ -103,7 +88,7 @@ module Reading
     (** Raises FerroUI's event `event` on the control labelled `label`. *)
     export raised (root, label, event) =
         element = control (root, label)
-        expect (released (element, toInt (ferro_raise element (Ferro::event event))), 0)
+        expect (released (element, toInt (ferroui::ferro_raise (element, Ferro::event event))), 0)
 
     (** Each of `routes` ({tag, value, message}) is the message FerroUI's event with that tag and value delivers. *)
     export routed (issued, routes) = forEachList (routes, \route => expect (Nodes::message (issued, route.tag, route.value), Success(value = route.message)))
@@ -115,5 +100,5 @@ module Reading
     export written (root, regions, view) =
         expect (Ferro::begin (), 0)
         writing = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = regions), view)
-        expect (toInt (ferro::ferro_frame_commit root), 0)
+        expect (toInt (ferroui::ferro_frame_commit root), 0)
         writing.writingIssued

@@ -29,6 +29,7 @@ type Writing A =
     writingIssued : List<Issued<A>>
     writingRegions : List<KeyedSnapshot<ui::Node<A>>>
 
+(** Maps Osprey Native `ui::Node` trees into FerroUI frames and decodes FerroUI event tags back into typed messages. *)
 module Nodes
     none () = 0
 
@@ -156,7 +157,21 @@ module Nodes
         ui::Leading => [aside, pane]
         ui::Trailing => [pane, aside]
 
-    (** Writes `n` and everything under it into the open frame. *)
+    (** Writes `n` and everything under it into the open frame.
+    # Examples
+    ```osprey
+    demo () = ui::Runtime::guarded (\() =>
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        regions = [ui::Keyed::region ([], "root", [], \() => ui::Button(label = "Ok", symbol = "", role = ui::Plain, enabled = true, action = "ok"))]
+        after = Nodes::node (Writing(writingIssued = [], writingRegions = regions), ui::Text(content = "Hi", role = ui::Body, tone = ui::Primary))
+        length after.writingIssued)
+    print (demo ())
+    ```
+    ```output
+    0
+    ```
+    *)
     export node (writing, n) = match n
         ui::Text content role tone => said (writing, content, role, tone)
         ui::Stack axis children => container (writing, "StackPanel", \() => stacked axis, children)
@@ -198,7 +213,21 @@ module Nodes
         ui::Board _ _ _ _ _ _ _ _ _ => unsupported (writing, "board")
         ui::Scene _ _ _ _ _ _ _ => unsupported (writing, "scene")
 
-    (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued. *)
+    (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued.
+    # Examples
+    ```osprey
+    demo () = ui::Runtime::guarded (\() =>
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        regions = [ui::Keyed::region ([], "root", [], \() => ui::Button(label = "Go", symbol = "", role = ui::Plain, enabled = true, action = "go"))]
+        after = Nodes::node (Writing(writingIssued = [], writingRegions = regions), ui::Slot(key = "root"))
+        length after.writingIssued)
+    print (demo ())
+    ```
+    ```output
+    1
+    ```
+    *)
     export frame (regions, title) =
         _ = Ferro::begin ()
         _ = Ferro::open ("Window", 1)
@@ -237,7 +266,21 @@ module Nodes
             Indexed keys => keyed (keys, words)
 
     (** The message the control tagged `tag` delivers with the event value `words`, or the refusal of a tag this
-    frame did not issue or of a value the control's binding cannot read. *)
+    frame did not issue or of a value the control's binding cannot read.
+    # Examples
+    ```osprey
+    shown result = match result
+        Success msg => match msg
+            ui::Act action => action
+            _ => "other"
+        Error problem => problem
+    issued = [Issued(issuedBinding = ui::Tap(action = "go"), issuedReading = Read)]
+    print (shown (Nodes::message (issued, 1, "")))
+    ```
+    ```output
+    go
+    ```
+    *)
     export message (issued, tag, words) = match listGet issued (satSub tag 1)
         Error _ => Error(message = "FerroUI sent tag ${tag}, which this frame did not issue")
         Success control => match delivered (control, words)

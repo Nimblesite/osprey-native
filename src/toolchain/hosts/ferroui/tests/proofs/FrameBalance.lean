@@ -1,7 +1,7 @@
 /-! # FerroUI C ABI Frame Nesting Balance & Tag Monotonicity, Proved [FERROUI-CAPI-HOST]
 
 A formal model of frame emission (`open`, `close`, `leaf`, `container`, `control`, `tabbed`,
-`disclosed`, `alerted`, `window`) in `src/toolchain/hosts/ferroui/capi/nodes.ospml`, checked by
+`disclosed`, `alerted`, `window`) in `src/osprey/packages/ferroui_native/src/nodes.ospml`, checked by
 Lean's kernel with zero custom axioms (`#print axioms` below):
 
 * stack balance: every `Node` tree emitted into a FerroUI frame opens and closes the exact same

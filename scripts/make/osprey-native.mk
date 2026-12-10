@@ -84,6 +84,7 @@ ferroui-capi-test:
 	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/fetch-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
+	  python3 .split/scripts/ferroui-bindings.py --header "$$prefix/include/ferroui.h"; \
 	  tests=src/toolchain/hosts/ferroui/tests; \
 	  python3 "$$tests/prove_tags.py"; \
 	  for proof in $$tests/proofs/*.lean; do \
@@ -91,6 +92,7 @@ ferroui-capi-test:
 	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
 	  done; \
 	  for memory in gc arc; do \
+	    "$$OSPREY_BIN" test src/osprey/packages/ferroui/tests --memory=$$memory --coverage-json "$(COVERAGE_OUT)/ferroui-raw-$$memory.json"; \
 	    for suite in capi kinds probe; do \
 	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
 	    done; \

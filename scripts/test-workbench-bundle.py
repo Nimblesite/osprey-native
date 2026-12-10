@@ -32,7 +32,9 @@ class WorkbenchBundleTests(unittest.TestCase):
         cls.scratch = Path(tempfile.mkdtemp())
         environment = {**os.environ, "OSPREY_NATIVE_VERSION": "9.8.7", "OSPREY_PIN": "1.2.3"}
         built = subprocess.run([sys.executable, str(SCRIPT), str(cls.scratch / "dist")], env=environment,
-                               capture_output=True, text=True, check=True)
+                               capture_output=True, text=True, check=False)
+        if built.returncode != 0:
+            raise AssertionError(f"workbench-bundle.py failed ({built.returncode}):\n{built.stdout}{built.stderr}")
         cls.said = built.stdout
         cls.archive = cls.scratch / "dist" / BUNDLE.ARCHIVE
         cls.good = cls.scratch / "good"

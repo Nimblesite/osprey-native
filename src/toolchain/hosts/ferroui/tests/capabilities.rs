@@ -15,7 +15,6 @@ use crate::host::Host;
 use super::host_smoke::{argument, request};
 use super::{on_ui_thread, shown_from_json};
 
-#[derive(Default)]
 pub(super) struct FakePicker {
     pub can_open: bool,
     pub can_pick_folder: bool,

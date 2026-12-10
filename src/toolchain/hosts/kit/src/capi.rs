@@ -1,49 +1,18 @@
 //! `@capi <derived>` ([FERROUI-CAPI-HOST]): the `FerroUI` host on `FerroUI`'s C ABI is an Osprey program compiled
-//! with the application, so this command carries its source, as it carries the bridge entry `new` writes. The
+//! with the application, so this command carries its entry, as it carries the bridge entry `new` writes. The
 //! step lays it in `ferroui-capi` beside the project `osprey-pkg` derived, with that project's manifest: the
-//! same source roots without the folder of the bridge entry, and the host as the entry. A kit then carries
-//! only `FerroUI`'s C library ([NATIVE-DISTRIBUTION]).
+//! same source roots without the folder of the bridge entry, and the host as the entry. `@osprey/ferroui` and
+//! `@osprey/ferroui-native` come from the package registry as the project's own dependencies, and a kit
+//! carries only `FerroUI`'s C library ([NATIVE-DISTRIBUTION]).
 
 use crate::files;
 use std::path::Path;
 
-/// The host entry (`host.ospml`), the `@osprey/ferroui-native` host package, and the complete
-/// `@osprey/ferroui` raw C ABI wrapper package, as this repository holds them.
-const SOURCES: [(&str, &str); 9] = [
-    ("host.ospml", include_str!("../../ferroui/capi/host.ospml")),
-    (
-        "nodes.ospml",
-        include_str!("../../../../osprey/packages/ferroui_native/src/nodes.ospml"),
-    ),
-    (
-        "ferro.ospml",
-        include_str!("../../../../osprey/packages/ferroui_native/src/ferro.ospml"),
-    ),
-    (
-        "abi.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/abi.osp"),
-    ),
-    (
-        "capi.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/capi.osp"),
-    ),
-    (
-        "core.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/core.osp"),
-    ),
-    (
-        "objects.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/objects.osp"),
-    ),
-    (
-        "runtime.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/runtime.osp"),
-    ),
-    (
-        "views.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/views.osp"),
-    ),
-];
+/// The host entry, as this repository holds it.
+const HOST: &str = include_str!("../../ferroui/capi/host.ospml");
+
+/// The registry packages the host is compiled with, which the derived project must hold as source roots.
+pub(crate) const PACKAGES: [&str; 2] = ["@osprey/ferroui", "@osprey/ferroui-native"];
 
 /// Lays the host beside `derived`, with a manifest of its own.
 pub(crate) fn lay(derived: &Path) -> Result<(), String> {
@@ -55,9 +24,7 @@ pub(crate) fn lay(derived: &Path) -> Result<(), String> {
     let hosted = hosted(&manifest)
         .map_err(|problem| format!("{}: {problem}", derived.join("osprey.toml").display()))?;
     files::unlinked(&folder)?;
-    SOURCES
-        .iter()
-        .try_for_each(|(name, text)| files::write(&folder.join(name), text.as_bytes()))?;
+    files::write(&folder.join("host.ospml"), HOST.as_bytes())?;
     files::write(&folder.join("osprey.toml"), hosted.as_bytes())
 }
 
@@ -78,6 +45,14 @@ fn hosted(manifest: &str) -> Result<String, String> {
         .find(|line| line.trim_start().starts_with("source_roots = ["))
         .filter(|line| line.contains(&quoted))
         .ok_or_else(|| format!("no source root names the entry's folder {bridge}"))?;
+    if let Some(missing) = PACKAGES
+        .iter()
+        .find(|package| !roots.contains(&format!("/{package}/")))
+    {
+        return Err(format!(
+            "the FerroUI host needs {missing}: add it to the project's [dependencies] (osprey-pkg add {missing})"
+        ));
+    }
     Ok(manifest
         .lines()
         .map(|line| {

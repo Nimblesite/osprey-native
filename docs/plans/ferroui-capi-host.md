@@ -44,6 +44,10 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
       through its own `Keep`. `osprey-native new app --host ferroui-capi`; `e2e.sh` builds it and keeps its window open
 - [ ] Publish `@osprey/ferroui` and `@osprey/ferroui-native` to packages.ospreylang.dev (registry grants: the user's), then the launcher stops laying their sources and `new --host ferroui-capi` depends on them (`capabilities = ["io/unknown"]`) [NATIVE-DISTRIBUTION]
 - [ ] `@osprey/ferroui` under `--memory=ownership`: `ferroviews::bound` and `seekAttrs` are refused (they return an attribute or message a borrowed parameter owns), plus 8 test callbacks storing into lists; blocked on ospreylang#521
+- [x] PNG shots and pixel-exact goldens in the FerroUI host's headless self-test (`self_test_shots.rs`, `goldens.rs`, `make ferroui-self-test`), on FerroUI's headless platform (wieslawsoltes/FerroUI#2115) [UI-MACHINE-SELF-TEST]
+- [ ] Repin `scripts/ferroui-capi-version` from the fork commit bbdd5ab2 to upstream once wieslawsoltes/FerroUI#2115 merges
+- [ ] Studio's own self-test held to FerroUI goldens in Perception (Nimblesite/osprey-native#53)
+- [ ] WinUI goldens (`goldens/windows`) run in osprey-native's Windows CI: today only ospreylang's targets ran `goldens.ps1`
 - [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)
 - [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches, once
       Perception Studio (scenes, audio, `smoke.jsonl`) runs on `ferroui-capi`

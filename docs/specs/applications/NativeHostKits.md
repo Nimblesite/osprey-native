@@ -23,7 +23,7 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | Host | Kit | What the archive holds | What a developer also needs |
 | --- | --- | --- | --- |
 | GPUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS | a C compiler on macOS and Linux, to link the app's library |
-| FerroUI | prebuilt | the same, with `libferroui_capi` from ospreylang's `ferroui-capi` brew/scoop release at `scripts/osprey-version` ([FERROUI-RAW]) | the same |
+| FerroUI | prebuilt | the same, with `libferroui_capi` from ospreylang's `ferroui-capi` brew/scoop release at `scripts/osprey-version` ([FERROUI-RAW]); a fault in that chain is an issue in the repo that owns it | the same |
 | WinUI | prebuilt | the published Native AOT host | nothing more |
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |

@@ -15,6 +15,10 @@ FerroUI (bindings/osprey, ferroui.h, GitHub release archives only)
             libferroui_capi and follow Osprey's releases, not FerroUI's
 ```
 
+🐛 An agent that hits a problem anywhere in this chain **MUST** file an issue in the repo that owns it, before
+working around it: wieslawsoltes/FerroUI for the C ABI or its bindings, Nimblesite/osprey for `@osprey/ferroui`
+or the `ferroui-capi` release, Nimblesite/osprey-native for the host and kits.
+
 The new host is an Osprey program (`src/toolchain/hosts/ferroui/capi`), not Rust. It runs the application
 in process and writes the application's typed `Node` tree straight into a FerroUI frame: no shared bridge,
 no rows, no JSON and no Rust of ours. Each control that delivers something is issued a tag; FerroUI's one

@@ -44,6 +44,7 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
       build of ours. The host holds any application
       through its own `Keep`. `osprey-native new app --host ferroui-capi`; `e2e.sh` builds it and keeps its window open
 - [ ] Publish `@osprey/ferroui` and `@osprey/ferroui-native` to packages.ospreylang.dev (registry grants: the user's)
+- [ ] `@osprey/ferroui` under `--memory=ownership`: `ferroviews::bound` and `seekAttrs` are refused (they return an attribute or message a borrowed parameter owns), plus 8 test callbacks storing into lists; blocked on ospreylang#521
 - [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)
 - [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches, once
       Perception Studio (scenes, audio, `smoke.jsonl`) runs on `ferroui-capi`

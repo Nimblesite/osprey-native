@@ -6,7 +6,7 @@ This is a production system and the entire Osprey ecosystem depends on it. If th
 
 - 🧪 `make ci` = compiler, canary, Rust hosts (SwiftUI host on a Mac), web host suites, website journeys. `make test` = the canary: the `@osprey/native` suite
 - 🧹 **Every lint is an error ([NATIVE-LINTS]).** Rust: ospreylang's whole workspace lint set (rustc and clippy `all`, `pedantic` and its restriction picks) plus `nursery` and more, in each host's `Cargo.toml`; no `unwrap`/`expect`/`panic`/indexing/`as` outside tests, every `unsafe` block has its `// SAFETY:`. Swift 6 language mode with `ExistentialAny` and `MemberImportVisibility`, warnings as errors. .NET `AnalysisLevel latest-all`, every code-style rule, every compiler warning wave, strict mode and XML docs, all errors. Kotlin warnings as errors plus every Android lint check. TypeScript `strict` with unchecked index access. ❌ suppressions: fix the code
-- 🔗 The bridge ABI (`native.td`, `native_abi.h`, `native_bridge.c`) and the Native specs stay in ospreylang. ❌ change the ABI from here
+- 🔗 The bridge ABI (`native.td`, `native_abi.h`, `native_bridge.c`), the Native specs and the FerroUI wrapper (`@osprey/ferroui` on the registry, `libferroui_capi` on brew/scoop) stay in ospreylang. ❌ change them from here: take them at `scripts/osprey-version`
 
 ## 🐦 Osprey
 - 🛠️ Compiler: use what's installed: the VS Code extension's bundled one, or `brew install nimblesite/tap/osprey` / `scoop install osprey`. ❌ build ospreylang just to run a program. [Install](https://www.ospreylang.dev/docs/installation/)

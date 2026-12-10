@@ -23,7 +23,7 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | Host | Kit | What the archive holds | What a developer also needs |
 | --- | --- | --- | --- |
 | GPUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS | a C compiler on macOS and Linux, to link the app's library |
-| FerroUI | prebuilt | the same, with FerroUI's binary | the same |
+| FerroUI | prebuilt | the same, with `libferroui_capi` from ospreylang's `ferroui-capi` brew/scoop release at `scripts/osprey-version` ([FERROUI-RAW]) | the same |
 | WinUI | prebuilt | the published Native AOT host | nothing more |
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |
@@ -113,7 +113,7 @@ The spelling `osprey native run` belongs to the compiler's command line, which l
 
 Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in the project, then the kit's steps compile `%derived%`: the `.osprey/build` project osprey-pkg derives with the packages' source roots. A failing `osprey-pkg` stops the build before any kit step. `osprey-pkg` comes from its [release](https://github.com/Nimblesite/osprey-packages/releases), or `OSPREY_PKG` names it.
 
-**Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
+**Banned ([NATIVE-DISTRIBUTION]):** a kit, a release asset, brew or scoop carrying an Osprey package. `@osprey/native`, `@osprey/graphics`, `@osprey/json`, ospreylang's `@osprey/ferroui` and every other Osprey package reach a project only through the Osprey package registry, as `[dependencies]` in its `osprey.toml`. Kits carry only hosts: artifacts that hold binaries other than Osprey files.
 
 ## The desktop hosts' own flags [NATIVE-KIT-JOURNEY] [NATIVE-KIT-BUNDLE]
 

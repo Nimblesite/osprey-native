@@ -4,7 +4,16 @@ The FerroUI host is ~7,500 lines of Rust (`src/toolchain/hosts/ferroui`) that re
 and maps them onto FerroUI controls through FerroUI's Rust crates. FerroUI now has a universal C ABI
 (`ferroui.h`, crate `ferroui-capi`, [docs/c-abi.md](https://github.com/wieslawsoltes/FerroUI/blob/main/docs/c-abi.md))
 with **frames** (`ferro_frame_*`): a tree described again on every update and reconciled by the library.
-FerroUI also generates Osprey bindings for it (`bindings/osprey`, docs/osprey.md).
+FerroUI also generates Osprey bindings for it (`bindings/osprey`, docs/osprey.md). Those bindings are Osprey's
+business, not Osprey Native's ([FERROUI-RAW]):
+
+```
+FerroUI (bindings/osprey, ferroui.h, GitHub release archives only)
+  └─▶ ospreylang: clones the bindings at its pinned FerroUI revision into @osprey/ferroui, tests them headless
+      and windowed, ships @osprey/ferroui to the registry and libferroui_capi to brew/scoop (`ferroui-capi`)
+        └─▶ osprey-native: takes both at the release `scripts/osprey-version` names; its kits vendor
+            libferroui_capi and follow Osprey's releases, not FerroUI's
+```
 
 The new host is an Osprey program (`src/toolchain/hosts/ferroui/capi`), not Rust. It runs the application
 in process and writes the application's typed `Node` tree straight into a FerroUI frame: no shared bridge,
@@ -36,20 +45,24 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives
 - [ ] Capabilities (`surfaceAsked`) and slices: animate (frame clock), store-read/write/list/delete, cancel
 - [ ] Probe, tally, painting and flock run; their `smoke.jsonl` replay passes
-- [x] Split into two Osprey packages: `@osprey/ferroui` (`src/osprey/packages/ferroui`, complete raw C ABI wrapper reusing FerroUI's own `bindings/osprey` full bindings + `capi.osp` declaring all 631/631 functions of `ferroui.h` once with C11-exact `bool` ABI verified against Clang, gated at 99.7% line coverage) and `@osprey/ferroui-native` (`src/osprey/packages/ferroui_native`, Osprey Native host writing `Node<A>` trees onto `@osprey/ferroui` with zero raw `extern`s of its own, gated at 97.9%+ line coverage)
+- [x] Split into two Osprey packages: `@osprey/ferroui` (`src/osprey/packages/ferroui` until it moves to ospreylang, below; complete raw C ABI wrapper reusing FerroUI's own `bindings/osprey` full bindings + `capi.osp` declaring all 631/631 functions of `ferroui.h` once with C11-exact `bool` ABI verified against Clang, gated at 99.7% line coverage) and `@osprey/ferroui-native` (`src/osprey/packages/ferroui_native`, Osprey Native host writing `Node<A>` trees onto `@osprey/ferroui` with zero raw `extern`s of its own, gated at 97.9%+ line coverage)
 - [x] Kit `ferroui-capi` (macOS, Linux): `build-kit.sh` packs `libferroui_capi` alone; the launcher's `@capi`
       step lays `host.ospml`, `@osprey/ferroui-native` (`nodes.ospml`, `ferro.ospml`) and `@osprey/ferroui`
       (`abi.osp`, `capi.osp`, `core.osp`, `objects.osp`, `runtime.osp`, `views.osp`) beside the derived project
       and `osprey build` links the application with them; no Rust build of ours. The host holds any application
       through its own `Keep`. `osprey-native new app --host ferroui-capi`; `e2e.sh` builds it and keeps its window open
-- [ ] Publish `@osprey/ferroui` and `@osprey/ferroui-native` to packages.ospreylang.dev (registry grants: the user's), then the launcher stops laying their sources and `new --host ferroui-capi` depends on them (`capabilities = ["io/unknown"]`) [NATIVE-DISTRIBUTION]
+- [ ] ospreylang owns `@osprey/ferroui` ([FERROUI-RAW]): `src/osprey/packages/ferroui`, `scripts/ferroui-bindings.py`, `scripts/fetch-ferroui-capi.sh` and `scripts/ferroui-capi-version` move there and are deleted here
+- [ ] ospreylang's CI clones FerroUI's `bindings/osprey` at its pin and runs the wrapper's suite headless (`FERROUI_HEADLESS=1`, PNG goldens) and windowed (menus read back from AppKit, `tests/menu_bar`) on macOS, Linux and Windows
+- [ ] ospreylang's release ships `@osprey/ferroui` to packages.ospreylang.dev and `libferroui_capi` + `ferroui.h` as `ferroui-capi` on brew and scoop (FerroUI itself publishes GitHub release archives only); the registry grant is the user's
+- [ ] osprey-native takes both at the release `scripts/osprey-version` names: `@osprey/ferroui-native` depends on `@osprey/ferroui` from the registry, the kits vendor the brew/scoop `libferroui_capi`, and the launcher stops laying wrapper sources [NATIVE-DISTRIBUTION]
+- [ ] Publish `@osprey/ferroui-native` to packages.ospreylang.dev (registry grant: the user's), then `new --host ferroui-capi` depends on it (`capabilities = ["io/unknown"]`)
 - [ ] `@osprey/ferroui` under `--memory=ownership`: `ferroviews::bound` and `seekAttrs` are refused (they return an attribute or message a borrowed parameter owns), plus 8 test callbacks storing into lists; blocked on ospreylang#521
 - [x] PNG shots and pixel-exact goldens in the FerroUI host's headless self-test (`self_test_shots.rs`, `goldens.rs`, `make ferroui-self-test`), on FerroUI's headless platform (wieslawsoltes/FerroUI#2115) [UI-MACHINE-SELF-TEST]
 - [x] Menus reach macOS: `ferro_add_child` takes `NativeMenuItem`s into a `NativeMenu` and `ferro_app_set_name` names the app (fork branch `capi-native-menus`); `tests/menu_bar.rs` asserts the titles AppKit's main menu holds and the process name [FERROUI-MENUS] (Nimblesite/osprey-native#51)
-- [ ] Repin `scripts/ferroui-capi-version` from the fork commit a0ff19d5 to upstream once wieslawsoltes/FerroUI#2115 and the menus PR merge
+- [ ] ospreylang pins upstream FerroUI, not the fork commit a0ff19d5, once wieslawsoltes/FerroUI#2115 and #2131 merge
 - [ ] Studio's own self-test held to FerroUI goldens in Perception (Nimblesite/osprey-native#53)
 - [ ] WinUI goldens (`goldens/windows`) run in osprey-native's Windows CI: today only ospreylang's targets ran `goldens.ps1`
 - [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)
 - [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches, once
       Perception Studio (scenes, audio, `smoke.jsonl`) runs on `ferroui-capi`
-- [ ] Switch to the prebuilt FerroUI 0.7 C ABI archive when it is released
+- [ ] ospreylang's `ferroui-capi` repacks FerroUI's prebuilt 0.7 C ABI archive once it is released, instead of building it

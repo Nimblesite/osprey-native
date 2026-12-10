@@ -199,8 +199,8 @@ class KitScriptsTests(unittest.TestCase):
             workflow_path = root / ".split" / ".github" / "workflows" / "host-kits.yml"
         workflow = workflow_path.read_text(encoding="utf-8")
         # pull_request must NOT use a top-level `paths:` filter, or non-kit PRs never produce the required check (#32).
-        on_block = workflow.split("jobs:", 1)[0]
-        self.assertNotIn("paths:", on_block)
+        pull_request = workflow.split("  pull_request:", 1)[1].split("\n  push:", 1)[0]
+        self.assertNotIn("paths:", pull_request)
         self.assertIn("name: Kits and a developer's journey (ubuntu-latest)", workflow)
         self.assertIn('test "${{ needs.changes.result }}" = success', workflow)
         self.assertIn('test "${{ needs.kits-build.result }}" = success', workflow)

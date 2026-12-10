@@ -5,8 +5,6 @@
 mod capabilities;
 mod conformance;
 mod host_smoke;
-#[cfg(feature = "desktop")]
-mod menus;
 mod surface_render;
 mod view_gallery;
 

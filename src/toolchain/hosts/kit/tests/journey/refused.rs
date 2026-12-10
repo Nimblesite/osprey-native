@@ -100,6 +100,10 @@ pub(crate) fn refusals(journey: &Journey) {
             "capinoroot",
             Check::Ends("osprey.toml: no source root names the entry's folder ../../host"),
         ),
+        (
+            "capinopkg",
+            Check::Ends("osprey.toml: the FerroUI host needs @osprey/ferroui: add it to the project's [dependencies] (osprey-pkg add @osprey/ferroui)"),
+        ),
     ] {
         let err = run(&["build", "--host", host]).unwrap_err();
         match want {
@@ -352,6 +356,16 @@ fn index_names(journey: &Journey) {
         .unwrap_err()
         .starts_with("there is no elsewhere host kit"));
     assert!(!work.join("halfway").exists());
+    // The FerroUI C ABI host's project depends on the registry packages it is compiled with.
+    assert!(run(&["new", "ferro", "--host", "ferroui-capi"])
+        .unwrap_err()
+        .starts_with("there is no ferroui-capi host kit"));
+    assert!(!work.join("ferro").exists());
+    let locked = std::fs::read_to_string(root.join("locked.toml")).unwrap();
+    assert!(
+        locked.contains("[dependencies]\n\"@osprey/ferroui\" = { epoch = 1, min_release = 1 }\n\"@osprey/ferroui-native\" = { epoch = 1, min_release = 1 }\n\"@osprey/native\""),
+        "{locked}"
+    );
 }
 
 pub(crate) fn tampering(journey: &Journey) {

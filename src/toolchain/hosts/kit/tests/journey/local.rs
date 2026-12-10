@@ -395,49 +395,27 @@ pub(crate) fn web(journey: &Journey) {
         .starts_with(&format!("cannot listen on 127.0.0.1:{taken}: ")));
 }
 
-/// The C ABI kit's `@capi` step lays the `FerroUI` host entry, `@osprey/ferroui-native` and `@osprey/ferroui`
-/// beside the derived project, and writes the derived manifest with the host in place of the bridge entry.
+/// The C ABI kit's `@capi` step lays the `FerroUI` host entry beside the derived project, and writes the derived
+/// manifest with the host in place of the bridge entry. `@osprey/ferroui` and `@osprey/ferroui-native` stay the
+/// project's registry packages: nothing of theirs is laid ([NATIVE-DISTRIBUTION]).
 fn capi(project: &std::path::Path) {
     let built = run(&["build", "--host", "capi"]).unwrap();
     assert!(built.contains("Built for capi: "), "{built}");
     let laid = project.join(".osprey/ferroui-capi");
-    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let expected = [
-        ("host.ospml", "../ferroui/capi/host.ospml"),
-        (
-            "nodes.ospml",
-            "../../../osprey/packages/ferroui_native/src/nodes.ospml",
-        ),
-        (
-            "ferro.ospml",
-            "../../../osprey/packages/ferroui_native/src/ferro.ospml",
-        ),
-        ("abi.osp", "../../../osprey/packages/ferroui/src/abi.osp"),
-        ("capi.osp", "../../../osprey/packages/ferroui/src/capi.osp"),
-        ("core.osp", "../../../osprey/packages/ferroui/src/core.osp"),
-        (
-            "objects.osp",
-            "../../../osprey/packages/ferroui/src/objects.osp",
-        ),
-        (
-            "runtime.osp",
-            "../../../osprey/packages/ferroui/src/runtime.osp",
-        ),
-        (
-            "views.osp",
-            "../../../osprey/packages/ferroui/src/views.osp",
-        ),
-    ];
-    for (name, rel) in expected {
-        assert_eq!(
-            std::fs::read_to_string(laid.join(name)).unwrap(),
-            std::fs::read_to_string(manifest_dir.join(rel)).unwrap(),
-            "{name}"
-        );
-    }
+    let held = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ferroui/capi/host.ospml");
+    assert_eq!(
+        std::fs::read_to_string(laid.join("host.ospml")).unwrap(),
+        std::fs::read_to_string(held).unwrap()
+    );
+    let mut names: Vec<_> = std::fs::read_dir(&laid)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["host.ospml", "osprey.toml"]);
     assert_eq!(
         std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
-        "[project]\nname = \"x\"\nsource_roots = [\".\", \"../../src\"]\nentry = \"host.ospml\"\n"
+        "[project]\nname = \"x\"\nsource_roots = [\".\", \"../../src\", \"../../.osprey/packages/@osprey/ferroui/1/src\", \"../../.osprey/packages/@osprey/ferroui-native/2/src\"]\nentry = \"host.ospml\"\n"
     );
     // Laid again over its own files, the host is the same.
     let _ = run(&["build", "--host", "capi"]).unwrap();

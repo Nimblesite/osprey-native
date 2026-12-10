@@ -57,7 +57,7 @@ OSPREY_NATIVE_BENCH=10 cargo run --release --features desktop          # print f
 OSPREY_NATIVE_BENCH=10 OSPREY_NATIVE_DRAG=120,80 cargo run --release --features desktop   # ... while dragging the first canvas
 ```
 
-A window opens at 1200 by 800 unless `OSPREY_NATIVE_WINDOW` says otherwise. `OSPREY_NATIVE_BENCH` measures the application's own animation frames for at most 600 seconds, prints one line of averages, and closes the process.
+`OSPREY_NATIVE_TITLE` also names the application: the macOS application menu, its About, Hide and Quit items, and the process (default `Osprey`). A window opens at 1200 by 800 unless `OSPREY_NATIVE_WINDOW` says otherwise. `OSPREY_NATIVE_BENCH` measures the application's own animation frames for at most 600 seconds, prints one line of averages, and closes the process.
 
 <figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app in the FerroUI host on macOS, dark appearance, with the Add button, the Note field and the Load button</figcaption></figure>
 

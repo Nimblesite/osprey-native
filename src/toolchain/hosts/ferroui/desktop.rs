@@ -210,37 +210,67 @@ fn watch_detached(host: &Rc<Host>) {
     }));
 }
 
+/// The window's menu bar: one `NativeMenu` set on the window once, whose entries are swapped on every change.
+/// FerroUI's exporter mirrors the first menu it is given and panics on a replaced one (wieslawsoltes/FerroUI#2041,
+/// Nimblesite/osprey-native#51), so the bar itself is never replaced.
 fn show_menus(host: &Rc<Host>, window: FerroHandle) {
     let weak = Rc::downgrade(host);
+    let bar: RefCell<Option<FerroHandle>> = RefCell::new(None);
+    let entries: RefCell<Vec<FerroHandle>> = RefCell::new(Vec::new());
     host.on_menus(Box::new(move |menus| {
         let Some(host) = weak.upgrade() else {
             return;
         };
         host.clear_menu_tags();
-        let Ok(bar) = cabi::create("NativeMenu") else {
+        let Some(bar) = menu_bar(&bar, window) else {
             return;
         };
+        for entry in entries.borrow_mut().drain(..) {
+            let _ = cabi::remove_child(bar, entry);
+            cabi::release(entry);
+        }
         let active_keys = keyed(menus);
         for menu in menus {
-            if let Ok(entry) = cabi::create("NativeMenuItem") {
-                let _ = cabi::set_str(entry, "Header", &menu.title);
-                if let Ok(list) = cabi::create("NativeMenu") {
-                    for command in &menu.commands {
-                        if let Ok(item) = menu_item(&host, command, active_keys.contains(&command.event)) {
-                            let _ = cabi::add_child(list, item);
-                            cabi::release(item);
-                        }
-                    }
-                    let _ = cabi::set_handle(entry, "Menu", list);
-                    cabi::release(list);
+            if let Ok(entry) = menu_entry(&host, menu, &active_keys) {
+                if cabi::add_child(bar, entry).is_ok() {
+                    entries.borrow_mut().push(entry);
+                } else {
+                    cabi::release(entry);
                 }
-                let _ = cabi::add_child(bar, entry);
-                cabi::release(entry);
             }
         }
-        let _ = cabi::set_handle(window, "NativeMenu.Menu", bar);
-        cabi::release(bar);
     }));
+}
+
+/// The window's one menu bar, made and set on the window the first time menus are shown.
+fn menu_bar(bar: &RefCell<Option<FerroHandle>>, window: FerroHandle) -> Option<FerroHandle> {
+    if let Some(made) = *bar.borrow() {
+        return Some(made);
+    }
+    let made = cabi::create("NativeMenu").ok()?;
+    if cabi::set_handle(window, "NativeMenu.Menu", made).is_err() {
+        cabi::release(made);
+        return None;
+    }
+    *bar.borrow_mut() = Some(made);
+    Some(made)
+}
+
+/// A top-level menu: its title and the list of its commands.
+fn menu_entry(host: &Rc<Host>, menu: &Menu, active_keys: &HashSet<i64>) -> Result<FerroHandle, String> {
+    let entry = cabi::create("NativeMenuItem")?;
+    let _ = cabi::set_str(entry, "Header", &menu.title);
+    if let Ok(list) = cabi::create("NativeMenu") {
+        for command in &menu.commands {
+            if let Ok(item) = menu_item(host, command, active_keys.contains(&command.event)) {
+                let _ = cabi::add_child(list, item);
+                cabi::release(item);
+            }
+        }
+        let _ = cabi::set_handle(entry, "Menu", list);
+        cabi::release(list);
+    }
+    Ok(entry)
 }
 
 fn keyed(menus: &[Menu]) -> HashSet<i64> {

@@ -424,7 +424,7 @@ fn capi(project: &std::path::Path) {
     assert!(run(&["build", "--host", "capifile"]).unwrap().contains("Built for capifile: "));
     assert_eq!(
         std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
-        "[project]\nsource_roots = [\".\", \"../../main.ospml\", \"../../src\"]\nentry = \"host.ospml\"\n"
+        "[project]\nsource_roots = [\".\", \"../../main.ospml\", \"../../src\", \"../../.osprey/packages/@osprey/ferroui/1/src\", \"../../.osprey/packages/@osprey/ferroui-native/2/src\"]\nentry = \"host.ospml\"\n"
     );
 }
 

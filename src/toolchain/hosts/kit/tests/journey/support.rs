@@ -155,7 +155,7 @@ const KITS: &[(&str, &str, &str, Files)] = &[
     (
         "capifile",
         "capifile",
-        r#""steps":[["sh","-c","printf '[project]\\nsource_roots = [\"../../entry.ospml\", \"../../main.ospml\", \"../../src\"]\\nentry = \"../../entry.ospml\"\\n' > \"$0/osprey.toml\"","%derived%"],["@capi","%derived%"]],"launch":[]"#,
+        r#""steps":[["sh","-c","printf '[project]\\nsource_roots = [\"../../entry.ospml\", \"../../main.ospml\", \"../../src\", \"../../.osprey/packages/@osprey/ferroui/1/src\", \"../../.osprey/packages/@osprey/ferroui-native/2/src\"]\\nentry = \"../../entry.ospml\"\\n' > \"$0/osprey.toml\"","%derived%"],["@capi","%derived%"]],"launch":[]"#,
         &[],
     ),
     (

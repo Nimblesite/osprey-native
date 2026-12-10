@@ -67,8 +67,14 @@ thread_local! {
 /// Starts the application, opens its window and runs until the window closes; `--bundle` builds
 /// a macOS app, `--smoke` runs [`crate::smoke`] with no window, and `--journey` replays a recording.
 pub fn run(arguments: &[String]) -> i32 {
-    match crate::self_test::requested() {
-        Some(true) => return crate::self_test::windowless(),
+    let testing = crate::self_test::requested();
+    match testing {
+        Some(true) => {
+            if let Err(problem) = crate::self_test_shots::prepare() {
+                eprintln!("self-test failed: {problem}");
+                return 1;
+            }
+        }
         Some(false) => {
             eprintln!("self-test failed: this FerroUI host runs a self-test only with --headless");
             return 1;
@@ -102,7 +108,10 @@ pub fn run(arguments: &[String]) -> i32 {
     };
     DESKTOP_HOST.with(|slot| *slot.borrow_mut() = None);
     crate::adapters::reap();
-    status
+    match testing {
+        Some(_) => crate::self_test_shots::verdict(status),
+        None => status,
+    }
 }
 
 extern "C" fn on_desktop_start(_token: i64) -> i64 {
@@ -144,6 +153,7 @@ fn start_window(title: &str, width: f64, height: f64) -> Result<(), String> {
     crate::bench::tap(&host);
     crate::bench::repaint(host.clone());
     crate::bench::drag(host.clone());
+    crate::self_test_shots::begin(&host, window)?;
     DESKTOP_HOST.with(|slot| *slot.borrow_mut() = Some(host));
     Ok(())
 }

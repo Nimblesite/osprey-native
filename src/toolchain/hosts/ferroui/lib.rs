@@ -57,6 +57,10 @@ pub(crate) mod view_layout;
 pub mod desktop;
 #[cfg(feature = "desktop")]
 pub mod bench;
+#[cfg(feature = "desktop")]
+pub mod goldens;
+#[cfg(feature = "desktop")]
+mod self_test_shots;
 
 #[cfg(all(test, not(app_dll)))]
 #[path = "tests/mod.rs"]

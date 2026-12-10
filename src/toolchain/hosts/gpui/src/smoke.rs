@@ -214,6 +214,7 @@ fn replay(script: &str) -> Result<usize, String> {
 }
 
 /// A session started at the C boundary with its requests answered, for a windowless self-test.
+#[cfg(gpui_host)]
 pub(crate) fn started() -> Result<Shown, String> {
     let now = clock()?;
     let mut shown = Shown::default();
@@ -222,6 +223,7 @@ pub(crate) fn started() -> Result<Shown, String> {
 }
 
 /// One typed event sent through the C boundary, its frame applied and its requests answered.
+#[cfg(gpui_host)]
 pub(crate) fn dispatched(shown: &mut Shown, touch: &Touch) -> Result<(), String> {
     let now = clock()?;
     let next = Library::event(now, touch)?;

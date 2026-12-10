@@ -109,7 +109,7 @@ The same script runs two ways.
 
 <ul class="prose-list">
   <li><strong>Windowed</strong>, the host opens its real window, drives the real controls and waits for a rendered frame before each shot. Each step waits up to its patience before it fails: 60 seconds on the GPUI and macOS hosts, 30 on iOS and 90 on WinUI. The GPUI host looks every 50 milliseconds and the WinUI host every 100.</li>
-  <li><strong>Headless</strong>, the host plays the script against the C boundary alone, with no window. A <code>wait</code> sends display frames until the words appear, up to 600 frames, and each <code>shot</code> keeps the accessibility tree only, because there is nothing to picture.</li>
+  <li><strong>Headless</strong>, nothing appears on screen. A <code>wait</code> sends display frames until the words appear, up to 600 frames. The GPUI host plays the script against the C boundary alone, so each <code>shot</code> keeps the accessibility tree only. The FerroUI host opens its real window on FerroUI's headless platform, which draws on the CPU with the embedded Inter font and needs no display, so each <code>shot</code> keeps a PNG too.</li>
 </ul>
 
 ```sh
@@ -183,6 +183,19 @@ The screen picture is held to the same golden, drawn over the backdrop, every pi
 A `live.json` beside a scale's goldens lists `[x, y, width, height]` rectangles of the golden that show the machine rather than the app, such as how full its disk is. Those pixels are not compared, and `-Update` keeps the file.
 
 <figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> a <code>2-counted-and-typed-diff.png</code> beside its shot and golden: the differing pixels red, the rest faded, the note field's text one pixel over</figcaption></figure>
+
+### How FerroUI compares
+
+FerroUI's headless platform draws the same frame as the same bytes, so its goldens are compared pixel for pixel: one differing pixel, a different size or a missing golden fails the run, and a failing shot leaves `<name>-diff.png` beside it with each differing pixel red and the rest faded. The same goldens hold on macOS and Linux.
+
+```sh
+osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui
+# 1-started: all 960000 pixels match
+# self-test ok (12 steps, headless FerroUI window)
+
+osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui --update-goldens
+make -f scripts/make/osprey-native.mk ferroui-self-test   # the probe, held to src/toolchain/hosts/gpui/probe/goldens/ferroui
+```
 
 <div class="prose-callout">
   <p><strong>GPUI keeps pictures but does not yet compare them.</strong> Its self-test writes a PNG and an accessibility snapshot under <code>target/gpui-self-test/</code>, refuses a blank picture, and holds every text assertion to the words on screen. Comparing those pictures with committed goldens is work still to do.</p>

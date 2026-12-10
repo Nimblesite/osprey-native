@@ -20,15 +20,15 @@ pub fn arguments() -> Result<Vec<String>, String> {
 }
 
 /// The application's own arguments: the command line without this host's flags, `--smoke`,
-/// `--journey <script>`, `--self-test <script> <records>`, `--headless`, `--live-processes` and
-/// `--defer-processes`. Everything else, `--machine <file>` included, reaches the application.
+/// `--journey <script>`, `--self-test <script> <records>`, `--goldens <dir>`, `--update-goldens`, `--headless`,
+/// `--live-processes` and `--defer-processes`. Everything else, `--machine <file>` included, reaches the application.
 pub(crate) fn own(mut given: impl Iterator<Item = String>) -> Vec<String> {
     let mut kept = Vec::new();
     while let Some(argument) = given.next() {
         match argument.as_str() {
             "--self-test" => drop((given.next(), given.next())),
-            "--journey" => drop(given.next()),
-            "--smoke" | "--headless" | "--live-processes" | "--defer-processes" => {}
+            "--journey" | "--goldens" => drop(given.next()),
+            "--smoke" | "--headless" | "--update-goldens" | "--live-processes" | "--defer-processes" => {}
             _ => kept.push(argument),
         }
     }

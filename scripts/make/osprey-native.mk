@@ -106,7 +106,7 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo clippy --all-targets --features desktop -- -D warnings
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
-	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --features desktop --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
+	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 
 ## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
 ##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.

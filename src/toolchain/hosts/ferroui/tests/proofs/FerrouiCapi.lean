@@ -1,7 +1,7 @@
 /-! # The FerroUI C ABI host's event routing, proved [FERROUI-CAPI-HOST]
 
 A model of `Nodes::issue`, `Nodes::message`, `Nodes::delivered`, `Nodes::keyed` and `Nodes::flag` in
-`src/toolchain/hosts/ferroui/capi/nodes.ospml`, checked by Lean's kernel with no axiom beyond Lean's own
+`src/osprey/packages/ferroui_native/src/nodes.ospml`, checked by Lean's kernel with no axiom beyond Lean's own
 (`#print axioms` below). What FerroUI hands back (a tag and the event's text) is untrusted, so every theorem is
 about what an arbitrary tag or text can make the host deliver:
 

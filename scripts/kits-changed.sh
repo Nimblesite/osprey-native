@@ -4,8 +4,8 @@
 # A host this script has no inputs for, or a tag git cannot read, counts as changed.
 #   kits-changed.sh <tag> <host>...
 set -euo pipefail
-tag=${1:?kits-changed.sh <tag> <host>...}
-shift
+tag=${1-}
+shift || { echo "kits-changed.sh <tag> <host>..." >&2; exit 2; }
 repo=$(cd "$(dirname "$0")/.." && pwd)
 kit=src/toolchain/hosts/kit
 # What every kit is built from: the compiler it is pinned to, the workspace and the kit's own build.
@@ -24,7 +24,7 @@ inputs() {
     esac
 }
 for host in "$@"; do
-    if ! listed=$(inputs "$host") || ! git -C "$repo" rev-parse -q --verify "$tag^{commit}" >/dev/null; then
+    if [ -z "$tag" ] || ! listed=$(inputs "$host") || ! git -C "$repo" rev-parse -q --verify "$tag^{commit}" >/dev/null; then
         echo "$host"
         continue
     fi

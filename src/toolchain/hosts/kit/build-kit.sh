@@ -73,8 +73,13 @@ carried() {
     mkdir -p "$from/kit"
     gh release download "$KIT_CARRY_FROM" --repo Nimblesite/osprey-native --pattern "$archive" --dir "$from" || return 1
     tar -xzf "$from/$archive" -C "$from/kit"
-    python3 -c 'import json, sys; path, version = sys.argv[1:]; kit = json.load(open(path)); kit["version"] = version; json.dump(kit, open(path, "w"))' \
-        "$from/kit/kit.json" "$version"
+    local kit_json="$from/kit/kit.json"
+    [ "$system" != windows ] || kit_json=$(cygpath -m "$kit_json")
+    python3 -c 'import json, sys
+path, version = sys.argv[1:]
+with open(path, encoding="utf-8") as fh: kit = json.load(fh)
+kit["version"] = version
+with open(path, "w", encoding="utf-8") as fh: json.dump(kit, fh)' "$kit_json" "$version"
     tar -czf "$dist/$archive" -C "$from/kit" .
     echo "build-kit.sh: $host carried over from $KIT_CARRY_FROM, unchanged since it" >&2
     echo "$dist/$archive"
@@ -141,9 +146,9 @@ case "$host" in
         # The Android runtime archives no compiler release ships yet, built from this workspace's runtime.
         make -C "$root" _runtime_android_arm64_arc _runtime_android_x64_arc
         for slice in arm64 x64; do
-            archive=$(find "$root/src/toolchain/compiler" -name "libosprey_runtime_android_${slice}_arc.a" -print -quit)
-            [ -n "$archive" ] || { echo "build-kit.sh: no Android $slice runtime archive was built" >&2; exit 1; }
-            cp "$archive" "$stage/runtime/"
+            runtime_lib=$(find "$root/src/toolchain/compiler" -name "libosprey_runtime_android_${slice}_arc.a" -print -quit)
+            [ -n "$runtime_lib" ] || { echo "build-kit.sh: no Android $slice runtime archive was built" >&2; exit 1; }
+            cp "$runtime_lib" "$stage/runtime/"
         done ;;
     *) echo "build-kit.sh: unknown host $host" >&2; exit 2 ;;
 esac

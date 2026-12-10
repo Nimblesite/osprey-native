@@ -231,6 +231,24 @@ class KitScriptsTests(unittest.TestCase):
         ):
             self.assertNotRegex(non_kit_path, pattern, f"non-kit path should skip kits-build: {non_kit_path}")
 
+    def test_release_carry_scripts_guard_archive_name_and_empty_tag(self) -> None:
+        build_kit = (KIT / "build-kit.sh").read_text(encoding="utf-8")
+        # `archive` is set once to osprey-host-<host>-<platform>.tar.gz and must never be overwritten later (e.g. android).
+        assignments = re.findall(r"(?m)^\s*archive=", build_kit)
+        self.assertEqual(len(assignments), 1, f"build-kit.sh must assign archive= only once: {assignments}")
+
+        root = KIT.parents[3]
+        script = root / "scripts" / "kits-changed.sh"
+        if not script.exists():
+            script = root / ".split" / "scripts" / "kits-changed.sh"
+        # An empty or unknown previous tag counts every requested host as changed rather than failing.
+        for tag in ("", "v0.0.0-nonexistent"):
+            res = subprocess.run(["bash", str(script), tag, "gpui", "ferroui", "android"], check=True, capture_output=True, text=True)
+            self.assertEqual(res.stdout.splitlines(), ["gpui", "ferroui", "android"])
+        # Comparing HEAD against itself reports no changed hosts (for known hosts) and still rebuilds unknown ones.
+        same = subprocess.run(["bash", str(script), "HEAD", "gpui", "ferroui", "ios"], check=True, capture_output=True, text=True)
+        self.assertEqual(same.stdout.splitlines(), ["ios"])
+
 
 if __name__ == "__main__":
     unittest.main()

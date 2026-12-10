@@ -270,6 +270,14 @@ jobs:
           restore-keys: ${{ runner.os }}-ferroui-host-
       - name: FerroUI host, strict clippy, then its suites with line coverage
         run: make -f scripts/make/osprey-native.mk ferroui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+      # The shots, and each failing one's diff picture, to compare with or replace the goldens [UI-MACHINE-SELF-TEST].
+      - name: Upload the FerroUI self-test shots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ferroui-self-test-${{ matrix.os }}
+          path: target/ferroui-self-test
+          retention-days: 7
       - name: Trim FerroUI cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ferroui-cache.outputs.cache-hit != 'true' }}
         run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/ferroui/target

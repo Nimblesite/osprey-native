@@ -186,15 +186,15 @@ A `live.json` beside a scale's goldens lists `[x, y, width, height]` rectangles 
 
 ### How FerroUI compares
 
-FerroUI's headless platform draws the same frame as the same bytes, so its goldens are compared pixel for pixel: one differing pixel, a different size or a missing golden fails the run, and a failing shot leaves `<name>-diff.png` beside it with each differing pixel red and the rest faded. The same goldens hold on macOS and Linux.
+FerroUI's headless platform draws the same frame as the same bytes, so its goldens are compared pixel for pixel: one differing pixel, a different size or a missing golden fails the run, and a failing shot leaves `<name>-diff.png` beside it with each differing pixel red and the rest faded. Each OS has its own goldens, `goldens/ferroui/<os>`, because macOS rasterises glyphs with CoreText and Linux with FreeType, so their text edges differ by a few pixels.
 
 ```sh
-osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui
+osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui/macos
 # 1-started: all 960000 pixels match
 # self-test ok (12 steps, headless FerroUI window)
 
-osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui --update-goldens
-make -f scripts/make/osprey-native.mk ferroui-self-test   # the probe, held to src/toolchain/hosts/gpui/probe/goldens/ferroui
+osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui/macos --update-goldens
+make -f scripts/make/osprey-native.mk ferroui-self-test   # the probe, held to src/toolchain/hosts/gpui/probe/goldens/ferroui/<os>
 ```
 
 <div class="prose-callout">

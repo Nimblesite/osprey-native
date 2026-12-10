@@ -112,13 +112,15 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-self-test
 
 ## ferroui-self-test: The probe's self-test.json in a headless FerroUI window [UI-MACHINE-SELF-TEST] (FerroUI's CPU
-##                    renderer, no display): each shot's PNG held pixel for pixel to the probe's goldens/ferroui, the same
-##                    goldens on every OS. FERROUI_UPDATE_GOLDENS=1 writes them. Needs the probe compiled (ferroui-host-test).
+##                    renderer, no display): each shot's PNG held pixel for pixel to the probe's goldens/ferroui/<os>
+##                    (each OS rasterises glyphs its own way: CoreText, FreeType). FERROUI_UPDATE_GOLDENS=1 writes them.
+##                    Needs the probe compiled (ferroui-host-test).
 FERROUI_UPDATE_GOLDENS ?=
+FERROUI_GOLDEN_OS = $(if $(MAC),macos,$(if $(filter Linux,$(shell uname -s)),linux,windows))
 ferroui-self-test:
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo run --features desktop -- \
 	    --self-test "$(CURDIR)/src/toolchain/hosts/gpui/probe/self-test.json" "$(CURDIR)/target/ferroui-self-test" --headless \
-	    --goldens "$(CURDIR)/src/toolchain/hosts/gpui/probe/goldens/ferroui" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)
+	    --goldens "$(CURDIR)/src/toolchain/hosts/gpui/probe/goldens/ferroui/$(FERROUI_GOLDEN_OS)" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)
 
 ## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
 ##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.

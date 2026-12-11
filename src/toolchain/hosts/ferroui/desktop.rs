@@ -207,15 +207,20 @@ fn watch_detached(host: &Rc<Host>) {
                 return;
             }
         }
-        if let Some((_, _, old_win)) = DETACHED.with(|slot| slot.borrow_mut().take()) {
-            cabi::frame_clear(old_win);
-            let _ = cabi::close(old_win);
-            cabi::release(old_win);
-        }
+        close_detached();
         if let Some(key) = key {
             open_detached(host, key);
         }
     }));
+}
+
+/// Closes the detached window, if one is open.
+pub(crate) fn close_detached() {
+    if let Some((_, _, window)) = DETACHED.with(|slot| slot.borrow_mut().take()) {
+        cabi::frame_clear(window);
+        let _ = cabi::close(window);
+        cabi::release(window);
+    }
 }
 
 /// Opens the detached window of region `key`, titled by the key's third part.

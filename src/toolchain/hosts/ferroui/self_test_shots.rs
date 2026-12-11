@@ -116,6 +116,7 @@ extern "C" fn on_tick(_token: i64, _elapsed_us: i64) -> i64 {
 fn finish(window: FerroHandle, verdict: Result<String, String>) -> i64 {
     VERDICT.with(|slot| *slot.borrow_mut() = Some(verdict));
     WINDOW.with(|slot| slot.borrow_mut().take());
+    crate::desktop::close_detached();
     if let Err(problem) = cabi::close(window) {
         eprintln!("self-test: the window did not close: {problem}");
     }

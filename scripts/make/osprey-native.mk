@@ -78,13 +78,18 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
 
-## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
+## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic, run ospreylang's @osprey/ferroui suite and exercise real headless and desktop frames.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
-	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/fetch-ferroui-capi.sh)}"; \
+	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/released-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
-	  python3 .split/scripts/ferroui-bindings.py --header "$$prefix/include/ferroui.h"; \
+	  case "$$(uname -s)" in Darwin) golden=src/osprey/packages/ferroui/tests/goldens/darwin/window.png ;; Linux) golden=src/osprey/packages/ferroui/tests/goldens/linux/window.png ;; *) golden=src/osprey/packages/ferroui/tests/goldens/windows/window.png ;; esac; \
+	  if [ -f "$$golden" ] && head -n 1 "$$golden" | grep -q '^version https://git-lfs.github.com/spec/v1'; then \
+	    git lfs pull --include="src/osprey/packages/ferroui/tests/goldens/*" >/dev/null; \
+	  fi; \
+	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
+	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"; \
 	  tests=src/toolchain/hosts/ferroui/tests; \
 	  python3 "$$tests/prove_tags.py"; \
 	  for proof in $$tests/proofs/*.lean; do \
@@ -92,7 +97,6 @@ ferroui-capi-test:
 	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
 	  done; \
 	  for memory in gc arc; do \
-	    "$$OSPREY_BIN" test src/osprey/packages/ferroui/tests --memory=$$memory --coverage-json "$(COVERAGE_OUT)/ferroui-raw-$$memory.json"; \
 	    for suite in capi kinds probe; do \
 	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
 	    done; \

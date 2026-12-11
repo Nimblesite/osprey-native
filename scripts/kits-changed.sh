@@ -13,9 +13,9 @@ common=(scripts/osprey-version scripts/workspace.sh "$kit/build-kit.sh" "$kit/ma
 inputs() {
     case "$1" in
         gpui) echo src/toolchain/hosts/gpui ;;
-        # The FerroUI host compiles GPUI's shared sources (lib.rs #[path]) and links the pinned FerroUI library.
-        ferroui) echo src/toolchain/hosts/ferroui src/toolchain/hosts/gpui/src scripts/ferroui-capi-version scripts/fetch-ferroui-capi.sh ;;
-        ferroui-capi) echo scripts/ferroui-capi-version scripts/fetch-ferroui-capi.sh ;;
+        # The FerroUI host compiles GPUI's shared sources (lib.rs #[path]) and links ospreylang's released FerroUI C library.
+        ferroui) echo src/toolchain/hosts/ferroui src/toolchain/hosts/gpui/src scripts/released-ferroui-capi.sh ;;
+        ferroui-capi) echo scripts/released-ferroui-capi.sh ;;
         winui) echo src/toolchain/hosts/winui ;;
         swift) echo src/toolchain/hosts/swift "$kit/swift" "$kit/ios" ;;
         web) echo src/toolchain/hosts/web src/toolchain/vscode-extension/scripts/generate-native-abi.mjs ;;

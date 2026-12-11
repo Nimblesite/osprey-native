@@ -42,7 +42,7 @@ kit-lint:
 	python3 src/toolchain/hosts/gpui/dependencies.py
 	cd src/toolchain/hosts/gpui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --target-dir target -- -D warnings
-	cd src/toolchain/hosts/ferroui && FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/.split/scripts/fetch-ferroui-capi.sh)}" \
+	cd src/toolchain/hosts/ferroui && FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/.split/scripts/released-ferroui-capi.sh)}" \
 		OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings
 

@@ -166,17 +166,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
-      # CI on main saves this library under the same key; a tag restores it.
-      - name: Restore or build pinned FerroUI C ABI library
-        id: capi-cache
+      # Released FerroUI C ABI library from Nimblesite/osprey at scripts/osprey-version [FERROUI-RAW].
+      - name: Fetch released FerroUI C ABI library
         if: contains(steps.plan.outputs.build, 'ferroui')
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/osprey-native/ferroui-capi
-          key: &release-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
-      - name: Build pinned FerroUI C ABI library on cache miss
-        if: contains(steps.plan.outputs.build, 'ferroui') && steps.capi-cache.outputs.cache-hit != 'true'
-        run: bash .split/scripts/fetch-ferroui-capi.sh
+        run: echo "FERROUI_CAPI_PREFIX=$(bash .split/scripts/released-ferroui-capi.sh)" >> "$GITHUB_ENV"
       # The browser kit and the proof workbench compile to wasm32-wasi, which needs WASI's C library
       # [NATIVE-KIT-MANIFEST]: the workbench is built every release, even when the browser kit is carried.
       - name: WASI sysroot for the browser kit and the workbench
@@ -272,21 +265,10 @@ jobs:
           set -euo pipefail
           echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
           echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
-      - name: Restore pinned FerroUI C ABI library (Windows)
-        id: capi-cache-win
-        if: contains(steps.plan.outputs.build, 'ferroui')
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/osprey-native/ferroui-capi
-          key: *release-capi-key
-      - name: Build pinned FerroUI C ABI library on cache miss (Windows)
-        if: contains(steps.plan.outputs.build, 'ferroui') && steps.capi-cache-win.outputs.cache-hit != 'true'
-        shell: bash
-        run: bash .split/scripts/fetch-ferroui-capi.sh
-      - name: Export pinned FerroUI C ABI prefix (Windows)
+      - name: Fetch released FerroUI C ABI library (Windows)
         if: contains(steps.plan.outputs.build, 'ferroui')
         shell: bash
-        run: echo "FERROUI_CAPI_PREFIX=$(cygpath -m "$(bash .split/scripts/fetch-ferroui-capi.sh)")" >> "$GITHUB_ENV"
+        run: echo "FERROUI_CAPI_PREFIX=$(cygpath -m "$(bash .split/scripts/released-ferroui-capi.sh)")" >> "$GITHUB_ENV"
       - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"

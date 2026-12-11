@@ -7,8 +7,8 @@ name: Release
 #   scope    which surfaces changed since the last tag ([SWR-REL-CHANGES-*]): a website-only tag builds nothing here
 #   launcher osprey-native for each platform, its --version checked against the tag
 #   kits     each system's hosts as archives; the kits every system shares are built once on Linux
-#            no tests: CI ran them on the commit. A kit whose inputs did not change since the previous tag is that
-#            release's archive restamped, not built again (scripts/kits-changed.sh) [CI-SPEED-RELEASE-CARRY]
+#            no tests: CI ran them on the commit. A kit whose inputs did not change since the previous published
+#            release is that release's archive restamped, not built again (scripts/kits-changed.sh) [CI-SPEED-RELEASE-CARRY]
 #   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
 #   brew, scoop   the launcher's formula and manifest
 on:
@@ -51,7 +51,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The previous PUBLISHED release, whose kits a carry downloads: a tag whose release failed has none.
       - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
@@ -59,7 +62,7 @@ jobs:
           {
             echo "version=$version"
             echo "osprey=$(tr -d 'v[:space:]' < scripts/osprey-version)"
-            echo "previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_SHA^" 2>/dev/null || true)"
+            echo "previous=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)"
           } >> "$GITHUB_OUTPUT"
 
   launcher:

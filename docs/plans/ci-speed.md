@@ -58,10 +58,11 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
       size report so bloat shows up in the logs
 - [x] [CI-SPEED-RELEASE-CARRY] Every release compiled every kit from nothing (FerroUI 14–23 min, GPUI 10–12 min)
       and ran journeys. Now a release runs on tags only and runs no tests, because CI ran them on that commit. It
-      builds only the kits whose inputs changed since the previous tag (`scripts/kits-changed.sh`). Every other
-      kit is the previous release's archive with this version stamped in its `kit.json` (`build-kit.sh`
-      `KIT_CARRY_FROM`), and the setup those kits would need (system libraries, FerroUI's C library, WASI, the
-      MinGW runtime) is skipped. FerroUI's C library comes from the cache CI saves on main under the same key.
+      builds only the kits whose inputs changed since the previous published release (`scripts/kits-changed.sh`;
+      a tag whose release failed has no kits to carry, as v0.10.2 showed). Every other kit is that release's archive
+      with this version stamped in its `kit.json` (`build-kit.sh` `KIT_CARRY_FROM`; a missing archive is refused,
+      never built without its setup), and the setup those kits would need (system libraries, FerroUI's C library,
+      the MinGW runtime) is skipped. WASI is laid on every release: the workbench always compiles to wasm. FerroUI's C library comes from the cache CI saves on main under the same key.
       All runners are GitHub-hosted on a public repository, so none of this is billed (0 billable ms for v0.9.0)
 - [ ] [CI-SPEED-PERCEPTION-NOISE] Pin the Perception checkout to a SHA bumped by PR, so an app change can't
       turn an unrelated PR red, and fix the release-save cost upstream (perception#23)

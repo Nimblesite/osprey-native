@@ -29,6 +29,18 @@ def make_archive(path: Path, files: dict[str, bytes]) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def write_exec(path: Path, content: str) -> None:
+    path.write_text(content, encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def curl_copy_stub(archive_src: Path) -> str:
+    return (
+        f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n'
+        f'  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n'
+    )
+
+
 class KitScriptsTests(unittest.TestCase):
     def run_manifest(self, host: str, platform: str, version: str = "0.2.3", osprey: str = "0.37.1") -> dict:
         proc = subprocess.run(
@@ -128,10 +140,6 @@ class KitScriptsTests(unittest.TestCase):
             fake_bin = root / "bin"
             fake_bin.mkdir()
 
-            def write_exec(path: Path, content: str) -> None:
-                path.write_text(content, encoding="utf-8")
-                path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-
             # Build a real tar.gz archive containing an executable osprey-pkg binary.
             archive_src = root / "osprey-pkg-v9.9.9-darwin-arm64.tar.gz"
             with tarfile.open(archive_src, "w:gz") as tar:
@@ -145,10 +153,7 @@ class KitScriptsTests(unittest.TestCase):
             def run_pkg(cache_dir: Path) -> subprocess.CompletedProcess[str]:
                 return subprocess.run(["bash", str(script), str(cache_dir)], env=env, capture_output=True, text=True)
 
-            curl_copy = (
-                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n'
-                f'  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n'
-            )
+            curl_copy = curl_copy_stub(archive_src)
 
             # Stub uname (Darwin / arm64) and curl (copies archive_src to --output).
             write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n')
@@ -289,10 +294,6 @@ class KitScriptsTests(unittest.TestCase):
             fake_bin = root / "bin"
             fake_bin.mkdir()
 
-            def write_exec(path: Path, content: str) -> None:
-                path.write_text(content, encoding="utf-8")
-                path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-
             # Stub uname (Linux x86_64 so otool/install_name_tool are not invoked on fake binaries).
             write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Linux; else echo x86_64; fi\n')
             # Stub brew reporting an older version initially so download path runs.
@@ -317,11 +318,7 @@ class KitScriptsTests(unittest.TestCase):
                     "ferroui-capi-0.40.0-linux-x64/FERROUI_REVISION": b"a0ff19d5\n",
                 },
             )
-            curl_copy = (
-                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n'
-                f'  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n'
-            )
-            write_exec(fake_bin / "curl", curl_copy)
+            write_exec(fake_bin / "curl", curl_copy_stub(archive_src))
 
             cache = root / "cache"
             base_env = {
@@ -371,10 +368,7 @@ class KitScriptsTests(unittest.TestCase):
             write_exec(fake_bin / "brew", "#!/bin/sh\nexit 1\n")
             bad_tar = root / "bad.tar.gz"
             make_archive(bad_tar, {"ferroui-capi-0.40.0-linux-x64/lib/libferroui_capi.so": b"ELF"})
-            write_exec(
-                fake_bin / "curl",
-                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{bad_tar}" "$out"\n',
-            )
+            write_exec(fake_bin / "curl", curl_copy_stub(bad_tar))
             bad_res = run_script({"FERROUI_CAPI_CACHE": str(root / "bad-cache")})
             self.assertNotEqual(bad_res.returncode, 0)
             self.assertIn("holds no", bad_res.stderr)

@@ -146,7 +146,10 @@ fn advance(host: &Rc<Host>, window: FerroHandle, stepping: &mut Stepping) -> Res
             Attempt::Waiting(why) => return if spent(host, stepping) { Err(fail(&why)) } else { Ok(false) },
             Attempt::Sending(sends) => sends.into_iter().for_each(|send| host.send(send)),
             Attempt::Framing(count) => (0..count).for_each(|_| host.send(Touch::frame(FRAME_SECONDS))),
-            Attempt::Recording(name) => shot(window, stepping, &name, &shown)?,
+            Attempt::Recording(name, None) => shot(window, stepping, &name, &shown)?,
+            Attempt::Recording(name, Some(title)) => {
+                shot(crate::desktop::window_titled(&title).map_err(|why| fail(&why))?, stepping, &name, &shown)?;
+            }
         }
         stepping.reported.extend(host.diagnostics());
         stepping.index += 1;

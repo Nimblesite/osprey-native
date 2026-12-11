@@ -322,7 +322,16 @@ fn time_shots_and_unknown_verbs() {
     assert_eq!(step("sleep", &["1"]), Ok(Attempt::Framing(60)));
     assert_eq!(
         step("shot", &["1-go"]),
-        Ok(Attempt::Recording("1-go".to_owned()))
+        Ok(Attempt::Recording("1-go".to_owned(), None))
+    );
+    assert_eq!(
+        step("shot", &["2-patch", "Patch — glass"]),
+        Ok(Attempt::Recording("2-patch".to_owned(), Some("Patch — glass".to_owned())))
+    );
+    assert_eq!(crate::self_test::main_only(None), Ok(()));
+    assert_eq!(
+        crate::self_test::main_only(Some("Patch — glass")),
+        Err("this host shoots only its main window, not Patch — glass".to_owned())
     );
     assert!(step("tap", &["1", "2"])
         .unwrap_err()

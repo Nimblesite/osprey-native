@@ -78,6 +78,11 @@ JOURNEY
                 grep -q 'Count 2' records/2-counted.access.txt || { echo "e2e: $host shot 2: $(cat records/2-counted.access.txt)" >&2; exit 1; }
                 printf '%s\n' '{"steps":[{"invoke":"Add"},{"wait":"Count 7"}]}' > unreachable.json
                 refused "$host unreachable self-test" '^self-test failed: ' "$launcher" run -- --self-test "$PWD/unreachable.json" "$PWD/records" --headless
+                # A shot of a window that is not open names what is ([UI-MACHINE-SELF-TEST], #65).
+                printf '%s\n' '{"steps":[{"shot":["3-patch","Patch — glass"]}]}' > absent.json
+                absent='no window is titled Patch — glass; only the main window is open'
+                [ "$host" = ferroui ] || absent='this host shoots only its main window, not Patch — glass'
+                refused "$host absent window shot" "$absent" "$launcher" run -- --self-test "$PWD/absent.json" "$PWD/records" --headless
                 if [ "$host" = ferroui ] && [ "$(uname -s)" = Darwin ]; then
                     # A macOS bundle of the kit's host and the application's library, its name,
                     # id, icon and machine file baked in ([NATIVE-KIT-BUNDLE]); the last line is its path.

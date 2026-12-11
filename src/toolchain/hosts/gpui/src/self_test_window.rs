@@ -151,7 +151,8 @@ fn step(
             Ok(Some(Duration::ZERO))
         }
         Attempt::Framing(count) => Ok(Some(Duration::from_secs_f64(count as f64 * FRAME_SECONDS))),
-        Attempt::Recording(name) => {
+        Attempt::Recording(name, shown_window) => {
+            crate::self_test::main_only(shown_window.as_deref())?;
             record(&run.shots, &name, view.shown.as_ref())?;
             capture(&run.shots, &name, window)?;
             Ok(Some(Duration::ZERO))

@@ -61,6 +61,8 @@ thread_local! {
     static CLOCK_BENCH: RefCell<Option<Bench>> = const { RefCell::new(None) };
     static CLOCK_LAST: Cell<Option<Instant>> = const { Cell::new(None) };
     static CLOCK_TIMER: Cell<i64> = const { Cell::new(0) };
+    /// The detached window shown now: its region key, title and handle.
+    static DETACHED: RefCell<Option<(String, String, FerroHandle)>> = const { RefCell::new(None) };
     static START_CONFIG: RefCell<Option<(String, f64, f64)>> = const { RefCell::new(None) };
 }
 
@@ -196,32 +198,46 @@ extern "C" fn on_clock_tick(_token: i64, _elapsed_us: i64) -> i64 {
 }
 
 fn watch_detached(host: &Rc<Host>) {
-    let active: RefCell<Option<(String, FerroHandle)>> = RefCell::new(None);
-    *host.windows.borrow_mut() = Some(Box::new(move |host| {
+    *host.windows.borrow_mut() = Some(Box::new(|host| {
         let key = host.regions().detached();
-        if let Some((old_key, win)) = active.borrow().as_ref() {
+        let shown = DETACHED.with(|slot| slot.borrow().clone());
+        if let Some((old_key, _, win)) = &shown {
             if Some(old_key) == key.as_ref() {
                 let _ = host.redraw_detached(*win, old_key);
                 return;
             }
         }
-        if let Some((_, old_win)) = active.borrow_mut().take() {
+        if let Some((_, _, old_win)) = DETACHED.with(|slot| slot.borrow_mut().take()) {
             cabi::frame_clear(old_win);
             let _ = cabi::close(old_win);
             cabi::release(old_win);
         }
         if let Some(key) = key {
-            let title = key.splitn(3, ':').nth(2).unwrap_or("Patch");
-            if let Ok(panel) = cabi::create("Window") {
-                let _ = cabi::set_str(panel, "Title", title);
-                let _ = cabi::set_f64(panel, "Width", 1200.0);
-                let _ = cabi::set_f64(panel, "Height", 800.0);
-                let _ = host.redraw_detached(panel, &key);
-                let _ = cabi::show(panel);
-                *active.borrow_mut() = Some((key, panel));
-            }
+            open_detached(host, key);
         }
     }));
+}
+
+/// Opens the detached window of region `key`, titled by the key's third part.
+fn open_detached(host: &Rc<Host>, key: String) {
+    let title = key.splitn(3, ':').nth(2).unwrap_or("Patch").to_owned();
+    if let Ok(panel) = cabi::create("Window") {
+        let _ = cabi::set_str(panel, "Title", &title);
+        let _ = cabi::set_f64(panel, "Width", 1200.0);
+        let _ = cabi::set_f64(panel, "Height", 800.0);
+        let _ = host.redraw_detached(panel, &key);
+        let _ = cabi::show(panel);
+        DETACHED.with(|slot| *slot.borrow_mut() = Some((key, title, panel)));
+    }
+}
+
+/// The open window titled `title` other than the main one; the refusal names the open titles.
+pub(crate) fn window_titled(title: &str) -> Result<FerroHandle, String> {
+    DETACHED.with(|slot| match slot.borrow().as_ref() {
+        Some((_, open, handle)) if open == title => Ok(*handle),
+        Some((_, open, _)) => Err(format!("no window is titled {title}; the open one is {open}")),
+        None => Err(format!("no window is titled {title}; only the main window is open")),
+    })
 }
 
 fn show_menus(host: &Rc<Host>, window: FerroHandle) {

@@ -30,8 +30,9 @@ pub enum Attempt {
     Sending(Vec<Touch>),
     /// These many display frames, then the step is done.
     Framing(usize),
-    /// A record of the accessibility tree, then the step is done.
-    Recording(String),
+    /// A record of the accessibility tree (and a picture, where the host draws one) of the main window, or of the
+    /// open window with this title, then the step is done.
+    Recording(String, Option<String>),
 }
 
 /// A run's script and where its records go, from `--self-test <script> <shots> [--headless] [--live-processes]`.
@@ -158,7 +159,7 @@ pub fn attempt(shown: &Shown, verb: &str, words: &[String]) -> Result<Attempt, S
         },
         "frames" => Attempt::Framing(number(0)? as usize),
         "sleep" => Attempt::Framing((number(0)? / FRAME_SECONDS) as usize),
-        "shot" => Attempt::Recording(word(0)?.to_owned()),
+        "shot" => Attempt::Recording(word(0)?.to_owned(), words.get(1).cloned()),
         other => return Err(format!("there is no step called {other}")),
     })
 }
@@ -230,7 +231,8 @@ fn perform_windowless(run: &Run) -> Result<usize, String> {
                     }
                     break;
                 }
-                Attempt::Recording(name) => {
+                Attempt::Recording(name, window) => {
+                    main_only(window.as_deref())?;
                     record(&run.shots, &name, &shown)?;
                     break;
                 }
@@ -244,6 +246,12 @@ fn perform_windowless(run: &Run) -> Result<usize, String> {
 #[cfg(gpui_host)]
 fn frame(shown: &mut Shown) -> Result<(), String> {
     smoke::dispatched(shown, &Touch::frame(FRAME_SECONDS))
+}
+
+/// Refuses a shot of a window other than the main one, which this host cannot take.
+#[cfg(gpui_host)]
+pub(crate) fn main_only(window: Option<&str>) -> Result<(), String> {
+    window.map_or(Ok(()), |title| Err(format!("this host shoots only its main window, not {title}")))
 }
 
 pub(crate) fn clean(mut reported: Vec<String>) -> Result<(), String> {

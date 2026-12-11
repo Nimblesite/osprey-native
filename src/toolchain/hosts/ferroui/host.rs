@@ -171,6 +171,11 @@ impl Host {
         }
     }
 
+    /// Whether the application is drawn in its dark appearance.
+    pub fn dark(&self) -> bool {
+        self.dark.get()
+    }
+
     /// Switches between light and dark appearance and informs the application.
     pub fn set_dark(self: &Rc<Self>, dark: bool) {
         if self.dark.get() != dark {

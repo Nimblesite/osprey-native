@@ -230,6 +230,10 @@ fn open_detached(host: &Rc<Host>, key: String) {
         let _ = cabi::set_str(panel, "Title", &title);
         let _ = cabi::set_f64(panel, "Width", 1200.0);
         let _ = cabi::set_f64(panel, "Height", 800.0);
+        // The window's own controls (labels, combo boxes, splitters) take the appearance the main window has.
+        if host.dark() {
+            let _ = cabi::set_str(panel, "RequestedThemeVariant", "Dark");
+        }
         let _ = host.redraw_detached(panel, &key);
         let _ = cabi::show(panel);
         DETACHED.with(|slot| *slot.borrow_mut() = Some((key, title, panel)));

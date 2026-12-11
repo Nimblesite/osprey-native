@@ -27,9 +27,15 @@ struct Stepping {
     goldens: Option<Goldens>,
     index: usize,
     frames: usize,
+    running: usize,
     reported: Vec<String>,
     compared: Vec<Result<String, String>>,
 }
+
+/// One tick per frame the script sends, so the application's clock keeps real time with the processes it runs.
+const TICK_MS: i64 = 16;
+/// The frames a wait may last while processes run: five minutes, then it fails as any wait does.
+const RUNNING_FRAMES: usize = 5 * 60 * 60;
 
 thread_local! {
     static PENDING: RefCell<Option<Stepping>> = const { RefCell::new(None) };
@@ -56,7 +62,7 @@ pub fn prepare() -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().collect();
     let goldens = goldens(&arguments)?;
     std::env::set_var("FERROUI_HEADLESS", "1");
-    let stepping = Stepping { run, goldens, index: 0, frames: 0, reported: Vec::new(), compared: Vec::new() };
+    let stepping = Stepping { run, goldens, index: 0, frames: 0, running: 0, reported: Vec::new(), compared: Vec::new() };
     PENDING.with(|pending| *pending.borrow_mut() = Some(stepping));
     Ok(())
 }
@@ -67,7 +73,7 @@ pub fn begin(host: &Rc<Host>, window: FerroHandle) -> Result<(), String> {
         return Ok(());
     }
     WINDOW.with(|slot| *slot.borrow_mut() = Some((host.clone(), window)));
-    cabi::timer_start(1, on_tick, 0).map(drop)
+    cabi::timer_start(TICK_MS, on_tick, 0).map(drop)
 }
 
 /// The run's exit status once `ferro_app_run` returned with `started`, its words printed.
@@ -137,12 +143,7 @@ fn advance(host: &Rc<Host>, window: FerroHandle, stepping: &mut Stepping) -> Res
         let index = stepping.index;
         let fail = |why: &str| failed(index, &verb, &words, why, &shown);
         match attempt(&shown, &verb, &words).map_err(|why| fail(&why))? {
-            Attempt::Waiting(why) if stepping.frames >= FRAMES => return Err(fail(&why)),
-            Attempt::Waiting(_) => {
-                host.send(Touch::frame(FRAME_SECONDS));
-                stepping.frames += 1;
-                return Ok(false);
-            }
+            Attempt::Waiting(why) => return if spent(host, stepping) { Err(fail(&why)) } else { Ok(false) },
             Attempt::Sending(sends) => sends.into_iter().for_each(|send| host.send(send)),
             Attempt::Framing(count) => (0..count).for_each(|_| host.send(Touch::frame(FRAME_SECONDS))),
             Attempt::Recording(name) => shot(window, stepping, &name, &shown)?,
@@ -150,8 +151,24 @@ fn advance(host: &Rc<Host>, window: FerroHandle, stepping: &mut Stepping) -> Res
         stepping.reported.extend(host.diagnostics());
         stepping.index += 1;
         stepping.frames = 0;
+        stepping.running = 0;
     }
     Ok(true)
+}
+
+/// Whether a wait has spent its frames; otherwise sends it one more. A wait spends its frames only while no
+/// process runs: live playback takes as long as it plays, as in the windowless self-test, where a run finished
+/// before the next frame, up to [`RUNNING_FRAMES`].
+fn spent(host: &Rc<Host>, stepping: &mut Stepping) -> bool {
+    if stepping.frames >= FRAMES || stepping.running >= RUNNING_FRAMES {
+        return true;
+    }
+    host.send(Touch::frame(FRAME_SECONDS));
+    match host.running() {
+        true => stepping.running += 1,
+        false => stepping.frames += 1,
+    }
+    false
 }
 
 /// Keeps the tree and the picture of `name`, and holds the picture to its golden.

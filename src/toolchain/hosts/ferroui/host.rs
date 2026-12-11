@@ -378,6 +378,11 @@ impl Host {
         *self.menu_bar.borrow_mut() = Some(handler);
     }
 
+    /// Whether a process the application ran is still running: it is waiting on outside work, not stuck.
+    pub fn running(&self) -> bool {
+        !self.runs.borrow().is_empty()
+    }
+
     pub fn menus(&self) -> Vec<Menu> {
         self.menus.borrow().clone()
     }

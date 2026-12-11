@@ -25,6 +25,7 @@ if [ -z "$pinned" ] || [ "$pinned" != "$(git -C "$workspace" rev-parse -q --veri
         sleep 10
     done
     GIT_LFS_SKIP_SMUDGE=1 git -C "$workspace" -c advice.detachedHead=false checkout --quiet --force "refs/tags/$tag"
+    rm -rf "$workspace/src/toolchain/compiler/bin" "$workspace/src/toolchain/compiler/lib"
 fi
 overlay() {
     local source=$1 path paths=()

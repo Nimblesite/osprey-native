@@ -23,7 +23,8 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | Host | Kit | What the archive holds | What a developer also needs |
 | --- | --- | --- | --- |
 | GPUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS | a C compiler on macOS and Linux, to link the app's library |
-| FerroUI | prebuilt | the same, with `libferroui_capi` from ospreylang's `ferroui-capi` brew/scoop release at `scripts/osprey-version` ([FERROUI-RAW]); a fault in that chain is an issue in the repo that owns it | the same |
+| FerroUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS, and `libferroui_capi` pulled and revendered from ospreylang's `ferroui-capi` brew/scoop release at `scripts/osprey-version` ([FERROUI-RAW], tracking Osprey rather than FerroUI directly; any fault in that chain gets an issue in the repo that owns it) | a C compiler on macOS and Linux, to link the app's library |
+| FerroUI C ABI (`ferroui-capi`) | prebuilt | `libferroui_capi` revendered from ospreylang's `ferroui-capi` release at `scripts/osprey-version`, with `@osprey/ferroui` (ospreylang) and `@osprey/ferroui-native` from the registry ([NATIVE-DISTRIBUTION]) | a C compiler on macOS and Linux |
 | WinUI | prebuilt | the published Native AOT host | nothing more |
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |
@@ -132,13 +133,13 @@ A `v*` tag runs [`release.yml`](../../../.github/workflows/release.yml), followi
 
 1. **Scope.** The tag is compared with the last one ([SWR-REL-CHANGES-*]); a website-only tag builds nothing.
 2. **Launcher.** `osprey-native` is built for `darwin-arm64`, `linux-x64` and `win32-x64`, the systems osprey-pkg is released for (the launcher runs it for every project), and its `--version` must equal the tag.
-3. **Kits.** Each system builds its hosts' kits with the compiler at `scripts/osprey-version`. The kits every system shares are built once, on Linux.
-4. **Journey.** Each job then drives [`e2e.sh`](../../../src/toolchain/hosts/kit/e2e.sh) against the archives it just built. Nothing is published if it fails.
+3. **Kits.** Each system builds only the hosts whose inputs changed since the last published release (`scripts/kits-changed.sh`) with the compiler at `scripts/osprey-version`, and carries every unchanged kit archive over from that release with its version restamped (`[CI-SPEED-RELEASE-CARRY]`). The kits every system shares are built once, on Linux.
+4. **No tests in release.** `release.yml` runs builds and packaging only; kit journeys (`e2e.sh`) and host suites run in PR CI (`host-kits.yml`, `ci.yml`) before merge.
 5. **Publish.** `kits.json`, `SHA256SUMS` and its cosign signature, the attestations and every archive go to the GitHub Release. The launcher's Homebrew formula and Scoop manifest follow; each depends on the `osprey` package.
 
 Every action is pinned to a commit, and each job has only the permissions it uses.
 
-**Packages ([NATIVE-REGISTRY-RELEASE]).** Osprey packages ship only through the Osprey package registry ([NATIVE-DISTRIBUTION]). [`registry-release.yml`](../../../.github/workflows/registry-release.yml), dispatched on `main` with a package name (native, graphics, signal_flow, uitest or vscode), releases `src/osprey/packages/<package>` at that commit through the registry's own action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment, which deploys only from `main`. Each package's settings grant that workflow, environment and `refs/heads/main`. The registry allocates the version, scans the commit and waits for reviewer approval and, for `@osprey/*`, a second publisher's passkey.
+**Packages ([NATIVE-REGISTRY-RELEASE]).** Osprey packages ship only through the Osprey package registry ([NATIVE-DISTRIBUTION]). [`registry-release.yml`](../../../.github/workflows/registry-release.yml), dispatched on `main` with a package name (`native`, `graphics`, `signal_flow`, `markup`, `uitest`, `vscode`, `workbench` or `ferroui_native`), releases `src/osprey/packages/<package>` at that commit through the registry's own action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment, which deploys only from `main`. `@osprey/ferroui` ships from `ospreylang` (`[FERROUI-RAW]`), not here. Each package's settings grant that workflow, environment and `refs/heads/main`. The registry allocates the version, scans the commit and waits for reviewer approval and, for `@osprey/*`, a second publisher's passkey.
 
 ## Verification [NATIVE-KIT-E2E]
 

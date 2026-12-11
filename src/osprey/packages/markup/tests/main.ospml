@@ -91,8 +91,7 @@ samplePack () =
 test ("tdbin screen pack round-trips all @osprey/native aligned records and unions losslessly", \() =>
     pack = samplePack ()
     encoded = PackEncode::encode pack
-    decoded = PackDecode::decode encoded
-    same = match decoded
+    same = match PackDecode::decode encoded
         Success got => structuralEquals (got, pack)
         Error _ => false
     expect (same, true)

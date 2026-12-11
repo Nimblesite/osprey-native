@@ -56,7 +56,7 @@ These steps name words, so every host that plays a script reads them the same wa
 | `type` | a label, the text | Enters the text into the field that label names |
 | `choose` | a row, or a picker and a row | Picks a row or a picker item by its text or key |
 | `sleep` | seconds | Waits |
-| `shot` | a name | Keeps a picture of the window and the accessibility tree, both under that name |
+| `shot` | a name, or a name and a window title | Keeps a picture of the main window (or, headless in FerroUI, of the open window with that title, such as `["2-patch", "Patch — glow"]`) and the accessibility tree, both under that name; a title no open window has fails, naming the open one |
 
 The desktop hosts add steps for scenes and for time:
 
@@ -109,7 +109,7 @@ The same script runs two ways.
 
 <ul class="prose-list">
   <li><strong>Windowed</strong>, the host opens its real window, drives the real controls and waits for a rendered frame before each shot. Each step waits up to its patience before it fails: 60 seconds on the GPUI and macOS hosts, 30 on iOS and 90 on WinUI. The GPUI host looks every 50 milliseconds and the WinUI host every 100.</li>
-  <li><strong>Headless</strong>, nothing appears on screen. A <code>wait</code> sends display frames until the words appear, up to 600 frames. The GPUI host plays the script against the C boundary alone, so each <code>shot</code> keeps the accessibility tree only. The FerroUI host opens its real window on FerroUI's headless platform, which draws on the CPU with the embedded Inter font and needs no display, so each <code>shot</code> keeps a PNG too.</li>
+  <li><strong>Headless</strong>, nothing appears on screen. A <code>wait</code> sends display frames until the words appear, up to 600 frames; on FerroUI, frames tick in real time and those sent while a process the app ran is still running don't count, up to five minutes, so live playback can finish. The GPUI host plays the script against the C boundary alone, so each <code>shot</code> keeps the accessibility tree only. The FerroUI host opens its real window on FerroUI's headless platform, which draws on the CPU with the embedded Inter font and needs no display, so each <code>shot</code> keeps a PNG too.</li>
 </ul>
 
 ```sh

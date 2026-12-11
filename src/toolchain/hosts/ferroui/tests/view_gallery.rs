@@ -185,13 +185,16 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         host.adopt_for_test(shown_from_json(&regions, None, scenes.clone(), vec![]));
         host.redraw();
 
+        // Set dark before adopting the gallery frame: `set_dark` notifies the linked app, which
+        // would otherwise replace the adopted gallery frame whenever a prior test opened the app.
+        host.set_dark(true);
+        assert!(host.dark());
         host.adopt_for_test(shown_from_json(
             &regions,
             Some(full_theme_json()),
             scenes,
             vec![],
         ));
-        host.set_dark(true);
         host.redraw();
 
         assert!(

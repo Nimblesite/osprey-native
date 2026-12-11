@@ -111,7 +111,20 @@ test ("Layer 1 fluent objects, getters, setters, children, and events round-trip
     expect (ferroui::failure (), Success(value = "ok"))
     expect (toInt (ferroui::ferro_release panel), 0)
     expect (toInt (ferroui::ferro_release btn), 0)
-    expect (toInt (ferroui::ferro_release txt), 0))
+    expect (toInt (ferroui::ferro_release txt), 0)
+    // Native menus, app naming, and headless PNG refusal on invalid handle (a0ff19d5 / #51 / #53):
+    menu = ferroobjects::nativeMenu ()
+    item = ferroobjects::header (ferroobjects::nativeMenuItem (), "Open")
+    sep = ferroobjects::nativeMenuItemSeparator ()
+    expect (toInt (ferroui::ferro_add_child (menu, item)), 0)
+    expect (toInt (ferroui::ferro_add_child (menu, sep)), 0)
+    expect (toInt (ferroui::ferro_release menu), 0)
+    expect (toInt (ferroui::ferro_release item), 0)
+    expect (toInt (ferroui::ferro_release sep), 0)
+    expect (toInt (ferroui::ferro_app_set_name ("Osprey Probe", -1)), 0)
+    expect (toInt (ferroui::ferro_app_set_name ("", -1)) != 0, true)
+    expect (toInt (ferroui::ferro_window_capture_png (0, "/tmp/unused.png", -1)) != 0, true)
+    ferroui::ferro_clear_error ())
 
 test ("Layer 2 frames, memo reuse, bound signals, messageAt, and script helpers work end to end", \() =>
     expect (toInt (ferroui::ferro_init ()), 0)

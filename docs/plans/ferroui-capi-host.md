@@ -9,10 +9,12 @@ business, not Osprey Native's ([FERROUI-RAW]):
 
 ```
 FerroUI (bindings/osprey, ferroui.h, GitHub release archives only)
-  └─▶ ospreylang: clones the bindings at its pinned FerroUI revision into @osprey/ferroui, tests them headless
-      and windowed, ships @osprey/ferroui to the registry and libferroui_capi to brew/scoop (`ferroui-capi`)
-        └─▶ osprey-native: takes both at the release `scripts/osprey-version` names; its kits vendor
-            libferroui_capi and follow Osprey's releases, not FerroUI's
+  └─▶ ospreylang: clones bindings/osprey at its pinned FerroUI revision into @osprey/ferroui, fills any broken
+      or missing C ABI declarations (`capi.osp`, C11 `bool`, lint-clean `core.osp`/`runtime.osp`), proves the
+      wrapper with headless and windowed tests, and ships @osprey/ferroui to the registry and libferroui_capi
+      to brew/scoop (`ferroui-capi`)
+        └─▶ osprey-native: pulls both from ospreylang's deployed release at `scripts/osprey-version` and
+            revendors libferroui_capi into its kits, staying up to date with Osprey rather than FerroUI
 ```
 
 🐛 An agent that hits a problem anywhere in this chain **MUST** file an issue in the repo that owns it, before
@@ -49,7 +51,7 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives
 - [ ] Capabilities (`surfaceAsked`) and slices: animate (frame clock), store-read/write/list/delete, cancel
 - [ ] Probe, tally, painting and flock run; their `smoke.jsonl` replay passes
-- [x] Split into two Osprey packages: `@osprey/ferroui` (`src/osprey/packages/ferroui` until it moves to ospreylang, below; complete raw C ABI wrapper reusing FerroUI's own `bindings/osprey` full bindings + `capi.osp` declaring all 631/631 functions of `ferroui.h` once with C11-exact `bool` ABI verified against Clang, gated at 99.7% line coverage) and `@osprey/ferroui-native` (`src/osprey/packages/ferroui_native`, Osprey Native host writing `Node<A>` trees onto `@osprey/ferroui` with zero raw `extern`s of its own, gated at 97.9%+ line coverage)
+- [x] Split into two Osprey packages: `@osprey/ferroui` (`src/osprey/packages/ferroui` until it moves to ospreylang, below; complete raw C ABI wrapper reusing FerroUI's own `bindings/osprey` full bindings + `capi.osp` filling every remaining function so all 633/633 functions of `ferroui.h` are declared once with C11-exact `bool` ABI verified against Clang, gated at 99.7% line coverage) and `@osprey/ferroui-native` (`src/osprey/packages/ferroui_native`, Osprey Native host writing `Node<A>` trees onto `@osprey/ferroui` with zero raw `extern`s of its own, gated at 100% line coverage)
 - [x] Kit `ferroui-capi` (macOS, Linux): `build-kit.sh` packs `libferroui_capi` alone; the launcher's `@capi`
       step lays `host.ospml`, `@osprey/ferroui-native` (`nodes.ospml`, `ferro.ospml`) and `@osprey/ferroui`
       (`abi.osp`, `capi.osp`, `core.osp`, `objects.osp`, `runtime.osp`, `views.osp`) beside the derived project

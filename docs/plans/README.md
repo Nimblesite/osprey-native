@@ -4,7 +4,9 @@ Each plan is one deliverable with its own checklist; the specs in [docs/specs](.
 
 ## Hosts and apps
 
+- [ferroui-capi-host](ferroui-capi-host.md): FerroUI C ABI host in Osprey (`@osprey/ferroui-native`) and FerroUI → ospreylang → osprey-native binding ownership [FERROUI-CAPI-HOST] [FERROUI-RAW]
 - [ferroui-retarget](ferroui-retarget.md): move every GPUI app to FerroUI and delete the GPUI host [NATIVE-FERROUI-RETARGET]
+- [ci-speed](ci-speed.md): faster CI and build-only incremental releases [CI-SPEED-RELEASE-CARRY]
 - [native-host-contract](native-host-contract.md): framework neutrality, the conformance suite and the coverage matrix [NATIVE-HOSTS-NEUTRAL] [NATIVE-HOSTS-CONFORMANCE] [NATIVE-HOSTS-COVERAGE]
 - [web-host](web-host.md): the shared web renderer and the browser host [NATIVE-HOSTS-FAMILY]
 - [winui-host](winui-host.md): the WinUI host's remaining capabilities, packaging and scenes [WINUI-HOST-CAPABILITIES]

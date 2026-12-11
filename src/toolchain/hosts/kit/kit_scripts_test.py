@@ -249,6 +249,31 @@ class KitScriptsTests(unittest.TestCase):
         same = subprocess.run(["bash", str(script), "HEAD", "gpui", "ferroui", "ios"], check=True, capture_output=True, text=True)
         self.assertEqual(same.stdout.splitlines(), ["ios"])
 
+        # Changing scripts/osprey-version alone must rebuild every known host kit (#58 / [NATIVE-KIT-PIN]).
+        all_hosts = ["gpui", "ferroui", "ferroui-capi", "winui", "swift", "web", "android"]
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "scripts" / "kits-changed.sh").write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
+            (repo / "scripts" / "osprey-version").write_text("v0.38.0\n", encoding="utf-8")
+            env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+            for cmd in (
+                ["git", "init", "-q"],
+                ["git", "add", "."],
+                ["git", "commit", "-q", "-m", "base"],
+                ["git", "tag", "v0.10.4"],
+            ):
+                subprocess.run(cmd, cwd=repo, check=True, env=env)
+            (repo / "scripts" / "osprey-version").write_text("v0.39.0\n", encoding="utf-8")
+            subprocess.run(["git", "commit", "-q", "-am", "bump osprey"], cwd=repo, check=True, env=env)
+            bumped = subprocess.run(
+                ["bash", str(repo / "scripts" / "kits-changed.sh"), "v0.10.4", *all_hosts],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(bumped.stdout.splitlines(), all_hosts)
+
 
 if __name__ == "__main__":
     unittest.main()

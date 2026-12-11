@@ -31,12 +31,13 @@
 | Path | What it is |
 |---|---|
 | `src/osprey/packages/native` | `@osprey/native`: views, signals, the bridge's Osprey side |
-| `src/toolchain/hosts/ferroui` | FerroUI, the preferred desktop renderer (Rust) |
+| `src/osprey/packages/ferroui_native` | `@osprey/ferroui-native`: Osprey Native host writing `Node<A>` trees onto ospreylang's `@osprey/ferroui` |
+| `src/toolchain/hosts/ferroui` | FerroUI, the preferred desktop host (migrating to `ferroui-capi` over `libferroui_capi` from ospreylang's release at `scripts/osprey-version`) |
 | `src/osprey/examples/gpui` | The desktop example apps: Flock, the herding game, and Painting, GPUI's painting example ported |
 | `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
 | `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |
 
-The bridge's ABI schema (`native.td`) and the C runtime's side of the bridge stay in ospreylang. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with the [plans](docs/plans/README.md) under `docs/plans`.
+The bridge's ABI schema (`native.td`), the C runtime's side of the bridge, and the raw FerroUI wrapper (`@osprey/ferroui` on the registry, `ferroui-capi` on brew/scoop, [FERROUI-RAW]) stay in ospreylang; this repository pulls and revendors them at `scripts/osprey-version`. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), [host kits](docs/specs/applications/NativeHostKits.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with the [plans](docs/plans/README.md) under `docs/plans`.
 
 ## Build and test
 

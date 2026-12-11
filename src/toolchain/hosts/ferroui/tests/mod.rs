@@ -9,7 +9,7 @@ mod surface_render;
 mod view_gallery;
 
 use std::collections::HashMap;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, OnceLock};
 
 use serde_json::Value;
@@ -42,7 +42,16 @@ pub(crate) fn on_ui_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 
     .expect("UI thread alive");
     match done_rx.recv().expect("UI thread returned") {
         Ok(value) => value,
-        Err(payload) => resume_unwind(payload),
+        // The UI thread's panic hook wrote into whichever test first started that thread, so the message is
+        // told again here, on the test's own thread, where its output is captured.
+        Err(payload) => {
+            let told = payload
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| payload.downcast_ref::<&str>().copied())
+                .unwrap_or("a panic without a message");
+            panic!("on the UI thread: {told}")
+        }
     }
 }
 

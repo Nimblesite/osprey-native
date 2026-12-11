@@ -187,7 +187,9 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
         host.apply_action_for_test(crate::host::Action::Caret { event: 1, current: 0 }, root, 3);
         host.apply_action_for_test(crate::host::Action::AsideWidth { event: 1, current: 100.0 }, root, 0);
 
+        assert!(!host.dark());
         host.set_dark(true);
+        assert!(host.dark());
         host.set_dark(true);
         host.redraw();
         host.diagnose("sample diagnostic".to_owned());

@@ -76,7 +76,7 @@ def prove_backend(memory):
                "(=> (and (bvsge input (_ bv0 64)) (bvslt input #x7fffffffffffffff)) "
                "(and (bvsgt output (_ bv0 64)) (= output (bvadd input (_ bv1 64)))))")
     for body in functions(ir, "message"):
-        verify(body, None, r"call i32 @osprey_list_in_bounds\(i8\* %\$p0, i64 (%\w+)\)",
+        verify(body, None, r"call i32 @osprey_list_try_get\(i8\* %\$p0, i64 (%\w+),",
                "(=> (bvsge count (_ bv0 64)) (and "
                "(= (and (bvsge output (_ bv0 64)) (bvslt output count)) "
                "(and (bvsgt input (_ bv0 64)) (bvsle input count))) "

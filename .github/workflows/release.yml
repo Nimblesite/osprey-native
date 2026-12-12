@@ -91,7 +91,17 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          path: .split
           persist-credentials: false
+      # `@capi` embeds ospreylang's @osprey/ferroui at the scripts/osprey-version tag [FERROUI-RAW].
+      - name: Lay the Osprey workspace
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ws=$GITHUB_WORKSPACE
+          [ "$RUNNER_OS" != Windows ] || ws=$(cygpath -u "$ws")
+          bash .split/scripts/workspace.sh "$ws"
       - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # 1.100.1
         with:
           toolchain: 1.100.1

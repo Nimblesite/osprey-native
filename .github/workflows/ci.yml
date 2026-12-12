@@ -112,7 +112,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - *checkout
-      - *workspace
+      # ospreylang's fetch-ferroui-capi.sh and pin [FERROUI-RAW]; bash on every runner (Windows defaults to pwsh).
+      - name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          ws=$GITHUB_WORKSPACE
+          [ "$RUNNER_OS" != Windows ] || ws=$(cygpath -u "$ws")
+          bash .split/scripts/workspace.sh "$ws"
       - name: Look up the compiled C library
         id: capi-cache
         uses: actions/cache/restore@v6

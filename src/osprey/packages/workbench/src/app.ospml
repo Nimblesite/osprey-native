@@ -68,7 +68,7 @@ module Changes
     ```
     *)
     export challenges bench = match Lessons::read bench.shelf.openSource
-        Error _ => []
+        Failure _ => []
         Success found => mapList (Blocks::challenges found.lessonBlocks, \item => item.challengeId)
 
 (** The workbench application: its program for the shared boundary ([WORKBENCH-STORE]). *)
@@ -102,7 +102,7 @@ module App
 
     writtenSlice (writes, key) = match Lists::find (writes, \write => write.sliceKey == key)
         Success write => write.sliceText
-        Error _ => perform ui::Slices.fetch key
+        Failure _ => perform ui::Slices.fetch key
 
     regionViews (before, current, frames) =
         handle static Signal<Layout>

@@ -148,7 +148,7 @@ module Formulas
         false => fault (tokens, at, "a proposition after `" + (token (tokens, satSub at 1)).text + "`")
 
     climb (tokens, at, depth) = match listGet (levels ()) depth
-        Error _ => unary (tokens, at)
+        Failure _ => unary (tokens, at)
         Success level => match climb (tokens, at, satAdd depth 1)
             Failed problem => Failed problem
             Parsed left next => further (tokens, depth, level, left, next)

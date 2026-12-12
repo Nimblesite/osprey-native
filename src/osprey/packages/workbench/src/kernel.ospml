@@ -41,7 +41,7 @@ module Closing
         NProp => proof::Sort proof::Zero
 
     position (scope, name, at) = match listGet scope at
-        Error _ => proof::Const name []
+        Failure _ => proof::Const name []
         Success found => match found == name
             true => proof::BVar at
             false => position (scope, name, satAdd at 1)
@@ -174,19 +174,19 @@ module Preludes
     admit (env, constant) =
         statement = Closing::close (constant.statement, [])
         match Infer::sort (env, [], statement)
-            Error message => refused (constant, message)
+            Failure message => refused (constant, message)
             Success _ => checked (env, constant, statement)
 
     // A constant the kernel would not take, naming the constant and the kernel's reason.
     refused (constant, message) = Refused ("`" + constant.title + "`: " + message)
 
     checked (env, constant, statement) = match Infer::check (env, [], Closing::close (constant.value, []), statement)
-        Error message => refused (constant, message)
+        Failure message => refused (constant, message)
         Success _ => added (Environment::add (env, proof::Decl(name = constant.title, params = [], ty = statement, body = body constant)))
 
     added result = match result
         Success env => Admitted env
-        Error message => Refused message
+        Failure message => Refused message
 
     next (prelude, constant) = match prelude
         Refused message => Refused message

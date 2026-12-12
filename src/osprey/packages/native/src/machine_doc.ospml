@@ -316,7 +316,7 @@ module MachineDocs
         body = Doc::field (tokens, name)
         match jsonText body
             Success hex => colouredToken (name, hex, hex)
-            Error _ => colouredToken (name, Doc::text (body, "light"), Doc::text (body, "dark"))
+            Failure _ => colouredToken (name, Doc::text (body, "light"), Doc::text (body, "dark"))
 
     colouredToken (name, light, dark) = Token(tokenName = name, tokenLight = light, tokenDark = dark)
 
@@ -357,16 +357,16 @@ module MachineDocs
     print "${(MachineDocs::load doc ?: MachineDocs::faulty "").knobs |> length} ${MachineDocs::load "not json"}"
     ```
     ```output
-    4 Error(the machine document is not JSON)
+    4 Failure(the machine document is not JSON)
     ```
     *)
     export load source = match jsonDecode source
-        Error _ => Error(message = "the machine document is not JSON")
+        Failure _ => Failure(error = "the machine document is not JSON")
         Success doc =>
             found = problems doc
             match length found == 0
                 true => Success(value = Machines::begin (decoded doc))
-                false => Error(message = join found "\n")
+                false => Failure(error = join found "\n")
 
     (** A machine that only shows `problem`, for a document that would not load.
     # Examples

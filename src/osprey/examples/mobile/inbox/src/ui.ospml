@@ -136,7 +136,7 @@ module Ui
 
     (** The UI tree for the view `view`, or a screen saying the view could not be read when it is not JSON. *)
     export render view = match jsonParse view
-        Error message => group "column" "screen" (text "error" ("Cannot render the inbox: " + message))
+        Failure message => group "column" "screen" (text "error" ("Cannot render the inbox: " + message))
         Success doc =>
             body = screen doc
             tree = group "scroll" "screen" (group "column" "page" body)

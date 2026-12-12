@@ -27,10 +27,10 @@ type Comparison =
     reason : string
 
 (** A mathematical comparison, or an inapplicable operation with no supplied formula. *)
-type Failure = Mismatch Comparison | Inapplicable string
+type Misstep = Mismatch Comparison | Inapplicable string
 
 (** Progress, or a mathematical mismatch. *)
-type Outcome = Advanced Progress | Stuck Failure
+type Outcome = Advanced Progress | Stuck Misstep
 
 (** The last understood context and its step count, retained even when a later step is refused. *)
 type GoalTrace =
@@ -103,7 +103,7 @@ module Goals
     ```
     *)
     export apply (progress, step) = match listGet progress.open 0
-        Error _ => finished (progress, step)
+        Failure _ => finished (progress, step)
         Success goal => advance (progress, goal, Lists::rest progress.open, step)
 
     (** The progress after every step in order, stopping at the first mismatch.
@@ -191,7 +191,7 @@ module Goals
 
     bound (progress, goal, rest, parts) = match listGet parts.names 0
         Success first => named (progress, goal, rest, { parts = parts, first = first })
-        Error _ => replaced (progress, rest, [goal(target = parts.body)])
+        Failure _ => replaced (progress, rest, [goal(target = parts.body)])
 
     named (progress, goal, rest, binding) = match binding.first == binding.parts.name
         true => replaced (progress, rest, [goal(target = remaining (binding.parts.names, binding.parts.body))])

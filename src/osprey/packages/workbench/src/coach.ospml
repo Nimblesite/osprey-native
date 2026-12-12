@@ -14,7 +14,7 @@ module Coach
     found = Coach::challengeOf (Benches::fresh (), "state")
     said = match found
         Success item => item.challengePrompt
-        Error problem => problem
+        Failure problem => problem
     print "${said}"
     ```
     ```output
@@ -22,7 +22,7 @@ module Coach
     ```
     *)
     export challengeOf (bench, id) = match Lessons::read bench.shelf.openSource
-        Error problem => Error(message = problem)
+        Failure problem => Failure(error = problem)
         Success lesson => Lists::find (Blocks::challenges lesson.lessonBlocks, \challenge => challenge.challengeId == id)
 
     keyed (bench, id) = Tutors::keyOf (bench.shelf.openSlug, id)
@@ -43,7 +43,7 @@ module Coach
         prefix = keyed (bench, "")
         match startsWith ref prefix
             true => Success(value = drop ref (length prefix))
-            false => Error(message = "A challenge of another lesson")
+            false => Failure(error = "A challenge of another lesson")
 
     focus (shelf, id) = shelf(focused = id)
 
@@ -57,7 +57,7 @@ module Coach
 
     // `step` sees the challenge `id` names; a challenge that is not there leaves the store alone.
     withChallenge (bench, id, step) = match challengeOf (bench, id)
-        Error _ => bench
+        Failure _ => bench
         Success challenge => step challenge
 
     (** The answer to challenge `id` replaced by `text`; that challenge takes the focus.
@@ -116,7 +116,7 @@ module Coach
     shelf = initial.shelf
     bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
     answered = Coach::answer (bench, "state", "p → p")
-    step = ui::Runtime::guarded (\() => Coach::submit (answered, "state"))
+    step = ( Coach::submit (answered, "state"))
     print "${toString step.stepStore.tutor.tutorCompleted} ${length step.requests} ${length step.writes}"
     ```
     ```output
@@ -124,7 +124,7 @@ module Coach
     ```
     *)
     export submit (bench, id) = match challengeOf (bench, id)
-        Error _ => Runtime::step bench
+        Failure _ => Runtime::step bench
         Success challenge => submitted (bench, Tutors::submit (bench.tutor, keyed (bench, id), challenge))
 
     submitted (bench, tutor) = match length tutor.tutorCompleted > length bench.tutor.tutorCompleted
@@ -138,7 +138,7 @@ module Coach
     initial = Benches::fresh ()
     shelf = initial.shelf
     bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
-    next = ui::Runtime::guarded (\() => Coach::hint (bench, "state"))
+    next = ( Coach::hint (bench, "state"))
     print "${(Tutors::attempt (next.tutor, "intro/state")).attemptHints}"
     ```
     ```output
@@ -156,7 +156,7 @@ module Coach
         handle ui::Slices
             fetch _ => text
         Coach::open (Benches::fresh (), "intro")
-    next = ui::Runtime::guarded openLesson
+    next = openLesson ()
     print "${next.shelf.openSlug}"
     ```
     ```output
@@ -166,7 +166,7 @@ module Coach
     export open (bench, slug) = opened (bench, slug, Shelves::sourceOf (perform ui::Slices.fetch Shelves::textsKey, slug))
 
     opened (bench, slug, source) = match Lessons::read source
-        Error _ => bench
+        Failure _ => bench
         Success _ => bench(shelf = shown (bench.shelf, slug, source))
 
     shown (shelf, slug, source) = shelf(openSlug = slug, openSource = source, focused = "")
@@ -212,11 +212,11 @@ module Completions
     refused (bench, said) = Runtime::step (bench(shelf = problem (bench.shelf, said)))
 
     catalogued bench = match Shelves::slugs (perform ui::Slices.fetch Shelves::catalogueKey)
-        Error said => refused (bench, said)
+        Failure said => refused (bench, said)
         Success slugs => Runtime::asking (bench, [Shelves::lessons slugs])
 
     gathered bench = match Shelves::slugs (perform ui::Slices.fetch Shelves::catalogueKey)
-        Error said => refused (bench, said)
+        Failure said => refused (bench, said)
         Success slugs => Runtime::step (bench(shelf = listed (bench.shelf, Shelves::entries (slugs, perform ui::Slices.fetch Shelves::textsKey))))
 
     progressed bench = Runtime::step (bench(tutor = merged (bench.tutor, Shelves::completed (perform ui::Slices.fetch Shelves::progressKey))))
@@ -241,8 +241,8 @@ module Completions
     complete = \() =>
         handle ui::Slices
             fetch _ => ""
-        proof::CachedImports::run (\() => Completions::completed (Benches::fresh (), Shelves::savedKey, Error(message = "disk full")))
-    step = ui::Runtime::guarded complete
+        proof::CachedImports::run (\() => Completions::completed (Benches::fresh (), Shelves::savedKey, Failure(error = "disk full")))
+    step = complete ()
     print step.stepStore.shelf.shelfProblem
     ```
     ```output
@@ -250,5 +250,5 @@ module Completions
     ```
     *)
     export completed (bench, ticket, outcome) = match outcome
-        Error said => failed (bench, ticket, said)
+        Failure said => failed (bench, ticket, said)
         Success result => succeeded (bench, ticket, result)

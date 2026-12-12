@@ -36,9 +36,9 @@ mathSamples () = [
     { layout = ui::Op "=" (ui::Sym "x") (ui::Num "2"), encoded = "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}" }, { layout = ui::Paren (ui::Sym "x"), encoded = "{\"kind\":\"paren\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
     { layout = ui::Big "∑" (ui::Num "0") (ui::Sym "n") (ui::Sym "x"), encoded = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"0\"},\"upper\":{\"kind\":\"sym\",\"text\":\"n\"},\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
 ]
-test ("mathematics encodes every layout variant without flattening", \() => ui::Runtime::guarded (\() =>
+test ("mathematics encodes every layout variant without flattening", \() => (
     forEachList (mathSamples (), \sample => expect (Doc::write (Maths::encode sample.layout), sample.encoded))))
-test ("mathematics keeps accessibility text and consumes no control ordinal", \() => ui::Runtime::guarded (\() =>
+test ("mathematics keeps accessibility text and consumes no control ordinal", \() => (
     leaf = Maths::typeset (ui::Seq [ui::Sym "α", ui::Sym "<", ui::Num "2"], quotedMath)
     typeset = Ui::column [Ui::button ("Before", "", Increment), leaf, Ui::button ("After", "", Load)]
     // The typeset node is told as one leaf carrying the whole tree and its spoken text, and takes no ordinal.
@@ -154,22 +154,22 @@ walkedWords held = join (mapList ((Probes::seen held).walkRows, \r => r.placedWo
 
 // [UI-COMPONENTS]: a disclosure binds before the controls it reveals.
 revealed () = Ui::layer [Ui::disclosure ("Limits", true, Load, [Ui::label ("Scope", "info"), ui::Spacer, Ui::button ("Go", "play", Increment)]), Ui::slot "alert"]
-test ("a disclosure takes its ordinal before the controls it reveals", \() => ui::Runtime::guarded (\() =>
+test ("a disclosure takes its ordinal before the controls it reveals", \() => (
     binds (drawnOf (revealed ()), 2)
     expectChild (revealed (), 0, "{kind=\"disclosure\",title=\"Limits\",expanded=?true,event=#0,children=[{kind=\"label\",label=\"Scope\",symbol=\"info\"},{kind=\"spacer\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}")
     delivers (revealed (), [ui::FlagInput(action = Load), ui::Tap(action = Increment)])))
-test ("a screen's toolbar controls take ordinals before its children", \() => ui::Runtime::guarded (\() =>
+test ("a screen's toolbar controls take ordinals before its children", \() => (
     // The toolbar's field binds first; the child's button second.
     checked (Ui::screen ("T", "", [Ui::field ("F", "", "p", Typed)], [Ui::button ("Go", "play", Increment)]), 2, "{kind=\"screen\",title=\"T\",subtitle=\"\",toolbar=[{kind=\"field\",label=\"F\",value=\"\",prompt=\"p\",secure=?false,multiline=?false,commit=\"edit\",event=#0}],children=[{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}", [ui::TextInput(action = Typed), ui::Tap(action = Increment)])))
 // [UI-COMPONENTS]: an aside's pane takes ordinals before its column; rows carry their symbol and group.
 inspected () = Ui::aside (Ui::rows ([Ui::entry ("a", "star", "Recent", Ui::text "A")], "a", Load), ui::Trailing, Ui::column [Ui::icon "info", ui::Divider, Ui::button ("Go", "play", Increment)], 420, Typed)
 
-test ("an aside's pane takes ordinals before its column and rows keep their symbol and group", \() => ui::Runtime::guarded (\() =>
+test ("an aside's pane takes ordinals before its column and rows keep their symbol and group", \() => (
     // The row's selection binds first and the column's button second; the splitter binds after both columns.
     checked (inspected (), 3, "{kind=\"aside\",side=\"trailing\",pane={kind=\"rows\",selected=\"a\",rows=[{key=\"a\",symbol=\"star\",group=\"Recent\",child={kind=\"text\",text=\"A\",role=\"body\",tone=\"primary\"}}],event=#0},aside={kind=\"stack\",axis=\"vertical\",children=[{kind=\"icon\",symbol=\"info\"},{kind=\"divider\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]},width=#420,least=#260,most=#640,keep=#340,event=#2}", [ui::ChoiceInput(action = Load), ui::Tap(action = Increment), ui::SizeInput(action = Typed)])))
 // [UI-COMPONENTS-SPLITTER]: the splitter between an aside's pane and its column carries the
 // column's width and limits, and binds in walking order: after the pane's controls, before the column's.
-test ("an aside's splitter carries the column width and its limits and binds after both columns", \() => ui::Runtime::guarded (\() =>
+test ("an aside's splitter carries the column width and its limits and binds after both columns", \() => (
     binds (drawnOf (inspected ()), 3)
     members = membersOf (inspected ())
     expectCounts (members, [{ name = "width", value = 420 }, { name = "least", value = Splitters::least }, { name = "most", value = Splitters::most }, { name = "keep", value = Splitters::keep }])
@@ -184,7 +184,7 @@ test ("an aside's splitter carries the column width and its limits and binds aft
 resized value =
     delivered = match Surfaces::told (ui::SizeInput(action = Typed), value)
         Success message => message
-        Error _ => ui::Act(act = Load)
+        Failure _ => ui::Act(act = Load)
     routed delivered
 // A dragged width, beside the clamped width the splitter delivers for it.
 resizeCases () = [
@@ -193,23 +193,23 @@ resizeCases () = [
     { dragged = "wide", delivered = integerTyped260 }, { dragged = "", delivered = integerTyped260 },
 ]
 // [UI-COMPONENTS-SPLITTER]: a dragged width reaches the application only within the splitter's limits, and only as a whole number of points.
-test ("a splitter delivers its dragged width clamped to its limits", \() => ui::Runtime::guarded (\() =>
+test ("a splitter delivers its dragged width clamped to its limits", \() => (
     forEachList (resizeCases (), \probe => expect (resized probe.dragged, probe.delivered))))
 // [UI-COMPONENTS]: a link names its web destination and binds nothing; the host opens it in the browser.
-test ("a link carries its label and web address and takes no ordinal", \() => ui::Runtime::guarded (\() =>
+test ("a link carries its label and web address and takes no ordinal", \() => (
     paged = Ui::column [Ui::link ("Osprey guide", "https://example.test/guide"), Ui::button ("Go", "play", Increment)]
     expect (spelled (childTold (toldOf paged, 0)), "{kind=\"link\",label=\"Osprey guide\",url=\"https://example.test/guide\"}")
     binds (drawnOf paged, 1)
     delivers (paged, [ui::Tap(action = Increment)])))
-test ("controls take depth-first ordinals in drawing order", \() => ui::Runtime::guarded (\() =>
+test ("controls take depth-first ordinals in drawing order", \() => (
     binds (drawnOf (tree ()), 3)))
 // How many rows of `held`'s frame carry the words `key`: the frame's own count of a region's records.
 countRows (held, key) = length (filterList ((Probes::seen held).walkRows, \row => row.placedWords == key))
 
-test ("an encoded region decodes with its components and text intact", \() => ui::Runtime::guarded (\() =>
+test ("an encoded region decodes with its components and text intact", \() => (
     binds (drawnOf (tree ()), 3)
     expectTold ((tree ()), "{kind=\"stack\",axis=\"vertical\",children=[{kind=\"text\",text=\"Title \"quoted\"\n\",role=\"body\",tone=\"primary\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0},{kind=\"section\",title=\"S\",footer=\"\",children=[{kind=\"field\",label=\"Q\",value=\"\",prompt=\"\",secure=?false,multiline=?false,commit=\"submit\",event=#1}]},{kind=\"picker\",label=\"P\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#2}]}")))
-test ("a control carries the ordinal of its binding", \() => ui::Runtime::guarded (\() =>
+test ("a control carries the ordinal of its binding", \() => (
     children = memberItems (membersOf (tree ()), "children")
     // The text and its section take no ordinal; the button, the section's field and the picker take 0, 1 and 2.
     expect (eventOf (toldAt (children, 0)), 0 - 1)
@@ -218,7 +218,7 @@ test ("a control carries the ordinal of its binding", \() => ui::Runtime::guarde
     expect (eventOf sectionField, 1)
     expect (eventOf (toldAt (children, 3)), 2)
     delivers (tree (), [ui::Tap(action = Increment), ui::TextInput(action = Typed), ui::ChoiceInput(action = Load)])))
-test ("start sends every region once with the theme", \() => ui::Runtime::guarded (\() =>
+test ("start sends every region once with the theme", \() => (
     first = Probes::started ()
     surfaceBinds (first, 5)
     // Each region crosses once: the root region's record, and the note region's beside the slot that names it.
@@ -234,21 +234,21 @@ test ("start sends every region once with the theme", \() => ui::Runtime::guarde
     expect (walkedWords first, "|||canvas|#FFFFFF|#000000|||||||root||stack|vertical|||text|Count 0|body|primary||button|Go|play|plain||||button|Go|play|plain||||slot|note||note||stack|vertical|||field|Note|linux||||edit|||button|Load|tray|plain||||button|Load|tray|plain||")))
 // The frame's joined words cut at the note region's key row — `cut` picks the slice, or keeps the words when no row names it.
 noteCut (words, cut) = match indexOf words "note||note|"
-    Error _ => words
+    Failure _ => words
     Success at => cut at ?: words
 // The note region's own rows: the suffix of a frame's joined words from the key row that names `note`.
 notePortion words = noteCut (words, \at => substring words (at + 12) (length words))
 // The words before those: the theme and the whole root region, up to the note region's key row.
 rootPortion words = noteCut (words, \at => substring words 0 at)
 
-test ("a tap refreshes only the region whose signal changed", \() => ui::Runtime::guarded (\() =>
+test ("a tap refreshes only the region whose signal changed", \() => (
     first = Probes::started ()
     second = tappedClean first
     // The tap changed the tally signal, not the memo: the note region's rows cross again unchanged, word for word.
     expect (notePortion (walkedWords second), notePortion (walkedWords first))
     // The next frame tells the same theme and note region, and the root with the changed count and one Go button.
     expect (walkedWords second, "|||canvas|#FFFFFF|#000000|||||||root||stack|vertical|||text|Count 1|body|primary||button|Go|play|plain||||slot|note||note||stack|vertical|||field|Note|linux||||edit|||button|Load|tray|plain||||button|Load|tray|plain||")))
-test ("text input reaches update through its binding and patches its own region", \() => ui::Runtime::guarded (\() =>
+test ("text input reaches update through its binding and patches its own region", \() => (
     first = Probes::started ()
     second = postedWhole (first, 2, "hello")
     expect (Probes::written second, "echo=hello")
@@ -289,12 +289,12 @@ refusedKind (held, now, kind) =
 // The event `touch` refused on `held`, with the reason it names.
 refusedClean (held, touch, reason) = refusedJust (Probes::sent (held, touch), reason)
 
-test ("stale, unknown and mismatched events are rejected without change", \() => ui::Runtime::guarded (\() =>
+test ("stale, unknown and mismatched events are rejected without change", \() => (
     held = refusalHeld ()
     forEachList (refusalCases (), \probe => refusedClean (held, probe.touch, probe.reason))
     expectSaid (wrongKindCases "0")))
 // [UI-EVENTS]: a control's number follows the frame that drew it, so a withdrawn control is never delivered by its old number.
-test ("an edit from prior state keeps its meaning when ordinals shift", \() => ui::Runtime::guarded (\() =>
+test ("an edit from prior state keeps its meaning when ordinals shift", \() => (
     first = Probes::started ()
     // At count 0 the Go buttons are [Increment, Load]; the host taps control 0.
     counted = tappedClean first
@@ -306,7 +306,7 @@ test ("an edit from prior state keeps its meaning when ordinals shift", \() => u
     // The note field shifted from control 2 to control 1, and its edits still arrive.
     postedMemo (counted, 1, "hello")))
 // [UI-EVENTS]: a control that no frame drew refuses without change, and the session still answers its own controls.
-test ("an edit whose typed action is gone or ambiguous refuses without change", \() => ui::Runtime::guarded (\() =>
+test ("an edit whose typed action is gone or ambiguous refuses without change", \() => (
     first = Probes::started ()
     // The note region draws two identical Load buttons: each is its own control with its own number, so both deliver the same typed action separately and none is ambiguous.
     forEachList ([3, 4], \at => expect (Probes::tickets (Probes::tapped (first, at)), "load:1"))
@@ -325,14 +325,14 @@ refusedBare refused = join [Probes::problem refused, Probes::asked refused, Prob
 // A post to `held`'s control `ordinal` that no frame drew names it, asks nothing and writes nothing.
 refusedPosted (held, ordinal) = expect (refusedBare (Probes::posted (held, ordinal, "")), "Unknown control ${ordinal}||")
 
-test ("an edit with an impossible original refuses without change", \() => ui::Runtime::guarded (\() =>
+test ("an edit with an impossible original refuses without change", \() => (
     first = Probes::started ()
     // A number no frame drew, a negative number and an unknown kind: each names itself, asks nothing and writes no slice.
     forEachList ([9, 0 - 1, 9], \ordinal => refusedPosted (first, ordinal))
     refusedFrame first
     tappedClean first))
 // [UI-EVENTS]: a delivered edit runs update on the current session, never on an earlier frame's.
-test ("a resolved edit updates the current state", \() => ui::Runtime::guarded (\() =>
+test ("a resolved edit updates the current state", \() => (
     first = Probes::started ()
     typedIn = Probes::posted (first, 2, "hello")
     counted = Probes::tapped (typedIn, 0)
@@ -342,21 +342,21 @@ test ("a resolved edit updates the current state", \() => ui::Runtime::guarded (
     expectMemo (edited, "world")
     expectMemo (typedIn, "hello")
     expect (Probes::written edited, "echo=world")))
-test ("capability requests carry tickets and completions return to update", \() => ui::Runtime::guarded (\() =>
+test ("capability requests carry tickets and completions return to update", \() => (
     asked = tappedAsked (Probes::started (), 3)
     expect (Probes::tickets asked, "load:1")
     finishedLoad (asked, "from disk")))
-test ("malformed events are diagnosed, never guessed", \() => ui::Runtime::guarded (\() =>
+test ("malformed events are diagnosed, never guessed", \() => (
     _ = refusedKind (Probes::started (), 5, 99)
     refusedFrame (Probes::started ())
     // An appearance change redraws the same store in the other appearance.
     night = Probes::sent (Probes::started (), touchOf (Hosting::appearance, 0, "", true))
     expect (Probes::problem night, "")
     expect (night.surfaceDark, true)))
-test ("contrast follows WCAG relative luminance", \() => ui::Runtime::guarded (\() =>
+test ("contrast follows WCAG relative luminance", \() => (
     expect (Contrast::ratio ("#000000", "#FFFFFF") > 20.99, true)
     expect (Contrast::ratio ("#777777", "#777777") < 1.0001, true)))
-test ("sorting is stable and lists stay total", \() => ui::Runtime::guarded (\() =>
+test ("sorting is stable and lists stay total", \() => (
     pairs = [Ranked(name = "b", rank = 1), Ranked(name = "a", rank = 2), Ranked(name = "b", rank = 3)]
     sorted = Lists::sortBy (pairs, \(x, y) => x.name < y.name)
     expect (join (mapList (sorted, \pair => "${pair.name}${pair.rank}")) ",", "a2,b1,b3")
@@ -368,7 +368,7 @@ tabbed () = Ui::column [
     ui::Tabs(tabs = [Ui::tab ("one", "One", "1.circle", Ui::button ("Go", "play", Increment)), Ui::tab ("two", "Two", "2.circle", Ui::caption "Second")], selected = "two", bind = Load),
     ui::Segments(tones = [ui::Good, ui::Danger], label = "2 states"),
 ]
-test ("tabs carry their pages and bind after the pages' controls, and segments carry their tones", \() => ui::Runtime::guarded (\() =>
+test ("tabs carry their pages and bind after the pages' controls, and segments carry their tones", \() => (
     binds (drawnOf (tabbed ()), 2)
     // The chosen tab's page control binds first; the tabs' choice binds after every page's controls.
     expectChild (tabbed (), 0, "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"text\",text=\"Second\",role=\"caption\",tone=\"secondary\"}}],event=#1}")
@@ -377,7 +377,7 @@ test ("tabs carry their pages and bind after the pages' controls, and segments c
 // [UI-COMPONENTS]: every constructor tells as the component it names, with its role, tone, axis and enabled state.
 built () = Ui::split [Ui::row [Ui::styled ("H", ui::Heading, ui::Accent), Ui::pair ("Label", "Value"), Ui::badge ("Partial", "info", ui::Caution), Ui::empty ("inbox", "Nothing", "Why"), Ui::action ("Stop", "stop", ui::Destructive, false, Load), Ui::toggle ("AI", true, Typed), Ui::picker ("Model", [Ui::choice ("a", "A")], "a", Load), Ui::rows ([Ui::item ("k", Ui::text "cell")], "k", Load)]]
 
-test ("every constructor encodes as the component it names", \() => ui::Runtime::guarded (\() =>
+test ("every constructor encodes as the component it names", \() => (
     builtTree = built ()
     row = childOf (builtTree, 0)
     parts = memberItems (insideTold row, "children")
@@ -402,7 +402,7 @@ runPlistCases () = [
     { plist = false, encoded = "0/1/ps;1/0//bin/ps;2/0/-axo;2/0/pid=;3/10000/;4/8000000/;5/0/;6/0/work/run" },
     { plist = true, encoded = "0/1/ps;1/0//bin/ps;2/0/-axo;2/0/pid=;3/10000/;4/8000000/;5/1/;6/0/work/run" },
 ]
-test ("run and http requests encode their bounds, headers and slices", \() => ui::Runtime::guarded (\() =>
+test ("run and http requests encode their bounds, headers and slices", \() => (
     forEachList (runPlistCases (), \probe => expect (rowsOf (runRequest probe.plist), probe.encoded))
     expect (rowsOf (Requests::ask ("kev", ui::Http(method = "GET", url = "https://example.test/feed", headers = [ui::Header(headerName = "Accept", headerValue = "application/json")], body = "", responseLimit = 1000, deadline = 30000, responseSlice = "work/http"))), "0/10/kev;1/0/GET;2/0/https://example.test/feed;3/0/Accept;3/0/application/json;4/0/;5/1000/;6/30000/;7/0/work/http")
     write = Requests::write ("echo", "text")
@@ -411,7 +411,7 @@ test ("run and http requests encode their bounds, headers and slices", \() => ui
 // The palette token `key` names, read off it by `value`, or `none` when the theme names none.
 tokenNamed (key, value) = match Themes::named (Probes::palette (), key)
     Success token => value token
-    Error _ => "none"
+    Failure _ => "none"
 
 // The light value the palette's `key` token carries.
 named key = tokenNamed (key, \token => token.tokenLight)
@@ -419,7 +419,7 @@ named key = tokenNamed (key, \token => token.tokenLight)
 // The dark value the palette's `key` token carries.
 nightNamed key = tokenNamed (key, \token => token.tokenDark)
 // [UI-SIGNALS] [UI-THEME]: documents, lists and themes read totally, and a host-held slice counts as changed only when written.
-test ("documents, lists, themes and slice writes are read totally", \() => ui::Runtime::guarded (\() =>
+test ("documents, lists, themes and slice writes are read totally", \() => (
     doc = Doc::parse "{\"a\":1,\"b\":null}"
     expectPresence (doc, [{ name = "b", value = true }, { name = "c", value = false }])
     expect (length (Doc::members doc), 2)
@@ -474,20 +474,20 @@ guardedCases [
 ]
 
 // [UI-COMPONENTS]: the type scale a role drew is the host's own now ([NATIVE-SHM-NODES]); what crosses is the role's own name.
-test ("semantic text roles preserve every protocol spelling", \() => ui::Runtime::guarded (\() =>
+test ("semantic text roles preserve every protocol spelling", \() => (
     roles = [ui::Display, ui::Large, ui::Title, ui::Heading, ui::Lead, ui::Headline, ui::Body, ui::Callout, ui::Caption, ui::Eyebrow, ui::Mono]
     told = join (mapList (roles, \role => spelled (toldOf (Ui::styled ("sample", role, ui::Primary))))) "\n"
     wanted = join (mapList (["display", "large", "title", "heading", "lead", "headline", "body", "callout", "caption", "eyebrow", "mono"], \name => "{kind=\"text\",text=\"sample\",role=\"${name}\",tone=\"primary\"}")) "\n"
     expect (told, wanted)))
 // [UI-EFFECTS]: host extensions send the same bounded ask rows.
-test ("host capabilities preserve namespace operation arguments and bounds", \() => ui::Runtime::guarded (\() =>
+test ("host capabilities preserve namespace operation arguments and bounds", \() => (
     expectHostCall (ui::HostCall(hostNamespace = "vscode", hostOperation = "workspace.snapshot", hostArguments = [ui::Header(headerName = "workspace", headerValue = "file:///app")], hostTimeout = 1000, hostLimit = 4096, hostSlice = "workspace"), "host:1", "0/11/host:1;1/0/vscode;2/0/workspace.snapshot;3/0/workspace;3/0/file:///app;4/1000/;5/4096/;6/0/workspace")))
 // [UI-COMPONENTS-CONTEXT-MENU]: menu commands use the same issued bindings.
-test ("context menus bind actions after their content controls", \() => ui::Runtime::guarded (\() =>
+test ("context menus bind actions after their content controls", \() => (
     checked (Ui::contextMenu (Ui::button ("Select", "package", Increment), [Ui::button ("Remove", "delete", Load)]), 2, "{kind=\"context-menu\",body={kind=\"button\",label=\"Select\",symbol=\"package\",role=\"plain\",enabled=?true,event=#0},items=[{kind=\"button\",label=\"Remove\",symbol=\"delete\",role=\"plain\",enabled=?true,event=#1}]}", [ui::Tap(action = Increment), ui::Tap(action = Load)])))
 
 // Registers each `{ name, work }` case in order, its body run with integer faults resolved, so arithmetic in a view or a package helper never escapes it.
-guardedCases cases = forEachList (cases, \probe => test (probe.name, \() => ui::Runtime::guarded probe.work))
+guardedCases cases = forEachList (cases, \probe => test (probe.name, \() => probe.work ()))
 
 guardedCases [
     { name = "a scene's shapes cross as flat typed rows", work = sceneCaseASceneEncodesItsPrimitivesAsFlat },
@@ -527,7 +527,7 @@ guardedCases [
     { name = "mathematics decoding refuses unknown kinds missing children non-arrays and non-objects", work = AdditionCases::mathRefusals },
     { name = "image and video tell as leaves with their media fields and no ordinal", work = AdditionCases::mediaEncoding }
 ]
-test ("presentation frames explicitly disable viewport sizing by default", \() => ui::Runtime::guarded (\() =>
+test ("presentation frames explicitly disable viewport sizing by default", \() => (
     style = Frames::plain
     expect (style.frameViewportHeightInset, 0 - 1)
     expect (style.frameScrollY, false)
@@ -540,7 +540,7 @@ test ("presentation frames explicitly disable viewport sizing by default", \() =
     expect (memberCount (styleMembers, "viewportHeightInset", 0), 0 - 1)
     expectRead (\name => memberFlag (styleMembers, name, true), [{ name = "scrollY", value = false }, { name = "selectionGroup", value = false }])))
 
-test ("presentation frames preserve exact dimensions and inner control provenance", \() => ui::Runtime::guarded (\() =>
+test ("presentation frames preserve exact dimensions and inner control provenance", \() => (
     base = Frames::plain
     style = base(frameName = "solution-column", frameWidth = 430, frameHeight = 440, frameViewportHeightInset = 270, frameScrollY = true, frameTop = 34, frameRight = 30, frameBottom = 30, frameLeft = 30, frameGap = 24, frameFill = "canvas", frameFont = "serif", frameTextSize = 27, frameItalic = true, frameHug = true, frameAlign = "center", frameCross = "end", frameControlHeight = 40, frameControlPadding = 12, frameMathScale = 1.08, frameLineHeight = 34.72, frameTracking = 0.0 - 0.6, frameQuietControls = true, frameFadeBackdrop = true, frameTrailingSymbols = true, frameSelectionGroup = true, frameShadow = "floating", frameSymbolSize = 13)
     framed = Ui::framed (style, Ui::button ("Continue", "", Increment))
@@ -557,7 +557,7 @@ test ("presentation frames preserve exact dimensions and inner control provenanc
 // A theme scoped to the single token `name`, its spacing and timing the probe's.
 scopedTheme name = ui::Theme(tokens = [ui::Token(tokenName = name, tokenLight = "#202723", tokenDark = "#202723")], spacing = [8], feedback = 140, settle = 240)
 
-test ("scoped themes and dialogs retain their inner controls and dismissal provenance", \() => ui::Runtime::guarded (\() =>
+test ("scoped themes and dialogs retain their inner controls and dismissal provenance", \() => (
     // The dismissal binds before the body the dialog shows.
     checked (Ui::themed (scopedTheme "canvas", Ui::dialog ("Review transcription", Ui::button ("Insert", "", Increment), Load)), 2, "{kind=\"themed\",theme={tokens=[{name=\"canvas\",light=\"#202723\",dark=\"#202723\"}],spacing=[#8],feedback=#140,settle=#240},body={kind=\"dialog\",title=\"Review transcription\",event=#0,body={kind=\"button\",label=\"Insert\",symbol=\"\",role=\"plain\",enabled=?true,event=#1}}}", [ui::Tap(action = Load), ui::Tap(action = Increment)])
     // A scoped theme's own tokens cross with the subtree it inks.
@@ -565,7 +565,7 @@ test ("scoped themes and dialogs retain their inner controls and dismissal prove
 
 richDocument : ui::Node<Act>
 richDocument = Ui::rich ([Ui::run ("For all ", "", false), Ui::run ("p", "sourceType", true)], ui::Lead)
-test ("inline text retains mathematical emphasis and semantic source colours without bindings", \() => ui::Runtime::guarded (\() =>
+test ("inline text retains mathematical emphasis and semantic source colours without bindings", \() => (
     binds (drawnOf richDocument, 0)
     expectTold (richDocument, "{kind=\"rich-text\",runs=[{text=\"For all \",ink=\"\",italic=?false,emphasis=\"\"},{text=\"p\",ink=\"sourceType\",italic=?true,emphasis=\"\"}],role=\"lead\"}")
     spaced = Ui::column [ui::Spacer, Ui::button ("Continue", "", Increment)]
@@ -642,7 +642,7 @@ surfaced work =
 
 // `held` after the control numbered `ordinal` delivers `words`; an unknown control leaves it as it was.
 surfaceAfter (held, ordinal, words) = match Surfaces::meant (held, ordinal, words)
-    Error _ => held
+    Failure _ => held
     Success message => surfaced (\() => Surfaces::deliver (held, program (), 5, message))
 
 problemOf outcome = problemOr (outcome, "")
@@ -670,7 +670,7 @@ surfaceCase () =
     expectSaid (wrongKindCases "")
     expectSaid (saidValueCases ())
 
-test ("a surface draws view rows and takes typed events with no envelope", \() => ui::Runtime::guarded (\() => surfaceCase ()))
+test ("a surface draws view rows and takes typed events with no envelope", \() => ( surfaceCase ()))
 
 // [NATIVE-SHM-EVENT] [NATIVE-SHM-SCENE] [NATIVE-SHM-VIEW]: a board, its lasso, an accessible scene and a button, drawn
 // into the real shared frame and driven through every kind of typed host event a host sends. The store is the list
@@ -782,23 +782,23 @@ journeyCase () =
     rows = Lists::flatten (mapList (drawn.walkSketches, \s => ui::Streams::rows (s.sketchedRow, s.sketchedAs)))
     expect (codesOf rows, "20,21,1,3,22,7,22,7,22,7,22,7,22,7")
     expect (join (mapList (filterList (rows, \row => row.etchCode == 22), \row => "${row.etchIndex}:${row.etchTint}:${row.etchText}")) ",", "0:0:Play,1:2:Volume,2:0:Speed,3:1:Kitchen,4:0:Backdrop")
-    // The guard every boundary runs in resolves each integer fault.
+    // Every integer fault is a typed ArithFault, never a silent wrap or fallback.
     // Values read from a list, so no fault is folded away while compiling.
     zero = listGet [0] 0 ?: 1
     biggest = listGet [9223372036854775807] 0 ?: 0
-    expect (Runtime::guarded (\() => 7 / zero), 7.0)
-    expect (Runtime::guarded (\() => 7 % zero), 0)
-    expect (Runtime::guarded (\() => biggest + 1), 0 - biggest - 1)
+    expectFault (\() => 7 / zero, DivideByZero)
+    expectFault (\() => 7 % zero, RemainderByZero)
+    expectFault (\() => biggest + 1, Overflow)
     // A scene in window pixels has no unit space: it tells a zero size at a zoom of one.
     toldAndDelivered (Ui::canvas ([Scenes::disc (1.0, 1.0, 1.0, 0, 0)], Load), "{scene 0.0x0.0x1.0,kind=\"scene\",width=~0.0,height=~0.0,zoom=~1.0,event=#0}", [ui::SceneInput(action = Load)])
     // Every symbol has its own name.
     expect (join (mapList ([ui::Clock, ui::Person, ui::Cursor, ui::Chevron, ui::Send, ui::Terminal, ui::Edit, ui::Panel, ui::Sparkle], \symbol => Symbols::name symbol)) ",", "clock,person,cursor,chevron,send,terminal,edit,panel,sparkle")
 
-test ("a board, its lasso and an accessible scene take every typed host event through the shared frame", \() => ui::Runtime::guarded (\() => journeyCase ()))
+test ("a board, its lasso and an accessible scene take every typed host event through the shared frame", \() => ( journeyCase ()))
 
-test ("the probe conformance fixture regenerates identical frames across every boundary step", \() => ui::Runtime::guarded (\() => conformanceCase ()))
+test ("the probe conformance fixture regenerates identical frames across every boundary step", \() => ( conformanceCase ()))
 
-test ("boundary extras cover launch arguments, context clicks, lettering rows, assign levers and phrases", \() => ui::Runtime::guarded (\() => boundaryExtrasCase ()))
+test ("boundary extras cover launch arguments, context clicks, lettering rows, assign levers and phrases", \() => ( boundaryExtrasCase ()))
 
-test ("policy-aware process runs and native binary PCM audio helpers build exact host-call rows", \() => ui::Runtime::guarded (\() => AdditionCases::hostAudioAndPolicyRequestsCase ()))
+test ("policy-aware process runs and native binary PCM audio helpers build exact host-call rows", \() => ( AdditionCases::hostAudioAndPolicyRequestsCase ()))
 

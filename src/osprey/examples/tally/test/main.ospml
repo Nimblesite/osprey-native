@@ -44,7 +44,7 @@ outline () = range (1, satSub (length seats) 1) |> fold (sketch 0) (\(lines, row
 
 // `store` after the control numbered `ordinal` of its own view is delivered with `words`.
 after (store, ordinal, words) = match listGet (drawn store) ordinal
-    Error _ => store
+    Failure _ => store
     Success action => Screen::update (store, action, words)
 
 test ("the first view is one column of six controls with five bindings in drawing order", \() =>

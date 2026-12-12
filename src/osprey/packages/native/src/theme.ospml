@@ -62,9 +62,6 @@ module Contrast
     export ratio (first, second) =
         a = luminance first
         b = luminance second
-        // Both divisors are at least 0.05, so this arm is unreachable.
-        handle Arith
-            divideByZero _ dividend => dividend
         match a >= b
             true => (a + 0.05) / (b + 0.05)
             false => (b + 0.05) / (a + 0.05)
@@ -89,7 +86,7 @@ module Themes
     print "${Themes::named (theme, "accent")} ${Themes::named (theme, "chalk")}"
     ```
     ```output
-    Success({ tokenName: "accent", tokenLight: "#0265DC", tokenDark: "#34D399" }) Error(index out of bounds)
+    Success({ tokenName: "accent", tokenLight: "#0265DC", tokenDark: "#34D399" }) Failure(index out of bounds)
     ```
     *)
     export named (theme, name) = Lists::find (theme.tokens, \item => item.tokenName == name)

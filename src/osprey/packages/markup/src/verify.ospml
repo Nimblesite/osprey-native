@@ -37,7 +37,7 @@ module Verify
     checkUniqueIds nodes = checkIdLoop (nodes, 0, [], [])
 
     checkIdLoop (nodes, idx, seen, errs) = match listGet nodes idx
-        Error _ => errs
+        Failure _ => errs
         Success n =>
             id = Cst::nodeId n
             nextErrs = match id == ""
@@ -68,7 +68,7 @@ module Verify
     checkUniqueLabels (nodes, scopeName) = checkLabelLoop (nodes, 0, [], [], scopeName)
 
     checkLabelLoop (nodes, idx, seen, errs, scopeName) = match listGet nodes idx
-        Error _ => errs
+        Failure _ => errs
         Success n =>
             kind = Cst::headIdent n
             role = attrOf (n, "role")
@@ -80,7 +80,7 @@ module Verify
 
     isOk r = match r
         Success _ => true
-        Error _ => false
+        Failure _ => false
 
     // 4. Canvas hit-target size (>=24x24 pt WCAG 2.2 SC 2.5.8) and unguarded overlap checks.
     parseAreaRect node =
@@ -107,9 +107,9 @@ module Verify
         ListOps::pick (bothLive && unguarded && rectsOverlap (a, b), [diag ("E-CANVAS-OVERLAP", "unguarded overlapping live canvas areas `#${a.arId}` and `#${b.arId}` ([UI-MARKUP-CANVAS])")], [])
 
     checkOverlaps (rects, i, j, acc) = match listGet rects i
-        Error _ => acc
+        Failure _ => acc
         Success a => match listGet rects j
-            Error _ => checkOverlaps (rects, satAdd i 1, satAdd i 2, acc)
+            Failure _ => checkOverlaps (rects, satAdd i 1, satAdd i 2, acc)
             Success b => checkOverlaps (rects, i, satAdd j 1, listConcat acc (checkOverlapPair (a, b)))
 
     checkCanvasNode canvasNode =
@@ -147,7 +147,7 @@ module Verify
         idErrs = checkUniqueIds nodes
         a11yErrs = ListOps::flatten (mapList (nodes, checkNodeA11y))
         respNodes = match Cst::findKind (green, GkScreen)
-            Error _ => []
+            Failure _ => []
             Success sc => ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkNode), collectNodes))
         respLabelErrs = checkUniqueLabels (respNodes, "screen view")
         canvases = filterList (nodes, \n => Cst::headIdent n == "canvas")

@@ -19,7 +19,7 @@ async function bounded(response: Response, limit: number): Promise<string> {
     total += read.value.length;
     if (total > limit) {
       await reader?.cancel();
-      throw new Error(`${total} bytes exceeds the ${limit} byte limit`);
+      throw new Failure(`${total} bytes exceeds the ${limit} byte limit`);
     }
     chunks.push(read.value);
   }
@@ -30,9 +30,9 @@ async function bounded(response: Response, limit: number): Promise<string> {
 
 /** Perform one `http` ask and complete it with its status, holding the body in its slice. */
 export async function fetched(ask: Ask, cancel?: AbortSignal): Promise<Completion> {
-  if (ask.kind !== "http") throw new Error(`This host answers no ${ask.kind} requests`);
+  if (ask.kind !== "http") throw new Failure(`This host answers no ${ask.kind} requests`);
   const url = new URL(ask.text(2), location.href);
-  if (!allowed(url)) throw new Error("Only https URLs, or http on this machine, are allowed");
+  if (!allowed(url)) throw new Failure("Only https URLs, or http on this machine, are allowed");
   const method = ask.text(1) === "" ? "GET" : ask.text(1);
   const body = ask.text(4);
   const headers = Object.fromEntries(ask.pairs(3).map((pair) => [pair.name, pair.value]));

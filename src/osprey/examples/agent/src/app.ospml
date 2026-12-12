@@ -51,7 +51,7 @@ module Turn
     export imagesRead (store, chat, ticket, outcome) =
         body = bodyOf (store, chat)
         output = match outcome
-            Error _ => ""
+            Failure _ => ""
             Success _ => perform ui::Slices.fetch ticket
         sending (store, chat, Images::with_images (body, Images::names_in body, output))
 
@@ -78,8 +78,8 @@ module Turn
     advance (store, chat) = match Lists::find (Model::pendingCalls chat, \_ => true)
         Success call => match McpModel::forTool (store.mcp, call.callName)
             Success server => mcpCall (store, chat, server, call)
-            Error _ => runCall (store, chat, call)
-        Error _ => match length chat.chatResults > 0
+            Failure _ => runCall (store, chat, call)
+        Failure _ => match length chat.chatResults > 0
             true => asking (store, chat(chatHistory = Engine::add_returns (chat.chatHistory, chat.chatResults), chatResults = []))
             false => finished (store, chat)
 
@@ -94,7 +94,7 @@ module Turn
 
     (** A model answer: add the response and run what it asks for. *)
     export modelAnswered (store, chat, ticket, outcome) = match outcome
-        Error problem => failed (store, chat, problem, 0)
+        Failure problem => failed (store, chat, problem, 0)
         Success result =>
             body = perform ui::Slices.fetch ticket
             status = Model::statusOf result
@@ -108,7 +108,7 @@ module Turn
         call = Model::callNamed (chat, chat.chatCall)
         output = match outcome
             Success result => Engine::tool_result_text (call.callName, Model::statusOf result, perform ui::Slices.fetch ticket, "")
-            Error problem => Engine::tool_result_text (call.callName, 1, "", problem)
+            Failure problem => Engine::tool_result_text (call.callName, 1, "", problem)
         advance (store, gathered (chat, call, output))
 
     (** An MCP tool's answer: its server already framed the text, whatever the server said. *)
@@ -141,12 +141,12 @@ module Turn
 
     (** The step after an MCP server finished a call: the call is cleared from the server and its text answers the conversation still busy on it, which moves on keeping `stepped`'s requests; without a finished server `stepped` is returned unchanged, and with no conversation waiting, a step that changes only the server. *)
     export handOver stepped = match Lists::find (stepped.stepStore.mcp.stateServers, \server => server.serverCallDone)
-        Error _ => stepped
+        Failure _ => stepped
         Success marked =>
             before = stepped.stepStore
             cleared = before(mcp = McpModel::putServer (before.mcp, marked(serverCallDone = false, serverCallText = "")))
             match Lists::find (cleared.chats, \chat => chat.chatId == marked.serverCallChat && Model::busy chat)
-                Error _ => Runtime::step cleared
+                Failure _ => Runtime::step cleared
                 Success chat =>
                     afterCall = mcpAnswered (cleared, chat, Model::callNamed (chat, marked.serverCallId), marked.serverCallText)
                     Runtime::asking (afterCall.stepStore, listConcat stepped.requests afterCall.requests)
@@ -170,7 +170,7 @@ module Turn
         match startsWith chat.chatTicket "mcpcall:"
             true => match McpModel::named (store.mcp, drop chat.chatTicket 8)
                 Success server => stopping (store(mcp = McpModel::putServer (store.mcp, McpRun::resting (server, true))), chat, [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = Pick::either (server.serverKind == "url", "mcphttp:${server.serverName}", Pick::either (server.serverReadTicket == "", "mcpread:${server.serverName}", server.serverReadTicket))))])
-                Error _ => stopping (store, chat, [])
+                Failure _ => stopping (store, chat, [])
             false => stopping (store, chat, Pick::either (chat.chatTicket == "", [], [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = chat.chatTicket))]))
 
     // `store` with `chat`'s turn stopped and `cancels` asked of the host: the conversation at rest, each call it owed answered, and the conversations kept.
@@ -300,7 +300,7 @@ module Answers
         _ => Runtime::step store
 
     settingsLoaded (store, outcome) = match outcome
-        Error _ => Runtime::step store
+        Failure _ => Runtime::step store
         Success _ =>
             settings = store.settings
             // A key pasted while the file was being read is the newer word; the dotenv fills only empty slots.
@@ -310,7 +310,7 @@ module Answers
 
     // A saved document that answered: through `of` with its words when the file was found, else the store unchanged.
     readFound (store, outcome, slice, of) = match outcome
-        Error _ => Runtime::step store
+        Failure _ => Runtime::step store
         Success result => match found result
             false => Runtime::step store
             true => of (perform ui::Slices.fetch slice)
@@ -332,7 +332,7 @@ module Answers
     chatsLoaded (store, outcome) = readFound (store, outcome, "chats-file", \doc => Runtime::step (Model::restored (store, doc)))
 
     folderChosen (store, outcome) = match outcome
-        Error _ => Runtime::step store
+        Failure _ => Runtime::step store
         Success path => match path == ""
             true => Runtime::step store
             false =>
@@ -345,7 +345,7 @@ module Answers
 
     // The MCP state from the answer to the read for `slice`: `load` of its words when the read succeeded and `isFound` says the document was there with words, else `missing`.
     mcpDocument (slice, outcome, isFound, load, missing) = match outcome
-        Error _ => missing
+        Failure _ => missing
         Success result =>
             text = perform ui::Slices.fetch slice
             Pick::either (isFound result && text != "", load text, missing)
@@ -369,7 +369,7 @@ module Answers
     // `text` split at its first colon into its kind and the rest; a text without one is all rest, with no kind.
     split text = match indexOf text ":"
         Success at => { kind = take text at, rest = drop text (satAdd at 1) }
-        Error _ => { kind = "", rest = text }
+        Failure _ => { kind = "", rest = text }
 
     // One MCP ticket, `mcp<kind>:<server>`, answered by its kind for its server.
     mcpAnswerOf (store, ticket, outcome) =
@@ -386,7 +386,7 @@ module Answers
     saved (store, outcome) =
         settings = store.settings
         problem = match outcome
-            Error reason => "Your ${Model::saveLabel settings.saveName} could not be saved: ${reason}"
+            Failure reason => "Your ${Model::saveLabel settings.saveName} could not be saved: ${reason}"
             Success _ => ""
         next = listGet settings.savePending 0 ?: ""
         settledStore = store(settings = settings(saving = false, savePending = filterList (settings.savePending, \name => name != next), saveName = "", saveProblem = problem))
@@ -412,7 +412,7 @@ module Answers
         false => match startsWith ticket "save:"
             true => saved (store, outcome)
             false => match chatOf (store, ticket)
-                Error _ => Runtime::step store
+                Failure _ => Runtime::step store
                 Success chat => match (split ticket).kind
                     "images" => Turn::imagesRead (store, chat, ticket, outcome)
                     "model" => Turn::modelAnswered (store, chat, ticket, outcome)

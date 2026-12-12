@@ -244,8 +244,8 @@ test("the page session runs each call in order, carries held slices once and rou
   t.mock.method(globalThis, "fetch", (_url: unknown, init?: RequestInit) => {
     seenSignal = init?.signal ?? undefined;
     return new Promise((_resolve, reject) => {
-      resolveFetch = () => reject(seenSignal?.reason ?? new Error("aborted"));
-      seenSignal?.addEventListener("abort", () => reject(seenSignal?.reason ?? new Error("aborted")));
+      resolveFetch = () => reject(seenSignal?.reason ?? new Failure("aborted"));
+      seenSignal?.addEventListener("abort", () => reject(seenSignal?.reason ?? new Failure("aborted")));
     });
   });
   const pendingHttp = execute({
@@ -272,8 +272,8 @@ test("the page session runs each call in order, carries held slices once and rou
   assert.equal(options.resolveAsset("films/intro.mp4"), "http://127.0.0.1:18791/bank/films/intro.mp4");
   assert.equal(options.resolveAsset("/logo.png"), "http://127.0.0.1:18791/logo.png");
   const reported = t.mock.method(console, "error", () => {});
-  report(new Error("lost"));
-  assert.deepEqual(reported.mock.calls[0]!.arguments, ["Osprey Native application:", new Error("lost")]);
+  report(new Failure("lost"));
+  assert.deepEqual(reported.mock.calls[0]!.arguments, ["Osprey Native application:", new Failure("lost")]);
 });
 
 test("the entry loads the bridge before the webview client", async () => {

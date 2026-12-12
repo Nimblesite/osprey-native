@@ -9,14 +9,14 @@ const CHUNK = 0x8000;
 
 function required(ask: Ask, field: number, name: string): string {
   const value = ask.text(field);
-  if (value === "") throw new Error(`${ask.kind} has no valid ${name}`);
+  if (value === "") throw new Failure(`${ask.kind} has no valid ${name}`);
   return value;
 }
 
 function limitOf(ask: Ask, field: number, most: number): number {
   const value = ask.number(field);
   if (!ask.fields.some((item) => item.field === field) || value <= 0 || value > most) {
-    throw new Error(`${ask.kind} has no valid limit between 1 and ${most}`);
+    throw new Failure(`${ask.kind} has no valid limit between 1 and ${most}`);
   }
   return value;
 }
@@ -43,16 +43,16 @@ export async function chosen(ask: Ask): Promise<Completion> {
   const limit = limitOf(ask, 2, MOST_BYTES);
   const slice = required(ask, 3, "slice");
   const types = ask.texts(1);
-  if (types.length === 0 || types.length > 64 || !types.every((type) => /^[a-z0-9][a-z0-9_-]*$/i.test(type))) throw new Error("choose-file has no valid file extension filter");
+  if (types.length === 0 || types.length > 64 || !types.every((type) => /^[a-z0-9][a-z0-9_-]*$/i.test(type))) throw new Failure("choose-file has no valid file extension filter");
   const file = await picked(types);
   if (file === undefined) return { detail: "" };
-  if (file.size > limit) throw new Error(`${file.name} is ${file.size} bytes, over the ${limit} byte limit`);
+  if (file.size > limit) throw new Failure(`${file.name} is ${file.size} bytes, over the ${limit} byte limit`);
   return { detail: file.name, slices: [{ key: slice, text: base64(new Uint8Array(await file.arrayBuffer())) }] };
 }
 
 function safeFilename(name: string): string {
   if (name === "." || name === ".." || name.includes("/") || name.includes("\\") || name.includes("\0")) {
-    throw new Error(`save-file has no valid name`);
+    throw new Failure(`save-file has no valid name`);
   }
   return name;
 }
@@ -61,7 +61,7 @@ function safeFilename(name: string): string {
 export async function saved(ask: Ask, slices: ReadonlyMap<string, string>): Promise<Completion> {
   const name = safeFilename(required(ask, 1, "name"));
   const text = slices.get(required(ask, 2, "slice"));
-  if (text === undefined) throw new Error("save-file slice is missing");
+  if (text === undefined) throw new Failure("save-file slice is missing");
   const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
   try {
     const anchor = document.createElement("a");

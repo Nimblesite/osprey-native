@@ -224,7 +224,7 @@ module LessonCases
 
     refusal source = match Lessons::read source
         Success _ => "read"
-        Error problem => problem
+        Failure problem => problem
 
     // Refusal tables: the exact rejected source and the rule it breaks.
     rejects (source, message) = expect (refusal (lesson source), message)
@@ -256,7 +256,7 @@ module LessonCases
 
     (** [LESSONS-FORMAT]: every block kind and the state challenge read, in order. *)
     export everyBlock () = match Lessons::read (everyKind ())
-        Error problem => expect (problem, "read")
+        Failure problem => expect (problem, "read")
         Success found => expect (kinds found, "prose,formula,math,image,video,challenge")
 
     (** [LESSONS-FORMAT] [LESSONS-FILES]: each broken form is refused with its JSON path and the rule it breaks. *)
@@ -304,7 +304,7 @@ module LessonCases
         rejects (judgeBlock (), "blocks[0].challenge.kind `judge` is not a challenge kind")
 
     catalogueResult source = match Catalogues::read source
-        Error problem => problem
+        Failure problem => problem
         Success found => "read: " + join (found.catalogueSlugs, ",")
 
     catalogueRefusals () =

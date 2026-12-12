@@ -167,7 +167,7 @@ module Surfaces
         start = lifted (whole (take words cut, 0))
         Placed(placer = action, placed = start, reach = max start (whole (drop words (satAdd cut 1), start)))
 
-    mismatch kind = Error(message = "A ${kind} control was sent a value of the wrong kind")
+    mismatch kind = Failure(error = "A ${kind} control was sent a value of the wrong kind")
 
     (** The typed message `words` means to `binding`: a tap ignores them, a switch reads `true`, a splitter and a caret read a whole number. Strokes, lassos and scene input are refused here: they arrive through their own typed exports, never as text.
     # Examples
@@ -193,7 +193,7 @@ module Surfaces
     // The binding the control numbered `ordinal` delivers, or an error when the view drew no such control.
     bound<S, A> : (Surface<S, A>, int) -> Result<Binding<A>, string>
     bound (held, ordinal) = match listGet held.surfaceBound ordinal
-        Error _ => Error(message = "Unknown control ${ordinal}")
+        Failure _ => Failure(error = "Unknown control ${ordinal}")
         Success binding => Success(value = binding)
 
     (** The message the control numbered `ordinal` delivers with `words`, or an error when the view drew no such control: a host can only name a binding the application issued.
@@ -204,12 +204,12 @@ module Surfaces
     print "${Surfaces::meant (held, 0, "")} ${Surfaces::meant (held, 9, "")}"
     ```
     ```output
-    Success(Act { act: "add" }) Error(Unknown control 9)
+    Success(Act { act: "add" }) Failure(Unknown control 9)
     ```
     *)
     export meant<S, A> : (Surface<S, A>, int, string) -> Result<Message<A>, string>
     meant (held, ordinal, words) = match bound (held, ordinal)
-        Error problem => Error(message = problem)
+        Failure problem => Failure(error = problem)
         Success binding => told (binding, words)
 
     // NaN and the infinities are the floats whose difference from themselves is not zero.
@@ -230,14 +230,14 @@ module Surfaces
     print "${Surfaces::scene (held, 0, Key(keyName = "Space", keyDown = true))}"
     ```
     ```output
-    Error(A non-scene control was sent a value of the wrong kind)
+    Failure(A non-scene control was sent a value of the wrong kind)
     ```
     *)
     export scene<S, A> : (Surface<S, A>, int, Input) -> Result<Message<A>, string>
     scene (held, ordinal, sceneEvent) = match usable (inputNumbers sceneEvent)
-        false => Error(message = "A scene was sent a number that is not finite")
+        false => Failure(error = "A scene was sent a number that is not finite")
         true => match bound (held, ordinal)
-            Error problem => Error(message = problem)
+            Failure problem => Failure(error = problem)
             Success binding => sceneMessage (binding, sceneEvent)
 
     inputNumbers sceneEvent = match sceneEvent
@@ -258,12 +258,12 @@ module Surfaces
     print "${Surfaces::stroke (held, 0, [Point(pointX = 1, pointY = 2)], 3, 40)}"
     ```
     ```output
-    Error(A non-board control was sent a value of the wrong kind)
+    Failure(A non-board control was sent a value of the wrong kind)
     ```
     *)
     export stroke<S, A> : (Surface<S, A>, int, List<Point>, int, int) -> Result<Message<A>, string>
     stroke (held, ordinal, points, width, at) = match bound (held, ordinal)
-        Error problem => Error(message = problem)
+        Failure problem => Failure(error = problem)
         Success binding => strokeMessage (binding, points, width, at)
 
     lassoMessage<A> : (Binding<A>, List<int>) -> Result<Message<A>, string>
@@ -279,12 +279,12 @@ module Surfaces
     print "${Surfaces::lasso (held, 0, [0, 1])}"
     ```
     ```output
-    Error(A non-lasso control was sent a value of the wrong kind)
+    Failure(A non-lasso control was sent a value of the wrong kind)
     ```
     *)
     export lasso<S, A> : (Surface<S, A>, int, List<int>) -> Result<Message<A>, string>
     lasso (held, ordinal, indices) = match bound (held, ordinal)
-        Error problem => Error(message = problem)
+        Failure problem => Failure(error = problem)
         Success binding => lassoMessage (binding, indices)
 
     (** A capability's completion under `ticket`: its result text when `ok`, else the host's reason.
@@ -293,13 +293,13 @@ module Surfaces
     print "${Surfaces::completed ("open-1", true, "notes.txt")} ${Surfaces::completed ("open-2", false, "cancelled")}"
     ```
     ```output
-    Completed { ticket: "open-1", outcome: Success(notes.txt) } Completed { ticket: "open-2", outcome: Error(cancelled) }
+    Completed { ticket: "open-1", outcome: Success(notes.txt) } Completed { ticket: "open-2", outcome: Failure(cancelled) }
     ```
     *)
     export completed<A> : (string, bool, string) -> Message<A>
     completed (ticket, ok, text) = match ok
         true => Completed(ticket = ticket, outcome = Success(value = text))
-        false => Completed(ticket = ticket, outcome = Error(message = text))
+        false => Completed(ticket = ticket, outcome = Failure(error = text))
 
     (** A lifecycle phase the host reached, such as `active` or `background`.
     # Examples
@@ -319,10 +319,10 @@ module Surfaces
     print "${Surfaces::framed 0.016} ${Surfaces::framed (0.0 - 1.0)}"
     ```
     ```output
-    Success(Frame { elapsed: 0.016 }) Error(Invalid frame elapsed time)
+    Success(Frame { elapsed: 0.016 }) Failure(Invalid frame elapsed time)
     ```
     *)
     export framed<A> : float -> Result<Message<A>, string>
     framed elapsed = match finite elapsed && elapsed >= 0.0
         true => Success(value = Frame(elapsed = elapsed))
-        false => Error(message = "Invalid frame elapsed time")
+        false => Failure(error = "Invalid frame elapsed time")

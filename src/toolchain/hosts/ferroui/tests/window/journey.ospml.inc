@@ -7,7 +7,7 @@ extern journey_click (window : int) (label : string) -> int32
 
 tally () = held.surfaceSession.sessionStore.counter.tally
 
-test ("desktop probe reconciles one titled window and routes repeated Add actions", \() => ui::Runtime::guarded (\() =>
+test ("desktop probe reconciles one titled window and routes repeated Add actions", \() => (
     expect (begun 0 != 0, true)
     expect (answer 1, 1)
     expect (toInt (ferroui::ferro_app_init_hosted 0), 0)

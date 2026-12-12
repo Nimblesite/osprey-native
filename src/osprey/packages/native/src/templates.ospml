@@ -71,7 +71,7 @@ module Templates
     ```osprey
     doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
     machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::fill (machine, "{{title}} at {{level|percent}}"))}"
+    print "${( Templates::fill (machine, "{{title}} at {{level|percent}}"))}"
     ```
     ```output
     Hi at 50
@@ -86,7 +86,7 @@ module Templates
     ```osprey
     doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
     machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::measure (machine, Fixed(fixedAt = 12.0)))} ${Runtime::guarded (\() => Templates::measure (machine, Templated(filledFrom = "{{level}} 140")))}"
+    print "${( Templates::measure (machine, Fixed(fixedAt = 12.0)))} ${( Templates::measure (machine, Templated(filledFrom = "{{level}} 140")))}"
     ```
     ```output
     12.0 140.5
@@ -124,7 +124,7 @@ module Templates
     *)
     export skin machine = match Lists::find (machine.machineSkins, \s => s.skinName == Machines::text (machine, "skin"))
         Success s => s
-        Error _ => listGet machine.machineSkins 0 ?: Skin(skinName = "", skinTokens = [], skinBoard = Unboarded)
+        Failure _ => listGet machine.machineSkins 0 ?: Skin(skinName = "", skinTokens = [], skinBoard = Unboarded)
 
     (** The chosen skin's tokens as a theme.
     # Examples
@@ -172,7 +172,7 @@ module Templates
     ```osprey
     doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
     machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::render (machine, machine.machineView))}"
+    print "${( Templates::render (machine, machine.machineView))}"
     ```
     ```output
     [Text { content: "Hi", role: Body, tone: Primary }]
@@ -187,7 +187,7 @@ module Templates
     ```osprey
     doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
     machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    shown = match Runtime::guarded (\() => Templates::view machine)
+    shown = match ( Templates::view machine)
         Themed theme _ => "themed ${theme.spacing}"
         _ => "other"
     print shown

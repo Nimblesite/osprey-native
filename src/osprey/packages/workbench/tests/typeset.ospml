@@ -200,7 +200,7 @@ module ProofTermCases
         check (proof::Pi "x" (nat ()) (proof::App (proof::Const "f" []) (proof::Pi "x" (nat ()) (proof::BVar 1))), binder ("x", ui::Sym "(f (Nat → x))"))
         match Naturals::ofInt 42
             Success value => check (proof::NatLit value, ui::Num "42")
-            Error message => expect (message, "a valid natural")
+            Failure message => expect (message, "a valid natural")
 
     permissions () =
         term = eq (nat (), nat ())
@@ -210,7 +210,7 @@ module ProofTermCases
         expect (structuralEquals (ProofTerms::typeset (termAdd, ["Eq"]), ui::Sym (Terms::show (termAdd, []))), true)
 
     notationIdentities () = match Checked::exported (Environment::empty (), Fixtures::natAddComm ())
-        Error message => expect (message, "canonical arithmetic environment")
+        Failure message => expect (message, "canonical arithmetic environment")
         Success env =>
             expect (join (ProofNotation::permitted env, ","), "Eq,HAdd.hAdd,OfNat.ofNat")
             guardedNames (env, ["Eq", "Eq.refl"], "Eq")
@@ -221,16 +221,16 @@ module ProofTermCases
     guardedNames (env, names, head) = forEachList (names, \name =>
         expect (listContains (ProofNotation::permitted (env(decls = mapRemove (env.decls, name))), head), false)
         match Environment::find (env, name)
-            Error message => expect (message, "required canonical declaration")
+            Failure message => expect (message, "required canonical declaration")
             Success decl => expect (listContains (ProofNotation::permitted (env(decls = mapSet (env.decls, name, decl(body = proof::Axiom)))), head), false))
 
     alphaEquality () = match Checked::exported (Environment::empty (), Fixtures::andSwap ())
-        Error message => expect (message, "canonical equality with universe u")
+        Failure message => expect (message, "canonical equality with universe u")
         Success env => expect (join (ProofNotation::permitted env, ","), "Eq")
 
     (** Expects the checked word-seed basis to permit all five notation heads, and each removed declaration or altered projection to revoke its head. *)
     export runWorkIdentities () = match Checked::exported (Environment::empty (), runWorkBasis ())
-        Error message => expect (message, "checked pinned word-seed notation declarations")
+        Failure message => expect (message, "checked pinned word-seed notation declarations")
         Success env =>
             expect (join (ProofNotation::permitted env, ","), "Eq,HAdd.hAdd,HMul.hMul,OfNat.ofNat,Prod.snd")
             guardedNames (env, ["HMul", "HMul.hMul", "HMul.mk", "Mul", "Mul.mk", "Mul.mul", "Nat", "Nat.add", "Nat.add.match_1", "Nat.below", "Nat.brecOn", "Nat.brecOn.go", "Nat.casesOn", "Nat.mul", "Nat.mul.match_1", "Nat.rec", "Nat.succ", "Nat.zero", "OfNat", "OfNat.mk", "OfNat.ofNat", "PProd", "PProd.mk", "PUnit", "PUnit.unit", "instHMul", "instMulNat", instOfNatNatName, "outParam"], "HMul.hMul")
@@ -240,7 +240,7 @@ module ProofTermCases
             changedProjection env
 
     changedProjection env = match Environment::find (env, "Prod.snd")
-        Error message => expect (message, "canonical second projection")
+        Failure message => expect (message, "canonical second projection")
         Success decl => expect (listContains (ProofNotation::permitted (env(decls = mapSet (env.decls, "Prod.snd", decl(body = proof::Definition (proof::BVar 0))))), "Prod.snd"), false)
 
     // Unchanged declaration/table rows extracted from pinned word-seed.ndjson

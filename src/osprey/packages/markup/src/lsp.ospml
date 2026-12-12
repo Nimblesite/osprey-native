@@ -70,13 +70,13 @@ module Lsp
 
     hoverContract (contract, symbol) = match ListOps::find (contract.scData, \f => f.dfName == symbol)
         Success f => Success(value = "${f.dfName}: ${f.dfType}")
-        Error _ => match ListOps::find (contract.scCommands, \c => c.cdName == symbol)
+        Failure _ => match ListOps::find (contract.scCommands, \c => c.cdName == symbol)
             Success c => Success(value = "command ${c.cdName} (${length c.cdParams} params)")
-            Error _ => ListOps::pick (ListOps::contains (contract.scLayers, symbol), Success(value = "states ${symbol}"), Error(message = "no hover info for `${symbol}`"))
+            Failure _ => ListOps::pick (ListOps::contains (contract.scLayers, symbol), Success(value = "states ${symbol}"), Failure(error = "no hover info for `${symbol}`"))
 
     lineHas (line, needle) = match indexOf line needle
         Success _ => true
-        Error _ => false
+        Failure _ => false
 
     findLineMatching (src, needle) =
         lines = split src "\n" ?: []
@@ -99,7 +99,7 @@ module Lsp
             true => Success(value = DefLocation(defFile = "contract.td", defLine = tdLine, defSymbol = symbol))
             false =>
                 localLine = findLineMatching (source, symbol)
-                ListOps::pick (localLine > 0, Success(value = DefLocation(defFile = "screen", defLine = localLine, defSymbol = symbol)), Error(message = "definition not found for `${symbol}`"))
+                ListOps::pick (localLine > 0, Success(value = DefLocation(defFile = "screen", defLine = localLine, defSymbol = symbol)), Failure(error = "definition not found for `${symbol}`"))
 
     (** Format-on-save preserving all comments and `@design.*` metadata ([UI-MARKUP-TOOLING]).
     # Examples

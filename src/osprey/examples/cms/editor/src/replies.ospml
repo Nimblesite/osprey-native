@@ -49,7 +49,7 @@ module Replies
 
     picked (store, outcome) = match outcome
         Success receipt => chosen (store, receipt)
-        Error reason => Runtime::step (Update::noticed (store, "bad", "No file was chosen", reason))
+        Failure reason => Runtime::step (Update::noticed (store, "bad", "No file was chosen", reason))
 
     // One part landed: send the next, or report the commit the last one made and open the file.
     parted (store, text) =

@@ -349,7 +349,7 @@ module Views
     (** [NATIVE-SHM-VIEW] Runs `work` with every control written straight into the shared frame the host reads in place. An application's boundary wraps its exports in it.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Views::shared (\() => 7))}"
+    print "${( Views::shared (\() => 7))}"
     ```
     ```output
     7
@@ -367,7 +367,7 @@ module Views
     # Examples
     ```osprey
     view = Column(columnLook = Views::plain, columnItems = [Wording(wordsLook = Views::plain, wordsText = "Total"), Press(pressLook = Views::plain, pressWords = "Save", pressAction = "save")])
-    print "${Runtime::guarded (\() => Views::quiet (\() => Views::render view))}"
+    print "${( Views::quiet (\() => Views::render view))}"
     ```
     ```output
     ["save"]
@@ -391,7 +391,7 @@ module Views
 
     each<A> : (Walk<A>, int, List<View<A>>, int) -> Walk<A>
     each (walk, parent, items, index) = match listGet items index
-        Error _ => walk
+        Failure _ => walk
         Success item => each (draw (walk, parent, item), parent, items, satAdd index 1)
 
     draw<A> : (Walk<A>, int, View<A>) -> Walk<A>
@@ -434,7 +434,7 @@ module Views
     # Examples
     ```osprey
     view = Column(columnLook = Views::plain, columnItems = [Wording(wordsLook = Views::plain, wordsText = "Total"), Press(pressLook = Views::plain, pressWords = "Save", pressAction = "save")])
-    walk = Runtime::guarded (\() => Views::drawn view)
+    walk = ( Views::drawn view)
     print "${mapList (walk.walkRows, \row => row.placedKind)} ${walk.walkBound}"
     ```
     ```output
@@ -448,7 +448,7 @@ module Views
     # Examples
     ```osprey
     view = Column(columnLook = Views::plain, columnItems = [Wording(wordsLook = Views::plain, wordsText = "Total"), Press(pressLook = Views::plain, pressWords = "Save", pressAction = "save")])
-    print "${Runtime::guarded (\() => Views::quiet (\() => Views::render view))}"
+    print "${( Views::quiet (\() => Views::render view))}"
     ```
     ```output
     ["save"]

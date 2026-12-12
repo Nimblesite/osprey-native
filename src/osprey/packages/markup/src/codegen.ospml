@@ -181,12 +181,12 @@ module Codegen
     lowerPack (green, contract, layers, tokenSet) =
         hdr = ScreenPackHeader(schemaMajor = SchemaInfo::major (), schemaMinor = SchemaInfo::minor (), fingerprint = SchemaInfo::fingerprint (), screenName = contract.scName)
         tpls = match Cst::findKind (green, GkScreen)
-            Error _ => []
+            Failure _ => []
             Success sc => lowerTemplates (sc, [])
         rootIdx = ListOps::pick (length tpls > 0, satSub (length tpls) 1, 0)
         theme = lowerTheme tokenSet
         skins = match Cst::findKind (green, GkScreen)
-            Error _ => [Skin(skinName = "default", skinTheme = theme, skinBoard = Unboarded)]
+            Failure _ => [Skin(skinName = "default", skinTheme = theme, skinBoard = Unboarded)]
             Success sc => listConcat [Skin(skinName = "default", skinTheme = theme, skinBoard = Unboarded)] (mapList (Cst::kidsOfKind (sc, GkSkinBlock), \s => lowerSkin (s, theme)))
         ScreenPack(header = hdr, knobs = mapList (contract.scData, lowerKnob), commands = mapList (contract.scCommands, lowerCommand), conditions = [Always], layers = mapList (layers, lowerLayer), templates = tpls, rootTemplateIndex = rootIdx, skins = skins)
 
@@ -205,7 +205,7 @@ module Codegen
     export compile (source, tokenSet, tdSource) =
         cert = Proofs::certify (source, tokenSet, tdSource)
         match cert.certAllProved
-            false => Error(message = "refusing codegen: ${length cert.certDiags} verification error(s)")
+            false => Failure(error = "refusing codegen: ${length cert.certDiags} verification error(s)")
             true =>
                 green = (Parser::parse source).parsedGreen
                 contract = Contract::extract green

@@ -24,7 +24,7 @@ module ExportInductive
     print "${ExportInductive::blocked (tables, line)} ${ExportInductive::blocked (tables, jsonDecode "{\"inductive\": {\"types\": [], \"ctors\": [], \"recs\": []}}" ?: JsonNull)}"
     ```
     ```output
-    Success({ formers: [{ name: "True", params: [], ty: Sort(Zero), body: TypeFormer({ familyParams: 0, familyIndices: 0, familyCtors: ["True.intro"], familyRecursive: false, familyReflexive: false, familyAll: ["True"], familyNested: 0 }) }], ctors: [{ name: "True.intro", params: [], ty: Const("True", []), body: Constructor({ ctorFamily: "True", ctorIndex: 0, ctorParams: 0, ctorFields: 0 }) }], recursors: [{ name: "True.rec", params: [], ty: Pi("m", Pi("t", Const("True", []), Sort(Zero)), Pi("h", App(BVar(1), Const("True.intro", [])), Pi("t", Const("True", []), App(BVar(2), BVar(0))))), body: Recursor({ elimFamily: "True", elimAll: ["True"], elimMotives: 1, elimParams: 0, elimIndices: 0, elimMinors: 1, elimRules: [{ ruleCtor: "True.intro", ruleFields: 0, ruleRhs: Lam("m", Pi("t", Const("True", []), Sort(Zero)), Lam("h", App(BVar(1), Const("True.intro", [])), Lam("t", Const("True", []), BVar(1)))) }], elimK: true }) }] }) Error(no type)
+    Success({ formers: [{ name: "True", params: [], ty: Sort(Zero), body: TypeFormer({ familyParams: 0, familyIndices: 0, familyCtors: ["True.intro"], familyRecursive: false, familyReflexive: false, familyAll: ["True"], familyNested: 0 }) }], ctors: [{ name: "True.intro", params: [], ty: Const("True", []), body: Constructor({ ctorFamily: "True", ctorIndex: 0, ctorParams: 0, ctorFields: 0 }) }], recursors: [{ name: "True.rec", params: [], ty: Pi("m", Pi("t", Const("True", []), Sort(Zero)), Pi("h", App(BVar(1), Const("True.intro", [])), Pi("t", Const("True", []), App(BVar(2), BVar(0))))), body: Recursor({ elimFamily: "True", elimAll: ["True"], elimMotives: 1, elimParams: 0, elimIndices: 0, elimMinors: 1, elimRules: [{ ruleCtor: "True.intro", ruleFields: 0, ruleRhs: Lam("m", Pi("t", Const("True", []), Sort(Zero)), Lam("h", App(BVar(1), Const("True.intro", [])), Lam("t", Const("True", []), BVar(1)))) }], elimK: true }) }] }) Failure(no type)
     ```
     *)
     export blocked (tables, json) = Terms::upon (ExportJson::fieldIn (json, "inductive"), \group => Terms::upon (strict (group, groupMembers (), "inductive"), \_known => grouped (tables, group)))
@@ -48,7 +48,7 @@ module ExportInductive
 
     (** A member list that must hold at least one entry. *)
     nonEmpty (items, what) = match items
-        [] => Error(message = "no ${what}")
+        [] => Failure(error = "no ${what}")
         [_, ..._] => Success(value = items)
 
     formerOf (tables, json) = declared (tables, json, strict (json, typeMembers (), "type"), familyBody)
@@ -96,7 +96,7 @@ module ExportInductive
     eliminatorFamily (remaining, name, all) = match remaining
         [] => match listGet (all, 0)
             Success first => first
-            Error _ => name
+            Failure _ => name
         [first, ...rest] => match startsWith (name, "${first}.")
             true => first
             false => eliminatorFamily (rest, name, all)
@@ -136,14 +136,14 @@ module ExportInductive
     clean (json) = Terms::upon (ExportJson::boolIn (json, "isUnsafe"), \unsafe => unsafely (unsafe))
 
     unsafely (unsafe) = match unsafe
-        true => Error(message = "unsupported: unsafe declaration")
+        true => Failure(error = "unsupported: unsafe declaration")
         false => Success(value = true)
 
     (** `json` carries only the members `allowed`: one the format does not
         define is refused, never dropped. *)
     strict (json, allowed, kind) = match json
         JsonObject members => scanned (members, allowed, kind)
-        _ => Error(message = "not an object")
+        _ => Failure(error = "not an object")
 
     scanned (members, allowed, kind) = match members
         [] => Success(value = true)
@@ -152,8 +152,8 @@ module ExportInductive
     knownMember (member, allowed, kind) = match member
         JsonMember name _ => match listContains (allowed, name)
             true => Success(value = true)
-            false => Error(message = "unknown ${kind} member `${name}`")
-        _ => Error(message = "not a member")
+            false => Failure(error = "unknown ${kind} member `${name}`")
+        _ => Failure(error = "not a member")
 
     groupMembers () = ["ctors", "recs", "types"]
 

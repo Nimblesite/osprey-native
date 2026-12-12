@@ -21,7 +21,7 @@ draw (root, choices) =
     issued
 
 refused result = match result
-    Error _ => true
+    Failure _ => true
     Success _ => false
 
 checkEvents issued =
@@ -36,14 +36,14 @@ checkPicker (issued, keys) =
     forEachList (["", "wrong", "-1", "99"], \value => expect (refused (Nodes::message (issued, 4, value)), true))
     forEachList (keys, \entry => expect (Nodes::message (issued, 4, entry.index), Success(value = ui::Chose(chooser = 44, chosen = entry.key))))
 
-test ("windowless frames reconcile controls and route only valid events", \() => ui::Runtime::guarded (\() =>
+test ("windowless frames reconcile controls and route only valid events", \() => (
     root = Reading::panel ()
     expect (root > 0, true)
     expect (Ferro::begin (), 0)
     _ = Ferro::open ("UnknownOspreyControl", 0)
     _ = Ferro::close ()
     match Ferro::commit ()
-        Error message => expect (contains message "UnknownOspreyControl", true)
+        Failure message => expect (contains message "UnknownOspreyControl", true)
         Success _ => expect (false, true)
     alpha = Ui::choice ("α", "Alpha")
     full = draw (root, [alpha, Ui::choice ("β", "Beta")])
@@ -69,7 +69,7 @@ tabFrame (root, selected, page) =
     expect (Reading::count root, 2)
     expect (Reading::childText (root, 1, "Text"), page)
 
-test ("tab headers stay inside their horizontal bar while selected pages change", \() => ui::Runtime::guarded (\() =>
+test ("tab headers stay inside their horizontal bar while selected pages change", \() => (
     root = Reading::panel ()
     tabFrame (root, "α", "First page")
     tabFrame (root, "β", "Second page")

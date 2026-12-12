@@ -4,7 +4,6 @@
 // view rows, scene rows and typed requests.
 namespace flocktests
 
-import ui::Runtime
 import ui::Surfaces
 import ui::Requests
 import ui::Lists
@@ -49,7 +48,7 @@ slice = "[40,30,20]"
 bench work =
     handle Bench
         drive d => driven := d
-    Runtime::guarded work
+    work ()
 
 // The host's held slices, answered as a host answers them ([UI-EFFECTS]).
 hosted work =
@@ -93,7 +92,7 @@ described (capability, field) = match capability
 // One field of the request `ticket` made, read typed instead of decoded.
 askedWith (ran, ticket, field) = match Lists::find (askedOf ran, \request => request.ticket == ticket)
     Success request => described (request.capability, field)
-    Error _ => ""
+    Failure _ => ""
 
 requestKinds ran = join (mapList (askedOf ran, \request => Requests::kind request.capability)) ","
 
@@ -112,7 +111,7 @@ measured (ran, field) = match sketchOf ran
         "width" => toString first.sketchedAs.sketchWidth
         "height" => toString first.sketchedAs.sketchHeight
         _ => toString (length first.sketchedAs.sketchShapes)
-    Error _ => "no scene"
+    Failure _ => "no scene"
 
 // ---- the boundary a host calls, one typed event at a time ----
 // A launch names its arguments before `open`; two birds are enough for a step whose store the

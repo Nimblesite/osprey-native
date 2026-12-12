@@ -52,11 +52,11 @@ module ImportedCases
             Success entries =>
                 expect (length entries, 1)
                 expect (join (mapList (entries, \entry => entry.importedName), ","), "id_imp")
-            Error message => expect (message, "a checked theorem catalogue")
+            Failure message => expect (message, "a checked theorem catalogue")
 
     // The theorem `SameSyntax.lean` proves, opened as a user's own export, then with another theorem's proof.
     sameSyntax () = match FixtureFiles::read "../../../examples/proof/kernel/exports/same_syntax.ndjson"
-        Error problem => expect (problem, "the same_syntax export")
+        Failure problem => expect (problem, "the same_syntax export")
         Success source =>
             expect (axiomsOf (ImportedProofs::check (source, "SameSyntax.same_syntax")), "Classical.choice,Quot.sound")
             expect (axiomsOf (ImportedProofs::check (source, "SameSyntax.lump_eq_of_tree_eq")), "Quot.sound")
@@ -64,7 +64,7 @@ module ImportedCases
 
     axiomsOf outcome = match outcome
         Success entry => join (entry.importedAxioms, ",")
-        Error message => message
+        Failure message => message
 
     // Expression 608 is the proof of lump_eq_of_tree_eq; 1221 is the proof of same_syntax.
     swappedProof source = replace (source, "\"type\":814,\"value\":1221", "\"type\":814,\"value\":608") ?: ""
@@ -74,7 +74,7 @@ module ImportedCases
 
     (** Expects an export over 8 MiB to be refused by size, for a single check and a catalogue alike. *)
     export oversized () = match repeat ("x", 8388609)
-        Error message => expect (message, "an allocated oversized input")
+        Failure message => expect (message, "an allocated oversized input")
         Success text =>
             expect (byteLength text, 8388609)
             expect (describes (text, "id_imp"), "error: the proof export exceeds 8 MiB")
@@ -82,18 +82,18 @@ module ImportedCases
 
     catalogueError outcome = match outcome
         Success _ => "unexpected success"
-        Error message => message
+        Failure message => message
 
     described outcome = match outcome
         Success entry => "${entry.importedName} | ${entry.importedStatement} | ${assumptions entry.importedAxioms}"
-        Error message => "error: ${message}"
+        Failure message => "error: ${message}"
 
     (** The kernel's verdict line for `name` in `source`. *)
     describes (source, name) = described (ImportedProofs::check (source, name))
 
     assumptions names = match Trust::described (Success(value = names))
         Success text => text
-        Error message => "refused: ${message}"
+        Failure message => "refused: ${message}"
 
     (** The `id_imp` export with one extra axiom, `unusedAssumption`, that no theorem uses. *)
     export withUnused () = "${Fixtures::idImp ()}{\"in\":16,\"str\":{\"pre\":0,\"str\":\"unusedAssumption\"}}\n{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":16,\"type\":0}}\n"
@@ -327,7 +327,7 @@ module ImportedFlowCases
 
     (** Expects an import over the 1 MiB inline limit to be kept as a host slice, to check while the slice is held, and to be refused once the host drops it. *)
     export largeSource () = match repeat ("\n", 1048577)
-        Error problem => expect (problem, "allocated fixture padding")
+        Failure problem => expect (problem, "allocated fixture padding")
         Success padding =>
             source = Fixtures::idImp () + padding
             after = askLoaded source
@@ -355,7 +355,7 @@ module ImportedFlowCases
         forgedCatalogue ()
 
     bundledLarge selected = match repeat (" ", 1048577)
-        Error message => expect (message, "allocated large valid JSON fixture")
+        Failure message => expect (message, "allocated large valid JSON fixture")
         Success padding => retainedBundled (selected, padding + Fixtures::idImp (), padding + Fixtures::idImpBad ())
 
     retainedBundled (selected, source, corrupted) =
@@ -453,11 +453,11 @@ module ImportMemoCases
 
     accepted outcome = match outcome
         Success entry => entry.importedName == "id_imp" && isEmpty entry.importedAxioms
-        Error _ => false
+        Failure _ => false
 
     refused outcome = match outcome
         Success _ => false
-        Error message => startsWith message "type mismatch:"
+        Failure message => startsWith message "type mismatch:"
 
     accepts source = expect (accepted (CachedImports::check (source, "id_imp")), true)
 

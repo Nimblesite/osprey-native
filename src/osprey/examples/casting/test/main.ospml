@@ -110,7 +110,7 @@ bench work =
         rig f => fake := f
         drive d => driven := d
         list text => browsed := text
-    ui::Runtime::guarded work
+    work ()
 // A launch: the platform, then the arguments the host was opened with.
 beganIn (saved, platform, arguments) =
     reset ()
@@ -124,7 +124,7 @@ drawn () = began ["--skin", "sherbet"]
 machineNow () = (Drive::holding driven).screen.screenMachine
 token name = match Themes::named (Templates::theme (machineNow ()), name)
     Success found => found.tokenLight
-    Error _ => "missing"
+    Failure _ => "missing"
 // One typed host event, sent the way a host sends it.
 post step = hosted (\() => kept (step driven))
 completedIn (saved, ticket, ok, problem) = hostedIn saved (\() => kept (Drive::completed (driven, ticket, ok, problem)))
@@ -165,13 +165,13 @@ described (capability, field) = match field
     _ => detail (capability, field)
 asked (ticket, field) = match askOf ticket
     Success r => described (r.capability, field)
-    Error _ => ""
+    Failure _ => ""
 askedLimit ticket = parseInt (asked (ticket, "limit")) ?: 0
 writeOf key = Lists::find (driven.drivenSurface.surfaceWritten, \w => w.sliceKey == key)
 staged key = (writeOf key ?: Requests::write ("", "")).sliceText
 hasSlice key = match writeOf key
     Success _ => true
-    Error _ => false
+    Failure _ => false
 skinNow () = ui::Machines::text (machineNow (), "skin")
 // A Windows launch, whose host names its own browse helper with `--browse` ([CAST-DESIGN-NATIVE]).
 helped () = beganIn ("", "windows", ["--skin", "midnight", "--browse", "C:/Apps/casting/cast-browse.exe"])
@@ -341,7 +341,7 @@ test ("a Windows launch finds the TVs with the helper `--browse` names, a Mac la
     started ()
     expect (browser (), "/usr/bin/perl -e alarm 3; exec @ARGV /usr/bin/dns-sd -Z _googlecast._tcp local")))
 tone (theme, key, name, work) = match ui::Themes::named (theme, name)
-    Error _ => expect (key + " " + name, "present")
+    Failure _ => expect (key + " " + name, "present")
     Success fill => work fill
 
 // Whether `ink` reads on `fill` at 4.5:1, in the light theme and in the dark.
@@ -350,7 +350,7 @@ reads (fill, ink) =
     expect (ui::Contrast::ratio (fill.tokenDark, ink.tokenDark) >= 4.5, true)
 
 skinContrast key = match readFile "src/osprey/examples/casting/player.machine.json"
-    Error problem => expect (problem, "readable casting machine")
+    Failure problem => expect (problem, "readable casting machine")
     Success source =>
         base = App::loaded source
         machine = ui::Machines::feed (base.screen.screenMachine, [ui::Fact(factName = "skin", factValue = ui::Values::text key)])

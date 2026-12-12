@@ -2,7 +2,6 @@
 // the real document and adapter, driven entirely by pointer events aimed through
 // each canvas control's accessible label, with its inputs, states and lettering read back.
 
-import ui::Runtime
 import ui::Surfaces
 import ui::Lists
 import ui::Canvases
@@ -51,7 +50,7 @@ hosted work =
 bench work =
     handle Bench
         drive d => driven := d
-    Runtime::guarded work
+    work ()
 
 begun skin =
     perform Bench.drive (freshDrive ())
@@ -454,7 +453,7 @@ histories (store, lever) =
     after = (signalflow::Flow::pulled (store, ui::Fire(fireName = lever), ui::Values::none ())).stepStore
     "${length after.past}/${length after.future}"
 
-test ("undo and redo at the edges of their history, a refused document shown in place, and the repository theme", \() => Runtime::guarded (\() =>
+test ("undo and redo at the edges of their history, a refused document shown in place, and the repository theme", \() => (
     fresh = document ()
     expect ((fresh.screen.screenMachine).machineFault, "")
     // Nothing recorded yet: undo and redo restore nothing, and the lever's own change is the first snapshot.

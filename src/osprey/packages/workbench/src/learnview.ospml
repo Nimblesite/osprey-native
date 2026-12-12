@@ -46,7 +46,7 @@ module LearnViews
             ui::Stack _ children => length children
             _ => 0
         print "${count}"
-    ui::Runtime::guarded draw
+    draw ()
     ```
     ```output
     2
@@ -86,14 +86,14 @@ module LearnViews
             ui::Stack _ children => length children
             _ => 0
         print "${count}"
-    ui::Runtime::guarded draw
+    draw ()
     ```
     ```output
     2
     ```
     *)
     export lesson () = match Lessons::read (shelf ()).openSource
-        Error said => Ui::column [Ui::button ("All lessons", "chevron.left", Close), Ui::badge (said, exclamationmarkTriangle, ui::Danger)]
+        Failure said => Ui::column [Ui::button ("All lessons", "chevron.left", Close), Ui::badge (said, exclamationmarkTriangle, ui::Danger)]
         Success found => Ui::column (listConcat ([Ui::button ("All lessons", "chevron.left", Close), Ui::styled (found.lessonTitle, ui::Title, ui::Primary), Ui::styled (found.lessonSummary, ui::Lead, ui::Secondary)], mapList (found.lessonBlocks, \block => shown block)))
 
     // Media paths are relative to the lessons folder; the hosts resolve them from the application's folder.
@@ -111,7 +111,7 @@ module LearnViews
     source = "{\"format\":1,\"slug\":\"intro\",\"title\":\"Introduction\",\"summary\":\"Start here.\",\"stage\":1,\"minutes\":3,\"after\":[],\"blocks\":[{\"kind\":\"challenge\",\"challenge\":{\"kind\":\"state\",\"id\":\"state\",\"prompt\":\"Write it.\",\"variables\":[\"p\"],\"expected\":\"p → p\",\"hints\":[]}}]}"
     prompt = match LearnViews::find (source, "state")
         Success item => item.challengePrompt
-        Error problem => problem
+        Failure problem => problem
     print "${prompt}"
     ```
     ```output
@@ -119,7 +119,7 @@ module LearnViews
     ```
     *)
     export find (source, id) = match Lessons::read source
-        Error said => Error(message = said)
+        Failure said => Failure(error = said)
         Success found => Lists::find (Blocks::challenges found.lessonBlocks, \item => item.challengeId == id)
 
     (** [LESSONS-CHALLENGES] Challenge `id`: its prompt, what is given, the answer, the kernel's mark, the hints shown and the controls.
@@ -132,7 +132,7 @@ module LearnViews
             ui::Text content _ _ => content
             _ => ""
         print "${text}"
-    ui::Runtime::guarded draw
+    draw ()
     ```
     ```output
     Choose a challenge.
@@ -156,7 +156,7 @@ module LearnViews
     ```
     *)
     export challengeState (bench, id) = match find (bench.shelf.openSource, id)
-        Error said => MissingChallenge said
+        Failure said => MissingChallenge said
         Success item => ReadyChallenge item (Tutors::attempt (bench.tutor, Tutors::keyOf (bench.shelf.openSlug, id)))
 
     posed (item, work) = match item.challengeTask

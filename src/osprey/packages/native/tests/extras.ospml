@@ -8,7 +8,6 @@ import ui::Hosting
 import ui::MachineDocs
 import ui::Machines
 import ui::Requests
-import ui::Runtime
 import ui::Surfaces
 import ui::Values
 import ui::Views
@@ -208,7 +207,7 @@ module Extras
     boundHolds (machine, probe) = expect (Machines::holds (machine, ui::Compared(comparedInput = "level", comparedBy = probe.by, comparedWith = Values::number probe.with)), probe.want)
 
     (** "machine edge cases cover every template variant fault cycle request payload and pointer state (extra: number comparisons hold their bounds)". *)
-    export machineEdge () = Runtime::guarded (\() =>
+    export machineEdge () = (
         machine = completeMachine ()
         expect (problemOr (MachineDocs::load "{\"schema\":1,\"inputs\":{},\"layers\":[],\"view\":{}}", "loaded"), "view.kind: no node kind \"\"")
         forEachList ([{ by = ui::Below, with = 0.26, want = true }, { by = ui::Below, with = 0.24, want = false }, { by = ui::Above, with = 0.2, want = true }, { by = ui::Above, with = 1.0, want = false }], \probe => boundHolds (machine, probe)))
@@ -219,7 +218,7 @@ module Extras
         forEachList (["00:25", "01:40"], \text => expect (nativeShows (canvas, text) || nativeLetters (canvas, text), true))
 
     (** "real machine documents render every skin and drive pointers sliders drags menus room and native lettering (extra: playback lettering renders on every skin)". *)
-    export realPlayback () = Runtime::guarded (\() =>
+    export realPlayback () = (
         connecting = realFire (playerReady (realSkinned (playerMachine (), "midnight"), "Demo track"), "play")
         expect (length (Machines::requests connecting) > 0, true)
         fed = playerPlaying (connecting, 25.0, 100.0)

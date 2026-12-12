@@ -21,60 +21,60 @@ effect FixtureReport
 
 (** Fallible fixtures keep their errors until the test boundary or an explicit host-error payload. *)
 module FixtureFiles
-    (** The lessons directory, found from the repository root or one level up, or an `Error` naming both paths it failed to read. *)
+    (** The lessons directory, found from the repository root or one level up, or a `Failure` naming both paths it failed to read. *)
     export root () = match readFile "src/osprey/packages/workbench/lessons/catalogue.json"
         Success _ => Success(value = "src/osprey/packages/workbench/lessons/")
-        Error repositoryProblem => match readFile "../lessons/catalogue.json"
+        Failure repositoryProblem => match readFile "../lessons/catalogue.json"
             Success _ => Success(value = "../lessons/")
-            Error suiteProblem => Error(message = "No workbench fixtures: src/osprey/packages/workbench/lessons/catalogue.json: ${repositoryProblem}; ../lessons/catalogue.json: ${suiteProblem}")
+            Failure suiteProblem => Failure(error = "No workbench fixtures: src/osprey/packages/workbench/lessons/catalogue.json: ${repositoryProblem}; ../lessons/catalogue.json: ${suiteProblem}")
 
-    (** The text of fixture `path` under the lessons directory, or an `Error` naming the fixture. *)
+    (** The text of fixture `path` under the lessons directory, or a `Failure` naming the fixture. *)
     export read path = bind (root (), \directory => readAt (directory, path))
 
-    (** The byte size of fixture `path`, or an `Error` naming the fixture. *)
+    (** The byte size of fixture `path`, or a `Failure` naming the fixture. *)
     export size path = bind (root (), \directory => fileSize (directory + path))
 
     readAt (directory, path) = match readFile (directory + path)
         Success text => Success(value = text)
-        Error problem => Error(message = "Workbench fixture ${directory}${path}: ${problem}")
+        Failure problem => Failure(error = "Workbench fixture ${directory}${path}: ${problem}")
 
     (** A `Success` carrying `value`. *)
     export ok value = Success(value = value)
 
-    (** `next` applied to a successful `result`'s value, or that `Error` passed through. *)
+    (** `next` applied to a successful `result`'s value, or that `Failure` passed through. *)
     export bind (result, next) = match result
-        Error problem => Error(message = problem)
+        Failure problem => Failure(error = problem)
         Success value => next value
 
     (** Records `problem` through the `FixtureReport` effect, for the enclosing `checked` case to fail on. *)
     export report problem = perform FixtureReport.record problem
 
-    (** Unit-only: a Result-returning case must not be buried inside Success(Error(...)). *)
+    (** Unit-only: a Result-returning case must not be buried inside Success(Failure(...)). *)
     export unit : (Unit -> Unit) -> (Unit -> Result<Unit, string>)
     unit work = \() => ok (work ())
 
-    (** A case that runs `work`, failing on every problem it reports and on an `Error`, passing on a `Success`. *)
+    (** A case that runs `work`, failing on every problem it reports and on a `Failure`, passing on a `Success`. *)
     export checked : (Unit -> Result<Unit, string>) -> (Unit -> Unit)
     checked work = \() =>
         handle FixtureReport
             record problem => check problem true false
         match work ()
             Success _ => expect (true, true)
-            Error problem => check problem true false
+            Failure problem => check problem true false
 
     (** A malformed formula returns its exact fault instead of inventing a proposition. *)
     export formula (context, text) = match Formulas::read text
         workbench::Read found => Success(value = found)
-        workbench::Faulted fault => Error(message = "${context} formula ${text}: fault ${toString fault.column}: ${fault.expected}")
+        workbench::Faulted fault => Failure(error = "${context} formula ${text}: fault ${toString fault.column}: ${fault.expected}")
 
-    (** Expects a missing fixture and a malformed formula to each end in an `Error` naming them. *)
+    (** Expects a missing fixture and a malformed formula to each end in a `Failure` naming them. *)
     export failures () =
         mentions (read "missing-fixture-regression.json", "missing-fixture-regression.json")
         mentions (formula ("regression", ")"), "regression formula ): fault")
 
     (** The failure must carry `sought` in its message; a Success is itself the defect. *)
     mentions (result, sought) = match result
-        Error problem => expect ((indexOf (problem, sought) ?: -1) >= 0, true)
+        Failure problem => expect ((indexOf (problem, sought) ?: -1) >= 0, true)
         Success _ => expect (true, false)
 
 (** One live session: the driven surface, the host-held slices, the frames kept between steps and the regions the last step redrew. *)
@@ -112,7 +112,7 @@ module Drive
 
     file (path, result) = match result
         Success text => JsonObject [Doc::str ("path", path), Doc::str ("error", ""), Doc::str ("text", text)]
-        Error problem =>
+        Failure problem =>
             FixtureFiles::report problem
             JsonObject [Doc::str ("path", path), Doc::str ("error", problem)]
 
@@ -148,7 +148,7 @@ module Drive
     // The value `pick` reads in the region `key`, or `fallback` when no such region was drawn.
     at (case, key, pick, fallback) = match region (case, key)
         Success found => pick found
-        Error _ => fallback
+        Failure _ => fallback
 
     (** The semantic tree of region `key` as a document, or `{}` when the app did not draw it. *)
     export node (case, key) = at (case, key, \found => tree found.snapshotValue, JsonObject [])
@@ -177,7 +177,7 @@ module Drive
     (** The host-held slices the listed sessions left, as a host reads them back. *)
     export hostSlices cases = match listGet cases (satSub (length cases) 1)
         Success last => last.caseHeld
-        Error _ => held ()
+        Failure _ => held ()
 
     (** The step `next` already took from this session, for a case reader that expects one. *)
     export post (_case, next) = next
@@ -201,7 +201,7 @@ module Drive
     (** A press of the control labelled `label`; `region` is named by call sites that keep it. *)
     export press (case, key, label) = match region (case, key)
         Success found => pressedIn (case, buttonIn (label, found.snapshotValue), label)
-        Error _ => step (case, \d => uitest::Drive::press (d, label))
+        Failure _ => step (case, \d => uitest::Drive::press (d, label))
 
     (** A press of `label` in `key` that must have requested `ticket`. *)
     export requested (case, key, label, ticket) =
@@ -217,11 +217,11 @@ module Drive
     // A host press on the binding of the button the region drew, or the first control `label` names when it drew none.
     pressedIn (case, found, label) = match found
         Success act => sent (case, Lists::position (case.caseDriven.drivenSurface.surfaceBound, \bound => structuralEquals bound (ui::Tap(action = act))), "")
-        Error _ => step (case, \d => uitest::Drive::press (d, label))
+        Failure _ => step (case, \d => uitest::Drive::press (d, label))
 
     labelledAct (named, act) = match named
         true => Success(value = act)
-        false => Error(message = "another button")
+        false => Failure(error = "another button")
 
     buttonIn (label, node) = match node
         ui::Button text _ _ _ act => labelledAct (text == label, act)
@@ -235,7 +235,7 @@ module Drive
 
     nth (d, label, index) = match listGet (uitest::Views::labelled (d.drivenSeen, label)) index
         Success found => found.controlOrdinal
-        Error _ => 0 - 1
+        Failure _ => 0 - 1
 
     (** A control event at `ordinal`, which no current control need carry: the host can name only the bindings the app issued. *)
     export stray (case, ordinal, words) = sent (case, ordinal, words)
@@ -263,11 +263,11 @@ module Drive
         _ => searchChildren (node, editorIn)
 
     searchChildren : (ui::Node<workbench::Act>, (ui::Node<workbench::Act>) -> Result<workbench::Act, string>) -> Result<workbench::Act, string>
-    searchChildren (node, look) = foldList (childrenOf node, Error(message = "no such component"), \(found, child) => eitherFound (found, look child))
+    searchChildren (node, look) = foldList (childrenOf node, Failure(error = "no such component"), \(found, child) => eitherFound (found, look child))
 
     eitherFound (found, next) = match found
         Success _ => found
-        Error _ => next
+        Failure _ => next
 
     childrenOf node = match node
         ui::Stack _ items => items
@@ -329,14 +329,14 @@ module Drive
 
     isSuccess found = match found
         Success _ => true
-        Error _ => false
+        Failure _ => false
 
     (** The action of the `label` button `issued` drew in `region`, delivered to this session as a host still holding that old frame would. *)
     export stale (case, issued, key, label) = at (issued, key, \found => staleAct (case, buttonIn (label, found.snapshotValue)), case)
 
     staleAct (case, found) = match found
         Success act => exported (case, ui::Act(act = act))
-        Error _ => case
+        Failure _ => case
 
     (** A session with the catalogue and every lesson loaded. *)
     export loaded () = completed (completed (started (), "lessons:catalogue", "{}"), lessonsTexts, "{}")

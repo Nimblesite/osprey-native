@@ -41,7 +41,7 @@ export function pageSession(module: WebAssembly.Module): WorkspaceSession {
     const controller = pending.get(ticket);
     if (controller !== undefined) {
       pending.delete(ticket);
-      controller.abort(new Error("cancelled"));
+      controller.abort(new Failure("cancelled"));
     }
     return { detail: "" };
   };

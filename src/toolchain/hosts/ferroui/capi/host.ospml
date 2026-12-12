@@ -6,7 +6,6 @@
 namespace app
 
 import ui::Hosting
-import ui::Runtime
 import ui::Surfaces
 import ui::Views
 import ferro::Ferro
@@ -31,14 +30,14 @@ unheard tag = refused "FerroUI sent tag ${tag} before the host drew a frame"
 stepped work =
     handle ui::Slices
         fetch key => "slice ${key} is not held by the FerroUI host yet"
-    Runtime::guarded (\() => Views::quiet work)
+    ( Views::quiet work)
 
 // Writes `surface`'s view as FerroUI's frame and keeps both; 0 when the application took the step.
 shown surface =
     store = surface.surfaceSession.sessionStore
     application = program ()
     match Nodes::frame (application.programRender (store, store, [], []), "Osprey")
-        Error problem => refused problem
+        Failure problem => refused problem
         Success issued => kept (surface, issued)
 
 kept (surface, issued) =
@@ -56,12 +55,12 @@ refused problem =
 
 now () = time (ferroui::osprey_ffi_null ())
 
-begun _ = Runtime::guarded (\() => shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false))))
+begun _ = ( shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false))))
 
-delivered (tag, _sender, _value) = Runtime::guarded (\() => answer tag)
+delivered (tag, _sender, _value) = ( answer tag)
 
 answered (issued, tag) = match Nodes::message (issued, tag, Ferro::eventText ())
-    Error problem => refused problem
+    Failure problem => refused problem
     Success message => shown (stepped (\() => Surfaces::deliver (held, program (), now (), message)))
 
 main () =

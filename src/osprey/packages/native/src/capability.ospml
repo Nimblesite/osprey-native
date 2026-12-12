@@ -182,7 +182,7 @@ module Requests
     (** The name of `capability`'s kind, as logs and tests spell it: `choose-file`, `store-read` and so on.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))}"
+    print "${( Requests::kind (ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))}"
     ```
     ```output
     read-texts
@@ -193,7 +193,7 @@ module Requests
     (** The ask rows of `request`: a first row with its capability code and ticket, then its arguments.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => length (Requests::rows (Requests::ask ("read-1", ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))))}"
+    print "${( length (Requests::rows (Requests::ask ("read-1", ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))))}"
     ```
     ```output
     4
@@ -246,7 +246,7 @@ module Requests
     *)
     export status (outcome : Result<string, string>) = match outcome
         Success receipt => Doc::number (Doc::parse receipt, "status")
-        Error _ => 0
+        Failure _ => 0
 
     (** Whether a completed request's status is a 2xx success.
     # Examples
@@ -281,7 +281,7 @@ module Requests
     (** Launches an absolute `executable` with an explicit scheduling `qos` (`"default"`, `"interactive"`, `"audio"`) and `stderrMode` (`"strict"` or `"tail"`), avoiding shell wrappers for live streaming processes.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (Requests::runWithPolicy ("/bin/echo", ["hi"], "audio", "tail", 5000, 4096, "out")))}"
+    print "${( Requests::kind (Requests::runWithPolicy ("/bin/echo", ["hi"], "audio", "tail", 5000, 4096, "out")))}"
     ```
     ```output
     host-call
@@ -293,7 +293,7 @@ module Requests
     (** Opens a native lock-free binary PCM audio output stream under `stream` (`backend`: `"device"` or `"headless"`).
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (Requests::audioOpen ("mix", 48000, 2, "headless")))}"
+    print "${( Requests::kind (Requests::audioOpen ("mix", 48000, 2, "headless")))}"
     ```
     ```output
     host-call
@@ -305,7 +305,7 @@ module Requests
     (** Streams raw interleaved `f32le` PCM directly from an absolute `executable`'s stdout pipe into a native lock-free audio ring with audio QoS and bounded tail stderr.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (Requests::audioStream ("mix", "/bin/cat", [], 48000, 2, "headless")))}"
+    print "${( Requests::kind (Requests::audioStream ("mix", "/bin/cat", [], 48000, 2, "headless")))}"
     ```
     ```output
     host-call
@@ -317,7 +317,7 @@ module Requests
     (** Writes PCM samples held in host `slice` (`format`: `"hex"` or `"f32csv"`) into an open native audio stream.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (Requests::audioWrite ("mix", "pcm", "hex")))}"
+    print "${( Requests::kind (Requests::audioWrite ("mix", "pcm", "hex")))}"
     ```
     ```output
     host-call
@@ -329,7 +329,7 @@ module Requests
     (** Reads lock-free O(1) audio telemetry (`submittedFrames`, `returnedFrames`, `presentedFrames`, `queuedFrames`, `underruns`, `emptyCallbacks`) for `stream`.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (Requests::audioStatus "mix"))}"
+    print "${( Requests::kind (Requests::audioStatus "mix"))}"
     ```
     ```output
     host-call
@@ -340,7 +340,7 @@ module Requests
     (** Marks input EOF on `stream` and waits up to `timeout` ms for queued audio and any streaming producer to drain.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (Requests::audioDrain ("mix", 5000)))}"
+    print "${( Requests::kind (Requests::audioDrain ("mix", 5000)))}"
     ```
     ```output
     host-call
@@ -351,7 +351,7 @@ module Requests
     (** Stops playback on `stream`, terminates any streaming producer process group, and releases audio resources.
     # Examples
     ```osprey
-    print "${Runtime::guarded (\() => Requests::kind (Requests::audioStop "mix"))}"
+    print "${( Requests::kind (Requests::audioStop "mix"))}"
     ```
     ```output
     host-call

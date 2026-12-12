@@ -176,7 +176,7 @@ tick () = ui::Touch(touchNow = 2, touchKind = Hosting::frame, touchOrdinal = 0, 
 // …
 
 main () =
-    birds = Runtime::guarded (\() => counted run)
+    birds = counted run
     print "frames ${frames} birds ${birds} rows ${rows}"
     0
 ```

@@ -51,7 +51,7 @@ module App
     *)
     export loaded source = match MachineDocs::load source
         Success machine => Flow::store machine
-        Error problem => Flow::store (MachineDocs::faulty problem)
+        Failure problem => Flow::store (MachineDocs::faulty problem)
 
     (** The store from the document at `path`: a read that fails shows the path and its reason in place of the editor.
     # Examples
@@ -65,7 +65,7 @@ module App
     *)
     export read path = match readFile path
         Success source => loaded source
-        Error reason => Flow::store (MachineDocs::faulty "the machine document could not be read: ${reason}")
+        Failure reason => Flow::store (MachineDocs::faulty "the machine document could not be read: ${reason}")
 
     (** Loads the document in `skin` unless `--skin` names another, and answers the initial states' requests; an application built on the editor picks its own skin. A document that did not load is shown as it is: launching it would bury its fault under one about the launch inputs.
     # Examples
@@ -144,7 +144,7 @@ module App
         handle static Signal<Screen>
             read => store.screen
         App::root ()
-    print (Runtime::guarded rooted)
+    print (rooted ())
     ```
     ```output
     Themed { localTheme: { tokens: [], spacing: [4, 8, 12, 16, 24, 32], feedback: 120, settle: 180 }, themedContent: Stack { axis: Vertical, children: [Empty { symbol: "warning", title: "This interface could not load", detail: "no document" }] } }
@@ -160,7 +160,7 @@ module App
         handle static Signal<Screen>
             read => store.screen
         App::regions (store, store, [], [])
-    print (Runtime::guarded drawn)
+    print (drawn ())
     ```
     ```output
     [{ snapshotKey: "root", snapshotDependencies: ["Signal<signalflow::Screen>.read"], snapshotRevision: 1, snapshotValue: Themed { localTheme: { tokens: [], spacing: [4, 8, 12, 16, 24, 32], feedback: 120, settle: 180 }, themedContent: Stack { axis: Vertical, children: [Empty { symbol: "warning", title: "This interface could not load", detail: "no document" }] } } }]

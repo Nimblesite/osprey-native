@@ -15,13 +15,13 @@ ospreyPackages = "osprey.packages"
 // no envelope is written or parsed anywhere.
 
 refused result = match result
-    Error _ => true
+    Failure _ => true
     Success _ => false
 
 // Every request in `requests` must be refused, each with its own assertion.
 allRefused requests = forEachList (requests, \request => expect (refused request, true))
 
-kindOf capability = Runtime::guarded (\() => Requests::kind capability)
+kindOf capability = ( Requests::kind capability)
 
 valueIn (name, header) = match header.headerName == name
     true => header.headerValue
@@ -44,7 +44,7 @@ boundOf (capability, timeout) = match capability
 // Every request reads as the typed `HostCall` it carries: `project` over the request, or `fallback` when the boundary refused.
 read (result, fallback, project) = match result
     Success request => project request
-    Error _ => fallback
+    Failure _ => fallback
 kind result = read (result, "", \request => kindOf request.capability)
 field result = read (result, "|", \request => fieldOf request.capability)
 argumentText (result, name) = read (result, "", \request => argumentsOf (request.capability, name))
@@ -147,7 +147,7 @@ delivered (session, event, answer) =
 // boundary call writes through `ViewStream`, so `framed` reads the rows where the wasm bridge would.
 webOpened argument = Hosting::opened (Surfaces::argued (Surfaces::idle (Web(count = 0, note = "")), argument), webProgram (), 1, 0, "vscode", "", false)
 
-test ("WASM frames route opaque state through real application entry points", \() => Runtime::guarded (\() =>
+test ("WASM frames route opaque state through real application entry points", \() => (
     // argument, then open: the launch context reaches init, and the first frame carries it into the field's value.
     opened = framed (\() => webOpened "vscode")
     expect (opened.surfaceSession.sessionContext.platform, "vscode")
@@ -172,7 +172,7 @@ test ("WASM frames route opaque state through real application entry points", \(
     phased = delivered (edited, webTouch (Hosting::phase, 0, "active"), 0)
     expect (phased.surfaceSession.sessionStore.count, 1)))
 
-test ("WASM frames route opaque state through real application entry points (extra: arguments arrive in order and a dark open flips the frame)", \() => Runtime::guarded (\() =>
+test ("WASM frames route opaque state through real application entry points (extra: arguments arrive in order and a dark open flips the frame)", \() => (
     opened = framed (\() => Hosting::opened (Surfaces::argued (Surfaces::argued (Surfaces::idle (Web(count = 0, note = "")), "--skin=dark"), "vscode"), webProgram (), 3, 0, "vscode", "", true))
     expect (opened.surfaceSession.sessionStore.note, "--skin=dark,vscode")
     expect (contains webRows "--skin=dark,vscode", true)

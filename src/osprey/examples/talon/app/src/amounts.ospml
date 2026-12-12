@@ -7,7 +7,7 @@ namespace talon
 module Amounts
     digitAt (source, index) = match byteAt source index
         Success code => code >= 48 && code <= 57
-        Error _ => false
+        Failure _ => false
 
     digitsFrom (source, index) = match index >= byteLength source
         true => true
@@ -21,7 +21,7 @@ module Amounts
         false => length part == 3 && digits part
 
     grouped (source, leading) = match indexOf source ","
-        Error _ => match leading
+        Failure _ => match leading
             true => digits source
             false => group (source, false)
         Success at => group (take source at, leading) && grouped (drop source (satAdd at 1), false)
@@ -31,9 +31,9 @@ module Amounts
         false => parseInt source ?: 0
 
     combined (whole, part) = match parseInt (replace whole "," "" ?: whole)
-        Error _ => 0
+        Failure _ => 0
         Success dollars => match checkedMul dollars 100
-            Error _ => 0
+            Failure _ => 0
             Success whole => checkedAdd whole (fraction part) ?: 0
 
     decimal (source, at) =
@@ -45,7 +45,7 @@ module Amounts
 
     unsigned source = match indexOf source "."
         Success at => decimal (source, at)
-        Error _ => match grouped (source, true)
+        Failure _ => match grouped (source, true)
             true => combined (source, "0")
             false => 0
 

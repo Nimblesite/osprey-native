@@ -156,10 +156,10 @@ module PackDecode
         c => ScreenPack(header = dScreenPackHeader (at (c, 0)), knobs = ls (at (c, 1), \x => dKnobSpec x), commands = ls (at (c, 2), \x => dCommandSpec x), conditions = ls (at (c, 3), \x => dConditionNode x), layers = ls (at (c, 4), \x => dMachineLayer x), templates = ls (at (c, 5), \x => dTemplateNode x), rootTemplateIndex = ri (at (c, 6)), skins = ls (at (c, 7), \x => dSkin x))
 
     checkDecoded (env, treeCur, pack) = match treeCur.cursorNext == env.envPayloadEnd
-        false => Error(message = "trailing bytes after screen pack payload")
+        false => Failure(error = "trailing bytes after screen pack payload")
         true => match pack.header.schemaMajor == env.envMajor && pack.header.fingerprint == env.envFingerprint
             true => Success(value = pack)
-            false => Error(message = "screen pack envelope header disagrees with payload header")
+            false => Failure(error = "screen pack envelope header disagrees with payload header")
 
     (** Decode and validate a canonical `OSPM` `tdbin` screen pack, rejecting major-version mismatch or malformed framing ([UI-MARKUP-WIRE]).
     # Examples
@@ -168,7 +168,7 @@ module PackDecode
     pack = ScreenPack(header = hdr, knobs = [], commands = [], conditions = [], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
     same = match PackDecode::decode (PackEncode::encode pack)
         Success got => structuralEquals (got, pack)
-        Error _ => false
+        Failure _ => false
     print "${same}"
     ```
     ```output

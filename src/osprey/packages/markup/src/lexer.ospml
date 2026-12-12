@@ -102,7 +102,7 @@ module Lexer
             false =>
                 step = match codePointAt src i
                     Success cp => ListOps::pick (cp < 128, 1, ListOps::pick (cp < 2048, 2, ListOps::pick (cp < 65536, 3, 4)))
-                    Error _ => 1
+                    Failure _ => 1
                 emitTok (src, i, satAdd i step, punctKind ch, leading)
 
     lexLoop (src, i, acc) =

@@ -51,18 +51,3 @@ module Runtime
     *)
     export host (now, offset, platform, home, arguments) = Context(now = now, offset = offset, platform = platform, home = home, arguments = arguments, hostDark = false)
 
-    (** Runs `work` with integer faults resolved for an application's C boundary: an overflow keeps the wrapped result and a division by zero its dividend. Interface arithmetic is counters, clocks and coordinates, none near the limits.
-    # Examples
-    ```osprey
-    print "${Runtime::guarded (\() => 7 / 0)}"
-    ```
-    ```output
-    7.0
-    ```
-    *)
-    export guarded work =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-            divideByZero _ dividend => dividend
-            remainderByZero _ => 0
-        work ()

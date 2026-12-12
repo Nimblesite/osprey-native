@@ -50,7 +50,7 @@ module App
 
     readOr (path, fallback) = match readFile path
         Success text => text
-        Error _ => fallback
+        Failure _ => fallback
 
     isSignal store = store.screenFile == signalFile ()
 
@@ -66,13 +66,13 @@ module App
         base = empty ()
         defs = defaultsFor fileName
         match Codegen::compile (src, tokSet, "")
-            Error msg => base(examplesDir = dir, screenFile = fileName, title = defs.title, chosen = defs.chosen, errorText = msg)
+            Failure msg => base(examplesDir = dir, screenFile = fileName, title = defs.title, chosen = defs.chosen, errorText = msg)
             Success out =>
                 parsed = Parser::parse src
                 ls = States::extractLayers parsed.parsedGreen
                 firstPhase = match listGet ls 0
                     Success l => l.plInitial
-                    Error _ => "ready"
+                    Failure _ => "ready"
                 Store(examplesDir = dir, screenFile = fileName, screenName = out.outScreenName, phase = firstPhase, title = defs.title, position = 42, duration = 210, level = 68, bypassed = false, chosen = defs.chosen, packBytes = length out.outPackBytes, tplCount = length out.outPack.templates, skinCount = length out.outPack.skins, proved = out.outCert.certAllProved, errorText = "", pack = out.outPack, layers = ls)
 
     mapTextRole role = match role
@@ -141,7 +141,7 @@ module App
     renderAt (store, idx, depth) = match depth <= 0
         true => ui::Divider
         false => match listGet store.pack.templates idx
-            Error _ => Ui::caption "No template at index ${idx}"
+            Failure _ => Ui::caption "No template at index ${idx}"
             Success tpl =>
                 kids = mapList (tpl.tplChildren, \c => renderAt (store, c, satSub depth 1))
                 renderLeaf (store, tpl, kids)

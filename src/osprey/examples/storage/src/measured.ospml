@@ -35,7 +35,7 @@ module Measured
     (** The walk of `path` in the slice `text`, or `nothing` when the slice holds none, as before the first walk finishes. *)
     export decode (text, path) = match Lists::find (Doc::items (Doc::field (Doc::parse text, "folders")), \doc => Doc::text (doc, "path") == path)
         Success doc => folder doc
-        Error _ => nothing path
+        Failure _ => nothing path
 
     (** The child of the walk at `path`, or an error when it has none. *)
     export child (walked, path) = Lists::find (walked.walkedItems, \candidate => candidate.itemPath == path)

@@ -62,7 +62,7 @@ module Read
         Success fit => match fit.fittedRow == index
             true => Named(namedRows = listAppend so.namedRows fit.fittedAs.hint, namedFit = satAdd so.namedFit 1)
             false => so(namedRows = listAppend so.namedRows "")
-        Error _ => so(namedRows = listAppend so.namedRows "")
+        Failure _ => so(namedRows = listAppend so.namedRows "")
 
     names<A> : ui::Walk<A> -> List<string>
     names walk = (foldList (toList (range (0, length walk.walkRows)), Named(namedRows = [], namedFit = 0), \(so, index) => named (walk, so, index))).namedRows
@@ -81,7 +81,7 @@ module Read
         true => ui::ToldList(listName = name, items = members)
         false => match Lists::find (walk.walkSketches, \s => s.sketchedRow == index)
             Success drawn => ui::ToldScene(sketchName = name, sketchMembers = members, sketching = drawn.sketchedAs)
-            Error _ => ui::ToldRecord(recordName = name, members = members)
+            Failure _ => ui::ToldRecord(recordName = name, members = members)
 
     // The told value the row at `index` starts, and the row after it.
     parsed<A> : (ui::Walk<A>, List<string>, int) -> Rebuilt
@@ -168,7 +168,7 @@ module Read
     // The first member `accepts` chooses, or an empty record when none does.
     found (members, accepts) = match Lists::find (members, accepts)
         Success hit => hit
-        Error _ => ui::ToldRecord(recordName = "", members = [])
+        Failure _ => ui::ToldRecord(recordName = "", members = [])
 
     (** The member named `key`, or an empty record when none is told.
     # Examples
@@ -298,8 +298,8 @@ module Read
     curve steps = match listGet steps 0
         Success first => match listGet steps 1
             Success second => joined (first, second)
-            Error _ => []
-        Error _ => []
+            Failure _ => []
+        Failure _ => []
 
     joined (first, second) = match first
         ui::MoveTo x1 y1 => match second
@@ -318,7 +318,7 @@ module Read
     sceneOrdinal<A> : (ui::Walk<A>, List<string>) -> int
     sceneOrdinal (walk, all) = match listGet walk.walkSketches 0
         Success first => ordinalOf (walk, all, first)
-        Error _ => 0 - 1
+        Failure _ => 0 - 1
 
     // The control number of one scene.
     ordinalOf (walk, all, sketch) = whole ((gathered (walk, all, sketch.sketchedRow, satAdd sketch.sketchedRow 1, [])).rebuilt, "event", 0 - 1)
@@ -328,8 +328,8 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    asked = ui::Runtime::guarded (\() => Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))]))
-    plain = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    asked = ( Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))]))
+    plain = ( Read::seen (walk, []))
     print "${Views::texts plain} ${join asked.renderedRequests ","} ${asked.renderedOrdinal} ${length asked.renderedLetters}"
     ```
     ```output

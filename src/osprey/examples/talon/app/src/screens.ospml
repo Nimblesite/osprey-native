@@ -30,7 +30,7 @@ module Screens
 
     chosen store = match Lists::find (store.bankAccounts, \account => toString account.accountId == store.bankChosen)
         Success account => account
-        Error _ => Account(accountId = 0, accountOwner = "No account selected", accountCents = 0)
+        Failure _ => Account(accountId = 0, accountOwner = "No account selected", accountCents = 0)
 
     ready account = match account.accountCents > 0
         true => "Ready to move"

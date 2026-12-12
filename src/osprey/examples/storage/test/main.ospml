@@ -9,7 +9,6 @@ import ui::Doc
 import ui::Hosting
 import ui::Lists
 import ui::Requests
-import ui::Runtime
 import ui::Surfaces
 import storage::App
 import storage::Browse
@@ -51,7 +50,7 @@ bench work =
     handle Host
         drive next => driven := next
         holding text => measured := text
-    Runtime::guarded work
+    work ()
 
 // The host a driven test stands in for: the measured slice answered as the fixture holds it.
 hosted work =
@@ -106,7 +105,7 @@ measureOf () = Lists::find (driven.drivenSurface.surfaceAsked, \request => Reque
 
 // One field of a measure request, or "" when the last step asked none.
 measureField (found, field) = match found
-    Error _ => ""
+    Failure _ => ""
     Success request => match request.capability
         ui::MeasureFolders folders limit deadline sliceName => match field
             "folders" => join folders ","

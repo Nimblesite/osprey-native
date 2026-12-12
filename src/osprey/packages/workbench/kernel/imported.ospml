@@ -13,7 +13,7 @@ type ImportedProof =
 (** Checks a proof export and lists its theorems, each with the axioms it
     actually depends on. *)
 module ImportedProofs
-    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; an `Error` when the export fails to check, declares no such name, or the name is not a theorem.
+    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; a `Failure` when the export fails to check, declares no such name, or the name is not a theorem.
     # Examples
     ```osprey
     shown () =
@@ -23,14 +23,14 @@ module ImportedProofs
     print "${shown ()}"
     ```
     ```output
-    Error(the export declares no `id_imp`)
+    Failure(the export declares no `id_imp`)
     ```
     *)
     export check (source, name) = match checked source
         Success env => named (env, name)
-        Error message => Error(message = message)
+        Failure message => Failure(error = message)
 
-    (** Every theorem in the proof export `source`, each with its own assumptions; an `Error` when the export fails to check or declares no theorem.
+    (** Every theorem in the proof export `source`, each with its own assumptions; a `Failure` when the export fails to check or declares no theorem.
     # Examples
     ```osprey
     shown () =
@@ -40,51 +40,51 @@ module ImportedProofs
     print "${shown ()}"
     ```
     ```output
-    Error(the export declares no theorems)
+    Failure(the export declares no theorems)
     ```
     *)
     export catalogue source = match checked source
         Success env => batched (env, Trust::allAxioms env)
-        Error message => Error(message = message)
+        Failure message => Failure(error = message)
 
     batched (env, assumptions) = match assumptions
-        Error message => Error(message = message)
+        Failure message => Failure(error = message)
         Success roots => catalogued (env, ProofNotation::permitted env, roots)
 
     catalogued (env, notation, roots) = populated (foldList (env.order, Success(value = []), \(entries, name) => listed (env, notation, roots, entries, name)))
 
     checked source = match byteLength source > 8388608
-        true => Error(message = "the proof export exceeds 8 MiB")
+        true => Failure(error = "the proof export exceeds 8 MiB")
         false => Checked::exported (Environment::empty (), source)
 
     named (env, name) = match Environment::find (env, name)
         Success decl => theorem (env, decl, decl.body)
-        Error _ => Error(message = "the export declares no `${name}`")
+        Failure _ => Failure(error = "the export declares no `${name}`")
 
     theorem (env, decl, body) = match body
         Theorem _ => described (decl, Trust::axioms (env, decl.name), ProofNotation::permitted env)
-        _ => Error(message = "`${decl.name}` is not a theorem")
+        _ => Failure(error = "`${decl.name}` is not a theorem")
 
     described (decl, assumptions, notation) = match assumptions
         Success names => Success(value = ImportedProof(importedName = decl.name, importedStatement = Terms::show (decl.ty, []), importedType = decl.ty, importedAxioms = names, importedNotation = notation))
-        Error message => Error(message = message)
+        Failure message => Failure(error = message)
 
     listed (env, notation, roots, entries, name) = match entries
-        Error message => Error(message = message)
+        Failure message => Failure(error = message)
         Success values => match Environment::find (env, name)
             Success decl => listedBody (env, notation, roots, values, decl, decl.body)
-            Error message => Error(message = message)
+            Failure message => Failure(error = message)
 
     listedBody (_env, notation, roots, values, decl, body) = match body
         Theorem _ => match described (decl, mapGet (roots, decl.name), notation)
             Success entry => Success(value = listAppend (values, entry))
-            Error message => Error(message = message)
+            Failure message => Failure(error = message)
         _ => Success(value = values)
 
     populated entries = match entries
-        Error message => Error(message = message)
+        Failure message => Failure(error = message)
         Success values => match isEmpty values
-            true => Error(message = "the export declares no theorems")
+            true => Failure(error = "the export declares no theorems")
             false => Success(value = values)
 
 (** Standard mathematical notation requires the actual checked declarations,
@@ -124,7 +124,7 @@ module ProofNotation
     complete (names, expected) = listLength names == listLength expected && foldList (names, true, \(ok, name) => ok && listContains (mapList (expected, \decl => decl.name), name))
 
     matches (env, expected) = match Environment::find (env, expected.name)
-        Error _ => false
+        Failure _ => false
         Success actual => listLength actual.params == listLength expected.params && Numeric::declared (env, renamed (expected, actual.params))
 
     renamed (decl, names) = decl(params = names, ty = Terms::instantiateLevels (decl.ty, decl.params, mapList (names, \name => Param name)), body = body (decl.body, decl.params, mapList (names, \name => Param name)))
@@ -199,7 +199,11 @@ module ProofNotation
 (** A frame-local query boundary. The pure checker remains independently
     callable; session JSON never carries a checked catalogue. *)
 effect CatalogueQuery
-    catalogue : string => Result<List<ImportedProof>, string>
+    lookup : string => CatalogueLookup
+    remember : CatalogueMemo => Unit
+
+(** A source's kept outcome, or the checker that computes it. The asker runs the checker outside the handler arm, so the arm stays total ([ERR-DEADLINE]). *)
+type CatalogueLookup = Cached (Result<List<ImportedProof>, string>) | Uncached ((string) -> Result<List<ImportedProof>, string>)
 
 type CatalogueMemo =
     memoSource : string
@@ -210,33 +214,32 @@ module CachedImports
     (** Every theorem in the proof export `source`, as the frame's `CatalogueQuery` handler answers.
     # Examples
     ```osprey
-    shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-        CachedImports::run (\() => CachedImports::catalogue "")
+    shown () = CachedImports::run (\() => CachedImports::catalogue "")
     print "${shown ()}"
     ```
     ```output
-    Error(the export declares no theorems)
+    Failure(the export declares no theorems)
     ```
     *)
-    export catalogue source = perform CatalogueQuery.catalogue source
+    export catalogue source = match perform CatalogueQuery.lookup source
+        Cached outcome => outcome
+        Uncached compute =>
+            outcome = compute source
+            perform CatalogueQuery.remember (CatalogueMemo(memoSource = source, memoOutcome = outcome))
+            outcome
 
-    (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Error`.
+    (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Failure`.
     # Examples
     ```osprey
-    shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-        CachedImports::run (\() => CachedImports::check ("", "id_imp"))
+    shown () = CachedImports::run (\() => CachedImports::check ("", "id_imp"))
     print "${shown ()}"
     ```
     ```output
-    Error(the export declares no theorems)
+    Failure(the export declares no theorems)
     ```
     *)
     export check (source, name) = match catalogue source
-        Error message => Error(message = message)
+        Failure message => Failure(error = message)
         Success entries => selected (source, name, entries)
 
     selected (source, name, entries) = match entries
@@ -248,14 +251,11 @@ module CachedImports
     (** `work ()` under a handler that answers every `CatalogueQuery` with the pure checker, each source computed once.
     # Examples
     ```osprey
-    shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-        CachedImports::run (\() => CachedImports::catalogue "")
+    shown () = CachedImports::run (\() => CachedImports::catalogue "")
     print "${shown ()}"
     ```
     ```output
-    Error(the export declares no theorems)
+    Failure(the export declares no theorems)
     ```
     *)
     export run work = memoized (ImportedProofs::catalogue, work)
@@ -274,12 +274,10 @@ module CachedImports
     export memoized (compute, work) =
         mut memos = []
         handle CatalogueQuery
-            catalogue source => match found (source, memos)
-                [memo, ..._rest] => memo.memoOutcome
-                [] =>
-                    outcome = compute source
-                    memos := listAppend (memos, CatalogueMemo(memoSource = source, memoOutcome = outcome))
-                    outcome
+            lookup source => match found (source, memos)
+                [memo, ..._rest] => Cached (memo.memoOutcome)
+                [] => Uncached compute
+            remember memo => memos := listAppend (memos, memo)
         work ()
 
     found (source, memos) = match memos

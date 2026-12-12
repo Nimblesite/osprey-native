@@ -7,7 +7,6 @@ namespace agentapptests
 import ui::Doc
 import ui::Lists
 import ui::Requests
-import ui::Runtime
 import uitest::Read
 import uitest::Views
 import agent::Engine
@@ -42,8 +41,7 @@ mcpAsked (store, reply, bytes) = mcpWrote ((answered (store, reply)).stepStore, 
 
 ok status = okDone (Doc::write (JsonObject [Doc::num ("status", status)]))
 
-// Each test runs under the arithmetic policy the application's C boundary uses.
-testing (name, body) = test (name, \() => Runtime::guarded body)
+testing (name, body) = test (name, body)
 
 (** Steps the application's real `update` with messages a host would deliver. *)
 module Drive
@@ -149,7 +147,7 @@ expectAuthorized request = expect (entryOf (request, "Authorization"), "Bearer s
 // The body of the HTTP request a step made, empty when it made none.
 httpBody step = match Lists::find (step.requests, \request => Requests::kind request.capability == "http")
     Success request => capabilityField (request.capability, "body")
-    Error _ => ""
+    Failure _ => ""
 
 // A field of the request a step made at `index`.
 askedField (step, index, key) = requestField (askedAt (step, index), key)
@@ -190,7 +188,7 @@ answeredSaying (store, wanted, unwanted) =
     transcriptSays (done.stepStore, wanted, unwanted)
 
 // A step after `store`'s open request failed in words with `problem`.
-failedWith (store, problem) = Drive::answering (store, Error(message = problem), "")
+failedWith (store, problem) = Drive::answering (store, Failure(error = problem), "")
 
 // A step after the person's action `act` in `store`.
 acted (store, act) = Drive::deliver (store, ui::Act(act = act), "")
@@ -390,7 +388,7 @@ drawsInk (walk, name) = Lists::any (Read::trees walk, \tree => Lists::any (Read:
 codeInks = ["primary", "secondary", "codeKeyword", "codeString", "codeComment", "codeNumber", "codeFunction", "codeType", "codeBuiltin", "codeMeta", "codeInserted", "codeRemoved"]
 
 toned (name, work) = match ui::Themes::named (App::theme (), name)
-    Error _ => expect (name, "a theme token")
+    Failure _ => expect (name, "a theme token")
     Success tone => work tone
 
 // Whether `ink` reads on `fill` at 4.5:1, in light and in dark ([UI-THEME]).
@@ -494,7 +492,7 @@ foundDoc found = Doc::write (JsonObject [Doc::bit ("found", found)])
 // The outcome of a store read: `found` is whether its file was there, which a refused read says.
 readOutcome found = match found
     true => okDone (foundDoc true)
-    false => Error(message = "no such store entry")
+    false => Failure(error = "no such store entry")
 
 // The step after the person typed `value` into `entry` of `store` and pressed `act`.
 typedThenActed (store, entry, value, act) = acted ((typedInto (store, entry, value)).stepStore, act)
@@ -750,7 +748,7 @@ testing ("the provider's own API names the models, the pickers cascade and every
     relisted = modelsSettled (sent.stepStore, "deepseek", 200, modelsList ["deepseek-flash"])
     expectDefaultOn (relisted, "deepseek/deepseek-v9", deepseekFlash)
     refused = modelsSettled (listed, "deepseek", 401, "{\"error\":\"no\"}")
-    failed = (completed (listed, "models:deepseek", Error(message = "offline"))).stepStore
+    failed = (completed (listed, "models:deepseek", Failure(error = "offline"))).stepStore
     forEachList ([refused, failed], \store => composerShows (store, "deepseek-v9"))
     // Saving a key asks that provider; its list then offers its models, and removing the key forgets them.
     _typedKey = zaiKeyTyped listed
@@ -937,7 +935,7 @@ testing ("changing folder keeps the active history, saves it and leaves every ot
     movedComposer = composerOf (moved.stepStore)
     expectFolder (moved.stepStore, View::composer, "other", true)
     expectNotDraws (movedComposer, "project")
-    forEachList ([okDone "", Error(message = "denied")], \outcome => expectFolderKept (moved, outcome))
+    forEachList ([okDone "", Failure(error = "denied")], \outcome => expectFolderKept (moved, outcome))
     inherited = (acted (moved.stepStore, agentapp::NewChat)).stepStore
     expect ((Model::active inherited).chatFolder, "/work/other"))
 
@@ -990,7 +988,7 @@ testing ("a key file arriving late never replaces a key the person pasted", \() 
 testing ("a failed save is shown and the next good save clears it", \() =>
     done = oneTurn ()
     ticket = ticketAt (done, 0)
-    failed = completed (done.stepStore, ticket, Error(message = "disk full"))
+    failed = completed (done.stepStore, ticket, Failure(error = "disk full"))
     expectHas (failed.stepStore.settings.saveProblem, "disk full")
     cleared = okCompleted (failed.stepStore, ticket)
     expect (cleared.stepStore.settings.saveProblem, ""))
@@ -1077,7 +1075,7 @@ saveTicket (step, ticket) = settledBy (step.stepStore, ticket, okJson [], mcpSli
 // The local project server's switch in a step's store.
 expectLocalOn step want = match Lists::find (step.stepStore.mcp.stateServers, \one => one.serverName == "local")
     Success value => expect (value.serverEnabled, want)
-    Error _ => expect ("local", "found")
+    Failure _ => expect ("local", "found")
 
 testing ("launch asks for the MCP documents, connects enabled servers and keeps project servers off", \() =>
     _first = launchAsk ()
@@ -1150,7 +1148,7 @@ testing ("a prefixed tool call goes through its server, the answer reaches the n
     expect ((Model::active asking.stepStore).chatTicket, "mcpcall:demo")
     afterWrite = expectMcpWrote (asking.stepStore, 80)
     // The read that was listening is replaced by the host, and its cancellation is no failure of the call.
-    superseded = completed (afterWrite.stepStore, demoRead, Error(message = "Cancelled"))
+    superseded = completed (afterWrite.stepStore, demoRead, Failure(error = "Cancelled"))
     expectStage (superseded, "", "tools")
     serverSaid = completed (superseded.stepStore, demoRead, okDone (readDone (callReply (4, demoSecret, false), false)))
     // The server's real answer went back to the model in the next request's body.

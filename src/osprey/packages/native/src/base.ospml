@@ -16,7 +16,7 @@ module Lists
     kept<T> : (List<T>, List<T>, int) -> List<T>
     kept (out, items, index) = match listGet items index
         Success item => listAppend out item
-        Error _ => out
+        Failure _ => out
 
     (** The first item that `matches`, or an error when none does.
     # Examples
@@ -26,21 +26,23 @@ module Lists
     print "${first} ${none}"
     ```
     ```output
-    Success(7) Error(index out of bounds)
+    Success(7) Failure(index out of bounds)
     ```
     *)
     export find<T> : (List<T>, (T) -> bool) -> Result<T, string>
     find (items, matches) = match listGet items (position (items, matches))
-        Error _ => Error(message = "index out of bounds")
+        Failure _ => Failure(error = "index out of bounds")
         Success item => Success(value = item)
 
     // Stops at the first match: no list of the matches is built ([DAW-PERF-ROUND]).
-    sought<T> : (List<T>, (T) -> bool, int) -> int
-    sought (items, matches, index) = match listGet items index
-        Error _ => 0 - 1
-        Success item => match matches item
-            true => index
-            false => sought (items, matches, satAdd index 1)
+    sought<T> : (List<T>, (T) -> bool, int, int) -> int
+    sought (items, matches, index, count) = match index < count
+        false => 0 - 1
+        true => match listGet items index
+            Failure _ => 0 - 1
+            Success item => match matches item
+                true => index
+                false => sought (items, matches, satAdd index 1, count)
 
     (** The index of the first item that matches, or -1.
     # Examples
@@ -54,7 +56,7 @@ module Lists
     ```
     *)
     export position<T> : (List<T>, (T) -> bool) -> int
-    position (items, matches) = sought (items, matches, 0)
+    position (items, matches) = sought (items, matches, 0, length items)
 
     (** The launch argument after `flag`, or `otherwise` when `flag` is absent or last.
     # Examples
@@ -151,9 +153,9 @@ module Lists
     // Stable: on a tie the left element goes first.
     leftFirst<T> : (Merge<T>, List<T>, List<T>, (T, T) -> bool) -> bool
     leftFirst (merging, left, right, before) = match listGet right merging.mergeRight
-        Error _ => true
+        Failure _ => true
         Success r => match listGet left merging.mergeLeft
-            Error _ => false
+            Failure _ => false
             Success l => before (r, l) == false
 
     step<T> : (Merge<T>, List<T>, List<T>, (T, T) -> bool) -> Merge<T>

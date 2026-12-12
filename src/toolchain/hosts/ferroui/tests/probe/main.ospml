@@ -33,9 +33,9 @@ stepped work =
 
 // The surface after the last event FerroUI's dispatcher heard is delivered.
 answered (held, issued) = match listGet heard (satSub (length heard) 1)
-    Error _ => Error(message = "FerroUI's dispatcher heard nothing")
+    Failure _ => Failure(error = "FerroUI's dispatcher heard nothing")
     Success note => match Nodes::message (issued, parseInt (take note (indexOf note ":" ?: 0)) ?: 0, drop note (satAdd (indexOf note ":" ?: 0) 1))
-        Error problem => Error(message = problem)
+        Failure problem => Failure(error = problem)
         Success message => Success(value = stepped (\() => ui::Surfaces::deliver (held, app::program (), 1700000100, message)))
 
 // Clicks the control labelled `label` through FerroUI and delivers what it issued.
@@ -45,7 +45,7 @@ clicked (root, held, label) =
 
 // The surface a delivery produced; a refusal fails the journey and keeps `held`.
 taken (held, result) = match result
-    Error problem =>
+    Failure problem =>
         expect (problem, "")
         held
     Success next => next
@@ -67,7 +67,7 @@ noting (root, held, shown, words) =
     expect (Reading::labels root, ["Count 5", "Add", "Note", words, "Load"])
     next
 
-test ("the probe application counts and takes a note through FerroUI's own events, every frame read by label", \() => ui::Runtime::guarded (\() =>
+test ("the probe application counts and takes a note through FerroUI's own events, every frame read by label", \() => (
     root = Reading::panel ()
     expect (toInt (ferroui::ferro_frame_dispatcher listened), 0)
     opened = stepped (\() => ui::Hosting::opened (ui::Surfaces::idle (app::initial ()), app::program (), 1700000000, 0, "macos", "/Users/ada", false))

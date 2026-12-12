@@ -20,7 +20,7 @@ module Res
     *)
     export bind<A, B> : (Result<A, string>, (A) -> Result<B, string>) -> Result<B, string>
     bind (r, f) = match r
-        Error m => Error(message = m)
+        Failure m => Failure(error = m)
         Success v => f v
 
     (** Transform the `Success` value of a `Result`.
@@ -34,7 +34,7 @@ module Res
     *)
     export map<A, B> : (Result<A, string>, (A) -> B) -> Result<B, string>
     map (r, f) = match r
-        Error m => Error(message = m)
+        Failure m => Failure(error = m)
         Success v => Success(value = f v)
 
 (** Pure list helpers used across the markup compiler and verifier. *)
@@ -57,7 +57,7 @@ module ListOps
     export indexWhere<T> : (List<T>, (T) -> bool) -> int
     indexWhere (items, pred) = (foldList (items, Cursor(cursorValue = satSub 0 1, cursorNext = 0), \(acc, item) => stepIndex (acc, item, pred))).cursorValue
 
-    (** First item matching `pred`, or `Error` when none matches.
+    (** First item matching `pred`, or `Failure` when none matches.
     # Examples
     ```osprey
     print "${ListOps::find ([2, 5, 9], \n => n > 4)}"
@@ -69,7 +69,7 @@ module ListOps
     export find<T> : (List<T>, (T) -> bool) -> Result<T, string>
     find (items, pred) = match listGet items (indexWhere (items, pred))
         Success item => Success(value = item)
-        Error _ => Error(message = "missing")
+        Failure _ => Failure(error = "missing")
 
     (** Token immediately following `keyword` in `tokens`, or `""` if absent.
     # Examples
@@ -122,7 +122,7 @@ module ListOps
     appendAt<T> : (List<T>, List<T>, int) -> List<T>
     appendAt (items, acc, i) = match listGet items i
         Success v => listAppend acc v
-        Error _ => acc
+        Failure _ => acc
 
     (** Items from `start` up to excluding `stop`.
     # Examples

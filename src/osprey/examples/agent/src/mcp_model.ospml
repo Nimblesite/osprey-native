@@ -144,7 +144,7 @@ module McpModel
     *)
     export firstWhere (items, matches, of, absent) = match Lists::find (items, matches)
         Success found => of found
-        Error _ => absent
+        Failure _ => absent
 
     // The folder a server of `origin` is remembered under: a project server's own folder, or the empty one every global server shares.
     folderOf (mcp, origin) = Pick::either (origin == "project", mcp.stateFolder, "")

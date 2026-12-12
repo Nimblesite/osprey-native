@@ -13,7 +13,7 @@ module Formatter
 
     firstToken node = match listGet (Cst::allTokens node) 0
         Success t => t
-        Error _ => GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])
+        Failure _ => GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])
 
     formatExprText node = join (mapList (Cst::allTokens node, \t => t.tokText)) " "
 
@@ -32,7 +32,7 @@ module Formatter
         idPart = ListOps::pick (id == "", "", " #${id}")
         attrPart = match Cst::findKind (node, GkAttrList)
             Success al => " " + formatAttrList al
-            Error _ => ""
+            Failure _ => ""
         bodyKids = filterList (Cst::childNodes node, \n => n.greenKind != GkAttrList)
         hasBraces = ListOps::any (Cst::childTokens node, \t => t.tokKind == TkLBrace)
         match hasBraces
@@ -94,5 +94,5 @@ module Formatter
         screens = Cst::kidsOfKind (parsed.parsedGreen, GkScreen)
         trailing = match ListOps::find (Cst::childTokens parsed.parsedGreen, \t => t.tokKind == TkEof)
             Success eof => renderComments (eof.tokLeading, 0)
-            Error _ => ""
+            Failure _ => ""
         join (mapList (screens, \s => formatItem (s, 0))) "\n" + trailing

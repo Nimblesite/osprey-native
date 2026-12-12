@@ -31,7 +31,7 @@ module Update
     // A challenge action names its lesson; one a frame of another lesson issued changes nothing.
     challenged (bench, ref, act) = match Coach::local (bench, ref)
         Success id => act id
-        Error _ => Runtime::step bench
+        Failure _ => Runtime::step bench
 
     tapped (bench, action) = match action
         OpenProofLibrary => ProofLibraries::open bench
@@ -66,7 +66,7 @@ module Update
     apply = \action =>
         handle ui::Slices
             fetch _ => ""
-        ui::Runtime::guarded (\() => proof::CachedImports::run (\() => Update::apply (host, bench, ui::Act(act = action))))
+        ( proof::CachedImports::run (\() => Update::apply (host, bench, ui::Act(act = action))))
     themed = apply ToggleTheme
     opened = apply OpenProofLibrary
     print "${themed.stepStore.layout.slate} ${opened.stepStore.imports.libraryTicket} ${length opened.requests}"

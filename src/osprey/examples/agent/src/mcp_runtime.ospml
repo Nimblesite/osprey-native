@@ -67,7 +67,7 @@ module McpRun
 
     (** `of` applied to `name`'s server, or no step at all when the store no longer holds one. *)
     withServer (store, name, of) = match McpModel::named (store.mcp, name)
-        Error _ => Runtime::step store
+        Failure _ => Runtime::step store
         Success server => of server
 
     (** The form's fault in words, with nothing written. *)
@@ -112,7 +112,7 @@ module McpRun
     export started (store, name, outcome) = withServer (store, name, \server => startedFrom (store, name, server, outcome))
 
     startedFrom (store, name, server, outcome) = match outcome
-        Error problem => Runtime::step (put (store, server(serverPhase = "failed", serverProblem = "${name} could not start: ${problem}")))
+        Failure problem => Runtime::step (put (store, server(serverPhase = "failed", serverProblem = "${name} could not start: ${problem}")))
         Success _ =>
             moved = server(serverRpc = "1", serverAwait = "initialize", serverNextId = 2)
             Runtime::asking (put (store, moved), [writeRequest (moved, McpClient::initialize_line (1))])
@@ -121,7 +121,7 @@ module McpRun
     export written (store, name, outcome) = withServer (store, name, \server => writtenFrom (store, name, server, outcome))
 
     writtenFrom (store, name, server, outcome) = match outcome
-        Error problem => lost (store, server, "could not be reached: ${problem}")
+        Failure problem => lost (store, server, "could not be reached: ${problem}")
         Success _ => Runtime::asking (put (store, server(serverReadTicket = ticket "read" name)), [readRequest (store, server)])
 
     (** `ProcessRead` answered: frame the output and take the next step. A finished call is marked for the update to hand to its conversation. *)
@@ -131,7 +131,7 @@ module McpRun
         true => Runtime::step store
         false => match outcome
             // A new read replaces the one listening, and the host cancels that one; the new one carries on.
-            Error problem => match server.serverAwait == "call" && problem != "Cancelled"
+            Failure problem => match server.serverAwait == "call" && problem != "Cancelled"
                 true => callFailed (store, server, "could not be reached: ${problem}", false)
                 false => Runtime::step store
             Success result =>
@@ -146,7 +146,7 @@ module McpRun
     postDoneFrom (store, name, server, outcome) = match server.serverPhase == "off"
         true => Runtime::step store
         false => match outcome
-            Error problem => match server.serverAwait
+            Failure problem => match server.serverAwait
                 "call" => callFailed (store, server, "could not be reached: ${problem}", false)
                 _ => Runtime::step (put (store, failedServer (server, "could not be reached: ${problem}")))
             Success result =>

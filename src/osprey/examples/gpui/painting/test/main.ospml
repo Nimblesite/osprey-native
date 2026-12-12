@@ -5,7 +5,6 @@ namespace paintingtests
 
 import ui::Hosting
 import ui::Lists
-import ui::Runtime
 import ui::Surfaces
 import uitest::Drive
 import uitest::Views
@@ -21,7 +20,7 @@ mut driven = Drive::idle (App::program (), Drawing::initialStore ())
 bench work =
     handle Bench
         drive next => driven := next
-    ui::Views::quiet (\() => Runtime::guarded work)
+    ui::Views::quiet (\() => work ())
 
 step move = bench (\() =>
     next = move driven
@@ -50,7 +49,7 @@ outlineOf shape = match shape
 // The outline of the last freehand line drawn: a fill when there is none.
 stroke () = match lastShape ()
     Success shape => outlineOf shape
-    Error _ => ui::Fill
+    Failure _ => ui::Fill
 
 dashText () = match stroke ()
     ui::Line width dashes bevel => "Line ${toString width} bevel=${toString bevel} dashes=${join (mapList dashes toString) ","}"

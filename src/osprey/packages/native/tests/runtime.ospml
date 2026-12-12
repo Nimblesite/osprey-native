@@ -71,7 +71,7 @@ initial context = Runtime::step (probe (0, context.platform))
 
 loaded outcome = match outcome
     Success result => result
-    Error problem => problem
+    Failure problem => problem
 
 // Typed text is kept in the store and echoed to a host-held slice, so the step sends a slice write.
 typed (store, text) = ui::Step(stepStore = probe (store.counter.tally, text), requests = [], writes = [Requests::write ("echo", text)])
@@ -103,7 +103,7 @@ routed message =
 // `result`'s problem, or `accepted` when it succeeded: the word a refusal case reads.
 problemOr (result, accepted) = match result
     Success _ => accepted
-    Error problem => problem
+    Failure problem => problem
 
 // `result` accepted, spelt as the word the refusal cases read, or the problem it refused with.
 refusal result = problemOr (result, "accepted")
@@ -111,7 +111,7 @@ refusal result = problemOr (result, "accepted")
 // The message `result` delivers spelt as its handler sees it, or its refusal.
 delivered result = match result
     Success message => routed message
-    Error problem => problem
+    Failure problem => problem
 
 theme = ui::Theme(tokens = [ui::Token(tokenName = "canvas", tokenLight = "#FFFFFF", tokenDark = "#000000")], spacing = [4, 8], feedback = 120, settle = 220)
 
@@ -262,7 +262,7 @@ eventsOf (node, kind) = join (mapList (filterList (controlsOf (toldOf node), \to
 deliversBinding : (ui::Node<Act>, int, ui::Binding<Act>) -> bool
 deliversBinding (node, ordinal, binding) = match listGet ((Tell::walk ([], node)).bindings) ordinal
     Success found => structuralEquals found binding
-    Error _ => false
+    Failure _ => false
 
 (** Drives the probe application through the real surface open and event path, and reads its surfaces. *)
 module Probes

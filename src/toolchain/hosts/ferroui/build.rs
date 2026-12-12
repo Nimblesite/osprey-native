@@ -2,8 +2,8 @@
 //! the host runs over the shared-memory boundary ([NATIVE-SHM-BOUNDARY], [FERROUI-CAPI-HOST]).
 //!
 //! `FERROUI_CAPI_PREFIX` names the folder holding `lib/` (`libferroui_capi.{dylib,so}` or
-//! `ferroui_capi.lib` + `ferroui_capi.dll`) and `include/ferroui.h`; when unset, the pinned
-//! cache folder under `$HOME/.cache/osprey-native/ferroui-capi` is used.
+//! `ferroui_capi.lib` + `ferroui_capi.dll`) and `include/ferroui.h`, as ospreylang's
+//! `scripts/fetch-ferroui-capi.sh` builds it at its pin; every build sets it.
 //!
 //! `OSPREY_NATIVE_APP_DIR` holds `libOspreyApp.a`, compiled with
 //! `osprey <app> --compile --target=macos -o <folder>/libOspreyApp.a`. On macOS it links beside
@@ -57,7 +57,7 @@ fn link_ferroui_capi(kit_mode: bool) {
     let header = prefix.join("include").join("ferroui.h");
     assert!(
         header.is_file(),
-        "ferroui.h not found at {} (run scripts/released-ferroui-capi.sh or set FERROUI_CAPI_PREFIX)",
+        "ferroui.h not found at {} (run scripts/fetch-ferroui-capi.sh or set FERROUI_CAPI_PREFIX)",
         header.display()
     );
     abi_version(&header);
@@ -83,10 +83,10 @@ fn link_ferroui_capi(kit_mode: bool) {
 }
 
 fn capi_prefix() -> PathBuf {
-    // [FERROUI-RAW] ospreylang's released library at scripts/osprey-version: every build path
-    // (FERROUI_ENV, kit-lint, build-kit.sh, CI) resolves it with scripts/released-ferroui-capi.sh.
+    // [FERROUI-RAW] FerroUI's C library at ospreylang's pin: every build path
+    // (FERROUI_ENV, kit-lint, build-kit.sh, CI) resolves it with scripts/fetch-ferroui-capi.sh.
     env::var_os("FERROUI_CAPI_PREFIX").map_or_else(
-        || panic!("FERROUI_CAPI_PREFIX must be set (run scripts/released-ferroui-capi.sh)"),
+        || panic!("FERROUI_CAPI_PREFIX must be set (run scripts/fetch-ferroui-capi.sh)"),
         PathBuf::from,
     )
 }

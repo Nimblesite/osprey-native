@@ -33,7 +33,7 @@ canary:
 NATIVE_COVERAGE_DIR ?= target/coverage
 COVERAGE_OUT = $(abspath $(NATIVE_COVERAGE_DIR))
 PROBE = $(CURDIR)/src/toolchain/hosts/gpui/probe/build
-FERROUI_ENV = FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/.split/scripts/released-ferroui-capi.sh)}" OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+FERROUI_ENV = FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/scripts/fetch-ferroui-capi.sh)}" OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h"
 SWIFT_HOST = src/toolchain/hosts/swift
 MAC = $(filter Darwin,$(shell uname -s))
@@ -81,7 +81,7 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 ## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic, run ospreylang's @osprey/ferroui suite and exercise real headless and desktop frames.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
-	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/released-ferroui-capi.sh)}"; \
+	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
 	  goldens=src/osprey/packages/ferroui/tests/goldens; \

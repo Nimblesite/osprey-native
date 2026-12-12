@@ -95,9 +95,7 @@ case "$host" in
         python3 "$hosts/gpui/dependencies.py"
         desktop "$hosts/gpui" osprey-gpui ;;
     ferroui)
-        fetch_script="$root/.split/scripts/released-ferroui-capi.sh"
-        [ -f "$fetch_script" ] || fetch_script="$root/scripts/released-ferroui-capi.sh"
-        capi_prefix=${FERROUI_CAPI_PREFIX:-$(bash "$fetch_script")}
+        capi_prefix=${FERROUI_CAPI_PREFIX:-$(bash "$root/scripts/fetch-ferroui-capi.sh")}
         capi_env="$capi_prefix"
         if [ "$system" = windows ]; then
             capi_env=$(cygpath -m "$capi_prefix")
@@ -117,10 +115,7 @@ case "$host" in
     ferroui-capi)
         # [FERROUI-CAPI-HOST] FerroUI's C library alone: the host is Osprey source the launcher lays (`@capi`).
         [ "$system" != windows ] || { echo "build-kit.sh: the FerroUI C ABI kit is built on macOS and Linux" >&2; exit 2; }
-        # This repository's scripts sit in .split when the workspace is laid over ospreylang (scripts/workspace.sh).
-        fetch="$root/.split/scripts/released-ferroui-capi.sh"
-        [ -f "$fetch" ] || fetch="$root/scripts/released-ferroui-capi.sh"
-        prefix=${FERROUI_CAPI_PREFIX:-$(bash "$fetch")}
+        prefix=${FERROUI_CAPI_PREFIX:-$(bash "$root/scripts/fetch-ferroui-capi.sh")}
         mkdir -p "$stage/lib"
         cp "$prefix"/lib/libferroui_capi.* "$stage/lib/"
         cp "$prefix/LICENSE" "$stage/LICENSE-FerroUI"

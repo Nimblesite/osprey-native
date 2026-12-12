@@ -29,18 +29,6 @@ def make_archive(path: Path, files: dict[str, bytes]) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def write_exec(path: Path, content: str) -> None:
-    path.write_text(content, encoding="utf-8")
-    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-
-
-def curl_copy_stub(archive_src: Path) -> str:
-    return (
-        f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n'
-        f'  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n'
-    )
-
-
 class KitScriptsTests(unittest.TestCase):
     def run_manifest(self, host: str, platform: str, version: str = "0.2.3", osprey: str = "0.37.1") -> dict:
         proc = subprocess.run(
@@ -140,6 +128,10 @@ class KitScriptsTests(unittest.TestCase):
             fake_bin = root / "bin"
             fake_bin.mkdir()
 
+            def write_exec(path: Path, content: str) -> None:
+                path.write_text(content, encoding="utf-8")
+                path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
             # Build a real tar.gz archive containing an executable osprey-pkg binary.
             archive_src = root / "osprey-pkg-v9.9.9-darwin-arm64.tar.gz"
             with tarfile.open(archive_src, "w:gz") as tar:
@@ -153,7 +145,10 @@ class KitScriptsTests(unittest.TestCase):
             def run_pkg(cache_dir: Path) -> subprocess.CompletedProcess[str]:
                 return subprocess.run(["bash", str(script), str(cache_dir)], env=env, capture_output=True, text=True)
 
-            curl_copy = curl_copy_stub(archive_src)
+            curl_copy = (
+                f'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n'
+                f'  if [ "$1" = "--output" ]; then shift; out="$1"; fi\n  shift\ndone\ncp "{archive_src}" "$out"\n'
+            )
 
             # Stub uname (Darwin / arm64) and curl (copies archive_src to --output).
             write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n')
@@ -278,106 +273,6 @@ class KitScriptsTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(bumped.stdout.splitlines(), all_hosts)
-
-    def test_released_ferroui_capi_sh_resolves_override_brew_download_cache_and_refusals(self) -> None:
-        root_repo = KIT.parents[3]
-        src_script = root_repo / "scripts" / "released-ferroui-capi.sh"
-        if not src_script.exists():
-            src_script = root_repo / ".split" / "scripts" / "released-ferroui-capi.sh"
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "scripts").mkdir(parents=True)
-            script = root / "scripts" / "released-ferroui-capi.sh"
-            shutil.copy2(src_script, script)
-            (root / "scripts" / "osprey-version").write_text("v0.40.0\n", encoding="utf-8")
-
-            fake_bin = root / "bin"
-            fake_bin.mkdir()
-
-            # Stub uname (Linux x86_64 so otool/install_name_tool are not invoked on fake binaries).
-            write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Linux; else echo x86_64; fi\n')
-            # Stub brew reporting an older version initially so download path runs.
-            brew_dir = root / "brew-capi"
-            (brew_dir / "lib").mkdir(parents=True)
-            (brew_dir / "include").mkdir(parents=True)
-            (brew_dir / "lib" / "libferroui_capi.so").write_bytes(b"ELF")
-            (brew_dir / "include" / "ferroui.h").write_text("#define FERRO_ABI_VERSION 1\n", encoding="utf-8")
-            write_exec(
-                fake_bin / "brew",
-                f'#!/bin/sh\nif [ "$1" = "list" ]; then echo "ferroui-capi 0.39.0"; elif [ "$1" = "--prefix" ]; then echo "{brew_dir}"; fi\n',
-            )
-
-            # Build a real ferroui-capi-0.40.0-linux-x64.tar.gz matching osprey's ferroui-capi-dist.sh layout.
-            archive_src = root / "ferroui-capi-0.40.0-linux-x64.tar.gz"
-            make_archive(
-                archive_src,
-                {
-                    "ferroui-capi-0.40.0-linux-x64/lib/libferroui_capi.so": b"ELF",
-                    "ferroui-capi-0.40.0-linux-x64/include/ferroui.h": b"#define FERRO_ABI_VERSION 1\n",
-                    "ferroui-capi-0.40.0-linux-x64/LICENSE": b"MIT\n",
-                    "ferroui-capi-0.40.0-linux-x64/FERROUI_REVISION": b"a0ff19d5\n",
-                },
-            )
-            write_exec(fake_bin / "curl", curl_copy_stub(archive_src))
-
-            cache = root / "cache"
-            base_env = {
-                **os.environ,
-                "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
-                "FERROUI_CAPI_CACHE": str(cache),
-            }
-            base_env.pop("FERROUI_CAPI_PREFIX", None)
-            base_env.pop("GH_TOKEN", None)
-
-            def run_script(extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-                env = {**base_env, **(extra_env or {})}
-                return subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True)
-
-            # 1. Valid FERROUI_CAPI_PREFIX override returns immediately; invalid prefix is refused.
-            over = run_script({"FERROUI_CAPI_PREFIX": str(brew_dir)})
-            self.assertEqual(over.returncode, 0, over.stderr)
-            self.assertEqual(over.stdout.strip(), str(brew_dir))
-            bad_over = run_script({"FERROUI_CAPI_PREFIX": str(root / "missing")})
-            self.assertNotEqual(bad_over.returncode, 0)
-            self.assertIn("lacks", bad_over.stderr)
-
-            # 2. Download from release tarball populates cache and prints prefix.
-            dl = run_script()
-            self.assertEqual(dl.returncode, 0, dl.stderr)
-            expected_prefix = cache / "osprey-0.40.0-linux-x64"
-            self.assertEqual(dl.stdout.strip(), str(expected_prefix))
-            self.assertTrue((expected_prefix / "lib" / "libferroui_capi.so").is_file())
-            self.assertTrue((expected_prefix / "include" / "ferroui.h").is_file())
-
-            # 3. Second run hits cache without invoking curl.
-            write_exec(fake_bin / "curl", "#!/bin/sh\necho curl-should-not-run >&2\nexit 99\n")
-            cached = run_script()
-            self.assertEqual(cached.returncode, 0, cached.stderr)
-            self.assertEqual(cached.stdout.strip(), str(expected_prefix))
-
-            # 4. Matching Homebrew version returns brew prefix directly.
-            write_exec(
-                fake_bin / "brew",
-                f'#!/bin/sh\nif [ "$1" = "list" ]; then echo "ferroui-capi 0.40.0"; elif [ "$1" = "--prefix" ]; then echo "{brew_dir}"; fi\n',
-            )
-            from_brew = run_script({"FERROUI_CAPI_CACHE": str(root / "empty-cache")})
-            self.assertEqual(from_brew.returncode, 0, from_brew.stderr)
-            self.assertEqual(from_brew.stdout.strip(), str(brew_dir))
-
-            # 5. Malformed tarball missing ferroui.h is refused.
-            write_exec(fake_bin / "brew", "#!/bin/sh\nexit 1\n")
-            bad_tar = root / "bad.tar.gz"
-            make_archive(bad_tar, {"ferroui-capi-0.40.0-linux-x64/lib/libferroui_capi.so": b"ELF"})
-            write_exec(fake_bin / "curl", curl_copy_stub(bad_tar))
-            bad_res = run_script({"FERROUI_CAPI_CACHE": str(root / "bad-cache")})
-            self.assertNotEqual(bad_res.returncode, 0)
-            self.assertIn("holds no", bad_res.stderr)
-
-            # 6. Unsupported platform exits with status 2.
-            write_exec(fake_bin / "uname", '#!/bin/sh\nif [ "$1" = "-s" ]; then echo FreeBSD; else echo riscv64; fi\n')
-            unsup = run_script()
-            self.assertEqual(unsup.returncode, 2)
-            self.assertIn("has no build for FreeBSD-riscv64", unsup.stderr)
 
 
 if __name__ == "__main__":

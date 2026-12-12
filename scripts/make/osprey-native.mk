@@ -33,7 +33,7 @@ canary:
 NATIVE_COVERAGE_DIR ?= target/coverage
 COVERAGE_OUT = $(abspath $(NATIVE_COVERAGE_DIR))
 PROBE = $(CURDIR)/src/toolchain/hosts/gpui/probe/build
-FERROUI_ENV = OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+FERROUI_ENV = FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/.split/scripts/released-ferroui-capi.sh)}" OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h"
 SWIFT_HOST = src/toolchain/hosts/swift
 MAC = $(filter Darwin,$(shell uname -s))

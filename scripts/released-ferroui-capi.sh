@@ -23,7 +23,7 @@ fix_macos_id() {
         current=$(otool -D "$dylib" | tail -n 1)
         if [ "$current" != "@rpath/libferroui_capi.dylib" ]; then
             install_name_tool -id @rpath/libferroui_capi.dylib "$dylib"
-            codesign --force --sign - "$dylib" >/dev/null 2>&1 || true
+            codesign --force --sign - "$dylib" >/dev/null
         fi
     fi
 }

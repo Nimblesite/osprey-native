@@ -16,9 +16,8 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
-const VARIABLES: [&str; 8] = [
+const VARIABLES: [&str; 7] = [
     "FERROUI_CAPI_PREFIX",
-    "FERROUI_CAPI_CACHE",
     "OSPREY_HOST_KIT",
     "OSPREY_NATIVE_APP_DIR",
     "OSPREY_RUNTIME_DIR",
@@ -84,69 +83,12 @@ fn link_ferroui_capi(kit_mode: bool) {
 }
 
 fn capi_prefix() -> PathBuf {
-    if let Some(prefix) = env::var_os("FERROUI_CAPI_PREFIX") {
-        return PathBuf::from(prefix);
-    }
-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let root = manifest_dir.join("../../../..");
-    let os = match env::var("CARGO_CFG_TARGET_OS").as_deref() {
-        Ok("macos") => "darwin",
-        Ok("linux") => "linux",
-        Ok("windows") => "windows",
-        other => panic!("unsupported target OS for ferroui-capi: {other:?}"),
-    };
-    let raw_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_else(|_| "x86_64".to_owned());
-    let arch = match (os, raw_arch.as_str()) {
-        ("darwin", "aarch64") => "arm64",
-        (_, other) => other,
-    };
-    let platform = match (os, arch) {
-        ("darwin", "arm64") => "darwin-arm64",
-        ("linux", "x86_64") => "linux-x64",
-        ("windows", "x86_64") => "win32-x64",
-        other => panic!("unsupported target platform for ferroui-capi: {other:?}"),
-    };
-    let home = env::var_os("HOME")
-        .or_else(|| env::var_os("USERPROFILE"))
-        .expect("HOME or USERPROFILE must be set");
-    let cache_root = env::var_os("FERROUI_CAPI_CACHE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(&home).join(".cache/osprey-native/ferroui-capi"));
-    if let Some(ver_file) = [
-        root.join(".split/scripts/osprey-version"),
-        root.join("scripts/osprey-version"),
-    ]
-    .into_iter()
-    .find(|path| path.is_file())
-    {
-        println!("cargo::rerun-if-changed={}", ver_file.display());
-        let version = std::fs::read_to_string(&ver_file)
-            .expect("read scripts/osprey-version")
-            .trim()
-            .trim_start_matches('v')
-            .to_owned();
-        let released = cache_root.join(format!("osprey-{version}-{platform}"));
-        if released.join("include/ferroui.h").is_file() {
-            return released;
-        }
-    }
-    // Fallback for local builds inside an unreleased ospreylang workspace carrying scripts/ferroui-capi-version.
-    let rev_file = root.join("scripts/ferroui-capi-version");
-    if rev_file.is_file() {
-        println!("cargo::rerun-if-changed={}", rev_file.display());
-        let rev = std::fs::read_to_string(&rev_file)
-            .expect("read scripts/ferroui-capi-version")
-            .trim()
-            .to_owned();
-        let osprey_cache = PathBuf::from(&home)
-            .join(".cache/osprey/ferroui-capi")
-            .join(format!("{rev}-{os}-{arch}"));
-        if osprey_cache.join("include/ferroui.h").is_file() {
-            return osprey_cache;
-        }
-        return cache_root.join(format!("{rev}-{os}-{arch}"));
-    }
-    cache_root.join(format!("osprey-{platform}"))
+    // [FERROUI-RAW] ospreylang's released library at scripts/osprey-version: every build path
+    // (FERROUI_ENV, kit-lint, build-kit.sh, CI) resolves it with scripts/released-ferroui-capi.sh.
+    env::var_os("FERROUI_CAPI_PREFIX").map_or_else(
+        || panic!("FERROUI_CAPI_PREFIX must be set (run scripts/released-ferroui-capi.sh)"),
+        PathBuf::from,
+    )
 }
 
 fn abi_version(header: &Path) {

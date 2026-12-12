@@ -112,28 +112,37 @@ jobs:
     timeout-minutes: 45
     steps:
       - *checkout
+      # ospreylang's fetch-ferroui-capi.sh and pin [FERROUI-RAW]; bash on every runner (Windows defaults to pwsh).
+      - name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          ws=$GITHUB_WORKSPACE
+          [ "$RUNNER_OS" != Windows ] || ws=$(cygpath -u "$ws")
+          bash .split/scripts/workspace.sh "$ws"
       - name: Look up the compiled C library
         id: capi-cache
         uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/osprey-native/ferroui-capi
-          key: &ferroui-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('.split/scripts/ferroui-capi-version', '.split/scripts/fetch-ferroui-capi.sh') }}
+          path: ~/.cache/osprey/ferroui-capi
+          key: &ferroui-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('scripts/ferroui-capi-version', 'scripts/fetch-ferroui-capi.sh') }}
           lookup-only: true
       - name: Linux libraries for building ferroui-capi
         if: runner.os == 'Linux' && steps.capi-cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update
+          bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - name: Build the library from the pinned FerroUI source
         if: steps.capi-cache.outputs.cache-hit != 'true'
         shell: bash
-        run: bash .split/scripts/fetch-ferroui-capi.sh
+        run: bash scripts/fetch-ferroui-capi.sh
       - name: Save the compiled library and header
         if: steps.capi-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: ~/.cache/osprey-native/ferroui-capi
+          path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
 
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
@@ -194,7 +203,7 @@ jobs:
         name: GPUI system libraries
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - &llvm-cov
@@ -252,15 +261,19 @@ jobs:
       - name: Restore the verified FerroUI C library and header
         uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/osprey-native/ferroui-capi
+          path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
           fail-on-cache-miss: true
+      # ospreylang's @osprey/ferroui suite runs on ubuntu-latest (matching osprey's Linux golden; macOS golden tracks macos-15 in osprey#534).
+      - name: ospreylang's @osprey/ferroui suite (633/633 C11 ABI, headless & golden)
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/osprey-native.mk ferroui-raw-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
       - name: Lean and compiled tag proofs and real headless and windowed C ABI journeys
         if: runner.os == 'macOS'
         run: |
           command -v z3 >/dev/null || brew install z3
           command -v elan >/dev/null || brew install elan-init
-          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test
+          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@v6
@@ -392,7 +405,7 @@ jobs:
           fi
           test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
           echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
-          sudo apt-get update
+          bash scripts/ci/apt-update.sh
           sudo apt-get install -y lld
           make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
       - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused
@@ -599,7 +612,7 @@ jobs:
       - name: Restore the verified FerroUI C library and header
         uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/osprey-native/ferroui-capi
+          path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
           fail-on-cache-miss: true
       - uses: msys2/setup-msys2@v2
@@ -638,7 +651,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          capi_unix=$(bash .split/scripts/fetch-ferroui-capi.sh)
+          capi_unix=$(bash scripts/fetch-ferroui-capi.sh)
           FERROUI_CAPI_PREFIX="$(cygpath -m "$capi_unix")"
           export FERROUI_CAPI_PREFIX
           export OSPREY_HOST_KIT=1
@@ -680,7 +693,7 @@ jobs:
       - name: Restore the verified FerroUI C library and header
         uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/osprey-native/ferroui-capi
+          path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
           fail-on-cache-miss: true
       - uses: actions/checkout@v7

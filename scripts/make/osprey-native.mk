@@ -33,7 +33,9 @@ canary:
 NATIVE_COVERAGE_DIR ?= target/coverage
 COVERAGE_OUT = $(abspath $(NATIVE_COVERAGE_DIR))
 PROBE = $(CURDIR)/src/toolchain/hosts/gpui/probe/build
-FERROUI_ENV = OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+# FerroUI's C library at ospreylang's pin [FERROUI-RAW]: every FerroUI host build links it.
+FERROUI_CAPI = FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/scripts/fetch-ferroui-capi.sh)}"
+FERROUI_ENV = $(FERROUI_CAPI) OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h"
 SWIFT_HOST = src/toolchain/hosts/swift
 MAC = $(filter Darwin,$(shell uname -s))
@@ -61,10 +63,12 @@ ferroui-studio: _runtime_macos
 	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" "$(abspath $(BIN))"
 	mkdir -p $(STUDIO_APP)
 	nice -n 10 $(BIN) src/studio/.osprey/build --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
-	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	cd src/toolchain/hosts/ferroui && $(FERROUI_CAPI) \
+	    OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events --no-run
-	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	cd src/toolchain/hosts/ferroui && $(FERROUI_CAPI) \
+	    OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 	    /usr/sbin/taskpolicy -a cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
 
@@ -78,13 +82,26 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
 
+## ferroui-raw-test: Run ospreylang's @osprey/ferroui suite (633/633 Clang C11 ABI, headless & golden) and collect its coverage.
+ferroui-raw-test:
+	mkdir -p $(COVERAGE_OUT)
+	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
+	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
+	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
+	  goldens=src/osprey/packages/ferroui/tests/goldens; \
+	  if grep -rlq '^version https://git-lfs.github.com/spec/v1' "$$goldens"; then \
+	    git lfs install --local >/dev/null; \
+	    git lfs pull https://github.com/Nimblesite/osprey.git --include="$$goldens/*"; \
+	  fi; \
+	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
+	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"
+
 ## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
-	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/fetch-ferroui-capi.sh)}"; \
+	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
-	  python3 .split/scripts/ferroui-bindings.py --header "$$prefix/include/ferroui.h"; \
 	  tests=src/toolchain/hosts/ferroui/tests; \
 	  python3 "$$tests/prove_tags.py"; \
 	  for proof in $$tests/proofs/*.lean; do \
@@ -92,7 +109,6 @@ ferroui-capi-test:
 	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
 	  done; \
 	  for memory in gc arc; do \
-	    "$$OSPREY_BIN" test src/osprey/packages/ferroui/tests --memory=$$memory --coverage-json "$(COVERAGE_OUT)/ferroui-raw-$$memory.json"; \
 	    for suite in capi kinds probe; do \
 	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
 	    done; \

@@ -23,8 +23,8 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | Host | Kit | What the archive holds | What a developer also needs |
 | --- | --- | --- | --- |
 | GPUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS | a C compiler on macOS and Linux, to link the app's library |
-| FerroUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS, and `libferroui_capi` pulled and revendered from ospreylang's `ferroui-capi` brew/scoop release at `scripts/osprey-version` ([FERROUI-RAW], tracking Osprey rather than FerroUI directly; any fault in that chain gets an issue in the repo that owns it) | a C compiler on macOS and Linux, to link the app's library |
-| FerroUI C ABI (`ferroui-capi`) | prebuilt | `libferroui_capi` revendered from ospreylang's `ferroui-capi` release at `scripts/osprey-version`, with `@osprey/ferroui` (ospreylang) and `@osprey/ferroui-native` from the registry ([NATIVE-DISTRIBUTION]) | a C compiler on macOS and Linux |
+| FerroUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS, and `libferroui_capi` built from FerroUI's source at the pin ospreylang's tag in `scripts/osprey-version` holds ([FERROUI-RAW], tracking Osprey rather than FerroUI directly; any fault in that chain gets an issue in the repo that owns it) | a C compiler on macOS and Linux, to link the app's library |
+| FerroUI C ABI (`ferroui-capi`) | prebuilt | `libferroui_capi` built from FerroUI's source at the pin ospreylang's tag in `scripts/osprey-version` holds, with `@osprey/ferroui` (ospreylang) and `@osprey/ferroui-native` from the registry ([NATIVE-DISTRIBUTION]) | a C compiler on macOS and Linux |
 | WinUI | prebuilt | the published Native AOT host | nothing more |
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |

@@ -44,11 +44,12 @@ if (baseline) {
 }
 
 const lines = new Map()
-// A report written on another system (Windows' Cobertura) names its files under that system's workspace:
-// the owned path inside the name places it in this one.
+const prefixes = [...owned, ...Object.values(projects).map((project) => project.path)]
+// A report written on another system (Windows' Cobertura, macOS Osprey coverage) names its files under
+// that system's workspace: the owned or project path inside the name places it in this one.
 const local = (absolute) => {
   const name = absolute.replaceAll('\\', '/')
-  const root = owned.map((path) => name.indexOf(`/${path}/`)).filter((at) => at >= 0).sort((a, b) => a - b)[0]
+  const root = prefixes.map((path) => name.indexOf(`/${path}/`)).filter((at) => at >= 0).sort((a, b) => a - b)[0]
   return root === undefined ? resolve(workspace, absolute) : resolve(workspace, name.slice(root + 1))
 }
 const add = (absolute, line, count) => {

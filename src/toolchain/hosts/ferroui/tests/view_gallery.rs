@@ -196,6 +196,9 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
             vec![],
         ));
         host.redraw();
+        // The gallery's own menus, read before any dispatch: a dispatched tag reaches the linked app, which
+        // answers with its own frame (and menus) whenever a prior test opened it.
+        assert!(host.menus().iter().any(|m| m.title == "Edit"));
 
         assert!(
             host.diagnostics().is_empty(),
@@ -246,7 +249,6 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
             let _ = host.dispatch_tag(tag, root, 1);
         }
 
-        assert!(host.menus().iter().any(|m| m.title == "Edit"));
         release_all(handles);
         cabi::frame_clear(root);
         cabi::release(root);

@@ -37,7 +37,7 @@
 | `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
 | `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |
 
-The bridge's ABI schema (`native.td`), the C runtime's side of the bridge, and the raw FerroUI wrapper (`@osprey/ferroui` on the registry, `ferroui-capi` on brew/scoop, [FERROUI-RAW]) stay in ospreylang; this repository pulls and revendors them at `scripts/osprey-version`. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), [host kits](docs/specs/applications/NativeHostKits.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with the [plans](docs/plans/README.md) under `docs/plans`.
+The bridge's ABI schema (`native.td`), the C runtime's side of the bridge, and the raw FerroUI wrapper (`@osprey/ferroui` on the registry, with its FerroUI pin, [FERROUI-RAW]) stay in ospreylang; this repository pulls and revendors them at `scripts/osprey-version`. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), [host kits](docs/specs/applications/NativeHostKits.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with the [plans](docs/plans/README.md) under `docs/plans`.
 
 ## Build and test
 

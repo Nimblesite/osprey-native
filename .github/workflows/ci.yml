@@ -264,12 +264,16 @@ jobs:
           path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
           fail-on-cache-miss: true
+      # ospreylang's @osprey/ferroui suite runs on ubuntu-latest (matching osprey's Linux golden; macOS golden tracks macos-15 in osprey#534).
+      - name: ospreylang's @osprey/ferroui suite (633/633 C11 ABI, headless & golden)
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/osprey-native.mk ferroui-raw-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
       - name: Lean and compiled tag proofs and real headless and windowed C ABI journeys
         if: runner.os == 'macOS'
         run: |
           command -v z3 >/dev/null || brew install z3
           command -v elan >/dev/null || brew install elan-init
-          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test
+          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@v6

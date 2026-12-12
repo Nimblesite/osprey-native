@@ -82,8 +82,8 @@ gpui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
 
-## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic, run ospreylang's @osprey/ferroui suite and exercise real headless and desktop frames.
-ferroui-capi-test:
+## ferroui-raw-test: Run ospreylang's @osprey/ferroui suite (633/633 Clang C11 ABI, headless & golden) and collect its coverage.
+ferroui-raw-test:
 	mkdir -p $(COVERAGE_OUT)
 	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
@@ -94,7 +94,14 @@ ferroui-capi-test:
 	    git lfs pull https://github.com/Nimblesite/osprey.git --include="$$goldens/*"; \
 	  fi; \
 	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
-	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"; \
+	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"
+
+## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
+ferroui-capi-test:
+	mkdir -p $(COVERAGE_OUT)
+	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
+	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
+	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
 	  tests=src/toolchain/hosts/ferroui/tests; \
 	  python3 "$$tests/prove_tags.py"; \
 	  for proof in $$tests/proofs/*.lean; do \

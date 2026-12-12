@@ -199,11 +199,8 @@ module ProofNotation
 (** A frame-local query boundary. The pure checker remains independently
     callable; session JSON never carries a checked catalogue. *)
 effect CatalogueQuery
-    lookup : string => CatalogueLookup
+    lookup : string => List<CatalogueMemo>
     remember : CatalogueMemo => Unit
-
-(** A source's kept outcome, or the checker that computes it. The asker runs the checker outside the handler arm, so the arm stays total ([ERR-DEADLINE]). *)
-type CatalogueLookup = Cached (Result<List<ImportedProof>, string>) | Uncached ((string) -> Result<List<ImportedProof>, string>)
 
 type CatalogueMemo =
     memoSource : string
@@ -221,10 +218,11 @@ module CachedImports
     Failure(the export declares no theorems)
     ```
     *)
+    // The asker runs the checker, outside the handler arm, so every arm stays total ([ERR-DEADLINE]).
     export catalogue source = match perform CatalogueQuery.lookup source
-        Cached outcome => outcome
-        Uncached compute =>
-            outcome = compute source
+        [memo, ..._rest] => memo.memoOutcome
+        [] =>
+            outcome = ImportedProofs::catalogue source
             perform CatalogueQuery.remember (CatalogueMemo(memoSource = source, memoOutcome = outcome))
             outcome
 
@@ -258,26 +256,25 @@ module CachedImports
     Failure(the export declares no theorems)
     ```
     *)
-    export run work = memoized (ImportedProofs::catalogue, work)
+    export run work = memoized (\_source => 0, work)
 
-    (** `work ()` under a handler that answers each `CatalogueQuery` source with `compute`, keeping the outcome for later asks in the same run.
+    (** `work ()` under a handler that keeps each source's checked outcome for later asks in the same run, calling `noted` once per source it checks.
     # Examples
     ```osprey
-    compute = \_source => Success(value = [])
-    work = \() => CachedImports::catalogue "proof"
-    print "${CachedImports::memoized (compute, work)}"
+    work = \() => CachedImports::catalogue ""
+    print "${CachedImports::memoized (\_source => 0, work)}"
     ```
     ```output
-    Success([])
+    Failure(the export declares no theorems)
     ```
     *)
-    export memoized (compute, work) =
+    export memoized (noted, work) =
         mut memos = []
         handle CatalogueQuery
-            lookup source => match found (source, memos)
-                [memo, ..._rest] => Cached (memo.memoOutcome)
-                [] => Uncached compute
-            remember memo => memos := listAppend (memos, memo)
+            lookup source => found (source, memos)
+            remember memo =>
+                noted memo.memoSource
+                memos := listAppend (memos, memo)
         work ()
 
     found (source, memos) = match memos

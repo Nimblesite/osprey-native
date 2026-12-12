@@ -1,6 +1,6 @@
 # Golden rendering on every host [NATIVE-GOLDENS]
 
-Pixel-identical rendering from version to version on every host, per [NATIVE-GOLDENS](../specs/applications/HostGoldens.md).
+Pixel-identical rendering from version to version on every host, per [NATIVE-GOLDENS](../specs/applications/HostGoldens.md). Issues: #73 (environments, upstream wieslawsoltes/FerroUI#2256) and #74 (FerroUI GPU-rendered windows, upstream wieslawsoltes/FerroUI#2257).
 
 ## Already there
 

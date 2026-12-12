@@ -11,15 +11,16 @@ business, not Osprey Native's ([FERROUI-RAW]):
 FerroUI (bindings/osprey, ferroui.h, GitHub release archives only)
   └─▶ ospreylang: clones bindings/osprey at its pinned FerroUI revision into @osprey/ferroui, fills any broken
       or missing C ABI declarations (`capi.osp`, C11 `bool`, lint-clean `core.osp`/`runtime.osp`), proves the
-      wrapper with headless and windowed tests, and ships @osprey/ferroui to the registry and libferroui_capi
-      to brew/scoop (`ferroui-capi`)
-        └─▶ osprey-native: pulls both from ospreylang's deployed release at `scripts/osprey-version` and
-            revendors libferroui_capi into its kits, staying up to date with Osprey rather than FerroUI
+      wrapper with headless and windowed tests, and ships @osprey/ferroui to the registry (never shipping
+      FerroUI's C library on brew/scoop)
+        └─▶ osprey-native: takes @osprey/ferroui and ospreylang's FerroUI pin (`scripts/fetch-ferroui-capi.sh`,
+            `scripts/ferroui-capi-version`) at `scripts/osprey-version` and vendors libferroui_capi into its
+            kits, staying up to date with Osprey rather than FerroUI
 ```
 
 🐛 An agent that hits a problem anywhere in this chain **MUST** file an issue in the repo that owns it, before
 working around it: wieslawsoltes/FerroUI for the C ABI or its bindings, Nimblesite/osprey for `@osprey/ferroui`
-or the `ferroui-capi` release, Nimblesite/osprey-native for the host and kits.
+or its FerroUI pin/fetch script, Nimblesite/osprey-native for the host and kits.
 
 The new host is an Osprey program (`src/toolchain/hosts/ferroui/capi`), not Rust. It runs the application
 in process and writes the application's typed `Node` tree straight into a FerroUI frame: no shared bridge,

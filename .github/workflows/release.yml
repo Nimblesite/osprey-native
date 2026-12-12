@@ -163,7 +163,7 @@ jobs:
       - name: GPUI system libraries
         if: runner.os == 'Linux' && (contains(steps.plan.outputs.build, 'gpui') || contains(steps.plan.outputs.build, 'ferroui'))
         run: |
-          sudo apt-get update
+          bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       # CI on main saves this library under the same key; a tag restores it.

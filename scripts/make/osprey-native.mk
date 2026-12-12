@@ -61,10 +61,12 @@ ferroui-studio: _runtime_macos
 	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" "$(abspath $(BIN))"
 	mkdir -p $(STUDIO_APP)
 	nice -n 10 $(BIN) src/studio/.osprey/build --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
-	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	cd src/toolchain/hosts/ferroui && FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/scripts/fetch-ferroui-capi.sh)}" \
+	    OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 	    nice -n 10 cargo test --release --features desktop --test studio_events --test daw_events --no-run
-	cd src/toolchain/hosts/ferroui && OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
+	cd src/toolchain/hosts/ferroui && FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/scripts/fetch-ferroui-capi.sh)}" \
+	    OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 	    /usr/sbin/taskpolicy -a cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
 

@@ -123,7 +123,7 @@ jobs:
       - name: Linux libraries for building ferroui-capi
         if: runner.os == 'Linux' && steps.capi-cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update
+          bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - name: Build the library from the pinned FerroUI source
@@ -195,7 +195,7 @@ jobs:
         name: GPUI system libraries
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - &llvm-cov
@@ -393,7 +393,7 @@ jobs:
           fi
           test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
           echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
-          sudo apt-get update
+          bash scripts/ci/apt-update.sh
           sudo apt-get install -y lld
           make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
       - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused

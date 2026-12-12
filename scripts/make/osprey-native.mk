@@ -84,9 +84,10 @@ ferroui-capi-test:
 	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash .split/scripts/released-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
-	  case "$$(uname -s)" in Darwin) golden=src/osprey/packages/ferroui/tests/goldens/darwin/window.png ;; Linux) golden=src/osprey/packages/ferroui/tests/goldens/linux/window.png ;; *) golden=src/osprey/packages/ferroui/tests/goldens/windows/window.png ;; esac; \
-	  if [ -f "$$golden" ] && head -n 1 "$$golden" | grep -q '^version https://git-lfs.github.com/spec/v1'; then \
-	    git lfs pull --include="src/osprey/packages/ferroui/tests/goldens/*" >/dev/null; \
+	  goldens=src/osprey/packages/ferroui/tests/goldens; \
+	  if grep -rlq '^version https://git-lfs.github.com/spec/v1' "$$goldens"; then \
+	    git lfs install --local >/dev/null; \
+	    git lfs pull https://github.com/Nimblesite/osprey.git --include="$$goldens/*"; \
 	  fi; \
 	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
 	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"; \

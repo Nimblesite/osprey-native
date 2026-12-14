@@ -44,6 +44,7 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
       red text naming them
 - [x] Check the compiled GC and ARC tag arithmetic with Z3 over all 64-bit inputs.
 - [x] Run the real windowless picker, toggle, field and button journey and a macOS window journey that finds Add by label, raises Click and reads each new count.
+- [x] Osprey 0.41 rejects `div` in C callbacks ([ERR-DEADLINE]): the host runs FerroUI's host-driven loop (`ferro_app_init_hosted`, `ferro_app_pump`); the dispatcher only records each tag with its event text, the loop answers them in order, and the window's `Closed` event ends it. The macOS window journey drives the loop to that end on GC and ARC
 - [ ] Theme tokens, tones, symbols, `Framed`/`Themed` styles, aside widths, field `OnSubmit`
 - [x] A windowless self-test (`ferro_raise` on keyed controls) in CI: `tests/kinds` draws every Node kind and reads it back by label, `tests/probe` counts and types notes through FerroUI's own Click and TextChanged, on GC and ARC
 - [x] Lean proofs (`tests/proofs/FerrouiCapi.lean`, Lean pinned by its `lean-toolchain`): issued tags name their control, unissued tags are refused, keyed and flag values are sound and complete; `ferroui-capi-test` fails on any warning or `sorryAx`

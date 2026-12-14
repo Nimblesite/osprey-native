@@ -7,10 +7,18 @@ extern journey_click (window : int) (label : string) -> int32
 
 tally () = held.surfaceSession.sessionStore.counter.tally
 
+// Posted work: the window's Closed event as FerroUI's next pump delivers it, so the host's loop steps before it ends.
+closeSoon _ = ferroui::ferro_frame_dispatch (closing, 0, 0)
+
 test ("desktop probe reconciles one titled window, answers each recorded Add and edit on its loop, and ends when the window closes", \() => ui::Runtime::checked (\() =>
     expect (begun 0 != 0, true)
+    expect (watched () != 0, true)
+    expect (looped () != 0, true)
     expect (answer (1, ""), 1)
     expect (toInt (ferroui::ferro_app_init_hosted 0), 0)
+    expect (hosted () != 0, true)
+    expect (after (0, \() => 7), 7)
+    expect (after (3, \() => 7), 3)
     expect (toInt (ferroui::ferro_frame_dispatcher delivered), 0)
     expect (begun 0, 0)
     expect (watched (), 0)
@@ -42,6 +50,11 @@ test ("desktop probe reconciles one titled window, answers each recorded Add and
     expect (drained (), 1)
     expect (tally (), 3)
     expect (toInt (journey_text window "Count 3"), 0)
+    expect (delivered (4, 0, 0), 0)
+    expect (drained (), 1)
+    expect (toInt (ferroui::ferro_post (closeSoon, 0)), 0)
+    expect (looped (), 0)
+    expect (length pending, 0)
     expect (ferroui::ferro_frame_dispatch (closing, 0, 0), 0)
     expect (drained (), closedStatus)
     expect (ended closedStatus, 0)

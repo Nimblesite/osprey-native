@@ -109,25 +109,24 @@ watched () = match ferroui::ferro_frame_find (0, 1)
             true => 0
             false => refused "the window's Closed event could not be bound: ${bound}"
 
-// Steps FerroUI's UI thread, answering what it delivered, until its window closes or a step fails. Under the
+// Answers what FerroUI delivered, then steps its UI thread, until its window closes or a step fails. Under the
 // system's loop a pump waits for nothing, so the loop rests a frame between steps.
-looped () = match toInt (ferroui::ferro_app_pump 16)
-    0 => match drained ()
+looped () = match drained ()
+    0 => match toInt (ferroui::ferro_app_pump 16)
         0 =>
             sleep 16
             looped ()
-        status => ended status
-    status => status
+        status => status
+    status => ended status
 
 ended status = ui::Pick::either (status == closedStatus, 0, status)
 
-hosted () = match toInt (ferroui::ferro_app_init_hosted 0)
-    0 => match begun 0
-        0 => match watched ()
-            0 => looped ()
-            status => status
-        status => status
-    status => status
+hosted () = after (toInt (ferroui::ferro_app_init_hosted 0), \() => after (begun 0, \() => after (watched (), looped)))
+
+// What `next` answers once `status` says the step before it held (0); otherwise `status`, and `next` never runs.
+after (status, next) = match status
+    0 => next ()
+    _ => status
 
 main () =
     _ = ferroui::ferro_frame_dispatcher delivered

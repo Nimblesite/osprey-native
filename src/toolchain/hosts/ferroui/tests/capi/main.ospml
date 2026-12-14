@@ -36,7 +36,7 @@ checkPicker (issued, keys) =
     forEachList (["", "wrong", "-1", "99"], \value => expect (refused (Nodes::message (issued, 4, value)), true))
     forEachList (keys, \entry => expect (Nodes::message (issued, 4, entry.index), Success(value = ui::Chose(chooser = 44, chosen = entry.key))))
 
-test ("windowless frames reconcile controls and route only valid events", \() => (
+test ("windowless frames reconcile controls and route only valid events", \() => ui::Runtime::checked (\() =>
     root = Reading::panel ()
     expect (root > 0, true)
     expect (Ferro::begin (), 0)
@@ -69,7 +69,7 @@ tabFrame (root, selected, page) =
     expect (Reading::count root, 2)
     expect (Reading::childText (root, 1, "Text"), page)
 
-test ("tab headers stay inside their horizontal bar while selected pages change", \() => (
+test ("tab headers stay inside their horizontal bar while selected pages change", \() => ui::Runtime::checked (\() =>
     root = Reading::panel ()
     tabFrame (root, "α", "First page")
     tabFrame (root, "β", "Second page")

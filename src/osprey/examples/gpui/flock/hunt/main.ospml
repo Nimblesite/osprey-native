@@ -60,7 +60,9 @@ hosted work =
     ui::Views::quiet (\() => work ())
 
 main () =
-    line = input ()
+    line = match input ()
+        Some value => value
+        None => ""
     opened = hosted (\() => Hosting::opened (Surfaces::idle (Simulation::sizedStore 1), App::program (), 1, 0, "macos", "", false))
     session = opened.surfaceSession
     placed = opened(surfaceSession = session(sessionStore = small ()))

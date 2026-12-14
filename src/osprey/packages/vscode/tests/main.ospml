@@ -60,18 +60,18 @@ snapshot ticket =
     expect (ticketOf result, ticket)
     result
 
-test ("editor workspace requests use the shared framework envelope", \() =>
-    _result = snapshot "workspace:1")
+test ("editor workspace requests use the shared framework envelope", \() => ui::Runtime::checked (\() =>
+    _result = snapshot "workspace:1"))
 
-test ("opening a document preserves its URI and source location", \() =>
+test ("opening a document preserves its URI and source location", \() => ui::Runtime::checked (\() =>
     result = Editor::openDocument ("open:1", "file:///work/my%20app/main.osp", 12, 4)
     expect (field result, "vscode|document.open")
     expect (argumentText (result, "uri"), "file:///work/my%20app/main.osp")
     expect (argumentText (result, "line"), "12")
     expect (argumentText (result, "column"), "4")
-    allRefused [Editor::openDocument ("bad", "command:workbench.action.closeWindow", 1, 1), Editor::openDocument ("bad", "file:///work/main.osp", 0, 1)])
+    allRefused [Editor::openDocument ("bad", "command:workbench.action.closeWindow", 1, 1), Editor::openDocument ("bad", "file:///work/main.osp", 0, 1)]))
 
-test ("process input is data with explicit workspace, timeout and output bounds", \() =>
+test ("process input is data with explicit workspace, timeout and output bounds", \() => ui::Runtime::checked (\() =>
     result = Editor::processInput ("run:1", "osprey-pkg", ["tree", "--direct"], "--json tree --direct\n", "file:///work/my%20app", 30000, 1048576, "client/report")
     expect (field result, "vscode|process.input")
     expect (argumentText (result, "stdin"), "--json tree --direct\n")
@@ -79,24 +79,24 @@ test ("process input is data with explicit workspace, timeout and output bounds"
     expect (argumentText (result, "argv"), "tree,--direct")
     expect (bound (result, false), 1048576)
     expect (bound (result, true), 30000)
-    allRefused [Editor::processInput ("bad", "tool", [], "", fileWork, 0, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 0, "out")])
+    allRefused [Editor::processInput ("bad", "tool", [], "", fileWork, 0, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 0, "out")]))
 
-test ("configuration and view requests preserve resource scope", \() =>
+test ("configuration and view requests preserve resource scope", \() => ui::Runtime::checked (\() =>
     result = Editor::configuration ("config:1", ospreyPackages, "vscode-remote://ssh-remote+dev/work/app")
     expect (field result, "vscode|configuration.read")
     expect (argumentText (result, "section"), ospreyPackages)
     expect (argumentText (result, "workspace"), "vscode-remote://ssh-remote+dev/work/app")
     expect (field (Editor::revealView ("view:1", ospreyPackages)), "vscode|webview.reveal")
-    allRefused [Editor::configuration ("bad", "", fileWork), Editor::configuration ("bad", "section", "https://example.test"), Editor::revealView ("bad", "")])
+    allRefused [Editor::configuration ("bad", "", fileWork), Editor::configuration ("bad", "section", "https://example.test"), Editor::revealView ("bad", "")]))
 
-test ("invalid tickets process scope and excessive limits fail explicitly", \() =>
-    allRefused [Editor::workspaces "", Editor::processInput ("bad", "", [], "", fileWork, 1, 10, "out"), Editor::processInput ("bad", "tool", [], "", "https://example.test", 1, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 10, ""), Editor::processInput ("bad", "tool", [], "", fileWork, 120001, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 16777217, "out")])
+test ("invalid tickets process scope and excessive limits fail explicitly", \() => ui::Runtime::checked (\() =>
+    allRefused [Editor::workspaces "", Editor::processInput ("bad", "", [], "", fileWork, 1, 10, "out"), Editor::processInput ("bad", "tool", [], "", "https://example.test", 1, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 10, ""), Editor::processInput ("bad", "tool", [], "", fileWork, 120001, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 16777217, "out")]))
 
-test ("editor workspace requests use the shared framework envelope (extra: a second workspace reads its own ticket and field)", \() =>
+test ("editor workspace requests use the shared framework envelope (extra: a second workspace reads its own ticket and field)", \() => ui::Runtime::checked (\() =>
     second = snapshot "workspace:2"
     expect (bound (second, true), 10000)
     expect (bound (second, false), 1048576)
-    expect (kind (Editor::workspaces ""), ""))
+    expect (kind (Editor::workspaces ""), "")))
 
 // [NATIVE-SHM-WASM] [NATIVE-SHM-BOUNDARY]: the three exports a wasm module ships — argument, open
 // and event — driven as the webview host drives them: launch arguments before open, every host
@@ -147,7 +147,7 @@ delivered (session, event, answer) =
 // boundary call writes through `ViewStream`, so `framed` reads the rows where the wasm bridge would.
 webOpened argument = Hosting::opened (Surfaces::argued (Surfaces::idle (Web(count = 0, note = "")), argument), webProgram (), 1, 0, "vscode", "", false)
 
-test ("WASM frames route opaque state through real application entry points", \() => (
+test ("WASM frames route opaque state through real application entry points", \() => ui::Runtime::checked (\() =>
     // argument, then open: the launch context reaches init, and the first frame carries it into the field's value.
     opened = framed (\() => webOpened "vscode")
     expect (opened.surfaceSession.sessionContext.platform, "vscode")
@@ -172,7 +172,7 @@ test ("WASM frames route opaque state through real application entry points", \(
     phased = delivered (edited, webTouch (Hosting::phase, 0, "active"), 0)
     expect (phased.surfaceSession.sessionStore.count, 1)))
 
-test ("WASM frames route opaque state through real application entry points (extra: arguments arrive in order and a dark open flips the frame)", \() => (
+test ("WASM frames route opaque state through real application entry points (extra: arguments arrive in order and a dark open flips the frame)", \() => ui::Runtime::checked (\() =>
     opened = framed (\() => Hosting::opened (Surfaces::argued (Surfaces::argued (Surfaces::idle (Web(count = 0, note = "")), "--skin=dark"), "vscode"), webProgram (), 3, 0, "vscode", "", true))
     expect (opened.surfaceSession.sessionStore.note, "--skin=dark,vscode")
     expect (contains webRows "--skin=dark,vscode", true)

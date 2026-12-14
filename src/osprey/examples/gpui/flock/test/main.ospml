@@ -217,8 +217,8 @@ draggedFrames (x, y) =
 
 afterTest ("a drag far off the field keeps the dog inside it", \() => draggedFrames (-5000.5, -9000.25), \after => [dogHome after, caseOf "birds remain" "true" (toString (length (birdsOf after) > 0))])
 
-test ("a drag past the far corner keeps the dog inside it", \() =>
-    bench (\() => expect (inField (draggedFrames (1000000000.0, 2500000000.0)), true)))
+test ("a drag past the far corner keeps the dog inside it", \() => ui::Runtime::checked (\() =>
+    bench (\() => expect (inField (draggedFrames (1000000000.0, 2500000000.0)), true))))
 
 // Left and up held together: the far corner, reached by key input alone.
 heldCorner () =
@@ -246,10 +246,10 @@ type Launch =
     args : List<string>
     want : string
 
-test ("the launch arguments size the first flock", \() =>
+test ("the launch arguments size the first flock", \() => ui::Runtime::checked (\() =>
     table = [Launch(label = "explicit size", args = ["--bench", "20", "--flock", "5000"], want = "5000"), Launch(label = "no arguments", args = [], want = "1000"), Launch(label = "missing size", args = ["--flock"], want = "1000"), Launch(label = "unparsable size", args = ["--flock", "lots"], want = "1000"), Launch(label = "zero size", args = ["--flock", "0"], want = "1000"), Launch(label = "oversized", args = ["--flock", "90000"], want = "20000")]
     sizes = mapList (table, \entry => caseOf entry.label entry.want (toString (Simulation::launchSize entry.args)))
-    each (listConcat sizes [caseOf "sized store" "2000" (toString (length (Simulation::sizedStore 2000).world.birds))]))
+    each (listConcat sizes [caseOf "sized store" "2000" (toString (length (Simulation::sizedStore 2000).world.birds))])))
 
 // Twelve birds in one cell at (20 + i, 20), all still; the sorted flock as `Steering` reads it.
 huddle () =
@@ -261,16 +261,16 @@ filled (cells, value) = mapList (cells, \_ => value)
 grid (from, to, value) = range (from, to) |> fold [] (\(out, _) => listAppend out value)
 
 // A bird steers by at most its first seven flockmates in sight, never itself.
-test ("a bird counts at most seven flockmates and never itself", \() =>
+test ("a bird counts at most seven flockmates and never itself", \() => ui::Runtime::checked (\() =>
     found = Steering::mates (huddle (), 0)
-    each [caseOf "mate count" "7.0" (toString found.mateCount), caseOf "mate alignment" "7.0" (toString found.mateAlignX), caseOf "mate cohesion" (toString (7.0 * 20.0 + 0.5 * (1.0 + 2.0 + 3.0 + 4.0 + 5.0 + 6.0 + 7.0))) (toString found.mateCohereX)])
+    each [caseOf "mate count" "7.0" (toString found.mateCount), caseOf "mate alignment" "7.0" (toString found.mateAlignX), caseOf "mate cohesion" (toString (7.0 * 20.0 + 0.5 * (1.0 + 2.0 + 3.0 + 4.0 + 5.0 + 6.0 + 7.0))) (toString found.mateCohereX)]))
 
 // Flockmates are within eight units: a lone bird far from the others sees none.
-test ("a bird beyond eight units of every other sees no flockmate", \() =>
+test ("a bird beyond eight units of every other sees no flockmate", \() => ui::Runtime::checked (\() =>
     flock = huddle ()
     alone = flock(sortedX = listAppend flock.sortedX 60.0, sortedY = listAppend flock.sortedY 60.0, sortedVx = listAppend flock.sortedVx 0.0, sortedVy = listAppend flock.sortedVy 0.0, sortedCell = listAppend flock.sortedCell 25)
-    expect ((Steering::mates (alone, 12)).mateCount, 0.0))
+    expect ((Steering::mates (alone, 12)).mateCount, 0.0)))
 
 // Alone, away from walls, the dog and hawks, a bird keeps its velocity plus homing toward the meadow.
-test ("an axis with no flockmates is the velocity plus homing", \() =>
-    expect (Steering::axis (100.0, 100.0, 1.0, 0.0, 0.0, 0.0, 0.0, 300.0, 180.0, [], [], 70.0, 0.0015, 320.0), 1.0 + (70.0 - 100.0) * 0.0015))
+test ("an axis with no flockmates is the velocity plus homing", \() => ui::Runtime::checked (\() =>
+    expect (Steering::axis (100.0, 100.0, 1.0, 0.0, 0.0, 0.0, 0.0, 300.0, 180.0, [], [], 70.0, 0.0015, 320.0), 1.0 + (70.0 - 100.0) * 0.0015)))

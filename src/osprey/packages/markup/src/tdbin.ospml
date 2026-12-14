@@ -24,11 +24,7 @@ module Wire
     *)
     export magic () = [79, 83, 80, 77]
 
-    divPos (n, d) =
-        handle Arith
-            remainderByZero _ => 0
-            overflow _ _ _ _ => 0
-        intDiv n d
+    divPos (n, d) = (try (intDiv n d)) ?: 0
 
     putLeLoop (buf, rem, left) = match left <= 0
         true => buf

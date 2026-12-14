@@ -67,7 +67,7 @@ noting (root, held, shown, words) =
     expect (Reading::labels root, ["Count 5", "Add", "Note", words, "Load"])
     next
 
-test ("the probe application counts and takes a note through FerroUI's own events, every frame read by label", \() => (
+test ("the probe application counts and takes a note through FerroUI's own events, every frame read by label", \() => ui::Runtime::checked (\() =>
     root = Reading::panel ()
     expect (toInt (ferroui::ferro_frame_dispatcher listened), 0)
     opened = stepped (\() => ui::Hosting::opened (ui::Surfaces::idle (app::initial ()), app::program (), 1700000000, 0, "macos", "/Users/ada", false))

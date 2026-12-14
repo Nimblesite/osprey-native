@@ -35,7 +35,7 @@ loaded (work, refused) = match MachineDocs::load (readFile "src/osprey/packages/
     Success machine => work machine
     Error problem => refused problem
 
-withFixture work = ( loaded (work, \problem => expect ("fixture loads: ${problem}", "fixture loads")))
+withFixture work = loaded (work, \problem => expect ("fixture loads: ${problem}", "fixture loads"))
 
 // The machine's view told as component rows with the requests its step sent: the components, scenes
 // and ask rows a host reads ([NATIVE-SHM-NODES], [NATIVE-SHM-ASK]).
@@ -124,7 +124,7 @@ carried key told = match told
 // The children one told value carries, told under `key` in telling order.
 carriedIn key items = ui::Lists::flatten (mapList (items, \one => carried key one))
 
-test ("the canvas use case: accessible controls, geometry, sliders, repeated menus, dismissal and live lettering", \() => withFixture (\fresh =>
+test ("the canvas use case: accessible controls, geometry, sliders, repeated menus, dismissal and live lettering", \() => ui::Runtime::checked (\() => withFixture (\fresh =>
     expect (Semantics::offered (canvas fresh, "Menu"), true)
     shut (fresh, menuPressLevel)
     forEachList ([{ named = "Menu", played = "popup" }, { named = "Press", played = "button" }, { named = "Level", played = "slider" }, { named = "Missing", played = "none" }], \spot => expect (Semantics::role (canvas fresh, spot.named), spot.played))
@@ -150,7 +150,7 @@ test ("the canvas use case: accessible controls, geometry, sliders, repeated men
     expect (letters (chosen, "Choice two"), true)
     updated = captioned (chosen, "Updated", "Pressed")
     again = captioned (updated, "Second input", "Updated")
-    canvasLevel (again, 0.75)))
+    canvasLevel (again, 0.75))))
 
 // The words each binding reads, and the message kind they mean ([UI-EVENTS]): one binding per
 // kind, every action pinned to `int` until Nimblesite/osprey#278 generalizes the router.
@@ -184,7 +184,7 @@ sceneCases () = [
 // The message a lasso's stroke indices name, and the refusal a malformed list earns.
 lassoCases () = [{ indices = [0, 2], want = "lassoed" }, { indices = [0, -1], want = "A board control sent a lasso that is not a list of strokes" }]
 
-test ("native views are found by what they say, and every host event keeps its wire contract", \() => withFixture (\fresh =>
+test ("native views are found by what they say, and every host event keeps its wire contract", \() => ui::Runtime::checked (\() => withFixture (\fresh =>
     native = Machines::feed (fresh, [Machines::fact ("skin", Values::text "plain"), Machines::fact ("caption", Values::text "Native"), Machines::fact ("selected", Values::text "two")])
     shown = seen native
     expect (length shown.renderedControls > 1, true)
@@ -214,9 +214,9 @@ test ("native views are found by what they say, and every host event keeps its w
     expect (framedAs 0.25, "frame:0.25")
     expect (framedAs (0.0 - 1.0), "Invalid frame elapsed time")
     // The host event kinds, as the `Hosting` constants a host names them by.
-    expect (join (mapList ([ui::Hosting::control, ui::Hosting::key, ui::Hosting::pointer, ui::Hosting::viewed, ui::Hosting::point, ui::Hosting::stroke, ui::Hosting::enclose, ui::Hosting::lasso, ui::Hosting::completed, ui::Hosting::phase, ui::Hosting::frame, ui::Hosting::appearance], \kind => "${kind}")) ",", "0,1,2,3,4,5,6,7,8,9,10,11")))
+    expect (join (mapList ([ui::Hosting::control, ui::Hosting::key, ui::Hosting::pointer, ui::Hosting::viewed, ui::Hosting::point, ui::Hosting::stroke, ui::Hosting::enclose, ui::Hosting::lasso, ui::Hosting::completed, ui::Hosting::phase, ui::Hosting::frame, ui::Hosting::appearance], \kind => "${kind}")) ",", "0,1,2,3,4,5,6,7,8,9,10,11"))))
 
-test ("a broken document is refused with every problem named by its path", \() => (
+test ("a broken document is refused with every problem named by its path", \() => ui::Runtime::checked (\() =>
     refused = match MachineDocs::load "not json"
         Success _ => "loaded"
         Error problem => problem
@@ -251,7 +251,7 @@ tightColumn () =
 worded (key, want) = \told => Read::words (Read::inside told, key) == want
 texted (trees, word) = Read::words (Read::inside (Read::kinded (trees, "text", worded ("text", word))), "text")
 
-test ("told trees read back by name, member, entries, depth and kind, every kind of value and a negative real included", \() =>
+test ("told trees read back by name, member, entries, depth and kind, every kind of value and a negative real included", \() => ui::Runtime::checked (\() =>
     walk = Tellings::alone (tightColumn ())
     trees = Read::trees walk
     // Rows that arrive without their fits read back unnamed.
@@ -273,7 +273,7 @@ test ("told trees read back by name, member, entries, depth and kind, every kind
     counted ("missing", 0)
     expect (texted (trees, "World"), "World")
     expect (texted (trees, "Nowhere"), "")
-    expect (Read::whole (Read::inside (Read::kinded (trees, "scene", \_ => true)), "event", 0 - 1), 0))
+    expect (Read::whole (Read::inside (Read::kinded (trees, "scene", \_ => true)), "event", 0 - 1), 0)))
 
 // The same fixture as a driven surface: its machine is the store, its
 // ordinary template is the root region and every host event comes from Drive.
@@ -371,7 +371,7 @@ restarted skin =
 // A completion the host finishes with a chosen path.
 completed path = post (\d => Drive::chosen (d, "choose", path))
 
-test ("a resident fixture is driven by labels, pointers, completions, lifecycle and frames while its curves and diagnostics are read", \() => bench (\() =>
+test ("a resident fixture is driven by labels, pointers, completions, lifecycle and frames while its curves and diagnostics are read", \() => ui::Runtime::checked (\() => bench (\() =>
     restarted "tiny"
     expect (length driven.drivenSurface.surfaceBound > 0, true)
     expect (length driven.drivenSeen.renderedCurves, 1)
@@ -408,9 +408,9 @@ test ("a resident fixture is driven by labels, pointers, completions, lifecycle 
     openedPath "/music/opened.mp3"
     choiceShown ()
     expect (driven.drivenNow > 20, true)
-    expect (driven.drivenSurface.surfaceSession.sessionContext.platform, "macos")))
+    expect (driven.drivenSurface.surfaceSession.sessionContext.platform, "macos"))))
 
-test ("native controls are pressed and repeatedly chosen through Drive, including successful and explained failed lookups", \() => bench (\() =>
+test ("native controls are pressed and repeatedly chosen through Drive, including successful and explained failed lookups", \() => ui::Runtime::checked (\() => bench (\() =>
     restarted "plain"
     forEachList ([{ names = ["Native", nativeAction, "Pick"], want = true }, { names = ["Missing control"], want = false }], \row => reading (row.names, showsIn, row.want))
     expect (selected (), "")
@@ -433,13 +433,13 @@ test ("native controls are pressed and repeatedly chosen through Drive, includin
     reading (["Pressed"], showsIn, true)
     restarted "plain"
     expect (selected (), "")
-    letteredOver (showsIn, ["Native"], ["Pressed"])))
+    letteredOver (showsIn, ["Native"], ["Pressed"]))))
 
 spotted (role, label, x) = ui::Accessible(accessRole = role, accessLabel = label, accessLeft = x, accessTop = 10.0, accessWidth = 100.0, accessHeight = 20.0, accessValue = 0.5, accessMin = 0.0, accessMax = 1.0, accessSelected = false, accessMovable = false)
 
 // Each row of the tree tables: a node's announcement, a selection's hit, and what makes a run unclear.
 
-test ("the accessibility tree reads clearly to an agent: roles, values and ranges, where an activation lands, and what makes it unclear", \() =>
+test ("the accessibility tree reads clearly to an agent: roles, values and ranges, where an activation lands, and what makes it unclear", \() => ui::Runtime::checked (\() =>
     play = spotted (ui::Pressable, "Play", 0.0)
     volume = spotted (ui::Slidable, "Volume", 100.0)
     menu = spotted (ui::Popup, "Speed: 1x", 200.0)
@@ -452,7 +452,7 @@ test ("the accessibility tree reads clearly to an agent: roles, values and range
     expect (Semantics::outline [play, picked], "button \"Play\"\nmenuitem \"Kitchen\" selected")
     forEachList ([{ nodes = clear, said = "" }, { nodes = [play, play], said = "twice: \"Play\"|twice: \"Play\"" }, { nodes = [spotted (ui::Pressable, "", 0.0)], said = "unnamed: \"\"" }, { nodes = [spotted (ui::Popup, "Receiver: ", 0.0)], said = "unnamed: \"Receiver: \"" }], \row => expect (Semantics::unclear row.nodes, row.said))
     forEachList ([{ named = "Volume", lands = 125.0 }, { named = "Play", lands = 50.0 }, { named = "Nope", lands = 0.0 }], \spot => expect ((Semantics::spot (clear, spot.named, 0.25)).pointX, spot.lands))
-    expect ((Semantics::spot (clear, "Volume", 0.25)).pointY, 20.0))
+    expect ((Semantics::spot (clear, "Volume", 0.25)).pointY, 20.0)))
 
 // [UI-MACHINE-TEST] [NATIVE-SHM-EVENT]: a scene with glyphs and every shape of path, driven by key and by a press
 // that asks the host for work. Only a path that moves then curves reads as a curve; glyphs and lettering both read
@@ -489,7 +489,7 @@ probeSeen held = Read::seen (Surfaces::seen (held, probeProgram ()), held.surfac
 
 probeTouch (kind, ordinal, words, down) = ui::Touch(touchNow = 2, touchKind = kind, touchOrdinal = ordinal, touchWords = words, touchDetail = "", touchX = 0.0, touchY = 0.0, touchDown = down, touchShift = false)
 
-test ("a scene's glyphs, lettering and paths read back typed, and keys and asks cross through the quiet host", \() => (
+test ("a scene's glyphs, lettering and paths read back typed, and keys and asks cross through the quiet host", \() => ui::Runtime::checked (\() =>
     opened = ui::Views::quiet (\() => ui::Hosting::opened (Surfaces::idle [], probeProgram (), 1, 0, "macos", "", false))
     seen = probeSeen opened
     expect (Seen::lettered seen, "Glyph text|Letters")
@@ -507,14 +507,14 @@ test ("a scene's glyphs, lettering and paths read back typed, and keys and asks 
 
 // [UI-MACHINE-TEST] [NATIVE-SHM-EVENT]: the wire contract's edges — a switch reads its words exactly,
 // a choice may choose the empty key, and a text keeps its line break.
-test ("native views are found by what they say, and every host event keeps its wire contract (extra: flag words read exactly true, empty choices choose, text keeps line breaks)", \() => withFixture (\_ =>
+test ("native views are found by what they say, and every host event keeps its wire contract (extra: flag words read exactly true, empty choices choose, text keeps line breaks)", \() => ui::Runtime::checked (\() => withFixture (\_ =>
     expect (meant (flagAct, "TRUE"), switchedFalse)
     expect (meant (flagAct, "true "), switchedFalse)
     expect (meant (choiceAct, ""), "entered:")
-    expect (meant (textAct, "line\nbreak"), "entered:line\nbreak")))
+    expect (meant (textAct, "line\nbreak"), "entered:line\nbreak"))))
 
 // [UI-MACHINE-TEST]: a display frame before the last is refused with its reason and the session keeps answering.
-test ("a resident fixture is driven by labels, pointers, completions, lifecycle and frames while its curves and diagnostics are read (extra: a negative display frame is refused and the session keeps answering)", \() => bench (\() =>
+test ("a resident fixture is driven by labels, pointers, completions, lifecycle and frames while its curves and diagnostics are read (extra: a negative display frame is refused and the session keeps answering)", \() => ui::Runtime::checked (\() => bench (\() =>
     restarted "tiny"
     tap "Press"
     reading (["Pressed"], lettersIn, true)
@@ -524,4 +524,4 @@ test ("a resident fixture is driven by labels, pointers, completions, lifecycle 
     reading (["Pressed"], lettersIn, true)
     tick 0.5
     expect (driven.drivenSurface.surfaceProblem, "")
-    levelled 0.25))
+    levelled 0.25)))

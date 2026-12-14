@@ -55,9 +55,13 @@ refused problem =
 
 now () = time (ferroui::osprey_ffi_null ())
 
-begun _ = ( shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false))))
+begun _ = faultless (try (shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false)))))
 
-delivered (tag, _sender, _value) = ( answer tag)
+delivered (tag, _sender, _value) = faultless (try (answer tag))
+
+faultless attempt = match attempt
+    Success code => code
+    Error fault => refused "arithmetic fault ${toString fault.kind}"
 
 answered (issued, tag) = match Nodes::message (issued, tag, Ferro::eventText ())
     Error problem => refused problem

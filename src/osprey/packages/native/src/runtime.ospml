@@ -51,3 +51,19 @@ module Runtime
     *)
     export host (now, offset, platform, home, arguments) = Context(now = now, offset = offset, platform = platform, home = home, arguments = arguments, hostDark = false)
 
+
+    (** Runs a test's `work` with an arithmetic fault as a failed expectation naming the fault, never a crash: `Arith` is sealed, so a test catches it with `try`.
+    # Examples
+    ```osprey
+    test ("halves", \() => Runtime::checked (\() => expect (intDiv (8, 2), 4)))
+    ```
+    ```output
+    ok 1 - halves
+    ```
+    *)
+    export checked work = faulted (try (work ()))
+
+    faulted attempt =
+        match attempt
+            Success _ => expect ("", "")
+            Error fault => expect ("arithmetic fault ${toString fault.kind}", "")

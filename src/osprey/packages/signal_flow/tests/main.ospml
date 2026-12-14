@@ -426,12 +426,12 @@ clearly skin =
     expect (Semantics::unclear (elements ()), "")
     expect (length (elements ()) > 5, true)
 
-test ("every skin's accessibility tree reads clearly to an agent, and a Perception node says a drag moves it", \() => bench (\() =>
+test ("every skin's accessibility tree reads clearly to an agent, and a Perception node says a drag moves it", \() => ui::Runtime::checked (\() => bench (\() =>
     forEachList (["topology", "notation", "paper", "perception"], clearly)
     begun "topology"
     expect (startsWith (Semantics::outline (elements ())) "popup \"Skin: Topology\"\n", true)
     begun "perception"
-    expect (contains (Semantics::outline (elements ())) "button \"Select Filter\" movable", true)))
+    expect (contains (Semantics::outline (elements ())) "button \"Select Filter\" movable", true))))
 
 // The repository document as a store, not yet settled.
 document () = App::read "src/osprey/packages/signal_flow/signal_flow.machine.json"
@@ -453,7 +453,7 @@ histories (store, lever) =
     after = (signalflow::Flow::pulled (store, ui::Fire(fireName = lever), ui::Values::none ())).stepStore
     "${length after.past}/${length after.future}"
 
-test ("undo and redo at the edges of their history, a refused document shown in place, and the repository theme", \() => (
+test ("undo and redo at the edges of their history, a refused document shown in place, and the repository theme", \() => ui::Runtime::checked (\() =>
     fresh = document ()
     expect ((fresh.screen.screenMachine).machineFault, "")
     // Nothing recorded yet: undo and redo restore nothing, and the lever's own change is the first snapshot.

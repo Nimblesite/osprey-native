@@ -349,7 +349,12 @@ module Views
     (** [NATIVE-SHM-VIEW] Runs `work` with every control written straight into the shared frame the host reads in place. An application's boundary wraps its exports in it.
     # Examples
     ```osprey
-    print "${( Views::shared (\() => 7))}"
+    shown () =
+        "${(Views::shared (\() => 7))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     7
@@ -367,7 +372,7 @@ module Views
     # Examples
     ```osprey
     view = Column(columnLook = Views::plain, columnItems = [Wording(wordsLook = Views::plain, wordsText = "Total"), Press(pressLook = Views::plain, pressWords = "Save", pressAction = "save")])
-    print "${( Views::quiet (\() => Views::render view))}"
+    print "${(Views::quiet (\() => Views::render view))}"
     ```
     ```output
     ["save"]
@@ -434,7 +439,7 @@ module Views
     # Examples
     ```osprey
     view = Column(columnLook = Views::plain, columnItems = [Wording(wordsLook = Views::plain, wordsText = "Total"), Press(pressLook = Views::plain, pressWords = "Save", pressAction = "save")])
-    walk = ( Views::drawn view)
+    walk = (Views::drawn view)
     print "${mapList (walk.walkRows, \row => row.placedKind)} ${walk.walkBound}"
     ```
     ```output
@@ -448,7 +453,7 @@ module Views
     # Examples
     ```osprey
     view = Column(columnLook = Views::plain, columnItems = [Wording(wordsLook = Views::plain, wordsText = "Total"), Press(pressLook = Views::plain, pressWords = "Save", pressAction = "save")])
-    print "${( Views::quiet (\() => Views::render view))}"
+    print "${(Views::quiet (\() => Views::render view))}"
     ```
     ```output
     ["save"]

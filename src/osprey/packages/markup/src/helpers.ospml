@@ -57,7 +57,7 @@ module ListOps
     export indexWhere<T> : (List<T>, (T) -> bool) -> int
     indexWhere (items, pred) = (foldList (items, Cursor(cursorValue = satSub 0 1, cursorNext = 0), \(acc, item) => stepIndex (acc, item, pred))).cursorValue
 
-    (** First item matching `pred`, or `Failure` when none matches.
+    (** First item matching `pred`, or `Error` when none matches.
     # Examples
     ```osprey
     print "${ListOps::find ([2, 5, 9], \n => n > 4)}"

@@ -1,6 +1,6 @@
 // Implements [UI-MARKUP-WIRE]: canonical binary `tdbin` wire primitives for versioned screen packs.
 // Every decode step is total and bounds-checked: malformed frames, bad UTF-8, invalid tags,
-// major-version mismatches and trailing bytes return explicit `Failure` values.
+// major-version mismatches and trailing bytes return explicit `Error` values.
 namespace markup
 
 (** Wire envelope header read before decoding a screen pack payload ([UI-MARKUP-WIRE]). *)
@@ -198,7 +198,7 @@ module Wire
     print "${Wire::getBool ([1], 0)} ${Wire::getBool ([9], 0)}"
     ```
     ```output
-    Success({ cursorValue: true, cursorNext: 1 }) Failure(invalid bool byte 9 at offset 0)
+    Success({ cursorValue: true, cursorNext: 1 }) Error(invalid bool byte 9 at offset 0)
     ```
     *)
     export getBool (data, off) = Res::bind (byteAt (data, off), \b => decodeBoolByte (b, off))
@@ -288,7 +288,7 @@ module Wire
     print "${Wire::unframe (Wire::frame (2, 0, "fp", [1]), 1)}"
     ```
     ```output
-    Failure(incompatible screen pack major version 2; expected 1)
+    Error(incompatible screen pack major version 2; expected 1)
     ```
     *)
     export unframe (data, expectedMajor) =

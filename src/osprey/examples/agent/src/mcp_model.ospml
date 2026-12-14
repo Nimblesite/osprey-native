@@ -249,12 +249,15 @@ module McpModel
     (** `mcp` with its servers rebuilt from `mcp.json` and `.mcp.json` merged: a project entry wins a name clash, a server whose entry did not change keeps its connection, every server follows its remembered switch, and the merge's problems are kept.
     # Examples
     ```osprey
-    handle Arith
-            overflow _ _ _ wrapped => wrapped
-    fresh = McpModel::fresh "/p"
-    mcp = fresh(stateGlobal = "{\"mcpServers\":{\"fs\":{\"command\":\"npx\"},\"web\":{\"url\":\"http://evil.example\"}}}", stateProject = "{\"mcpServers\":{\"fs\":{\"command\":\"other\"}}}")
-    merged = McpModel::reconcile mcp
-    print "${mapList (merged.stateServers, \server => "${server.serverName}:${server.serverOrigin}:${server.serverEndpoint}")} ${merged.stateProblems}"
+    shown () =
+        fresh = McpModel::fresh "/p"
+        mcp = fresh(stateGlobal = "{\"mcpServers\":{\"fs\":{\"command\":\"npx\"},\"web\":{\"url\":\"http://evil.example\"}}}", stateProject = "{\"mcpServers\":{\"fs\":{\"command\":\"other\"}}}")
+        merged = McpModel::reconcile mcp
+        "${mapList (merged.stateServers, \server => "${server.serverName}:${server.serverOrigin}:${server.serverEndpoint}")} ${merged.stateProblems}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     ["fs:project:other"] ["mcp.json: MCP server config 'web' needs an HTTPS URL, or an HTTP URL on this machine"]
@@ -268,10 +271,13 @@ module McpModel
     (** `mcp` reconciled once the global `mcp.json` read as `text`.
     # Examples
     ```osprey
-    handle Arith
-            overflow _ _ _ wrapped => wrapped
-    mcp = McpModel::globalLoaded (McpModel::fresh "/p", "{\"mcpServers\":{\"fs\":{\"command\":\"npx\"}}}")
-    print "${mcp.stateGlobalLoaded} ${mapList (mcp.stateServers, \server => server.serverName)}"
+    shown () =
+        mcp = McpModel::globalLoaded (McpModel::fresh "/p", "{\"mcpServers\":{\"fs\":{\"command\":\"npx\"}}}")
+        "${mcp.stateGlobalLoaded} ${mapList (mcp.stateServers, \server => server.serverName)}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true ["fs"]
@@ -282,10 +288,13 @@ module McpModel
     (** `mcp` reconciled with no global document, which configures no servers and is no problem.
     # Examples
     ```osprey
-    handle Arith
-            overflow _ _ _ wrapped => wrapped
-    mcp = McpModel::globalMissing (McpModel::fresh "/p")
-    print "${mcp.stateGlobalLoaded} ${mcp.stateServers} ${mcp.stateProblems}"
+    shown () =
+        mcp = McpModel::globalMissing (McpModel::fresh "/p")
+        "${mcp.stateGlobalLoaded} ${mcp.stateServers} ${mcp.stateProblems}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true [] []
@@ -296,10 +305,13 @@ module McpModel
     (** `mcp` reconciled once the project's `.mcp.json` read as `text`.
     # Examples
     ```osprey
-    handle Arith
-            overflow _ _ _ wrapped => wrapped
-    mcp = McpModel::projectLoaded (McpModel::fresh "/p", "{\"mcpServers\":{\"fs\":{\"command\":\"other\"}}}")
-    print "${mcp.stateProjectLoaded} ${mapList (mcp.stateServers, \server => "${server.serverName}:${server.serverOrigin}")}"
+    shown () =
+        mcp = McpModel::projectLoaded (McpModel::fresh "/p", "{\"mcpServers\":{\"fs\":{\"command\":\"other\"}}}")
+        "${mcp.stateProjectLoaded} ${mapList (mcp.stateServers, \server => "${server.serverName}:${server.serverOrigin}")}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true ["fs:project"]
@@ -310,10 +322,13 @@ module McpModel
     (** `mcp` reconciled with no project document, which configures no project servers.
     # Examples
     ```osprey
-    handle Arith
-            overflow _ _ _ wrapped => wrapped
-    mcp = McpModel::projectMissing (McpModel::fresh "/p")
-    print "${mcp.stateProjectLoaded} ${mcp.stateServers}"
+    shown () =
+        mcp = McpModel::projectMissing (McpModel::fresh "/p")
+        "${mcp.stateProjectLoaded} ${mcp.stateServers}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true []
@@ -491,10 +506,13 @@ module McpModel
     (** `mcp` with the remembered switches read from the `servers` of `doc`, marked loaded and reconciled.
     # Examples
     ```osprey
-    handle Arith
-            overflow _ _ _ wrapped => wrapped
-    mcp = McpModel::memoriesOf (McpModel::fresh "/p", Doc::parse "{\"servers\":[{\"name\":\"fs\",\"folder\":\"\",\"enabled\":true}]}")
-    print "${mcp.stateStateLoaded} ${mapList (mcp.stateMemories, \item => "${item.memoryName}:${item.memoryEnabled}")}"
+    shown () =
+        mcp = McpModel::memoriesOf (McpModel::fresh "/p", Doc::parse "{\"servers\":[{\"name\":\"fs\",\"folder\":\"\",\"enabled\":true}]}")
+        "${mcp.stateStateLoaded} ${mapList (mcp.stateMemories, \item => "${item.memoryName}:${item.memoryEnabled}")}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true ["fs:true"]

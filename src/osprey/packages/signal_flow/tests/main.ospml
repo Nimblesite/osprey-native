@@ -417,7 +417,7 @@ suites () = [
     { name = "perception: a larger window moves the inspector, undo and legend to its edges at their size and leaves more grid; a smaller one spares none", steps = [grown, grownControls, shrunk] }
 ]
 
-runSuites () = forEachList (suites (), \s => test (s.name, \() => bench (\() => eachOf (s.steps))))
+runSuites () = forEachList (suites (), \s => test (s.name, \() => ui::Runtime::checked (\() => bench (\() => eachOf (s.steps)))))
 
 runSuites ()
 

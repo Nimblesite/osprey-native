@@ -165,17 +165,16 @@ module Flow
     (** A canvas pointer event: a press grips the listener under it, a drag moves a node or slider, and the release acts once ([UI-MACHINE-DRAG]); the region's size gives the canvas room; keys change nothing.
     # Examples
     ```osprey native
-    fresh = (Flow::settled (App::read (App::documentPath []))).stepStore
+    fresh () = (Flow::settled (App::read (App::documentPath []))).stepStore
     grip () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-            divideByZero _ dividend => dividend
-            remainderByZero _ => 0
-        sized = (Flow::pointed (fresh, ui::Viewed (viewWidth = 1024.0, viewHeight = 640.0))).stepStore
-        pressed = (Flow::pointed (fresh, ui::Pointer (pointerX = 5.0, pointerY = 5.0, pointerDown = true, pointerShift = false))).stepStore
+        sized = (Flow::pointed (fresh (), ui::Viewed (viewWidth = 1024.0, viewHeight = 640.0))).stepStore
+        pressed = (Flow::pointed (fresh (), ui::Pointer (pointerX = 5.0, pointerY = 5.0, pointerDown = true, pointerShift = false))).stepStore
         letGo = (Flow::pointed (pressed, ui::Pointer (pointerX = 5.0, pointerY = 5.0, pointerDown = false, pointerShift = false))).stepStore
         "${Machines::number (sized.screen.screenMachine, "viewWidth")} ${Canvases::holding pressed.screen.screenMachine} ${Canvases::holding letGo.screen.screenMachine}"
-    print (grip ())
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (grip ())))
     ```
     ```output
     1024.0 true false

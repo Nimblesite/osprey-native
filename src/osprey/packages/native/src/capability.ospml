@@ -182,7 +182,12 @@ module Requests
     (** The name of `capability`'s kind, as logs and tests spell it: `choose-file`, `store-read` and so on.
     # Examples
     ```osprey
-    print "${( Requests::kind (ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))}"
+    shown () =
+        "${(Requests::kind (ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     read-texts
@@ -193,7 +198,7 @@ module Requests
     (** The ask rows of `request`: a first row with its capability code and ticket, then its arguments.
     # Examples
     ```osprey
-    print "${( length (Requests::rows (Requests::ask ("read-1", ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))))}"
+    print "${(length (Requests::rows (Requests::ask ("read-1", ReadTexts(texts = ["notes.txt"], textLimit = 4096, textSlice = "notes")))))}"
     ```
     ```output
     4
@@ -281,7 +286,12 @@ module Requests
     (** Launches an absolute `executable` with an explicit scheduling `qos` (`"default"`, `"interactive"`, `"audio"`) and `stderrMode` (`"strict"` or `"tail"`), avoiding shell wrappers for live streaming processes.
     # Examples
     ```osprey
-    print "${( Requests::kind (Requests::runWithPolicy ("/bin/echo", ["hi"], "audio", "tail", 5000, 4096, "out")))}"
+    shown () =
+        "${(Requests::kind (Requests::runWithPolicy ("/bin/echo", ["hi"], "audio", "tail", 5000, 4096, "out")))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     host-call
@@ -293,7 +303,12 @@ module Requests
     (** Opens a native lock-free binary PCM audio output stream under `stream` (`backend`: `"device"` or `"headless"`).
     # Examples
     ```osprey
-    print "${( Requests::kind (Requests::audioOpen ("mix", 48000, 2, "headless")))}"
+    shown () =
+        "${(Requests::kind (Requests::audioOpen ("mix", 48000, 2, "headless")))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     host-call
@@ -305,7 +320,12 @@ module Requests
     (** Streams raw interleaved `f32le` PCM directly from an absolute `executable`'s stdout pipe into a native lock-free audio ring with audio QoS and bounded tail stderr.
     # Examples
     ```osprey
-    print "${( Requests::kind (Requests::audioStream ("mix", "/bin/cat", [], 48000, 2, "headless")))}"
+    shown () =
+        "${(Requests::kind (Requests::audioStream ("mix", "/bin/cat", [], 48000, 2, "headless")))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     host-call
@@ -317,7 +337,12 @@ module Requests
     (** Writes PCM samples held in host `slice` (`format`: `"hex"` or `"f32csv"`) into an open native audio stream.
     # Examples
     ```osprey
-    print "${( Requests::kind (Requests::audioWrite ("mix", "pcm", "hex")))}"
+    shown () =
+        "${(Requests::kind (Requests::audioWrite ("mix", "pcm", "hex")))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     host-call
@@ -329,7 +354,12 @@ module Requests
     (** Reads lock-free O(1) audio telemetry (`submittedFrames`, `returnedFrames`, `presentedFrames`, `queuedFrames`, `underruns`, `emptyCallbacks`) for `stream`.
     # Examples
     ```osprey
-    print "${( Requests::kind (Requests::audioStatus "mix"))}"
+    shown () =
+        "${(Requests::kind (Requests::audioStatus "mix"))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     host-call
@@ -340,7 +370,12 @@ module Requests
     (** Marks input EOF on `stream` and waits up to `timeout` ms for queued audio and any streaming producer to drain.
     # Examples
     ```osprey
-    print "${( Requests::kind (Requests::audioDrain ("mix", 5000)))}"
+    shown () =
+        "${(Requests::kind (Requests::audioDrain ("mix", 5000)))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     host-call
@@ -351,7 +386,12 @@ module Requests
     (** Stops playback on `stream`, terminates any streaming producer process group, and releases audio resources.
     # Examples
     ```osprey
-    print "${( Requests::kind (Requests::audioStop "mix"))}"
+    shown () =
+        "${(Requests::kind (Requests::audioStop "mix"))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     host-call

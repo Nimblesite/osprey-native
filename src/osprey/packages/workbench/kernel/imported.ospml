@@ -13,34 +13,36 @@ type ImportedProof =
 (** Checks a proof export and lists its theorems, each with the axioms it
     actually depends on. *)
 module ImportedProofs
-    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; a `Failure` when the export fails to check, declares no such name, or the name is not a theorem.
+    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; a `Error` when the export fails to check, declares no such name, or the name is not a theorem.
     # Examples
     ```osprey
     shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
         ImportedProofs::check ("", "id_imp")
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
-    Failure(the export declares no `id_imp`)
+    Error(the export declares no `id_imp`)
     ```
     *)
     export check (source, name) = match checked source
         Success env => named (env, name)
         Error message => Error(message = message)
 
-    (** Every theorem in the proof export `source`, each with its own assumptions; a `Failure` when the export fails to check or declares no theorem.
+    (** Every theorem in the proof export `source`, each with its own assumptions; a `Error` when the export fails to check or declares no theorem.
     # Examples
     ```osprey
     shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
         ImportedProofs::catalogue ""
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
-    Failure(the export declares no theorems)
+    Error(the export declares no theorems)
     ```
     *)
     export catalogue source = match checked source
@@ -98,10 +100,11 @@ module ProofNotation
     # Examples
     ```osprey
     shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
         ProofNotation::permitted (Environment::empty ())
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
     []
@@ -215,7 +218,7 @@ module CachedImports
     print "${shown ()}"
     ```
     ```output
-    Failure(the export declares no theorems)
+    Error(the export declares no theorems)
     ```
     *)
     // The asker runs the checker, outside the handler arm, so every arm stays total ([ERR-DEADLINE]).
@@ -226,14 +229,14 @@ module CachedImports
             perform CatalogueQuery.remember (CatalogueMemo(memoSource = source, memoOutcome = outcome))
             outcome
 
-    (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Failure`.
+    (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Error`.
     # Examples
     ```osprey
     shown () = CachedImports::run (\() => CachedImports::check ("", "id_imp"))
     print "${shown ()}"
     ```
     ```output
-    Failure(the export declares no theorems)
+    Error(the export declares no theorems)
     ```
     *)
     export check (source, name) = match catalogue source
@@ -253,7 +256,7 @@ module CachedImports
     print "${shown ()}"
     ```
     ```output
-    Failure(the export declares no theorems)
+    Error(the export declares no theorems)
     ```
     *)
     export run work = memoized (\_source => 0, work)
@@ -265,7 +268,7 @@ module CachedImports
     print "${CachedImports::memoized (\_source => 0, work)}"
     ```
     ```output
-    Failure(the export declares no theorems)
+    Error(the export declares no theorems)
     ```
     *)
     export memoized (noted, work) =

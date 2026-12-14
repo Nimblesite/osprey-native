@@ -13,6 +13,7 @@ import uitest::Semantics
 import uitest::Views
 import casting::App
 import chromecast::Protocol
+import chromecast::Hex
 (** The in-memory device: bytes queued for the sender, the message types it heard, its last read's status, its player, whether it can be reached, the folder a render makes ("" when the sender cannot render) and the content type the last LOAD named. *)
 type Fake =
     fakeInbox : string
@@ -42,7 +43,19 @@ idling () = Drive::idle (App::program (), casting::Link::store (ui::MachineDocs:
 mut fake = fresh ()
 mut browsed = browse
 mut driven = idling ()
-framed (ns, json) = Protocol::frame ("receiver-0", ns, json)
+// A frame as `Protocol::frame` spells it, built from code that provably terminates: the device answers
+// from handler arms, which reject `div`, and `Protocol::varint` recurses on a shifted value ([ERR-DEADLINE]).
+framed (ns, json) =
+    body = "0800${field (2, "sender-0")}${field (3, "receiver-0")}${field (4, "${Protocol::NS}${ns}")}2800${field (6, json)}"
+    "${byteHex (shiftRightLogical (Hex::byte_count body) 24)}${byteHex (shiftRightLogical (Hex::byte_count body) 16)}${byteHex (shiftRightLogical (Hex::byte_count body) 8)}${byteHex (Hex::byte_count body)}${body}"
+byteHex b = Hex::byte_hex (bitAnd (b, 255))
+field (number, text) = "${byteHex (bitOr (shiftLeft (number, 3), 2))}${lengthVarint (length text, 0)}${Hex::of_text text}"
+// Base-128 digits of a length; five cover every 32-bit length a frame header can announce.
+lengthVarint (n, step) = match step < 5
+    true => match shiftRightLogical (n, 7)
+        0 => byteHex n
+        rest => "${byteHex (bitOr (bitAnd (n, 127), 128))}${lengthVarint (rest, step + 1)}"
+    false => ""
 queued (f, hex) = f(fakeInbox = "${f.fakeInbox}${hex}")
 mediaStatus f = "{\"type\":\"MEDIA_STATUS\",\"requestId\":0,\"status\":[{\"mediaSessionId\":1,\"playerState\":\"${f.fakePlaying}\"${ui::Pick::either (f.fakeReason == "", "", ",\"idleReason\":\"${f.fakeReason}\"")},\"currentTime\":${toString f.fakePosition},\"playbackRate\":${toString f.fakeRate},\"supportedMediaCommands\":15,\"media\":{\"duration\":200.0}}]}"
 receiverStatus f = "{\"type\":\"RECEIVER_STATUS\",\"requestId\":1,\"status\":{\"applications\":[{\"appId\":\"CC1AD845\",\"sessionId\":\"S-1\",\"transportId\":\"web-7\"}],\"volume\":{\"level\":${toString f.fakeVolume},\"muted\":false}}}"

@@ -487,7 +487,7 @@ test ("context menus bind actions after their content controls", \() => ui::Runt
     checked (Ui::contextMenu (Ui::button ("Select", "package", Increment), [Ui::button ("Remove", "delete", Load)]), 2, "{kind=\"context-menu\",body={kind=\"button\",label=\"Select\",symbol=\"package\",role=\"plain\",enabled=?true,event=#0},items=[{kind=\"button\",label=\"Remove\",symbol=\"delete\",role=\"plain\",enabled=?true,event=#1}]}", [ui::Tap(action = Increment), ui::Tap(action = Load)])))
 
 // Registers each `{ name, work }` case in order, its body run with integer faults resolved, so arithmetic in a view or a package helper never escapes it.
-guardedCases cases = forEachList (cases, \probe => test (probe.name, \() => probe.work ()))
+guardedCases cases = forEachList (cases, \probe => test (probe.name, \() => ui::Runtime::checked probe.work))
 
 guardedCases [
     { name = "a scene's shapes cross as flat typed rows", work = sceneCaseASceneEncodesItsPrimitivesAsFlat },
@@ -670,7 +670,7 @@ surfaceCase () =
     expectSaid (wrongKindCases "")
     expectSaid (saidValueCases ())
 
-test ("a surface draws view rows and takes typed events with no envelope", \() => ( surfaceCase ()))
+test ("a surface draws view rows and takes typed events with no envelope", \() => ui::Runtime::checked (\() => surfaceCase ()))
 
 // [NATIVE-SHM-EVENT] [NATIVE-SHM-SCENE] [NATIVE-SHM-VIEW]: a board, its lasso, an accessible scene and a button, drawn
 // into the real shared frame and driven through every kind of typed host event a host sends. The store is the list
@@ -794,11 +794,11 @@ journeyCase () =
     // Every symbol has its own name.
     expect (join (mapList ([ui::Clock, ui::Person, ui::Cursor, ui::Chevron, ui::Send, ui::Terminal, ui::Edit, ui::Panel, ui::Sparkle], \symbol => Symbols::name symbol)) ",", "clock,person,cursor,chevron,send,terminal,edit,panel,sparkle")
 
-test ("a board, its lasso and an accessible scene take every typed host event through the shared frame", \() => ( journeyCase ()))
+test ("a board, its lasso and an accessible scene take every typed host event through the shared frame", \() => ui::Runtime::checked (\() => journeyCase ()))
 
-test ("the probe conformance fixture regenerates identical frames across every boundary step", \() => ( conformanceCase ()))
+test ("the probe conformance fixture regenerates identical frames across every boundary step", \() => ui::Runtime::checked (\() => conformanceCase ()))
 
-test ("boundary extras cover launch arguments, context clicks, lettering rows, assign levers and phrases", \() => ( boundaryExtrasCase ()))
+test ("boundary extras cover launch arguments, context clicks, lettering rows, assign levers and phrases", \() => ui::Runtime::checked (\() => boundaryExtrasCase ()))
 
-test ("policy-aware process runs and native binary PCM audio helpers build exact host-call rows", \() => ( AdditionCases::hostAudioAndPolicyRequestsCase ()))
+test ("policy-aware process runs and native binary PCM audio helpers build exact host-call rows", \() => ui::Runtime::checked (\() => AdditionCases::hostAudioAndPolicyRequestsCase ()))
 

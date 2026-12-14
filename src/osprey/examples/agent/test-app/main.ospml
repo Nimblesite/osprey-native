@@ -41,7 +41,7 @@ mcpAsked (store, reply, bytes) = mcpWrote ((answered (store, reply)).stepStore, 
 
 ok status = okDone (Doc::write (JsonObject [Doc::num ("status", status)]))
 
-testing (name, body) = test (name, body)
+testing (name, body) = test (name, \() => ui::Runtime::checked body)
 
 (** Steps the application's real `update` with messages a host would deliver. *)
 module Drive

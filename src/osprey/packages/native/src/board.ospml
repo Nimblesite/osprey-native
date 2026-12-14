@@ -61,7 +61,7 @@ module Strokes
     print "${Strokes::checked ([Point(pointX = 1, pointY = 2)], 3, 40)} ${Strokes::checked ([], 3, 40)}"
     ```
     ```output
-    Success({ strokePoints: [{ pointX: 1, pointY: 2 }], strokeWidth: 3, strokeAt: 40 }) Failure(A board control sent a malformed stroke)
+    Success({ strokePoints: [{ pointX: 1, pointY: 2 }], strokeWidth: 3, strokeAt: 40 }) Error(A board control sent a malformed stroke)
     ```
     *)
     export checked (points, width, at) = match Lists::any (points, \p => p.pointX < 0 || p.pointY < 0) || isEmpty points || width < 1 || at < 0
@@ -87,7 +87,7 @@ module Strokes
     print "${Strokes::lasso ("picked", [0, 2])} ${Strokes::lasso ("picked", [-1])}"
     ```
     ```output
-    Success(Lassoed { lassoer: "picked", lassoed: [0, 2] }) Failure(A board control sent a lasso that is not a list of strokes)
+    Success(Lassoed { lassoer: "picked", lassoed: [0, 2] }) Error(A board control sent a lasso that is not a list of strokes)
     ```
     *)
     export lasso (action, indices) = match Lists::any (indices, \at => at < 0)

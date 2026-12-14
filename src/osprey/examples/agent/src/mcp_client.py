@@ -128,7 +128,7 @@ def servers_member(text):
     match J.decode(text):
         case Success(value=value):
             return J.object_at(value, "mcpServers")
-        case Error():
+        case Error(message=_):
             return J.obj([])
 
 
@@ -317,14 +317,14 @@ def pairs_of(text, label):
 
 def pair_step(acc, line, label):
     match acc:
-        case Error():
+        case Error(message=_):
             return acc
         case Success(value=values):
             match indexOf(line, "="):
                 case Success(value=at):
                     name = trim(take(line, at))
                     return Success(value=mapSet(values, name, drop(line, at + 1))) if name != "" else Error(message=f"{label} lines must look like NAME=value.")
-                case Error():
+                case Error(message=_):
                     return Error(message=f"{label} lines must look like NAME=value.")
 
 
@@ -470,7 +470,7 @@ def form_server(name, kind, command, arguments, url, environment, headers):
         match parse_config(single).servers[0]:
             case Success(value=server):
                 return Success(value=server)
-            case Error():
+            case Error(message=_):
                 return Error(message="the form did not parse")
 
 
@@ -496,7 +496,7 @@ def start_brief(entry_json):
                     return stdio_brief(entry) if J.has(entry, "command") else http_brief(entry)
                 case _:
                     return "{\"kind\":\"unsupported\"}"
-        case Error():
+        case Error(message=_):
             return "{\"kind\":\"unsupported\"}"
 
 
@@ -788,7 +788,7 @@ def arguments_of(text):
     match McpClient.arguments_of('{"path":"a"}'):
         case Success(value=values):
             print(mapKeys(values))
-        case Error():
+        case Error(message=_):
             print("refused")
     match McpClient.arguments_of('[]'):
         case Success():

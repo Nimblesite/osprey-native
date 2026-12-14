@@ -160,13 +160,16 @@ module Nodes
     (** Writes `n` and everything under it into the open frame.
     # Examples
     ```osprey
-    demo () = (
+    demo () =
         _ = ferroui::ferro_init ()
         _ = Ferro::begin ()
         regions = [ui::Keyed::region ([], "root", [], \() => ui::Button(label = "Ok", symbol = "", role = ui::Plain, enabled = true, action = "ok"))]
         after = Nodes::node (Writing(writingIssued = [], writingRegions = regions), ui::Text(content = "Hi", role = ui::Body, tone = ui::Primary))
-        length after.writingIssued)
-    print (demo ())
+        length after.writingIssued
+    counted attempt = match attempt
+        Success count => toString count
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (counted (try (demo ())))
     ```
     ```output
     0
@@ -216,13 +219,16 @@ module Nodes
     (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued.
     # Examples
     ```osprey
-    demo () = (
+    demo () =
         _ = ferroui::ferro_init ()
         _ = Ferro::begin ()
         regions = [ui::Keyed::region ([], "root", [], \() => ui::Button(label = "Go", symbol = "", role = ui::Plain, enabled = true, action = "go"))]
         after = Nodes::node (Writing(writingIssued = [], writingRegions = regions), ui::Slot(key = "root"))
-        length after.writingIssued)
-    print (demo ())
+        length after.writingIssued
+    counted attempt = match attempt
+        Success count => toString count
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (counted (try (demo ())))
     ```
     ```output
     1

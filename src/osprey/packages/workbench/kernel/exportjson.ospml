@@ -23,7 +23,7 @@ module ExportJson
     print "${ExportJson::fieldIn (line, "sort")} ${ExportJson::fieldIn (line, "level")}"
     ```
     ```output
-    Success(JsonInt(0)) Failure(no level)
+    Success(JsonInt(0)) Error(no level)
     ```
     *)
     export fieldIn (json, name) = match jsonField (json, name)
@@ -51,7 +51,7 @@ module ExportJson
     print "${Terms::upon (ExportJson::fieldIn (meta, "format"), \format => ExportJson::textIn (format, "version"))} ${ExportJson::textIn (meta, "format")}"
     ```
     ```output
-    Success(3.1.0) Failure(format is not a string)
+    Success(3.1.0) Error(format is not a string)
     ```
     *)
     export textIn (json, name) = asIn (json, name, textAs)
@@ -73,7 +73,7 @@ module ExportJson
     print "${ExportJson::intIn (name, "in")} ${ExportJson::intIn (name, "str")}"
     ```
     ```output
-    Success(7) Failure(no str)
+    Success(7) Error(no str)
     ```
     *)
     export intIn (json, name) = asIn (json, name, intAs)
@@ -84,7 +84,7 @@ module ExportJson
     print "${ExportJson::intAs (JsonInt(3), "ie")} ${ExportJson::intAs (JsonString("x"), "ie")}"
     ```
     ```output
-    Success(3) Failure(ie is not an integer)
+    Success(3) Error(ie is not an integer)
     ```
     *)
     export intAs (value, name) = readAs (value, name, jsonInt, "an integer")
@@ -96,7 +96,7 @@ module ExportJson
     print "${ExportJson::arrayIn (level, "max")} ${ExportJson::arrayIn (level, "il")}"
     ```
     ```output
-    Success([JsonInt(0), JsonInt(1)]) Failure(il is not an array)
+    Success([JsonInt(0), JsonInt(1)]) Error(il is not an array)
     ```
     *)
     export arrayIn (json, name) = asIn (json, name, arrayAs)
@@ -112,7 +112,7 @@ module ExportJson
     print "${ExportJson::boolIn (ctor, "isUnsafe")} ${ExportJson::boolIn (ctor, "numFields")}"
     ```
     ```output
-    Success(false) Failure(numFields is not a boolean)
+    Success(false) Error(numFields is not a boolean)
     ```
     *)
     export boolIn (json, name) = asIn (json, name, boolAs)
@@ -133,7 +133,7 @@ module ExportJson
     print "${ExportJson::nameOf (tables, 0)} ${ExportJson::nameOf (tables, 2)} ${ExportJson::nameOf (tables, 3)}"
     ```
     ```output
-    Success() Success(id_imp.p) Failure(unknown name 3)
+    Success() Success(id_imp.p) Error(unknown name 3)
     ```
     *)
     export nameOf (tables, index) = match index == 0
@@ -148,7 +148,7 @@ module ExportJson
     print "${ExportJson::levelOf (tables, 0)} ${ExportJson::levelOf (tables, 1)} ${ExportJson::levelOf (tables, 2)}"
     ```
     ```output
-    Success(Zero) Success(Param("u")) Failure(unknown level 2)
+    Success(Zero) Success(Param("u")) Error(unknown level 2)
     ```
     *)
     export levelOf (tables, index) = match index == 0
@@ -164,7 +164,7 @@ module ExportJson
     print "${ExportJson::exprOf (tables, 0)} ${ExportJson::exprOf (tables, 1)}"
     ```
     ```output
-    Success(Sort(Zero)) Failure(unknown expr 1)
+    Success(Sort(Zero)) Error(unknown expr 1)
     ```
     *)
     export exprOf (tables, index) = entryOf (tables.exprs, "expr", index)
@@ -176,7 +176,7 @@ module ExportJson
     print "${ExportJson::declName (tables, jsonDecode "{\"name\": 1}" ?: JsonNull)} ${ExportJson::declName (tables, jsonDecode "{\"name\": 0}" ?: JsonNull)}"
     ```
     ```output
-    Success(id_imp) Failure(name 0 is the anonymous root, not a declaration name)
+    Success(id_imp) Error(name 0 is the anonymous root, not a declaration name)
     ```
     *)
     export declName (tables, json) = Terms::upon (intIn (json, "name"), \ref => declarationName (tables, ref))
@@ -193,7 +193,7 @@ module ExportJson
     print "${ExportJson::safeField (legacy, "thm")} ${ExportJson::safeField (unsafe, "thm")}"
     ```
     ```output
-    Success(JsonObject([{ 0: "name", 1: JsonInt(1) }])) Failure(unsafe declarations are refused)
+    Success(JsonObject([{ 0: "name", 1: JsonInt(1) }])) Error(unsafe declarations are refused)
     ```
     *)
     export safeField (json, key) = Terms::upon (fieldIn (json, key), \raw => Terms::upon (safeFlag raw, \safe => safeMode safe))
@@ -232,7 +232,7 @@ module ExportJson
     print "${ExportJson::paramsOf (tables, jsonDecode "{\"name\": 10, \"levelParams\": [11, 2]}" ?: JsonNull)} ${ExportJson::paramsOf (tables, jsonDecode "{\"levelParams\": [2, \"u\"]}" ?: JsonNull)}"
     ```
     ```output
-    Success(["u_1", "u"]) Failure(level parameter is not an integer)
+    Success(["u_1", "u"]) Error(level parameter is not an integer)
     ```
     *)
     export paramsOf (tables, json) = Terms::upon (arrayIn (json, "levelParams"), \items => nameList (tables, items, "level parameter"))
@@ -246,7 +246,7 @@ module ExportJson
     print "${ExportJson::nameList (tables, [JsonInt(9), JsonInt(1)], "constructor")} ${ExportJson::nameList (tables, [JsonInt(9), JsonInt(10)], "constructor")}"
     ```
     ```output
-    Success(["Eq.refl", "Eq"]) Failure(unknown name 10)
+    Success(["Eq.refl", "Eq"]) Error(unknown name 10)
     ```
     *)
     export nameList (tables, items, label) = match items

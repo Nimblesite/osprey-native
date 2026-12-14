@@ -146,12 +146,17 @@ module Canvases
     (** The scene primitives a canvas shape draws with the machine's inputs: one, or a cable's curve and arrow.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    marks = match (Templates::skin machine).skinBoard
-        Boarded _ _ _ _ stamps _ => stamps
-        _ => []
-    print "${( mapList (marks, \m => length (Canvases::primitives (machine, m))))}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        marks = match (Templates::skin machine).skinBoard
+            Boarded _ _ _ _ stamps _ => stamps
+            _ => []
+        "${(mapList (marks, \m => length (Canvases::primitives (machine, m))))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     [1]
@@ -180,14 +185,19 @@ module Canvases
     (** A skin's artboard as one scene at its fixed `zoom` and its declared size, which a host fits into its region, with shapes pinned into any room spared: its atlas, every shape whose `when` holds, repeats expanded, and the accessibility tree a host announces.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    shown = match (Templates::skin machine).skinBoard
-        Boarded w h zoom atlas stamps _ => match ( Canvases::artboard (machine, zoom, w, h, atlas, stamps))
-            Scene width height _ _ primitives _ access => "${width}x${height} ${length primitives} ${mapList (access, \a => a.accessLabel)}"
-            _ => "not a scene"
-        _ => "no canvas"
-    print "${shown}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        shown = match (Templates::skin machine).skinBoard
+            Boarded w h zoom atlas stamps _ => match (Canvases::artboard (machine, zoom, w, h, atlas, stamps))
+                Scene width height _ _ primitives _ access => "${width}x${height} ${length primitives} ${mapList (access, \a => a.accessLabel)}"
+                _ => "not a scene"
+            _ => "no canvas"
+        "${shown}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     200.0x100.0 1 ["Knock", "Level"]
@@ -211,9 +221,14 @@ module Canvases
     (** The machine with `spareWidth` and `spareHeight`, where it declares them, set to how far its region outgrows the chosen skin's canvas, so a skin can pin shapes to the region's right and bottom.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Machines::text (( Canvases::roomy machine), "title")}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${Machines::text ((Canvases::roomy machine), "title")}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     Hi
@@ -228,9 +243,14 @@ module Canvases
     (** The canvas's region measured at `width` by `height` scene units, kept as `viewWidth` and `viewHeight` where the machine declares them.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Machines::number (( Canvases::viewed (machine, 320.0, 100.0)), "viewWidth")}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${Machines::number ((Canvases::viewed (machine, 320.0, 100.0)), "viewWidth")}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     320.0
@@ -265,9 +285,14 @@ module Canvases
     (** A pointer released at `x`, `y` on the canvas: the first listener whose area holds it acts; elsewhere nothing happens.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Machines::current (( Canvases::released (machine, 10.0, 10.0)), "door")}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${Machines::current ((Canvases::released (machine, 10.0, 10.0)), "door")}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     ajar
@@ -321,9 +346,14 @@ module Canvases
     (** Whether this release activates a control that explicitly assigns an input.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${( Canvases::chooses (machine, "level", 10.0, 70.0, false))} ${( Canvases::chooses (machine, "level", 10.0, 10.0, false))}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${(Canvases::chooses (machine, "level", 10.0, 70.0, false))} ${(Canvases::chooses (machine, "level", 10.0, 10.0, false))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     false false
@@ -344,11 +374,16 @@ module Canvases
     (** A pointer at `x`, `y` on the canvas, pressed or not: a press grips what is under it, moves drag or slide it, and the release acts once. A move with nothing pressed is a hover and changes nothing.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    pressed = ( Canvases::pointer (machine, 10.0, 10.0, true))
-    released = ( Canvases::pointer (pressed, 10.0, 10.0, false))
-    print "${Canvases::holding pressed} ${Machines::current (released, "door")}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        pressed = (Canvases::pointer (machine, 10.0, 10.0, true))
+        released = (Canvases::pointer (pressed, 10.0, 10.0, false))
+        "${Canvases::holding pressed} ${Machines::current (released, "door")}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true ajar
@@ -361,9 +396,14 @@ module Canvases
     (** Whether the pointer is holding the canvas, so a caller can wait for the release before acting on a change.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Canvases::holding machine} ${Canvases::holding (( Canvases::pointer (machine, 10.0, 10.0, true)))}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${Canvases::holding machine} ${Canvases::holding ((Canvases::pointer (machine, 10.0, 10.0, true)))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     false true
@@ -376,9 +416,14 @@ module Canvases
     (** Whether the pointer is sliding a slider, whose release settles a value the caller has seen change while held.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Canvases::sliding (( Canvases::pointer (machine, 100.0, 70.0, true)))} ${Canvases::sliding machine}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${Canvases::sliding ((Canvases::pointer (machine, 100.0, 70.0, true)))} ${Canvases::sliding machine}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true false
@@ -429,9 +474,14 @@ module Canvases
     (** The canvas's accessibility tree: each live listener's role, filled label, bounds, whether it is the machine's current choice and, for a slider, its value, in hit order. Hosts map it to the platform's accessibility API; agents and tests read it.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${( mapList (Canvases::semantics machine, \a => "${a.accessLabel} ${a.accessValue}"))}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${(mapList (Canvases::semantics machine, \a => "${a.accessLabel} ${a.accessValue}"))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     ["Knock 0.0", "Level 0.5"]
@@ -444,10 +494,15 @@ module Canvases
     (** The listener labelled `label` activated as a screen reader or agent would: a slider is set `fraction` of the way across, anything else pressed. An unknown label changes nothing.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    slid = ( Canvases::act (machine, "Level", 0.25))
-    print "${Machines::number (slid, "level")} ${Machines::current (( Canvases::act (machine, "Knock", 0.0)), "door")}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"dial\",\"inputs\":{\"skin\":{\"type\":\"text\",\"value\":\"dial\"},\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"knock\":{\"type\":\"trigger\"},\"viewWidth\":{\"type\":\"number\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{\"dial\":{\"name\":\"Dial\",\"motion\":\"disc\",\"tokens\":{},\"canvas\":{\"width\":200,\"height\":100,\"atlas\":[],\"shapes\":[{\"shape\":\"text\",\"text\":\"{{title}}\",\"x\":10,\"y\":20,\"size\":16,\"colour\":\"#252333\",\"anchor\":0,\"weight\":400,\"depth\":0}],\"listeners\":[{\"x\":0,\"y\":0,\"w\":100,\"h\":50,\"role\":\"button\",\"label\":\"Knock\",\"on\":{\"fire\":\"knock\"}},{\"x\":0,\"y\":60,\"w\":200,\"h\":30,\"role\":\"slider\",\"label\":\"Level\",\"slide\":{\"set\":\"level\",\"min\":0,\"max\":1,\"of\":\"level\"}}]}}}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        slid = (Canvases::act (machine, "Level", 0.25))
+        "${Machines::number (slid, "level")} ${Machines::current ((Canvases::act (machine, "Knock", 0.0)), "door")}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     0.25 ajar

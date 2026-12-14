@@ -95,7 +95,12 @@ module Streams
     (** The scene rows of `primitive`, in the order a host reads them back.
     # Examples
     ```osprey
-    print "${( length (Streams::etches (Disc(x = 4.0, y = 4.0, radius = 2.0, color = 255, depth = 0))))}"
+    shown () =
+        "${(length (Streams::etches (Disc(x = 4.0, y = 4.0, radius = 2.0, color = 255, depth = 0))))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     1
@@ -122,8 +127,13 @@ module Streams
     (** Every scene row of `sketch` drawn on the canvas at view row `row`: its marker, atlas, shapes and accessible elements, as a reader sees them.
     # Examples
     ```osprey
-    sketch = Sketch(sketchWidth = 100.0, sketchHeight = 50.0, sketchZoom = 1.0, sketchAtlas = [], sketchShapes = [], sketchAccess = [])
-    print "${( length (Streams::rows (0, sketch)))}"
+    shown () =
+        sketch = Sketch(sketchWidth = 100.0, sketchHeight = 50.0, sketchZoom = 1.0, sketchAtlas = [], sketchShapes = [], sketchAccess = [])
+        "${(length (Streams::rows (0, sketch)))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     1
@@ -137,8 +147,13 @@ module Streams
     (** Writes the rows of `sketch` at view row `row` into the shared frame, one row at a time, in the order `rows` lists them; nonzero once the frame refused one.
     # Examples
     ```osprey
-    sketch = Sketch(sketchWidth = 100.0, sketchHeight = 50.0, sketchZoom = 1.0, sketchAtlas = [], sketchShapes = [], sketchAccess = [])
-    print "${( Streams::write (0, sketch)) >= 0}"
+    shown () =
+        sketch = Sketch(sketchWidth = 100.0, sketchHeight = 50.0, sketchZoom = 1.0, sketchAtlas = [], sketchShapes = [], sketchAccess = [])
+        "${(Streams::write (0, sketch)) >= 0}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true

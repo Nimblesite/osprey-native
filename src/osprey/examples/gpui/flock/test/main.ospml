@@ -180,10 +180,10 @@ pair () = [bird (10.0, 20.0, 0.5, 0.1), bird (50.0, 60.0, 0.4, 0.2)]
 loneEvent step = afterEvent ([bird (10.0, 20.0, 0.5, 0.1)], [], step)
 
 // One frame regression: `casesOf` the frame's store and scene.
-frameRound (name, birds, hawks, casesOf) = test (name, \() => bench (\() => each (casesOf (frameAfter (birds, hawks)))))
+frameRound (name, birds, hawks, casesOf) = test (name, \() => ui::Runtime::checked (\() => bench (\() => each (casesOf (frameAfter (birds, hawks))))))
 
 // One regression: `casesOf` the state `produce` leaves.
-afterTest (name, produce, casesOf) = test (name, \() => bench (\() => each (casesOf (produce ()))))
+afterTest (name, produce, casesOf) = test (name, \() => ui::Runtime::checked (\() => bench (\() => each (casesOf (produce ())))))
 
 frameRound ("a frame moves every bird", pair (), [], \after => [caseOf "bird count" "2" (countText (birdsOf after)), caseOf "first bird moved" "false" (toString (birdXAt (after, 0) == 10.0)), caseOf "second bird moved" "false" (toString (birdXAt (after, 1) == 50.0))])
 frameRound ("a bird past x 290 is rescued and scores", [bird (289.9, 20.0, 1.2, 0.0), bird (50.0, 60.0, 0.4, 0.2)], [], \after => [caseOf "rescued bird count" "1" (countText (birdsOf after)), caseOf "score" "1" (toString (scoreOf after)), caseOf "round" "1" (toString (roundOf after))])

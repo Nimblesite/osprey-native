@@ -53,7 +53,12 @@ module Contrast
     (** WCAG 2 contrast ratio between two `#RRGGBB` colours, at least 1.
     # Examples
     ```osprey
-    print "${Contrast::ratio ("#FFFFFF", "#000000")}"
+    shown () =
+        "${Contrast::ratio ("#FFFFFF", "#000000")}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     21.0
@@ -86,7 +91,7 @@ module Themes
     print "${Themes::named (theme, "accent")} ${Themes::named (theme, "chalk")}"
     ```
     ```output
-    Success({ tokenName: "accent", tokenLight: "#0265DC", tokenDark: "#34D399" }) Failure(index out of bounds)
+    Success({ tokenName: "accent", tokenLight: "#0265DC", tokenDark: "#34D399" }) Error(index out of bounds)
     ```
     *)
     export named (theme, name) = Lists::find (theme.tokens, \item => item.tokenName == name)

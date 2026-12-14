@@ -39,7 +39,10 @@ touched (held, kind, ordinal, words) = match kind == Hosting::control
     true => delivered (held, ordinal, words)
     false => shown held.store
 
-hosted work =
+// An arithmetic fault refuses the call (1), as a refused event does: the store is kept only on success.
+hosted work = try sheltered work ?: 1
+
+sheltered work =
     handle Keep
         keep next => live := next
     Views::shared work

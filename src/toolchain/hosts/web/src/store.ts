@@ -14,31 +14,31 @@ export function isStore(kind: string): boolean {
 
 function storage(): Storage {
   const bag = (globalThis as { localStorage?: Storage }).localStorage;
-  if (bag === undefined) throw new Failure("browser storage is unavailable");
+  if (bag === undefined) throw new Error("browser storage is unavailable");
   return bag;
 }
 
 function required(ask: Ask, field: number, name: string): string {
   const found = ask.fields.find((item) => item.field === field);
-  if (found === undefined || found.text === "") throw new Failure(`${ask.kind} has no valid ${name}`);
+  if (found === undefined || found.text === "") throw new Error(`${ask.kind} has no valid ${name}`);
   return found.text;
 }
 
 function limitOf(ask: Ask, field: number): number {
   const found = ask.fields.find((item) => item.field === field);
   if (found === undefined || !Number.isSafeInteger(found.number) || found.number < 0) {
-    throw new Failure(`${ask.kind} has no valid limit`);
+    throw new Error(`${ask.kind} has no valid limit`);
   }
   return found.number;
 }
 
 function entry(name: string): string {
   if (name === "" || name.startsWith("/") || name.includes("\\") || name.includes("\0")) {
-    throw new Failure(`invalid store entry ${name}`);
+    throw new Error(`invalid store entry ${name}`);
   }
   const parts = name.split("/").filter((part) => part !== ".");
   if (parts.length === 0 || parts.some((part) => part === "" || part === "..")) {
-    throw new Failure(`invalid store entry ${name}`);
+    throw new Error(`invalid store entry ${name}`);
   }
   return parts.join("/");
 }
@@ -49,9 +49,9 @@ function read(ask: Ask, bag: Storage): Completion {
   const limit = limitOf(ask, 2);
   const slice = required(ask, 3, "slice");
   const value = bag.getItem(PREFIX + key);
-  if (value === null) throw new Failure(`no such store entry ${name}`);
+  if (value === null) throw new Error(`no such store entry ${name}`);
   if (new TextEncoder().encode(value).byteLength > limit) {
-    throw new Failure(`store entry ${name} exceeds limit ${limit}`);
+    throw new Error(`store entry ${name} exceeds limit ${limit}`);
   }
   return { detail: "", slices: [{ key: slice, text: value }] };
 }
@@ -59,7 +59,7 @@ function read(ask: Ask, bag: Storage): Completion {
 function write(ask: Ask, slices: ReadonlyMap<string, string>, bag: Storage): Completion {
   const key = entry(required(ask, 1, "name"));
   const text = slices.get(required(ask, 2, "slice"));
-  if (text === undefined) throw new Failure("store-write slice is missing");
+  if (text === undefined) throw new Error("store-write slice is missing");
   bag.setItem(PREFIX + key, text);
   return { detail: "" };
 }
@@ -80,7 +80,7 @@ function list(ask: Ask, bag: Storage): Completion {
 function remove(ask: Ask, bag: Storage): Completion {
   const name = required(ask, 1, "name");
   const key = entry(name);
-  if (bag.getItem(PREFIX + key) === null) throw new Failure(`no such store entry ${name}`);
+  if (bag.getItem(PREFIX + key) === null) throw new Error(`no such store entry ${name}`);
   bag.removeItem(PREFIX + key);
   return { detail: "" };
 }

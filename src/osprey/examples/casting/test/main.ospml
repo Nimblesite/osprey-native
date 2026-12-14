@@ -44,7 +44,7 @@ mut fake = fresh ()
 mut browsed = browse
 mut driven = idling ()
 // A frame as `Protocol::frame` spells it, built from code that provably terminates: the device answers
-// from handler arms, which reject `div`, and `Protocol::varint` recurses on a shifted value ([ERR-DEADLINE]).
+// from handler arms, which reject `div`, and `Protocol::varint` recurses on a shifted value ([ERR-DEADLINE], Nimblesite/osprey#582).
 framed (ns, json) =
     body = "0800${field (2, "sender-0")}${field (3, "receiver-0")}${field (4, "${Protocol::NS}${ns}")}2800${field (6, json)}"
     "${byteHex (shiftRightLogical (Hex::byte_count body) 24)}${byteHex (shiftRightLogical (Hex::byte_count body) 16)}${byteHex (shiftRightLogical (Hex::byte_count body) 8)}${byteHex (Hex::byte_count body)}${body}"

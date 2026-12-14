@@ -79,7 +79,7 @@ export update (_, store, message) =
     Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(_, text) => typed (store, text), onCompleted = \(_, outcome) => stored (store.counter.tally, (loaded outcome))))
 ```
 
-`satAdd` saturates instead of overflowing. For arithmetic that is not counters and coordinates, `Runtime::guarded` resolves integer faults at the boundary: an overflow keeps its wrapped result, a division by zero keeps its dividend and a remainder by zero is zero.
+`satAdd` saturates instead of overflowing. Other integer arithmetic that can fault is handled with `try`, which turns an overflow or a division by zero into a typed `Failure` the code must match.
 
 <figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app before and after one tap on Add: "Count 0" becomes "Count 1" and one Go button disappears, GPUI host, macOS</figcaption></figure>
 

@@ -6,7 +6,6 @@ namespace talontests
 
 import ui::Lists
 import ui::Requests
-import ui::Runtime
 import talon::Amounts
 import talon::App
 import talon::Update
@@ -48,7 +47,7 @@ bench work =
     handle Host
         drive next => driven := next
         hold held => replies := listPrepend replies held
-    Runtime::guarded work
+    work ()
 
 // The newest reply held under `ticket`, or nothing.
 heldUnder ticket = match Lists::find (replies, \held => held.heldTicket == ticket)
@@ -208,26 +207,26 @@ movedWith (mode, confirm, ticket, heading) =
     expect ((store ()).bankNotice.noticeTone, "good")
     reloaded ()
 
-test ("typed amounts read as whole cents, and anything else as zero", \() =>
+test ("typed amounts read as whole cents, and anything else as zero", \() => ui::Runtime::checked (\() =>
     forEachList ([{ text = "$1,980.25", cents = 198025 }, { text = "1980.25", cents = 198025 }, { text = "  7.07 ", cents = 707 }, { text = "12", cents = 1200 }, { text = "0.5", cents = 50 }, { text = "1,000", cents = 100000 }, { text = "1,000,000.01", cents = 100000001 }], \row => expect (Amounts::cents row.text, row.cents))
-    forEachList ([{ text = "1,2", cents = 0 }, { text = "12,34", cents = 0 }, { text = "-5", cents = 0 }, { text = "+5", cents = 0 }, { text = "1.234", cents = 0 }, { text = "1.", cents = 0 }, { text = "abc", cents = 0 }, { text = "9223372036854775807.50", cents = 0 }, { text = "92233720368547758.08", cents = 0 }, { text = "92233720368547758.07", cents = 9223372036854775807 }, { text = "99999999999999999999", cents = 0 }, { text = "", cents = 0 }], \row => expect (Amounts::cents row.text, row.cents)))
-test ("a launch asks for both listings from the demo server and shows progress", \() => bench (\() =>
+    forEachList ([{ text = "1,2", cents = 0 }, { text = "12,34", cents = 0 }, { text = "-5", cents = 0 }, { text = "+5", cents = 0 }, { text = "1.234", cents = 0 }, { text = "1.", cents = 0 }, { text = "abc", cents = 0 }, { text = "9223372036854775807.50", cents = 0 }, { text = "92233720368547758.08", cents = 0 }, { text = "92233720368547758.07", cents = 9223372036854775807 }, { text = "99999999999999999999", cents = 0 }, { text = "", cents = 0 }], \row => expect (Amounts::cents row.text, row.cents))))
+test ("a launch asks for both listings from the demo server and shows progress", \() => ui::Runtime::checked (\() => bench (\() =>
     launchWith []
     listingsAsked ()
     showsAll (["Contacting the ledger", "Overview"])
-    expect (driven.drivenSurface.surfaceProblem, "")))
-test ("the first launch argument names the server", \() => bench (\() =>
+    expect (driven.drivenSurface.surfaceProblem, ""))))
+test ("the first launch argument names the server", \() => ui::Runtime::checked (\() => bench (\() =>
     launchWith ["https://bank.example"]
-    expect (asked (), "GET https://bank.example/api/accounts  accounts;GET https://bank.example/api/activity  activity")))
-test ("both listings fill the overview with the total, the accounts and the journal", \() => bench (\() =>
+    expect (asked (), "GET https://bank.example/api/accounts  accounts;GET https://bank.example/api/activity  activity"))))
+test ("both listings fill the overview with the total, the accounts and the journal", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     expect ((store ()).bankLoads, 0)
     expect (length (store ()).bankAccounts, 3)
     expect (length (store ()).bankJournal, 3)
     showsAll (["$7,980.25", "Across 3 protected client accounts", vintageSynthesizer, "−$1,850.00", "+$4,250.00", "$9,999.00"])
     wordsIn "Marcus Webb · Account #2"
-    expect (Drive::shows (driven, "Contacting the ledger"), false)))
-test ("a failed listing says the bank data is unavailable", \() => bench (\() =>
+    expect (Drive::shows (driven, "Contacting the ledger"), false))))
+test ("a failed listing says the bank data is unavailable", \() => ui::Runtime::checked (\() => bench (\() =>
     launchWith []
     reply ("accounts", 500, "")
     shows bankDataUnavailable
@@ -235,24 +234,24 @@ test ("a failed listing says the bank data is unavailable", \() => bench (\() =>
     refusedBy ("activity", "offline")
     expect ((store ()).bankLoads, 0)
     press "Refresh"
-    expect ((store ()).bankLoads, 2)))
-test ("the pages move between the five pages and refuse an unknown one", \() => bench (\() =>
+    expect ((store ()).bankLoads, 2))))
+test ("the pages move between the five pages and refuse an unknown one", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     pressPage ("Activity", "activity")
     pressPage ("Security", "security")
     shows "Storage isolation"
     expect ((Update::tapped (store (), talon::SeePage(seenPage = "vault"))).stepStore.bankPage, "security")
     pressPage ("Overview", "overview")
-    pressPage ("Full history", "activity")))
-test ("choosing an account opens it in detail and every form starts from it", \() => bench (\() =>
+    pressPage ("Full history", "activity"))))
+test ("choosing an account opens it in detail and every form starts from it", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     picked ("rows", "3")
     expect ((store ()).bankPage, "accounts")
     expect ((store ()).bankChosen, "3")
     expect ((store ()).bankDraft.draftAccount, "3")
     expect ((store ()).bankDraft.draftFrom, "3")
-    showsAll (["$3,600.00", "Ready to move"])))
-test ("activity filters by kind and searches notes and owners", \() => bench (\() =>
+    showsAll (["$3,600.00", "Ready to move"]))))
+test ("activity filters by kind and searches notes and owners", \() => ui::Runtime::checked (\() => bench (\() =>
     openPage ("Activity")
     showsAll (["All 3", "In 1", "Out 1", "Declined 1"])
     expect (talon::Parts::counted ((store ()).bankJournal, "refused"), 1)
@@ -266,8 +265,8 @@ test ("activity filters by kind and searches notes and owners", \() => bench (\(
     typed ("Search", "  AMELIA ")
     expect (length (talon::Forms::shown (store ())), 2)
     typed ("Search", "nobody")
-    shows noMatchingActivity))
-test ("a deposit is validated before anything is sent, then sent once", \() => bench (\() =>
+    shows noMatchingActivity)))
+test ("a deposit is validated before anything is sent, then sent once", \() => ui::Runtime::checked (\() => bench (\() =>
     openPage ("Deposit")
     expect ((store ()).bankMode, "deposit")
     expect ((store ()).bankPage, "move")
@@ -282,18 +281,18 @@ test ("a deposit is validated before anything is sent, then sent once", \() => b
     depositAskedNothing ()
     depositAnswered ()
     shows "Deposit complete"
-    expect ((store ()).bankLoads, 2)))
-test ("a refused withdrawal reports the ledger's reason and reloads the journal", \() => bench (\() =>
+    expect ((store ()).bankLoads, 2))))
+test ("a refused withdrawal reports the ledger's reason and reloads the journal", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     pressPage ("Withdraw", "move")
     expect ((store ()).bankMode, "withdraw")
     refusedForFunds ("2", "99999", 9999900)
     expect ((store ()).bankNotice.noticeDetail, "insufficient funds")
-    expect ((store ()).bankLoads, 2)))
+    expect ((store ()).bankLoads, 2))))
 // The iOS journey: the transfer's listings are still in flight when the refused withdrawal lands. The
 // host cancels a request whose ticket is asked for again and completes it as failed, so the app must
 // wait for the pair in flight instead of asking it again ([UI-EFFECTS]).
-test ("a refused withdrawal keeps its notice while the transfer's reload is still in flight", \() => bench (\() =>
+test ("a refused withdrawal keeps its notice while the transfer's reload is still in flight", \() => ui::Runtime::checked (\() => bench (\() =>
     openPage ("Move")
     press "Transfer"
     transferForm ("1", "2", "10")
@@ -316,8 +315,8 @@ test ("a refused withdrawal keeps its notice while the transfer's reload is stil
     expect ((store ()).bankNotice.noticeDetail, "insufficient funds")
     expect (Drive::shows (driven, bankDataUnavailable), false)
     refusedBy ("accounts", "offline")
-    shows bankDataUnavailable))
-test ("a transfer needs two different accounts and a positive amount", \() => bench (\() =>
+    shows bankDataUnavailable)))
+test ("a transfer needs two different accounts and a positive amount", \() => ui::Runtime::checked (\() => bench (\() =>
     openPage ("Move")
     press "Transfer"
     expect ((store ()).bankMode, "transfer")
@@ -331,8 +330,8 @@ test ("a transfer needs two different accounts and a positive amount", \() => be
     press confirmTransfer
     expect (asked (), "POST http://127.0.0.1:18790/api/transfer {\"from\":2,\"to\":3,\"cents\":6240,\"note\":\"\"} transfer")
     answeredNotice ("transfer", 0, "", operationRefused)
-    expect ((store ()).bankNotice.noticeDetail, "The app could not reach the ledger. Check your connection and try again.")))
-test ("the new-account dialog needs an owner, then opens the account and closes", \() => bench (\() =>
+    expect ((store ()).bankNotice.noticeDetail, "The app could not reach the ledger. Check your connection and try again."))))
+test ("the new-account dialog needs an owner, then opens the account and closes", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     press openAccount
     expect ((store ()).bankOpening, true)
@@ -348,8 +347,8 @@ test ("the new-account dialog needs an owner, then opens the account and closes"
     shows "Account opened"
     press openAccount
     press "Cancel"
-    expect ((store ()).bankOpening, false)))
-test ("a pending movement is sent once, and another movement waits for its reply", \() => bench (\() =>
+    expect ((store ()).bankOpening, false))))
+test ("a pending movement is sent once, and another movement waits for its reply", \() => ui::Runtime::checked (\() => bench (\() =>
     openPage ("Deposit")
     depositSent ("25.00", "One tap", "POST http://127.0.0.1:18790/api/deposit {\"account\":1,\"cents\":2500,\"note\":\"One tap\"} deposit")
     depositAskedNothing ()
@@ -358,20 +357,20 @@ test ("a pending movement is sent once, and another movement waits for its reply
     expect ((store ()).bankBusy, true)
     depositAnswered ()
     press confirmTransfer
-    expect (asked (), "POST http://127.0.0.1:18790/api/transfer {\"from\":1,\"to\":2,\"cents\":500,\"note\":\"One tap\"} transfer")))
-test ("every refused or unreachable reply becomes a notice that names its cause", \() => bench (\() =>
+    expect (asked (), "POST http://127.0.0.1:18790/api/transfer {\"from\":1,\"to\":2,\"cents\":500,\"note\":\"One tap\"} transfer"))))
+test ("every refused or unreachable reply becomes a notice that names its cause", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     refusedWith (503, "", "The ledger failed with HTTP 503. Try again shortly.")
     refusedWith (403, "", "The ledger refused the request with HTTP 403.")
     refusedWith (0, "", "The app could not reach the ledger. Check your connection and try again.")
     refusedWith (400, "{\"error\":\"Connection timed out\"}", "Connection timed out")
-    expect ((store ()).bankNotice.noticeHeading, "")))
-test ("every successful movement shows its own notice and reloads both listings", \() => bench (\() =>
+    expect ((store ()).bankNotice.noticeHeading, ""))))
+test ("every successful movement shows its own notice and reloads both listings", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     movedWith ("Withdraw", "Confirm withdrawal", "withdraw", "Withdrawal complete")
     movedWith ("Deposit", confirmDeposit, "deposit", "Deposit complete")
-    movedWith ("Transfer", confirmTransfer, "transfer", "Transfer complete")))
-test ("notes and owners keep quotes, newlines and Unicode, trimmed and escaped", \() => bench (\() =>
+    movedWith ("Transfer", confirmTransfer, "transfer", "Transfer complete"))))
+test ("notes and owners keep quotes, newlines and Unicode, trimmed and escaped", \() => ui::Runtime::checked (\() => bench (\() =>
     openPage ("Deposit")
     typed ("Deposit to", "2")
     depositSent (" $1,234.56 ", "  Deposit \"日本語\"\nready  ", "POST http://127.0.0.1:18790/api/deposit {\"account\":2,\"cents\":123456,\"note\":\"Deposit \\\"日本語\\\"\\nready\"} deposit")
@@ -379,8 +378,8 @@ test ("notes and owners keep quotes, newlines and Unicode, trimmed and escaped",
     press openAccount
     typed (accountOwner, "  Nora \"N\" Okafor 日本語  ")
     press createAccount
-    expect (asked (), "POST http://127.0.0.1:18790/api/accounts {\"name\":\"Nora \\\"N\\\" Okafor 日本語\"} open")))
-test ("filter and search intersect while the journal's totals stay complete", \() => bench (\() =>
+    expect (asked (), "POST http://127.0.0.1:18790/api/accounts {\"name\":\"Nora \\\"N\\\" Okafor 日本語\"} open"))))
+test ("filter and search intersect while the journal's totals stay complete", \() => ui::Runtime::checked (\() => bench (\() =>
     loaded ()
     press "Activity"
     press "In 1"
@@ -393,8 +392,8 @@ test ("filter and search intersect while the journal's totals stay complete", \(
     press "Declined 1"
     shows noMatchingActivity
     typed ("Search", "")
-    showsNotes vintageSynthesizer))
-test ("an empty ledger draws usable empty states", \() => bench (\() =>
+    showsNotes vintageSynthesizer)))
+test ("an empty ledger draws usable empty states", \() => ui::Runtime::checked (\() => bench (\() =>
     launchWith []
     reply ("accounts", 200, "[]")
     reply ("activity", 200, "[]")
@@ -404,4 +403,4 @@ test ("an empty ledger draws usable empty states", \() => bench (\() =>
     shows "No accounts yet"
     press "Activity"
     shows "All 0"
-    shows noMatchingActivity))
+    shows noMatchingActivity)))

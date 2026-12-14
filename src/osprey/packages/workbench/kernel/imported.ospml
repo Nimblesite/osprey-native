@@ -13,14 +13,15 @@ type ImportedProof =
 (** Checks a proof export and lists its theorems, each with the axioms it
     actually depends on. *)
 module ImportedProofs
-    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; an `Error` when the export fails to check, declares no such name, or the name is not a theorem.
+    (** The theorem `name` declared in the proof export `source`, with its statement, axioms and notation; a `Error` when the export fails to check, declares no such name, or the name is not a theorem.
     # Examples
     ```osprey
     shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
         ImportedProofs::check ("", "id_imp")
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
     Error(the export declares no `id_imp`)
@@ -30,14 +31,15 @@ module ImportedProofs
         Success env => named (env, name)
         Error message => Error(message = message)
 
-    (** Every theorem in the proof export `source`, each with its own assumptions; an `Error` when the export fails to check or declares no theorem.
+    (** Every theorem in the proof export `source`, each with its own assumptions; a `Error` when the export fails to check or declares no theorem.
     # Examples
     ```osprey
     shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
         ImportedProofs::catalogue ""
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
     Error(the export declares no theorems)
@@ -98,10 +100,11 @@ module ProofNotation
     # Examples
     ```osprey
     shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
         ProofNotation::permitted (Environment::empty ())
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
     []
@@ -199,7 +202,8 @@ module ProofNotation
 (** A frame-local query boundary. The pure checker remains independently
     callable; session JSON never carries a checked catalogue. *)
 effect CatalogueQuery
-    catalogue : string => Result<List<ImportedProof>, string>
+    lookup : string => List<CatalogueMemo>
+    remember : CatalogueMemo => Unit
 
 type CatalogueMemo =
     memoSource : string
@@ -210,25 +214,25 @@ module CachedImports
     (** Every theorem in the proof export `source`, as the frame's `CatalogueQuery` handler answers.
     # Examples
     ```osprey
-    shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-        CachedImports::run (\() => CachedImports::catalogue "")
+    shown () = CachedImports::run (\() => CachedImports::catalogue "")
     print "${shown ()}"
     ```
     ```output
     Error(the export declares no theorems)
     ```
     *)
-    export catalogue source = perform CatalogueQuery.catalogue source
+    // The asker runs the checker, outside the handler arm, so every arm stays total ([ERR-DEADLINE]).
+    export catalogue source = match perform CatalogueQuery.lookup source
+        [memo, ..._rest] => memo.memoOutcome
+        [] =>
+            outcome = ImportedProofs::catalogue source
+            perform CatalogueQuery.remember (CatalogueMemo(memoSource = source, memoOutcome = outcome))
+            outcome
 
     (** The imported theorem `name` from `source`: the catalogue's entry when it lists `name`, otherwise the pure checker's verdict, or the catalogue's `Error`.
     # Examples
     ```osprey
-    shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-        CachedImports::run (\() => CachedImports::check ("", "id_imp"))
+    shown () = CachedImports::run (\() => CachedImports::check ("", "id_imp"))
     print "${shown ()}"
     ```
     ```output
@@ -248,38 +252,32 @@ module CachedImports
     (** `work ()` under a handler that answers every `CatalogueQuery` with the pure checker, each source computed once.
     # Examples
     ```osprey
-    shown () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-        CachedImports::run (\() => CachedImports::catalogue "")
+    shown () = CachedImports::run (\() => CachedImports::catalogue "")
     print "${shown ()}"
     ```
     ```output
     Error(the export declares no theorems)
     ```
     *)
-    export run work = memoized (ImportedProofs::catalogue, work)
+    export run work = memoized (\_source => 0, work)
 
-    (** `work ()` under a handler that answers each `CatalogueQuery` source with `compute`, keeping the outcome for later asks in the same run.
+    (** `work ()` under a handler that keeps each source's checked outcome for later asks in the same run, calling `noted` once per source it checks.
     # Examples
     ```osprey
-    compute = \_source => Success(value = [])
-    work = \() => CachedImports::catalogue "proof"
-    print "${CachedImports::memoized (compute, work)}"
+    work = \() => CachedImports::catalogue ""
+    print "${CachedImports::memoized (\_source => 0, work)}"
     ```
     ```output
-    Success([])
+    Error(the export declares no theorems)
     ```
     *)
-    export memoized (compute, work) =
+    export memoized (noted, work) =
         mut memos = []
         handle CatalogueQuery
-            catalogue source => match found (source, memos)
-                [memo, ..._rest] => memo.memoOutcome
-                [] =>
-                    outcome = compute source
-                    memos := listAppend (memos, CatalogueMemo(memoSource = source, memoOutcome = outcome))
-                    outcome
+            lookup source => found (source, memos)
+            remember memo =>
+                noted memo.memoSource
+                memos := listAppend (memos, memo)
         work ()
 
     found (source, memos) = match memos

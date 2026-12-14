@@ -9,7 +9,6 @@ import ui::Doc
 import ui::Hosting
 import ui::Lists
 import ui::Requests
-import ui::Runtime
 import ui::Surfaces
 import storage::App
 import storage::Browse
@@ -51,7 +50,7 @@ bench work =
     handle Host
         drive next => driven := next
         holding text => measured := text
-    Runtime::guarded work
+    work ()
 
 // The host a driven test stands in for: the measured slice answered as the fixture holds it.
 hosted work =
@@ -208,7 +207,7 @@ hiddenOff () =
     walked ()
     typed ("Hidden items", "false")
 
-test ("launch opens home and asks the host to measure it", \() => bench (\() =>
+test ("launch opens home and asks the host to measure it", \() => ui::Runtime::checked (\() => bench (\() =>
     launch ()
     expect (regionKeys (), "root,places,folder,listing")
     expect (askedKinds (), "measure-folders walk:1")
@@ -216,47 +215,47 @@ test ("launch opens home and asks the host to measure it", \() => bench (\() =>
     expect (measureField (measureOf (), "slice"), "measured")
     expect (measureNumber "limit", 20000)
     expect (measureNumber "deadline", 120000)
-    noProblems ()))
-test ("a folder named at launch opens first, and home stays in the sidebar", \() => bench (\() =>
+    noProblems ())))
+test ("a folder named at launch opens first, and home stays in the sidebar", \() => ui::Runtime::checked (\() => bench (\() =>
     launchWith ("windows", home, ["D:\\Media"])
     expect (measuringNow (), "D:\\Media")
     shows "Home"
-    shows "Media"))
-test ("the listing shows progress until the walk completes", \() => bench (\() =>
+    shows "Media")))
+test ("the listing shows progress until the walk completes", \() => ui::Runtime::checked (\() => bench (\() =>
     launch ()
-    shows "Measuring ada…"))
-test ("a finished walk redraws only the listing, largest first, with unreadable folders last", \() => bench (\() =>
+    shows "Measuring ada…")))
+test ("a finished walk redraws only the listing, largest first, with unreadable folders last", \() => ui::Runtime::checked (\() => bench (\() =>
     walked ()
     changedNothing ()
     expect (rowNames (), "AppData,Videos,Code,notes.txt,OneDrive,Private")
     expect (rowSymbol ("Private"), "lock")
     expect (rowSymbol ("Videos"), "folder")
     expect (rowSymbol ("notes.txt"), "document")
-    noProblems ()))
-test ("switching hidden items off leaves them out of the ranking", \() => bench (\() =>
+    noProblems ())))
+test ("switching hidden items off leaves them out of the ranking", \() => ui::Runtime::checked (\() => bench (\() =>
     hiddenOff ()
     changedNothing ()
     expect (rowNames (), "Videos,Code,notes.txt,OneDrive,Private")
-    wordsIn "Hidden items are left out."))
-test ("a link is marked as a link and its target is not counted", \() => bench (\() =>
+    wordsIn "Hidden items are left out.")))
+test ("a link is marked as a link and its target is not counted", \() => ui::Runtime::checked (\() => bench (\() =>
     walked ()
     expect (rowSymbol ("OneDrive"), "external")
-    wordsIn "its target is not counted"))
-test ("folders the walk could not read are counted in a note", \() => bench (\() =>
+    wordsIn "its target is not counted")))
+test ("folders the walk could not read are counted in a note", \() => ui::Runtime::checked (\() => bench (\() =>
     walked ()
-    wordsIn "2 folders here could not be read and are not counted. They belong to Windows or to another user."))
-test ("a rescan cancels the running walk, and the old walk's completion changes nothing", \() => bench (\() =>
+    wordsIn "2 folders here could not be read and are not counted. They belong to Windows or to another user.")))
+test ("a rescan cancels the running walk, and the old walk's completion changes nothing", \() => ui::Runtime::checked (\() => bench (\() =>
     launch ()
     press "Rescan"
     expect (askedKinds (), "cancel cancel:1;measure-folders walk:2")
     delivered (homeWalk ())
     changedNothing ()
-    expect (stageNow (), "measuring")))
-test ("Up from a folder measures the folder that encloses it", \() => bench (\() =>
+    expect (stageNow (), "measuring"))))
+test ("Up from a folder measures the folder that encloses it", \() => ui::Runtime::checked (\() => bench (\() =>
     launch ()
     press "Up"
-    expect (measuringNow (), "C:\\Users")))
-test ("Up at the top of a drive is disabled and asks for nothing", \() => bench (\() =>
+    expect (measuringNow (), "C:\\Users"))))
+test ("Up at the top of a drive is disabled and asks for nothing", \() => ui::Runtime::checked (\() => bench (\() =>
     launchWith ("windows", "C:\\", [])
     up = control "Up"
     expect (up.controlKind, "button")
@@ -264,43 +263,43 @@ test ("Up at the top of a drive is disabled and asks for nothing", \() => bench 
     expect (wordsOf (labelled ("button", "Up"), "role"), "plain")
     expect (up.controlEnabled, false)
     press "Up"
-    askedNothing ()))
-test ("a chosen folder joins the places and is measured", \() => bench (\() =>
+    askedNothing ())))
+test ("a chosen folder joins the places and is measured", \() => ui::Runtime::checked (\() => bench (\() =>
     launch ()
     press "Choose Folder…"
     expect (askedKinds (), "choose-folder choose")
     chose "D:\\Media"
     expect (measuringNow (), "D:\\Media")
-    expect (Lists::any (keysIn "places", \key => key == "D:\\Media"), true)))
-test ("a cancelled choice changes nothing", \() => bench (\() =>
+    expect (Lists::any (keysIn "places", \key => key == "D:\\Media"), true))))
+test ("a cancelled choice changes nothing", \() => ui::Runtime::checked (\() => bench (\() =>
     launch ()
     chose ""
     changedNothing ()
-    expect (openNow (), home)))
-test ("a folder row opens that folder and a file row does not", \() => bench (\() =>
+    expect (openNow (), home))))
+test ("a folder row opens that folder and a file row does not", \() => ui::Runtime::checked (\() => bench (\() =>
     walked ()
     after = driven
     chooseIn (after, home + "\\Videos")
     expect (measuringNow (), home + "\\Videos")
     chooseIn (after, home + "\\notes.txt")
     askedNothing ()
-    noProblems ()))
-test ("a failed walk says why", \() => bench (\() =>
+    noProblems ())))
+test ("a failed walk says why", \() => ui::Runtime::checked (\() => bench (\() =>
     launch ()
     complete ("walk:1", false, "Access is denied.")
-    expect (wordsOf (kinded ("empty", regionTold "listing"), "detail"), "Access is denied.")))
-test ("a folder that disappeared says it is gone", \() => bench (\() =>
+    expect (wordsOf (kinded ("empty", regionTold "listing"), "detail"), "Access is denied."))))
+test ("a folder that disappeared says it is gone", \() => ui::Runtime::checked (\() => bench (\() =>
     walkedIn (goneWalk ())
-    wordsIn "This folder is gone"))
-test ("words and units follow the platform", \() => bench (\() =>
+    wordsIn "This folder is gone")))
+test ("words and units follow the platform", \() => ui::Runtime::checked (\() => bench (\() =>
     launchWith ("macos", "/Users/ada", [])
     delivered (macWalk ())
     wordsIn "Show in Finder"
     wordsIn "1.5 MB"
     walked ()
     wordsIn "Show in File Explorer"
-    wordsIn "27.9 GB"))
-test ("Windows paths climb to the top of their drive or share", \() =>
+    wordsIn "27.9 GB")))
+test ("Windows paths climb to the top of their drive or share", \() => ui::Runtime::checked (\() =>
     expect (Disk::parent ("windows", home), "C:\\Users")
     expect (Disk::parent ("windows", "C:\\Users"), "C:\\")
     expect (Disk::parent ("windows", "C:\\"), "C:\\")
@@ -310,13 +309,13 @@ test ("Windows paths climb to the top of their drive or share", \() =>
     expect (Disk::isRoot ("windows", "\\\\server\\share"), true)
     expect (join (Disk::trail ("windows", home)) "|", "C:\\|C:\\Users|C:\\Users\\ada")
     expect (Disk::name ("windows", home), "ada")
-    expect (Disk::name ("windows", "C:\\"), "C:\\"))
-test ("other systems' paths climb to /", \() =>
+    expect (Disk::name ("windows", "C:\\"), "C:\\")))
+test ("other systems' paths climb to /", \() => ui::Runtime::checked (\() =>
     expect (Disk::parent ("linux", "/home/ada"), "/home")
     expect (Disk::parent ("linux", "/home"), "/")
     expect (Disk::isRoot ("macos", "/"), true)
-    expect (join (Disk::trail ("macos", "/Users/ada")) "|", "/|/Users|/Users/ada"))
-test ("sizes count in the units each platform shows", \() =>
+    expect (join (Disk::trail ("macos", "/Users/ada")) "|", "/|/Users|/Users/ada")))
+test ("sizes count in the units each platform shows", \() => ui::Runtime::checked (\() =>
     expect (Disk::formatBytes ("windows", 1536), "1.5 KB")
     expect (Disk::formatBytes ("macos", 1500), "1.5 KB")
     expect (Disk::formatBytes ("windows", 1073741824), "1.0 GB")
@@ -324,7 +323,7 @@ test ("sizes count in the units each platform shows", \() =>
     expect (Disk::formatBytes ("windows", 0 - 1), "unknown")
     expect (Disk::formatCount 1234567, "1,234,567")
     expect (Disk::shareText (1, 1000), "< 1%")
-    expect (Disk::shareText (0, 1000), "0%"))
+    expect (Disk::shareText (0, 1000), "0%")))
 
 // [UI-STORE]: the session is fully held in the library — what the boundary kept is restored exactly by
 // replaying the same launch and the same typed events through the three entry points: no document, no
@@ -333,14 +332,14 @@ restoredSession () =
     hiddenOff ()
     storeNow ()
 
-test ("the session document restores the store it saved", \() => bench (\() =>
+test ("the session document restores the store it saved", \() => ui::Runtime::checked (\() => bench (\() =>
     saved = restoredSession ()
     listing = listingKeys ()
     restored = restoredSession ()
     expect (structuralEquals (saved, restored), true)
-    expect (join (listingKeys ()) "|", join listing "|")))
+    expect (join (listingKeys ()) "|", join listing "|"))))
 
-test ("the session document restores the store it saved (extra: the restored session answers a rescan the same way)", \() => bench (\() =>
+test ("the session document restores the store it saved (extra: the restored session answers a rescan the same way)", \() => ui::Runtime::checked (\() => bench (\() =>
     walkedStore = restoredSession ()
     press "Rescan"
     rescanned = storeNow ()
@@ -349,4 +348,4 @@ test ("the session document restores the store it saved (extra: the restored ses
     expect (structuralEquals (walkedStore, replayed), true)
     press "Rescan"
     expect (structuralEquals (storeNow (), rescanned), true)
-    expect (askedKinds (), rescannedAsk)))
+    expect (askedKinds (), rescannedAsk))))

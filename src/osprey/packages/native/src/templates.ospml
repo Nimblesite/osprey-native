@@ -69,9 +69,14 @@ module Templates
     (** `{{name}}` and `{{name|filter}}` in `text` replaced by inputs; the filters are `clock` (m:ss) and `percent`.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::fill (machine, "{{title}} at {{level|percent}}"))}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${(Templates::fill (machine, "{{title}} at {{level|percent}}"))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     Hi at 50
@@ -84,9 +89,14 @@ module Templates
     (** A measure's number: as written, or its `{{template}}` filled and read as numbers separated by spaces, which add, so `{{dx}} 140` is 140 moved by `dx`; a part that is not a number counts 0.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::measure (machine, Fixed(fixedAt = 12.0)))} ${Runtime::guarded (\() => Templates::measure (machine, Templated(filledFrom = "{{level}} 140")))}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${(Templates::measure (machine, Fixed(fixedAt = 12.0)))} ${(Templates::measure (machine, Templated(filledFrom = "{{level}} 140")))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     12.0 140.5
@@ -170,9 +180,14 @@ module Templates
     (** The node a template renders to with the machine's inputs, or none when its `when` fails.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    print "${Runtime::guarded (\() => Templates::render (machine, machine.machineView))}"
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        "${(Templates::render (machine, machine.machineView))}"
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     [Text { content: "Hi", role: Body, tone: Primary }]
@@ -185,12 +200,17 @@ module Templates
     (** The machine's whole view in its chosen skin: the skin's canvas artboard when it has one, else the native view template themed by the skin.
     # Examples
     ```osprey
-    doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
-    machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
-    shown = match Runtime::guarded (\() => Templates::view machine)
-        Themed theme _ => "themed ${theme.spacing}"
-        _ => "other"
-    print shown
+    shown () =
+        doc = "{\"schema\":1,\"name\":\"door\",\"inputs\":{\"title\":{\"type\":\"text\",\"value\":\"Hi\"},\"level\":{\"type\":\"number\",\"value\":0.5},\"dark\":{\"type\":\"bool\"},\"knock\":{\"type\":\"trigger\"}},\"layers\":[{\"name\":\"door\",\"initial\":\"shut\",\"states\":{\"shut\":{},\"ajar\":{\"enter\":[{\"request\":\"chime\",\"with\":[\"title\",\"level\"]}]}},\"transitions\":[{\"from\":\"shut\",\"to\":\"ajar\",\"when\":{\"fired\":\"knock\"}}]}],\"view\":{\"kind\":\"text\",\"text\":\"{{title}}\"},\"skins\":{}}"
+        machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
+        shown = match (Templates::view machine)
+            Themed theme _ => "themed ${theme.spacing}"
+            _ => "other"
+        shown
+    told attempt = match attempt
+        Success value => "${value}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     themed [4, 8, 12, 16, 24, 32]

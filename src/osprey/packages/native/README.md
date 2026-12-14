@@ -247,7 +247,7 @@ An application that animates asks for the host's frame clock with the `Animate` 
 
 ## Boundary [NATIVE-SHM-BOUNDARY]
 
-An application's entry file keeps one `Surface` in a file-scope cell (`Surfaces::idle store` before the first call) and exports exactly three functions, each run inside `Views::shared` and `Runtime::guarded` and storing the surface it gets back:
+An application's entry file keeps one `Surface` in a file-scope cell (`Surfaces::idle store` before the first call) and exports exactly three functions, each run inside `Views::shared` and storing the surface it gets back:
 
 | Export | Meaning |
 | --- | --- |

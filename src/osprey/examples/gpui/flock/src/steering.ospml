@@ -106,9 +106,7 @@ module Steering
     (** One axis of a bird's steered velocity before its speed is clamped: its flockmates' separation, mean alignment and mean cohesion on that axis, then homing toward `home` with `weight`, walls at `high`, the dog and hawk panic. *)
     export axis : (float, float, float, float, float, float, float, float, float, List<float>, List<float>, float, float, float) -> float
     axis (here, there, velocity, count, separation, alignment, cohesion, dogHere, dogThere, hawkHere, hawkThere, home, weight, high) =
-        handle Arith
-            divideByZero _ dividend => dividend
         push = herd (here - dogHere, squared (here - dogHere, there - dogThere)) + (home - here) * weight + wall (here, high) + panic (here, there, hawkHere, hawkThere)
         match count == 0.0
             true => velocity + push
-            false => velocity + separation * 0.08 + (alignment / count - velocity) * 0.06 + (cohesion / count - here) * 0.003 + push
+            false => velocity + separation * 0.08 + (((try (alignment / count)) ?: alignment) - velocity) * 0.06 + (((try (cohesion / count)) ?: cohesion) - here) * 0.003 + push

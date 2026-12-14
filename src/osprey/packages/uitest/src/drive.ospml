@@ -29,8 +29,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    pressed = ui::Runtime::guarded (\() => Drive::press (opened, "Add"))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    pressed = ( Drive::press (opened, "Add"))
     print "${Drive::holding opened} ${Drive::holding pressed}"
     ```
     ```output
@@ -48,7 +48,7 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    idle = ui::Runtime::guarded (\() => Drive::idle (program, []))
+    idle = ( Drive::idle (program, []))
     print "now=${idle.drivenNow} holding=${Drive::holding idle} shown=${length idle.drivenSeen.renderedControls}"
     ```
     ```output
@@ -66,7 +66,7 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    launched = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", ["--skin", "tiny"]))
+    launched = ( Drive::launched (Drive::idle (program, []), "macos", ["--skin", "tiny"]))
     context = launched.drivenSurface.surfaceSession.sessionContext
     print "${context.platform} ${context.home} ${context.arguments} now=${launched.drivenNow} ${Views::texts launched.drivenSeen}"
     ```
@@ -85,7 +85,7 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    boxed = ui::Runtime::guarded (\() => Drive::launchedAt (Drive::idle (program, []), "linux", [], "/tmp/sandbox"))
+    boxed = ( Drive::launchedAt (Drive::idle (program, []), "linux", [], "/tmp/sandbox"))
     print "${boxed.drivenSurface.surfaceSession.sessionContext.home} ${boxed.drivenSurface.surfaceSession.sessionContext.platform}"
     ```
     ```output
@@ -107,8 +107,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    tapped = ui::Runtime::guarded (\() => Drive::sent (opened, ui::Touch(touchNow = 7, touchKind = ui::Hosting::control, touchOrdinal = 1, touchWords = "", touchDetail = "", touchX = 0.0, touchY = 0.0, touchDown = false, touchShift = false)))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    tapped = ( Drive::sent (opened, ui::Touch(touchNow = 7, touchKind = ui::Hosting::control, touchOrdinal = 1, touchWords = "", touchDetail = "", touchX = 0.0, touchY = 0.0, touchDown = false, touchShift = false)))
     print "${Drive::holding tapped} now=${tapped.drivenNow}"
     ```
     ```output
@@ -129,9 +129,9 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    pressed = ui::Runtime::guarded (\() => Drive::press (opened, "Add"))
-    missed = ui::Runtime::guarded (\() => Drive::press (pressed, "Missing"))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    pressed = ( Drive::press (opened, "Add"))
+    missed = ( Drive::press (pressed, "Missing"))
     print "${Drive::holding pressed} ${Drive::shows (pressed, "Add")} ${Drive::holding missed} problem=[${missed.drivenSurface.surfaceProblem}]"
     ```
     ```output
@@ -149,8 +149,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    typed = ui::Runtime::guarded (\() => Drive::choose (opened, "Note", "Zoë"))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    typed = ( Drive::choose (opened, "Note", "Zoë"))
     print "${Drive::holding typed}"
     ```
     ```output
@@ -173,8 +173,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    dragged = ui::Runtime::guarded (\() => Drive::pointer (opened, 10.0, 20.0, true))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    dragged = ( Drive::pointer (opened, 10.0, 20.0, true))
     print "${Drive::holding dragged}"
     ```
     ```output
@@ -223,8 +223,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    keyed = ui::Runtime::guarded (\() => Drive::key (opened, "space", true))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    keyed = ( Drive::key (opened, "space", true))
     print "${Drive::holding keyed}"
     ```
     ```output
@@ -242,8 +242,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    sized = ui::Runtime::guarded (\() => Drive::viewed (opened, 400.0, 300.0))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    sized = ( Drive::viewed (opened, 400.0, 300.0))
     print "${Drive::holding sized}"
     ```
     ```output
@@ -261,9 +261,9 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    ticked = ui::Runtime::guarded (\() => Drive::frame (opened, 0.25))
-    early = ui::Runtime::guarded (\() => Drive::frame (ticked, 0.0 - 1.0))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    ticked = ( Drive::frame (opened, 0.25))
+    early = ( Drive::frame (ticked, 0.0 - 1.0))
     print "${Drive::holding ticked} ${early.drivenSurface.surfaceProblem}"
     ```
     ```output
@@ -281,8 +281,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    answered = ui::Runtime::guarded (\() => Drive::completed (opened, "discover", false, "no route"))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    answered = ( Drive::completed (opened, "discover", false, "no route"))
     print "${Drive::holding answered}"
     ```
     ```output
@@ -300,9 +300,9 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    picked = ui::Runtime::guarded (\() => Drive::chosen (opened, "pick:1", "/tmp/a.png"))
-    cancelled = ui::Runtime::guarded (\() => Drive::chosen (picked, "pick:1", ""))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    picked = ( Drive::chosen (opened, "pick:1", "/tmp/a.png"))
+    cancelled = ( Drive::chosen (picked, "pick:1", ""))
     print "${Drive::holding picked} ${Drive::holding cancelled}"
     ```
     ```output
@@ -320,9 +320,9 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    failed = ui::Runtime::guarded (\() => Drive::ran (opened, "discover", 2, "no route"))
-    passed = ui::Runtime::guarded (\() => Drive::ran (failed, "discover", 0, ""))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    failed = ( Drive::ran (opened, "discover", 2, "no route"))
+    passed = ( Drive::ran (failed, "discover", 0, ""))
     print "${Drive::holding failed} ${Drive::holding passed}"
     ```
     ```output
@@ -340,8 +340,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    resumed = ui::Runtime::guarded (\() => Drive::phase (opened, "resume"))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    resumed = ( Drive::phase (opened, "resume"))
     print "${Drive::holding resumed} ${resumed.drivenNow}"
     ```
     ```output
@@ -359,8 +359,8 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
-    openedPath = ui::Runtime::guarded (\() => Drive::opened (opened, "/tmp/example.mp3"))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
+    openedPath = ( Drive::opened (opened, "/tmp/example.mp3"))
     print "${Drive::holding openedPath}"
     ```
     ```output
@@ -384,7 +384,7 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
     shown = Drive::shows (opened, "Add")
     missing = Drive::shows (opened, "Missing")
     print "${shown} ${missing}"
@@ -405,7 +405,7 @@ module Drive
         ui::Messages::dispatch (message, still(onTap = \_ => ui::Runtime::step (listAppend store "pressed"), onText = \(_, text) => ui::Runtime::step (listAppend store "entered ${text}"), onCompleted = \(ticket, outcome) => ui::Runtime::step (listAppend store "completed ${ticket} ${outcome}"), onPhase = \phase => ui::Runtime::step (listAppend store "phase ${phase}"), onFrame = \elapsed => ui::Runtime::step (listAppend store "frame ${elapsed}"), onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))))
     regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::column [ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "", prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)])]
     program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
-    opened = ui::Runtime::guarded (\() => Drive::launched (Drive::idle (program, []), "macos", []))
+    opened = ( Drive::launched (Drive::idle (program, []), "macos", []))
     hello = Drive::letters (opened, "Hello")
     gone = Drive::letters (opened, "Pressed")
     print "${hello} ${gone}"

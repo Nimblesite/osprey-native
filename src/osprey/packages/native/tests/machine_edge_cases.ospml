@@ -10,7 +10,6 @@ import ui::Lists
 import ui::MachineDocs
 import ui::Machines
 import ui::Messages
-import ui::Runtime
 import ui::Surfaces
 import ui::Templates
 import ui::Values
@@ -221,7 +220,7 @@ completeEventAndConvenienceCases () =
     phased = Probes::phased (Probes::started (), "resume")
     expect (Probes::problem phased, "")
 
-completeMachineCases () = Runtime::guarded (\() =>
+completeMachineCases () = ui::Runtime::checked (\() =>
     completeTemplateVariants ()
     completeCanvasVariants ()
     completeDefensivePointerBranch ()

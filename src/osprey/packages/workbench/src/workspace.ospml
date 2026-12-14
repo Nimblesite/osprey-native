@@ -101,7 +101,7 @@ module ProofLibraries
     (** A step that makes `content` the current export, re-checks it, and asks the host to keep its bytes under the import slice.
     # Examples
     ```osprey
-    step = ui::Runtime::guarded (\() => proof::CachedImports::run (\() => ProofLibraries::imported (Benches::fresh (), "{}")))
+    step = ( proof::CachedImports::run (\() => ProofLibraries::imported (Benches::fresh (), "{}")))
     print "${step.stepStore.imports.exportRevision} / ${length step.writes}"
     ```
     ```output
@@ -156,7 +156,7 @@ module ProofLibraries
         handle ui::Slices
             fetch _ => "theorem demo : True := True.intro"
         proof::CachedImports::run (\() => ProofLibraries::completed (waiting, "lemma.lean"))
-    step = ui::Runtime::guarded run
+    step = run ()
     print step.stepStore.imports.leanPath
     ```
     ```output
@@ -199,7 +199,7 @@ module ProofLibraries
     # Examples
     ```osprey
     bench = (ProofLibraries::openedLean (Benches::fresh (), "main.lean", "-- draft")).stepStore
-    changed = ui::Runtime::guarded (\() => proof::CachedImports::run (\() => ProofLibraries::edited (bench, "-- revised")))
+    changed = ( proof::CachedImports::run (\() => ProofLibraries::edited (bench, "-- revised")))
     print "${changed.imports.leanPath} / ${changed.imports.exportText}"
     ```
     ```output
@@ -221,7 +221,7 @@ module ProofLibraries
         handle ui::Slices
             fetch _ => "theorem demo : True := True.intro"
         proof::CachedImports::run (\() => ProofLibraries::selected (Benches::fresh (), "missing"))
-    chosen = ui::Runtime::guarded run
+    chosen = run ()
     print "${chosen.imports.exportSelected} / ${isEmpty chosen.imports.exportProblem}"
     ```
     ```output
@@ -256,7 +256,7 @@ module ProofLibraries
         handle ui::Slices
             fetch _ => "theorem demo : True := True.intro"
         proof::CachedImports::run (\() => ProofLibraries::pane (Benches::fresh ()).imports)
-    view = ui::Runtime::guarded run
+    view = run ()
     key = match view
         ui::Framed style _ => style.frameName
         _ => ""
@@ -276,7 +276,7 @@ module ProofLibraries
         handle ui::Slices
             fetch _ => "theorem demo : True := True.intro"
         proof::CachedImports::run (\() => ProofLibraries::actions (Benches::fresh ()).imports)
-    view = ui::Runtime::guarded run
+    view = run ()
     key = match view
         ui::Framed style _ => style.frameName
         _ => ""
@@ -450,7 +450,7 @@ module BundledLibraries
         handle ui::Slices
             fetch _ => "{}"
         proof::CachedImports::run (\() => BundledLibraries::completed (Benches::fresh (), "old-ticket"))
-    step = ui::Runtime::guarded receive
+    step = receive ()
     print "${length step.requests} ${step.stepStore.imports.exportRevision}"
     ```
     ```output

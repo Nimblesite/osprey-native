@@ -328,8 +328,8 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    asked = ui::Runtime::guarded (\() => Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))]))
-    plain = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    asked = ( Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))]))
+    plain = ( Read::seen (walk, []))
     print "${Views::texts plain} ${join asked.renderedRequests ","} ${asked.renderedOrdinal} ${length asked.renderedLetters}"
     ```
     ```output

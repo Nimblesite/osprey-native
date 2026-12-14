@@ -40,7 +40,7 @@ int64 osprey_app_event(int64 now, int64 kind, int64 ordinal, const char *words, 
 
 `open` runs the application's `init` with the host's clock, UTC offset, platform name, home folder and appearance, and draws the first frame. `event` delivers one typed host event and draws the next. It answers 0 when delivered and 1 when refused, and a refused event changes nothing: the same store is drawn again.
 
-The application side is the shared host entry, `hosts/kit/app/entry.ospml`, which keeps one `Surface` in a file-scope cell and runs each call inside `Views::shared` and `Runtime::guarded`:
+The application side is the shared host entry, `hosts/kit/app/entry.ospml`, which keeps one `Surface` in a file-scope cell and runs each call inside `Views::shared`:
 
 ```ospml
 mut held = Surfaces::idle (initial ())
@@ -60,11 +60,10 @@ Your boundary file supplies what the entry calls. The GPUI probe's whole `main.o
 ```ospml
 namespace app
 
-import ui::Runtime
 import ui::Views
 import probe::App
 
-extern native_slice (key : string) -> string
+extern native_slice (key : string) -> string ![]
 
 (** Retains the application-specific surface between host calls. *)
 effect Keep
@@ -76,7 +75,7 @@ program () = App::program ()
 platform work =
     handle ui::Slices
         fetch key => native_slice key
-    Runtime::guarded (\() => Views::shared work)
+    Views::shared work
 ```
 
 `extern native_slice` is the host's import for host-held slices. Every host defines it: the text a step wrote as a slice stays with the host and comes back through the `Slices` effect. The [install](/docs/install/) page walks through this file.

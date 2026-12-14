@@ -11,7 +11,7 @@ module Views
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    seen = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    seen = ( Read::seen (walk, []))
     prompted = Views::labelled (seen, "Type here")
     valued = Views::labelled (seen, "Zoë")
     missing = Views::labelled (seen, "Missing")
@@ -28,7 +28,7 @@ module Views
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    seen = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    seen = ( Read::seen (walk, []))
     add = Views::control (seen, "Add")
     missing = Views::control (seen, "Missing")
     print "${add.controlKind} ${add.controlText} ${add.controlOrdinal} ${add.controlEnabled} | ${missing.controlKind} ${missing.controlOrdinal}"
@@ -44,7 +44,7 @@ module Views
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    seen = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    seen = ( Read::seen (walk, []))
     print "${Views::shows (seen, "Type here")} ${Views::shows (seen, "Zoë")} ${Views::shows (seen, "Missing")}"
     ```
     ```output
@@ -58,7 +58,7 @@ module Views
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    seen = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    seen = ( Read::seen (walk, []))
     print "${Views::texts seen}"
     ```
     ```output
@@ -72,8 +72,8 @@ module Views
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    seen = ui::Runtime::guarded (\() => Read::seen (walk, []))
-    asked = ui::Runtime::guarded (\() => Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))]))
+    seen = ( Read::seen (walk, []))
+    asked = ( Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))]))
     print "${Views::requested (asked, "run")} ${Views::requested (asked, "choose-file")} ${Views::requested (seen, "run")}"
     ```
     ```output
@@ -87,7 +87,7 @@ module Views
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    seen = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    seen = ( Read::seen (walk, []))
     print "${Views::lettered seen}"
     ```
     ```output
@@ -101,7 +101,7 @@ module Views
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    seen = ui::Runtime::guarded (\() => Read::seen (walk, []))
+    seen = ( Read::seen (walk, []))
     print "${Views::letters (seen, "Hello")} ${Views::letters (seen, "Pressed")}"
     ```
     ```output

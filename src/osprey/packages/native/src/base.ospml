@@ -35,12 +35,14 @@ module Lists
         Success item => Success(value = item)
 
     // Stops at the first match: no list of the matches is built ([DAW-PERF-ROUND]).
-    sought<T> : (List<T>, (T) -> bool, int) -> int
-    sought (items, matches, index) = match listGet items index
-        Error _ => 0 - 1
-        Success item => match matches item
-            true => index
-            false => sought (items, matches, satAdd index 1)
+    sought<T> : (List<T>, (T) -> bool, int, int) -> int
+    sought (items, matches, index, count) = match index < count
+        false => 0 - 1
+        true => match listGet items index
+            Error _ => 0 - 1
+            Success item => match matches item
+                true => index
+                false => sought (items, matches, satAdd index 1, count)
 
     (** The index of the first item that matches, or -1.
     # Examples
@@ -54,7 +56,7 @@ module Lists
     ```
     *)
     export position<T> : (List<T>, (T) -> bool) -> int
-    position (items, matches) = sought (items, matches, 0)
+    position (items, matches) = sought (items, matches, 0, length items)
 
     (** The launch argument after `flag`, or `otherwise` when `flag` is absent or last.
     # Examples

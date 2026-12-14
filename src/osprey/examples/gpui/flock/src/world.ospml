@@ -116,16 +116,12 @@ module Simulation
     magnitude (x, y) = sqrt (Steering::squared (x, y))
 
     bounded (x, y, high) =
-        handle Arith
-            divideByZero _ dividend => dividend
         match Steering::squared (x, y) > high * high
-            true => Vector(vectorX = x * high / magnitude (x, y), vectorY = y * high / magnitude (x, y))
+            true => Vector(vectorX = (try (x * high / magnitude (x, y))) ?: x * high, vectorY = (try (y * high / magnitude (x, y))) ?: y * high)
             false => Vector(vectorX = x, vectorY = y)
 
-    // Speed clamps use one guarded division; zero velocity gains a small forward drift.
+    // Speed clamps divide under `try`; zero velocity gains a small forward drift.
     speed (x, y) =
-        handle Arith
-            divideByZero _ dividend => dividend
         match Steering::squared (x, y) == 0.0
             true => Vector(vectorX = 0.5, vectorY = 0.0)
             false =>
@@ -135,7 +131,7 @@ module Simulation
                     false => match pace > 1.4
                         true => 1.4
                         false => pace
-                Vector(vectorX = x * wanted / pace, vectorY = y * wanted / pace)
+                Vector(vectorX = (try (x * wanted / pace)) ?: x * wanted, vectorY = (try (y * wanted / pace)) ?: y * wanted)
 
     // Sixteen-unit cells. The field is 21 by 13 cells; with a one-cell border they number 23 by 15.
     cell value = floatToInt (floor (value * 0.0625)) ?: 0
@@ -212,10 +208,8 @@ module Simulation
     clocked (world, elapsed) =
         frames = satAdd world.frameCount 1
         total = world.elapsedTotal + elapsed
-        handle Arith
-            divideByZero _ dividend => dividend
         match frames >= 30
-            true => world(fps = floatToInt (round (30.0 / total)) ?: 0, elapsedTotal = 0.0, frameCount = 0)
+            true => world(fps = floatToInt (round ((try (30.0 / total)) ?: 30.0)) ?: 0, elapsedTotal = 0.0, frameCount = 0)
             false => world(fps = world.fps, elapsedTotal = total, frameCount = frames)
 
     scoresJson values = Doc::write (JsonArray (mapList (values, \value => JsonInt value)))

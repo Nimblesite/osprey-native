@@ -123,11 +123,7 @@ module Disk
 
     ratio scale part whole = match whole > 0
         false => 0
-        true =>
-            handle Arith
-                overflow _ _ _ _ => 0
-                remainderByZero _ => 0
-            intDiv (satAdd (satMul part scale) (intDiv whole 2)) whole
+        true => (try (intDiv (satAdd (satMul part scale) (intDiv whole 2)) whole)) ?: 0
 
     (** The share of `whole`, rounded to a whole percent; an empty whole gives no share. *)
     export percent (part, whole) = ratio 100 part whole

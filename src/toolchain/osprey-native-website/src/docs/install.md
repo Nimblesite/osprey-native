@@ -138,7 +138,7 @@ initial () = App::make 0 ""
 program () = App::program ()
 ```
 
-`slices.ospml` declares `extern native_slice`, the host's import for host-held slices: large text the host keeps by key. Its `platform` connects it to the `Slices` effect and wraps every call in `Runtime::guarded` (integer faults resolve instead of escaping) and `Views::shared` (controls are written straight into the shared frame).
+`slices.ospml` declares `extern native_slice` total (`![]`), the host’s import for host-held slices: large text the host keeps by key. Its `platform` connects it to the `Slices` effect and runs every call in `Views::shared` (controls are written straight into the shared frame).
 
 ### The app file
 

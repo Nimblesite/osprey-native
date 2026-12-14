@@ -86,6 +86,10 @@ run () =
     length last.surfaceSession.sessionStore.flock.birds
 
 main () =
-    birds = Runtime::guarded (\() => counted run)
-    print "frames ${frames} birds ${birds} rows ${rows}"
-    0
+    match try (counted run)
+        Success birds =>
+            print "frames ${frames} birds ${birds} rows ${rows}"
+            0
+        Error fault =>
+            print "arithmetic fault ${toString fault.kind}"
+            1

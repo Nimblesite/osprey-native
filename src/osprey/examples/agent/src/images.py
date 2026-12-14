@@ -92,7 +92,7 @@ def names_in(body_text):
     match J.decode(body_text):
         case Success(value=body):
             return foldList(user_texts(body), [], lambda acc, text: listConcat(acc, text_names(text)))
-        case Error():
+        case Error(message=_):
             return []
 
 
@@ -166,5 +166,5 @@ def with_images(body_text, names, output):
     match J.decode(body_text):
         case Success(value=body):
             return J.encode(J.obj(mapList(J.members_of(body), lambda m: J.member("messages", JsonArray(mapList(J.list_at(body, "messages"), lambda message: with_content(message, names, lines)))) if J.member_name(m) == "messages" else m)))
-        case Error():
+        case Error(message=_):
             return body_text

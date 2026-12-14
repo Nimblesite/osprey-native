@@ -21,17 +21,17 @@ effect FixtureReport
 
 (** Fallible fixtures keep their errors until the test boundary or an explicit host-error payload. *)
 module FixtureFiles
-    (** The lessons directory, found from the repository root or one level up, or an `Error` naming both paths it failed to read. *)
+    (** The lessons directory, found from the repository root or one level up, or a `Error` naming both paths it failed to read. *)
     export root () = match readFile "src/osprey/packages/workbench/lessons/catalogue.json"
         Success _ => Success(value = "src/osprey/packages/workbench/lessons/")
         Error repositoryProblem => match readFile "../lessons/catalogue.json"
             Success _ => Success(value = "../lessons/")
             Error suiteProblem => Error(message = "No workbench fixtures: src/osprey/packages/workbench/lessons/catalogue.json: ${repositoryProblem}; ../lessons/catalogue.json: ${suiteProblem}")
 
-    (** The text of fixture `path` under the lessons directory, or an `Error` naming the fixture. *)
+    (** The text of fixture `path` under the lessons directory, or a `Error` naming the fixture. *)
     export read path = bind (root (), \directory => readAt (directory, path))
 
-    (** The byte size of fixture `path`, or an `Error` naming the fixture. *)
+    (** The byte size of fixture `path`, or a `Error` naming the fixture. *)
     export size path = bind (root (), \directory => fileSize (directory + path))
 
     readAt (directory, path) = match readFile (directory + path)
@@ -53,7 +53,7 @@ module FixtureFiles
     export unit : (Unit -> Unit) -> (Unit -> Result<Unit, string>)
     unit work = \() => ok (work ())
 
-    (** A case that runs `work`, failing on every problem it reports and on an `Error`, passing on a `Success`. *)
+    (** A case that runs `work`, failing on every problem it reports and on a `Error`, passing on a `Success`. *)
     export checked : (Unit -> Result<Unit, string>) -> (Unit -> Unit)
     checked work = \() =>
         handle FixtureReport
@@ -67,7 +67,7 @@ module FixtureFiles
         workbench::Read found => Success(value = found)
         workbench::Faulted fault => Error(message = "${context} formula ${text}: fault ${toString fault.column}: ${fault.expected}")
 
-    (** Expects a missing fixture and a malformed formula to each end in an `Error` naming them. *)
+    (** Expects a missing fixture and a malformed formula to each end in a `Error` naming them. *)
     export failures () =
         mentions (read "missing-fixture-regression.json", "missing-fixture-regression.json")
         mentions (formula ("regression", ")"), "regression formula ): fault")

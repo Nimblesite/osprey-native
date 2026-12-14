@@ -2,7 +2,6 @@
 // the real document and adapter, driven entirely by pointer events aimed through
 // each canvas control's accessible label, with its inputs, states and lettering read back.
 
-import ui::Runtime
 import ui::Surfaces
 import ui::Lists
 import ui::Canvases
@@ -51,7 +50,7 @@ hosted work =
 bench work =
     handle Bench
         drive d => driven := d
-    Runtime::guarded work
+    work ()
 
 begun skin =
     perform Bench.drive (freshDrive ())
@@ -418,7 +417,7 @@ suites () = [
     { name = "perception: a larger window moves the inspector, undo and legend to its edges at their size and leaves more grid; a smaller one spares none", steps = [grown, grownControls, shrunk] }
 ]
 
-runSuites () = forEachList (suites (), \s => test (s.name, \() => bench (\() => eachOf (s.steps))))
+runSuites () = forEachList (suites (), \s => test (s.name, \() => ui::Runtime::checked (\() => bench (\() => eachOf (s.steps)))))
 
 runSuites ()
 
@@ -427,12 +426,12 @@ clearly skin =
     expect (Semantics::unclear (elements ()), "")
     expect (length (elements ()) > 5, true)
 
-test ("every skin's accessibility tree reads clearly to an agent, and a Perception node says a drag moves it", \() => bench (\() =>
+test ("every skin's accessibility tree reads clearly to an agent, and a Perception node says a drag moves it", \() => ui::Runtime::checked (\() => bench (\() =>
     forEachList (["topology", "notation", "paper", "perception"], clearly)
     begun "topology"
     expect (startsWith (Semantics::outline (elements ())) "popup \"Skin: Topology\"\n", true)
     begun "perception"
-    expect (contains (Semantics::outline (elements ())) "button \"Select Filter\" movable", true)))
+    expect (contains (Semantics::outline (elements ())) "button \"Select Filter\" movable", true))))
 
 // The repository document as a store, not yet settled.
 document () = App::read "src/osprey/packages/signal_flow/signal_flow.machine.json"
@@ -454,7 +453,7 @@ histories (store, lever) =
     after = (signalflow::Flow::pulled (store, ui::Fire(fireName = lever), ui::Values::none ())).stepStore
     "${length after.past}/${length after.future}"
 
-test ("undo and redo at the edges of their history, a refused document shown in place, and the repository theme", \() => Runtime::guarded (\() =>
+test ("undo and redo at the edges of their history, a refused document shown in place, and the repository theme", \() => ui::Runtime::checked (\() =>
     fresh = document ()
     expect ((fresh.screen.screenMachine).machineFault, "")
     // Nothing recorded yet: undo and redo restore nothing, and the lever's own change is the first snapshot.

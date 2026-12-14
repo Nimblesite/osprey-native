@@ -609,7 +609,7 @@ def tool_step(acc, name, tool_json):
     match Mcp.tool_of(tool_json):
         case Success(value=tool):
             return listAppend(acc, Mcp.tool_definition_of(name, tool))
-        case Error():
+        case Error(message=_):
             return acc
 
 

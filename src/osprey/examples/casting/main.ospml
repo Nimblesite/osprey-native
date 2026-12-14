@@ -1,10 +1,9 @@
 namespace app
 
-import ui::Runtime
 import ui::Views
 import casting::App
 
-extern native_slice (key : string) -> string
+extern native_slice (key : string) -> string ![]
 
 (** Retains the application-specific surface between host calls. *)
 effect Keep
@@ -16,4 +15,4 @@ program () = App::program ()
 platform work =
     handle ui::Slices
         fetch key => native_slice key
-    Runtime::guarded (\() => chromecast::Wire::Native (\() => Views::shared work))
+    ( chromecast::Wire::Native (\() => Views::shared work))

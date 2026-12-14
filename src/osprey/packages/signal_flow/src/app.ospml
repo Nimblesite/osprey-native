@@ -72,14 +72,13 @@ module App
     ```osprey native
     shown skin =
         context = Runtime::host (0, 0, "macos", "", [])
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-            divideByZero _ dividend => dividend
-            remainderByZero _ => 0
         store = (App::opened (context, skin)).stepStore
         machine = store.screen.screenMachine
         "[${machine.machineFault}] ${ui::Machines::text (machine, "skin")} ${ui::Machines::flag (machine, "canUndo")} ${endsWith (ui::Machines::text (machine, "assets")) "src/osprey/packages/signal_flow"}"
-    print (shown "paper")
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown "paper")))
     ```
     ```output
     [] paper false true
@@ -96,14 +95,13 @@ module App
     # Examples
     ```osprey native
     skinOf arguments =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-            divideByZero _ dividend => dividend
-            remainderByZero _ => 0
         store = (App::initial (Runtime::host (0, 0, "macos", "", arguments))).stepStore
         ui::Machines::text (store.screen.screenMachine, "skin")
-    faulted = ((App::initial (Runtime::host (0, 0, "macos", "", ["--machine", "/no/such/file.json"]))).stepStore.screen.screenMachine).machineFault
-    print "${skinOf ["--skin", "notation"]} ${startsWith faulted "the machine document could not be read"}"
+    faulted () = ((App::initial (Runtime::host (0, 0, "macos", "", ["--machine", "/no/such/file.json"]))).stepStore.screen.screenMachine).machineFault
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${skinOf ["--skin", "notation"]} ${startsWith (faulted ()) "the machine document could not be read"}")))
     ```
     ```output
     notation true
@@ -116,15 +114,14 @@ module App
     ```osprey native
     histories () =
         context = Runtime::host (0, 0, "macos", "", [])
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-            divideByZero _ dividend => dividend
-            remainderByZero _ => 0
         store = (App::initial context).stepStore
         bypassed = (App::update (context, store, ui::Switched (toggle = ui::Assign (assignName = "controlOn", assignFire = "changed"), switched = false))).stepStore
         undone = (App::update (context, bypassed, ui::Act (act = ui::Fire (fireName = "undo")))).stepStore
         "${ui::Machines::number (store.screen.screenMachine, "level")} ${ui::Machines::text (bypassed.screen.screenMachine, "controlHealth")} ${ui::Machines::flag (bypassed.screen.screenMachine, "canUndo")} ${ui::Machines::number (undone.screen.screenMachine, "level")} ${ui::Machines::flag (undone.screen.screenMachine, "canRedo")}"
-    print (histories ())
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (histories ())))
     ```
     ```output
     0.48999999999999994 Bypassed true 0.48999999999999994 true
@@ -144,7 +141,7 @@ module App
         handle static Signal<Screen>
             read => store.screen
         App::root ()
-    print (Runtime::guarded rooted)
+    print (rooted ())
     ```
     ```output
     Themed { localTheme: { tokens: [], spacing: [4, 8, 12, 16, 24, 32], feedback: 120, settle: 180 }, themedContent: Stack { axis: Vertical, children: [Empty { symbol: "warning", title: "This interface could not load", detail: "no document" }] } }
@@ -160,7 +157,7 @@ module App
         handle static Signal<Screen>
             read => store.screen
         App::regions (store, store, [], [])
-    print (Runtime::guarded drawn)
+    print (drawn ())
     ```
     ```output
     [{ snapshotKey: "root", snapshotDependencies: ["Signal<signalflow::Screen>.read"], snapshotRevision: 1, snapshotValue: Themed { localTheme: { tokens: [], spacing: [4, 8, 12, 16, 24, 32], feedback: 120, settle: 180 }, themedContent: Stack { axis: Vertical, children: [Empty { symbol: "warning", title: "This interface could not load", detail: "no document" }] } } }]
@@ -192,15 +189,14 @@ module App
     # Examples
     ```osprey native
     run () =
-        handle Arith
-            overflow _ _ _ wrapped => wrapped
-            divideByZero _ dividend => dividend
-            remainderByZero _ => 0
         program = App::program ()
         first = (program.programInit (Runtime::host (0, 0, "macos", "", []))).stepStore
         themed = program.programTheme first
         "[${(first.screen.screenMachine).machineFault}] ${themed.settle} ${length (program.programRender (first, first, [], []))}"
-    print (run ())
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (run ())))
     ```
     ```output
     [] 180 1

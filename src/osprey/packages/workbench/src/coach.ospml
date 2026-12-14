@@ -116,7 +116,7 @@ module Coach
     shelf = initial.shelf
     bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
     answered = Coach::answer (bench, "state", "p → p")
-    step = ui::Runtime::guarded (\() => Coach::submit (answered, "state"))
+    step = ( Coach::submit (answered, "state"))
     print "${toString step.stepStore.tutor.tutorCompleted} ${length step.requests} ${length step.writes}"
     ```
     ```output
@@ -138,7 +138,7 @@ module Coach
     initial = Benches::fresh ()
     shelf = initial.shelf
     bench = initial(shelf = shelf(openSlug = "intro", openSource = source))
-    next = ui::Runtime::guarded (\() => Coach::hint (bench, "state"))
+    next = ( Coach::hint (bench, "state"))
     print "${(Tutors::attempt (next.tutor, "intro/state")).attemptHints}"
     ```
     ```output
@@ -156,7 +156,7 @@ module Coach
         handle ui::Slices
             fetch _ => text
         Coach::open (Benches::fresh (), "intro")
-    next = ui::Runtime::guarded openLesson
+    next = openLesson ()
     print "${next.shelf.openSlug}"
     ```
     ```output
@@ -242,7 +242,7 @@ module Completions
         handle ui::Slices
             fetch _ => ""
         proof::CachedImports::run (\() => Completions::completed (Benches::fresh (), Shelves::savedKey, Error(message = "disk full")))
-    step = ui::Runtime::guarded complete
+    step = complete ()
     print step.stepStore.shelf.shelfProblem
     ```
     ```output

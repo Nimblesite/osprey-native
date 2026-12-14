@@ -14,7 +14,7 @@ module Github
 
     (** Whether `source` is an owner/repository name: two components of letters, digits, hyphens, underscores or dots, at most 100 characters each, neither `.` nor `..`. *)
     export validRepository source = match indexOf source "/"
-        Failure _ => false
+        Error _ => false
         Success slash => component (take source slash) && component (drop source ((satAdd slash 1) ))
 
     (** The GitHub API URL of `repo`'s first 30 open issues. *)
@@ -49,17 +49,17 @@ module Github
                 true => collect doc next count output
                 false => match issueValid doc prefix
                     true => collect doc next count (Json::append output (issue doc prefix))
-                    false => Failure(error = "GitHub returned an issue missing a valid id, number, title, author, or comment count.")
+                    false => Error(message = "GitHub returned an issue missing a valid id, number, title, author, or comment count.")
 
     parseDocument doc = match jsonLength doc "" <= 100
         true => collect doc 0 (jsonLength doc "") ""
-        false => Failure(error = "GitHub returned more than 100 entries; this inbox accepts one bounded page.")
+        false => Error(message = "GitHub returned more than 100 entries; this inbox accepts one bounded page.")
 
     (** The inbox items of GitHub's issue array `source`, skipping pull requests; an error names a document that is not an array, is not JSON, holds more than 100 entries, or holds an issue without a valid id, number, title, author or comment count. *)
     export parse source = match startsWith (trimStart source) "["
-        false => Failure(error = "GitHub returned an unexpected document; an issue array was required.")
+        false => Error(message = "GitHub returned an unexpected document; an issue array was required.")
         true => match jsonParse source
-            Failure why => Failure(error = "GitHub returned invalid JSON: ${why}")
+            Error why => Error(message = "GitHub returned invalid JSON: ${why}")
             Success doc =>
                 result = parseDocument doc
                 _freed = jsonFree doc ?: 0

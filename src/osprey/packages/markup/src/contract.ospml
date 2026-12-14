@@ -46,7 +46,7 @@ module Contract
             _ => DataFieldDecl(dfName = name, dfType = t2, dfElement = "")
 
     parseParamTokens (toks, idx, acc) = match listGet toks idx
-        Failure _ => acc
+        Error _ => acc
         Success t => match t == ")"
             true => acc
             false => match t == "," || t == "("
@@ -75,7 +75,7 @@ module Contract
     ```
     *)
     export extract green = match Cst::findKind (green, GkScreen)
-        Failure _ => ScreenContract(scName = "", scData = [], scCommands = [], scLayers = [])
+        Error _ => ScreenContract(scName = "", scData = [], scCommands = [], scLayers = [])
         Success sc =>
             dataFields = ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkDataBlock), \b => mapList (Cst::kidsOfKind (b, GkDataField), parseDataField)))
             cmds = ListOps::flatten (mapList (Cst::kidsOfKind (sc, GkCommandsBlock), \b => mapList (Cst::kidsOfKind (b, GkCommandDecl), parseCommandDecl)))
@@ -99,7 +99,7 @@ module Contract
     checkBodyExpr (contract, bodyNode, inEach) =
         texts = Cst::tokenTexts bodyNode
         match listGet texts 0
-            Failure _ => []
+            Error _ => []
             Success head => checkBodyHead (contract, texts, head, inEach)
 
     checkBodyHead (contract, texts, head, inEach) = match startsWith head "\""
@@ -124,14 +124,14 @@ module Contract
         true => []
         false => match fieldOf (contract, head)
             Success _ => []
-            Failure _ => [diag (errField (), "unknown data field or state layer `${head}`", "")]
+            Error _ => [diag (errField (), "unknown data field or state layer `${head}`", "")]
 
     checkFormatter (contract, fieldName, fmtName) = match ListOps::contains (closedFormatters (), fmtName)
         false => [diag ("E-NO-CODE", "unknown formatter `${fmtName}`; only closed built-in formatters are allowed ([UI-MARKUP-NO-CODE])", "")]
         true => checkFormatterType (contract, fieldName, fmtName)
 
     checkFormatterType (contract, fieldName, fmtName) = match fieldOf (contract, fieldName)
-        Failure _ => []
+        Error _ => []
         Success f => match fmtName
             "fit" => ListOps::pick (f.dfType == "text", [], [diag (errFmt (), "formatter `fit` requires `text` field, got `${f.dfType}`", "")])
             "count" => ListOps::pick (f.dfType == "list", [], [diag (errFmt (), "formatter `count` requires `list` field, got `${f.dfType}`", "")])
@@ -146,11 +146,11 @@ module Contract
             false =>
                 cmdName = listGet texts (satAdd arrowIdx 1) ?: ""
                 match ListOps::find (contract.scCommands, \c => c.cdName == cmdName)
-                    Failure _ => [diag ("E-CONTRACT-CMD", "undeclared command `${cmdName}` in handler", "")]
+                    Error _ => [diag ("E-CONTRACT-CMD", "undeclared command `${cmdName}` in handler", "")]
                     Success decl => checkHandlerArgs (decl, ListOps::slice (texts, satAdd arrowIdx 2, length texts))
 
     extractCallArgNames (toks, idx, acc) = match listGet toks idx
-        Failure _ => acc
+        Error _ => acc
         Success t => match t == ")"
             true => acc
             false => match (listGet toks (satAdd idx 1) ?: "") == ":"
@@ -172,13 +172,13 @@ module Contract
         listName = ListOps::after (toks, "in")
         keyErr = ListOps::pick (ListOps::contains (toks, "key"), [], [diag ("E-EACH-KEY", "`each` repetition requires an explicit `key <selector>` ([UI-MARKUP-LAYOUT])", "")])
         listErr = match fieldOf (contract, listName)
-            Failure _ => [diag (errField (), "`each` references unknown list field `${listName}`", "")]
+            Error _ => [diag (errField (), "`each` references unknown list field `${listName}`", "")]
             Success f => ListOps::pick (f.dfType == "list", [], [diag (errType (), "`each` requires a `list` field, got `${f.dfType}` for `${listName}`", "")])
         listConcat keyErr listErr
 
     // Check picker/progress/list data-binding attributes on a `GkNode`.
     checkNodeAttrs (contract, node) = match Cst::findKind (node, GkAttrList)
-        Failure _ => []
+        Error _ => []
         Success al => ListOps::flatten (mapList (Cst::kidsOfKind (al, GkAttr), \a => checkOneAttr (contract, a)))
 
     checkOneAttr (contract, attrNode) =
@@ -186,7 +186,7 @@ module Contract
         val = Cst::kindText (attrNode, GkExpr)
         match name
             "items" => match fieldOf (contract, val)
-                Failure _ => [diag (errField (), "unknown `items` list field `${val}`", "")]
+                Error _ => [diag (errField (), "unknown `items` list field `${val}`", "")]
                 Success f => ListOps::pick (f.dfType == "list", [], [diag (errType (), "`items` requires a `list` field, got `${f.dfType}`", "")])
             "value" => checkNumericAttr (contract, name, val)
             "of" => checkNumericAttr (contract, name, val)
@@ -194,8 +194,8 @@ module Contract
 
     checkNumericAttr (contract, attrName, val) = match parseFloat val
         Success _ => []
-        Failure _ => match fieldOf (contract, val)
-            Failure _ => [diag (errField (), "unknown field `${val}` in `${attrName}`", "")]
+        Error _ => match fieldOf (contract, val)
+            Error _ => [diag (errField (), "unknown field `${val}` in `${attrName}`", "")]
             Success f => ListOps::pick (isNumericType f.dfType || f.dfType == "text" || f.dfType == "bool", [], [diag (errType (), "incompatible field type `${f.dfType}` for `${attrName}`", "")])
 
     walkContract (contract, node, inEach) =
@@ -211,7 +211,7 @@ module Contract
     // Compare `.screen` data contract against an external typeDiagram `.td` source, emitting dual-side spans.
     lineHasField (line, fieldName) = match indexOf line "${fieldName}:"
         Success _ => true
-        Failure _ => false
+        Error _ => false
 
     tdFieldLine (tdSource, fieldName) =
         lines = split tdSource "\n" ?: []

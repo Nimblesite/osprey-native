@@ -49,7 +49,7 @@ module Tellings
 
     each<A> : (Walk<A>, int, List<Told>, int) -> Walk<A>
     each (walk, parent, items, index) = match listGet items index
-        Failure _ => walk
+        Error _ => walk
         Success item => each (told (walk, parent, item), parent, items, satAdd index 1)
 
     realLook value = match value < 0.0

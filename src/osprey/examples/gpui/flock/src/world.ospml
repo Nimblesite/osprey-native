@@ -106,7 +106,7 @@ module Simulation
     // `--flock N` among the launch arguments starts with N birds (1 to 20,000); anything else starts with 1,000.
     flagged (arguments, index) = match listGet arguments index
         Success flag => flag == "--flock"
-        Failure _ => false
+        Error _ => false
 
     (** The flock size the launch arguments ask for. *)
     export launchSize arguments = range (0, length arguments) |> fold 1000 (\(size, index) => Pick::either (flagged (arguments, index), boundedSize (parseInt (listGet arguments (satAdd index 1) ?: "") ?: size), size))

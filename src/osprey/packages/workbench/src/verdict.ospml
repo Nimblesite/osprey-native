@@ -53,7 +53,7 @@ module Elaborate
     ```
     *)
     export prove (goal, steps, at) = match listGet steps at
-        Failure _ => Holed at ("the goal `" + Formulas::show goal.target + "` is still open")
+        Error _ => Holed at ("the goal `" + Formulas::show goal.target + "` is still open")
         Success step => stepped (goal, steps, at, step)
 
     stepped (goal, steps, at, step) = match step
@@ -187,9 +187,9 @@ module Verdicts
     kernel (env, statement, steps, term) =
         claim = statementTerm statement
         match Infer::sort (env, [], claim)
-            Failure message => Rejected (0 - 1) message
+            Error message => Rejected (0 - 1) message
             Success _ => judged (Infer::check (env, [], Closing::close (Propositions::lambdas (statement.variables, term), []), claim), statement, steps)
 
     judged (result, statement, steps) = match result
         Success _ => Checked
-        Failure message => Rejected (stuckAt (statement, steps)) message
+        Error message => Rejected (stuckAt (statement, steps)) message

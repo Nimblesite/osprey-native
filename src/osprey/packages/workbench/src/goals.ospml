@@ -103,7 +103,7 @@ module Goals
     ```
     *)
     export apply (progress, step) = match listGet progress.open 0
-        Failure _ => finished (progress, step)
+        Error _ => finished (progress, step)
         Success goal => advance (progress, goal, Lists::rest progress.open, step)
 
     (** The progress after every step in order, stopping at the first mismatch.
@@ -191,7 +191,7 @@ module Goals
 
     bound (progress, goal, rest, parts) = match listGet parts.names 0
         Success first => named (progress, goal, rest, { parts = parts, first = first })
-        Failure _ => replaced (progress, rest, [goal(target = parts.body)])
+        Error _ => replaced (progress, rest, [goal(target = parts.body)])
 
     named (progress, goal, rest, binding) = match binding.first == binding.parts.name
         true => replaced (progress, rest, [goal(target = remaining (binding.parts.names, binding.parts.body))])

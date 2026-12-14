@@ -77,7 +77,7 @@ module AdditionCases
     // The selection a caret report `words` carries, as start..reach.
     reached words = match Surfaces::told (ui::PlaceInput(action = Typed), words)
         Success message => spannedOf message
-        Failure reason => reason
+        Error reason => reason
 
     spannedOf message = match message
         ui::Placed _ start reach => "${start}..${reach}"
@@ -117,7 +117,7 @@ module AdditionCases
     export strokeDecoding () =
         stroke = match Strokes::checked (samplePoints (), 2, 9)
             Success kept => kept
-            Failure _ => ui::Stroke(strokePoints = [], strokeWidth = 0, strokeAt = 0)
+            Error _ => ui::Stroke(strokePoints = [], strokeWidth = 0, strokeAt = 0)
         expect (length stroke.strokePoints, 2)
         expect (join (mapList (stroke.strokePoints, \point => "${point.pointX},${point.pointY}")) ";", "1,2;3,4")
         expect (stroke.strokeWidth, 2)

@@ -155,7 +155,7 @@ module Tell
         Success child =>
             next = walk (walked.bindings, child)
             Walked(bindings = next.bindings, nodes = listConcat walked.nodes next.nodes)
-        Failure _ => walked
+        Error _ => walked
 
     (** Tells `children` in order; their bindings continue after `bindings`, so ordinals follow drawing order.
     # Examples
@@ -195,7 +195,7 @@ module Tell
             inner = walk (walked.bindings, content entry)
             told = unnamed (listAppend (members entry) (named ("child", first inner)))
             Walked(bindings = inner.bindings, nodes = listAppend walked.nodes told)
-        Failure _ => walked
+        Error _ => walked
 
     tabs<A> : (List<Binding<A>>, List<Tab<A>>, string, A) -> Walked<A>
     tabs (bindings, entries, selected, action) = selection (bindings, entries, "tabs", selected, action, \tab => tab.page, \tab => [str "key" tab.tabKey, str "label" tab.tabLabel, str "symbol" tab.tabSymbol])

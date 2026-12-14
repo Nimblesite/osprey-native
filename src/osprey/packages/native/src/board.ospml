@@ -65,7 +65,7 @@ module Strokes
     ```
     *)
     export checked (points, width, at) = match Lists::any (points, \p => p.pointX < 0 || p.pointY < 0) || isEmpty points || width < 1 || at < 0
-        true => Failure(error = malformed)
+        true => Error(message = malformed)
         false => Success(value = Stroke(strokePoints = points, strokeWidth = width, strokeAt = at))
 
     (** The `Stroked` message for a stroke delivered to `action`.
@@ -79,7 +79,7 @@ module Strokes
     *)
     export bind (action, points, width, at) = match checked (points, width, at)
         Success stroke => Success(value = Stroked(stroker = action, stroked = stroke))
-        Failure problem => Failure(error = problem)
+        Error problem => Error(message = problem)
 
     (** The `Lassoed` message for the stroke indices delivered to `action`; a negative index is refused.
     # Examples
@@ -91,5 +91,5 @@ module Strokes
     ```
     *)
     export lasso (action, indices) = match Lists::any (indices, \at => at < 0)
-        true => Failure(error = "A board control sent a lasso that is not a list of strokes")
+        true => Error(message = "A board control sent a lasso that is not a list of strokes")
         false => Success(value = Lassoed(lassoer = action, lassoed = indices))

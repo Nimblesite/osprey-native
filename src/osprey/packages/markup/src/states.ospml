@@ -89,7 +89,7 @@ module States
         lines = Cst::kidsOfKind (stNode, GkTransition)
         initName = match ListOps::find (lines, isInitialLine)
             Success l => initialNameOf l
-            Failure _ => ""
+            Error _ => ""
         moves = mapList (filterList (lines, \l => isInitialLine l == false), parseMoveLine)
         phases = mapList (Cst::kidsOfKind (stNode, GkStateDecl), parseStateDecl)
         blends = mapList (Cst::kidsOfKind (stNode, GkBlendDecl), parseBlendDecl)
@@ -137,7 +137,7 @@ module States
 
     checkBlend (contract, blend) =
         inpErr = match ListOps::find (contract.scData, \f => f.dfName == blend.blendInput)
-            Failure _ => [diag ("E-BLEND-INPUT", "blend `${blend.blendName}` references unknown input `${blend.blendInput}`")]
+            Error _ => [diag ("E-BLEND-INPUT", "blend `${blend.blendName}` references unknown input `${blend.blendInput}`")]
             Success f => ListOps::pick (f.dfType == "number" || f.dfType == "seconds", [], [diag ("E-BLEND-TYPE", "blend `${blend.blendName}` requires numeric input, got `${f.dfType}`")])
         poseErr = ListOps::pick (length blend.blendPoses < 2, [diag ("E-BLEND-POSES", "blend `${blend.blendName}` requires at least 2 keyed poses")], [])
         rangeErr = foldList (blend.blendPoses, [], \(acc, p) => ListOps::pick (p.poseAt < 0.0 || p.poseAt > 1.0, listAppend acc (diag ("E-BLEND-RANGE", "blend pose `${p.poseAt}` outside 0..1")), acc))
@@ -172,7 +172,7 @@ module States
     // ---- executable bounded RTC settle oracle & Rive blend/ease evaluator ----
 
     phaseCmds (layer, stateName, isEnter) = match ListOps::find (layer.plPhases, \p => p.ppName == stateName)
-        Failure _ => []
+        Error _ => []
         Success ph => ListOps::pick (isEnter, ph.ppEnter, ph.ppExit)
 
     moveEligible (curState, firedTriggers, m) =
@@ -182,11 +182,11 @@ module States
         fromOk && diffTarget && trigOk && m.pmGuard == ""
 
     settleRound (layers, currents, firedTriggers, cmds, idx, moved) = match listGet layers idx
-        Failure _ => { currents = currents, cmds = cmds, moved = moved }
+        Error _ => { currents = currents, cmds = cmds, moved = moved }
         Success layer =>
             cur = listGet currents idx ?: layer.plInitial
             match ListOps::find (layer.plMoves, \m => moveEligible (cur, firedTriggers, m))
-                Failure _ => settleRound (layers, currents, firedTriggers, cmds, satAdd idx 1, moved)
+                Error _ => settleRound (layers, currents, firedTriggers, cmds, satAdd idx 1, moved)
                 Success mv =>
                     nextCurr = mapList (toList (range (0, length currents)), \i => ListOps::pick (i == idx, mv.pmTo, listGet currents i ?: ""))
                     nextCmds = listConcat (listConcat cmds (phaseCmds (layer, cur, false))) (phaseCmds (layer, mv.pmTo, true))
@@ -226,7 +226,7 @@ module States
     export effectiveDuration (durationMs, reducedMotion) = ProofMath::motionDuration (durationMs, reducedMotion)
 
     interpSegment (poses, idx, x) = match listGet poses (satAdd idx 1)
-        Failure _ => (listGet poses idx ?: BlendPose(poseAt = 0.0, poseProperty = "", poseValue = 0.0)).poseValue
+        Error _ => (listGet poses idx ?: BlendPose(poseAt = 0.0, poseProperty = "", poseValue = 0.0)).poseValue
         Success p1 =>
             p0 = listGet poses idx ?: p1
             match x <= p1.poseAt

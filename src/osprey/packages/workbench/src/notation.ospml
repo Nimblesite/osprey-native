@@ -120,7 +120,7 @@ module Notation
             false => scan (drop (rest, length entry.abbreviation), done + entry.symbol)
 
     scan (text, done) = match indexOf (text, "\\")
-        Failure _ => done + text
+        Error _ => done + text
         Success at => replaced (drop (text, satAdd at 1), done + take (text, at))
 
     (** The buffer with every completed abbreviation replaced by its symbol; total and idempotent.

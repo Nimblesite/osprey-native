@@ -48,7 +48,7 @@ module ExportInductive
 
     (** A member list that must hold at least one entry. *)
     nonEmpty (items, what) = match items
-        [] => Failure(error = "no ${what}")
+        [] => Error(message = "no ${what}")
         [_, ..._] => Success(value = items)
 
     formerOf (tables, json) = declared (tables, json, strict (json, typeMembers (), "type"), familyBody)
@@ -96,7 +96,7 @@ module ExportInductive
     eliminatorFamily (remaining, name, all) = match remaining
         [] => match listGet (all, 0)
             Success first => first
-            Failure _ => name
+            Error _ => name
         [first, ...rest] => match startsWith (name, "${first}.")
             true => first
             false => eliminatorFamily (rest, name, all)
@@ -136,14 +136,14 @@ module ExportInductive
     clean (json) = Terms::upon (ExportJson::boolIn (json, "isUnsafe"), \unsafe => unsafely (unsafe))
 
     unsafely (unsafe) = match unsafe
-        true => Failure(error = "unsupported: unsafe declaration")
+        true => Error(message = "unsupported: unsafe declaration")
         false => Success(value = true)
 
     (** `json` carries only the members `allowed`: one the format does not
         define is refused, never dropped. *)
     strict (json, allowed, kind) = match json
         JsonObject members => scanned (members, allowed, kind)
-        _ => Failure(error = "not an object")
+        _ => Error(message = "not an object")
 
     scanned (members, allowed, kind) = match members
         [] => Success(value = true)
@@ -152,8 +152,8 @@ module ExportInductive
     knownMember (member, allowed, kind) = match member
         JsonMember name _ => match listContains (allowed, name)
             true => Success(value = true)
-            false => Failure(error = "unknown ${kind} member `${name}`")
-        _ => Failure(error = "not a member")
+            false => Error(message = "unknown ${kind} member `${name}`")
+        _ => Error(message = "not a member")
 
     groupMembers () = ["ctors", "recs", "types"]
 

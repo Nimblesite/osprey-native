@@ -104,7 +104,7 @@ module Nodes
 
     // The region a slot names, drawn in place.
     slotted (writing, key) = match Lists::find (writing.writingRegions, \region => region.snapshotKey == key)
-        Failure _ => said (writing, "[no region ${key}]", ui::Body, ui::Danger)
+        Error _ => said (writing, "[no region ${key}]", ui::Body, ui::Danger)
         Success region => node (writing, region.snapshotValue)
 
     button (writing, label, enabled, action) = control (writing, "Button", \() => labelled (label, enabled), \w => issue (w, ui::Tap(action = action), Read, "Click", ""))
@@ -138,7 +138,7 @@ module Nodes
         pressed = foldList (tabs, writing, \(w, tab) => choosing (w, tab.tabLabel, bind, tab.tabKey))
         _ = Ferro::close ()
         match Lists::find (tabs, \tab => tab.tabKey == selected)
-            Failure _ => pressed
+            Error _ => pressed
             Success tab => node (pressed, tab.page)
 
     listed (writing, rows, bind) = foldList (rows, writing, \(w, row) => choosing (w, row.rowKey, bind, row.rowKey))
@@ -237,17 +237,17 @@ module Nodes
         written = slotted (Writing(writingIssued = [], writingRegions = regions), Surfaces::rootKey)
         _ = Ferro::close ()
         match Ferro::commit ()
-            Failure problem => Failure(error = problem)
+            Error problem => Error(message = problem)
             Success _ => Success(value = written.writingIssued)
 
     // The key the index `words` names among `keys`, or the refusal of a value that names none of them.
     keyed (keys, words) = match parseInt words
-        Failure _ => unindexed (keys, words)
+        Error _ => unindexed (keys, words)
         Success index => match listGet keys index
-            Failure _ => unindexed (keys, words)
+            Error _ => unindexed (keys, words)
             Success key => Success(value = key)
 
-    unindexed (keys, words) = Failure(error = "FerroUI sent '${words}' where a choice of ${length keys} keys needs an index")
+    unindexed (keys, words) = Error(message = "FerroUI sent '${words}' where a choice of ${length keys} keys needs an index")
 
     // The state a flag's event value names, in Osprey's spelling; a value naming none is refused.
     flag words = match words
@@ -255,7 +255,7 @@ module Nodes
         "True" => Success(value = "true")
         "false" => Success(value = "false")
         "False" => Success(value = "false")
-        _ => Failure(error = "FerroUI sent '${words}' where a flag needs True or False")
+        _ => Error(message = "FerroUI sent '${words}' where a flag needs True or False")
 
     // What an issued control delivers for the event value `words`, or its refusal.
     delivered (control, words) = match control.issuedBinding
@@ -273,7 +273,7 @@ module Nodes
         Success msg => match msg
             ui::Act action => action
             _ => "other"
-        Failure problem => problem
+        Error problem => problem
     issued = [Issued(issuedBinding = ui::Tap(action = "go"), issuedReading = Read)]
     print (shown (Nodes::message (issued, 1, "")))
     ```
@@ -282,7 +282,7 @@ module Nodes
     ```
     *)
     export message (issued, tag, words) = match listGet issued (satSub tag 1)
-        Failure _ => Failure(error = "FerroUI sent tag ${tag}, which this frame did not issue")
+        Error _ => Error(message = "FerroUI sent tag ${tag}, which this frame did not issue")
         Success control => match delivered (control, words)
-            Failure problem => Failure(error = problem)
+            Error problem => Error(message = problem)
             Success key => Surfaces::told (control.issuedBinding, key)

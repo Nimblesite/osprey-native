@@ -113,7 +113,7 @@ gripped (machine, point) =
 // The request named `requestName` among `produced`'s, or an empty ask when it made none.
 asked (produced, requestName) = match Lists::find (Machines::requests produced, \ask => ask.askName == requestName)
     Success ask => ask
-    Failure _ => ui::Ask(askName = "", askInputs = [])
+    Error _ => ui::Ask(askName = "", askInputs = [])
 
 completeTemplateVariants () =
     machine = completeMachine ()

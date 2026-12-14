@@ -17,26 +17,26 @@ module Proofs
 
     checkGetPut src = match Lens::put ([], src)
         Success out => out == src
-        Failure _ => false
+        Error _ => false
 
     checkPutGetAndRetentive src = match Lens::get src
-        Failure _ => false
+        Error _ => false
         Success tree => match listGet tree.dRoots 0
-            Failure _ => true
+            Error _ => true
             Success root =>
                 tag = proofAttr ()
                 edit = SetAttr(editId = root.dNodeId, editAttr = tag, editValue = "1")
                 match Lens::put ([edit], src)
-                    Failure _ => false
+                    Error _ => false
                     Success edited => match Lens::get edited
-                        Failure _ => false
+                        Error _ => false
                         Success tree2 =>
                             putGetOk = match Lens::findNode (tree2, root.dNodeId)
-                                Failure _ => false
+                                Error _ => false
                                 Success n => ListOps::any (n.dNodeAttrs, \a => a.dAttrName == tag && a.dAttrValue == "1")
                             retOk = match Lens::put ([RemoveAttr(editId = root.dNodeId, editAttr = tag)], edited)
                                 Success restored => Cst::printGreen (Parser::parse restored).parsedGreen == restored
-                                Failure _ => false
+                                Error _ => false
                             putGetOk && retOk
 
     (** Certify all four verification tiers on `source` against `tokenSet` and optional `tdSource` ([UI-MARKUP-VERIFY]).

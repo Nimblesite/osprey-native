@@ -21,7 +21,7 @@ draw (root, choices) =
     issued
 
 refused result = match result
-    Failure _ => true
+    Error _ => true
     Success _ => false
 
 checkEvents issued =
@@ -43,7 +43,7 @@ test ("windowless frames reconcile controls and route only valid events", \() =>
     _ = Ferro::open ("UnknownOspreyControl", 0)
     _ = Ferro::close ()
     match Ferro::commit ()
-        Failure message => expect (contains message "UnknownOspreyControl", true)
+        Error message => expect (contains message "UnknownOspreyControl", true)
         Success _ => expect (false, true)
     alpha = Ui::choice ("α", "Alpha")
     full = draw (root, [alpha, Ui::choice ("β", "Beta")])

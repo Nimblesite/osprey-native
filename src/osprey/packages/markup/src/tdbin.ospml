@@ -82,7 +82,7 @@ module Wire
     utf8Step (s, idx, acc) = match idx >= length s
         true => acc
         false => match codePointAt s idx
-            Failure _ => acc
+            Error _ => acc
             Success cp =>
                 octs = utf8Codepoint cp
                 utf8Step (s, satAdd idx (length octs), listConcat acc octs)
@@ -137,8 +137,8 @@ module Wire
         listConcat (putU32 (h, length payload)) payload
 
     byteAt (data, idx) = match listGet data idx
-        Success b => ListOps::pick (b >= 0 && b <= 255, Success(value = b), Failure(error = "byte out of range at offset ${idx}"))
-        Failure _ => Failure(error = "unexpected end of screen pack at offset ${idx}")
+        Success b => ListOps::pick (b >= 0 && b <= 255, Success(value = b), Error(message = "byte out of range at offset ${idx}"))
+        Error _ => Error(message = "unexpected end of screen pack at offset ${idx}")
 
     readBytesLoop (data, off, left, acc) = match left <= 0
         true => Success(value = acc)
@@ -154,11 +154,11 @@ module Wire
     ```
     *)
     export readSlice (data, off, count) = match satAdd off count > length data
-        true => Failure(error = "unexpected end of screen pack at offset ${off}")
+        true => Error(message = "unexpected end of screen pack at offset ${off}")
         false => readBytesLoop (data, off, count, [])
 
     decodeLeLoop (bs, idx, mult, acc) = match listGet bs idx
-        Failure _ => acc
+        Error _ => acc
         Success b => decodeLeLoop (bs, satAdd idx 1, satMul mult 256, satAdd acc (satMul b mult))
 
     (** Decode a 4-byte little-endian u32 at `off`.
@@ -178,7 +178,7 @@ module Wire
         match sign
             0 => Success(value = Cursor(cursorValue = mag, cursorNext = satAdd off 8))
             1 => Success(value = Cursor(cursorValue = satSub 0 mag, cursorNext = satAdd off 8))
-            _ => Failure(error = "invalid int sign byte ${sign} at offset ${off}")
+            _ => Error(message = "invalid int sign byte ${sign} at offset ${off}")
 
     (** Decode an 8-byte signed integer at `off`.
     # Examples
@@ -194,7 +194,7 @@ module Wire
     decodeBoolByte (b, off) = match b
         0 => Success(value = Cursor(cursorValue = false, cursorNext = satAdd off 1))
         1 => Success(value = Cursor(cursorValue = true, cursorNext = satAdd off 1))
-        _ => Failure(error = "invalid bool byte ${b} at offset ${off}")
+        _ => Error(message = "invalid bool byte ${b} at offset ${off}")
 
     (** Decode a canonical boolean byte (`0` or `1`) at `off`.
     # Examples
@@ -209,20 +209,20 @@ module Wire
 
     utf8ContLoop (data, idx, left, acc) = match left <= 0
         true => Success(value = acc)
-        false => Res::bind (byteAt (data, idx), \b => ListOps::pick (b >= 128 && b <= 191, utf8ContLoop (data, satAdd idx 1, satSub left 1, satAdd (satMul acc 64) (satSub b 128)), Failure(error = "invalid utf-8 continuation at offset ${idx}")))
+        false => Res::bind (byteAt (data, idx), \b => ListOps::pick (b >= 128 && b <= 191, utf8ContLoop (data, satAdd idx 1, satSub left 1, satAdd (satMul acc 64) (satSub b 128)), Error(message = "invalid utf-8 continuation at offset ${idx}")))
 
     utf8Multi (data, i, stop, b0) =
         width = ListOps::pick (b0 >= 194 && b0 <= 223, 2, ListOps::pick (b0 >= 224 && b0 <= 239, 3, ListOps::pick (b0 >= 240 && b0 <= 244, 4, 0)))
         leadMask = ListOps::pick (width == 2, 192, ListOps::pick (width == 3, 224, 240))
         minCp = ListOps::pick (width == 2, 128, ListOps::pick (width == 3, 2048, 65536))
         match width == 0 || satAdd i width > stop
-            true => Failure(error = "invalid or truncated utf-8 at offset ${i}")
+            true => Error(message = "invalid or truncated utf-8 at offset ${i}")
             false => Res::bind (utf8ContLoop (data, satAdd i 1, satSub width 1, satSub b0 leadMask), \cp =>
                 valid = cp >= minCp && cp <= 1114111 && (cp >= 55296 && cp <= 57343) == false
-                ListOps::pick (valid, Success(value = Cursor(cursorValue = cp, cursorNext = satAdd i width)), Failure(error = "invalid utf-8 codepoint ${cp} at offset ${i}")))
+                ListOps::pick (valid, Success(value = Cursor(cursorValue = cp, cursorNext = satAdd i width)), Error(message = "invalid utf-8 codepoint ${cp} at offset ${i}")))
 
     utf8One (data, i, stop) = match i >= stop
-        true => Failure(error = "truncated utf-8 at offset ${i}")
+        true => Error(message = "truncated utf-8 at offset ${i}")
         false => Res::bind (byteAt (data, i), \b0 => ListOps::pick (b0 < 128, Success(value = Cursor(cursorValue = b0, cursorNext = satAdd i 1)), utf8Multi (data, i, stop, b0)))
 
     utf8Loop (data, idx, stop, parts) = match idx >= stop
@@ -232,7 +232,7 @@ module Wire
     decodeStringLen (data, off, lenCur) =
         stop = satAdd lenCur.cursorNext lenCur.cursorValue
         match stop > length data
-            true => Failure(error = "string length ${lenCur.cursorValue} exceeds buffer at offset ${off}")
+            true => Error(message = "string length ${lenCur.cursorValue} exceeds buffer at offset ${off}")
             false => Res::map (utf8Loop (data, lenCur.cursorNext, stop, []), \text => Cursor(cursorValue = text, cursorNext = stop))
 
     (** Decode a length-prefixed canonical UTF-8 string at `off`.
@@ -264,7 +264,7 @@ module Wire
 
     decodeListLen<T> : (List<int>, int, Cursor<int>, (List<int>, int) -> Result<Cursor<T>, string>) -> Result<Cursor<List<T>>, string>
     decodeListLen (data, off, lenCur, decodeItem) = match lenCur.cursorValue > satSub (length data) lenCur.cursorNext
-        true => Failure(error = "list length ${lenCur.cursorValue} exceeds remaining bytes at offset ${off}")
+        true => Error(message = "list length ${lenCur.cursorValue} exceeds remaining bytes at offset ${off}")
         false => listLoop (data, lenCur.cursorNext, lenCur.cursorValue, [], decodeItem)
 
     (** Decode a u32-counted list using `decodeItem`.
@@ -283,8 +283,8 @@ module Wire
         payloadStart = plen.cursorNext
         payloadEnd = satAdd payloadStart plen.cursorValue
         match majVal == expectedMajor
-            false => Failure(error = "incompatible screen pack major version ${majVal}; expected ${expectedMajor}")
-            true => ListOps::pick (payloadEnd == length data, Success(value = WireEnvelope(envMajor = majVal, envMinor = minVal, envFingerprint = fpVal, envPayloadStart = payloadStart, envPayloadEnd = payloadEnd)), Failure(error = "screen pack payload length ${plen.cursorValue} does not match frame size ${length data}"))
+            false => Error(message = "incompatible screen pack major version ${majVal}; expected ${expectedMajor}")
+            true => ListOps::pick (payloadEnd == length data, Success(value = WireEnvelope(envMajor = majVal, envMinor = minVal, envFingerprint = fpVal, envPayloadStart = payloadStart, envPayloadEnd = payloadEnd)), Error(message = "screen pack payload length ${plen.cursorValue} does not match frame size ${length data}"))
 
     (** Validate the `OSPM` envelope, refuse major-version mismatch or truncated/trailing bytes, and return payload bounds.
     # Examples
@@ -297,7 +297,7 @@ module Wire
     *)
     export unframe (data, expectedMajor) =
         use hdr <- Res::bind (readSlice (data, 0, 4))
-        use _ <- Res::bind (ListOps::pick (structuralEquals (hdr, magic ()), Success(value = true), Failure(error = "invalid screen pack magic header")))
+        use _ <- Res::bind (ListOps::pick (structuralEquals (hdr, magic ()), Success(value = true), Error(message = "invalid screen pack magic header")))
         use maj <- Res::bind (getU32 (data, 4))
         use min <- Res::bind (getU32 (data, maj.cursorNext))
         use fp <- Res::bind (getString (data, min.cursorNext))

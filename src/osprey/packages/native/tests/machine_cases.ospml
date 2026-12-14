@@ -48,7 +48,7 @@ nativeLabels machine = join (mapList (Canvases::semantics machine, \e => e.acces
 
 nativeElement (machine, label) = match Lists::find (Canvases::semantics machine, nativeLabelled label)
     Success element => element
-    Failure _ => nativeBlank ()
+    Error _ => nativeBlank ()
 
 // The blank accessible element a missing label or unannounce scene entry reads as.
 nativeBlank () = ui::Accessible(accessRole = ui::Unannounced, accessLabel = "", accessLeft = 0.0, accessTop = 0.0, accessWidth = 0.0, accessHeight = 0.0, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessSelected = false, accessMovable = false)
@@ -91,7 +91,7 @@ chosenLabel (choices, selected) = foldList (choices, "", \(found, item) => chose
 // The words of the view's first picker: the label of the option its selected key names.
 nativeChosen machine = match Lists::find (controlsOf (fireTold (Templates::view machine)), \told => memberText (insideTold told, "kind") == "picker")
     Success picker => chosenLabel (memberItems (insideTold picker, "choices"), memberText (insideTold picker, "selected"))
-    Failure _ => ""
+    Error _ => ""
 
 // The text of a lettering or glyphs shape, or "".
 shapeWords shape = match shape

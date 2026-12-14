@@ -75,7 +75,7 @@ module Canvases
             false => named
             true => match Lists::find ((Templates::skin machine).skinTokens, \t => t.tokenName == drop named 1)
                 Success t => t.tokenLight
-                Failure _ => ""
+                Error _ => ""
 
     paint (machine, m) =
         hex = skinned (machine, m.markColour)
@@ -275,7 +275,7 @@ module Canvases
     *)
     export released (machine, x, y) = match under (machine, x, y)
         Success a => listened (machine, a, x)
-        Failure _ => machine
+        Error _ => machine
 
     // ---- dragging [UI-MACHINE-DRAG] ----
 
@@ -291,7 +291,7 @@ module Canvases
 
     pressed (machine, x, y) = match under (machine, x, y)
         Success a => gripped (machine, a, x, y)
-        Failure _ => machine(machineGrip = Holding)
+        Error _ => machine(machineGrip = Holding)
 
     // A drag past the slop puts the grabbed point under the pointer; within it nothing moves yet.
     dragged (machine, g, x, y) = match g.travelled || abs (x - g.pressX) + abs (y - g.pressY) > slop
@@ -339,7 +339,7 @@ module Canvases
             false => false
             true => match under (machine, x, y)
                 Success a => Machines::sets (a.areaLever, name)
-                Failure _ => false
+                Error _ => false
 
     (** A pointer at `x`, `y` on the canvas, pressed or not: a press grips what is under it, moves drag or slide it, and the release acts once. A move with nothing pressed is a hover and changes nothing.
     # Examples
@@ -459,4 +459,4 @@ module Canvases
 
     acted (machine, label, fraction) = match Lists::find (described machine, \a => Templates::fill (machine, a.areaLabel) == label)
         Success a => listened (machine, a, at (machine, a.areaX) + at (machine, a.areaW) * fraction)
-        Failure _ => machine
+        Error _ => machine

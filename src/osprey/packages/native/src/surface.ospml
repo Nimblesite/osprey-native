@@ -167,7 +167,7 @@ module Surfaces
         start = lifted (whole (take words cut, 0))
         Placed(placer = action, placed = start, reach = max start (whole (drop words (satAdd cut 1), start)))
 
-    mismatch kind = Failure(error = "A ${kind} control was sent a value of the wrong kind")
+    mismatch kind = Error(message = "A ${kind} control was sent a value of the wrong kind")
 
     (** The typed message `words` means to `binding`: a tap ignores them, a switch reads `true`, a splitter and a caret read a whole number. Strokes, lassos and scene input are refused here: they arrive through their own typed exports, never as text.
     # Examples
@@ -193,7 +193,7 @@ module Surfaces
     // The binding the control numbered `ordinal` delivers, or an error when the view drew no such control.
     bound<S, A> : (Surface<S, A>, int) -> Result<Binding<A>, string>
     bound (held, ordinal) = match listGet held.surfaceBound ordinal
-        Failure _ => Failure(error = "Unknown control ${ordinal}")
+        Error _ => Error(message = "Unknown control ${ordinal}")
         Success binding => Success(value = binding)
 
     (** The message the control numbered `ordinal` delivers with `words`, or an error when the view drew no such control: a host can only name a binding the application issued.
@@ -209,7 +209,7 @@ module Surfaces
     *)
     export meant<S, A> : (Surface<S, A>, int, string) -> Result<Message<A>, string>
     meant (held, ordinal, words) = match bound (held, ordinal)
-        Failure problem => Failure(error = problem)
+        Error problem => Error(message = problem)
         Success binding => told (binding, words)
 
     // NaN and the infinities are the floats whose difference from themselves is not zero.
@@ -235,9 +235,9 @@ module Surfaces
     *)
     export scene<S, A> : (Surface<S, A>, int, Input) -> Result<Message<A>, string>
     scene (held, ordinal, sceneEvent) = match usable (inputNumbers sceneEvent)
-        false => Failure(error = "A scene was sent a number that is not finite")
+        false => Error(message = "A scene was sent a number that is not finite")
         true => match bound (held, ordinal)
-            Failure problem => Failure(error = problem)
+            Error problem => Error(message = problem)
             Success binding => sceneMessage (binding, sceneEvent)
 
     inputNumbers sceneEvent = match sceneEvent
@@ -263,7 +263,7 @@ module Surfaces
     *)
     export stroke<S, A> : (Surface<S, A>, int, List<Point>, int, int) -> Result<Message<A>, string>
     stroke (held, ordinal, points, width, at) = match bound (held, ordinal)
-        Failure problem => Failure(error = problem)
+        Error problem => Error(message = problem)
         Success binding => strokeMessage (binding, points, width, at)
 
     lassoMessage<A> : (Binding<A>, List<int>) -> Result<Message<A>, string>
@@ -284,7 +284,7 @@ module Surfaces
     *)
     export lasso<S, A> : (Surface<S, A>, int, List<int>) -> Result<Message<A>, string>
     lasso (held, ordinal, indices) = match bound (held, ordinal)
-        Failure problem => Failure(error = problem)
+        Error problem => Error(message = problem)
         Success binding => lassoMessage (binding, indices)
 
     (** A capability's completion under `ticket`: its result text when `ok`, else the host's reason.
@@ -299,7 +299,7 @@ module Surfaces
     export completed<A> : (string, bool, string) -> Message<A>
     completed (ticket, ok, text) = match ok
         true => Completed(ticket = ticket, outcome = Success(value = text))
-        false => Completed(ticket = ticket, outcome = Failure(error = text))
+        false => Completed(ticket = ticket, outcome = Error(message = text))
 
     (** A lifecycle phase the host reached, such as `active` or `background`.
     # Examples
@@ -325,4 +325,4 @@ module Surfaces
     export framed<A> : float -> Result<Message<A>, string>
     framed elapsed = match finite elapsed && elapsed >= 0.0
         true => Success(value = Frame(elapsed = elapsed))
-        false => Failure(error = "Invalid frame elapsed time")
+        false => Error(message = "Invalid frame elapsed time")

@@ -92,7 +92,7 @@ described (capability, field) = match capability
 // One field of the request `ticket` made, read typed instead of decoded.
 askedWith (ran, ticket, field) = match Lists::find (askedOf ran, \request => request.ticket == ticket)
     Success request => described (request.capability, field)
-    Failure _ => ""
+    Error _ => ""
 
 requestKinds ran = join (mapList (askedOf ran, \request => Requests::kind request.capability)) ","
 
@@ -111,7 +111,7 @@ measured (ran, field) = match sketchOf ran
         "width" => toString first.sketchedAs.sketchWidth
         "height" => toString first.sketchedAs.sketchHeight
         _ => toString (length first.sketchedAs.sketchShapes)
-    Failure _ => "no scene"
+    Error _ => "no scene"
 
 // ---- the boundary a host calls, one typed event at a time ----
 // A launch names its arguments before `open`; two birds are enough for a step whose store the

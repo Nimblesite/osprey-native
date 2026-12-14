@@ -184,7 +184,7 @@ test ("an aside's splitter carries the column width and its limits and binds aft
 resized value =
     delivered = match Surfaces::told (ui::SizeInput(action = Typed), value)
         Success message => message
-        Failure _ => ui::Act(act = Load)
+        Error _ => ui::Act(act = Load)
     routed delivered
 // A dragged width, beside the clamped width the splitter delivers for it.
 resizeCases () = [
@@ -234,7 +234,7 @@ test ("start sends every region once with the theme", \() => (
     expect (walkedWords first, "|||canvas|#FFFFFF|#000000|||||||root||stack|vertical|||text|Count 0|body|primary||button|Go|play|plain||||button|Go|play|plain||||slot|note||note||stack|vertical|||field|Note|linux||||edit|||button|Load|tray|plain||||button|Load|tray|plain||")))
 // The frame's joined words cut at the note region's key row — `cut` picks the slice, or keeps the words when no row names it.
 noteCut (words, cut) = match indexOf words "note||note|"
-    Failure _ => words
+    Error _ => words
     Success at => cut at ?: words
 // The note region's own rows: the suffix of a frame's joined words from the key row that names `note`.
 notePortion words = noteCut (words, \at => substring words (at + 12) (length words))
@@ -411,7 +411,7 @@ test ("run and http requests encode their bounds, headers and slices", \() => (
 // The palette token `key` names, read off it by `value`, or `none` when the theme names none.
 tokenNamed (key, value) = match Themes::named (Probes::palette (), key)
     Success token => value token
-    Failure _ => "none"
+    Error _ => "none"
 
 // The light value the palette's `key` token carries.
 named key = tokenNamed (key, \token => token.tokenLight)
@@ -642,7 +642,7 @@ surfaced work =
 
 // `held` after the control numbered `ordinal` delivers `words`; an unknown control leaves it as it was.
 surfaceAfter (held, ordinal, words) = match Surfaces::meant (held, ordinal, words)
-    Failure _ => held
+    Error _ => held
     Success message => surfaced (\() => Surfaces::deliver (held, program (), 5, message))
 
 problemOf outcome = problemOr (outcome, "")

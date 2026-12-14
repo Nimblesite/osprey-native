@@ -15,7 +15,7 @@ ospreyPackages = "osprey.packages"
 // no envelope is written or parsed anywhere.
 
 refused result = match result
-    Failure _ => true
+    Error _ => true
     Success _ => false
 
 // Every request in `requests` must be refused, each with its own assertion.
@@ -44,7 +44,7 @@ boundOf (capability, timeout) = match capability
 // Every request reads as the typed `HostCall` it carries: `project` over the request, or `fallback` when the boundary refused.
 read (result, fallback, project) = match result
     Success request => project request
-    Failure _ => fallback
+    Error _ => fallback
 kind result = read (result, "", \request => kindOf request.capability)
 field result = read (result, "|", \request => fieldOf request.capability)
 argumentText (result, name) = read (result, "", \request => argumentsOf (request.capability, name))

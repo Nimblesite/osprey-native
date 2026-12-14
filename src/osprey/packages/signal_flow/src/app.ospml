@@ -51,7 +51,7 @@ module App
     *)
     export loaded source = match MachineDocs::load source
         Success machine => Flow::store machine
-        Failure problem => Flow::store (MachineDocs::faulty problem)
+        Error problem => Flow::store (MachineDocs::faulty problem)
 
     (** The store from the document at `path`: a read that fails shows the path and its reason in place of the editor.
     # Examples
@@ -65,7 +65,7 @@ module App
     *)
     export read path = match readFile path
         Success source => loaded source
-        Failure reason => Flow::store (MachineDocs::faulty "the machine document could not be read: ${reason}")
+        Error reason => Flow::store (MachineDocs::faulty "the machine document could not be read: ${reason}")
 
     (** Loads the document in `skin` unless `--skin` names another, and answers the initial states' requests; an application built on the editor picks its own skin. A document that did not load is shown as it is: launching it would bury its fault under one about the launch inputs.
     # Examples

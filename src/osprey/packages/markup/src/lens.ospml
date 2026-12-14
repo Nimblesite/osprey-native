@@ -68,7 +68,7 @@ module Lens
         DesignAttr(dAttrName = name, dAttrValue = Cst::kindText (node, GkExpr), dAttrWritable = isWritable name)
 
     projectAttrs node = match Cst::findKind (node, GkAttrList)
-        Failure _ => []
+        Error _ => []
         Success al => mapList (Cst::kidsOfKind (al, GkAttr), projectAttr)
 
     projectHandlers node = mapList (Cst::kidsOfKind (node, GkHandler), Cst::normText)
@@ -95,7 +95,7 @@ module Lens
     src = "screen Demo {\n  stack #root (gap: @space.m) {}\n}\n"
     name = match Lens::get src
         Success t => t.dScreenName
-        Failure _ => ""
+        Error _ => ""
     print "${name}"
     ```
     ```output
@@ -105,9 +105,9 @@ module Lens
     export get src =
         parsed = Parser::parse src
         match length parsed.parsedDiags == 0
-            false => Failure(error = "cannot project source with syntax errors")
+            false => Error(message = "cannot project source with syntax errors")
             true => match ListOps::find (Cst::childNodes parsed.parsedGreen, \n => n.greenKind == GkScreen)
-                Failure _ => Failure(error = "no top-level screen declaration found")
+                Error _ => Error(message = "no top-level screen declaration found")
                 Success sc => Success(value = DesignTree(dScreenName = Cst::tokenAt (sc, 1), dRoots = collectRoots sc))
 
     findInNodes (nodes, targetId) = ListOps::find (flattenDesign nodes, \n => n.dNodeId == targetId)
@@ -134,7 +134,7 @@ module Lens
     spacedGreen (valSrc, kind) =
         toks = filterList (Lexer::tokenize valSrc, \t => t.tokKind != TkEof)
         spaced = match listGet toks 0
-            Failure _ => []
+            Error _ => []
             Success first =>
                 lead = ListOps::pick (length first.tokLeading == 0, [makeSpace ()], first.tokLeading)
                 listConcat [GToken(gToken = first(tokLeading = lead))] (mapList (ListOps::slice (toks, 1, length toks), \t => GToken(gToken = t)))
@@ -188,7 +188,7 @@ module Lens
             false => node(greenKids = foldList (node.greenKids, [], \(acc, el) => insertAfterIdStep (acc, el, attrName, newVal)))
 
     stripAttrFromElems (elems, attrName, idx, acc, skipNextComma) = match listGet elems idx
-        Failure _ => acc
+        Error _ => acc
         Success el => stripAttrStep (elems, attrName, idx, acc, skipNextComma, el)
 
     stripAttrStep (elems, attrName, idx, acc, skipNextComma, el) = match el
@@ -212,7 +212,7 @@ module Lens
             Success el => match el
                 GToken tok => ListOps::pick (tok.tokKind == TkComma, ListOps::slice (acc, 0, satSub (length acc) 1), acc)
                 GNode _ => acc
-            Failure _ => acc
+            Error _ => acc
 
     applyRemoveAttr (node, attrName) = mapChildKind (node, GkAttrList, \sub => sub(greenKids = stripAttrFromElems (sub.greenKids, attrName, 0, [], false)))
 
@@ -245,11 +245,11 @@ module Lens
         false => ListOps::any (Cst::childNodes green, \c => hasNodeId (c, targetId))
 
     editTarget (green, id, rewrite) = match hasNodeId (green, id)
-        false => Failure(error = "unknown provenance handle `#${id}`")
+        false => Error(message = "unknown provenance handle `#${id}`")
         true => Success(value = Cst::rewriteById (green, id, rewrite))
 
     editWritable (green, id, attr, rewrite) = match isWritable attr
-        false => Failure(error = "attribute `${attr}` is developer-owned and cannot be edited visually ([UI-MARKUP-LENS])")
+        false => Error(message = "attribute `${attr}` is developer-owned and cannot be edited visually ([UI-MARKUP-LENS])")
         true => editTarget (green, id, rewrite)
 
     applyOneEdit (green, edit) = match edit
@@ -257,10 +257,10 @@ module Lens
         RemoveAttr id attr => editWritable (green, id, attr, \n => applyRemoveAttr (n, attr))
         SetText id txt => editTarget (green, id, \n => applySetText (n, txt))
         InsertChild parentId childSrc => editTarget (green, parentId, \n => applyInsertChild (n, childSrc))
-        DeleteNode id => ListOps::pick (hasNodeId (green, id), Success(value = deleteById (green, id)), Failure(error = "unknown provenance handle `#${id}`"))
+        DeleteNode id => ListOps::pick (hasNodeId (green, id), Success(value = deleteById (green, id)), Error(message = "unknown provenance handle `#${id}`"))
 
     applyEditsLoop (green, edits, idx) = match listGet edits idx
-        Failure _ => Success(value = green)
+        Error _ => Success(value = green)
         Success ed => Res::bind (applyOneEdit (green, ed), \next => applyEditsLoop (next, edits, satAdd idx 1))
 
     (** Backward retentive lens (`put : (List<DesignEdit>, Source) -> Result<Source, string>`): apply visual edits by `#id` provenance while keeping untouched subtrees, comments, whitespace and developer-owned attributes byte-identical ([UI-MARKUP-LENS]).
@@ -281,5 +281,5 @@ module Lens
     export put (edits, src) =
         parsed = Parser::parse src
         match length parsed.parsedDiags == 0
-            false => Failure(error = "cannot apply visual edits to source with syntax errors")
+            false => Error(message = "cannot apply visual edits to source with syntax errors")
             true => Res::map (applyEditsLoop (parsed.parsedGreen, edits, 0), Cst::printGreen)

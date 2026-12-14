@@ -11,7 +11,7 @@ import workbench::Judge
 (** The integrity case of [LESSONS-INTEGRITY] over the files under `src/osprey/packages/workbench/lessons/`. *)
 module IntegrityCases
     catalogue () = match FixtureFiles::read "catalogue.json"
-        Failure problem => Failure(error = problem)
+        Error problem => Error(message = problem)
         Success text => Catalogues::read text
 
     right mark = match mark
@@ -41,7 +41,7 @@ module IntegrityCases
         Success bytes => match bytes > 0
             true => ""
             false => slug + ": " + path + " is empty"
-        Failure problem => slug + ": " + path + " cannot be read: " + problem
+        Error problem => slug + ": " + path + " cannot be read: " + problem
 
     afterProblem (slugs, slug, other) = match listContains (slugs, other)
         true => ""
@@ -52,14 +52,14 @@ module IntegrityCases
         true => listConcat (listConcat (mapList (lesson.lessonAfter, \other => afterProblem (slugs, slug, other)), mapList (Blocks::challenges lesson.lessonBlocks, \item => challenge (slug, item))), mapList (foldList (lesson.lessonBlocks, [], \(paths, block) => listConcat (paths, media block)), \path => missing (slug, path)))
 
     lessonProblems (slugs, slug) = match FixtureFiles::read (slug + ".json")
-        Failure problem => [slug + ".json cannot be read: " + problem]
+        Error problem => [slug + ".json cannot be read: " + problem]
         Success text => match Lessons::read text
-            Failure problem => [slug + ": " + problem]
+            Error problem => [slug + ": " + problem]
             Success lesson => checked (slugs, lesson, slug)
 
     (** Every problem found in the shipped lessons, in catalogue order; the list is empty when they all hold. *)
     export problems () = match catalogue ()
-        Failure problem => ["catalogue: " + problem]
+        Error problem => ["catalogue: " + problem]
         Success found => filterList (foldList (found.catalogueSlugs, [], \(all, slug) => listConcat (all, lessonProblems (found.catalogueSlugs, slug))), \problem => !isEmpty problem)
 
     (** [LESSONS-INTEGRITY]: no shipped lesson breaks a rule, and the curriculum has its seven lessons. *)
@@ -67,4 +67,4 @@ module IntegrityCases
         expect (join (problems (), "\n"), "")
         match catalogue ()
             Success found => expect (length found.catalogueSlugs, 7)
-            Failure problem => FixtureFiles::report problem
+            Error problem => FixtureFiles::report problem

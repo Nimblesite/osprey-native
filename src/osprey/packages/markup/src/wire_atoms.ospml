@@ -63,7 +63,7 @@ module WireTreeCodec
         2 => leafCur (Wire::getBool (data, off), \v => WBool(wBool = v))
         3 => leafCur (Wire::getString (data, off), \v => WStr(wStr = v))
         4 => Res::bind (Wire::getBool (data, off), \fc => leafCur (getMeasureVal (data, fc), \v => WMeasure(wMeasure = v)))
-        bad => Failure(error = "invalid wire atom tag ${bad} at offset ${off}")
+        bad => Error(message = "invalid wire atom tag ${bad} at offset ${off}")
 
     (** Encode a `WireTree` into canonical binary bytes.
     # Examples
@@ -106,13 +106,13 @@ module WireTreeCodec
             true => decodeNode (data, isNode.cursorNext)
 
     checkKids (kids, shapes, idx) = match listGet shapes idx
-        Failure _ => Success(value = true)
+        Error _ => Success(value = true)
         Success sh => match listGet kids idx
-            Failure _ => Failure(error = "missing wire field at index ${idx}")
+            Error _ => Error(message = "missing wire field at index ${idx}")
             Success child => Res::bind (verify (child, sh), \_ => checkKids (kids, shapes, satAdd idx 1))
 
     checkAll (kids, elem, idx) = match listGet kids idx
-        Failure _ => Success(value = true)
+        Error _ => Success(value = true)
         Success child => Res::bind (verify (child, elem), \_ => checkAll (kids, elem, satAdd idx 1))
 
     atomTag atom = match atom
@@ -132,19 +132,19 @@ module WireTreeCodec
 
     checkLeaf (atom, shape) = match shape
         SEnum n => match atom
-            WInt idx => ListOps::pick (idx >= 0 && idx < n, Success(value = true), Failure(error = "enum ordinal ${idx} out of range 0..${n}"))
-            _ => Failure(error = "expected enum ordinal")
+            WInt idx => ListOps::pick (idx >= 0 && idx < n, Success(value = true), Error(message = "enum ordinal ${idx} out of range 0..${n}"))
+            _ => Error(message = "expected enum ordinal")
         _ =>
             want = shapeAtomTag shape
-            ListOps::pick (want >= 0 && atomTag atom == want, Success(value = true), Failure(error = "wire leaf kind mismatch"))
+            ListOps::pick (want >= 0 && atomTag atom == want, Success(value = true), Error(message = "wire leaf kind mismatch"))
 
     checkNode (tag, kids, shape) = match shape
         SList elem => checkAll (kids, elem, 0)
-        SRec fields => ListOps::pick (length kids == length fields, checkKids (kids, fields, 0), Failure(error = "record arity mismatch: expected ${length fields}, got ${length kids}"))
+        SRec fields => ListOps::pick (length kids == length fields, checkKids (kids, fields, 0), Error(message = "record arity mismatch: expected ${length fields}, got ${length kids}"))
         SUnion variants => match listGet variants tag
-            Failure _ => Failure(error = "union tag ${tag} out of range")
-            Success fields => ListOps::pick (length kids == length fields, checkKids (kids, fields, 0), Failure(error = "variant ${tag} arity mismatch"))
-        _ => Failure(error = "expected leaf, got node")
+            Error _ => Error(message = "union tag ${tag} out of range")
+            Success fields => ListOps::pick (length kids == length fields, checkKids (kids, fields, 0), Error(message = "variant ${tag} arity mismatch"))
+        _ => Error(message = "expected leaf, got node")
 
     (** Verify a decoded `WireTree` against its `WireShape` once before total projection ([UI-MARKUP-WIRE]).
     # Examples

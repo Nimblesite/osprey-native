@@ -57,13 +57,13 @@ conformanceCase () =
     expect (source != "", true)
     match jsonDecode source
         Success doc => conformanceReplay doc
-        Failure problem => expect (problem, "")
+        Error problem => expect (problem, "")
 
 sceneContextHit (x, y) = "ctx:${x},${y}"
 
 letterRowLabel found = match found
     Success r => "${r.etchCode}:${r.etchIndex}:${r.etchText}"
-    Failure _ => ""
+    Error _ => ""
 
 boundaryExtrasCase () =
     // Lists::after: flag found and missing fallback.

@@ -53,27 +53,27 @@ module Maths
 
     // The named member's text, refusing a missing member or a non-string value.
     stringAt (name, doc, key) = match jsonField doc key
-        Failure _ => Failure(error = "a math node of kind `${name}` is missing its `${key}`")
+        Error _ => Error(message = "a math node of kind `${name}` is missing its `${key}`")
         Success value => match jsonText value
-            Failure _ => Failure(error = "a math node of kind `${name}` has a non-string `${key}`")
+            Error _ => Error(message = "a math node of kind `${name}` has a non-string `${key}`")
             Success text => Success(value = text)
 
     // The named member decoded as a child tree.
     child (name, doc, key) = match jsonField doc key
-        Failure _ => Failure(error = "a math node of kind `${name}` is missing its child `${key}`")
+        Error _ => Error(message = "a math node of kind `${name}` is missing its child `${key}`")
         Success value => decode value
 
     // The named member as an array of child trees.
     arrayAt (name, doc, key) = match jsonField doc key
-        Failure _ => Failure(error = "a math node of kind `${name}` is missing its `${key}`")
+        Error _ => Error(message = "a math node of kind `${name}` is missing its `${key}`")
         Success value => match value
             JsonArray items => decodeAll items
-            _ => Failure(error = "a math node of kind `${name}` has a non-array `${key}`")
+            _ => Error(message = "a math node of kind `${name}` has a non-array `${key}`")
 
     // Propagate the first decoding error without evaluating later fields.
     then<T, U> : (Result<T, string>, (T) -> Result<U, string>) -> Result<U, string> !e
     then (result, next) = match result
-        Failure problem => Failure(error = problem)
+        Error problem => Error(message = problem)
         Success value => next value
 
     // Decodes every element; the first error is the result.
@@ -119,9 +119,9 @@ module Maths
     *)
     export decode doc = match doc
         JsonObject _ => match jsonField doc "kind"
-            Failure _ => Failure(error = "a math node is missing its kind")
+            Error _ => Error(message = "a math node is missing its kind")
             Success value => match jsonText value
-                Failure _ => Failure(error = "a math node is missing its kind")
+                Error _ => Error(message = "a math node is missing its kind")
                 Success name => match name
                     "sym" => textLeaf ("sym", doc)
                     "num" => textLeaf ("num", doc)
@@ -134,5 +134,5 @@ module Maths
                     "op" => opNode doc
                     "paren" => bodyNode ("paren", doc)
                     "big" => bigNode doc
-                    other => Failure(error = "a math node has the unknown kind `${other}`")
-        _ => Failure(error = "a math node must be an object")
+                    other => Error(message = "a math node has the unknown kind `${other}`")
+        _ => Error(message = "a math node must be an object")

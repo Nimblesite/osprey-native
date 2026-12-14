@@ -162,7 +162,7 @@ module Drive
     // The control `label` names that takes a value, ahead of a heading or press with the same words.
     valued (d, label) = match Lists::find (Views::labelled (d.drivenSeen, label), \c => Lists::any (["field", "editor", "picker", "toggle", "rows", "tabs", "disclosure", "aside"], \kind => kind == c.controlKind))
         Success found => found.controlOrdinal
-        Failure _ => numbered (d, label)
+        Error _ => numbered (d, label)
 
     (** A pointer at `x`, `y` on the scene, pressed or released.
     # Examples

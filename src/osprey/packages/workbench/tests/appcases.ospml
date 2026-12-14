@@ -99,7 +99,7 @@ module AppCases
 
     marking envelope = match listGet (Doc::fieldItems (tutorOf envelope, "tries")) 0
         Success found => Doc::text (Doc::field (found, "mark"), "kind")
-        Failure _ => "none"
+        Error _ => "none"
 
     (** [LESSONS-STATE] [LESSONS-PROGRESS] A right answer is marked by the kernel and saved as progress; a wrong one is marked wrong and saves nothing. *)
     marked (text, mark) =
@@ -139,7 +139,7 @@ module AppCases
     (** Whether `part` occurs anywhere in `text`. *)
     export has (text, part) = match indexOf (text, part)
         Success _ => true
-        Failure _ => false
+        Error _ => false
 
     // Assertion tables: a run of checks that differ only in their literals
     // reads as one list, and every entry still reports its own soft assertion.

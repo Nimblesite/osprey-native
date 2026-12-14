@@ -391,7 +391,7 @@ module Views
 
     each<A> : (Walk<A>, int, List<View<A>>, int) -> Walk<A>
     each (walk, parent, items, index) = match listGet items index
-        Failure _ => walk
+        Error _ => walk
         Success item => each (draw (walk, parent, item), parent, items, satAdd index 1)
 
     draw<A> : (Walk<A>, int, View<A>) -> Walk<A>

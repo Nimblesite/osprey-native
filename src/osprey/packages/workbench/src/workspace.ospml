@@ -69,7 +69,7 @@ module ProofLibraries
     unavailable = "The imported source is unavailable. Open the proof export again."
 
     selectionResult (current, name) = match missing current
-        true => Failure(error = unavailable)
+        true => Error(message = unavailable)
         false => CachedImports::check (source current, name)
 
     (** A step that marks the bench as awaiting a chosen proof export or Lean file of up to 8 MiB.
@@ -128,7 +128,7 @@ module ProofLibraries
         changed = revised current
         next = changed(exportText = retained content, exportLarge = byteLength content > inlineLimit, exportProblem = "", leanPath = "", libraryPending = "", libraryTicket = "", libraryExpanded = false)
         match CachedImports::catalogue content
-            Failure problem => next(exportProblem = problem)
+            Error problem => next(exportProblem = problem)
             Success entries => selectedEntry (next, entries)
 
     replacedLean (current, path, content) =
@@ -144,9 +144,9 @@ module ProofLibraries
 
     selectedEntry (current, entries) = match Lists::find (entries, \entry => entry.importedName == current.exportSelected)
         Success _ => current
-        Failure _ => match listGet entries 0
+        Error _ => match listGet entries 0
             Success first => current(exportSelected = first.importedName)
-            Failure _ => current(exportProblem = "The export contains no theorem entries.")
+            Error _ => current(exportProblem = "The export contains no theorem entries.")
 
     (** The chooser's `result` as a path: empty clears the pending request, a path has the host fetch that file; a bench awaiting nothing takes a plain step.
     # Examples
@@ -233,7 +233,7 @@ module ProofLibraries
         next = changed(exportSelected = name)
         match selectionResult (next, name)
             Success _ => bench(imports = next(exportProblem = ""))
-            Failure problem => bench(imports = next(exportProblem = problem))
+            Error problem => bench(imports = next(exportProblem = problem))
 
     (** The bench with its imported source shown or hidden, as `open` says.
     # Examples
@@ -311,7 +311,7 @@ module ProofLibraries
             true => match isEmpty current.leanPath
                 false => leanView current
                 true => match CachedImports::catalogue (source current)
-                    Failure problem => previousRefusal (current, problem)
+                    Error problem => previousRefusal (current, problem)
                     Success entries => checked (current, entries)
 
     leanView current = Ui::framed (plain(frameName = "lean-source-view", frameGap = 12), Ui::column [Ui::styled (current.leanPath, ui::Headline, ui::Primary), Ui::badge ("Lean source · not kernel-checked", "", ui::Caution), Ui::caption "Opened in the workbench. Export to .proof.ndjson with osprey prove or lean4export to check theorems in the kernel."])
@@ -328,7 +328,7 @@ module ProofLibraries
     checked (current, entries) = Ui::framed (plain(frameGap = 16), Ui::column [theoremPicker (current, mapList (entries, \entry => entry.importedName)), chosen (current, entries)])
 
     chosen (current, entries) = match Lists::find (entries, \entry => entry.importedName == current.exportSelected)
-        Failure _ => refused "Select a theorem in the current export."
+        Error _ => refused "Select a theorem in the current export."
         Success entry => Ui::framed (plain(frameName = "proof-library-result", frameGap = 12), Ui::column [Ui::styled (entry.importedName, ui::Headline, ui::Primary), Ui::badge ("Checked theorem", "", ui::Good), Ui::caption ("Axioms: " + assumptions entry.importedAxioms), Ui::framed (plain(frameFont = "serif", frameTextSize = 19), Maths::typeset (ProofTerms::typeset (entry.importedType, entry.importedNotation), entry.importedStatement)), formalStatement (current, entry)])
 
     formalStatement (current, entry) = match current.exportExpanded
@@ -337,7 +337,7 @@ module ProofLibraries
 
     assumptions names = match Trust::described (Success(value = names))
         Success text => text
-        Failure message => "refused: ${message}"
+        Error message => "refused: ${message}"
 
 (** Bundled exports are discovered here; only ImportedProofs can award a verdict. *)
 module BundledLibraries
@@ -440,7 +440,7 @@ module BundledLibraries
         true => match isEmpty current.libraryCatalogue
             true => [Ui::caption "The bundled library catalogue is loading."]
             false => match catalogue current.libraryCatalogue
-                Failure problem => [Ui::caption ("Bundled libraries could not be loaded: " + problem)]
+                Error problem => [Ui::caption ("Bundled libraries could not be loaded: " + problem)]
                 Success _ => mapList (entries current, \entry => Ui::button (Doc::text (entry, "title"), "book", OpenBundledProof (Doc::text (entry, "path"))))
 
     (** A step that settles the host's answer to `ticket` when it is the catalogue's or the pending library's, storing the catalogue or importing the library; any other ticket takes a plain step.
@@ -464,35 +464,35 @@ module BundledLibraries
     currentTicket (current, ticket) = ticket == proofCatalogue || (!isEmpty current.libraryTicket && ticket == current.libraryTicket)
 
     received (bench, ticket) = match readText ticket
-        Failure problem => failed (bench, ticket, problem)
+        Error problem => failed (bench, ticket, problem)
         Success file => match ticket == proofCatalogue
             true => catalogued (bench, file)
             false => imported (bench, file)
 
     readText ticket = match jsonDecode (perform ui::Slices.fetch ticket)
-        Failure problem => Failure(error = "The library read result is invalid: " + problem)
+        Error problem => Error(message = "The library read result is invalid: " + problem)
         Success doc => match Doc::items (Doc::field (doc, "files"))
             [file] => match isEmpty (Doc::text (file, "error"))
                 true => Success(value = file)
-                false => Failure(error = Doc::text (file, "error"))
-            _ => Failure(error = "The library read did not return exactly one file.")
+                false => Error(message = Doc::text (file, "error"))
+            _ => Error(message = "The library read did not return exactly one file.")
 
     safeEntry entry = !isEmpty (Doc::text (entry, "title")) && startsWith (Doc::text (entry, "path")) "proof-libraries/" && endsWith (Doc::text (entry, "path")) ".ndjson" && (indexOf (Doc::text (entry, "path"), "..") ?: -1) < 0
 
     catalogue content = match byteLength content <= 65536
-        false => Failure(error = "The library catalogue exceeds 64 KiB.")
+        false => Error(message = "The library catalogue exceeds 64 KiB.")
         true => match jsonDecode content
-            Failure problem => Failure(error = "The library catalogue is invalid: " + problem)
+            Error problem => Error(message = "The library catalogue is invalid: " + problem)
             Success doc => match Doc::field (doc, "libraries")
                 JsonArray values => match !isEmpty values && Lists::all (values, safeEntry)
                     true => Success(value = content)
-                    false => Failure(error = "The library catalogue contains no usable libraries or an invalid path.")
-                _ => Failure(error = "The library catalogue is missing its libraries.")
+                    false => Error(message = "The library catalogue contains no usable libraries or an invalid path.")
+                _ => Error(message = "The library catalogue is missing its libraries.")
 
     catalogued (bench, file) = match Doc::text (file, "path") == cataloguePath
         false => failed (bench, proofCatalogue, "The host returned a different library catalogue.")
         true => match catalogue (Doc::text (file, "text"))
-            Failure problem => failed (bench, proofCatalogue, problem)
+            Error problem => failed (bench, proofCatalogue, problem)
             Success source =>
                 current = bench.imports
                 Runtime::step (bench(imports = current(libraryCatalogue = source, libraryProblem = "", exportRevision = satAdd current.exportRevision 1)))

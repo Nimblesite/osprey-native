@@ -33,9 +33,9 @@ stepped work =
 
 // The surface after the last event FerroUI's dispatcher heard is delivered.
 answered (held, issued) = match listGet heard (satSub (length heard) 1)
-    Failure _ => Failure(error = "FerroUI's dispatcher heard nothing")
+    Error _ => Error(message = "FerroUI's dispatcher heard nothing")
     Success note => match Nodes::message (issued, parseInt (take note (indexOf note ":" ?: 0)) ?: 0, drop note (satAdd (indexOf note ":" ?: 0) 1))
-        Failure problem => Failure(error = problem)
+        Error problem => Error(message = problem)
         Success message => Success(value = stepped (\() => ui::Surfaces::deliver (held, app::program (), 1700000100, message)))
 
 // Clicks the control labelled `label` through FerroUI and delivers what it issued.
@@ -45,7 +45,7 @@ clicked (root, held, label) =
 
 // The surface a delivery produced; a refusal fails the journey and keeps `held`.
 taken (held, result) = match result
-    Failure problem =>
+    Error problem =>
         expect (problem, "")
         held
     Success next => next

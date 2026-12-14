@@ -148,9 +148,9 @@ module Shelves
     ```
     *)
     export slugs text = match listGet (files text) 0
-        Failure _ => Failure(error = "the catalogue was not read")
+        Error _ => Error(message = "the catalogue was not read")
         Success file => match Catalogues::read (fileText file)
-            Failure problem => Failure(error = problem)
+            Error problem => Error(message = problem)
             Success found => Success(value = found.catalogueSlugs)
 
     (** One catalogue entry per lesson in the host's read result, a lesson that does not read listed with its fault.
@@ -169,7 +169,7 @@ module Shelves
     export entries (slugs, text) = mapList (slugs, \slug => entry (slug, sourceOf (text, slug)))
 
     entry (slug, source) = match Lessons::read source
-        Failure problem => Listing(entrySlug = slug, entryTitle = slug, entrySummary = "", entryStage = 0, entryMinutes = 0, entryChallenges = [], entryFault = faulted (source, problem))
+        Error problem => Listing(entrySlug = slug, entryTitle = slug, entrySummary = "", entryStage = 0, entryMinutes = 0, entryChallenges = [], entryFault = faulted (source, problem))
         Success lesson => Listing(entrySlug = slug, entryTitle = lesson.lessonTitle, entrySummary = lesson.lessonSummary, entryStage = lesson.lessonStage, entryMinutes = lesson.lessonMinutes, entryChallenges = mapList (Blocks::challenges lesson.lessonBlocks, \challenge => Tutors::keyOf (slug, challenge.challengeId)), entryFault = "")
 
     faulted (source, problem) = match isEmpty source
@@ -189,7 +189,7 @@ module Shelves
     *)
     export sourceOf (text, slug) = match Lists::find (files text, \file => Doc::text (file, "path") == "lessons/" + slug + ".json")
         Success file => fileText file
-        Failure _ => ""
+        Error _ => ""
 
     (** The completed keys in the host's progress read; unreadable text is no progress.
     # Examples

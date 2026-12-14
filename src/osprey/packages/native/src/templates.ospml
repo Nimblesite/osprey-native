@@ -124,7 +124,7 @@ module Templates
     *)
     export skin machine = match Lists::find (machine.machineSkins, \s => s.skinName == Machines::text (machine, "skin"))
         Success s => s
-        Failure _ => listGet machine.machineSkins 0 ?: Skin(skinName = "", skinTokens = [], skinBoard = Unboarded)
+        Error _ => listGet machine.machineSkins 0 ?: Skin(skinName = "", skinTokens = [], skinBoard = Unboarded)
 
     (** The chosen skin's tokens as a theme.
     # Examples

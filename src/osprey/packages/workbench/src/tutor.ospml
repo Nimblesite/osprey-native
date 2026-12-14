@@ -309,7 +309,7 @@ module Tutors
     ```
     *)
     export restore text = match jsonDecode text
-        Failure _ => empty ()
+        Error _ => empty ()
         Success doc => Tutor(tutorTries = [], tutorCompleted = filterList (Doc::texts (doc, "completed"), \key => !isEmpty key))
 
 (** The learner's whole work as the session carries it; `Tutors::save` is the smaller, persistent progress. *)

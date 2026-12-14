@@ -45,7 +45,7 @@ module Machines
     // Its value, or `Unset` when there is none.
     valued (knobs, name) = match knob (knobs, name)
         Success k => k.knobValue
-        Failure _ => Unset
+        Error _ => Unset
 
     (** The value of input `name`, or `Unset` when there is none.
     # Examples
@@ -90,7 +90,7 @@ module Machines
     *)
     export textual (machine, name) = match knob (machine.knobs, name)
         Success k => k.knobType == IsText
-        Failure _ => false
+        Error _ => false
 
     (** Input `name` as a float, 0 when it is not a number.
     # Examples
@@ -150,7 +150,7 @@ module Machines
     *)
     export current (machine, layer) = match Lists::find (machine.currents, \c => c.currentLayer == layer)
         Success c => c.currentState
-        Failure _ => ""
+        Error _ => ""
 
     faulted (machine, fault) = machine(machineFault = fault)
 
@@ -170,7 +170,7 @@ module Machines
     ```
     *)
     export put (machine, name, given) = match knob (machine.knobs, name)
-        Failure _ => faulted (machine, "no input named \"${name}\"")
+        Error _ => faulted (machine, "no input named \"${name}\"")
         Success k => match fits (k.knobType, given)
             true => replaced (machine, name, given)
             false => faulted (machine, "input \"${name}\" is a ${MachineDocs::kindName k.knobType}")
@@ -213,7 +213,7 @@ module Machines
 
     entries (layer, target) = match Lists::find (layer.layerPhases, \p => p.phaseName == target)
         Success p => p.phaseEnter
-        Failure _ => []
+        Error _ => []
 
     entered (machine, layer, target) =
         name = layer.layerName
@@ -227,7 +227,7 @@ module Machines
         current = current (machine, layer.layerName)
         match Lists::find (layer.layerMoves, \t => eligible (machine, current, t))
             Success t => Moved(movedMachine = entered (machine, layer, t.moveTo), moved = true)
-            Failure _ => round
+            Error _ => round
 
     unfire machine = machine(knobs = mapList (machine.knobs, \k => Pick::either (k.knobType == IsTrigger, k(knobValue = Values::flag false), k)))
 

@@ -28,7 +28,7 @@ shown store =
 
 // `held`'s control numbered `ordinal`, delivered with its edited `words`; anything else is drawn again and refused.
 delivered (held, ordinal, words) = match listGet held.bound ordinal
-    Failure _ => refused held
+    Error _ => refused held
     Success action => shown (Screen::update (held.store, action, words))
 
 refused held = satAdd (shown held.store) 1

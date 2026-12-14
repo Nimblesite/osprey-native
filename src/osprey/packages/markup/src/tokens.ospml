@@ -20,13 +20,13 @@ module Tokens
 
     jsonValStr doc = match jsonText doc
         Success s => s
-        Failure _ => match jsonFloat doc
+        Error _ => match jsonFloat doc
             Success f => toString f
-            Failure _ => match jsonInt doc
+            Error _ => match jsonInt doc
                 Success n => toString n
-                Failure _ => match jsonBool doc
+                Error _ => match jsonBool doc
                     Success b => toString b
-                    Failure _ => toString doc
+                    Error _ => toString doc
 
     isAlias s = startsWith s "{" && endsWith s "}" && length s > 2
 
@@ -35,10 +35,10 @@ module Tokens
     flattenObj (doc, prefix, inheritedType, acc) =
         ownType = match jsonField doc "$type"
             Success t => jsonText t ?: inheritedType
-            Failure _ => inheritedType
+            Error _ => inheritedType
         match jsonField doc "$value"
             Success v => listAppend acc (DtcgToken(dtcgPath = prefix, dtcgType = ownType, dtcgValue = jsonValStr v))
-            Failure _ => flattenChildren (doc, prefix, ownType, acc)
+            Error _ => flattenChildren (doc, prefix, ownType, acc)
 
     flattenMember (prefix, inheritedType, out, member) = match member
         JsonMember key child => match startsWith key "$"
@@ -53,7 +53,7 @@ module Tokens
 
     overlayOne (overlay, tok) = match ListOps::find (overlay, \o => o.dtcgPath == tok.dtcgPath)
         Success o => o
-        Failure _ => tok
+        Error _ => tok
 
     mergeOverride (base, overlay) =
         overlaid = mapList (base, \t => overlayOne (overlay, t))
@@ -65,9 +65,9 @@ module Tokens
         true => resolveAlias (allTokens, tok, aliasTarget tok.dtcgValue, visited)
 
     resolveAlias (allTokens, tok, targetPath, visited) = match ListOps::contains (visited, targetPath)
-        true => Failure(error = "circular DTCG token alias `${tok.dtcgPath}` -> `{${targetPath}}`")
+        true => Error(message = "circular DTCG token alias `${tok.dtcgPath}` -> `{${targetPath}}`")
         false => match ListOps::find (allTokens, \t => t.dtcgPath == targetPath)
-            Failure _ => Failure(error = "unresolved DTCG token alias `{${targetPath}}` referenced by `${tok.dtcgPath}`")
+            Error _ => Error(message = "unresolved DTCG token alias `{${targetPath}}` referenced by `${tok.dtcgPath}`")
             Success target => Res::map (resolveOne (allTokens, target, listAppend visited targetPath), \resolved =>
                 DtcgToken(dtcgPath = tok.dtcgPath, dtcgType = ListOps::pick (tok.dtcgType == "", resolved.dtcgType, tok.dtcgType), dtcgValue = resolved.dtcgValue))
 
@@ -75,7 +75,7 @@ module Tokens
 
     resolveStep (raw, acc, tok) = match resolveOne (raw, tok, [tok.dtcgPath])
         Success resolved => acc(tokenEntries = listAppend acc.tokenEntries resolved)
-        Failure msg => acc(tokenDiags = listAppend acc.tokenDiags (diag ("E-TOKEN-ALIAS", msg)))
+        Error msg => acc(tokenDiags = listAppend acc.tokenDiags (diag ("E-TOKEN-ALIAS", msg)))
 
     (** Load a base W3C DTCG 2025.10 JSON document and optional resolver context overrides (e.g. dark theme or skin) ([UI-MARKUP-TOKENS]).
     # Examples
@@ -89,15 +89,15 @@ module Tokens
     ```
     *)
     export load (baseJson, contextJsons) = match jsonDecode baseJson
-        Failure msg => TokenSet(tokenEntries = [], tokenDiags = [diag ("E-TOKEN-JSON", "invalid DTCG JSON: ${msg}")])
+        Error msg => TokenSet(tokenEntries = [], tokenDiags = [diag ("E-TOKEN-JSON", "invalid DTCG JSON: ${msg}")])
         Success baseDoc => loadWithContexts (flattenObj (baseDoc, "", "", []), contextJsons, 0, [])
 
     loadWithContexts (merged, contextJsons, idx, errs) = match listGet contextJsons idx
-        Failure _ =>
+        Error _ =>
             resolved = resolveAll merged
             resolved(tokenDiags = listConcat errs resolved.tokenDiags)
         Success ctxJson => match jsonDecode ctxJson
-            Failure msg => loadWithContexts (merged, contextJsons, satAdd idx 1, listAppend errs (diag ("E-TOKEN-JSON", "invalid DTCG context JSON: ${msg}")))
+            Error msg => loadWithContexts (merged, contextJsons, satAdd idx 1, listAppend errs (diag ("E-TOKEN-JSON", "invalid DTCG context JSON: ${msg}")))
             Success ctxDoc => loadWithContexts (mergeOverride (merged, flattenObj (ctxDoc, "", "", [])), contextJsons, satAdd idx 1, errs)
 
     (** Look up a resolved token by its dot path (with or without leading `@`).
@@ -126,7 +126,7 @@ module Tokens
     *)
     export valueOf (ts, path) = match find (ts, path)
         Success t => t.dtcgValue
-        Failure _ => ""
+        Error _ => ""
 
     expectedTypeFor attrName = match attrName
         "gap" => "dimension"
@@ -155,7 +155,7 @@ module Tokens
     checkTokenUse (ts, attrName, tokText, span) = match startsWith tokText "@design."
         true => []
         false => match find (ts, tokText)
-            Failure _ => [Diag(diagCode = "E-TOKEN-MISSING", diagMessage = "unknown DTCG token `${tokText}`", diagSpan = span, diagRelated = "")]
+            Error _ => [Diag(diagCode = "E-TOKEN-MISSING", diagMessage = "unknown DTCG token `${tokText}`", diagSpan = span, diagRelated = "")]
             Success tok =>
                 want = expectedTypeFor attrName
                 match typeMatches (tok.dtcgType, want)

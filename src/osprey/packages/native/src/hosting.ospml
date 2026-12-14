@@ -191,7 +191,7 @@ module Hosting
         9 => Success(value = Surfaces::phased touch.touchWords)
         10 => Surfaces::framed touch.touchX
         12 => scene (held, touch, ContextClick(contextX = touch.touchX, contextY = touch.touchY))
-        other => Failure(error = "Unknown event kind ${other}")
+        other => Error(message = "Unknown event kind ${other}")
 
     // A refused event changes nothing, draws the same store and tells the host why.
     refused<S, A> : (Surface<S, A>, Program<S, A>, string) -> Surface<S, A> ![ViewStream | e]
@@ -203,7 +203,7 @@ module Hosting
 
     delivered<S, A> : (Surface<S, A>, Program<S, A>, Touch) -> Surface<S, A> ![ViewStream | e]
     delivered (held, program, touch) = match message (held, touch)
-        Failure problem => refused (held, program, problem)
+        Error problem => refused (held, program, problem)
         Success meaning => Surfaces::deliver (finished (held, touch.touchKind), program, touch.touchNow, meaning)
 
     // A finished stroke or lasso starts the next one empty.

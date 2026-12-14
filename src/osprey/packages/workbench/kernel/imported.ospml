@@ -28,7 +28,7 @@ module ImportedProofs
     *)
     export check (source, name) = match checked source
         Success env => named (env, name)
-        Failure message => Failure(error = message)
+        Error message => Error(message = message)
 
     (** Every theorem in the proof export `source`, each with its own assumptions; a `Failure` when the export fails to check or declares no theorem.
     # Examples
@@ -45,46 +45,46 @@ module ImportedProofs
     *)
     export catalogue source = match checked source
         Success env => batched (env, Trust::allAxioms env)
-        Failure message => Failure(error = message)
+        Error message => Error(message = message)
 
     batched (env, assumptions) = match assumptions
-        Failure message => Failure(error = message)
+        Error message => Error(message = message)
         Success roots => catalogued (env, ProofNotation::permitted env, roots)
 
     catalogued (env, notation, roots) = populated (foldList (env.order, Success(value = []), \(entries, name) => listed (env, notation, roots, entries, name)))
 
     checked source = match byteLength source > 8388608
-        true => Failure(error = "the proof export exceeds 8 MiB")
+        true => Error(message = "the proof export exceeds 8 MiB")
         false => Checked::exported (Environment::empty (), source)
 
     named (env, name) = match Environment::find (env, name)
         Success decl => theorem (env, decl, decl.body)
-        Failure _ => Failure(error = "the export declares no `${name}`")
+        Error _ => Error(message = "the export declares no `${name}`")
 
     theorem (env, decl, body) = match body
         Theorem _ => described (decl, Trust::axioms (env, decl.name), ProofNotation::permitted env)
-        _ => Failure(error = "`${decl.name}` is not a theorem")
+        _ => Error(message = "`${decl.name}` is not a theorem")
 
     described (decl, assumptions, notation) = match assumptions
         Success names => Success(value = ImportedProof(importedName = decl.name, importedStatement = Terms::show (decl.ty, []), importedType = decl.ty, importedAxioms = names, importedNotation = notation))
-        Failure message => Failure(error = message)
+        Error message => Error(message = message)
 
     listed (env, notation, roots, entries, name) = match entries
-        Failure message => Failure(error = message)
+        Error message => Error(message = message)
         Success values => match Environment::find (env, name)
             Success decl => listedBody (env, notation, roots, values, decl, decl.body)
-            Failure message => Failure(error = message)
+            Error message => Error(message = message)
 
     listedBody (_env, notation, roots, values, decl, body) = match body
         Theorem _ => match described (decl, mapGet (roots, decl.name), notation)
             Success entry => Success(value = listAppend (values, entry))
-            Failure message => Failure(error = message)
+            Error message => Error(message = message)
         _ => Success(value = values)
 
     populated entries = match entries
-        Failure message => Failure(error = message)
+        Error message => Error(message = message)
         Success values => match isEmpty values
-            true => Failure(error = "the export declares no theorems")
+            true => Error(message = "the export declares no theorems")
             false => Success(value = values)
 
 (** Standard mathematical notation requires the actual checked declarations,
@@ -124,7 +124,7 @@ module ProofNotation
     complete (names, expected) = listLength names == listLength expected && foldList (names, true, \(ok, name) => ok && listContains (mapList (expected, \decl => decl.name), name))
 
     matches (env, expected) = match Environment::find (env, expected.name)
-        Failure _ => false
+        Error _ => false
         Success actual => listLength actual.params == listLength expected.params && Numeric::declared (env, renamed (expected, actual.params))
 
     renamed (decl, names) = decl(params = names, ty = Terms::instantiateLevels (decl.ty, decl.params, mapList (names, \name => Param name)), body = body (decl.body, decl.params, mapList (names, \name => Param name)))
@@ -237,7 +237,7 @@ module CachedImports
     ```
     *)
     export check (source, name) = match catalogue source
-        Failure message => Failure(error = message)
+        Error message => Error(message = message)
         Success entries => selected (source, name, entries)
 
     selected (source, name, entries) = match entries

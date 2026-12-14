@@ -92,18 +92,18 @@ module Link
     // A control's result: the next player, or the failure as the `error` input.
     commanded (store, result) = match result
         Success next => asked (relinked (store, store.link.linked, next, store.link.polled), [])
-        Failure problem => declined (store, problem)
+        Error problem => declined (store, problem)
 
     started (store, result) = match result
         Success next => asked (fed (relinked (store, true, next, store.link.clock), [fact ("connected", Values::flag true), fact ("error", Values::text ""), fact ("ended", Values::text "")]), [])
-        Failure problem => declined (store, problem)
+        Error problem => declined (store, problem)
 
     // [CAST-MOBILE-RECEIVER-IDENTITY] Friendly names are labels, never routing keys.
     endpoint d = "${d.host}:${toString d.port}"
 
     start (store, ask) = match ui::Lists::find (store.link.devices, \d => endpoint d == Machines::askedText (ask, "receiver"))
         Success device => started (store, Player::begin (device, Machines::askedText (ask, "file"), store.link.clock))
-        Failure _ => declined (store, "choose a receiver first")
+        Error _ => declined (store, "choose a receiver first")
 
     live (store, act) = match store.link.linked
         true => commanded (store, act store.link.player)
@@ -146,7 +146,7 @@ module Link
         machine = machineOf store
         label = match ui::Lists::find (Machines::choicesOf (machine, "receivers"), \c => c.choiceKey == Machines::text (machine, "receiver"))
             Success choice => choice.choiceLabel
-            Failure _ => ""
+            Error _ => ""
         fed (store, [fact ("receiverName", Values::text label)])
 
     (** A control's lever pulled with its value, then the requests answered. *)
@@ -205,7 +205,7 @@ module Link
         devices = Discovery::browse text
         first = match listGet devices 0
             Success device => endpoint device
-            Failure _ => ""
+            Error _ => ""
         chosen = Machines::text (machineOf store, "receiver")
         keep = ui::Lists::any (devices, \d => endpoint d == chosen)
         settled (fed (withDevices (store, devices), [fact ("searched", Values::flag true), fact ("receivers", Values::list (mapList (devices, \d => receiver (devices, d)))), fact ("receiver", Values::text (ui::Pick::either (keep, chosen, first)))]))
@@ -217,7 +217,7 @@ module Link
 
     (** A capability's completion: the device browse or the file picker. *)
     export completed (store, ticket, outcome) = match outcome
-        Failure problem => match ticket
+        Error problem => match ticket
             "discover" => settled (failed (fed (store, [fact ("searched", Values::flag true)]), problem))
             _ => settled (failed (store, problem))
         Success text => match ticket
@@ -250,7 +250,7 @@ module Link
 
     polled (store, now) = match Player::poll (store.link.player, now, 1)
         Success p => settled (fed (finished (store, p), listConcat (facts (p, now)) (refused p)))
-        Failure problem =>
+        Error problem =>
             _ended = Player::end store.link.player
             settled (fed (relinked (store, false, store.link.player, store.link.polled), [fact ("connected", Values::flag false), fact ("error", Values::text "Connection lost: ${problem}")]))
 

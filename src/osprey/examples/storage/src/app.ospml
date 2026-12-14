@@ -74,7 +74,7 @@ module Browse
         walk = store.walk
         match outcome
             Success _ => Runtime::step (store(walk = walk(walkStage = "ready")))
-            Failure problem => Runtime::step (store(walk = walk(walkStage = "failed", walkProblem = problem)))
+            Error problem => Runtime::step (store(walk = walk(walkStage = "failed", walkProblem = problem)))
 
     // A chosen folder joins the places once, and is measured; the chooser's result text is the
     // chosen path, empty when it was cancelled.
@@ -91,7 +91,7 @@ module Browse
             false => Runtime::step store
             true => match outcome
                 Success path => chosen (store, path)
-                Failure _ => Runtime::step store
+                Error _ => Runtime::step store
 
     up store = match Disk::isRoot (store.place.osName, store.place.openFolder)
         true => Runtime::step store
@@ -111,7 +111,7 @@ module Browse
         Success item => match item.itemFolder && item.itemLink == false && item.itemGuarded == false
             true => measure (store, path)
             false => Runtime::step store
-        Failure _ => Runtime::step store
+        Error _ => Runtime::step store
 
     (** Applies a row choice: a place in the sidebar, or a folder in the listing. *)
     export chose (store, action, key) = match action
@@ -135,7 +135,7 @@ module App
     // A folder named at launch opens first; otherwise the person's home does.
     opening (home, arguments) = match listGet arguments 0
         Success folder => Pick::either (folder == "", home, folder)
-        Failure _ => home
+        Error _ => home
 
     (** Applies one message: a tap, a row choice, the hidden-items switch or a completion. *)
     export update (_, store, message) =

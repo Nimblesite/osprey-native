@@ -10,7 +10,7 @@ import ui::Values
 
 realMachine path = match MachineDocs::load (readFile path ?: "")
     Success machine => machine
-    Failure problem =>
+    Error problem =>
         expect ("${path} loads: ${problem}", "${path} loads")
         MachineDocs::faulty problem
 
@@ -95,7 +95,7 @@ realCanvasEdits () =
 // The machine's first scene's own size, in scene units, which a host fits into its region.
 sceneSize machine = match listGet (nativeScenes machine) 0
     Success scene => "${scene.sketchWidth}x${scene.sketchHeight}"
-    Failure _ => "none"
+    Error _ => "none"
 
 realCanvasRoomAndSliders () =
     perception = realSkinned (signalMachine (), "perception")

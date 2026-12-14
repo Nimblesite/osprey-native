@@ -38,7 +38,7 @@ firstSketch walked = listGet walked.walkSketches 0
 // The scene rows of the first scene `walked` drew, in drawing order.
 firstRows walked = match firstSketch walked
     Success drawn => ui::Streams::rows (drawn.sketchedRow, drawn.sketchedAs)
-    Failure _ => []
+    Error _ => []
 
 // The button binds control 0 and the scene control 1, as their told event members say.
 buttonBeforeScene held =
@@ -57,7 +57,7 @@ blankSketched () = ui::Sketched(sketchedRow = 0, sketchedAs = blankSketch ())
 // The sketch of the first scene `walked` drew, or a blank sketch.
 firstScene walked = match firstSketch walked
     Success drawn => drawn.sketchedAs
-    Failure _ => blankSketch ()
+    Error _ => blankSketch ()
 
 // The atlas of the first scene `walked` drew.
 sceneAtlasOf walked = (firstScene walked).sketchAtlas
@@ -121,7 +121,7 @@ sceneHeld binding =
 // What `input` means to the scene bound at control 0, spelt as its kind and numbers, or the refusal.
 sceneSaid : (ui::Binding<Act>, ui::Input) -> string
 sceneSaid (binding, input) = match Surfaces::scene (sceneHeld (binding), 0, input)
-    Failure problem => problem
+    Error problem => problem
     Success message =>
         still = Messages::ignoring (message, "tap")
         Messages::dispatch (message, still(onText = \(_, _) => "text", onToggle = \(_, _) => "flag", onSize = \(_, _) => "size", onCompleted = \(_, _) => "done", onPhase = \_ => "phase", onStroke = \(_, _) => "stroke", onLasso = \(_, _) => "lasso", onFrame = \_ => "frame", onControl = \(_, theInput) => Inputs::route (theInput, \(name, down) => "key ${name} ${down}", \(x, y, down, shift) => "pointer ${x} ${y} ${down} ${shift}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))
@@ -211,7 +211,7 @@ sceneCaseEverySymbolEncodesAsADistinctHost () =
 tabSymbol node = match node
     ui::Tabs entries _ _ => match listGet entries 0
         Success tab => tab.tabSymbol
-        Failure _ => ""
+        Error _ => ""
     _ => ""
 
 // [UI-COMPONENTS-SYMBOLS]: every node that shows a symbol sends its name, and a row without one sends none.

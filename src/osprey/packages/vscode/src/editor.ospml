@@ -16,7 +16,7 @@ module Editor
     nameds (name, items) = mapList (items, \item => named (name, item))
 
     request (ticket, operation, arguments, timeout, limit, slice) = match ticket != "" && bounded (timeout, limit)
-        false => Failure(error = "vscode.request.invalid-bounds-or-ticket")
+        false => Error(message = "vscode.request.invalid-bounds-or-ticket")
         true => Success(value = Requests::ask (ticket, ui::HostCall(hostNamespace = "vscode", hostOperation = operation, hostArguments = arguments, hostTimeout = timeout, hostLimit = limit, hostSlice = slice)))
 
     (** The trusted host's workspace folders, active document and trust state.
@@ -26,7 +26,7 @@ module Editor
         Success request => match request.capability
             ui::HostCall space operation _ timeout limit _ => "${request.ticket}: ${space}.${operation} timeout=${timeout} limit=${limit}"
             _ => "another capability"
-        Failure message => "refused: ${message}"
+        Error message => "refused: ${message}"
     snapshot = Editor::workspaces "workspace:1"
     unticketed = Editor::workspaces ""
     print "${described snapshot} | ${described unticketed}"
@@ -45,7 +45,7 @@ module Editor
         Success request => match request.capability
             ui::HostCall space operation arguments _ _ _ => "${space}.${operation} ${headers arguments}"
             _ => "another capability"
-        Failure message => "refused: ${message}"
+        Error message => "refused: ${message}"
     opened = Editor::openDocument ("open:1", "file:///work/app/main.osp", 12, 4)
     command = Editor::openDocument ("open:1", "command:workbench.action.closeWindow", 1, 1)
     print "${described opened} | ${described command}"
@@ -55,7 +55,7 @@ module Editor
     ```
     *)
     export openDocument (ticket, uri, line, column) = match fileUri uri && line > 0 && column > 0
-        false => Failure(error = "vscode.document.invalid-resource-or-location")
+        false => Error(message = "vscode.document.invalid-resource-or-location")
         true => request (ticket, "document.open", [named ("uri", uri), named ("line", toString line), named ("column", toString column)], 10000, 1024, "")
 
     (** Run an authorized executable without a shell, with explicit stdin, workspace and hard limits. The host independently checks workspace trust, executable authority and bounds.
@@ -66,7 +66,7 @@ module Editor
         Success request => match request.capability
             ui::HostCall space operation arguments timeout limit slice => "${space}.${operation} ${headers arguments} timeout=${timeout} limit=${limit} slice=${slice}"
             _ => "another capability"
-        Failure message => "refused: ${message}"
+        Error message => "refused: ${message}"
     run = Editor::processInput ("run:1", "osprey-pkg", ["tree", "--direct"], "", "file:///work/app", 30000, 1048576, "client/report")
     nameless = Editor::processInput ("run:1", "", ["tree"], "", "file:///work/app", 30000, 1048576, "client/report")
     print "${described run} | ${described nameless}"
@@ -76,7 +76,7 @@ module Editor
     ```
     *)
     export processInput (ticket, executable, arguments, input, workspace, timeout, limit, slice) = match fileUri workspace && executable != "" && slice != ""
-        false => Failure(error = "vscode.process.invalid-executable-workspace-or-slice")
+        false => Error(message = "vscode.process.invalid-executable-workspace-or-slice")
         true => request (ticket, "process.input", listConcat [named ("executable", executable)] (listConcat (nameds ("argv", arguments)) [named ("stdin", input), named ("workspace", workspace)]), timeout, limit, slice)
 
     (** Read resource-scoped editor configuration; executable settings remain machine-scoped in the host.
@@ -87,7 +87,7 @@ module Editor
         Success request => match request.capability
             ui::HostCall space operation arguments _ _ _ => "${space}.${operation} ${headers arguments}"
             _ => "another capability"
-        Failure message => "refused: ${message}"
+        Error message => "refused: ${message}"
     scoped = Editor::configuration ("config:1", "osprey.packages", "vscode-remote://ssh-remote+dev/work/app")
     remote = Editor::configuration ("config:1", "osprey.packages", "https://example.test")
     print "${described scoped} | ${described remote}"
@@ -97,7 +97,7 @@ module Editor
     ```
     *)
     export configuration (ticket, section, workspace) = match section != "" && fileUri workspace
-        false => Failure(error = "vscode.configuration.invalid-section-or-workspace")
+        false => Error(message = "vscode.configuration.invalid-section-or-workspace")
         true => request (ticket, "configuration.read", [named ("section", section), named ("workspace", workspace)], 10000, 1048576, "")
 
     (** Reveal an existing host-registered Osprey Native webview, never arbitrary HTML or script.
@@ -108,7 +108,7 @@ module Editor
         Success request => match request.capability
             ui::HostCall space operation arguments _ _ _ => "${space}.${operation} ${headers arguments}"
             _ => "another capability"
-        Failure message => "refused: ${message}"
+        Error message => "refused: ${message}"
     shown = Editor::revealView ("view:1", "osprey.packages")
     nameless = Editor::revealView ("view:1", "")
     print "${described shown} | ${described nameless}"
@@ -118,5 +118,5 @@ module Editor
     ```
     *)
     export revealView (ticket, view) = match view == ""
-        true => Failure(error = "vscode.view.missing-id")
+        true => Error(message = "vscode.view.missing-id")
         false => request (ticket, "webview.reveal", [named ("view", view)], 10000, 1024, "")

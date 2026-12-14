@@ -19,7 +19,7 @@ import markup::Codegen
 import markup::Lsp
 
 isErr r = match r
-    Failure _ => true
+    Error _ => true
     Success _ => false
 
 fx x = markup::Fixed(payload = markup::FixedBox(fixedAt = x))
@@ -93,7 +93,7 @@ test ("tdbin screen pack round-trips all @osprey/native aligned records and unio
     encoded = PackEncode::encode pack
     same = match PackDecode::decode encoded
         Success got => structuralEquals (got, pack)
-        Failure _ => false
+        Error _ => false
     expect (same, true)
     expect (length encoded > 100, true))
 
@@ -160,11 +160,11 @@ playerScreen () = join [
 
 hasSub (hay, needle) = match indexOf hay needle
     Success _ => true
-    Failure _ => false
+    Error _ => false
 
 attrVal (node, name) = match ListOps::find (node.dNodeAttrs, \a => a.dAttrName == name)
     Success a => a.dAttrValue
-    Failure _ => ""
+    Error _ => ""
 
 test ("lossless CST print(parse(s)) == s byte-for-byte across valid, commented, trailing-comma and malformed fixtures", \() =>
     fixtures = [
@@ -184,7 +184,7 @@ test ("retentive bidirectional lens satisfies GetPut, PutGet, Retentiveness and 
     src = playerScreen ()
     getPutOk = match Lens::put ([], src)
         Success out => out == src
-        Failure _ => false
+        Error _ => false
     edits = [
         markup::SetAttr(editId = "root", editAttr = "gap", editValue = "@space.l"),
         markup::SetAttr(editId = "play", editAttr = "label", editValue = "\"Resume\""),
@@ -194,15 +194,15 @@ test ("retentive bidirectional lens satisfies GetPut, PutGet, Retentiveness and 
     ]
     edited = Lens::put (edits, src) ?: ""
     putGetOk = match Lens::get edited
-        Failure _ => false
+        Error _ => false
         Success tree => ListOps::all ([nodeCheck (tree, "root", \n => attrVal (n, "gap") == "@space.l"), nodeCheck (tree, "play", \n => attrVal (n, "label") == "\"Resume\"" && attrVal (n, "@design.pin") == "true" && length n.dNodeHandlers == 1), nodeCheck (tree, "title", \n => n.dNodeText == "title | fit 40"), nodeCheck (tree, "status", \n => n.dNodeKind == "badge")], \b => b)
     retained = ListOps::all (["// Player screen comment", "/* Responsive root */", "@design.grid: 8,", "enabled: playback in [ready]", "on press -> play"], \frag => hasSub (edited, frag))
     refusedEnabled = isErr (Lens::put ([markup::SetAttr(editId = "play", editAttr = "enabled", editValue = "true")], src))
     refusedRemoveDev = isErr (Lens::put ([markup::RemoveAttr(editId = "play", editAttr = "enabled")], src))
     removedOk = match Lens::put ([markup::RemoveAttr(editId = "root", editAttr = "gap"), markup::DeleteNode(editId = "status")], edited)
-        Failure _ => false
+        Error _ => false
         Success s2 => match Lens::get s2
-            Failure _ => false
+            Error _ => false
             Success t2 => nodeCheck (t2, "root", \n => attrVal (n, "gap") == "") && isErr (Lens::findNode (t2, "status"))
     expectAll [getPutOk, putGetOk, retained, refusedEnabled, refusedRemoveDev, removedOk])
 
@@ -221,7 +221,7 @@ hasCode (diags, code) = ListOps::any (diags, \d => d.diagCode == code)
 
 nodeCheck (tree, id, pred) = match Lens::findNode (tree, id)
     Success n => pred n
-    Failure _ => false
+    Error _ => false
 
 checkCases (pairs, runner) = ListOps::all (pairs, \p => hasCode (runner p.src, p.code))
 
@@ -279,8 +279,8 @@ test ("bounded RTC statechart verifier catches cycles and unreachable states whi
     blendMid = match listGet ls 0
         Success l => match listGet l.plBlends 0
             Success b => States::evalBlend (b, 0.5) == 0.625
-            Failure _ => false
-        Failure _ => false
+            Error _ => false
+        Error _ => false
     negCases = [
         { src = "screen S { states loop { initial a\n a -> b\n b -> a } stack #r {} }", code = "E-STATE-CYCLE" },
         { src = "screen S { states st { initial a\n state orphan {}\n a -> b on go } stack #r {} }", code = "E-STATE-UNREACHABLE" },
@@ -312,11 +312,11 @@ test ("codegen emits typed Osprey Data/Command/Module and canonical tdbin screen
     ts = Tokens::load (sampleTokensJson (), [])
     res = Codegen::compile (playerScreen (), ts, "")
     ok = match res
-        Failure _ => false
+        Error _ => false
         Success out =>
             decoded = match PackDecode::decode out.outPackBytes
                 Success p => structuralEquals (p, out.outPack)
-                Failure _ => false
+                Error _ => false
             ListOps::all ([
                 out.outScreenName == "Player",
                 hasSub (out.outOspreySource, "type PlayerData ="),
@@ -340,16 +340,16 @@ test ("LSP service provides diagnostics, token/field completions, hover, gotoDef
     hovCmd = Lsp::hover (src, ts, "seek")
     defTdOk = match Lsp::gotoDef (src, td, "title")
         Success d => d.defFile == "contract.td" && d.defLine == 2
-        Failure _ => false
+        Error _ => false
     defLocalOk = match Lsp::gotoDef (src, "", "playback")
         Success d => d.defFile == "screen" && d.defLine > 0
-        Failure _ => false
+        Error _ => false
     hot = Lsp::hotReloadPack (src, ts, "")
     hotOk = match hot
         Success bs => match PackDecode::decode bs
             Success p => p.header.screenName == "Player"
-            Failure _ => false
-        Failure _ => false
+            Error _ => false
+        Error _ => false
     expectAll [
         length (Lsp::diagnostics (src, ts, "")) == 0,
         length tokComps == 3,
@@ -441,18 +441,18 @@ test ("full vocabulary SignalFlow screen compiles, formats, verifies, and exerci
     sf = fullVocabScreen ()
     compiled = Codegen::compile (sf, ts, "")
     compOk = match compiled
-        Failure _ => false
+        Error _ => false
         Success out =>
             decoded = match PackDecode::decode out.outPackBytes
                 Success p => length p.skins == 5 && length p.templates > 15 && length p.layers == 1
-                Failure _ => false
+                Error _ => false
             decoded && hasSub (out.outOspreySource, "type SignalFlowData =") && hasSub (out.outOspreySource, "ToggleBypass")
     fmtOk = length (Formatter::format sf) > 100
     // UTF-8 2-byte (é), 3-byte (♪), 4-byte (🚀) round-trip + malformed UTF-8 & WireTreeCodec error paths:
     uStr = "café ♪ 🚀"
     uDec = match Wire::getString (Wire::putString ([], uStr), 0)
         Success c => c.cursorValue == uStr
-        Failure _ => false
+        Error _ => false
     badU2 = isErr (Wire::getString ([2, 0, 0, 0, 195, 40], 0))
     badU3 = isErr (Wire::getString ([3, 0, 0, 0, 237, 160, 128], 0))
     badLen = isErr (Wire::getString ([99, 0, 0, 0, 65], 0))
@@ -476,7 +476,7 @@ test ("full vocabulary SignalFlow screen compiles, formats, verifies, and exerci
     noAttrSrc = "screen M {\n  stack #root {\n    text #t { title }\n  }\n}\n"
     addedAttr = match Lens::put ([markup::SetAttr(editId = "root", editAttr = "gap", editValue = "@space.s")], noAttrSrc)
         Success s => hasSub (s, "(gap: @space.s)")
-        Failure _ => false
+        Error _ => false
     lensErrs = ListOps::all ([
         isErr (Lens::put ([markup::SetAttr(editId = "missing", editAttr = "gap", editValue = "4")], noAttrSrc)),
         isErr (Lens::put ([markup::DeleteNode(editId = "missing")], noAttrSrc)),
@@ -503,7 +503,7 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     extraPack = basePack(skins = listAppend basePack.skins (markup::Skin(skinName = "extra", skinTheme = markup::Theme(tokens = [], spacing = [], feedback = 0, settle = 0), skinBoard = extraBoard)))
     extraOk = match PackDecode::decode (PackEncode::encode extraPack)
         Success got => structuralEquals (got, extraPack)
-        Failure _ => false
+        Error _ => false
     // Cover all token-checked attribute kinds + float DTCG value:
     ts = Tokens::load (sampleTokensJson (), ["{\"f\":{\"$type\":\"number\",\"v\":{\"$value\":1.5}}}"])
     allAttrsSrc = "screen T { stack #r (padding: @space.m, width: @space.l, height: @space.s, stroke: @space.s, dash: @space.s, colour: @color.canvas, ink: @color.accent, line: @color.canvas) {} }"
@@ -523,11 +523,11 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     minCompiled = Codegen::compile ("screen Empty { data {} commands {} stack #r (direction: row) { text #t1 (style: @type.title, tone: @tone.good) { \"A\" } text #t2 (style: @type.caption, tone: @tone.caution) { \"B\" } text #t3 (style: @type.mono, tone: @tone.danger) { \"C\" } text #t4 (tone: @tone.secondary) { \"D\" } } }", ts2, "")
     minOk = match minCompiled
         Success o => hasSub (o.outOspreySource, "NoOp") && hasSub (o.outOspreySource, "_unit : bool") && length o.outPack.templates == 5
-        Failure _ => false
+        Error _ => false
     tokHelperOk = length (Cst::tokTexts (Parser::parse "screen K { stack #r {} }").parsedGreen) > 3 && length (Cst::screenKids (markup::GreenNode(greenKind = markup::GkRoot, greenKids = []), markup::GkSkinBlock)) == 0
     rmFirst = match Lens::put ([markup::RemoveAttr(editId = "r", editAttr = "direction"), markup::SetText(editId = "r", editText = "\"Hi\"")], "screen E { stack #r (direction: row, gap: @space.s) {} }")
         Success s => hasSub (s, "\"Hi\"") && hasSub (s, "gap: @space.s")
-        Failure _ => false
+        Error _ => false
     noInit = hasCode (States::verify (Parser::parse "screen N { states s { a -> b on go } stack #r {} }").parsedGreen, "E-STATE-INITIAL")
     badTokMiss = Tokens::valueOf (ts, "@none.x") == ""
     badAtomTag = isErr (markup::WireTreeCodec::decodeTree ([0, 99, 0, 0, 0], 0))

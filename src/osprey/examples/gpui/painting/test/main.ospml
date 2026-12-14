@@ -49,7 +49,7 @@ outlineOf shape = match shape
 // The outline of the last freehand line drawn: a fill when there is none.
 stroke () = match lastShape ()
     Success shape => outlineOf shape
-    Failure _ => ui::Fill
+    Error _ => ui::Fill
 
 dashText () = match stroke ()
     ui::Line width dashes bevel => "Line ${toString width} bevel=${toString bevel} dashes=${join (mapList dashes toString) ","}"

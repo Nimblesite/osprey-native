@@ -52,7 +52,7 @@ bench work =
 // The newest reply held under `ticket`, or nothing.
 heldUnder ticket = match Lists::find (replies, \held => held.heldTicket == ticket)
     Success held => held.heldText
-    Failure _ => ""
+    Error _ => ""
 
 hosted work =
     handle ui::Slices
@@ -70,7 +70,7 @@ picked (kind, words) =
     found = Lists::find (driven.drivenSeen.renderedControls, \c => c.controlKind == kind)
     match found
         Success c => hosted (\() => perform Host.drive (Drive::sent (driven, ui::Touch(touchNow = driven.drivenNow, touchKind = ui::Hosting::control, touchOrdinal = c.controlOrdinal, touchWords = words, touchDetail = "", touchX = 0.0, touchY = 0.0, touchDown = false, touchShift = false))))
-        Failure _ => expect ("no ${kind} control", "")
+        Error _ => expect ("no ${kind} control", "")
 
 // The request `ticket` completed with HTTP `status`, its body held under the ticket.
 reply (ticket, status, body) =
@@ -172,7 +172,7 @@ pressPage (label, page) =
 // The choices of the picker labelled `label`; its heading above it shares the words.
 choices (label, expected) = match Lists::find (Views::labelled (driven.drivenSeen, label), \c => c.controlKind == "picker")
     Success c => expect (join c.controlChoices ",", expected)
-    Failure _ => expect ("no picker labelled ${label}", expected)
+    Error _ => expect ("no picker labelled ${label}", expected)
 
 // Both listings answered again, as every mutation's reply asks for them.
 reloaded () =

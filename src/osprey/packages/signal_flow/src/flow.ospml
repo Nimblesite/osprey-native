@@ -86,15 +86,15 @@ module Flow
     rest values = ui::Lists::slice (values, 1, length values)
 
     undone store = match listGet store.past 0
-        Failure _ => store
+        Error _ => store
         Success current => match listGet store.past 1
-            Failure _ => store
+            Error _ => store
             Success previous =>
                 next = store(past = rest store.past, future = listConcat [current] store.future)
                 evaluated (fed (next, previous))
 
     redone store = match listGet store.future 0
-        Failure _ => store
+        Error _ => store
         Success next =>
             restored = store(past = listConcat [next] store.past, future = rest store.future)
             evaluated (fed (restored, next))

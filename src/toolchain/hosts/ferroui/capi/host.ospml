@@ -37,7 +37,7 @@ shown surface =
     store = surface.surfaceSession.sessionStore
     application = program ()
     match Nodes::frame (application.programRender (store, store, [], []), "Osprey")
-        Failure problem => refused problem
+        Error problem => refused problem
         Success issued => kept (surface, issued)
 
 kept (surface, issued) =
@@ -60,7 +60,7 @@ begun _ = ( shown (stepped (\() => Hosting::opened (held, program (), now (), 0,
 delivered (tag, _sender, _value) = ( answer tag)
 
 answered (issued, tag) = match Nodes::message (issued, tag, Ferro::eventText ())
-    Failure problem => refused problem
+    Error problem => refused problem
     Success message => shown (stepped (\() => Surfaces::deliver (held, program (), now (), message)))
 
 main () =

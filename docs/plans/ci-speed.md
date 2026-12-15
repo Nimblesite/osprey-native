@@ -52,8 +52,8 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
       seconds)`) and fix the slowest without dropping assertions
 - [ ] [CI-SPEED-GPUI-RELINK] Build `osprey-gpui` once in kit mode for the window self-tests and load each app's
       library, as the shipped kit does; saves about 1.5 min per OS
-- [ ] [CI-SPEED-TOOLCHAIN] Cache the brew and apt toolchain or use the runner image's LLVM; drop
-      `apt-get update` where packages are already installed; saves about 30 s × 10 jobs per run
+- [x] [CI-SPEED-TOOLCHAIN] Skip `apt-get update`/install and `brew install` for packages already on the runner
+      image (`released-osprey/action.yml`: `dpkg -s`, `brew list --versions`, `HOMEBREW_NO_AUTO_UPDATE=1`)
 - [x] [CI-SPEED-CACHE-BLOAT] Delete the superseded studio and msys2 caches, and give `trim-cargo-cache.sh` a
       size report so bloat shows up in the logs
 - [x] [CI-SPEED-RELEASE-CARRY] Every release compiled every kit from nothing (FerroUI 14–23 min, GPUI 10–12 min)

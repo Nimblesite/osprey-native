@@ -13,12 +13,32 @@ runs:
     - name: clang, OpenSSL and SQLite (Linux)
       if: runner.os == 'Linux'
       shell: bash
-      run: bash scripts/ci/apt-update.sh && sudo apt-get install -y clang llvm libssl-dev libsqlite3-dev pkg-config
+      run: |
+        set -euo pipefail
+        missing=()
+        for pkg in clang llvm libssl-dev libsqlite3-dev pkg-config; do
+          dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+        done
+        if [ "${#missing[@]}" -gt 0 ]; then
+          bash scripts/ci/apt-update.sh
+          sudo apt-get install -y --no-install-recommends "${missing[@]}"
+        fi
     - name: LLVM and OpenSSL (macOS)
       if: runner.os == 'macOS'
       shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
       run: |
-        brew install llvm openssl@3 pkg-config
+        set -euo pipefail
+        missing=()
+        for pkg in llvm openssl@3 pkg-config; do
+          brew list --versions "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+        done
+        if [ "${#missing[@]}" -gt 0 ]; then
+          brew install "${missing[@]}"
+        fi
         echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
         echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig" >> "$GITHUB_ENV"
     # The release's archive holds the binary and its runtime archives side by side: all of it goes to

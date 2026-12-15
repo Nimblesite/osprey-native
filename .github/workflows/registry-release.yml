@@ -6,7 +6,8 @@ name: Registry release
 # workflow, the `registry-release` environment (deployable from main only) and `refs/heads/main`. The
 # registry allocates the version, scans the commit and waits for reviewer approval, and an @osprey release
 # also for a second publisher's passkey: the run summary links both.
-#   gh workflow run registry-release.yml -f package=graphics
+# @osprey/graphics is the exception: its grant names release.yml, which releases it (gh workflow run release.yml --ref main).
+#   gh workflow run registry-release.yml -f package=native
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +15,7 @@ on:
         description: The package under src/osprey/packages to release, or workbench (src/osprey/packages/workbench)
         required: true
         type: choice
-        options: [native, graphics, signal_flow, uitest, vscode, workbench]
+        options: [native, signal_flow, uitest, vscode, workbench]
 
 permissions: {}
 

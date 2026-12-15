@@ -54,7 +54,7 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
       library, as the shipped kit does; saves about 1.5 min per OS
 - [ ] [CI-SPEED-TOOLCHAIN] Cache the brew and apt toolchain or use the runner image's LLVM; drop
       `apt-get update` where packages are already installed; saves about 30 s × 10 jobs per run
-- [ ] [CI-SPEED-CACHE-BLOAT] Delete the superseded studio and msys2 caches, and give `trim-cargo-cache.sh` a
+- [x] [CI-SPEED-CACHE-BLOAT] Delete the superseded studio and msys2 caches, and give `trim-cargo-cache.sh` a
       size report so bloat shows up in the logs
 - [x] [CI-SPEED-RELEASE-CARRY] Every release compiled every kit from nothing (FerroUI 14–23 min, GPUI 10–12 min)
       and ran journeys. Now a release runs on tags only and runs no tests, because CI ran them on that commit. It

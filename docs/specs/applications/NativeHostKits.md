@@ -70,6 +70,7 @@ Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%`
 
 - The launcher of version X fetches kits only from the release of version X. An index of another version is refused.
 - A host is compiled against one shared-frame layout, and the app's runtime refuses any other ([NATIVE-SHM-LAYOUT]). So each kit names the compiler release it was built against, from `scripts/osprey-version`, in its own `kit.json` and in the release's `kits.json` (`osprey`, per kit). The launcher compares it with `osprey --version` before it downloads the kit, and again before it builds anything. A mismatch names both versions and what to install.
+- [NATIVE-KIT-BUMP] Every six hours [`osprey-bump.yml`](../../../.github/workflows/osprey-bump.yml) compares `scripts/osprey-version` with ospreylang's latest release. A newer one gets a branch holding the bump, a CI run on it and one issue linking both. A person opens the pull request, because Actions may not open one here.
 - Source versions stay `0.0.0-dev`; the release stamps the tag's version in the runner's tree only.
 
 ## The index and its checks [NATIVE-KIT-INDEX] [NATIVE-KIT-VERIFY]

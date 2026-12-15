@@ -87,17 +87,21 @@ module AdditionCases
 
     (** [UI-COMPONENTS-EDITOR]: cursor offsets arrive as placed integers, clamp at zero and read non-numbers as zero. *)
     export cursorValues () =
-        expect (placed "7", "integer typed:7")
-        expect (placed "${0 - 3}", integerTyped0)
-        expect (placed "junk", integerTyped0)
-        expect (placed "", integerTyped0)
-        expect (placed "3 9", "integer typed:3")
-        expect (reached "7", "7..7")
-        expect (reached "3 9", "3..9")
-        expect (reached "9 3", "9..9")
-        expect (reached "${0 - 2} 5", "0..5")
-        expect (reached "4 junk", "4..4")
-        expect (reached "junk", "0..0")
+        forEachList ([
+            { raw = "7", want = "integer typed:7" },
+            { raw = "${0 - 3}", want = integerTyped0 },
+            { raw = "junk", want = integerTyped0 },
+            { raw = "", want = integerTyped0 },
+            { raw = "3 9", want = "integer typed:3" },
+        ], \case => expect (placed case.raw, case.want))
+        forEachList ([
+            { raw = "7", want = "7..7" },
+            { raw = "3 9", want = "3..9" },
+            { raw = "9 3", want = "9..9" },
+            { raw = "${0 - 2} 5", want = "0..5" },
+            { raw = "4 junk", want = "4..4" },
+            { raw = "junk", want = "0..0" },
+        ], \case => expect (reached case.raw, case.want))
 
     (** `node`'s board fields, spelt as one string a table can hold. *)
     export boardSpelled node = match node
@@ -295,14 +299,16 @@ module AdditionCases
     // `node` tells exactly as the framed stack it is.
     tellsAsFramed (node, framed) = expect (spelled (toldOf node) == spelled (toldOf framed), true)
 
+    bodyText s = "{kind=\"text\",text=\"${s}\",role=\"body\",tone=\"primary\"}"
+
+    expectPair (node, head, first, second) = expectTold (node, "{${head},children=[${bodyText first},${bodyText second}]}")
+
     (** [NATIVE-SHM-NODES] Stacks, splits and layers keep their axis and children; the theme's spacing scale tells the gap a host lays them with. *)
     export toldStacksCase () =
-        forEachList ([
-            { node = Ui::column [Ui::text "One", Ui::text "Two"], wanted = "{kind=\"stack\",axis=\"vertical\",children=[{kind=\"text\",text=\"One\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Two\",role=\"body\",tone=\"primary\"}]}" },
-            { node = Ui::row [Ui::text "A", Ui::text "B"], wanted = "{kind=\"stack\",axis=\"horizontal\",children=[{kind=\"text\",text=\"A\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"B\",role=\"body\",tone=\"primary\"}]}" },
-            { node = Ui::split [Ui::text "List", Ui::text "Detail"], wanted = "{kind=\"split\",children=[{kind=\"text\",text=\"List\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Detail\",role=\"body\",tone=\"primary\"}]}" },
-            { node = Ui::layer [Ui::text "Back", Ui::text "Front"], wanted = "{kind=\"layer\",children=[{kind=\"text\",text=\"Back\",role=\"body\",tone=\"primary\"},{kind=\"text\",text=\"Front\",role=\"body\",tone=\"primary\"}]}" },
-        ], \probe => expectTold (probe.node, probe.wanted))
+        expectPair (Ui::column [Ui::text "One", Ui::text "Two"], "kind=\"stack\",axis=\"vertical\"", "One", "Two")
+        expectPair (Ui::row [Ui::text "A", Ui::text "B"], "kind=\"stack\",axis=\"horizontal\"", "A", "B")
+        expectPair (Ui::split [Ui::text "List", Ui::text "Detail"], "kind=\"split\"", "List", "Detail")
+        expectPair (Ui::layer [Ui::text "Back", Ui::text "Front"], "kind=\"layer\"", "Back", "Front")
         expect (toldSpacing (), "spacing=[#4,#10,#16]")
         // Spaced layouts are framed stacks: the gap, line alignment, own-width hug and growth each set once.
         parts = [Ui::text "A", Ui::text "B"]

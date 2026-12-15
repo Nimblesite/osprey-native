@@ -11,9 +11,13 @@ name: Release
 #            release is that release's archive restamped, not built again (scripts/kits-changed.sh) [CI-SPEED-RELEASE-CARRY]
 #   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
 #   brew, scoop   the launcher's formula and manifest
+# Run by hand on main it does none of that: it releases @osprey/graphics to the package registry, because that package's
+# passkey-signed grant names this workflow file [NATIVE-REGISTRY-RELEASE]. Every other package uses registry-release.yml.
+#   gh workflow run release.yml --ref main
 on:
   push:
     tags: ["v[0-9]*"]
+  workflow_dispatch:
 
 # [SWR-SEC-TOKEN-PRIVILEGE] read-only by default; a job that needs more says so.
 permissions:
@@ -29,8 +33,28 @@ env:
   DESCRIPTION: "Build native apps for any device: starts an Osprey Native project, fetches its host and runs it"
 
 jobs:
+  # The grant names no environment; this job still runs in `registry-release`, which deploys from main only.
+  graphics:
+    name: Release @osprey/graphics
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: registry-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: Nimblesite/osprey-packages/.github/actions/release@ab44d6677059606657a857bde37c677b931df8ec
+        with:
+          osprey-pkg-version: v0.8.0
+          project: src/osprey/packages/graphics
+
   scope:
     name: Decide release scope
+    if: github.event_name == 'push'
     uses: ./.github/workflows/release-change-detection.yml
     permissions:
       contents: read
@@ -40,6 +64,7 @@ jobs:
 
   version:
     name: Resolve version from tag
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

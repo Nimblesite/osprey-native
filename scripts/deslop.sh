@@ -3,10 +3,10 @@
 # (exit 3) above its duplication threshold. Usage: scripts/deslop.sh [extra deslop args]
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-tag=v0.52.1
+tag=v0.52.3
 case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) platform=macos-arm64; sha=59febd7bdd5e4a84834f61db4e6cb45d6251945a99854abe4751e6980accf7ee ;;
-    Linux-x86_64) platform=linux-x64; sha=7caa98c12299344194e8545a53c4e5c115878eb0329fbd9a2226b9694ab9589e ;;
+    Darwin-arm64) platform=macos-arm64; sha=054299d9d3397363ce7e6517f9be940eae324f005c007b7cbbb69425ebf06a4a ;;
+    Linux-x86_64) platform=linux-x64; sha=e272b53bcc3843c627fd25b91791c1b9fae0cc0288f7ec0c1848be96c3a50a46 ;;
     *) echo "deslop.sh: no pinned deslop for $(uname -s)-$(uname -m)" >&2; exit 1 ;;
 esac
 name="deslop-${tag#v}-$platform"

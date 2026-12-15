@@ -7,10 +7,9 @@ use std::collections::HashMap;
 use serde_json::json;
 
 use crate::cabi;
-use crate::host::Host;
 use crate::rows::Scene;
 
-use super::{collect_handles, on_ui_thread, release_all, shown_from_json, texts_of};
+use super::{collect_handles, handles_of, release_all, shown_from_json, texts_of, with_root};
 
 const TOKENS: [(&str, &str, &str); 9] = [
     ("text", "#111111", "#EEEEEE"),
@@ -164,10 +163,7 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
 #[test]
 fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
     let _serial = crate::ffi::test_support::serial();
-    on_ui_thread(|| {
-        let root = cabi::create("Border").expect("root");
-        let host = Host::new();
-        host.attach(root).expect("attach");
+    with_root(|root, host| {
         let mut scenes = HashMap::new();
         scenes.insert(
             0,
@@ -233,10 +229,7 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         }
 
         // Trigger interactive C ABI controls (Button, CheckBox, ComboBox, TextBox, TabControl, ListBox, Expander).
-        let find = |kind: &str| {
-            let tid = cabi::type_id(kind);
-            handles.iter().copied().find(|&h| cabi::type_of(h) == tid)
-        };
+        let find = |kind: &str| handles_of(&handles, kind).into_iter().next();
         if let Some(btn) = find("Button") { cabi::raise(btn, "Click").expect("button Click"); }
         if let Some(chk) = find("CheckBox") { cabi::set_bool(chk, "IsChecked", true).expect("CheckBox"); }
         if let Some(cb) = find("ComboBox") { cabi::set_i64(cb, "SelectedIndex", 1).expect("ComboBox"); }
@@ -250,18 +243,13 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         }
 
         release_all(handles);
-        cabi::frame_clear(root);
-        cabi::release(root);
     });
 }
 
 #[test]
 fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
     let _serial = crate::ffi::test_support::serial();
-    on_ui_thread(|| {
-        let root = cabi::create("Border").expect("root");
-        let host = Host::new();
-        host.attach(root).expect("attach");
+    with_root(|root, host| {
         host.set_dark(true);
         let regions = vec![(
             "root",
@@ -296,11 +284,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         host.redraw();
 
         let handles = collect_handles(root);
-        let by_kind = |name: &str| {
-            let tid = cabi::type_id(name);
-            handles.iter().copied().filter(|&h| cabi::type_of(h) == tid).collect::<Vec<_>>()
-        };
-        let combos = by_kind("ComboBox");
+        let combos = handles_of(&handles, "ComboBox");
         assert_eq!(combos.len(), 3, "expected 3 ComboBoxes");
         assert_eq!(cabi::get_i64(combos[0], "SelectedIndex", -99), 0, "first picker initial SelectedIndex");
         assert_eq!(cabi::get_str(combos[0], "SelectionBoxItem"), "Choose module…", "first picker SelectionBoxItem");
@@ -313,10 +297,10 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
             "unexpected dark-mode picker diagnostics: {:?}",
             host.diagnostics()
         );
-        let tabs = by_kind("TabControl");
+        let tabs = handles_of(&handles, "TabControl");
         assert_eq!(tabs.len(), 1);
         assert_eq!(cabi::get_i64(tabs[0], "SelectedIndex", -99), 1, "TabControl initial SelectedIndex");
-        let lists = by_kind("ListBox");
+        let lists = handles_of(&handles, "ListBox");
         assert_eq!(lists.len(), 1);
         assert_eq!(cabi::get_i64(lists[0], "SelectedIndex", -99), 1, "ListBox initial SelectedIndex");
 
@@ -342,8 +326,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
 
         release_all(handles);
         let handles2 = collect_handles(root);
-        let tid = cabi::type_id("ComboBox");
-        let combos2: Vec<_> = handles2.iter().copied().filter(|&h| cabi::type_of(h) == tid).collect();
+        let combos2 = handles_of(&handles2, "ComboBox");
         assert_eq!(combos2.len(), 1);
         assert_eq!(cabi::get_i64(combos2[0], "SelectedIndex", -99), 3, "appended choice SelectedIndex");
         assert_eq!(cabi::get_str(combos2[0], "SelectionBoxItem"), "Reverb 9", "appended choice SelectionBoxItem");
@@ -354,7 +337,5 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         );
 
         release_all(handles2);
-        cabi::frame_clear(root);
-        cabi::release(root);
     });
 }

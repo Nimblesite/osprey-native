@@ -150,7 +150,15 @@ A WinUI self-test writes more than the shared records:
 
 ## Goldens
 
-Goldens are the committed pictures a self-test's shots are compared with. They live beside the application, per platform and, on Windows, per display scale:
+Goldens are the committed pictures a self-test's shots are compared with. Text rendering, font files, hinting and rasterizers change between OS and UI toolkit versions: the same frame draws differently on macOS 15 and macOS 26, and likewise across SwiftUI versions, Windows builds, Android system images and browser releases. A golden is therefore pixel-identical only inside one pinned environment, never across every machine.
+
+<ul class="prose-list">
+  <li><strong>One pinned Linux container:</strong> hosts that render on Linux (FerroUI headless, GPUI and the browser) share one container image pinned by digest, with its fonts, Mesa/llvmpipe and browser fixed together. Developers and CI run that same container, so its goldens compare exact pixels with zero tolerance on any machine.</li>
+  <li><strong>Pinned vendor runners:</strong> hosts bound to their vendor's OS (SwiftUI on macOS and iOS, WinUI and Android) run on explicit OS and SDK versions (<code>macos-NN</code>, <code>windows-NNNN</code>, exact Xcode and simulator runtime, exact Android system image — never <code>-latest</code>). Expect drift across macOS, SwiftUI, Windows and Android releases; each new environment records its own golden set via <code>OSPREY_UPDATE_GOLDENS=1</code> in a reviewed update instead of absorbing drift into an older set.</li>
+  <li><strong>Environment key:</strong> the target layout keys every golden by everything that changes its pixels, <code>goldens/&lt;host&gt;/&lt;environment&gt;/&lt;scale&gt;/&lt;screen&gt;.png</code> (for example <code>macos-26-swiftui-7</code>, <code>windows-26100</code> or <code>android-36</code>). An environment with no golden set fails explicitly rather than falling back to another environment's set.</li>
+</ul>
+
+Current per-host sets live beside each application, per platform and, on Windows, per display scale:
 
 ```text
 <app>/goldens/ios/<width>-<shot>.png        # iOS, by simulator width
@@ -186,7 +194,7 @@ A `live.json` beside a scale's goldens lists `[x, y, width, height]` rectangles 
 
 ### How FerroUI compares
 
-FerroUI's headless platform draws the same frame as the same bytes, so its goldens are compared pixel for pixel: one differing pixel, a different size or a missing golden fails the run, and a failing shot leaves `<name>-diff.png` beside it with each differing pixel red and the rest faded. Each OS has its own goldens, `goldens/ferroui/<os>`, because macOS rasterises glyphs with CoreText and Linux with FreeType, so their text edges differ by a few pixels.
+FerroUI's headless platform draws the same frame as the same bytes inside a given environment, so its goldens are compared pixel for pixel: one differing pixel, a different size or a missing golden fails the run, and a failing shot leaves `<name>-diff.png` beside it with each differing pixel red and the rest faded. Each OS — and on macOS, each major version — keeps its own goldens (`goldens/ferroui/<os>`), because macOS rasterises glyphs with CoreText (which varies across macOS versions) and Linux with FreeType, so their text edges differ by a few pixels.
 
 ```sh
 osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui/macos

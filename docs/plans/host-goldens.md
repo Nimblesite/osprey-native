@@ -26,5 +26,5 @@ Pixel-identical rendering from version to version on every host, per [NATIVE-GOL
 - [ ] [NATIVE-GOLDENS-COVERAGE] SwiftUI macOS and iOS, Android, WinUI and browser goldens for every app in
       [NATIVE-APPS-ALL]
 - [ ] [NATIVE-GOLDENS-COVERAGE] Conformance ([NATIVE-HOSTS-CONFORMANCE]) fails any app and host pair without goldens
-- [ ] Website: `self-tests-and-goldens` documents the environment key, the container and the expected drift
+- [x] Website: `self-tests-and-goldens` documents the environment key, the container and the expected drift
       across macOS, SwiftUI, Windows and Android versions

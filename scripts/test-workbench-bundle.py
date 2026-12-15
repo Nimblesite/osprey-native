@@ -292,6 +292,36 @@ class WorkbenchPackageTests(unittest.TestCase):
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn("workbench-package.py --check", refused.stderr)
 
+    def test_shipped_mp4s_carry_no_metadata_boxes(self):
+        def box(kind, body=b""):
+            return (len(body) + 8).to_bytes(4, "big") + kind.encode("latin1") + body
+
+        clean = box("ftyp", b"isom") + box("moov", box("trak", box("mdia"))) + box("mdat", b"\x00")
+        PACKAGE.check_mp4("clean.mp4", clean)
+        PACKAGE.check_mp4("eof.mp4", box("ftyp", b"isom") + box("moov") + b"\x00\x00\x00\x00mdat\x00")
+        ext64 = b"\x00\x00\x00\x01mdat" + (17).to_bytes(8, "big") + b"\x00"
+        PACKAGE.check_mp4("ext64.mp4", box("ftyp", b"isom") + box("moov") + ext64)
+        with self.assertRaisesRegex(PACKAGE.Refused, "truncated 64-bit MP4 box header"):
+            PACKAGE.check_mp4("bad64.mp4", box("ftyp", b"isom") + b"\x00\x00\x00\x01mdat\x00")
+        with self.assertRaisesRegex(PACKAGE.Refused, "disallowed MP4 metadata box udta"):
+            PACKAGE.check_mp4("bad.mp4", box("ftyp", b"isom") + box("moov", box("udta", box("meta"))) + box("mdat"))
+        with self.assertRaisesRegex(PACKAGE.Refused, "disallowed MP4 metadata box meta"):
+            PACKAGE.check_mp4("meta.mp4", box("ftyp", b"isom") + box("moov", box("meta")) + box("mdat"))
+        with self.assertRaisesRegex(PACKAGE.Refused, "does not start with an ftyp"):
+            PACKAGE.check_mp4("noftyp.mp4", box("moov") + box("mdat"))
+        with self.assertRaisesRegex(PACKAGE.Refused, "disallowed top-level MP4 box uuid"):
+            PACKAGE.check_mp4("top.mp4", box("ftyp") + box("uuid") + box("moov") + box("mdat"))
+        with self.assertRaisesRegex(PACKAGE.Refused, "one moov box and at least one mdat"):
+            PACKAGE.check_mp4("nomdat.mp4", box("ftyp") + box("moov"))
+        with self.assertRaisesRegex(PACKAGE.Refused, "truncated MP4 box header"):
+            PACKAGE.check_mp4("short.mp4", b"\x00\x00\x00")
+        with self.assertRaisesRegex(PACKAGE.Refused, "out-of-bounds MP4 box"):
+            PACKAGE.check_mp4("oob.mp4", (99).to_bytes(4, "big") + b"ftyp")
+        films = sorted((PACKAGE.PACKAGE / "lessons/media").rglob("*.mp4"))
+        self.assertGreaterEqual(len(films), 3)
+        for film in films:
+            PACKAGE.check_mp4(film.relative_to(PACKAGE.PACKAGE).as_posix(), film.read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()

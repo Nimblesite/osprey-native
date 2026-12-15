@@ -59,7 +59,7 @@ Each release also publishes its checksums signed with cosign and a build attesta
 
 So a host is a part of the toolchain instead, the way a compile target is. Adding a dependency never downloads a host; only you do, by running an `osprey-native` command.
 
-The FerroUI kits follow the same split. FerroUI writes the C library and its Osprey bindings. Osprey tests the bindings, with and without a window, and releases them: the `@osprey/ferroui` package through the registry and the `libferroui_capi` library through Homebrew and Scoop. Each Osprey Native release takes both from the Osprey release it is built with, so it keeps up with Osprey rather than with FerroUI. Found a problem? Report it where it lives: [FerroUI](https://github.com/wieslawsoltes/FerroUI/issues) for the C library, [Osprey](https://github.com/Nimblesite/osprey/issues) for the bindings, [Osprey Native](https://github.com/Nimblesite/osprey-native/issues) for the hosts.
+The FerroUI kits follow the same split. FerroUI writes the C library and its Osprey bindings. Osprey tests the bindings, with and without a window, publishes the `@osprey/ferroui` package through the registry, and holds the FerroUI pin. Each Osprey Native release takes `@osprey/ferroui` and builds `libferroui_capi` from FerroUI at that Osprey pin into its host kits, so it keeps up with Osprey rather than with FerroUI. Found a problem? Report it where it lives: [FerroUI](https://github.com/wieslawsoltes/FerroUI/issues) for the C library, [Osprey](https://github.com/Nimblesite/osprey/issues) for the bindings, [Osprey Native](https://github.com/Nimblesite/osprey-native/issues) for the hosts.
 
 ## Choosing a host
 

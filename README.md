@@ -32,7 +32,7 @@
 |---|---|
 | `src/osprey/packages/native` | `@osprey/native`: views, signals, the bridge's Osprey side |
 | `src/osprey/packages/ferroui_native` | `@osprey/ferroui-native`: Osprey Native host writing `Node<A>` trees onto ospreylang's `@osprey/ferroui` |
-| `src/toolchain/hosts/ferroui` | FerroUI, the preferred desktop host (migrating to `ferroui-capi` over `libferroui_capi` from ospreylang's release at `scripts/osprey-version`) |
+| `src/toolchain/hosts/ferroui` | FerroUI, the preferred desktop host (migrating to `ferroui-capi` over `libferroui_capi` built at ospreylang's FerroUI pin in `scripts/osprey-version`) |
 | `src/osprey/examples/gpui` | The desktop example apps: Flock, the herding game, and Painting, GPUI's painting example ported |
 | `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
 | `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |

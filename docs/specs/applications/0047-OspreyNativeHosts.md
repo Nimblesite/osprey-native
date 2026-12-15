@@ -121,7 +121,7 @@ int64 osprey_app_event(int64 now, int64 kind, int64 ordinal, const char *words, 
 - `event` delivers one typed host event ([NATIVE-SHM-EVENT]) and draws the next frame.
 - Every call — an argument, a delivered event, a refused one — writes a whole frame, which the host seals and leases when the call returns. `event` answers 0 when the event was delivered and 1 when it was refused; a refused event changes nothing, and its reason arrives as a diagnostic ask ([NATIVE-SHM-ASK]).
 - The store, its bindings and the stroke and lasso still arriving stay in the library between calls. Nothing is saved, sent or restored.
-- An application's entry keeps one `Surface` in a file-scope cell and wraps each export in `Views::shared` and `Runtime::guarded`; no application writes its own decoding.
+- An application's entry keeps one `Surface` in a file-scope cell and draws each export inside `Views::shared`, under a `try` that refuses the call (1) on an arithmetic fault; no application writes its own decoding.
 
 ### Typed events [NATIVE-SHM-EVENT]
 

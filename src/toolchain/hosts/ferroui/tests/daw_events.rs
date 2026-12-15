@@ -891,6 +891,38 @@ fn modulation_sockets(regions: &mut Regions, song: &std::path::Path) {
     std::fs::remove_file(copy).expect("remove test project");
 }
 
+/// Where the unpanned patch canvas starts: the header's lower edge, which stays put at every zoom.
+const CANVAS_TOP: f64 = 66.0;
+
+/// The zoom `patch` says it is drawn at, such as 0.8 from "Zoom level 80%".
+fn canvas_zoom(patch: &Shown) -> f64 {
+    let percent: f64 = patch
+        .scenes
+        .values()
+        .flat_map(|s| &s.access)
+        .find_map(|a| a.label.strip_prefix("Zoom level ")?.strip_suffix('%'))
+        .expect("the patch names its zoom")
+        .parse()
+        .expect("a percentage");
+    percent / 100.0
+}
+
+/// The project coordinates drawn at `(x, y)` on a patch canvas at `zoom`, before any pan.
+fn in_project((x, y): (f64, f64), zoom: f64) -> (f64, f64) {
+    (x / zoom, CANVAS_TOP + (y - CANVAS_TOP) / zoom)
+}
+
+/// Asserts that the saved `position` is `(x, y)`, to within floating-point rounding.
+fn assert_position(position: &serde_json::Value, (x, y): (f64, f64)) {
+    for (axis, target) in [("layoutX", x), ("layoutY", y)] {
+        let actual = position[axis].as_f64().expect("numeric canvas coordinate");
+        assert!(
+            (actual - target).abs() < 1e-9,
+            "{axis}: {actual} versus {target}"
+        );
+    }
+}
+
 fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
     choose_menu(regions, "View", "Bus Routing");
     let canvas = root_canvas(regions, "routing canvas");
@@ -918,6 +950,7 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
     let canvas = scene(patch_region(regions)).expect("patch canvas");
     let initial = std::fs::read(song).expect("saved project");
     let (original_x, original_y, _, _) = card(&patch, 5);
+    let zoom = canvas_zoom(&patch);
     let mut moved = patch;
     for _ in 0..3 {
         point(canvas, (950.0, 650.0), true);
@@ -951,12 +984,16 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
     point(canvas, (x - 25.0, y - 25.0), true);
     point(canvas, (x - 25.0, y - 25.0), false);
     let saved = read_json(song);
-    assert_eq!(
-        saved["tracks"][5]["positions"],
-        serde_json::json!([
-            {"layoutNode":5, "layoutX":original_x + 30.0, "layoutY":original_y + 20.0}
-        ]),
-        "only the dragged Output gets a position, in project coordinates"
+    let positions = saved["tracks"][5]["positions"]
+        .as_array()
+        .expect("positions");
+    assert!(
+        positions.len() == 1 && positions[0]["layoutNode"] == 5,
+        "only the dragged Output gets a position: {positions:?}"
+    );
+    assert_position(
+        &positions[0],
+        in_project((original_x + 30.0, original_y + 20.0), zoom),
     );
     let (target_x, target_y, _, _) = card(&moved, 4);
     let menu = Library::event(0, &Touch::secondary(canvas, target_x, target_y))
@@ -980,6 +1017,7 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
 
 // [STUDIO-ROUTING-LAYOUT] A card move survives reopening the project before another action can save it.
 fn position_on_release(regions: &mut Regions, song: &std::path::Path) {
+    let zoom = canvas_zoom(&tablepad_patch(regions, false).1);
     let (canvas, (x, y), outlet) = tablepad_card(regions, false);
     choose_menu(regions, "File", "Save");
     let read = || read_json(song);
@@ -1013,13 +1051,7 @@ fn position_on_release(regions: &mut Regions, song: &std::path::Path) {
         .iter()
         .find(|at| at["layoutNode"] == 0)
         .expect("released node");
-    for (axis, target) in [("layoutX", end.0 - off.0), ("layoutY", end.1 - off.1)] {
-        let actual = moved[axis].as_f64().expect("numeric canvas coordinate");
-        assert!(
-            actual.to_bits().abs_diff(target.to_bits()) <= 1,
-            "{axis}: {actual} versus {target}"
-        );
-    }
+    assert_position(moved, in_project((end.0 - off.0, end.1 - off.1), zoom));
     positions.push(
         serde_json::json!({"layoutNode":0, "layoutX":moved["layoutX"], "layoutY":moved["layoutY"]}),
     );

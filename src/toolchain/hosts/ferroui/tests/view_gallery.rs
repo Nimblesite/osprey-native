@@ -250,6 +250,13 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
 fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
     let _serial = crate::ffi::test_support::serial();
     with_root(|root, host| {
+        // Redrawing before any regions are told emits an empty placeholder border with zero diagnostics.
+        host.redraw();
+        assert!(host.diagnostics().is_empty(), "empty-regions redraw diagnostics: {:?}", host.diagnostics());
+        let before = collect_handles(root);
+        assert!(handles_of(&before, "ComboBox").is_empty());
+        release_all(before);
+
         host.set_dark(true);
         let regions = vec![(
             "root",
@@ -266,7 +273,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
                         {"key": "filter", "label": "Filter 1"},
                         {"key": "delay", "label": "Delay 5"}
                     ]},
-                    {"kind": "picker", "label": "None", "selected": "", "event": 3, "choices": [
+                    {"kind": "picker", "label": "", "selected": "", "event": 3, "choices": [
                         {"key": "a", "label": "Alpha"}
                     ]},
                     {"kind": "tabs", "selected": "t2", "event": 4, "tabs": [
@@ -276,7 +283,14 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
                     {"kind": "rows", "selected": "r2", "event": 5, "rows": [
                         {"key": "r1", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row1"}},
                         {"key": "r2", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row2"}}
-                    ]}
+                    ]},
+                    {"kind": "framed", "style": {"width": 220, "height": 48, "grow": true, "textSize": 15, "left": 4, "top": 2, "right": 4, "bottom": 2}, "body": {
+                        "kind": "stack", "axis": "horizontal", "children": [
+                            {"kind": "label", "label": "Plain", "symbol": ""},
+                            {"kind": "badge", "label": "Tag", "symbol": "", "tone": "accent"},
+                            {"kind": "empty", "title": "Nothing", "detail": "Yet", "symbol": ""}
+                        ]
+                    }}
                 ]
             }),
         )];
@@ -323,6 +337,9 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         )];
         host.adopt_for_test(shown_from_json(&updated, Some(full_theme_json()), HashMap::new(), vec![]));
         host.redraw();
+        // Second identical redraw and unknown key confirm sync_selections is idempotent and ignores absent keys.
+        host.redraw();
+        assert!(crate::view::sync_selections(root, &[(1, 3), (999, 0)]).is_ok());
 
         release_all(handles);
         let handles2 = collect_handles(root);

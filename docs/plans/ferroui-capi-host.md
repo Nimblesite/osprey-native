@@ -67,7 +67,7 @@ program.programRender ──Node<A>──▶ nodes.ospml ── ferro_frame_open
 - [ ] `@osprey/ferroui` under `--memory=ownership`: `ferroviews::bound` and `seekAttrs` are refused (they return an attribute or message a borrowed parameter owns), plus 8 test callbacks storing into lists; blocked on ospreylang#521
 - [x] PNG shots and pixel-exact goldens in the FerroUI host's headless self-test (`self_test_shots.rs`, `goldens.rs`, `make ferroui-self-test`), on FerroUI's headless platform (wieslawsoltes/FerroUI#2115) [UI-MACHINE-SELF-TEST]
 - [x] Menus reach macOS: `ferro_add_child` takes `NativeMenuItem`s into a `NativeMenu` and `ferro_app_set_name` names the app (fork branch `capi-native-menus`); `tests/menu_bar.rs` asserts the titles AppKit's main menu holds and the process name [FERROUI-MENUS] (Nimblesite/osprey-native#51)
-- [ ] ospreylang pins upstream FerroUI, not the fork commit a0ff19d5 (Nimblesite/osprey#523). wieslawsoltes/FerroUI#2115 and #2131 are merged; at upstream `36bdb1a3` all 633 pinned functions keep their signatures and the library builds on macOS arm64. Left there: regenerate `capi.osp` for 255 new functions
+- [x] ospreylang pins upstream FerroUI, not the fork (Nimblesite/osprey#523): v0.43.0 pins `36bdb1a3`, taken here by `scripts/osprey-version`; the macOS and Linux self-test goldens are drawn at it
 - [ ] Studio's own self-test held to FerroUI goldens in Perception (Nimblesite/osprey-native#53)
 - [ ] WinUI goldens (`goldens/windows`) run in osprey-native's Windows CI: today only ospreylang's targets ran `goldens.ps1`
 - [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)

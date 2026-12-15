@@ -186,12 +186,31 @@ pub(crate) fn release_all(handles: Vec<FerroHandle>) {
     }
 }
 
+/// Runs `work` on the FerroUI UI thread with a fresh attached `Border` root and `Host`,
+/// clearing and releasing the root afterwards.
+pub(crate) fn with_root(
+    work: impl FnOnce(FerroHandle, &std::rc::Rc<crate::host::Host>) + Send + 'static,
+) {
+    on_ui_thread(move || {
+        let root = cabi::create("Border").expect("root border");
+        let host = crate::host::Host::new();
+        host.attach(root).expect("attach root");
+        work(root, &host);
+        cabi::frame_clear(root);
+        cabi::release(root);
+    });
+}
+
+/// All handles in `handles` whose FerroUI type matches `type_name`.
+pub(crate) fn handles_of(handles: &[FerroHandle], type_name: &str) -> Vec<FerroHandle> {
+    let target = cabi::type_id(type_name);
+    handles.iter().copied().filter(|&h| cabi::type_of(h) == target).collect()
+}
+
 /// All text values of handles whose FerroUI type matches `type_name`.
 pub(crate) fn texts_of(handles: &[FerroHandle], type_name: &str, prop: &str) -> Vec<String> {
-    let target = cabi::type_id(type_name);
-    handles
-        .iter()
-        .filter(|&&h| cabi::type_of(h) == target)
-        .map(|&h| cabi::get_str(h, prop))
+    handles_of(handles, type_name)
+        .into_iter()
+        .map(|h| cabi::get_str(h, prop))
         .collect()
 }

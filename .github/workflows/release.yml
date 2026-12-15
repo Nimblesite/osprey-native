@@ -47,9 +47,9 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Nimblesite/osprey-packages/.github/actions/release@ab44d6677059606657a857bde37c677b931df8ec
+      - uses: Nimblesite/osprey-packages/.github/actions/release@ed33aa398d86a55516bc9a2f35f8b144690b9b33
         with:
-          osprey-pkg-version: v0.8.0
+          osprey-pkg-version: v0.11.0
           project: src/osprey/packages/graphics
 
   scope:
@@ -116,7 +116,17 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          path: .split
           persist-credentials: false
+      # `@capi` embeds ospreylang's @osprey/ferroui at the scripts/osprey-version tag [FERROUI-RAW].
+      - name: Lay the Osprey workspace
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ws=$GITHUB_WORKSPACE
+          [ "$RUNNER_OS" != Windows ] || ws=$(cygpath -u "$ws")
+          bash .split/scripts/workspace.sh "$ws"
       - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # 1.100.1
         with:
           toolchain: 1.100.1

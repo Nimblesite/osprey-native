@@ -10,14 +10,12 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 
-use crate::cabi;
 use crate::ffi;
-use crate::host::Host;
 use crate::store;
 use crate::view;
 
 use super::host_smoke::{argument, request};
-use super::{collect_handles, on_ui_thread, release_all, shown_from_json, texts_of};
+use super::{collect_handles, handles_of, release_all, shown_from_json, texts_of, with_root};
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -144,10 +142,7 @@ fn verify_store_read_capability(ticket: &str) {
 }
 
 fn verify_probe_tree_renders() {
-    on_ui_thread(|| {
-        let root = cabi::create("Border").expect("root border");
-        let host = Host::new();
-        host.attach(root).expect("attach root");
+    with_root(|root, host| {
         let frame = shown_from_json(
             &[
                 (
@@ -186,15 +181,12 @@ fn verify_probe_tree_renders() {
         let handles = collect_handles(root);
         let texts = texts_of(&handles, "TextBlock", "Text");
         assert!(texts.iter().any(|t| t == "Count 1"), "rendered texts: {texts:?}");
-        let button_tid = cabi::type_id("Button");
-        let buttons = handles.iter().filter(|&&h| cabi::type_of(h) == button_tid).count();
+        let buttons = handles_of(&handles, "Button").len();
         assert_eq!(buttons, 2);
         let boxes = texts_of(&handles, "TextBox", "Text");
         assert!(boxes.iter().any(|t| t == "from-store"), "rendered boxes: {boxes:?}");
         assert!(host.diagnostics().is_empty(), "diagnostics: {:?}", host.diagnostics());
         release_all(handles);
-        cabi::frame_clear(root);
-        cabi::release(root);
     });
 }
 

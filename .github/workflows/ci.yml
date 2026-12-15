@@ -58,10 +58,11 @@ jobs:
           xargs -d "\n" git add -f -- < .split/paths
           git grep -l --no-index -e "native/src" -e "hosts/kit/app" -- 'src/osprey/examples/**/osprey.toml' 'src/osprey/packages/**/osprey.toml' 'src/osprey/packages/workbench/**osprey.toml' \
             | xargs -n 1 dirname | xargs git add -f --
-          # ospreylang's `_check_programs` also runs its editor-parity corpus gate (#569, #574), which needs ospreylang's
-          # whole index: with this narrowed one it finds none of its must-reject programs and calls every known gap closed
-          # (Nimblesite/osprey#583). Run the program check alone until that gate reads a narrowed index.
-          node scripts/ci/test-check-programs.mjs --compiler "$PWD/target/release/osprey"
+          # `_check_programs` without its editor-parity sweep, which is ospreylang's own gate and refuses a narrowed index
+          # laid over its own checkout (Nimblesite/osprey#591): the gate's self-test, then the check itself.
+          export OSPREY_BIN="$PWD/target/release/osprey"
+          node scripts/ci/test-check-programs.mjs --compiler "$OSPREY_BIN"
+          "$OSPREY_BIN" scripts/ci/check-programs.py --run --quiet --no-warnings | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
       - name: One Osprey warning anywhere fails the build; info findings pass ([NATIVE-LINTS])
         run: make -f scripts/make/osprey-native.mk osprey-lints
       - &node

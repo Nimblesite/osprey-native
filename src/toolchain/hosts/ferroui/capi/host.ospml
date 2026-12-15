@@ -15,7 +15,7 @@ extern time (out : Ptr) -> int
 extern getenv (name : string) -> string
 
 // The application's surface, kept through the application's own `Keep`, and how the frame drawn last answers
-// FerroUI's tags: a function of the tag alone, so the host names none of the application's types.
+// FerroUI's tags: a function of no application type, so the host names none of the application's types.
 mut held = Surfaces::idle (initial ())
 mut answer = unheard
 mut pending = []
@@ -31,10 +31,10 @@ effect Queue
 
 (** Retains how the frame drawn last answers FerroUI's tags and their text. *)
 effect Answering
-    answering : ((int, string) -> int) => Unit
+    answering : ((int, string, bool) -> int) => Unit
 
 // The answer before any frame is drawn: no tag has been issued yet.
-unheard (tag, _text) = refused "FerroUI sent tag ${tag} before the host drew a frame"
+unheard (tag, _text, _more) = refused "FerroUI sent tag ${tag} before the host drew a frame"
 
 // Runs one step of the application: its arithmetic guarded, slices refused, and nothing drawn through rows.
 stepped work =
@@ -42,11 +42,12 @@ stepped work =
         fetch key => "slice ${key} is not held by the FerroUI host yet"
     ( Views::quiet work)
 
-// Writes `surface`'s view as FerroUI's frame and keeps both; 0 when the application took the step.
-shown surface =
+// Writes `surface`'s view as FerroUI's frame, its tags after those `earlier` issued, and keeps both; 0 when the
+// application took the step.
+shown (surface, earlier) =
     store = surface.surfaceSession.sessionStore
     application = program ()
-    match Nodes::frame (application.programRender (store, store, [], []), "Osprey")
+    match Nodes::frame (application.programRender (store, store, [], []), "Osprey", earlier)
         Error problem => refused problem
         Success issued => kept (surface, issued)
 
@@ -56,7 +57,7 @@ kept (surface, issued) =
     handle Answering
         answering next => answer := next
     perform Keep.keep surface
-    perform Answering.answering (\(tag, text) => answered (issued, tag, text))
+    perform Answering.answering (\(tag, text, more) => answered (issued, tag, text, more))
     Hosting::answer surface
 
 refused problem =
@@ -65,12 +66,13 @@ refused problem =
 
 now () = time (ferroui::osprey_ffi_null ())
 
-begun _ = faultless (try (shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false)))))
+begun _ = faultless (try (shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false)), [])))
 
-// FerroUI's dispatcher only records the event, with the text it carries for this call alone: a C callback must
-// terminate ([ERR-DEADLINE]) and an application's step may not, so the host's loop answers it (`drained`).
+// FerroUI's dispatcher only records the event: a C callback must terminate ([ERR-DEADLINE]) and an application's step
+// may not, so the host's loop answers it (`drained`). FerroUI owns the event's text until its next event, and
+// `Ferro::eventText` lends that buffer, so the queue keeps a copy.
 delivered (tag, _sender, _value) =
-    queued (listConcat pending [Heard(heardTag = tag, heardText = Ferro::eventText ())])
+    queued (listConcat pending [Heard(heardTag = tag, heardText = Ferro::eventText () + "")])
     0
 
 // Replaces the events waiting for the loop with `events`.
@@ -79,21 +81,35 @@ queued events =
         queue next => pending := next
     perform Queue.queue events
 
-// Answers the events FerroUI delivered since the last call, in order: the status of the last, 0 when none came.
+(** The events left to answer, and the status of the one answered last. *)
+type Draining =
+    drainingLeft : int
+    drainingStatus : int
+
+// Answers the events FerroUI delivered since the last call, in order: `closedStatus` once the window closed, else the
+// status of the last, 0 when none came.
 drained () =
     heard = pending
     queued []
-    foldList (heard, 0, \(_, event) => faultless (try (answer (event.heardTag, event.heardText))))
+    (foldList (heard, Draining(drainingLeft = length heard, drainingStatus = 0), settled)).drainingStatus
+
+// Answers `event` unless the window closed before it. While others wait, the frame it draws keeps every tag they name.
+settled (draining, event) =
+    left = satSub draining.drainingLeft 1
+    status = match draining.drainingStatus == closedStatus
+        true => closedStatus
+        false => faultless (try (answer (event.heardTag, event.heardText, left > 0 || length pending > 0)))
+    Draining(drainingLeft = left, drainingStatus = status)
 
 faultless attempt = match attempt
     Success code => code
     Error fault => refused "arithmetic fault ${toString fault.kind}"
 
-answered (issued, tag, text) = match tag == closing
+answered (issued, tag, text, more) = match tag == closing
     true => closedStatus
     false => match Nodes::message (issued, tag, text)
         Error problem => refused problem
-        Success message => shown (stepped (\() => Surfaces::deliver (held, program (), now (), message)))
+        Success message => shown (stepped (\() => Surfaces::deliver (held, program (), now (), message)), ui::Pick::either (more, issued, []))
 
 // The tag the window's Closed event is bound to, one no frame issues, and the status that ends the loop on it.
 closing = 0 - 1
@@ -109,17 +125,15 @@ watched () = match ferroui::ferro_frame_find (0, 1)
             true => 0
             false => refused "the window's Closed event could not be bound: ${bound}"
 
-// Answers what FerroUI delivered, then steps its UI thread, until its window closes or a step fails. Under the
-// system's loop a pump waits for nothing, so the loop rests a frame between steps.
-looped () = match drained ()
-    0 => match toInt (ferroui::ferro_app_pump 16)
+// Answers what FerroUI delivered, then steps its UI thread, until its window closes or a pump fails; a refused event
+// says why and changes nothing. Under the system's loop a pump waits for nothing, so the loop rests between steps.
+looped () = match drained () == closedStatus
+    true => 0
+    false => match toInt (ferroui::ferro_app_pump 16)
         0 =>
             sleep 16
             looped ()
         status => status
-    status => ended status
-
-ended status = ui::Pick::either (status == closedStatus, 0, status)
 
 hosted () = after (toInt (ferroui::ferro_app_init_hosted 0), \() => after (begun 0, \() => after (watched (), looped)))
 

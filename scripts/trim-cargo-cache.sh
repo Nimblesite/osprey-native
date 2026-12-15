@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Strips non-reusable CI bloat from Cargo target directories before actions/cache/save (#38),
 # keeping main's total Actions cache well under GitHub's 10 GB eviction cap while preserving
-# every compiled dependency crate (deps/*.rlib, deps/*.rmeta, build/*/out).
+# every compiled dependency crate (deps/*.rlib, deps/*.rmeta, build/*/out). Reports before and
+# after sizes so cache bloat shows up in CI logs [CI-SPEED-CACHE-BLOAT].
 set -euo pipefail
 
 for dir in "$@"; do
     [ -d "$dir" ] || continue
+    before=$(du -sh "$dir" 2>/dev/null | awk '{print $1}')
     # Incremental compilation caches and coverage profiles are never reusable across CI runs.
     rm -rf \
         "$dir/incremental" \
@@ -31,4 +33,7 @@ for dir in "$@"; do
             -name '*.pdb' \
         \) -delete 2>/dev/null || true
     done
+    after=$(du -sh "$dir" 2>/dev/null | awk '{print $1}')
+    echo "trim-cargo-cache: $dir: $before -> $after"
+    du -sh "$dir"/* 2>/dev/null | sort -hr | head -n 5 | sed 's/^/  /' || true
 done

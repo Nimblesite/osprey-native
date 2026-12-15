@@ -19,7 +19,7 @@ int64_t osprey_app_event(int64_t now, int64_t kind, int64_t ordinal, const char 
 
 The host calls `osprey_main` once, then `osprey_app_argument` once per launch argument, then `osprey_app_open`, and `osprey_app_event` for everything after that, always from one thread. Strings are borrowed for the call only. Every call — an argument, an open, an event, an event the application refused — writes one whole frame. `event` answers 0 when the event was delivered and 1 when it was refused; a refused event changes nothing, and its reason arrives as a diagnostic ask.
 
-The Osprey side of the boundary is [`surface.ospml`](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/src/surface.ospml) and [`hosting.ospml`](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/src/hosting.ospml) in `@osprey/native`: an application exports three functions wrapped in `Views::shared` and `Runtime::guarded`, and hands its events to `Hosting::event`.
+The Osprey side of the boundary is [`surface.ospml`](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/src/surface.ospml) and [`hosting.ospml`](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/src/hosting.ospml) in `@osprey/native`: an application exports three functions that each draw inside `Views::shared` and refuse an arithmetic fault with `try … ?: 1`, and hands its events to `Hosting::event`.
 
 ## One frame, four runs [NATIVE-SHM]
 
@@ -176,10 +176,12 @@ delivered (held, ordinal, words) = match listGet held.bound ordinal
     Error _ => refused held
     Success action => shown (Screen::update (held.store, action, words))
 
-hosted work =
+hosted work = try sheltered work ?: 1
+
+sheltered work =
     handle Keep
         keep next => live := next
-    Runtime::guarded (\() => Views::shared work)
+    Views::shared work
 
 argument (_ : string) = 0
 open (_ : int, _ : int, _ : string, _ : string, _ : bool) = hosted (\() => shown Screen::first)

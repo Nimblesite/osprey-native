@@ -262,23 +262,12 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
     assert_eq!(opened["returnedFrames"], json!(0));
     assert_eq!(opened["presentedFrames"], json!(0));
 
+    let assert_open_err = |handle: &str, needle: &str| {
+        let args = ["handle", handle, "sampleRate", "48000", "backend", "headless"];
+        assert!(answer(&call("open", &args, 1_000)).err().as_deref().unwrap_or("").contains(needle));
+    };
     // Duplicate handle rejected explicitly.
-    assert!(answer(&call(
-        "open",
-        &[
-            "handle",
-            "mix-1",
-            "sampleRate",
-            "48000",
-            "backend",
-            "headless"
-        ],
-        1_000,
-    ))
-    .err()
-    .as_deref()
-    .unwrap_or("")
-    .contains("already open"));
+    assert_open_err("mix-1", "already open");
 
     // Write 512 stereo frames as raw hex f32le, then 4 frames as f32csv.
     let samples: Vec<f32> = (0..1024).map(|i| if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
@@ -323,11 +312,7 @@ fn audio_headless_lifecycle_separates_all_three_clocks_and_validates_inputs() {
         let name = format!("slot-{slot}");
         let _ = call_ok("open", &["handle", &name, "sampleRate", "48000", "backend", "headless"]);
     }
-    assert!(answer(&call("open", &["handle", "slot-8", "sampleRate", "48000", "backend", "headless"], 1_000))
-        .err()
-        .as_deref()
-        .unwrap_or("")
-        .contains("occupied"));
+    assert_open_err("slot-8", "occupied");
     reap();
 
     // Validation & error branches via compact data table.

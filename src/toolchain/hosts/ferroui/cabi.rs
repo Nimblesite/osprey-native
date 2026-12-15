@@ -117,6 +117,7 @@ extern "C" {
     fn ferro_frame_commit(root: FerroHandle) -> FerroStatus;
     fn ferro_frame_dispatcher(function: Option<EventFn>) -> FerroStatus;
     fn ferro_frame_event_text() -> *const c_char;
+    fn ferro_frame_find(root: FerroHandle, key: i64) -> FerroHandle;
     fn ferro_frame_clear(root: FerroHandle) -> FerroStatus;
 
     fn ferro_class_register(name: *const c_char, length: i64, base: i32) -> i64;
@@ -559,6 +560,12 @@ pub fn frame_commit(root: FerroHandle) -> Result<(), String> {
 pub fn frame_event_text() -> String {
     // SAFETY: returns the UTF-8 text of the value property for the event being dispatched.
     cstr_to_string(unsafe { ferro_frame_event_text() })
+}
+
+pub fn frame_find(root: FerroHandle, key: i64) -> Option<FerroHandle> {
+    // SAFETY: looks up a keyed retained frame element under `root` on the UI thread (+1 ref).
+    let handle = unsafe { ferro_frame_find(root, key) };
+    (handle != 0).then_some(handle)
 }
 
 pub fn frame_clear(root: FerroHandle) {

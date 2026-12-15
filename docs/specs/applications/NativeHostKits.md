@@ -28,6 +28,7 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 | WinUI | prebuilt | the published Native AOT host | nothing more |
 | Browser | prebuilt | `host.js`, `host.css`, `index.html` with three tokens to fill | nothing more |
 | SwiftUI | source | the Swift package and the bridge headers | Xcode |
+| iOS | source | the Swift package, bridge headers, and iOS runtime archives | Xcode |
 | Android | source | the Gradle project, the bridge headers, the Android runtime archives | Android Studio |
 
 SwiftUI and Android are source kits ([NATIVE-KIT-SOURCE]) because Apple's and Google's stores require an app built and signed with their own tools, so a developer shipping there has those tools already. The kit's `build.sh` copies the host into the project's build folder and builds it there; the kit itself is never written to.
@@ -70,6 +71,7 @@ Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%`
 
 - The launcher of version X fetches kits only from the release of version X. An index of another version is refused.
 - A host is compiled against one shared-frame layout, and the app's runtime refuses any other ([NATIVE-SHM-LAYOUT]). So each kit names the compiler release it was built against, from `scripts/osprey-version`, in its own `kit.json` and in the release's `kits.json` (`osprey`, per kit). The launcher compares it with `osprey --version` before it downloads the kit, and again before it builds anything. A mismatch names both versions and what to install.
+- [NATIVE-KIT-BUMP] Every six hours [`osprey-bump.yml`](../../../.github/workflows/osprey-bump.yml) compares `scripts/osprey-version` with ospreylang's latest release. A newer one gets a branch holding the bump, a CI run on it and one issue linking both. A person opens the pull request, because Actions may not open one here.
 - Source versions stay `0.0.0-dev`; the release stamps the tag's version in the runner's tree only.
 
 ## The index and its checks [NATIVE-KIT-INDEX] [NATIVE-KIT-VERIFY]
@@ -102,7 +104,7 @@ Kits install under `~/.osprey/hosts/<host>/<version>/` and are shared by every p
 | `osprey-native build [--host <host>]` | Builds the app for the host into `build/native/<host>` |
 | `osprey-native hosts [list]` | Names this release's hosts for this machine and which are installed |
 | `osprey-native hosts add <host>` / `remove <host>` | Fetches or deletes a kit |
-| `osprey-native doctor` | Reports the compiler and, for each installed host, any program it needs that is missing |
+| `osprey-native doctor` | Reports the compiler and, for each installed host, any program it needs that is missing ([NATIVE-KIT-DOCTOR]) |
 
 The host is the one named by `--host`, else the first in the project's `native.toml` `[native] hosts`, else the default ([NATIVE-KIT-DEFAULT]): WinUI on Windows, FerroUI elsewhere. WinUI needs nothing more; FerroUI needs a C compiler on macOS and Linux to link the app's library, and no platform SDK. A missing kit is fetched on first use, with one line saying so.
 
@@ -145,13 +147,13 @@ Every action is pinned to a commit, and each job has only the permissions it use
 
 | Check | Where | State |
 | --- | --- | --- |
-| The launcher's journey: list, new, build, run, serve, fetch over HTTP, every refusal | `tests/journey` in CI on Linux; 97.8% of its lines | passing |
+| The launcher's journey: list, new, build, run, serve, fetch over HTTP, every refusal | `tests/journey` in CI on Linux; gated at 99% of its lines | passing |
 | A kit host loads an app's library, binds its import and draws the first frame | `loaded_tests` in the GPUI host, macOS | passing |
 | `new`, then `run -- --smoke` with the GPUI kit | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `build` with the SwiftUI kit: a signed `.app` | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `run --host web`: the page opens in a browser, and tapping Add moves the count from 0 to 1 | by hand in Chromium, macOS arm64 | passing |
 | `new`, then `run -- --smoke` with the GPUI kit and a build with the browser kit, on Linux | `host-kits.yml` on a pull request | passing |
-| The same journey on Windows; a build with the FerroUI and WinUI kits | `ci.yml` (`ferroui-windows`), `release.yml` | passing on macOS and Linux; Windows FerroUI MSVC kit and PR CI restored (#17); Windows kit journey runs in `release.yml` |
-| The Android kit | none: the archive is built, and no journey builds a project with it yet | not verified |
+| The same journey on Windows; a build with the FerroUI and WinUI kits | `ci.yml` (`ferroui-host (windows-latest)`, `gpui-host (windows-latest)`), `release.yml` builds and packages kits only | passing on macOS, Linux, and Windows |
+| The Android and iOS source kits | `build-kit.sh` archives both; no end-to-end kit journey builds a project with them yet | not verified |
 
-Known gaps: Windows binaries are not Authenticode-signed and the macOS host binaries are not notarised, so the first launch of a downloaded host may need the operating system's approval; iOS has no kit yet and still builds from this repository's `ios.sh`.
+Known gaps: Windows binaries are not Authenticode-signed and the macOS host binaries are not notarised, so the first launch of a downloaded host may need the operating system's approval.

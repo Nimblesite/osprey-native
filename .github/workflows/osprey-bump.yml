@@ -1,0 +1,53 @@
+name: Osprey bump
+
+# [NATIVE-KIT-BUMP] A kit serves one Osprey release [NATIVE-KIT-PIN], so each new one needs a bump here (#62).
+# Actions may not open pull requests in this repository: this pushes the branch, runs its CI and files one issue.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: osprey-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Branch the newest Osprey release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Push the bump, start its CI and file its issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pinned=$(tr -d '[:space:]' < scripts/osprey-version)
+          latest=$(gh release view --repo Nimblesite/osprey --json tagName --jq .tagName)
+          [[ $latest =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Osprey's latest release has the tag '$latest'"; exit 1; }
+          if [ "$(printf '%s\n' "$pinned" "$latest" | sort -V | tail -1)" = "$pinned" ]; then
+            echo "scripts/osprey-version is $pinned; the latest release is $latest"; exit 0
+          fi
+          branch=osprey-$latest
+          title="Osprey $latest is released; kits are pinned to $pinned"
+          if ! git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            git switch --create "$branch"
+            echo "$latest" > scripts/osprey-version
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --quiet --message "Osprey $latest" scripts/osprey-version
+            git push --quiet origin "$branch"
+            gh workflow run ci.yml --ref "$branch"
+            gh workflow run host-kits.yml --ref "$branch"
+          fi
+          # Asked by title on every run, so a run that stopped after its push still files the issue.
+          filed=$(gh issue list --state all --limit 200 --json title --jq '.[].title')
+          grep -Fxq "$title" <<< "$filed" || gh issue create --title "$title" --body "No host kit serves Osprey $latest until \`scripts/osprey-version\` names it and a release ships [NATIVE-KIT-PIN].
+
+          The branch \`$branch\` holds the bump, and its [CI]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions?query=branch%3A$branch) is running. [Open its pull request]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)."

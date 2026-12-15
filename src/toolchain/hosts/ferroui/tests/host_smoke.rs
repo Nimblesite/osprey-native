@@ -16,7 +16,7 @@ use crate::theme::{hex, role_bold, role_size, role_tone, Look};
 use crate::tree::{Theme, Token};
 
 use super::capabilities::FakePicker;
-use super::{collect_handles, on_ui_thread, release_all, shown_from_json, texts_of};
+use super::{collect_handles, handles_of, on_ui_thread, release_all, shown_from_json, texts_of, with_root};
 
 pub(super) fn argument(field: i64, number: i64, text: &str) -> Field {
     Field {
@@ -99,18 +99,15 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
         1
     );
 
-    on_ui_thread(|| {
-        let root = cabi::create("Border").expect("root border");
-        let host = Host::new();
+    with_root(|root, host| {
         let clock_hits = Rc::new(Cell::new(0));
-        count_clock(&host, &clock_hits);
+        count_clock(host, &clock_hits);
 
         let menu_hits = Rc::new(Cell::new(0));
         let mh = menu_hits.clone();
         host.on_menus(Box::new(move |_| mh.set(mh.get() + 1)));
         assert_eq!(menu_hits.get(), 1);
 
-        host.attach(root).expect("attach root");
         assert_eq!(host.root_handle(), root);
         host.open(false);
         assert!(host.diagnostics().is_empty());
@@ -154,12 +151,7 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
         let texts = texts_of(&handles, "TextBlock", "Text");
         assert!(texts.iter().any(|t| t == "Count 0"), "texts: {texts:?}");
 
-        let btn_tid = cabi::type_id("Button");
-        let add = handles
-            .iter()
-            .copied()
-            .find(|&h| cabi::type_of(h) == btn_tid)
-            .expect("Add button");
+        let add = handles_of(&handles, "Button").into_iter().next().expect("Add button");
         cabi::raise(add, "Click").expect("raise Click on Add");
         release_all(handles);
 
@@ -207,21 +199,16 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
                 event: 2,
             }],
         });
-        cabi::frame_clear(root);
-        cabi::release(root);
     });
 }
 
 #[test]
 fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
     let _serial = crate::ffi::test_support::serial();
-    on_ui_thread(|| {
+    with_root(|_root, host| {
         let _ = crate::ffi::Library::init();
-        let root = cabi::create("Border").expect("root");
-        let host = Host::new();
         let clock_hits = Rc::new(Cell::new(0));
-        count_clock(&host, &clock_hits);
-        host.attach(root).expect("attach");
+        count_clock(host, &clock_hits);
 
         let asks = vec![
             request(SLICE_WRITE, "test_slice", vec![argument(1, 0, "hello")]),
@@ -255,7 +242,7 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
         assert!(clock_hits.get() >= 1);
 
         host.set_animating_for_test(true);
-        count_clock(&host, &clock_hits);
+        count_clock(host, &clock_hits);
         assert!(clock_hits.get() >= 2);
 
         host.set_calling_for_test(true);
@@ -268,8 +255,6 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
 
         std::thread::sleep(std::time::Duration::from_millis(50));
         cabi::run_jobs().expect("run jobs");
-        cabi::frame_clear(root);
-        cabi::release(root);
     });
 }
 

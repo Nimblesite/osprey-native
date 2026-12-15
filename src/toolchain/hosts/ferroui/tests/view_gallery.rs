@@ -7,10 +7,9 @@ use std::collections::HashMap;
 use serde_json::json;
 
 use crate::cabi;
-use crate::host::Host;
 use crate::rows::Scene;
 
-use super::{collect_handles, on_ui_thread, release_all, shown_from_json, texts_of};
+use super::{collect_handles, handles_of, release_all, shown_from_json, texts_of, with_root};
 
 const TOKENS: [(&str, &str, &str); 9] = [
     ("text", "#111111", "#EEEEEE"),
@@ -164,10 +163,7 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
 #[test]
 fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
     let _serial = crate::ffi::test_support::serial();
-    on_ui_thread(|| {
-        let root = cabi::create("Border").expect("root");
-        let host = Host::new();
-        host.attach(root).expect("attach");
+    with_root(|root, host| {
         let mut scenes = HashMap::new();
         scenes.insert(
             0,
@@ -233,10 +229,7 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         }
 
         // Trigger interactive C ABI controls (Button, CheckBox, ComboBox, TextBox, TabControl, ListBox, Expander).
-        let find = |kind: &str| {
-            let tid = cabi::type_id(kind);
-            handles.iter().copied().find(|&h| cabi::type_of(h) == tid)
-        };
+        let find = |kind: &str| handles_of(&handles, kind).into_iter().next();
         if let Some(btn) = find("Button") { cabi::raise(btn, "Click").expect("button Click"); }
         if let Some(chk) = find("CheckBox") { cabi::set_bool(chk, "IsChecked", true).expect("CheckBox"); }
         if let Some(cb) = find("ComboBox") { cabi::set_i64(cb, "SelectedIndex", 1).expect("ComboBox"); }
@@ -250,7 +243,116 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         }
 
         release_all(handles);
-        cabi::frame_clear(root);
-        cabi::release(root);
+    });
+}
+
+#[test]
+fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
+    let _serial = crate::ffi::test_support::serial();
+    with_root(|root, host| {
+        // Redrawing before any regions are told emits an empty placeholder border with zero diagnostics.
+        host.redraw();
+        assert!(host.diagnostics().is_empty(), "empty-regions redraw diagnostics: {:?}", host.diagnostics());
+        let before = collect_handles(root);
+        assert!(handles_of(&before, "ComboBox").is_empty());
+        release_all(before);
+
+        host.set_dark(true);
+        let regions = vec![(
+            "root",
+            json!({
+                "kind": "screen",
+                "title": "Pickers",
+                "children": [
+                    {"kind": "picker", "label": "Add component", "selected": "choose", "event": 1, "choices": [
+                        {"key": "choose", "label": "Choose module…"},
+                        {"key": "filter", "label": "Filter 1"},
+                        {"key": "delay", "label": "Delay 5"}
+                    ]},
+                    {"kind": "picker", "label": "Module", "selected": "delay", "event": 2, "choices": [
+                        {"key": "filter", "label": "Filter 1"},
+                        {"key": "delay", "label": "Delay 5"}
+                    ]},
+                    {"kind": "picker", "label": "", "selected": "", "event": 3, "choices": [
+                        {"key": "a", "label": "Alpha"}
+                    ]},
+                    {"kind": "tabs", "selected": "t2", "event": 4, "tabs": [
+                        {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab1"}},
+                        {"key": "t2", "label": "Two", "child": {"kind": "text", "text": "Tab2"}}
+                    ]},
+                    {"kind": "rows", "selected": "r2", "event": 5, "rows": [
+                        {"key": "r1", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row1"}},
+                        {"key": "r2", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row2"}}
+                    ]},
+                    {"kind": "framed", "style": {"width": 220, "height": 48, "grow": true, "textSize": 15, "left": 4, "top": 2, "right": 4, "bottom": 2}, "body": {
+                        "kind": "stack", "axis": "horizontal", "children": [
+                            {"kind": "label", "label": "Plain", "symbol": ""},
+                            {"kind": "badge", "label": "Tag", "symbol": "", "tone": "accent"},
+                            {"kind": "empty", "title": "Nothing", "detail": "Yet", "symbol": ""}
+                        ]
+                    }}
+                ]
+            }),
+        )];
+        host.adopt_for_test(shown_from_json(&regions, Some(full_theme_json()), HashMap::new(), vec![]));
+        host.redraw();
+
+        let handles = collect_handles(root);
+        let combos = handles_of(&handles, "ComboBox");
+        assert_eq!(combos.len(), 3, "expected 3 ComboBoxes");
+        assert_eq!(cabi::get_i64(combos[0], "SelectedIndex", -99), 0, "first picker initial SelectedIndex");
+        assert_eq!(cabi::get_str(combos[0], "SelectionBoxItem"), "Choose module…", "first picker SelectionBoxItem");
+        assert_eq!(cabi::get_i64(combos[1], "SelectedIndex", -99), 1, "second picker initial SelectedIndex");
+        assert_eq!(cabi::get_str(combos[1], "SelectionBoxItem"), "Delay 5", "second picker SelectionBoxItem");
+        assert_eq!(cabi::get_i64(combos[2], "SelectedIndex", -99), -1, "unselected picker SelectedIndex");
+        assert_eq!(cabi::get_str(combos[2], "SelectionBoxItem"), "", "unselected picker SelectionBoxItem");
+        assert!(
+            host.diagnostics().is_empty(),
+            "unexpected dark-mode picker diagnostics: {:?}",
+            host.diagnostics()
+        );
+        let tabs = handles_of(&handles, "TabControl");
+        assert_eq!(tabs.len(), 1);
+        assert_eq!(cabi::get_i64(tabs[0], "SelectedIndex", -99), 1, "TabControl initial SelectedIndex");
+        let lists = handles_of(&handles, "ListBox");
+        assert_eq!(lists.len(), 1);
+        assert_eq!(cabi::get_i64(lists[0], "SelectedIndex", -99), 1, "ListBox initial SelectedIndex");
+
+        // Reconcile with a newly appended choice selected, and switch to light theme foreground.
+        host.set_dark(false);
+        let updated = vec![(
+            "root",
+            json!({
+                "kind": "screen",
+                "title": "Pickers",
+                "children": [
+                    {"kind": "picker", "label": "Add component", "selected": "reverb", "event": 1, "choices": [
+                        {"key": "choose", "label": "Choose module…"},
+                        {"key": "filter", "label": "Filter 1"},
+                        {"key": "delay", "label": "Delay 5"},
+                        {"key": "reverb", "label": "Reverb 9"}
+                    ]}
+                ]
+            }),
+        )];
+        host.adopt_for_test(shown_from_json(&updated, Some(full_theme_json()), HashMap::new(), vec![]));
+        host.redraw();
+        // Second identical redraw and unknown key confirm sync_selections is idempotent and ignores absent keys.
+        host.redraw();
+        assert!(crate::view::sync_selections(root, &[(1, 3), (999, 0)]).is_ok());
+
+        release_all(handles);
+        let handles2 = collect_handles(root);
+        let combos2 = handles_of(&handles2, "ComboBox");
+        assert_eq!(combos2.len(), 1);
+        assert_eq!(cabi::get_i64(combos2[0], "SelectedIndex", -99), 3, "appended choice SelectedIndex");
+        assert_eq!(cabi::get_str(combos2[0], "SelectionBoxItem"), "Reverb 9", "appended choice SelectionBoxItem");
+        assert!(
+            host.diagnostics().is_empty(),
+            "unexpected light-mode picker diagnostics: {:?}",
+            host.diagnostics()
+        );
+
+        release_all(handles2);
     });
 }

@@ -28,14 +28,22 @@ type Ranked =
     name : string
     rank : int
 // [UI-COMPONENTS-MATH]: each layout variant preserves its semantic children.
-mathSamples () = [
-    { layout = ui::Sym "x", encoded = "{\"kind\":\"sym\",\"text\":\"x\"}" }, { layout = ui::Num "2", encoded = "{\"kind\":\"num\",\"text\":\"2\"}" },
-    { layout = ui::Seq [], encoded = "{\"kind\":\"seq\",\"items\":[]}" }, { layout = ui::Sup (ui::Sym "x") (ui::Num "2"), encoded = "{\"kind\":\"sup\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}" },
-    { layout = ui::Sub (ui::Sym "x") (ui::Num "2"), encoded = "{\"kind\":\"sub\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}" }, { layout = ui::Frac (ui::Num "2") (ui::Sym "x"), encoded = "{\"kind\":\"frac\",\"top\":{\"kind\":\"num\",\"text\":\"2\"},\"bottom\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-    { layout = ui::Root (ui::Sym "x"), encoded = "{\"kind\":\"root\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" }, { layout = ui::Binder "∀" [ui::Sym "x"] (ui::Sym "x"), encoded = "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[{\"kind\":\"sym\",\"text\":\"x\"}],\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-    { layout = ui::Op "=" (ui::Sym "x") (ui::Num "2"), encoded = "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}" }, { layout = ui::Paren (ui::Sym "x"), encoded = "{\"kind\":\"paren\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-    { layout = ui::Big "∑" (ui::Num "0") (ui::Sym "n") (ui::Sym "x"), encoded = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"0\"},\"upper\":{\"kind\":\"sym\",\"text\":\"n\"},\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-]
+mathSamples () =
+    x = ui::Sym "x"
+    two = ui::Num "2"
+    [
+        { layout = x, encoded = "{\"kind\":\"sym\",\"text\":\"x\"}" },
+        { layout = two, encoded = "{\"kind\":\"num\",\"text\":\"2\"}" },
+        { layout = ui::Seq [], encoded = "{\"kind\":\"seq\",\"items\":[]}" },
+        { layout = ui::Sup x two, encoded = "{\"kind\":\"sup\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}" },
+        { layout = ui::Sub x two, encoded = "{\"kind\":\"sub\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}" },
+        { layout = ui::Frac two x, encoded = "{\"kind\":\"frac\",\"top\":{\"kind\":\"num\",\"text\":\"2\"},\"bottom\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
+        { layout = ui::Root x, encoded = "{\"kind\":\"root\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
+        { layout = ui::Binder "∀" [x] x, encoded = "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[{\"kind\":\"sym\",\"text\":\"x\"}],\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
+        { layout = ui::Op "=" x two, encoded = "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}" },
+        { layout = ui::Paren x, encoded = "{\"kind\":\"paren\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
+        { layout = ui::Big "∑" (ui::Num "0") (ui::Sym "n") x, encoded = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"0\"},\"upper\":{\"kind\":\"sym\",\"text\":\"n\"},\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
+    ]
 test ("mathematics encodes every layout variant without flattening", \() => ui::Runtime::checked (\() =>
     forEachList (mathSamples (), \sample => expect (Doc::write (Maths::encode sample.layout), sample.encoded))))
 test ("mathematics keeps accessibility text and consumes no control ordinal", \() => ui::Runtime::checked (\() =>
@@ -675,23 +683,25 @@ test ("a surface draws view rows and takes typed events with no envelope", \() =
 // [NATIVE-SHM-EVENT] [NATIVE-SHM-SCENE] [NATIVE-SHM-VIEW]: a board, its lasso, an accessible scene and a button, drawn
 // into the real shared frame and driven through every kind of typed host event a host sends. The store is the list
 // of messages `update` received, so every event's meaning is read back exactly.
-journeyNode () = Ui::column [
-    Boards::board ("strokes", 0, true, Increment, Typed),
-    Ui::described (Ui::scene (40.0, 20.0, ["bird"], [Scenes::disc (5.0, 5.0, 2.0, Scenes::rgb (0, 0, 255), 0), Scenes::sprite (0, 9.0, 9.0, 2.0, 2.0, 0.0, Scenes::rgb (255, 255, 255), 1)], Load), mapList (sceneElements (), accessibleOf)),
-    Ui::button ("Go", "play", Increment),
-]
+// A plain accessible element at left=0 with zero value/bounds; `slidable` overrides range and value.
+accessItem (role, label, top, wide, tall, chosen) = ui::Accessible(accessRole = role, accessLabel = label, accessLeft = 0.0, accessTop = top, accessWidth = wide, accessHeight = tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = chosen)
 
 // The scene's accessible elements: role, spoken label, box, value, bounds and whether each is movable or chosen.
-sceneElements () = [
-    { role = ui::Pressable, label = "Play", left = 0.0, top = 0.0, wide = 4.0, tall = 4.0, value = 0.0, least = 0.0, most = 0.0, movable = false, chosen = false },
-    { role = ui::Slidable, label = "Volume", left = 0.0, top = 5.0, wide = 10.0, tall = 2.0, value = 0.5, least = 0.0, most = 1.0, movable = true, chosen = false },
-    { role = ui::Popup, label = "Speed", left = 0.0, top = 8.0, wide = 4.0, tall = 2.0, value = 0.0, least = 0.0, most = 0.0, movable = false, chosen = false },
-    { role = ui::MenuItem, label = "Kitchen", left = 0.0, top = 11.0, wide = 4.0, tall = 2.0, value = 0.0, least = 0.0, most = 0.0, movable = false, chosen = true },
-    { role = ui::Unannounced, label = "Backdrop", left = 0.0, top = 0.0, wide = 40.0, tall = 20.0, value = 0.0, least = 0.0, most = 0.0, movable = false, chosen = false },
-]
+sceneElements () =
+    volume = accessItem (ui::Slidable, "Volume", 5.0, 10.0, 2.0, false)
+    [
+        accessItem (ui::Pressable, "Play", 0.0, 4.0, 4.0, false),
+        volume(accessValue = 0.5, accessMax = 1.0, accessMovable = true),
+        accessItem (ui::Popup, "Speed", 8.0, 4.0, 2.0, false),
+        accessItem (ui::MenuItem, "Kitchen", 11.0, 4.0, 2.0, true),
+        accessItem (ui::Unannounced, "Backdrop", 0.0, 40.0, 20.0, false),
+    ]
 
-// The host element `item` describes.
-accessibleOf item = ui::Accessible(accessRole = item.role, accessLabel = item.label, accessLeft = item.left, accessTop = item.top, accessWidth = item.wide, accessHeight = item.tall, accessValue = item.value, accessMin = item.least, accessMax = item.most, accessMovable = item.movable, accessSelected = item.chosen)
+journeyNode () = Ui::column [
+    Boards::board ("strokes", 0, true, Increment, Typed),
+    Ui::described (Ui::scene (40.0, 20.0, ["bird"], [Scenes::disc (5.0, 5.0, 2.0, Scenes::rgb (0, 0, 255), 0), Scenes::sprite (0, 9.0, 9.0, 2.0, 2.0, 0.0, Scenes::rgb (255, 255, 255), 1)], Load), sceneElements ()),
+    Ui::button ("Go", "play", Increment),
+]
 
 journeyRegions (_, _, frames, _) = [Keyed::region (frames, Surfaces::rootKey, [], \() => journeyNode ())]
 

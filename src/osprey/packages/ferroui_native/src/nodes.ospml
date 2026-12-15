@@ -216,7 +216,8 @@ module Nodes
         ui::Board _ _ _ _ _ _ _ _ _ => unsupported (writing, "board")
         ui::Scene _ _ _ _ _ _ _ => unsupported (writing, "scene")
 
-    (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued.
+    (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued
+    after `earlier`: tags already issued for events still waiting keep the controls they name; `[]` starts the tags again.
     # Examples
     ```osprey
     demo () =
@@ -234,13 +235,13 @@ module Nodes
     1
     ```
     *)
-    export frame (regions, title) =
+    export frame (regions, title, earlier) =
         _ = Ferro::begin ()
         _ = Ferro::open ("Window", 1)
         _ = Ferro::text ("Title", title)
         _ = Ferro::number ("Width", 1200.0)
         _ = Ferro::number ("Height", 800.0)
-        written = slotted (Writing(writingIssued = [], writingRegions = regions), Surfaces::rootKey)
+        written = slotted (Writing(writingIssued = earlier, writingRegions = regions), Surfaces::rootKey)
         _ = Ferro::close ()
         match Ferro::commit ()
             Error problem => Error(message = problem)

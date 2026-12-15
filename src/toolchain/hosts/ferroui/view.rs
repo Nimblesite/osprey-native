@@ -27,12 +27,19 @@ pub(crate) const UNTONED: Color = Color::from_argb(0x80, 0x80, 0x80, 0x80);
 pub(crate) const HAIRLINE: Color = Color::from_argb(0x40, 0x80, 0x80, 0x80);
 pub(crate) const REFUSED_INK: Color = Color::from_argb(0xFF, 0xC4, 0x2B, 0x1C);
 
+/// Outputs produced while writing one frame: issued event actions and keyed selector indexes.
+pub struct Emitted {
+    pub actions: Vec<Action>,
+    pub selections: Vec<(i64, i64)>,
+}
+
 /// Frame-writing context: the host, active look, region recursion stack, and issued actions.
 pub struct Cx<'s> {
     pub(crate) host: &'s Rc<Host>,
     pub(crate) look: Look,
     stack: Vec<String>,
     actions: Vec<Action>,
+    selections: Vec<(i64, i64)>,
 }
 
 impl<'s> Cx<'s> {
@@ -42,6 +49,7 @@ impl<'s> Cx<'s> {
             look,
             stack: Vec::new(),
             actions: Vec::new(),
+            selections: Vec::new(),
         }
     }
 
@@ -51,26 +59,57 @@ impl<'s> Cx<'s> {
         i64::try_from(self.actions.len()).unwrap_or(i64::MAX)
     }
 
-    pub(crate) fn into_actions(self) -> Vec<Action> {
-        self.actions
+    /// Records a selector's target `SelectedIndex` under a unique frame key for post-commit sync
+    /// (FerroUI#2362: `ferro_frame_commit` writes `SelectedIndex` before adding child items).
+    pub(crate) fn record_selection(&mut self, index: i32) -> i64 {
+        let key = i64::try_from(self.selections.len() + 1).unwrap_or(i64::MAX);
+        self.selections.push((key, i64::from(index)));
+        key
+    }
+
+    pub(crate) fn into_emitted(self) -> Emitted {
+        Emitted {
+            actions: self.actions,
+            selections: self.selections,
+        }
     }
 }
 
 /// Emits the root region into the currently open FerroUI frame, returning its issued actions.
-pub fn emit_root(host: &Rc<Host>, look: Look) -> Result<Vec<Action>, String> {
+pub fn emit_root(host: &Rc<Host>, look: Look) -> Result<Emitted, String> {
     emit_region(host, look, "root")
 }
 
 /// Emits region `key` into the currently open FerroUI frame, returning its issued actions.
-pub fn emit_region(host: &Rc<Host>, look: Look, key: &str) -> Result<Vec<Action>, String> {
+pub fn emit_region(host: &Rc<Host>, look: Look, key: &str) -> Result<Emitted, String> {
     if !host.regions().told() {
         cabi::frame_open("Border", 0)?;
         cabi::frame_close()?;
-        return Ok(Vec::new());
+        return Ok(Emitted {
+            actions: Vec::new(),
+            selections: Vec::new(),
+        });
     }
     let mut cx = Cx::new(host, look);
     embed(&mut cx, key)?;
-    Ok(cx.into_actions())
+    Ok(cx.into_emitted())
+}
+
+/// Re-applies `SelectedIndex` on committed selectors after their child items are mounted
+/// (workaround for wieslawsoltes/FerroUI#2362).
+pub fn sync_selections(root: cabi::FerroHandle, selections: &[(i64, i64)]) -> Result<(), String> {
+    for &(key, index) in selections {
+        if let Some(handle) = cabi::frame_find(root, key) {
+            let result = if cabi::get_i64(handle, "SelectedIndex", -1) != index {
+                cabi::set_i64(handle, "SelectedIndex", index)
+            } else {
+                Ok(())
+            };
+            cabi::release(handle);
+            result?;
+        }
+    }
+    Ok(())
 }
 
 /// Emits the region `key` in place of the slot that names it, refusing cycles and missing keys.

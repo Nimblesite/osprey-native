@@ -226,7 +226,7 @@ impl Host {
         cabi::frame_str("RowDefinitions", "*,Auto")?;
         cabi::frame_open("Border", 0)?;
         cabi::frame_i64("Grid.Row", 0)?;
-        let actions = crate::view::emit_root(self, look.clone())?;
+        let emitted = crate::view::emit_root(self, look.clone())?;
         cabi::frame_close()?;
         let mut messages = self.messages.borrow().clone();
         messages.extend(self.rendered.borrow().iter().cloned());
@@ -236,7 +236,8 @@ impl Host {
         cabi::frame_close()?;
         cabi::frame_close()?;
         cabi::frame_commit(root)?;
-        *self.actions.borrow_mut() = actions;
+        crate::view::sync_selections(root, &emitted.selections)?;
+        *self.actions.borrow_mut() = emitted.actions;
         Ok(())
     }
 
@@ -254,9 +255,10 @@ impl Host {
         let result = (|| {
             cabi::frame_begin()?;
             cabi::frame_open("Border", 0)?;
-            let _ = crate::view::emit_region(self, look, key)?;
+            let emitted = crate::view::emit_region(self, look, key)?;
             cabi::frame_close()?;
-            cabi::frame_commit(window)
+            cabi::frame_commit(window)?;
+            crate::view::sync_selections(window, &emitted.selections)
         })();
         self.patching.set(false);
         result

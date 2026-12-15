@@ -22,7 +22,7 @@ Pixel-identical rendering from version to version on every host, per [NATIVE-GOL
       file for vendor-bound hosts only
 - [ ] [NATIVE-GOLDENS-UPDATE] `OSPREY_UPDATE_GOLDENS=1` on every host, writing only its own environment's set
 - [ ] [NATIVE-GOLDENS-COVERAGE] FerroUI: every app's self-test shots compared (headless platform,
-      `ferro_window_capture_png`); GPU-rendered windows once FerroUI offers a capture (wieslawsoltes/FerroUI#2257)
+      `ferro_window_capture_png`); GPU-rendered windows once ospreylang's pin holds FerroUI's capture of shown windows (wieslawsoltes/FerroUI#2271, merged; Nimblesite/osprey#523)
 - [ ] [NATIVE-GOLDENS-COVERAGE] SwiftUI macOS and iOS, Android, WinUI and browser goldens for every app in
       [NATIVE-APPS-ALL]
 - [ ] [NATIVE-GOLDENS-COVERAGE] Conformance ([NATIVE-HOSTS-CONFORMANCE]) fails any app and host pair without goldens

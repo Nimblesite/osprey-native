@@ -254,3 +254,107 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         cabi::release(root);
     });
 }
+
+#[test]
+fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        let root = cabi::create("Border").expect("root");
+        let host = Host::new();
+        host.attach(root).expect("attach");
+        host.set_dark(true);
+        let regions = vec![(
+            "root",
+            json!({
+                "kind": "screen",
+                "title": "Pickers",
+                "children": [
+                    {"kind": "picker", "label": "Add component", "selected": "choose", "event": 1, "choices": [
+                        {"key": "choose", "label": "Choose module…"},
+                        {"key": "filter", "label": "Filter 1"},
+                        {"key": "delay", "label": "Delay 5"}
+                    ]},
+                    {"kind": "picker", "label": "Module", "selected": "delay", "event": 2, "choices": [
+                        {"key": "filter", "label": "Filter 1"},
+                        {"key": "delay", "label": "Delay 5"}
+                    ]},
+                    {"kind": "picker", "label": "None", "selected": "", "event": 3, "choices": [
+                        {"key": "a", "label": "Alpha"}
+                    ]},
+                    {"kind": "tabs", "selected": "t2", "event": 4, "tabs": [
+                        {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab1"}},
+                        {"key": "t2", "label": "Two", "child": {"kind": "text", "text": "Tab2"}}
+                    ]},
+                    {"kind": "rows", "selected": "r2", "event": 5, "rows": [
+                        {"key": "r1", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row1"}},
+                        {"key": "r2", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row2"}}
+                    ]}
+                ]
+            }),
+        )];
+        host.adopt_for_test(shown_from_json(&regions, Some(full_theme_json()), HashMap::new(), vec![]));
+        host.redraw();
+
+        let handles = collect_handles(root);
+        let by_kind = |name: &str| {
+            let tid = cabi::type_id(name);
+            handles.iter().copied().filter(|&h| cabi::type_of(h) == tid).collect::<Vec<_>>()
+        };
+        let combos = by_kind("ComboBox");
+        assert_eq!(combos.len(), 3, "expected 3 ComboBoxes");
+        assert_eq!(cabi::get_i64(combos[0], "SelectedIndex", -99), 0, "first picker initial SelectedIndex");
+        assert_eq!(cabi::get_str(combos[0], "SelectionBoxItem"), "Choose module…", "first picker SelectionBoxItem");
+        assert_eq!(cabi::get_i64(combos[1], "SelectedIndex", -99), 1, "second picker initial SelectedIndex");
+        assert_eq!(cabi::get_str(combos[1], "SelectionBoxItem"), "Delay 5", "second picker SelectionBoxItem");
+        assert_eq!(cabi::get_i64(combos[2], "SelectedIndex", -99), -1, "unselected picker SelectedIndex");
+        assert_eq!(cabi::get_str(combos[2], "SelectionBoxItem"), "", "unselected picker SelectionBoxItem");
+        assert!(
+            host.diagnostics().is_empty(),
+            "unexpected dark-mode picker diagnostics: {:?}",
+            host.diagnostics()
+        );
+        let tabs = by_kind("TabControl");
+        assert_eq!(tabs.len(), 1);
+        assert_eq!(cabi::get_i64(tabs[0], "SelectedIndex", -99), 1, "TabControl initial SelectedIndex");
+        let lists = by_kind("ListBox");
+        assert_eq!(lists.len(), 1);
+        assert_eq!(cabi::get_i64(lists[0], "SelectedIndex", -99), 1, "ListBox initial SelectedIndex");
+
+        // Reconcile with a newly appended choice selected, and switch to light theme foreground.
+        host.set_dark(false);
+        let updated = vec![(
+            "root",
+            json!({
+                "kind": "screen",
+                "title": "Pickers",
+                "children": [
+                    {"kind": "picker", "label": "Add component", "selected": "reverb", "event": 1, "choices": [
+                        {"key": "choose", "label": "Choose module…"},
+                        {"key": "filter", "label": "Filter 1"},
+                        {"key": "delay", "label": "Delay 5"},
+                        {"key": "reverb", "label": "Reverb 9"}
+                    ]}
+                ]
+            }),
+        )];
+        host.adopt_for_test(shown_from_json(&updated, Some(full_theme_json()), HashMap::new(), vec![]));
+        host.redraw();
+
+        release_all(handles);
+        let handles2 = collect_handles(root);
+        let tid = cabi::type_id("ComboBox");
+        let combos2: Vec<_> = handles2.iter().copied().filter(|&h| cabi::type_of(h) == tid).collect();
+        assert_eq!(combos2.len(), 1);
+        assert_eq!(cabi::get_i64(combos2[0], "SelectedIndex", -99), 3, "appended choice SelectedIndex");
+        assert_eq!(cabi::get_str(combos2[0], "SelectionBoxItem"), "Reverb 9", "appended choice SelectionBoxItem");
+        assert!(
+            host.diagnostics().is_empty(),
+            "unexpected light-mode picker diagnostics: {:?}",
+            host.diagnostics()
+        );
+
+        release_all(handles2);
+        cabi::frame_clear(root);
+        cabi::release(root);
+    });
+}

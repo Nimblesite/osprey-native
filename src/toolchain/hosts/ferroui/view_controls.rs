@@ -248,7 +248,8 @@ pub(crate) fn open_selector(
 ) -> Result<(), String> {
     let index = index_of(&keys, &selected);
     let tag = cx.issue(Action::Choice { event, keys, current: selected });
-    cabi::frame_open(kind, 0)?;
+    let key = cx.record_selection(index);
+    cabi::frame_open(kind, key)?;
     cabi::frame_i64("SelectedIndex", i64::from(index))?;
     cabi::frame_on("SelectionChanged", tag, "SelectedIndex")
 }
@@ -312,9 +313,11 @@ pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     }
     open_selector(cx, "ComboBox", event, keys, tree::string(node, "selected").to_owned())?;
     cabi::frame_f64("MinWidth", 120.0)?;
+    view::emit_colour(cx, "Foreground", "text")?;
     for choice in choices {
         cabi::frame_open("ComboBoxItem", 0)?;
         cabi::frame_str("Content", tree::string(choice, "label"))?;
+        view::emit_colour(cx, "Foreground", "text")?;
         cabi::frame_close()?;
     }
     cabi::frame_close()?;

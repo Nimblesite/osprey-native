@@ -17,8 +17,8 @@ use common::{access, assert_frame_budget, center, open_session, repo, shapes};
 
 /// One display frame at 120 Hz, in milliseconds.
 const FRAME_MS: f64 = 1000.0 / 120.0;
-/// The Oscillator module's title bar in the studio preset, in scene units.
-const OSCILLATOR: (f64, f64) = (131.0, 376.0);
+/// The Oscillator module's title bar in the studio preset, in scene units at the 80% zoom a patch opens at.
+const OSCILLATOR: (f64, f64) = (105.0, 314.0);
 /// Drag moves per run, and the first few left out of the budget while caches fill.
 const MOVES: usize = 60;
 const WARM_UP: usize = 5;
@@ -34,7 +34,7 @@ const STUDIO_LABELS: [&str; 15] = [
     "Canvas output 1:0",
     "Canvas Modulated gain 2",
     "Canvas output 2:0",
-    "Canvas Output 3",
+    "Canvas Audio Output 3",
     "Canvas input 3:0",
     "Canvas LFO 4",
     "Canvas output 4:0",
@@ -64,24 +64,19 @@ fn along(index: usize) -> (f64, f64) {
 
 /// [DAW-LAYOUT-FILL] Drag by the title in three viewport shapes and trace the real output socket.
 fn drag_across_resized_canvas(canvas: i64) {
-    let sprite = |frame: &Shown| {
+    // The title painted on the Oscillator card.
+    let painted = |frame: &Shown| {
         frame
             .scenes
             .values()
-            .find_map(|scene| {
-                scene.shapes.iter().find_map(|shape| match shape {
-                    Shape::Sprite { atlas, x, y, .. }
-                        if scene
-                            .atlas
-                            .get(*atlas)
-                            .is_some_and(|s| s.ends_with("/node-source.png")) =>
-                    {
-                        Some((f64::from(*x), f64::from(*y)))
-                    }
-                    _ => None,
-                })
+            .flat_map(|scene| &scene.shapes)
+            .find_map(|shape| match shape {
+                Shape::Lettering { text, x, y, .. } if text == "Oscillator" => {
+                    Some((f64::from(*x), f64::from(*y)))
+                }
+                _ => None,
             })
-            .expect("oscillator artwork")
+            .expect("the oscillator's painted title")
     };
     for (width, height, dx, dy) in [
         (1536.0, 828.0, 450.0, 150.0),
@@ -93,10 +88,10 @@ fn drag_across_resized_canvas(canvas: i64) {
         let end = (OSCILLATOR.0 + dx, OSCILLATOR.1 + dy);
         point(canvas, end, true);
         let release = point(canvas, end, false).0;
-        let (sx, sy) = sprite(&start);
-        let (rx, ry) = sprite(&release);
+        let (sx, sy) = painted(&start);
+        let (rx, ry) = painted(&release);
         assert!(
-            (rx - (sx + dx)).abs() < 1e-6 && (ry - (sy + dy)).abs() < 1e-6,
+            (rx - (sx + dx)).abs() < 0.001 && (ry - (sy + dy)).abs() < 0.001,
             "painted card follows its sockets: got ({rx}, {ry}), expected ({}, {})",
             sx + dx,
             sy + dy

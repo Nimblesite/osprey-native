@@ -13,6 +13,7 @@ use ferroui_osprey_native::ffi::Library;
 use ferroui_osprey_native::host::Menu;
 use ferroui_osprey_native::regions::Regions;
 use ferroui_osprey_native::rows::Shown;
+use ferroui_osprey_native::scene::{Outline, Shape, Step};
 use ferroui_osprey_native::tree::Tree;
 use ferroui_osprey_native::view::window_menus;
 
@@ -143,14 +144,14 @@ fn menu_bar(regions: &mut Regions) {
     let sizes: Vec<usize> = menus.iter().map(|menu| menu.commands.len()).collect();
     assert_eq!(
         sizes,
-        [4, 2, 9, 8, 4],
+        [4, 2, 10, 8, 4],
         "the commands of each menu ([DAW-GRAPH-OUTPUT]: no Keyboard, Play Patch or Audition)"
     );
     let view: Vec<_> = menus[2].commands.iter().map(|command| command.label.as_str()).collect();
     assert_eq!(
         view,
         ["Timeline", "Track Patch", "Bus Routing", "Modules", "Patch Controls",
-         "Zoom In", "Zoom Out", "Zoom to Fit", "Command Palette…"]
+         "Instrument Mode", "Zoom In", "Zoom Out", "Zoom to Fit", "Command Palette…"]
     );
     for (keymap, routing, play, zoom) in [
         ("Logic Style", "X", "Space", ["Cmd+Right", "Cmd+Left", "Z"]),
@@ -1080,6 +1081,21 @@ fn position_on_release(regions: &mut Regions, song: &std::path::Path) {
     assert!((restored_outlet.1 - outlet.1 - (end.1 - start.1)).abs() < 0.001);
 }
 
+/// The centre and radius of a knob's face: a filled circle drawn as a path from its leftmost point.
+fn face(shape: &Shape) -> Option<(f64, f64, f64)> {
+    let Shape::Path { steps, outline: Outline::Fill, .. } = shape else {
+        return None;
+    };
+    match steps.as_slice() {
+        [Step::Move((left, y)), Step::Arc { radii: (rx, ry), to, .. }, Step::Arc { .. }, Step::Close]
+            if rx == ry && (to.0 - left - 2.0 * rx).abs() < 0.01 =>
+        {
+            Some((f64::from(left + rx), f64::from(*y), f64::from(*rx)))
+        }
+        _ => None,
+    }
+}
+
 /// [DAW-CONTROLS-DIAL] A tap on a canvas dial opens a numeric field for that same parameter.
 fn type_into_canvas_dial(regions: &mut Regions, song: &std::path::Path) {
     let (canvas, (x, y), _) = tablepad_card(regions, true);
@@ -1108,14 +1124,12 @@ fn type_into_canvas_dial(regions: &mut Regions, song: &std::path::Path) {
         "parameter rows need their full pointer target and gutter"
     );
     assert!(
-        selected
-            .scenes
-            .values()
-            .flat_map(|s| &s.shapes)
-            .any(|shape| matches!(shape,
-        ferroui_osprey_native::scene::Shape::Disc { x, y, radius, .. } if *radius >= 12.0
-            && f64::from(*x) > dial.x && f64::from(*x) < dial.x + dial.w
-            && (f64::from(*y) - (dial.y + dial.h / 2.0)).abs() < 0.01)),
+        dial_scene.shapes.iter().filter_map(face).any(|(x, y, radius)| {
+            radius >= 12.0
+                && x > dial.x
+                && x < dial.x + dial.w
+                && (y - (dial.y + dial.h / 2.0)).abs() < 0.01
+        }),
         "the dial face grows with its target"
     );
     let at = (dial.x + dial.w / 2.0, dial.y + dial.h / 2.0);

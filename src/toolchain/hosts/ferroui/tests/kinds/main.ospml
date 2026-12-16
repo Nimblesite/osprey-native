@@ -120,6 +120,9 @@ test ("layout wrappers preserve order, fallback labels identify each medium, and
     {tag = 4, value = "λ", message = ui::Entered(entry = 14, entered = "λ")}])
     Reading::closed root))
 
+// What a frame with no insets always writes.
+flush () = "Padding=0,0,0,0"
+
 // [UI-COMPONENTS-FRAMED] The whole style of a frame reaches FerroUI, and its ink and gap what it holds (#86).
 test ("a frame writes its fill, line, corners, insets, size and shadow, and its words keep their place", \() => ui::Runtime::checked (\() =>
     token = \(name, light) => ui::Token(tokenName = name, tokenLight = light, tokenDark = "#000000")
@@ -127,11 +130,11 @@ test ("a frame writes its fill, line, corners, insets, size and shadow, and its 
     plain = ui::Frames::plain
     worn = Nodes::look theme
     told = \style => mapList (Nodes::surface (worn, style), \set => "${set.settingName}=${set.settingText}")
-    expect (told plain, ["Padding=0,0,0,0"])
+    expect (told plain, [flush ()])
     expect (told (plain(frameFill = "card", frameLine = "line", frameRadius = 12, frameLeft = 1, frameTop = 2, frameRight = 3, frameBottom = 4, frameWidth = 220, frameHeight = 48)), ["Background=#FAFAFA", "CornerRadius=12", "BorderBrush=#E4E4E7", "BorderThickness=1", "Padding=1,2,3,4", "Width=220", "Height=48"])
-    expect (told (plain(frameShadow = "floating", frameGrow = true)), ["BoxShadow=0 20 50 0 #227C3AED", "Padding=0,0,0,0", "HorizontalAlignment=Stretch", "VerticalAlignment=Stretch"])
-    expect (told (plain(frameFill = "absent", frameLine = "absent", frameHug = true)), ["Padding=0,0,0,0", "HorizontalAlignment=Left"])
-    forEachList ([{edge = "all", sides = "1"}, {edge = "left", sides = "1,0,0,0"}, {edge = "top", sides = "0,1,0,0"}, {edge = "right", sides = "0,0,1,0"}, {edge = "bottom", sides = "0,0,0,1"}], \pair => expect (told (plain(frameLine = "line", frameLineEdge = pair.edge)), ["BorderBrush=#E4E4E7", "BorderThickness=${pair.sides}", "Padding=0,0,0,0"]))
+    expect (told (plain(frameShadow = "floating", frameGrow = true)), ["BoxShadow=0 20 50 0 #227C3AED", flush (), "HorizontalAlignment=Stretch", "VerticalAlignment=Stretch"])
+    expect (told (plain(frameFill = "absent", frameLine = "absent", frameHug = true)), [flush (), "HorizontalAlignment=Left"])
+    forEachList ([{edge = "all", sides = "1"}, {edge = "left", sides = "1,0,0,0"}, {edge = "top", sides = "0,1,0,0"}, {edge = "right", sides = "0,0,1,0"}, {edge = "bottom", sides = "0,0,0,1"}], \pair => expect (told (plain(frameLine = "line", frameLineEdge = pair.edge)), ["BorderBrush=#E4E4E7", "BorderThickness=${pair.sides}", flush ()]))
     inked = Nodes::within (worn, plain(frameInk = "line", frameGap = 24))
     nested = Nodes::within (inked, plain)
     expect (mapList ([worn, inked, nested], \look => Nodes::ink (look, ui::Primary)), ["#111111", "#E4E4E7", "#E4E4E7"])

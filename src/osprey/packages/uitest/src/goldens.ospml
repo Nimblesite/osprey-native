@@ -7,7 +7,8 @@ module Goldens
     (** The shots in one folder against the goldens in another: a tenth of a percent of the pixels may differ, each counted when a channel is more than 4 of 255 off. A run with `OSPREY_UPDATE_GOLDENS=1` saves the goldens instead. The command is `OSPREY_NATIVE`, or `osprey-native` on the path. State a suite's own allowance with a record update.
     # Examples
     ```osprey
-    strict = Goldens::shelf ("target/shots", "tests/goldens")(percent = 0.01)
+    shelf = Goldens::shelf ("target/shots", "tests/goldens")
+    strict = shelf(percent = 0.01)
     print "${strict.shots} ${strict.goldens} ${strict.percent} ${strict.shade}"
     ```
     ```output

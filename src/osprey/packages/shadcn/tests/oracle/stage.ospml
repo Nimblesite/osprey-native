@@ -61,6 +61,8 @@ module Stage
     (** The work folder with the page in it, ready to open. *)
     export built (page, work) =
         use _ <- Steps::after (Steps::copied (page, work))
+        _ours = Steps::made "${work}/ours"
+        _theirs = Steps::made "${work}/theirs"
         use _ <- Steps::after (cloned work)
         use _ <- Steps::after (pinned work)
         use _ <- Steps::after (installed work)

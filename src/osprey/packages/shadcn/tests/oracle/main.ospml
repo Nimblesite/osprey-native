@@ -1,7 +1,7 @@
 // [DESIGN-CORE-VERIFY] Golden snapshots of every shadcn component, headless. Each test draws one component from Osprey's styles alone, every
 // variant, size and state in both appearances, holds it to what the pinned shadcn draws pixel for pixel, then to its committed golden.
-// `osprey test` runs from the repository's root. SHADCN_GOLDENS=update writes the goldens, SHADCN_ONLY=badge draws one component,
-// CHROMIUM names the browser.
+// `osprey test` runs from the repository's root. OSPREY_UPDATE_GOLDENS=1 writes the goldens, SHADCN_ONLY=badge draws one component,
+// CHROMIUM names the browser and OSPREY_NATIVE the launcher that compares ([NATIVE-GOLDENS]).
 namespace shadcn_oracle
 
 import shadcn::Shadcn
@@ -12,7 +12,7 @@ here () = "${root ()}/src/osprey/packages/shadcn/tests/oracle"
 
 work () = "${root ()}/target/shadcn-oracle"
 
-updating () = (env "SHADCN_GOLDENS" ?: "") == "update"
+updating () = (env "OSPREY_UPDATE_GOLDENS" ?: "") == "1"
 
 run () = Run(work = work (), goldens = "${here ()}/goldens/${osName ()}/headless", update = updating ())
 

@@ -2,22 +2,24 @@
 //! application's real FerroUI window on FerroUI's headless platform (`FERROUI_HEADLESS=1`: Skia on the CPU and
 //! the embedded Inter family, no display), plays the shared script ([`crate::self_test`]) through the host, and
 //! makes each `shot` keep `<name>.png` beside `<name>.access.txt`. `--goldens <dir>` holds every picture to the
-//! golden of its name ([`crate::goldens`]); `--update-goldens` writes the goldens instead.
+//! golden of its name ([`osprey_goldens`]); `--update-goldens` writes the goldens instead.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use osprey_goldens::Allowance;
+
 use crate::cabi::{self, FerroHandle};
 use crate::events::Touch;
-use crate::goldens;
 use crate::host::Host;
 use crate::rows::Shown;
 use crate::self_test::{attempt, clean, failed, record, Attempt, Run, FRAMES, FRAME_SECONDS};
 
-/// Where the goldens are and whether the run writes them.
+/// Where the goldens are, how much a shot may differ and whether the run writes them.
 struct Goldens {
     folder: PathBuf,
+    allowance: Allowance,
     update: bool,
 }
 
@@ -53,7 +55,9 @@ fn goldens(arguments: &[String]) -> Result<Option<Goldens>, String> {
         };
     };
     let folder = arguments.get(index + 1).ok_or("--goldens needs a folder")?;
-    Ok(Some(Goldens { folder: PathBuf::from(folder), update }))
+    // FerroUI's headless platform draws on the CPU with the embedded Inter family: the same frame is the same pixels.
+    let allowance = Allowance::new(0.0, 0)?;
+    Ok(Some(Goldens { folder: PathBuf::from(folder), allowance, update }))
 }
 
 /// Reads the script and puts the next `ferro_app_run` on the headless platform.
@@ -182,7 +186,8 @@ fn shot(window: FerroHandle, stepping: &mut Stepping, name: &str, shown: &Shown)
     let picture = shots.join(format!("{name}.png"));
     cabi::capture_png(window, &picture.to_string_lossy()).map_err(|problem| format!("could not capture {name}: {problem}"))?;
     if let Some(goldens) = &stepping.goldens {
-        stepping.compared.push(goldens::check(shots, &goldens.folder, name, goldens.update));
+        let golden = goldens.folder.join(format!("{name}.png"));
+        stepping.compared.push(osprey_goldens::check(&picture, &golden, &goldens.allowance, goldens.update));
     }
     Ok(())
 }

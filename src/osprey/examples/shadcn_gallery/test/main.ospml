@@ -81,3 +81,25 @@ test ("the gallery turns dark and back with the system while it is open", \() =>
         viewed (480.0, 320.0)
         check "dark ${dark}" (toString dark) (toString (store ()).dark)
         check "painted again, dark ${dark}" (toString dark) (toString (toString (scene ()) != light)))))
+
+arrive (ticket, address) = step (\d => Drive::completed (d, ticket, true, "{\"address\":\"${address}\"}"))
+
+test ("the canvas app follows the browser's initial address and history", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "macos", []))
+    expect ((store ()).navigation, gallery::Local(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index)))
+    expect (driven.drivenSeen.renderedRequests, [])
+    step (\d => Drive::launched (d, "web", []))
+    expect ((store ()).navigation, gallery::Opening)
+    expect (driven.drivenSeen.renderedRequests, ["host-call"])
+    initial = "/osprey-native/shadcn/components/base/accordion/"
+    arrive ("gallery-address", initial)
+    expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native",
+        route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = "accordion")), address = initial))
+    expect (driven.drivenSeen.renderedRequests, ["host-call"])
+    arrive ("gallery-visited", "/osprey-native/shadcn/components/aria/absent/")
+    expect ((store ()).navigation, gallery::AddressFailed(reason = "Unknown aria component"))
+    expect (driven.drivenSeen.renderedRequests, ["host-call"])
+    arrive ("gallery-visited", "/")
+    expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index), address = "/"))
+    step (\d => Drive::completed (d, "gallery-visited", false, "unavailable"))
+    expect ((store ()).navigation, gallery::AddressFailed(reason = "unavailable"))))

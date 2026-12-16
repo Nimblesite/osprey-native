@@ -1,0 +1,37 @@
+// [SHADCN-GALLERY-PAGE] The host tells the canvas app the current address and reports back/forward navigation.
+namespace gallery
+
+(** Browser history at the gallery's host boundary. *)
+module BrowserRoute
+    (** The component index is also the desktop app's starting location. *)
+    export index () = shadcn_content::Location(prefix = "", route = shadcn_content::Index)
+
+    requested (ticket, operation, arguments) =
+        ui::Requests::ask (ticket, ui::HostCall(hostNamespace = "browser", hostOperation = operation, hostArguments = arguments,
+            hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))
+
+    (** Ask where the browser opened the gallery. *)
+    export address () = requested ("gallery-address", "address", [])
+
+    visited known = requested ("gallery-visited", "visited", [ui::Header(headerName = known, headerValue = "")])
+
+    location address = match address
+        "/" => Success(value = index ())
+        _ => shadcn_content::Paths::read address
+
+    decoded result =
+        use detail <- andThen result
+        use document <- andThen (jsonDecode detail)
+        use field <- andThen (jsonField document "address")
+        jsonText field
+
+    moved (store, address) = match location address
+        Success found => ui::Runtime::asking (store(navigation = Viewing(location = found, address = address)), [visited address])
+        Error why => ui::Runtime::asking (store(navigation = AddressFailed(reason = why)), [visited address])
+
+    (** Advance the app's location and wait for the next history move. *)
+    export received (store, ticket, result) = match ticket
+        "gallery-address" | "gallery-visited" => match decoded result
+            Success address => moved (store, address)
+            Error why => ui::Runtime::step (store(navigation = AddressFailed(reason = why)))
+        _ => ui::Runtime::step store

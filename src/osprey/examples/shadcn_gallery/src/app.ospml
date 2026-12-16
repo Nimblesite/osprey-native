@@ -1,27 +1,6 @@
 // [SHADCN-GALLERY] shadcn's component gallery: `@osprey/shadcn` painting on a canvas, in a browser and in a desktop window.
 namespace gallery
 
-(** What can be pressed here. *)
-type Act = Touched
-
-(** A button of shadcn's on the canvas: its accessible name, its props, its words or its icon, and where it is. *)
-type Pressable =
-    name : string
-    props : string
-    words : string
-    strokes : List<List<float>>
-    place : Area
-
-(** The window's size, whether it is dark, where the pointer is and what was pressed last. *)
-type Store =
-    dark : bool
-    wide : float
-    tall : float
-    x : float
-    y : float
-    down : bool
-    last : string
-
 (** The gallery every Osprey Native host runs. *)
 module App
     wornBy (store, place) =
@@ -81,11 +60,14 @@ module App
     export scene store = ui::Scene(sceneWidth = store.wide, sceneHeight = store.tall, sceneZoom = 0.0 - 1.0, atlas = [], primitives = shapes store, play = Touched, sceneAccess = mapList (demo store, access))
 
     (** The gallery in shadcn's documentation width, until its window says its own size: a browser measures only a scene that has one. *)
-    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "")
+    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()))
 
     opened context =
         first = start ()
-        ui::Runtime::step (first(dark = context.hostDark))
+        store = first(dark = context.hostDark)
+        match context.platform
+            "web" => ui::Runtime::asking (store(navigation = Opening), [BrowserRoute::address ()])
+            _ => ui::Runtime::step store
 
     under (store, x, y) = match filterList (demo store, \one => x >= one.place.left && x < one.place.left + one.place.wide && y >= one.place.top && y < one.place.top + one.place.tall)
         [one, ..._] => one.name
@@ -105,7 +87,7 @@ module App
     update (context, held, message) =
         store = held(dark = context.hostDark)
         still = ui::Messages::ignoring (message, ui::Runtime::step store)
-        ui::Messages::dispatch (message, still(onControl = \(_, input) => touched (store, input)))
+        ui::Messages::dispatch (message, still(onControl = \(_, input) => touched (store, input), onCompleted = \(ticket, result) => BrowserRoute::received (store, ticket, result)))
 
     regions (_, store, frames, _) = [ui::Keyed::region (frames, ui::Surfaces::rootKey, ["${store}"], \() => scene store)]
 

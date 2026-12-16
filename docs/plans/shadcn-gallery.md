@@ -29,7 +29,7 @@ The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at 
 | Part | Done | Of |
 | --- | --- | --- |
 | Pages whose words are in the repository and held to upstream | 198 | 198 |
-| Page bodies laid out on the canvas | 198 | 198 (scrolling and complete interactive previews are pending) |
+| Page bodies laid out on the canvas | 198 | 198 (they scroll in a browser; complete interactive previews are pending) |
 | Previews the app draws | 16 (`button-demo`, and five Accordion previews on each of three tabs) | 1,497 |
 | Components in the `nova` and `rhea` styles the previews wear | 0 | 66 |
 | Components in the older `new-york-v4` style | 25 | 25 |
@@ -38,7 +38,7 @@ The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at 
 
 **What holds it up, in order:**
 
-1. The painter lays out the pinned articles and places five Accordion previews. Accordion's `card` preview waits for `nova`, and `rtl` for Arabic letters and right-to-left lines, which Geist's outlines do not have. Scrollable canvas tiles and the remaining controls are in progress.
+1. The painter lays out the pinned articles and places five Accordion previews. Accordion's `card` preview waits for `nova`, and `rtl` for Arabic letters and right-to-left lines, which Geist's outlines do not have. The remaining controls are in progress.
 2. Geist has no ⌘ and no emoji, so the Menubar page's ⌘ and the Bubble page's 👍 and 🔥 are drawn as a space.
 3. The `nova` style has not been started.
 4. Clipping ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), accessible roles and focus ([osprey#627](https://github.com/Nimblesite/osprey/issues/627),
@@ -137,7 +137,10 @@ Accordion first, finished to every rule above. No second component starts until 
     - [x] The way to do it, with no ospreylang change: a scene hears no wheel, so the page is canvases of at most 2,000 points, each in a frame
       of that height, inside one frame with `frameScrollY`. The browser scrolls it. One canvas for a whole page would pass a browser's size limit.
       Tried on a 6,000-point page in Chromium with the wheel
-    - [ ] The same on FerroUI, and the gallery's own pages and sidebar drawn this way, with a browser test
+    - [x] The gallery's own pages scroll this way, with the controls on every canvas working (8b3e5536). Tried on the Accordion page in
+      Chromium: 4,535 points over three canvases, and an item on the second opens
+    - [ ] A browser test of it, the same on FerroUI, and the sidebar
+    - [ ] Each canvas redrawn on its own, so a hover does not redraw the page
   - [ ] Focus rings and shadows as upstream draws them
 - [ ] A page in full from `Reader::page`: headings, paragraphs, lists, tables, code, callouts, steps and tabs, on all 198 pages
   - [x] All of them laid out at upstream's sizes and spaces, code in Geist Mono (0138002f, `osprey test src/osprey/examples/shadcn_gallery/test`)

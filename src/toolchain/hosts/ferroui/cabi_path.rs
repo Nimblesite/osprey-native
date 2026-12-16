@@ -1,7 +1,7 @@
 //! Outlines FerroUI keeps and draws again ([FERROUI-CAPI-HOST], `ferroui.h`): built figure by figure as numbers, never
 //! written as path text for FerroUI to read back.
 
-use super::{FerroHandle, FerroStatus};
+use super::{FerroHandle, FerroStatus, FERRO_OK};
 
 extern "C" {
     fn ferro_path_begin(fill_rule: i32) -> i64;
@@ -21,6 +21,7 @@ extern "C" {
     ) -> FerroStatus;
     fn ferro_path_end_figure(path: i64, closed: bool) -> FerroStatus;
     fn ferro_path_finish(path: i64) -> FerroHandle;
+    fn ferro_window_client_size(element: FerroHandle, width: *mut f64, height: *mut f64, scaling: *mut f64) -> FerroStatus;
     fn ferro_draw_geometry(context: i64, geometry: FerroHandle, brush: i64, pen: i64) -> FerroStatus;
 }
 
@@ -70,6 +71,16 @@ unsafe fn add(path: i64, part: Part) -> FerroStatus {
         }
         Part::End { closed } => ferro_path_end_figure(path, closed),
     }
+}
+
+/// The screen's pixels per unit in the window that shows `element`, where one does.
+pub fn screen_pixels(element: FerroHandle) -> Option<f64> {
+    let (mut width, mut height, mut scaling) = (0.0, 0.0, 0.0);
+    // SAFETY: the pointers are to this call's own values, which FerroUI writes before it returns.
+    let status = unsafe {
+        ferro_window_client_size(element, &raw mut width, &raw mut height, &raw mut scaling)
+    };
+    (status == FERRO_OK && scaling > 0.0).then_some(scaling)
 }
 
 pub fn draw_geometry(ctx: i64, geometry: FerroHandle, brush: i64, pen: i64) {

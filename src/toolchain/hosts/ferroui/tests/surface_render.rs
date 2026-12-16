@@ -241,6 +241,7 @@ fn scene_surface_registers_and_mounts_via_ferro_class_register() {
             crate::surface_draw::draw_shape(
                 0,
                 &Shape::Sprite { atlas: idx, x: 1.0, y: 2.0, w: 10.0, h: 10.0, angle, tint, depth: 0.0 },
+                None,
             );
         }
         crate::surface_draw::draw_shape(
@@ -252,6 +253,7 @@ fn scene_surface_registers_and_mounts_via_ferro_class_register() {
                 transform: None,
                 depth: 0.0,
             },
+            None,
         );
         release_all(handles);
     });

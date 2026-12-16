@@ -144,12 +144,7 @@ fn one_outline_paints_at_each_place_and_size_a_scene_gives_it() {
             painted(blue, (240.0, 160.0, 0.5)),
             Shape::Strip { points: strip, colour: 0xFFFF_FFFF, stroke: 6.0, depth: 1.0 },
         ];
-        let window = cabi::create("Window").expect("headless window");
-        let host = Host::new();
-        host.attach(window).expect("attach window");
-        let _ = host.listen();
-        adopt_single_scene(&host, Scene { shapes, ..Scene::default() }, 1);
-        let (width, _, pixels) = headless_render_window(window, 200.0, 100.0).expect("render headless window");
+        let (width, pixels) = painted_window(shapes);
         for (place, colour) in [
             ((25, 35), [255, 0, 0]),
             ((18, 35), [0, 0, 0]),
@@ -165,7 +160,41 @@ fn one_outline_paints_at_each_place_and_size_a_scene_gives_it() {
         ] {
             assert_eq!(pixels[place.1 * width + place.0][..3], colour, "at {place:?}");
         }
-        cabi::frame_clear(window);
-        cabi::release(window);
+    });
+}
+
+fn painted_window(shapes: Vec<Shape>) -> (usize, Vec<[u8; 4]>) {
+    let window = cabi::create("Window").expect("headless window");
+    let host = Host::new();
+    host.attach(window).expect("attach window");
+    let _ = host.listen();
+    adopt_single_scene(&host, Scene { shapes, ..Scene::default() }, 1);
+    let (width, _, pixels) = headless_render_window(window, 200.0, 100.0).expect("render headless window");
+    cabi::frame_clear(window);
+    cabi::release(window);
+    (width, pixels)
+}
+
+#[test]
+fn a_moving_outline_goes_down_the_screen_by_whole_pixels() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        surface::ensure_registered().expect("register OspreySceneSurface");
+        let letter = Arc::new(vec![Step::Move((0.0, 0.3)), Step::Curve((20.0, 0.3), (10.0, 25.0)), Step::Close]);
+        let at = |dx: f32, dy: f32| {
+            let ink = Paint::Solid(Tint::Rgb([1.0, 1.0, 1.0, 1.0]));
+            let transform = Some((dx, dy, 1.0));
+            painted_window(vec![
+                Shape::Rect { x: 100.0, y: 50.0, w: 200.0, h: 100.0, angle: 0.0, colour: 0x0000_00FF, depth: 0.0 },
+                Shape::Path { steps: letter.clone(), outline: Outline::Fill, paint: ink, transform, depth: 1.0 },
+            ])
+        };
+        let (width, still) = at(20.0, 30.0);
+        for dy in [29.6, 30.1, 30.25, 30.45] {
+            assert!(at(20.0, dy).1 == still, "moved to {dy}, it is drawn at the same pixels");
+        }
+        let (_, next) = at(20.0, 30.6);
+        assert!(next[width..] == still[..still.len() - width], "the next pixel down shows the same letter");
+        assert!(at(20.4, 30.0).1 != still, "across the screen it keeps its exact place, as letters need");
     });
 }

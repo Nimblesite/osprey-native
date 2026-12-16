@@ -74,8 +74,8 @@ pub fn aligned_shift(measured_width: f64, anchor: u8) -> f64 {
     }
 }
 
-/// Draws one scene shape into a FerroUI C ABI drawing `ctx`.
-pub fn draw_shape(ctx: i64, shape: &Shape) {
+/// Draws one scene shape into a FerroUI C ABI drawing `ctx`, on a screen of `pixels` a scene unit.
+pub fn draw_shape(ctx: i64, shape: &Shape, pixels: Option<f64>) {
     match shape {
         Shape::Rect { x, y, w, h, angle, colour, .. } => draw_box(ctx, (*x, *y, *w, *h, *angle), *colour),
         Shape::Disc { x, y, radius, colour, .. } => {
@@ -95,7 +95,7 @@ pub fn draw_shape(ctx: i64, shape: &Shape) {
             draw_lettering(ctx, text, (*x, *y), *size, *colour, *anchor, *weight);
         }
         Shape::Path { steps, outline, paint, transform, .. } => {
-            draw_path(ctx, steps, outline, paint, transform.unwrap_or(UNMOVED));
+            draw_path(ctx, steps, outline, paint, (transform.unwrap_or(UNMOVED), pixels));
         }
     }
 }
@@ -189,13 +189,13 @@ pub fn paint_brush(paint: &Paint, bounds: (f64, f64, f64, f64)) -> i64 {
     }
 }
 
-fn draw_path(ctx: i64, steps: &Arc<Vec<Step>>, outline: &Outline, paint: &Paint, moved: Moved) {
+fn draw_path(ctx: i64, steps: &Arc<Vec<Step>>, outline: &Outline, paint: &Paint, (moved, pixels): (Moved, Option<f64>)) {
     let Some(bounds) = path_bounds(steps, moved) else {
         return;
     };
     let brush = paint_brush(paint, bounds);
     match (outline, paint) {
-        (Outline::Fill, Paint::Solid(_)) => draw_moved(ctx, moved, |ctx| {
+        (Outline::Fill, Paint::Solid(_)) => draw_moved(ctx, moved, pixels, |ctx| {
             draw_geometry(ctx, outlined(steps, UNMOVED), brush, 0);
         }),
         (Outline::Fill, Paint::Linear { .. }) => draw_geometry(ctx, outlined(steps, moved), brush, 0),
@@ -210,10 +210,12 @@ fn draw_path(ctx: i64, steps: &Arc<Vec<Step>>, outline: &Outline, paint: &Paint,
     }
 }
 
-/// Paints with the canvas moved, so one outline serves every place it is drawn at.
-fn draw_moved(ctx: i64, (dx, dy, scale): Moved, paint: impl FnOnce(i64)) {
+/// Paints with the canvas moved, so one outline serves every place it is drawn at. Down the screen it moves by whole
+/// pixels: the renderer then draws a line of text that moves from the pixels it has, and its letters stay sharp.
+fn draw_moved(ctx: i64, (dx, dy, scale): Moved, pixels: Option<f64>, paint: impl FnOnce(i64)) {
     let (dx, dy, scale) = (f64::from(dx), f64::from(dy), f64::from(scale));
-    cabi::draw_push_transform(ctx, scale, 0.0, 0.0, scale, dx * scale, dy * scale);
+    let down = pixels.map_or(dy * scale, |pixels| (dy * scale * pixels).round() / pixels);
+    cabi::draw_push_transform(ctx, scale, 0.0, 0.0, scale, dx * scale, down);
     paint(ctx);
     cabi::draw_pop(ctx);
 }

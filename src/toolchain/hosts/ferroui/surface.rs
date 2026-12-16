@@ -224,8 +224,9 @@ extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> Fe
         SIZES.with(|sizes| sizes.borrow_mut().insert(ordinal, (bw, bh)));
         tell_size(object, &scene, bw, bh, placement.viewed);
         cabi::draw_push_transform(ctx, placement.scale, 0.0, 0.0, placement.scale, 0.0, 0.0);
+        let pixels = cabi::path::screen_pixels(object).map(|scaling| scaling * placement.scale);
         for shape in &scene.shapes {
-            draw_shape(ctx, shape);
+            draw_shape(ctx, shape, pixels);
         }
         cabi::draw_pop(ctx);
     }

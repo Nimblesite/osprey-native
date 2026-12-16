@@ -21,7 +21,18 @@ User order, 17 Dec 2026: the gallery exists to show FerroUI rendering in the bro
 - [x] `src/toolchain/hosts/ferroui` runs on it, driven by the page instead of `ferro_app_run`
 - [ ] The Osprey gallery module's frames and events go through that host; the Accordion page works by pointer and keyboard, and a screen reader hears every control. Left: it must hear the page's text too
 - [x] A browser test fails unless FerroUI painted the canvas
-- [ ] The gallery no longer loads the TypeScript painter, and its size, start-up and frame times are measured
+- [x] The gallery no longer loads the TypeScript painter, and its size, start-up and frame times are measured
+
+Measured 17 Dec 2026 on the Accordion page (Chromium on the development Mac, 2400×3458 canvas, no profiler):
+
+| What | Before | Now |
+| --- | --- | --- |
+| Frame while an item opens or closes | about 65 ms | 17 ms, the display's own 60 a second: none of 181 frames over 20 ms |
+| Page opened to controls ready | 645–1211 ms | 569 ms |
+| FerroUI's module, Brotli | 6.15 MB | 6.15 MB |
+
+What made it fast: a scene that did not change keeps its picture; an outline is built once as a geometry, not written and read as text on
+every frame; the page no longer decodes scenes that only FerroUI reads; text moves down by whole pixels; a rounded box is drawn as one.
 
 ## The bug: it was never ported [SHADCN-GALLERY-PORT]
 

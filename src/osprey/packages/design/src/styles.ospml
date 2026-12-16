@@ -1,0 +1,141 @@
+// What a design system builds its styles from [DESIGN-CORE-STYLE].
+namespace design
+
+(** A plain style and the edits that turn it into any component's. A design system lists edits in order and a later one wins, as a later CSS rule does. *)
+module Styles
+    natural () = Size(width = Natural, height = Natural, minWidth = Natural, minHeight = Natural, maxWidth = Natural, maxHeight = Natural)
+
+    block () = Layout(flow = Block, align = Stretch, justify = Start, hug = false, grow = false, trailing = false, columns = [], column = 0, rowSpan = 1)
+
+    (** The same distance on all four sides.
+    # Examples
+    ```osprey
+    print "${(Styles::around 4.0).left}"
+    ```
+    ```output
+    4.0
+    ```
+    *)
+    export around v = Edges(top = v, right = v, bottom = v, left = v)
+
+    (** Four equal corners.
+    # Examples
+    ```osprey
+    print "${(Styles::rounded 8.0).topLeft}"
+    ```
+    ```output
+    8.0
+    ```
+    *)
+    export rounded v = Corners(topLeft = v, topRight = v, bottomRight = v, bottomLeft = v)
+
+    (** No ring, or no outline.
+    # Examples
+    ```osprey
+    print "${(Styles::noRing ()).width}"
+    ```
+    ```output
+    0.0
+    ```
+    *)
+    export noRing () = Ring(width = 0.0, offset = 0.0, colour = Colours::clear (), offsetColour = Colours::clear ())
+
+    still () = Motion(transition = Transition(duration = 0, easing = [], properties = []), animation = Animation(movement = Still, duration = 0, easing = [], opacity = 1.0, scale = 1.0))
+
+    nowhere () = Length(share = 0.0, points = 0.0)
+
+    (** Ordinary text at 16 points in `ink`, with no box drawn: what a component's root starts from.
+    # Examples
+    ```osprey
+    plain = Styles::plain (Colours::solid (10, 10, 10))
+    print "${plain.text.size} ${plain.text.lineHeight} ${plain.opacity}"
+    ```
+    ```output
+    16.0 24.0 1.0
+    ```
+    *)
+    export plain ink =
+        text = TypeStyle(family = "sans", size = 16.0, weight = 400, lineHeight = 24.0, tracking = 0.0, underline = false, underlineOffset = 0.0, align = Start, wrap = true)
+        BoxStyle(paint = NoPaint, overlay = NoPaint, ink = ink, border = Border(widths = around 0.0, colour = Colours::clear ()), corners = rounded 0.0, outline = noRing (), ring = noRing (), shadows = [], text = text, padding = around 0.0, margin = around 0.0, gap = Gap(row = 0.0, column = 0.0), size = natural (), layout = block (), placement = Flowing, shift = Shift(x = nowhere (), y = nowhere ()), turn = 0.0, clip = false, opacity = 1.0, motion = still ())
+
+    worded (style : BoxStyle, text) = style(text = text)
+
+    (** A part inside `parent` before its own edits: it takes the parent's text and ink, and nothing else.
+    # Examples
+    ```osprey
+    card = Styles::styled (Styles::plain (Colours::solid (10, 10, 10)), [design::SetPadding(_0 = Styles::around 24.0), design::SetTextSize(_0 = 14.0)])
+    title = Styles::inside card
+    print "${title.text.size} ${title.padding.top}"
+    ```
+    ```output
+    14.0 0.0
+    ```
+    *)
+    export inside (parent : BoxStyle) =
+        text = parent.text
+        worded (plain parent.ink, text(underline = false, underlineOffset = 0.0))
+
+    // One arm per `Edit`; the groups a field sits in are read once.
+    edited (style : BoxStyle, edit) =
+        text = style.text
+        size = style.size
+        layout = style.layout
+        border = style.border
+        motion = style.motion
+        match edit
+            SetPaint v => style(paint = v)
+            SetOverlay v => style(overlay = v)
+            SetInk v => style(ink = v)
+            SetBorder v => style(border = border(widths = v))
+            SetBorderInk v => style(border = border(colour = v))
+            SetCorners v => style(corners = v)
+            SetOutline v => style(outline = v)
+            SetRing v => style(ring = v)
+            SetShadows v => style(shadows = v.layers)
+            SetFamily v => style(text = text(family = v))
+            SetTextSize v => style(text = text(size = v))
+            SetWeight v => style(text = text(weight = v))
+            SetLineHeight v => style(text = text(lineHeight = v))
+            SetTracking v => style(text = text(tracking = v))
+            SetUnderline v => style(text = text(underline = v))
+            SetUnderlineOffset v => style(text = text(underlineOffset = v))
+            SetTextAlign v => style(text = text(align = v))
+            SetWrap v => style(text = text(wrap = v))
+            SetPadding v => style(padding = v)
+            SetMargin v => style(margin = v)
+            SetGap v => style(gap = v)
+            SetWidth v => style(size = size(width = v))
+            SetHeight v => style(size = size(height = v))
+            SetMinWidth v => style(size = size(minWidth = v))
+            SetMinHeight v => style(size = size(minHeight = v))
+            SetMaxWidth v => style(size = size(maxWidth = v))
+            SetMaxHeight v => style(size = size(maxHeight = v))
+            SetFlow v => style(layout = layout(flow = v))
+            SetAlign v => style(layout = layout(align = v))
+            SetJustify v => style(layout = layout(justify = v))
+            SetHug v => style(layout = layout(hug = v))
+            SetGrow v => style(layout = layout(grow = v))
+            SetTrailing v => style(layout = layout(trailing = v))
+            SetColumns v => style(layout = layout(columns = v.tracks))
+            SetColumn v => style(layout = layout(column = v))
+            SetRowSpan v => style(layout = layout(rowSpan = v))
+            SetPlacement v => style(placement = v)
+            SetShift v => style(shift = v)
+            SetTurn v => style(turn = v)
+            SetClip v => style(clip = v)
+            SetOpacity v => style(opacity = v)
+            SetTransition v => style(motion = motion(transition = v))
+            SetAnimation v => style(motion = motion(animation = v))
+
+    (** `base` after every edit, in order.
+    # Examples
+    ```osprey
+    ink = Colours::solid (10, 10, 10)
+    label = Styles::styled (Styles::plain ink, [design::SetOpacity(_0 = 0.5), design::SetWeight(_0 = 500), design::SetOpacity(_0 = 0.7)])
+    print "${label.opacity} ${label.text.weight} ${label.text.size}"
+    ```
+    ```output
+    0.7 500 16.0
+    ```
+    *)
+    export styled (base, edits) = foldList (edits, base, edited)

@@ -1,0 +1,67 @@
+// Interaction states and the six styles a host picks from [DESIGN-CORE-STATES].
+namespace design
+
+(** Which states a part is in. The app owns `selected`, `open`, `invalid` and `disabled`; the host tracks `hover`, `pressed` and `focus-visible`. *)
+module States
+    (** At rest: no state applies.
+    # Examples
+    ```osprey
+    print "${(States::rest ()).hover}"
+    ```
+    ```output
+    false
+    ```
+    *)
+    export rest () = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+
+    entered (found, name) = match found
+        Error message => Error(message = message)
+        Success now => match name
+            "hover" => Success(value = now(hover = true))
+            "pressed" => Success(value = now(pressed = true))
+            "focus-visible" => Success(value = now(focusVisible = true))
+            "selected" => Success(value = now(selected = true))
+            "open" => Success(value = now(open = true))
+            "invalid" => Success(value = now(invalid = true))
+            "disabled" => Success(value = now(disabled = true))
+            _ => Error(message = "unknown state `${name}`")
+
+    (** The states named in a comma-separated list, or the name that is not a state.
+    # Examples
+    ```osprey
+    shown text = match States::named text
+        Success now => "hover ${now.hover}, disabled ${now.disabled}"
+        Error message => message
+    print "${shown "hover,focus-visible"}; ${shown ""}; ${shown "hovered"}"
+    ```
+    ```output
+    hover true, disabled false; hover false, disabled false; unknown state `hovered`
+    ```
+    *)
+    export named text =
+        names = filterList (split text "," ?: [], \name => name != "")
+        foldList (names, Success(value = rest ()), entered)
+
+    tracked (now : State, hover, pressed, focusVisible) = now(hover = hover, pressed = pressed, focusVisible = focusVisible)
+
+    (** Every style a host needs while the app's own states stay as they are in `now`, so a hover never asks the app. `resolve` gives one state's style; a pressed part is always hovered.
+    # Examples
+    ```osprey
+    dimmed now = match now.hover
+        true => [design::SetOpacity(_0 = 0.9)]
+        false => []
+    resolve now = Styles::styled (Styles::plain (Colours::clear ()), dimmed now)
+    six = States::across (resolve, States::rest ())
+    print "${six.rest.opacity} ${six.hovered.opacity} ${six.pressed.opacity} ${six.focused.opacity}"
+    ```
+    ```output
+    1.0 0.9 0.9 1.0
+    ```
+    *)
+    export across (resolve, now) = StateStyles(
+        rest = resolve (tracked (now, false, false, false)),
+        hovered = resolve (tracked (now, true, false, false)),
+        pressed = resolve (tracked (now, true, true, false)),
+        focused = resolve (tracked (now, false, false, true)),
+        hoveredFocused = resolve (tracked (now, true, false, true)),
+        pressedFocused = resolve (tracked (now, true, true, true)))

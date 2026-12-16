@@ -22,10 +22,7 @@ module Body
         use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMuted))
         Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface dark))
 
-    look (ink, size, height, weight) =
-        bare = design::Styles::plain ink
-        typography = bare.text
-        bare(text = typography(size = size, lineHeight = height, weight = weight))
+    look (ink, size, height, weight) = Document::textStyle (ink, size, height, weight, 0.0)
 
     prose inks = look (inks.ink, em, em * 1.75, 400)
 
@@ -94,6 +91,11 @@ module Body
     sentence (inks, area, style : design::BoxStyle, spans) =
         read = runs (Read(words = [], spaced = false), style, spans)
         lined (inks, area, Painter::wide (style, " "), style.text.lineHeight, read.words, 0.0, area.top, [])
+
+    (** The index's closing paragraph uses the same inline typesetting as component pages. *)
+    export paragraph (theme, dark, area, spans) =
+        use found <- andThen (inks (theme, dark))
+        Success(value = sentence (found, area, prose found, spans))
 
     // `next` under `all`, after a space that a heading above always sets to one em.
     below (all : Flow, space, next) =

@@ -24,7 +24,7 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
 
 ## Where it stands (16 December 2026, 22:45)
 
-The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at all 198 component addresses. The canvas lays out the pinned page bodies. Its family tabs work with the keyboard and browser history, and five of the Accordion page's seven previews open and close on all three tabs.
+The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at all 198 component addresses. The canvas lays out the pinned index's New Components and All Components grids and the component page bodies. Component navigation and family tabs work with the keyboard and browser history. Five of the Accordion page's seven previews open and close on all three tabs.
 
 | Part | Done | Of |
 | --- | --- | --- |
@@ -165,6 +165,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] The website serves the app at `/shadcn/components/`, with an address for each page
   - [x] The browser host tells the app its address, moves it, and passes on back and forward (796e065f)
   - [x] The app opens the page its address names (6706dd7e) and the local website serves each address (251cb08a)
+  - [x] The index draws the pinned New Components and All Components grids, with keyboard navigation to the component pages
   - [x] The painted family tabs change the address without restarting WASM, and Back and Forward restore the address (8c662b29)
   - [ ] It is on the public website. It stays off until the gallery matches upstream
 - [ ] Every preview's animations, ticked only with the component they belong to

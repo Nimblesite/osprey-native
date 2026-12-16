@@ -23,7 +23,8 @@ module Document
             false => 24.0
         Area(left = margin + left + (available - article) / 2.0 + inset, top = top, wide = max 0.0 (article - inset * 2.0), tall = 0.0)
 
-    textStyle (ink, size, height, weight, tracking) =
+    (** Applies the document's typography to the resolved theme's foreground. *)
+    export textStyle (ink, size, height, weight, tracking) =
         bare = design::Styles::plain ink
         typography = bare.text
         bare(text = typography(size = size, lineHeight = height, weight = weight, tracking = tracking))
@@ -61,16 +62,22 @@ module Document
         true => area.wide * 0.8
         false => area.wide
 
-    (** The real title and description selected by the browser's component route. *)
-    export intro (page : shadcn_content::Page, wide, theme) =
+    (** The shared article heading and description, ending at the start of the article body. *)
+    export header (heading, summary, wide, theme) =
         area = column wide
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
         use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         title = titleStyle ink
         description = descriptionStyle (muted, wide)
-        titleLines = wrap (title, area.wide, page.title)
+        titleLines = wrap (title, area.wide, heading)
         descriptionTop = area.top + toFloat (listLength titleLines) * title.text.lineHeight + 8.0
-        body = wrap (description, descriptionWidth (area, wide), page.description)
-        previewTop = descriptionTop + toFloat (listLength body) * description.text.lineHeight + 24.0 + Body::switcher + 16.0
+        body = wrap (description, descriptionWidth (area, wide), summary)
+        bodyTop = descriptionTop + toFloat (listLength body) * description.text.lineHeight + 24.0
         shapes = listConcat (placed (title, area.left, area.top, titleLines)) (placed (description, area.left, descriptionTop, body))
-        Success(value = Introduction(shapes = shapes, preview = area(top = previewTop, tall = 302.0)))
+        Success(value = Introduction(shapes = shapes, preview = area(top = bodyTop)))
+
+    (** The real title and description selected by the browser's component route. *)
+    export intro (page : shadcn_content::Page, wide, theme) =
+        use made <- andThen (header (page.title, page.description, wide, theme))
+        area = made.preview
+        Success(value = made(preview = area(top = area.top + Body::switcher + 16.0, tall = 302.0)))

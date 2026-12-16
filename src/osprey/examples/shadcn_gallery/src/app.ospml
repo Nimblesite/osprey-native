@@ -62,12 +62,13 @@ module App
         ui::Framed(frameStyle = bare(frameHeight = floatToInt (ceil tall) ?: 0), frameContent = scene)
 
     // A whole page: the window is a frame the host scrolls, and the page is the canvases inside it.
-    scrolled (store, ground, tall, shapes, controls) =
+    scrolled (store, theme, tall, shapes, controls) =
+        use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
         bare = ui::Frames::plain
         tiles = mapList (range (0, Tiles::count tall) |> toList, \n =>
             height = Tiles::height (tall, n)
             standing (height, tile (store, height, listConcat (grounded (store, ground, height)) (Tiles::shapes (shapes, n)), Tiles::controls (controls, n), n)))
-        ui::Framed(frameStyle = bare(frameName = "page", frameViewportHeightInset = 0, frameScrollY = true), frameContent = ui::Ui::column tiles)
+        Success(value = ui::Framed(frameStyle = bare(frameName = "page", frameViewportHeightInset = 0, frameScrollY = true), frameContent = ui::Ui::column tiles))
 
     appended (store, collected, one) =
         use all <- andThen collected
@@ -112,17 +113,24 @@ module App
 
     article (store, location, family, slug) =
         use theme <- andThen (shadcn::Shadcn::theme (appearance store))
-        use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme))
         use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
         use live <- andThen (examples (store, slug, theme, body))
         shapes = listConcat intro.shapes (listConcat body.shapes live.shapes)
         controls = listConcat (mapList (body.anchors, \anchor => anchored (location, anchor))) live.controls
-        Success(value = scrolled (store, ground, Tiles::tall body.bottom, shapes, controls))
+        scrolled (store, theme, Tiles::tall body.bottom, shapes, controls)
+
+    index (store, location) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use layout <- andThen (ComponentsIndex::laid (store, location, theme))
+        controls = mapList (layout.anchors, \anchor => anchored (location, anchor))
+        scrolled (store, theme, Tiles::tall layout.bottom, layout.shapes, controls)
 
     shown (store, location : shadcn_content::Location) = match location.route
-        shadcn_content::Index => sample store
+        shadcn_content::Index => match index (store, location)
+            Success view => view
+            Error reason => failure (store, reason)
         shadcn_content::ComponentPage family slug => match article (store, location, family, slug)
             Success view => view
             Error reason => failure (store, reason)
@@ -130,6 +138,7 @@ module App
     (** The canvas for `store`: the page selected by the host's address. *)
     export scene store = match store.navigation
         Local location => shown (store, location)
+        Viewing _ "/" => sample store
         Viewing location _ => shown (store, location)
         Opening => canvas (store, [], [])
         AddressFailed reason => failure (store, reason)
@@ -192,7 +201,7 @@ module App
         use intro <- andThen (introduction (store, family, slug, theme))
         Body::tabAt (location, slug, intro.preview, theme, store.dark, x, y)
 
-    tabPointer (store, anchor, x, y, down) =
+    linkPointer (store, anchor, x, y, down) =
         next = store(x = x, y = y, down = down)
         match down
             true =>
@@ -208,31 +217,39 @@ module App
                         Success location => BrowserRoute::choose (released, location.route)
                         Error _ => ui::Runtime::step released
 
+    unlinked (store, x, y, down) =
+        armed = match down
+            true => store.armed
+            false => ""
+        ui::Runtime::step (store(x = x, y = y, down = down, armed = armed))
+
+    indexLink (store, location, x, y) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use layout <- andThen (ComponentsIndex::laid (store, location, theme))
+        match filterList (layout.anchors, \anchor => Areas::contains (anchor.place, x, y))
+            [anchor, ..._] => Success(value = Some(value = anchor))
+            [] => Success(value = None)
+
     locatedPointer (store, location : shadcn_content::Location, x, y, down) = match location.route
-        shadcn_content::Index => samplePointer (store, x, y, down)
+        shadcn_content::Index => match indexLink (store, location, x, y)
+            Success (Some anchor) => linkPointer (store, anchor, x, y, down)
+            Success None | Error _ => unlinked (store, x, y, down)
         shadcn_content::ComponentPage family slug => match tab (store, location, family, slug, x, y)
-            Success (Some anchor) => tabPointer (store, anchor, x, y, down)
+            Success (Some anchor) => linkPointer (store, anchor, x, y, down)
             Error _ => ui::Runtime::step (store(x = x, y = y, down = false, armed = ""))
             Success None => match Accordion::selected slug
                 true => accordionPointer (store, location, family, slug, x, y, down)
-                false =>
-                    armed = match down
-                        true => store.armed
-                        false => ""
-                    ui::Runtime::step (store(x = x, y = y, down = down, armed = armed))
+                false => unlinked (store, x, y, down)
 
     pointer (store, x, y, down) = match store.navigation
+        Viewing _ "/" => samplePointer (store, x, y, down)
         Local location | Viewing location _ => locatedPointer (store, location, x, y, down)
         Opening | AddressFailed _ => ui::Runtime::step store
 
-    located store = match store.navigation
-        Local location | Viewing location _ => location.route
-        Opening | AddressFailed _ => shadcn_content::Index
-
     // A page's canvases are as tall as the page makes them: only their width is the window's.
-    measured (store, wide, tall) = match located store
-        shadcn_content::Index => store(wide = wide, tall = tall)
-        shadcn_content::ComponentPage _ _ => store(wide = wide)
+    measured (store, wide, tall) = match store.navigation
+        Viewing _ "/" | Opening | AddressFailed _ => store(wide = wide, tall = tall)
+        Local _ | Viewing _ _ => store(wide = wide)
 
     touched (store, act, input) =
         above = match act

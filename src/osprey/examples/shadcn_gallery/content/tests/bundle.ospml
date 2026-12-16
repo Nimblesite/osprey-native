@@ -66,4 +66,7 @@ module Bundle
             expect (Pages::source (family, slug), readFile "${folder}/${slug}.mdx")
             match Pages::find (family, slug)
                 Error why => expect (why, "")
-                Success page => expect (page.title != "" && page.description != "", true))
+                Success page =>
+                    expect (page.title != "" && page.description != "", true)
+                    actual = Pages::source (family, slug) ?: ""
+                    expect (Reader::title actual, page.title))

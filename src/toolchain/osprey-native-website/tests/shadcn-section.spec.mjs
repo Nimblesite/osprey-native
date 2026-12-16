@@ -151,7 +151,7 @@ async function trackWasmStarts(page) {
   });
 }
 
-test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }) => {
+test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {
   await trackWasmStarts(page);
   await page.addInitScript(() => localStorage.setItem("osprey-native-theme", "dark"));
   await open(page, "/shadcn/components/");
@@ -166,25 +166,31 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
     await expect(placeholder.locator("[class*='ui-'], [data-style], canvas, button, input, select, textarea, details, dialog, pre, img")).toHaveCount(0);
     return;
   }
-  const canvas = gallery.locator("canvas");
-  await expect(canvas).toHaveCount(1);
+  const canvas = gallery.locator("canvas").first();
+  await expect(canvas).toBeVisible();
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   await expect.poll(() => canvas.evaluate((surface) =>
     Array.from(surface.getContext("2d").getImageData(1, 1, 1, 1).data)
   )).toEqual([10, 10, 10, 255]);
-  const button = gallery.getByRole("button", { name: "Button", exact: true });
-  await expect(button).toHaveCSS("pointer-events", "none");
+  const accordion = gallery.getByRole("button", { name: "Accordion", exact: true });
+  await expect(accordion).toHaveCSS("pointer-events", "none");
+  await expect(gallery.getByRole("button")).toHaveCount(68);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {
-      const [frame, control] = await Promise.all([canvas.boundingBox(), button.boundingBox()]);
+      const [frame, control] = await Promise.all([canvas.boundingBox(), accordion.boundingBox()]);
       return frame && control && control.x > frame.x && control.y > frame.y &&
         control.x + control.width < frame.x + frame.width && control.y + control.height < frame.y + frame.height;
     }).toBe(true);
-    await button.focus();
-    await expect(button).toBeFocused();
-    await page.keyboard.press("Enter");
+    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`components-index-${width}.png`) });
   }
+  await expect(accordion).toBeEnabled();
+  await accordion.press("Enter");
+  await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
+  await expect(gallery.getByRole("button", { name: "What are your shipping options?" })).toBeVisible();
+  await page.goBack();
+  await expect(accordion).toBeVisible();
+  expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
 });
 
 test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", async ({ page, request }, testInfo) => {
@@ -210,7 +216,7 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     await open(page, url);
     await expect(page).toHaveTitle("Accordion | Osprey Native");
     await expect(page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Components" })).toHaveAttribute("aria-current", "location");
-    await expect(page.getByRole("region", { name: "Component gallery" }).locator("canvas")).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Component gallery" }).locator("canvas").first()).toBeVisible();
     expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
     const gallery = page.getByRole("region", { name: "Component gallery" });
     const shipping = gallery.getByRole("button", { name: "What are your shipping options?" });

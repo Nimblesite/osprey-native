@@ -1,0 +1,103 @@
+// [SHADCN-GALLERY-PAGE] The pinned /docs/components index and its two Base UI grids.
+namespace gallery
+
+(** The Components index displayed on the same canvas as the documentation. *)
+module ComponentsIndex
+    new slug = slug == "code-block" || slug == "trace"
+
+    // The responsive columns and gaps in upstream's ComponentsList.
+    columns wide = match wide >= 768.0
+        true => 3.0
+        false => 2.0
+
+    across wide = match wide >= 1280.0
+        true => 80.0
+        false => match wide >= 1024.0
+            true => 64.0
+            false => match wide >= 768.0
+                true => 32.0
+                false => 16.0
+
+    down wide = match wide >= 1024.0
+        true => 24.0
+        false => 16.0
+
+    itemStyle (ink, wide) = match wide >= 768.0
+        true => Document::textStyle (ink, 16.0, 24.0, 500, 0.0)
+        false => Document::textStyle (ink, 18.0, 28.0, 500, 0.0)
+
+    item (location : shadcn_content::Location, slug, marked, title, bounds) =
+        route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = slug)
+        label = match marked
+            true => "${title} New"
+            false => title
+        Anchor(label = label, address = shadcn_content::Paths::href (location(route = route)), place = bounds)
+
+    dot (bounds : Area, end) =
+        ink = design::Colours::oklch (0.623, 0.214, 259.815, 1.0)
+        bare = design::Styles::plain ink
+        style = bare(paint = design::Solid(_0 = ink), corners = design::Styles::rounded 4.0)
+        Painter::box (style, Area(left = end + 8.0, top = bounds.top + (bounds.tall - 8.0) / 2.0, wide = 8.0, tall = 8.0), 1)
+
+    inked (store, style : design::BoxStyle, lines, marked, bounds) =
+        font = style.text
+        link = style(text = font(underline = Areas::contains (bounds, store.x, store.y), underlineOffset = 4.0))
+        words = Document::placed (link, bounds.left, bounds.top, lines)
+        match marked
+            false => words
+            true => listConcat words (dot (bounds, bounds.left + widest (style, lines)))
+
+    widest (style, lines) = foldList (lines, 0.0, \(maxWidth, text) => max maxWidth (Painter::wide (style, text)))
+
+    placed (store, location, style : design::BoxStyle, area : Area, showNew, slug, all : Flow) =
+        use raw <- andThen (shadcn_content::Pages::source (shadcn_content::BaseUI, slug))
+        title = shadcn_content::Reader::title raw
+        marked = showNew && new slug
+        extra = match marked
+            true => 16.0
+            false => 0.0
+        lines = Document::wrap (style, area.wide - extra, title)
+        bounds = area(wide = min area.wide (widest (style, lines) + extra), tall = toFloat (listLength lines) * style.text.lineHeight)
+        Success(value = all(bottom = max all.bottom (bounds.top + bounds.tall),
+            shapes = listConcat (inked (store, style, lines, marked, bounds)) all.shapes,
+            anchors = listPrepend all.anchors (item (location, slug, marked, title, bounds))))
+
+    rows (store, location, style, area : Area, showNew, pending, column, all : Flow) = match pending
+        [] => Success(value = all(shapes = listReverse all.shapes, anchors = listReverse all.anchors))
+        [slug, ...rest] =>
+            gap = across store.wide
+            bounds = area(left = area.left + column * (area.wide + gap))
+            use next <- andThen (placed (store, location, style, bounds, showNew, slug, all))
+            match column + 1.0 == columns store.wide
+                true => rows (store, location, style, area(top = next.bottom + down store.wide), showNew, rest, 0.0, next)
+                false => rows (store, location, style, area, showNew, rest, column + 1.0, next)
+
+    section (store, location, ink, area, title, marked, pages) =
+        heading = Document::textStyle (ink, 18.75, 26.25, 600, 0.0)
+        letters = Painter::words (heading, title, area.left, area.top, 1)
+        count = columns store.wide
+        below = area(top = area.top + heading.text.lineHeight + 32.0, wide = max 0.0 ((area.wide - (count - 1.0) * across store.wide) / count))
+        opening = Flow(bottom = below.top, headed = false, after = 0.0, shapes = letters, anchors = [], frames = [])
+        rows (store, location, itemStyle (ink, store.wide), below, marked, pages, 0.0, opening)
+
+    closing (store, area : Area, theme) =
+        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
+        bare = design::Styles::plain ink
+        line = Painter::box (bare(paint = design::Solid(_0 = ink)), area(tall = 1.0), 1)
+        use paragraph <- andThen (Body::paragraph (theme, store.dark, area(top = area.top + 25.0), [
+            shadcn_content::Plain(plain = "Can't find what you need? Try the "),
+            shadcn_content::Link(link = [shadcn_content::Plain(plain = "registry directory")], address = "https://ui.shadcn.com/docs/directory"),
+            shadcn_content::Plain(plain = " for community-maintained components.")]))
+        Success(value = paragraph(shapes = listConcat line paragraph.shapes))
+
+    (** The index's shapes and named destinations, from its title to its last paragraph. *)
+    export laid (store, location, theme) =
+        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
+        use header <- andThen (Document::header ("Components", "Here you can find all the components available in the library. We are working on adding more components.", store.wide, theme))
+        area = header.preview
+        pages = shadcn_content::Pages::entries shadcn_content::BaseUI
+        use recent <- andThen (section (store, location, ink, area, "New Components", false, filterList (pages, new)))
+        use all <- andThen (section (store, location, ink, area(top = recent.bottom + 32.8125), "All Components", true, pages))
+        use note <- andThen (closing (store, area(top = all.bottom + 32.0), theme))
+        shapes = listConcat (listConcat header.shapes recent.shapes) (listConcat all.shapes note.shapes)
+        Success(value = all(bottom = note.bottom, shapes = shapes, anchors = listConcat recent.anchors all.anchors))

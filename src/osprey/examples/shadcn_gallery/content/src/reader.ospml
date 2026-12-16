@@ -129,8 +129,13 @@ module Reader
         [line, ..._] => drop line (length "${name}: ")
         [] => ""
 
+    front text = Text::cut (drop text 4, "\n---\n")
+
+    (** The title in the pinned frontmatter, without parsing the article below it. *)
+    export title text = fact ((front text).before, "title")
+
     (** A whole page: the facts between its `---` lines, then its blocks. *)
     export page text =
-        facts = Text::cut (drop text 4, "\n---\n")
+        facts = front text
         use found <- after (blocks facts.after)
         Success(value = Page(title = fact (facts.before, "title"), description = fact (facts.before, "description"), docs = fact (facts.before, "doc"), reference = fact (facts.before, "api"), blocks = found))

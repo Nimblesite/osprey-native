@@ -184,6 +184,8 @@ jobs:
       - name: Storage, the mobile Inbox domain, Talon Bank and UI suites, with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
+      - name: libshadcn C ABI library, 20,000-call flat memory check, identical cross-target headers and cleanroom C guide example
+        run: make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-canary-${{ matrix.os }}
@@ -278,6 +280,7 @@ jobs:
           command -v z3 >/dev/null || brew install z3
           command -v elan >/dev/null || brew install elan-init
           PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@v6
@@ -414,6 +417,8 @@ jobs:
           make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
       - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1
+      - name: Standalone shadcn wasm32 and 25-component parity (native == C == node-wasi == browser-shim)
+        run: make -f scripts/make/osprey-native.mk shadcn-wasm-parity OSPREY_PREBUILT=1
       - name: Talon Bank on the web host, its Playwright suites and its journey goldens
         run: make -f scripts/make/osprey-native.mk talon-e2e OSPREY_PREBUILT=1
       # A failed Talon journey keeps its evidence: each failing step's screenshot and error context (#18).
@@ -561,6 +566,12 @@ jobs:
           for app in src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting src/osprey/examples/tally src/osprey/examples/storage; do
             target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
           done
+      - name: libshadcn C ABI DLL, 20,000-call flat memory check and cleanroom C guide example (Windows x64)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          OSPREY_BIN="$PWD/target/release/osprey.exe" bash scripts/shadcn-capi.sh test
+          OSPREY_BIN="$PWD/target/release/osprey.exe" bash scripts/shadcn-capi.sh package
       # PowerShell, never MSYS2: its runtime enables the backup privilege, which reads folders their ACLs deny.
       - name: WinUI app and core, every analyzer an error, then the core's suites with line coverage
         shell: pwsh

@@ -65,9 +65,15 @@ testShadcnRequest () =
     expect (has (ss, "\"rest\":") && has (ss, "\"hover\":") && has (ss, "\"pressed\":") && has (ss, "\"focus-visible\":") && has (ss, "\"hover,focus-visible\":") && has (ss, "\"pressed,focus-visible\":"), true)
     expect (ShadcnRequest::dispatch "{\"op\":\"stateStyles\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"dark\":false,\"width\":1280}", ss)
 
-    // Default optional fields in JSON dispatch (dark/props/states/width omitted).
-    expect (ShadcnRequest::dispatch "{\"op\":\"theme\"}", lightTheme)
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\"}", kOk ())
+    // Only `props` and `states` may be absent; missing required fields or wrong types are bad_request naming the field.
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":1280}", kOk ())
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"theme\"}", "missing required field `dark`")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"theme\",\"dark\":\"yes\"}", "`dark` must be a boolean")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false}", "missing required field `width`")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":\"wide\"}", "`width` must be an integer")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":1,\"part\":\"button\",\"dark\":false,\"width\":1280}", "`component` must be a string")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":123,\"dark\":false,\"width\":1280}", "`props` must be a string")
+    expectHas (ShadcnRequest::dispatch "{}", "missing required field `op`")
 
     // Custom themes: string values with int radius, {light,dark} values with float radius, and error paths.
     custom1 = customThemeJson "16"
@@ -86,13 +92,18 @@ testShadcnRequest () =
     expectHas (ShadcnRequest::stateStyles (kBtn (), kBtn (), "", "rest", false, 1280), "\"code\":\"state\"")
     expectHas (ShadcnRequest::styleWith ("not-json", kBtn (), kBtn (), "", "", 1280), kBadReq ())
     expectHas (ShadcnRequest::styleWith ("[]", kBtn (), kBtn (), "", "", 1280), kBadReq ())
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false}", kBtn (), kBtn (), "", "", 1280), kThemeErr ())
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"tokens\":{\"background\":123}}", kBtn (), kBtn (), "", "", 1280), kThemeErr ())
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"tokens\":{}}", kBtn (), kBtn (), "", "", 1280), "missing required field `radius`")
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10}", kBtn (), kBtn (), "", "", 1280), "missing required field `tokens`")
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":\"ten\",\"tokens\":{}}", kBtn (), kBtn (), "", "", 1280), "`radius` must be a number")
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":[]}", kBtn (), kBtn (), "", "", 1280), "`tokens` must be an object")
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":{\"background\":123}}", kBtn (), kBtn (), "", "", 1280), "`background` must be a string or {light, dark} object")
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":{}}", kBtn (), kBtn (), "", "", 1280), kThemeErr ())
     expectHas (ShadcnRequest::dispatch "{bad", kBadReq ())
     expectHas (ShadcnRequest::dispatch "42", kBadReq ())
     expectHas (ShadcnRequest::dispatch "{\"op\":\"nope\"}", "\"code\":\"unknown_op\"")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\"}", kBadReq ())
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":{}}", kThemeErr ())
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\"}", "missing required field `theme`")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":123}", "`theme` must be an object")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":{\"dark\":false,\"radius\":10,\"tokens\":{}},\"component\":\"button\",\"part\":\"button\",\"width\":1280}", kThemeErr ())
 
 testConformanceOnShadcn () =
     comps = Shadcn::components ()

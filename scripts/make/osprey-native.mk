@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -250,6 +250,41 @@ ui-suites:
 	python3 scripts/workbench-package.py --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
+	$(MAKE) -f scripts/make/osprey-native.mk design-suites
+
+## design-suites: @osprey/design, @osprey/shadcn, Material M3, generic Conformance across all 25 shadcn components,
+##                C ABI request/JSON suites, doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
+design-suites:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(BIN) src/osprey/packages/design --doctests
+	$(BIN) src/osprey/packages/shadcn --doctests
+	for memory in gc arc; do \
+	  $(BIN) test src/osprey/packages/design/tests/kit --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-kit-$$memory.json || exit 1; \
+	  $(BIN) test src/osprey/packages/design/tests/material --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-material-$$memory.json || exit 1; \
+	  $(BIN) test src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
+	  $(BIN) test src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
+	done
+	$(BIN) src/osprey/examples/shadcn_guide --run --quiet
+
+## design-proofs: Lean 4 formal proofs for @osprey/design colour clamping, Porter-Duff blending, contrast and state layering.
+design-proofs:
+	@set -eu; \
+	  for proof in src/osprey/packages/design/proofs/*.lean; do \
+	    proved=$$(cd src/osprey/packages/design/proofs && lean -DwarningAsError=true $$(basename $$proof)); \
+	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
+	  done
+
+## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
+##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.
+shadcn-capi-test: $(if $(MAC),_runtime_macos)
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh test
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh package
+
+## shadcn-wasm-parity: Build standalone shadcn.wasm, validate with wasm-validate, and prove byte-for-byte parity
+##                     across Native Osprey, C ABI, Node WASI wasm32 and browser-shim wasm32 for all 25 components.
+shadcn-wasm-parity:
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh wasm
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh parity
 
 ## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that
 ##                   refuses every malformed bundle, the @osprey/workbench package published into a folder registry as the
@@ -279,7 +314,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host ferroui-capi-test) web-host website-test app-suites talon-e2e
+native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

@@ -134,7 +134,51 @@ test_package_cleanroom() {
     echo "cleanroom: built and ran C consumer + guide example from $archive alone"
 }
 
+shadcn_inputs=(scripts/osprey-version scripts/shadcn-capi.sh src/osprey/packages/design/src src/osprey/packages/shadcn/src src/osprey/packages/shadcn/capi)
+
+shadcn_changed() {
+    local prev=${1:-}
+    local git_repo="$repo"
+    [ -d "$repo/.split/.git" ] && git_repo="$repo/.split"
+    if [ -z "$prev" ] || ! git -C "$git_repo" rev-parse -q --verify "$prev^{commit}" >/dev/null; then
+        return 0
+    fi
+    ! git -C "$git_repo" diff --quiet "$prev" HEAD -- "${shadcn_inputs[@]}"
+}
+
+carry_or_build() {
+    local target=$1
+    local pkg_out=$2
+    local prev=${3:-}
+    mkdir -p "$pkg_out"
+    local archive="$pkg_out/osprey-shadcn-capi-$version-$target.tar.gz"
+    if ! shadcn_changed "$prev" && [ -n "$prev" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+        local dl="$out_dir/carry-$target"
+        rm -rf "$dl" && mkdir -p "$dl"
+        if gh release download "$prev" --repo "$GITHUB_REPOSITORY" --pattern "osprey-shadcn-capi-*-$target.tar.gz" --dir "$dl" 2>/dev/null; then
+            local fetched
+            fetched=$(ls "$dl"/osprey-shadcn-capi-*-"$target".tar.gz 2>/dev/null | head -n 1 || true)
+            if [ -n "$fetched" ]; then
+                cp "$fetched" "$archive"
+                echo "carried: $archive (unchanged since $prev)"
+                return 0
+            fi
+        fi
+    fi
+    build_target "$target"
+    package_target "$target" "$pkg_out"
+}
+
 case "$cmd" in
+    changed)
+        shadcn_changed "${1:-}" && echo true || echo false
+        ;;
+    release)
+        target=${1:-$(host_target)}
+        pkg_out=${2:-"$out_dir/dist"}
+        prev=${3:-}
+        carry_or_build "$target" "$pkg_out" "$prev"
+        ;;
     build)
         target=${1:-$(host_target)}
         build_target "$target"

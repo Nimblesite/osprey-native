@@ -94,8 +94,11 @@ static void test_styles_and_errors(void) {
         osprey_shadcn_stateStyles("button", "button", "variant=outline,size=sm", "", true, 1280),
         "stateStyles 6 slots", "\"rest\":", "\"hover,focus-visible\":", "\"pressed,focus-visible\":");
     check_substrings(
-        osprey_shadcn_styleWith("{\"dark\":false,\"tokens\":{}}", "button", "button", "", "", 1280),
+        osprey_shadcn_styleWith("{\"dark\":false,\"radius\":10,\"tokens\":{}}", "button", "button", "", "", 1280),
         "styleWith missing tokens error", "\"error\":", "background", NULL);
+    check_substrings(
+        osprey_shadcn_request("{\"op\":\"theme\",\"dark\":\"yes\"}"),
+        "wrong field type bad_request", "\"bad_request\"", "dark", NULL);
 }
 
 static void test_flat_memory_20000_calls(void) {

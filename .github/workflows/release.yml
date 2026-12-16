@@ -242,11 +242,32 @@ jobs:
       - name: The proof workbench bundle
         if: matrix.any
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1 WORKBENCH_OUT="$GITHUB_WORKSPACE/dist"
+      - name: libshadcn C ABI binaries-only archives (built only when changed, zero Osprey source)
+        run: |
+          set -euo pipefail
+          export SHADCN_CAPI_VERSION="$OSPREY_NATIVE_VERSION"
+          export OSPREY_BIN="$GITHUB_WORKSPACE/target/release/osprey"
+          if [ "${{ runner.os }}" = macOS ]; then
+            for t in macos ios ios-sim; do
+              bash scripts/shadcn-capi.sh release "$t" "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            done
+          else
+            bash scripts/shadcn-capi.sh release linux-x64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            if [ -n "${ANDROID_NDK_HOME:-}" ] || [ -n "${ANDROID_NDK_LATEST_HOME:-}" ]; then
+              export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+              if [ "$(bash scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" = true ]; then
+                make _runtime_android_arm64_arc _runtime_android_x64_arc
+              fi
+              bash scripts/shadcn-capi.sh release android-arm64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+              bash scripts/shadcn-capi.sh release android-x64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            fi
+          fi
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
           subject-path: |
             dist/osprey-host-*.tar.gz
             dist/osprey-workbench-*.tar.gz
+            dist/osprey-shadcn-capi-*.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kits-${{ matrix.platform }}
@@ -280,7 +301,9 @@ jobs:
       - name: The kits that changed since the previous tag; the rest are carried over
         id: plan
         shell: bash
-        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
+          echo "shadcn=$(bash .split/scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
@@ -298,7 +321,7 @@ jobs:
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-sqlite3
       - name: Build C runtime archives (MinGW)
-        if: steps.plan.outputs.build != ''
+        if: steps.plan.outputs.build != '' || steps.plan.outputs.shadcn == 'true'
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
       - name: The released compiler at scripts/osprey-version
@@ -327,9 +350,17 @@ jobs:
       - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
+      - name: libshadcn C ABI binaries-only archive (Windows x64)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          SHADCN_CAPI_VERSION="$OSPREY_NATIVE_VERSION" OSPREY_BIN="$PWD/target/release/osprey.exe" \
+            bash scripts/shadcn-capi.sh release windows-x64 "$(cygpath -u "$GITHUB_WORKSPACE")/dist" "$KIT_CARRY_FROM"
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:
-          subject-path: dist/osprey-host-*.tar.gz
+          subject-path: |
+            dist/osprey-host-*.tar.gz
+            dist/osprey-shadcn-capi-*.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kits-win32-x64

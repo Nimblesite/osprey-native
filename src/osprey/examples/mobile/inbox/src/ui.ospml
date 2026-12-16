@@ -7,15 +7,23 @@ import bank::Json
 module Ui
     value doc path fallback = jsonGet doc path ?: fallback
     field key content = Json::strField key content
-    event kind = Json::obj (field "type" kind)
-    valued kind content = Json::obj (field "type" kind + "," + field "value" content)
-    targeted kind id = Json::obj (field "type" kind + "," + field "id" id)
-    targetedValue kind id content = Json::obj (field "type" kind + "," + field "id" id + "," + field "value" content)
-    text style content = Json::obj (field "kind" "text" + "," + field "style" style + "," + field "text" content)
-    group kind style children = Json::obj (field "kind" kind + "," + field "style" style + "," + Json::rawField "children" (Json::arr children))
-    button style caption action = Json::obj (field "kind" "button" + "," + field "style" style + "," + field "text" caption + "," + Json::rawField "event" action)
-    link caption url = Json::obj (field "kind" "link" + "," + field "style" "secondary" + "," + field "text" caption + "," + field "url" url)
-    input id content placeholder action submit = Json::obj (field "kind" "input" + "," + field "id" id + "," + field "value" content + "," + field "placeholder" placeholder + "," + Json::rawField "event" action + "," + Json::rawField "submit" (toString submit))
+    // A JSON object from its members, each already written by `field` or `Json::rawField`.
+    members parts = Json::obj (join parts ",")
+    event kind = members [field "type" kind]
+    valued kind content = members [field "type" kind, field "value" content]
+    targeted kind id = members [field "type" kind, field "id" id]
+    targetedValue kind id content = members [field "type" kind, field "id" id, field "value" content]
+    styled kind style rest = members (listConcat [field "kind" kind, field "style" style] rest)
+    text style content = styled "text" style [field "text" content]
+    group kind style children = styled kind style [Json::rawField "children" (Json::arr children)]
+    button style caption action = styled "button" style [field "text" caption, Json::rawField "event" action]
+    link caption url = styled "link" "secondary" [field "text" caption, field "url" url]
+    input id content placeholder action submit = members [field "kind" "input", field "id" id, field "value" content, field "placeholder" placeholder, Json::rawField "event" action, Json::rawField "submit" (toString submit)]
+
+    // `busy` while the issues load, else `idle`.
+    loading doc busy idle = match value doc "loading" "false" == "true"
+        true => busy
+        false => idle
 
     filterStyle selected expected = match selected == expected
         true => "primary"
@@ -30,9 +38,7 @@ module Ui
 
     controls doc =
         repo = input "repository" (value doc "repo" "") "owner/repository · press Done to load" (event "repository") true
-        refresh = match value doc "loading" "false" == "true"
-            true => "Refreshing…"
-            false => "↻ Refresh"
+        refresh = loading doc "Refreshing…" "↻ Refresh"
         tools = group "row" "toolbar" (text "caption" "PUBLIC REPOSITORY" + "," + button "secondary" refresh (event "refresh"))
         search = input "search" (value doc "search" "") "Search issue titles or authors" (event "search") false
         selected = value doc "filter" "all"
@@ -89,9 +95,7 @@ module Ui
         count = jsonLength doc "items"
         match count == 0
             true =>
-                message = match value doc "loading" "false" == "true"
-                    true => "Fetching the latest issues…"
-                    false => "No matching issues. Try another search, switch filters, or refresh."
+                message = loading doc "Fetching the latest issues…" "No matching issues. Try another search, switch filters, or refresh."
                 group "column" "card" (text "title" "Your inbox" + "," + text "body" message)
             false => group "column" "list" (issues doc 0 count)
 

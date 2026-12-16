@@ -63,14 +63,13 @@ module Voyage
     (** `store` with the frame clock asked to match whether time runs. *)
     export settled store = Runtime::asking (store, [Requests::ask ("clock", ui::Animate(animated = store.deck.playing))])
 
-    (** `store` with `reply` as the last thing said. *)
-    export told (store, reply) =
-        deck = store.deck
-        store(deck = deck(reply = reply))
+    (** `store` with its deck remade by `change`. *)
+    export decked (store, change) = store(deck = change store.deck)
 
-    export run (store, playing) =
-        deck = store.deck
-        store(deck = deck(playing = playing))
+    (** `store` with `reply` as the last thing said. *)
+    export told (store, reply) = decked (store, \deck => deck(reply = reply))
+
+    export run (store, playing) = decked (store, \deck => deck(playing = playing))
 
     (** `store` on the day `at`, held to the years the planets are known for, saying so when that stops it. *)
     export visit (store, at) =
@@ -86,9 +85,7 @@ module Voyage
         store(sky = sky(chosen = (Planets::named name).name))
 
     (** Sets the days a second. *)
-    export hurry (store, speed) =
-        deck = store.deck
-        store(deck = deck(speed = speed))
+    export hurry (store, speed) = decked (store, \deck => deck(speed = speed))
 
     (** Goes to a moment and stops there, so it can be looked at. *)
     export attend (store, m) = told (run (follow (visit (store, Days::since m.when), m.watch), false), "${m.title}, ${Days::words (Days::since m.when)}.")

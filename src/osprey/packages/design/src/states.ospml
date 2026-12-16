@@ -42,7 +42,7 @@ module States
         names = filterList (split text "," ?: [], \name => name != "")
         foldList (names, Success(value = rest ()), entered)
 
-    tracked (now : State, hover, pressed, focusVisible) = now(hover = hover, pressed = pressed, focusVisible = focusVisible)
+    tracked (resolve, now) = \(hover, pressed, focusVisible) => resolve (now(hover = hover, pressed = pressed, focusVisible = focusVisible))
 
     (** Every style a host needs while the app's own states stay as they are in `now`, so a hover never asks the app. `resolve` gives one state's style; a pressed part is always hovered.
     # Examples
@@ -58,10 +58,6 @@ module States
     1.0 0.9 0.9 1.0
     ```
     *)
-    export across (resolve, now) = StateStyles(
-    rest = resolve (tracked (now, false, false, false)),
-    hovered = resolve (tracked (now, true, false, false)),
-    pressed = resolve (tracked (now, true, true, false)),
-    focused = resolve (tracked (now, false, false, true)),
-    hoveredFocused = resolve (tracked (now, true, false, true)),
-    pressedFocused = resolve (tracked (now, true, true, true)))
+    export across (resolve, now) =
+        at = tracked (resolve, now)
+        StateStyles(rest = at (false, false, false), hovered = at (true, false, false), pressed = at (true, true, false), focused = at (false, false, true), hoveredFocused = at (true, false, true), pressedFocused = at (true, true, true))

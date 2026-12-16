@@ -106,8 +106,19 @@ module McpModel
     *)
     export blankForm () = McpForm(formName = "", formType = "command", formCommand = "", formArguments = "", formUrl = "", formEnvironment = "", formHeaders = "", formPaste = "", formProblem = "")
 
-    // A document that does not exist configures no servers, and is no problem.
-    noDocument = "{\"mcpServers\":{}}"
+    (** The document read for a file that is not there: it configures no servers and is no problem.
+    # Examples
+    ```osprey
+    shown () =
+        mcp = McpModel::projectLoaded (McpModel::globalLoaded (McpModel::fresh "/p", McpModel::noDocument), McpModel::noDocument)
+        "${mcp.stateGlobalLoaded} ${mcp.stateProjectLoaded} ${mcp.stateServers} ${mcp.stateProblems}"
+    print (try (shown ()) ?: "an arithmetic fault")
+    ```
+    ```output
+    true true [] []
+    ```
+    *)
+    export noDocument = "{\"mcpServers\":{}}"
 
     (** Empty state for the project folder `folder`: no servers, switches or problems, nothing loaded, and a blank form.
     # Examples
@@ -254,10 +265,7 @@ module McpModel
         mcp = fresh(stateGlobal = "{\"mcpServers\":{\"fs\":{\"command\":\"npx\"},\"web\":{\"url\":\"http://evil.example\"}}}", stateProject = "{\"mcpServers\":{\"fs\":{\"command\":\"other\"}}}")
         merged = McpModel::reconcile mcp
         "${mapList (merged.stateServers, \server => "${server.serverName}:${server.serverOrigin}:${server.serverEndpoint}")} ${merged.stateProblems}"
-    told attempt = match attempt
-        Success text => text
-        Error fault => "arithmetic fault ${toString fault.kind}"
-    print (told (try (shown ())))
+    print (try (shown ()) ?: "an arithmetic fault")
     ```
     ```output
     ["fs:project:other"] ["mcp.json: MCP server config 'web' needs an HTTPS URL, or an HTTP URL on this machine"]
@@ -274,10 +282,7 @@ module McpModel
     shown () =
         mcp = McpModel::globalLoaded (McpModel::fresh "/p", "{\"mcpServers\":{\"fs\":{\"command\":\"npx\"}}}")
         "${mcp.stateGlobalLoaded} ${mapList (mcp.stateServers, \server => server.serverName)}"
-    told attempt = match attempt
-        Success text => text
-        Error fault => "arithmetic fault ${toString fault.kind}"
-    print (told (try (shown ())))
+    print (try (shown ()) ?: "an arithmetic fault")
     ```
     ```output
     true ["fs"]
@@ -285,56 +290,19 @@ module McpModel
     *)
     export globalLoaded (mcp, text) = reconcile (mcp(stateGlobal = text, stateGlobalLoaded = true))
 
-    (** `mcp` reconciled with no global document, which configures no servers and is no problem.
-    # Examples
-    ```osprey
-    shown () =
-        mcp = McpModel::globalMissing (McpModel::fresh "/p")
-        "${mcp.stateGlobalLoaded} ${mcp.stateServers} ${mcp.stateProblems}"
-    told attempt = match attempt
-        Success text => text
-        Error fault => "arithmetic fault ${toString fault.kind}"
-    print (told (try (shown ())))
-    ```
-    ```output
-    true [] []
-    ```
-    *)
-    export globalMissing mcp = globalLoaded (mcp, noDocument)
-
     (** `mcp` reconciled once the project's `.mcp.json` read as `text`.
     # Examples
     ```osprey
     shown () =
         mcp = McpModel::projectLoaded (McpModel::fresh "/p", "{\"mcpServers\":{\"fs\":{\"command\":\"other\"}}}")
         "${mcp.stateProjectLoaded} ${mapList (mcp.stateServers, \server => "${server.serverName}:${server.serverOrigin}")}"
-    told attempt = match attempt
-        Success text => text
-        Error fault => "arithmetic fault ${toString fault.kind}"
-    print (told (try (shown ())))
+    print (try (shown ()) ?: "an arithmetic fault")
     ```
     ```output
     true ["fs:project"]
     ```
     *)
     export projectLoaded (mcp, text) = reconcile (mcp(stateProject = text, stateProjectLoaded = true))
-
-    (** `mcp` reconciled with no project document, which configures no project servers.
-    # Examples
-    ```osprey
-    shown () =
-        mcp = McpModel::projectMissing (McpModel::fresh "/p")
-        "${mcp.stateProjectLoaded} ${mcp.stateServers}"
-    told attempt = match attempt
-        Success text => text
-        Error fault => "arithmetic fault ${toString fault.kind}"
-    print (told (try (shown ())))
-    ```
-    ```output
-    true []
-    ```
-    *)
-    export projectMissing mcp = projectLoaded (mcp, noDocument)
 
     (** Whether every MCP document has answered, so the servers may be connected.
     # Examples
@@ -509,10 +477,7 @@ module McpModel
     shown () =
         mcp = McpModel::memoriesOf (McpModel::fresh "/p", Doc::parse "{\"servers\":[{\"name\":\"fs\",\"folder\":\"\",\"enabled\":true}]}")
         "${mcp.stateStateLoaded} ${mapList (mcp.stateMemories, \item => "${item.memoryName}:${item.memoryEnabled}")}"
-    told attempt = match attempt
-        Success text => text
-        Error fault => "arithmetic fault ${toString fault.kind}"
-    print (told (try (shown ())))
+    print (try (shown ()) ?: "an arithmetic fault")
     ```
     ```output
     true ["fs:true"]

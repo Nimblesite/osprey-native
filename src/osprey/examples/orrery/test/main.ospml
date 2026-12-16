@@ -96,9 +96,7 @@ test ("an agent finds, tells apart and presses every planet by name", \() => ui:
         e = Semantics::element (tree (), name)
         check "${name} is a button" "button" (Semantics::role (tree (), name))
         check "${name} is big enough" "true" (toString (e.accessWidth >= 24.0 && e.accessHeight >= 24.0))
-        p = Semantics::point (e, 0.5)
-        pointer (p.pointX, p.pointY, true)
-        pointer (p.pointX, p.pointY, false)
+        Drive::tapAt (pointer, e, 0.5)
         check "pressing ${name}" name (sky ()).chosen
         check "${name} alone is chosen" name (join (mapList (filterList (tree (), \a => a.accessSelected), \a => a.accessLabel)) "|"))
     pointer (3.0, 3.0, true)

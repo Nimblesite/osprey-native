@@ -351,12 +351,12 @@ module Answers
             Pick::either (isFound result && text != "", load text, missing)
 
     // The three MCP documents answered: merge, stop what left the list, connect what is new.
-    mcpGlobalLoaded (store, outcome) = afterMcp (mcpDocument ("mcp-file", outcome, found, \text => McpModel::globalLoaded (store.mcp, text), McpModel::globalMissing (store.mcp)), store, [])
+    mcpGlobalLoaded (store, outcome) = afterMcp (mcpDocument ("mcp-file", outcome, found, \text => McpModel::globalLoaded (store.mcp, text), McpModel::globalLoaded (store.mcp, McpModel::noDocument)), store, [])
 
     mcpStateLoaded (store, outcome) = afterMcp (mcpDocument ("mcp-state-file", outcome, found, \text => McpModel::memoriesOf (store.mcp, Doc::parse text), McpModel::memoriesOf (store.mcp, JsonObject [])), store, [])
 
     mcpProjectLoaded (store, outcome) =
-        loaded = mcpDocument (mcpProjectFile, outcome, \result => Model::statusOf result == 0, \text => McpModel::projectLoaded (store.mcp, text), McpModel::projectMissing (store.mcp))
+        loaded = mcpDocument (mcpProjectFile, outcome, \result => Model::statusOf result == 0, \text => McpModel::projectLoaded (store.mcp, text), McpModel::projectLoaded (store.mcp, McpModel::noDocument))
         afterMcp (loaded, store, McpRun::stopsFor (store.mcp, loaded))
 
     // Once every document has answered, connect what is enabled and off.

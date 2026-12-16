@@ -22,9 +22,7 @@ module App
         [m] => Voyage::settled (Voyage::attend (store, m))
         _ => Runtime::step store
 
-    typed (store, words) =
-        deck = store.deck
-        store(deck = deck(asked = words))
+    typed (store, words) = Voyage::decked (store, \deck => deck(asked = words))
 
     texted (store, action, words) = match action
         PlanetChosen => Runtime::step (Voyage::follow (store, words))

@@ -153,7 +153,7 @@ test ("Button and Badge frames contain their own styled parts on all three famil
         opens "/shadcn/components/${family}/badge/"
         parts = (store ()).page.inlinePreviews
         expect (mapList (parts, \piece => piece.part.content.text),
-            ["Badge", "Secondary", "Destructive", "Outline", "Default", "Secondary", "Destructive", "Outline", "Ghost", "Verified", "Bookmark"])
+        ["Badge", "Secondary", "Destructive", "Outline", "Default", "Secondary", "Destructive", "Outline", "Ghost", "Verified", "Bookmark"])
         expect (mapList (filterList (parts, \piece => !isEmpty piece.part.content.icon), \piece => piece.part.content.trailing), [false, true]))))
 
 test ("the pinned Components index lays out the whole catalog and opens Accordion by name", \() => ui::Runtime::checked (\() =>
@@ -164,10 +164,7 @@ test ("the pinned Components index lays out the whole catalog and opens Accordio
         viewed (wide, 900.0)
         labels = mapList (tree (), \one => one.accessLabel)
         expect (listLength labels, 68)
-        expect (listGet labels 0, Success(value = "Code Block"))
-        expect (listGet labels 1, Success(value = "Trace"))
-        expect (listGet labels 18, Success(value = "Code Block New"))
-        expect (listGet labels 67, Success(value = "Typography"))
+        expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), ["Code Block", "Trace", "Code Block New", "Typography"])
         accordion = at "Accordion"
         alert = at "Alert"
         dialog = at "Alert Dialog"
@@ -176,9 +173,14 @@ test ("the pinned Components index lays out the whole catalog and opens Accordio
     tap "Accordion"
     hostRequested ()
     arrive (historyTicket, "${root}base/accordion/")
-    expect (Semantics::offered (tree (), "What are your shipping options?"), true)
+    expect (Semantics::offered (tree (), shipping), true)
     arrive (historyTicket, root)
     expect (Semantics::offered (tree (), "Accordion"), true)))
+
+// What the app shows at `address`, a page of `family`'s Accordion on the published site.
+viewing (family, address) = gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native", route = shadcn_content::ComponentPage(family = family, slug = "accordion")), address = address)
+
+failed reason = expect ((store ()).navigation, gallery::AddressFailed(reason = reason))
 
 test ("the canvas app follows the browser's initial address and history", \() => ui::Runtime::checked (\() =>
     step (\d => Drive::launched (d, "macos", []))
@@ -189,8 +191,7 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     hostRequested ()
     initial = "/osprey-native/shadcn/components/base/accordion/"
     opens initial
-    expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native",
-    route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = "accordion")), address = initial))
+    expect ((store ()).navigation, viewing (shadcn_content::BaseUI, initial))
     hostRequested ()
     tap "Base UI"
     expect (driven.drivenSeen.renderedRequests, [])
@@ -198,72 +199,74 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     hostRequested ()
     aria = "/osprey-native/shadcn/components/aria/accordion/"
     arrive (historyTicket, aria)
-    expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native",
-    route = shadcn_content::ComponentPage(family = shadcn_content::ReactAria, slug = "accordion")), address = aria))
+    expect ((store ()).navigation, viewing (shadcn_content::ReactAria, aria))
     arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
-    expect ((store ()).navigation, gallery::AddressFailed(reason = "Unknown aria component"))
+    failed "Unknown aria component"
     hostRequested ()
     arrive (historyTicket, "/")
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index), address = "/"))
     step (\d => Drive::completed (d, historyTicket, false, "unavailable"))
-    expect ((store ()).navigation, gallery::AddressFailed(reason = "unavailable"))))
+    failed "unavailable"))
+
+shipping = "What are your shipping options?"
+returns = "What is your return policy?"
+support = "How can I contact customer support?"
+
+// Whether each of `triggers`, by label, is open.
+open triggers = mapList (triggers, \label => (at label).accessSelected)
 
 test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     address = accordionPage
     opens address
-    shipping = "What are your shipping options?"
-    returns = "What is your return policy?"
-    support = "How can I contact customer support?"
     labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support,
     "How do I reset my password?", "Can I change my subscription plan?", "What payment methods do you accept?",
     "Notification Settings", "Privacy & Security", "Billing & Subscription",
     "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
     "How does billing work?", "Is my data secure?", "What integrations do you support?"]
-    expect (mapList (tree (), \item => item.accessLabel), labels)
+    expect (Semantics::labels (tree ()), join labels "|")
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)
-        expect ((at shipping).accessSelected, true)
+        expect (open [shipping], [true])
         before = (at returns).accessTop
         tap returns
         rested 0.0
-        expect ((at shipping).accessSelected, false)
-        expect ((at returns).accessSelected, true)
+        expect (open [shipping, returns], [false, true])
         expect ((at returns).accessTop < before, true)
         arrive (historyTicket, "${address}#examples")
-        expect ((at returns).accessSelected, true)
+        expect (open [returns], [true])
         tap returns
-        expect ((at returns).accessSelected, false)
+        expect (open [returns], [false])
         tap shipping
         rested 0.0)
     before = (at shipping).accessTop
     pointer ((at shipping).accessLeft + 2.0, before + 2.0, true)
     pointer ((at support).accessLeft + 2.0, (at support).accessTop + 2.0, false)
-    expect ((at shipping).accessSelected, true)
-    expect ((at support).accessSelected, false)
+    expect (open [shipping, support], [true, false])
     arrive (historyTicket, "/shadcn/components/")
     arrive (historyTicket, address)
-    expect ((at shipping).accessSelected, true)
+    expect (open [shipping], [true])
     forEachList ["aria", "radix"] (\family =>
         arrive (historyTicket, "/shadcn/components/${family}/accordion/")
-        expect (mapList (tree (), \item => item.accessLabel), labels)
-        expect ((at shipping).accessSelected, true)
+        expect (Semantics::labels (tree ()), join labels "|")
+        expect (open [shipping], [true])
         tap support
-        expect ((at support).accessSelected, true))))
+        expect (open [support], [true]))))
 
 // How far below `upper` the trigger `lower` is, to a tenth of a point.
 apart (upper, lower) = tenth ((at lower).accessTop - (at upper).accessTop)
+
+// The first two panels as tall as `gaps` say, and whether the app asks for another frame.
+stands (gaps, moving) =
+    expect ([apart (shipping, returns), apart (returns, support)], gaps)
+    expect (isEmpty driven.drivenSeen.renderedRequests, !moving)
 
 test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns back from where it is, and jumps for a person who wants less motion", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     opens accordionPage
     viewed (1280.0, 900.0)
-    shipping = "What are your shipping options?"
-    returns = "What is your return policy?"
-    support = "How can I contact customer support?"
     // At rest: a 42 point trigger, two lines of 20 and 10 under them, and the line between items.
-    expect (apart (shipping, returns), "930")
-    expect (apart (returns, support), "430")
+    stands (["930", "430"], false)
     tap returns
     hostRequested ()
     expect (opened (), ["Base UI", returns, "How do I reset my password?", "Notification Settings", "How does billing work?"])
@@ -272,33 +275,25 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     // One panel of 50 points closes while one of 70 opens.
     forEachList [["5000", "930", "430"], ["5050", "741", "695"], ["5100", "588", "909"], ["5150", "477", "1065"]] (\row =>
         displayed (toFloat (parseInt (listGet row 0 ?: "") ?: 0), false)
-        hostRequested ()
-        expect (apart (shipping, returns), listGet row 1 ?: "")
-        expect (apart (returns, support), listGet row 2 ?: ""))
+        stands (listDrop row 1, true))
     displayed (5200.0, false)
-    expect (driven.drivenSeen.renderedRequests, [])
-    expect (apart (shipping, returns), "430")
-    expect (apart (returns, support), "1130")
+    stands (["430", "1130"], false)
     // Turned back halfway, it carries on from there, with no jump, and asks for one frame at a time.
     tap returns
     displayed (6000.0, false)
     displayed (6100.0, false)
-    expect (apart (returns, support), "651")
+    stands (["430", "651"], true)
     tap returns
-    expect (driven.drivenSeen.renderedRequests, [])
-    expect (apart (returns, support), "651")
+    stands (["430", "651"], false)
     displayed (6108.0, false)
-    expect (apart (returns, support), "651")
+    stands (["430", "651"], true)
     displayed (6308.0, false)
-    expect (apart (returns, support), "1130")
-    expect (driven.drivenSeen.renderedRequests, [])
+    stands (["430", "1130"], false)
     // Less motion: the first frame ends it.
     tap shipping
     hostRequested ()
     displayed (7000.0, true)
-    expect (apart (shipping, returns), "930")
-    expect (apart (returns, support), "430")
-    expect (driven.drivenSeen.renderedRequests, [])
+    stands (["930", "430"], false)
     // A host that cannot tell frames, or tells one badly, leaves the panels open or closed.
     tap returns
     step (\d => Drive::completed (d, "gallery-frame", false, "no frames here"))

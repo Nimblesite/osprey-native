@@ -92,8 +92,8 @@ package_target() {
     cp "$out_dir/$target/libshadcn$ext" "$stage/lib/"
     [ -f "$out_dir/$target/libshadcn.lib" ] && cp "$out_dir/$target/libshadcn.lib" "$stage/lib/"
     cp "$out_dir/$target/libshadcn.h" "$stage/include/"
-    [ -f "$repo/src/osprey/packages/shadcn/LICENSE" ] && cp "$repo/src/osprey/packages/shadcn/LICENSE" "$stage/"
-    [ -f "$repo/src/osprey/packages/shadcn/NOTICE.md" ] && cp "$repo/src/osprey/packages/shadcn/NOTICE.md" "$stage/"
+    # The class lists are shadcn's and sonner's, so no archive leaves without their notices: a missing file stops here.
+    cp "$repo/src/osprey/packages/shadcn/LICENSE" "$repo/src/osprey/packages/shadcn/NOTICE.md" "$stage/"
     local archive="$pkg_out/osprey-shadcn-capi-$version-$target.tar.gz"
     tar -czf "$archive" -C "$stage" .
     # [NATIVE-DISTRIBUTION]: archives carry binaries and C header only, never Osprey source files.

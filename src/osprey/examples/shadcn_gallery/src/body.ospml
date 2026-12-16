@@ -68,9 +68,8 @@ module Body
     chip (inks, word, left, top) =
         size = word.look.text.size
         height = size * 1.5
-        bare = design::Styles::plain inks.muted
-        box = bare(paint = design::Solid(_0 = inks.muted), corners = design::Styles::rounded (size * 0.35))
-        listConcat (Painter::box (box, Area(left = left, top = top + (word.look.text.lineHeight - height) / 2.0, wide = span word, tall = height), 0)) (Painter::words (word.look, word.text, left + size * 0.3, top, 1))
+        area = Area(left = left, top = top + (word.look.text.lineHeight - height) / 2.0, wide = span word, tall = height)
+        listConcat (Painter::fill (inks.muted, area, size * 0.35, 0)) (Painter::words (word.look, word.text, left + size * 0.3, top, 1))
 
     written (inks, word, left, top) = match word.coded
         true => chip (inks, word, left, top)
@@ -135,10 +134,6 @@ module Body
 
     entries (inks, area, all : Flow, items) = foldList (items, all(bottom = all.bottom + flow - em * 0.5), entry (inks, area))
 
-    panel (colour, corners) =
-        bare = design::Styles::plain colour
-        bare(paint = design::Solid(_0 = colour), corners = design::Styles::rounded corners)
-
     numbered info = contains (info, "showLineNumbers")
 
     codeLines (inks, left, top, height, rest, number, counted, shapes) = match rest
@@ -162,10 +157,10 @@ module Body
             true => area.left + 64.0
             false => area.left + 16.0
         tall = height * toFloat (listLength rows) + 28.0
-        back = Painter::box (panel (inks.code, corner), Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), 0)
+        back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), corner, 0)
         Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, rows, 1, counted, [])), anchors = [], frames = []))
 
-    line (colour, left, top, wide) = Painter::box (panel (colour, 0.0), Area(left = left, top = top, wide = wide, tall = 1.0), 0)
+    line (colour, left, top, wide) = Painter::fill (colour, Area(left = left, top = top, wide = wide, tall = 1.0), 0.0, 0)
 
     cells (inks, area, style, row, top) =
         wide = area.wide / toFloat (max 1 (listLength row))
@@ -235,7 +230,7 @@ module Body
             style = look (ink, 16.0, 24.0, 500)
             wide = Painter::wide (style, name)
             under = match name == chosen
-                true => Painter::box (panel (inks.ink, 0.0), Area(left = left, top = top + 32.0, wide = wide, tall = 2.0), 0)
+                true => Painter::fill (inks.ink, Area(left = left, top = top + 32.0, wide = wide, tall = 2.0), 0.0, 0)
                 false => []
             listConcat (listConcat (Painter::words (style, name, left, top + 4.0, 1)) under) (strip (inks, left + wide + gap, top, rest, chosen, gap))
 
@@ -255,7 +250,7 @@ module Body
     steps (inks, area : Area, all, inside) =
         inner = area(left = area.left + 49.0, wide = area.wide - 49.0)
         made = blocks (inks, inner, all, inside)
-        side = Painter::box (panel (inks.rule, 0.0), Area(left = area.left + 16.0, top = all.bottom + 24.0, wide = 1.0, tall = max 0.0 (made.bottom - all.bottom - 24.0)), 0)
+        side = Painter::fill (inks.rule, Area(left = area.left + 16.0, top = all.bottom + 24.0, wide = 1.0, tall = max 0.0 (made.bottom - all.bottom - 24.0)), 0.0, 0)
         made(after = 48.0, shapes = listConcat made.shapes side)
 
     callout (inks, area : Area, all : Flow, inside) =
@@ -263,7 +258,7 @@ module Body
         inner = area(left = area.left + 12.0, wide = area.wide - 24.0)
         start = Flow(bottom = top + 12.0 - flow, headed = false, after = 0.0, shapes = [], anchors = [], frames = [])
         made = blocks (inks, inner, start, inside)
-        back = Painter::box (panel (inks.code, corner), Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = made.bottom + 12.0 - top), 0)
+        back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = made.bottom + 12.0 - top), corner, 0)
         Flow(bottom = made.bottom + 12.0, headed = false, after = 0.0, shapes = listConcat all.shapes (listConcat back made.shapes), anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
 
     element (inks, area, all, tag, attributes, inside) = match tag

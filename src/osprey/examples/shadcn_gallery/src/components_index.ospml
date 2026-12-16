@@ -33,9 +33,7 @@ module ComponentsIndex
 
     dot (bounds : Area, end) =
         ink = design::Colours::oklch (0.623, 0.214, 259.815, 1.0)
-        bare = design::Styles::plain ink
-        style = bare(paint = design::Solid(_0 = ink), corners = design::Styles::rounded 4.0)
-        Painter::box (style, Area(left = end + 8.0, top = bounds.top + (bounds.tall - 8.0) / 2.0, wide = 8.0, tall = 8.0), 1)
+        Painter::fill (ink, Area(left = end + 8.0, top = bounds.top + (bounds.tall - 8.0) / 2.0, wide = 8.0, tall = 8.0), 4.0, 1)
 
     inked (style : design::BoxStyle, lines, marked, bounds) =
         words = Document::placed (style, bounds.left, bounds.top, lines)
@@ -78,8 +76,7 @@ module ComponentsIndex
 
     closing (store, area : Area, theme) =
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
-        bare = design::Styles::plain ink
-        line = Painter::box (bare(paint = design::Solid(_0 = ink)), area(tall = 1.0), 1)
+        line = Painter::fill (ink, area(tall = 1.0), 0.0, 1)
         use paragraph <- andThen (Body::paragraph (theme, store.dark, area(top = area.top + 25.0), shadcn_content::Words::read shadcn_content::Catalog::closing))
         Success(value = paragraph(shapes = listConcat line paragraph.shapes))
 

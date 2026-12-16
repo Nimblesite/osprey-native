@@ -63,6 +63,11 @@ module Painter
         fills = listConcat (solid (rounded (area, radius), filled (style.paint, style.opacity), depth)) (solid (rounded (area, radius), filled (style.overlay, style.opacity), depth))
         listConcat (listConcat shadows (ringed (style, area, radius, depth))) (listConcat fills (bordered (style, area, radius, depth)))
 
+    (** A filled rectangle, rounded by `radius` when it is nonzero. *)
+    export fill (colour, area, radius, depth) =
+        bare = design::Styles::plain colour
+        box (bare(paint = design::Solid(_0 = colour), corners = design::Styles::rounded radius), area, depth)
+
     (** How much of `style`'s width is not its content: its borders and its padding. *)
     export around (style : design::BoxStyle) = style.border.widths.left + style.padding.left + style.padding.right + style.border.widths.right
 

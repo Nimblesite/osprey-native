@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import gallery::PlacedInline shadcn_content::Location shadcn::Element shadcn::Drawing ui::Primitive ui::Accessible design::BoxStyle design::Edit design::Rgba
+# osprey import gallery::PlacedInline shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action, from the canvas numbered `tile` down the page.
 union Act {
@@ -20,15 +20,6 @@ type Area {
     top: Float
     wide: Float
     tall: Float
-}
-
-# A Button and its place on the canvas.
-type Pressable {
-    name: String
-    element: Element
-    words: String
-    strokes: List<List<Float>>
-    place: Area
 }
 
 # What the browser reported about its current page.
@@ -129,85 +120,6 @@ type Anchor {
 type Frame {
     name: String
     place: Area
-}
-
-# A control of an example: its key, the key's group when one of several is chosen, and the name a person reads.
-type Control {
-    key: String
-    group: Option<String>
-    label: String
-    invalid: Bool
-    disabled: Bool
-}
-
-# How a part belongs to a control: not at all, as the control, as its label, or as a piece of it that only shows its state.
-union Tie {
-    Loose
-    Itself { control: Control }
-    Names { control: Control }
-    Within { control: Control }
-}
-
-# Where a part's style comes from: the package, or the Tailwind classes upstream's example gives it, at rest and in two states.
-union Dress {
-    Packaged { element: Element }
-    Classed { classes: String, hovered: String, selected: String }
-}
-
-# An example as a tree of parts, as upstream's own JSX writes it. `Only` is there while its control is on.
-union Piece {
-    Part { dress: Dress, tie: Tie, inside: List<Piece> }
-    Words { text: String, balanced: Bool }
-    Glyph { strokes: List<List<Float>> }
-    Dot
-    Only { control: Control, inside: List<Piece> }
-}
-
-# A dress whose classes are read, ready to be drawn in any state.
-union Ready {
-    Styled { drawing: Drawing }
-    Edited { above: BoxStyle, rest: List<Edit>, hovered: List<Edit>, selected: List<Edit> }
-}
-
-# What a spot draws: its box, one line of text, an icon's strokes or a dot.
-union Mark {
-    Boxed
-    Line { text: String }
-    Strokes { strokes: List<List<Float>> }
-    Dotted
-}
-
-# One thing to draw, where it stands before its style moves it.
-type Spot {
-    area: Area
-    look: Ready
-    tie: Tie
-    mark: Mark
-    depth: Int
-}
-
-# The room a part is given: its width, a height when its parent has one, whether it fills them, and how deep it stands.
-type Slot {
-    wide: Float
-    tall: Option<Float>
-    fills: Bool
-    rises: Bool
-    depth: Int
-}
-
-# A part laid out from its own corner.
-type Settled {
-    wide: Float
-    tall: Float
-    style: BoxStyle
-    spots: List<Spot>
-}
-
-# A preview laid out in its frame for one set of controls that are on: what never changes, and what its controls change.
-type Staged {
-    name: String
-    still: List<Primitive>
-    live: List<Spot>
 }
 
 # What is laid out so far: where it ends, whether a heading came last, and the least space its last block wants after it.

@@ -249,7 +249,7 @@ fn placement_measure_colours_paths_and_keys_work_precisely() {
         ("D7", Some("7")),
         ("F12", None),
     ] {
-        assert_eq!(surface::map_key_name(raw, 0).as_deref(), expected);
+        assert_eq!(crate::keys::named(raw).as_deref(), expected);
     }
     let _ = (surface::bare(), surface::title_bar());
 }

@@ -12,31 +12,19 @@ use gpui_kit::*;
 /// One element of the session's accessibility tree, bounds in scene units.
 pub type Access = super::Accessible<Role>;
 
-/// A slider steps a twentieth of its range per increment, as a scroll wheel notch would.
-const STEPS: f64 = 20.;
-
 /// Where an assistive action lands, in scene units: a click at the element's centre, a set or
 /// stepped value at its place along a slider; `None` for an action the element does not take.
 pub fn target(access: &Access, action: Action, data: Option<&ActionData>) -> Option<(f64, f64)> {
-    let step = (access.max - access.min) / STEPS;
+    let along = |value| (access.role == Role::Slider).then(|| access.along(value)).flatten();
     match (action, data) {
         (Action::Click, _) if access.role != Role::Label => {
-            Some((access.x + access.w / 2., access.y + access.h / 2.))
+            Some(access.centre())
         }
-        (Action::SetValue, Some(ActionData::NumericValue(value))) => along(access, *value),
-        (Action::Increment, _) => along(access, access.value + step),
-        (Action::Decrement, _) => along(access, access.value - step),
+        (Action::SetValue, Some(ActionData::NumericValue(value))) => along(*value),
+        (Action::Increment, _) => along(access.value + access.step()),
+        (Action::Decrement, _) => along(access.value - access.step()),
         _ => None,
     }
-}
-
-/// The point at `value` along a slider, clamped to its range; `None` when it has no range.
-fn along(access: &Access, value: f64) -> Option<(f64, f64)> {
-    let span = access.max - access.min;
-    (access.role == Role::Slider && span > 0.).then(|| {
-        let fraction = ((value - access.min) / span).clamp(0., 1.);
-        (access.x + access.w * fraction, access.y + access.h / 2.)
-    })
 }
 
 /// The actions an element takes: every element clicks; a slider also sets and steps its value.

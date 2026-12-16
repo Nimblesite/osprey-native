@@ -52,7 +52,8 @@ async function script(wasm) {
 }
 
 // FerroUI fills the element its canvas is in.
-const PAGE_STYLE = "#osprey-root{position:relative;inline-size:100%;block-size:100dvh}";
+// FerroUI rings the focused control itself, so the view is ringed only while none has the focus (WCAG 2.4.7).
+const PAGE_STYLE = "#osprey-root{position:relative;inline-size:100%;block-size:100dvh}#osprey-root[aria-activedescendant]:focus-visible{outline:none}";
 
 // FerroUI's module and the scripts it needs, as its own build names them.
 const FERROUI = ["ferroui_osprey_page.wasm", "ferroui-osprey-page.js", "ferroui.js", "ferroui-loader.js", "storage.js"];
@@ -99,7 +100,7 @@ if (painter === "") {
   files = { ...files, style: (kit === "" ? faces(app) : "__OSPREY_FACES__") + await styles(out) + canvasStyle };
   writeFileSync(path.join(out, "host.js"), await script(wasm));
 } else {
-  files = { page: files.page.replace("<script defer", '<script type="module"'), style: PAGE_STYLE };
+  files = { page: files.page.replace("<script defer", '<script type="module"'), style: `body{margin:0}${PAGE_STYLE}` };
   await ferroui(path.resolve(painter), out);
 }
 writeFileSync(path.join(out, "index.html"), files.page);

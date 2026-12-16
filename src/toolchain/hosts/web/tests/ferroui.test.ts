@@ -1,7 +1,7 @@
 // The FerroUI WebAssembly page bridge ([SHADCN-GALLERY-FERROUI]): resolves sibling FerroUI
 // scripts relative to the host script's directory (even on deep component routes), streams
-// app.wasm beside FerroUI's module, copies runs into FerroUI, forwards input events, and
-// reports every fatal or host diagnostic cleanly.
+// app.wasm beside FerroUI's module, enables FerroUI's accessible mirror from the first frame,
+// copies runs into FerroUI, forwards input events, and reports every fatal or host diagnostic.
 
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
@@ -16,6 +16,26 @@ interface FakeHost {
 interface SessionDepsDouble {
   send(message: unknown): void;
   draw(): string;
+}
+
+class FakeElement {
+  hidden = false;
+  textContent = "";
+  cleared = 0;
+  blurred = 0;
+  focused: unknown[] = [];
+  clicked = 0;
+  enableButton: FakeElement | null = null;
+  readonly attributes = new Map<string, string>();
+  replaceChildren(): void { this.cleared += 1; }
+  blur(): void { this.blurred += 1; }
+  click(): void { this.clicked += 1; }
+  focus(options?: unknown): void { this.focused.push(options); }
+  hasAttribute(name: string): boolean { return this.attributes.has(name); }
+  setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
+  querySelector(selector: string): FakeElement | null {
+    return selector === ".ferroui-enable-accessibility" ? this.enableButton : null;
+  }
 }
 
 const OSPREY_UI = new URL("../../../vscode-extension/client/src/osprey-ui/", import.meta.url).href;
@@ -51,14 +71,23 @@ mock.module(`${OSPREY_UI}session.ts`, {
   exports: { createWorkspaceSession: (deps: SessionDepsDouble) => state.createWorkspaceSession(deps) },
 });
 
-test("FerroUI bridge resolves assets from the script directory, copies runs, forwards events and reports failures", async (t) => {
+test("FerroUI bridge resolves assets from the script directory, enables accessibility, copies runs, forwards events and reports failures", async (t) => {
   const globals = globalThis as Record<string, unknown>;
   const errors: unknown[][] = [];
   t.mock.method(console, "error", (...args: unknown[]) => { errors.push(args); });
 
-  let elements: Record<string, { hidden: boolean; textContent: string; cleared: number; replaceChildren(): void }> = {};
+  let elements: Record<string, FakeElement> = {};
   let colorScheme = "light";
   const scheme = { matches: false, addEventListener: () => {} };
+  const body = new FakeElement();
+  const doc = {
+    title: "Accordion | Osprey Native",
+    body,
+    activeElement: body as unknown,
+    documentElement: { dataset: {} },
+    getElementById: (id: string) => elements[id] ?? null,
+  };
+  globals.HTMLElement = FakeElement;
   globals.matchMedia = () => scheme;
   globals.getComputedStyle = () => ({ colorScheme });
   globals.MutationObserver = class {
@@ -66,10 +95,7 @@ test("FerroUI bridge resolves assets from the script directory, copies runs, for
     disconnect(): void {}
   };
   globals.location = { origin: "https://nimblesite.github.io" };
-  globals.document = {
-    documentElement: { dataset: {} },
-    getElementById: (id: string) => elements[id] ?? null,
-  };
+  globals.document = doc;
 
   const fetched: string[] = [];
   globals.fetch = async (url: URL) => {
@@ -84,8 +110,9 @@ test("FerroUI bridge resolves assets from the script directory, copies runs, for
   assert.match(String(errors[0]?.[1]), /The page has no #osprey-root/);
 
   // With #osprey-diagnostics present and missing #osprey-root.
-  const diag = { hidden: true, textContent: "", cleared: 0, replaceChildren() { this.cleared += 1; } };
-  const root = { hidden: false, textContent: "Loading", cleared: 0, replaceChildren() { this.cleared += 1; } };
+  const diag = new FakeElement();
+  diag.hidden = true;
+  const root = new FakeElement();
   elements = { "osprey-diagnostics": diag };
   await assert.rejects(start(), /The page has no #osprey-root/);
 
@@ -99,7 +126,7 @@ test("FerroUI bridge resolves assets from the script directory, copies runs, for
   ]);
   assert.equal(fetched[0], "https://nimblesite.github.io/osprey-native/shadcn/components/assets/abcdef012345/app.wasm");
 
-  // Full live path: open, draw render/frame, ignore busy, report fatal + diagnostics + host problems, forward events.
+  // Full live path setup.
   const drawnFrames: { shapes: number[]; views: number[]; text: number[]; dark: boolean }[] = [];
   const hostOpened: string[] = [];
   const forwarded: unknown[] = [];
@@ -128,12 +155,31 @@ test("FerroUI bridge resolves assets from the script directory, copies runs, for
     };
   };
 
+  // Refuses a FerroUI build that offers no accessibility enable button.
+  root.enableButton = null;
+  await assert.rejects(start(assetBase), /FerroUI offers no accessible elements on this page/);
+
+  // Enables accessibility, sets aria-label from document.title, blurs root, and restores non-body focus.
+  const enableButton = new FakeElement();
+  const priorFocus = new FakeElement();
+  root.enableButton = enableButton;
+  doc.activeElement = priorFocus;
   await start(assetBase);
-  assert.equal(root.cleared, 1);
-  assert.deepEqual(hostOpened, ["osprey-root"]);
+  assert.equal(enableButton.clicked, 1);
+  assert.equal(root.blurred, 1);
+  assert.equal(root.attributes.get("aria-label"), "Accordion | Osprey Native");
+  assert.deepEqual(priorFocus.focused, [{ preventScroll: true }]);
+  assert.deepEqual(hostOpened, ["osprey-root", "osprey-root"]);
   assert.equal(state.attached.at(-1), fakeHost);
   assert.equal(startedOptions.length, 1);
   assert.equal(deps!.draw(), "");
+
+  // Existing aria-label is preserved and document.body is not refocused.
+  root.attributes.set("aria-label", "Custom Gallery");
+  doc.activeElement = body;
+  await start(assetBase);
+  assert.equal(root.attributes.get("aria-label"), "Custom Gallery");
+  assert.deepEqual(body.focused, []);
 
   // Non-render/frame messages: busy ignored, fatal surfaces in #osprey-diagnostics.
   deps!.send({ type: "busy", active: true });

@@ -12,6 +12,7 @@ use crate::events::Touch;
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::{Access, Role, Shape};
+use crate::surface_access;
 use crate::surface_draw::draw_shape;
 
 pub const SCENE_CLASS: &str = "OspreySceneSurface";
@@ -105,8 +106,11 @@ struct SurfaceState {
 
 thread_local! {
     static REGISTERED: Cell<bool> = const { Cell::new(false) };
+    static DESCRIBED: Cell<bool> = const { Cell::new(false) };
     static REVISION: Cell<i64> = const { Cell::new(0) };
     static SCENES: RefCell<Vec<SceneEntry>> = const { RefCell::new(Vec::new()) };
+    /// The region each scene was last drawn in, by its ordinal, so its controls sit where it draws them.
+    static SIZES: RefCell<HashMap<i64, (f64, f64)>> = RefCell::new(HashMap::new());
     static STATES: RefCell<HashMap<FerroHandle, SurfaceState>> = RefCell::new(HashMap::new());
     /// Milliseconds spent recording scene draw calls since the bench last read it.
     pub static PAINT_MS: Cell<f64> = const { Cell::new(0.0) };
@@ -154,18 +158,35 @@ pub fn ensure_registered() -> Result<(), String> {
         Some(on_key),
         Some(on_detached),
     )?;
+    surface_access::register()?;
     REGISTERED.with(|flag| flag.set(true));
     Ok(())
 }
 
-/// Clears the current frame's scene slots before writing a new frame.
-pub fn begin_frame() {
+/// Clears the current frame's scene slots before writing a new frame. Where a scene of the frame is `described`, its
+/// controls take the keyboard's focus and no surface does (WCAG 2.4.3).
+pub fn begin_frame(described: bool) {
+    DESCRIBED.with(|flag| flag.set(described));
     SCENES.with(|scenes| scenes.borrow_mut().clear());
     REVISION.with(|rev| rev.set(rev.get().wrapping_add(1)));
+    surface_access::begin_frame();
+}
+
+/// Emits one scene into the open FerroUI frame: its surface and, over it, the controls it describes.
+pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), String> {
+    if scene.access.is_empty() {
+        return emit_surface(host, ordinal, scene);
+    }
+    cabi::frame_open("Grid", 0)?;
+    emit_surface(host, ordinal, scene)?;
+    let (width, height) = SIZES.with(|sizes| sizes.borrow().get(&ordinal).copied()).unwrap_or_default();
+    let scale = Placement::of(&Prepared::of(scene), width, height).scale;
+    surface_access::emit(host, ordinal, &scene.access, scale)?;
+    cabi::frame_close()
 }
 
 /// Emits one `OspreySceneSurface` element into the open FerroUI frame.
-pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), String> {
+fn emit_surface(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), String> {
     ensure_registered()?;
     let slot = SCENES.with(|scenes| {
         let mut list = scenes.borrow_mut();
@@ -181,6 +202,7 @@ pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), St
     cabi::frame_open(SCENE_CLASS, 0)?;
     cabi::frame_i64(PROP_SLOT, slot)?;
     cabi::frame_i64(PROP_REVISION, rev)?;
+    cabi::frame_bool("IsTabStop", !DESCRIBED.with(Cell::get))?;
     cabi::frame_bool("ClipToBounds", true)?;
     cabi::frame_str("HorizontalAlignment", "Stretch")?;
     cabi::frame_str("VerticalAlignment", "Stretch")?;
@@ -241,9 +263,10 @@ extern "C" fn on_measure(
 
 extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> FerroStatus {
     let started = std::time::Instant::now();
-    if let Some((scene, _, _)) = entry_for(object) {
+    if let Some((scene, ordinal, _)) = entry_for(object) {
         let (bw, bh) = cabi::layout_bounds(object);
         let placement = Placement::of(&scene, bw, bh);
+        SIZES.with(|sizes| sizes.borrow_mut().insert(ordinal, (bw, bh)));
         tell_size(object, &scene, bw, bh, placement.viewed);
         cabi::draw_push_transform(ctx, placement.scale, 0.0, 0.0, placement.scale, 0.0, 0.0);
         for shape in &scene.shapes {
@@ -375,45 +398,22 @@ extern "C" fn on_key(
     _data: *mut c_void,
     object: FerroHandle,
     kind: i32,
-    key_code: i64,
+    _key_code: i64,
     _modifiers: i64,
 ) -> FerroStatus {
-    handle_key(object, kind, &cabi::event_key(), key_code)
+    handle_key(object, kind, &cabi::event_key())
 }
 
-fn handle_key(object: FerroHandle, kind: i32, raw: &str, key_code: i64) -> FerroStatus {
+fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
     let Some((_, ordinal, weak_host)) = entry_for(object) else {
         return cabi::FERRO_OK;
     };
-    let (Some(host), Some(name)) = (weak_host.upgrade(), map_key_name(raw, key_code)) else {
+    let (Some(host), Some(name)) = (weak_host.upgrade(), crate::keys::named(raw)) else {
         return cabi::FERRO_OK;
     };
     host.send(Touch::key(ordinal, &name, kind == cabi::FERRO_KEY_DOWN));
-    1
-}
-
-/// Maps FerroUI's `Key` name (or key code) to the host-neutral key spelling.
-pub fn map_key_name(raw: &str, _code: i64) -> Option<String> {
-    let named = match raw {
-        "Left" => "left",
-        "Right" => "right",
-        "Up" => "up",
-        "Down" => "down",
-        "Space" => "space",
-        "Return" | "Enter" => "enter",
-        "Escape" => "escape",
-        "Tab" => "tab",
-        "Back" | "Backspace" => "backspace",
-        "Delete" => "delete",
-        other => {
-            let trimmed = other.strip_prefix('D').filter(|d| d.len() == 1).unwrap_or(other);
-            let mut chars = trimmed.chars();
-            let first = chars.next()?.to_ascii_lowercase();
-            return (chars.next().is_none() && first.is_ascii_alphanumeric())
-                .then(|| first.to_string());
-        }
-    };
-    Some(named.to_owned())
+    // WCAG 2.1.2: the application hears Tab, and the focus still moves on.
+    i32::from(name != "tab")
 }
 
 #[cfg(all(test, not(app_dll)))]
@@ -458,7 +458,7 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
     let _ = on_key(std::ptr::null_mut(), object, cabi::FERRO_KEY_DOWN, 0, 0);
     for (kind, key) in [(cabi::FERRO_KEY_DOWN, "Space"), (cabi::FERRO_KEY_UP, "Left")] {
         rearm();
-        let _ = handle_key(object, kind, key, 0);
+        let _ = handle_key(object, kind, key);
     }
     rearm();
     let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 40.0, 40.0, 0);
@@ -467,7 +467,7 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
     let _ = on_measure(std::ptr::null_mut(), object, 400.0, 300.0, &mut w, &mut h);
     let _ = on_render(std::ptr::null_mut(), object, 0);
     let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 0.0, 0.0, 0);
-    let _ = handle_key(object, cabi::FERRO_KEY_DOWN, "Space", 0);
+    let _ = handle_key(object, cabi::FERRO_KEY_DOWN, "Space");
 }
 
 #[cfg(all(test, not(app_dll)))]

@@ -6,6 +6,9 @@ use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
 use std::cell::RefCell;
 
+#[path = "cabi_access.rs"]
+pub mod access;
+
 pub type FerroStatus = i32;
 pub type FerroHandle = u64;
 
@@ -120,6 +123,8 @@ extern "C" {
     fn ferro_get_value(object: FerroHandle, property: i64, kind: i32, value: *mut TaggedValue) -> FerroStatus;
 
     fn ferro_focus(object: FerroHandle) -> FerroStatus;
+    #[cfg(target_os = "emscripten")]
+    fn ferro_focus_move(from: FerroHandle, direction: i32) -> FerroStatus;
     #[cfg(feature = "desktop")]
     fn ferro_subscribe_dispatch(object: FerroHandle, event: i64, tag: i64) -> i64;
     fn ferro_raise(object: FerroHandle, event: i64) -> FerroStatus;
@@ -342,8 +347,21 @@ pub fn page_view(element: &str) -> Result<FerroHandle, String> {
     // SAFETY: for a browser view `parent` is the element's ID, NUL-terminated and read during the call.
     match unsafe { ferro_view_create(id.as_ptr().cast_mut().cast(), VIEW_BROWSER) } {
         0 => Err(last_error()),
-        view => Ok(view),
+        view => {
+            /// `KeyboardNavigationMode::Contained`: Tab stops at the view's ends, so the page moves the focus on.
+            const CONTAINED: i64 = 2;
+            set_i64(view, "KeyboardNavigation.TabNavigation", CONTAINED).map(|()| view)
+        }
     }
+}
+
+/// Focuses the first control of `view`, or the last where `backwards`; a view without any keeps the focus itself.
+#[cfg(target_os = "emscripten")]
+pub fn enter(view: FerroHandle, backwards: bool) {
+    // `FERRO_NAVIGATE_NEXT` and `FERRO_NAVIGATE_PREVIOUS`: from no focus, which a view the page left has, they go to its
+    // first and last control.
+    // SAFETY: called on the page's one thread with the live view.
+    let _ = unsafe { ferro_focus_move(view, i32::from(backwards)) };
 }
 
 #[cfg(feature = "desktop")]

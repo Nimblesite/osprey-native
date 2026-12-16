@@ -27,6 +27,7 @@ pub mod ffi;
 #[cfg_attr(not(target_os = "emscripten"), path = "../gpui/src/frame.rs")]
 pub mod frame;
 pub mod host;
+pub mod keys;
 #[path = "../gpui/src/regions.rs"]
 pub mod regions;
 #[path = "../gpui/src/rows.rs"]
@@ -50,6 +51,7 @@ mod self_test;
 #[path = "../gpui/src/store.rs"]
 pub mod store;
 pub mod surface;
+mod surface_access;
 pub mod surface_draw;
 #[cfg(test)]
 #[path = "../gpui/src/symbol_names.rs"]

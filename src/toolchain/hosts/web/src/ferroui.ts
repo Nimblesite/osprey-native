@@ -11,6 +11,7 @@ import type { WorkspaceSession } from "../../../vscode-extension/client/src/ospr
 interface FerroHost {
   open(element: string, send: Send): void;
   draw(shapes: Uint8Array, views: Uint8Array, text: Uint8Array, dark: boolean): void;
+  enter(backwards: boolean): void;
   problems(): string[];
 }
 
@@ -52,6 +53,33 @@ function drawn(host: FerroHost, message: HostMessage): void {
   for (const problem of [...message.diagnostics, ...host.problems()]) failed(problem);
 }
 
+/**
+ * Build FerroUI's accessible elements from the first frame ([UI-MACHINE-A11Y], WCAG 4.1.2): a person, a voice or an
+ * agent reads the page without first finding FerroUI's own button, and the page's focus stays where it was.
+ */
+function readable(element: HTMLElement): void {
+  const enable = element.querySelector<HTMLElement>(".ferroui-enable-accessibility");
+  if (enable === null) throw new Error("FerroUI offers no accessible elements on this page");
+  const before = document.activeElement;
+  if (!element.hasAttribute("aria-label")) element.setAttribute("aria-label", document.title);
+  enable.click();
+  element.blur();
+  if (before instanceof HTMLElement && before !== document.body) before.focus({ preventScroll: true });
+}
+
+/** Tab enters the view at its first control and Shift+Tab at its last (WCAG 2.4.3); a window coming back keeps the place. */
+function entered(element: HTMLElement, host: FerroHost): void {
+  let outside = true;
+  element.addEventListener("focusout", () => { outside = !element.contains(document.activeElement); });
+  element.addEventListener("focusin", (event) => {
+    const arrived = outside && element.matches(":focus-visible");
+    outside = false;
+    const from = event.relatedTarget;
+    const follows = from instanceof Node && (element.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (arrived) host.enter(follows);
+  });
+}
+
 /** Start the FerroUI WebAssembly renderer beside the application's WebAssembly module. */
 export async function start(base: URL = site): Promise<void> {
   const element = document.getElementById(ROOT);
@@ -61,6 +89,8 @@ export async function start(base: URL = site): Promise<void> {
   const session: WorkspaceSession = browserSession(module, { send: (message) => drawn(host, message), draw: () => "" });
   host.open(ROOT, (kind, ordinal, words, detail, x, y, down, shift) =>
     session.message({ type: "event", kind, ordinal, words, detail, x, y, down, shift }));
+  readable(element);
+  entered(element, host);
   opened(session);
 }
 

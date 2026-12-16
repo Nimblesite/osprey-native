@@ -68,6 +68,14 @@ fn told(send: &Function, touch: &Touch) {
     }
 }
 
+/// The page's keyboard focus reached the view: from what precedes it, or `backwards` from what follows.
+#[wasm_bindgen]
+pub fn enter(backwards: bool) {
+    if let Some(host) = HOST.with(|slot| slot.borrow().clone()) {
+        cabi::enter(host.root_handle(), backwards);
+    }
+}
+
 /// Draws one frame: the application's scene, view and text runs, in the page's appearance.
 #[wasm_bindgen]
 pub fn draw(shapes: &[u8], views: &[u8], text: Vec<u8>, dark: bool) -> Result<(), JsError> {

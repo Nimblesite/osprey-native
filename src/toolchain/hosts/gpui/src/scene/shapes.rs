@@ -20,6 +20,30 @@ pub struct Accessible<R> {
 }
 // END GENERATED [UI-MACHINE-A11Y]
 
+/// A slider steps a twentieth of its range per increment, as a scroll wheel notch would.
+const STEPS: f64 = 20.;
+
+impl<R> Accessible<R> {
+    /// Where a click on this element lands.
+    pub fn centre(&self) -> (f64, f64) {
+        (self.x + self.w / 2., self.y + self.h / 2.)
+    }
+
+    /// The value one increment is worth.
+    pub fn step(&self) -> f64 {
+        (self.max - self.min) / STEPS
+    }
+
+    /// Where `value` lies along this element, clamped to its range; `None` when it has no range.
+    pub fn along(&self, value: f64) -> Option<(f64, f64)> {
+        let span = self.max - self.min;
+        (span > 0.).then(|| {
+            let fraction = ((value - self.min) / span).clamp(0., 1.);
+            (self.x + self.w * fraction, self.centre().1)
+        })
+    }
+}
+
 /// A primitive in scene units; the painter applies the shared transform.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {

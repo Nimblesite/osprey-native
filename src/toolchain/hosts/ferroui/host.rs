@@ -168,9 +168,11 @@ impl Host {
         self.patching.set(true);
         self.rendered.borrow_mut().clear();
         self.gathered.borrow_mut().clear();
-        crate::surface::begin_frame();
+        let described = self.shown.borrow().scenes.values().any(|scene| !scene.access.is_empty());
+        crate::surface::begin_frame(described);
         let committed = self.commit_root_frame(root, &self.look());
         self.patching.set(false);
+        crate::surface_access::end_frame();
         if let Err(problem) = committed {
             self.diagnose(problem);
         }

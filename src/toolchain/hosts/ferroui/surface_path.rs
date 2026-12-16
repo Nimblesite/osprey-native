@@ -84,6 +84,51 @@ fn forget(outlines: impl IntoIterator<Item = Outline>) {
     }
 }
 
+/// A box whose four corners are rounded alike.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RoundedBox {
+    pub corner: (f32, f32),
+    pub size: (f32, f32),
+    pub radius: f32,
+}
+
+/// The rounded box `steps` draw clockwise from the end of its top left corner, when they draw one.
+pub fn rounded_box(steps: &[Step]) -> Option<RoundedBox> {
+    let [Step::Move(start), Step::Line(top), first, Step::Line(side), second, Step::Line(bottom), third, Step::Line(back), fourth, Step::Close] =
+        steps
+    else {
+        return None;
+    };
+    let radius = turn(first)?.0;
+    let (left, above, right, below) = (back.0, start.1, side.0, bottom.1);
+    let drawn = [*start, *top, *side, *bottom, *back];
+    let boxed = [(left + radius, above), (right - radius, above), (right, below - radius), (left + radius, below), (left, above + radius)];
+    let corners = [(right, above + radius), (right - radius, below), (left, below - radius), (left + radius, above)];
+    let turned = [first, second, third, fourth].iter().zip(corners).all(|(step, corner)| {
+        turn(step).is_some_and(|(round, to)| near(round, radius) && near_point(to, corner))
+    });
+    let size = (right - left, below - above);
+    let whole = size.0 >= 0.0 && size.1 >= 0.0 && turned && drawn.into_iter().zip(boxed).all(|(at, corner)| near_point(at, corner));
+    whole.then_some(RoundedBox { corner: (left, above), size, radius })
+}
+
+/// The radius and end of a clockwise quarter turn.
+fn turn(step: &Step) -> Option<(f32, (f32, f32))> {
+    match step {
+        Step::Arc { radii, large: false, sweep: true, to, .. } if near(radii.0, radii.1) => Some((radii.0, *to)),
+        _ => None,
+    }
+}
+
+/// Whether two lengths are the same but for how the application rounded them.
+fn near(left: f32, right: f32) -> bool {
+    (left - right).abs() < 0.005
+}
+
+fn near_point(left: (f32, f32), right: (f32, f32)) -> bool {
+    near(left.0, right.0) && near(left.1, right.1)
+}
+
 /// How many outlines are kept.
 #[cfg(all(test, not(app_dll)))]
 pub(crate) fn kept() -> usize {

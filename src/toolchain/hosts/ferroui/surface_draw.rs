@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::cabi::path::{draw_geometry, geometry};
 use crate::cabi::{self, FerroGradientStop};
 use crate::scene::{Outline, Paint, Shape, Step, Tint};
-use crate::surface_path::{figures, outlined, points, Moved, UNMOVED};
+use crate::surface_path::{figures, outlined, points, rounded_box, Moved, RoundedBox, UNMOVED};
 
 /// Converts packed `0xRRGGBBAA` scene colour to `0xAARRGGBB` for `ferro_draw_brush`/`ferro_draw_pen`.
 pub fn packed_argb(value: u32) -> u32 {
@@ -196,18 +196,34 @@ fn draw_path(ctx: i64, steps: &Arc<Vec<Step>>, outline: &Outline, paint: &Paint,
     let brush = paint_brush(paint, bounds);
     match (outline, paint) {
         (Outline::Fill, Paint::Solid(_)) => draw_moved(ctx, moved, pixels, |ctx| {
-            draw_geometry(ctx, outlined(steps, UNMOVED), brush, 0);
+            draw_outline(ctx, steps, UNMOVED, brush, 0);
         }),
-        (Outline::Fill, Paint::Linear { .. }) => draw_geometry(ctx, outlined(steps, moved), brush, 0),
+        (Outline::Fill, Paint::Linear { .. }) => draw_outline(ctx, steps, moved, brush, 0),
         (Outline::Stroke { width, bevel, dashes }, _) => {
             let thickness = f64::from(*width);
             // `ferro_draw_stroke` takes dash/gap lengths in multiples of stroke thickness (`ferroui.h`).
             let unit = thickness.max(f64::EPSILON);
             let dash_values: Vec<f64> = dashes.iter().map(|d| f64::from(*d) / unit).collect();
             let pen = cabi::draw_stroke(brush, thickness, *bevel, &dash_values);
-            draw_geometry(ctx, outlined(steps, moved), 0, pen);
+            if dashes.is_empty() {
+                draw_outline(ctx, steps, moved, 0, pen);
+            } else {
+                draw_geometry(ctx, outlined(steps, moved), 0, pen);
+            }
         }
     }
+}
+
+/// Draws the outline `steps`: a rounded box as one, which the GPU draws at any size, and anything else as a geometry.
+fn draw_outline(ctx: i64, steps: &Arc<Vec<Step>>, moved: Moved, brush: i64, pen: i64) {
+    let Some(RoundedBox { corner, size, radius }) = rounded_box(steps) else {
+        draw_geometry(ctx, outlined(steps, moved), brush, pen);
+        return;
+    };
+    let (dx, dy, scale) = moved;
+    let scaled = |length: f32| f64::from(length * scale);
+    let rect = (scaled(corner.0 + dx), scaled(corner.1 + dy), scaled(size.0), scaled(size.1));
+    cabi::draw_rect(ctx, rect, (scaled(radius), scaled(radius)), brush, pen);
 }
 
 /// Paints with the canvas moved, so one outline serves every place it is drawn at. Down the screen it moves by whole

@@ -10,7 +10,7 @@ use crate::rows::Scene;
 use crate::scene::{Outline, Paint, Shape, Step, Tint};
 use crate::surface;
 use crate::surface_draw::path_bounds;
-use crate::surface_path::{figures, kept, outlined, KEPT, UNMOVED};
+use crate::surface_path::{figures, kept, outlined, rounded_box, RoundedBox, KEPT, UNMOVED};
 
 use super::surface_render::adopt_single_scene;
 use super::{headless_render_window, on_ui_thread};
@@ -196,5 +196,79 @@ fn a_moving_outline_goes_down_the_screen_by_whole_pixels() {
         let (_, next) = at(20.0, 30.6);
         assert!(next[width..] == still[..still.len() - width], "the next pixel down shows the same letter");
         assert!(at(20.4, 30.0).1 != still, "across the screen it keeps its exact place, as letters need");
+    });
+}
+
+/// The steps `@osprey/shadcn`'s painter draws a box with.
+fn box_steps((l, t, w, h): (f32, f32, f32, f32), r: f32) -> Vec<Step> {
+    let (right, bottom) = (l + w, t + h);
+    let arc = |x, y| Step::Arc { radii: (r, r), rotation: 0.0, large: false, sweep: true, to: (x, y) };
+    vec![
+        Step::Move((l + r, t)),
+        Step::Line((right - r, t)),
+        arc(right, t + r),
+        Step::Line((right, bottom - r)),
+        arc(right - r, bottom),
+        Step::Line((l + r, bottom)),
+        arc(l, bottom - r),
+        Step::Line((l, t + r)),
+        arc(l + r, t),
+        Step::Close,
+    ]
+}
+
+#[test]
+fn a_rounded_box_is_known_by_its_steps_and_painted_as_its_path_is() {
+    for (area, radius) in [((10.0, 20.0, 100.0, 60.0), 8.0), ((0.1, 1234.7, 639.3, 301.9), 9.6), ((5.0, 5.0, 40.0, 1.0), 0.0)] {
+        let found = rounded_box(&box_steps(area, radius)).expect("a rounded box");
+        let RoundedBox { corner, size, radius: round } = found;
+        for (told, meant) in [(corner.0, area.0), (corner.1, area.1), (size.0, area.2), (size.1, area.3), (round, radius)] {
+            assert!((told - meant).abs() < 0.001, "{found:?} for {area:?}");
+        }
+    }
+    let plain = box_steps((10.0, 20.0, 100.0, 60.0), 8.0);
+    for index in 0..plain.len() {
+        let mut other = plain.clone();
+        other.remove(index);
+        assert_eq!(rounded_box(&other), None, "without step {index}");
+        let mut other = plain.clone();
+        match &mut other[index] {
+            Step::Move(to) | Step::Line(to) => to.0 += 1.0,
+            Step::Arc { radii, .. } => *radii = (9.0, 9.0),
+            step => *step = Step::Line((0.0, 0.0)),
+        }
+        assert_eq!(rounded_box(&other), None, "with step {index} changed");
+        if let Step::Arc { radii, rotation, large, to, .. } = plain[index] {
+            let mut other = plain.clone();
+            other[index] = Step::Arc { radii, rotation, large, sweep: false, to };
+            assert_eq!(rounded_box(&other), None, "with corner {index} turned inwards");
+        }
+    }
+    let inverted = box_steps((10.0, 20.0, -100.0, 60.0), 8.0);
+    assert_eq!(rounded_box(&inverted), None, "a box drawn inside out");
+
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        surface::ensure_registered().expect("register OspreySceneSurface");
+        let painted = |steps: Vec<Step>, outline: &Outline, transform| {
+            let ink = Paint::Solid(Tint::Rgb([1.0, 1.0, 1.0, 1.0]));
+            painted_window(vec![
+                Shape::Rect { x: 100.0, y: 50.0, w: 200.0, h: 100.0, angle: 0.0, colour: 0x0000_00FF, depth: 0.0 },
+                Shape::Path { steps: steps.into(), outline: outline.clone(), paint: ink, transform, depth: 1.0 },
+            ])
+        };
+        let line = Outline::Stroke { width: 2.0, bevel: false, dashes: vec![] };
+        for (outline, radius) in [(&Outline::Fill, 12.0), (&Outline::Fill, 0.0), (&line, 12.0), (&line, 0.0)] {
+            for transform in [None, Some((6.0, 4.0, 1.5))] {
+                let steps = box_steps((10.0, 10.0, 90.0, 40.0), radius);
+                let mut path = steps.clone();
+                path.insert(1, Step::Line((10.0 + radius, 10.0)));
+                assert_eq!(rounded_box(&path), None, "the same box, not known as one");
+                let ((_, known), (_, drawn)) = (painted(steps, outline, transform), painted(path, outline, transform));
+                let most = known.iter().zip(&drawn).map(|(left, right)| left[0].abs_diff(right[0])).max();
+                assert!(known.iter().any(|pixel| pixel[0] > 250), "the box is painted: {outline:?} {radius}");
+                assert!(most < Some(40), "{outline:?} of radius {radius} at {transform:?} differs by {most:?} of 255");
+            }
+        }
     });
 }

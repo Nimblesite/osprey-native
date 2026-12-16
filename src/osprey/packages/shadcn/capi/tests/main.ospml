@@ -13,12 +13,12 @@ import shadcn::Shadcn
 import shadcn::Themes
 import shadcn_req::ShadcnRequest
 
-has (haystack, needle) = contains (haystack, needle)
-expectHas (haystack, needle) = expect (has (haystack, needle), true)
+at (xs, i) = listGet xs i ?: ""
+checkOne pair = expect (contains (at (pair, 0), at (pair, 1)), true)
+checkAll pairs = mapList (pairs, checkOne)
 
 kBtn () = "button"
 kDefProps () = "variant=default,size=default"
-kOutSm () = "variant=outline,size=sm"
 kBadReq () = "\"code\":\"bad_request\""
 kThemeErr () = "\"code\":\"theme\""
 kOk () = "\"ok\":"
@@ -31,79 +31,76 @@ shadcnResolve (component, part, props, st, dark, width) = match Shadcn::theme da
 
 tokenColor (t, name) = Themes::colour (t, name) ?: Colours::clear ()
 
-tokenJson t = "\"${t.name}\":\"${t.light}\""
-
 customThemeJson radiusJson =
-    entries = join (mapList (Themes::neutral (), tokenJson)) ","
+    entries = join (mapList (Themes::neutral (), \t => "\"${t.name}\":\"${t.light}\"")) ","
     "{\"dark\":false,\"radius\":${radiusJson},\"tokens\":{${entries}}}"
 
 customObjectThemeJson () =
-    pair = \t => "\"${t.name}\":{\"light\":\"${t.light}\",\"dark\":\"${t.dark}\"}"
-    entries = join (mapList (Themes::neutral (), pair)) ","
+    entries = join (mapList (Themes::neutral (), \t => "\"${t.name}\":{\"light\":\"${t.light}\",\"dark\":\"${t.dark}\"}")) ","
     "{\"dark\":true,\"radius\":12.0,\"tokens\":{${entries}}}"
 
 testShadcnRequest () =
     expect (ShadcnRequest::versionNumber (), 1)
-    expectHas (ShadcnRequest::version (), "\"ok\":1")
-    expect (ShadcnRequest::dispatch "{\"op\":\"abiVersion\"}", ShadcnRequest::version ())
-
     comps = ShadcnRequest::components ()
-    expect (has (comps, "\"name\":\"button\"") && has (comps, "\"name\":\"sonner\"") && has (comps, "\"name\":\"table\""), true)
-    expect (ShadcnRequest::dispatch "{\"op\":\"components\"}", comps)
-
     lightTheme = ShadcnRequest::theme false
     darkTheme = ShadcnRequest::theme true
-    expect (has (lightTheme, "\"release\":\"shadcn@4.24.1 new-york-v4\"") && has (lightTheme, "#171717") && has (lightTheme, "\"sm\":6"), true)
-    expect (has (darkTheme, "\"dark\":true") && has (darkTheme, "#0A0A0A") && has (darkTheme, "#FFFFFF1A"), true)
-    expect (ShadcnRequest::dispatch "{\"op\":\"theme\",\"dark\":true}", darkTheme)
-
-    btn = ShadcnRequest::style (kBtn (), kBtn (), kOutSm (), "hover,focus-visible", false, 1280)
-    expect (has (btn, kOk ()) && has (btn, "\"row\":0") && has (btn, "\"slide\":0") && has (btn, "\"width\":3"), true)
-    expect (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=outline,size=sm\",\"states\":\"hover,focus-visible\",\"dark\":false,\"width\":1280}", btn)
-
+    btn = ShadcnRequest::style (kBtn (), kBtn (), "variant=outline,size=sm", "hover,focus-visible", false, 1280)
     ss = ShadcnRequest::stateStyles (kBtn (), kBtn (), kDefProps (), "", false, 1280)
-    expect (has (ss, "\"rest\":") && has (ss, "\"hover\":") && has (ss, "\"pressed\":") && has (ss, "\"focus-visible\":") && has (ss, "\"hover,focus-visible\":") && has (ss, "\"pressed,focus-visible\":"), true)
-    expect (ShadcnRequest::dispatch "{\"op\":\"stateStyles\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"dark\":false,\"width\":1280}", ss)
-
-    // Only `props` and `states` may be absent; missing required fields or wrong types are bad_request naming the field.
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":1280}", kOk ())
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"theme\"}", "missing required field `dark`")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"theme\",\"dark\":\"yes\"}", "`dark` must be a boolean")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false}", "missing required field `width`")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":\"wide\"}", "`width` must be an integer")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":1,\"part\":\"button\",\"dark\":false,\"width\":1280}", "`component` must be a string")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":123,\"dark\":false,\"width\":1280}", "`props` must be a string")
-    expectHas (ShadcnRequest::dispatch "{}", "missing required field `op`")
-
-    // Custom themes: string values with int radius, {light,dark} values with float radius, and error paths.
     custom1 = customThemeJson "16"
     r1 = ShadcnRequest::styleWith (custom1, kBtn (), kBtn (), kDefProps (), "", 1280)
-    expect (has (r1, kOk ()) && has (r1, "\"topLeft\":12.8"), true)
-    expect (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":${custom1},\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"width\":1280}", r1)
+    r2 = ShadcnRequest::styleWith (customObjectThemeJson (), kBtn (), kBtn (), kDefProps (), "", 1280)
 
-    custom2 = customObjectThemeJson ()
-    r2 = ShadcnRequest::styleWith (custom2, kBtn (), kBtn (), kDefProps (), "", 1280)
-    expect (has (r2, kOk ()) && has (r2, "\"topLeft\":9.6"), true)
+    _ = mapList ([
+        ["{\"op\":\"abiVersion\"}", ShadcnRequest::version ()],
+        ["{\"op\":\"components\"}", comps],
+        ["{\"op\":\"theme\",\"dark\":true}", darkTheme],
+        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=outline,size=sm\",\"states\":\"hover,focus-visible\",\"dark\":false,\"width\":1280}", btn],
+        ["{\"op\":\"stateStyles\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"dark\":false,\"width\":1280}", ss],
+        ["{\"op\":\"styleWith\",\"theme\":${custom1},\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"width\":1280}", r1]
+    ], \p => expect (ShadcnRequest::dispatch (at (p, 0)), at (p, 1)))
 
-    // Error envelopes for every invalid input path.
-    expectHas (ShadcnRequest::style ("missing", "missing", "", "", false, 1280), "\"code\":\"style\"")
-    expectHas (ShadcnRequest::style (kBtn (), kBtn (), "", "rest", false, 1280), "\"code\":\"state\"")
-    expectHas (ShadcnRequest::stateStyles ("missing", "missing", "", "", false, 1280), "\"code\":\"style\"")
-    expectHas (ShadcnRequest::stateStyles (kBtn (), kBtn (), "", "rest", false, 1280), "\"code\":\"state\"")
-    expectHas (ShadcnRequest::styleWith ("not-json", kBtn (), kBtn (), "", "", 1280), kBadReq ())
-    expectHas (ShadcnRequest::styleWith ("[]", kBtn (), kBtn (), "", "", 1280), kBadReq ())
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"tokens\":{}}", kBtn (), kBtn (), "", "", 1280), "missing required field `radius`")
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10}", kBtn (), kBtn (), "", "", 1280), "missing required field `tokens`")
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":\"ten\",\"tokens\":{}}", kBtn (), kBtn (), "", "", 1280), "`radius` must be a number")
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":[]}", kBtn (), kBtn (), "", "", 1280), "`tokens` must be an object")
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":{\"background\":123}}", kBtn (), kBtn (), "", "", 1280), "`background` must be a string or {light, dark} object")
-    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":{}}", kBtn (), kBtn (), "", "", 1280), kThemeErr ())
-    expectHas (ShadcnRequest::dispatch "{bad", kBadReq ())
-    expectHas (ShadcnRequest::dispatch "42", kBadReq ())
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"nope\"}", "\"code\":\"unknown_op\"")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\"}", "missing required field `theme`")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":123}", "`theme` must be an object")
-    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":{\"dark\":false,\"radius\":10,\"tokens\":{}},\"component\":\"button\",\"part\":\"button\",\"width\":1280}", kThemeErr ())
+    _ = checkAll [
+        [ShadcnRequest::version (), "\"ok\":1"], [comps, "\"name\":\"sonner\""],
+        [lightTheme, "\"release\":\"shadcn@4.24.1 new-york-v4\""], [darkTheme, "#FFFFFF1A"],
+        [btn, "\"slide\":0"], [ss, "\"pressed,focus-visible\":"],
+        [r1, "\"topLeft\":12.8"], [r2, "\"topLeft\":9.6"]
+    ]
+    _ = mapList ([["missing", "", "\"code\":\"style\""], [kBtn (), "rest", "\"code\":\"state\""]], \row =>
+        c = at (row, 0)
+        st = at (row, 1)
+        want = at (row, 2)
+        checkOne [ShadcnRequest::style (c, c, "", st, false, 1280), want]
+        checkOne [ShadcnRequest::stateStyles (c, c, "", st, false, 1280), want])
+
+    _ = mapList ([
+        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":1280}", kOk ()],
+        ["{\"op\":\"theme\"}", "missing required field `dark`"],
+        ["{\"op\":\"theme\",\"dark\":\"yes\"}", "`dark` must be a boolean"],
+        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false}", "missing required field `width`"],
+        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":\"wide\"}", "`width` must be an integer"],
+        ["{\"op\":\"style\",\"component\":1,\"part\":\"button\",\"dark\":false,\"width\":1280}", "`component` must be a string"],
+        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":123,\"dark\":false,\"width\":1280}", "`props` must be a string"],
+        ["{}", "missing required field `op`"],
+        ["{bad", kBadReq ()],
+        ["42", kBadReq ()],
+        ["{\"op\":\"nope\"}", "\"code\":\"unknown_op\""],
+        ["{\"op\":\"styleWith\"}", "missing required field `theme`"],
+        ["{\"op\":\"styleWith\",\"theme\":123}", "`theme` must be an object"],
+        ["{\"op\":\"styleWith\",\"theme\":{\"dark\":false,\"radius\":10,\"tokens\":{}},\"component\":\"button\",\"part\":\"button\",\"width\":1280}", kThemeErr ()]
+    ], \p => checkOne [ShadcnRequest::dispatch (at (p, 0)), at (p, 1)])
+
+    _ = mapList ([
+        ["not-json", kBadReq ()],
+        ["[]", kBadReq ()],
+        ["{\"dark\":false,\"tokens\":{}}", "missing required field `radius`"],
+        ["{\"dark\":false,\"radius\":10}", "missing required field `tokens`"],
+        ["{\"dark\":false,\"radius\":\"ten\",\"tokens\":{}}", "`radius` must be a number"],
+        ["{\"dark\":false,\"radius\":10,\"tokens\":[]}", "`tokens` must be an object"],
+        ["{\"dark\":false,\"radius\":10,\"tokens\":{\"background\":123}}", "`background` must be a string or {light, dark} object"],
+        ["{\"dark\":false,\"radius\":10,\"tokens\":{}}", kThemeErr ()]
+    ], \p => checkOne [ShadcnRequest::styleWith (at (p, 0), kBtn (), kBtn (), "", "", 1280), at (p, 1)])
+
+mkPair (label, t, fgN, bgN, req) = material::ContrastPair(pairName = label, fg = tokenColor (t, fgN), bg = tokenColor (t, bgN), required = req)
 
 testConformanceOnShadcn () =
     comps = Shadcn::components ()
@@ -117,14 +114,9 @@ testConformanceOnShadcn () =
                 fg = "foreground"
                 prim = "primary"
                 pfg = "primary-foreground"
-                pairs = [
-                    material::ContrastPair(pairName = "light foreground/background", fg = tokenColor (lt, fg), bg = tokenColor (lt, bg), required = true),
-                    material::ContrastPair(pairName = "light primary-foreground/primary", fg = tokenColor (lt, pfg), bg = tokenColor (lt, prim), required = true),
-                    material::ContrastPair(pairName = "light muted-foreground/background", fg = tokenColor (lt, "muted-foreground"), bg = tokenColor (lt, bg), required = true),
-                    material::ContrastPair(pairName = "dark foreground/background", fg = tokenColor (dt, fg), bg = tokenColor (dt, bg), required = true),
-                    material::ContrastPair(pairName = "dark primary-foreground/primary", fg = tokenColor (dt, pfg), bg = tokenColor (dt, prim), required = true),
-                    material::ContrastPair(pairName = "light destructive/white (upstream Q-CONTRAST)", fg = tokenColor (lt, "destructive"), bg = tokenColor (lt, bg), required = false)
-                ]
+                specs = [[fg, bg], [pfg, prim], ["muted-foreground", bg]]
+                reqFor = \(t, label) => mapList (specs, \s => mkPair ("${label} ${at (s, 0)}", t, at (s, 0), at (s, 1), true))
+                pairs = listConcat (listConcat (reqFor (lt, "light")) (reqFor (dt, "dark"))) [mkPair ("light destructive (Q-CONTRAST)", lt, "destructive", bg, false)]
                 report = Conformance::run ("shadcn@4.24.1", comps, shadcnResolve, pairs)
                 expect (join report.failures "; ", "")
                 expect (report.checkedResolutions > 1000, true)

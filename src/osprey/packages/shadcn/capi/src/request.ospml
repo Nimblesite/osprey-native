@@ -76,34 +76,38 @@ module ShadcnRequest
 
     findMember (ms, key) = foldList (ms, None, \(acc, m) => stepMember (key, acc, m))
 
-    missing key = Error(message = "missing required field `${key}`")
-    wrongType (key, expected) = Error(message = "`${key}` must be ${expected}")
+    reqField (ms, key, expected, read) = match findMember (ms, key)
+        None => Error(message = "missing required field `${key}`")
+        Some v => match read v
+            Some out => Success(value = out)
+            None => Error(message = "`${key}` must be ${expected}")
 
-    reqStr (ms, key) = match findMember (ms, key)
-        Some (JsonString s) => Success(value = s)
-        Some _ => wrongType (key, "a string")
-        None => missing key
+    asStr v = match v
+        JsonString s => Some(value = s)
+        _ => None
+
+    asBool v = match v
+        JsonBool b => Some(value = b)
+        _ => None
+
+    asInt v = match v
+        JsonInt n => Some(value = n)
+        _ => None
+
+    asFloat v = match v
+        JsonFloat f => Some(value = f)
+        JsonInt n => Some(value = toFloat n)
+        _ => None
+
+    asObj v = match v
+        JsonObject xs => Some(value = xs)
+        _ => None
+
+    reqStr (ms, key) = reqField (ms, key, "a string", asStr)
 
     optStr (ms, key) = match findMember (ms, key)
-        Some (JsonString s) => Success(value = s)
-        Some _ => wrongType (key, "a string")
         None => Success(value = "")
-
-    reqBool (ms, key) = match findMember (ms, key)
-        Some (JsonBool b) => Success(value = b)
-        Some _ => wrongType (key, "a boolean")
-        None => missing key
-
-    reqInt (ms, key) = match findMember (ms, key)
-        Some (JsonInt n) => Success(value = n)
-        Some _ => wrongType (key, "an integer")
-        None => missing key
-
-    reqFloat (ms, key) = match findMember (ms, key)
-        Some (JsonFloat f) => Success(value = f)
-        Some (JsonInt n) => Success(value = toFloat n)
-        Some _ => wrongType (key, "a number")
-        None => missing key
+        Some _ => reqStr (ms, key)
 
     bind (r, f) = match r
         Error m => Error(message = m)
@@ -116,24 +120,23 @@ module ShadcnRequest
     tokenFromMember m = match m
         JsonMember k (JsonString s) => Success(value = shadcn::Token(name = k, light = s, dark = s))
         JsonMember k (JsonObject sub) => bind (reqStr (sub, "light"), \l => bind (reqStr (sub, kDark ()), \d => Success(value = shadcn::Token(name = k, light = l, dark = d))))
-        JsonMember k _ => wrongType (k, "a string or {light, dark} object")
+        JsonMember k _ => Error(message = "`${k}` must be a string or {light, dark} object")
 
     collectToken (acc, m) = bind (acc, \xs => bind (tokenFromMember m, \tok => Success(value = listAppend xs tok)))
 
     parseThemeMembers ms =
-        bind (reqBool (ms, kDark ()), \dark =>
-            bind (reqFloat (ms, "radius"), \radius =>
-                match findMember (ms, "tokens")
-                    Some (JsonObject tms) => bind (foldList (tms, Success(value = []), collectToken), \tokens => Success(value = Themes::from (tokens, radius, dark)))
-                    Some _ => wrongType ("tokens", "an object")
-                    None => missing "tokens"))
+        bind (reqField (ms, kDark (), "a boolean", asBool), \dark =>
+            bind (reqField (ms, "radius", "a number", asFloat), \radius =>
+                bind (reqField (ms, "tokens", "an object", asObj), \tms =>
+                    bind (foldList (tms, Success(value = []), collectToken), \tokens =>
+                        Success(value = Themes::from (tokens, radius, dark))))))
 
     withStyleArgs (ms, f) =
         badOr (reqStr (ms, kComp ()), \c =>
             badOr (reqStr (ms, kPart ()), \p =>
                 badOr (optStr (ms, kProps ()), \pr =>
                     badOr (optStr (ms, kStates ()), \st =>
-                        badOr (reqInt (ms, kWidth ()), \w => f (c, p, pr, st, w))))))
+                        badOr (reqField (ms, kWidth (), "an integer", asInt), \w => f (c, p, pr, st, w))))))
 
     export styleWith (themeRaw, component, part, props, states, width) = match jsonDecode themeRaw
         Error m => err (kBadReq (), "invalid theme JSON: ${m}")
@@ -145,17 +148,17 @@ module ShadcnRequest
         false => style (c, p, pr, st, dk, w)
 
     dispatchStyle (ms, isStates) =
-        withStyleArgs (ms, \(c, p, pr, st, w) => badOr (reqBool (ms, kDark ()), \dk => runStyle (isStates, c, p, pr, st, w, dk)))
+        withStyleArgs (ms, \(c, p, pr, st, w) => badOr (reqField (ms, kDark (), "a boolean", asBool), \dk => runStyle (isStates, c, p, pr, st, w, dk)))
 
-    dispatchStyleWith ms = match findMember (ms, kTheme ())
-        Some (JsonObject tms) => badOr (parseThemeMembers tms, \tRes => withStyleArgs (ms, \(c, p, pr, st, w) => withTheme (tRes, \t => withPart (t, c, p, pr, st, w, encodeSingle))))
-        Some _ => err (kBadReq (), "`theme` must be an object")
-        None => err (kBadReq (), "missing required field `theme`")
+    dispatchStyleWith ms =
+        badOr (reqField (ms, kTheme (), "an object", asObj), \tms =>
+            badOr (parseThemeMembers tms, \tRes =>
+                withStyleArgs (ms, \(c, p, pr, st, w) => withTheme (tRes, \t => withPart (t, c, p, pr, st, w, encodeSingle)))))
 
     dispatchOp (ms, op) = match op
         "abiVersion" => version ()
         "components" => components ()
-        "theme" => badOr (reqBool (ms, kDark ()), theme)
+        "theme" => badOr (reqField (ms, kDark (), "a boolean", asBool), theme)
         "style" => dispatchStyle (ms, false)
         "stateStyles" => dispatchStyle (ms, true)
         "styleWith" => dispatchStyleWith ms

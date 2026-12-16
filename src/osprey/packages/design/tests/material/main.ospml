@@ -17,11 +17,19 @@ invFocusKey () = "invalid,focus-visible"
 animEdit m = design::SetAnimation(_0 = design::Animation(movement = m, duration = 200, easing = [], opacity = 1.0, scale = 1.0, slide = 0.0))
 cp (n, fg, bg, req) = material::ContrastPair(pairName = n, fg = fg, bg = bg, required = req)
 stubComp (n, b, d) = design::Component(name = n, base = b, delivers = d, labelled = false, props = [], parts = [], states = [])
+checkOne pair = expect (contains (listGet pair 0 ?: "", listGet pair 1 ?: ""), true)
+checkAll pairs = mapList (pairs, checkOne)
 
 materialPairs () =
     l = MaterialPalette::light ()
     d = MaterialPalette::dark ()
-    [cp ("light-filled-button", l.onPrimary, l.primary, true), cp ("dark-filled-button", d.onPrimary, d.primary, true), cp ("light-tonal-button", l.onSecondaryContainer, l.secondaryContainer, true), cp ("dark-tonal-button", d.onSecondaryContainer, d.secondaryContainer, true), cp ("light-surface-text", l.onSurface, l.surface, true), cp ("dark-surface-text", d.onSurface, d.surface, true), cp ("light-outlined-text", l.primary, l.surface, true), cp ("dark-outlined-text", d.primary, d.surface, true), cp ("light-outline-border", l.outline, l.surface, false)]
+    [
+        cp ("light-filled", l.onPrimary, l.primary, true), cp ("dark-filled", d.onPrimary, d.primary, true),
+        cp ("light-tonal", l.onSecondaryContainer, l.secondaryContainer, true), cp ("dark-tonal", d.onSecondaryContainer, d.secondaryContainer, true),
+        cp ("light-surface", l.onSurface, l.surface, true), cp ("dark-surface", d.onSurface, d.surface, true),
+        cp ("light-outlined", l.primary, l.surface, true), cp ("dark-outlined", d.primary, d.surface, true),
+        cp ("light-border", l.outline, l.surface, false)
+    ]
 
 expectBox (comp, part, props, st, dark, check) = match MaterialSystem::style (comp, part, props, st, dark, 1280)
     Error m => expect (m, "expected success")
@@ -35,8 +43,7 @@ testMaterialButton () =
         expect (box.opacity, 1.0))
     expectBox ("button", "button", filledProp (), stateOf "hover", false, \box =>
         j = StyleJson::ok (1, StyleJson::boxStyle box)
-        expect (contains (j, "\"overlay\":{\"kind\":\"solid\""), true)
-        expect (contains (j, "\"alpha\":0.08"), true))
+        expect (contains (j, "\"overlay\":{\"kind\":\"solid\"") && contains (j, "\"alpha\":0.08"), true))
     expectBox ("button", "button", "variant=elevated", stateOf "hover", false, \box =>
         expect (length box.shadows, 2)
         expect (StyleJson::rgbaHex box.ink, "#6750A4")
@@ -84,19 +91,16 @@ badComp (name, base, deliv, lbl, partName, parent, role, states) =
     design::Component(name = name, base = base, delivers = deliv, labelled = lbl, props = [], parts = [design::Part(name = partName, parent = parent, role = role)], states = states)
 
 testConformanceNegativeFixtures () =
-    fullStates = ["hover", "pressed", focusKey (), "disabled"]
-    r1 = runBad ("bad-state", [badComp ("broken-button", design::Press, design::Tapped, true, "broken-button", "", "button", ["pressed", focusKey (), "disabled"])], [])
-    expect (contains (r1, "state: broken-button missing required state hover"), true)
-    r2 = runBad ("bad-label", [badComp ("unlabelled-button", design::Press, design::Tapped, false, "unlabelled-button", "", "button", fullStates)], [])
-    expect (contains (r2, "label: unlabelled-button is interactive without accessible label"), true)
+    full = ["hover", "pressed", focusKey (), "disabled"]
     grey1 = design::Rgba(red = 136, green = 136, blue = 136, alpha = 1.0)
     grey2 = design::Rgba(red = 153, green = 153, blue = 153, alpha = 1.0)
-    r3 = runBad ("bad-contrast", [], [cp ("bad-pair", grey1, grey2, true)])
-    expect (contains (r3, "contrast: bad-pair"), true)
-    r4 = runBad ("bad-parent", [badComp ("orphan-card", design::Box, design::Nothing, false, "broken-part", "ghost", "region", fullStates)], [])
-    expect (contains (r4, "part: broken-part references unknown parent ghost"), true)
-    r5 = runBad ("bad-rest-name", [badComp ("named-rest", design::Box, design::Nothing, false, "named-rest", "", "region", listConcat ["rest"] fullStates)], [])
-    expect (contains (r5, "unknown state `rest`"), true)
+    _ = checkAll [
+        [runBad ("bad-state", [badComp ("broken-button", design::Press, design::Tapped, true, "broken-button", "", "button", ["pressed", focusKey (), "disabled"])], []), "state: broken-button missing required state hover"],
+        [runBad ("bad-label", [badComp ("unlabelled-button", design::Press, design::Tapped, false, "unlabelled-button", "", "button", full)], []), "label: unlabelled-button is interactive without accessible label"],
+        [runBad ("bad-contrast", [], [cp ("bad-pair", grey1, grey2, true)]), "contrast: bad-pair"],
+        [runBad ("bad-parent", [badComp ("orphan-card", design::Box, design::Nothing, false, "broken-part", "ghost", "region", full)], []), "part: broken-part references unknown parent ghost"],
+        [runBad ("bad-rest-name", [badComp ("named-rest", design::Box, design::Nothing, false, "named-rest", "", "region", listConcat ["rest"] full)], []), "unknown state `rest`"]
+    ]
 
 testStyleJsonCoverage () =
     c1 = design::Rgba(red = 23, green = 23, blue = 23, alpha = 1.0)
@@ -104,20 +108,31 @@ testStyleJsonCoverage () =
     expect (StyleJson::rgbaHex c1, "#171717")
     expect (StyleJson::rgbaHex c2, "#FFFFFF1A")
     grad = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = c1), design::Stop(at = 1.0, colour = c2)]))
-    expect (contains (StyleJson::ok (1, StyleJson::paint grad), "\"kind\":\"linear\""), true)
     expect (StyleJson::error (1, "unknown_variant", "no variant"), "{\"version\":1,\"error\":{\"code\":\"unknown_variant\",\"message\":\"no variant\"}}")
-    expect (contains (StyleJson::ok (1, JsonArray (mapList (MaterialSystem::components (), StyleJson::component))), "\"delivers\":\"text-changed\""), true)
     pins = design::Pinned(_0 = design::Pins(top = design::Natural, right = design::Natural, bottom = design::Natural, left = design::Natural))
-    expect (contains (StyleJson::ok (1, StyleJson::placement pins), "\"kind\":\"pinned\""), true)
-    allEnums = [stubComp ("z", design::Box, design::Nothing), stubComp ("a", design::Words, design::FlagChanged), stubComp ("b", design::Flag, design::KeyChosen), stubComp ("c", design::Choose, design::Dismissed), stubComp ("d", design::Pages, design::Nothing), stubComp ("e", design::Expander, design::Nothing), stubComp ("f", design::Overlay, design::Nothing), stubComp ("g", design::Meter, design::Nothing), stubComp ("h", design::Lines, design::Nothing)]
+    allEnums = [
+        stubComp ("z", design::Box, design::Nothing), stubComp ("a", design::Words, design::FlagChanged),
+        stubComp ("b", design::Flag, design::KeyChosen), stubComp ("c", design::Choose, design::Dismissed),
+        stubComp ("d", design::Pages, design::Nothing), stubComp ("e", design::Expander, design::Nothing),
+        stubComp ("f", design::Overlay, design::Nothing), stubComp ("g", design::Meter, design::Nothing),
+        stubComp ("h", design::Lines, design::Nothing)
+    ]
     enumJ = StyleJson::ok (1, JsonArray (mapList (allEnums, StyleJson::component)))
-    expect (contains (enumJ, "\"base\":\"lines\""), true)
-    expect (contains (enumJ, "\"delivers\":\"dismissed\""), true)
     base = design::Styles::plain c1
-    forFlows = [design::Styles::styled (base, [design::SetFlow(_0 = design::RowReverse), design::SetAlign(_0 = design::End), design::SetJustify(_0 = design::Between), animEdit design::Pulse]), design::Styles::styled (base, [design::SetFlow(_0 = design::ColumnReverse), design::SetAlign(_0 = design::Stretch), animEdit design::EnterExit]), design::Styles::styled (base, [design::SetFlow(_0 = design::Grid), animEdit design::Expand]), design::Styles::styled (base, [animEdit design::Spin])]
+    forFlows = mapList ([
+        [design::SetFlow(_0 = design::RowReverse), design::SetAlign(_0 = design::End), design::SetJustify(_0 = design::Between), animEdit design::Pulse],
+        [design::SetFlow(_0 = design::ColumnReverse), design::SetAlign(_0 = design::Stretch), animEdit design::EnterExit],
+        [design::SetFlow(_0 = design::Grid), animEdit design::Expand],
+        [animEdit design::Spin]
+    ], \edits => design::Styles::styled (base, edits))
     flowJ = StyleJson::ok (1, JsonArray (mapList (forFlows, StyleJson::boxStyle)))
-    expect (contains (flowJ, "\"flow\":\"row-reverse\""), true)
-    expect (contains (flowJ, "\"movement\":\"spin\""), true)
+    _ = checkAll [
+        [StyleJson::ok (1, StyleJson::paint grad), "\"kind\":\"linear\""],
+        [StyleJson::ok (1, JsonArray (mapList (MaterialSystem::components (), StyleJson::component))), "\"delivers\":\"text-changed\""],
+        [StyleJson::ok (1, StyleJson::placement pins), "\"kind\":\"pinned\""],
+        [enumJ, "\"base\":\"lines\""], [enumJ, "\"delivers\":\"dismissed\""],
+        [flowJ, "\"flow\":\"row-reverse\""], [flowJ, "\"movement\":\"spin\""]
+    ]
 
 main () =
     test ("Material M3 Button: 5 variants, overlay state layers, elevation, invalid+focus, disabled, deferred ripple", testMaterialButton)

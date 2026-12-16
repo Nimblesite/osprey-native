@@ -152,7 +152,11 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   const globals = globalThis as Record<string, unknown>;
   globals.OSPREY_APP_WASM = Buffer.from([0, 97, 115, 109]).toString("base64");
   globals.matchMedia = (query: string) => { assert.equal(query, "(prefers-color-scheme: dark)"); return scheme; };
-  globals.document = { documentElement: { dataset: { ospreyArgument: "http://127.0.0.1:18790" } } };
+  const keyed: { name: string; run: (event: unknown) => void; first: boolean }[] = [];
+  globals.document = { documentElement: { dataset: { ospreyArgument: "http://127.0.0.1:18790" } },
+    addEventListener: (name: string, run: (event: unknown) => void, first: boolean) => { keyed.push({ name, run, first }); } };
+  class Canvas {}
+  globals.HTMLCanvasElement = Canvas;
   globals.location = { origin: "http://127.0.0.1:18791" };
   globals.window = { open: (...args: [string, string, string]) => { opened.push(args); } };
   t.mock.method(WebAssembly, "compile", async (bytes: Uint8Array) => { compiled.push([...bytes]); return "module"; });
@@ -164,6 +168,16 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   api.postMessage({ type: "event", binding: 3 });
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.deepEqual(compiled, [[0, 97, 115, 109]]);
+  // WCAG 2.1.2: Tab always leaves a canvas, so the client, which would cancel it, never hears it. Every other key goes on,
+  // and so does Tab anywhere else, where the client holds focus in an open dialog.
+  const [keys] = keyed;
+  assert.deepEqual([keyed.length, keys?.name, keys?.first], [1, "keydown", true]);
+  const stopped = [new Canvas(), {}].flatMap((target) => ["Tab", "Enter", " ", "ArrowDown", "a"].filter((key) => {
+    let held = false;
+    keys?.run({ key, target, stopImmediatePropagation: () => { held = true; } });
+    return held;
+  }).map((key) => `${key} ${target instanceof Canvas ? "canvas" : "elsewhere"}`));
+  assert.deepEqual(stopped, ["Tab canvas"]);
   assert.deepEqual(opened, [["https://ospreylang.dev/docs/", "_blank", "noopener"]]);
   assert.equal(started.length, 1);
   const [first] = started;

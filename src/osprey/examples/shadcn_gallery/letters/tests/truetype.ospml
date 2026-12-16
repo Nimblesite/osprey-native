@@ -1,0 +1,187 @@
+// [SHADCN-GALLERY-OSPREY] Reads a TrueType file: each character's width and outline, in font units with y downwards.
+namespace shadcn_letters
+
+(** Where a table of a font file starts. *)
+type Font =
+    bytes : List<int>
+    cmap : int
+    glyf : int
+    loca : int
+    hmtx : int
+    metrics : int
+
+(** One point of an outline. *)
+type Dot =
+    on : bool
+    x : int
+    y : int
+
+(** The flags or distances read so far, and where the next byte is. *)
+type Run =
+    read : List<int>
+    at : int
+
+(** Reads characters out of a TrueType file whose offsets are short, as Geist's are. *)
+module TrueType
+    u8 (bytes, at) = listGet bytes at ?: 0
+    u16 (bytes, at) = satAdd (satMul (u8 (bytes, at)) 256) (u8 (bytes, satAdd at 1))
+    u32 (bytes, at) = satAdd (satMul (u16 (bytes, at)) 65536) (u16 (bytes, satAdd at 2))
+
+    i16 (bytes, at) = match u16 (bytes, at) >= 32768
+        true => satSub (u16 (bytes, at)) 65536
+        false => u16 (bytes, at)
+
+    i8 (bytes, at) = match u8 (bytes, at) >= 128
+        true => satSub (u8 (bytes, at)) 256
+        false => u8 (bytes, at)
+
+    has (flags, bit) = bitAnd flags bit != 0
+
+    // The directory names each table in four letters, then its checksum, start and length.
+    table (bytes, name, entry) = match u32 (bytes, entry) == name
+        true => u32 (bytes, satAdd entry 8)
+        false => table (bytes, name, satAdd entry 16)
+
+    tag name = foldList ([0, 1, 2, 3], 0, \(sum, at) => satAdd (satMul sum 256) (byteAt name at ?: 0))
+
+    // The character map's subtable for Unicode's first plane, format 4.
+    unicode (bytes, start, entry) = match u16 (bytes, satAdd start (u32 (bytes, satAdd entry 4))) == 4
+        true => satAdd start (u32 (bytes, satAdd entry 4))
+        false => unicode (bytes, start, satAdd entry 8)
+
+    (** The tables of the font file `bytes`. *)
+    export opened bytes =
+        start = table (bytes, tag "cmap", 12)
+        Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, tag "glyf", 12), loca = table (bytes, tag "loca", 12), hmtx = table (bytes, tag "hmtx", 12), metrics = u16 (bytes, satAdd (table (bytes, tag "hhea", 12)) 34))
+
+    segment (font, code, at) = match u16 (font.bytes, satAdd font.cmap (satAdd 14 (satMul at 2))) >= code
+        true => at
+        false => segment (font, code, satAdd at 1)
+
+    (** The outline number of the character `code`, or 0 when the font has none. *)
+    export glyphOf (font, code) =
+        wide = u16 (font.bytes, satAdd font.cmap 6)
+        at = segment (font, code, 0)
+        startAt = satAdd (satAdd font.cmap (satAdd 16 wide)) (satMul at 2)
+        first = u16 (font.bytes, startAt)
+        delta = u16 (font.bytes, satAdd startAt wide)
+        offsetAt = satAdd startAt (satMul wide 2)
+        offset = u16 (font.bytes, offsetAt)
+        match first > code
+            true => 0
+            false => match offset == 0
+                true => bitAnd (satAdd code delta) 65535
+                false => u16 (font.bytes, satAdd (satAdd offsetAt offset) (satMul (satSub code first) 2))
+
+    (** How far the outline `glyph` moves the next one along. *)
+    export advance (font, glyph) =
+        row = match glyph < font.metrics
+            true => glyph
+            false => satSub font.metrics 1
+        u16 (font.bytes, satAdd font.hmtx (satMul row 4))
+
+    flags (font, count, run) = match listLength run.read >= count
+        true => run
+        false =>
+            flag = u8 (font.bytes, run.at)
+            again = match has (flag, 8)
+                true => u8 (font.bytes, satAdd run.at 1)
+                false => 0
+            width = match has (flag, 8)
+                true => 2
+                false => 1
+            flags (font, count, Run(read = foldList (range (0, satAdd again 1) |> toList, run.read, \(sofar, _) => listAppend sofar flag), at = satAdd run.at width))
+
+    // One axis: a short distance takes one byte and a flag for its sign; a same one takes none.
+    axis (font, marks, short, same, run, last) = match marks
+        [] => run
+        [flag, ...more] =>
+            narrow = has (flag, short)
+            kept = has (flag, same)
+            step = match narrow
+                true => match kept
+                    true => u8 (font.bytes, run.at)
+                    false => satSub 0 (u8 (font.bytes, run.at))
+                false => match kept
+                    true => 0
+                    false => i16 (font.bytes, run.at)
+            width = match narrow
+                true => 1
+                false => match kept
+                    true => 0
+                    false => 2
+            value = satAdd last step
+            axis (font, more, short, same, Run(read = listAppend run.read value, at = satAdd run.at width), value)
+
+    between (a, b) = Dot(on = true, x = shiftRight (satAdd a.x b.x) 1, y = shiftRight (satAdd a.y b.y) 1)
+
+    place dot = "${dot.x} ${dot.y}"
+
+    // Two points off the line in a row have one on it halfway between them.
+    drawn (dots, held, start, sofar) = match dots
+        [] => match held.on
+            true => "${sofar}Z"
+            false => "${sofar}Q${place held} ${place start}Z"
+        [dot, ...more] => match held.on
+            true => match dot.on
+                true => drawn (more, dot, start, "${sofar}L${place dot}")
+                false => drawn (more, dot, start, sofar)
+            false => match dot.on
+                true => drawn (more, dot, start, "${sofar}Q${place held} ${place dot}")
+                false => drawn (more, dot, start, "${sofar}Q${place held} ${place (between (held, dot))}")
+
+    contour dots = match dots
+        [] => ""
+        [first, ...more] => match first.on
+            true => drawn (more, first, first, "M${place first}")
+            false => 
+                start = between (first, listGet more (satSub (listLength more) 1) ?: first)
+                drawn (dots, start, start, "M${place start}")
+
+    contours (dots, ends, from) = match ends
+        [] => ""
+        [last, ...more] => contour (mapList (range (from, satAdd last 1) |> toList, \n => listGet dots n ?: Dot(on = true, x = 0, y = 0))) + contours (dots, more, satAdd last 1)
+
+    simple (font, at, count, dx, dy) =
+        ends = mapList (range (0, count) |> toList, \n => u16 (font.bytes, satAdd at (satAdd 10 (satMul n 2))))
+        points = satAdd (listGet ends (satSub count 1) ?: 0) 1
+        hints = satAdd at (satAdd 10 (satMul count 2))
+        marks = flags (font, points, Run(read = [], at = satAdd hints (satAdd 2 (u16 (font.bytes, hints)))))
+        across = axis (font, marks.read, 2, 16, Run(read = [], at = marks.at), 0)
+        down = axis (font, marks.read, 4, 32, Run(read = [], at = across.at), 0)
+        dots = mapList (range (0, points) |> toList, \n => Dot(on = has (listGet marks.read n ?: 0, 1), x = satAdd (listGet across.read n ?: 0) dx, y = satSub 0 (satAdd (listGet down.read n ?: 0) dy)))
+        contours (dots, ends, 0)
+
+    // A compound outline places other outlines. Geist moves them only: a scaled one is refused by name.
+    parts (font, at, dx, dy) =
+        marks = u16 (font.bytes, at)
+        glyph = u16 (font.bytes, satAdd at 2)
+        wide = has (marks, 1)
+        right = match wide
+            true => i16 (font.bytes, satAdd at 4)
+            false => i8 (font.bytes, satAdd at 4)
+        up = match wide
+            true => i16 (font.bytes, satAdd at 6)
+            false => i8 (font.bytes, satAdd at 5)
+        next = match wide
+            true => satAdd at 8
+            false => satAdd at 6
+        here = match has (marks, 200)
+            true => "a scaled part"
+            false => outlined (font, glyph, satAdd dx right, satAdd dy up)
+        match has (marks, 32)
+            true => here + parts (font, next, dx, dy)
+            false => here
+
+    outlined (font, glyph, dx, dy) =
+        from = satMul (u16 (font.bytes, satAdd font.loca (satMul glyph 2))) 2
+        to = satMul (u16 (font.bytes, satAdd font.loca (satMul (satAdd glyph 1) 2))) 2
+        at = satAdd font.glyf from
+        match from == to
+            true => ""
+            false => match i16 (font.bytes, at) < 0
+                true => parts (font, satAdd at 10, dx, dy)
+                false => simple (font, at, i16 (font.bytes, at), dx, dy)
+
+    (** The outline numbered `glyph` as drawing commands: `M` to start, `L` a line, `Q` a curve and `Z` to close. *)
+    export outline (font, glyph) = outlined (font, glyph, 0, 0)

@@ -32,3 +32,9 @@ function received(message: unknown): void {
 
 (globalThis as { acquireVsCodeApi?: () => { postMessage(message: unknown): void } }).acquireVsCodeApi =
   () => ({ postMessage: received });
+
+// WCAG 2.1.2: the client cancels Tab on a canvas, which traps the keyboard there (Nimblesite/osprey#624). Tab is the
+// browser's: it moves on to the canvas's own controls and then to the rest of the page. Elsewhere the client keeps Tab, to hold focus in a dialog.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Tab" && event.target instanceof HTMLCanvasElement) event.stopImmediatePropagation();
+}, true);

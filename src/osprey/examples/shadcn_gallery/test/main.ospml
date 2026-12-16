@@ -1,0 +1,72 @@
+// The shadcn gallery end to end ([SHADCN-GALLERY-OSPREY], [UI-SCENE], [UI-MACHINE-A11Y]): the real program behind
+// the typed host boundary, every control found by its accessible name.
+namespace shadcngallerytests
+
+import uitest::Drive
+import uitest::Semantics
+import gallery::App
+
+(** Keeps the surface the step just produced, so the next step starts from it. *)
+effect Bench
+    drive : uitest::Driven<gallery::Store, gallery::Act> => Unit
+
+mut driven = Drive::idle (App::program (), App::start ())
+
+bench work =
+    handle Bench
+        drive next => driven := next
+    ui::Views::quiet (\() => work ())
+
+step move = bench (\() =>
+    next = move driven
+    perform Bench.drive next)
+
+pointer (x, y, down) = step (\d => Drive::pointer (d, x, y, down))
+viewed (wide, tall) = step (\d => Drive::viewed (d, wide, tall))
+store () = Drive::holding driven
+scene () = App::scene (store ())
+sheet () = match scene ()
+    ui::Scene wide tall zoom _ _ _ _ => "${tenth wide} ${tenth tall} ${zoom}"
+    _ => "not a scene"
+
+tree () = driven.drivenSeen.renderedAccess
+at label = Semantics::element (tree (), label)
+tenth x = "${floatToInt (round (x * 10.0)) ?: -1}"
+tap label =
+    one = at label
+    x = one.accessLeft + one.accessWidth / 2.0
+    y = one.accessTop + one.accessHeight / 2.0
+    pointer (x, y, true)
+    pointer (x, y, false)
+
+test ("the buttons open with a size a browser can measure, then sit in the middle of any window", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "web", []))
+    // A browser tells an app its size only once the scene has one.
+    check "a size before any window, in points" "12800 8000 -1.0" (sheet ())
+    forEachList [[480.0, 320.0], [1440.0, 320.0], [320.0, 900.0]] (\size =>
+        wide = listGet size 0 ?: 0.0
+        tall = listGet size 1 ?: 0.0
+        viewed (wide, tall)
+        first = at "Button"
+        second = at "Submit"
+        check "${wide} wide: centred" (tenth wide) (tenth (first.accessLeft + second.accessLeft + second.accessWidth))
+        check "${wide} wide: middle" (tenth tall) (tenth (first.accessTop * 2.0 + first.accessHeight))
+        check "${wide} wide: 8 apart" "80" (tenth (second.accessLeft - first.accessLeft - first.accessWidth))
+        check "${wide} wide: icon button" "360 360" "${tenth second.accessWidth} ${tenth second.accessHeight}")))
+
+test ("a button is pressed by its name, and only where the pointer went down and came up", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "web", []))
+    viewed (480.0, 320.0)
+    check "nothing pressed yet" "" (store ()).last
+    tap "Button"
+    check "Button" "Button" (store ()).last
+    tap "Submit"
+    check "Submit" "Submit" (store ()).last
+    first = at "Button"
+    pointer (first.accessLeft + 2.0, first.accessTop + 2.0, true)
+    pointer (2.0, 2.0, false)
+    check "let go elsewhere" "Submit" (store ()).last
+    before = scene ()
+    pointer (first.accessLeft + 2.0, first.accessTop + 2.0, false)
+    check "hover shows" "true" (toString (toString before != toString (scene ())))
+    check "names stay" "Button,Submit" (join (mapList (tree (), \one => one.accessLabel)) ",")))

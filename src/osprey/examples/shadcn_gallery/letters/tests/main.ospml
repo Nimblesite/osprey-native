@@ -1,0 +1,41 @@
+// [SHADCN-GALLERY-OSPREY] The gallery's letters are shadcn's own typeface, Geist, at its own widths. This suite reads the font files in
+// Osprey and holds `outlines.ospml` to them. UPDATE=1 writes it again.
+namespace shadcn_letters
+
+root = "src/osprey/examples/shadcn_gallery/letters"
+
+font weight =
+    file = "${root}/fonts/Geist-${weight}.ttf"
+    TrueType::opened (readFileBytes (file, 0, fileSize file ?: 0) ?: [])
+
+// Everything on a keyboard, then the marks shadcn's pages use besides.
+codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8592, 8593, 8594, 8595, 8984]
+
+line (file, code) =
+    glyph = TrueType::glyphOf (file, code)
+    "${code} ${TrueType::advance (file, glyph)} ${TrueType::outline (file, glyph)}"
+
+held file = filterList (codes (), \code => TrueType::glyphOf (file, code) != 0)
+
+face (name, weight) =
+    file = font weight
+    "    (** Geist ${weight}: each line is a character, how far it moves the next one along, and its outline, in thousandths of the text size. *)\n    export ${name} () = \"${join (mapList (held file, \code => line (file, code))) "\\n"}\"\n"
+
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold")] "\n"
+
+generated = "${root}/src/outlines.ospml"
+
+test ("the outlines are Geist's own", \() =>
+    _wrote = match (env "UPDATE" ?: "") == "1"
+        true => writeFile (generated, written ()) ?: 0
+        false => 0
+    expect ((readFile generated ?: "missing") == written (), true))
+
+test ("a character is read with its width, its curves and its holes; an accent is placed on its letter; one the font lacks is 0", \() =>
+    file = font "Medium"
+    exclamation = TrueType::glyphOf (file, 33)
+    expect (line (file, 66), "66 688 M86 0L86 -710L341 -710Q469 -710 534 -664Q599 -618 599 -518Q599 -457 564 -417Q529 -376 467 -367Q544 -358 586 -312Q629 -266 629 -195Q629 -98 564 -49Q499 0 379 0ZM194 -407L339 -407Q410 -407 449 -434Q488 -461 488 -510Q488 -613 339 -613L194 -613ZM194 -97L376 -97Q443 -97 480 -125Q518 -152 518 -205Q518 -257 480 -286Q443 -315 376 -315L194 -315Z")
+    expect (line (file, 32), "32 ${TrueType::advance (file, TrueType::glyphOf (file, 32))} ")
+    expect (contains (TrueType::outline (file, TrueType::glyphOf (file, 233)), TrueType::outline (file, TrueType::glyphOf (file, 101))), true)
+    expect (exclamation != 0, true)
+    expect (TrueType::glyphOf (file, 57344), 0))

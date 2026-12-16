@@ -1,0 +1,14 @@
+namespace app
+
+import ui::Views
+import gallery::App
+
+(** Retains the application-specific surface between host calls. *)
+effect Keep
+    keep : ui::Surface<gallery::Store, gallery::Act> => Unit
+
+initial () = App::start ()
+program () = App::program ()
+
+platform work =
+    ( Views::shared work)

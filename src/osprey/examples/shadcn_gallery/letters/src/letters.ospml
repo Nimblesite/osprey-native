@@ -1,0 +1,71 @@
+// [SHADCN-GALLERY-OSPREY] Text as shapes: Geist's outlines, set one after another at the typeface's own widths, so a line measures and
+// draws the same on every host.
+namespace shadcn_letters
+
+(** One character: how far it moves the next one along, and its outline, in thousandths of the text size. *)
+type Letter =
+    code : int
+    advance : int
+    outline : string
+
+(** Measures and draws text in Geist. *)
+module Letters
+    // Geist's own line metrics, in thousandths: its tallest letter part, and how far it hangs below the line.
+    ascent = 1005.0
+    descent = 295.0
+
+    parsed line = match split line " " ?: []
+        [code, advance, ...rest] => Letter(code = parseInt code ?: 0, advance = parseInt advance ?: 0, outline = join rest " ")
+        _ => Letter(code = 0, advance = 0, outline = "")
+
+    face weight = match weight >= 600
+        true => Outlines::semibold ()
+        false => match weight >= 500
+            true => Outlines::medium ()
+            false => Outlines::regular ()
+
+    // A character Geist lacks is drawn as its missing-letter mark would be: nothing, at a space's width.
+    find (lines, code) = match filterList (lines, \line => startsWith (line, "${code} "))
+        [line, ..._] => parsed line
+        [] => parsed "32 250 "
+
+    letters (text, weight) =
+        lines = split (face weight) "\n" ?: []
+        codes = codesOf (text, 0)
+        mapList (codes, \code => find (lines, code))
+
+    codesOf (text, at) = match codePointAt text at
+        Success code => listPrepend (codesOf (text, satAdd at (codePointWidth code ?: 1))) code
+        Error _ => []
+
+    (** How wide `text` is at `size` points. *)
+    export width (text, size, weight) = (foldList (letters (text, weight), 0.0, \(sum, letter) => sum + toFloat letter.advance)) * size / 1000.0
+
+    (** How far below the top of a line `height` points tall its letters stand, as CSS centres them. *)
+    export baseline (size, height) = (height - (ascent + descent) * size / 1000.0) / 2.0 + ascent * size / 1000.0
+
+    numbers words = mapList (split (trim words) " " ?: [], \word => toFloat (parseInt word ?: 0))
+
+    command (letter, words, dx) = match letter
+        "M" => match numbers words
+            [x, y] => [ui::MoveTo(toX = x + dx, toY = y)]
+            _ => []
+        "L" => match numbers words
+            [x, y] => [ui::LineTo(toX = x + dx, toY = y)]
+            _ => []
+        "Q" => match numbers words
+            [cx, cy, x, y] => [ui::CurveTo(toX = x + dx, toY = y, ctrlX = cx + dx, ctrlY = cy)]
+            _ => []
+        _ => [ui::Close]
+
+    // Each command starts with its letter, so a space before one splits the outline into commands.
+    commands outline = split (foldList (["M", "L", "Q", "Z"], outline, \(all, letter) => replace all letter " ¦${letter}" ?: all)) "¦" ?: []
+
+    traced (letter, dx) = foldList (filterList (commands letter.outline, \one => trim one != ""), [], \(steps, one) => listConcat steps (command (take one 1, drop one 1, dx)))
+
+    set (rest, dx, steps) = match rest
+        [] => steps
+        [letter, ...more] => set (more, dx + toFloat letter.advance, listConcat steps (traced (letter, dx)))
+
+    (** `text` drawn with its left edge at `x` and its letters standing on `y`. *)
+    export drawn (text, x, y, size, weight, paint, depth) = ui::Scenes::moved (set (letters (text, weight), 0.0, []), ui::Fill, paint, x, y, size / 1000.0, depth)

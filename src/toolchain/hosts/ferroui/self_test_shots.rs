@@ -14,7 +14,7 @@ use crate::cabi::{self, FerroHandle};
 use crate::events::Touch;
 use crate::host::Host;
 use crate::rows::Shown;
-use crate::self_test::{attempt, clean, failed, record, Attempt, Run, FRAMES, FRAME_SECONDS};
+use crate::self_test::{attempt, clean, failed_with, record, Attempt, Run, FRAMES, FRAME_SECONDS};
 
 /// Where the goldens are, how much a shot may differ and whether the run writes them.
 struct Goldens {
@@ -146,14 +146,21 @@ fn advance(host: &Rc<Host>, window: FerroHandle, stepping: &mut Stepping) -> Res
     while let Some((verb, words)) = stepping.run.steps.get(stepping.index).cloned() {
         let shown = host.shown();
         let index = stepping.index;
-        let fail = |why: &str| failed(index, &verb, &words, why, &shown);
-        match attempt(&shown, &verb, &words).map_err(|why| fail(&why))? {
-            Attempt::Waiting(why) => return if spent(host, stepping) { Err(fail(&why)) } else { Ok(false) },
+        let fail = |why: &str, extra: &[String]| {
+            let mut combined = extra.to_vec();
+            combined.extend(host.diagnostics());
+            failed_with(index, &verb, &words, why, &shown, &combined)
+        };
+        match attempt(&shown, &verb, &words).map_err(|why| fail(&why, &stepping.reported))? {
+            Attempt::Waiting(why) => {
+                return if spent(host, stepping) { Err(fail(&why, &stepping.reported)) } else { Ok(false) }
+            }
             Attempt::Sending(sends) => sends.into_iter().for_each(|send| host.send(send)),
             Attempt::Framing(count) => (0..count).for_each(|_| host.send(Touch::frame(FRAME_SECONDS))),
             Attempt::Recording(name, None) => shot(window, stepping, &name, &shown)?,
             Attempt::Recording(name, Some(title)) => {
-                shot(crate::desktop::window_titled(&title).map_err(|why| fail(&why))?, stepping, &name, &shown)?;
+                let target = crate::desktop::window_titled(&title).map_err(|why| fail(&why, &stepping.reported))?;
+                shot(target, stepping, &name, &shown)?;
             }
         }
         stepping.reported.extend(host.diagnostics());

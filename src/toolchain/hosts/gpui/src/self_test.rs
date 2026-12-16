@@ -176,8 +176,26 @@ pub(crate) fn record(shots: &Path, name: &str, shown: &Shown) -> Result<(), Stri
 }
 
 /// A failure, with what the app offers, so an agent can see what it may act on instead.
+#[cfg(gpui_host)]
 pub(crate) fn failed(index: usize, verb: &str, words: &[String], why: &str, shown: &Shown) -> String {
-    let reported: Vec<&str> = shown.diagnostics().collect();
+    failed_with(index, verb, words, why, shown, &[])
+}
+
+/// A failure including additional host-level diagnostics (e.g. a refused scene or frame before adoption, #85).
+pub(crate) fn failed_with(
+    index: usize,
+    verb: &str,
+    words: &[String],
+    why: &str,
+    shown: &Shown,
+    extra: &[String],
+) -> String {
+    let mut reported: Vec<&str> = shown.diagnostics().collect();
+    for message in extra {
+        if !reported.contains(&message.as_str()) {
+            reported.push(message.as_str());
+        }
+    }
     format!(
         "step {} {verb} {}: {why}\nthe accessibility tree offers:\n{}\ndiagnostics: {reported:?}",
         index + 1,

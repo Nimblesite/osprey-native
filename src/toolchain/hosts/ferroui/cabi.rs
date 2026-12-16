@@ -19,6 +19,19 @@ pub const FERRO_KEY_UP: i32 = 2;
 pub const FERRO_SIGNAL_I64: i32 = 1;
 pub const FERRO_PROPERTY_AFFECTS_MEASURE: i64 = 1;
 pub const FERRO_PROPERTY_AFFECTS_RENDER: i64 = 4;
+pub const FERRO_SPREAD_PAD: i32 = 0;
+pub const FERRO_CAP_FLAT: i32 = 0;
+pub const FERRO_JOIN_BEVEL: i32 = 0;
+pub const FERRO_JOIN_MITER: i32 = 1;
+pub const FERRO_FONT_NORMAL: i32 = 0;
+
+/// One stop of a FerroUI gradient (`ferroui.h`: `FerroGradientStop`).
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct FerroGradientStop {
+    pub offset: f64,
+    pub argb: i64,
+}
 
 pub type StartFn = extern "C" fn(token: i64) -> i64;
 pub type EventFn = extern "C" fn(token: i64, sender: FerroHandle, arg: i64) -> i64;
@@ -148,6 +161,37 @@ extern "C" {
 
     fn ferro_draw_brush(argb: i64) -> i64;
     fn ferro_draw_pen(argb: i64, thickness: f64) -> i64;
+    fn ferro_draw_linear_gradient(
+        x1: f64,
+        y1: f64,
+        x2: f64,
+        y2: f64,
+        stops: *const FerroGradientStop,
+        count: i32,
+        spread: i32,
+    ) -> i64;
+    fn ferro_draw_stroke(
+        brush: i64,
+        thickness: f64,
+        cap: i32,
+        join: i32,
+        miter_limit: f64,
+        dashes: *const f64,
+        dash_count: i32,
+        dash_offset: f64,
+    ) -> i64;
+    fn ferro_text_layout_create(
+        text: *const c_char,
+        length: i64,
+        family: *const c_char,
+        family_length: i64,
+        size: f64,
+        weight: i32,
+        style: i32,
+    ) -> FerroHandle;
+    fn ferro_text_layout_set_brush(layout: FerroHandle, brush: i64) -> FerroStatus;
+    fn ferro_text_layout_width(layout: FerroHandle) -> f64;
+    fn ferro_draw_text_layout(context: i64, layout: FerroHandle, x: f64, y: f64) -> FerroStatus;
     fn ferro_draw_rect(
         context: i64,
         x: f64,
@@ -714,6 +758,60 @@ pub fn draw_brush(argb: u32) -> i64 {
 pub fn draw_pen(argb: u32, thickness: f64) -> i64 {
     // SAFETY: returns a solid pen ID on the UI thread.
     unsafe { ferro_draw_pen(i64::from(argb), thickness) }
+}
+
+pub fn draw_linear_gradient(start: (f64, f64), end: (f64, f64), stops: &[FerroGradientStop]) -> i64 {
+    let count = i32::try_from(stops.len()).unwrap_or(0);
+    // SAFETY: `stops` points to `count` initialized `FerroGradientStop` values on the UI thread.
+    unsafe {
+        ferro_draw_linear_gradient(
+            start.0,
+            start.1,
+            end.0,
+            end.1,
+            stops.as_ptr(),
+            count,
+            FERRO_SPREAD_PAD,
+        )
+    }
+}
+
+pub fn draw_stroke(brush: i64, thickness: f64, bevel: bool, dashes: &[f64]) -> i64 {
+    let join = if bevel { FERRO_JOIN_BEVEL } else { FERRO_JOIN_MITER };
+    let dash_count = i32::try_from(dashes.len()).unwrap_or(0);
+    let ptr = if dashes.is_empty() { std::ptr::null() } else { dashes.as_ptr() };
+    // SAFETY: `ptr` is null when `dash_count == 0`, otherwise points to `dash_count` `f64` values.
+    unsafe { ferro_draw_stroke(brush, thickness, FERRO_CAP_FLAT, join, 10.0, ptr, dash_count, 0.0) }
+}
+
+pub fn text_layout_create(text: &str, size: f64, weight: i32) -> FerroHandle {
+    let (ptr, len) = as_slice_args(text);
+    // SAFETY: `ptr` is valid UTF-8 of `len` bytes; empty family uses platform default font.
+    unsafe { ferro_text_layout_create(ptr, len, std::ptr::null(), 0, size, weight, FERRO_FONT_NORMAL) }
+}
+
+pub fn text_layout_set_brush(layout: FerroHandle, brush: i64) {
+    if layout != 0 {
+        // SAFETY: `layout` is a live `TextLayout` handle created on the UI thread.
+        let _ = unsafe { ferro_text_layout_set_brush(layout, brush) };
+    }
+}
+
+pub fn text_layout_width(layout: FerroHandle) -> f64 {
+    if layout == 0 {
+        return 0.0;
+    }
+    // SAFETY: `layout` is a live `TextLayout` handle created on the UI thread.
+    let width = unsafe { ferro_text_layout_width(layout) };
+    if width.is_finite() && width >= 0.0 { width } else { 0.0 }
+}
+
+pub fn draw_text_layout(ctx: i64, layout: FerroHandle, x: f64, y: f64) {
+    if ctx <= 0 || layout == 0 {
+        return;
+    }
+    // SAFETY: `ctx` is active inside `on_render` and `layout` is a live `TextLayout` handle.
+    let _ = unsafe { ferro_draw_text_layout(ctx, layout, x, y) };
 }
 
 pub fn draw_rect(ctx: i64, rect: (f64, f64, f64, f64), radius: (f64, f64), brush: i64, pen: i64) {

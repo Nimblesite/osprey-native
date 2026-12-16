@@ -58,13 +58,11 @@ module ShadcnRequest
         Error m => err (kTheme (), m)
         Success t => f t
 
-    withPart (t, component, part, props, states, width, encode) = match ShadcnParse::element (component, part, props)
+    withPart (t, component, part, props, states, width, encode) = match bind (ShadcnParse::element (component, part, props), \el => Shadcn::part (t, width, el))
         Error m => err ("style", m)
-        Success el => match Shadcn::part (t, width, el)
-            Error m => err ("style", m)
-            Success drawing => match States::named states
-                Error m => err ("state", m)
-                Success current => ok (encode (drawing, current))
+        Success drawing => match States::named states
+            Error m => err ("state", m)
+            Success current => ok (encode (drawing, current))
 
     encodeSingle (drawing, current) = StyleJson::boxStyle (Cascade::paint (drawing, current))
 

@@ -126,8 +126,8 @@ module StyleJson
     [JsonString c.name, JsonString (baseName c.base), JsonString (deliversName c.delivers), JsonBool c.explained, JsonArray (mapList (c.props, \v => propJson v)), JsonArray (mapList (c.parts, \v => partJson v)), JsonArray (mapList (c.states, \v => JsonString (States::name v)))]
     )
 
-    fallback () = "{\"version\":1,\"error\":{\"code\":\"encode\",\"message\":\"json encode failed\"}}"
+    encodeEnvelope obj = jsonEncode obj ?: "{\"version\":1,\"error\":{\"code\":\"encode\",\"message\":\"json encode failed\"}}"
 
-    export ok (version, payload) = jsonEncode (zipObj (["version", "ok"], [JsonInt version, payload])) ?: fallback ()
+    export ok (version, payload) = encodeEnvelope (zipObj (["version", "ok"], [JsonInt version, payload]))
 
-    export error (version, code, message) = jsonEncode (zipObj (["version", "error"], [JsonInt version, zipObj (["code", "message"], [JsonString code, JsonString message])])) ?: fallback ()
+    export error (version, code, message) = encodeEnvelope (zipObj (["version", "error"], [JsonInt version, zipObj (["code", "message"], [JsonString code, JsonString message])]))

@@ -38,12 +38,12 @@ test ("every pinned component has a stable site-relative address", \() =>
     expect (Paths::href (Location(prefix = "", route = Index)), "/shadcn/components/")
     valid = ["/osprey-native/shadcn/components/", "/shadcn/components", "/shadcn/components/base/accordion"]
     expected = [Location(prefix = "/osprey-native", route = Index), Location(prefix = "", route = Index),
-        Location(prefix = "", route = ComponentPage(family = BaseUI, slug = "accordion"))]
+    Location(prefix = "", route = ComponentPage(family = BaseUI, slug = "accordion"))]
     expect (mapList (valid, Paths::read), mapList (expected, \location => Success(value = location)))
     invalid = ["/shadcn/components/base/form", "/shadcn/components/no/accordion", "/shadcn/components/base/accordion/next",
-        "/other", "//other/shadcn/components"]
+    "/other", "//other/shadcn/components"]
     reasons = ["Unknown base component", "Unknown component family", "Invalid component path",
-        "Address is outside the component gallery", "Expected a site-relative gallery address"]
+    "Address is outside the component gallery", "Expected a site-relative gallery address"]
     expect (mapList (invalid, Paths::read), mapList (reasons, \reason => Error(message = reason))))
 
 tabs () = [Tab(tab = "base", pages = 66, previews = 503), Tab(tab = "aria", pages = 65, previews = 493), Tab(tab = "radix", pages = 67, previews = 501)]

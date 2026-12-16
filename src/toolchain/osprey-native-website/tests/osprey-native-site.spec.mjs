@@ -41,18 +41,22 @@ test("Perception shows Instrument mode and its live cutoff sweep", async ({ page
   await expect(studio).toHaveJSProperty("muted", false);
   const captions = await served(request, await studio.locator("track").getAttribute("src"));
   expect(captions.split("\n\n")[1]).toContain("This is Perception Studio");
+  expect(captions).toContain("Airlock Nine");
+  expect(captions).toContain("Melt Lead");
   expect(captions).toContain("instrument panel");
-  expect(captions).toContain("Cutoff turns down");
-  const [voice, before, closed, open] = await studio.evaluate(async video => {
+  expect(captions).toContain("Cutoff down");
+  const [voice, timeline, before, narration, closed, open] = await studio.evaluate(async video => {
     const bytes = await (await fetch(video.currentSrc)).arrayBuffer();
     const context = new OfflineAudioContext(2, 1, 48000);
     const audio = await context.decodeAudioData(bytes);
     const samples = audio.getChannelData(0);
-    return [1, 7, 11, 16].map(second =>
+    return [1, 11, 21, 25, 27, 30].map(second =>
       samples.subarray(second * audio.sampleRate, (second + 1) * audio.sampleRate)
         .reduce((peak, value) => Math.max(peak, Math.abs(value)), 0));
   });
   expect(voice).toBeGreaterThan(0.01);
+  expect(timeline).toBeGreaterThan(0.01);
+  expect(narration).toBeGreaterThan(0.1);
   expect(closed).toBeGreaterThan(0.005);
   expect(Math.min(before, open)).toBeGreaterThan(1.5 * closed);
 });

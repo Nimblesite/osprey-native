@@ -44,6 +44,30 @@ module Anatomy
     *)
     export svg (partId, parent, classes) = partOf (partId, Some(value = parent), design::Presentation, ReachSvg, "", classes, [])
 
+    (** A part upstream gives no classes of its own, reached through `reach` inside `parent`.
+    # Examples
+    ```osprey
+    value = Anatomy::bare (OfSelect(_0 = SelectValue), OfSelect(_0 = SelectTrigger), design::PlainText, ReachSelectValue)
+    print "${Parts::name value.part} ${value.reach}"
+    ```
+    ```output
+    select-value ReachSelectValue
+    ```
+    *)
+    export bare (partId, parent, role, reach) = partOf (partId, Some(value = parent), role, reach, "", "", [])
+
+    (** A child part whose text the browser centres, as it does in a `button`.
+    # Examples
+    ```osprey
+    close = Anatomy::centred (OfDialog(_0 = DialogClose), OfDialog(_0 = DialogContent), design::Button, "rounded-xs")
+    print close.browser
+    ```
+    ```output
+    text-center
+    ```
+    *)
+    export centred (partId, parent, role, classes) = partOf (partId, Some(value = parent), role, ReachSelf, "text-center", classes, [])
+
     (** A part with explicit child reach selector, browser defaults and typed prop-value class additions.
     # Examples
     ```osprey

@@ -31,7 +31,7 @@ module Controls
     alert-dialog-action
     ```
     *)
-    export pressable (partId, parent, variant) = Anatomy::partOf (partId, Some(value = parent), design::Button, ReachSelf, "text-center", "${buttonBase ()} ${buttonVariantClasses variant} ${buttonSizeDefault ()}", [])
+    export pressable (partId, parent, variant) = Anatomy::centred (partId, parent, design::Button, "${buttonBase ()} ${buttonVariantClasses variant} ${buttonSizeDefault ()}")
 
     // `icon` is true when the button starts with an icon, which upstream reads as `has-[>svg]`.
     buttonSheet () = Anatomy::sheet (CompButton, design::Press, design::Tapped, fieldStates (), [
@@ -96,8 +96,8 @@ module Controls
         Anatomy::partOf (root, None, design::Textbox, ReachSelf, "", "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40", [
         Anatomy::choice (InputKindIs(_0 = InputFile), "whitespace-nowrap")
         ]),
-        Anatomy::partOf (OfInput(_0 = InputPlaceholder), Some(value = root), design::PlainText, ReachPlaceholder, "", "", []),
-        Anatomy::partOf (OfInput(_0 = InputSelection), Some(value = root), design::Presentation, ReachSelection, "", "", []),
+        Anatomy::bare (OfInput(_0 = InputPlaceholder), root, design::PlainText, ReachPlaceholder),
+        Anatomy::bare (OfInput(_0 = InputSelection), root, design::Presentation, ReachSelection),
         Anatomy::partOf (OfInput(_0 = InputFileButton), Some(value = root), design::PlainText, ReachFile, "mr-1 text-center", "", [])
         ])
 
@@ -106,7 +106,7 @@ module Controls
         root = OfTextarea(_0 = TextareaRoot)
         Anatomy::sheet (CompTextarea, design::Entry, design::TextChanged, fieldStates (), [
         Anatomy::part (root, None, design::Textbox, "flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:ring-destructive/40"),
-        Anatomy::partOf (OfTextarea(_0 = TextareaPlaceholder), Some(value = root), design::PlainText, ReachPlaceholder, "", "", [])
+        Anatomy::bare (OfTextarea(_0 = TextareaPlaceholder), root, design::PlainText, ReachPlaceholder)
         ])
 
     (** Every component in this file.

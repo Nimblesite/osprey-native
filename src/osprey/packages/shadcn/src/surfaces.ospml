@@ -33,7 +33,7 @@ module Surfaces
         Anatomy::svg (OfAlert(_0 = AlertIcon), root, ""),
         Anatomy::child (OfAlert(_0 = AlertTitle), root, design::PlainText, "col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight"),
         Anatomy::partOf (desc, Some(value = root), design::PlainText, ReachAlertDescription, "", "col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed", []),
-        Anatomy::partOf (OfAlert(_0 = AlertDescriptionParagraph), Some(value = desc), design::PlainText, ReachParagraph, "", "", [])
+        Anatomy::bare (OfAlert(_0 = AlertDescriptionParagraph), desc, design::PlainText, ReachParagraph)
         ])
 
     // Opens four points from its anchor.
@@ -70,7 +70,7 @@ module Surfaces
         Anatomy::sheet (CompTable, design::Lines, design::Tapped, [design::Hover, design::Selected, design::Open], [
         Anatomy::part (container, None, design::Group, "relative w-full overflow-x-auto"),
         Anatomy::child (root, container, design::Table, "w-full caption-bottom text-sm"),
-        Anatomy::partOf (OfTable(_0 = TableCaption), Some(value = root), design::Caption, ReachSelf, "text-center", "mt-4 text-sm text-muted-foreground", []),
+        Anatomy::centred (OfTable(_0 = TableCaption), root, design::Caption, "mt-4 text-sm text-muted-foreground"),
         Anatomy::child (header, root, design::RowGroup, "[&_tr]:border-b"),
         Anatomy::child (body, root, design::RowGroup, "[&_tr:last-child]:border-0"),
         Anatomy::child (footer, root, design::RowGroup, "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0"),
@@ -79,7 +79,7 @@ module Surfaces
         Anatomy::child (cell, row, design::TableCell, cellCls),
         Anatomy::partOf (footerRow, Some(value = footer), design::TableRow, ReachTr, "", rowCls, []),
         Anatomy::child (OfTable(_0 = TableFooterCell), footerRow, design::TableCell, cellCls),
-        Anatomy::partOf (OfTable(_0 = TableCheckbox), Some(value = cell), design::Group, ReachCheckbox, "", "", [])
+        Anatomy::bare (OfTable(_0 = TableCheckbox), cell, design::Group, ReachCheckbox)
         ])
 
     // shadcn's Toaster is sonner 2.0.0 with shadcn's tokens. Its CSS is written here as the same classes.
@@ -92,8 +92,8 @@ module Surfaces
         Anatomy::child (content, root, design::Group, "flex flex-col gap-0.5 transition-[opacity] duration-400 ease-[ease]"),
         Anatomy::child (OfSonner(_0 = ToastTitle), content, design::PlainText, "font-medium leading-[1.5]"),
         Anatomy::child (OfSonner(_0 = ToastDescription), content, design::PlainText, "font-normal leading-[1.4] text-sonner-description"),
-        Anatomy::partOf (OfSonner(_0 = ToastCancel), Some(value = root), design::Button, ReachSelf, "text-center", "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover-foreground bg-sonner-cancel transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40", []),
-        Anatomy::partOf (OfSonner(_0 = ToastAction), Some(value = root), design::Button, ReachSelf, "text-center", "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover bg-popover-foreground transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40", [])
+        Anatomy::centred (OfSonner(_0 = ToastCancel), root, design::Button, "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover-foreground bg-sonner-cancel transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40"),
+        Anatomy::centred (OfSonner(_0 = ToastAction), root, design::Button, "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover bg-popover-foreground transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40")
         ])
 
     (** Every component in this file.

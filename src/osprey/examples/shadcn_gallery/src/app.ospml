@@ -39,7 +39,7 @@ module App
         left = (store.wide - first - 8.0 - tall) / 2.0
         top = (store.tall - tall) / 2.0
         Success(value = [Pressable(name = "Button", element = element, words = "Button", strokes = [], place = Area(left = left, top = top, wide = first, tall = tall)),
-         Pressable(name = "Submit", element = outline shadcn::ButtonSizeIcon, words = "", strokes = arrowUp (), place = Area(left = left + first + 8.0, top = top, wide = tall, tall = tall))])
+        Pressable(name = "Submit", element = outline shadcn::ButtonSizeIcon, words = "", strokes = arrowUp (), place = Area(left = left + first + 8.0, top = top, wide = tall, tall = tall))])
 
     drawn (store, one) =
         use look <- andThen (style (store, one.element, wornBy (store, one.place)))
@@ -51,9 +51,23 @@ module App
     access one = ui::Accessible(accessRole = ui::Pressable, accessLabel = one.name, accessLeft = one.place.left, accessTop = one.place.top, accessWidth = one.place.wide, accessHeight = one.place.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = false)
 
     // The page behind everything, in the theme's background.
-    page (store, ground) =
+    grounded (store, ground, tall) =
         bare = design::Styles::plain ground
-        Painter::box (bare(paint = design::Solid(_0 = ground)), Area(left = 0.0, top = 0.0, wide = store.wide, tall = store.tall), 0)
+        Painter::box (bare(paint = design::Solid(_0 = ground)), Area(left = 0.0, top = 0.0, wide = store.wide, tall = tall), 0)
+
+    page (store, ground) = grounded (store, ground, store.tall)
+
+    standing (tall, scene) =
+        bare = ui::Frames::plain
+        ui::Framed(frameStyle = bare(frameHeight = floatToInt (ceil tall) ?: 0), frameContent = scene)
+
+    // A whole page: the window is a frame the host scrolls, and the page is the canvases inside it.
+    scrolled (store, ground, tall, shapes, controls) =
+        bare = ui::Frames::plain
+        tiles = mapList (range (0, Tiles::count tall) |> toList, \n =>
+            height = Tiles::height (tall, n)
+            standing (height, tile (store, height, listConcat (grounded (store, ground, height)) (Tiles::shapes (shapes, n)), Tiles::controls (controls, n), n)))
+        ui::Framed(frameStyle = bare(frameName = "page", frameViewportHeightInset = 0, frameScrollY = true), frameContent = ui::Ui::column tiles)
 
     appended (store, collected, one) =
         use all <- andThen collected
@@ -65,8 +79,10 @@ module App
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
         foldList (controls, Success(value = page (store, ground)), \(all, one) => appended (store, all, one))
 
-    canvas (store, primitives, controls) =
-        ui::Scene(sceneWidth = store.wide, sceneHeight = store.tall, sceneZoom = 0.0 - 1.0, atlas = [], primitives = primitives, play = Touched, sceneAccess = controls)
+    tile (store, tall, primitives, controls, n) =
+        ui::Scene(sceneWidth = store.wide, sceneHeight = tall, sceneZoom = 0.0 - 1.0, atlas = [], primitives = primitives, play = Touched(tile = n), sceneAccess = controls)
+
+    canvas (store, primitives, controls) = tile (store, store.tall, primitives, controls, 0)
 
     failure (store, reason) =
         white = design::Colours::solid (255, 255, 255)
@@ -101,8 +117,9 @@ module App
         use intro <- andThen (Document::intro (component, store.wide, theme))
         use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
         use live <- andThen (examples (store, slug, theme, body))
-        shapes = listConcat (listConcat (page (store, ground)) intro.shapes) (listConcat body.shapes live.shapes)
-        Success(value = canvas (store, shapes, listConcat (mapList (body.anchors, \anchor => anchored (location, anchor))) live.controls))
+        shapes = listConcat intro.shapes (listConcat body.shapes live.shapes)
+        controls = listConcat (mapList (body.anchors, \anchor => anchored (location, anchor))) live.controls
+        Success(value = scrolled (store, ground, Tiles::tall body.bottom, shapes, controls))
 
     shown (store, location : shadcn_content::Location) = match location.route
         shadcn_content::Index => sample store
@@ -208,13 +225,25 @@ module App
         Local location | Viewing location _ => locatedPointer (store, location, x, y, down)
         Opening | AddressFailed _ => ui::Runtime::step store
 
-    touched (store, input) = ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointer (store, x, y, down), \(wide, tall) => ui::Runtime::step (store(wide = wide, tall = tall)), \(_, _) => ui::Runtime::step store)
+    located store = match store.navigation
+        Local location | Viewing location _ => location.route
+        Opening | AddressFailed _ => shadcn_content::Index
+
+    // A page's canvases are as tall as the page makes them: only their width is the window's.
+    measured (store, wide, tall) = match located store
+        shadcn_content::Index => store(wide = wide, tall = tall)
+        shadcn_content::ComponentPage _ _ => store(wide = wide)
+
+    touched (store, act, input) =
+        above = match act
+            Touched tile => Tiles::top tile
+        ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointer (store, x, y + above, down), \(wide, tall) => ui::Runtime::step (measured (store, wide, tall)), \(_, _) => ui::Runtime::step store)
 
     // The theme follows the host's, which may change while the gallery is open.
     update (context, held, message) =
         store = held(dark = context.hostDark)
         still = ui::Messages::ignoring (message, ui::Runtime::step store)
-        ui::Messages::dispatch (message, still(onControl = \(_, input) => touched (store, input), onCompleted = \(ticket, result) => BrowserRoute::received (store, ticket, result)))
+        ui::Messages::dispatch (message, still(onControl = \(act, input) => touched (store, act, input), onCompleted = \(ticket, result) => BrowserRoute::received (store, ticket, result)))
 
     regions (_, store, frames, _) = [ui::Keyed::region (frames, ui::Surfaces::rootKey, ["${store}"], \() => scene store)]
 

@@ -6,6 +6,14 @@ import uitest::Drive
 import uitest::Semantics
 import gallery::App
 
+type Sheet =
+    tall : float
+    access : List<ui::Accessible>
+
+type Passed =
+    before : List<float>
+    found : bool
+
 (** Keeps the surface the step just produced, so the next step starts from it. *)
 effect Bench
     drive : uitest::Driven<gallery::Store, gallery::Act> => Unit
@@ -32,12 +40,40 @@ sheet () = match scene ()
 tree () = driven.drivenSeen.renderedAccess
 at label = Semantics::element (tree (), label)
 tenth x = "${floatToInt (round (x * 10.0)) ?: -1}"
+
+// One canvas of a page: its height and the controls on it.
+sheeted one = match one
+    ui::Framed _ inner => sheeted inner
+    ui::Scene _ tall _ _ _ _ access => [Sheet(tall = tall, access = access)]
+    _ => []
+
+// The page's canvases, from the top. A window that does not scroll is one canvas.
+sheets () = match scene ()
+    ui::Framed _ (ui::Stack _ tiles) => foldList (tiles, [], \(all, one) => listConcat all (sheeted one))
+    other => sheeted other
+
+holds (one : Sheet, label) = Semantics::offered (one.access, label)
+
+// Which canvas holds `label`, as a host finds it: the pointer belongs to the canvas it is over.
+passed label = \(all : Passed, one : Sheet) => match all.found || holds (one, label)
+    true => all(found = true)
+    false => all(before = listAppend all.before one.tall)
+
+canvasOf label =
+    above = foldList (sheets (), Passed(before = [], found = false), passed label)
+    listLength above.before
+
+aimed (d, n) =
+    seen = d.drivenSeen
+    d(drivenSeen = seen(renderedOrdinal = listGet seen.renderedScenes n ?: 0 - 1))
+
 tap label =
     one = at label
+    tile = canvasOf label
     x = one.accessLeft + one.accessWidth / 2.0
     y = one.accessTop + one.accessHeight / 2.0
-    pointer (x, y, true)
-    pointer (x, y, false)
+    step (\d => Drive::pointer (aimed (d, tile), x, y, true))
+    step (\d => Drive::pointer (aimed (d, tile), x, y, false))
 
 preview () =
     step (\d => Drive::launched (d, "web", []))
@@ -88,6 +124,7 @@ test ("the gallery turns dark and back with the system while it is open", \() =>
 
 arrive (ticket, address) = step (\d => Drive::completed (d, ticket, true, "{\"address\":\"${address}\"}"))
 opens address = arrive ("gallery-address", address)
+accordionPage = "/shadcn/components/base/accordion/"
 historyTicket = "gallery-visited"
 hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
 
@@ -121,16 +158,16 @@ test ("the canvas app follows the browser's initial address and history", \() =>
 
 test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtime::checked (\() =>
     step (\d => Drive::launched (d, "web", []))
-    address = "/shadcn/components/base/accordion/"
+    address = accordionPage
     opens address
     shipping = "What are your shipping options?"
     returns = "What is your return policy?"
     support = "How can I contact customer support?"
     labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support,
-        "How do I reset my password?", "Can I change my subscription plan?", "What payment methods do you accept?",
-        "Notification Settings", "Privacy & Security", "Billing & Subscription",
-        "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
-        "How does billing work?", "Is my data secure?", "What integrations do you support?"]
+    "How do I reset my password?", "Can I change my subscription plan?", "What payment methods do you accept?",
+    "Notification Settings", "Privacy & Security", "Billing & Subscription",
+    "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
+    "How does billing work?", "Is my data secure?", "What integrations do you support?"]
     expect (mapList (tree (), \item => item.accessLabel), labels)
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)
@@ -169,7 +206,7 @@ uses (labels, open) =
 
 test ("each Accordion example opens its own items: one at a time, several where upstream allows it, and never a disabled one", \() => ui::Runtime::checked (\() =>
     step (\d => Drive::launched (d, "web", []))
-    opens "/shadcn/components/base/accordion/"
+    opens accordionPage
     shipping = "What are your shipping options?"
     reset = "How do I reset my password?"
     plan = "Can I change my subscription plan?"
@@ -201,7 +238,6 @@ laid (family, slug, wide, dark) =
 
 names (flow : gallery::Flow) = mapList (flow.frames, \one => one.name)
 
-
 // How far down `flow`'s frames go, each below the one before it.
 descended (flow : gallery::Flow) = foldList (flow.frames, 0.0, \(above, one) =>
     expect (one.place.top > above, true)
@@ -211,7 +247,7 @@ shadcnsAccordion found = match found
     Error why => expect (why, "")
     Success flow =>
         expect (names flow, ["accordion-demo", "accordion-basic", "accordion-multiple", "accordion-disabled", "accordion-borders", "accordion-card", "accordion-rtl"])
-        expect (mapList (flow.anchors, \one => one.address), ["/shadcn/components/base/accordion/", "/shadcn/components/aria/accordion/", "/shadcn/components/radix/accordion/"])
+        expect (mapList (flow.anchors, \one => one.address), [accordionPage, "/shadcn/components/aria/accordion/", "/shadcn/components/radix/accordion/"])
         expect (descended flow < flow.bottom, true)
 
 bottom found = match found
@@ -246,3 +282,30 @@ test ("every component page of every family is laid out, and only the two that s
     expect (without shadcn_content::ReactAria, ["toast"])
     expect (without shadcn_content::RadixUI, ["toast"])
     forEachList [shadcn_content::ReactAria, shadcn_content::RadixUI] (\family => expect (bottom (laid (family, "toast", 640.0, false)) > 146.0, true))))
+
+// [SHADCN-GALLERY-PAGE] Every page scrolls as canvases a browser can make, with each control on one of them.
+scrolls (family, slug) =
+    opens "/shadcn/components/${shadcn_content::Paths::key family}/${slug}/"
+    pages = sheets ()
+    forEachList pages (\one => expect (one.tall >= 320.0 && one.tall <= gallery::Tiles::limit, true))
+    forEachList (listDrop (listReverse pages) 1) (\one => expect (one.tall, gallery::Tiles::limit))
+    held = foldList (pages, [], \(all, one) => listConcat all one.access)
+    expect (held, tree ())
+    forEachList pages (\one => forEachList one.access (\control => expect (control.accessTop > 0.0 - control.accessHeight && control.accessTop < one.tall, true)))
+    listLength pages
+
+test ("a page scrolls as canvases no taller than a browser allows, and each control is on one of them", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "web", []))
+    viewed (1280.0, 900.0)
+    // Scrolling is the host's: one frame as tall as the window, and the page inside it.
+    opens accordionPage
+    frame = match scene ()
+        ui::Framed style _ => "${style.frameScrollY} ${style.frameViewportHeightInset}"
+        _ => "not a frame"
+    expect (frame, "true 0")
+    expect (scrolls (shadcn_content::BaseUI, "accordion") > 1, true)
+    expect (scrolls (shadcn_content::ReactAria, "sidebar") > scrolls (shadcn_content::BaseUI, "label"), true)
+    // A tall canvas is the page's doing, not the window's: the index fills the window it was told of.
+    viewed (1280.0, 2000.0)
+    opens "/shadcn/components/"
+    expect (sheet (), "12800 9000 -1.0")))

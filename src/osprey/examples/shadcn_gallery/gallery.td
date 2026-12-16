@@ -3,9 +3,15 @@ typeDiagram
 # osprey namespace gallery
 # osprey import shadcn_content::Location shadcn::Element ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
-# The canvas action.
+# The canvas action, from the canvas numbered `tile` down the page.
 union Act {
-    Touched
+    Touched { tile: Int }
+}
+
+# How far down a page something reaches.
+type Span {
+    top: Float
+    bottom: Float
 }
 
 # Where something is drawn, in points.

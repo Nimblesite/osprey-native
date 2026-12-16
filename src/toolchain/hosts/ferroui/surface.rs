@@ -11,86 +11,21 @@ use crate::cabi::{self, FerroHandle, FerroStatus};
 use crate::events::Touch;
 use crate::host::Host;
 use crate::rows::Scene;
-use crate::scene::{Access, Role, Shape};
 use crate::surface_access;
 use crate::surface_draw::draw_shape;
+use crate::surface_scene::{Placement, Prepared, measure_scene};
 
 pub const SCENE_CLASS: &str = "OspreySceneSurface";
 const PROP_SLOT: &str = "SceneSlot";
 const PROP_REVISION: &str = "SceneRevision";
+/// 1 once the surface left the window: an event still on its way to it is dropped (#85).
+const PROP_LEFT: &str = "SceneLeft";
 
-/// A scene ready to draw: its extent, zoom, atlas and shapes stably sorted back to front.
-#[derive(Default)]
-pub struct Prepared {
-    pub width: f64,
-    pub height: f64,
-    pub zoom: f64,
-    pub atlas: Vec<String>,
-    pub shapes: Vec<Shape>,
-    controls: Vec<Access>,
-}
-
-impl Prepared {
-    pub fn of(scene: &Scene) -> Self {
-        let mut shapes = scene.shapes.clone();
-        shapes.sort_by(|left, right| left.depth().total_cmp(&right.depth()));
-        Self {
-            width: f64::from(scene.width),
-            height: f64::from(scene.height),
-            zoom: f64::from(scene.zoom),
-            atlas: scene.atlas.clone(),
-            shapes,
-            controls: scene
-                .access
-                .iter()
-                .filter(|area| area.role != Role::Label)
-                .cloned()
-                .collect(),
-        }
-    }
-
-    pub fn control_at(&self, x: f64, y: f64) -> bool {
-        self.controls
-            .iter()
-            .any(|area| x >= area.x && x < area.x + area.w && y >= area.y && y < area.y + area.h)
-    }
-
-    pub fn in_window_pixels(&self) -> bool {
-        self.width <= 0.0
-    }
-}
-
-/// Window pixels per scene unit, and the region's extent in scene units.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Placement {
-    pub scale: f64,
-    pub viewed: (f64, f64),
-}
-
-impl Placement {
-    pub fn of(scene: &Prepared, width: f64, height: f64) -> Self {
-        if scene.in_window_pixels() {
-            return Self {
-                scale: 1.0,
-                viewed: (width, height),
-            };
-        }
-        let whole = (width / scene.width).min(height / scene.height);
-        let scale = match scene.zoom {
-            zoom if zoom > 0.0 => zoom.min(whole),
-            zoom if zoom < 0.0 => -zoom,
-            _ => whole,
-        };
-        let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
-        Self {
-            scale,
-            viewed: (width / scale, height / scale),
-        }
-    }
-}
-
-/// Per-frame scene registration referenced by `SceneSlot`.
+/// Per-frame scene registration referenced by `SceneSlot`. While a scene stays the same its revision does, and
+/// FerroUI keeps the picture it painted.
 struct SceneEntry {
+    told: Scene,
+    revision: i64,
     prepared: Rc<Prepared>,
     ordinal: i64,
     host: Weak<Host>,
@@ -109,6 +44,8 @@ thread_local! {
     static DESCRIBED: Cell<bool> = const { Cell::new(false) };
     static REVISION: Cell<i64> = const { Cell::new(0) };
     static SCENES: RefCell<Vec<SceneEntry>> = const { RefCell::new(Vec::new()) };
+    /// The last frame's scenes, until this frame has taken the ones it repeats.
+    static REPEATABLE: RefCell<Vec<SceneEntry>> = const { RefCell::new(Vec::new()) };
     /// The region each scene was last drawn in, by its ordinal, so its controls sit where it draws them.
     static SIZES: RefCell<HashMap<i64, (f64, f64)>> = RefCell::new(HashMap::new());
     static STATES: RefCell<HashMap<FerroHandle, SurfaceState>> = RefCell::new(HashMap::new());
@@ -149,6 +86,7 @@ pub fn ensure_registered() -> Result<(), String> {
         0.0,
         cabi::FERRO_PROPERTY_AFFECTS_RENDER,
     )?;
+    let _ = cabi::property_register(class_id, PROP_LEFT, cabi::FERRO_SIGNAL_I64, 0.0, 0)?;
     cabi::class_set_callbacks(
         class_id,
         Some(on_create),
@@ -167,70 +105,85 @@ pub fn ensure_registered() -> Result<(), String> {
 /// controls take the keyboard's focus and no surface does (WCAG 2.4.3).
 pub fn begin_frame(described: bool) {
     DESCRIBED.with(|flag| flag.set(described));
-    SCENES.with(|scenes| scenes.borrow_mut().clear());
-    REVISION.with(|rev| rev.set(rev.get().wrapping_add(1)));
+    REPEATABLE.set(SCENES.take());
     surface_access::begin_frame();
 }
 
 /// Emits one scene into the open FerroUI frame: its surface and, over it, the controls it describes.
 pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), String> {
     if scene.access.is_empty() {
-        return emit_surface(host, ordinal, scene);
+        return emit_surface(host, ordinal, scene).map(drop);
     }
     cabi::frame_open("Grid", 0)?;
-    emit_surface(host, ordinal, scene)?;
+    let prepared = emit_surface(host, ordinal, scene)?;
     let (width, height) = SIZES.with(|sizes| sizes.borrow().get(&ordinal).copied()).unwrap_or_default();
-    let scale = Placement::of(&Prepared::of(scene), width, height).scale;
+    let scale = Placement::of(&prepared, width, height).scale;
     surface_access::emit(host, ordinal, &scene.access, scale)?;
     cabi::frame_close()
 }
 
+/// This frame's entry for `scene`: the last frame's, when it repeats it.
+fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
+    let repeated = REPEATABLE.with(|last| {
+        let mut last = last.borrow_mut();
+        let found = last.iter().position(|entry| entry.ordinal == ordinal && entry.told == *scene)?;
+        Some(last.swap_remove(found))
+    });
+    let host = Rc::downgrade(host);
+    if let Some(entry) = repeated {
+        return SceneEntry { host, ..entry };
+    }
+    REVISION.with(|rev| rev.set(rev.get().wrapping_add(1)));
+    SceneEntry {
+        told: scene.clone(),
+        revision: REVISION.with(Cell::get),
+        prepared: Rc::new(Prepared::of(scene)),
+        ordinal,
+        host,
+    }
+}
+
 /// Emits one `OspreySceneSurface` element into the open FerroUI frame.
-fn emit_surface(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), String> {
+fn emit_surface(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<Rc<Prepared>, String> {
     ensure_registered()?;
+    let entry = entered(host, ordinal, scene);
+    let (revision, prepared) = (entry.revision, entry.prepared.clone());
     let slot = SCENES.with(|scenes| {
         let mut list = scenes.borrow_mut();
-        let index = list.len();
-        list.push(SceneEntry {
-            prepared: Rc::new(Prepared::of(scene)),
-            ordinal,
-            host: Rc::downgrade(host),
-        });
-        i64::try_from(index).unwrap_or(-1)
+        list.push(entry);
+        i64::try_from(list.len() - 1).unwrap_or(-1)
     });
-    let rev = REVISION.with(Cell::get);
     cabi::frame_open(SCENE_CLASS, 0)?;
     cabi::frame_i64(PROP_SLOT, slot)?;
-    cabi::frame_i64(PROP_REVISION, rev)?;
+    cabi::frame_i64(PROP_REVISION, revision)?;
     cabi::frame_bool("IsTabStop", !DESCRIBED.with(Cell::get))?;
     cabi::frame_bool("ClipToBounds", true)?;
     cabi::frame_str("HorizontalAlignment", "Stretch")?;
     cabi::frame_str("VerticalAlignment", "Stretch")?;
-    cabi::frame_close()
+    cabi::frame_close()?;
+    Ok(prepared)
 }
 
 fn entry_for(object: FerroHandle) -> Option<(Rc<Prepared>, i64, Weak<Host>)> {
-    if cabi::get_i64(object, PROP_REVISION, -1) != REVISION.with(Cell::get) {
+    if cabi::get_i64(object, PROP_LEFT, 0) != 0 {
         return None;
     }
-    let slot = cabi::get_i64(object, PROP_SLOT, -1);
-    let idx = usize::try_from(slot).ok()?;
+    let revision = cabi::get_i64(object, PROP_REVISION, -1);
+    let index = usize::try_from(cabi::get_i64(object, PROP_SLOT, -1)).ok()?;
     SCENES.with(|scenes| {
         scenes
             .borrow()
-            .get(idx)
-            .map(|e| (e.prepared.clone(), e.ordinal, e.host.clone()))
+            .get(index)
+            .filter(|entry| entry.revision == revision)
+            .map(|entry| (entry.prepared.clone(), entry.ordinal, entry.host.clone()))
     })
 }
 
-/// Computes measured extent of `scene` given available `(w, h)`.
-pub fn measure_scene(scene: &Prepared, available_w: f64, available_h: f64) -> (f64, f64) {
-    let zoom = if scene.zoom == 0.0 { 1.0 } else { scene.zoom.abs() };
-    let length = |given: f64, natural: f64| if given.is_finite() { given } else { natural };
-    (
-        length(available_w, scene.width * zoom).max(0.0),
-        length(available_h, scene.height * zoom).max(0.0),
-    )
+/// FerroUI lays `object` out or paints it, so it is in the window.
+fn attached(object: FerroHandle) {
+    if cabi::get_i64(object, PROP_LEFT, 0) != 0 {
+        let _ = cabi::set_i64(object, PROP_LEFT, 0);
+    }
 }
 
 extern "C" fn on_create(_class_data: *mut c_void, object: FerroHandle) -> FerroStatus {
@@ -239,7 +192,7 @@ extern "C" fn on_create(_class_data: *mut c_void, object: FerroHandle) -> FerroS
 }
 
 extern "C" fn on_detached(_data: *mut c_void, object: FerroHandle, _arg: i64) -> FerroStatus {
-    let _ = cabi::set_i64(object, PROP_REVISION, -1);
+    let _ = cabi::set_i64(object, PROP_LEFT, 1);
     STATES.with(|states| {
         states.borrow_mut().remove(&object);
     });
@@ -254,6 +207,7 @@ extern "C" fn on_measure(
     _width: *mut f64,
     _height: *mut f64,
 ) -> FerroStatus {
+    attached(object);
     let (w, h) = match entry_for(object) {
         Some((scene, _, _)) => measure_scene(&scene, width_in, height_in),
         None => (0.0, 0.0),
@@ -263,6 +217,7 @@ extern "C" fn on_measure(
 
 extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> FerroStatus {
     let started = std::time::Instant::now();
+    attached(object);
     if let Some((scene, ordinal, _)) = entry_for(object) {
         let (bw, bh) = cabi::layout_bounds(object);
         let placement = Placement::of(&scene, bw, bh);
@@ -423,6 +378,8 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
             let mut list = scenes.borrow_mut();
             list.clear();
             list.push(SceneEntry {
+                told: scene.clone(),
+                revision: REVISION.with(Cell::get),
                 prepared: Rc::new(Prepared::of(scene)),
                 ordinal: 7,
                 host: Rc::downgrade(host),

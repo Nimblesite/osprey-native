@@ -11,11 +11,12 @@ use crate::cabi;
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::{Access, Outline, Paint, Role, Shape, Step, Tint};
-use crate::surface::{self, Placement, Prepared};
+use crate::surface;
 use crate::surface_draw::{
     aligned_shift, font_weight, linear_endpoints, packed_argb, paint_brush, path_bounds, path_data,
     tinted_argb,
 };
+use crate::surface_scene::{Placement, Prepared, measure_scene};
 
 use super::{collect_handles, headless_render_window, on_ui_thread, release_all, shown_from_json, with_root};
 
@@ -192,8 +193,8 @@ fn placement_measure_colours_paths_and_keys_work_precisely() {
     assert!(px.in_window_pixels());
     assert_eq!(Placement::of(&px, 640.0, 480.0).viewed, (640.0, 480.0));
 
-    assert_eq!(surface::measure_scene(&fitted, f64::INFINITY, f64::INFINITY), (200.0, 100.0));
-    assert_eq!(surface::measure_scene(&fixed, 120.0, 80.0), (120.0, 80.0));
+    assert_eq!(measure_scene(&fitted, f64::INFINITY, f64::INFINITY), (200.0, 100.0));
+    assert_eq!(measure_scene(&fixed, 120.0, 80.0), (120.0, 80.0));
 
     assert_eq!(packed_argb(0x1122_3344), 0x4411_2233);
     for sector in 0..6 {
@@ -535,6 +536,54 @@ fn queued_scene_size_drops_when_removed_and_resolves_new_ordinal_when_moved() {
         assert!(host.diagnostics().is_empty(), "stale size event must be dropped: {:?}", host.diagnostics());
 
         release_all(handles1);
+    });
+}
+
+/// Milliseconds the surfaces spent painting while `window` draws once more.
+fn painting(window: cabi::FerroHandle) -> f64 {
+    surface::PAINT_MS.set(0.0);
+    super::headless_layout_window(window, 200.0, 100.0).expect("render headless window");
+    surface::PAINT_MS.get()
+}
+
+#[test]
+fn only_a_scene_that_changed_is_painted_again() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(move || {
+        surface::ensure_registered().expect("register OspreySceneSurface");
+        let window = cabi::create("Window").expect("headless window");
+        let host = Host::new();
+        host.attach(window).expect("attach window");
+        let _told = host.listen();
+        let mut scene = rich_scene(200.0, 100.0, 1.0);
+        let revision = |scene: &Scene, ordinal: i64| {
+            adopt_single_scene(&host, scene.clone(), ordinal);
+            let surface = collect_handles(window)
+                .into_iter()
+                .find(|&handle| cabi::type_of(handle) == cabi::type_id(surface::SCENE_CLASS))
+                .expect("the scene is mounted");
+            assert_eq!(surface::live_ordinal_for_test(surface), Some(ordinal), "events still reach the scene");
+            cabi::get_i64(surface, "SceneRevision", -1)
+        };
+        let first = revision(&scene, 1);
+        assert!(painting(window) > 0.0, "a new scene is painted");
+        for _ in 0..3 {
+            assert_eq!(revision(&scene, 1), first, "a repeated scene keeps its picture");
+            assert_eq!(painting(window), 0.0, "a repeated scene is not painted again");
+        }
+        scene.shapes.push(Shape::Disc { x: 5.0, y: 5.0, radius: 4.0, colour: 0xFF00_00FF, depth: 9.0 });
+        let second = revision(&scene, 1);
+        assert_ne!(second, first, "a shape more is a new picture");
+        assert!(painting(window) > 0.0, "a changed scene is painted again");
+        assert_eq!(revision(&scene, 1), second);
+        assert_eq!(painting(window), 0.0);
+        scene.zoom = 2.0;
+        let third = revision(&scene, 1);
+        assert_ne!(third, second, "a new zoom is a new picture");
+        assert_ne!(revision(&scene, 4), third, "a scene at another place is a new picture");
+        assert!(painting(window) > 0.0, "a moved scene is painted again");
+        cabi::frame_clear(window);
+        cabi::release(window);
     });
 }
 

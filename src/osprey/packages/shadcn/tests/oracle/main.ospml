@@ -1,0 +1,31 @@
+// [DESIGN-CORE-VERIFY] Golden snapshots of every shadcn component, headless. Each test draws one component from Osprey's styles alone, every
+// variant, size and state in both appearances, holds it to what the pinned shadcn draws pixel for pixel, then to its committed golden.
+// `osprey test` runs from the repository's root. SHADCN_GOLDENS=update writes the goldens, SHADCN_ONLY=badge draws one component,
+// CHROMIUM names the browser.
+namespace shadcn_oracle
+
+import shadcn::Shadcn
+
+root () = env "PWD" ?: "."
+
+here () = "${root ()}/src/osprey/packages/shadcn/tests/oracle"
+
+work () = "${root ()}/target/shadcn-oracle"
+
+run () = Run(work = work (), goldens = "${here ()}/goldens/${osName ()}/headless", update = (env "SHADCN_GOLDENS" ?: "") == "update")
+
+// Arithmetic that overflows is a fault the test reports.
+faults name = match try (Steps::flat (mapList ([false, true], \dark => Gallery::drawn (run (), name, dark))))
+    Success found => found
+    Error fault => ["${name}: arithmetic fault ${toString fault.kind}"]
+
+wanted name =
+    only = env "SHADCN_ONLY" ?: ""
+    only == "" || only == name
+
+test ("the pinned shadcn release bundles into one page", \() =>
+    match Stage::built ("${here ()}/page", work ())
+        Error why => expect (why, "")
+        Success folder => expect (folder, work ()))
+
+forEachList (filterList (mapList (Shadcn::components (), \c => c.name), wanted), \name => test ("${name} drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its goldens", \() => expect (join (faults name) "\n", "")))

@@ -23,11 +23,11 @@ materialPairs () =
     l = MaterialPalette::light ()
     d = MaterialPalette::dark ()
     [
-        cp ("light-filled", l.onPrimary, l.primary, true), cp ("dark-filled", d.onPrimary, d.primary, true),
-        cp ("light-tonal", l.onSecondaryContainer, l.secondaryContainer, true), cp ("dark-tonal", d.onSecondaryContainer, d.secondaryContainer, true),
-        cp ("light-surface", l.onSurface, l.surface, true), cp ("dark-surface", d.onSurface, d.surface, true),
-        cp ("light-outlined", l.primary, l.surface, true), cp ("dark-outlined", d.primary, d.surface, true),
-        cp ("light-border", l.outline, l.surface, false)
+    cp ("light-filled", l.onPrimary, l.primary, true), cp ("dark-filled", d.onPrimary, d.primary, true),
+    cp ("light-tonal", l.onSecondaryContainer, l.secondaryContainer, true), cp ("dark-tonal", d.onSecondaryContainer, d.secondaryContainer, true),
+    cp ("light-surface", l.onSurface, l.surface, true), cp ("dark-surface", d.onSurface, d.surface, true),
+    cp ("light-outlined", l.primary, l.surface, true), cp ("dark-outlined", d.primary, d.surface, true),
+    cp ("light-border", l.outline, l.surface, false)
     ]
 
 expectBox (comp, part, props, st, dark, check) = match MaterialSystem::style (comp, part, props, st, dark, 1280)
@@ -99,11 +99,11 @@ testConformanceNegativeFixtures () =
     grey1 = design::Rgba(red = 136, green = 136, blue = 136, alpha = 1.0)
     grey2 = design::Rgba(red = 153, green = 153, blue = 153, alpha = 1.0)
     _ = checkAll [
-        [runBad ("bad-state", [badComp ("broken-button", design::Press, design::Tapped, true, "broken-button", "", "button", ["pressed", focusKey (), "disabled"])], []), "state: broken-button missing required state hover"],
-        [runBad ("bad-label", [badComp ("unlabelled-button", design::Press, design::Tapped, false, "unlabelled-button", "", "button", full)], []), "label: unlabelled-button is interactive without accessible label"],
-        [runBad ("bad-contrast", [], [cp ("bad-pair", grey1, grey2, true)]), "contrast: bad-pair"],
-        [runBad ("bad-parent", [badComp ("orphan-card", design::Box, design::Nothing, false, "broken-part", "ghost", "region", full)], []), "part: broken-part references unknown parent ghost"],
-        [runBad ("bad-rest-name", [badComp ("named-rest", design::Box, design::Nothing, false, "named-rest", "", "region", listConcat ["rest"] full)], []), "unknown state `rest`"]
+    [runBad ("bad-state", [badComp ("broken-button", design::Press, design::Tapped, true, "broken-button", "", "button", ["pressed", focusKey (), "disabled"])], []), "state: broken-button missing required state hover"],
+    [runBad ("bad-label", [badComp ("unlabelled-button", design::Press, design::Tapped, false, "unlabelled-button", "", "button", full)], []), "label: unlabelled-button is interactive without accessible label"],
+    [runBad ("bad-contrast", [], [cp ("bad-pair", grey1, grey2, true)]), "contrast: bad-pair"],
+    [runBad ("bad-parent", [badComp ("orphan-card", design::Box, design::Nothing, false, "broken-part", "ghost", "region", full)], []), "part: broken-part references unknown parent ghost"],
+    [runBad ("bad-rest-name", [badComp ("named-rest", design::Box, design::Nothing, false, "named-rest", "", "region", listConcat ["rest"] full)], []), "unknown state `rest`"]
     ]
 
 main () =

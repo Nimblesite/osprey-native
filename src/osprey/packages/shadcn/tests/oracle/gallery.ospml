@@ -1,0 +1,83 @@
+// [DESIGN-CORE-VERIFY] One component in one appearance: list its views, answer every style they need from Osprey,
+// draw them from shadcn and from Osprey, hold Osprey's pixels to shadcn's, then the picture to its golden.
+namespace shadcn_oracle
+
+import shadcn_req::ShadcnRequest
+
+(** The golden pictures of one component. *)
+module Gallery
+    bit dark = match dark
+        true => "1"
+        false => "0"
+
+    appearance dark = match dark
+        true => "dark"
+        false => "light"
+
+    url (run, page, query) = "file://${run.work}/${page}.html?${query}"
+
+    drawing (run, name, dark, mode) = url (run, "gallery", "component=${name}&dark=${bit dark}&mode=${mode}")
+
+    tagged (lines, tag) = mapList (filterList (lines, \line => startsWith (line, "${tag}\t")), \line => drop (line, 2))
+
+    listing text =
+        lines = split text "\n" ?: []
+        Listing(height = parseInt (listGet (tagged (lines, "H")) 0 ?: "") ?: 0, views = listGet (tagged (lines, "L")) 0 ?: "[]", requests = tagged (lines, "R"))
+
+    // One style as the pages read it: keyed by the request, as the page wrote it.
+    answered request =
+        reply = ShadcnRequest::dispatch request
+        match startsWith (reply, "{\"version\":1,\"ok\":")
+            true => Success(value = "s[JSON.stringify(${request})] = (${reply}).ok")
+            false => Error(message = "${request}: ${reply}")
+
+    styled (run, found) =
+        answers = mapList (found.requests, answered)
+        lines = mapList (answers, \answer => answer ?: "")
+        Steps::after (Steps::settled (answers, 0), \_ => writeFile ("${run.work}/data.js", join (listConcat ["window.data = { views: ${found.views}, styles: {} }", "const s = window.data.styles"] lines) "\n"))
+
+    both (run, name, dark, height) = Steps::after (Chromium::shot (drawing (run, name, dark, "theirs"), "${run.work}/theirs.png", height, dark), \_ => Chromium::shot (drawing (run, name, dark, "ours"), "${run.work}/ours.png", height, dark))
+
+    // A line the compare page wrote, as a fault.
+    fault (title, line) = match split line "\t" ?: []
+        ["D", view, count, worst] => "${title} ${view}: ${count} pixels differ, worst channel ${worst}"
+        ["S", sizes] => "${title}: the pictures are ${sizes}"
+        _ => "${title}: ${line}"
+
+    compared (run, title, query) = match Chromium::told (url (run, "compare", query), false)
+        Error why => [why]
+        Success "same" => []
+        Success text => mapList (split text "\n" ?: [text], \line => fault (title, line))
+
+    kept (run, title, faults) =
+        _made = Steps::made "${run.work}/failed"
+        _theirs = Steps::picture ("${run.work}/theirs.png", "${run.work}/failed/${title}.theirs.png")
+        _ours = Steps::picture ("${run.work}/ours.png", "${run.work}/failed/${title}.ours.png")
+        faults
+
+    // The picture against its golden; `update` writes it instead.
+    held (run, title) =
+        golden = "${run.goldens}/${title}.png"
+        match run.update
+            true =>
+                _made = Steps::made run.goldens
+                match Steps::picture ("${run.work}/ours.png", golden)
+                    Error why => [why]
+                    Success _ => []
+            false => match fileSize golden
+                Error _ => ["${title}: no golden at ${golden}"]
+                Success _ => compared (run, "${title} golden", "whole=1&a=ours.png&b=file://${golden}")
+
+    // Which fields part ways, so a fault names its cause.
+    audited (run, name, dark) = match Chromium::told (drawing (run, name, dark, "audit"), dark)
+        Error why => [why]
+        Success text => mapList (tagged (split text "\n" ?: [], "A"), \line => "${name}-${appearance dark} ${replace line "\t" ": " ?: line}")
+
+    export drawn (run, name, dark) =
+        title = "${name}-${appearance dark}"
+        found = Steps::after (Chromium::told (drawing (run, name, dark, "parts"), dark), \text => Success(value = listing text))
+        match Steps::after (found, \listed => Steps::after (styled (run, listed), \_ => both (run, name, dark, listed.height)))
+            Error why => ["${title}: ${why}"]
+            Success _ => match compared (run, title, "scale=${Chromium::scale ()}&a=theirs.png&b=ours.png")
+                [] => held (run, title)
+                faults => kept (run, title, listConcat faults (audited (run, name, dark)))

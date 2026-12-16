@@ -54,11 +54,13 @@ type Corners {
     bottomLeft: Float
 }
 
+# `platform` is an outline the platform draws as its own focus ring (CSS `outline-style: auto`), not a plain stroke.
 type Ring {
     width: Float
     offset: Float
     colour: Rgba
     offsetColour: Rgba
+    platform: Bool
 }
 
 type TypeStyle {
@@ -146,13 +148,15 @@ union Flow { Block Row Column RowReverse ColumnReverse Grid }
 
 union Align { Start Center End Stretch Between }
 
-# `hug` keeps to the content's width, `grow` takes the free space, `trailing` sits at the parent's end.
+# `hug` always keeps to the content's width. `inline` keeps to it in a Block parent, and a Row, Column or Grid parent lays it out as any other child.
+# `grow` takes the free space, `trailing` sits at the parent's end.
 # A column's share is its part of the free width; column 0 and row 0 are automatic.
 type Layout {
     flow: Flow
     align: Align
     justify: Align
     hug: Bool
+    inline: Bool
     grow: Bool
     trailing: Bool
     columns: List<Extent>
@@ -221,6 +225,7 @@ union Edit {
     SetOutlineWidth(Float)
     SetOutlineOffset(Float)
     SetOutlineInk(Rgba)
+    SetOutlinePlatform(Bool)
     SetRingWidth(Float)
     SetRingOffset(Float)
     SetRingInk(Rgba)
@@ -251,6 +256,7 @@ union Edit {
     SetAlign(Align)
     SetJustify(Align)
     SetHug(Bool)
+    SetInline(Bool)
     SetGrow(Bool)
     SetTrailing(Bool)
     SetColumns(Columns)

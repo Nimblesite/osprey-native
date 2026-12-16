@@ -1,0 +1,70 @@
+// [SHADCN-PIN] The pinned shadcn release, bundled into one page that shows any scene. Upstream is React and Tailwind, so git, npm,
+// esbuild and Tailwind's own program build it; nothing they fetch or write enters git.
+namespace shadcn_oracle
+
+import shadcn::Shadcn
+
+(** Fetches the pinned shadcn release and bundles it for the browser. *)
+module Stage
+    tag () = "shadcn@4.24.1"
+    commit () = "a3ba5d44947e53034ac124f728e20b3b5b20e53f"
+    registry () = "apps/v4/registry"
+    ui work = "${work}/ui/${registry ()}/new-york-v4/ui"
+
+    cloned work = match fileSize "${work}/ui/.git/HEAD"
+        Success _ => Success(value = "")
+        Error _ =>
+            use _ <- Steps::after (Chromium::ran ("git", ["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--depth=1", "--branch", tag (), "https://github.com/shadcn-ui/ui.git", "${work}/ui"], ""))
+            use _ <- Steps::after (Chromium::ran ("git", ["sparse-checkout", "set", "--no-cone", "/${registry ()}/"], "${work}/ui"))
+            Chromium::ran ("git", ["checkout", "--quiet"], "${work}/ui")
+
+    released head = match trim head == commit ()
+        true => Success(value = head)
+        false => Error(message = "shadcn is at ${trim head}, not ${commit ()}")
+
+    pinned work = Steps::after (Chromium::ran ("git", ["rev-parse", "HEAD"], "${work}/ui"), released)
+
+    installed work = match fileSize "${work}/node_modules/.package-lock.json"
+        Success _ => Success(value = "")
+        Error _ => Chromium::ran ("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], work)
+
+    bare text = replace (replace (trim text) "\"" "" ?: text) "," "" ?: text
+
+    // `"card-foreground": "oklch(0.145 0 0)",` as `--card-foreground: oklch(0.145 0 0);`
+    token line = match split line ": " ?: []
+        [name, value] => ["${bare name}: ${bare value}"]
+        _ => []
+
+    tokens (themes, mode) =
+        neutral = listGet (split themes "name: \"neutral\"" ?: []) 1 ?: ""
+        body = listGet (split (listGet (split neutral "${mode}: {" ?: []) 1 ?: "") "}" ?: []) 0 ?: ""
+        Steps::flat (mapList (split body "\n" ?: [], token))
+
+    block (head, lines) = "${head} {\n${join (mapList (lines, \line => "  ${line};")) "\n"}\n}\n"
+
+    named line = listGet (split line ":" ?: []) 0 ?: ""
+
+    coloured lines = mapList (filterList (mapList (lines, named), \name => name != "radius"), \name => "--color-${name}: var(--${name})")
+
+    stylesheet themes =
+        light = tokens (themes, "light")
+        "${block (":root", mapList (light, \line => "--${line}"))}${block (".dark", mapList (tokens (themes, "dark"), \line => "--${line}"))}${block ("@theme inline", coloured light)}"
+
+    everyComponent () = join (mapList (Shadcn::components (), \c => "export * from \"./${c.name}\"")) "\n"
+
+    written work = Steps::after (readFile "${work}/ui/${registry ()}/themes.ts", \themes => Steps::after (writeFile ("${work}/tokens.css", stylesheet themes), \_ => writeFile ("${ui work}/all.tsx", everyComponent ())))
+
+    scripted work = Chromium::ran ("${work}/node_modules/.bin/esbuild", ["scenes.tsx", "--bundle", "--outfile=oracle.js", "--jsx=automatic", "--define:process.env.NODE_ENV=\"production\"", "--alias:@/registry/new-york-v4/ui=${ui work}", "--log-level=error"], work)
+
+    themed work = Chromium::ran ("${work}/node_modules/.bin/tailwindcss", ["-i", "theme.css", "-o", "oracle.css"], work)
+
+    (** The work folder with the page in it, ready to open. *)
+    export built (page, work) =
+        use _ <- Steps::after (Steps::copied (page, work))
+        use _ <- Steps::after (cloned work)
+        use _ <- Steps::after (pinned work)
+        use _ <- Steps::after (installed work)
+        use _ <- Steps::after (written work)
+        use _ <- Steps::after (scripted work)
+        use _ <- Steps::after (themed work)
+        Success(value = work)

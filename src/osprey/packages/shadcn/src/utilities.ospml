@@ -19,12 +19,6 @@ module Utilities
         Success value => next value
         Error message => Error(message = message)
 
-    side (edge, distance) = design::Side(edge = edge, distance = distance)
-
-    everyEdge () = [design::Top, design::Right, design::Bottom, design::Left]
-
-    edged (edges, make) = \v => Success(value = mapList (edges, \edge => make (edge, v)))
-
     points (text, next) = then (Lengths::read text, \(found : design::Length) => next found.points)
 
     pointed (text, make) = points (text, \v => one (make v))
@@ -168,13 +162,14 @@ module Utilities
         "none" => outlineWide 0.0
         "hidden" => outlineWide 0.0
         "1" => outlineWide 1.0
+        "auto" => Success(value = [design::SetOutlineWidth(_0 = 1.0), design::SetOutlinePlatform(_0 = true)])
         "offset-1" => one (design::SetOutlineOffset(_0 = 1.0))
         _ => inked (theme, name, \v => design::SetOutlineInk(_0 = v))
 
-    ruled (edge, width) = one (design::SetBorder(_0 = side (edge, width)))
+    ruled (edge, width) = Success(value = Styles::bordered ([edge], width))
 
     bordered (theme, name) = match name
-        "0" => edged (everyEdge (), \(edge, v) => design::SetBorder(_0 = side (edge, v))) 0.0
+        "0" => Success(value = Styles::bordered (Styles::edges (), 0.0))
         "b" => ruled (design::Bottom, 1.0)
         "t" => ruled (design::Top, 1.0)
         "b-0" => ruled (design::Bottom, 0.0)
@@ -182,7 +177,7 @@ module Utilities
 
     flowing flow = design::SetFlow(_0 = flow)
 
-    hugging flow = Success(value = [flowing flow, design::SetHug(_0 = true)])
+    inlined flow = Success(value = [flowing flow, design::SetInline(_0 = true)])
 
     turning flow = one (design::SetDirection(_0 = flow))
 
@@ -197,7 +192,7 @@ module Utilities
     // Utilities that are a whole word.
     word class = match class
         "flex" => one (flowing design::Row)
-        "inline-flex" => hugging design::Row
+        "inline-flex" => inlined design::Row
         "grid" => one (flowing design::Grid)
         "flex-col" => turning design::Column
         "flex-row" => turning design::Row
@@ -213,7 +208,7 @@ module Utilities
         "overflow-x-hidden" => clipped ()
         "overflow-x-auto" => clipped ()
         "line-clamp-1" => clipped ()
-        "border" => Success(value = mapList (everyEdge (), \edge => design::SetBorder(_0 = side (edge, 1.0))))
+        "border" => Success(value = Styles::bordered (Styles::edges (), 1.0))
         "underline" => one (design::SetUnderline(_0 = true))
         "whitespace-nowrap" => one (design::SetWrap(_0 = false))
         "font-normal" => weighing 400
@@ -225,9 +220,7 @@ module Utilities
         "fill-current" => none ()
         _ => Error(message = class)
 
-    padding edges = edged (edges, \(edge, v) => design::SetPadding(_0 = side (edge, v)))
-
-    margin edges = edged (edges, \(edge, v) => design::SetMargin(_0 = side (edge, v)))
+    margin edges = \v => Success(value = mapList (edges, \edge => design::SetMargin(_0 = design::Side(edge = edge, distance = v))))
 
     pinning (edges, sign, text) = then (Lengths::read text, \found => Success(value = mapList (edges, \edge => design::SetPin(_0 = design::Pin(edge = edge, at = design::Sized(_0 = sign found))))))
 
@@ -239,7 +232,7 @@ module Utilities
         "r" => Success(value = [design::Right])
         "b" => Success(value = [design::Bottom])
         "l" => Success(value = [design::Left])
-        "" => Success(value = everyEdge ())
+        "" => Success(value = Styles::edges ())
         _ => Error(message = name)
 
     // `turn` is what a leading minus does to a margin.
@@ -248,7 +241,7 @@ module Utilities
         "gap-x" => pointed (value, \v => design::SetColumnGap(_0 = v))
         "gap-y" => pointed (value, \v => design::SetRowGap(_0 = v))
         _ => match startsWith (key, "p")
-            true => then (edgesOf (drop (key, 1)), \edges => points (value, padding edges))
+            true => then (edgesOf (drop (key, 1)), \edges => points (value, \v => Success(value = Styles::padded (edges, v))))
             false => match startsWith (key, "m")
                 true => then (edgesOf (drop (key, 1)), \edges => points (value, \v => margin edges (turn v)))
                 false => Error(message = key)

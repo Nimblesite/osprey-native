@@ -9,10 +9,10 @@
     return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(rgbOfLinear)
   }
   function colour(text) {
-    const nums = text.slice(text.indexOf("(") + 1).split(/[\s,/)]+/).filter(Boolean).map(t => (t === "none" ? 0 : t.endsWith("%") ? parseFloat(t) / 100 : parseFloat(t)))
+    const nums = text.slice(text.indexOf("(") + 1).replace("srgb ", "").split(/[\s,/)]+/).filter(Boolean).map(t => (t === "none" ? 0 : t.endsWith("%") ? parseFloat(t) / 100 : parseFloat(t)))
     const alpha = nums.length > 3 ? nums[3] : 1
     const turn = nums[2] * Math.PI / 180
-    const rgb = text.startsWith("oklch") ? ofOklab(nums[0], nums[1] * Math.cos(turn), nums[1] * Math.sin(turn)) : text.startsWith("oklab") ? ofOklab(nums[0], nums[1], nums[2]) : text.startsWith("rgb") ? nums.slice(0, 3) : undefined
+    const rgb = text.startsWith("oklch") ? ofOklab(nums[0], nums[1] * Math.cos(turn), nums[1] * Math.sin(turn)) : text.startsWith("oklab") ? ofOklab(nums[0], nums[1], nums[2]) : text.startsWith("rgb") ? nums.slice(0, 3) : text.startsWith("color(srgb") ? nums.map(n => Math.round(n * 255)).slice(0, 3) : undefined
     if (!rgb) throw new Error(`unknown colour ${text}`)
     return alpha === 0 ? "" : `${rgb.join(" ")} ${milli(alpha)}`
   }
@@ -45,7 +45,7 @@
       shadow: layers.filter(l => !isRing(l)).map(l => `${l.n.map(milli).join(" ")} ${l.inset ? "inset " : ""}/ ${l.colour}`).join(", "),
     }
   }
-    const hugs = el => /(^|\s)(inline-flex|w-fit)(\s|$)/.test(el.getAttribute("class") ?? "")
+  const classed = (el, name) => (el.getAttribute("class") ?? "").split(/\s+/).includes(name) || el.hasAttribute(`data-${name}`)
   const curves = { linear: "0 0 1000 1000", ease: "250 100 250 1000", "ease-out": "0 0 580 1000", "ease-in": "420 0 1000 1000", "ease-in-out": "420 0 580 1000" }
   const curve = text => curves[text] ?? text.replace(/cubic-bezier\(|\)/g, "").split(",").map(n => milli(parseFloat(n))).join(" ")
   const ms = text => Math.round(parseFloat(text) * (text.endsWith("ms") ? 1 : 1000))
@@ -76,7 +76,7 @@
     fields.pins = pins.join(" / ")
   }
   // A pseudo-element reports its used width; upstream's `file:inline-flex` button keeps to its words.
-  const hugging = ({ width: _, ...fields }) => ({ ...fields, hug: "1" })
+  const hugging = ({ width: _, ...fields }) => ({ ...fields, inline: "1" })
   function line(el, pseudo) {
     const css = getComputedStyle(el, pseudo)
     const raw = pseudo ? { get: name => css.getPropertyValue(name) } : { get: name => { const v = el.computedStyleMap().get(name); return v ? v.toString() : "" } }
@@ -102,7 +102,7 @@
       paint: colour(css.backgroundColor), ink: colour(el instanceof SVGElement && css.fill !== "none" && css.fill !== "rgb(0, 0, 0)" ? css.fill : css.color),
       border: widths.some(Boolean) ? `${widths.map(milli).join(" ")} / ${colour(css[`border${sides[widths.findIndex(Boolean)]}Color`])}` : "",
       corners: edges(["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map(c => radius(css[`border${c}Radius`]))),
-      outline: css.outlineStyle === "none" || px(css.outlineWidth) === 0 ? "" : `${milli(px(css.outlineWidth))} ${milli(px(css.outlineOffset))} / ${colour(css.outlineColor)}`,
+      outline: css.outlineStyle === "none" || px(css.outlineWidth) === 0 ? "" : `${milli(px(css.outlineWidth))} ${milli(px(css.outlineOffset))} / ${colour(css.outlineColor)}${css.outlineStyle === "auto" ? " / platform" : ""}`,
       ring, shadow,
       text: `${milli(px(css.fontSize))} ${css.fontWeight} ${milli(px(css.lineHeight))} ${milli(px(css.letterSpacing))}`,
       underline: css.textDecorationLine.includes("underline") ? `${milli(px(css.textUnderlineOffset))}` : "",
@@ -113,7 +113,7 @@
       ...size,
       flow: flow(css), align: flow(css) ? align([css.alignItems, ...(grid ? [css.alignContent] : [])], "Stretch") : "",
       justify: flow(css) ? align([css.justifyContent, ...(grid ? [css.justifyItems] : [])], "Start") : "",
-      hug: hugs(el) && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
+      hug: classed(el, "w-fit") && !pseudo ? "1" : "", inline: classed(el, "inline-flex") && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
       column: css.gridColumnStart === "auto" ? "" : css.gridColumnStart, row: /^\d+$/.test(css.gridRowStart) ? css.gridRowStart : "", rowSpan: css.gridRowEnd.startsWith("span") ? css.gridRowEnd.slice(5) : css.gridRowStart.startsWith("span") ? css.gridRowStart.slice(5) : "",
       pins: pinned ? ["top", "right", "bottom", "left"].map(s => length(raw.get(s)) || "auto").join(" / ") : "",
       shift, turn: css.rotate === "none" ? "" : `${milli(parseFloat(css.rotate))}`,
@@ -148,6 +148,9 @@
     if (el.tagName === "SPAN" && /checkbox-item|radio-item/.test(slot) && el.className.includes("absolute")) return `${slot}-indicator`
     return undefined
   }
+  // Every part on the page with its element, first of each name only when measuring.
+  window.partOf = el => (named(el) === "checkbox" && el.closest("tbody td") ? "table-checkbox" : partOf(el))
+  window.still = on => { stillSheet.disabled = !on }
   window.read = within => {
     const out = {}
     for (const el of document.querySelectorAll("#stage *, body > :not(#stage):not(script) *, body > [data-slot]")) {

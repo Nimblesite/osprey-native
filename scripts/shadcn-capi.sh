@@ -13,9 +13,14 @@ version=${SHADCN_CAPI_VERSION:-0.0.0-dev}
 cmd=${1:-test}
 shift || true
 
+# The interface in a target's header, without the lines that only name the target. A Windows DLL also exports the
+# runtime's shared-memory bridge, which no other library here has and libshadcn's callers never use.
 header_body() {
-    # Every target's header must be identical apart from the target header comment and target-entry tag.
-    tail -n +3 "$1" | sed -E 's/\[(IOS|ANDROID|LINUX|WINDOWS)-TARGET-ENTRY\]/[TARGET-ENTRY]/g; s/\[(IOS|ANDROID|LINUX|WINDOWS)-HOST-ABI\]/[HOST-ABI]/g'
+    tail -n +3 "$1" | tr -d '\r' | sed -E \
+        -e 's/\[(IOS|ANDROID|LINUX|WINDOWS)-TARGET-ENTRY\]/[TARGET-ENTRY]/g; s/\[(IOS|ANDROID|LINUX|WINDOWS)-HOST-ABI\]/[HOST-ABI]/g' \
+        -e '/^\/\/ Import slots \[WINUI-HOST-IMPORTS\]/d; /^\/\/ before osprey_main, which returns -2 /d' \
+        -e '/^\/\/ The shared-memory bridge \[NATIVE-SHM-OWNERSHIP\]/d; /^\/\/ osp_native_open, /d' \
+        -e '/^extern const void \*const osprey_native_bridge\[[0-9]+\];$/d' | cat -s
 }
 
 host_target() {
@@ -72,7 +77,7 @@ link_and_run_c() {
 # The library's C interface is one file in git, so each system holds its own target's header to it.
 verify_header() {
     local kept="$capi_dir/libshadcn.h" made="$out_dir/$1/libshadcn.h"
-    diff -u "$kept" <(header_body "$made" | tr -d '\r') || {
+    diff -u "$kept" <(header_body "$made") || {
         echo "FAIL: the C header for $1 is not $kept. If the interface was meant to change, run: $0 header" >&2
         exit 1
     }
@@ -207,7 +212,7 @@ case "$cmd" in
         build_target "$target"
         kept="$repo/.split/src/osprey/packages/shadcn/capi/libshadcn.h"
         [ -d "$repo/.split" ] || kept="$capi_dir/libshadcn.h"
-        header_body "$out_dir/$target/libshadcn.h" | tr -d '\r' > "$kept"
+        header_body "$out_dir/$target/libshadcn.h" > "$kept"
         ;;
     wasm)
         mkdir -p "$out_dir/wasm"

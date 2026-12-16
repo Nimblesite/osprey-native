@@ -104,7 +104,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI
 - [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component
 - [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)
-- [ ] The React Aria and Radix UI tabs: the same, 65 pages with 493 previews and 67 with 501
+- [x] The React Aria and Radix UI tabs: the same, 65 pages with 493 previews and 67 with 501, and the sidebar page's four pictures (7345998d)
 - [ ] The inventory test fails while the app does not draw a preview
 - [ ] The other controls the pages need, painted on the browser's canvas and FerroUI's
 - [ ] The `nova` and `rhea` styles for every component, held to upstream in Chromium

@@ -31,6 +31,7 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 
 ## 🔒 Safety
 - 1️⃣ Memory safety + security first. 0️⃣ tolerance. Attack first
+- 📐 **Can be formally verified → MUST be formally verified:** [how](https://www.ospreylang.dev/docs/proofs/formal-verification/) · [guarantees](https://www.ospreylang.dev/docs/guarantees/)
 - 🛑 Osprey never panics, aborts or exits: every failure is `Result` or a handled effect. ❌ fake zero/empty values
 - 🟥 Red = fail: every tracked program compiles
 
@@ -45,7 +46,7 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 ## 📈 Every session leaves the software better
 - 🧹 Leaner: delete dead and duplicated code, tighten static analysis a notch, match this file's rules, update tools and packages
 - ⚡ Faster, cheaper: profile hot paths, shorten CI, cut cloud, Supabase, GitHub and AI bills
-- 🧪 Proven: raise coverage, mutation score (more assertions, input permutations) and formal verification
+- 🧪 Proven: raise coverage, mutation score (more assertions, input permutations) and proof count
 - 🚢 Finished: complete unfinished work, fix UI/UX defects, make specs, plans, tests, code and docs agree, answer user sentiment in GitHub issues
 - 🌐 Website: simpler docs, sharper messaging, SEO tuned to Google Trends, current page metadata
 

@@ -49,7 +49,7 @@ const contrasts = (page) => page.evaluate(() => {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const element = walker.currentNode.parentElement;
-    if (!walker.currentNode.textContent.trim() || !element.checkVisibility() || element.closest("script, option, progress, .visually-hidden")) continue;
+    if (!walker.currentNode.textContent.trim() || !element.checkVisibility({ opacityProperty: true }) || element.closest("script, option, progress, .visually-hidden")) continue;
     const under = window.probe.behind(element);
     found.push({ text: walker.currentNode.textContent.trim().slice(0, 40), ratio: window.probe.ratio(window.probe.paint(...under, getComputedStyle(element).color), window.probe.paint(...under)) });
   }
@@ -173,6 +173,7 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   await expect(canvas).toHaveCount(1);
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   const button = gallery.getByRole("button", { name: "Button", exact: true });
+  await expect(button).toHaveCSS("pointer-events", "none");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {

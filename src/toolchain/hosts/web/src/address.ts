@@ -1,7 +1,9 @@
 // The page's own address for an application with many pages ([UI-EFFECTS]): the `browser` namespace's `address` tells it,
-// `visit` moves to another address of this site without loading it, and `visited` answers once back or forward has moved it.
+// `visit` moves without a reload. `visited` answers when a visit or browser history changes the address.
 
 import type { Completion } from "../../../vscode-extension/client/src/osprey-ui/asks";
+
+const visits = new EventTarget();
 
 /** The address within this site: its path, query and fragment. */
 function here(): string {
@@ -18,16 +20,27 @@ export function visit(target: string): Completion {
   if (target === "") throw new Error("visit has no address");
   const url = new URL(target, location.href);
   if (url.origin !== location.origin) throw new Error("visit stays on this site; open-url opens another");
-  if (url.href !== location.href) history.pushState(null, "", url.href);
+  if (url.href !== location.href) {
+    history.pushState(null, "", url.href);
+    visits.dispatchEvent(new Event("visit"));
+  }
   return address();
 }
 
-/** Answer when the page is no longer at `known`: at once if it already moved, else after back or forward. */
+/** Answer when the page is no longer at `known`, including navigation initiated by the app. */
 export function visited(known: string, signal: AbortSignal): Promise<Completion> {
+  if (signal.aborted) return Promise.reject(signal.reason);
   if (known !== "" && known !== here()) return Promise.resolve(address());
   return new Promise((resolve, reject) => {
     const done = new AbortController();
-    addEventListener("popstate", () => { done.abort(); resolve(address()); }, { signal: done.signal });
-    signal.addEventListener("abort", () => { done.abort(); reject(signal.reason); }, { signal: done.signal });
+    const options = { signal: done.signal };
+    const moved = (): void => {
+      if (known === here()) return;
+      done.abort();
+      resolve(address());
+    };
+    addEventListener("popstate", moved, options);
+    visits.addEventListener("visit", moved, options);
+    signal.addEventListener("abort", () => { done.abort(); reject(signal.reason); }, options);
   });
 }

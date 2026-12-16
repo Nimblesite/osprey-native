@@ -216,11 +216,18 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     const shipping = gallery.getByRole("button", { name: "What are your shipping options?" });
     const returns = gallery.getByRole("button", { name: "What is your return policy?" });
     await expect(gallery.getByRole("button", { name: "How can I contact customer support?" })).toBeVisible();
-    await expect.poll(async () => {
+    const shippingPanel = async () => {
       const gap = await returns.evaluate((button) => Number.parseFloat(button.style.top));
       const end = await shipping.evaluate((button) => Number.parseFloat(button.style.top) + Number.parseFloat(button.style.height));
       return gap - end;
-    }).toBeGreaterThan(20);
+    };
+    await expect.poll(shippingPanel).toBeGreaterThan(20);
+    await expect(returns).toBeEnabled();
+    await returns.press("Enter");
+    await expect.poll(shippingPanel).toBeLessThan(5);
+    await expect(shipping).toBeEnabled();
+    await shipping.press("Enter");
+    await expect.poll(shippingPanel).toBeGreaterThan(20);
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${family}-accordion.png`) });
   }
   expect(errors).toEqual([]);

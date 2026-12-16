@@ -3,6 +3,7 @@
 // host event for the session. Imported before the client, so the client finds it at load.
 
 import type { WorkspaceSession } from "../../../vscode-extension/client/src/osprey-ui/session";
+import { EVENT, type HostEvent } from "../../../vscode-extension/client/src/osprey-ui/webview/events";
 import { pageSession } from "./session";
 
 declare const OSPREY_APP_WASM: string;
@@ -14,6 +15,21 @@ function bytes(base64: string): Uint8Array<ArrayBuffer> {
 const session: Promise<WorkspaceSession> = WebAssembly.compile(bytes(OSPREY_APP_WASM)).then(pageSession);
 const dark = matchMedia("(prefers-color-scheme: dark)");
 let watching: AbortController | undefined;
+const viewports = new WeakMap<Element, { x: number; y: number }>();
+
+/** The released renderer reconnects its ResizeObserver on each frame (osprey#625). */
+function alreadyViewed(event: Partial<HostEvent>): boolean {
+  if (event.type !== "event" || event.kind !== EVENT.viewed) return false;
+  const { ordinal, x, y } = event;
+  if (!Number.isSafeInteger(ordinal) || typeof x !== "number" || typeof y !== "number") return false;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  const canvas = document.querySelector(`canvas.osp-canvas[data-ordinal="${ordinal}"]`);
+  if (canvas === null) return false;
+  const prior = viewports.get(canvas);
+  if (prior?.x === x && prior.y === y) return true;
+  viewports.set(canvas, { x, y });
+  return false;
+}
 
 function pageDark(): boolean {
   const scheme = getComputedStyle(document.documentElement).colorScheme;
@@ -50,6 +66,7 @@ function received(message: unknown): void {
     window.open(raw.url, "_blank", "noopener");
     return;
   }
+  if (alreadyViewed(raw as Partial<HostEvent>)) return;
   void session.then((live) => (raw.type === "ready" ? opened(live) : live.message(message)));
 }
 

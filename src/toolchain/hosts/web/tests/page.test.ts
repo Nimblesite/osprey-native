@@ -164,9 +164,11 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
     disconnect(): void {}
   };
   const keyed: { name: string; run: (event: unknown) => void; first: boolean }[] = [];
-  globals.document = { documentElement: { dataset: { ospreyArgument: "http://127.0.0.1:18790" } },
-    addEventListener: (name: string, run: (event: unknown) => void, first: boolean) => { keyed.push({ name, run, first }); } };
   class Canvas {}
+  let viewport = new Canvas();
+  globals.document = { documentElement: { dataset: { ospreyArgument: "http://127.0.0.1:18790" } },
+    querySelector: (selector: string) => selector === 'canvas.osp-canvas[data-ordinal="4"]' ? viewport : null,
+    addEventListener: (name: string, run: (event: unknown) => void, first: boolean) => { keyed.push({ name, run, first }); } };
   globals.HTMLCanvasElement = Canvas;
   globals.location = { origin: "http://127.0.0.1:18791" };
   globals.window = { open: (...args: [string, string, string]) => { opened.push(args); } };
@@ -199,6 +201,16 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
     { type: "external", url: "http://example.com/" }, { type: "external", url: "javascript:alert(1)" },
     { type: "external", url: 7 }, { type: "event", binding: 3 },
   ]);
+  const viewed = (x: number, y: number, ordinal = 4) => ({ type: "event", kind: 3, ordinal, x, y });
+  const firstView = viewed(640, 480);
+  const resized = viewed(640, 800);
+  const lostCanvas = viewed(640, 480, 9);
+  const invalidView = viewed(Infinity, 480);
+  for (const event of [firstView, firstView, resized, resized, lostCanvas, invalidView]) api.postMessage(event);
+  viewport = new Canvas();
+  api.postMessage(resized);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(messages.slice(4), [firstView, resized, lostCanvas, invalidView, resized]);
   scheme.matches = false;
   changed?.();
   scheme.matches = true;

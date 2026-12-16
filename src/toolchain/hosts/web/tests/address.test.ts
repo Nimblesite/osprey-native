@@ -80,4 +80,22 @@ test("a question that is cancelled ends, and a later step of history does not an
   await assert.rejects(waiting, /cancelled/);
   page.dispatchEvent(new Event("popstate"));
   await assert.rejects(waiting, /cancelled/);
+  await assert.rejects(call("visited", undefined, asked.signal), /cancelled/);
+});
+
+test("a canvas link and the browser's Back button answer the same address subscription", async () => {
+  const initial = await at(call("address"));
+  const waiting = at(call("visited", initial));
+  let answered = false;
+  void waiting.then(() => { answered = true; });
+  page.dispatchEvent(new Event("popstate"));
+  await call("visit", initial);
+  assert.equal(answered, false);
+  const destination = "/shadcn/components/aria/accordion/";
+  assert.equal(await at(call("visit", destination)), destination);
+  assert.equal(await waiting, destination);
+  const next = at(call("visited", destination));
+  back();
+  assert.equal(await next, initial);
+  assert.equal(steps.length, 1);
 });

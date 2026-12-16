@@ -26,7 +26,7 @@ Every application below compiles ahead of time from Osprey source to native mach
 
 <figure class="video-card">
   {% include "perception.njk" %}
-  <figcaption><strong>Perception &middot; FerroUI GPU Canvas</strong><span>Hear Airlock 09 play through eight tracks in Perception Studio, with the original delay after Play.</span></figcaption>
+  <figcaption><strong>Perception &middot; FerroUI GPU Canvas</strong><span>The same patch has two views. Follow its connections, then turn the Cutoff, Bend and Growl knobs during playback.</span></figcaption>
 </figure>
 
 <figure class="showcase-figure">

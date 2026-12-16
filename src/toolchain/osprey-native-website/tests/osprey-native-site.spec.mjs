@@ -35,6 +35,27 @@ async function wears(page, mode, label) {
   await expect(page.locator("#theme-label")).toHaveText(`Theme: ${label}`);
 }
 
+test("Perception shows Instrument mode and its live cutoff sweep", async ({ page, request }) => {
+  await page.goto(serverHandle.url);
+  const studio = page.getByLabel("Perception Studio instrument controls", { exact: true });
+  await expect(studio).toHaveJSProperty("muted", false);
+  const captions = await served(request, await studio.locator("track").getAttribute("src"));
+  expect(captions).toContain("instrument panel");
+  expect(captions).toContain("Cutoff turns down");
+  const [voice, before, closed, open] = await studio.evaluate(async video => {
+    const bytes = await (await fetch(video.currentSrc)).arrayBuffer();
+    const context = new OfflineAudioContext(2, 1, 48000);
+    const audio = await context.decodeAudioData(bytes);
+    const samples = audio.getChannelData(0);
+    return [1, 7, 11, 16].map(second =>
+      samples.subarray(second * audio.sampleRate, (second + 1) * audio.sampleRate)
+        .reduce((peak, value) => Math.max(peak, Math.abs(value)), 0));
+  });
+  expect(voice).toBeGreaterThan(0.01);
+  expect(closed).toBeGreaterThan(0.005);
+  expect(Math.min(before, open)).toBeGreaterThan(1.5 * closed);
+});
+
 test("Osprey Native website renders cleanly with flagship media, logo/favicon, and passes interactive journeys", async ({ page, request }) => {
   await coverage.watch(page);
   const errors = [];
@@ -122,21 +143,6 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
     await served(request, poster);
     await expect(videos.nth(i).locator('track[kind="captions"]')).toHaveCount(1);
   }
-
-  const studio = page.getByLabel("Airlock 09 in Perception Studio", { exact: true });
-  await expect(studio).toHaveJSProperty("muted", false);
-  const captions = await studio.locator("track").getAttribute("src");
-  expect(await served(request, captions)).toContain("Airlock");
-  // Sample narration and live playback separately so a voice-over cannot hide a silent DAW.
-  const peaks = await studio.evaluate(async video => {
-    const bytes = await (await fetch(video.currentSrc)).arrayBuffer();
-    const context = new OfflineAudioContext(2, 1, 48000);
-    const audio = await context.decodeAudioData(bytes);
-    return [1, 8, 15, 22].map(second =>
-      audio.getChannelData(0).subarray(second * audio.sampleRate, (second + 1) * audio.sampleRate)
-        .reduce((peak, value) => Math.max(peak, Math.abs(value)), 0));
-  });
-  for (const peak of peaks) expect(peak).toBeGreaterThan(0.01);
 
   // 4. Dual-engine rendering mode switcher (Native Platform Controls <-> Custom Canvas) & no GPUI/FerroUI jargon on front page
   await expect(page.locator("main")).not.toContainText("GPUI");

@@ -82,7 +82,7 @@ Perception Studio, the same compiled library on the same Mac, dragging one modul
 
 <figure class="video-card">
   {% include "perception.njk" %}
-  <figcaption><strong>Perception Studio on FerroUI</strong><span>Follow the playhead across the eight tracks of Airlock 09 and the notes in the piano roll.</span></figcaption>
+  <figcaption><strong>Perception Studio on FerroUI</strong><span>FerroUI draws the patch graph and the instrument panel. Dragging a dial updates its arc, its value and the live sound.</span></figcaption>
 </figure>
 
 ### Test it

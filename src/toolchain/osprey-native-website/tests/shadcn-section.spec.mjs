@@ -276,6 +276,7 @@ test("Every control answers the keyboard by its plain name, and the whole sectio
     await wall.getByRole("button", { name: button, exact: true }).press("Enter");
     const panel = page.getByRole(role, { name: opened, exact: true });
     await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS("text-align", "start");
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`landing-open-${button.replace(" ", "-")}.png`) });
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();

@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+.PHONY: ferroui-capi-test shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -284,6 +284,36 @@ design-suites:
 	done
 	$(BIN) src/osprey/examples/shadcn_guide --run --quiet
 
+## design-models: Every model.ospml in @osprey/design, @osprey/shadcn and the shadcn oracle is what typeDiagram
+##                generates from the .td beside it; UPDATE=1 writes them instead. The generator is ospreylang's, with the
+##                typediagram-core release pinned here by its digest.
+TYPEDIAGRAM_VERSION := 0.14.0
+TYPEDIAGRAM_SHA256 := 70b9c89a39a1b32cbfca03cb4f7e35850ab190f5b3f75d8c41476f42990ee257
+DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/shadcn/shadcn.td:packages/shadcn/src:shadcn packages/shadcn/tests/oracle/oracle.td:packages/shadcn/tests/oracle:shadcn_oracle
+design-models:
+	mkdir -p target/typediagram
+	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null
+	echo "$(TYPEDIAGRAM_SHA256)  target/typediagram/typediagram-core-$(TYPEDIAGRAM_VERSION).tgz" | shasum -a 256 -c -
+	tar -xzf target/typediagram/typediagram-core-$(TYPEDIAGRAM_VERSION).tgz -C target/typediagram
+	@set -eu; for one in $(DESIGN_MODELS); do \
+	  schema=src/osprey/$${one%%:*}; rest=$${one#*:}; model=src/osprey/$${rest%%:*}/model.ospml; made=target/typediagram/$${rest#*:}.ospml; \
+	  node scripts/make/osprey-schema.mjs target/typediagram/package/dist "$$schema" "$$made" "$${rest#*:}"; \
+	  $(BIN) fmt "$$made" >/dev/null; \
+	  if [ -n "$(UPDATE)" ]; then cp "$$made" ".split/$$model"; cp "$$made" "$$model"; fi; \
+	  cmp "$$made" "$$model" || { echo "$$model is not what $$schema generates: run make _design-models UPDATE=1"; exit 1; }; \
+	done
+
+## shadcn-oracle: The golden pictures [DESIGN-CORE-VERIFY]: every component drawn from Osprey's styles in a headless Chromium, held to
+##                shadcn's own pixel for pixel, to its committed golden and to the committed measurements. UPDATE=1 writes the
+##                goldens and measurements into this repository; ONLY=<component> draws one. The browser is Playwright's.
+ORACLE_PLAYWRIGHT := 1.64.1
+# The browser that release installs, so every machine draws with the same one.
+ORACLE_CHROMIUM := 1248
+shadcn-oracle:
+	npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell
+	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
+	cd .split && CHROMIUM="$$chromium" SHADCN_GOLDENS=$(if $(UPDATE),update) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle
+
 ## design-proofs: Lean 4 formal proofs for @osprey/design colour clamping, Porter-Duff blending, contrast and state layering.
 design-proofs:
 	$(call CHECK_PROOFS,src/osprey/packages/design/proofs)
@@ -328,7 +358,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-capi-test talon-e2e shadcn-wasm-parity
+native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

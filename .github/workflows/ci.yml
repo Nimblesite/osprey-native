@@ -313,6 +313,28 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
+  # [DESIGN-CORE-VERIFY] The goldens are macOS's, whose fonts differ from Linux's, so they are held on a Mac alone.
+  shadcn-oracle:
+    name: shadcn golden pictures (macos-latest)
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Every component drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its golden
+        run: make -f scripts/make/osprey-native.mk shadcn-oracle OSPREY_PREBUILT=1
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: shadcn-oracle
+          path: .split/target/shadcn-oracle/**/*.png
+          if-no-files-found: ignore
+
   swift-host:
     name: "SwiftUI host (${{ matrix.suite }})"
     needs: build
@@ -417,6 +439,8 @@ jobs:
           make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
       - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1
+      - name: Every design and shadcn model is what its typeDiagram schema generates
+        run: make -f scripts/make/osprey-native.mk design-models OSPREY_PREBUILT=1
       - name: Standalone shadcn wasm32 and 25-component parity (native == C == node-wasi == browser-shim)
         run: make -f scripts/make/osprey-native.mk shadcn-wasm-parity OSPREY_PREBUILT=1
       - name: Talon Bank on the web host, its Playwright suites and its journey goldens
@@ -771,7 +795,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, audit, canary, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, android-host, talon-e2e, gpui, gpui-windows, coverage]
+    needs: [build, audit, canary, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job
@@ -784,6 +808,7 @@ jobs:
           test "${{ needs.ferroui-windows.result }}" = success && \
           test "${{ needs.ferroui-studio.result }}" = success && \
           test "${{ needs.swift-host.result }}" = success && \
+          test "${{ needs.shadcn-oracle.result }}" = success && \
           test "${{ needs.android-host.result }}" = success && \
           test "${{ needs.talon-e2e.result }}" = success && \
           test "${{ needs.gpui.result }}" = success && \

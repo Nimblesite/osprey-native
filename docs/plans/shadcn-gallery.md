@@ -30,7 +30,7 @@ The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at 
 | --- | --- | --- |
 | Pages whose words are in the repository and held to upstream | 198 | 198 |
 | Page bodies laid out on the canvas | 198 | 198 (they scroll in a browser; complete interactive previews are pending) |
-| Previews the app draws | 16 (`button-demo`, and five Accordion previews on each of three tabs) | 1,497 |
+| Previews the app draws in component articles | 51 (five Accordion, nine Button and three Badge previews on each of three tabs) | 1,497 |
 | Components in the `nova` and `rhea` styles the previews wear | 0 | 66 |
 | Components in the older `new-york-v4` style | 25 | 25 |
 | Groups of animations | 0 | 12 |

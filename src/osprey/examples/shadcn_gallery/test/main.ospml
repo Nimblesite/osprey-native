@@ -134,6 +134,26 @@ rested now =
     displayed (now + 1000.0, false)
 hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
 
+test ("Button and Badge frames contain their own styled parts on all three family pages", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "web", []))
+    forEachList ["base", "aria", "radix"] (\family =>
+        opens "/shadcn/components/${family}/button/"
+        forEachList ["Button", "Submit", "Button, default", "Outline", "Secondary", "Ghost", "Destructive", "Link", "Get Started"] (\label =>
+            expect (Semantics::offered (tree (), label), true))
+        first = at "Button"
+        icon = at "Submit"
+        expect (first.accessHeight, icon.accessHeight)
+        expect (tenth (icon.accessLeft - first.accessLeft - first.accessWidth), "80")
+        pointer (0.0, 0.0, false)
+        before = scene ()
+        tap "Button"
+        expect (toString (scene ()) != toString before, true)
+        opens "/shadcn/components/${family}/badge/"
+        parts = (store ()).page.inlinePreviews
+        expect (mapList (parts, \piece => piece.part.content.text),
+            ["Badge", "Secondary", "Destructive", "Outline", "Default", "Secondary", "Destructive", "Outline", "Ghost", "Verified", "Bookmark"])
+        expect (mapList (filterList (parts, \piece => !isEmpty piece.part.content.icon), \piece => piece.part.content.trailing), [false, true]))))
+
 test ("the pinned Components index lays out the whole catalog and opens Accordion by name", \() => ui::Runtime::checked (\() =>
     root = "/osprey-native/shadcn/components/"
     step (\d => Drive::launched (d, "web", []))

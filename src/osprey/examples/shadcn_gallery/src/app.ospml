@@ -91,7 +91,7 @@ module App
 
     // The examples this page draws so far, and the controls in them.
     examples (store, slug) = match Accordion::selected slug
-        false => Success(value = Drawn(shapes = [], controls = []))
+        false => Success(value = PreviewInline::drawn (store, store.page.inlinePreviews))
         true =>
             use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
             placed = Accordion::placed store

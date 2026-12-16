@@ -257,6 +257,27 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   expect(errors).toEqual([]);
 });
 
+test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PAGE]", async ({ page }, testInfo) => {
+  if (!process.env.SHADCN_GALLERY_BUNDLE) return;
+  for (const family of ["base", "aria", "radix"]) {
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    await open(page, `/shadcn/components/${family}/button/`);
+    const button = gallery.getByRole("button", { name: "Button", exact: true });
+    const submit = gallery.getByRole("button", { name: "Submit", exact: true });
+    await expect(button).toBeEnabled();
+    await expect(submit).toBeVisible();
+    const [first, second] = await Promise.all([button.boundingBox(), submit.boundingBox()]);
+    expect(second.x - first.x - first.width).toBeCloseTo(8, 0);
+    await button.press("Enter");
+    await expect(gallery.getByRole("button", { name: "Destructive", exact: true })).toBeVisible();
+    if (family === "base") await page.screenshot({ animations: "disabled", path: testInfo.outputPath("button.png") });
+    await open(page, `/shadcn/components/${family}/badge/`);
+    const surface = gallery.locator("canvas").first();
+    await expect(surface).toBeVisible();
+    if (family === "base") await page.screenshot({ animations: "disabled", path: testInfo.outputPath("badge.png") });
+  }
+});
+
 test("Every control answers the keyboard by its plain name, and the whole section follows the brand you choose", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/shadcn/");

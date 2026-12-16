@@ -32,4 +32,6 @@ _ferroui-page-build: _ferroui-page-source
 	echo 'import "./ferroui-loader.js";' > $(FERROUI_PAGE_CRATE)/wwwroot/start.js
 	FERROUI_CAPI_PREFIX=$(FERROUI_PAGE_SRC)/src/FerroUI.CApi FERROUI_BROWSER_WORKSPACE=$(FERROUI_PAGE_CRATE) \
 	    bash -c '. $(FERROUI_PAGE_HOME)/tools/env.sh && bash $(FERROUI_PAGE_SRC)/scripts/build-browser.sh ferroui-osprey-page --reuse-webapp --brotli'
+	# Skia has the linker leave a function it cannot find to the page, where calling it ends the application: none may be FerroUI's.
+	! grep -o 'missing function: ferro_[a-z0-9_]*' $(FERROUI_PAGE_SITE)/ferroui-osprey-page.js
 	echo "$(FERROUI_PAGE_MADE)" > $(FERROUI_PAGE_SITE)/made-from

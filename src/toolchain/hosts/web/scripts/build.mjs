@@ -4,7 +4,7 @@
 //   node scripts/build.mjs --app <folder> --title <title> --out <folder> [--argument <launch argument>]
 //   node scripts/build.mjs --kit <folder>
 // `--ferroui <folder>` has FerroUI paint the application ([SHADCN-GALLERY-FERROUI]): <folder> is the site
-// scripts/ferroui-page.sh builds, copied beside the application's own module.
+// `make _ferroui-page` builds, copied beside the application's own module.
 // `--kit` writes the host with no application ([NATIVE-KIT-WEB]): `__OSPREY_APP_WASM__` stands where
 // an application's WebAssembly goes, `__OSPREY_TITLE__` where its name goes and `__OSPREY_FACES__`
 // where its bundled typefaces go, and `osprey-native` fills them in for each project, so a developer
@@ -55,13 +55,24 @@ async function script(wasm) {
 // FerroUI rings the focused control itself, so the view is ringed only while none has the focus (WCAG 2.4.7).
 const PAGE_STYLE = "#osprey-root{position:relative;inline-size:100%;block-size:100dvh}#osprey-root[aria-activedescendant]:focus-visible{outline:none}";
 
-// FerroUI's module and the scripts it needs, as its own build names them.
-const FERROUI = ["ferroui_osprey_page.wasm", "ferroui-osprey-page.js", "ferroui.js", "ferroui-loader.js", "storage.js"];
+// FerroUI's module and what it needs, as its own build names them. The module is Brotli, which GitHub Pages does not
+// negotiate: a browser that cannot decode it fetches the decoder.
+const FERROUI = ["ferroui_osprey_page.wasm.br", "ferroui-osprey-page.js", "ferroui.js", "ferroui-loader.js", "storage.js",
+  "ferroui-brotli.js", "ferroui-brotli.wasm", "ferroui-brotli.LICENSE.txt"];
 
 async function ferroui(from, out) {
   for (const file of FERROUI) copyFileSync(path.join(from, file), path.join(out, file));
+  // FerroUI's loader looks beside the page for what is beside the loader; a page may be in any folder.
+  const loader = readFileSync(path.join(from, "ferroui-loader.js"), "utf8");
+  const beside = loader.replace("new URL(address, globalThis.document.baseURI)", "new URL(address, import.meta.url)");
+  if (beside === loader) throw new Error("FerroUI's loader no longer resolves addresses as build.mjs expects");
+  writeFileSync(path.join(out, "ferroui-loader.js"), beside);
+  const marker = /<meta name="ferroui-wasm-encoding" content='([^']+)'>/.exec(readFileSync(path.join(from, "index.html"), "utf8"));
+  if (marker === null) throw new Error(`${from} was not built with --brotli`);
   await build({ entryPoints: [path.join(here, "../src/ferroui.ts")], bundle: true, format: "esm", target: "es2022",
-    minify: true, outfile: path.join(out, "host.js"), plugins: [noFs], logLevel: "warning" });
+    minify: true, outfile: path.join(out, "host.js"), plugins: [noFs], define: { FERROUI_ENCODING: marker[1] }, logLevel: "warning" });
+  // What a site that embeds the application publishes, side by side in one folder.
+  writeFileSync(path.join(out, "assets.json"), JSON.stringify(["app.wasm", "canvas.css", "host.js", ...FERROUI]));
 }
 
 // [UI-COMPONENTS-FRAMED] The typefaces an application bundles in assets/fonts travel inside its

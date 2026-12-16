@@ -42,7 +42,7 @@ fn name_face() {
 
 fn started(element: &str, send: Function) -> Result<Rc<Host>, String> {
     name_face();
-    let view = cabi::page_view(element)?;
+    let view = cabi::page::view(element)?;
     FontManager::current().add_font_collection(Rc::new(InterFontCollection::new()));
     surface::ensure_registered()?;
     let host = Host::new();
@@ -51,11 +51,16 @@ fn started(element: &str, send: Function) -> Result<Rc<Host>, String> {
     Ok(host)
 }
 
+/// A control's number as the page reads numbers; one past 32 bits is a defect the page reports.
+fn whole(number: i64) -> JsValue {
+    i32::try_from(number).map_or_else(|_| wasm_bindgen::throw_str(&format!("{number} is no control's number")), JsValue::from)
+}
+
 /// Hands one event to the page. A page that throws has reported it on its own console.
 fn told(send: &Function, touch: &Touch) {
     let values = [
-        JsValue::from_f64(touch.kind as f64),
-        JsValue::from_f64(touch.ordinal as f64),
+        whole(touch.kind),
+        whole(touch.ordinal),
         JsValue::from_str(&touch.words),
         JsValue::from_str(&touch.detail),
         JsValue::from_f64(touch.x),
@@ -68,12 +73,15 @@ fn told(send: &Function, touch: &Touch) {
     }
 }
 
-/// The page's keyboard focus reached the view: from what precedes it, or `backwards` from what follows.
+/// The page's keyboard focus reached the view: from what precedes it, or from what follows with `back`, which presses
+/// Shift+Tab in it. A view without a control to focus keeps the focus itself, ringed by the page.
 #[wasm_bindgen]
-pub fn enter(backwards: bool) {
-    if let Some(host) = HOST.with(|slot| slot.borrow().clone()) {
-        cabi::enter(host.root_handle(), backwards);
-    }
+pub fn enter(back: Option<Function>) {
+    let Some(host) = HOST.with(|slot| slot.borrow().clone()) else {
+        return;
+    };
+    let press = back.map(|back| move || drop(back.call0(&JsValue::NULL)));
+    let _ = cabi::page::enter(host.root_handle(), press.as_ref().map(|press| press as &dyn Fn()));
 }
 
 /// Draws one frame: the application's scene, view and text runs, in the page's appearance.

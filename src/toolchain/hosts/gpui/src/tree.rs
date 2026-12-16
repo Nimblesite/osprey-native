@@ -94,6 +94,7 @@ pub(crate) fn ordinal(node: &Tree) -> Option<i64> {
 }
 
 /// Whether any string inside a told value satisfies `matches`.
+#[cfg(not(target_os = "emscripten"))]
 pub(crate) fn words_in(node: &Tree, matches: &dyn Fn(&str) -> bool) -> bool {
     match node {
         Tree::Text(text) => matches(text),
@@ -104,6 +105,7 @@ pub(crate) fn words_in(node: &Tree, matches: &dyn Fn(&str) -> bool) -> bool {
 }
 
 /// The bound told control named `label` and whether it is on, found depth first.
+#[cfg(not(target_os = "emscripten"))]
 pub(crate) fn control(node: &Tree, label: &str) -> Option<(i64, bool)> {
     if let Some(number) = ordinal(node) {
         if ["label", "title"]

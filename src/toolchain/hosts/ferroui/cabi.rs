@@ -8,9 +8,9 @@ use std::cell::RefCell;
 
 #[path = "cabi_access.rs"]
 pub mod access;
-#[cfg(any(target_os = "emscripten", test))]
-#[path = "cabi_classes.rs"]
-pub mod classes;
+#[cfg(target_os = "emscripten")]
+#[path = "cabi_page.rs"]
+pub mod page;
 
 pub type FerroStatus = i32;
 pub type FerroHandle = u64;
@@ -88,11 +88,6 @@ extern "C" {
     #[cfg(feature = "desktop")]
     fn ferro_window_capture_png(window: FerroHandle, path: *const c_char, length: i64) -> FerroStatus;
 
-    #[cfg(target_os = "emscripten")]
-    fn ferro_app_init_hosted(flags: i64) -> FerroStatus;
-    #[cfg(target_os = "emscripten")]
-    fn ferro_view_create(parent: *mut c_void, kind: i64) -> FerroHandle;
-
     fn ferro_post_data(function: PostDataFn, user_data: *mut c_void) -> FerroStatus;
     fn ferro_run_jobs() -> FerroStatus;
     #[cfg(feature = "desktop")]
@@ -127,8 +122,6 @@ extern "C" {
     fn ferro_get_value(object: FerroHandle, property: i64, kind: i32, value: *mut TaggedValue) -> FerroStatus;
 
     fn ferro_focus(object: FerroHandle) -> FerroStatus;
-    #[cfg(target_os = "emscripten")]
-    fn ferro_focus_move(from: FerroHandle, direction: i32) -> FerroStatus;
     #[cfg(feature = "desktop")]
     fn ferro_subscribe_dispatch(object: FerroHandle, event: i64, tag: i64) -> i64;
     fn ferro_raise(object: FerroHandle, event: i64) -> FerroStatus;
@@ -338,36 +331,6 @@ pub fn app_run(on_start: StartFn, token: i64) -> Result<(), String> {
     check_abi_version()?;
     // SAFETY: `options` must be NULL in ABI v1; `on_start` is a valid C callback.
     check(unsafe { ferro_app_run(std::ptr::null(), on_start, token) })
-}
-
-/// Sets FerroUI up in this page and answers a view over the element whose ID is `element` ([NATIVE-HOSTS-FAMILY]).
-#[cfg(target_os = "emscripten")]
-pub fn page_view(element: &str) -> Result<FerroHandle, String> {
-    /// `FERRO_VIEW_BROWSER` of `ferroui.h`.
-    const VIEW_BROWSER: i64 = 6;
-    check_abi_version()?;
-    classes::register()?;
-    let id = std::ffi::CString::new(element).map_err(|_| "an element ID with a NUL byte".to_owned())?;
-    // SAFETY: called once on the page's one thread, before any other call that needs the platform.
-    check(unsafe { ferro_app_init_hosted(0) })?;
-    // SAFETY: for a browser view `parent` is the element's ID, NUL-terminated and read during the call.
-    match unsafe { ferro_view_create(id.as_ptr().cast_mut().cast(), VIEW_BROWSER) } {
-        0 => Err(last_error()),
-        view => {
-            /// `KeyboardNavigationMode::Contained`: Tab stops at the view's ends, so the page moves the focus on.
-            const CONTAINED: i64 = 2;
-            set_i64(view, "KeyboardNavigation.TabNavigation", CONTAINED).map(|()| view)
-        }
-    }
-}
-
-/// Focuses the first control of `view`, or the last where `backwards`; a view without any keeps the focus itself.
-#[cfg(target_os = "emscripten")]
-pub fn enter(view: FerroHandle, backwards: bool) {
-    // `FERRO_NAVIGATE_NEXT` and `FERRO_NAVIGATE_PREVIOUS`: from no focus, which a view the page left has, they go to its
-    // first and last control.
-    // SAFETY: called on the page's one thread with the live view.
-    let _ = unsafe { ferro_focus_move(view, i32::from(backwards)) };
 }
 
 #[cfg(feature = "desktop")]
@@ -642,19 +605,11 @@ pub fn frame_begin() -> Result<(), String> {
     check(unsafe { ferro_frame_begin() })
 }
 
-#[cfg(test)]
-thread_local! {
-    /// Every class a test's frames have named.
-    pub static OPENED: RefCell<std::collections::BTreeSet<String>> = const { RefCell::new(std::collections::BTreeSet::new()) };
-}
-
 pub fn frame_open(type_name: &str, key: i64) -> Result<(), String> {
     let tid = type_id(type_name);
     if tid <= 0 {
         return Err(format!("FerroUI type {type_name:?} not found"));
     }
-    #[cfg(test)]
-    OPENED.with(|opened| opened.borrow_mut().insert(type_name.to_owned()));
     // SAFETY: opens an element in the thread's frame buffer.
     check(unsafe { ferro_frame_open(tid, key) })
 }

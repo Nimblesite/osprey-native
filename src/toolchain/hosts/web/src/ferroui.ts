@@ -11,9 +11,12 @@ import type { WorkspaceSession } from "../../../vscode-extension/client/src/ospr
 interface FerroHost {
   open(element: string, send: Send): void;
   draw(shapes: Uint8Array, views: Uint8Array, text: Uint8Array, dark: boolean): void;
-  enter(backwards: boolean): void;
+  enter(back?: () => void): void;
   problems(): string[];
 }
+
+/** How FerroUI's build packed its module, as its loader reads it from a page; build.mjs writes it here. */
+declare const FERROUI_ENCODING: Readonly<Record<string, unknown>>;
 
 type Send = (kind: number, ordinal: number, words: string, detail: string, x: number, y: number, down: boolean, shift: boolean) => void;
 
@@ -28,7 +31,16 @@ interface FerroScripts {
 const ROOT = "osprey-root";
 const site = new URL(".", import.meta.url);
 
+/** Tell FerroUI's loader, which reads it from the page, how its module is packed. */
+function packed(): void {
+  const marker = document.createElement("meta");
+  marker.name = "ferroui-wasm-encoding";
+  marker.content = JSON.stringify(FERROUI_ENCODING);
+  document.head.append(marker);
+}
+
 async function ferroHost(element: HTMLElement, base: URL): Promise<FerroHost> {
+  packed();
   const loader = await import(new URL("ferroui-loader.js", base).href) as FerroLoader;
   const scripts = await import(new URL("ferroui.js", base).href) as FerroScripts;
   const loaded = await loader.loadModule({ script: new URL("ferroui-osprey-page.js", base).href, element });
@@ -67,6 +79,12 @@ function readable(element: HTMLElement): void {
   if (before instanceof HTMLElement && before !== document.body) before.focus({ preventScroll: true });
 }
 
+function shiftTab(element: HTMLElement): void {
+  for (const type of ["keydown", "keyup"]) {
+    element.dispatchEvent(new KeyboardEvent(type, { key: "Tab", code: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+  }
+}
+
 /** Tab enters the view at its first control and Shift+Tab at its last (WCAG 2.4.3); a window coming back keeps the place. */
 function entered(element: HTMLElement, host: FerroHost): void {
   let outside = true;
@@ -76,7 +94,7 @@ function entered(element: HTMLElement, host: FerroHost): void {
     outside = false;
     const from = event.relatedTarget;
     const follows = from instanceof Node && (element.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    if (arrived) host.enter(follows);
+    if (arrived) host.enter(follows ? () => shiftTab(element) : undefined);
   });
 }
 

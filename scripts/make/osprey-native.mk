@@ -358,13 +358,15 @@ shadcn-wasm-parity:
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh wasm
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh parity
 
-## shadcn-gallery-web: [SHADCN-GALLERY-OSPREY] Build the canvas app in the shared browser host for local review.
+include scripts/make/ferroui-page.mk
+
+## shadcn-gallery-web: [SHADCN-GALLERY-FERROUI] The gallery's Osprey module beside FerroUI's, which paints it on one canvas.
 .PHONY: shadcn-gallery-web web-bundle-deps
 SHADCN_GALLERY_WEB := $(CURDIR)/src/toolchain/hosts/web/build/shadcn
-shadcn-gallery-web: web-bundle-deps
+shadcn-gallery-web: web-bundle-deps ferroui-page
 	OSPREY_BIN="$(abspath $(BIN))" node src/toolchain/hosts/web/scripts/build.mjs \
 	    --app src/osprey/examples/shadcn_gallery --title "shadcn component gallery" \
-	    --out "$(SHADCN_GALLERY_WEB)"
+	    --out "$(SHADCN_GALLERY_WEB)" --ferroui "$(FERROUI_PAGE_SITE)"
 	$(BIN) src/osprey/examples/shadcn_gallery/content --run --quiet --warnings-as-errors > "$(SHADCN_GALLERY_WEB)/routes.json"
 
 ## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that

@@ -10,7 +10,7 @@ import { register } from "node:module";
 interface FakeHost {
   open(element: string, send: (...args: unknown[]) => void): void;
   draw(shapes: Uint8Array, views: Uint8Array, text: Uint8Array, dark: boolean): void;
-  enter(backwards: boolean): void;
+  enter(back?: () => void): void;
   problems(): string[];
 }
 
@@ -23,6 +23,8 @@ class FakeElement {
   static readonly DOCUMENT_POSITION_FOLLOWING = 4;
   hidden = false;
   textContent = "";
+  name = "";
+  content = "";
   cleared = 0;
   blurred = 0;
   focused: unknown[] = [];
@@ -31,6 +33,7 @@ class FakeElement {
   enableButton: FakeElement | null = null;
   readonly attributes = new Map<string, string>();
   readonly listeners = new Map<string, ((event: { relatedTarget: unknown }) => void)[]>();
+  readonly dispatched: unknown[] = [];
   readonly children = new Set<unknown>();
   readonly following = new Set<unknown>();
   replaceChildren(): void { this.cleared += 1; }
@@ -49,6 +52,10 @@ class FakeElement {
   }
   dispatch(type: string, relatedTarget: unknown = null): void {
     for (const listener of this.listeners.get(type) ?? []) listener({ relatedTarget });
+  }
+  dispatchEvent(event: unknown): boolean {
+    this.dispatched.push(event);
+    return true;
   }
   contains(node: unknown): boolean { return node === this || this.children.has(node); }
   matches(selector: string): boolean { return selector === ":focus-visible" && this.focusVisible; }
@@ -99,15 +106,22 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   let colorScheme = "light";
   const scheme = { matches: false, addEventListener: () => {} };
   const body = new FakeElement();
+  const appendedMeta: FakeElement[] = [];
   const doc = {
     title: "Accordion | Osprey Native",
     body,
+    head: { append: (node: FakeElement) => { appendedMeta.push(node); } },
     activeElement: body as unknown,
     documentElement: { dataset: {} },
+    createElement: (_tag: string) => new FakeElement(),
     getElementById: (id: string) => elements[id] ?? null,
   };
+  globals.FERROUI_ENCODING = { encoding: "br", decoder: "brotli-decode.wasm" };
   globals.HTMLElement = FakeElement;
   globals.Node = FakeElement;
+  globals.KeyboardEvent = class {
+    constructor(readonly type: string, readonly init: Record<string, unknown>) {}
+  };
   globals.matchMedia = () => scheme;
   globals.getComputedStyle = () => ({ colorScheme });
   globals.MutationObserver = class {
@@ -145,6 +159,9 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
     "https://nimblesite.github.io/osprey-native/shadcn/components/assets/abcdef012345/ferroui-osprey-page.js",
   ]);
   assert.equal(fetched[0], "https://nimblesite.github.io/osprey-native/shadcn/components/assets/abcdef012345/app.wasm");
+  assert.equal(appendedMeta.length, 1);
+  assert.equal(appendedMeta[0]?.name, "ferroui-wasm-encoding");
+  assert.equal(appendedMeta[0]?.content, JSON.stringify({ encoding: "br", decoder: "brotli-decode.wasm" }));
 
   // Full live path setup.
   const drawnFrames: { shapes: number[]; views: number[]; text: number[]; dark: boolean }[] = [];
@@ -157,7 +174,10 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   const fakeHost: FakeHost = {
     open(element, send) { hostOpened.push(element); onTouch = send; },
     draw(shapes, views, text, dark) { drawnFrames.push({ shapes: [...shapes], views: [...views], text: [...text], dark }); },
-    enter(backwards) { enteredDirs.push(backwards); },
+    enter(back) {
+      enteredDirs.push(back !== undefined);
+      back?.();
+    },
     problems: () => hostProblems,
   };
   state.loadResult = { createRuntime: async () => fakeHost };
@@ -217,6 +237,13 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   root.focusVisible = false;
   root.dispatch("focusin", null);
   assert.deepEqual(enteredDirs, [false, true]);
+  assert.deepEqual(
+    root.dispatched.map((event) => ({ ...(event as Record<string, unknown>) })),
+    [
+      { type: "keydown", init: { key: "Tab", code: "Tab", shiftKey: true, bubbles: true, cancelable: true } },
+      { type: "keyup", init: { key: "Tab", code: "Tab", shiftKey: true, bubbles: true, cancelable: true } },
+    ],
+  );
 
   // Existing aria-label is preserved and document.body is not refocused.
   const customRoot = new FakeElement();

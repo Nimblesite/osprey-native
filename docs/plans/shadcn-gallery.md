@@ -14,15 +14,13 @@ and the [dashboard](shadcn-dashboard.md).
 
 User order, 17 Dec 2026: the gallery exists to show FerroUI rendering in the browser. This replaces every line below that lets the web host's canvas paint it.
 
-**Today:** the Osprey app is wasm, but ospreylang's shared TypeScript (`osprey-ui/webview/scene.ts`) paints its shapes with Canvas 2D. No FerroUI code is in the page.
+**Today:** two WebAssembly modules share the page. The Osprey app's draws nothing: each frame it tells goes to FerroUI's (`make _ferroui-page`), which paints it on one WebGL 2 canvas. No Canvas 2D is used.
 
-**Keep:** the Osprey app, its content, addresses and scene shapes. **Replace:** the browser painter.
-
-- [ ] `libferroui_capi` builds for `wasm32-unknown-emscripten` with its `browser` feature and the areas our host calls. FerroUI's CI only type-checks this build (`capi.yml`, `hosts-browser`); it has not been run in a page
-- [ ] A page shows one shape painted by FerroUI through `ferro_view_create(id, FERRO_VIEW_BROWSER)`
-- [ ] `src/toolchain/hosts/ferroui` runs on it, driven by the page instead of `ferro_app_run`
-- [ ] The Osprey gallery module's frames and events go through that host; the Accordion page works by pointer, keyboard and screen reader
-- [ ] A browser test fails unless FerroUI painted the canvas
+- [x] `libferroui_capi` builds for `wasm32-unknown-emscripten` with its `browser` feature and the areas our host calls
+- [x] A page shows one shape painted by FerroUI through `ferro_view_create(id, FERRO_VIEW_BROWSER)`
+- [x] `src/toolchain/hosts/ferroui` runs on it, driven by the page instead of `ferro_app_run`
+- [ ] The Osprey gallery module's frames and events go through that host; the Accordion page works by pointer and keyboard, and a screen reader hears every control. Left: it must hear the page's text too
+- [x] A browser test fails unless FerroUI painted the canvas
 - [ ] The gallery no longer loads the TypeScript painter, and its size, start-up and frame times are measured
 
 ## The bug: it was never ported [SHADCN-GALLERY-PORT]

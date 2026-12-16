@@ -14,8 +14,8 @@ test = false
 
 [dependencies]
 ferroui-osprey-native = { path = "@HOST@" }
-# `areas` is every call of `ferroui.h`; `type-tables` finds FerroUI's controls by name.
-ferroui-capi = { path = "@FERROUI@/src/FerroUI.CApi", default-features = false, features = ["browser", "type-tables", "areas"] }
+# Only the calls the host makes. `type-tables` finds FerroUI's controls, and reads their values from text, by name.
+ferroui-capi = { path = "@FERROUI@/src/FerroUI.CApi", default-features = false, features = ["browser", "type-tables", "drawing", "input", "accessibility"] }
 # The page's default face, which the C library sets up on no browser.
 ferroui-base = { path = "@FERROUI@/src/FerroUI.Base" }
 ferroui-fonts-inter = { path = "@FERROUI@/src/FerroUI.Fonts.Inter" }
@@ -32,3 +32,11 @@ inherits = "release"
 opt-level = "z"
 lto = "thin"
 codegen-units = 1
+
+# As FerroUI's own browser profile has them: what runs on every frame is built for speed.
+[profile.browser.package]
+ferroui-base.opt-level = "s"
+ferroui-controls.opt-level = "s"
+ferroui-system.opt-level = "s"
+ferroui-browser.opt-level = "s"
+ferroui-skia.opt-level = "s"

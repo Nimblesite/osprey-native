@@ -362,13 +362,14 @@ gpui-app-self-test: $(if $(MAC),_runtime_macos)
 	$(COMPILER_BUILD)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(APP_DIR)/run.sh --self-test "$(CURDIR)/$(SCRIPT_DIR)/self-test.json" "$(CURDIR)/target/gpui-self-test/$(notdir $(SCRIPT_DIR))" $(GPUI_WINDOW)
 
-## gpui-suites: Flock's, Painting's and Casting's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
-##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting}.json for scripts/coverage.mjs.
+## gpui-suites: Flock's, Painting's, Casting's and Orrery's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
+##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery}.json for scripts/coverage.mjs.
 gpui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
 	$(BIN) test src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
 	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
+	$(BIN) test src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works

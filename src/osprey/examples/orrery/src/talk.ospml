@@ -1,0 +1,102 @@
+// Orrery by voice or by agent: plain words in, the same changes the controls make out, and a sentence saying
+// what was done. "Show me Mars on 27 August 2003", "pause", "go faster", "take me to the transit of Venus".
+namespace orrery
+
+(** What a command has come to so far: the store, what was done, and the day's parts heard. *)
+type Heard =
+    so : Store
+    did : List<string>
+    heardYear : int
+    heardMonth : int
+    heardDate : int
+
+(** Understands commands in plain words. *)
+module Talk
+    // Punctuation becomes a space, so `2020-12-21`, `21/12/2020` and `Mars,` all come apart into words.
+    parted text = filterList (words (foldList ([",", ".", "!", "?", "-", "/", ":", "'"], toLowerCase text, \(t, mark) => replace t mark " " ?: t)), \w => w != "")
+
+    (** A sentence that says what can be asked. *)
+    export hint = "Try: show me Mars on 27 August 2003. Or: pause, play, faster, slower, today."
+
+    doing (heard, so, what) = heard(so = so, did = listAppend heard.did what)
+
+    place (speed, found, i) = match (listGet Voyage::speeds i ?: 0) == speed
+        true => i
+        false => found
+
+    paced (heard, by) =
+        here = range (0, length Voyage::speeds) |> fold 0 (\(found, i) => place (heard.so.deck.speed, found, i))
+        next = listGet Voyage::speeds (max 0 (min (satSub (length Voyage::speeds) 1) (satAdd here by))) ?: heard.so.deck.speed
+        doing (heard, Voyage::hurry (heard.so, next), Say::pace next)
+
+    // `21`, `21st` and `2020`: the number a word starts with, 0 when it starts with none.
+    number word = parseInt (foldList (["st", "nd", "rd", "th"], word, \(w, tail) => trimEnd (replace w tail " " ?: w))) ?: 0
+
+    // A number above 31 is a year, one after a year and before a month is a month (2020-12-21), any other a date.
+    counted (heard, n) = match n > 31
+        true => heard(heardYear = n)
+        false => match n < 1
+            true => heard
+            false => match heard.heardYear > 0 && heard.heardMonth == 0
+                true => heard(heardMonth = n)
+                false => heard(heardDate = n)
+
+    planetNamed word = filterList (Planets::all (), \p => toLowerCase p.name == word)
+
+    momentNamed word = filterList (Voyage::moments (), \m => m.keyword == word)
+
+    named (heard, word) = match planetNamed word
+        [p] => doing (heard, Voyage::follow (heard.so, p.name), "following ${p.name}")
+        _ => dated (heard, word)
+
+    dated (heard, word) = match Days::month word
+        0 => counted (heard, number word)
+        m => heard(heardMonth = m)
+
+    word (heard, w) = match w
+        "pause" | "stop" | "freeze" => doing (heard, Voyage::run (heard.so, false), "paused")
+        "play" | "go" | "start" | "resume" => doing (heard, Voyage::run (heard.so, true), "time is running")
+        "faster" => paced (heard, 1)
+        "slower" => paced (heard, 0 - 1)
+        "today" | "now" => doing (heard, Voyage::visit (heard.so, heard.so.today), "back to today")
+        _ => named (heard, w)
+
+    // The day asked for: a year alone means its first day, a month alone its first.
+    sought heard = Day(year = heard.heardYear, month = max 1 heard.heardMonth, date = max 1 heard.heardDate)
+
+    arrived heard = match heard.heardYear > 0
+        false => heard
+        true => match Days::real (sought heard)
+            false => heard(did = listAppend heard.did "there is no such day, so the date stays")
+            true => landed (heard, Days::since (sought heard))
+
+    // Arriving on a day that was asked for stops time, or it would be gone before it was seen.
+    landed (heard, at) = match at >= Voyage::first () && at <= Voyage::last ()
+        false => heard(did = listAppend heard.did "Orrery only knows 1800 to 2050, so the date stays")
+        true => doing (heard, Voyage::run (Voyage::visit (heard.so, at), false), "stopped on ${Days::words at}")
+
+    answered (store, done) =
+        deck = store.deck
+        store(deck = deck(asked = "", reply = done))
+
+    sentence did = "${toUpperCase (substring did 0 1 ?: "")}${substring did 1 (length did) ?: ""}."
+
+    plain (store, spoken) =
+        heard = arrived (foldList (spoken, Heard(so = store, did = [], heardYear = 0, heardMonth = 0, heardDate = 0), word))
+        match length heard.did == 0
+            true => Error(message = hint)
+            false => Success(value = answered (heard.so, sentence (join heard.did ", ")))
+
+    (** `store` after the command `text`, its reply saying what was done; a command with nothing to act on changes only the reply. *)
+    export obey (store, text) =
+        spoken = parted text
+        found = foldList (spoken, [], \(out, w) => listConcat out (momentNamed w))
+        match found
+            [m] => answered (Voyage::attend (store, m), "${m.title}, ${Days::words (Days::since m.when)}.")
+            _ => missed (store, plain (store, spoken))
+
+    missed (store, result) = match result
+        Success next => next
+        Error why =>
+            deck = store.deck
+            store(deck = deck(reply = "I did not catch that. ${why}"))

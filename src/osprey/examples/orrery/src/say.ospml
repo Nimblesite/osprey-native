@@ -1,0 +1,45 @@
+// Every sentence Orrery says about the sky, in words that read well aloud.
+namespace orrery
+
+(** Puts distances, light and the evening sky into words. *)
+module Say
+    (** `value` with `places` decimals. *)
+    export decimal (value, places) =
+        unit = pow 10.0 (toFloat places)
+        whole = floatToInt (round (abs value * unit)) ?: 0
+        digits = padStart (toString whole) (satAdd places 1) "0" ?: toString whole
+        cut = satSub (length digits) places
+        "${substring digits 0 cut ?: ""}.${substring digits cut (length digits) ?: ""}"
+
+    (** A speed in words. *)
+    export pace days = match days
+        1 => "1 day a second"
+        365 => "a year a second"
+        _ => "${toString days} days a second"
+
+    (** How long light takes to cross `au` astronomical units. *)
+    export light au =
+        seconds = floatToInt (round (au * 499.004784)) ?: 0
+        hours = intDiv seconds 3600
+        minutes = intDiv (satSub seconds (satMul hours 3600)) 60
+        match hours
+            0 => "${toString minutes} min ${toString (satSub seconds (satMul minutes 60))} s"
+            _ => "${toString hours} h ${toString minutes} min"
+
+    (** Where to look for a planet `away` degrees from the Sun and `east` degrees east of it. *)
+    export look (away, east) = match away < 12.0
+        true => "Lost in the Sun's glare"
+        false => match away > 150.0
+            true => "Up all night"
+            false => match east > 0.0
+                true => "In the evening, after sunset"
+                false => "In the morning, before sunrise"
+
+    (** The whole story of `p` on the day `at`, as one spoken answer. *)
+    export story (p, at) =
+        here = Planets::at (p, at)
+        earth = Planets::at (Planets::named "Earth", at)
+        far = decimal (Planets::gap (Planets::sun, here), 2)
+        match p.name
+            "Earth" => "Earth is ${far} AU from the Sun. Sunlight takes ${light (Planets::gap (Planets::sun, here))} to arrive."
+            name => "${name} is ${far} AU from the Sun and ${decimal (Planets::gap (earth, here), 2)} AU from Earth. Its light takes ${light (Planets::gap (earth, here))} to reach us."

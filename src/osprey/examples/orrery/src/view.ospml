@@ -1,0 +1,221 @@
+// Orrery's look: the sky as one scene, the planet being followed beside it and the controls beneath
+// ([UI-SCENE], [UI-REGIONS], [UI-MACHINE-A11Y]). Every planet drawn is also an element that a screen
+// reader, a voice or an AI agent finds by its name and presses.
+namespace orrery
+
+import ui::Ui
+import ui::Keyed
+import ui::Scenes
+import ui::Frames
+import ui::Symbols
+
+(** A place in the scene. *)
+type Spot =
+    sx : float
+    sy : float
+
+(** The sky, the panel and the controls. *)
+module View
+    skyNow () = perform Signal<Sky>.read ()
+
+    deckNow () = perform Signal<Deck>.read ()
+
+    wide = 900.0
+    tall = 640.0
+
+    // Distances shrink by their square root, or Neptune would leave Mercury no room: 1 AU is 55 units out, 30 AU is 301.
+    spot p =
+        out = sqrt (p.px * p.px + p.py * p.py)
+        scale = Planets::over (55.0, sqrt out, 0.0)
+        Spot(sx = wide * 0.5 + p.px * scale, sy = tall * 0.5 - p.py * scale)
+
+    (** Where `p` is drawn on the day `at`. *)
+    export drawn (p, at) = spot (Planets::at (p, at))
+
+    ink (p, alpha) = Scenes::rgba (p.red, p.green, p.blue, alpha)
+
+    // ---- the sky behind ----
+    part value = value - floor value
+
+    // Star `i` sits where a fixed scramble of its number puts it, so the sky is the same at every launch.
+    star i =
+        n = toFloat i
+        bright = part (sin (n * 78.233) * 43758.5453)
+        Scenes::disc (part (sin (n * 12.9898) * 43758.5453) * wide, part (sin (n * 39.3467) * 24634.6345) * tall, 0.4 + bright * bright * 0.9, Scenes::rgba (214, 226, 255, satAdd 40 (floatToInt (floor (bright * 170.0)) ?: 0)), 0)
+
+    stars () = mapList (toList (range (1, 260)), star)
+
+    space () = Scenes::rect (wide * 0.5, tall * 0.5, wide, tall, 0.0, Scenes::rgb (5, 7, 16), 0)
+
+    // The Sun's light thins out over sixteen rings around a white-hot centre.
+    ray i = Scenes::disc (wide * 0.5, tall * 0.5, 11.0 + toFloat i * toFloat i * 0.42, Scenes::rgba (255, 176, 72, max 3 (satSub 26 (satMul i 2))), 1)
+
+    sunlight () = listConcat (mapList (toList (range (1, 16)), ray)) [Scenes::disc (wide * 0.5, tall * 0.5, 13.0, Scenes::rgb (255, 206, 110), 4), Scenes::disc (wide * 0.5, tall * 0.5, 9.0, Scenes::rgb (255, 246, 222), 4)]
+
+    // ---- one planet ----
+    line places = foldList (places, [], \(out, p) => paired (out, spot p))
+
+    paired (out, s) = listConcat out [s.sx, s.sy]
+
+    path (p, at, chosen) = match chosen
+        true => Scenes::strip (line (Planets::behind (p, at, 6.283185307179586, 120)), ink (p, 120), 1.2, 2)
+        false => Scenes::strip (line (Planets::behind (p, at, 6.283185307179586, 120)), Scenes::rgba (150, 170, 214, 42), 0.8, 2)
+
+    joined (places, out, i) = match listGet places i
+        Success p => paired (out, spot p)
+        Error _ => out
+
+    // The way it came, as eight stretches that fade with distance, each starting where the last one ended.
+    stretch (places, p, i) = Scenes::strip (range (satMul i 3, satAdd (satMul i 3) 4) |> fold [] (\(out, j) => joined (places, out, j)), ink (p, satSub 210 (satMul i 25)), 2.4 - toFloat i * 0.22, 3)
+
+    wake (p, at) =
+        places = Planets::behind (p, at, 1.1, 24)
+        mapList (toList (range (0, 8)), \i => stretch (places, p, i))
+
+    // A round body lit from the Sun: a soft halo, the planet, and a paler cap on its sunward side.
+    body (p, s) =
+        dx = wide * 0.5 - s.sx
+        dy = tall * 0.5 - s.sy
+        lean = Planets::over (p.size * 0.32, hypot dx dy, 0.0)
+        [
+        Scenes::disc (s.sx, s.sy, p.size * 1.9, ink (p, 26), 5),
+        Scenes::disc (s.sx, s.sy, p.size * 1.4, ink (p, 44), 5),
+        Scenes::disc (s.sx, s.sy, p.size, Scenes::rgb (intDiv (satMul p.red 5) 8, intDiv (satMul p.green 5) 8, intDiv (satMul p.blue 5) 8), 6),
+        Scenes::disc (s.sx + dx * lean, s.sy + dy * lean, p.size * 0.72, ink (p, 255), 6),
+        ]
+
+    ringPoint (s, size, i) =
+        turn = toFloat i * 0.17453292519943295
+        x = cos turn * size
+        y = sin turn * size * 0.34
+        [s.sx + x * 0.94 - y * 0.34, s.sy + x * 0.34 + y * 0.94]
+
+    ring (s, size, alpha, stroke) = Scenes::strip (foldList (toList (range (0, 37)), [], \(out, i) => listConcat out (ringPoint (s, size, i))), Scenes::rgba (232, 210, 168, alpha), stroke, 7)
+
+    rings (p, s) = match p.name
+        "Saturn" => [ring (s, 19.0, 220, 2.6), ring (s, 23.5, 130, 2.0)]
+        _ => []
+
+    halo (s, size) = Scenes::strip (foldList (toList (range (0, 49)), [], \(out, i) => listConcat out [s.sx + cos (toFloat i * 0.1308996939) * size, s.sy + sin (toFloat i * 0.1308996939) * size]), Scenes::rgba (255, 255, 255, 235), 1.6, 8)
+
+    // The planet followed wears a white ring and a white, heavier name, so the choice never rests on colour alone.
+    reach p = match p.name
+        "Saturn" => 30.0
+        _ => p.size + 7.0
+
+    marked (p, s, chosen) = match chosen
+        true => [halo (s, reach p), Scenes::lettering (p.name, s.sx + reach p + 5.0, s.sy + 5.0, 15.0, Scenes::rgb (255, 255, 255), 0, 700.0, 9)]
+        false => [Scenes::lettering (p.name, s.sx + p.size * 1.4 + 5.0, s.sy + 4.0, 12.0, Scenes::rgb (190, 202, 228), 0, 500.0, 9)]
+
+    planet (p, sky) =
+        s = drawn (p, sky.at)
+        chosen = p.name == sky.chosen
+        listConcat (listConcat [path (p, sky.at, chosen)] (wake (p, sky.at))) (listConcat (body (p, s)) (listConcat (rings (p, s)) (marked (p, s, chosen))))
+
+    // ---- what an agent, a voice or a screen reader is told ----
+    // Every target is at least 24 units across (WCAG 2.2, 2.5.8), however small the planet is drawn.
+    grasp p = max 24.0 (p.size * 2.0)
+
+    told (p, sky) =
+        s = drawn (p, sky.at)
+        side = grasp p
+        ui::Accessible(accessRole = ui::Pressable, accessLabel = p.name, accessLeft = s.sx - side * 0.5, accessTop = s.sy - side * 0.5, accessWidth = side, accessHeight = side, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = p.name == sky.chosen)
+
+    nearer (sky, x, y, best, p) = match away (p, sky, x, y) < away (best, sky, x, y)
+        true => p
+        false => best
+
+    away (p, sky, x, y) =
+        s = drawn (p, sky.at)
+        hypot (s.sx - x) (s.sy - y)
+
+    (** The planet a press at (x, y) means: the nearest one within its target, or the one already followed. *)
+    export pressed (sky, x, y) =
+        near = foldList (Planets::all (), Planets::named "Mercury", \(best, p) => nearer (sky, x, y, best, p))
+        match away (near, sky, x, y) <= grasp near * 0.71
+            true => near.name
+            false => sky.chosen
+
+    (** The Solar System on the day shown. *)
+    export sky () =
+        now = skyNow ()
+        shapes = foldList (Planets::all (), listConcat [space ()] (listConcat (stars ()) (sunlight ())), \(out, p) => listConcat out (planet (p, now)))
+        Ui::described (Ui::scene (wide, tall, [], shapes, Touched), mapList (Planets::all (), \p => told (p, now)))
+
+    // ---- the planet followed ----
+    sight (p, at) =
+        here = Planets::at (p, at)
+        earth = Planets::at (Planets::named "Earth", at)
+        match p.name
+            "Earth" => "Under your feet"
+            _ => Say::look (Planets::apart (earth, Planets::sun, here), Planets::east (earth, here))
+
+    (** The day, and everything about the planet being followed. *)
+    export panel () =
+        now = skyNow ()
+        p = Planets::named now.chosen
+        Ui::column [
+        Ui::styled (Days::words now.at, ui::Title, ui::Primary),
+        Ui::picker ("Planet", mapList (Planets::all (), \o => Ui::choice (o.name, o.name)), p.name, PlanetChosen),
+        Ui::text (Say::story (p, now.at)),
+        Ui::pair ("In the sky", sight (p, now.at)),
+        Ui::caption p.fact,
+        ]
+
+    // ---- the controls ----
+    running deck = match deck.playing
+        true => Ui::button ("Pause", (Symbols::name ui::Pause), PlayPause)
+        false => Ui::button ("Play", (Symbols::name ui::Play), PlayPause)
+
+    replied deck = match deck.reply
+        "" => Ui::caption Talk::hint
+        reply => Ui::text reply
+
+    (** Time, moments and the command line. *)
+    export controls () =
+        deck = deckNow ()
+        moments = listConcat [Ui::choice ("", "Choose a moment")] (mapList (Voyage::moments (), \m => Ui::choice (m.keyword, m.title)))
+        Ui::column [
+        Ui::cluster (12, [
+        running deck,
+        Ui::button ("Back 30 days", (Symbols::name ui::NoSymbol), Back),
+        Ui::button ("Forward 30 days", (Symbols::name ui::NoSymbol), Forward),
+        Ui::picker ("Speed", mapList (Voyage::speeds, \s => Ui::choice (toString s, Say::pace s)), toString deck.speed, SpeedChosen),
+        Ui::picker ("Moment", moments, "", MomentChosen),
+        ]),
+        Ui::row [Ui::share (Ui::field ("Tell Orrery", deck.asked, "Show me Mars on 27 August 2003", Asked)), Ui::button ("Do it", (Symbols::name ui::Send), Tell)],
+        replied deck,
+        ]
+
+    side () =
+        inset = Frames::inset (20, 20, 20, 20)
+        inset(frameWidth = 320)
+
+    (** The page: the sky with its panel beside it, over the controls. *)
+    export root () = Ui::column [Ui::row [Ui::share (Ui::slot "sky"), Ui::framed (side (), Ui::slot "panel")], Ui::framed (Frames::inset (12, 20, 20, 20), Ui::slot "controls")]
+
+    skyJson s = JsonObject [JsonMember "at" (JsonFloat s.at), JsonMember "chosen" (JsonString s.chosen)]
+
+    deckJson d = JsonObject [JsonMember "playing" (JsonBool d.playing), JsonMember "speed" (JsonInt d.speed), JsonMember "asked" (JsonString d.asked), JsonMember "reply" (JsonString d.reply)]
+
+    (** Redraws the sky and panel when the day or planet changes, and the controls when they do. *)
+    export regions (before, store, frames, _) =
+        handle static Signal<Sky>
+            read => store.sky
+        handle static Signal<Deck>
+            read => store.deck
+        changed = listConcat (signalChanges before.sky store.sky skyJson (signalDependencies skyNow)) (signalChanges before.deck store.deck deckJson (signalDependencies deckNow))
+        [Keyed::region (frames, "sky", changed, sky), Keyed::region (frames, "panel", changed, panel), Keyed::region (frames, "controls", changed, controls), Keyed::region (frames, "root", changed, root)]
+
+    token (name, light, dark) = ui::Token(tokenName = name, tokenLight = light, tokenDark = dark)
+
+    (** The system's light or dark look around a sky that is always night. Every text and fill pair meets WCAG AA, which the suite works out. *)
+    export theme () = ui::Theme(tokens = [
+    token ("background", "#F5F6FB", "#0A0D1A"),
+    token ("surface", "#FFFFFF", "#141A2E"),
+    token ("text", "#151A2B", "#EEF2FF"),
+    token ("secondary", "#47526F", "#B4C0DE"),
+    token ("accent", "#8A4B00", "#FFC46B"),
+    token ("button", "#26304F", "#DCE4FF"),
+    token ("buttonText", "#FFFFFF", "#10162A"),
+    ], spacing = [4, 8, 12, 20, 28, 36], feedback = 120, settle = 220)

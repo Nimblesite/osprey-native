@@ -1,0 +1,63 @@
+// Calendar days as a count from J2000 (noon, 1 January 2000), the epoch planetary elements are given for.
+namespace orrery
+
+(** A Gregorian calendar day. *)
+type Day =
+    year : int
+    month : int
+    date : int
+
+(** Converts calendar days to days since J2000 and back, and reads and writes them as words. *)
+module Days
+    names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+    // Days from 1970-01-01, by years that start in March so a leap day comes last (Hinnant's civil calendar).
+    civil day =
+        y = match day.month <= 2
+            true => satSub day.year 1
+            false => day.year
+        era = intDiv y 400
+        yoe = satSub y (satMul era 400)
+        shifted = match day.month > 2
+            true => satSub day.month 3
+            false => satAdd day.month 9
+        doy = satSub (satAdd ((intDiv (satAdd (satMul 153 shifted) 2) 5)) day.date) 1
+        doe = satAdd (satSub (satAdd (satMul yoe 365) (intDiv yoe 4)) (intDiv yoe 100)) doy
+        satSub (satAdd (satMul era 146097) doe) 719468
+
+    (** Days since J2000 at noon on `day`. *)
+    export since day = toFloat (satSub (civil day) 10957)
+
+    (** The calendar day `at` days after J2000 falls on. *)
+    export day at =
+        z = satAdd (floatToInt (floor (at + 0.5)) ?: 0) 730425
+        era = intDiv z 146097
+        doe = satSub z (satMul era 146097)
+        yoe = intDiv (satSub (satAdd (satSub doe (intDiv doe 1460)) (intDiv doe 36524)) (intDiv doe 146096)) 365
+        doy = satSub doe (satSub (satAdd (satMul 365 yoe) (intDiv yoe 4)) (intDiv yoe 100))
+        mp = intDiv (satAdd (satMul 5 doy) 2) 153
+        month = match mp < 10
+            true => satAdd mp 3
+            false => satSub mp 9
+        early = satAdd yoe (satMul era 400)
+        year = match month <= 2
+            true => satAdd early 1
+            false => early
+        Day(year = year, month = month, date = satAdd (satSub doy ((intDiv (satAdd (satMul 153 mp) 2) 5))) 1)
+
+    (** `at` as people write it, such as `21 December 2020`. *)
+    export words at =
+        d = day at
+        "${toString d.date} ${listGet names (satSub d.month 1) ?: ""} ${toString d.year}"
+
+    begins (word, i) = length word >= 3 && startsWith (toLowerCase (listGet names i ?: "")) (toLowerCase word)
+
+    matching (word, found, i) = match begins (word, i)
+        true => satAdd i 1
+        false => found
+
+    (** A month's number by its name or at least its first three letters; 0 for any other word. *)
+    export month word = range (0, 12) |> fold 0 (\(found, i) => matching (word, found, i))
+
+    (** Whether the calendar has this day: 30 February does not survive the trip to a day count and back. *)
+    export real d = d.month >= 1 && d.month <= 12 && d.date >= 1 && structuralEquals (day (since d)) d

@@ -1,0 +1,15 @@
+namespace app
+
+import ui::Views
+import orrery::App
+import orrery::Voyage
+
+(** Retains the application-specific surface between host calls. *)
+effect Keep
+    keep : ui::Surface<orrery::Store, orrery::Act> => Unit
+
+initial () = Voyage::start 0.0
+program () = App::program ()
+
+platform work =
+    ( Views::shared work)

@@ -126,7 +126,11 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     shipping = "What are your shipping options?"
     returns = "What is your return policy?"
     support = "How can I contact customer support?"
-    labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support]
+    labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support,
+        "How do I reset my password?", "Can I change my subscription plan?", "What payment methods do you accept?",
+        "Notification Settings", "Privacy & Security", "Billing & Subscription",
+        "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
+        "How does billing work?", "Is my data secure?", "What integrations do you support?"]
     expect (mapList (tree (), \item => item.accessLabel), labels)
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)
@@ -155,6 +159,39 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
         expect ((at shipping).accessSelected, true)
         tap support
         expect ((at support).accessSelected, true))))
+
+opened () = mapList (filterList (tree (), \one => one.accessSelected), \one => one.accessLabel)
+
+// Uses the triggers `labels` in turn, and expects only `open` to be open after them.
+uses (labels, open) =
+    forEachList labels (\label => tap label)
+    expect (opened (), listPrepend open "Base UI")
+
+test ("each Accordion example opens its own items: one at a time, several where upstream allows it, and never a disabled one", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "web", []))
+    opens "/shadcn/components/base/accordion/"
+    shipping = "What are your shipping options?"
+    reset = "How do I reset my password?"
+    plan = "Can I change my subscription plan?"
+    notices = "Notification Settings"
+    privacy = "Privacy & Security"
+    billing = "Billing & Subscription"
+    history = "Can I access my account history?"
+    email = "How do I update my email address?"
+    bordered = "How does billing work?"
+    secure = "Is my data secure?"
+    forEachList [390.0, 1280.0] (\width =>
+        viewed (width, 900.0)
+        uses ([], [shipping, reset, notices, bordered])
+        uses ([plan], [shipping, plan, notices, bordered])
+        uses ([privacy, billing], [shipping, plan, notices, privacy, billing, bordered])
+        uses ([notices, "Premium feature information, disabled"], [shipping, plan, privacy, billing, bordered])
+        uses ([history], [shipping, plan, privacy, billing, history, bordered])
+        uses ([email, secure], [shipping, plan, privacy, billing, email, secure])
+        uses ([reset, privacy, billing, notices, email, bordered], [shipping, reset, notices, bordered]))
+    // The bordered example's rows sit inside its border and padding.
+    expect (tenth ((at bordered).accessLeft - (at reset).accessLeft), "170")
+    expect (tenth ((at reset).accessWidth - (at bordered).accessWidth), "340")))
 
 laid (family, slug, wide, dark) =
     use page <- andThen (shadcn_content::Pages::find (family, slug))

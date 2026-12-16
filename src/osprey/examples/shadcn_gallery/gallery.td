@@ -39,19 +39,44 @@ type Introduction {
     preview: Area
 }
 
-# One disclosure from the pinned Base UI Accordion example.
+# One item of an Accordion example, from upstream's own file.
 type Disclosure {
     id: String
     question: String
     answer: String
+    disabled: Bool
 }
 
-# A trigger and its wrapped panel in preview coordinates.
+# An Accordion example: whether several items open at once, and whether it has a border around it.
+type DisclosureExample {
+    name: String
+    multiple: Bool
+    boxed: Bool
+    items: List<Disclosure>
+}
+
+# A trigger and its wrapped panel on the page. The key is its example's name and its own.
 type DisclosureRow {
+    key: String
     item: Disclosure
     trigger: Area
     panel: List<String>
     height: Float
+    last: Bool
+}
+
+# An example in its frame.
+type PlacedExample {
+    example: DisclosureExample
+    frame: Area
+    rows: List<DisclosureRow>
+}
+
+# What an Accordion is drawn with.
+type AccordionInks {
+    divider: Rgba
+    body: BoxStyle
+    icon: BoxStyle
 }
 
 # What the examples on a page draw, and their controls.
@@ -116,6 +141,8 @@ type Store {
     down: Bool
     last: String
     navigation: Navigation
-    expanded: String
+    expanded: List<String>
     armed: String
+    frames: List<Frame>
+    framedFor: String
 }

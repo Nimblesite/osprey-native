@@ -35,12 +35,31 @@ type Disclosure =
     id : string
     question : string
     answer : string
+    disabled : bool
+
+type DisclosureExample =
+    name : string
+    multiple : bool
+    boxed : bool
+    items : List<Disclosure>
 
 type DisclosureRow =
+    key : string
     item : Disclosure
     trigger : Area
     panel : List<string>
     height : float
+    last : bool
+
+type PlacedExample =
+    example : DisclosureExample
+    frame : Area
+    rows : List<DisclosureRow>
+
+type AccordionInks =
+    divider : design::Rgba
+    body : design::BoxStyle
+    icon : design::BoxStyle
 
 type Drawn =
     shapes : List<ui::Primitive>
@@ -89,5 +108,7 @@ type Store =
     down : bool
     last : string
     navigation : Navigation
-    expanded : string
+    expanded : List<string>
     armed : string
+    frames : List<Frame>
+    framedFor : string

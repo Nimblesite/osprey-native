@@ -87,12 +87,12 @@ module App
     anchored (location, anchor) = Areas::pressable (anchor.label, anchor.place, anchor.address == shadcn_content::Paths::href location)
 
     // The examples this page draws so far, and the controls in them.
-    examples (store, slug, theme, intro) = match Accordion::selected slug
+    examples (store, slug, theme, body : Flow) = match Accordion::selected slug
         false => Success(value = Drawn(shapes = [], controls = []))
         true =>
-            rows = Accordion::rows (intro.preview, store.expanded)
-            use shapes <- andThen (Accordion::draw (theme, store, rows))
-            Success(value = Drawn(shapes = shapes, controls = Accordion::controls (rows, store.expanded)))
+            placed = Accordion::placed (body.frames, store.expanded)
+            use shapes <- andThen (Accordion::draw (theme, store, placed))
+            Success(value = Drawn(shapes = shapes, controls = Accordion::controls (placed, store.expanded)))
 
     article (store, location, family, slug) =
         use theme <- andThen (shadcn::Shadcn::theme (appearance store))
@@ -100,7 +100,7 @@ module App
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme))
         use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
-        use live <- andThen (examples (store, slug, theme, intro))
+        use live <- andThen (examples (store, slug, theme, body))
         shapes = listConcat (listConcat (page (store, ground)) intro.shapes) (listConcat body.shapes live.shapes)
         Success(value = canvas (store, shapes, listConcat (mapList (body.anchors, \anchor => anchored (location, anchor))) live.controls))
 
@@ -118,7 +118,7 @@ module App
         AddressFailed reason => failure (store, reason)
 
     (** The gallery in shadcn's documentation width, until its window says its own size: a browser measures only a scene that has one. *)
-    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), armed = "")
+    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), armed = "", frames = [], framedFor = "")
 
     opened context =
         first = start ()
@@ -143,31 +143,32 @@ module App
         Error _ => ui::Runtime::step store
         Success controls => pointed (store, controls, x, y, down)
 
-    target (store, family, slug, x, y) =
-        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
-        use intro <- andThen (introduction (store, family, slug, theme))
-        Success(value = Accordion::target (Accordion::rows (intro.preview, store.expanded), x, y))
+    // Where the page's examples are: laid out again only when the page or the width is another.
+    laidOut (store, location, family, slug) =
+        key = "${shadcn_content::Paths::href location} ${store.wide}"
+        match store.framedFor == key
+            true => Success(value = store)
+            false =>
+                use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+                use component <- andThen (shadcn_content::Pages::find (family, slug))
+                use intro <- andThen (Document::intro (component, store.wide, theme))
+                use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
+                Success(value = store(frames = body.frames, framedFor = key))
 
     expanded (store, hit, down) = match !down && store.down && hit != "" && hit == store.armed
         false => store.expanded
-        true => match store.expanded == hit
-            true => ""
-            false => hit
+        true => Accordion::toggled (store.expanded, hit)
 
-    accordionPointer (store, family, slug, x, y, down) =
-        updated = store(x = x, y = y, down = down)
-        match target (store, family, slug, x, y)
-            Error _ => ui::Runtime::step updated
-            Success found =>
-                hit = match found
-                    Some id => id
-                    None => ""
-                armed = match down
-                    false => ""
-                    true => match store.down
-                        true => store.armed
-                        false => hit
-                ui::Runtime::step (updated(armed = armed, expanded = expanded (store, hit, down)))
+    accordionPointer (before, location, family, slug, x, y, down) = match laidOut (before, location, family, slug)
+        Error _ => ui::Runtime::step (before(x = x, y = y, down = down))
+        Success store =>
+            hit = Accordion::target (Accordion::placed (store.frames, store.expanded), x, y)
+            armed = match down
+                false => ""
+                true => match store.down
+                    true => store.armed
+                    false => hit
+            ui::Runtime::step (store(x = x, y = y, down = down, armed = armed, expanded = expanded (store, hit, down)))
 
     tab (store, location, family, slug, x, y) =
         use theme <- andThen (shadcn::Shadcn::theme (appearance store))
@@ -196,7 +197,7 @@ module App
             Success (Some anchor) => tabPointer (store, anchor, x, y, down)
             Error _ => ui::Runtime::step (store(x = x, y = y, down = false, armed = ""))
             Success None => match Accordion::selected slug
-                true => accordionPointer (store, family, slug, x, y, down)
+                true => accordionPointer (store, location, family, slug, x, y, down)
                 false =>
                     armed = match down
                         true => store.armed

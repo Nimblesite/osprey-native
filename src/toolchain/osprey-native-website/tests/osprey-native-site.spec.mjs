@@ -37,6 +37,16 @@ async function wears(page, mode, label) {
 
 test("Perception shows Instrument mode and its live cutoff sweep", async ({ page, request }) => {
   await page.goto(serverHandle.url);
+  const closeup = page.locator(".device-desktop video");
+  await expect(closeup).toHaveAccessibleName("Melt Lead instrument panel in Perception Studio");
+  await expect(closeup).toHaveJSProperty("muted", false);
+  await closeup.evaluate(video => video.play());
+  await expect.poll(() => closeup.evaluate(video => video.currentTime)).toBeGreaterThan(0.2);
+  expect(await closeup.evaluate(video => { video.pause(); return video.duration; })).toBeCloseTo(24, 1);
+  await page.getByRole("tab", { name: "Custom Canvas" }).click();
+  const panel = page.getByRole("img", { name: /Circuit instrument panel/ });
+  await panel.scrollIntoViewIfNeeded();
+  await expect(panel).toHaveJSProperty("naturalWidth", 1200);
   const studio = page.getByLabel("Perception Studio instrument controls", { exact: true });
   await expect(studio).toHaveJSProperty("muted", false);
   const captions = await served(request, await studio.locator("track").getAttribute("src"));
@@ -141,8 +151,8 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
 
   // 3. Playable videos have posters and English WebVTT caption tracks
   const videos = page.locator("video");
-  await expect(videos).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
+  await expect(videos).toHaveCount(4);
+  for (let i = 0; i < 4; i++) {
     const poster = await videos.nth(i).getAttribute("poster");
     expect(poster).toMatch(/^\/assets\/videos\/.+\.jpg$/);
     await served(request, poster);

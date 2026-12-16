@@ -52,6 +52,19 @@ Branch `design-system`, reviewed against `main` on 16 December 2026. Eight read-
 - [ ] **[REVIEW-TEST-GUIDE] low, read.** `shadcn_guide` exits 0 on its error branches, CI ignores what it prints, and the code shown in `docs/guides/shadcn.md` is a different copy. Show the built file, fail on an error and compare the output.
 - [ ] **[REVIEW-DUP-HELPERS] low, read.** The radius scale is written in both `utilities.ospml` and `request.ospml`. Twelve functions that `StyleJson` exports are used only inside it.
 
+## OspreyNativeClaude1: goldens, CI and release wiring, second round
+
+- [ ] **[REVIEW-CI-ORACLE-ROOTS] high, read.** The oracle runs in `.split`, and its `osprey.toml` names `../../../json/src`. `scripts/workspace.sh` links that folder only off CI, so the `shadcn-oracle` job cannot compile. Run it from the workspace root and name the goldens under `.split`.
+- [ ] **[REVIEW-RELEASE-GOLDENS-KIT] high, read.** `kits-changed.sh` does not list `hosts/goldens` for `ferroui`, though that host compiles it. A release that changes only the comparer ships the old FerroUI kit.
+- [ ] **[REVIEW-GOLDENS-DAMAGED] medium, read.** Two identical damaged files pass, because equal bytes return before any row is read. Decode one first.
+- [ ] **[REVIEW-GOLDENS-SHADE] medium, read.** `--shade 255` can never fail, and two suites expect it to pass. Refuse it.
+- [ ] **[REVIEW-GOLDENS-PINNED] medium, read.** `shadcn-oracle` runs on `macos-latest` and keys its goldens by system alone. `HostGoldens.md` wants a pinned `macos-NN`, and the environment and scale in the path.
+- [ ] **[REVIEW-WASM-VALIDATE] medium, read.** `wasm-validate` is skipped where it is missing, and no runner installs it. Install it, and fail without it.
+- [ ] **[REVIEW-CI-HEADERS] medium, read.** Headers are compared only across Apple targets and, with an NDK, Android. Compare Linux's and Windows's too.
+- [ ] **[REVIEW-DUP-COMPARERS] medium, read.** SwiftUI, WinUI, Android and Talon still have their own golden comparers, with other limits. Move each to `osprey-native goldens`.
+- [ ] **[REVIEW-GOLDENS-SMALL] low, read.** `--allow 0.29` refuses exactly 29 of 10,000 pixels; `--update` leaves an old `-diff.png`; `SHADCN_ONLY` with a misspelt name passes with nothing compared; the oracle keeps old modules after its lock file changes; folder mode skips `.PNG`.
+- [ ] **[REVIEW-WASM-UNGATED] low, read.** `shadcn/wasm` has no coverage threshold, and its "browser shim" is a third copy that drops bytes. Use the web host's.
+
 ## Fixed
 
 - [x] **[REVIEW-HOST-INK] high, run.** The FerroUI host drew pair values, field and picker labels and section titles in black whatever the theme, so they vanished on a dark one. They now take the theme's `text` colour. 90474a0c

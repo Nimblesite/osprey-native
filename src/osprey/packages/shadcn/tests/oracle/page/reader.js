@@ -135,6 +135,8 @@
   // Upstream gives these parts no style: they wrap or become the app's own element.
   const plain = /^((dropdown-menu|context-menu|tooltip)-trigger|popover-anchor|.*-menu-radio-group|.*-radio-group(?<!^radio-group)|select-group|accordion)$/
   function partOf(el) {
+    // A button that opens a layer wears the layer's name for its trigger.
+    if (el.dataset.variant && /^(dropdown-menu|popover|tooltip)-trigger$/.test(named(el) ?? "")) return "button"
     if (plain.test(named(el) ?? "")) return undefined
     if (el.closest("tfoot") && /^table-(row|cell)$/.test(named(el))) return named(el).replace("table-", "table-footer-")
     if (named(el)) return named(el)

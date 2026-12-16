@@ -58,16 +58,13 @@
   // Parts a browser draws inside another element, and where.
   const inner = { "input-placeholder": "::placeholder", "textarea-placeholder": "::placeholder", "input-selection": "::selection", "input-file-button": "::file-selector-button", "tabs-trigger-line": "::after" }
   const owners = { input: ["input-placeholder", "input-selection", "input-file-button"], textarea: ["textarea-placeholder"], "tabs-trigger": ["tabs-trigger-line"], "table-checkbox": ["checkbox"] }
-  // A checkbox in a table is the app's own checkbox, which the table only moves.
-  const homes = { "table-checkbox": { checkbox: "checkbox" } }
   let worn = []
 
   const everything = () => [...document.querySelectorAll("#stage *, body > :not(#stage):not(script) *, body > [data-slot]")]
-  // Which parts the scene has, and whether each is under the part that has the state.
-  window.parts = selector => {
-    const at = document.querySelector(selector)
+  // Every part the view has, with the element it is drawn on. A checkbox in a table is the app's own, which the table only moves.
+  window.parts = () => {
     worn = everything().map(el => ({ el, part: window.partOf(el), solid: el instanceof SVGElement && !["none", "rgb(0, 0, 0)"].includes(getComputedStyle(el).fill) })).filter(w => w.part)
-    return worn.flatMap(({ el, part }) => [part, ...(owners[part] ?? [])].map(name => ({ name, home: homes[part]?.[name], first: el.matches("thead tr"), own: at.contains(el) })))
+    return worn.flatMap(({ el, part }) => [part, ...(owners[part] ?? [])].map(name => ({ el, part: name })))
   }
   function framed(el, kept) {
     const now = getComputedStyle(el)
@@ -104,10 +101,10 @@
     own.textContent = rules.join("\n")
   }
   window.undress = () => { document.getElementById("osprey")?.remove(); delete document.documentElement.dataset.osprey }
-  // The rectangle every part draws in, with the trigger a menu opens from, and room for rings and shadows. A backdrop covers the
+  // The rectangle every part draws in, with the app around it, and room for rings and shadows. A backdrop covers the
   // window, so it does not count.
   window.extents = () => {
-    const shown = [...worn.filter(w => !w.part.endsWith("-overlay")).map(w => w.el), ...document.querySelectorAll("[data-slot$=\"-trigger\"]")]
+    const shown = [...worn.filter(w => !w.part.endsWith("-overlay")).map(w => w.el), ...document.querySelectorAll("#stage *")]
     const boxes = shown.map(el => el.getBoundingClientRect()).filter(b => b.width && b.height)
     const [x, y] = [Math.floor(Math.min(...boxes.map(b => b.left))) - 12, Math.floor(Math.min(...boxes.map(b => b.top))) - 12]
     const [left, top] = [Math.max(0, x), Math.max(0, y)]

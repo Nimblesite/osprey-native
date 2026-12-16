@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 import { flushSync } from "react-dom"
 import { ArrowRight } from "lucide-react"
 import { toast } from "sonner"
+import { pictured, room } from "./pictures"
 import * as Ui from "@/registry/new-york-v4/ui/all"
 
 type Props = Record<string, string>
@@ -25,11 +26,17 @@ const aria = (has: (s: string) => boolean) => (has("invalid") ? { "aria-invalid"
 const iconic = (p: Props) => p.size?.startsWith("icon") ?? false
 const usable = (p: Props) => !iconic(p) || p.icon === "true"
 const scenes: Scene[] = []
+// Measuring wants each part alone; a picture wants the component as an app uses it.
+const measuring = new URLSearchParams(location.search).get("mode") === "measure"
+const drawnAs = (component: string, primary: string): Scene["draw"] | undefined => {
+  const picture = measuring ? undefined : pictured(component, primary)
+  return picture && ((p, has) => picture({ ...p, kind: primary.slice(component.length + 1) }, has))
+}
 const add = (component: string, primary: string, axes: Record<string, string[]>, apps: string[][], hosts: string[], draw: Scene["draw"], narrow = false) =>
   // Sizes and icons never change what a state does, so only the first of each meets every state.
-  every(axes).filter(usable).forEach(props => {
+  every(axes).filter(usable).filter(p => measuring || p.last !== "true").forEach(props => {
     const plain = ["size", "icon"].every(axis => !axes[axis] || props[axis] === axes[axis][0])
-    scenes.push({ component, primary, props, apps: plain ? apps : apps.filter(a => a.length === 0 || a[0] === "selected" && a.length === 1), hosts: plain ? hosts : still, draw, narrow })
+    scenes.push({ component, primary, props, apps: plain ? apps : apps.filter(a => a.length === 0 || a[0] === "selected" && a.length === 1), hosts: plain ? hosts : still, draw: drawnAs(component, primary) ?? draw, narrow })
   })
 
 const any = Ui as any
@@ -85,7 +92,8 @@ for (const [component, name, Root] of menus) {
   add(component, `${component}-checkbox-item`, {}, [[], ["selected"], ["disabled"], ["selected", "disabled"]], menuHosts, (_, has) => frame(<Check checked={has("selected")} disabled={has("disabled")}>Status bar</Check>))
   add(component, `${component}-radio-item`, {}, [[], ["selected"], ["disabled"], ["selected", "disabled"]], menuHosts, (_, has) => frame(<Radios value={has("selected") ? "a" : ""}><Radio value="a" disabled={has("disabled")}>Top</Radio></Radios>))
   add(component, `${component}-sub-trigger`, { inset: yes }, [[], ["open"]], menuHosts, (p, has) => frame(<Sub open={has("open")}><SubTrigger inset={on(p, "inset") || undefined}>More tools</SubTrigger><SubContent>Developer tools</SubContent></Sub>))
-  add(component, `${component}-label`, { inset: yes }, none, still, p => frame(<><Label inset={on(p, "inset") || undefined}>My account</Label><Line /></>))
+  // A menu's pictures have its label in them already.
+  if (measuring) add(component, `${component}-label`, { inset: yes }, none, still, p => frame(<><Label inset={on(p, "inset") || undefined}>My account</Label><Line /></>))
 }
 
 add("popover", "popover-content", {}, none, still, () => <Ui.Popover open><Ui.PopoverAnchor /><Ui.PopoverContent><Ui.PopoverHeader><Ui.PopoverTitle>Dimensions</Ui.PopoverTitle><Ui.PopoverDescription>Set the size of the layer.</Ui.PopoverDescription></Ui.PopoverHeader></Ui.PopoverContent></Ui.Popover>)
@@ -101,6 +109,7 @@ const root = createRoot(document.getElementById("stage")!)
     document.documentElement.classList.toggle("dark", dark)
     document.documentElement.style.colorScheme = dark ? "dark" : "light"
     const scene = scenes[index]
+    if (!measuring) document.getElementById("stage")!.style.width = `${(room[scene.component] ?? 320) + 32}px`
     flushSync(() => root.render(null))
     toast.dismiss()
     flushSync(() => root.render(<React.Fragment key={Math.random()}>{scene.draw(scene.props, s => app.includes(s))}</React.Fragment>))

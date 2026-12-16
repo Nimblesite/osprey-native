@@ -96,11 +96,9 @@
   function applyTheme(mode, { persist = true } = {}) {
     if (mode === "auto") {
       document.documentElement.removeAttribute("data-theme");
-      toggleBtn?.setAttribute("aria-pressed", "false");
       if (themeLabel) themeLabel.textContent = "Theme: Auto";
     } else {
       document.documentElement.setAttribute("data-theme", mode);
-      toggleBtn?.setAttribute("aria-pressed", "true");
       if (themeLabel) themeLabel.textContent = mode === "dark" ? "Theme: Dark" : "Theme: Light";
     }
     if (persist) writeStoredTheme(mode);

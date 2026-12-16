@@ -183,7 +183,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await page.locator('nav[aria-label="Primary"] a[href="/docs/"]').click();
   await expect(page).toHaveURL(/\/docs\/$/);
   await wears(page, "light", "Light");
-  await expect(themeBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(themeBtn).toHaveAccessibleName("Theme: Light");
 
   await themeBtn.click(); // Dark
   await wears(page, "dark", "Dark");
@@ -386,14 +386,14 @@ test("Find-in-page reveals its tab, the theme follows other tabs and survives bl
     for (let press = 0; press < presses; press += 1) await other.locator("#theme-toggle").click();
     await expect(html).toHaveAttribute("data-theme", theme);
     await expect(label).toHaveText(text);
-    await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#theme-toggle")).toHaveAccessibleName(text);
   }
   await other.evaluate(() => localStorage.setItem("unrelated-key", "light"));
   await expect(html).toHaveAttribute("data-theme", "dark");
   await other.locator("#theme-toggle").click();
   await expect(html).not.toHaveAttribute("data-theme", /.*/);
   await expect(label).toHaveText("Theme: Auto");
-  await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#theme-toggle")).toHaveAccessibleName("Theme: Auto");
   // The page's own toggle carries on from the theme the other tab set.
   await page.locator("#theme-toggle").click();
   await expect(html).toHaveAttribute("data-theme", "light");

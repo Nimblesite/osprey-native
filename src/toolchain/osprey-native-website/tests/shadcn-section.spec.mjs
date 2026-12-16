@@ -56,7 +56,13 @@ const contrasts = (page) => page.evaluate(() => {
   return found.sort((a, b) => a.ratio - b.ratio);
 });
 
-const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// The body clips what hangs over its side, which hides it from the page's own width: let it spill while measuring.
+const fits = (page) => page.evaluate(() => {
+  document.body.style.overflowX = "visible";
+  const fit = document.documentElement.scrollWidth <= window.innerWidth;
+  document.body.style.overflowX = "";
+  return fit;
+});
 
 let serverHandle;
 test.beforeAll(async () => { serverHandle = await startServer(0); });
@@ -120,6 +126,7 @@ test("The components page shows the package's 25 components, each measuring what
   const table = measured();
   const components = [...new Set([...table.keys()].map((key) => key.split("|")[0]))].sort();
   const parts = new Set([...table.keys()].map((key) => key.split("|").slice(0, 2).join("|")));
+  const states = new Set([...table.keys()].flatMap((key) => key.split("|")[3].split("@")[0].split(",")));
   expect(components).toHaveLength(25);
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -128,9 +135,10 @@ test("The components page shows the package's 25 components, each measuring what
     expect((await page.locator(".ui-spec").evaluateAll((all) => all.map((one) => one.id))).sort()).toEqual(components);
     expect((await page.locator(".ui-index a").evaluateAll((all) => all.map((one) => one.hash.slice(1)))).sort()).toEqual(components);
     for (const call of await page.locator(".ui-spec pre").allTextContents()) {
-      const [, component, part, props] = call.match(/^Shadcn::style \("([a-z-]+)", "([a-z-]+)", "([^"]*)", "[a-z,-]*", dark, 1280\)$/) ?? [];
+      const [, component, part, props, worn] = call.match(/^Shadcn::style \("([a-z-]+)", "([a-z-]+)", "([^"]*)", "([a-z,-]*)", dark, 1280\)$/) ?? [];
       expect(parts, call).toContain(`${component}|${part}`);
       expect([...table.keys()].some((key) => key.startsWith(`${component}|${part}|${props}|`)), `${call} names real props`).toBe(true);
+      for (const state of worn.split(",")) expect(states, `${call} names real states`).toContain(state);
     }
 
     const specimens = await page.locator("[data-style]").evaluateAll((all) => all.map((element) => {
@@ -207,13 +215,26 @@ test("Every control answers the keyboard by its plain name, and the whole sectio
   for (const control of await page.locator("main :is(a[href], button, input, select, textarea, summary):visible").all()) {
     const name = await control.evaluate((one) => (one.labels?.[0] ?? one).textContent.trim() || one.getAttribute("aria-label"));
     expect(name, "every control has a name").toBeTruthy();
+    // Left under the sticky header, a control must come out from it when the keyboard reaches it.
+    await control.evaluate((one) => window.scrollBy(0, one.getBoundingClientRect().top - 10));
     await control.focus();
     const ring = await control.evaluate((one) => {
       const worn = getComputedStyle(one).outlineStyle === "none" ? one.closest("label") ?? one : one;
       const style = getComputedStyle(worn);
       const under = window.probe.behind(worn.parentElement);
-      return { width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle, ratio: window.probe.ratio(window.probe.paint(...under, style.outlineColor), window.probe.paint(...under)) };
+      const room = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+      const index = one.closest(".ui-index")?.getBoundingClientRect();
+      const box = worn.getBoundingClientRect();
+      return {
+        hidden: !one.closest(".ui-index") && box.top < document.querySelector(".site-header").getBoundingClientRect().bottom && window.scrollY > 0,
+        cut: Boolean(index) && (box.left - room < index.left || box.right + room > index.right),
+        width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle, ratio: window.probe.ratio(window.probe.paint(...under, style.outlineColor), window.probe.paint(...under)),
+      };
     });
+    expect(ring.hidden, `${name} is under the header`).toBe(false);
+    expect(ring.cut, `${name}: focus ring is cut off`).toBe(false);
+    const link = await control.evaluate((one) => one.closest("#button") && { name: one.textContent.trim(), heading: document.querySelector(one.hash || "none")?.querySelector("h2, h3")?.textContent.trim() });
+    if (link?.heading) expect(link.name, "a link within the page is named after the part it leads to").toBe(link.heading);
     expect(ring.style, `${name} shows focus`).not.toBe("none");
     expect(ring.width, name).toBeGreaterThanOrEqual(2);
     expect(ring.ratio, `${name}: focus ring`).toBeGreaterThanOrEqual(3);

@@ -7,7 +7,10 @@
   const forced = { hover: ["hover"], pressed: ["active"], "focus-visible": ["focus", "focus-visible"] }
   const focusFollowsPointer = /-item$|-sub-trigger$/
   const named = props => Object.entries(props).filter(([, v]) => v !== "false").map(([k, v]) => `${k}=${v}`).join(",")
-  const title = v => [named(v.props).replaceAll(",", ", ") || "default", v.states.replaceAll(",", ", ")].filter(Boolean).join(" · ")
+  // The first prop heads a view's group, so its own words are only what else sets it apart from the plain one.
+  const words = ([name, value]) => (value === "true" ? name : value)
+  const title = v => [...Object.entries(v.props).slice(1).filter(([, value]) => !["false", "default"].includes(value)).map(words), v.states.replaceAll(",", ", ")].filter(Boolean).join(" · ") || "at rest"
+  const heading = v => [window.oracle.list()[v.scene].primary, ...Object.entries(v.props).slice(0, 1).filter(([, value]) => value !== "false").map(words)].join(" · ")
   const width = 1600
 
   // A popup library places its layers over a few frames: the view is ready once nothing has moved for three looks.
@@ -29,8 +32,7 @@
     // Still from the start: a layer placed while its anchor zooms in lands wherever that moment put it.
     window.still(mode !== "measure")
     await window.oracle.show(v.scene, v.app, v.dark)
-    const selector = scene.component === "sonner" ? "[data-action]" : `[data-slot="${scene.primary}"]`
-    const at = document.querySelector(selector)
+    const at = window.subject(scene)
     await stilled()
     // A submenu may be placed before its menu is, so every layer is placed once more from where things stand.
     dispatchEvent(new Event("resize"))
@@ -39,11 +41,11 @@
     if (v.app.includes("disabled") && (inert ? v.host !== "" : v.host.includes("focus"))) return parent.postMessage({ id: v.id, skip: true }, "*")
     window.force(at, v.host.split(",").filter(Boolean).flatMap(h => (h === "hover" && focusFollowsPointer.test(scene.primary) && !scene.primary.startsWith("radio") ? ["hover", "focus"] : forced[h])))
     const whole = v.host === "" && (v.app.length === 0 || v.app.includes("open"))
-    const requests = window.parts(selector).map(p => JSON.stringify({ op: "style", component: p.home ?? component, part: p.name, props: p.home ? "" : named(p.first ? { ...scene.props, last: "false" } : scene.props), states: p.home || p.first ? "" : whole || p.own ? v.states : v.app.includes("open") ? "open" : "", dark: v.dark, width: 1024 }))
     if (mode === "measure") return parent.postMessage({ id: v.id, rows: measured(scene, v, whole ? undefined : at) }, "*")
+    const requests = window.requests(scene, v, at)
     const clip = window.extents()
     const boxed = lines => Object.fromEntries(Object.entries(lines).map(([part, line]) => { const r = window.seen[part].el.getBoundingClientRect(); return [part, { ...line, box: [r.x, r.y, r.width, r.height].map(n => Math.round(n * 100) / 100).join(" ") }] }))
-    const read = () => { const lines = window.read(whole ? undefined : document.querySelector(selector)); window.still(true); return boxed(lines) }
+    const read = () => { const lines = window.read(); window.still(true); return boxed(lines) }
     const theirs = mode === "audit" ? read() : {}
     if (mode !== "parts" && mode !== "theirs") window.dress(requests.map(r => window.data.styles[r]))
     // Where Osprey's drawing and shadcn's part ways, field by field, as the browser reads them.
@@ -74,10 +76,15 @@
     document.body.replaceChildren()
     document.body.style.cssText = `margin:0;padding:24px;width:${width - 48}px;background:${dark ? "#0a0a0a" : "#fff"};color:${dark ? "#fafafa" : "#0a0a0a"};font:11px/14px ui-sans-serif,system-ui,sans-serif`
     document.body.appendChild(Object.assign(document.createElement("h1"), { textContent: `${component} · ${dark ? "dark" : "light"}` })).style.cssText = "font-size:20px;line-height:28px;margin:0 0 16px"
-    const grid = document.body.appendChild(document.createElement("div"))
-    grid.style.cssText = "display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start"
-    cells.forEach(([v, clip]) => grid.appendChild(frame(v, clip)))
-    return [...grid.children].map(cell => { const r = cell.firstChild.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) })
+    const found = cells.map(([v, clip]) => ({ head: heading(v), cell: frame(v, clip) }))
+    const heads = [...new Set(found.map(f => f.head))]
+    for (const head of heads) {
+      if (heads.length > 1) document.body.appendChild(Object.assign(document.createElement("h2"), { textContent: head })).style.cssText = "font-size:14px;line-height:20px;margin:32px 0 12px"
+      const grid = document.body.appendChild(document.createElement("div"))
+      grid.style.cssText = "display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start"
+      found.filter(f => f.head === head).forEach(f => grid.appendChild(f.cell))
+    }
+    return found.map(({ cell }) => { const r = cell.firstChild.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) })
   }
 
   // The list the driver reads: each view with where it draws, its requests, and how tall the page is.
@@ -90,7 +97,7 @@
     }
     const boxes = laidOut(found.map(v => [v, v.clip]))
     document.body.querySelectorAll("iframe").forEach(f => f.remove())
-    const out = [`H\t${Math.ceil(document.documentElement.scrollHeight)}`, `L\t${JSON.stringify(found.map((v, i) => ({ ...v, box: boxes[i] })))}`, ...new Set(found.flatMap(v => v.requests.map(r => `R\t${r}`)))]
+    const out = [`H\t${Math.ceil(document.body.lastElementChild.getBoundingClientRect().bottom) + 24}`, `L\t${JSON.stringify(found.map((v, i) => ({ ...v, box: boxes[i] })))}`, ...new Set(found.flatMap(v => v.requests.map(r => `R\t${r}`)))]
     document.body.replaceChildren(Object.assign(document.createElement("pre"), { id: "out", textContent: out.join("\n") }))
   }
 

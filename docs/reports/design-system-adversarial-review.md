@@ -65,11 +65,22 @@ Branch `design-system`, reviewed against `main` on 16 December 2026. Eight read-
 - [x] **[REVIEW-GOLDENS-SMALL] low, read.** `--allow 0.29` refuses exactly 29 of 10,000 pixels; `--update` leaves an old `-diff.png`; `SHADCN_ONLY` with a misspelt name passes with nothing compared; the oracle keeps old modules after its lock file changes; folder mode skips `.PNG`. **Done:** All five are fixed. 6acaa349
 - [x] **[REVIEW-WASM-UNGATED] low, read.** `shadcn/wasm` has no coverage threshold, and its "browser shim" is a third copy that drops bytes. Use the web host's. **Done:** The check uses the web host's WASI layer. No threshold: the compiler reports no line coverage for wasm32, and the module is one call that the parity run drives 37,584 times. d79c0879
 
+## OspreyNativeClaude84: the website section and the golden sheets
+
+- [ ] **[REVIEW-TOAST-FOCUS] medium, seen.** In dark mode a toast's buttons show no focus ring: sonner draws it in black at 40% on a near-black toast, and the package follows it exactly (`surfaces.ospml`, `toast-action` and `toast-cancel`). That fails WCAG 2.4.7. The style table keeps sonner's value, so whatever draws the control must add a ring that reaches 3:1 when the style's own does not. It belongs to step 1 of [design-native-styled](../plans/design-native-styled.md).
+
 ## Fixed
 
 - [x] **[REVIEW-HOST-INK] high, run.** The FerroUI host drew pair values, field and picker labels and section titles in black whatever the theme, so they vanished on a dark one. They now take the theme's `text` colour. 90474a0c
 - [x] **[REVIEW-HOST-PICKER] high, run.** When a picker gained a choice at the front, the FerroUI host selected the right one but showed the words of another. 90474a0c
 - [x] **[REVIEW-CI-EXAMPLES] medium, run.** Nothing compared Orrery's goldens. `ferroui-app-self-test` now holds Orrery and Theme Studio to theirs in the macOS job. Neither has Linux goldens yet. 9a03dcdb
+
+- [x] **[REVIEW-WEB-FOCUS-HIDDEN] medium.** On the shadcn pages a control the keyboard reached could stay under the sticky header. The page keeps room for it, and the journey parks every control under the header before focusing it.
+- [x] **[REVIEW-WEB-RING-CUT] low.** The component index cut the sides off its own focus rings. The journey measures them.
+- [x] **[REVIEW-WEB-FITS] low.** The width check could not fail, because the body clips what hangs over. It now measures with the clipping off.
+- [x] **[REVIEW-WEB-STATES] low.** The journey checked every part and prop a printed call names, but not its states.
+- [x] **[REVIEW-WEB-THEME-NAME] low.** The theme button said "Switch color theme" to a screen reader and "Theme: Dark" on screen. Its name is now what it shows.
+- [x] **[REVIEW-WEB-LINK-NAME] low.** A link that said "Delete" led to the Alert Dialog section.
 
 ## Rejected
 
@@ -81,3 +92,4 @@ Reviewers claimed these. They are wrong, so do not act on them.
 - **"The entrance slide loses its direction."** The model says it enters from the anchor's side, so the host knows the direction.
 - **"`linux-arm64` is supported but never released."** The spec says where it can be built. It does not promise a download.
 - **"Wasm requests leak here."** They do, but no package code can free them: the compiler exports `osp_alloc` and no release function. It belongs in Nimblesite/osprey.
+- **Faint field edges on the website by default.** shadcn draws them at 1.26:1. The page has a High contrast switch that lifts every edge to 3:1 and is itself at 3:1, which is WCAG technique [G174](https://www.w3.org/WAI/WCAG22/Techniques/general/G174), sufficient for 1.4.11.

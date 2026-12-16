@@ -4,7 +4,6 @@
 // so each outcome carries typed progress or a mismatch.
 namespace workbench
 
-
 (** A named hypothesis in a goal's context. *)
 type Hypothesis =
     name : string
@@ -168,15 +167,27 @@ module Goals
         Absurd name other => absurd (progress, goal, rest, { name = name, other = other })
         Done => stopped ("the goal `" + Formulas::show goal.target + "` is still open")
 
-    lookup (goal, name) = foldList (goal.hypotheses, Absent, \(found, hypothesis) => matching (found, hypothesis, name))
+    (** The formula of the hypothesis `name` of `goal`, or `Absent` when the goal holds none by that name.
+    # Examples
+    ```osprey
+    print "${Goals::lookup (Goal(hypotheses = [], target = Top), "h")}"
+    ```
+    ```output
+    Absent
+    ```
+    *)
+    export lookup (goal, name) = foldList (goal.hypotheses, Absent, \(found, hypothesis) => matching (found, hypothesis, name))
 
     matching (found, hypothesis, name) = match hypothesis.name == name
         true => Held hypothesis.formula
         false => found
 
-    unknown (_goal, name) = stopped ("there is no hypothesis `" + name + "`")
-
     holds (formula, target) = Formulas::equivalent (formula, target)
+
+    // The hypothesis `name` of `goal` handed to `then`, or the refusal for a name it does not hold.
+    holding (goal, name, then) = match lookup (goal, name)
+        Absent => stopped ("there is no hypothesis `" + name + "`")
+        Held formula => then formula
 
     // `Assume h A` on `A → B` adds `h : A`; on `∀ x ...` it introduces `x`, which must be the name.
     // A negated head is read as the implication it is defined to be; the goal itself is never rewritten.
@@ -206,11 +217,11 @@ module Goals
     with (hypotheses, name, formula) = listAppend (hypotheses, Hypothesis(name = name, formula = formula))
 
     // `Cases h [a, b]`: a conjunction becomes two hypotheses, a disjunction two goals.
-    split (progress, goal, rest, parts) = match lookup (goal, parts.name)
-        Absent => unknown (goal, parts.name)
-        Held formula => match length parts.names == 2
-            true => cases (progress, goal, rest, { parts = parts, formula = formula })
-            false => stopped ("cases on `" + parts.name + "` names exactly two parts")
+    split (progress, goal, rest, parts) = holding (goal, parts.name, cased (progress, goal, rest, parts))
+
+    cased (progress, goal, rest, parts) = \formula => match length parts.names == 2
+        true => cases (progress, goal, rest, { parts = parts, formula = formula })
+        false => stopped ("cases on `" + parts.name + "` names exactly two parts")
 
     cases (progress, goal, rest, split) =
         first = listGet split.parts.names 0 ?: ""
@@ -235,11 +246,11 @@ module Goals
         false => second
 
     // A named hypothesis that proves the goal closes it; otherwise `then` decides.
-    resolved (progress, goal, rest, name, then) = match lookup (goal, name)
-        Absent => unknown (goal, name)
-        Held formula => match holds (formula, goal.target)
-            true => closed (progress, goal, rest)
-            false => then formula
+    resolved (progress, goal, rest, name, then) = holding (goal, name, matched (progress, goal, rest, then))
+
+    matched (progress, goal, rest, then) = \formula => match holds (formula, goal.target)
+        true => closed (progress, goal, rest)
+        false => then formula
 
     exact (progress, goal, rest, name) = resolved (progress, goal, rest, name, \formula => stuck (goal.target, formula, "the goal is `" + Formulas::show goal.target + "`, but `" + name + "` proves `" + Formulas::show formula + "`"))
 
@@ -254,11 +265,7 @@ module Goals
         true => replaced (progress, rest, [goal(target = parts.premise)])
         false => stuck (goal.target, parts.conclusion, "the goal is `" + Formulas::show goal.target + "`, but `" + parts.name + "` concludes `" + Formulas::show parts.conclusion + "`")
 
-    absurd (progress, goal, rest, pair) = match lookup (goal, pair.name)
-        Absent => unknown (goal, pair.name)
-        Held formula => match lookup (goal, pair.other)
-            Absent => unknown (goal, pair.other)
-            Held other => contradicts (progress, goal, rest, { formula = formula, other = other })
+    absurd (progress, goal, rest, pair) = holding (goal, pair.name, \formula => holding (goal, pair.other, \other => contradicts (progress, goal, rest, { formula = formula, other = other })))
 
     contradicts (progress, goal, rest, pair) = match holds (Not pair.formula, pair.other)
         true => closed (progress, goal, rest)

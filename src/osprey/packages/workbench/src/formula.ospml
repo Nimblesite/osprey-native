@@ -44,6 +44,14 @@ type Level =
     connective : Connective
     grouping : Grouping
 
+(** How a writer draws each kind of node of a formula: an atom's symbol, a negation, a binary connective, a quantifier and a parenthesised subformula. *)
+type Pen r =
+    atom : string -> r
+    neg : r -> r
+    op : (string, r, r) -> r
+    binder : (List<string>, r) -> r
+    paren : r -> r
+
 (** Splits text into the tokens of [WORKBENCH-FORMULA]; total, ending with an `End` token. *)
 module Lexer
     marks = ["∧", "∨", "→", "↔", "¬", "∀", "⊤", "⊥", "(", ")", ","]
@@ -257,27 +265,28 @@ module Formulas
         Forall _ _ => 0
         _ => 6
 
-    // The text of `formula` where the context binds as tightly as `context`; `open` says nothing
+    // `formula` where the context binds as tightly as `context`, drawn with `pen`; `open` says nothing
     // follows it, and a `∀`, which reaches to the end of the text, is bare only there.
     bare (formula, context, open) = rank formula >= context || (rank formula == 0 && open)
 
-    placed (formula, context, open) = match bare (formula, context, open)
-        true => written (formula, open)
-        false => "(" + written (formula, true) + ")"
+    drawn<r> : (Pen<r>, Formula, int, bool) -> r
+    drawn (pen, formula, context, open) =
+        // Only the right operand can be last, so only it inherits `open`.
+        operating = \(left, symbol, right, sides) => pen.op (symbol, drawn (pen, left, sides.left, false), drawn (pen, right, sides.right, open))
+        match bare (formula, context, open)
+            false => pen.paren (drawn (pen, formula, 0, true))
+            true => match formula
+                Var name => pen.atom name
+                Top => pen.atom "⊤"
+                Bot => pen.atom "⊥"
+                Not inner => pen.neg (drawn (pen, inner, 5, open))
+                And left right => operating (left, "∧", right, { left = 4, right = 5 })
+                Or left right => operating (left, "∨", right, { left = 3, right = 4 })
+                Imp left right => operating (left, "→", right, { left = 3, right = 2 })
+                Iff left right => operating (left, "↔", right, { left = 1, right = 2 })
+                Forall names inner => pen.binder (names, drawn (pen, inner, 0, true))
 
-    // Only the right operand can be last, so only it inherits `open`.
-    infix (left, symbol, right, sides, open) = placed (left, sides.left, false) + " " + symbol + " " + placed (right, sides.right, open)
-
-    written (formula, open) = match formula
-        Var name => name
-        Top => "⊤"
-        Bot => "⊥"
-        Not inner => "¬" + placed (inner, 5, open)
-        And left right => infix (left, "∧", right, { left = 4, right = 5 }, open)
-        Or left right => infix (left, "∨", right, { left = 3, right = 4 }, open)
-        Imp left right => infix (left, "→", right, { left = 3, right = 2 }, open)
-        Iff left right => infix (left, "↔", right, { left = 1, right = 2 }, open)
-        Forall names inner => "∀ " + join (names, " ") + ", " + written (inner, true)
+    textPen () = Pen<string>(atom = \name => name, neg = \inner => "¬" + inner, op = \(symbol, left, right) => left + " " + symbol + " " + right, binder = \(names, body) => "∀ " + join (names, " ") + ", " + body, paren = \inner => "(" + inner + ")")
 
     (** The Unicode form with the fewest parentheses that read back to the same formula.
     # Examples
@@ -288,26 +297,12 @@ module Formulas
     p ∧ (q ∨ r)
     ```
     *)
-    export show formula = written (formula, true)
+    export show formula = drawn (textPen (), formula, 0, true)
 
     // Implements [WORKBENCH-MATH]: share the writer's precedence and scope;
     // retain operators as layout nodes rather than passing prose to a host.
-    layoutAt (formula, context, open) = match bare (formula, context, open)
-        true => layout (formula, open)
-        false => ui::Paren (layout (formula, true))
-
-    layoutOp (left, symbol, right, sides, open) = ui::Op symbol (layoutAt (left, sides.left, false)) (layoutAt (right, sides.right, open))
-
-    layout (formula, open) = match formula
-        Var name => ui::Sym name
-        Top => ui::Sym "⊤"
-        Bot => ui::Sym "⊥"
-        Not inner => ui::Seq [ui::Sym "¬", layoutAt (inner, 5, open)]
-        And left right => layoutOp (left, "∧", right, { left = 4, right = 5 }, open)
-        Or left right => layoutOp (left, "∨", right, { left = 3, right = 4 }, open)
-        Imp left right => layoutOp (left, "→", right, { left = 3, right = 2 }, open)
-        Iff left right => layoutOp (left, "↔", right, { left = 1, right = 2 }, open)
-        Forall names inner => ui::Binder "∀" (mapList (names, \name => ui::Sym name)) (layout (inner, true))
+    mathPen : Unit -> Pen<ui::Math>
+    mathPen () = Pen(atom = \name => ui::Sym name, neg = \inner => ui::Seq [ui::Sym "¬", inner], op = \(symbol, left, right) => ui::Op symbol left right, binder = \(names, body) => ui::Binder "∀" (mapList (names, \name => ui::Sym name)) body, paren = \inner => ui::Paren inner)
 
     (** A typed mathematics tree with the same grouping as `show`; pass `show formula` as its accessible text to `Maths::typeset`.
     # Examples
@@ -321,7 +316,7 @@ module Formulas
     ∧
     ```
     *)
-    export typeset formula = layout (formula, true)
+    export typeset formula = drawn (mathPen (), formula, 0, true)
 
     (** Structural equality of the AST: constructor, payload and binder order, never the displayed
         text and never logical equivalence ([BUILTIN-STRUCTURAL-EQUALS]). A variable named `¬p`

@@ -9,7 +9,7 @@ Both runnable examples below are built and executed in CI:
 
 ## From Osprey
 
-Add `@osprey/design` and `@osprey/shadcn` to your `osprey.toml` dependencies (published via [packages.ospreylang.dev](https://packages.ospreylang.dev)):
+Neither package is in the registry yet. Until they are, name their folders in your `source_roots`, as [the example's `osprey.toml`](../../src/osprey/examples/shadcn_guide/osprey.toml) does. Once they are on [packages.ospreylang.dev](https://packages.ospreylang.dev), add them to your `osprey.toml`:
 
 ```toml
 [dependencies]
@@ -47,7 +47,7 @@ Notes:
 
 ## From C (`libshadcn`)
 
-Download the binaries-only archive for your platform from the GitHub Release (`osprey-shadcn-capi-<version>-<target>.tar.gz`, carrying `lib/libshadcn.a` or `lib/libshadcn.dll` and `include/libshadcn.h`, with zero Osprey source files per `[NATIVE-DISTRIBUTION]`).
+No release carries the library yet; build it with `bash scripts/shadcn-capi.sh package`. A release will carry a binaries-only archive for your platform (`osprey-shadcn-capi-<version>-<target>.tar.gz`, carrying `lib/libshadcn.a` or `lib/libshadcn.dll` and `include/libshadcn.h`, with zero Osprey source files per `[NATIVE-DISTRIBUTION]`).
 
 Generated header exports (`#include "libshadcn.h"`):
 

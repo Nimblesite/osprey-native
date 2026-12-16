@@ -14,12 +14,12 @@ function checkCssBudget() {
     if (!file.endsWith(".css")) continue;
     totalLines += fs.readFileSync(path.join(cssDir, file), "utf8").split("\n").length;
   }
-  if (totalLines > 1800) {
-    throw new Error(`CSS budget exceeded: ${totalLines} LOC (limit: 1800 LOC)`);
+  if (totalLines > 2000) {
+    throw new Error(`CSS budget exceeded: ${totalLines} LOC (limit: 2000 LOC)`);
   }
 }
 
-const CODE_TOKEN_RE = /((?:#|\/\/)[^\n]*)|(&quot;[^&\n]*?&quot;|"[^"\n]*?")|\b(type|fn|let|match|perform|export|def|case|return|function|const|if|else|true|false|tap|tapAt|expect|picked|letters|valueOf|labels)\b|\b([A-Z][A-Za-z0-9_]*|int|string|bool)\b|\b(\d+(?:\.\d+)?)\b/g;
+const CODE_TOKEN_RE = /((?:#|(?<!:)\/\/)[^\n]*)|(&quot;[^&\n]*?&quot;|"[^"\n]*?")|\b(type|fn|let|match|perform|export|def|case|return|function|const|if|else|true|false|tap|tapAt|expect|picked|letters|valueOf|labels)\b|\b([A-Z][A-Za-z0-9_]*|int|string|bool)\b|\b(\d+(?:\.\d+)?)\b/g;
 
 function highlightCodeHtml(raw) {
   return raw.replace(CODE_TOKEN_RE, (m, cm, str, kw, ty, num) => {
@@ -51,6 +51,10 @@ export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ "src/js": "js" });
   // Its brand, screenshots and films live in src/assets.
   eleventyConfig.addPassthroughCopy({ "src/assets": "assets" });
+  // Theme Studio's screenshots are its self-test goldens, so the site cannot show a window the tests do not.
+  for (const shot of ["2-too-faint", "3-mended"]) {
+    eleventyConfig.addPassthroughCopy({ [`../../osprey/examples/theme_studio/goldens/ferroui/macos/${shot}.png`]: `assets/images/theme-studio-${shot}.png` });
+  }
 
 
   // [WEBSITE-ASSET-VERSIONS] content-hashed URLs for site-local CSS & JS

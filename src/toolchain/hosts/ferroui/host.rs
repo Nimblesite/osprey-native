@@ -203,12 +203,7 @@ impl Host {
         self.rendered.borrow_mut().clear();
         self.gathered.borrow_mut().clear();
         crate::surface::begin_frame();
-        let look = Look {
-            theme: self.regions.borrow().theme().cloned().map(Rc::new),
-            dark: self.dark.get(),
-            ..Look::default()
-        };
-        let committed = self.commit_root_frame(root, &look);
+        let committed = self.commit_root_frame(root, &self.look());
         self.patching.set(false);
         if let Err(problem) = committed {
             self.diagnose(problem);
@@ -242,22 +237,26 @@ impl Host {
         Ok(())
     }
 
+    /// The look of the frame being drawn: the application's theme under this window's appearance.
+    fn look(&self) -> Look {
+        Look {
+            theme: self.regions.borrow().theme().cloned().map(Rc::new),
+            dark: self.dark.get(),
+            ..Look::default()
+        }
+    }
+
     /// Renders a detached region `key` into its own FerroUI window handle `window`.
     #[cfg(feature = "desktop")]
     pub fn redraw_detached(self: &Rc<Self>, window: FerroHandle, key: &str) -> Result<(), String> {
         if self.regions().get(key).is_none() {
             return Ok(());
         }
-        let look = Look {
-            theme: self.regions.borrow().theme().cloned().map(Rc::new),
-            dark: self.dark.get(),
-            ..Look::default()
-        };
         self.patching.set(true);
         let result = (|| {
             cabi::frame_begin()?;
             cabi::frame_open("Border", 0)?;
-            let emitted = crate::view::emit_region(self, look, key)?;
+            let emitted = crate::view::emit_region(self, self.look(), key)?;
             cabi::frame_close()?;
             cabi::frame_commit(window)?;
             crate::view::sync_selections(window, &emitted.selections)

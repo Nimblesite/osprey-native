@@ -6,7 +6,7 @@ use crate::cabi;
 use crate::host::Action;
 use crate::theme::{Color, Look};
 use crate::tree::{self, Tree};
-use crate::view::{self, child, emit_muted, emit_symbol, refused, unbound, window_menus, Cx, HAIRLINE};
+use crate::view::{self, bound, child, emit_muted, emit_symbol, refused, window_menus, Cx, HAIRLINE};
 use crate::view_controls::open_selector;
 
 pub(crate) fn stack(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
@@ -107,8 +107,8 @@ fn emit_dismissing(cx: &mut Cx<'_>, label: &str, event: i64) -> Result<(), Strin
 }
 
 pub(crate) fn alert(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "an alert");
+    let Some(event) = bound(cx, node, "an alert")? else {
+        return Ok(());
     };
     if !tree::flag(node, "visible") {
         cabi::frame_open("Border", 0)?;
@@ -335,8 +335,8 @@ pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn dialog(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "a dialog");
+    let Some(event) = bound(cx, node, "a dialog")? else {
+        return Ok(());
     };
     open_card(cx, "separator", true)?;
     cabi::frame_open("StackPanel", 0)?;
@@ -360,8 +360,8 @@ pub(crate) fn context_menu(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn aside(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "an aside");
+    let Some(event) = bound(cx, node, "an aside")? else {
+        return Ok(());
     };
     let width = tree::whole(node, "width").max(0) as f64;
     let leading = tree::string(node, "side") == "leading";

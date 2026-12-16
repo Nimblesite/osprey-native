@@ -5,7 +5,7 @@ use crate::host::Action;
 use crate::theme;
 use crate::tree::{self, Tree};
 use crate::view::{
-    self, emit_muted, emit_roled_text, emit_symbol, emit_tile, refused, tone_or_accent, unbound,
+    self, bound, emit_muted, emit_roled_text, emit_symbol, emit_tile, refused, tone_or_accent,
     Cx, HAIRLINE, UNTONED,
 };
 
@@ -197,8 +197,8 @@ pub(crate) fn swatch(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn button_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "a button");
+    let Some(event) = bound(cx, node, "a button")? else {
+        return Ok(());
     };
     let label = tree::string(node, "label");
     let sym = tree::string(node, "symbol");
@@ -258,8 +258,8 @@ pub(crate) fn open_selector(
 }
 
 pub(crate) fn field(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "a field");
+    let Some(event) = bound(cx, node, "a field")? else {
+        return Ok(());
     };
     let value = tree::string(node, "value");
     let edit = tree::string(node, "commit") == "edit";
@@ -288,8 +288,8 @@ pub(crate) fn field(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn toggle(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "a toggle");
+    let Some(event) = bound(cx, node, "a toggle")? else {
+        return Ok(());
     };
     let on = tree::flag(node, "on");
     let tag = cx.issue(Action::Flag { event, current: on });
@@ -301,8 +301,8 @@ pub(crate) fn toggle(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "a picker");
+    let Some(event) = bound(cx, node, "a picker")? else {
+        return Ok(());
     };
     let choices = tree::list(node, "choices");
     let keys: Vec<Option<String>> = choices
@@ -329,8 +329,8 @@ pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn disclosure(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "a disclosure");
+    let Some(event) = bound(cx, node, "a disclosure")? else {
+        return Ok(());
     };
     let expanded = tree::flag(node, "expanded");
     let tag = cx.issue(Action::Flag { event, current: expanded });

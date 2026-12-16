@@ -38,6 +38,11 @@ fn flat(changed: usize, by: u8) -> Vec<u8> {
     (0..10_000).flat_map(pixel).collect()
 }
 
+/// The report `all` answers when each of `names` has its line from `says`.
+fn report(names: &[String], says: impl Fn(&str) -> String) -> String {
+    names.iter().map(|name| says(name)).collect::<Vec<_>>().join("\n")
+}
+
 fn pixels(path: &Path) -> Vec<u8> {
     let mut reader = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path).unwrap()))
         .read_info()
@@ -318,16 +323,11 @@ fn a_folder_passes_only_when_every_shot_and_every_golden_has_its_pair() {
         40,
         "each shot without a golden is named"
     );
-    let saved: Vec<String> = names
-        .iter()
-        .map(|name| format!("{name}: golden saved"))
-        .collect();
-    assert_eq!(all(true).unwrap(), saved.join("\n"));
-    let same: Vec<String> = names
-        .iter()
-        .map(|name| format!("{name}: 0.0000% of pixels differ (0 of 10000)"))
-        .collect();
-    assert_eq!(all(false).unwrap(), same.join("\n"));
+    assert_eq!(all(true).unwrap(), report(&names, |name| format!("{name}: golden saved")));
+    assert_eq!(
+        all(false).unwrap(),
+        report(&names, |name| format!("{name}: 0.0000% of pixels differ (0 of 10000)"))
+    );
 
     save(&shots.join("07.png"), 100, ColorType::Rgb, &flat(11, 5));
     save(&shots.join("31.png"), 100, ColorType::Rgb, &flat(10, 5));

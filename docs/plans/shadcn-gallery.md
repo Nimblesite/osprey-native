@@ -22,14 +22,14 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
   page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
   button, the code fading out under View Code, then every section below it.
 
-## Where it stands (16 December 2026, 22:25)
+## Where it stands (16 December 2026, 22:45)
 
-The local WASM website draws the component titles and introductions and the default Accordion preview. The full pages remain open.
+The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at all 198 component addresses. The canvas lays out the pinned page bodies. Its family tabs work with the keyboard and browser history, and the default Accordion opens and closes on all three tabs.
 
 | Part | Done | Of |
 | --- | --- | --- |
 | Pages whose words are in the repository and held to upstream | 198 | 198 |
-| Pages the app shows in full | 0 | 198 (each shows only its title and introduction) |
+| Page bodies laid out on the canvas | 198 | 198 (scrolling and complete interactive previews are pending) |
 | Previews the app draws | 4 (`button-demo`, plus `accordion-demo` on all three tabs) | 1,497 |
 | Components in the `nova` and `rhea` styles the previews wear | 0 | 66 |
 | Components in the older `new-york-v4` style | 25 | 25 |
@@ -38,7 +38,7 @@ The local WASM website draws the component titles and introductions and the defa
 
 **What holds it up, in order:**
 
-1. The painter places the default Accordion preview and wraps the introduction. The remaining page layout, controls and scrolling are still in progress.
+1. The painter lays out the pinned articles and places the default Accordion preview. Scrollable canvas tiles and the remaining controls are in progress.
 2. Typed names ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)) are half done and not committed, and newer commits already call them, so the branch's newest commit does not compile.
 3. The `nova` style has not been started.
 4. Clipping ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), accessible roles and focus ([osprey#627](https://github.com/Nimblesite/osprey/issues/627),
@@ -158,6 +158,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] The website serves the app at `/shadcn/components/`, with an address for each page
   - [x] The browser host tells the app its address, moves it, and passes on back and forward (796e065f)
   - [x] The app opens the page its address names (6706dd7e) and the local website serves each address (251cb08a)
+  - [x] The painted family tabs change the address without restarting WASM, and Back and Forward restore the address (8c662b29)
   - [ ] It is on the public website. It stays off until the gallery matches upstream
 - [ ] Every preview's animations, ticked only with the component they belong to
 - [ ] Goldens for every preview on both hosts, in CI, movement included

@@ -230,6 +230,20 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     await expect.poll(shippingPanel).toBeGreaterThan(20);
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${family}-accordion.png`) });
   }
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const base = gallery.getByRole("button", { name: "Base UI", exact: true });
+  const aria = gallery.getByRole("button", { name: "React Aria", exact: true });
+  await expect(base).toBeEnabled();
+  await base.press("Enter");
+  await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
+  await expect(aria).toBeEnabled();
+  await aria.press("Enter");
+  await expect(page).toHaveURL(/\/shadcn\/components\/aria\/accordion\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/shadcn\/components\/aria\/accordion\/$/);
+  expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   expect(errors).toEqual([]);
 });
 

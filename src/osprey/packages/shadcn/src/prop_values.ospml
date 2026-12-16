@@ -4,31 +4,49 @@ namespace shadcn
 (** Parses Tailwind `data-[prop=value]` attributes once into `PropValue` and compares `PropValue`s by union. *)
 module PropValues
 
-    row (prop, text, value) = PvRow(prop = prop, text = text, value = value)
-    boolRows (prop, off, on) = [row (prop, "false", off), row (prop, "true", on)]
-    sideRows () = [row ("side", "bottom", SideIs(_0 = Bottom)), row ("side", "top", SideIs(_0 = Top)), row ("side", "left", SideIs(_0 = Left)), row ("side", "right", SideIs(_0 = Right))]
-    orientRows () = [row ("orientation", "horizontal", OrientationIs(_0 = Horizontal)), row ("orientation", "vertical", OrientationIs(_0 = Vertical))]
-    menuVariantRows () = [row ("variant", "default", MenuVariantIs(_0 = MenuDefault)), row ("variant", "destructive", MenuVariantIs(_0 = MenuDestructive))]
+    offOn () = [false, true]
 
-    rowsFor comp = match comp
-        CompButton => Anatomy::joined [[row ("variant", "default", ButtonVariantIs(_0 = ButtonDefault)), row ("variant", "destructive", ButtonVariantIs(_0 = ButtonDestructive)), row ("variant", "outline", ButtonVariantIs(_0 = ButtonOutline)), row ("variant", "secondary", ButtonVariantIs(_0 = ButtonSecondary)), row ("variant", "ghost", ButtonVariantIs(_0 = ButtonGhost)), row ("variant", "link", ButtonVariantIs(_0 = ButtonLink))], [row ("size", "default", ButtonSizeIs(_0 = ButtonSizeDefault)), row ("size", "xs", ButtonSizeIs(_0 = ButtonSizeXs)), row ("size", "sm", ButtonSizeIs(_0 = ButtonSizeSm)), row ("size", "lg", ButtonSizeIs(_0 = ButtonSizeLg)), row ("size", "icon", ButtonSizeIs(_0 = ButtonSizeIcon)), row ("size", "icon-xs", ButtonSizeIs(_0 = ButtonSizeIconXs)), row ("size", "icon-sm", ButtonSizeIs(_0 = ButtonSizeIconSm)), row ("size", "icon-lg", ButtonSizeIs(_0 = ButtonSizeIconLg))], boolRows ("icon", IconIs(_0 = false), IconIs(_0 = true))]
-        CompToggle => Anatomy::joined [[row ("variant", "default", ToggleVariantIs(_0 = ToggleDefault)), row ("variant", "outline", ToggleVariantIs(_0 = ToggleOutline))], [row ("size", "default", ToggleSizeIs(_0 = ToggleSizeDefault)), row ("size", "sm", ToggleSizeIs(_0 = ToggleSizeSm)), row ("size", "lg", ToggleSizeIs(_0 = ToggleSizeLg))]]
-        CompBadge => Anatomy::joined [[row ("variant", "default", BadgeVariantIs(_0 = BadgeDefault)), row ("variant", "secondary", BadgeVariantIs(_0 = BadgeSecondary)), row ("variant", "destructive", BadgeVariantIs(_0 = BadgeDestructive)), row ("variant", "outline", BadgeVariantIs(_0 = BadgeOutline)), row ("variant", "ghost", BadgeVariantIs(_0 = BadgeGhost)), row ("variant", "link", BadgeVariantIs(_0 = BadgeLink))], boolRows ("asChild", AsChildIs(_0 = false), AsChildIs(_0 = true))]
-        CompSeparator => orientRows ()
-        CompInput => [row ("type", "text", InputKindIs(_0 = InputText)), row ("type", "file", InputKindIs(_0 = InputFile))]
-        CompSwitch => [row ("size", "default", SwitchSizeIs(_0 = SwitchSizeDefault)), row ("size", "sm", SwitchSizeIs(_0 = SwitchSizeSm))]
-        CompTabs => Anatomy::joined [[row ("variant", "default", TabsVariantIs(_0 = TabsDefault)), row ("variant", "line", TabsVariantIs(_0 = TabsLine))], orientRows ()]
-        CompAccordion => boolRows ("last", LastIs(_0 = false), LastIs(_0 = true))
-        CompSelect => Anatomy::joined [[row ("size", "default", SelectSizeIs(_0 = SelectSizeDefault)), row ("size", "sm", SelectSizeIs(_0 = SelectSizeSm))], boolRows ("placeholder", PlaceholderIs(_0 = false), PlaceholderIs(_0 = true)), [row ("position", "item-aligned", SelectPositionIs(_0 = ItemAligned)), row ("position", "popper", SelectPositionIs(_0 = Popper))], sideRows ()]
-        CompCard => Anatomy::joined [boolRows ("action", ActionIs(_0 = false), ActionIs(_0 = true)), boolRows ("border", BorderIs(_0 = false), BorderIs(_0 = true))]
-        CompAlert => Anatomy::joined [[row ("variant", "default", AlertVariantIs(_0 = AlertDefault)), row ("variant", "destructive", AlertVariantIs(_0 = AlertDestructive))], boolRows ("icon", IconIs(_0 = false), IconIs(_0 = true))]
-        CompPopover => sideRows ()
-        CompTooltip => sideRows ()
-        CompTable => Anatomy::joined [boolRows ("last", LastIs(_0 = false), LastIs(_0 = true)), boolRows ("checkbox", CheckboxIs(_0 = false), CheckboxIs(_0 = true))]
-        CompAlertDialog => Anatomy::joined [[row ("size", "default", AlertDialogSizeIs(_0 = AlertDialogSizeDefault)), row ("size", "sm", AlertDialogSizeIs(_0 = AlertDialogSizeSm))], boolRows ("media", MediaIs(_0 = false), MediaIs(_0 = true))]
-        CompDropdownMenu => Anatomy::joined [menuVariantRows (), boolRows ("inset", InsetIs(_0 = false), InsetIs(_0 = true)), sideRows ()]
-        CompContextMenu => Anatomy::joined [menuVariantRows (), boolRows ("inset", InsetIs(_0 = false), InsetIs(_0 = true)), sideRows ()]
+    // One list per prop, in the order of `Names::componentProps` and its values.
+    valuesFor comp = match comp
+        CompButton => [mapList ([ButtonDefault, ButtonDestructive, ButtonOutline, ButtonSecondary, ButtonGhost, ButtonLink], \v => ButtonVariantIs(_0 = v)), mapList ([ButtonSizeDefault, ButtonSizeXs, ButtonSizeSm, ButtonSizeLg, ButtonSizeIcon, ButtonSizeIconXs, ButtonSizeIconSm, ButtonSizeIconLg], \v => ButtonSizeIs(_0 = v)), mapList (offOn (), \v => IconIs(_0 = v))]
+        CompToggle => [mapList ([ToggleDefault, ToggleOutline], \v => ToggleVariantIs(_0 = v)), mapList ([ToggleSizeDefault, ToggleSizeSm, ToggleSizeLg], \v => ToggleSizeIs(_0 = v))]
+        CompBadge => [mapList ([BadgeDefault, BadgeSecondary, BadgeDestructive, BadgeOutline, BadgeGhost, BadgeLink], \v => BadgeVariantIs(_0 = v)), mapList (offOn (), \v => AsChildIs(_0 = v))]
+        CompSeparator => [mapList ([Horizontal, Vertical], \v => OrientationIs(_0 = v))]
+        CompInput => [mapList ([InputText, InputFile], \v => InputKindIs(_0 = v))]
+        CompSwitch => [mapList ([SwitchSizeDefault, SwitchSizeSm], \v => SwitchSizeIs(_0 = v))]
+        CompTabs => [mapList ([TabsDefault, TabsLine], \v => TabsVariantIs(_0 = v)), mapList ([Horizontal, Vertical], \v => OrientationIs(_0 = v))]
+        CompAccordion => [mapList (offOn (), \v => LastIs(_0 = v))]
+        CompSelect => [mapList ([SelectSizeDefault, SelectSizeSm], \v => SelectSizeIs(_0 = v)), mapList (offOn (), \v => PlaceholderIs(_0 = v)), mapList ([ItemAligned, Popper], \v => SelectPositionIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompCard => [mapList (offOn (), \v => ActionIs(_0 = v)), mapList (offOn (), \v => BorderIs(_0 = v))]
+        CompAlert => [mapList ([AlertDefault, AlertDestructive], \v => AlertVariantIs(_0 = v)), mapList (offOn (), \v => IconIs(_0 = v))]
+        CompPopover => [mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompTooltip => [mapList ([Top, Bottom, Left, Right], \v => SideIs(_0 = v))]
+        CompTable => [mapList (offOn (), \v => LastIs(_0 = v)), mapList (offOn (), \v => CheckboxIs(_0 = v))]
+        CompAlertDialog => [mapList ([AlertDialogSizeDefault, AlertDialogSizeSm], \v => AlertDialogSizeIs(_0 = v)), mapList (offOn (), \v => MediaIs(_0 = v))]
+        CompDropdownMenu => [mapList ([MenuDefault, MenuDestructive], \v => MenuVariantIs(_0 = v)), mapList (offOn (), \v => InsetIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompContextMenu => [mapList ([MenuDefault, MenuDestructive], \v => MenuVariantIs(_0 = v)), mapList (offOn (), \v => InsetIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
         _ => []
+
+    at (values, i) = match listGet values i
+        Error _ => Error(message = "none")
+        Success v => Success(value = v)
+
+    after (texts, choices, text, i) = match at (texts, i)
+        Error why => Error(message = why)
+        Success found => match found == text
+            true => at (choices, i)
+            false => after (texts, choices, text, satAdd i 1)
+
+    (** The one of `choices` standing where `text` stands in `texts`.
+    # Examples
+    ```osprey
+    print "${PropValues::chosen (["sm", "lg"], [1, 2], "lg") ?: 0}"
+    ```
+    ```output
+    2
+    ```
+    *)
+    export chosen (texts, choices, text) = after (texts, choices, text, 0)
 
     (** Reads an upstream Tailwind `data-[prop=value]` pair for `comp` into a `PropValue`.
     # Examples
@@ -39,9 +57,11 @@ module PropValues
     true
     ```
     *)
-    export forComponent (comp, prop, value) = match filterList (rowsFor comp, \(r : PvRow) => r.prop == prop && r.text == value)
-        [found, ..._] => Success(value = found.value)
-        [] => Error(message = "none")
+    export forComponent (comp, prop, value) =
+        props = Names::componentProps comp
+        names = mapList (props, \(p : design::Prop) => p.name)
+        texts = chosen (names, mapList (props, \(p : design::Prop) => p.values), prop) ?: []
+        chosen (texts, chosen (names, valuesFor comp, prop) ?: [], value)
 
     (** Typed equality on `PropValue`, with zero string comparisons.
     # Examples

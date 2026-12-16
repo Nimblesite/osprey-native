@@ -141,9 +141,3 @@ type MenuSlots {
     subTriggerIcon: PartId
     subContent: PartId
 }
-
-type PvRow {
-    prop: String
-    text: String
-    value: PropValue
-}

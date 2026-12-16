@@ -9,12 +9,6 @@ namespace shadcntests
 module EmitCode
     flat lists = foldList (lists, [], \(all, some) => listConcat all some)
 
-    addProp (seen, p) = match isEmpty (filterList (seen, \(q : PropSpec) => q.pvCtor == p.pvCtor))
-        true => listAppend seen p
-        false => seen
-
-    distinctProps (spec : CatalogSpec) = foldList (flat (mapList (spec.components, \c => c.props)), [], addProp)
-
     dl () = "$"
 
     interp expr = "${dl ()}{${expr}}"
@@ -121,47 +115,34 @@ module EmitCode
         ] "\n\n" + "\n"
 
     // ---- src/prop_values.ospml ----
-    pvValueEntries p = match p.typeName
-        "Side" => ["sideRows ()"]
-        "Orientation" => ["orientRows ()"]
-        "MenuVariant" => ["menuVariantRows ()"]
-        _ => match p.isBool
-            true => ["boolRows (\"${p.name}\", ${p.pvCtor}(_0 = false), ${p.pvCtor}(_0 = true))"]
-            false => ["[${join (mapList (p.values, \v => "row (\"${p.name}\", \"${v}\", ${p.pvCtor}(_0 = ${CatalogGen::valCtor (p, v)}))")) ", "}]"]
+    choicesExpr (prefix, p : PropSpec) = match p.isBool
+        true => "offOn ()"
+        false => "[${join (mapList (p.values, \v => "${prefix}${CatalogGen::valCtor (p, v)}")) ", "}]"
 
-    compRowsArm (comp : CompSpec) = match isEmpty comp.props
+    typedValues p = "mapList (${choicesExpr ("", p)}, \\v => ${p.pvCtor}(_0 = v))"
+
+    compValuesArm (comp : CompSpec) = match isEmpty comp.props
         true => []
-        false =>
-            lists = flat (mapList (comp.props, pvValueEntries))
-            expr = match length lists == 1
-                true => listGet lists 0 ?: "[]"
-                false => "Anatomy::joined [${join lists ", "}]"
-            ["        Comp${comp.ctor} => ${expr}"]
+        false => ["        Comp${comp.ctor} => [${join (mapList (comp.props, typedValues)) ", "}]"]
 
-    (** Generates `src/osprey/packages/shadcn/src/prop_values.ospml` (`PropValues::forComponent` and `PropValues::same`). *)
+    (** Generates `src/osprey/packages/shadcn/src/prop_values.ospml` (`PropValues::forComponent`, `chosen` and `same`). *)
     export emitPropValuesOspml (spec : CatalogSpec) =
-        rowArms = flat (mapList (spec.components, compRowsArm))
+        arms = flat (mapList (spec.components, compValuesArm))
         header = "// Generated from pinned shadcn@4.24.1 by tests/emit_code.ospml [SHADCN-TYPED]. Do not edit by hand.\nnamespace shadcn\n\n(** Parses Tailwind `data-[prop=value]` attributes once into `PropValue` and compares `PropValue`s by union. *)\nmodule PropValues"
-        baseHelpers = join [
-        "    row (prop, text, value) = PvRow(prop = prop, text = text, value = value)",
-        "    boolRows (prop, off, on) = [row (prop, \"false\", off), row (prop, \"true\", on)]",
-        "    sideRows () = [row (\"side\", \"bottom\", SideIs(_0 = Bottom)), row (\"side\", \"top\", SideIs(_0 = Top)), row (\"side\", \"left\", SideIs(_0 = Left)), row (\"side\", \"right\", SideIs(_0 = Right))]",
-        "    orientRows () = [row (\"orientation\", \"horizontal\", OrientationIs(_0 = Horizontal)), row (\"orientation\", \"vertical\", OrientationIs(_0 = Vertical))]",
-        "    menuVariantRows () = [row (\"variant\", \"default\", MenuVariantIs(_0 = MenuDefault)), row (\"variant\", \"destructive\", MenuVariantIs(_0 = MenuDestructive))]"
-        ] "\n"
-        rowsFor = "    rowsFor comp = match comp\n${join rowArms "\n"}\n        _ => []"
+        valuesFor = "    offOn () = [false, true]\n\n    // One list per prop, in the order of `Names::componentProps` and its values.\n    valuesFor comp = match comp\n${join arms "\n"}\n        _ => []"
+        after = "    at (values, i) = match listGet values i\n        Error _ => Error(message = \"none\")\n        Success v => Success(value = v)\n\n    after (texts, choices, text, i) = match at (texts, i)\n        Error why => Error(message = why)\n        Success found => match found == text\n            true => at (choices, i)\n            false => after (texts, choices, text, satAdd i 1)"
+        dChosen = doc ("The one of `choices` standing where `text` stands in `texts`.", "print \"${interp "PropValues::chosen ([\"sm\", \"lg\"], [1, 2], \"lg\") ?: 0"}\"", "2")
+        chosenFn = "${dChosen}\n    export chosen (texts, choices, text) = after (texts, choices, text, 0)"
         dFor = doc ("Reads an upstream Tailwind `data-[prop=value]` pair for `comp` into a `PropValue`.", "print \"${interp "PropValues::same (PropValues::forComponent (CompTabs, \"variant\", \"line\") ?: IconIs(_0 = false), TabsVariantIs(_0 = TabsLine))"}\"", "true")
+        forFn = "${dFor}\n    export forComponent (comp, prop, value) =\n        props = Names::componentProps comp\n        names = mapList (props, \\(p : design::Prop) => p.name)\n        texts = chosen (names, mapList (props, \\(p : design::Prop) => p.values), prop) ?: []\n        chosen (texts, chosen (names, valuesFor comp, prop) ?: [], value)"
         dSame = doc ("Typed equality on `PropValue`, with zero string comparisons.", "print \"${interp "PropValues::same (IconIs(_0 = true), IconIs(_0 = true))"} ${interp "PropValues::same (IconIs(_0 = true), IconIs(_0 = false))"}\"", "true false")
-        forFn = "${dFor}\n    export forComponent (comp, prop, value) = match filterList (rowsFor comp, \\(r : PvRow) => r.prop == prop && r.text == value)\n        [found, ..._] => Success(value = found.value)\n        [] => Error(message = \"none\")"
         sameFn = "${dSame}\n    export same (a, b) = structuralEquals(a, b)"
-        join [header, baseHelpers, rowsFor, forFn, sameFn] "\n\n" + "\n"
+        join [header, valuesFor, after, chosenFn, forFn, sameFn] "\n\n" + "\n"
 
     // ---- capi/src/parse_parts.ospml ----
-    partEntry (comp, p) = "entry (\"${p}\", shadcn::${CatalogGen::partCtor (comp, p)})"
-
     parsePartFn comp =
-        entries = mapList (comp.parts, \p => partEntry (comp, p))
-        "    export parse${comp.ctor} part = find ([${join entries ", "}], part, \"${comp.name}\")"
+        parts = mapList (comp.parts, \p => "shadcn::${CatalogGen::partCtor (comp, p)}")
+        "    export parse${comp.ctor} part = find ([${join parts ", "}], \\p => shadcn::Of${comp.ctor}(_0 = p), part, \"${comp.name}\")"
 
     (** Generates `src/osprey/packages/shadcn/capi/src/parse_parts.ospml`. *)
     export emitParsePartsOspml (spec : CatalogSpec) =
@@ -171,75 +152,49 @@ module EmitCode
         "// C/JSON/wasm edge only: reads upstream `data-slot` strings once into closed `<Component>Part` unions.",
         "namespace shadcn_req",
         "",
-        "type Keyed a =",
-        "    key : string",
-        "    val : a",
-        "",
         "(** Part string parsers for the C ABI / JSON / wasm32 edge. *)",
         "module ShadcnParseParts",
-        "    export entry (k, v) = Keyed(key = k, val = v)",
-        "",
-        "    export findVal (entries, text) = match filterList (entries, \\e => e.key == text)",
-        "        [found, ..._] => Success(value = found.val)",
-        "        [] => Error(message = \"\")",
-        "",
-        "    find (entries, part, comp) = match findVal (entries, part)",
-        "        Success v => Success(value = v)",
-        "        Error _ => Error(message = \"`${interp "comp"}` has no part `${interp "part"}`\")"
+        "    find (parts, ofPart, part, comp) = match filterList (parts, \\p => shadcn::Parts::name (ofPart p) == part)",
+        "        [found, ..._] => Success(value = found)",
+        "        [] => Error(message = \"`${interp "comp"}` has no part `${interp "part"}`\")"
         ] "\n"
         "${header}\n\n${join fns "\n"}\n"
 
     // ---- capi/src/parse.ospml ----
-    parseEnumFn p =
-        entries = mapList (p.values, \v => "ShadcnParseParts::entry (\"${v}\", shadcn::${CatalogGen::valCtor (p, v)})")
-        "    parse${p.typeName} v = ShadcnParseParts::findVal ([${join entries ", "}], v)"
+    pickExpr p = "pick (given, \"${p.name}\", ${choicesExpr ("shadcn::", p)})"
 
-    pickExpr (nameExpr, p) =
-        init = match p.isBool
-            true => "false"
-            false => "shadcn::${CatalogGen::valCtor (p, listGet p.values 0 ?: "")}"
-        parser = match p.isBool
-            true => "parseBool"
-            false => "parse${p.typeName}"
-        "use ${p.field} <- then (pick (${nameExpr}, pairs, \"${p.name}\", ${init}, ${parser}))"
+    countWord n = match n
+        1 => "one"
+        2 => "two"
+        3 => "three"
+        _ => "four"
 
-    buildCompFn comp = match isEmpty comp.props
-        true => []
-        false =>
-            allowed = join (mapList (comp.props, \p => "\"${p.name}\"")) ", "
-            useNameBind = length comp.props >= 2
-            nameExpr = match useNameBind
-                true => "name"
-                false => "\"${comp.name}\""
-            nameLine = match useNameBind
-                true => ["        name = \"${comp.name}\""]
-                false => []
-            partCheck = match length comp.parts > 1
-                true => "use p <- then (ShadcnParseParts::parse${comp.ctor} part)"
-                false => "use _ <- then (checkSingle (${nameExpr}, part))"
-            picks = mapList (comp.props, \p => "        ${pickExpr (nameExpr, p)}")
-            partArg = match length comp.parts > 1
-                true => ["part = p"]
-                false => []
-            propArgs = mapList (comp.props, \p => "${p.field} = ${p.field}")
-            allArgs = listConcat partArg propArgs
-            ctorExpr = "shadcn::${comp.ctor}(${join allArgs ", "})"
-            bodyLines = listConcat nameLine (listConcat [
-            "        ${partCheck}",
-            "        use pairs <- then (parseProps (${nameExpr}, [${allowed}], props))"
-            ] (listConcat picks ["        Success(value = ${ctorExpr})"]))
-            ["    build${comp.ctor} (part, props) =\n${join bodyLines "\n"}"]
-
-    dispatchCompArm (comp : CompSpec) = match isEmpty comp.props
-        false => "        \"${comp.name}\" => build${comp.ctor} (part, props)"
-        true => match length comp.parts > 1
-            false => "        \"${comp.name}\" => plainSingle (\"${comp.name}\", part, props, shadcn::${comp.ctor})"
-            true => "        \"${comp.name}\" => plainMulti (\"${comp.name}\", part, props, ShadcnParseParts::parse${comp.ctor}, \\p => shadcn::${comp.ctor}(part = p))"
+    buildArm (comp : CompSpec) =
+        hasParts = length comp.parts > 1
+        fields = mapList (comp.props, \p => p.field)
+        made = match listConcat (bindPartField (hasParts, true)) (mapList (comp.props, \p => bindProp (true, p)))
+            [] => "shadcn::${comp.ctor}"
+            binds => "shadcn::${comp.ctor}(${join binds ", "})"
+        value = match isEmpty fields
+            true => "Success(value = ${made})"
+            false => "${countWord (length fields)} (${join (mapList (comp.props, pickExpr)) ", "}, \\(${join fields ", "}) => ${made})"
+        given = match isEmpty fields
+            true => "_"
+            false => "given"
+        reader = match hasParts
+            true => "ShadcnParseParts::parse${comp.ctor} part, \\(p, ${given})"
+            false => "single (\"${comp.name}\", part), \\(_, ${given})"
+        "        \"${comp.name}\" => built (shadcn::Comp${comp.ctor}, props, ${reader} => ${value})"
 
     parseHelpers () = join [
     "type PropPair =",
     "    key : string",
     "    val : string",
+    "",
+    "type Given =",
+    "    comp : string",
+    "    known : List design::Prop",
+    "    pairs : List PropPair",
     "",
     "(** Parses upstream C/JSON/wasm component, part, prop and appearance strings once into typed values. *)",
     "module ShadcnParse",
@@ -251,11 +206,9 @@ module EmitCode
     "        true => design::Dark",
     "        false => design::Light",
     "",
-    "    checkSingle (comp, part) = match part == comp",
+    "    single (comp, part) = match part == comp",
     "        true => Success(value = 0)",
     "        false => Error(message = \"`${interp "comp"}` has no part `${interp "part"}`\")",
-    "",
-    "    parseBool s = ShadcnParseParts::findVal ([ShadcnParseParts::entry (\"false\", false), ShadcnParseParts::entry (\"true\", true)], s)",
     "",
     "    rawPair (comp, item) = match split item \"=\" ?: []",
     "        [k, v] => Success(value = PropPair(key = k, val = v))",
@@ -268,8 +221,6 @@ module EmitCode
     "            true => Success(value = listAppend xs pair)",
     "            false => Error(message = \"`${interp "comp"}` has no `${interp "item"}`\")",
     "",
-    "    collectPairs (comp, allowed, items) = foldList (items, Success(value = []), \\(acc, item) => addPair (comp, allowed, acc, item))",
-    "",
     "    firstDup (comp, pairs) =",
     "        keys = mapList (pairs, \\(p : PropPair) => p.key)",
     "        dups = filterList (keys, \\k => length (filterList (keys, \\other => other == k)) > 1)",
@@ -277,33 +228,51 @@ module EmitCode
     "            [k, ..._] => Error(message = \"`${interp "comp"}` is given `${interp "k"}` twice\")",
     "            [] => Success(value = pairs)",
     "",
-    "    parseProps (comp, allowed, props) =",
+    "    // Reads `part` first, then every `name=value` of `props` the component has; `make` picks the typed values.",
+    "    built (id, props, part, make) =",
+    "        use p <- then part",
+    "        comp = shadcn::Names::componentName id",
+    "        known = shadcn::Names::componentProps id",
+    "        allowed = mapList (known, \\(k : design::Prop) => k.name)",
     "        items = filterList (split props \",\" ?: [], \\s => s != \"\")",
-    "        use pairs <- then (collectPairs (comp, allowed, items))",
-    "        firstDup (comp, pairs)",
+    "        use pairs <- then (foldList (items, Success(value = []), \\(acc, item) => addPair (comp, allowed, acc, item)))",
+    "        use checked <- then (firstDup (comp, pairs))",
+    "        make (p, Given(comp = comp, known = known, pairs = checked))",
     "",
-    "    plainSingle (comp, part, props, el) =",
-    "        use _ <- then (checkSingle (comp, part))",
-    "        use _ <- then (parseProps (comp, [], props))",
-    "        Success(value = el)",
+    "    offOn () = [false, true]",
     "",
-    "    plainMulti (comp, part, props, parsePart, make) =",
-    "        use p <- then (parsePart part)",
-    "        use _ <- then (parseProps (comp, [], props))",
-    "        Success(value = make p)",
+    "    // `choices` stand in the order of the prop's upstream values; a prop not given has upstream's default.",
+    "    pick (given, key, choices) = match filterList (given.known, \\k => k.name == key)",
+    "        [prop, ..._] => chosen (given.comp, prop, choices, textOf (given.pairs, prop))",
+    "        [] => Error(message = \"`${interp "given.comp"}` has no `${interp "key"}`\")",
     "",
-    "    pick (comp, pairs, key, initial, parseVal) = match filterList (pairs, \\(p : PropPair) => p.key == key)",
-    "        [] => Success(value = initial)",
-    "        [found, ..._] => match parseVal found.val",
-    "            Success v => Success(value = v)",
-    "            Error _ => Error(message = \"`${interp "comp"}` has no `${interp "key"}=${interp "found.val"}`\")"
+    "    textOf (pairs, prop : design::Prop) = match filterList (pairs, \\(p : PropPair) => p.key == prop.name)",
+    "        [found, ..._] => found.val",
+    "        [] => prop.initial",
+    "",
+    "    chosen (comp, prop : design::Prop, choices, text) = match shadcn::PropValues::chosen (prop.values, choices, text)",
+    "        Success v => Success(value = v)",
+    "        Error _ => Error(message = \"`${interp "comp"}` has no `${interp "prop.name"}=${interp "text"}`\")",
+    "",
+    "    one (a, make) =",
+    "        use x <- then a",
+    "        Success(value = make x)",
+    "",
+    "    two (a, b, make) =",
+    "        use x <- then a",
+    "        one (b, \\y => make (x, y))",
+    "",
+    "    three (a, b, c, make) =",
+    "        use x <- then a",
+    "        two (b, c, \\(y, z) => make (x, y, z))",
+    "",
+    "    four (a, b, c, d, make) =",
+    "        use x <- then a",
+    "        three (b, c, d, \\(y, z, w) => make (x, y, z, w))"
     ] "\n"
 
     (** Generates `src/osprey/packages/shadcn/capi/src/parse.ospml`. *)
     export emitParseOspml (spec : CatalogSpec) =
-        enumFns = mapList (filterList (distinctProps spec, \p => !p.isBool), parseEnumFn)
-        compFns = flat (mapList (spec.components, buildCompFn))
-        dispatchArms = mapList (spec.components, dispatchCompArm)
         header = "// Generated from pinned shadcn@4.24.1 by tests/emit_code.ospml [SHADCN-TYPED]. Do not edit by hand.\n// C/JSON/wasm edge only: reads strings once into typed `shadcn::Element` and `design::Appearance`.\nnamespace shadcn_req\n"
-        entry = "    export element (component, part, props) = match component\n${join dispatchArms "\n"}\n        _ => Error(message = \"unknown component `${interp "component"}`\")"
-        "${header}\n${parseHelpers ()}\n\n${join enumFns "\n"}\n\n${join compFns "\n\n"}\n\n${entry}\n"
+        entry = "    export element (component, part, props) = match component\n${join (mapList (spec.components, buildArm)) "\n"}\n        _ => Error(message = \"unknown component `${interp "component"}`\")"
+        "${header}\n${parseHelpers ()}\n\n${entry}\n"

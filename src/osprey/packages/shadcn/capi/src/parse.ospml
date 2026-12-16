@@ -6,6 +6,11 @@ type PropPair =
     key : string
     val : string
 
+type Given =
+    comp : string
+    known : List design::Prop
+    pairs : List PropPair
+
 (** Parses upstream C/JSON/wasm component, part, prop and appearance strings once into typed values. *)
 module ShadcnParse
     then (r, f) = match r
@@ -16,11 +21,9 @@ module ShadcnParse
         true => design::Dark
         false => design::Light
 
-    checkSingle (comp, part) = match part == comp
+    single (comp, part) = match part == comp
         true => Success(value = 0)
         false => Error(message = "`${comp}` has no part `${part}`")
-
-    parseBool s = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("false", false), ShadcnParseParts::entry ("true", true)], s)
 
     rawPair (comp, item) = match split item "=" ?: []
         [k, v] => Success(value = PropPair(key = k, val = v))
@@ -33,8 +36,6 @@ module ShadcnParse
             true => Success(value = listAppend xs pair)
             false => Error(message = "`${comp}` has no `${item}`")
 
-    collectPairs (comp, allowed, items) = foldList (items, Success(value = []), \(acc, item) => addPair (comp, allowed, acc, item))
-
     firstDup (comp, pairs) =
         keys = mapList (pairs, \(p : PropPair) => p.key)
         dups = filterList (keys, \k => length (filterList (keys, \other => other == k)) > 1)
@@ -42,196 +43,72 @@ module ShadcnParse
             [k, ..._] => Error(message = "`${comp}` is given `${k}` twice")
             [] => Success(value = pairs)
 
-    parseProps (comp, allowed, props) =
+    // Reads `part` first, then every `name=value` of `props` the component has; `make` picks the typed values.
+    built (id, props, part, make) =
+        use p <- then part
+        comp = shadcn::Names::componentName id
+        known = shadcn::Names::componentProps id
+        allowed = mapList (known, \(k : design::Prop) => k.name)
         items = filterList (split props "," ?: [], \s => s != "")
-        use pairs <- then (collectPairs (comp, allowed, items))
-        firstDup (comp, pairs)
+        use pairs <- then (foldList (items, Success(value = []), \(acc, item) => addPair (comp, allowed, acc, item)))
+        use checked <- then (firstDup (comp, pairs))
+        make (p, Given(comp = comp, known = known, pairs = checked))
 
-    plainSingle (comp, part, props, el) =
-        use _ <- then (checkSingle (comp, part))
-        use _ <- then (parseProps (comp, [], props))
-        Success(value = el)
+    offOn () = [false, true]
 
-    plainMulti (comp, part, props, parsePart, make) =
-        use p <- then (parsePart part)
-        use _ <- then (parseProps (comp, [], props))
-        Success(value = make p)
+    // `choices` stand in the order of the prop's upstream values; a prop not given has upstream's default.
+    pick (given, key, choices) = match filterList (given.known, \k => k.name == key)
+        [prop, ..._] => chosen (given.comp, prop, choices, textOf (given.pairs, prop))
+        [] => Error(message = "`${given.comp}` has no `${key}`")
 
-    pick (comp, pairs, key, initial, parseVal) = match filterList (pairs, \(p : PropPair) => p.key == key)
-        [] => Success(value = initial)
-        [found, ..._] => match parseVal found.val
-            Success v => Success(value = v)
-            Error _ => Error(message = "`${comp}` has no `${key}=${found.val}`")
+    textOf (pairs, prop : design::Prop) = match filterList (pairs, \(p : PropPair) => p.key == prop.name)
+        [found, ..._] => found.val
+        [] => prop.initial
 
-    parseButtonVariant v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::ButtonDefault), ShadcnParseParts::entry ("destructive", shadcn::ButtonDestructive), ShadcnParseParts::entry ("outline", shadcn::ButtonOutline), ShadcnParseParts::entry ("secondary", shadcn::ButtonSecondary), ShadcnParseParts::entry ("ghost", shadcn::ButtonGhost), ShadcnParseParts::entry ("link", shadcn::ButtonLink)], v)
-    parseButtonSize v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::ButtonSizeDefault), ShadcnParseParts::entry ("xs", shadcn::ButtonSizeXs), ShadcnParseParts::entry ("sm", shadcn::ButtonSizeSm), ShadcnParseParts::entry ("lg", shadcn::ButtonSizeLg), ShadcnParseParts::entry ("icon", shadcn::ButtonSizeIcon), ShadcnParseParts::entry ("icon-xs", shadcn::ButtonSizeIconXs), ShadcnParseParts::entry ("icon-sm", shadcn::ButtonSizeIconSm), ShadcnParseParts::entry ("icon-lg", shadcn::ButtonSizeIconLg)], v)
-    parseToggleVariant v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::ToggleDefault), ShadcnParseParts::entry ("outline", shadcn::ToggleOutline)], v)
-    parseToggleSize v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::ToggleSizeDefault), ShadcnParseParts::entry ("sm", shadcn::ToggleSizeSm), ShadcnParseParts::entry ("lg", shadcn::ToggleSizeLg)], v)
-    parseBadgeVariant v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::BadgeDefault), ShadcnParseParts::entry ("secondary", shadcn::BadgeSecondary), ShadcnParseParts::entry ("destructive", shadcn::BadgeDestructive), ShadcnParseParts::entry ("outline", shadcn::BadgeOutline), ShadcnParseParts::entry ("ghost", shadcn::BadgeGhost), ShadcnParseParts::entry ("link", shadcn::BadgeLink)], v)
-    parseOrientation v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("horizontal", shadcn::Horizontal), ShadcnParseParts::entry ("vertical", shadcn::Vertical)], v)
-    parseInputKind v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("text", shadcn::InputText), ShadcnParseParts::entry ("file", shadcn::InputFile)], v)
-    parseSwitchSize v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::SwitchSizeDefault), ShadcnParseParts::entry ("sm", shadcn::SwitchSizeSm)], v)
-    parseTabsVariant v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::TabsDefault), ShadcnParseParts::entry ("line", shadcn::TabsLine)], v)
-    parseSelectSize v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::SelectSizeDefault), ShadcnParseParts::entry ("sm", shadcn::SelectSizeSm)], v)
-    parseSelectPosition v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("item-aligned", shadcn::ItemAligned), ShadcnParseParts::entry ("popper", shadcn::Popper)], v)
-    parseSide v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("bottom", shadcn::Bottom), ShadcnParseParts::entry ("top", shadcn::Top), ShadcnParseParts::entry ("left", shadcn::Left), ShadcnParseParts::entry ("right", shadcn::Right)], v)
-    parseAlertVariant v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::AlertDefault), ShadcnParseParts::entry ("destructive", shadcn::AlertDestructive)], v)
-    parseAlertDialogSize v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::AlertDialogSizeDefault), ShadcnParseParts::entry ("sm", shadcn::AlertDialogSizeSm)], v)
-    parseMenuVariant v = ShadcnParseParts::findVal ([ShadcnParseParts::entry ("default", shadcn::MenuDefault), ShadcnParseParts::entry ("destructive", shadcn::MenuDestructive)], v)
+    chosen (comp, prop : design::Prop, choices, text) = match shadcn::PropValues::chosen (prop.values, choices, text)
+        Success v => Success(value = v)
+        Error _ => Error(message = "`${comp}` has no `${prop.name}=${text}`")
 
-    buildButton (part, props) =
-        name = "button"
-        use p <- then (ShadcnParseParts::parseButton part)
-        use pairs <- then (parseProps (name, ["variant", "size", "icon"], props))
-        use variant <- then (pick (name, pairs, "variant", shadcn::ButtonDefault, parseButtonVariant))
-        use size <- then (pick (name, pairs, "size", shadcn::ButtonSizeDefault, parseButtonSize))
-        use icon <- then (pick (name, pairs, "icon", false, parseBool))
-        Success(value = shadcn::Button(part = p, variant = variant, size = size, icon = icon))
+    one (a, make) =
+        use x <- then a
+        Success(value = make x)
 
-    buildToggle (part, props) =
-        name = "toggle"
-        use p <- then (ShadcnParseParts::parseToggle part)
-        use pairs <- then (parseProps (name, ["variant", "size"], props))
-        use variant <- then (pick (name, pairs, "variant", shadcn::ToggleDefault, parseToggleVariant))
-        use size <- then (pick (name, pairs, "size", shadcn::ToggleSizeDefault, parseToggleSize))
-        Success(value = shadcn::Toggle(part = p, variant = variant, size = size))
+    two (a, b, make) =
+        use x <- then a
+        one (b, \y => make (x, y))
 
-    buildBadge (part, props) =
-        name = "badge"
-        use p <- then (ShadcnParseParts::parseBadge part)
-        use pairs <- then (parseProps (name, ["variant", "asChild"], props))
-        use variant <- then (pick (name, pairs, "variant", shadcn::BadgeDefault, parseBadgeVariant))
-        use asChild <- then (pick (name, pairs, "asChild", false, parseBool))
-        Success(value = shadcn::Badge(part = p, variant = variant, asChild = asChild))
+    three (a, b, c, make) =
+        use x <- then a
+        two (b, c, \(y, z) => make (x, y, z))
 
-    buildSeparator (part, props) =
-        use _ <- then (checkSingle ("separator", part))
-        use pairs <- then (parseProps ("separator", ["orientation"], props))
-        use orientation <- then (pick ("separator", pairs, "orientation", shadcn::Horizontal, parseOrientation))
-        Success(value = shadcn::Separator(orientation = orientation))
-
-    buildInput (part, props) =
-        use p <- then (ShadcnParseParts::parseInput part)
-        use pairs <- then (parseProps ("input", ["type"], props))
-        use kind <- then (pick ("input", pairs, "type", shadcn::InputText, parseInputKind))
-        Success(value = shadcn::Input(part = p, kind = kind))
-
-    buildSwitch (part, props) =
-        use p <- then (ShadcnParseParts::parseSwitch part)
-        use pairs <- then (parseProps ("switch", ["size"], props))
-        use size <- then (pick ("switch", pairs, "size", shadcn::SwitchSizeDefault, parseSwitchSize))
-        Success(value = shadcn::Switch(part = p, size = size))
-
-    buildTabs (part, props) =
-        name = "tabs"
-        use p <- then (ShadcnParseParts::parseTabs part)
-        use pairs <- then (parseProps (name, ["variant", "orientation"], props))
-        use variant <- then (pick (name, pairs, "variant", shadcn::TabsDefault, parseTabsVariant))
-        use orientation <- then (pick (name, pairs, "orientation", shadcn::Horizontal, parseOrientation))
-        Success(value = shadcn::Tabs(part = p, variant = variant, orientation = orientation))
-
-    buildAccordion (part, props) =
-        use p <- then (ShadcnParseParts::parseAccordion part)
-        use pairs <- then (parseProps ("accordion", ["last"], props))
-        use last <- then (pick ("accordion", pairs, "last", false, parseBool))
-        Success(value = shadcn::Accordion(part = p, last = last))
-
-    buildSelect (part, props) =
-        name = "select"
-        use p <- then (ShadcnParseParts::parseSelect part)
-        use pairs <- then (parseProps (name, ["size", "placeholder", "position", "side"], props))
-        use size <- then (pick (name, pairs, "size", shadcn::SelectSizeDefault, parseSelectSize))
-        use placeholder <- then (pick (name, pairs, "placeholder", false, parseBool))
-        use position <- then (pick (name, pairs, "position", shadcn::ItemAligned, parseSelectPosition))
-        use side <- then (pick (name, pairs, "side", shadcn::Bottom, parseSide))
-        Success(value = shadcn::Select(part = p, size = size, placeholder = placeholder, position = position, side = side))
-
-    buildCard (part, props) =
-        name = "card"
-        use p <- then (ShadcnParseParts::parseCard part)
-        use pairs <- then (parseProps (name, ["action", "border"], props))
-        use action <- then (pick (name, pairs, "action", false, parseBool))
-        use border <- then (pick (name, pairs, "border", false, parseBool))
-        Success(value = shadcn::Card(part = p, action = action, border = border))
-
-    buildAlert (part, props) =
-        name = "alert"
-        use p <- then (ShadcnParseParts::parseAlert part)
-        use pairs <- then (parseProps (name, ["variant", "icon"], props))
-        use variant <- then (pick (name, pairs, "variant", shadcn::AlertDefault, parseAlertVariant))
-        use icon <- then (pick (name, pairs, "icon", false, parseBool))
-        Success(value = shadcn::Alert(part = p, variant = variant, icon = icon))
-
-    buildPopover (part, props) =
-        use p <- then (ShadcnParseParts::parsePopover part)
-        use pairs <- then (parseProps ("popover", ["side"], props))
-        use side <- then (pick ("popover", pairs, "side", shadcn::Bottom, parseSide))
-        Success(value = shadcn::Popover(part = p, side = side))
-
-    buildTooltip (part, props) =
-        use p <- then (ShadcnParseParts::parseTooltip part)
-        use pairs <- then (parseProps ("tooltip", ["side"], props))
-        use side <- then (pick ("tooltip", pairs, "side", shadcn::Top, parseSide))
-        Success(value = shadcn::Tooltip(part = p, side = side))
-
-    buildTable (part, props) =
-        name = "table"
-        use p <- then (ShadcnParseParts::parseTable part)
-        use pairs <- then (parseProps (name, ["last", "checkbox"], props))
-        use last <- then (pick (name, pairs, "last", false, parseBool))
-        use checkbox <- then (pick (name, pairs, "checkbox", false, parseBool))
-        Success(value = shadcn::Table(part = p, last = last, checkbox = checkbox))
-
-    buildAlertDialog (part, props) =
-        name = "alert-dialog"
-        use p <- then (ShadcnParseParts::parseAlertDialog part)
-        use pairs <- then (parseProps (name, ["size", "media"], props))
-        use size <- then (pick (name, pairs, "size", shadcn::AlertDialogSizeDefault, parseAlertDialogSize))
-        use media <- then (pick (name, pairs, "media", false, parseBool))
-        Success(value = shadcn::AlertDialog(part = p, size = size, media = media))
-
-    buildDropdownMenu (part, props) =
-        name = "dropdown-menu"
-        use p <- then (ShadcnParseParts::parseDropdownMenu part)
-        use pairs <- then (parseProps (name, ["variant", "inset", "side"], props))
-        use variant <- then (pick (name, pairs, "variant", shadcn::MenuDefault, parseMenuVariant))
-        use inset <- then (pick (name, pairs, "inset", false, parseBool))
-        use side <- then (pick (name, pairs, "side", shadcn::Bottom, parseSide))
-        Success(value = shadcn::DropdownMenu(part = p, variant = variant, inset = inset, side = side))
-
-    buildContextMenu (part, props) =
-        name = "context-menu"
-        use p <- then (ShadcnParseParts::parseContextMenu part)
-        use pairs <- then (parseProps (name, ["variant", "inset", "side"], props))
-        use variant <- then (pick (name, pairs, "variant", shadcn::MenuDefault, parseMenuVariant))
-        use inset <- then (pick (name, pairs, "inset", false, parseBool))
-        use side <- then (pick (name, pairs, "side", shadcn::Bottom, parseSide))
-        Success(value = shadcn::ContextMenu(part = p, variant = variant, inset = inset, side = side))
+    four (a, b, c, d, make) =
+        use x <- then a
+        three (b, c, d, \(y, z, w) => make (x, y, z, w))
 
     export element (component, part, props) = match component
-        "button" => buildButton (part, props)
-        "toggle" => buildToggle (part, props)
-        "badge" => buildBadge (part, props)
-        "label" => plainSingle ("label", part, props, shadcn::Label)
-        "separator" => buildSeparator (part, props)
-        "input" => buildInput (part, props)
-        "textarea" => plainMulti ("textarea", part, props, ShadcnParseParts::parseTextarea, \p => shadcn::Textarea(part = p))
-        "checkbox" => plainMulti ("checkbox", part, props, ShadcnParseParts::parseCheckbox, \p => shadcn::Checkbox(part = p))
-        "switch" => buildSwitch (part, props)
-        "radio-group" => plainMulti ("radio-group", part, props, ShadcnParseParts::parseRadioGroup, \p => shadcn::RadioGroup(part = p))
-        "progress" => plainMulti ("progress", part, props, ShadcnParseParts::parseProgress, \p => shadcn::Progress(part = p))
-        "skeleton" => plainSingle ("skeleton", part, props, shadcn::Skeleton)
-        "tabs" => buildTabs (part, props)
-        "accordion" => buildAccordion (part, props)
-        "select" => buildSelect (part, props)
-        "card" => buildCard (part, props)
-        "alert" => buildAlert (part, props)
-        "popover" => buildPopover (part, props)
-        "tooltip" => buildTooltip (part, props)
-        "table" => buildTable (part, props)
-        "sonner" => plainMulti ("sonner", part, props, ShadcnParseParts::parseSonner, \p => shadcn::Sonner(part = p))
-        "dialog" => plainMulti ("dialog", part, props, ShadcnParseParts::parseDialog, \p => shadcn::Dialog(part = p))
-        "alert-dialog" => buildAlertDialog (part, props)
-        "dropdown-menu" => buildDropdownMenu (part, props)
-        "context-menu" => buildContextMenu (part, props)
+        "button" => built (shadcn::CompButton, props, ShadcnParseParts::parseButton part, \(p, given) => three (pick (given, "variant", [shadcn::ButtonDefault, shadcn::ButtonDestructive, shadcn::ButtonOutline, shadcn::ButtonSecondary, shadcn::ButtonGhost, shadcn::ButtonLink]), pick (given, "size", [shadcn::ButtonSizeDefault, shadcn::ButtonSizeXs, shadcn::ButtonSizeSm, shadcn::ButtonSizeLg, shadcn::ButtonSizeIcon, shadcn::ButtonSizeIconXs, shadcn::ButtonSizeIconSm, shadcn::ButtonSizeIconLg]), pick (given, "icon", offOn ()), \(variant, size, icon) => shadcn::Button(part = p, variant = variant, size = size, icon = icon)))
+        "toggle" => built (shadcn::CompToggle, props, ShadcnParseParts::parseToggle part, \(p, given) => two (pick (given, "variant", [shadcn::ToggleDefault, shadcn::ToggleOutline]), pick (given, "size", [shadcn::ToggleSizeDefault, shadcn::ToggleSizeSm, shadcn::ToggleSizeLg]), \(variant, size) => shadcn::Toggle(part = p, variant = variant, size = size)))
+        "badge" => built (shadcn::CompBadge, props, ShadcnParseParts::parseBadge part, \(p, given) => two (pick (given, "variant", [shadcn::BadgeDefault, shadcn::BadgeSecondary, shadcn::BadgeDestructive, shadcn::BadgeOutline, shadcn::BadgeGhost, shadcn::BadgeLink]), pick (given, "asChild", offOn ()), \(variant, asChild) => shadcn::Badge(part = p, variant = variant, asChild = asChild)))
+        "label" => built (shadcn::CompLabel, props, single ("label", part), \(_, _) => Success(value = shadcn::Label))
+        "separator" => built (shadcn::CompSeparator, props, single ("separator", part), \(_, given) => one (pick (given, "orientation", [shadcn::Horizontal, shadcn::Vertical]), \(orientation) => shadcn::Separator(orientation = orientation)))
+        "input" => built (shadcn::CompInput, props, ShadcnParseParts::parseInput part, \(p, given) => one (pick (given, "type", [shadcn::InputText, shadcn::InputFile]), \(kind) => shadcn::Input(part = p, kind = kind)))
+        "textarea" => built (shadcn::CompTextarea, props, ShadcnParseParts::parseTextarea part, \(p, _) => Success(value = shadcn::Textarea(part = p)))
+        "checkbox" => built (shadcn::CompCheckbox, props, ShadcnParseParts::parseCheckbox part, \(p, _) => Success(value = shadcn::Checkbox(part = p)))
+        "switch" => built (shadcn::CompSwitch, props, ShadcnParseParts::parseSwitch part, \(p, given) => one (pick (given, "size", [shadcn::SwitchSizeDefault, shadcn::SwitchSizeSm]), \(size) => shadcn::Switch(part = p, size = size)))
+        "radio-group" => built (shadcn::CompRadioGroup, props, ShadcnParseParts::parseRadioGroup part, \(p, _) => Success(value = shadcn::RadioGroup(part = p)))
+        "progress" => built (shadcn::CompProgress, props, ShadcnParseParts::parseProgress part, \(p, _) => Success(value = shadcn::Progress(part = p)))
+        "skeleton" => built (shadcn::CompSkeleton, props, single ("skeleton", part), \(_, _) => Success(value = shadcn::Skeleton))
+        "tabs" => built (shadcn::CompTabs, props, ShadcnParseParts::parseTabs part, \(p, given) => two (pick (given, "variant", [shadcn::TabsDefault, shadcn::TabsLine]), pick (given, "orientation", [shadcn::Horizontal, shadcn::Vertical]), \(variant, orientation) => shadcn::Tabs(part = p, variant = variant, orientation = orientation)))
+        "accordion" => built (shadcn::CompAccordion, props, ShadcnParseParts::parseAccordion part, \(p, given) => one (pick (given, "last", offOn ()), \(last) => shadcn::Accordion(part = p, last = last)))
+        "select" => built (shadcn::CompSelect, props, ShadcnParseParts::parseSelect part, \(p, given) => four (pick (given, "size", [shadcn::SelectSizeDefault, shadcn::SelectSizeSm]), pick (given, "placeholder", offOn ()), pick (given, "position", [shadcn::ItemAligned, shadcn::Popper]), pick (given, "side", [shadcn::Bottom, shadcn::Top, shadcn::Left, shadcn::Right]), \(size, placeholder, position, side) => shadcn::Select(part = p, size = size, placeholder = placeholder, position = position, side = side)))
+        "card" => built (shadcn::CompCard, props, ShadcnParseParts::parseCard part, \(p, given) => two (pick (given, "action", offOn ()), pick (given, "border", offOn ()), \(action, border) => shadcn::Card(part = p, action = action, border = border)))
+        "alert" => built (shadcn::CompAlert, props, ShadcnParseParts::parseAlert part, \(p, given) => two (pick (given, "variant", [shadcn::AlertDefault, shadcn::AlertDestructive]), pick (given, "icon", offOn ()), \(variant, icon) => shadcn::Alert(part = p, variant = variant, icon = icon)))
+        "popover" => built (shadcn::CompPopover, props, ShadcnParseParts::parsePopover part, \(p, given) => one (pick (given, "side", [shadcn::Bottom, shadcn::Top, shadcn::Left, shadcn::Right]), \(side) => shadcn::Popover(part = p, side = side)))
+        "tooltip" => built (shadcn::CompTooltip, props, ShadcnParseParts::parseTooltip part, \(p, given) => one (pick (given, "side", [shadcn::Top, shadcn::Bottom, shadcn::Left, shadcn::Right]), \(side) => shadcn::Tooltip(part = p, side = side)))
+        "table" => built (shadcn::CompTable, props, ShadcnParseParts::parseTable part, \(p, given) => two (pick (given, "last", offOn ()), pick (given, "checkbox", offOn ()), \(last, checkbox) => shadcn::Table(part = p, last = last, checkbox = checkbox)))
+        "sonner" => built (shadcn::CompSonner, props, ShadcnParseParts::parseSonner part, \(p, _) => Success(value = shadcn::Sonner(part = p)))
+        "dialog" => built (shadcn::CompDialog, props, ShadcnParseParts::parseDialog part, \(p, _) => Success(value = shadcn::Dialog(part = p)))
+        "alert-dialog" => built (shadcn::CompAlertDialog, props, ShadcnParseParts::parseAlertDialog part, \(p, given) => two (pick (given, "size", [shadcn::AlertDialogSizeDefault, shadcn::AlertDialogSizeSm]), pick (given, "media", offOn ()), \(size, media) => shadcn::AlertDialog(part = p, size = size, media = media)))
+        "dropdown-menu" => built (shadcn::CompDropdownMenu, props, ShadcnParseParts::parseDropdownMenu part, \(p, given) => three (pick (given, "variant", [shadcn::MenuDefault, shadcn::MenuDestructive]), pick (given, "inset", offOn ()), pick (given, "side", [shadcn::Bottom, shadcn::Top, shadcn::Left, shadcn::Right]), \(variant, inset, side) => shadcn::DropdownMenu(part = p, variant = variant, inset = inset, side = side)))
+        "context-menu" => built (shadcn::CompContextMenu, props, ShadcnParseParts::parseContextMenu part, \(p, given) => three (pick (given, "variant", [shadcn::MenuDefault, shadcn::MenuDestructive]), pick (given, "inset", offOn ()), pick (given, "side", [shadcn::Bottom, shadcn::Top, shadcn::Left, shadcn::Right]), \(variant, inset, side) => shadcn::ContextMenu(part = p, variant = variant, inset = inset, side = side)))
         _ => Error(message = "unknown component `${component}`")

@@ -146,11 +146,13 @@ async function captureSuite(headless) {
     captured.set(name, buf);
   }
 
-  // Real interactive user journey: rest -> mouse hover -> keyboard Tab focus-visible -> switch click.
+  // Real interactive user journey driven strictly by WCAG ARIA roles & accessible labels:
+  // rest -> mouse hover -> keyboard Tab focus-visible -> switch click (aria-checked false -> true).
   await page.evaluate(() => window.gallery.renderInteractive(false));
-  const btn = page.locator("#interactive-btn");
-  const sw = page.locator("#interactive-switch");
+  const btn = page.getByRole("button", { name: "Interactive Button" });
+  const sw = page.getByRole("switch", { name: "Enable notifications" });
   const restShot = await page.locator("#stage").screenshot({ animations: "disabled" });
+  if ((await sw.getAttribute("aria-checked")) !== "false") throw new Error(`${kind}: switch initial aria-checked != false`);
   const box = await btn.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const hoverState = await btn.getAttribute("data-slot-state");
@@ -159,8 +161,7 @@ async function captureSuite(headless) {
   const focusHoverState = await btn.getAttribute("data-slot-state");
   if (focusHoverState !== "hover,focus-visible") throw new Error(`${kind}: expected hover,focus-visible, got ${focusHoverState}`);
   await sw.click();
-  const checked = await sw.getAttribute("data-checked");
-  if (checked !== "true") throw new Error(`${kind}: expected switch checked=true, got ${checked}`);
+  if ((await sw.getAttribute("aria-checked")) !== "true") throw new Error(`${kind}: expected switch aria-checked=true after click`);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await btn.focus();
   const activeShot = await page.locator("#stage").screenshot({ animations: "disabled" });

@@ -480,15 +480,18 @@ function renderInteractive(dark) {
   btn.addEventListener("blur", () => { ui.focused = false; paintBtn(); });
   paintBtn();
 
-  // Interactive Switch toggling via click.
+  // Interactive Switch toggling via click, with full WCAG role/label/checked semantics.
   let swOn = false;
   const sw = el("button", "");
   sw.id = "interactive-switch";
+  sw.setAttribute("role", "switch");
+  sw.setAttribute("aria-label", "Enable notifications");
   const thumb = el("div", "");
   sw.append(thumb);
   const paintSw = () => {
     const st = swOn ? "selected" : "";
     sw.dataset.checked = String(swOn);
+    sw.setAttribute("aria-checked", String(swOn));
     applyBox(sw, dispatch({ op: "style", component: "switch", part: "switch", props: "size=default", states: st, dark, width: 1200 }));
     applyBox(thumb, dispatch({ op: "style", component: "switch", part: "switch-thumb", props: "size=default", states: st, dark, width: 1200 }));
   };

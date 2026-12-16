@@ -376,6 +376,39 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion.png") });
 });
 
+test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A11Y]", async ({ page }, testInfo) => {
+  if (!process.env.SHADCN_GALLERY_BUNDLE) return;
+  await open(page, "/shadcn/components/base/accordion/");
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const application = gallery.getByRole("application");
+  const controls = gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'));
+  await expect(gallery.getByRole("button", { name: "What are your shipping options?", exact: true })).toBeVisible();
+  const peers = await controls.all();
+  const ids = await Promise.all(peers.map((peer) => peer.getAttribute("id")));
+  const previous = page.getByRole("switch", { name: "High contrast", exact: true });
+  const following = page.getByRole("region", { name: "Credit where it belongs" }).getByRole("link", { name: "shadcn/ui", exact: true });
+  await previous.focus();
+  for (const [index, id] of ids.entries()) {
+    const bounds = index < 6 ? await peers[index].boundingBox() : null;
+    const clip = bounds && { x: bounds.x - 3, y: bounds.y - 3, width: bounds.width + 6, height: bounds.height + 6 };
+    const before = clip && await page.screenshot({ clip, scale: "css" });
+    await page.keyboard.press("Tab");
+    await expect(application).toHaveAttribute("aria-activedescendant", id);
+    if (clip) {
+      await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+    }
+  }
+  await page.keyboard.press("Tab");
+  await expect(following).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  for (const id of ids.slice().reverse()) {
+    await expect(application).toHaveAttribute("aria-activedescendant", id);
+    await page.keyboard.press("Shift+Tab");
+  }
+  await expect(previous).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("ferroui-tab-exit.png") });
+});
+
 test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PAGE]", async ({ page }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   for (const family of ["base", "aria", "radix"]) {

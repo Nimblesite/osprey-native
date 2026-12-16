@@ -41,7 +41,7 @@ tap label =
 
 preview () =
     step (\d => Drive::launched (d, "web", []))
-    arrive ("gallery-address", "/")
+    opens "/"
 
 test ("the buttons open with a size a browser can measure, then sit in the middle of any window", \() => ui::Runtime::checked (\() =>
     preview ()
@@ -87,6 +87,7 @@ test ("the gallery turns dark and back with the system while it is open", \() =>
         check "painted again, dark ${dark}" (toString dark) (toString (toString (scene ()) != light)))))
 
 arrive (ticket, address) = step (\d => Drive::completed (d, ticket, true, "{\"address\":\"${address}\"}"))
+opens address = arrive ("gallery-address", address)
 historyTicket = "gallery-visited"
 hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
 
@@ -98,9 +99,9 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect ((store ()).navigation, gallery::Opening)
     hostRequested ()
     initial = "/osprey-native/shadcn/components/base/accordion/"
-    arrive ("gallery-address", initial)
+    opens initial
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native",
-        route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = "accordion")), address = initial))
+    route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = "accordion")), address = initial))
     hostRequested ()
     arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
     expect ((store ()).navigation, gallery::AddressFailed(reason = "Unknown aria component"))
@@ -113,7 +114,7 @@ test ("the canvas app follows the browser's initial address and history", \() =>
 test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtime::checked (\() =>
     step (\d => Drive::launched (d, "web", []))
     address = "/shadcn/components/base/accordion/"
-    arrive ("gallery-address", address)
+    opens address
     shipping = "What are your shipping options?"
     returns = "What is your return policy?"
     support = "How can I contact customer support?"

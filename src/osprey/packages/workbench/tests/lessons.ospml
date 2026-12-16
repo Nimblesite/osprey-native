@@ -23,17 +23,17 @@ module LessonCases
 
     stateTask expected = workbench::Stating(statedVariables = ["p", "q"], statedExpected = expected)
 
+    judged (show, expected, answer, want) = expect (show (Judge::written (stateTask expected, answer)), want)
+
     (** [LESSONS-STATE]: the same formula and a formula equal by definition are right; an equivalent but different one, a stray atom and a non-proposition are wrong; an unreadable one is unfinished. *)
     export stated () =
-        forEachList ([
-            { show = head, expected = "p → q", answer = "p → q", want = "right: Rig" },
-            { show = head, expected = "p → ⊥", answer = "¬p", want = "right: Rig" },
-            { show = head, expected = "p ∧ q", answer = "q ∧ p", want = "wrong: The" },
-            { show = marked, expected = "p ∧ q", answer = "p ∧ r", want = "wrong: `r` is not one of p, q" },
-            { show = head, expected = "p ∧ q", answer = "p and q", want = "unfinished" },
-            { show = head, expected = "p → q", answer = "if p then q", want = "unfinished" },
-            { show = head, expected = "p ∧ q", answer = "p ∧", want = "unfinished" }
-        ], \c => expect (c.show (Judge::written (stateTask c.expected, c.answer)), c.want))
+        judged (head, "p → q", "p → q", "right: Rig")
+        judged (head, "p → ⊥", "¬p", "right: Rig")
+        judged (head, "p ∧ q", "q ∧ p", "wrong: The")
+        judged (marked, "p ∧ q", "p ∧ r", "wrong: `r` is not one of p, q")
+        judged (head, "p ∧ q", "p and q", "unfinished")
+        judged (head, "p → q", "if p then q", "unfinished")
+        judged (head, "p ∧ q", "p ∧", "unfinished")
         keypadTyping ()
         keypadState ()
         keypadPersistence ()

@@ -148,6 +148,7 @@ test("The section wears the package's theme inside the same site, reads well, fi
 
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem("osprey-native-theme", "dark");
     window.galleryInstances = 0;
     WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
       construct(target, args) {
@@ -172,6 +173,9 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   const canvas = gallery.locator("canvas");
   await expect(canvas).toHaveCount(1);
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
+  await expect.poll(() => canvas.evaluate((surface) =>
+    Array.from(surface.getContext("2d").getImageData(1, 1, 1, 1).data)
+  )).toEqual([10, 10, 10, 255]);
   const button = gallery.getByRole("button", { name: "Button", exact: true });
   await expect(button).toHaveCSS("pointer-events", "none");
   for (const width of [1440, 390]) {

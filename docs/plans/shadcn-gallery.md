@@ -96,10 +96,13 @@ How it is built and held:
 
 Accordion first, finished to every rule above. No second component starts until a person has seen it beside upstream's.
 
-- [ ] The wasm app paints one Button from `@osprey/shadcn` on a canvas in a browser; a screen reader can find and press it
+- [ ] The wasm app paints one Button from `@osprey/shadcn` on a canvas in a browser; a screen reader can find and press it.
+  The embedded website journey checks the painted canvas and the named controls. Focus can still be lost between frames
+  ([osprey#625](https://github.com/Nimblesite/osprey/issues/625)).
 - [ ] The painter, in Osprey: a resolved style and its place become shapes for Osprey Native's `Scene` canvas, which every host already
   draws. It lays out, fills, borders, rounds, rings and letters. No ospreylang change for the first Button
-- [ ] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, so text measures and draws the same on every host
+- [x] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, so text measures and draws the same on every host
+  (2d211fb5, `osprey test src/osprey/examples/shadcn_gallery/letters/tests`)
 - [ ] What the canvas cannot do yet, each needed by the Accordion page or straight after it: clipping (a panel opening), blurred shadows,
   and more accessible roles and states than today's five (heading, region, dialog, open or closed, disabled)
 - [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI

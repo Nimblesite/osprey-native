@@ -1,0 +1,48 @@
+// [SHADCN-GALLERY-WHOLE] shadcn's own pages at the pin, fetched with git into target/. Nothing fetched is built or run.
+namespace shadcn_content
+
+(** Upstream's checkout and the copy of its pages kept here. *)
+module Upstream
+    pin () = "e6e247e855b0a72d056db5645541a39399ddf6da"
+    folder () = "apps/v4/content/docs/components/base"
+    root () = env "PWD" ?: "."
+    clone () = "${root ()}/target/shadcn-gallery/${pin ()}"
+
+    // The checkout, not the copy laid into the workspace: what an update writes is what git holds.
+    export kept () = "${root ()}/.split/src/osprey/examples/shadcn_gallery/content/pages"
+
+    git arguments = match runArgv ("git", arguments, clone ())
+        Error why => Error(message = "git: ${why}")
+        Success job =>
+            status = runStatus job
+            err = runStderr job
+            _freed = runFree job
+            match status == 0
+                true => Success(value = clone ())
+                false => Error(message = "git ${join arguments " "} stopped with ${toString status}: ${err}")
+
+    then (result, next) = match result
+        Error why => Error(message = why)
+        Success value => next value
+
+    fetched () =
+        _made = mapList ([ "${root ()}/target", "${root ()}/target/shadcn-gallery", clone ()], makeDir)
+        use _ <- then (git ["init", "--quiet"])
+        use _ <- then (git ["sparse-checkout", "set", "--no-cone", "/${folder ()}/", "/LICENSE.md"])
+        use _ <- then (git ["fetch", "--quiet", "--depth=1", "--filter=blob:none", "https://github.com/shadcn-ui/ui.git", pin ()])
+        git ["-c", "advice.detachedHead=false", "checkout", "--quiet", pin ()]
+
+    (** Upstream's folder of pages, fetched once. *)
+    export pages () = match fileSize "${clone ()}/LICENSE.md"
+        Success _ => Success(value = "${clone ()}/${folder ()}")
+        Error _ => match fetched ()
+            Error why => Error(message = why)
+            Success at => Success(value = "${at}/${folder ()}")
+
+    (** Upstream's licence, kept beside its pages. *)
+    export licence () = "${clone ()}/LICENSE.md"
+
+    (** The file names in `folder`, without it. *)
+    export names folder = match listDir folder
+        Error why => [why]
+        Success paths => listSort (mapList (paths, \path => replace path "${folder}/" "" ?: path))

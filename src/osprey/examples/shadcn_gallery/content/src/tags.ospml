@@ -1,0 +1,39 @@
+// The elements a page may use, by upstream's names, and their attributes.
+namespace shadcn_content
+
+(** Upstream's element names and the attributes in an opening tag. *)
+module Tags
+    called (name, tag) = Naming(name = name, tag = tag)
+
+    (** Every element the gallery can draw. *)
+    export known () = [called ("ComponentPreview", Preview), called ("ComponentSource", Source), called ("CodeTabs", CodeTabs), called ("TabsList", TabsList), called ("TabsTrigger", TabsTrigger), called ("TabsContent", TabsContent), called ("Steps", Steps), called ("Step", Step), called ("Callout", Callout), called ("figure", Figure), called ("figcaption", Caption), called ("Image", Picture), called ("Button", ButtonLink), called ("a", Anchor)]
+
+    // The name that opens an element, up to a space, a line's end or the tag's.
+    export word text = foldList (["=", " ", "\n", "/", ">"], text, \(best, mark) => take best (Text::place (best, mark)))
+
+    // A value in quotes or braces; an attribute alone has none.
+    valued text = match startsWith (text, "=\"")
+        true => Text::cut (drop text 2, "\"")
+        false => match startsWith (text, "={")
+            true => Text::cut (drop text 2, "}")
+            false => Cut(before = "", after = text)
+
+    attribute (text, sofar) = match word text
+        "" => Error(message = "an element's tag never ends, at: ${take text 60}")
+        name =>
+            value = valued (drop text (length name))
+            opening (value.after, listAppend sofar (Attribute(name = name, value = value.before)))
+
+    read (text, sofar) = match startsWith (text, "/>")
+        true => Success(value = Opening(attributes = sofar, shut = true, rest = drop text 2))
+        false => match startsWith (text, ">")
+            true => Success(value = Opening(attributes = sofar, shut = false, rest = drop text 1))
+            false => attribute (text, sofar)
+
+    (** The rest of an opening tag, after its name. *)
+    export opening (text, sofar) = read (trim text, sofar)
+
+    (** The value of the attribute `name`, or an empty string. *)
+    export attributeOf (attributes, name) = match filterList (attributes, \one => one.name == name)
+        [found, ..._] => found.value
+        [] => ""

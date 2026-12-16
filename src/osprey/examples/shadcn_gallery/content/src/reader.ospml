@@ -1,0 +1,136 @@
+// [SHADCN-GALLERY-WHOLE] One of upstream's pages, read into blocks. What it does not know, it refuses with the text it stopped at.
+namespace shadcn_content
+
+(** Reads a component's page. *)
+module Reader
+    after (result, next) = match result
+        Error why => Error(message = why)
+        Success value => next value
+
+    made (block, rest) = Success(value = Taken(block = block, rest = rest))
+
+    // A fence opens with three backticks and its language, and closes on a line of its own.
+    fence text =
+        info = Text::cut (drop text 3, "\n")
+        body = Text::cut (info.after, "\n```")
+        made (Fence(info = info.before, source = body.before), body.after)
+
+    level (text, sofar) = match startsWith (text, "#")
+        true => level (drop text 1, "${sofar}#")
+        false => length sofar
+
+    heading text =
+        line = Text::cut (text, "\n")
+        depth = level (line.before, "")
+        made (Heading(level = depth, heading = Words::read (trim (drop line.before depth))), line.after)
+
+    aside text =
+        line = Text::cut (text, "\n")
+        made (Aside(aside = line.before), line.after)
+
+    // A `\|` is a bar inside a cell.
+    cell text = Words::read (trim (replace text "¦" "|" ?: text))
+
+    cells line =
+        inner = trim (replace line "\\|" "¦" ?: line)
+        split (take (drop inner 1) (length (drop inner 2))) "|" ?: []
+
+    ruled cells = listLength (filterList (cells, \one => trim (replace (replace one "-" "" ?: one) ":" "" ?: one) != "")) == 0
+
+    tabled lines = made (Table(rows = mapList (filterList (mapList (lines, cells), \row => !(ruled row)), \row => mapList (row, cell))), "")
+
+    numbered line = match parseInt ((Text::cut (line, ". ")).before)
+        Success _ => true
+        Error _ => false
+
+    marked line = startsWith (line, "- ") || numbered line
+
+    // A line that opens no entry goes on with the one before.
+    entered line = match marked line
+        true => "\n${line}"
+        false => " ${trim line}"
+
+    entry line =
+        mark = Text::cut (line, " ")
+        Entry(mark = mark.before, words = Words::read (trim mark.after))
+
+    listed written = made (Entries(entries = mapList (lines (drop (join (mapList (written, entered)) "") 1), entry)), "")
+
+    // Whether a line ends the sentence, or the list, before it.
+    breaks (line, listing) = (!listing && marked line) || trim line == "" || Text::opens (line, ["```", "<Com", "<Cal", "</", "#", "| "])
+
+    spread (rest, sofar, listing) = match rest
+        [] => sofar
+        [line, ...more] => match breaks (line, listing)
+            true => sofar
+            false => spread (more, listAppend sofar line, listing)
+
+    // The lines up to a blank one, or one that opens another block, and the text after them.
+    gathered text =
+        first = listGet (lines text) 0 ?: ""
+        run = spread (listDrop (lines text) 1, [first], marked first)
+        Cut(before = join run "\n", after = drop text (length (join run "\n")))
+
+    prose text =
+        run = gathered text
+        held = match marked text
+            true => listed (lines run.before)
+            false => made (Paragraph(paragraph = Words::read (Text::sentence run.before)), "")
+        after (held, \taken => made (taken.block, run.after))
+
+    rows (rest, sofar) = match rest
+        [line, ...more] => match startsWith (line, "|")
+            true => rows (more, listAppend sofar line)
+            false => sofar
+        [] => sofar
+
+    table text =
+        body = rows (lines text, [])
+        after (tabled body, \taken => made (taken.block, drop text (length (join body "\n"))))
+
+    contents (name, opening) = match opening.shut
+        true => Cut(before = "", after = opening.rest)
+        false => Text::cut (opening.rest, "</${name}>")
+
+    element (text, naming) =
+        use opening <- after (Tags::opening (drop text (length naming.name), []))
+        body = contents (naming.name, opening)
+        use inside <- after (blocks body.before)
+        made (Element(tag = naming.tag, attributes = opening.attributes, inside = inside), body.after)
+
+    tagged text =
+        name = Tags::word text
+        match filterList (Tags::known (), \one => one.name == name)
+            [naming, ..._] => element (text, naming)
+            [] => Error(message = "the gallery has no <${name}>")
+
+    one text = match startsWith (text, "<")
+        true => tagged (drop text 1)
+        false => match startsWith (text, "```")
+            true => fence text
+            false => match startsWith (text, "#")
+                true => heading text
+                false => match startsWith (text, "|")
+                    true => table text
+                    false => match Text::opens (text, ["import ", "{/*"])
+                        true => aside text
+                        false => prose text
+
+    (** Every block of `text`, in order. *)
+    export blocks text = match trim text
+        "" => Success(value = [])
+        body =>
+            use taken <- after (one body)
+            use rest <- after (blocks taken.rest)
+            Success(value = listPrepend rest taken.block)
+
+    // A fact above the page: `title: Accordion`.
+    fact (facts, name) = match filterList (mapList (lines facts, trim), \line => startsWith (line, "${name}: "))
+        [line, ..._] => drop line (length "${name}: ")
+        [] => ""
+
+    (** A whole page: the facts between its `---` lines, then its blocks. *)
+    export page text =
+        facts = Text::cut (drop text 4, "\n---\n")
+        use found <- after (blocks facts.after)
+        Success(value = Page(title = fact (facts.before, "title"), description = fact (facts.before, "description"), docs = fact (facts.before, "doc"), reference = fact (facts.before, "api"), blocks = found))

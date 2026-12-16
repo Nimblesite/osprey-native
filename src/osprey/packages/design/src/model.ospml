@@ -357,6 +357,43 @@ type Base =
     Meter
     Lines
 
+type Role =
+    Button
+    Link
+    Checkbox
+    Switch
+    Radio
+    Textbox
+    Combobox
+    Tab
+    ListOption
+    MenuItem
+    MenuItemCheckbox
+    MenuItemRadio
+    RadioGroup
+    TabList
+    TabPanel
+    Listbox
+    Menu
+    Dialog
+    AlertDialog
+    Tooltip
+    Alert
+    Status
+    Progressbar
+    Table
+    RowGroup
+    TableRow
+    ColumnHeader
+    TableCell
+    Separator
+    Group
+    Region
+    Heading
+    Caption
+    PlainText
+    Presentation
+
 type Delivers =
     Nothing
     Tapped
@@ -373,14 +410,30 @@ type Prop =
 type Part =
     name : string
     parent : string
-    role : string
+    role : Role
+    labelled : bool
 
 type Component =
     name : string
     base : Base
     delivers : Delivers
-    labelled : bool
+    explained : bool
     props : List<Prop>
     parts : List<Part>
     states : List<string>
 
+type Drawn =
+    part : Part
+    box : BoxStyle
+    behind : Rgba
+    paper : Rgba
+    shown : float
+
+type Scene =
+    drawn : List<Drawn>
+    faults : List<string>
+
+type ConformanceReport =
+    system : string
+    checked : int
+    failures : List<string>

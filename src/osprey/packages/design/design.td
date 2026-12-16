@@ -309,6 +309,14 @@ type StateStyles {
 # The native control that carries the behaviour.
 union Base { Box Words Press Entry Flag Choose Pages Expander Overlay Meter Lines }
 
+# [DESIGN-CORE-ROLES] What a part is to assistive technology, an agent or a voice, in ARIA's words. `Roles::name` writes it.
+# A link with nowhere to go is plain words. Presentation is for drawing only.
+union Role {
+    Button Link Checkbox Switch Radio Textbox Combobox Tab ListOption MenuItem MenuItemCheckbox MenuItemRadio
+    RadioGroup TabList TabPanel Listbox Menu Dialog AlertDialog Tooltip Alert Status Progressbar Table RowGroup TableRow ColumnHeader TableCell
+    Separator Group Region Heading Caption PlainText Presentation
+}
+
 # What using the component tells the app.
 union Delivers { Nothing Tapped TextChanged FlagChanged KeyChosen Dismissed }
 
@@ -318,18 +326,42 @@ type Prop {
     initial: String
 }
 
+# A `labelled` part must be given an accessible name: its own words, or one the app writes.
 type Part {
     name: String
     parent: String
-    role: String
+    role: Role
+    labelled: Bool
 }
 
+# An `explained` component says in words what is wrong when it is invalid, never by colour alone.
 type Component {
     name: String
     base: Base
     delivers: Delivers
-    labelled: Bool
+    explained: Bool
     props: List<Prop>
     parts: List<Part>
     states: List<String>
+}
+
+# [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE] A part as drawn in one case: the colour behind it once every parent has painted, its own, and how much shows through.
+type Drawn {
+    part: Part
+    box: BoxStyle
+    behind: Rgba
+    paper: Rgba
+    shown: Float
+}
+
+# One case of a component: every part that resolved, and why any other did not.
+type Scene {
+    drawn: List<Drawn>
+    faults: List<String>
+}
+
+type ConformanceReport {
+    system: String
+    checked: Int
+    failures: List<String>
 }

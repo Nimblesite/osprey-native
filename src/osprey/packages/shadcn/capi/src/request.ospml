@@ -8,6 +8,14 @@ import shadcn::Shadcn
 import shadcn::Themes
 import shadcn_wire::StyleJson
 
+// What a style request asks for.
+type Asked =
+    component : string
+    part : string
+    props : string
+    states : string
+    width : int
+
 (** Versioned JSON request handler for @osprey/shadcn, shared across C ABI and wasm32. *)
 module ShadcnRequest
     kComp () = "component"
@@ -18,6 +26,7 @@ module ShadcnRequest
     kWidth () = "width"
     kBadReq () = "bad_request"
     kTheme () = "theme"
+    kLegible () = "legible"
 
     export versionNumber () = 1
 
@@ -61,11 +70,18 @@ module ShadcnRequest
 
     export theme dark = withTheme (Shadcn::theme dark, \t => ok (themeObj t))
 
-    export style (component, part, props, states, dark, width) =
-        withTheme (Shadcn::theme dark, \t => withPart (t, component, part, props, states, width, encodeSingle))
+    // [SHADCN-LEGIBLE] shadcn's own colours, or the same theme made to meet WCAG.
+    clearer (found, legible) = match found
+        Error m => Error(message = m)
+        Success t => match legible
+            true => Success(value = Themes::legible t)
+            false => Success(value = t)
 
-    export stateStyles (component, part, props, states, dark, width) =
-        withTheme (Shadcn::theme dark, \t => withPart (t, component, part, props, states, width, encodeStates))
+    resolved (dark, legible, args : Asked, encode) = withTheme (clearer (Shadcn::theme dark, legible), \t => withPart (t, args.component, args.part, args.props, args.states, args.width, encode))
+
+    export style (component, part, props, states, dark, width) = resolved (dark, false, Asked(component = component, part = part, props = props, states = states, width = width), encodeSingle)
+
+    export stateStyles (component, part, props, states, dark, width) = resolved (dark, false, Asked(component = component, part = part, props = props, states = states, width = width), encodeStates)
 
     stepMember (key, acc, m) = match acc
         Some _ => acc
@@ -103,6 +119,10 @@ module ShadcnRequest
         JsonObject xs => Some(value = xs)
         _ => None
 
+    optBool (ms, key) = match findMember (ms, key)
+        None => Success(value = false)
+        Some _ => reqField (ms, key, "a boolean", asBool)
+
     reqStr (ms, key) = reqField (ms, key, "a string", asStr)
 
     optStr (ms, key) = match findMember (ms, key)
@@ -129,38 +149,37 @@ module ShadcnRequest
             bind (reqField (ms, "radius", "a number", asFloat), \radius =>
                 bind (reqField (ms, "tokens", "an object", asObj), \tms =>
                     bind (foldList (tms, Success(value = []), collectToken), \tokens =>
-                        Success(value = Themes::from (tokens, radius, dark))))))
+                        bind (optBool (ms, kLegible ()), \legible =>
+                            Success(value = clearer (Themes::from (tokens, radius, dark), legible)))))))
 
     withStyleArgs (ms, f) =
         badOr (reqStr (ms, kComp ()), \c =>
             badOr (reqStr (ms, kPart ()), \p =>
                 badOr (optStr (ms, kProps ()), \pr =>
                     badOr (optStr (ms, kStates ()), \st =>
-                        badOr (reqField (ms, kWidth (), "an integer", asInt), \w => f (c, p, pr, st, w))))))
+                        badOr (reqField (ms, kWidth (), "an integer", asInt), \w => f (Asked(component = c, part = p, props = pr, states = st, width = w)))))))
 
     export styleWith (themeRaw, component, part, props, states, width) = match jsonDecode themeRaw
         Error m => err (kBadReq (), "invalid theme JSON: ${m}")
         Success (JsonObject ms) => badOr (parseThemeMembers ms, \tRes => withTheme (tRes, \t => withPart (t, component, part, props, states, width, encodeSingle)))
         Success _ => err (kBadReq (), "theme JSON must be an object")
 
-    runStyle (isStates, c, p, pr, st, w, dk) = match isStates
-        true => stateStyles (c, p, pr, st, dk, w)
-        false => style (c, p, pr, st, dk, w)
-
-    dispatchStyle (ms, isStates) =
-        withStyleArgs (ms, \(c, p, pr, st, w) => badOr (reqField (ms, kDark (), "a boolean", asBool), \dk => runStyle (isStates, c, p, pr, st, w, dk)))
+    dispatchStyle (ms, encode) =
+        withStyleArgs (ms, \args =>
+            badOr (reqField (ms, kDark (), "a boolean", asBool), \dark =>
+                badOr (optBool (ms, kLegible ()), \legible => resolved (dark, legible, args, encode))))
 
     dispatchStyleWith ms =
         badOr (reqField (ms, kTheme (), "an object", asObj), \tms =>
             badOr (parseThemeMembers tms, \tRes =>
-                withStyleArgs (ms, \(c, p, pr, st, w) => withTheme (tRes, \t => withPart (t, c, p, pr, st, w, encodeSingle)))))
+                withStyleArgs (ms, \args => withTheme (tRes, \t => withPart (t, args.component, args.part, args.props, args.states, args.width, encodeSingle)))))
 
     dispatchOp (ms, op) = match op
         "abiVersion" => version ()
         "components" => components ()
         "theme" => badOr (reqField (ms, kDark (), "a boolean", asBool), theme)
-        "style" => dispatchStyle (ms, false)
-        "stateStyles" => dispatchStyle (ms, true)
+        "style" => dispatchStyle (ms, encodeSingle)
+        "stateStyles" => dispatchStyle (ms, encodeStates)
         "styleWith" => dispatchStyleWith ms
         _ => err ("unknown_op", "unknown op `${op}`")
 

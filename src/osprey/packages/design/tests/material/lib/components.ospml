@@ -118,7 +118,8 @@ module MaterialSystem
         design::SetAlign(_0 = design::Start),
         design::SetGrow(_0 = true)
         ]
-        base = surfaceEdits (fill, t.onSurface, bCol, corners, 16.0, 24.0, 0.03, design::Column, s)
+        // M3 tints a field under the pointer only: focus is its border.
+        base = surfaceEdits (fill, t.onSurface, bCol, corners, 16.0, 24.0, 0.03, design::Column, s(pressed = false, focusVisible = false))
         Styles::styled (Styles::plain t.onSurface, listConcat (listConcat bEdits (padVH (8.0, 16.0))) (listConcat base extra))
 
     fieldSubPart (parent, ink, sz, lh, trk, pv, ph, s) =
@@ -154,19 +155,19 @@ module MaterialSystem
 
     export components () = [
     design::Component(
-    name = "button", base = design::Press, delivers = design::Tapped, labelled = true,
+    name = "button", base = design::Press, delivers = design::Tapped, explained = true,
     props = [design::Prop(name = "variant", values = ["filled", "tonal", "outlined", "text", "elevated"], initial = "filled")],
-    parts = [design::Part(name = "button", parent = "", role = "button")],
+    parts = [design::Part(name = "button", parent = "", role = design::Button, labelled = true)],
     states = sharedStates ()
     ),
     design::Component(
-    name = "text-field", base = design::Entry, delivers = design::TextChanged, labelled = true,
+    name = "text-field", base = design::Entry, delivers = design::TextChanged, explained = true,
     props = [design::Prop(name = "variant", values = ["filled", "outlined"], initial = "filled")],
     parts = [
-    design::Part(name = "text-field", parent = "", role = "group"),
-    design::Part(name = "text-field-label", parent = "text-field", role = "label"),
-    design::Part(name = "text-field-input", parent = "text-field", role = "textbox"),
-    design::Part(name = "text-field-supporting", parent = "text-field", role = "note")
+    design::Part(name = "text-field", parent = "", role = design::Group, labelled = false),
+    design::Part(name = "text-field-label", parent = "text-field", role = design::PlainText, labelled = false),
+    design::Part(name = "text-field-input", parent = "text-field", role = design::Textbox, labelled = true),
+    design::Part(name = "text-field-supporting", parent = "text-field", role = design::PlainText, labelled = false)
     ],
     states = sharedStates ()
     )

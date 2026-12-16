@@ -4,29 +4,29 @@ namespace shadcn
 (** Dialog and Alert Dialog: each part with the classes upstream gives it. *)
 module Dialogs
     // Pressing the backdrop or Escape dismisses it.
-    dialog () = Anatomy::sheet ("dialog", design::Overlay, design::Dismissed, true, "", "hover,pressed,focus-visible,open", [
-    "dialog-overlay |  | backdrop | fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-    "dialog-content |  | popup | fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
-    "dialog-close | dialog-content | control | absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 | text-center",
-    "dialog-close-icon | dialog-close | icon | ",
+    dialog () = Anatomy::sheet ("dialog", design::Overlay, design::Dismissed, "", "hover,pressed,focus-visible,open", [
+    "dialog-overlay |  | presentation | fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+    "dialog-content |  | dialog | fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+    "dialog-close | dialog-content | button | absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 | text-center",
+    "dialog-close-icon | dialog-close | presentation | ",
     "> svg",
-    "dialog-header | dialog-content | box | flex flex-col gap-2 text-center sm:text-left",
-    "dialog-title | dialog-header | text | text-lg leading-none font-semibold",
+    "dialog-header | dialog-content | group | flex flex-col gap-2 text-center sm:text-left",
+    "dialog-title | dialog-header | heading | text-lg leading-none font-semibold",
     "dialog-description | dialog-header | text | text-sm text-muted-foreground",
-    "dialog-footer | dialog-content | box | flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
+    "dialog-footer | dialog-content | group | flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
     ])
 
     // Only its buttons dismiss it. `media` is true when the header holds one.
-    alertDialog () = Anatomy::sheet ("alert-dialog", design::Overlay, design::Dismissed, true, "size=default,sm; media=false,true", "hover,pressed,focus-visible,open,disabled", Anatomy::joined [[
-    "alert-dialog-overlay |  | backdrop | fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-    "alert-dialog-content |  | popup | group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg",
-    "alert-dialog-header | alert-dialog-content | box | grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
-    "alert-dialog-media | alert-dialog-header | box | mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8",
-    "alert-dialog-media-icon | alert-dialog-media | icon | ",
+    alertDialog () = Anatomy::sheet ("alert-dialog", design::Overlay, design::Dismissed, "size=default,sm; media=false,true", "hover,pressed,focus-visible,open,disabled", Anatomy::joined [[
+    "alert-dialog-overlay |  | presentation | fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+    "alert-dialog-content |  | alertdialog | group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg",
+    "alert-dialog-header | alert-dialog-content | group | grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
+    "alert-dialog-media | alert-dialog-header | presentation | mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8",
+    "alert-dialog-media-icon | alert-dialog-media | presentation | ",
     "> svg",
-    "alert-dialog-title | alert-dialog-header | text | text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2",
+    "alert-dialog-title | alert-dialog-header | heading | text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2",
     "alert-dialog-description | alert-dialog-header | text | text-sm text-muted-foreground",
-    "alert-dialog-footer | alert-dialog-content | box | flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end"
+    "alert-dialog-footer | alert-dialog-content | group | flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end"
     ], Controls::pressable ("alert-dialog-cancel", "alert-dialog-footer", "outline"), Controls::pressable ("alert-dialog-action", "alert-dialog-footer", "default")])
 
     (** Every component in this file.

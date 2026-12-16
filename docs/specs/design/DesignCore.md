@@ -44,10 +44,15 @@ The core must resolve the combinations a component can reach, such as selected p
 - Variants and sizes are closed union types, so an invalid variant fails to compile.
 - Every interactive component takes a stable key, a label and a typed message.
 - The app's store owns values and open flags. Components hold no hidden state.
-- Icon-only controls require an accessible label.
+- Each part says whether it must be given an accessible name. Every control must be, even when the app's name never shows, as on an icon-only button.
+- A component that can be invalid says why in words, never by colour alone.
 - Text entry uses native controls, never custom drawing.
 - Colour literals appear only in a design system's token file.
 - Components must not need HTTP, files, clipboard or storage.
+
+### Roles [DESIGN-CORE-ROLES]
+
+A part's role is one of a closed union, in ARIA's words: `button`, `tab`, `menuitemcheckbox`. `presentation` is for drawing only, so assistive technology skips it. A `link` with nowhere to go is plain words. `Roles` says which roles are controls, which need a name and which draw words.
 
 ## Colour conversion [DESIGN-CORE-OKLCH]
 

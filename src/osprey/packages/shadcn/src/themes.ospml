@@ -83,7 +83,7 @@ module Themes
     export from (tokens, radius, dark) = match foldList (tokens, Success(value = []), gathered dark)
         Error message => Error(message = message)
         Success swatches => match missing (swatches, neutral ())
-            [] => Success(value = Theme(dark = dark, radius = radius, swatches = swatches))
+            [] => Success(value = Theme(dark = dark, legible = false, radius = radius, swatches = swatches))
             [name, ..._] => Error(message = "the theme has no `${name}`")
 
     // Two colours sonner 2.0.0 sets in its own CSS rather than from shadcn's tokens.
@@ -114,6 +114,24 @@ module Themes
     export colour (theme : Theme, name) = match filterList (theme.swatches, \swatch => swatch.name == name)
         [found, ..._] => Success(value = found.colour)
         [] => sonner (theme.dark, name)
+
+    (** `theme` with keyboard focus anyone can see: every focused part gets a ring in the text colour, which WCAG 2.2 criterion 1.4.11 wants at 3:1 or more. shadcn's own ring reaches 1.54:1 on white, and its focused menu items 1.09:1. Nothing else changes.
+    # Examples
+    ```osprey
+    shown theme = match Shadcn::part (theme, 1024, "button", "button", "")
+        Error message => message
+        Success drawing => match design::States::named "focus-visible"
+            Error message => message
+            Success focused => design::Colours::hex ((Cascade::paint (drawing, focused)).ring.colour)
+    match Themes::standard false
+        Success theme => print "${shown theme} ${shown (Themes::legible theme)}"
+        Error message => print message
+    ```
+    ```output
+    #A1A1A180 #0A0A0A
+    ```
+    *)
+    export legible (theme : Theme) = theme(legible = true)
 
     (** shadcn's default theme: its neutral tokens at its radius, 10 points.
     # Examples

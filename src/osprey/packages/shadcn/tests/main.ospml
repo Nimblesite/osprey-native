@@ -1,5 +1,6 @@
 // @osprey/shadcn against shadcn itself: what Chromium resolved for the pinned release is in `shadcn.tsv`,
 // written and checked by the suite in `oracle` [DESIGN-CORE-VERIFY] [SHADCN-PIN].
+import design::Conformance
 import shadcn::Alert
 import shadcn::AlertDialog
 import shadcn::Badge
@@ -217,3 +218,54 @@ test ("a disabled inert part ignores hover, press and focus, and a disabled fiel
     expect (contains (still, "opacity=500"), true)
     expect (contains (resolved (button (), "button-icon", ghost ()) "hover,disabled@light", "opacity"), false)
     expect (resolved (menu (), menuItem (), "") "hover,disabled@light", resolved (menu (), menuItem (), "") "disabled@light"))
+
+resolvedIn themeOf = \(component, part, props, now, dark) => match themeOf dark
+    Error message => Error(message = message)
+    Success theme => match Shadcn::part (theme, 1024, component, part, props)
+        Error message => Error(message = message)
+        Success drawing => Success(value = Cascade::paint (drawing, now))
+
+pageOf dark = match Shadcn::theme dark
+    Success theme => Themes::colour (theme, "background") ?: design::Colours::clear ()
+    Error _ => design::Colours::clear ()
+
+legibleTheme dark = match Shadcn::theme dark
+    Success theme => Success(value = Themes::legible theme)
+    Error message => Error(message = message)
+
+// A fault's kind and part, without its ratio and case.
+kindOf fault =
+    pieces = split fault ": " ?: []
+    "${word (pieces, 0)} ${word (pieces, 1)}"
+
+kinds (report : design::ConformanceReport) = foldList (mapList (report.failures, kindOf), [], firstSeen)
+
+// The controls whose focus mark upstream draws below 3:1, and the words it draws below 4.5:1 [DESIGN-CORE-VERIFY].
+faint () = [
+"contrast badge", "contrast context-menu-item", "contrast context-menu-shortcut", "contrast dialog-close", "contrast dropdown-menu-item", "contrast dropdown-menu-shortcut", "contrast toggle",
+"focus accordion-trigger", "focus alert-dialog-action", "focus alert-dialog-cancel", "focus badge", "focus button", "focus checkbox",
+"focus context-menu-checkbox-item", "focus context-menu-item", "focus context-menu-radio-item", "focus context-menu-sub-trigger", "focus dialog-close",
+"focus dropdown-menu-checkbox-item", "focus dropdown-menu-item", "focus dropdown-menu-radio-item", "focus dropdown-menu-sub-trigger",
+"focus input", "focus radio-group-item", "focus select-item", "focus select-trigger", "focus switch", "focus tabs-trigger", "focus textarea", "focus toast-action", "focus toast-cancel", "focus toggle"]
+
+test ("conformance: shadcn's own look fails only where its colours are too faint, each part listed", \() =>
+    report = Conformance::run ("shadcn", Shadcn::components (), pageOf, resolvedIn Shadcn::theme)
+    expect (report.checked, 18576)
+    expect (join (listSort (kinds report)) "\n", join (faint ()) "\n"))
+
+test ("conformance: a legible theme passes every check in every component, state and appearance", \() =>
+    report = Conformance::run ("shadcn legible", Shadcn::components (), pageOf, resolvedIn legibleTheme)
+    expect (join report.failures "\n", ""))
+
+roleOf (part : design::Part) = "${part.name} ${design::Roles::name part.role}"
+
+operated (component : design::Component) = mapList (filterList (component.parts, \part => design::Roles::control part.role), roleOf)
+
+test ("every control has the role a screen reader, an agent or a voice asks for it by, and a name", \() =>
+    parts = joined (mapList (Shadcn::components (), \component => component.parts))
+    expect (join (mapList (filterList (parts, \part => design::Roles::control part.role && !part.labelled), roleOf)) " ", "")
+    expect (joined (mapList (Shadcn::components (), operated)), [
+    "button button", "toggle button", "badge link", "input textbox", "textarea textbox", "checkbox checkbox", "switch switch", "radio-group-item radio", "tabs-trigger tab", "accordion-trigger button",
+    "select-trigger combobox", "select-item option", "toast-cancel button", "toast-action button", "dialog-close button", "alert-dialog-cancel button", "alert-dialog-action button",
+    "dropdown-menu-item menuitem", "dropdown-menu-checkbox-item menuitemcheckbox", "dropdown-menu-radio-item menuitemradio", "dropdown-menu-sub-trigger menuitem",
+    "context-menu-item menuitem", "context-menu-checkbox-item menuitemcheckbox", "context-menu-radio-item menuitemradio", "context-menu-sub-trigger menuitem"]))

@@ -1,14 +1,12 @@
-// Implements [DESIGN-CORE-CABI] [DESIGN-SYSTEM-TEMPLATE] [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]:
-// Drives ShadcnRequest and StyleJson to full coverage, runs the unchanged generic Conformance suite
-// over all 25 @osprey/shadcn components, and resolves shadcn + Material M3 side-by-side.
+// Implements [DESIGN-CORE-CABI] [DESIGN-SYSTEM-TEMPLATE]:
+// Drives ShadcnRequest and StyleJson to full coverage
+// and resolves shadcn + Material M3 side-by-side.
 namespace shadcn_capi_tests
 
 import design::Colours
 import design::States
-import material::Conformance
 import material::MaterialPalette
 import material::MaterialSystem
-import shadcn::Cascade
 import shadcn::Shadcn
 import shadcn::Themes
 import shadcn_req::ShadcnRequest
@@ -24,14 +22,6 @@ kBadReq () = "\"code\":\"bad_request\""
 kThemeErr () = "\"code\":\"theme\""
 kOk () = "\"ok\":"
 
-shadcnResolve (component, part, props, st, dark, width) = match Shadcn::theme dark
-    Error msg => Error(message = msg)
-    Success t => match Shadcn::part (t, width, component, part, props)
-        Error msg => Error(message = msg)
-        Success drawing => Success(value = Cascade::paint (drawing, st))
-
-tokenColor (t, name) = Themes::colour (t, name) ?: Colours::clear ()
-
 customThemeJson radiusJson =
     entries = join (mapList (Themes::neutral (), \t => "\"${t.name}\":\"${t.light}\"")) ","
     "{\"dark\":false,\"radius\":${radiusJson},\"tokens\":{${entries}}}"
@@ -39,6 +29,14 @@ customThemeJson radiusJson =
 customObjectThemeJson () =
     entries = join (mapList (Themes::neutral (), \t => "\"${t.name}\":{\"light\":\"${t.light}\",\"dark\":\"${t.dark}\"}")) ","
     "{\"dark\":true,\"radius\":12.0,\"tokens\":{${entries}}}"
+
+ringOf colour = "\"hex\":\"${colour}\""
+
+unclear () = ["style", ""]
+
+clear () = ",\"legible\":true"
+
+drawnInk () = ringOf "#0A0A0A"
 
 testShadcnRequest () =
     expect (ShadcnRequest::versionNumber (), 1)
@@ -59,6 +57,19 @@ testShadcnRequest () =
     ["{\"op\":\"stateStyles\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"dark\":false,\"width\":1280}", ss],
     ["{\"op\":\"styleWith\",\"theme\":${custom1},\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"width\":1280}", r1]
     ], \p => expect (ShadcnRequest::dispatch (at (p, 0)), at (p, 1)))
+
+    // `legible` is optional, and only moves what WCAG needs moved: here the focus ring, from half a grey to the text colour.
+    focused = \(theme, legible) => ShadcnRequest::dispatch "{\"op\":\"${at (theme, 0)}\",${at (theme, 1)}\"component\":\"button\",\"part\":\"button\",\"states\":\"focus-visible\",\"dark\":false,\"width\":1280${legible}}"
+    plain = focused (unclear (), "")
+    expect (focused (unclear (), ",\"legible\":false"), plain)
+    expect (contains (plain, ringOf "#A1A1A180"), true)
+    expect (contains (plain, drawnInk ()), false)
+    expect (contains (focused (unclear (), clear ()), drawnInk ()), true)
+    expect (contains (focused (["stateStyles", ""], clear ()), drawnInk ()), true)
+    expect (contains (focused (unclear (), ",\"legible\":1"), "`legible` must be a boolean"), true)
+    own = \legible => focused (["styleWith", "\"theme\":${replace (customThemeJson "16") "\"dark\":false" "\"dark\":false${legible}" ?: ""},"], "")
+    expect (contains (own "", ringOf "#A1A1A180"), true)
+    expect (contains (own (clear ()), drawnInk ()), true)
 
     _ = checkAll [
     [ShadcnRequest::version (), "\"ok\":1"], [comps, "\"name\":\"sonner\""],
@@ -100,27 +111,6 @@ testShadcnRequest () =
     ["{\"dark\":false,\"radius\":10,\"tokens\":{\"background\":123}}", "`background` must be a string or {light, dark} object"],
     ["{\"dark\":false,\"radius\":10,\"tokens\":{}}", kThemeErr ()]
     ], \p => checkOne [ShadcnRequest::styleWith (at (p, 0), kBtn (), kBtn (), "", "", 1280), at (p, 1)])
-
-mkPair (label, t, fgN, bgN, req) = material::ContrastPair(pairName = label, fg = tokenColor (t, fgN), bg = tokenColor (t, bgN), required = req)
-
-testConformanceOnShadcn () =
-    comps = Shadcn::components ()
-    expect (length comps, 25)
-    match Shadcn::theme false
-        Error msg => expect (msg, "light theme ok")
-        Success lt => match Shadcn::theme true
-            Error msg => expect (msg, "dark theme ok")
-            Success dt =>
-                bg = "background"
-                fg = "foreground"
-                prim = "primary"
-                pfg = "primary-foreground"
-                specs = [[fg, bg], [pfg, prim], ["muted-foreground", bg]]
-                reqFor = \(t, label) => mapList (specs, \s => mkPair ("${label} ${at (s, 0)}", t, at (s, 0), at (s, 1), true))
-                pairs = listConcat (listConcat (reqFor (lt, "light")) (reqFor (dt, "dark"))) [mkPair ("light destructive (Q-CONTRAST)", lt, "destructive", bg, false)]
-                report = Conformance::run ("shadcn@4.24.1", comps, shadcnResolve, pairs)
-                expect (join report.failures "; ", "")
-                expect (report.checkedResolutions > 1000, true)
 
 testShadcnAndMaterialSideBySide () =
     rest = States::rest ()
@@ -171,5 +161,4 @@ testStyleJson () =
 main () =
     test ("ShadcnRequest direct exports, JSON dispatch, stateStyles, custom themes and errors", testShadcnRequest)
     test ("StyleJson encodes gradients, pins, every layout flow and animation movement", testStyleJson)
-    test ("Generic Conformance suite passes unchanged across all 25 @osprey/shadcn components", testConformanceOnShadcn)
     test ("@osprey/shadcn and Material M3 resolve cleanly side-by-side in one program", testShadcnAndMaterialSideBySide)

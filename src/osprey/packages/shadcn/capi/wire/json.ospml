@@ -3,6 +3,7 @@
 namespace shadcn_wire
 
 import design::Colours
+import design::Roles
 
 (** Encodes @osprey/design styles, states, components and versioned envelopes to compact JSON. *)
 module StyleJson
@@ -119,11 +120,11 @@ module StyleJson
 
     propJson p = zipObj (["name", "values", "initial"], [JsonString p.name, JsonArray (mapList (p.values, \v => JsonString v)), JsonString p.initial])
 
-    partJson p = zipObj (["name", "parent", "role"], mapList ([p.name, p.parent, p.role], \v => JsonString v))
+    partJson p = zipObj (["name", "parent", "role", "labelled"], [JsonString p.name, JsonString p.parent, JsonString (Roles::name p.role), JsonBool p.labelled])
 
     export component c = zipObj (
-    ["name", "base", "delivers", "labelled", "props", "parts", "states"],
-    [JsonString c.name, JsonString (baseName c.base), JsonString (deliversName c.delivers), JsonBool c.labelled, JsonArray (mapList (c.props, \v => propJson v)), JsonArray (mapList (c.parts, \v => partJson v)), JsonArray (mapList (c.states, \v => JsonString v))]
+    ["name", "base", "delivers", "explained", "props", "parts", "states"],
+    [JsonString c.name, JsonString (baseName c.base), JsonString (deliversName c.delivers), JsonBool c.explained, JsonArray (mapList (c.props, \v => propJson v)), JsonArray (mapList (c.parts, \v => partJson v)), JsonArray (mapList (c.states, \v => JsonString v))]
     )
 
     fallback () = "{\"version\":1,\"error\":{\"code\":\"encode\",\"message\":\"json encode failed\"}}"

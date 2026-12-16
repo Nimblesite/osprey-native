@@ -2,6 +2,7 @@
 namespace shadcn
 
 import design::Colours
+import design::Roles
 import design::Styles
 
 (** Resolves a part's classes to its style for one set of states, as a browser's cascade does. *)
@@ -87,7 +88,7 @@ module Cascade
             above = listReverse (listDrop (listReverse line) 1)
             levelled (theme, width, chosen) (descended (theme, width, chosen, above), listGet (listReverse line) 0 ?: blank (), above)
 
-    blank () = Anatomy::part ("", "", "", "")
+    blank () = Anatomy::part ("", "", "presentation", "")
 
     still line = !(isEmpty (filterList (line, \(source : Source) => contains (source.classes, "isabled:pointer-events-none") || contains (source.classes, "[disabled]:pointer-events-none"))))
 
@@ -107,12 +108,12 @@ module Cascade
     *)
     export prepare (theme, width, sources, source, chosen) =
         line = lineage (sources, source)
-        Drawing(inert = still line, ink = token (theme, "foreground"), line = token (theme, "border"), glow = Colours::fade (token (theme, "ring"), 0.5), levels = descended (theme, width, chosen, line))
+        Drawing(inert = still line, legible = theme.legible, page = token (theme, "background"), ink = token (theme, "foreground"), line = token (theme, "border"), glow = Colours::fade (token (theme, "ring"), 0.5), levels = descended (theme, width, chosen, line))
 
     // Upstream's menus move focus with the pointer, so a hovered item is a focused one.
     answered (current : design::State, role) = \need => match need
         Hovered => current.hover
-        Focused => current.focusVisible || current.hover && role == "item"
+        Focused => current.focusVisible || current.hover && Roles::followsPointer role
         FocusShown => current.focusVisible
         Selected => current.selected
         Unselected => !current.selected
@@ -125,6 +126,8 @@ module Cascade
     edits (level : Level, current) =
         rules = filterList (level.rules, \rule => allHold (rule.needs, answered (current, level.role)))
         foldList (rules, [], \(all, rule) => listConcat all rule.edits)
+
+    nearest (drawing : Drawing, line) = listGet (listReverse line) 0 ?: Styles::plain drawing.ink
 
     started (drawing : Drawing) = [design::SetBorderInk(_0 = drawing.line), design::SetOutlineInk(_0 = drawing.glow)]
 
@@ -149,8 +152,10 @@ module Cascade
     *)
     export paint (drawing : Drawing, states) =
         current = quiet (drawing, states)
-        root = Styles::plain drawing.ink
-        foldList (drawing.levels, root, \(parent, level) => Styles::styled (Styles::inside parent, listConcat (started drawing) (edits (level, current))))
+        line = foldList (drawing.levels, [], \(above, level) => listAppend above (Styles::styled (Styles::inside (nearest (drawing, above)), listConcat (started drawing) (edits (level, current)))))
+        match drawing.legible
+            true => Legible::corrected (drawing, current, line)
+            false => nearest (drawing, line)
 
     fault theme = \class => match Utilities::read (theme, replace (lastOf (Variants::pieces class)) "!" "" ?: class)
         Success _ => ""

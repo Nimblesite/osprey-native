@@ -4,28 +4,28 @@ namespace shadcn
 (** Tabs and Accordion: each part with the classes upstream gives it. *)
 module Sections
     // `tabs-trigger-line` is upstream's `after:` underline, shown by the line variant.
-    tabs () = Anatomy::sheet ("tabs", design::Pages, design::KeyChosen, true, "variant=default,line; orientation=horizontal,vertical", "hover,pressed,focus-visible,selected,disabled", [
-    "tabs |  | box | group/tabs flex gap-2 data-[orientation=horizontal]:flex-col",
-    "tabs-list | tabs | box | group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
+    tabs () = Anatomy::sheet ("tabs", design::Pages, design::KeyChosen, "variant=default,line; orientation=horizontal,vertical", "hover,pressed,focus-visible,selected,disabled", [
+    "tabs |  | group | group/tabs flex gap-2 data-[orientation=horizontal]:flex-col",
+    "tabs-list | tabs | tablist | group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
     "+ variant=default | bg-muted",
     "+ variant=line | gap-1 bg-transparent",
-    "tabs-trigger | tabs-list | control | relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100 | text-center",
-    "tabs-trigger-icon | tabs-trigger | icon | ",
+    "tabs-trigger | tabs-list | tab | relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100 | text-center",
+    "tabs-trigger-icon | tabs-trigger | presentation | ",
     "> svg",
-    "tabs-trigger-line | tabs-trigger | line | ",
+    "tabs-trigger-line | tabs-trigger | presentation | ",
     "> after",
-    "tabs-content | tabs | box | flex-1 outline-none"
+    "tabs-content | tabs | tabpanel | flex-1 outline-none"
     ])
 
     // `last` is true for the last item, which draws no line under itself.
-    accordion () = Anatomy::sheet ("accordion", design::Expander, design::FlagChanged, true, "last=false,true", "hover,pressed,focus-visible,open,disabled", [
-    "accordion |  | box | ",
-    "accordion-item | accordion | box | border-b last:border-b-0",
-    "accordion-trigger | accordion-item | control | flex flex-1 items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180 | text-center",
-    "accordion-trigger-icon | accordion-trigger | icon | pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-200",
+    accordion () = Anatomy::sheet ("accordion", design::Expander, design::FlagChanged, "last=false,true", "hover,pressed,focus-visible,open,disabled", [
+    "accordion |  | group | ",
+    "accordion-item | accordion | group | border-b last:border-b-0",
+    "accordion-trigger | accordion-item | button | flex flex-1 items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180 | text-center",
+    "accordion-trigger-icon | accordion-trigger | presentation | pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-200",
     "> svg",
-    "accordion-content | accordion-item | box | overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",
-    "accordion-content-body | accordion-content | box | pt-0 pb-4"
+    "accordion-content | accordion-item | region | overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",
+    "accordion-content-body | accordion-content | group | pt-0 pb-4"
     ])
 
     (** Every component in this file.

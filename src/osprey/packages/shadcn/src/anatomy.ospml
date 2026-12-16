@@ -1,19 +1,21 @@
 // How a component is put together [DESIGN-CORE-COMPONENTS], built from upstream's parts.
 namespace shadcn
 
+import design::Roles
+
 (** Builds a component's kit description from its parts, so each name is written once. *)
 module Anatomy
     (** A part inside `parent`, the component's root when that is empty, with the classes upstream gives it.
     # Examples
     ```osprey
-    title = Anatomy::part ("card-title", "card-header", "text", "leading-none font-semibold")
+    title = Anatomy::part ("card-title", "card-header", "heading", "leading-none font-semibold")
     print "${title.part} in ${title.parent}"
     ```
     ```output
     card-title in card-header
     ```
     *)
-    export part (name, parent, role, classes) = Source(part = name, parent = parent, role = role, browser = "", reach = "", classes = classes, choices = [])
+    export part (name, parent, role, classes) = Source(part = name, parent = parent, role = Roles::named role ?: design::Presentation, browser = "", reach = "", classes = classes, choices = [])
 
     added (source : Source, line) = match split line " | " ?: []
         [chosen, classes] => source(choices = listAppend source.choices (choice (split (substring (chosen, 2, length chosen) ?: "") "=" ?: [], classes)))
@@ -42,7 +44,7 @@ module Anatomy
 
     filled (text, mark) = filterList (split text mark ?: [], \one => one != "")
 
-    described (source : Source) = design::Part(name = source.part, parent = source.parent, role = source.role)
+    described (source : Source) = design::Part(name = source.part, parent = source.parent, role = source.role, labelled = Roles::labelled source.role)
 
     (** Lists of lines as one list.
     # Examples
@@ -58,13 +60,13 @@ module Anatomy
     (** A component from text: its props and their values, the default first, its states, and its parts, one to a line as `name | parent | role | classes`, with ` | text-center` after it for what the browser's own stylesheet does to that element. Under a part, `+ size=sm | h-8` is what a prop's value adds and `> svg` how its parents' classes find it.
     # Examples
     ```osprey
-    sheet = Anatomy::sheet ("label", design::Words, design::Nothing, false, "size=default,sm; icon=false,true", "disabled", ["label |  | text | text-sm", "+ size=sm | text-xs", "label-icon | label | icon | ", "> svg"])
+    sheet = Anatomy::sheet ("label", design::Words, design::Nothing, "size=default,sm; icon=false,true", "disabled", ["label |  | text | text-sm", "+ size=sm | text-xs", "label-icon | label | presentation | ", "> svg"])
     print "${sheet.anatomy.name} ${length sheet.anatomy.parts} ${length sheet.anatomy.props} ${join (mapList (sheet.sources, \(source : Source) => "${source.reach}${length source.choices}")) " "}"
     ```
     ```output
     label 2 2 1 svg0
     ```
     *)
-    export sheet (name, base, delivers, labelled, props, states, lines) =
+    export sheet (name, base, delivers, props, states, lines) =
         sources = foldList (lines, [], read)
-        Sheet(anatomy = design::Component(name = name, base = base, delivers = delivers, labelled = labelled, props = mapList (filled (props, "; "), prop), parts = mapList (sources, described), states = filled (states, ",")), sources = sources)
+        Sheet(anatomy = design::Component(name = name, base = base, delivers = delivers, explained = listContains (filled (states, ",")) "invalid", props = mapList (filled (props, "; "), prop), parts = mapList (sources, described), states = filled (states, ",")), sources = sources)

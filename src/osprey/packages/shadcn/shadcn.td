@@ -1,11 +1,13 @@
 typeDiagram
 
 # osprey namespace shadcn
-# osprey import design::Rgba design::Edit design::State design::Component
+# osprey import design::Rgba design::Edit design::State design::Component design::Role
 
 # [SHADCN-COLOURS] A complete shadcn theme: every token by shadcn's own name, and the base radius.
+# `legible` keeps every focus mark at 3:1 and every word at 4.5:1, which shadcn's own colours miss in places.
 type Theme {
     dark: Bool
+    legible: Bool
     radius: Float
     swatches: List<Swatch>
 }
@@ -32,7 +34,7 @@ type Choice {
 type Source {
     part: String
     parent: String
-    role: String
+    role: Role
     browser: String
     reach: String
     classes: String
@@ -83,12 +85,20 @@ type Rule {
 # One part ready to draw in one theme, width and set of props: only the app's and host's states are still to come.
 # `inert` parts ignore the pointer while disabled.
 type Level {
-    role: String
+    role: Role
     rules: List<Rule>
+}
+
+# What is behind a part's words once its parents have painted, and how much of them shows through.
+type Ground {
+    paper: Rgba
+    shown: Float
 }
 
 type Drawing {
     inert: Bool
+    legible: Bool
+    page: Rgba
     ink: Rgba
     line: Rgba
     glow: Rgba

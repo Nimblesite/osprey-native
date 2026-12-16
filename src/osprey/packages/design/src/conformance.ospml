@@ -1,0 +1,163 @@
+// The checks any design system passes before a host draws it [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]. It names no design system.
+namespace design
+
+(** Checks a design system's components and every style they resolve to: names, roles, labels, states, ranges, text contrast and focus. *)
+module Conformance
+    joined lists = foldList (lists, [], \(all, some) => listConcat all some)
+
+    fault (wrong, message) = match wrong
+        true => [message]
+        false => []
+
+    unheld (names, required) = filterList (required, \name => !(listContains names name))
+
+    operated (component : Component) = !(isEmpty (filterList (component.parts, \part => Roles::control part.role)))
+
+    partFaults (component : Component) = \(part : Part) =>
+        names = mapList (component.parts, \one => one.name)
+        joined [
+        fault (part.name == "", "part: ${component.name} has an unnamed part"),
+        fault (part.parent != "" && !(listContains names part.parent), "part: ${part.name} is inside `${part.parent}`, which ${component.name} does not have"),
+        fault (Roles::labelled part.role && !part.labelled, "label: ${part.name} is a ${Roles::name part.role} that asks for no accessible name")
+        ]
+
+    propFaults (component : Component) = \(prop : Prop) => fault (!(listContains prop.values prop.initial), "prop: ${component.name}.${prop.name} starts as `${prop.initial}`, which is not one of its values")
+
+    stateFaults component = match operated component
+        false => []
+        true => mapList (unheld (component.states, ["hover", "focus-visible"]), \name => "state: ${component.name} has a control but no ${name} style")
+
+    described component = joined [
+    fault (isEmpty component.parts, "parts: ${component.name} has none"),
+    fault (listContains component.states "invalid" && !component.explained, "message: ${component.name} can be invalid but does not ask for words that say why"),
+    joined (mapList (component.parts, partFaults component)),
+    joined (mapList (component.props, propFaults component)),
+    stateFaults component
+    ]
+
+    // Every way to choose the props, as the lists `resolve` takes.
+    widened (found, prop : Prop) = joined (mapList (found, \chosen => mapList (prop.values, \value => joined [chosen, ["${prop.name}=${value}"]])))
+
+    choices (component : Component) = mapList (foldList (component.props, [[]], widened), \chosen => join chosen ",")
+
+    byte n = n >= 0 && n <= 255
+
+    share v = v >= 0.0 && v <= 1.0
+
+    sound (colour : Rgba) = byte colour.red && byte colour.green && byte colour.blue && share colour.alpha
+
+    inkOf paint = match paint
+        NoPaint => [Colours::clear ()]
+        Solid colour => [colour]
+        Linear gradient => mapList (gradient.stops, \stop => stop.colour)
+
+    colours (box : BoxStyle) = joined [inkOf box.paint, inkOf box.overlay, [box.ink, box.border.colour, box.ring.colour, box.outline.colour], mapList (box.shadows, \shadow => shadow.colour)]
+
+    lengths (box : BoxStyle) = [box.border.widths.top, box.border.widths.right, box.border.widths.bottom, box.border.widths.left, box.corners.topLeft, box.corners.topRight, box.corners.bottomRight, box.corners.bottomLeft, box.ring.width, box.outline.width, box.text.size, box.text.lineHeight]
+
+    inRange box = share box.opacity && isEmpty (filterList (colours box, \colour => !(sound colour))) && isEmpty (filterList (lengths box, \v => v < 0.0))
+
+    // A gradient's first colour stands for it.
+    covered (paint, behind) = Colours::over (listGet (inkOf paint) 0 ?: Colours::clear (), behind)
+
+    faded (colour, shown, behind) = Colours::over (Colours::fade (colour, shown), behind)
+
+    named (drawn, name) = filterList (drawn, \(one : Drawn) => one.part.name == name)
+
+    papered (part, box : BoxStyle, behind, shown) =
+        own = shown * box.opacity
+        Drawn(part = part, box = box, behind = behind, paper = faded (covered (box.overlay, covered (box.paint, behind)), own, behind), shown = own)
+
+    placed (part, box, page, parents : List<Drawn>) = match parents
+        [parent, ..._] => papered (part, box, parent.paper, parent.shown)
+        [] => papered (part, box, page, 1.0)
+
+    // Every part of one case over what is behind it, and why a part did not resolve.
+    added (page, draw) = \(scene : Scene, part) => match draw part.name
+        Error message => scene(faults = listAppend scene.faults "resolve: ${part.name}: ${message}")
+        Success box => scene(drawn = listAppend scene.drawn (placed (part, box, page, named (scene.drawn, part.parent))))
+
+    laid (parts, page, draw) = foldList (parts, Scene(drawn = [], faults = []), added (page, draw))
+
+    // Two decimals are enough to see which side of a limit a ratio is on.
+    said ratio = "${round (ratio * 100.0) / 100.0}"
+
+    unread (one : Drawn) =
+        ratio = try Colours::contrast (Colours::fade (one.box.ink, one.shown), one.paper) ?: 1.0
+        fault (Roles::worded one.part.role && ratio < 4.5, "contrast: ${one.part.name}: text is ${said ratio}, below 4.5")
+
+    marked (width, colour, one : Drawn) = match width > 0.0
+        true => try Colours::contrast (Colours::fade (colour, one.shown), one.behind) ?: 1.0
+        false => 1.0
+
+    // How plainly focus shows: the best of its ring, its outline, its new fill, and its border when that is recoloured or thicker.
+    evident (rest : Drawn, focus) =
+        fill = try Colours::contrast (focus.paper, rest.paper) ?: 1.0
+        edge = try Colours::contrast (faded (focus.box.border.colour, focus.shown, focus.behind), faded (rest.box.border.colour, rest.shown, rest.behind)) ?: 1.0
+        line = match focus.box.border.widths.bottom > 0.0
+            true => max (edge, marked (focus.box.border.widths.bottom - rest.box.border.widths.bottom, focus.box.border.colour, focus))
+            false => 1.0
+        max (max (marked (focus.box.ring.width, focus.box.ring.colour, focus), marked (focus.box.outline.width, focus.box.outline.colour, focus)), max (fill, line))
+
+    plainLink (one : Drawn, ratio) = match one.part.role
+        Link => ratio == 1.0
+        _ => false
+
+    ratioOf (rests, focus) = match named (rests, focus.part.name)
+        [rest, ..._] => try evident (rest, focus) ?: 1.0
+        [] => 1.0
+
+    // A field often marks the box around it, so the parents count too.
+    best (rests, drawn, focus) =
+        others = filterList (drawn, \one => one.part.name != focus.part.name)
+        match named (others, focus.part.parent)
+            [parent, ..._] => max (ratioOf (rests, focus), best (rests, others, parent))
+            [] => ratioOf (rests, focus)
+
+    hidden (rests, drawn) = \focus =>
+        ratio = try best (rests, drawn, focus) ?: 1.0
+        fault (Roles::control focus.part.role && !(plainLink (focus, ratio)) && ratio < 3.0, "focus: ${focus.part.name}: its mark is ${said ratio}, below 3")
+
+    ranged (one : Drawn) = fault (!(inRange one.box), "style: ${one.part.name} has a colour or a length out of range")
+
+    // Nothing that is disabled has to be readable.
+    seen (scene : Scene, named) = match named
+        "disabled" => joined (mapList (scene.drawn, ranged))
+        _ => joined (mapList (scene.drawn, \one => joined [ranged one, unread one]))
+
+    focusFaults (rest : Scene, scene : Scene, named) = match named
+        "focus-visible" => joined (mapList (scene.drawn, hidden (rest.drawn, scene.drawn)))
+        _ => []
+
+    appearance dark = match dark
+        true => "dark"
+        false => "light"
+
+    sceneOf (component : Component, page, resolve, props, dark) = \named => match States::named named
+        Error message => Scene(drawn = [], faults = ["state: ${message}"])
+        Success now => laid (component.parts, page dark, \part => resolve (component.name, part, props, now, dark))
+
+    caseFaults (component, page, resolve, props, dark) =
+        scene = sceneOf (component, page, resolve, props, dark)
+        rest = scene ""
+        told = \(current, named) => mapList (joined [current.faults, seen (current, named), focusFaults (rest, current, named)], \why => "${why} (${component.name} ${props} ${named} ${appearance dark})")
+        joined (mapList (listPrepend component.states "", \named => told (scene named, named)))
+
+    cases component = satMul (satMul (length (choices component), length component.parts), satMul (2, satAdd (length component.states, 1)))
+
+    drawn (page, resolve) = \component => joined (mapList (choices component, \props => joined [caseFaults (component, page, resolve, props, false), caseFaults (component, page, resolve, props, true)]))
+
+    (** Every fault in `components`, each naming its part and case, and how many styles were checked. `page dark` is the colour behind everything and `resolve (component, part, props, state, dark)` one part's style. Text must reach 4.5:1 on what is behind it and a focused control's mark 3:1, as WCAG 2.2 asks.
+    # Examples
+    ```osprey
+    page _ = Colours::solid (255, 255, 255)
+    link = design::Component(name = "link", base = design::Press, delivers = design::Tapped, explained = false, props = [], parts = [design::Part(name = "link", parent = "", role = design::Button, labelled = true)], states = ["hover", "focus-visible"])
+    resolve (_, _, _, _, _) = Success(value = Styles::plain (Colours::solid (0, 0, 0)))
+    report = Conformance::run ("plain", [link], page, resolve)
+    print "${report.checked} styles; ${join report.failures "; "}"
+    ```
+    ```output
+    6 styles; focus: link: its mark is 1.0, below 3 (link  focus-visible light); focus: link: its mark is 1.0, below 3 (link  focus-visible dark)
+    ```
+    *)
+    export run (system, components, page, resolve) = ConformanceReport(system = system, checked = foldList (mapList (components, cases), 0, satAdd), failures = joined [joined (mapList (components, described)), joined (mapList (components, drawn (page, resolve)))])

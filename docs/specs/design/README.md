@@ -105,7 +105,16 @@ The kit must provide:
 
 ### Conformance suite [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]
 
-The suite checks that every part and state has a style, contrast targets pass, labels exist and messages are correct. It runs unchanged for every design system. Which contrast pairs it checks is [Q-CONTRAST](../../reports/design-system-review.md#q-contrast).
+`Conformance::run` in `@osprey/design` draws every part in every prop, state and appearance over what its parents paint, and names each fault with its part and case. It checks that:
+
+- every style resolves, with no colour or length out of range
+- words reach 4.5:1 on what is behind them, except in a disabled part
+- a focused control's mark reaches 3:1, on the control or the box around it
+- parts have names, parents that exist, real roles, and accessible names where the role needs one
+- a component with a control has hover and focus-visible styles, and one that can be invalid says why in words
+- a prop starts as one of its own values
+
+It runs unchanged for every design system.
 
 Two design systems must be able to run in one app, each in its own part of the screen.
 

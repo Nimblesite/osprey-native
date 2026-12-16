@@ -4,24 +4,24 @@ namespace shadcn
 (** Cards, alerts, popups, tables and toasts: each part with the classes upstream gives it. *)
 module Surfaces
     // `action` is true when the header holds a card-action, and `border` when the app rules off the header with `border-b` and the footer with `border-t`.
-    card () = Anatomy::sheet ("card", design::Box, design::Nothing, false, "action=false,true; border=false,true", "", [
-    "card |  | box | flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
-    "card-header | card | box | @container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
+    card () = Anatomy::sheet ("card", design::Box, design::Nothing, "action=false,true; border=false,true", "", [
+    "card |  | group | flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+    "card-header | card | group | @container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
     "+ border=true | border-b",
     "card-title | card-header | text | leading-none font-semibold",
     "card-description | card-header | text | text-sm text-muted-foreground",
-    "card-action | card-header | box | col-start-2 row-span-2 row-start-1 self-start justify-self-end",
-    "card-content | card | box | px-6",
-    "card-footer | card | box | flex items-center px-6 [.border-t]:pt-6",
+    "card-action | card-header | group | col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+    "card-content | card | group | px-6",
+    "card-footer | card | group | flex items-center px-6 [.border-t]:pt-6",
     "+ border=true | border-t"
     ])
 
     // `icon` is true when the alert starts with an icon.
-    alert () = Anatomy::sheet ("alert", design::Box, design::Nothing, true, "variant=default,destructive; icon=false,true", "", [
-    "alert |  | box | relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+    alert () = Anatomy::sheet ("alert", design::Box, design::Nothing, "variant=default,destructive; icon=false,true", "", [
+    "alert |  | alert | relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
     "+ variant=default | bg-card text-card-foreground",
     "+ variant=destructive | bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
-    "alert-icon | alert | icon | ",
+    "alert-icon | alert | presentation | ",
     "> svg",
     "alert-title | alert | text | col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight",
     "alert-description | alert | text | col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed",
@@ -31,48 +31,48 @@ module Surfaces
     ])
 
     // Opens four points from its anchor.
-    popover () = Anatomy::sheet ("popover", design::Overlay, design::Dismissed, true, "side=bottom,top,left,right", "open", [
-    "popover-content |  | popup | z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-    "popover-header | popover-content | box | flex flex-col gap-1 text-sm",
-    "popover-title | popover-header | text | font-medium",
+    popover () = Anatomy::sheet ("popover", design::Overlay, design::Dismissed, "side=bottom,top,left,right", "open", [
+    "popover-content |  | dialog | z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+    "popover-header | popover-content | group | flex flex-col gap-1 text-sm",
+    "popover-title | popover-header | heading | font-medium",
     "popover-description | popover-header | text | text-muted-foreground"
     ])
 
     // Opens at once, with an arrow.
-    tooltip () = Anatomy::sheet ("tooltip", design::Overlay, design::Nothing, true, "side=top,bottom,left,right", "open", [
-    "tooltip-content |  | popup | z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
-    "tooltip-arrow | tooltip-content | icon | z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground",
+    tooltip () = Anatomy::sheet ("tooltip", design::Overlay, design::Nothing, "side=top,bottom,left,right", "open", [
+    "tooltip-content |  | tooltip | z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+    "tooltip-arrow | tooltip-content | presentation | z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground",
     "> svg"
     ])
 
     // `last` is true for the last row of the body or the footer; `checkbox` is true for a cell that holds one, and `table-checkbox` is how far the cell moves it.
-    table () = Anatomy::sheet ("table", design::Lines, design::Tapped, true, "last=false,true; checkbox=false,true", "hover,selected,open", [
-    "table-container |  | box | relative w-full overflow-x-auto",
-    "table | table-container | box | w-full caption-bottom text-sm",
-    "table-caption | table | text | mt-4 text-sm text-muted-foreground | text-center",
-    "table-header | table | box | [&_tr]:border-b",
-    "table-body | table | box | [&_tr:last-child]:border-0",
-    "table-footer | table | box | border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-    "table-row | table-body | item | border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+    table () = Anatomy::sheet ("table", design::Lines, design::Tapped, "last=false,true; checkbox=false,true", "hover,selected,open", [
+    "table-container |  | group | relative w-full overflow-x-auto",
+    "table | table-container | table | w-full caption-bottom text-sm",
+    "table-caption | table | caption | mt-4 text-sm text-muted-foreground | text-center",
+    "table-header | table | rowgroup | [&_tr]:border-b",
+    "table-body | table | rowgroup | [&_tr:last-child]:border-0",
+    "table-footer | table | rowgroup | border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
+    "table-row | table-body | row | border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
     "> tr",
-    "table-head | table-header | text | h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-    "table-cell | table-row | text | p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-    "table-footer-row | table-footer | item | border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+    "table-head | table-header | columnheader | h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+    "table-cell | table-row | cell | p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+    "table-footer-row | table-footer | row | border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
     "> tr",
-    "table-footer-cell | table-footer-row | text | p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-    "table-checkbox | table-cell | control | ",
+    "table-footer-cell | table-footer-row | cell | p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+    "table-checkbox | table-cell | group | ",
     "> checkbox"
     ])
 
     // shadcn's Toaster is sonner 2.0.0 with shadcn's tokens. Its CSS is written here as the same classes.
-    sonner () = Anatomy::sheet ("sonner", design::Overlay, design::Dismissed, true, "", "hover,pressed,focus-visible", [
-    "toast |  | popup | flex items-center gap-1.5 w-[356px] rounded-lg border border-border bg-popover p-4 text-[13px] leading-[1.5] text-popover-foreground shadow-toast transition-[transform,opacity,height,box-shadow] duration-400 ease-[ease]",
-    "toast-icon | toast | icon | flex items-center size-4 -ml-[3px] mr-1 transition-[opacity] duration-400 ease-[ease]",
-    "toast-content | toast | box | flex flex-col gap-0.5 transition-[opacity] duration-400 ease-[ease]",
+    sonner () = Anatomy::sheet ("sonner", design::Overlay, design::Dismissed, "", "hover,pressed,focus-visible", [
+    "toast |  | status | flex items-center gap-1.5 w-[356px] rounded-lg border border-border bg-popover p-4 text-[13px] leading-[1.5] text-popover-foreground shadow-toast transition-[transform,opacity,height,box-shadow] duration-400 ease-[ease]",
+    "toast-icon | toast | presentation | flex items-center size-4 -ml-[3px] mr-1 transition-[opacity] duration-400 ease-[ease]",
+    "toast-content | toast | group | flex flex-col gap-0.5 transition-[opacity] duration-400 ease-[ease]",
     "toast-title | toast-content | text | font-medium leading-[1.5]",
     "toast-description | toast-content | text | font-normal leading-[1.4] text-sonner-description",
-    "toast-cancel | toast | control | flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover-foreground bg-sonner-cancel transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40 | text-center",
-    "toast-action | toast | control | flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover bg-popover-foreground transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40 | text-center"
+    "toast-cancel | toast | button | flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover-foreground bg-sonner-cancel transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40 | text-center",
+    "toast-action | toast | button | flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover bg-popover-foreground transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40 | text-center"
     ])
 
     (** Every component in this file.

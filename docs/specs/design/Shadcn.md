@@ -86,6 +86,15 @@ The research doc leaves out the tokens below, although a theme without them is a
 - **Custom themes:** accept any complete token set, including the chart and sidebar tokens. A missing token is a typed error.
 - **Derived colours:** shadcn's component source also uses tokens at partial opacity, such as `primary/90` and `ring/50` ([Q-DERIVED-COLOURS](../../reports/design-system-review.md#q-derived-colours)).
 
+### Legible themes [SHADCN-LEGIBLE]
+
+A theme draws exactly what shadcn draws, and shadcn misses WCAG 2.2 in places: its focus ring is 1.54:1 on white, a focused menu item changes by 1.09:1, and seven parts have words below 4.5:1. `Themes::legible` takes any theme and corrects only those:
+
+- A focused control gets a ring in the text colour, as wide as upstream's, or two points wide where upstream draws none.
+- Words below 4.5:1 move towards black or white until they can be read. The words of a disabled part stay as they are, as WCAG allows.
+
+Over the C ABI, `style`, `stateStyles` and a `styleWith` theme take an optional `"legible": true`. The conformance suite lists every part shadcn draws too faintly, and passes a legible theme with no fault.
+
 ## Radius [SHADCN-RADIUS]
 
 The base radius is 10 points, giving 6 small, 8 medium, 10 large and 14 extra large. The formula for other bases is open: [Q-RADIUS](../../reports/design-system-review.md#q-radius).

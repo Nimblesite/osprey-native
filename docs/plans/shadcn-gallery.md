@@ -96,6 +96,11 @@ How it is built and held:
 Accordion first, finished to every rule above. No second component starts until a person has seen it beside upstream's.
 
 - [ ] The wasm app paints one Button from `@osprey/shadcn` on a canvas in a browser; a screen reader can find and press it
+- [ ] The painter, in Osprey: a resolved style and its place become shapes for Osprey Native's `Scene` canvas, which every host already
+  draws. It lays out, fills, borders, rounds, rings and letters. No ospreylang change for the first Button
+- [ ] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, so text measures and draws the same on every host
+- [ ] What the canvas cannot do yet, each needed by the Accordion page or straight after it: clipping (a panel opening), blurred shadows,
+  and more accessible roles and states than today's five (heading, region, dialog, open or closed, disabled)
 - [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI
 - [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component
 - [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)

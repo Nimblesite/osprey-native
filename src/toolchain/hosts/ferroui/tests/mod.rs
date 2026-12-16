@@ -6,6 +6,7 @@ mod capabilities;
 mod conformance;
 mod host_smoke;
 mod surface_access;
+mod surface_path;
 mod surface_render;
 mod view_gallery;
 mod view_scroll;

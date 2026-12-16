@@ -53,6 +53,7 @@ pub mod store;
 pub mod surface;
 mod surface_access;
 pub mod surface_draw;
+pub mod surface_path;
 pub mod surface_scene;
 #[cfg(test)]
 #[path = "../gpui/src/symbol_names.rs"]

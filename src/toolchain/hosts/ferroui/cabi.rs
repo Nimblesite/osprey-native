@@ -8,6 +8,8 @@ use std::cell::RefCell;
 
 #[path = "cabi_access.rs"]
 pub mod access;
+#[path = "cabi_path.rs"]
+pub mod path;
 #[cfg(target_os = "emscripten")]
 #[path = "cabi_page.rs"]
 pub mod page;
@@ -226,13 +228,6 @@ extern "C" {
         y1: f64,
         x2: f64,
         y2: f64,
-        pen: i64,
-    ) -> FerroStatus;
-    fn ferro_draw_path(
-        context: i64,
-        data: *const c_char,
-        length: i64,
-        brush: i64,
         pen: i64,
     ) -> FerroStatus;
     fn ferro_draw_text(
@@ -845,15 +840,6 @@ pub fn draw_ellipse(ctx: i64, rect: (f64, f64, f64, f64), brush: i64, pen: i64) 
 pub fn draw_line(ctx: i64, x1: f64, y1: f64, x2: f64, y2: f64, pen: i64) {
     // SAFETY: called inside `on_render` with a valid drawing `ctx`.
     let _ = unsafe { ferro_draw_line(ctx, x1, y1, x2, y2, pen) };
-}
-
-pub fn draw_path(ctx: i64, data: &str, brush: i64, pen: i64) {
-    if ctx <= 0 {
-        return;
-    }
-    let (ptr, len) = as_slice_args(data);
-    // SAFETY: `ptr` is valid UTF-8 of `len` bytes inside `on_render`.
-    let _ = unsafe { ferro_draw_path(ctx, ptr, len, brush, pen) };
 }
 
 pub fn draw_text(ctx: i64, text: &str, x: f64, y: f64, size: f64, brush: i64) {

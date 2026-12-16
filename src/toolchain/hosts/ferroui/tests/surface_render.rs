@@ -13,14 +13,14 @@ use crate::rows::Scene;
 use crate::scene::{Access, Outline, Paint, Role, Shape, Step, Tint};
 use crate::surface;
 use crate::surface_draw::{
-    aligned_shift, font_weight, linear_endpoints, packed_argb, paint_brush, path_bounds, path_data,
+    aligned_shift, font_weight, linear_endpoints, packed_argb, paint_brush, path_bounds,
     tinted_argb,
 };
 use crate::surface_scene::{Placement, Prepared, measure_scene};
 
 use super::{collect_handles, headless_render_window, on_ui_thread, release_all, shown_from_json, with_root};
 
-fn adopt_single_scene(host: &std::rc::Rc<Host>, scene: Scene, event: i64) {
+pub(super) fn adopt_single_scene(host: &std::rc::Rc<Host>, scene: Scene, event: i64) {
     let mut scenes = HashMap::new();
     scenes.insert(0, scene);
     host.adopt_for_test(shown_from_json(
@@ -200,41 +200,6 @@ fn placement_measure_colours_paths_and_keys_work_precisely() {
     for sector in 0..6 {
         let _ = tinted_argb(Tint::Hsl([sector as f32 / 6.0 + 0.01, 0.7, 0.5, 1.0]));
     }
-    let svg = path_data(
-        &[
-            Step::Move((1.0, 2.0)),
-            Step::Line((3.0, 4.0)),
-            Step::Curve((5.0, 6.0), (4.0, 5.0)),
-            Step::Cubic((9.0, 10.0), (6.0, 7.0), (8.0, 9.0)),
-            Step::Arc {
-                radii: (5.0, 5.0),
-                rotation: 0.0,
-                large: true,
-                sweep: false,
-                to: (12.0, 14.0),
-            },
-            Step::Close,
-            Step::Close,
-            Step::Polygon(vec![], false),
-            Step::Polygon(vec![(0.0, 0.0), (1.0, 1.0)], false),
-        ],
-        (0.0, 0.0, 1.0),
-    );
-    assert!(svg.contains("M 1,2"));
-    assert!(svg.contains("Q 4,5 5,6"));
-    assert!(svg.contains("C 6,7 8,9 9,10"));
-    assert!(svg.contains("A 5,5 0 1,0 12,14"));
-    assert!(svg.contains('Z'));
-    let letter = [Step::Move((100.0, 200.0)), Step::Line((300.0, 400.0))];
-    for (moved, words, bounds) in [
-        ((-8.0, 4.0, 0.5), "M 46,102 L 146,202", (46.0, 102.0, 146.0, 202.0)),
-        ((10.0, 20.0, 1.0), "M 110,220 L 310,420", (110.0, 220.0, 310.0, 420.0)),
-        ((0.0, 0.0, 2.0), "M 200,400 L 600,800", (200.0, 400.0, 600.0, 800.0)),
-    ] {
-        assert_eq!(path_data(&letter, moved), words, "moved, then scaled, as `Scenes::moved` documents: {moved:?}");
-        assert_eq!(path_bounds(&letter, moved), Some(bounds), "the gradient box of {moved:?}");
-    }
-
     for (raw, expected) in [
         ("Left", Some("left")),
         ("Right", Some("right")),

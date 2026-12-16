@@ -25,11 +25,8 @@ Every application below compiles ahead of time from Osprey source to native mach
 **Perception** is a digital audio workstation and modular synthesizer built with `@osprey/native` and `@osprey/synth`. It runs on the **FerroUI GPU canvas** on macOS (with its patch editor running on Windows), rendering multi-track timelines, spectral processors, mix buses, and custom rotary dials identically across platforms.
 
 <figure class="video-card">
-  <video controls preload="metadata" poster="/assets/videos/osprey-perception-daw-poster.jpg">
-    <source src="/assets/videos/osprey-perception-daw.mp4" type="video/mp4">
-    <track src="/assets/videos/osprey-perception-daw.en.vtt" kind="captions" srclang="en" label="English" default>
-  </video>
-  <figcaption><strong>Perception &middot; FerroUI GPU Canvas</strong><span>Live audio synthesis and custom GPU-drawn mixer, timeline, and patch routing with zero JS runtime.</span></figcaption>
+  {% include "perception.njk" %}
+  <figcaption><strong>Perception &middot; FerroUI GPU Canvas</strong><span>Hear Airlock 09 play through eight tracks in Perception Studio, with the original delay after Play.</span></figcaption>
 </figure>
 
 <figure class="showcase-figure">

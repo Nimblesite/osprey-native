@@ -123,6 +123,21 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
     await expect(videos.nth(i).locator('track[kind="captions"]')).toHaveCount(1);
   }
 
+  const studio = page.getByLabel("Airlock 09 in Perception Studio", { exact: true });
+  await expect(studio).toHaveJSProperty("muted", false);
+  const captions = await studio.locator("track").getAttribute("src");
+  expect(await served(request, captions)).toContain("Airlock");
+  // Sample narration and live playback separately so a voice-over cannot hide a silent DAW.
+  const peaks = await studio.evaluate(async video => {
+    const bytes = await (await fetch(video.currentSrc)).arrayBuffer();
+    const context = new OfflineAudioContext(2, 1, 48000);
+    const audio = await context.decodeAudioData(bytes);
+    return [1, 8, 15, 22].map(second =>
+      audio.getChannelData(0).subarray(second * audio.sampleRate, (second + 1) * audio.sampleRate)
+        .reduce((peak, value) => Math.max(peak, Math.abs(value)), 0));
+  });
+  for (const peak of peaks) expect(peak).toBeGreaterThan(0.01);
+
   // 4. Dual-engine rendering mode switcher (Native Platform Controls <-> Custom Canvas) & no GPUI/FerroUI jargon on front page
   await expect(page.locator("main")).not.toContainText("GPUI");
   await expect(page.locator("main")).not.toContainText("FerroUI");

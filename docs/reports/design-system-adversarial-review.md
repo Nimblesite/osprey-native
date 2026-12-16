@@ -55,7 +55,6 @@ No crash, overflow or use after free was found.
 
 - [ ] **[REVIEW-CI-ORACLE] high, read.** No make goal or workflow runs `tests/oracle`, so nothing compares the shadcn goldens. Run it in CI.
 - [ ] **[REVIEW-CI-GOLDEN-MISSING] high, read.** `wasm/golden.mjs` passes when an operating system has no committed goldens. CI runs it on Linux, which has none. A missing golden must fail.
-- [ ] **[REVIEW-CI-EXAMPLES] medium, read.** CI does not compare Orrery's goldens either. Owner: the lead.
 - [ ] **[REVIEW-RELEASE-LICENCE] high, run.** Seven source files say their class lists are copied under MIT and point to `NOTICE.md`. The package has no `NOTICE.md` and no `LICENSE`, and the archive script skips a missing licence silently. Add both, and make the script fail without them.
 - [ ] **[REVIEW-RELEASE-CARRY] medium, read.** `scripts/shadcn-capi.sh` builds when it cannot download the previous archive, though the steps that prepare that build were skipped. It also republishes a carried archive without checking its checksum.
 - [ ] **[REVIEW-RELEASE-ARM] low, read.** The script and spec support `linux-arm64`, but no release job builds it.
@@ -67,14 +66,22 @@ No crash, overflow or use after free was found.
 - [ ] **[REVIEW-KIT-CONFORMANCE] medium, read.** The spec says `@osprey/design` owns the conformance suite, but it sits in that package's Material test folder, where no consumer can use it. Move it into the package.
 - [ ] **[REVIEW-TOKEN-MISSING] low, read.** `Cascade::token` answers a transparent colour for a token the theme lacks, so `Shadcn::part` with an incomplete `Theme` draws nothing and reports no error.
 
+### Classes upstream may write next
+
+- [ ] **[REVIEW-FIT-SLIDE] medium, read.** The entrance slide is one number with no direction, and the Chromium reader drops the sign with `Math.abs` to match. A popup that opens upwards slides the same way as one that opens downwards. Keep the axis and the sign in the model, the reader and the table.
+- [ ] **[REVIEW-FIT-UTILITIES] low, read.** Some classes are read as something else instead of being refused: every `ease-*` becomes CSS `ease`, `grid-cols-3` becomes one 3 px column, and any unknown `data-[state=…]` means selected. Read them properly or name them as unknown.
+
 ## Fixed
 
 - [x] **[REVIEW-HOST-INK] high, run.** The FerroUI host drew pair values, field and picker labels and section titles in black whatever the theme, so they vanished on a dark one. They now take the theme's `text` colour.
 - [x] **[REVIEW-HOST-PICKER] high, run.** When a picker gained a choice at the front, the FerroUI host selected the right one but showed the words of another. Its items are now matched by key, not position. Theme Studio found it.
+- [x] **[REVIEW-CI-EXAMPLES] medium, read.** Nothing compared Orrery's goldens. `ferroui-app-self-test` now holds Orrery and Theme Studio to theirs, pixel for pixel, in the macOS job. Neither has Linux goldens yet.
 
 ## Rejected
 
 - The correctness reviewer wanted the chart tokens changed to match the spec. The pinned release has the values the code has.
+- The overfitting reviewer called the radius scale a guess. Upstream's `globals.css` at the pinned commit multiplies by 0.6, 0.8 and 1.4, as the code does.
+- The same reviewer said a selected line tab gets a white fill. Run, it is transparent, as Chromium draws it.
 
 ## Reviews
 
@@ -85,6 +92,6 @@ No crash, overflow or use after free was found.
 | Memory safety | OspreyNativePi2 | Checked, above |
 | Duplication | OspreyNativePi3 | Running |
 | Test coverage | OspreyNativePi5 | Running |
-| Overfitting | OspreyNativePi6 | Running |
+| Overfitting | OspreyNativePi6 | Checked, above |
 | Security and release | OspreyNativePi7 | Checked, above |
 | Correctness against the specs | OspreyNativePi8 | Checked, above |

@@ -67,7 +67,9 @@ module View
         Ui::toggle ("Dark appearance", r.dark, DarkChosen),
         ]
 
-    figure v = "${toString (round (v.ratio * 100.0) / 100.0)} to 1"
+    decimal n = toString (round (n * 100.0) / 100.0)
+
+    figure v = "${decimal v.ratio} to 1"
 
     result v = match Board::passes v
         true => Ui::badge ("Readable", (Symbols::name ui::Check), ui::Good)
@@ -76,7 +78,7 @@ module View
     detail (r, theme) = match filterList (worn (theme, r), \s => s.sample.label == r.picked)
         [s, ..._] =>
             v = judged (r, colour (theme, "background")) s
-            [Ui::styled (s.sample.label, ui::Heading, ui::Primary), result v, Ui::pair ("Contrast", figure v), Ui::pair ("Text", Colours::hex s.box.ink), Ui::pair ("Radius", "${toString s.box.corners.topLeft} pt")]
+            [Ui::styled (s.sample.label, ui::Heading, ui::Primary), result v, Ui::pair ("Contrast", figure v), Ui::pair ("Text", Colours::hex s.box.ink), Ui::pair ("Radius", "${decimal s.box.corners.topLeft} pt")]
         [] => []
 
     summary names = match names
@@ -103,7 +105,7 @@ module View
         style(frameWidth = width)
 
     (** The page: the board, with the choices and the report beside it. *)
-    export root () = Ui::row [Ui::share (Ui::column [Ui::slot "board", Ui::framed (inset 640, Ui::slot "source")]), Ui::framed (inset 320, Ui::column [Ui::slot "choices", ui::Divider, Ui::slot "report"])]
+    export root () = Ui::row [Ui::share (Ui::column [Ui::slot "board", Ui::framed (Frames::inset (12, 32, 12, 32), Ui::slot "source")]), Ui::framed (inset 320, Ui::column [Ui::slot "choices", ui::Divider, Ui::slot "report"])]
 
     json r = JsonObject [JsonMember "hue" (JsonInt r.hue), JsonMember "chroma" (JsonInt r.chroma), JsonMember "lightness" (JsonInt r.lightness), JsonMember "radius" (JsonInt r.radius), JsonMember "dark" (JsonBool r.dark), JsonMember "state" (JsonString r.mood), JsonMember "picked" (JsonString r.picked)]
 

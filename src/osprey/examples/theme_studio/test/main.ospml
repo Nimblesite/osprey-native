@@ -36,6 +36,9 @@ recipe () = (Drive::holding driven).recipe
 shown label = Views::shows (driven.drivenSeen, label)
 tree () = driven.drivenSeen.renderedAccess
 
+corner = "Corner radius"
+mendIt = "Make it readable"
+
 moods = ["", "hover", "hover,pressed", "focus-visible", "invalid"]
 names = ["Default button", "Secondary button", "Outline button", "Ghost button", "Destructive button", "Small button", "Large button", "Link button", "Default badge", "Secondary badge", "Destructive badge", "Outline badge", "Text field", "Note field", "Card", "Alert"]
 
@@ -90,8 +93,9 @@ test ("every choice changes the theme it names and nothing else", \() => ui::Run
     expect ((recipe ()).chroma, 10)
     choose ("Lightness", "40")
     expect ((recipe ()).lightness, 40)
-    choose ("Corner radius", "24")
+    choose (corner, "24")
     expect ((recipe ()).radius, 24)
+    expect (shown "19.2 pt", true)
     forEachList ["hover", "hover,pressed", "focus-visible", "invalid", "disabled", ""] (\mood =>
         choose ("State", mood)
         check mood mood (recipe ()).mood)
@@ -108,9 +112,9 @@ test ("a brand nobody can read is named, offered a mend, and mended to the neare
     choose ("Hue", "90")
     choose ("Lightness", "60")
     expect (shown "Too faint", true)
-    expect (shown "Make it readable", true)
-    tap "Make it readable"
-    expect (shown "Make it readable", false)
+    expect (shown mendIt, true)
+    tap mendIt
+    expect (shown mendIt, false)
     expect (shown "Readable", true)
     expect (shown "Every component is readable", true)
     expect ((recipe ()).hue, 90)
@@ -153,7 +157,7 @@ test ("the CSS offered is the theme in view, and only what it changes", \() => u
     started ()
     choose ("Hue", "135")
     choose ("Lightness", "40")
-    choose ("Corner radius", "6")
+    choose (corner, "6")
     expect (join (Recipes::css (recipe ())) " ", join ["--radius: 6px;", "--primary: oklch(0.4 0.2 135);", "--ring: oklch(0.4 0.2 135);", "--sidebar-primary: oklch(0.4 0.2 135);"] " ")
     forEachList (Recipes::css (recipe ())) (\line => check "shows ${line}" "true" (toString (shown line)))
     choose ("Lightness", "70")
@@ -168,7 +172,7 @@ test ("the studio's own text can be read, light and dark", \() => ui::Runtime::c
 
 test ("what a host should never send is refused in words or changes nothing", \() => ui::Runtime::checked (\() =>
     started ()
-    forEachList ["Hue", "Strength", "Lightness", "Corner radius"] (\label => forEachList ["", "blue", "12px", "99999999999999999999"] (\junk =>
+    forEachList ["Hue", "Strength", "Lightness", corner] (\label => forEachList ["", "blue", "12px", "99999999999999999999"] (\junk =>
         before = Recipes::css (recipe ())
         choose (label, junk)
         check "${label} ignores '${junk}'" (join before " ") (join (Recipes::css (recipe ())) " ")))

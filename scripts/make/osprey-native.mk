@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity shadcn-goldens talon-e2e \
+.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity shadcn-goldens talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -126,6 +126,18 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 	$(if $(MAC),cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo test --features desktop --test menu_bar)
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-self-test
+	$(if $(MAC),$(MAKE) -f scripts/make/osprey-native.mk ferroui-app-self-test)
+
+## ferroui-app-self-test: Each example's own self-test.json on the FerroUI host, its shots held pixel for pixel to its
+##                    goldens/ferroui/macos. FERROUI_UPDATE_GOLDENS=1 writes them. A Mac only: no Linux goldens yet.
+FERROUI_APPS ?= orrery theme_studio
+ferroui-app-self-test:
+	@set -eu; for app in $(FERROUI_APPS); do \
+	  from="$(CURDIR)/src/osprey/examples/$$app"; out="$(CURDIR)/target/ferroui-self-test/$$app"; mkdir -p "$$out/app"; \
+	  $(BIN) "$$from" --compile --quiet --no-warnings --target=macos -o "$$out/app/libOspreyApp.a" </dev/null; \
+	  (cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) OSPREY_NATIVE_APP_DIR="$$out/app" cargo run --features desktop -- \
+	    --self-test "$$from/self-test.json" "$$out" --headless --goldens "$$from/goldens/ferroui/macos" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)); \
+	done
 
 ## ferroui-self-test: The probe's self-test.json in a headless FerroUI window [UI-MACHINE-SELF-TEST] (FerroUI's CPU
 ##                    renderer, no display): each shot's PNG held pixel for pixel to the probe's goldens/ferroui/<os>
@@ -362,14 +374,15 @@ gpui-app-self-test: $(if $(MAC),_runtime_macos)
 	$(COMPILER_BUILD)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(APP_DIR)/run.sh --self-test "$(CURDIR)/$(SCRIPT_DIR)/self-test.json" "$(CURDIR)/target/gpui-self-test/$(notdir $(SCRIPT_DIR))" $(GPUI_WINDOW)
 
-## gpui-suites: Flock's, Painting's, Casting's and Orrery's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
-##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery}.json for scripts/coverage.mjs.
+## gpui-suites: Flock's, Painting's, Casting's, Orrery's and Theme Studio's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
+##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery,theme-studio}.json for scripts/coverage.mjs.
 gpui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
 	$(BIN) test src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
 	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
 	$(BIN) test src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
+	$(BIN) test src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works

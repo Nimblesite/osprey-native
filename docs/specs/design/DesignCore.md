@@ -2,7 +2,7 @@
 
 **Status:** implemented. Plan: [design-shadcn-core](../../plans/design-shadcn-core.md), the first deliverable. Overview: [design systems](README.md). Settled questions: [review](../../reports/design-system-review.md).
 
-The core is the kit (`@osprey/design`) plus one design system. Its functions are pure: theme, component, part, props, states, appearance and viewport width go in; resolved `BoxStyle` / `StateStyles` and component metadata come out.
+The core is the kit (`@osprey/design`) plus one design system. Its functions are pure: theme (or `Appearance`), typed component element (carrying only its own part and props), `State` record and viewport width go in; resolved `BoxStyle` / `StateStyles` and component metadata come out.
 
 ## Style model [DESIGN-CORE-STYLE]
 
@@ -19,13 +19,18 @@ Every component part resolves to one `BoxStyle`, declared in [`design.td`](../..
 | `TypeStyle` | Family, size, weight, line height, tracking, underline, underline offset, align, wrap |
 | `Motion` | `Transition` (duration, easing, properties) and `Animation` (movement, duration, easing, opacity, scale, slide) |
 | `BoxStyle` | Paint, overlay, ink, border, corners, outline, ring, shadows, text, padding, margin, gap, size, layout, placement, shift, turn, clip, opacity, motion |
+| `Appearance` | Closed union `Light \| Dark` for theme appearance |
+| `StateFlag` | Closed union `Hover \| Pressed \| FocusVisible \| Selected \| Open \| Invalid \| Disabled` |
+| `State` | Closed record of the seven boolean flags (`hover`, `pressed`, `focusVisible`, `selected`, `open`, `invalid`, `disabled`) |
 | `StateStyles` | Six pre-resolved `BoxStyle` slots for host-tracked states: `rest`, `hovered`, `pressed`, `focused`, `hoveredFocused`, `pressedFocused` |
 
 The models are declared in typeDiagram and generated into Osprey (`make _design-models` verifies zero drift). The first C and wasm32 release returns resolved styles and component metadata, not a UI tree; typed views live in `@osprey/design-native` ([Q-TREE-TYPE](../../reports/design-system-review.md#q-tree-type)).
 
 ## States [DESIGN-CORE-STATES]
 
-The states are hover, pressed, focus-visible, selected, open, invalid and disabled (`""` is rest; `"rest"` is rejected as an unknown state). A pressed part is always hovered (`States::named` sets both).
+The states are `Hover`, `Pressed`, `FocusVisible`, `Selected`, `Open`, `Invalid` and `Disabled` (`StateFlag` in `design.td`; `State` is the record holding all seven booleans). Osprey callers pass typed `State` values built with `States::rest ()`, `States::of flags`, or the single-state constants (`States::hover`, `States::pressed`, `States::focusVisible`, `States::selected`, `States::open`, `States::invalid`, `States::disabled`). A pressed part is always hovered (`States::of` and `States::pressed` set both `hover` and `pressed`). `Component.states` is `List<StateFlag>`, so an unknown state cannot be represented in metadata.
+
+`States::named` exists only for string edges (C ABI, JSON, standalone wasm32), where `""` is rest and `"rest"` is rejected as an unknown state; no Osprey caller outside those edges may call it.
 
 The app resolves `selected`, `open`, `invalid` and `disabled`, and `States::across` pre-resolves the six host-tracked combinations (`rest`, `hover`, `pressed`, `focus-visible`, `hover,focus-visible`, `pressed,focus-visible`) so hovering and focusing never round-trip through the app ([Q-STATE-COMBINATIONS](../../reports/design-system-review.md#q-state-combinations)). When several states apply, they layer in this order, with later ones winning ([Q-INVALID-FOCUS](../../reports/design-system-review.md#q-invalid-focus)):
 
@@ -39,7 +44,8 @@ The app resolves `selected`, `open`, `invalid` and `disabled`, and `States::acro
 
 ## Component contract [DESIGN-CORE-COMPONENTS]
 
-- Variants and sizes are closed union types, so an invalid variant fails to compile.
+- Components, parts, variants, sizes, tokens, states and appearance (`Light | Dark`) are closed types generated via typeDiagram, never strings or raw booleans. Each design system exposes one closed union of its components where every variant carries only its own part union (omitted when a component has a single part) and its own typed props, so an unknown variant, a part of another component, or a prop a component lacks fails to compile.
+- Inside a design system, sheets, choices, prop conditions and colour/radius tokens match on closed unions; the only strings parsed in the core are upstream's Tailwind classes and CSS colours, each read once into a type. The kit (`@osprey/design`) holds no design-system-specific names.
 - Every interactive component takes a stable key, a label and a typed message.
 - The app's store owns values and open flags. Components hold no hidden state.
 - Each part says whether it must be given an accessible name. Every control must be, even when the app's name never shows, as on an icon-only button.

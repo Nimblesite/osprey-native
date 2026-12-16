@@ -22,9 +22,35 @@ Plan: [shadcn-gallery](../../plans/shadcn-gallery.md).
 
 ## Typed names [SHADCN-TYPED]
 
-**A string standing in for an enum is illegal.** Components, parts, variants, sizes, states and light or dark are closed types, so a wrong name does not compile. Strings are for C, JSON and wasm callers only, and are read once into those types at that edge.
+**A string standing in for an enum is illegal.** Components, parts, variants, sizes, tokens, radius scales, states and appearance (`design::Light | design::Dark`) are closed types, generated from the pinned shadcn source through typeDiagram (`catalog.td` -> `src/catalog.ospml`) alongside their upstream spellings (`src/names.ospml`, `src/parts.ospml`). Strings exist only at the C ABI, JSON and standalone wasm32 edge (`capi/src/parse.ospml` and `design::States::named`), where each name is read once into its type and any unknown name is refused.
 
-`Shadcn::style ("accordion", "accordion-trigger", "", "hover", dark, 1280)` breaks this rule. It is a placeholder until the [plan](../../plans/design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed) replaces it. ❌ use it in any new example; the landing and Get started pages change to typed calls with the plan.
+`@osprey/shadcn` exposes one closed union `shadcn::Element` with 25 cases — one per component — each holding only its own `<Component>Part` union (omitted for single-part components `Label`, `Separator`, `Skeleton`) and its own typed prop fields (`ButtonVariant`, `ButtonSize`, `ToggleVariant`, `ToggleSize`, `BadgeVariant`, `Orientation`, `InputKind`, `SwitchSize`, `SelectSize`, `SelectPosition`, `TabsVariant`, `AlertVariant`, `AlertDialogSize`, `MenuVariant`, `Side`, and booleans). Upstream's `input` prop `type` uses field name `kind` because `type` is an Osprey keyword. Because Osprey 0.43.1 places all union constructors in one flat namespace per namespace and does not yet import individual constructors across namespaces ([Nimblesite/osprey#626](https://github.com/Nimblesite/osprey/issues/626)), constructors in `namespace shadcn` carry their component/group prefix (`ButtonRoot`, `ButtonOutline`, `ButtonSizeDefault`), and callers construct typed elements and states directly:
+
+```osprey
+Shadcn::style (
+    shadcn::Button(
+        part = shadcn::ButtonRoot,
+        variant = shadcn::ButtonOutline,
+        size = shadcn::ButtonSizeDefault,
+        icon = false),
+    States::focusVisible,
+    design::Dark,
+    1280)
+```
+
+Public Osprey entry points:
+
+| Function | Signature |
+| --- | --- |
+| `Shadcn::theme` | `(appearance : design::Appearance) -> Result<Theme, string>` |
+| `Shadcn::part` | `(theme : Theme, width : int, element : Element) -> Result<Drawing, string>` |
+| `Shadcn::style` | `(element : Element, states : design::State, appearance : design::Appearance, width : int) -> Result<design::BoxStyle, string>` |
+| `Themes::from` | `(tokens : List<Token>, radius : float, appearance : design::Appearance) -> Result<Theme, string>` |
+| `Themes::standard` | `(appearance : design::Appearance) -> Result<Theme, string>` |
+| `Themes::colour` | `(theme : Theme, token : ColourToken) -> Result<design::Rgba, string>` |
+| `Themes::radius` | `(theme : Theme, token : RadiusToken) -> float` |
+
+An unknown variant, a part of another component, a variant of another component, or a prop a component lacks fails to compile.
 
 ## Names [SHADCN-PACKAGE-NAMES]
 

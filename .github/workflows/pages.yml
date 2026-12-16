@@ -61,7 +61,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
-          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', 'src/toolchain/hosts/gpui/src/**') }}
+          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', 'src/toolchain/hosts/gpui/src/**') }}
       - name: Restore FerroUI browser tools (emsdk, wasm-bindgen)
         if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
         id: ferroui-page-tools

@@ -1,0 +1,76 @@
+// [SHADCN-GALLERY-PAGE] Canvas typography and article geometry from the pinned docs page and layout.
+namespace gallery
+
+(** Draws the pinned document's text with the gallery's own Geist outlines. *)
+module Document
+    (** The article's 640-point column between the two documentation sidebars. *)
+    export column wide =
+        limited = min wide 1568.0
+        margin = (wide - limited) / 2.0
+        left = match limited >= 1024.0
+            true => 296.0
+            false => 8.0
+        right = match limited >= 1280.0
+            true => 296.0
+            false => 8.0
+        inset = match wide < 768.0
+            true => 16.0
+            false => 0.0
+        available = max 0.0 (limited - left - right)
+        article = min 640.0 available
+        top = match wide >= 1024.0
+            true => 48.0
+            false => 24.0
+        Area(left = margin + left + (available - article) / 2.0 + inset, top = top, wide = max 0.0 (article - inset * 2.0), tall = 0.0)
+
+    textStyle (ink, size, height, weight, tracking) =
+        bare = design::Styles::plain ink
+        typography = bare.text
+        bare(text = typography(size = size, lineHeight = height, weight = weight, tracking = tracking))
+
+    joined (line, word) = match line
+        "" => word
+        _ => "${line} ${word}"
+
+    continued (style, room, rest, line, done) = match rest
+        [] => match line
+            "" => listReverse done
+            _ => listReverse (listPrepend done line)
+        [word, ...more] =>
+            next = joined (line, word)
+            match line == "" || Painter::wide (style, next) <= room
+                true => continued (style, room, more, next, done)
+                false => continued (style, room, more, word, listPrepend done line)
+
+    (** Wrap at the same places on both hosts by measuring the actual outlines. *)
+    export wrap (style, room, text) =
+        tokens = filterList (split (trim text) " " ?: [text], \word => word != "")
+        continued (style, room, tokens, "", [])
+
+    (** Draws the wrapped lines using the same line height as measurement. *)
+    export placed (style : design::BoxStyle, left, top, lines) = match lines
+        [] => []
+        [line, ...rest] => listConcat (Painter::words (style, line, left, top, 1)) (placed (style, left, top + style.text.lineHeight, rest))
+
+    titleStyle ink = textStyle (ink, 30.0, 36.0, 600, 0.0 - 0.75)
+    descriptionStyle (ink, wide) = match wide < 640.0
+        true => textStyle (ink, 16.8, 25.2, 400, 0.0)
+        false => textStyle (ink, 16.0, 24.0, 400, 0.0)
+
+    descriptionWidth (area : Area, wide) = match wide >= 768.0
+        true => area.wide * 0.8
+        false => area.wide
+
+    (** The real title and description selected by the browser's component route. *)
+    export intro (page : shadcn_content::Page, wide, theme) =
+        area = column wide
+        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
+        use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
+        title = titleStyle ink
+        description = descriptionStyle (muted, wide)
+        titleLines = wrap (title, area.wide, page.title)
+        descriptionTop = area.top + toFloat (listLength titleLines) * title.text.lineHeight + 8.0
+        body = wrap (description, descriptionWidth (area, wide), page.description)
+        previewTop = descriptionTop + toFloat (listLength body) * description.text.lineHeight + 24.0
+        shapes = listConcat (placed (title, area.left, area.top, titleLines)) (placed (description, area.left, descriptionTop, body))
+        Success(value = Introduction(shapes = shapes, preview = area(top = previewTop, tall = 300.0)))

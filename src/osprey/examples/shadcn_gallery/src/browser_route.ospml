@@ -25,8 +25,17 @@ module BrowserRoute
         use field <- andThen (jsonField document "address")
         jsonText field
 
+    followed (store, found, address) =
+        samePage = match store.navigation
+            Viewing prior _ => shadcn_content::Paths::href prior == shadcn_content::Paths::href found
+            _ => false
+        next = store(navigation = Viewing(location = found, address = address))
+        match samePage
+            true => next
+            false => next(expanded = Accordion::initial (), armed = "", down = false)
+
     moved (store, address) = match location address
-        Success found => ui::Runtime::asking (store(navigation = Viewing(location = found, address = address)), [visited address])
+        Success found => ui::Runtime::asking (followed (store, found, address), [visited address])
         Error why => ui::Runtime::asking (store(navigation = AddressFailed(reason = why)), [visited address])
 
     (** Advance the app's location and wait for the next history move. *)

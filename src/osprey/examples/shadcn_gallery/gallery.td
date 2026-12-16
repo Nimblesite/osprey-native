@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import shadcn_content::Location shadcn::Element
+# osprey import shadcn_content::Location shadcn::Element ui::Primitive
 
 # The canvas action.
 union Act {
@@ -33,6 +33,27 @@ union Navigation {
     AddressFailed { reason: String }
 }
 
+# The title and description and the position of the first preview below them.
+type Introduction {
+    shapes: List<Primitive>
+    preview: Area
+}
+
+# One disclosure from the pinned Base UI Accordion example.
+type Disclosure {
+    id: String
+    question: String
+    answer: String
+}
+
+# A trigger and its wrapped panel in preview coordinates.
+type DisclosureRow {
+    item: Disclosure
+    trigger: Area
+    panel: List<String>
+    height: Float
+}
+
 # Gallery state shared by the desktop and browser hosts.
 type Store {
     dark: Bool
@@ -43,4 +64,6 @@ type Store {
     down: Bool
     last: String
     navigation: Navigation
+    expanded: String
+    armed: String
 }

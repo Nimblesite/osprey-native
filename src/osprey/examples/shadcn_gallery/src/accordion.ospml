@@ -1,0 +1,92 @@
+// [SHADCN-GALLERY-PAGE] The shared default disclosure example from pinned apps/v4/examples/{base,aria,radix}/accordion-demo.tsx.
+namespace gallery
+
+(** The default Accordion preview, drawn and driven by the gallery canvas. *)
+module Accordion
+    (** The item opened by the pinned default example. *)
+    export initial () = "shipping"
+
+    items () = [
+        Disclosure(id = "shipping", question = "What are your shipping options?", answer = "We offer standard (5-7 days), express (2-3 days), and overnight shipping. Free shipping on international orders."),
+        Disclosure(id = "returns", question = "What is your return policy?", answer = "Returns accepted within 30 days. Items must be unused and in original packaging. Refunds processed within 5-7 business days."),
+        Disclosure(id = "support", question = "How can I contact customer support?", answer = "Reach us via email, live chat, or phone. We respond within 24 hours during business days.")
+    ]
+
+    (** The page that uses this preview in each family. *)
+    export selected slug = slug == "accordion"
+
+    style (theme, part, states) =
+        use element <- andThen (shadcn::Shadcn::part (theme, 1280, shadcn::Accordion(part = part, last = false)))
+        Success(value = shadcn::Cascade::paint (element, states))
+
+    inside (area : Area, x : float, y : float) =
+        x >= area.left && x < area.left + area.wide && y >= area.top && y < area.top + area.tall
+
+    rowsAt (rest, expanded, trigger, bodyStyle, reverse) = match rest
+        [] => listReverse reverse
+        [item, ...more] =>
+            panel = match item.id == expanded
+                true => Document::wrap (bodyStyle, trigger.wide, item.answer)
+                false => []
+            height = match panel
+                [] => trigger.tall
+                _ => trigger.tall + bodyStyle.text.lineHeight * toFloat (listLength panel) + 10.0
+            row = DisclosureRow(item = item, trigger = trigger, panel = panel, height = height)
+            rowsAt (more, expanded, trigger(top = trigger.top + height + 1.0), bodyStyle, listPrepend reverse row)
+
+    (** The three measured triggers and the panel of the open item. *)
+    export rows (frame : Area, expanded) =
+        width = min 384.0 (max 0.0 (frame.wide - 80.0))
+        trigger = Area(left = frame.left + (frame.wide - width) / 2.0, top = frame.top + 40.0, wide = width, tall = 42.0)
+        body = design::Styles::plain (design::Colours::solid (0, 0, 0))
+        typography = body.text
+        rowsAt (items (), expanded, trigger, body(text = typography(size = 14.0, lineHeight = 20.0)), [])
+
+    (** Find an interactive trigger by its painted bounds. *)
+    export target (rows, x, y) = match filterList (rows, \row => inside (row.trigger, x, y))
+        [row, ..._] => Some(value = row.item.id)
+        [] => None
+
+    strip (colour, area) =
+        bare = design::Styles::plain colour
+        Painter::box (bare(paint = design::Solid(_0 = colour)), area, 0)
+
+    chevron expanded = match expanded
+        true => [[6.0, 15.0, 12.0, 9.0, 18.0, 15.0]]
+        false => [[6.0, 9.0, 12.0, 15.0, 18.0, 9.0]]
+
+    rowShapes (theme, store, row : DisclosureRow, divider, body, icon) =
+        area = row.trigger
+        over = inside (area, store.x, store.y)
+        rest = design::States::rest ()
+        states = rest(hover = over, pressed = over && store.down, open = row.item.id == store.expanded)
+        use trigger <- andThen (style (theme, shadcn::AccordionTrigger, states))
+        label = Painter::words (trigger, row.item.question, area.left + 1.0, area.top + 11.0, 1)
+        caret = Painter::icon (icon, chevron states.open, area.left + area.wide - 17.0, area.top + 11.0, 16.0, 1)
+        panel = Document::placed (body, area.left, area.top + area.tall, row.panel)
+        edge = match row.item.id == "support"
+            true => []
+            false => strip (divider, Area(left = area.left, top = area.top + row.height, wide = area.wide, tall = 1.0))
+        Success(value = listConcat (listConcat label caret) (listConcat panel edge))
+
+    appendRow (theme, store, divider, body, icon, given, row) =
+        use all <- andThen given
+        use shapes <- andThen (rowShapes (theme, store, row, divider, body, icon))
+        Success(value = listConcat all shapes)
+
+    (** The preview frame and its Accordion, using the package's typed styles. *)
+    export draw (theme, store, frame, rows) =
+        use divider <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
+        use body <- andThen (style (theme, shadcn::AccordionContent, design::States::rest ()))
+        use icon <- andThen (style (theme, shadcn::AccordionTriggerIcon, design::States::rest ()))
+        bare = design::Styles::plain divider
+        fill = Painter::box (bare(corners = design::Styles::rounded 12.0,
+            border = design::Border(widths = design::Styles::around 1.0, colour = divider)), frame, 0)
+        foldList (rows, Success(value = fill), \(all, row) => appendRow (theme, store, divider, body, icon, all, row))
+
+    (** The same triggers by their readable names and open states. *)
+    export controls (rows, expanded) = mapList (rows, \row =>
+        area = row.trigger
+        ui::Accessible(accessRole = ui::Pressable, accessLabel = row.item.question, accessLeft = area.left,
+            accessTop = area.top, accessWidth = area.wide, accessHeight = area.tall, accessValue = 0.0, accessMin = 0.0,
+            accessMax = 0.0, accessMovable = false, accessSelected = row.item.id == expanded))

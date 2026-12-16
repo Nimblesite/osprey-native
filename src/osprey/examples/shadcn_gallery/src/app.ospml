@@ -75,15 +75,45 @@ module App
         ink = design::Styles::plain black
         canvas (store, listConcat (page (store, white)) (Painter::words (ink, reason, 16.0, 16.0, 1)), [])
 
-    (** The canvas for `store`: every shape, and every control by its name. *)
-    export scene store = match demo store
+    sample store = match demo store
         Error reason => failure (store, reason)
         Success controls => match shapes (store, controls)
             Error reason => failure (store, reason)
             Success primitives => canvas (store, primitives, mapList (controls, access))
 
+    introduction (store, family, slug, theme) =
+        use component <- andThen (shadcn_content::Pages::find (family, slug))
+        Document::intro (component, store.wide, theme)
+
+    accordionView (store, theme, ground, intro) =
+        rows = Accordion::rows (intro.preview, store.expanded)
+        use preview <- andThen (Accordion::draw (theme, store, intro.preview, rows))
+        shape = listConcat (listConcat (page (store, ground)) intro.shapes) preview
+        Success(value = canvas (store, shape, Accordion::controls (rows, store.expanded)))
+
+    article (store, family, slug) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
+        use intro <- andThen (introduction (store, family, slug, theme))
+        match Accordion::selected slug
+            true => accordionView (store, theme, ground, intro)
+            false => Success(value = canvas (store, listConcat (page (store, ground)) intro.shapes, []))
+
+    shown (store, location : shadcn_content::Location) = match location.route
+        shadcn_content::Index => sample store
+        shadcn_content::ComponentPage family slug => match article (store, family, slug)
+            Success view => view
+            Error reason => failure (store, reason)
+
+    (** The canvas for `store`: the page selected by the host's address. *)
+    export scene store = match store.navigation
+        Local location => shown (store, location)
+        Viewing location _ => shown (store, location)
+        Opening => canvas (store, [], [])
+        AddressFailed reason => failure (store, reason)
+
     (** The gallery in shadcn's documentation width, until its window says its own size: a browser measures only a scene that has one. *)
-    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()))
+    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), armed = "")
 
     opened context =
         first = start ()
@@ -104,9 +134,45 @@ module App
             false => store.last
         ui::Runtime::step (store(x = x, y = y, down = down, last = pressed))
 
-    pointer (store, x, y, down) = match demo store
+    samplePointer (store, x, y, down) = match demo store
         Error _ => ui::Runtime::step store
         Success controls => pointed (store, controls, x, y, down)
+
+    target (store, family, slug, x, y) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use intro <- andThen (introduction (store, family, slug, theme))
+        Success(value = Accordion::target (Accordion::rows (intro.preview, store.expanded), x, y))
+
+    expanded (store, hit, down) = match !down && store.down && hit != "" && hit == store.armed
+        false => store.expanded
+        true => match store.expanded == hit
+            true => ""
+            false => hit
+
+    accordionPointer (store, family, slug, x, y, down) =
+        updated = store(x = x, y = y, down = down)
+        match target (store, family, slug, x, y)
+            Error _ => ui::Runtime::step updated
+            Success found =>
+                hit = match found
+                    Some id => id
+                    None => ""
+                armed = match down
+                    false => ""
+                    true => match store.down
+                        true => store.armed
+                        false => hit
+                ui::Runtime::step (updated(armed = armed, expanded = expanded (store, hit, down)))
+
+    locatedPointer (store, location : shadcn_content::Location, x, y, down) = match location.route
+        shadcn_content::Index => samplePointer (store, x, y, down)
+        shadcn_content::ComponentPage family slug => match Accordion::selected slug
+            true => accordionPointer (store, family, slug, x, y, down)
+            false => ui::Runtime::step store
+
+    pointer (store, x, y, down) = match store.navigation
+        Local location | Viewing location _ => locatedPointer (store, location, x, y, down)
+        Opening | AddressFailed _ => ui::Runtime::step store
 
     touched (store, input) = ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointer (store, x, y, down), \(wide, tall) => ui::Runtime::step (store(wide = wide, tall = tall)), \(_, _) => ui::Runtime::step store)
 

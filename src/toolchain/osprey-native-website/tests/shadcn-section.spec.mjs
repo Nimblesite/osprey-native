@@ -187,7 +187,7 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   }
 });
 
-test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", async ({ page, request }) => {
+test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", async ({ page, request }, testInfo) => {
   const bundle = process.env.SHADCN_GALLERY_BUNDLE;
   if (!bundle) {
     const response = await request.get(`${serverHandle.url}/shadcn/components/`);
@@ -212,6 +212,16 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     await expect(page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Components" })).toHaveAttribute("aria-current", "location");
     await expect(page.getByRole("region", { name: "Component gallery" }).locator("canvas")).toHaveCount(1);
     expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const shipping = gallery.getByRole("button", { name: "What are your shipping options?" });
+    const returns = gallery.getByRole("button", { name: "What is your return policy?" });
+    await expect(gallery.getByRole("button", { name: "How can I contact customer support?" })).toBeVisible();
+    await expect.poll(async () => {
+      const gap = await returns.evaluate((button) => Number.parseFloat(button.style.top));
+      const end = await shipping.evaluate((button) => Number.parseFloat(button.style.top) + Number.parseFloat(button.style.height));
+      return gap - end;
+    }).toBeGreaterThan(20);
+    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${family}-accordion.png`) });
   }
   expect(errors).toEqual([]);
 });

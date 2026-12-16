@@ -39,8 +39,12 @@ tap label =
     pointer (x, y, true)
     pointer (x, y, false)
 
-test ("the buttons open with a size a browser can measure, then sit in the middle of any window", \() => ui::Runtime::checked (\() =>
+preview () =
     step (\d => Drive::launched (d, "web", []))
+    arrive ("gallery-address", "/")
+
+test ("the buttons open with a size a browser can measure, then sit in the middle of any window", \() => ui::Runtime::checked (\() =>
+    preview ()
     // A browser tells an app its size only once the scene has one.
     check "a size before any window, in points" "12800 8000 -1.0" (sheet ())
     forEachList [[480.0, 320.0], [1440.0, 320.0], [320.0, 900.0]] (\size =>
@@ -55,7 +59,7 @@ test ("the buttons open with a size a browser can measure, then sit in the middl
         check "${wide} wide: icon button" "360 360" "${tenth second.accessWidth} ${tenth second.accessHeight}")))
 
 test ("a button is pressed by its name, and only where the pointer went down and came up", \() => ui::Runtime::checked (\() =>
-    step (\d => Drive::launched (d, "web", []))
+    preview ()
     viewed (480.0, 320.0)
     check "nothing pressed yet" "" (store ()).last
     tap "Button"
@@ -72,7 +76,7 @@ test ("a button is pressed by its name, and only where the pointer went down and
     check "names stay" "Button,Submit" (join (mapList (tree (), \one => one.accessLabel)) ",")))
 
 test ("the gallery turns dark and back with the system while it is open", \() => ui::Runtime::checked (\() =>
-    step (\d => Drive::launched (d, "web", []))
+    preview ()
     viewed (480.0, 320.0)
     light = toString (scene ())
     forEachList [true, false] (\dark =>
@@ -83,6 +87,8 @@ test ("the gallery turns dark and back with the system while it is open", \() =>
         check "painted again, dark ${dark}" (toString dark) (toString (toString (scene ()) != light)))))
 
 arrive (ticket, address) = step (\d => Drive::completed (d, ticket, true, "{\"address\":\"${address}\"}"))
+historyTicket = "gallery-visited"
+hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
 
 test ("the canvas app follows the browser's initial address and history", \() => ui::Runtime::checked (\() =>
     step (\d => Drive::launched (d, "macos", []))
@@ -90,16 +96,52 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect (driven.drivenSeen.renderedRequests, [])
     step (\d => Drive::launched (d, "web", []))
     expect ((store ()).navigation, gallery::Opening)
-    expect (driven.drivenSeen.renderedRequests, ["host-call"])
+    hostRequested ()
     initial = "/osprey-native/shadcn/components/base/accordion/"
     arrive ("gallery-address", initial)
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native",
         route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = "accordion")), address = initial))
-    expect (driven.drivenSeen.renderedRequests, ["host-call"])
-    arrive ("gallery-visited", "/osprey-native/shadcn/components/aria/absent/")
+    hostRequested ()
+    arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
     expect ((store ()).navigation, gallery::AddressFailed(reason = "Unknown aria component"))
-    expect (driven.drivenSeen.renderedRequests, ["host-call"])
-    arrive ("gallery-visited", "/")
+    hostRequested ()
+    arrive (historyTicket, "/")
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index), address = "/"))
-    step (\d => Drive::completed (d, "gallery-visited", false, "unavailable"))
+    step (\d => Drive::completed (d, historyTicket, false, "unavailable"))
     expect ((store ()).navigation, gallery::AddressFailed(reason = "unavailable"))))
+
+test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "web", []))
+    address = "/shadcn/components/base/accordion/"
+    arrive ("gallery-address", address)
+    shipping = "What are your shipping options?"
+    returns = "What is your return policy?"
+    support = "How can I contact customer support?"
+    expect (mapList (tree (), \item => item.accessLabel), [shipping, returns, support])
+    forEachList [390.0, 830.0, 1440.0] (\width =>
+        viewed (width, 900.0)
+        expect ((at shipping).accessSelected, true)
+        before = (at returns).accessTop
+        tap returns
+        expect ((at shipping).accessSelected, false)
+        expect ((at returns).accessSelected, true)
+        expect ((at returns).accessTop < before, true)
+        arrive (historyTicket, "${address}#examples")
+        expect ((at returns).accessSelected, true)
+        tap returns
+        expect ((at returns).accessSelected, false)
+        tap shipping)
+    before = (at shipping).accessTop
+    pointer ((at shipping).accessLeft + 2.0, before + 2.0, true)
+    pointer ((at support).accessLeft + 2.0, (at support).accessTop + 2.0, false)
+    expect ((at shipping).accessSelected, true)
+    expect ((at support).accessSelected, false)
+    arrive (historyTicket, "/shadcn/components/")
+    arrive (historyTicket, address)
+    expect ((at shipping).accessSelected, true)
+    forEachList ["aria", "radix"] (\family =>
+        arrive (historyTicket, "/shadcn/components/${family}/accordion/")
+        expect (mapList (tree (), \item => item.accessLabel), [shipping, returns, support])
+        expect ((at shipping).accessSelected, true)
+        tap support
+        expect ((at support).accessSelected, true))))

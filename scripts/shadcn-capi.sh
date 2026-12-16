@@ -47,6 +47,14 @@ build_target() {
     (cd "$run_dir" && "$bin" build "$capi_dir" --target="$target" -o "$dest/libshadcn$ext")
     test -f "$dest/libshadcn$ext"
     test -f "$dest/libshadcn.h"
+    if [ "$target" = windows-x64 ]; then import_library "$dest"; fi
+}
+
+# A C program linked against a DLL loads it by the name inside it, and osprey names every DLL app.dll (Nimblesite/osprey#633).
+# This import library names libshadcn.dll, so a program built with it starts.
+import_library() {
+    { printf 'LIBRARY libshadcn.dll\nEXPORTS\n'; sed '/^\/\//d' "$1/libshadcn.h" | grep -oE 'osprey_[A-Za-z0-9_]+\(' | tr -d '(' | sort -u; } > "$1/libshadcn.def"
+    "${DLLTOOL:-dlltool}" -m i386:x86-64 -d "$1/libshadcn.def" -l "$1/libshadcn.lib"
 }
 
 link_and_run_c() {
@@ -65,9 +73,7 @@ link_and_run_c() {
             "$exe"
             ;;
         windows-x64)
-            local lib="$dest/libshadcn.dll"
-            [ -f "$dest/libshadcn.lib" ] && lib="$dest/libshadcn.lib"
-            clang -std=c11 -Wall -Wextra -Werror -I"$dest" "$capi_dir/test.c" "$lib" -o "$exe.exe"
+            clang -std=c11 -Wall -Wextra -Werror -I"$dest" "$capi_dir/test.c" "$dest/libshadcn.lib" -o "$exe.exe"
             "$exe.exe"
             ;;
         *) echo "cannot natively execute target $target" >&2; exit 1 ;;
@@ -94,7 +100,7 @@ package_target() {
     local ext=".a"
     [ "$target" = "windows-x64" ] && ext=".dll"
     cp "$out_dir/$target/libshadcn$ext" "$stage/lib/"
-    [ -f "$out_dir/$target/libshadcn.lib" ] && cp "$out_dir/$target/libshadcn.lib" "$stage/lib/"
+    if [ "$target" = windows-x64 ]; then cp "$out_dir/$target/libshadcn.lib" "$stage/lib/"; fi
     cp "$out_dir/$target/libshadcn.h" "$stage/include/"
     # The class lists are shadcn's and sonner's, so no archive leaves without their notices: a missing file stops here.
     cp "$repo/src/osprey/packages/shadcn/LICENSE" "$repo/src/osprey/packages/shadcn/NOTICE.md" "$stage/"
@@ -123,8 +129,7 @@ test_package_cleanroom() {
     local link_lib="$tmp/lib/libshadcn.a"
     if [ "$target" = "windows-x64" ]; then
         ext=".dll"
-        link_lib="$tmp/lib/libshadcn.dll"
-        [ -f "$tmp/lib/libshadcn.lib" ] && link_lib="$tmp/lib/libshadcn.lib"
+        link_lib="$tmp/lib/libshadcn.lib"
         cp "$tmp/lib/libshadcn.dll" "$tmp/"
     fi
     clang -std=c11 -Wall -Wextra -Werror -I"$tmp/include" "$capi_dir/test.c" "$link_lib" \

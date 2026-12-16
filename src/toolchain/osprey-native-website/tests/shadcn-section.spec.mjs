@@ -146,9 +146,8 @@ test("The section wears the package's theme inside the same site, reads well, fi
   expect(errors).toEqual([]);
 });
 
-test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }) => {
+async function trackWasmStarts(page) {
   await page.addInitScript(() => {
-    localStorage.setItem("osprey-native-theme", "dark");
     window.galleryInstances = 0;
     WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
       construct(target, args) {
@@ -158,6 +157,11 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
       },
     });
   });
+}
+
+test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }) => {
+  await trackWasmStarts(page);
+  await page.addInitScript(() => localStorage.setItem("osprey-native-theme", "dark"));
   await open(page, "/shadcn/components/");
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
   await expect(page.locator("main iframe")).toHaveCount(0);
@@ -189,6 +193,35 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
     await expect(button).toBeFocused();
     await page.keyboard.press("Enter");
   }
+});
+
+test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", async ({ page, request }) => {
+  const bundle = process.env.SHADCN_GALLERY_BUNDLE;
+  if (!bundle) {
+    const response = await request.get(`${serverHandle.url}/shadcn/components/`);
+    expect(await response.text()).not.toContain("/shadcn/components/host.js");
+    return;
+  }
+  const routes = JSON.parse(fs.readFileSync(path.join(bundle, "routes.json"), "utf8"));
+  expect(routes).toHaveLength(198);
+  expect(new Set(routes.map(({ url }) => url)).size).toBe(routes.length);
+  for (const { url } of routes) {
+    const response = await request.get(`${serverHandle.url}${url}`);
+    expect(response.status(), url).toBe(200);
+    expect(await response.text(), url).toMatch(/src="\/shadcn\/components\/host\.js\?v=[0-9a-f]{12}"/);
+  }
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await trackWasmStarts(page);
+  for (const family of ["base", "aria", "radix"]) {
+    const url = `/shadcn/components/${family}/accordion/`;
+    await open(page, url);
+    await expect(page).toHaveTitle("Accordion | Osprey Native");
+    await expect(page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Components" })).toHaveAttribute("aria-current", "location");
+    await expect(page.getByRole("region", { name: "Component gallery" }).locator("canvas")).toHaveCount(1);
+    expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
+  }
+  expect(errors).toEqual([]);
 });
 
 test("Every control answers the keyboard by its plain name, and the whole section follows the brand you choose", async ({ page }, testInfo) => {

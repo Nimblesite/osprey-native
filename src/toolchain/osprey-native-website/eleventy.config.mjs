@@ -6,6 +6,10 @@ import { HtmlBasePlugin } from "@11ty/eleventy";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
+function versioned(url, file) {
+  const hash = createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 12);
+  return `${url}?v=${hash}`;
+}
 
 function checkCssBudget() {
   const cssDir = path.join(root, "src", "css");
@@ -51,9 +55,13 @@ export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ "src/js": "js" });
   const gallery = process.env.SHADCN_GALLERY_BUNDLE;
   eleventyConfig.addGlobalData("shadcnGallery", Boolean(gallery));
+  eleventyConfig.addGlobalData("shadcnRoutes", gallery ? JSON.parse(fs.readFileSync(path.join(gallery, "routes.json"), "utf8")) : []);
   if (gallery) {
     for (const asset of ["host.js", "canvas.css"]) {
-      eleventyConfig.addPassthroughCopy({ [path.join(gallery, asset)]: `shadcn/components/${asset}` });
+      const file = path.join(gallery, asset);
+      const relative = `shadcn/components/${asset}`;
+      eleventyConfig.addPassthroughCopy({ [file]: relative });
+      eleventyConfig.addGlobalData(`shadcnAssets.${asset === "host.js" ? "script" : "style"}`, versioned(`/${relative}`, file));
     }
   }
   // Its brand, screenshots and films live in src/assets.
@@ -71,8 +79,7 @@ export default function (eleventyConfig) {
   eleventyConfig.addFilter("assetUrl", (relPath) => {
     const clean = relPath.replace(/^\/+/, "");
     const fullPath = path.join(root, "src", clean);
-    const hash = createHash("sha256").update(fs.readFileSync(fullPath)).digest("hex").slice(0, 12);
-    return `/${clean}?v=${hash}`;
+    return versioned(`/${clean}`, fullPath);
   });
 
   eleventyConfig.addFilter("readableDate", (dateObj) => {

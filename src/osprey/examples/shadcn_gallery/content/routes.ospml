@@ -1,0 +1,22 @@
+// [SHADCN-GALLERY-PAGE] Give the static site the same paths the canvas app reads.
+namespace shadcn_routes
+
+import shadcn_content::Pages
+import shadcn_content::Paths
+
+appendPage (held, family, slug) =
+    use routes <- andThen held
+    use page <- andThen (Pages::find (family, slug))
+    location = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = family, slug = slug))
+    route = JsonObject [JsonMember "url" (JsonString (Paths::href location)), JsonMember "title" (JsonString page.title)]
+    Success(value = listAppend routes route)
+
+appendFamily (held, family) = foldList (Pages::entries family, held, \(routes, slug) => appendPage (routes, family, slug))
+
+manifest () =
+    use routes <- andThen (foldList (Paths::families (), Success(value = []), appendFamily))
+    jsonEncode (JsonArray routes)
+
+match manifest ()
+    Success encoded => print encoded
+    Error why => print "Could not build the shadcn gallery route manifest. ${why}"

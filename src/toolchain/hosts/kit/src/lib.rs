@@ -9,6 +9,7 @@
 mod capi;
 mod doctor;
 mod files;
+mod goldens;
 mod kit;
 mod project;
 mod store;
@@ -32,6 +33,8 @@ const USAGE: &str = "usage:
   osprey-native run [--host <host>] [-- args]    build the application and open it in the host
   osprey-native build [--host <host>]            build the application for the host
   osprey-native hosts [list|add <host>|remove <host>]
+  osprey-native goldens <shots> <goldens> [--allow 0.1%] [--shade 4] [--update]
+                                                 hold new screenshots to saved ones
   osprey-native doctor                           say what each host needs on this machine
   osprey-native --version";
 
@@ -119,6 +122,7 @@ pub fn run(arguments: &[String], out: &mut dyn Write) -> Result<(), String> {
         ["hosts"] | ["hosts", "list"] => store::list(&context, out),
         ["hosts", "add", name] => store::ensure(&context, name, out).map(|_| ()),
         ["hosts", "remove", name] => store::remove(&context, name, out),
+        ["goldens", ..] => say(out, &goldens::hold(ours.get(1..).unwrap_or_default())?),
         ["doctor"] => doctor::report(&context, out),
         _ => Err(USAGE.to_owned()),
     }

@@ -1,0 +1,54 @@
+[package]
+name = "osprey-goldens"
+version = "0.0.0-dev"
+edition = "2021"
+description = "Holds new screenshots to saved ones, within an allowed percentage of difference ([NATIVE-GOLDENS])"
+license = "MIT"
+publish = false
+
+[dependencies]
+png = "0.18.1"
+
+[dev-dependencies]
+# The checksum of a picture a test damages; `png` already depends on it.
+flate2 = "1"
+
+# A suite holds hundreds of large pictures in a debug build too.
+[profile.dev]
+opt-level = 3
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unused_results = "deny"
+unreachable_pub = "deny"
+future_incompatible = { level = "deny", priority = -1 }
+nonstandard_style = { level = "deny", priority = -1 }
+rust_2018_idioms = { level = "deny", priority = -1 }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+# Contradicts rustc's `unreachable_pub`, which this crate holds to instead.
+redundant_pub_crate = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+indexing_slicing = "deny"
+as_conversions = "deny"
+dbg_macro = "deny"
+allow_attributes = "deny"
+exit = "deny"
+get_unwrap = "deny"
+unimplemented = "deny"
+print_stdout = "deny"
+verbose_file_reads = "deny"
+clone_on_ref_ptr = "deny"
+empty_drop = "deny"
+rc_mutex = "deny"
+rest_pat_in_fully_bound_structs = "deny"
+
+[workspace]

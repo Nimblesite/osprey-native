@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+.PHONY: ferroui-capi-test shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites goldens-suite design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -249,6 +249,14 @@ app-suites:
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
+## goldens-suite: uitest::Goldens against the launcher that compares for it, built here [NATIVE-GOLDENS]: a screenshot passes
+##                within its allowed percentage of difference and fails above it.
+GOLDENS_LAUNCHER = $(CURDIR)/target/launcher/release/osprey-native
+goldens-suite:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	cd src/toolchain/hosts/kit && cargo build --release --target-dir "$(CURDIR)/target/launcher"
+	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(BIN) test src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
+
 ## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
@@ -258,6 +266,7 @@ ui-suites:
 	for package in uitest signal_flow graphics vscode markup; do \
 	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
+	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
 	$(BIN) test src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \
 	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
@@ -284,12 +293,12 @@ design-suites:
 	done
 	$(BIN) src/osprey/examples/shadcn_guide --run --quiet
 
-## design-models: Every model.ospml in @osprey/design, @osprey/shadcn and the shadcn oracle is what typeDiagram
+## design-models: Every model.ospml in @osprey/design, @osprey/shadcn, the shadcn oracle and @osprey/uitest is what typeDiagram
 ##                generates from the .td beside it; UPDATE=1 writes them instead. The generator is ospreylang's, with the
 ##                typediagram-core release pinned here by its digest.
 TYPEDIAGRAM_VERSION := 0.14.0
 TYPEDIAGRAM_SHA256 := 70b9c89a39a1b32cbfca03cb4f7e35850ab190f5b3f75d8c41476f42990ee257
-DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/shadcn/shadcn.td:packages/shadcn/src:shadcn packages/shadcn/tests/oracle/oracle.td:packages/shadcn/tests/oracle:shadcn_oracle
+DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/shadcn/shadcn.td:packages/shadcn/src:shadcn packages/shadcn/tests/oracle/oracle.td:packages/shadcn/tests/oracle:shadcn_oracle packages/uitest/uitest.td:packages/uitest/src:uitest
 design-models:
 	mkdir -p target/typediagram
 	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null

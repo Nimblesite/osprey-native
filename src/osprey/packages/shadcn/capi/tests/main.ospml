@@ -68,6 +68,9 @@ type LayoutCheck =
     field : string
     want : string
 
+flowing (flow, want) = LayoutCheck(edit = design::SetFlow(_0 = flow), field = "flow", want = want)
+aligning (align, want) = LayoutCheck(edit = design::SetAlign(_0 = align), field = "align", want = want)
+
 type MoveCheck =
     movement : design::Movement
     want : string
@@ -99,14 +102,14 @@ testWholeDecodedJson () =
     expect (enc (fieldOf (decoded, "motion")), "{\"transition\":{\"duration\":0,\"easing\":[],\"properties\":[]},\"animation\":{\"movement\":\"pulse\",\"duration\":200,\"easing\":[0.4,0.0,0.2,1.0],\"opacity\":0.5,\"scale\":0.95,\"slide\":8.0}}")
 
     _ = mapList ([
-    LayoutCheck(edit = design::SetFlow(_0 = design::Block), field = "flow", want = "\"block\""),
-    LayoutCheck(edit = design::SetFlow(_0 = design::Row), field = "flow", want = "\"row\""),
-    LayoutCheck(edit = design::SetFlow(_0 = design::Column), field = "flow", want = "\"column\""),
-    LayoutCheck(edit = design::SetFlow(_0 = design::ColumnReverse), field = "flow", want = "\"column-reverse\""),
-    LayoutCheck(edit = design::SetFlow(_0 = design::Grid), field = "flow", want = "\"grid\""),
-    LayoutCheck(edit = design::SetAlign(_0 = design::Start), field = "align", want = "\"start\""),
-    LayoutCheck(edit = design::SetAlign(_0 = design::Center), field = "align", want = "\"center\""),
-    LayoutCheck(edit = design::SetAlign(_0 = design::Stretch), field = "align", want = "\"stretch\""),
+    flowing (design::Block, "\"block\""),
+    flowing (design::Row, "\"row\""),
+    flowing (design::Column, "\"column\""),
+    flowing (design::ColumnReverse, "\"column-reverse\""),
+    flowing (design::Grid, "\"grid\""),
+    aligning (design::Start, "\"start\""),
+    aligning (design::Center, "\"center\""),
+    aligning (design::Stretch, "\"stretch\""),
     LayoutCheck(edit = design::SetJustify(_0 = design::Between), field = "justify", want = "\"between\"")
     ], \c => checkLayoutField (c.edit, c.field, c.want))
     _ = mapList ([

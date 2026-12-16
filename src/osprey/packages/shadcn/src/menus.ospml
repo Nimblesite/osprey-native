@@ -3,41 +3,39 @@ namespace shadcn
 
 (** Dropdown Menu and Context Menu, which upstream styles alike but for a label's ink and a submenu's gap. *)
 module Menus
+    // An item that shows `mark.icon` while it is chosen.
+    marked (mark : MenuMark, content, role, iconCls) = [
+    Anatomy::child (mark.item, content, role, "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"),
+    Anatomy::child (mark.indicator, mark.item, design::Presentation, "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center"),
+    Anatomy::svg (mark.icon, mark.item, iconCls)
+    ]
+
     // Pointing at an item focuses it. `inset` lines an item up with those that have an indicator.
-    menuSheet (comp, slots : MenuSlots, labelCls, triggerCls, arrowCls) = Anatomy::sheet (comp, design::Overlay, design::Tapped, [design::Hover, design::FocusVisible, design::Selected, design::Open, design::Disabled], [
+    menuSheet (comp, slots : MenuSlots, labelCls, triggerCls, arrowCls) = Anatomy::sheet (comp, design::Overlay, design::Tapped, [design::Hover, design::FocusVisible, design::Selected, design::Open, design::Disabled], Anatomy::joined [
+    [
     Anatomy::part (slots.content, None, design::Menu, "z-50 max-h-(--radix-menu-content-available-height) min-w-[8rem] origin-(--radix-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"),
     Anatomy::child (slots.item, slots.content, design::MenuItem, "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!"),
     Anatomy::svg (slots.itemIcon, slots.item, ""),
-    Anatomy::child (slots.shortcut, slots.item, design::PlainText, "ml-auto text-xs tracking-widest text-muted-foreground"),
-    Anatomy::child (slots.checkboxItem, slots.content, design::MenuItemCheckbox, "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"),
-    Anatomy::child (slots.checkboxInd, slots.checkboxItem, design::Presentation, "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center"),
-    Anatomy::svg (slots.checkboxIcon, slots.checkboxItem, "size-4"),
-    Anatomy::child (slots.radioItem, slots.content, design::MenuItemRadio, "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"),
-    Anatomy::child (slots.radioInd, slots.radioItem, design::Presentation, "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center"),
-    Anatomy::svg (slots.radioIcon, slots.radioItem, "size-2 fill-current"),
+    Anatomy::child (slots.shortcut, slots.item, design::PlainText, "ml-auto text-xs tracking-widest text-muted-foreground")
+    ],
+    marked (slots.checkbox, slots.content, design::MenuItemCheckbox, "size-4"),
+    marked (slots.radio, slots.content, design::MenuItemRadio, "size-2 fill-current"),
+    [
     Anatomy::child (slots.label, slots.content, design::PlainText, labelCls),
     Anatomy::child (slots.separator, slots.content, design::Separator, "-mx-1 my-1 h-px bg-border"),
     Anatomy::child (slots.subTrigger, slots.content, design::MenuItem, triggerCls),
     Anatomy::svg (slots.subTriggerIcon, slots.subTrigger, arrowCls),
     Anatomy::part (slots.subContent, None, design::Menu, "z-50 min-w-[8rem] origin-(--radix-menu-content-transform-origin) overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95")
+    ]
     ])
 
-    dd p = OfDropdownMenu(_0 = p)
-    cm p = OfContextMenu(_0 = p)
+    dropdownSlots () =
+        of = \p => OfDropdownMenu(_0 = p)
+        MenuSlots(content = of DropdownMenuContent, item = of DropdownMenuItem, itemIcon = of DropdownMenuItemIcon, shortcut = of DropdownMenuShortcut, checkbox = MenuMark(item = of DropdownMenuCheckboxItem, indicator = of DropdownMenuCheckboxItemIndicator, icon = of DropdownMenuCheckboxItemIcon), radio = MenuMark(item = of DropdownMenuRadioItem, indicator = of DropdownMenuRadioItemIndicator, icon = of DropdownMenuRadioItemIcon), label = of DropdownMenuLabel, separator = of DropdownMenuSeparator, subTrigger = of DropdownMenuSubTrigger, subTriggerIcon = of DropdownMenuSubTriggerIcon, subContent = of DropdownMenuSubContent)
 
-    dropdownSlots () = MenuSlots(
-    content = dd DropdownMenuContent, item = dd DropdownMenuItem, itemIcon = dd DropdownMenuItemIcon,
-    shortcut = dd DropdownMenuShortcut, checkboxItem = dd DropdownMenuCheckboxItem, checkboxInd = dd DropdownMenuCheckboxItemIndicator,
-    checkboxIcon = dd DropdownMenuCheckboxItemIcon, radioItem = dd DropdownMenuRadioItem, radioInd = dd DropdownMenuRadioItemIndicator,
-    radioIcon = dd DropdownMenuRadioItemIcon, label = dd DropdownMenuLabel, separator = dd DropdownMenuSeparator,
-    subTrigger = dd DropdownMenuSubTrigger, subTriggerIcon = dd DropdownMenuSubTriggerIcon, subContent = dd DropdownMenuSubContent)
-
-    contextSlots () = MenuSlots(
-    content = cm ContextMenuContent, item = cm ContextMenuItem, itemIcon = cm ContextMenuItemIcon,
-    shortcut = cm ContextMenuShortcut, checkboxItem = cm ContextMenuCheckboxItem, checkboxInd = cm ContextMenuCheckboxItemIndicator,
-    checkboxIcon = cm ContextMenuCheckboxItemIcon, radioItem = cm ContextMenuRadioItem, radioInd = cm ContextMenuRadioItemIndicator,
-    radioIcon = cm ContextMenuRadioItemIcon, label = cm ContextMenuLabel, separator = cm ContextMenuSeparator,
-    subTrigger = cm ContextMenuSubTrigger, subTriggerIcon = cm ContextMenuSubTriggerIcon, subContent = cm ContextMenuSubContent)
+    contextSlots () =
+        of = \p => OfContextMenu(_0 = p)
+        MenuSlots(content = of ContextMenuContent, item = of ContextMenuItem, itemIcon = of ContextMenuItemIcon, shortcut = of ContextMenuShortcut, checkbox = MenuMark(item = of ContextMenuCheckboxItem, indicator = of ContextMenuCheckboxItemIndicator, icon = of ContextMenuCheckboxItemIcon), radio = MenuMark(item = of ContextMenuRadioItem, indicator = of ContextMenuRadioItemIndicator, icon = of ContextMenuRadioItemIcon), label = of ContextMenuLabel, separator = of ContextMenuSeparator, subTrigger = of ContextMenuSubTrigger, subTriggerIcon = of ContextMenuSubTriggerIcon, subContent = of ContextMenuSubContent)
 
     dropdownMenu () = menuSheet (CompDropdownMenu, dropdownSlots (), "px-2 py-1.5 text-sm font-medium data-[inset]:pl-8", "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[inset]:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground", "ml-auto size-4")
 

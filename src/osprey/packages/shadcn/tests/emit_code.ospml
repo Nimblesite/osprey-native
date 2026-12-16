@@ -13,6 +13,9 @@ module EmitCode
 
     interp expr = "${dl ()}{${expr}}"
 
+    // The generated refusal of a part or a prop upstream lacks.
+    lacks (kind, name) = "Error(message = \"`${interp "comp"}` has no ${kind}`${interp name}`\")"
+
     doc (summary, code, out) = "    (** ${summary}\n    # Examples\n    ```osprey\n    ${code}\n    ```\n    ```output\n    ${out}\n    ```\n    *)"
 
     // ---- src/parts.ospml ----
@@ -155,7 +158,7 @@ module EmitCode
         "module ShadcnParseParts",
         "    find (parts, ofPart, part, comp) = match filterList (parts, \\p => shadcn::Parts::name (ofPart p) == part)",
         "        [found, ..._] => Success(value = found)",
-        "        [] => Error(message = \"`${interp "comp"}` has no part `${interp "part"}`\")"
+        "        [] => ${lacks ("part ", "part")}"
         ] "\n"
         "${header}\n\n${join fns "\n"}\n"
 
@@ -207,18 +210,18 @@ module EmitCode
     "",
     "    single (comp, part) = match part == comp",
     "        true => Success(value = 0)",
-    "        false => Error(message = \"`${interp "comp"}` has no part `${interp "part"}`\")",
+    "        false => ${lacks ("part ", "part")}",
     "",
     "    rawPair (comp, item) = match split item \"=\" ?: []",
     "        [k, v] => Success(value = PropPair(key = k, val = v))",
-    "        _ => Error(message = \"`${interp "comp"}` has no `${interp "item"}`\")",
+    "        _ => ${lacks ("", "item")}",
     "",
     "    addPair (comp, allowed, acc, item) =",
     "        use xs <- then acc",
     "        use pair <- then (rawPair (comp, item))",
     "        match listContains allowed pair.key",
     "            true => Success(value = listAppend xs pair)",
-    "            false => Error(message = \"`${interp "comp"}` has no `${interp "item"}`\")",
+    "            false => ${lacks ("", "item")}",
     "",
     "    firstDup (comp, pairs) =",
     "        keys = mapList (pairs, \\(p : PropPair) => p.key)",

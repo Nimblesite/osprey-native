@@ -124,17 +124,19 @@ type Drawing {
     levels: List<Level>
 }
 
+type MenuMark {
+    item: PartId
+    indicator: PartId
+    icon: PartId
+}
+
 type MenuSlots {
     content: PartId
     item: PartId
     itemIcon: PartId
     shortcut: PartId
-    checkboxItem: PartId
-    checkboxInd: PartId
-    checkboxIcon: PartId
-    radioItem: PartId
-    radioInd: PartId
-    radioIcon: PartId
+    checkbox: MenuMark
+    radio: MenuMark
     label: PartId
     separator: PartId
     subTrigger: PartId

@@ -14,7 +14,14 @@ interface FakeHost {
   problems(): string[];
 }
 
+interface Frame {
+  status: number;
+  revision: number;
+  runs: { shapes: ArrayBuffer; views: ArrayBuffer; text: ArrayBuffer; asks: ArrayBuffer };
+}
+
 interface SessionDepsDouble {
+  runtime: { open(options: object): Promise<Frame>; event(touch: object): Promise<Frame> };
   send(message: unknown): void;
   draw(): string;
 }
@@ -183,9 +190,13 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   state.loadResult = { createRuntime: async () => fakeHost };
 
   let deps: SessionDepsDouble | undefined;
+  const bytes = (...values: number[]): ArrayBuffer => new Uint8Array(values).buffer;
+  const answer = (revision: number, shapes: ArrayBuffer): Frame =>
+    ({ status: 0, revision, runs: { shapes, views: bytes(3, 4), text: bytes(5), asks: bytes(6) } });
+  const answers: Frame[] = [];
   state.startInstance = (module) => {
     assert.deepEqual(module, { compiledFrom: { url: "https://nimblesite.github.io/osprey-native/shadcn/components/assets/abcdef012345/app.wasm" } });
-    return () => ({});
+    return () => answers.shift();
   };
   state.createWorkspaceSession = (given) => {
     deps = given;
@@ -266,23 +277,18 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   // Render and frame messages copy bytes to FerroUI with current pageDark and report diagnostics + host problems.
   colorScheme = "dark";
   hostProblems = ["host warning"];
-  deps!.send({
-    type: "render",
-    html: "",
-    shapes: new Uint8Array([1, 2]).buffer,
-    views: new Uint8Array([3, 4]).buffer,
-    text: new Uint8Array([5]).buffer,
-    diagnostics: ["frame warning"],
-  });
+  // The session gets each frame without its scenes, which only FerroUI reads ([SHADCN-GALLERY-FERROUI]), and FerroUI gets them whole.
+  const scenes = bytes(1, 2);
+  answers.push(answer(1, scenes), answer(2, bytes(9)));
+  const opened = await deps!.runtime.open({});
+  assert.deepEqual(opened, answer(1, bytes()));
+  deps!.send({ type: "render", html: "", ...opened.runs, diagnostics: ["frame warning"] });
+  assert.deepEqual([...new Uint8Array(scenes)], [1, 2], "the application's frame is left as it was");
   colorScheme = "light";
   hostProblems = [];
-  deps!.send({
-    type: "frame",
-    shapes: new Uint8Array([9]).buffer,
-    views: new Uint8Array([8]).buffer,
-    text: new Uint8Array([7]).buffer,
-    diagnostics: [],
-  });
+  const next = await deps!.runtime.event({ binding: 4 });
+  assert.deepEqual(next, answer(2, bytes()));
+  deps!.send({ type: "frame", shapes: next.runs.shapes, views: bytes(8), text: bytes(7), diagnostics: [] });
   assert.deepEqual(drawnFrames, [
     { shapes: [1, 2], views: [3, 4], text: [5], dark: true },
     { shapes: [9], views: [8], text: [7], dark: false },

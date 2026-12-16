@@ -5,7 +5,7 @@
 import { startInstance } from "../../../vscode-extension/client/src/osprey-ui/instance";
 import { renderWorkspace } from "../../../vscode-extension/client/src/osprey-ui/render";
 import { createWorkspaceSession, type SessionDeps, type WorkspaceSession } from "../../../vscode-extension/client/src/osprey-ui/session";
-import type { NativeRuntime, SliceDelta } from "../../../vscode-extension/client/src/osprey-ui/wasi-runner";
+import type { FrameResult, NativeRuntime, SliceDelta } from "../../../vscode-extension/client/src/osprey-ui/wasi-runner";
 import type { Ask, Completion } from "../../../vscode-extension/client/src/osprey-ui/asks";
 import { chosen, saved } from "./files";
 import { hostCalled } from "./host_call";
@@ -13,16 +13,27 @@ import { fetched } from "./http";
 import { isStore, stored } from "./store";
 import { browserGuest } from "./wasi";
 
+/** Where a page's frames go. A host that reads the scenes itself takes them with `scenes`, before their frame is sent;
+ * the session then reads every other part of the frame and no scene. */
+export interface PageOutput extends Pick<SessionDeps, "send" | "draw"> {
+  readonly scenes?: (run: ArrayBuffer) => void;
+}
+
 /** The instance as the session's runtime: each call answers at once, in order. */
-function runtime(module: WebAssembly.Module): NativeRuntime {
+function runtime(module: WebAssembly.Module, scenes: PageOutput["scenes"]): NativeRuntime {
   const call = startInstance(module, browserGuest);
   let held: (readonly [string, string])[] = [];
   let id = 0;
   const delta = (): SliceDelta => held.splice(0);
   const now = (): number => Math.floor(Date.now() / 1000);
+  const told = (frame: FrameResult): FrameResult => {
+    if (scenes === undefined) return frame;
+    scenes(frame.runs.shapes);
+    return { ...frame, runs: { ...frame.runs, shapes: new ArrayBuffer(0) } };
+  };
   return {
-    open: async (options) => call({ id: (id += 1), call: "open", ...options, slices: delta() }),
-    event: async (touch) => call({ id: (id += 1), call: "event", now: now(), ...touch, slices: delta() }),
+    open: async (options) => told(call({ id: (id += 1), call: "open", ...options, slices: delta() })),
+    event: async (touch) => told(call({ id: (id += 1), call: "event", now: now(), ...touch, slices: delta() })),
     hold: (key, text) => { held = [...held, [key, text] as const]; },
     dispose: () => { held = []; },
   };
@@ -35,7 +46,7 @@ function resolveAsset(source: string): string {
 }
 
 /** Run an Osprey app with browser capabilities and deliver frames to the selected host. */
-export function browserSession(module: WebAssembly.Module, output: Pick<SessionDeps, "send" | "draw">): WorkspaceSession {
+export function browserSession(module: WebAssembly.Module, { scenes, ...output }: PageOutput): WorkspaceSession {
   const pending = new Map<string, AbortController>();
   const cancel = (ticket: string): Completion => {
     const controller = pending.get(ticket);
@@ -65,7 +76,7 @@ export function browserSession(module: WebAssembly.Module, output: Pick<SessionD
   );
   return createWorkspaceSession({
     ...output,
-    runtime: runtime(module),
+    runtime: runtime(module, scenes),
     execute,
     report: (error) => console.error("Osprey Native application:", error),
   });

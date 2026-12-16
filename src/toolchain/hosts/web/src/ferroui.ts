@@ -58,10 +58,10 @@ function failed(message: string): void {
   shown.textContent = message;
 }
 
-function drawn(host: FerroHost, message: HostMessage): void {
+function drawn(host: FerroHost, scenes: ArrayBuffer, message: HostMessage): void {
   if (message.type === "fatal") failed(message.message);
   if (message.type !== "render" && message.type !== "frame") return;
-  host.draw(new Uint8Array(message.shapes), new Uint8Array(message.views), new Uint8Array(message.text), pageDark());
+  host.draw(new Uint8Array(scenes), new Uint8Array(message.views), new Uint8Array(message.text), pageDark());
   for (const problem of [...message.diagnostics, ...host.problems()]) failed(problem);
 }
 
@@ -104,7 +104,12 @@ export async function start(base: URL = site): Promise<void> {
   if (element === null) throw new Error(`The page has no #${ROOT}`);
   const [module, host] = await Promise.all([WebAssembly.compileStreaming(fetch(new URL("app.wasm", base))), ferroHost(element, base)]);
   element.replaceChildren();
-  const session: WorkspaceSession = browserSession(module, { send: (message) => drawn(host, message), draw: () => "" });
+  let scenes = new ArrayBuffer(0);
+  const session: WorkspaceSession = browserSession(module, {
+    scenes: (run) => { scenes = run; },
+    send: (message) => drawn(host, scenes, message),
+    draw: () => "",
+  });
   host.open(ROOT, (kind, ordinal, words, detail, x, y, down, shift) =>
     session.message({ type: "event", kind, ordinal, words, detail, x, y, down, shift }));
   readable(element);

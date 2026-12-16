@@ -18,6 +18,12 @@ module Themes
     c900 () = "oklch(0.205 0 0)"
     c950 () = "oklch(0.145 0 0)"
 
+    // The four pairs of greys upstream gives most surfaces and the text on them.
+    paper token = tok (token, cWhite (), c900 ())
+    ink token = tok (token, c950 (), c50 ())
+    soft token = tok (token, c100 (), c800 ())
+    softInk token = tok (token, c900 (), c50 ())
+
     (** shadcn's own neutral tokens, as the pinned release writes them.
     # Examples
     ```osprey
@@ -31,19 +37,19 @@ module Themes
     *)
     export neutral () = [
     tok (TokenBackground, cWhite (), c950 ()),
-    tok (TokenForeground, c950 (), c50 ()),
-    tok (TokenCard, cWhite (), c900 ()),
-    tok (TokenCardForeground, c950 (), c50 ()),
-    tok (TokenPopover, cWhite (), c900 ()),
-    tok (TokenPopoverForeground, c950 (), c50 ()),
+    ink TokenForeground,
+    paper TokenCard,
+    ink TokenCardForeground,
+    paper TokenPopover,
+    ink TokenPopoverForeground,
     tok (TokenPrimary, c900 (), c200 ()),
     tok (TokenPrimaryForeground, c50 (), c900 ()),
-    tok (TokenSecondary, c100 (), c800 ()),
-    tok (TokenSecondaryForeground, c900 (), c50 ()),
-    tok (TokenMuted, c100 (), c800 ()),
+    soft TokenSecondary,
+    softInk TokenSecondaryForeground,
+    soft TokenMuted,
     tok (TokenMutedForeground, c500 (), c400 ()),
-    tok (TokenAccent, c100 (), c800 ()),
-    tok (TokenAccentForeground, c900 (), c50 ()),
+    soft TokenAccent,
+    softInk TokenAccentForeground,
     tok (TokenDestructive, "oklch(0.577 0.245 27.325)", "oklch(0.704 0.191 22.216)"),
     tok (TokenBorder, c200 (), "oklch(1 0 0 / 10%)"),
     tok (TokenInput, c200 (), "oklch(1 0 0 / 15%)"),
@@ -54,11 +60,11 @@ module Themes
     tok (TokenChart4, "oklch(0.371 0 0)", "oklch(0.371 0 0)"),
     tok (TokenChart5, c800 (), c800 ()),
     tok (TokenSidebar, c50 (), c900 ()),
-    tok (TokenSidebarForeground, c950 (), c50 ()),
+    ink TokenSidebarForeground,
     tok (TokenSidebarPrimary, c900 (), "oklch(0.488 0.243 264.376)"),
     tok (TokenSidebarPrimaryForeground, c50 (), c50 ()),
-    tok (TokenSidebarAccent, c100 (), c800 ()),
-    tok (TokenSidebarAccentForeground, c900 (), c50 ()),
+    soft TokenSidebarAccent,
+    softInk TokenSidebarAccentForeground,
     tok (TokenSidebarBorder, c200 (), "oklch(1 0 0 / 10%)"),
     tok (TokenSidebarRing, c400 (), c500 ())
     ]

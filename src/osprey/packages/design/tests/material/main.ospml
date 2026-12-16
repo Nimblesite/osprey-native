@@ -122,22 +122,26 @@ dimmed (one, two, three, now, dark) = match now.disabled
     true => edited [design::SetOpacity(_0 = 0.1)] (one, two, three, now, dark)
     false => ringed (one, two, three, now, dark)
 
+// What a pressable part with `edits` is refused for, or that it is not.
+faulted (edits, want) = expect (firstFault (pressable (), edited edits), want)
+sound edits = expect (failures (pressable (), edited edits), [])
+
 // Each fault is in the style alone, and each is named with its ratio.
 testConformanceStyles () =
     key = pressable ()
     faint = Colours::solid (118, 118, 118)
     fainter = Colours::solid (119, 119, 119)
-    expect (failures (key, edited [design::SetInk(_0 = faint)]), [])
-    expect (firstFault (key, edited [design::SetInk(_0 = fainter)]), "contrast: key: text is 4.48, below 4.5 (key   light)")
-    expect (firstFault (key, edited [design::SetOpacity(_0 = 0.5)]), "contrast: key: text is 3.95, below 4.5 (key   light)")
-    expect (firstFault (key, edited [design::SetPaint(_0 = design::Solid(_0 = black ()))]), "contrast: key: text is 1.0, below 4.5 (key   light)")
+    sound [design::SetInk(_0 = faint)]
+    faulted ([design::SetInk(_0 = fainter)], "contrast: key: text is 4.48, below 4.5 (key   light)")
+    faulted ([design::SetOpacity(_0 = 0.5)], "contrast: key: text is 3.95, below 4.5 (key   light)")
+    faulted ([design::SetPaint(_0 = design::Solid(_0 = black ()))], "contrast: key: text is 1.0, below 4.5 (key   light)")
     expect (failures (key, edited (ringInk (Colours::solid (148, 148, 148)))), [])
     expect (firstFault (key, edited (ringInk (Colours::solid (161, 161, 161)))), "focus: key: its mark is 2.58, below 3 (key  focus-visible light)")
-    expect (firstFault (key, edited [design::SetRingWidth(_0 = 0.0)]), "focus: key: its mark is 1.0, below 3 (key  focus-visible light)")
-    expect (firstFault (key, edited [design::SetOpacity(_0 = 1.5)]), "style: key has a colour or a length out of range (key   light)")
-    expect (firstFault (key, edited [design::SetTextSize(_0 = -1.0)]), "style: key has a colour or a length out of range (key   light)")
+    faulted ([design::SetRingWidth(_0 = 0.0)], "focus: key: its mark is 1.0, below 3 (key  focus-visible light)")
+    faulted ([design::SetOpacity(_0 = 1.5)], "style: key has a colour or a length out of range (key   light)")
+    faulted ([design::SetTextSize(_0 = -1.0)], "style: key has a colour or a length out of range (key   light)")
     grad = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = white ()), design::Stop(at = 1.0, colour = black ())]))
-    expect (failures (key, edited [design::SetPaint(_0 = grad)]), [])
+    sound [design::SetPaint(_0 = grad)]
     focusOnly = \(one, two, three, now : design::State, dark) => match now.focusVisible
         true => ringed (one, two, three, now, dark)
         false => Error(message = "no rest")

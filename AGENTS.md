@@ -3,7 +3,7 @@
 **Osprey Native:** one Osprey app, drawn natively everywhere: `@osprey/native`, FerroUI and the GPUI, WinUI, SwiftUI, Android and web hosts. 🌐 <https://nimblesite.github.io/osprey-native/>
 
 ## ♿ Accessibility FIRST
-- 🌍 **All UI MUST meet [WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/)** · [Vision Australia's WCAG guide](https://www.visionaustralia.org/resources/digital-access/resources/tip-sheets-whitepapers/web-content-accessibility-guidelines)
+- 🌍 **All UI MUST meet [WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/)** · [WCAG Index guide](https://www.visionaustralia.org/resources/digital-access/resources/tip-sheets-whitepapers/web-content-accessibility-guidelines)
 - 🗣️ **Any AI agent or voice MUST be able to read and drive all UI, and the UI drive them back**, through one semantic tree: role, plain-words label, value, state, action ([UI-MARKUP-A11Y], [UI-MACHINE-A11Y])
 - 🛑 **The framework enforces it, never an afterthought:** missing, vague or duplicate label = compile error. UI that bypasses the check = framework bug → fix it
 
@@ -40,6 +40,7 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 - 📐 **Can be formally verified → MUST be formally verified:** [how](https://www.ospreylang.dev/docs/proofs/formal-verification/) · [guarantees](https://www.ospreylang.dev/docs/guarantees/)
 - 🛑 Osprey never panics, aborts or exits: every failure is `Result` or a handled effect. ❌ fake zero/empty values
 - 🟥 Red = fail: every tracked program compiles
+- 📸 Screenshots and goldens come from the TESTS. ❌ screenshot scripts, in any language
 
 ## 🧪 Coverage
 - 💯 aim. Each project (package, host, website) has a line threshold in `scripts/coverage-thresholds.json`, ≥ 95%, and ships at or above it

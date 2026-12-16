@@ -8,6 +8,7 @@ Each plan is one deliverable with its own checklist; the specs in [docs/specs](.
 - [design-native-styled](design-native-styled.md): one styled Button on FerroUI, web, iOS and Android [DESIGN-NATIVE]
 - [design-components](design-components.md): the 25 shadcn components on Osprey Native [SHADCN-COMPONENTS]
 - [design-release](design-release.md): the gallery, starter package and release [DESIGN-SYSTEM-TEMPLATE-START]
+- [shadcn-dashboard](shadcn-dashboard.md): shadcn's standard dashboard in Osprey, in a browser and out of one [SHADCN-DASHBOARD]
 
 ## Hosts and apps
 

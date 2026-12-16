@@ -4,6 +4,7 @@
 namespace orrerytests
 
 import uitest::Drive
+import uitest::Picking
 import uitest::Semantics
 import uitest::Views
 import orrery::App
@@ -90,15 +91,10 @@ test ("days count and read back across leap years, centuries and both ends", \()
 test ("an agent finds, tells apart and presses every planet by name", \() => ui::Runtime::checked (\() =>
     started ()
     tap "Pause"
-    expect (Semantics::labels (tree ()), join names "|")
-    expect (Semantics::unclear (tree ()), "")
+    Picking::names (names, tree ())
     forEachList names (\name =>
-        e = Semantics::element (tree (), name)
-        check "${name} is a button" "button" (Semantics::role (tree (), name))
-        check "${name} is big enough" "true" (toString (e.accessWidth >= 24.0 && e.accessHeight >= 24.0))
-        Drive::tapAt (pointer, e, 0.5)
-        check "pressing ${name}" name (sky ()).chosen
-        check "${name} alone is chosen" name (join (mapList (filterList (tree (), \a => a.accessSelected), \a => a.accessLabel)) "|"))
+        Drive::tapAt (pointer, Picking::target (tree (), name), 0.5)
+        Picking::selected (tree (), name, (sky ()).chosen))
     pointer (3.0, 3.0, true)
     expect ((sky ()).chosen, "Neptune")))
 

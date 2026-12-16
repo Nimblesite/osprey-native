@@ -34,8 +34,7 @@ module Laying
             use next <- andThen (build (theme, width, frame))
             Success(value = listConcat all next))
 
-    article (store, location, family, slug, key) =
-        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+    article (store, location, family, slug, key, theme) =
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme))
         use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
@@ -43,14 +42,15 @@ module Laying
         use inlinePreviews <- andThen (inlineExamples (theme, store.wide, slug, body.frames))
         laid (store, key, theme, body, listConcat intro.shapes body.shapes, examples, inlinePreviews)
 
-    index (store, location, key) =
-        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+    index (store, location, key, theme) =
         use body <- andThen (ComponentsIndex::laid (store, location, theme))
         laid (store, key, theme, body, body.shapes, [], [])
 
-    made (store, location : shadcn_content::Location, key) = match location.route
-        shadcn_content::Index => index (store, location, key)
-        shadcn_content::ComponentPage family slug => article (store, location, family, slug, key)
+    made (store, location : shadcn_content::Location, key) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        match location.route
+            shadcn_content::Index => index (store, location, key, theme)
+            shadcn_content::ComponentPage family slug => article (store, location, family, slug, key, theme)
 
     located (store, location) =
         key = "${shadcn_content::Paths::href location} ${store.wide} ${store.dark}"

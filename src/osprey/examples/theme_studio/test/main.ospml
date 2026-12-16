@@ -5,6 +5,7 @@ namespace themestudiotests
 
 import design::Colours
 import uitest::Drive
+import uitest::Picking
 import uitest::Semantics
 import uitest::Views
 import shadcn::Themes
@@ -70,15 +71,10 @@ legible (ink, paper, dark) = check "${ink} on ${paper}, dark ${toString dark}" "
 
 test ("an agent finds, tells apart and picks every component by name", \() => ui::Runtime::checked (\() =>
     started ()
-    expect (Semantics::labels (tree ()), join names "|")
-    expect (Semantics::unclear (tree ()), "")
+    Picking::names (names, tree ())
     forEachList names (\name =>
-        e = Semantics::element (tree (), name)
-        check "${name} is a button" "button" (Semantics::role (tree (), name))
-        check "${name} is big enough" "true" (toString (e.accessWidth >= 24.0 && e.accessHeight >= 24.0))
-        Drive::tapAt (pointer, e, 0.5)
-        check "pressing ${name}" name (recipe ()).picked
-        check "${name} alone is selected" name (join (mapList (filterList (tree (), \a => a.accessSelected), \a => a.accessLabel)) "|")
+        Drive::tapAt (pointer, Picking::target (tree (), name), 0.5)
+        Picking::selected (tree (), name, (recipe ()).picked)
         check "${name} is described" "true" (toString (shown name)))
     pointer (2.0, 2.0, true)
     expect ((recipe ()).picked, "Alert")))

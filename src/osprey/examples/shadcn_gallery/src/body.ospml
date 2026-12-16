@@ -96,14 +96,16 @@ module Body
         use found <- andThen (inks (theme, dark))
         Success(value = sentence (found, area, prose found, spans))
 
+    joined (all : Flow, made : Flow) =
+        made(headed = false, shapes = listConcat all.shapes made.shapes, anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
+
     // `next` under `all`, after a space that a heading above always sets to one em.
     below (all : Flow, space, next) =
         gap = match all.headed
             true => em
             // Margins collapse, as in CSS: the larger of the two is the space.
             false => max space all.after
-        made = next (all.bottom + gap)
-        Flow(bottom = made.bottom, headed = false, after = made.after, shapes = listConcat all.shapes made.shapes, anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
+        joined (all, next (all.bottom + gap))
 
     at (area : Area, top) = area(top = top)
 
@@ -259,7 +261,7 @@ module Body
         start = Flow(bottom = top + 12.0 - flow, headed = false, after = 0.0, shapes = [], anchors = [], frames = [])
         made = blocks (inks, inner, start, inside)
         back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = made.bottom + 12.0 - top), corner, 0)
-        Flow(bottom = made.bottom + 12.0, headed = false, after = 0.0, shapes = listConcat all.shapes (listConcat back made.shapes), anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
+        joined (all, made(bottom = made.bottom + 12.0, after = 0.0, shapes = listConcat back made.shapes))
 
     element (inks, area, all, tag, attributes, inside) = match tag
         shadcn_content::Preview => preview (inks, area, all, attributes)

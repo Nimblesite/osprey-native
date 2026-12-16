@@ -1,0 +1,18 @@
+// [UI-MACHINE-A11Y] Drive a mutually exclusive set through its named canvas targets.
+namespace uitest
+
+(** Exercises every choice the same way an agent drives the named canvas controls. *)
+module Picking
+    export names (expected, elements) =
+        expect (Semantics::labels elements, join expected "|")
+        expect (Semantics::unclear elements, "")
+
+    export target (elements, name) =
+        e = Semantics::element (elements, name)
+        check "${name} is a button" "button" (Semantics::role (elements, name))
+        check "${name} is big enough" "true" (toString (e.accessWidth >= 24.0 && e.accessHeight >= 24.0))
+        e
+
+    export selected (elements, name, actual) =
+        check "pressing ${name}" name actual
+        check "${name} alone is selected" name (join (mapList (filterList (elements, \a => a.accessSelected), \a => a.accessLabel)) "|")

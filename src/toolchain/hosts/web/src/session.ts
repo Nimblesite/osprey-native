@@ -45,11 +45,11 @@ export function pageSession(module: WebAssembly.Module): WorkspaceSession {
     }
     return { detail: "" };
   };
-  const trackedFetch = async (ask: Ask): Promise<Completion> => {
+  const tracked = async (ask: Ask, perform: (ask: Ask, signal: AbortSignal) => Promise<Completion>): Promise<Completion> => {
     const controller = new AbortController();
     pending.set(ask.ticket, controller);
     try {
-      return await fetched(ask, controller.signal);
+      return await perform(ask, controller.signal);
     } finally {
       pending.delete(ask.ticket);
     }
@@ -58,9 +58,9 @@ export function pageSession(module: WebAssembly.Module): WorkspaceSession {
     ask.kind === "choose-file" ? chosen(ask)
       : ask.kind === "save-file" ? saved(ask, slices)
         : isStore(ask.kind) ? stored(ask, slices)
-          : ask.kind === "host-call" ? hostCalled(ask)
+          : ask.kind === "host-call" ? tracked(ask, hostCalled)
             : ask.kind === "cancel" ? Promise.resolve(cancel(ask.text(1)))
-              : ask.kind === "http" ? trackedFetch(ask)
+              : ask.kind === "http" ? tracked(ask, fetched)
                 : fetched(ask)
   );
   return createWorkspaceSession({

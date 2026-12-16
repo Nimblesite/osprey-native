@@ -4,8 +4,7 @@ namespace gallery
 (** The gallery every Osprey Native host runs. *)
 module App
     wornBy (store, place) =
-        over = store.x >= place.left && store.x < place.left + place.wide && store.y >= place.top && store.y < place.top + place.tall
-        match over
+        match Areas::contains (place, store.x, store.y)
             false => design::States::rest ()
             true => match store.down
                 true => design::States::pressed
@@ -85,7 +84,7 @@ module App
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         Document::intro (component, store.wide, theme)
 
-    anchored anchor = ui::Accessible(accessRole = ui::Pressable, accessLabel = anchor.label, accessLeft = anchor.place.left, accessTop = anchor.place.top, accessWidth = anchor.place.wide, accessHeight = anchor.place.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = false)
+    anchored (location, anchor) = Areas::pressable (anchor.label, anchor.place, anchor.address == shadcn_content::Paths::href location)
 
     // The examples this page draws so far, and the controls in them.
     examples (store, slug, theme, intro) = match Accordion::selected slug
@@ -100,10 +99,10 @@ module App
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme))
-        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, intro.preview.top - Body::switcher - 16.0, theme, store.dark))
+        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
         use live <- andThen (examples (store, slug, theme, intro))
         shapes = listConcat (listConcat (page (store, ground)) intro.shapes) (listConcat body.shapes live.shapes)
-        Success(value = canvas (store, shapes, listConcat (mapList (body.anchors, anchored)) live.controls))
+        Success(value = canvas (store, shapes, listConcat (mapList (body.anchors, \anchor => anchored (location, anchor))) live.controls))
 
     shown (store, location : shadcn_content::Location) = match location.route
         shadcn_content::Index => sample store
@@ -128,7 +127,7 @@ module App
             "web" => ui::Runtime::asking (store(navigation = Opening), [BrowserRoute::address ()])
             _ => ui::Runtime::step store
 
-    under (controls : List<Pressable>, x : float, y : float) = match filterList (controls, \one => x >= one.place.left && x < one.place.left + one.place.wide && y >= one.place.top && y < one.place.top + one.place.tall)
+    under (controls : List<Pressable>, x : float, y : float) = match filterList (controls, \one => Areas::contains (one.place, x, y))
         [one, ..._] => one.name
         [] => ""
 
@@ -170,11 +169,39 @@ module App
                         false => hit
                 ui::Runtime::step (updated(armed = armed, expanded = expanded (store, hit, down)))
 
+    tab (store, location, family, slug, x, y) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use intro <- andThen (introduction (store, family, slug, theme))
+        Body::tabAt (location, slug, intro.preview, theme, store.dark, x, y)
+
+    tabPointer (store, anchor, x, y, down) =
+        next = store(x = x, y = y, down = down)
+        match down
+            true =>
+                armed = match store.down
+                    true => store.armed
+                    false => anchor.address
+                ui::Runtime::step (next(armed = armed))
+            false =>
+                released = next(armed = "")
+                match store.down && store.armed == anchor.address
+                    false => ui::Runtime::step released
+                    true => match shadcn_content::Paths::read anchor.address
+                        Success location => BrowserRoute::choose (released, location.route)
+                        Error _ => ui::Runtime::step released
+
     locatedPointer (store, location : shadcn_content::Location, x, y, down) = match location.route
         shadcn_content::Index => samplePointer (store, x, y, down)
-        shadcn_content::ComponentPage family slug => match Accordion::selected slug
-            true => accordionPointer (store, family, slug, x, y, down)
-            false => ui::Runtime::step store
+        shadcn_content::ComponentPage family slug => match tab (store, location, family, slug, x, y)
+            Success (Some anchor) => tabPointer (store, anchor, x, y, down)
+            Error _ => ui::Runtime::step (store(x = x, y = y, down = false, armed = ""))
+            Success None => match Accordion::selected slug
+                true => accordionPointer (store, family, slug, x, y, down)
+                false =>
+                    armed = match down
+                        true => store.armed
+                        false => ""
+                    ui::Runtime::step (store(x = x, y = y, down = down, armed = armed))
 
     pointer (store, x, y, down) = match store.navigation
         Local location | Viewing location _ => locatedPointer (store, location, x, y, down)

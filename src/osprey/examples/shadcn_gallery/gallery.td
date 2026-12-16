@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import shadcn_content::Location shadcn_content::Route shadcn::Element ui::Primitive ui::Accessible design::BoxStyle design::Rgba
+# osprey import shadcn_content::Location shadcn::Element ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action.
 union Act {
@@ -14,14 +14,6 @@ type Area {
     top: Float
     wide: Float
     tall: Float
-}
-
-# A document link and its bounds in the canvas.
-type PageLink {
-    label: String
-    route: Route
-    area: Area
-    active: Bool
 }
 
 # A Button and its place on the canvas.

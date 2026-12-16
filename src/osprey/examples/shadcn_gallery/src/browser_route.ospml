@@ -13,7 +13,9 @@ module BrowserRoute
     (** Ask where the browser opened the gallery. *)
     export address () = requested ("gallery-address", "address", [])
 
-    visited known = requested ("gallery-visited", "visited", [ui::Header(headerName = known, headerValue = "")])
+    destination (ticket, operation, known) = requested (ticket, operation, [ui::Header(headerName = known, headerValue = "")])
+
+    visited known = destination ("gallery-visited", "visited", known)
 
     location address = match address
         "/" => Success(value = index ())
@@ -25,22 +27,42 @@ module BrowserRoute
         use field <- andThen (jsonField document "address")
         jsonText field
 
-    followed (store, found, address) =
-        samePage = match store.navigation
-            Viewing prior _ => shadcn_content::Paths::href prior == shadcn_content::Paths::href found
-            _ => false
-        next = store(navigation = Viewing(location = found, address = address))
+    cleared (store, navigation, samePage) =
+        next = store(navigation = navigation)
         match samePage
             true => next
             false => next(expanded = Accordion::initial (), armed = "", down = false)
 
+    same (prior, next) = shadcn_content::Paths::href prior == shadcn_content::Paths::href next
+
+    followed (store, found, address) =
+        samePage = match store.navigation
+            Viewing prior _ => same (prior, found)
+            _ => false
+        cleared (store, Viewing(location = found, address = address), samePage)
+
     moved (store, address) = match location address
         Success found => ui::Runtime::asking (followed (store, found, address), [visited address])
         Error why => ui::Runtime::asking (store(navigation = AddressFailed(reason = why)), [visited address])
+
+    (** Follow a canvas link using browser history, or change the page directly on the desktop. *)
+    export choose (store, route) = match store.navigation
+        Local prior =>
+            next = prior(route = route)
+            ui::Runtime::step (cleared (store, Local(location = next), same (prior, next)))
+        Viewing prior _ =>
+            next = prior(route = route)
+            match same (prior, next)
+                true => ui::Runtime::step store
+                false => ui::Runtime::asking (store, [destination ("gallery-visit", "visit", shadcn_content::Paths::href next)])
+        Opening | AddressFailed _ => ui::Runtime::step store
 
     (** Advance the app's location and wait for the next history move. *)
     export received (store, ticket, result) = match ticket
         "gallery-address" | "gallery-visited" => match decoded result
             Success address => moved (store, address)
             Error why => ui::Runtime::step (store(navigation = AddressFailed(reason = why)))
+        "gallery-visit" => match result
+            Error why => ui::Runtime::step (store(navigation = AddressFailed(reason = why)))
+            Success _ => ui::Runtime::step store
         _ => ui::Runtime::step store

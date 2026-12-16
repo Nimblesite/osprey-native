@@ -103,6 +103,14 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native",
     route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = "accordion")), address = initial))
     hostRequested ()
+    tap "Base UI"
+    expect (driven.drivenSeen.renderedRequests, [])
+    tap "React Aria"
+    hostRequested ()
+    aria = "/osprey-native/shadcn/components/aria/accordion/"
+    arrive (historyTicket, aria)
+    expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native",
+    route = shadcn_content::ComponentPage(family = shadcn_content::ReactAria, slug = "accordion")), address = aria))
     arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
     expect ((store ()).navigation, gallery::AddressFailed(reason = "Unknown aria component"))
     hostRequested ()

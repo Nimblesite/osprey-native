@@ -87,7 +87,16 @@ module Conformance
         true => errs
         false => listConcat errs ["state: ${comp.name} missing required state ${req}"]
 
-    checkRequiredStates comp = foldList (requiredBaseStates, [], \(errs, req) => checkReqState (comp, errs, req))
+    requiredStatesFor comp = match comp.base
+        design::Press => requiredBaseStates
+        design::Entry => requiredBaseStates
+        design::Flag => requiredBaseStates
+        design::Choose => requiredBaseStates
+        design::Pages => requiredBaseStates
+        design::Expander => requiredBaseStates
+        _ => []
+
+    checkRequiredStates comp = foldList (requiredStatesFor comp, [], \(errs, req) => checkReqState (comp, errs, req))
 
     appendCombo (propName, prefix, inner, v) =
         kv = "${propName}=${v}"

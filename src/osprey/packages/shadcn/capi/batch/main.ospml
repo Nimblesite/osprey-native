@@ -1,0 +1,18 @@
+// Implements [DESIGN-CORE-VERIFY]: native Osprey batch runner over ShadcnRequest::dispatch.
+// Reads one JSON request per stdin line and prints the JSON response line for parity comparison.
+namespace shadcn_batch
+
+import shadcn_req::ShadcnRequest
+
+loop () = match input ()
+    None => 0
+    Some raw =>
+        line = trim raw
+        _ = match line == ""
+            true => 0
+            false =>
+                print (ShadcnRequest::dispatch line)
+                0
+        loop ()
+
+main () = loop ()

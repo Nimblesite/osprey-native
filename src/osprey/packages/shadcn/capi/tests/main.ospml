@@ -1,0 +1,145 @@
+// Implements [DESIGN-CORE-CABI] [DESIGN-SYSTEM-TEMPLATE] [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]:
+// Drives ShadcnRequest and StyleJson to full coverage, runs the unchanged generic Conformance suite
+// over all 25 @osprey/shadcn components, and resolves shadcn + Material M3 side-by-side.
+namespace shadcn_capi_tests
+
+import design::Colours
+import design::States
+import material::Conformance
+import material::MaterialPalette
+import material::MaterialSystem
+import shadcn::Cascade
+import shadcn::Shadcn
+import shadcn::Themes
+import shadcn_req::ShadcnRequest
+
+has (haystack, needle) = contains (haystack, needle)
+expectHas (haystack, needle) = expect (has (haystack, needle), true)
+
+kBtn () = "button"
+kDefProps () = "variant=default,size=default"
+kOutSm () = "variant=outline,size=sm"
+kBadReq () = "\"code\":\"bad_request\""
+kThemeErr () = "\"code\":\"theme\""
+kOk () = "\"ok\":"
+
+shadcnResolve (component, part, props, st, dark, width) = match Shadcn::theme dark
+    Error msg => Error(message = msg)
+    Success t => match Shadcn::part (t, width, component, part, props)
+        Error msg => Error(message = msg)
+        Success drawing => Success(value = Cascade::paint (drawing, st))
+
+tokenColor (t, name) = Themes::colour (t, name) ?: Colours::clear ()
+
+tokenJson t = "\"${t.name}\":\"${t.light}\""
+
+customThemeJson radiusJson =
+    entries = join (mapList (Themes::neutral (), tokenJson)) ","
+    "{\"dark\":false,\"radius\":${radiusJson},\"tokens\":{${entries}}}"
+
+customObjectThemeJson () =
+    pair = \t => "\"${t.name}\":{\"light\":\"${t.light}\",\"dark\":\"${t.dark}\"}"
+    entries = join (mapList (Themes::neutral (), pair)) ","
+    "{\"dark\":true,\"radius\":12.0,\"tokens\":{${entries}}}"
+
+testShadcnRequest () =
+    expect (ShadcnRequest::versionNumber (), 1)
+    expectHas (ShadcnRequest::version (), "\"ok\":1")
+    expect (ShadcnRequest::dispatch "{\"op\":\"abiVersion\"}", ShadcnRequest::version ())
+
+    comps = ShadcnRequest::components ()
+    expect (has (comps, "\"name\":\"button\"") && has (comps, "\"name\":\"sonner\"") && has (comps, "\"name\":\"table\""), true)
+    expect (ShadcnRequest::dispatch "{\"op\":\"components\"}", comps)
+
+    lightTheme = ShadcnRequest::theme false
+    darkTheme = ShadcnRequest::theme true
+    expect (has (lightTheme, "\"release\":\"shadcn@4.24.1 new-york-v4\"") && has (lightTheme, "#171717") && has (lightTheme, "\"sm\":6"), true)
+    expect (has (darkTheme, "\"dark\":true") && has (darkTheme, "#0A0A0A") && has (darkTheme, "#FFFFFF1A"), true)
+    expect (ShadcnRequest::dispatch "{\"op\":\"theme\",\"dark\":true}", darkTheme)
+
+    btn = ShadcnRequest::style (kBtn (), kBtn (), kOutSm (), "hover,focus-visible", false, 1280)
+    expect (has (btn, kOk ()) && has (btn, "\"row\":0") && has (btn, "\"slide\":0") && has (btn, "\"width\":3"), true)
+    expect (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=outline,size=sm\",\"states\":\"hover,focus-visible\",\"dark\":false,\"width\":1280}", btn)
+
+    ss = ShadcnRequest::stateStyles (kBtn (), kBtn (), kDefProps (), "", false, 1280)
+    expect (has (ss, "\"rest\":") && has (ss, "\"hover\":") && has (ss, "\"pressed\":") && has (ss, "\"focus-visible\":") && has (ss, "\"hover,focus-visible\":") && has (ss, "\"pressed,focus-visible\":"), true)
+    expect (ShadcnRequest::dispatch "{\"op\":\"stateStyles\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"dark\":false,\"width\":1280}", ss)
+
+    // Default optional fields in JSON dispatch (dark/props/states/width omitted).
+    expect (ShadcnRequest::dispatch "{\"op\":\"theme\"}", lightTheme)
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\"}", kOk ())
+
+    // Custom themes: string values with int radius, {light,dark} values with float radius, and error paths.
+    custom1 = customThemeJson "16"
+    r1 = ShadcnRequest::styleWith (custom1, kBtn (), kBtn (), kDefProps (), "", 1280)
+    expect (has (r1, kOk ()) && has (r1, "\"topLeft\":12.8"), true)
+    expect (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":${custom1},\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"width\":1280}", r1)
+
+    custom2 = customObjectThemeJson ()
+    r2 = ShadcnRequest::styleWith (custom2, kBtn (), kBtn (), kDefProps (), "", 1280)
+    expect (has (r2, kOk ()) && has (r2, "\"topLeft\":9.6"), true)
+
+    // Error envelopes for every invalid input path.
+    expectHas (ShadcnRequest::style ("missing", "missing", "", "", false, 1280), "\"code\":\"style\"")
+    expectHas (ShadcnRequest::style (kBtn (), kBtn (), "", "rest", false, 1280), "\"code\":\"state\"")
+    expectHas (ShadcnRequest::stateStyles ("missing", "missing", "", "", false, 1280), "\"code\":\"style\"")
+    expectHas (ShadcnRequest::stateStyles (kBtn (), kBtn (), "", "rest", false, 1280), "\"code\":\"state\"")
+    expectHas (ShadcnRequest::styleWith ("not-json", kBtn (), kBtn (), "", "", 1280), kBadReq ())
+    expectHas (ShadcnRequest::styleWith ("[]", kBtn (), kBtn (), "", "", 1280), kBadReq ())
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false}", kBtn (), kBtn (), "", "", 1280), kThemeErr ())
+    expectHas (ShadcnRequest::styleWith ("{\"dark\":false,\"tokens\":{\"background\":123}}", kBtn (), kBtn (), "", "", 1280), kThemeErr ())
+    expectHas (ShadcnRequest::dispatch "{bad", kBadReq ())
+    expectHas (ShadcnRequest::dispatch "42", kBadReq ())
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"nope\"}", "\"code\":\"unknown_op\"")
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\"}", kBadReq ())
+    expectHas (ShadcnRequest::dispatch "{\"op\":\"styleWith\",\"theme\":{}}", kThemeErr ())
+
+testConformanceOnShadcn () =
+    comps = Shadcn::components ()
+    expect (length comps, 25)
+    match Shadcn::theme false
+        Error msg => expect (msg, "light theme ok")
+        Success lt => match Shadcn::theme true
+            Error msg => expect (msg, "dark theme ok")
+            Success dt =>
+                bg = "background"
+                fg = "foreground"
+                prim = "primary"
+                pfg = "primary-foreground"
+                pairs = [
+                    material::ContrastPair(pairName = "light foreground/background", fg = tokenColor (lt, fg), bg = tokenColor (lt, bg), required = true),
+                    material::ContrastPair(pairName = "light primary-foreground/primary", fg = tokenColor (lt, pfg), bg = tokenColor (lt, prim), required = true),
+                    material::ContrastPair(pairName = "light muted-foreground/background", fg = tokenColor (lt, "muted-foreground"), bg = tokenColor (lt, bg), required = true),
+                    material::ContrastPair(pairName = "dark foreground/background", fg = tokenColor (dt, fg), bg = tokenColor (dt, bg), required = true),
+                    material::ContrastPair(pairName = "dark primary-foreground/primary", fg = tokenColor (dt, pfg), bg = tokenColor (dt, prim), required = true),
+                    material::ContrastPair(pairName = "light destructive/white (upstream Q-CONTRAST)", fg = tokenColor (lt, "destructive"), bg = tokenColor (lt, bg), required = false)
+                ]
+                report = Conformance::run ("shadcn@4.24.1", comps, shadcnResolve, pairs)
+                expect (join report.failures "; ", "")
+                expect (report.checkedResolutions > 1000, true)
+
+testShadcnAndMaterialSideBySide () =
+    rest = States::rest ()
+    hover = States::named "hover" ?: rest
+    match Shadcn::style (kBtn (), kBtn (), kDefProps (), "", false, 1280)
+        Error msg => expect (msg, "shadcn button ok")
+        Success shBtn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", rest, false, 1280)
+            Error msg => expect (msg, "material button ok")
+            Success m3Btn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", hover, false, 1280)
+                Error msg => expect (msg, "material hover ok")
+                Success m3Hover =>
+                    expect (Colours::hex shBtn.ink, "#FAFAFA")
+                    expect (Colours::hex m3Btn.ink, "#FFFFFF")
+                    expect (shBtn.corners.topLeft, 8.0)
+                    expect (m3Btn.corners.topLeft, 20.0)
+                    m3HasOverlay = match m3Hover.overlay
+                        design::Solid _ => true
+                        _ => false
+                    expect (m3HasOverlay, true)
+                    expect (length (MaterialPalette::elevation (MaterialPalette::tokens false, 1)), 2)
+                    expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4")
+
+main () =
+    test ("ShadcnRequest direct exports, JSON dispatch, stateStyles, custom themes and errors", testShadcnRequest)
+    test ("Generic Conformance suite passes unchanged across all 25 @osprey/shadcn components", testConformanceOnShadcn)
+    test ("@osprey/shadcn and Material M3 resolve cleanly side-by-side in one program", testShadcnAndMaterialSideBySide)

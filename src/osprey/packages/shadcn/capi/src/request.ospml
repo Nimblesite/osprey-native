@@ -1,0 +1,137 @@
+// Implements [DESIGN-CORE-CABI] [DESIGN-CORE-WASM]: single JSON request dispatcher shared
+// identically by libshadcn (C ABI), native batch parity runner, and standalone wasm32.
+namespace shadcn_req
+
+import design::States
+import shadcn::Cascade
+import shadcn::Shadcn
+import shadcn::Themes
+import shadcn_wire::StyleJson
+
+(** Versioned JSON request handler for @osprey/shadcn, shared across C ABI and wasm32. *)
+module ShadcnRequest
+    kComp () = "component"
+    kPart () = "part"
+    kProps () = "props"
+    kStates () = "states"
+    kDark () = "dark"
+    kWidth () = "width"
+    kBadReq () = "bad_request"
+
+    export versionNumber () = 1
+
+    ok payload = StyleJson::ok (versionNumber (), payload)
+    err (code, message) = StyleJson::error (versionNumber (), code, message)
+
+    export version () = ok (JsonInt (versionNumber ()))
+
+    export components () = ok (JsonArray (mapList (Shadcn::components (), StyleJson::component)))
+
+    swatchMember s = JsonMember s.name (StyleJson::rgba s.colour)
+
+    themeObj t =
+        radii = JsonObject [
+            JsonMember "sm" (JsonFloat (t.radius * 0.6)),
+            JsonMember "md" (JsonFloat (t.radius * 0.8)),
+            JsonMember "lg" (JsonFloat t.radius),
+            JsonMember "xl" (JsonFloat (t.radius * 1.4))
+        ]
+        JsonObject [
+            JsonMember "release" (JsonString (Shadcn::release ())),
+            JsonMember (kDark ()) (JsonBool t.dark),
+            JsonMember "radius" (JsonFloat t.radius),
+            JsonMember "radii" radii,
+            JsonMember "tokens" (JsonObject (mapList (t.swatches, swatchMember)))
+        ]
+
+    withTheme (themeRes, f) = match themeRes
+        Error m => err ("theme", m)
+        Success t => f t
+
+    withPart (t, component, part, props, states, width, encode) = match Shadcn::part (t, width, component, part, props)
+        Error m => err ("style", m)
+        Success drawing => match States::named states
+            Error m => err ("state", m)
+            Success current => ok (encode (drawing, current))
+
+    encodeSingle (drawing, current) = StyleJson::boxStyle (Cascade::paint (drawing, current))
+
+    encodeStates (drawing, current) = StyleJson::stateStyles (States::across (\s => Cascade::paint (drawing, s), current))
+
+    export theme dark = withTheme (Shadcn::theme dark, \t => ok (themeObj t))
+
+    export style (component, part, props, states, dark, width) =
+        withTheme (Shadcn::theme dark, \t => withPart (t, component, part, props, states, width, encodeSingle))
+
+    export stateStyles (component, part, props, states, dark, width) =
+        withTheme (Shadcn::theme dark, \t => withPart (t, component, part, props, states, width, encodeStates))
+
+    stepMember (key, acc, m) = match acc
+        Some _ => acc
+        None => match m
+            JsonMember k v => match k == key
+                true => Some(value = v)
+                false => None
+
+    findMember (ms, key) = foldList (ms, None, \(acc, m) => stepMember (key, acc, m))
+
+    strAt (ms, key) = match findMember (ms, key)
+        Some (JsonString s) => s
+        _ => ""
+
+    boolAt (ms, key, fallback) = match findMember (ms, key)
+        Some (JsonBool b) => b
+        _ => fallback
+
+    intAt (ms, key, fallback) = match findMember (ms, key)
+        Some (JsonInt n) => n
+        _ => fallback
+
+    floatAt (ms, key, fallback) = match findMember (ms, key)
+        Some (JsonFloat f) => f
+        Some (JsonInt n) => toFloat n
+        _ => fallback
+
+    tokenFromMember m = match m
+        JsonMember k (JsonString s) => shadcn::Token(name = k, light = s, dark = s)
+        JsonMember k (JsonObject sub) => shadcn::Token(name = k, light = strAt (sub, "light"), dark = strAt (sub, kDark ()))
+        JsonMember k _ => shadcn::Token(name = k, light = "", dark = "")
+
+    themeFromMembers ms =
+        dark = boolAt (ms, kDark (), false)
+        radius = floatAt (ms, "radius", 10.0)
+        match findMember (ms, "tokens")
+            Some (JsonObject tms) => Themes::from (mapList (tms, tokenFromMember), radius, dark)
+            _ => Error(message = "theme JSON must contain a `tokens` object")
+
+    export styleWith (themeRaw, component, part, props, states, width) = match jsonDecode themeRaw
+        Error m => err (kBadReq (), "invalid theme JSON: ${m}")
+        Success (JsonObject ms) => withTheme (themeFromMembers ms, \t => withPart (t, component, part, props, states, width, encodeSingle))
+        Success _ => err (kBadReq (), "theme JSON must be an object")
+
+    dispatchStyle (ms, isStates) =
+        c = strAt (ms, kComp ())
+        p = strAt (ms, kPart ())
+        pr = strAt (ms, kProps ())
+        st = strAt (ms, kStates ())
+        dk = boolAt (ms, kDark (), false)
+        w = intAt (ms, kWidth (), 1024)
+        match isStates
+            true => stateStyles (c, p, pr, st, dk, w)
+            false => style (c, p, pr, st, dk, w)
+
+    dispatchStyleWith ms = match findMember (ms, "theme")
+        Some (JsonObject tms) => withTheme (themeFromMembers tms, \t => withPart (t, strAt (ms, kComp ()), strAt (ms, kPart ()), strAt (ms, kProps ()), strAt (ms, kStates ()), intAt (ms, kWidth (), 1024), encodeSingle))
+        _ => err (kBadReq (), "styleWith requires a `theme` object")
+
+    export dispatch raw = match jsonDecode raw
+        Error m => err (kBadReq (), "invalid JSON: ${m}")
+        Success (JsonObject ms) => match strAt (ms, "op")
+            "abiVersion" => version ()
+            "components" => components ()
+            "theme" => theme (boolAt (ms, kDark (), false))
+            "style" => dispatchStyle (ms, false)
+            "stateStyles" => dispatchStyle (ms, true)
+            "styleWith" => dispatchStyleWith ms
+            op => err ("unknown_op", "unknown op `${op}`")
+        Success _ => err (kBadReq (), "request must be a JSON object")

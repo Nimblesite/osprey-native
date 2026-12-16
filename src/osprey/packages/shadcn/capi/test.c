@@ -89,6 +89,13 @@ static void test_styles_and_errors(void) {
     if (!direct || !via_req || strcmp(direct, via_req) != 0) fail_msg("direct vs request parity", "strings differ");
     osprey_release_string(direct);
     osprey_release_string(via_req);
+
+    check_substrings(
+        osprey_shadcn_stateStyles("button", "button", "variant=outline,size=sm", "", true, 1280),
+        "stateStyles 6 slots", "\"rest\":", "\"hover,focus-visible\":", "\"pressed,focus-visible\":");
+    check_substrings(
+        osprey_shadcn_styleWith("{\"dark\":false,\"tokens\":{}}", "button", "button", "", "", 1280),
+        "styleWith missing tokens error", "\"error\":", "background", NULL);
 }
 
 static void test_flat_memory_20000_calls(void) {

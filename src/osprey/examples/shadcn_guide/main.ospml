@@ -1,0 +1,27 @@
+// Guide example: using @osprey/shadcn from Osprey ([SHADCN-PACKAGE], [DESIGN-CORE-OUTPUTS]).
+// Built and verified in CI so the guide never drifts from the package API.
+namespace shadcn_guide
+
+import design::Colours
+import design::States
+import shadcn::Cascade
+import shadcn::Shadcn
+
+describe (label, result) = match result
+    Error msg => "error(${label}): ${msg}"
+    Success box => "${label}: ink=${Colours::hex box.ink} radius=${box.corners.topLeft} ring=${box.ring.width}"
+
+main () =
+    comps = Shadcn::components ()
+    line1 = "release=${Shadcn::release ()} components=${length comps}"
+    line2 = describe ("button-default-light", Shadcn::style ("button", "button", "variant=default,size=default", "", false, 1280))
+    line3 = describe ("button-outline-sm-focus-dark", Shadcn::style ("button", "button", "variant=outline,size=sm", "hover,focus-visible", true, 1280))
+    print "${line1}\n${line2}\n${line3}"
+    match Shadcn::theme false
+        Error msg => print "theme error: ${msg}"
+        Success light => match Shadcn::part (light, 1280, "button", "button", "variant=destructive,size=lg")
+            Error msg => print "part error: ${msg}"
+            Success drawing =>
+                all = States::across (\st => Cascade::paint (drawing, st), States::rest ())
+                print "state-styles: rest-ink=${Colours::hex all.rest.ink} focus-ring=${all.focused.ring.width}"
+    0

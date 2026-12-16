@@ -61,7 +61,7 @@ module StyleJson
 
     export motion m =
         tr = JsonObject [num ("duration", m.transition.duration), arr ("easing", m.transition.easing, \x => JsonFloat x), arr ("properties", m.transition.properties, \x => JsonString x)]
-        an = JsonObject [str ("movement", movementName m.animation.movement), num ("duration", m.animation.duration), arr ("easing", m.animation.easing, \x => JsonFloat x), dec ("opacity", m.animation.opacity), dec ("scale", m.animation.scale)]
+        an = JsonObject [str ("movement", movementName m.animation.movement), num ("duration", m.animation.duration), arr ("easing", m.animation.easing, \x => JsonFloat x), dec ("opacity", m.animation.opacity), dec ("scale", m.animation.scale), dec ("slide", m.animation.slide)]
         JsonObject [obj ("transition", tr), obj ("animation", an)]
 
     pairF (k1, v1, k2, v2) = JsonObject [dec (k1, v1), dec (k2, v2)]
@@ -80,7 +80,7 @@ module StyleJson
 
     export gap g = pairF ("row", g.row, "column", g.column)
 
-    export layout l = JsonObject [str ("flow", flowName l.flow), str ("align", alignName l.align), str ("justify", alignName l.justify), bit ("hug", l.hug), bit ("grow", l.grow), bit ("trailing", l.trailing), arr ("columns", l.columns, extent), num ("column", l.column), num ("rowSpan", l.rowSpan)]
+    export layout l = JsonObject [str ("flow", flowName l.flow), str ("align", alignName l.align), str ("justify", alignName l.justify), bit ("hug", l.hug), bit ("grow", l.grow), bit ("trailing", l.trailing), arr ("columns", l.columns, extent), num ("column", l.column), num ("row", l.row), num ("rowSpan", l.rowSpan)]
 
     export boxStyle b = JsonObject [obj ("paint", paint b.paint), obj ("overlay", paint b.overlay), obj ("ink", rgba b.ink), obj ("border", border b.border), obj ("corners", corners b.corners), obj ("outline", ring b.outline), obj ("ring", ring b.ring), arr ("shadows", b.shadows, shadow), obj ("text", typeStyle b.text), obj ("padding", edges b.padding), obj ("margin", edges b.margin), obj ("gap", gap b.gap), obj ("size", size b.size), obj ("layout", layout b.layout), obj ("placement", placement b.placement), obj ("shift", shift b.shift), dec ("turn", b.turn), bit ("clip", b.clip), dec ("opacity", b.opacity), obj ("motion", motion b.motion)]
 

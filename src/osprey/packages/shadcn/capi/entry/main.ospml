@@ -1,0 +1,21 @@
+// Implements [DESIGN-CORE-CABI]: C ABI entry project exporting osprey_shadcn_* symbols.
+// Exports only scalar types and UTF-8 strings; every result is a versioned JSON envelope.
+namespace shadcn
+
+import shadcn_req::ShadcnRequest
+
+abiVersion () = ShadcnRequest::versionNumber ()
+
+components () = ShadcnRequest::components ()
+
+theme dark = ShadcnRequest::theme dark
+
+style (component, part, props, states, dark, width) = ShadcnRequest::style (component, part, props, states, dark, width)
+
+stateStyles (component, part, props, states, dark, width) = ShadcnRequest::stateStyles (component, part, props, states, dark, width)
+
+styleWith (themeJson, component, part, props, states, width) = ShadcnRequest::styleWith (themeJson, component, part, props, states, width)
+
+request raw = ShadcnRequest::dispatch raw
+
+main () = 0

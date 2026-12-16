@@ -14,8 +14,8 @@ cmd=${1:-test}
 shift || true
 
 header_body() {
-    # Every target's header must be identical apart from the first two comment lines naming the target.
-    tail -n +3 "$1"
+    # Every target's header must be identical apart from the target header comment and target-entry tag.
+    tail -n +3 "$1" | sed -E 's/\[(IOS|ANDROID|LINUX|WINDOWS)-TARGET-ENTRY\]/[TARGET-ENTRY]/g; s/\[(IOS|ANDROID|LINUX|WINDOWS)-HOST-ABI\]/[HOST-ABI]/g'
 }
 
 host_target() {
@@ -34,7 +34,12 @@ build_target() {
     mkdir -p "$dest"
     local ext=".a"
     [ "$target" = "windows-x64" ] && ext=".dll"
-    "$bin" build "$capi_dir" --target="$target" -o "$dest/libshadcn$ext"
+    local run_dir="$repo"
+    if [[ "$target" == android-* ]] && [ ! -f "$repo/src/toolchain/compiler/bin/libosprey_runtime_${target//-/_}_arc.a" ]; then
+        local ws=${OSPREY_WORKSPACE:-"$HOME/.cache/osprey-native/workspace"}
+        [ -f "$ws/src/toolchain/compiler/bin/libosprey_runtime_${target//-/_}_arc.a" ] && run_dir="$ws"
+    fi
+    (cd "$run_dir" && "$bin" build "$capi_dir" --target="$target" -o "$dest/libshadcn$ext")
     test -f "$dest/libshadcn$ext"
     test -f "$dest/libshadcn.h"
 }
@@ -55,7 +60,9 @@ link_and_run_c() {
             "$exe"
             ;;
         windows-x64)
-            clang -std=c11 -Wall -Wextra -Werror -I"$dest" "$capi_dir/test.c" "$dest/libshadcn.dll" -o "$exe.exe"
+            local lib="$dest/libshadcn.dll"
+            [ -f "$dest/libshadcn.lib" ] && lib="$dest/libshadcn.lib"
+            clang -std=c11 -Wall -Wextra -Werror -I"$dest" "$capi_dir/test.c" "$lib" -o "$exe.exe"
             "$exe.exe"
             ;;
         *) echo "cannot natively execute target $target" >&2; exit 1 ;;
@@ -83,6 +90,7 @@ package_target() {
     local ext=".a"
     [ "$target" = "windows-x64" ] && ext=".dll"
     cp "$out_dir/$target/libshadcn$ext" "$stage/lib/"
+    [ -f "$out_dir/$target/libshadcn.lib" ] && cp "$out_dir/$target/libshadcn.lib" "$stage/lib/"
     cp "$out_dir/$target/libshadcn.h" "$stage/include/"
     [ -f "$repo/src/osprey/packages/shadcn/LICENSE" ] && cp "$repo/src/osprey/packages/shadcn/LICENSE" "$stage/"
     [ -f "$repo/src/osprey/packages/shadcn/NOTICE.md" ] && cp "$repo/src/osprey/packages/shadcn/NOTICE.md" "$stage/"
@@ -108,11 +116,22 @@ test_package_cleanroom() {
         linux-*) link_flags=(-lm -lpthread -ldl) ;;
     esac
     local ext=".a"
-    [ "$target" = "windows-x64" ] && ext=".dll"
-    clang -std=c11 -Wall -Wextra -Werror -I"$tmp/include" "$capi_dir/test.c" "$tmp/lib/libshadcn$ext" \
+    local link_lib="$tmp/lib/libshadcn.a"
+    if [ "$target" = "windows-x64" ]; then
+        ext=".dll"
+        link_lib="$tmp/lib/libshadcn.dll"
+        [ -f "$tmp/lib/libshadcn.lib" ] && link_lib="$tmp/lib/libshadcn.lib"
+        cp "$tmp/lib/libshadcn.dll" "$tmp/"
+    fi
+    clang -std=c11 -Wall -Wextra -Werror -I"$tmp/include" "$capi_dir/test.c" "$link_lib" \
         "${link_flags[@]}" -o "$tmp/consumer"
     "$tmp/consumer"
-    echo "cleanroom: built and ran C consumer from $archive alone"
+    if [ -f "$repo/src/osprey/examples/shadcn_guide/example.c" ]; then
+        clang -std=c11 -Wall -Wextra -Werror -I"$tmp/include" "$repo/src/osprey/examples/shadcn_guide/example.c" "$link_lib" \
+            "${link_flags[@]}" -o "$tmp/guide_example"
+        "$tmp/guide_example"
+    fi
+    echo "cleanroom: built and ran C consumer + guide example from $archive alone"
 }
 
 case "$cmd" in
@@ -127,7 +146,15 @@ case "$cmd" in
         if [ "$target" = "macos" ]; then
             build_target ios
             build_target ios-sim
-            verify_headers_match "$out_dir/macos/libshadcn.h" "$out_dir/ios/libshadcn.h" "$out_dir/ios-sim/libshadcn.h"
+            headers=("$out_dir/macos/libshadcn.h" "$out_dir/ios/libshadcn.h" "$out_dir/ios-sim/libshadcn.h")
+            ws=${OSPREY_WORKSPACE:-"$HOME/.cache/osprey-native/workspace"}
+            ndk=${ANDROID_NDK_HOME:-$(ls -d "$HOME/Library/Android/sdk/ndk"/* 2>/dev/null | sort | tail -n 1 || true)}
+            if [ -n "$ndk" ] && { [ -f "$repo/src/toolchain/compiler/bin/libosprey_runtime_android_arm64_arc.a" ] || [ -f "$ws/src/toolchain/compiler/bin/libosprey_runtime_android_arm64_arc.a" ]; }; then
+                ANDROID_NDK_HOME="$ndk" build_target android-arm64
+                ANDROID_NDK_HOME="$ndk" build_target android-x64
+                headers+=("$out_dir/android-arm64/libshadcn.h" "$out_dir/android-x64/libshadcn.h")
+            fi
+            verify_headers_match "${headers[@]}"
         fi
         ;;
     wasm)
@@ -144,7 +171,7 @@ case "$cmd" in
         link_and_run_c "$target"
         mkdir -p "$out_dir/wasm"
         "$bin" build "$wasm_dir" --target=wasm32 -o "$out_dir/wasm/shadcn.wasm"
-        node "$capi_dir/parity.mjs" "$bin" "$capi_dir" "$out_dir/$target/test_shadcn_capi" "$wasm_dir/test.mjs" "$out_dir/wasm/shadcn.wasm"
+        node "$capi_dir/parity.mjs" "$bin" "$capi_dir/batch" "$out_dir/$target/test_shadcn_capi" "$wasm_dir/test.mjs" "$out_dir/wasm/shadcn.wasm"
         ;;
     package)
         target=${1:-$(host_target)}

@@ -1,9 +1,12 @@
 // Implements [DESIGN-SYSTEM-TEMPLATE] & [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]:
 // verifies the test-only Material Design 3 package, StyleJson serialization, and conformance failures by name.
-namespace material
+namespace material_tests
 
-import shadcn_wire::StyleJson
 import design::States
+import material::Conformance
+import material::MaterialPalette
+import material::MaterialSystem
+import shadcn_wire::StyleJson
 
 restState () = States::rest ()
 stateOf name = States::named name ?: States::rest ()
@@ -11,8 +14,8 @@ filledProp () = "variant=filled"
 outlinedProp () = "variant=outlined"
 focusKey () = "focus-visible"
 invFocusKey () = "invalid,focus-visible"
-animEdit m = design::SetAnimation(_0 = design::Animation(movement = m, duration = 200, easing = [], opacity = 1.0, scale = 1.0))
-cp (n, fg, bg, req) = ContrastPair(pairName = n, fg = fg, bg = bg, required = req)
+animEdit m = design::SetAnimation(_0 = design::Animation(movement = m, duration = 200, easing = [], opacity = 1.0, scale = 1.0, slide = 0.0))
+cp (n, fg, bg, req) = material::ContrastPair(pairName = n, fg = fg, bg = bg, required = req)
 stubComp (n, b, d) = design::Component(name = n, base = b, delivers = d, labelled = false, props = [], parts = [], states = [])
 
 materialPairs () =

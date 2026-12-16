@@ -918,12 +918,17 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
     let patch = tap_adopt(regions, canvas, keys, "open keysL");
     let card = |shown: &Shown, id| {
         let suffix = format!(" {id}");
-        let a = shown
+        let cards: Vec<_> = shown
             .scenes
             .values()
             .flat_map(|s| &s.access)
-            .find(|a| a.label.starts_with("Canvas ") && a.label.ends_with(&suffix))
-            .expect("patch card");
+            .filter(|a| a.label.starts_with("Canvas "))
+            .collect();
+        let labels: Vec<_> = cards.iter().map(|a| a.label.as_str()).collect();
+        let a = cards
+            .iter()
+            .find(|a| a.label.ends_with(&suffix))
+            .unwrap_or_else(|| panic!("no patch card {id} among {labels:?}"));
         (a.x + a.w / 2.0, a.y + a.h / 2.0, a.w, a.h)
     };
     for id in 1..6 {

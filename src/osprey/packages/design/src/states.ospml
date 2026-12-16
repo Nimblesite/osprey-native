@@ -130,15 +130,11 @@ module States
         Invalid => "invalid"
         Disabled => "disabled"
 
-    parseFlag text = match text
-        "hover" => Success(value = Hover)
-        "pressed" => Success(value = Pressed)
-        "focus-visible" => Success(value = FocusVisible)
-        "selected" => Success(value = Selected)
-        "open" => Success(value = Open)
-        "invalid" => Success(value = Invalid)
-        "disabled" => Success(value = Disabled)
-        _ => Error(message = "unknown state `${text}`")
+    flags () = [Hover, Pressed, FocusVisible, Selected, Open, Invalid, Disabled]
+
+    parseFlag text = match filterList (flags (), \flag => name flag == text)
+        [flag, ..._] => Success(value = flag)
+        [] => Error(message = "unknown state `${text}`")
 
     entered (found, text) = match found
         Error message => Error(message = message)

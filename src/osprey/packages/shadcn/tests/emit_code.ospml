@@ -74,7 +74,6 @@ module EmitCode
     export emitNamesOspml (spec : CatalogSpec) =
         tokCtors = mapList (spec.tokens, CatalogGen::tokenCtor)
         tokNameArms = mapList (spec.tokens, \t => "        ${CatalogGen::tokenCtor t} => \"${t}\"")
-        tokParseArms = mapList (spec.tokens, \t => "        \"${t}\" => Success(value = ${CatalogGen::tokenCtor t})")
         compNameArms = mapList (spec.components, \c => "        Comp${c.ctor} => \"${c.name}\"")
         compPropArms = mapList (spec.components, compPropsArm)
         elemCompArms = mapList (spec.components, elemCompArm)
@@ -103,10 +102,10 @@ module EmitCode
         valHelpers,
         "${dToks}\n    export colourTokens () = [${join tokCtors ", "}]",
         "${dTokName}\n    export colourTokenName token = match token\n${join tokNameArms "\n"}",
-        "${dTokParse}\n    export colourToken text = match text\n${join tokParseArms "\n"}\n        _ => Error(message = \"`${interp "text"}` is not a theme token\")",
+        "${dTokParse}\n    export colourToken text = match filterList (colourTokens (), \\token => colourTokenName token == text)\n        [token, ..._] => Success(value = token)\n        [] => Error(message = \"`${interp "text"}` is not a theme token\")",
         "${dRadii}\n    export radiusTokens () = [RadiusSm, RadiusMd, RadiusLg, RadiusXl]",
         "${dRadName}\n    export radiusName radius = match radius\n        RadiusSm => \"sm\"\n        RadiusMd => \"md\"\n        RadiusLg => \"lg\"\n        RadiusXl => \"xl\"",
-        "${dRadParse}\n    export radiusToken text = match text\n        \"sm\" => Success(value = RadiusSm)\n        \"md\" => Success(value = RadiusMd)\n        \"lg\" => Success(value = RadiusLg)\n        \"xl\" => Success(value = RadiusXl)\n        _ => Error(message = \"unknown radius `${interp "text"}`\")",
+        "${dRadParse}\n    export radiusToken text = match filterList (radiusTokens (), \\radius => radiusName radius == text)\n        [radius, ..._] => Success(value = radius)\n        [] => Error(message = \"unknown radius `${interp "text"}`\")",
         "${dCompName}\n    export componentName comp = match comp\n${join compNameArms "\n"}",
         "${dCompProps}\n    export componentProps comp = match comp\n${join compPropArms "\n"}",
         "${dElComp}\n    export elementComponent el = match el\n${join elemCompArms "\n"}",

@@ -71,39 +71,9 @@ module Names
     TokenRing
     ```
     *)
-    export colourToken text = match text
-        "background" => Success(value = TokenBackground)
-        "foreground" => Success(value = TokenForeground)
-        "card" => Success(value = TokenCard)
-        "card-foreground" => Success(value = TokenCardForeground)
-        "popover" => Success(value = TokenPopover)
-        "popover-foreground" => Success(value = TokenPopoverForeground)
-        "primary" => Success(value = TokenPrimary)
-        "primary-foreground" => Success(value = TokenPrimaryForeground)
-        "secondary" => Success(value = TokenSecondary)
-        "secondary-foreground" => Success(value = TokenSecondaryForeground)
-        "muted" => Success(value = TokenMuted)
-        "muted-foreground" => Success(value = TokenMutedForeground)
-        "accent" => Success(value = TokenAccent)
-        "accent-foreground" => Success(value = TokenAccentForeground)
-        "destructive" => Success(value = TokenDestructive)
-        "border" => Success(value = TokenBorder)
-        "input" => Success(value = TokenInput)
-        "ring" => Success(value = TokenRing)
-        "chart-1" => Success(value = TokenChart1)
-        "chart-2" => Success(value = TokenChart2)
-        "chart-3" => Success(value = TokenChart3)
-        "chart-4" => Success(value = TokenChart4)
-        "chart-5" => Success(value = TokenChart5)
-        "sidebar" => Success(value = TokenSidebar)
-        "sidebar-foreground" => Success(value = TokenSidebarForeground)
-        "sidebar-primary" => Success(value = TokenSidebarPrimary)
-        "sidebar-primary-foreground" => Success(value = TokenSidebarPrimaryForeground)
-        "sidebar-accent" => Success(value = TokenSidebarAccent)
-        "sidebar-accent-foreground" => Success(value = TokenSidebarAccentForeground)
-        "sidebar-border" => Success(value = TokenSidebarBorder)
-        "sidebar-ring" => Success(value = TokenSidebarRing)
-        _ => Error(message = "`${text}` is not a theme token")
+    export colourToken text = match filterList (colourTokens (), \token => colourTokenName token == text)
+        [token, ..._] => Success(value = token)
+        [] => Error(message = "`${text}` is not a theme token")
 
     (** All four named radii on shadcn's scale.
     # Examples
@@ -140,12 +110,9 @@ module Names
     RadiusXl
     ```
     *)
-    export radiusToken text = match text
-        "sm" => Success(value = RadiusSm)
-        "md" => Success(value = RadiusMd)
-        "lg" => Success(value = RadiusLg)
-        "xl" => Success(value = RadiusXl)
-        _ => Error(message = "unknown radius `${text}`")
+    export radiusToken text = match filterList (radiusTokens (), \radius => radiusName radius == text)
+        [radius, ..._] => Success(value = radius)
+        [] => Error(message = "unknown radius `${text}`")
 
     (** Upstream component name of `comp`.
     # Examples

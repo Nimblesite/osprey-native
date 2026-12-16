@@ -43,7 +43,9 @@ module Utilities
         "white" => Success(value = Colours::solid (255, 255, 255))
         "black" => Success(value = Colours::solid (0, 0, 0))
         "transparent" => Success(value = Colours::clear ())
-        _ => Themes::colour (theme, name)
+        "sonner-description" => Success(value = Themes::sonnerDescription theme.appearance)
+        "sonner-cancel" => Success(value = Themes::sonnerCancel theme.appearance)
+        _ => then (Names::colourToken name, \tok => Themes::colour (theme, tok))
 
     // `primary/90` is the token at 90% of its own opacity.
     colour (theme, text) = match split text "/" ?: []
@@ -111,8 +113,8 @@ module Utilities
         "none" => Success(value = 0.0)
         "xs" => Success(value = 2.0)
         "full" => Success(value = 9999.0)
-        _ => match Themes::radius (theme, name)
-            Success value => Success(value = value)
+        _ => match Names::radiusToken name
+            Success token => Success(value = Themes::radius (theme, token))
             Error _ => points (name, \v => Success(value = v))
 
     sized (size, height) = Success(value = [design::SetTextSize(_0 = size), design::SetLineHeight(_0 = height)])
@@ -387,7 +389,7 @@ module Utilities
     (** The edits a class makes in `theme`, none for a class a renderer has no use for, or an error for one this reader does not know.
     # Examples
     ```osprey
-    shown class = match Themes::standard false
+    shown class = match Themes::standard design::Light
         Error message => message
         Success theme => match Utilities::read (theme, class)
             Success edits => "${length edits}"

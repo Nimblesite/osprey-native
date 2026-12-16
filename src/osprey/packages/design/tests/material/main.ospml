@@ -10,46 +10,44 @@ import material::MaterialPalette
 import material::MaterialSystem
 
 restState () = States::rest ()
-stateOf name = States::named name ?: States::rest ()
 filledProp () = "variant=filled"
 outlinedProp () = "variant=outlined"
-focusKey () = "focus-visible"
-invFocusKey () = "invalid,focus-visible"
+invFocus () = States::of [design::Invalid, design::FocusVisible]
 
-expectBox (comp, part, props, st, dark, check) = match MaterialSystem::style (comp, part, props, st, dark, 1280)
+expectBox (comp, part, props, st, mode, check) = match MaterialSystem::style (comp, part, props, st, mode, 1280)
     Error m => expect (m, "expected success")
     Success box => check box
 
 testMaterialButton () =
-    expectBox ("button", "button", filledProp (), restState (), false, \box =>
+    expectBox ("button", "button", filledProp (), restState (), design::Light, \box =>
         expect (Colours::hex box.ink, "#FFFFFF")
         expect (box.corners.topLeft, 20.0)
         expect (box.padding.left, 24.0)
         expect (box.opacity, 1.0))
-    expectBox ("button", "button", filledProp (), stateOf "hover", false, \box =>
+    expectBox ("button", "button", filledProp (), States::hover, design::Light, \box =>
         hasOverlay = match box.overlay
             design::Solid c => c.alpha == 0.08
             _ => false
         expect (hasOverlay, true))
-    expectBox ("button", "button", "variant=elevated", stateOf "hover", false, \box =>
+    expectBox ("button", "button", "variant=elevated", States::hover, design::Light, \box =>
         expect (length box.shadows, 2)
         expect (Colours::hex box.ink, "#6750A4")
         expect ((listGet box.shadows 1 ?: design::Shadow(x = 0.0, y = 0.0, blur = 0.0, spread = 0.0, colour = Colours::clear (), inset = false)).blur, 6.0))
-    expectBox ("button", "button", outlinedProp (), stateOf (invFocusKey ()), true, \box =>
+    expectBox ("button", "button", outlinedProp (), invFocus (), design::Dark, \box =>
         expect (Colours::hex box.border.colour, "#F2B8B5")
         expect (Colours::hex box.ring.colour, "#F2B8B5")
         expect (box.ring.width, 3.0))
-    expectBox ("button", "button", "variant=text", stateOf "hover,focus-visible,disabled", false, \box =>
+    expectBox ("button", "button", "variant=text", States::of [design::Hover, design::FocusVisible, design::Disabled], design::Light, \box =>
         expect (box.opacity, 0.38)
         expect (box.padding.left, 12.0))
-    six = States::across (\st => MaterialSystem::style ("button", "button", filledProp (), st, false, 1280) ?: design::Styles::plain (MaterialPalette::light ()).onPrimary, restState ())
+    six = States::across (\st => MaterialSystem::style ("button", "button", filledProp (), st, design::Light, 1280) ?: design::Styles::plain (MaterialPalette::light ()).onPrimary, restState ())
     expect (six.rest.opacity, 1.0)
     expect (six.hoveredFocused.ring.width, 3.0)
     expect (join (MaterialSystem::deferredFeatures, ","), "ripple")
     expect (length (MaterialPalette::nativeThemeMap ()), 12)
 
 testMaterialTextField () =
-    expectBox ("text-field", "text-field", filledProp (), stateOf (focusKey ()), false, \box =>
+    expectBox ("text-field", "text-field", filledProp (), States::focusVisible, design::Light, \box =>
         expect (box.corners.topLeft, 4.0)
         expect (box.corners.bottomLeft, 0.0)
         expect (box.border.widths.bottom, 2.0)
@@ -58,19 +56,19 @@ testMaterialTextField () =
             design::Column => true
             _ => false
         expect (isCol, true))
-    expectBox ("text-field", "text-field", outlinedProp (), stateOf (invFocusKey ()), false, \box =>
+    expectBox ("text-field", "text-field", outlinedProp (), invFocus (), design::Light, \box =>
         expect (box.corners.bottomLeft, 4.0)
         expect (box.border.widths.top, 2.0)
         expect (Colours::hex box.border.colour, "#B3261E"))
-    expectBox ("text-field", "text-field-supporting", outlinedProp (), stateOf (invFocusKey ()), false, \box =>
+    expectBox ("text-field", "text-field-supporting", outlinedProp (), invFocus (), design::Light, \box =>
         expect (Colours::hex box.ink, "#B3261E"))
-    match MaterialSystem::style ("text-field", "unknown-part", filledProp (), restState (), false, 1280)
+    match MaterialSystem::style ("text-field", "unknown-part", filledProp (), restState (), design::Light, 1280)
         Success _ => expect ("ok", "should fail")
         Error msg => expect (contains (msg, "unknown material text-field part"), true)
 
-pageOf dark = (MaterialPalette::tokens dark).surface
+pageOf mode = (MaterialPalette::tokens mode).surface
 
-materialStyle (component, part, props, now, dark) = MaterialSystem::style (component, part, props, now, dark, 1280)
+materialStyle (component, part, props, now, mode) = MaterialSystem::style (component, part, props, now, mode, 1280)
 
 testConformancePassesMaterial () =
     report = Conformance::run ("material", MaterialSystem::components (), pageOf, materialStyle)
@@ -79,7 +77,7 @@ testConformancePassesMaterial () =
     // Button: 1 part, 5 variants; TextField: 4 parts, 2 variants; 6 cases each, light and dark.
     expect (report.checked, 156)
 
-pressStates () = ["hover", focusKey ()]
+pressStates () = [design::Hover, design::FocusVisible]
 
 pressable () = design::Component(name = "key", base = design::Press, delivers = design::Tapped, explained = true, props = [], parts = [design::Part(name = "key", parent = "", role = design::Button, labelled = true)], states = pressStates ())
 
@@ -115,10 +113,9 @@ testConformanceNegativeFixtures () =
     expect (firstFault (key(parts = [partOf ("close", "", design::Button, false)]), ringed), "label: close is a button that asks for no accessible name")
     expect (firstFault (key(parts = [partOf ("sheet", "", design::Dialog, false)]), ringed), "label: sheet is a dialog that asks for no accessible name")
     expect (firstFault (key(props = [design::Prop(name = "size", values = ["small"], initial = "huge")]), ringed), "prop: key.size starts as `huge`, which is not one of its values")
-    expect (firstFault (key(states = [focusKey ()]), ringed), "state: key has a control but no hover style")
-    expect (firstFault (key(states = ["hover"]), ringed), "state: key has a control but no focus-visible style")
-    expect (firstFault (key(states = listConcat ["rest"] (pressStates ())), ringed), "state: unknown state `rest` (key  rest light)")
-    expect (firstFault (key(explained = false, states = listConcat (pressStates ()) ["invalid"]), ringed), "message: key can be invalid but does not ask for words that say why")
+    expect (firstFault (key(states = [design::FocusVisible]), ringed), "state: key has a control but no hover style")
+    expect (firstFault (key(states = [design::Hover]), ringed), "state: key has a control but no focus-visible style")
+    expect (firstFault (key(explained = false, states = listConcat (pressStates ()) [design::Invalid]), ringed), "message: key can be invalid but does not ask for words that say why")
     expect (firstFault (key, \(_, part, _, _, _) => Error(message = "no `${part}` here")), "resolve: key: no `key` here (key   light)")
 
 dimmed (one, two, three, now, dark) = match now.disabled
@@ -139,12 +136,18 @@ testConformanceStyles () =
     expect (firstFault (key, edited [design::SetRingWidth(_0 = 0.0)]), "focus: key: its mark is 1.0, below 3 (key  focus-visible light)")
     expect (firstFault (key, edited [design::SetOpacity(_0 = 1.5)]), "style: key has a colour or a length out of range (key   light)")
     expect (firstFault (key, edited [design::SetTextSize(_0 = -1.0)]), "style: key has a colour or a length out of range (key   light)")
-    disabled = key(states = listConcat (pressStates ()) ["disabled"])
+    grad = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = white ()), design::Stop(at = 1.0, colour = black ())]))
+    expect (failures (key, edited [design::SetPaint(_0 = grad)]), [])
+    focusOnly = \(one, two, three, now : design::State, dark) => match now.focusVisible
+        true => ringed (one, two, three, now, dark)
+        false => Error(message = "no rest")
+    expect (contains (firstFault (key, focusOnly), "resolve: key: no rest"), true)
+    disabled = key(states = listConcat (pressStates ()) [design::Disabled])
     expect (failures (disabled, dimmed), [])
 
 main () =
     test ("Material M3 Button: 5 variants, overlay state layers, elevation, invalid+focus, disabled, deferred ripple", testMaterialButton)
     test ("Material M3 TextField: filled/outlined, 4 parts, focus/invalid/error refusal", testMaterialTextField)
     test ("Conformance suite passes unchanged on Material Design 3", testConformancePassesMaterial)
-    test ("Conformance names an empty component, an unnamed, orphaned or unlabelled part, a bad prop, a missing or unknown state, a missing message and an unresolved part", testConformanceNegativeFixtures)
+    test ("Conformance names an empty component, an unnamed, orphaned or unlabelled part, a bad prop, a missing state, a missing message and an unresolved part", testConformanceNegativeFixtures)
     test ("Conformance names unreadable text, a focus mark that cannot be seen and a value out of range, and leaves disabled parts alone", testConformanceStyles)

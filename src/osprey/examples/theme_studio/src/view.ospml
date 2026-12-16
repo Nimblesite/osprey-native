@@ -13,7 +13,7 @@ import design::Colours
 module View
     now () = perform Signal<Recipe>.read ()
 
-    colour (theme, name) = Themes::colour (theme, name) ?: Colours::solid (0, 0, 0)
+    colour (theme, tok) = Themes::colour (theme, tok) ?: Colours::solid (0, 0, 0)
 
     kept (out, result) = match result
         Success s => listAppend out s
@@ -29,14 +29,14 @@ module View
     judged (r, page) = \s => Board::verdict (s, page, r.mood == "disabled")
 
     // The samples whose words cannot be read well enough, in reading order.
-    failing (theme, r) = filterList (worn (theme, r), \s => Board::passes (judged (r, colour (theme, "background")) s) == false)
+    failing (theme, r) = filterList (worn (theme, r), \s => Board::passes (judged (r, colour (theme, shadcn::TokenBackground)) s) == false)
 
     told (s, name) = ui::Accessible(accessRole = ui::Pressable, accessLabel = s.sample.label, accessLeft = s.sample.left, accessTop = s.sample.top, accessWidth = s.sample.wide, accessHeight = max 24.0 s.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = s.sample.label == name)
 
     painted (r, theme) =
-        ink = colour (theme, "foreground")
+        ink = colour (theme, shadcn::TokenForeground)
         all = worn (theme, r)
-        heads = [Board::page (colour (theme, "background")), Board::heading ("Buttons", 36.0, ink), Board::heading ("Badges", 200.0, ink), Board::heading ("Fields", 276.0, ink), Board::heading ("Surfaces", 392.0, ink)]
+        heads = [Board::page (colour (theme, shadcn::TokenBackground)), Board::heading ("Buttons", 36.0, ink), Board::heading ("Badges", 200.0, ink), Board::heading ("Fields", 276.0, ink), Board::heading ("Surfaces", 392.0, ink)]
         shapes = foldList (all, heads, \(out, s) => listConcat out (Board::drawn (s, r.picked, ink)))
         Ui::described (Ui::scene (Board::wide, Board::tall, [], shapes, Touched), mapList (all, \s => told (s, r.picked)))
 
@@ -77,7 +77,7 @@ module View
 
     detail (r, theme) = match filterList (worn (theme, r), \s => s.sample.label == r.picked)
         [s, ..._] =>
-            v = judged (r, colour (theme, "background")) s
+            v = judged (r, colour (theme, shadcn::TokenBackground)) s
             [Ui::styled (s.sample.label, ui::Heading, ui::Primary), result v, Ui::pair ("Contrast", figure v), Ui::pair ("Text", Colours::hex s.box.ink), Ui::pair ("Radius", "${decimal s.box.corners.topLeft} pt")]
         [] => []
 

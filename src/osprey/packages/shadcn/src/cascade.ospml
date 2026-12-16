@@ -32,16 +32,22 @@ module Cascade
         plain = replace class "!" "" ?: class
         Rule(order = satAdd (reading.order, weight class), needs = asked (reading, class), edits = Utilities::read (theme, plain) ?: [])
 
-    reaching (reading : Reading, source : Source) =
-        sized = reading.lacks != "" && contains (source.classes, reading.lacks)
-        !reading.skipped && reading.reach == source.reach && !sized
+    lacksClass (lacks, classes) = match lacks
+        LacksNone => false
+        LacksSize => contains (classes, "size-")
+        LacksText => contains (classes, "text-")
 
-    own (reading : Reading) = !reading.skipped && reading.reach == ""
+    reaching (reading : Reading, source : Source) =
+        !reading.skipped && reading.reach == source.reach && !(lacksClass (reading.lacks, source.classes))
+
+    own (reading : Reading) = !reading.skipped && reading.reach == ReachSelf
+
+    hasPropValue (chosen, wanted) = !(isEmpty (filterList (chosen, \one => PropValues::same (one, wanted))))
 
     // Props and width are settled once; states are asked on every draw.
     settled (width, chosen) = \need => match need
         Wider points => width >= points
-        Holds wanted => listContains chosen "${wanted.prop}=${wanted.value}"
+        Holds wanted => hasPropValue (chosen, wanted)
         _ => true
 
     lasting need = match need
@@ -51,25 +57,27 @@ module Cascade
 
     allHold (needs, holds) = isEmpty (filterList (needs, \need => !(holds need)))
 
-    added (theme, kept) = \(rules, pieces) =>
+    added (comp, theme, kept) = \(rules, pieces) =>
         class = lastOf pieces
-        reading = Variants::read (theme.dark, filterList (pieces, \piece => piece != class))
+        reading = Variants::read (comp, theme.appearance, filterList (pieces, \piece => piece != class))
         match kept reading
             true => listAppend rules (ruled (theme, class, reading))
             false => rules
 
-    rulesOf (theme, classes, kept) = foldList (mapList (words classes, Variants::pieces), [], added (theme, kept))
+    rulesOf (comp, theme, classes, kept) = foldList (mapList (words classes, Variants::pieces), [], added (comp, theme, kept))
 
     chosenClasses (source : Source, chosen) =
-        picked = filterList (source.choices, \choice => listContains chosen "${choice.prop}=${choice.value}")
+        picked = filterList (source.choices, \choice => hasPropValue (chosen, choice.when))
         foldList (picked, "${source.browser} ${source.classes}", \(text, choice) => "${text} ${choice.classes}")
 
-    named (sources, part) = filterList (sources, \(source : Source) => source.part == part)
+    named (sources, part) = filterList (sources, \(source : Source) => Parts::same (source.part, part))
 
     // The part's own line of parents, the root first.
-    lineage (sources, source) = match named (sources, source.parent)
-        [parent, ..._] => listAppend (lineage (sources, parent)) source
-        [] => [source]
+    lineage (sources, source) = match source.parent
+        None => [source]
+        Some parentPart => match named (sources, parentPart)
+            [parent, ..._] => listAppend (lineage (sources, parent)) source
+            [] => [source]
 
     ordered rules = listSortBy (rules, \(a, b : Rule) => satSub (a.order, b.order))
 
@@ -77,38 +85,38 @@ module Cascade
         static = filterList (rules, \rule => allHold (rule.needs, settled (width, chosen)))
         ordered (mapList (static, \rule => rule(needs = filterList (rule.needs, lasting))))
 
-    levelled (theme, width, chosen) = \(levels : List<Level>, source, above) =>
-        reached = foldList (above, [], \(rules, parent) => listConcat rules (rulesOf (theme, chosenClasses (parent, chosen), \reading => source.reach != "" && reaching (reading, source))))
-        mine = rulesOf (theme, chosenClasses (source, chosen), own)
+    levelled (comp, theme, width, chosen) = \(levels : List<Level>, source, above) =>
+        reached = foldList (above, [], \(rules, parent) => listConcat rules (rulesOf (comp, theme, chosenClasses (parent, chosen), \reading => source.reach != ReachSelf && reaching (reading, source))))
+        mine = rulesOf (comp, theme, chosenClasses (source, chosen), own)
         listAppend levels (Level(role = source.role, rules = applying (listConcat reached mine, width, chosen)))
 
-    descended (theme, width, chosen, line) = match line
+    descended (comp, theme, width, chosen, line) = match line
         [] => []
         _ =>
             above = listReverse (listDrop (listReverse line) 1)
-            levelled (theme, width, chosen) (descended (theme, width, chosen, above), listGet (listReverse line) 0 ?: blank (), above)
+            levelled (comp, theme, width, chosen) (descended (comp, theme, width, chosen, above), listGet (listReverse line) 0 ?: blank (), above)
 
-    blank () = Anatomy::part ("", "", "presentation", "")
+    blank () = Anatomy::part (OfLabel, None, design::Presentation, "")
 
     still line = !(isEmpty (filterList (line, \(source : Source) => contains (source.classes, "isabled:pointer-events-none") || contains (source.classes, "[disabled]:pointer-events-none"))))
 
-    token (theme, name) = Themes::colour (theme, name) ?: Colours::clear ()
+    token (theme, tok) = Themes::colour (theme, tok) ?: Colours::clear ()
 
     (** One part of a component made ready: its classes read, its props and width settled. Keep it and `paint` it for each set of states.
     # Examples
     ```osprey
-    label = Anatomy::part ("label", "", "text", "text-sm hover:underline")
-    match Themes::standard false
-        Success theme => print "${length (Cascade::prepare (theme, 1024, [label], label, [])).levels}"
+    label = Anatomy::part (OfLabel, None, design::PlainText, "text-sm hover:underline")
+    match Themes::standard design::Light
+        Success theme => print "${length (Cascade::prepare (theme, 1024, CompLabel, [label], label, [])).levels}"
         Error message => print message
     ```
     ```output
     1
     ```
     *)
-    export prepare (theme, width, sources, source, chosen) =
+    export prepare (theme, width, comp, sources, source, chosen) =
         line = lineage (sources, source)
-        Drawing(inert = still line, legible = theme.legible, page = token (theme, "background"), ink = token (theme, "foreground"), line = token (theme, "border"), glow = Colours::fade (token (theme, "ring"), 0.5), levels = descended (theme, width, chosen, line))
+        Drawing(inert = still line, legible = theme.legible, page = token (theme, TokenBackground), ink = token (theme, TokenForeground), line = token (theme, TokenBorder), glow = Colours::fade (token (theme, TokenRing), 0.5), levels = descended (comp, theme, width, chosen, line))
 
     // Upstream's menus move focus with the pointer, so a hovered item is a focused one.
     answered (current : design::State, role) = \need => match need
@@ -138,12 +146,12 @@ module Cascade
     (** A prepared part's style in one set of states. A part inside another starts from that part's text and ink.
     # Examples
     ```osprey
-    label = Anatomy::part ("label", "", "text", "text-sm hover:underline")
-    shown (drawing, states) = match design::States::named states
-        Success current => "${(Cascade::paint (drawing, current)).text.underline}"
-        Error message => message
-    match Themes::standard false
-        Success theme => print "${shown (Cascade::prepare (theme, 1024, [label], label, []), "")} ${shown (Cascade::prepare (theme, 1024, [label], label, []), "hover")}"
+    label = Anatomy::part (OfLabel, None, design::PlainText, "text-sm hover:underline")
+    shown (drawing, st) = "${(Cascade::paint (drawing, st)).text.underline}"
+    match Themes::standard design::Light
+        Success theme =>
+            d = Cascade::prepare (theme, 1024, CompLabel, [label], label, [])
+            print "${shown (d, design::States::rest ())} ${shown (d, design::States::hover)}"
         Error message => print message
     ```
     ```output
@@ -164,7 +172,7 @@ module Cascade
     (** The classes of `classes` this package cannot read in `theme`. Upstream adding one fails the package's tests rather than changing a style silently.
     # Examples
     ```osprey
-    match Themes::standard false
+    match Themes::standard design::Light
         Success theme => print (join (Cascade::unknown (theme, "px-4 hover:blur-md flex")) " ")
         Error message => print message
     ```

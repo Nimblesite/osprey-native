@@ -1,0 +1,140 @@
+// [SHADCN-TYPED] [SHADCN-PIN] Reads the pinned shadcn@4.24.1 source (`a3ba5d44947e53034ac124f728e20b3b5b20e53f`)
+// so every token, component, part, prop and value type is generated straight from upstream, never typed by hand.
+namespace shadcntests
+
+(** Fetches and reads upstream shadcn@4.24.1 files from a cached sparse git checkout. *)
+module Upstream
+    pin () = "a3ba5d44947e53034ac124f728e20b3b5b20e53f"
+    root () = env "PWD" ?: "."
+    cacheDir () = "${root ()}/target/shadcn-pin/${pin ()}"
+    themesRel () = "apps/v4/registry/themes.ts"
+    uiRel () = "apps/v4/registry/new-york-v4/ui"
+
+    run (program, arguments, folder) = match runArgv (program, arguments, folder)
+        Error why => Error(message = "${program}: ${why}")
+        Success job =>
+            status = runStatus job
+            out = runStdout job
+            err = runStderr job
+            _freed = runFree job
+            match status == 0
+                true => Success(value = out)
+                false => Error(message = "${program} stopped with ${toString status}: ${err}")
+
+    then (result, next) = match result
+        Error why => Error(message = why)
+        Success value => next value
+
+    fetched dir =
+        _made = mapList (["${root ()}/target", "${root ()}/target/shadcn-pin", dir], makeDir)
+        use _ <- then (run ("git", ["init", "--quiet"], dir))
+        use _ <- then (run ("git", ["sparse-checkout", "set", "--no-cone", "/${themesRel ()}", "/${uiRel ()}/"], dir))
+        use _ <- then (run ("git", ["fetch", "--quiet", "--depth=1", "--filter=blob:none", "https://github.com/shadcn-ui/ui.git", pin ()], dir))
+        use _ <- then (run ("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", pin ()], dir))
+        Success(value = dir)
+
+    verified dir = match run ("git", ["rev-parse", "HEAD"], dir)
+        Error why => Error(message = why)
+        Success head => match trim head == pin ()
+            true => Success(value = dir)
+            false => Error(message = "shadcn pin mismatch: ${trim head} != ${pin ()}")
+
+    existing dir = match fileSize "${dir}/${themesRel ()}"
+        Success _ => verified dir
+        Error _ => fetched dir
+
+    (** Returns the checkout folder holding pinned shadcn@4.24.1. *)
+    export ready () = match env "SHADCN_PIN_DIR"
+        Success override => match override != ""
+            true => verified override
+            false => existing (cacheDir ())
+        Error _ => existing (cacheDir ())
+
+    unquote text = replace (trim text) "\"" "" ?: trim text
+
+    tokenKey line = match split line ":" ?: []
+        [raw, ..._] =>
+            key = unquote raw
+            match key == "" || key == "radius" || startsWith (key, "//")
+                true => []
+                false => [key]
+        _ => []
+
+    flat lists = foldList (lists, [], \(all, some) => listConcat all some)
+
+    addUnique (seen, x) = match listContains seen x
+        true => seen
+        false => listAppend seen x
+
+    dedup xs = foldList (xs, [], addUnique)
+
+    (** Reads all 31 neutral theme colour token names from upstream `themes.ts` in upstream order. *)
+    export tokens dir = match readFile "${dir}/${themesRel ()}"
+        Error why => Error(message = why)
+        Success text =>
+            afterNeutral = listGet (split text "name: \"neutral\"" ?: []) 1 ?: ""
+            afterLight = listGet (split afterNeutral "light: {" ?: []) 1 ?: ""
+            body = listGet (split afterLight "}" ?: []) 0 ?: ""
+            found = dedup (flat (mapList (split body "\n" ?: [], tokenKey)))
+            match length found == 31
+                true => Success(value = found)
+                false => Error(message = "expected 31 neutral tokens in themes.ts, found ${length found}")
+
+    (** Reads one upstream component source file (`<name>.tsx`). *)
+    export tsx (dir, name) = readFile "${dir}/${uiRel ()}/${name}.tsx"
+
+    afterPrefix (text, prefix) = listDrop (split text prefix ?: []) 1
+
+    beforeDelim (text, delim) = listGet (split text delim ?: []) 0 ?: ""
+
+    (** Every `data-slot="..."` value declared in `source`, in upstream order. *)
+    export slots source = dedup (filterList (mapList (afterPrefix (source, "data-slot=\""), \piece => beforeDelim (piece, "\"")), \s => s != ""))
+
+    // Finds the balanced `{ ... }` body immediately after `marker`.
+    braceStep (text, at, depth) = match at >= length text
+        true => at
+        false =>
+            ch = substring (text, at, satAdd at 1) ?: ""
+            next = match ch
+                "{" => satAdd depth 1
+                "}" => satSub depth 1
+                _ => depth
+            match next == 0
+                true => at
+                false => braceStep (text, satAdd at 1, next)
+
+    blockAfter (text, marker) = match split text marker ?: []
+        [_, rest, ..._] => substring (rest, 0, braceStep (rest, 0, 1)) ?: ""
+        _ => ""
+
+    cvaKey line =
+        t = trim line
+        match contains (t, ":") && !(startsWith (t, "\"") && !(contains (t, "\":")))
+            true =>
+                k = unquote (beforeDelim (t, ":"))
+                match k == "" || contains (k, " ") || contains (k, "[") || contains (k, "(")
+                    true => []
+                    false => [k]
+            false => []
+
+    (** Extracts the keys of a `cva` variant map (`variants: { <prop>: { ... } }`) in upstream order. *)
+    export cvaKeys (source, prop) =
+        vBlock = blockAfter (source, "variants: {")
+        pBlock = blockAfter (vBlock, "${prop}: {")
+        dedup (flat (mapList (split pBlock "\n" ?: [], cvaKey)))
+
+    (** Extracts every value of `data-[<attr>=<value>]` in `source`, in upstream order. *)
+    export dataValues (source, attr) =
+        pieces = afterPrefix (source, "data-[${attr}=")
+        vals = mapList (pieces, \piece => beforeDelim (piece, "]"))
+        dedup (filterList (vals, \v => v != "" && !(contains (v, " "))))
+
+    (** Reorders `values` so `initial` comes first, keeping the rest in upstream order. *)
+    export withInitial (initial, values) =
+        rest = filterList (values, \v => v != initial)
+        listPrepend rest initial
+
+    (** Extracts `default` value from `<prop> = "<val>"` in `source`, or falls back to `fallback`. *)
+    export propDefault (source, prop, fallback) = match split source "${prop} = \"" ?: []
+        [_, rest, ..._] => beforeDelim (rest, "\"")
+        _ => fallback

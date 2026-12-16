@@ -14,13 +14,17 @@ describe (label, result) = match result
 formatAll () =
     comps = Shadcn::components ()
     line1 = "release=${Shadcn::release ()} components=${length comps}"
-    match describe ("button-default-light", Shadcn::style ("button", "button", "variant=default,size=default", "", false, 1280))
+    defaultBtn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonDefault, size = shadcn::ButtonSizeDefault, icon = false)
+    outlineSmBtn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonOutline, size = shadcn::ButtonSizeSm, icon = false)
+    destructiveLgBtn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonDestructive, size = shadcn::ButtonSizeLg, icon = false)
+    hoverFocus = States::of [design::Hover, design::FocusVisible]
+    match describe ("button-default-light", Shadcn::style (defaultBtn, States::rest (), design::Light, 1280))
         Error msg => Error(message = msg)
-        Success line2 => match describe ("button-outline-sm-focus-dark", Shadcn::style ("button", "button", "variant=outline,size=sm", "hover,focus-visible", true, 1280))
+        Success line2 => match describe ("button-outline-sm-focus-dark", Shadcn::style (outlineSmBtn, hoverFocus, design::Dark, 1280))
             Error msg => Error(message = msg)
-            Success line3 => match Shadcn::theme false
+            Success line3 => match Shadcn::theme design::Light
                 Error msg => Error(message = "theme error: ${msg}")
-                Success light => match Shadcn::part (light, 1280, "button", "button", "variant=destructive,size=lg")
+                Success light => match Shadcn::part (light, 1280, destructiveLgBtn)
                     Error msg => Error(message = "part error: ${msg}")
                     Success drawing =>
                         all = States::across (\st => Cascade::paint (drawing, st), States::rest ())

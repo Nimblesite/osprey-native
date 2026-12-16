@@ -7,8 +7,10 @@ import design::Colours
 import design::States
 import material::MaterialPalette
 import material::MaterialSystem
+import shadcn::Names
 import shadcn::Shadcn
 import shadcn::Themes
+import shadcn_req::ShadcnParse
 import shadcn_req::ShadcnRequest
 import shadcn_wire::StyleJson
 
@@ -26,11 +28,11 @@ kHoverPaint () = "{\"kind\":\"solid\",\"colour\":{\"red\":245,\"green\":245,\"bl
 kFocusRing () = "{\"width\":3.0,\"offset\":0.0,\"colour\":{\"red\":161,\"green\":161,\"blue\":161,\"alpha\":0.5,\"hex\":\"#A1A1A180\"},\"offsetColour\":{\"red\":0,\"green\":0,\"blue\":0,\"alpha\":0.0,\"hex\":\"#00000000\"},\"platform\":false}"
 
 customThemeJson radiusJson =
-    entries = join (mapList (Themes::neutral (), \t => "\"${t.name}\":\"${t.light}\"")) ","
+    entries = join (mapList (Themes::neutral (), \t => "\"${Names::colourTokenName t.token}\":\"${t.light}\"")) ","
     "{\"dark\":false,\"radius\":${radiusJson},\"tokens\":{${entries}}}"
 
 customObjectThemeJson () =
-    entries = join (mapList (Themes::neutral (), \t => "\"${t.name}\":{\"light\":\"${t.light}\",\"dark\":\"${t.dark}\"}")) ","
+    entries = join (mapList (Themes::neutral (), \t => "\"${Names::colourTokenName t.token}\":{\"light\":\"${t.light}\",\"dark\":\"${t.dark}\"}")) ","
     "{\"dark\":true,\"radius\":12.0,\"tokens\":{${entries}}}"
 
 memberKey m = match m
@@ -203,12 +205,13 @@ testShadcnRequest () =
 
 testShadcnAndMaterialSideBySide () =
     rest = States::rest ()
-    hover = States::named "hover" ?: rest
-    match Shadcn::style (kBtn (), kBtn (), kDefProps (), "", false, 1280)
+    hover = States::hover
+    btn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonDefault, size = shadcn::ButtonSizeDefault, icon = false)
+    match Shadcn::style (btn, rest, design::Light, 1280)
         Error msg => expect (msg, "shadcn button ok")
-        Success shBtn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", rest, false, 1280)
+        Success shBtn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", rest, design::Light, 1280)
             Error msg => expect (msg, "material button ok")
-            Success m3Btn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", hover, false, 1280)
+            Success m3Btn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", hover, design::Light, 1280)
                 Error msg => expect (msg, "material hover ok")
                 Success m3Hover =>
                     expect (Colours::hex shBtn.ink, "#FAFAFA")
@@ -219,11 +222,34 @@ testShadcnAndMaterialSideBySide () =
                         design::Solid _ => true
                         _ => false
                     expect (m3HasOverlay, true)
-                    expect (length (MaterialPalette::elevation (MaterialPalette::tokens false, 1)), 2)
+                    expect (length (MaterialPalette::elevation (MaterialPalette::tokens design::Light, 1)), 2)
                     expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4")
+
+isOk res = match res
+    Success _ => true
+    Error _ => false
+
+errOf res = match res
+    Success _ => "ok"
+    Error m => m
+
+// Covers every component, part, prop value and error branch of the generated C/JSON/wasm edge parser [SHADCN-TYPED].
+testEdgeParserExhaustive () =
+    forEachList (Shadcn::components (), \comp =>
+        forEachList (comp.parts, \part => expect (isOk (ShadcnParse::element (comp.name, part.name, "")), true))
+        firstPart = (listGet comp.parts 0 ?: design::Part(name = comp.name, parent = "", role = design::Group, labelled = false)).name
+        expect (contains (errOf (ShadcnParse::element (comp.name, "bogus-part", "")), "has no part `bogus-part`"), true)
+        forEachList (comp.props, \prop =>
+            forEachList (prop.values, \v => expect (isOk (ShadcnParse::element (comp.name, firstPart, "${prop.name}=${v}")), true))
+            expect (contains (errOf (ShadcnParse::element (comp.name, firstPart, "${prop.name}=bogus-val")), "has no `${prop.name}=bogus-val`"), true)
+            expect (contains (errOf (ShadcnParse::element (comp.name, firstPart, "${prop.name}=${prop.initial},${prop.name}=${prop.initial}")), "is given `${prop.name}` twice"), true)))
+    expect (contains (errOf (ShadcnParse::element (kBtn (), kBtn (), "noequals")), "has no `noequals`"), true)
+    expect (contains (errOf (ShadcnParse::element (kBtn (), kBtn (), "unknown=1")), "has no `unknown=1`"), true)
+    expect (contains (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":{\"bogus\":\"oklch(1 0 0)\"}}", kBtn (), kBtn (), "", "", 1280), "is not a theme token"), true)
 
 main () =
     test ("StyleJson whole decoded JSON matches every variant and nested field", testWholeDecodedJson)
     test ("stateStyles returns all six slots matching individual style calls and written expectations", testStateStylesAllSixSlots)
     test ("ShadcnRequest direct exports, JSON dispatch, custom themes, legible mode and errors", testShadcnRequest)
     test ("@osprey/shadcn and Material M3 resolve cleanly side-by-side in one program", testShadcnAndMaterialSideBySide)
+    test ("C/JSON/wasm edge parser covers every component, part, prop value and error branch", testEdgeParserExhaustive)

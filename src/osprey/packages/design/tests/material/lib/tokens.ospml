@@ -31,32 +31,32 @@ module MaterialPalette
 
     export withAlpha (c, a) = Colours::fade (c, a)
 
-    pick (darkMode, l, d) = match darkMode
-        true => d
-        false => l
+    pick (appearance, l, d) = match appearance
+        design::Dark => d
+        design::Light => l
 
-    tone (darkMode, lr, lg, lb, dr, dg, db) = pick (darkMode, rgb (lr, lg, lb), rgb (dr, dg, db))
+    tone (appearance, lr, lg, lb, dr, dg, db) = pick (appearance, rgb (lr, lg, lb), rgb (dr, dg, db))
 
-    export tokens darkMode = MaterialTokens(
-    primary = tone (darkMode, 103, 80, 164, 208, 188, 255),
-    onPrimary = tone (darkMode, 255, 255, 255, 56, 30, 114),
-    secondaryContainer = tone (darkMode, 232, 222, 248, 74, 68, 88),
-    onSecondaryContainer = tone (darkMode, 29, 25, 43, 232, 222, 248),
-    surface = tone (darkMode, 254, 247, 255, 20, 18, 24),
-    onSurface = tone (darkMode, 29, 27, 32, 230, 224, 233),
-    surfaceContainerLow = tone (darkMode, 247, 242, 250, 29, 27, 32),
-    surfaceContainerHighest = tone (darkMode, 230, 224, 233, 54, 52, 59),
-    onSurfaceVariant = tone (darkMode, 73, 69, 79, 202, 196, 208),
-    outline = tone (darkMode, 121, 116, 126, 147, 143, 153),
-    outlineVariant = tone (darkMode, 202, 196, 208, 73, 69, 79),
-    error = tone (darkMode, 179, 38, 30, 242, 184, 181),
-    onError = tone (darkMode, 255, 255, 255, 96, 20, 16),
-    shadow = Colours::fade (rgb (0, 0, 0), pick (darkMode, 0.15, 0.30)),
+    export tokens appearance = MaterialTokens(
+    primary = tone (appearance, 103, 80, 164, 208, 188, 255),
+    onPrimary = tone (appearance, 255, 255, 255, 56, 30, 114),
+    secondaryContainer = tone (appearance, 232, 222, 248, 74, 68, 88),
+    onSecondaryContainer = tone (appearance, 29, 25, 43, 232, 222, 248),
+    surface = tone (appearance, 254, 247, 255, 20, 18, 24),
+    onSurface = tone (appearance, 29, 27, 32, 230, 224, 233),
+    surfaceContainerLow = tone (appearance, 247, 242, 250, 29, 27, 32),
+    surfaceContainerHighest = tone (appearance, 230, 224, 233, 54, 52, 59),
+    onSurfaceVariant = tone (appearance, 73, 69, 79, 202, 196, 208),
+    outline = tone (appearance, 121, 116, 126, 147, 143, 153),
+    outlineVariant = tone (appearance, 202, 196, 208, 73, 69, 79),
+    error = tone (appearance, 179, 38, 30, 242, 184, 181),
+    onError = tone (appearance, 255, 255, 255, 96, 20, 16),
+    shadow = Colours::fade (rgb (0, 0, 0), pick (appearance, 0.15, 0.30)),
     transparent = Colours::clear ()
     )
 
-    export light () = tokens false
-    export dark () = tokens true
+    export light () = tokens design::Light
+    export dark () = tokens design::Dark
 
     export elevation (t, level) = match level
         2 => [sh (t, 1.0, 2.0, 0.0, 0.30), sh (t, 2.0, 6.0, 2.0, 0.15)]

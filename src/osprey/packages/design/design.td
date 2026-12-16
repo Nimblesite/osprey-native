@@ -284,6 +284,23 @@ union Edit {
     SetEasing(Curve)
 }
 
+# [DESIGN-CORE-STATES] Light or dark theme appearance.
+union Appearance {
+    Light
+    Dark
+}
+
+# [DESIGN-CORE-STATES] Each interaction state a component can enter, as a closed union.
+union StateFlag {
+    Hover
+    Pressed
+    FocusVisible
+    Selected
+    Open
+    Invalid
+    Disabled
+}
+
 # [DESIGN-CORE-STATES] The app knows the last four; the host tracks the first three.
 type State {
     hover: Bool
@@ -342,7 +359,7 @@ type Component {
     explained: Bool
     props: List<Prop>
     parts: List<Part>
-    states: List<String>
+    states: List<StateFlag>
 }
 
 # [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE] A part as drawn in one case: the colour behind it once every parent has painted, its own, and how much shows through.

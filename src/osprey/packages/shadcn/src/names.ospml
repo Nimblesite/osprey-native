@@ -1,0 +1,328 @@
+// Generated from pinned shadcn@4.24.1 by tests/emit_code.ospml [SHADCN-TYPED]. Do not edit by hand.
+namespace shadcn
+
+(** Upstream token, radius, component and prop spellings generated from pinned shadcn@4.24.1. *)
+module Names
+
+    valsBool () = ["false", "true"]
+    valsSmall () = ["default", "sm"]
+    valsSides () = ["bottom", "top", "left", "right"]
+    valsDestructive () = ["default", "destructive"]
+
+    (** All 31 neutral theme tokens in upstream order.
+    # Examples
+    ```osprey
+    print "${length (Names::colourTokens ())}"
+    ```
+    ```output
+    31
+    ```
+    *)
+    export colourTokens () = [TokenBackground, TokenForeground, TokenCard, TokenCardForeground, TokenPopover, TokenPopoverForeground, TokenPrimary, TokenPrimaryForeground, TokenSecondary, TokenSecondaryForeground, TokenMuted, TokenMutedForeground, TokenAccent, TokenAccentForeground, TokenDestructive, TokenBorder, TokenInput, TokenRing, TokenChart1, TokenChart2, TokenChart3, TokenChart4, TokenChart5, TokenSidebar, TokenSidebarForeground, TokenSidebarPrimary, TokenSidebarPrimaryForeground, TokenSidebarAccent, TokenSidebarAccentForeground, TokenSidebarBorder, TokenSidebarRing]
+
+    (** Upstream CSS token name of `token`.
+    # Examples
+    ```osprey
+    print (Names::colourTokenName TokenPrimaryForeground)
+    ```
+    ```output
+    primary-foreground
+    ```
+    *)
+    export colourTokenName token = match token
+        TokenBackground => "background"
+        TokenForeground => "foreground"
+        TokenCard => "card"
+        TokenCardForeground => "card-foreground"
+        TokenPopover => "popover"
+        TokenPopoverForeground => "popover-foreground"
+        TokenPrimary => "primary"
+        TokenPrimaryForeground => "primary-foreground"
+        TokenSecondary => "secondary"
+        TokenSecondaryForeground => "secondary-foreground"
+        TokenMuted => "muted"
+        TokenMutedForeground => "muted-foreground"
+        TokenAccent => "accent"
+        TokenAccentForeground => "accent-foreground"
+        TokenDestructive => "destructive"
+        TokenBorder => "border"
+        TokenInput => "input"
+        TokenRing => "ring"
+        TokenChart1 => "chart-1"
+        TokenChart2 => "chart-2"
+        TokenChart3 => "chart-3"
+        TokenChart4 => "chart-4"
+        TokenChart5 => "chart-5"
+        TokenSidebar => "sidebar"
+        TokenSidebarForeground => "sidebar-foreground"
+        TokenSidebarPrimary => "sidebar-primary"
+        TokenSidebarPrimaryForeground => "sidebar-primary-foreground"
+        TokenSidebarAccent => "sidebar-accent"
+        TokenSidebarAccentForeground => "sidebar-accent-foreground"
+        TokenSidebarBorder => "sidebar-border"
+        TokenSidebarRing => "sidebar-ring"
+
+    (** Reads an upstream CSS/JSON token string once into a `ColourToken`.
+    # Examples
+    ```osprey
+    print "${Names::colourToken "ring" ?: TokenBackground}"
+    ```
+    ```output
+    TokenRing
+    ```
+    *)
+    export colourToken text = match text
+        "background" => Success(value = TokenBackground)
+        "foreground" => Success(value = TokenForeground)
+        "card" => Success(value = TokenCard)
+        "card-foreground" => Success(value = TokenCardForeground)
+        "popover" => Success(value = TokenPopover)
+        "popover-foreground" => Success(value = TokenPopoverForeground)
+        "primary" => Success(value = TokenPrimary)
+        "primary-foreground" => Success(value = TokenPrimaryForeground)
+        "secondary" => Success(value = TokenSecondary)
+        "secondary-foreground" => Success(value = TokenSecondaryForeground)
+        "muted" => Success(value = TokenMuted)
+        "muted-foreground" => Success(value = TokenMutedForeground)
+        "accent" => Success(value = TokenAccent)
+        "accent-foreground" => Success(value = TokenAccentForeground)
+        "destructive" => Success(value = TokenDestructive)
+        "border" => Success(value = TokenBorder)
+        "input" => Success(value = TokenInput)
+        "ring" => Success(value = TokenRing)
+        "chart-1" => Success(value = TokenChart1)
+        "chart-2" => Success(value = TokenChart2)
+        "chart-3" => Success(value = TokenChart3)
+        "chart-4" => Success(value = TokenChart4)
+        "chart-5" => Success(value = TokenChart5)
+        "sidebar" => Success(value = TokenSidebar)
+        "sidebar-foreground" => Success(value = TokenSidebarForeground)
+        "sidebar-primary" => Success(value = TokenSidebarPrimary)
+        "sidebar-primary-foreground" => Success(value = TokenSidebarPrimaryForeground)
+        "sidebar-accent" => Success(value = TokenSidebarAccent)
+        "sidebar-accent-foreground" => Success(value = TokenSidebarAccentForeground)
+        "sidebar-border" => Success(value = TokenSidebarBorder)
+        "sidebar-ring" => Success(value = TokenSidebarRing)
+        _ => Error(message = "`${text}` is not a theme token")
+
+    (** All four named radii on shadcn's scale.
+    # Examples
+    ```osprey
+    print "${length (Names::radiusTokens ())}"
+    ```
+    ```output
+    4
+    ```
+    *)
+    export radiusTokens () = [RadiusSm, RadiusMd, RadiusLg, RadiusXl]
+
+    (** Upstream Tailwind radius name (`sm`, `md`, `lg`, `xl`).
+    # Examples
+    ```osprey
+    print (Names::radiusName RadiusMd)
+    ```
+    ```output
+    md
+    ```
+    *)
+    export radiusName radius = match radius
+        RadiusSm => "sm"
+        RadiusMd => "md"
+        RadiusLg => "lg"
+        RadiusXl => "xl"
+
+    (** Reads a Tailwind radius scale word once into a `RadiusToken`.
+    # Examples
+    ```osprey
+    print "${Names::radiusToken "xl" ?: RadiusMd}"
+    ```
+    ```output
+    RadiusXl
+    ```
+    *)
+    export radiusToken text = match text
+        "sm" => Success(value = RadiusSm)
+        "md" => Success(value = RadiusMd)
+        "lg" => Success(value = RadiusLg)
+        "xl" => Success(value = RadiusXl)
+        _ => Error(message = "unknown radius `${text}`")
+
+    (** Upstream component name of `comp`.
+    # Examples
+    ```osprey
+    print (Names::componentName CompAlertDialog)
+    ```
+    ```output
+    alert-dialog
+    ```
+    *)
+    export componentName comp = match comp
+        CompButton => "button"
+        CompToggle => "toggle"
+        CompBadge => "badge"
+        CompLabel => "label"
+        CompSeparator => "separator"
+        CompInput => "input"
+        CompTextarea => "textarea"
+        CompCheckbox => "checkbox"
+        CompSwitch => "switch"
+        CompRadioGroup => "radio-group"
+        CompProgress => "progress"
+        CompSkeleton => "skeleton"
+        CompTabs => "tabs"
+        CompAccordion => "accordion"
+        CompSelect => "select"
+        CompCard => "card"
+        CompAlert => "alert"
+        CompPopover => "popover"
+        CompTooltip => "tooltip"
+        CompTable => "table"
+        CompSonner => "sonner"
+        CompDialog => "dialog"
+        CompAlertDialog => "alert-dialog"
+        CompDropdownMenu => "dropdown-menu"
+        CompContextMenu => "context-menu"
+
+    (** Upstream prop metadata for `comp`.
+    # Examples
+    ```osprey
+    print "${length (Names::componentProps CompButton)}"
+    ```
+    ```output
+    3
+    ```
+    *)
+    export componentProps comp = match comp
+        CompButton => [design::Prop(name = "variant", values = ["default", "destructive", "outline", "secondary", "ghost", "link"], initial = "default"), design::Prop(name = "size", values = ["default", "xs", "sm", "lg", "icon", "icon-xs", "icon-sm", "icon-lg"], initial = "default"), design::Prop(name = "icon", values = valsBool (), initial = "false")]
+        CompToggle => [design::Prop(name = "variant", values = ["default", "outline"], initial = "default"), design::Prop(name = "size", values = ["default", "sm", "lg"], initial = "default")]
+        CompBadge => [design::Prop(name = "variant", values = ["default", "secondary", "destructive", "outline", "ghost", "link"], initial = "default"), design::Prop(name = "asChild", values = valsBool (), initial = "false")]
+        CompLabel => []
+        CompSeparator => [design::Prop(name = "orientation", values = ["horizontal", "vertical"], initial = "horizontal")]
+        CompInput => [design::Prop(name = "type", values = ["text", "file"], initial = "text")]
+        CompTextarea => []
+        CompCheckbox => []
+        CompSwitch => [design::Prop(name = "size", values = valsSmall (), initial = "default")]
+        CompRadioGroup => []
+        CompProgress => []
+        CompSkeleton => []
+        CompTabs => [design::Prop(name = "variant", values = ["default", "line"], initial = "default"), design::Prop(name = "orientation", values = ["horizontal", "vertical"], initial = "horizontal")]
+        CompAccordion => [design::Prop(name = "last", values = valsBool (), initial = "false")]
+        CompSelect => [design::Prop(name = "size", values = valsSmall (), initial = "default"), design::Prop(name = "placeholder", values = valsBool (), initial = "false"), design::Prop(name = "position", values = ["item-aligned", "popper"], initial = "item-aligned"), design::Prop(name = "side", values = valsSides (), initial = "bottom")]
+        CompCard => [design::Prop(name = "action", values = valsBool (), initial = "false"), design::Prop(name = "border", values = valsBool (), initial = "false")]
+        CompAlert => [design::Prop(name = "variant", values = valsDestructive (), initial = "default"), design::Prop(name = "icon", values = valsBool (), initial = "false")]
+        CompPopover => [design::Prop(name = "side", values = valsSides (), initial = "bottom")]
+        CompTooltip => [design::Prop(name = "side", values = ["top", "bottom", "left", "right"], initial = "top")]
+        CompTable => [design::Prop(name = "last", values = valsBool (), initial = "false"), design::Prop(name = "checkbox", values = valsBool (), initial = "false")]
+        CompSonner => []
+        CompDialog => []
+        CompAlertDialog => [design::Prop(name = "size", values = valsSmall (), initial = "default"), design::Prop(name = "media", values = valsBool (), initial = "false")]
+        CompDropdownMenu => [design::Prop(name = "variant", values = valsDestructive (), initial = "default"), design::Prop(name = "inset", values = valsBool (), initial = "false"), design::Prop(name = "side", values = valsSides (), initial = "bottom")]
+        CompContextMenu => [design::Prop(name = "variant", values = valsDestructive (), initial = "default"), design::Prop(name = "inset", values = valsBool (), initial = "false"), design::Prop(name = "side", values = valsSides (), initial = "bottom")]
+
+    (** The `ComponentId` of an `Element`.
+    # Examples
+    ```osprey
+    print (Names::componentName (Names::elementComponent Label))
+    ```
+    ```output
+    label
+    ```
+    *)
+    export elementComponent el = match el
+        Button(part = _, variant = _, size = _, icon = _) => CompButton
+        Toggle(part = _, variant = _, size = _) => CompToggle
+        Badge(part = _, variant = _, asChild = _) => CompBadge
+        Label => CompLabel
+        Separator(orientation = _) => CompSeparator
+        Input(part = _, kind = _) => CompInput
+        Textarea(part = _) => CompTextarea
+        Checkbox(part = _) => CompCheckbox
+        Switch(part = _, size = _) => CompSwitch
+        RadioGroup(part = _) => CompRadioGroup
+        Progress(part = _) => CompProgress
+        Skeleton => CompSkeleton
+        Tabs(part = _, variant = _, orientation = _) => CompTabs
+        Accordion(part = _, last = _) => CompAccordion
+        Select(part = _, size = _, placeholder = _, position = _, side = _) => CompSelect
+        Card(part = _, action = _, border = _) => CompCard
+        Alert(part = _, variant = _, icon = _) => CompAlert
+        Popover(part = _, side = _) => CompPopover
+        Tooltip(part = _, side = _) => CompTooltip
+        Table(part = _, last = _, checkbox = _) => CompTable
+        Sonner(part = _) => CompSonner
+        Dialog(part = _) => CompDialog
+        AlertDialog(part = _, size = _, media = _) => CompAlertDialog
+        DropdownMenu(part = _, variant = _, inset = _, side = _) => CompDropdownMenu
+        ContextMenu(part = _, variant = _, inset = _, side = _) => CompContextMenu
+
+    (** The `PartId` of an `Element`.
+    # Examples
+    ```osprey
+    print (Parts::name (Names::elementPart Skeleton))
+    ```
+    ```output
+    skeleton
+    ```
+    *)
+    export elementPart el = match el
+        Button(part = p, variant = _, size = _, icon = _) => OfButton(_0 = p)
+        Toggle(part = p, variant = _, size = _) => OfToggle(_0 = p)
+        Badge(part = p, variant = _, asChild = _) => OfBadge(_0 = p)
+        Label => OfLabel
+        Separator(orientation = _) => OfSeparator
+        Input(part = p, kind = _) => OfInput(_0 = p)
+        Textarea(part = p) => OfTextarea(_0 = p)
+        Checkbox(part = p) => OfCheckbox(_0 = p)
+        Switch(part = p, size = _) => OfSwitch(_0 = p)
+        RadioGroup(part = p) => OfRadioGroup(_0 = p)
+        Progress(part = p) => OfProgress(_0 = p)
+        Skeleton => OfSkeleton
+        Tabs(part = p, variant = _, orientation = _) => OfTabs(_0 = p)
+        Accordion(part = p, last = _) => OfAccordion(_0 = p)
+        Select(part = p, size = _, placeholder = _, position = _, side = _) => OfSelect(_0 = p)
+        Card(part = p, action = _, border = _) => OfCard(_0 = p)
+        Alert(part = p, variant = _, icon = _) => OfAlert(_0 = p)
+        Popover(part = p, side = _) => OfPopover(_0 = p)
+        Tooltip(part = p, side = _) => OfTooltip(_0 = p)
+        Table(part = p, last = _, checkbox = _) => OfTable(_0 = p)
+        Sonner(part = p) => OfSonner(_0 = p)
+        Dialog(part = p) => OfDialog(_0 = p)
+        AlertDialog(part = p, size = _, media = _) => OfAlertDialog(_0 = p)
+        DropdownMenu(part = p, variant = _, inset = _, side = _) => OfDropdownMenu(_0 = p)
+        ContextMenu(part = p, variant = _, inset = _, side = _) => OfContextMenu(_0 = p)
+
+    (** All typed `PropValue`s held by an `Element`.
+    # Examples
+    ```osprey
+    print "${length (Names::elementValues (Separator(orientation = Vertical)))}"
+    ```
+    ```output
+    1
+    ```
+    *)
+    export elementValues el = match el
+        Button(part = _, variant = variant, size = size, icon = icon) => [ButtonVariantIs(_0 = variant), ButtonSizeIs(_0 = size), IconIs(_0 = icon)]
+        Toggle(part = _, variant = variant, size = size) => [ToggleVariantIs(_0 = variant), ToggleSizeIs(_0 = size)]
+        Badge(part = _, variant = variant, asChild = asChild) => [BadgeVariantIs(_0 = variant), AsChildIs(_0 = asChild)]
+        Label => []
+        Separator(orientation = orientation) => [OrientationIs(_0 = orientation)]
+        Input(part = _, kind = kind) => [InputKindIs(_0 = kind)]
+        Textarea(part = _) => []
+        Checkbox(part = _) => []
+        Switch(part = _, size = size) => [SwitchSizeIs(_0 = size)]
+        RadioGroup(part = _) => []
+        Progress(part = _) => []
+        Skeleton => []
+        Tabs(part = _, variant = variant, orientation = orientation) => [TabsVariantIs(_0 = variant), OrientationIs(_0 = orientation)]
+        Accordion(part = _, last = last) => [LastIs(_0 = last)]
+        Select(part = _, size = size, placeholder = placeholder, position = position, side = side) => [SelectSizeIs(_0 = size), PlaceholderIs(_0 = placeholder), SelectPositionIs(_0 = position), SideIs(_0 = side)]
+        Card(part = _, action = action, border = border) => [ActionIs(_0 = action), BorderIs(_0 = border)]
+        Alert(part = _, variant = variant, icon = icon) => [AlertVariantIs(_0 = variant), IconIs(_0 = icon)]
+        Popover(part = _, side = side) => [SideIs(_0 = side)]
+        Tooltip(part = _, side = side) => [SideIs(_0 = side)]
+        Table(part = _, last = last, checkbox = checkbox) => [LastIs(_0 = last), CheckboxIs(_0 = checkbox)]
+        Sonner(part = _) => []
+        Dialog(part = _) => []
+        AlertDialog(part = _, size = size, media = media) => [AlertDialogSizeIs(_0 = size), MediaIs(_0 = media)]
+        DropdownMenu(part = _, variant = variant, inset = inset, side = side) => [MenuVariantIs(_0 = variant), InsetIs(_0 = inset), SideIs(_0 = side)]
+        ContextMenu(part = _, variant = variant, inset = inset, side = side) => [MenuVariantIs(_0 = variant), InsetIs(_0 = inset), SideIs(_0 = side)]

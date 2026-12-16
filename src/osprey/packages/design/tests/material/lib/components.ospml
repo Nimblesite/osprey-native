@@ -151,7 +151,7 @@ module MaterialSystem
         true => fallback
         false => foldList (split props "," ?: [], fallback, stepVariant)
 
-    sharedStates () = ["hover", "pressed", "focus-visible", "invalid", "disabled"]
+    sharedStates () = [design::Hover, design::Pressed, design::FocusVisible, design::Invalid, design::Disabled]
 
     export components () = [
     design::Component(
@@ -173,8 +173,8 @@ module MaterialSystem
     )
     ]
 
-    export style (component, part, props, s, dark, _width) =
-        t = MaterialPalette::tokens dark
+    export style (component, part, props, s, appearance, _width) =
+        t = MaterialPalette::tokens appearance
         match component
             "button" => match part == "button"
                 true => resolveButton (t, variantOf (props, "filled"), s)

@@ -4,14 +4,16 @@
 
 ```osprey
 import design::Colours
+import design::States
 import shadcn::Shadcn
 
-match Shadcn::style ("button", "button", "variant=outline,size=sm", "hover", false, 1024)
+el = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonOutline, size = shadcn::ButtonSizeSm, icon = false)
+match Shadcn::style (el, States::hover, design::Light, 1024)
     Success style => print "${Colours::hex style.ink} ${style.size.height}"
     Error message => print message
 ```
 
-A name upstream does not have is an error that says which. `Shadcn::part` with `States::across` gives a host all six hover, press and focus styles at once, so it never asks the app.
+Components, parts, variants, sizes, states and appearance (`design::Light | design::Dark`) are closed types, so an invalid name fails to compile. `Shadcn::part` with `States::across` gives a host all six hover, press and focus styles at once, so it never asks the app.
 
 ## Legible themes
 

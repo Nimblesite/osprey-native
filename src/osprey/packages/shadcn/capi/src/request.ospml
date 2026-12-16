@@ -4,6 +4,7 @@ namespace shadcn_req
 
 import design::States
 import shadcn::Cascade
+import shadcn::Names
 import shadcn::Shadcn
 import shadcn::Themes
 import shadcn_wire::StyleJson
@@ -37,13 +38,17 @@ module ShadcnRequest
 
     export components () = ok (JsonArray (mapList (Shadcn::components (), StyleJson::component)))
 
-    swatchMember s = JsonMember s.name (StyleJson::rgba s.colour)
+    swatchMember s = JsonMember (Names::colourTokenName s.token) (StyleJson::rgba s.colour)
+
+    isDark appearance = match appearance
+        design::Dark => true
+        design::Light => false
 
     themeObj t =
-        radii = JsonObject (mapList (["sm", "md", "lg", "xl"], \name => JsonMember name (JsonFloat (Themes::radius (t, name) ?: t.radius))))
+        radii = JsonObject (mapList (Names::radiusTokens (), \r => JsonMember (Names::radiusName r) (JsonFloat (Themes::radius (t, r)))))
         JsonObject [
         JsonMember "release" (JsonString (Shadcn::release ())),
-        JsonMember (kDark ()) (JsonBool t.dark),
+        JsonMember (kDark ()) (JsonBool (isDark t.appearance)),
         JsonMember "radius" (JsonFloat t.radius),
         JsonMember "radii" radii,
         JsonMember "tokens" (JsonObject (mapList (t.swatches, swatchMember)))
@@ -53,17 +58,19 @@ module ShadcnRequest
         Error m => err (kTheme (), m)
         Success t => f t
 
-    withPart (t, component, part, props, states, width, encode) = match Shadcn::part (t, width, component, part, props)
+    withPart (t, component, part, props, states, width, encode) = match ShadcnParse::element (component, part, props)
         Error m => err ("style", m)
-        Success drawing => match States::named states
-            Error m => err ("state", m)
-            Success current => ok (encode (drawing, current))
+        Success el => match Shadcn::part (t, width, el)
+            Error m => err ("style", m)
+            Success drawing => match States::named states
+                Error m => err ("state", m)
+                Success current => ok (encode (drawing, current))
 
     encodeSingle (drawing, current) = StyleJson::boxStyle (Cascade::paint (drawing, current))
 
     encodeStates (drawing, current) = StyleJson::stateStyles (States::across (\s => Cascade::paint (drawing, s), current))
 
-    export theme dark = withTheme (Shadcn::theme dark, \t => ok (themeObj t))
+    export theme dark = withTheme (Shadcn::theme (ShadcnParse::appearance dark), \t => ok (themeObj t))
 
     // [SHADCN-LEGIBLE] shadcn's own colours, or the same theme made to meet WCAG.
     clearer (found, legible) = match found
@@ -72,7 +79,7 @@ module ShadcnRequest
             true => Success(value = Themes::legible t)
             false => Success(value = t)
 
-    resolved (dark, legible, args : Asked, encode) = withTheme (clearer (Shadcn::theme dark, legible), \t => withPart (t, args.component, args.part, args.props, args.states, args.width, encode))
+    resolved (dark, legible, args : Asked, encode) = withTheme (clearer (Shadcn::theme (ShadcnParse::appearance dark), legible), \t => withPart (t, args.component, args.part, args.props, args.states, args.width, encode))
 
     export style (component, part, props, states, dark, width) = resolved (dark, false, Asked(component = component, part = part, props = props, states = states, width = width), encodeSingle)
 
@@ -133,8 +140,8 @@ module ShadcnRequest
         Success v => f v
 
     tokenFromMember m = match m
-        JsonMember k (JsonString s) => Success(value = shadcn::Token(name = k, light = s, dark = s))
-        JsonMember k (JsonObject sub) => bind (reqStr (sub, "light"), \l => bind (reqStr (sub, kDark ()), \d => Success(value = shadcn::Token(name = k, light = l, dark = d))))
+        JsonMember k (JsonString s) => bind (Names::colourToken k, \tok => Success(value = shadcn::Token(token = tok, light = s, dark = s)))
+        JsonMember k (JsonObject sub) => bind (Names::colourToken k, \tok => bind (reqStr (sub, "light"), \l => bind (reqStr (sub, kDark ()), \d => Success(value = shadcn::Token(token = tok, light = l, dark = d)))))
         JsonMember k _ => Error(message = "`${k}` must be a string or {light, dark} object")
 
     collectToken (acc, m) = bind (acc, \xs => bind (tokenFromMember m, \tok => Success(value = listAppend xs tok)))
@@ -145,7 +152,7 @@ module ShadcnRequest
                 bind (reqField (ms, "tokens", "an object", asObj), \tms =>
                     bind (foldList (tms, Success(value = []), collectToken), \tokens =>
                         bind (optBool (ms, kLegible ()), \legible =>
-                            Success(value = clearer (Themes::from (tokens, radius, dark), legible)))))))
+                            Success(value = clearer (Themes::from (tokens, radius, ShadcnParse::appearance dark), legible)))))))
 
     withStyleArgs (ms, f) =
         badOr (reqStr (ms, kComp ()), \c =>

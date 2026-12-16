@@ -14,19 +14,139 @@ module States
     *)
     export rest () = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
 
-    entered (found, name) = match found
-        Error message => Error(message = message)
-        Success now => match name
-            "hover" => Success(value = now(hover = true))
-            "pressed" => Success(value = now(hover = true, pressed = true))
-            "focus-visible" => Success(value = now(focusVisible = true))
-            "selected" => Success(value = now(selected = true))
-            "open" => Success(value = now(open = true))
-            "invalid" => Success(value = now(invalid = true))
-            "disabled" => Success(value = now(disabled = true))
-            _ => Error(message = "unknown state `${name}`")
+    enter (now : State, flag) = match flag
+        Hover => now(hover = true)
+        Pressed => now(hover = true, pressed = true)
+        FocusVisible => now(focusVisible = true)
+        Selected => now(selected = true)
+        Open => now(open = true)
+        Invalid => now(invalid = true)
+        Disabled => now(disabled = true)
 
-    (** The states named in a comma-separated list, or the name that is not a state. A pressed part is always hovered.
+    (** A `State` holding every flag in `flags`. `Pressed` always sets `hover` too.
+    # Examples
+    ```osprey
+    now = States::of [design::Pressed, design::FocusVisible]
+    print "${now.hover} ${now.pressed} ${now.focusVisible}"
+    ```
+    ```output
+    true true true
+    ```
+    *)
+    export of flags = foldList (flags, rest (), enter)
+
+    (** Hovered state alone.
+    # Examples
+    ```osprey
+    print "${States::hover.hover}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export hover = State(hover = true, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+
+    (** Pressed state (always hovered too).
+    # Examples
+    ```osprey
+    print "${States::pressed.hover} ${States::pressed.pressed}"
+    ```
+    ```output
+    true true
+    ```
+    *)
+    export pressed = State(hover = true, pressed = true, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+
+    (** Keyboard focus-visible state alone.
+    # Examples
+    ```osprey
+    print "${States::focusVisible.focusVisible}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export focusVisible = State(hover = false, pressed = false, focusVisible = true, selected = false, open = false, invalid = false, disabled = false)
+
+    (** Selected / checked state alone.
+    # Examples
+    ```osprey
+    print "${States::selected.selected}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export selected = State(hover = false, pressed = false, focusVisible = false, selected = true, open = false, invalid = false, disabled = false)
+
+    (** Open / expanded state alone.
+    # Examples
+    ```osprey
+    print "${States::open.open}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export open = State(hover = false, pressed = false, focusVisible = false, selected = false, open = true, invalid = false, disabled = false)
+
+    (** Invalid state alone.
+    # Examples
+    ```osprey
+    print "${States::invalid.invalid}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export invalid = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = true, disabled = false)
+
+    (** Disabled state alone.
+    # Examples
+    ```osprey
+    print "${States::disabled.disabled}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export disabled = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = true)
+
+    (** Upstream wire spelling of a `StateFlag`, for string edges and error reports.
+    # Examples
+    ```osprey
+    print "${States::name design::FocusVisible}"
+    ```
+    ```output
+    focus-visible
+    ```
+    *)
+    export name flag = match flag
+        Hover => "hover"
+        Pressed => "pressed"
+        FocusVisible => "focus-visible"
+        Selected => "selected"
+        Open => "open"
+        Invalid => "invalid"
+        Disabled => "disabled"
+
+    parseFlag text = match text
+        "hover" => Success(value = Hover)
+        "pressed" => Success(value = Pressed)
+        "focus-visible" => Success(value = FocusVisible)
+        "selected" => Success(value = Selected)
+        "open" => Success(value = Open)
+        "invalid" => Success(value = Invalid)
+        "disabled" => Success(value = Disabled)
+        _ => Error(message = "unknown state `${text}`")
+
+    entered (found, text) = match found
+        Error message => Error(message = message)
+        Success now => match parseFlag text
+            Error message => Error(message = message)
+            Success flag => Success(value = enter (now, flag))
+
+    (** The states named in a comma-separated list, for C, JSON and wasm edges only; Osprey callers use `States::of` or the typed constants. A pressed part is always hovered.
     # Examples
     ```osprey
     shown text = match States::named text
@@ -41,8 +161,6 @@ module States
     export named text =
         names = filterList (split text "," ?: [], \name => name != "")
         foldList (names, Success(value = rest ()), entered)
-
-    tracked (resolve, now) = \(hover, pressed, focusVisible) => resolve (now(hover = hover, pressed = pressed, focusVisible = focusVisible))
 
     (** Every style a host needs while the app's own states stay as they are in `now`, so a hover never asks the app. `resolve` gives one state's style; a pressed part is always hovered.
     # Examples
@@ -59,5 +177,5 @@ module States
     ```
     *)
     export across (resolve, now) =
-        at = tracked (resolve, now)
+        at = \(hover, pressed, focusVisible) => resolve (now(hover = hover, pressed = pressed, focusVisible = focusVisible))
         StateStyles(rest = at (false, false, false), hovered = at (true, false, false), pressed = at (true, true, false), focused = at (false, false, true), hoveredFocused = at (true, false, true), pressedFocused = at (true, true, true))

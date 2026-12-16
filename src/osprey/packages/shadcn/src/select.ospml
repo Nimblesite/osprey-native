@@ -4,32 +4,37 @@ namespace shadcn
 (** Select: each part with the classes upstream gives it. *)
 module Selects
     // `placeholder` is true while nothing is chosen; `position` is how the list opens, and `side` is where a popper one does. Radix lays the open list out as a column and gives only a popper one a side, so upstream's `data-[side=…]` classes sit with it.
-    selectSheet () = Anatomy::sheet ("select", design::Choose, design::KeyChosen, "size=default,sm; placeholder=false,true; position=item-aligned,popper; side=bottom,top,left,right", "hover,pressed,focus-visible,selected,open,invalid,disabled", [
-    "select-trigger |  | combobox | flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground | text-center",
-    "select-value | select-trigger | text | ",
-    "> select-value",
-    "select-trigger-icon | select-trigger | presentation | size-4 opacity-50",
-    "> svg",
-    "select-content |  | listbox | relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 flex flex-col",
-    "+ position=popper | data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
-    "select-viewport | select-content | group | p-1 flex-1 overflow-hidden",
-    "+ position=popper | h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1",
-    "select-group | select-viewport | group | ",
-    "select-label | select-group | text | px-2 py-1.5 text-xs text-muted-foreground",
-    "select-item | select-group | option | relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
-    "select-item-text | select-item | text | ",
-    "> span",
-    "select-item-indicator | select-item | presentation | absolute right-2 flex size-3.5 items-center justify-center",
-    "select-item-indicator-icon | select-item-indicator | presentation | size-4",
-    "> svg",
-    "select-separator | select-viewport | presentation | pointer-events-none -mx-1 my-1 h-px bg-border",
-    "select-scroll-up-button | select-content | presentation | flex cursor-default items-center justify-center py-1",
-    "select-scroll-up-button-icon | select-scroll-up-button | presentation | size-4",
-    "> svg",
-    "select-scroll-down-button | select-content | presentation | flex cursor-default items-center justify-center py-1",
-    "select-scroll-down-button-icon | select-scroll-down-button | presentation | size-4",
-    "> svg"
-    ])
+    selectSheet () =
+        trigger = OfSelect(_0 = SelectTrigger)
+        content = OfSelect(_0 = SelectContent)
+        viewport = OfSelect(_0 = SelectViewport)
+        group = OfSelect(_0 = SelectGroup)
+        item = OfSelect(_0 = SelectItem)
+        ind = OfSelect(_0 = SelectItemIndicator)
+        up = OfSelect(_0 = SelectScrollUpButton)
+        down = OfSelect(_0 = SelectScrollDownButton)
+        Anatomy::sheet (CompSelect, design::Choose, design::KeyChosen, [design::Hover, design::Pressed, design::FocusVisible, design::Selected, design::Open, design::Invalid, design::Disabled], [
+        Anatomy::partOf (trigger, None, design::Combobox, ReachSelf, "text-center", "flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground", []),
+        Anatomy::partOf (OfSelect(_0 = SelectValue), Some(value = trigger), design::PlainText, ReachSelectValue, "", "", []),
+        Anatomy::svg (OfSelect(_0 = SelectTriggerIcon), trigger, "size-4 opacity-50"),
+        Anatomy::partOf (content, None, design::Listbox, ReachSelf, "", "relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 flex flex-col", [
+        Anatomy::choice (SelectPositionIs(_0 = Popper), "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1")
+        ]),
+        Anatomy::partOf (viewport, Some(value = content), design::Group, ReachSelf, "", "p-1 flex-1 overflow-hidden", [
+        Anatomy::choice (SelectPositionIs(_0 = Popper), "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1")
+        ]),
+        Anatomy::child (group, viewport, design::Group, ""),
+        Anatomy::child (OfSelect(_0 = SelectLabel), group, design::PlainText, "px-2 py-1.5 text-xs text-muted-foreground"),
+        Anatomy::child (item, group, design::ListOption, "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"),
+        Anatomy::partOf (OfSelect(_0 = SelectItemText), Some(value = item), design::PlainText, ReachSpan, "", "", []),
+        Anatomy::child (ind, item, design::Presentation, "absolute right-2 flex size-3.5 items-center justify-center"),
+        Anatomy::svg (OfSelect(_0 = SelectItemIndicatorIcon), ind, "size-4"),
+        Anatomy::child (OfSelect(_0 = SelectSeparator), viewport, design::Presentation, "pointer-events-none -mx-1 my-1 h-px bg-border"),
+        Anatomy::child (up, content, design::Presentation, "flex cursor-default items-center justify-center py-1"),
+        Anatomy::svg (OfSelect(_0 = SelectScrollUpButtonIcon), up, "size-4"),
+        Anatomy::child (down, content, design::Presentation, "flex cursor-default items-center justify-center py-1"),
+        Anatomy::svg (OfSelect(_0 = SelectScrollDownButtonIcon), down, "size-4")
+        ])
 
     (** Every component in this file.
     # Examples

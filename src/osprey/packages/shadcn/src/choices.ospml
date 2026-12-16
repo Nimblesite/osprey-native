@@ -3,40 +3,49 @@ namespace shadcn
 
 (** Controls that hold a value, and progress: each part with the classes upstream gives it. *)
 module Choices
-    choiceStates () = "hover,pressed,focus-visible,selected,invalid,disabled"
+    choiceStates () = [design::Hover, design::Pressed, design::FocusVisible, design::Selected, design::Invalid, design::Disabled]
 
     // The indicator shows while selected.
-    checkbox () = Anatomy::sheet ("checkbox", design::Flag, design::FlagChanged, "", choiceStates (), [
-    "checkbox |  | checkbox | peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-destructive/40 dark:data-[state=checked]:bg-primary | text-center",
-    "checkbox-indicator | checkbox | presentation | grid place-content-center text-current transition-none",
-    "checkbox-indicator-icon | checkbox-indicator | presentation | size-3.5",
-    "> svg"
-    ])
+    checkbox () =
+        root = OfCheckbox(_0 = CheckboxRoot)
+        ind = OfCheckbox(_0 = CheckboxIndicator)
+        Anatomy::sheet (CompCheckbox, design::Flag, design::FlagChanged, choiceStates (), [
+        Anatomy::partOf (root, None, design::Checkbox, ReachSelf, "text-center", "peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-destructive/40 dark:data-[state=checked]:bg-primary", []),
+        Anatomy::child (ind, root, design::Presentation, "grid place-content-center text-current transition-none"),
+        Anatomy::svg (OfCheckbox(_0 = CheckboxIndicatorIcon), ind, "size-3.5")
+        ])
 
     // The thumb moves by its own width less two points.
-    switchSheet () = Anatomy::sheet ("switch", design::Flag, design::FlagChanged, "size=default,sm", choiceStates (), [
-    "switch |  | switch | peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80 | text-center",
-    "switch-thumb | switch | presentation | pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground"
-    ])
+    switchSheet () =
+        root = OfSwitch(_0 = SwitchRoot)
+        Anatomy::sheet (CompSwitch, design::Flag, design::FlagChanged, choiceStates (), [
+        Anatomy::partOf (root, None, design::Switch, ReachSelf, "text-center", "peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80", []),
+        Anatomy::child (OfSwitch(_0 = SwitchThumb), root, design::Presentation, "pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground")
+        ])
 
     // States belong to one item.
-    radioGroup () = Anatomy::sheet ("radio-group", design::Choose, design::KeyChosen, "", choiceStates (), [
-    "radio-group |  | radiogroup | grid gap-3",
-    "radio-group-item | radio-group | radio | aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40 | text-center",
-    "radio-group-indicator | radio-group-item | presentation | relative flex items-center justify-center",
-    "radio-group-indicator-icon | radio-group-indicator | presentation | absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-primary",
-    "> svg"
-    ])
+    radioGroup () =
+        root = OfRadioGroup(_0 = RadioGroupRoot)
+        item = OfRadioGroup(_0 = RadioGroupItem)
+        ind = OfRadioGroup(_0 = RadioGroupIndicator)
+        Anatomy::sheet (CompRadioGroup, design::Choose, design::KeyChosen, choiceStates (), [
+        Anatomy::part (root, None, design::RadioGroup, "grid gap-3"),
+        Anatomy::partOf (item, Some(value = root), design::Radio, ReachSelf, "text-center", "aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40", []),
+        Anatomy::child (ind, item, design::Presentation, "relative flex items-center justify-center"),
+        Anatomy::svg (OfRadioGroup(_0 = RadioGroupIndicatorIcon), ind, "absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-primary")
+        ])
 
     // The host moves the indicator left by the part that is not done.
-    progress () = Anatomy::sheet ("progress", design::Meter, design::Nothing, "", "", [
-    "progress |  | progressbar | relative h-2 w-full overflow-hidden rounded-full bg-primary/20",
-    "progress-indicator | progress | presentation | h-full w-full flex-1 bg-primary transition-all"
-    ])
+    progress () =
+        root = OfProgress(_0 = ProgressRoot)
+        Anatomy::sheet (CompProgress, design::Meter, design::Nothing, [], [
+        Anatomy::part (root, None, design::Progressbar, "relative h-2 w-full overflow-hidden rounded-full bg-primary/20"),
+        Anatomy::child (OfProgress(_0 = ProgressIndicator), root, design::Presentation, "h-full w-full flex-1 bg-primary transition-all")
+        ])
 
     // A placeholder that pulses.
-    skeleton () = Anatomy::sheet ("skeleton", design::Box, design::Nothing, "", "", [
-    "skeleton |  | presentation | animate-pulse rounded-md bg-accent"
+    skeleton () = Anatomy::sheet (CompSkeleton, design::Box, design::Nothing, [], [
+    Anatomy::part (OfSkeleton, None, design::Presentation, "animate-pulse rounded-md bg-accent")
     ])
 
     (** Every component in this file.

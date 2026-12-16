@@ -1,0 +1,50 @@
+// [SHADCN-TYPED] Holds every generated `.td` and `.ospml` file byte-for-byte equal to what pinned shadcn@4.24.1 emits.
+// Set `UPDATE=1` to write regenerated files into git; normal test runs fail on any drift.
+namespace shadcntests
+
+type GeneratedFile =
+    relPath : string
+    content : string
+
+(** Checks or updates all generated shadcn typeDiagram schemas and spelling modules. *)
+module SyncGen
+    then (r, f) = match r
+        Error why => Error(message = why)
+        Success v => f v
+
+    updating () = (env "UPDATE" ?: "") == "1"
+
+    // Writes to both `.split/<path>` (the git checkout inside a workspace) and `<path>` when updating.
+    writeTarget (relPath, content) =
+        use _ <- then (writeFile (relPath, content))
+        splitPath = ".split/${relPath}"
+        match fileSize ".split/.git"
+            Success _ => writeFile (splitPath, content)
+            Error _ => Success(value = 0)
+
+    checkOne (file : GeneratedFile) =
+        _written = match updating ()
+            true => writeTarget (file.relPath, file.content)
+            false => Success(value = 0)
+        match readFile file.relPath
+            Error why => "${file.relPath}: ${why}"
+            Success current => match current == file.content
+                true => ""
+                false => "${file.relPath} is out of date with pinned shadcn@4.24.1: run UPDATE=1 osprey test src/osprey/packages/shadcn/tests"
+
+    outputs spec = [
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/parts.td", content = CatalogGen::emitPartsTd spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/catalog.td", content = CatalogGen::emitCatalogTd spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/src/parts.ospml", content = EmitCode::emitPartsOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/src/names.ospml", content = EmitCode::emitNamesOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/src/prop_values.ospml", content = EmitCode::emitPropValuesOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/capi/src/parse_parts.ospml", content = EmitCode::emitParsePartsOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/capi/src/parse.ospml", content = EmitCode::emitParseOspml spec)
+    ]
+
+    (** Returns `""` when every generated file matches pinned shadcn@4.24.1 byte for byte, or every mismatch. *)
+    export verify () = match Upstream::ready ()
+        Error why => why
+        Success dir => match CatalogGen::extract dir
+            Error why => why
+            Success spec => join (filterList (mapList (outputs spec, checkOne), \e => e != "")) "\n"

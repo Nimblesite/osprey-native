@@ -25,11 +25,11 @@ module Conformance
 
     stateFaults component = match operated component
         false => []
-        true => mapList (unheld (component.states, ["hover", "focus-visible"]), \name => "state: ${component.name} has a control but no ${name} style")
+        true => mapList (unheld (component.states, [Hover, FocusVisible]), \flag => "state: ${component.name} has a control but no ${States::name flag} style")
 
     described component = joined [
     fault (isEmpty component.parts, "parts: ${component.name} has none"),
-    fault (listContains component.states "invalid" && !component.explained, "message: ${component.name} can be invalid but does not ask for words that say why"),
+    fault (listContains component.states Invalid && !component.explained, "message: ${component.name} can be invalid but does not ask for words that say why"),
     joined (mapList (component.parts, partFaults component)),
     joined (mapList (component.props, propFaults component)),
     stateFaults component
@@ -121,37 +121,44 @@ module Conformance
     ranged (one : Drawn) = fault (!(inRange one.box), "style: ${one.part.name} has a colour or a length out of range")
 
     // Nothing that is disabled has to be readable.
-    seen (scene : Scene, named) = match named
-        "disabled" => joined (mapList (scene.drawn, ranged))
+    seen (scene : Scene, flag) = match flag
+        Some Disabled => joined (mapList (scene.drawn, ranged))
         _ => joined (mapList (scene.drawn, \one => joined [ranged one, unread one]))
 
-    focusFaults (rest : Scene, scene : Scene, named) = match named
-        "focus-visible" => joined (mapList (scene.drawn, hidden (rest.drawn, scene.drawn)))
+    focusFaults (rest : Scene, scene : Scene, flag) = match flag
+        Some FocusVisible => joined (mapList (scene.drawn, hidden (rest.drawn, scene.drawn)))
         _ => []
 
-    appearance dark = match dark
-        true => "dark"
-        false => "light"
+    appearance mode = match mode
+        Dark => "dark"
+        Light => "light"
 
-    sceneOf (component : Component, page, resolve, props, dark) = \named => match States::named named
-        Error message => Scene(drawn = [], faults = ["state: ${message}"])
-        Success now => laid (component.parts, page dark, \part => resolve (component.name, part, props, now, dark))
+    flagLabel flag = match flag
+        None => ""
+        Some one => States::name one
 
-    caseFaults (component, page, resolve, props, dark) =
-        scene = sceneOf (component, page, resolve, props, dark)
-        rest = scene ""
-        told = \(current, named) => mapList (joined [current.faults, seen (current, named), focusFaults (rest, current, named)], \why => "${why} (${component.name} ${props} ${named} ${appearance dark})")
-        joined (mapList (listPrepend component.states "", \named => told (scene named, named)))
+    stateFor flag = match flag
+        None => States::rest ()
+        Some one => States::of [one]
+
+    sceneOf (component : Component, page, resolve, props, mode) = \flag => laid (component.parts, page mode, \part => resolve (component.name, part, props, stateFor flag, mode))
+
+    caseFaults (component, page, resolve, props, mode) =
+        scene = sceneOf (component, page, resolve, props, mode)
+        rest = scene None
+        told = \(current, flag) => mapList (joined [current.faults, seen (current, flag), focusFaults (rest, current, flag)], \why => "${why} (${component.name} ${props} ${flagLabel flag} ${appearance mode})")
+        flags = listPrepend (mapList (component.states, \one => Some(value = one))) None
+        joined (mapList (flags, \flag => told (scene flag, flag)))
 
     cases component = satMul (satMul (length (choices component), length component.parts), satMul (2, satAdd (length component.states, 1)))
 
-    drawn (page, resolve) = \component => joined (mapList (choices component, \props => joined [caseFaults (component, page, resolve, props, false), caseFaults (component, page, resolve, props, true)]))
+    drawn (page, resolve) = \component => joined (mapList (choices component, \props => joined [caseFaults (component, page, resolve, props, Light), caseFaults (component, page, resolve, props, Dark)]))
 
-    (** Every fault in `components`, each naming its part and case, and how many styles were checked. `page dark` is the colour behind everything and `resolve (component, part, props, state, dark)` one part's style. Text must reach 4.5:1 on what is behind it and a focused control's mark 3:1, as WCAG 2.2 asks.
+    (** Every fault in `components`, each naming its part and case, and how many styles were checked. `page mode` is the colour behind everything and `resolve (component, part, props, state, mode)` one part's style. Text must reach 4.5:1 on what is behind it and a focused control's mark 3:1, as WCAG 2.2 asks.
     # Examples
     ```osprey
     page _ = Colours::solid (255, 255, 255)
-    link = design::Component(name = "link", base = design::Press, delivers = design::Tapped, explained = false, props = [], parts = [design::Part(name = "link", parent = "", role = design::Button, labelled = true)], states = ["hover", "focus-visible"])
+    link = design::Component(name = "link", base = design::Press, delivers = design::Tapped, explained = false, props = [], parts = [design::Part(name = "link", parent = "", role = design::Button, labelled = true)], states = [design::Hover, design::FocusVisible])
     resolve (_, _, _, _, _) = Success(value = Styles::plain (Colours::solid (0, 0, 0)))
     report = Conformance::run ("plain", [link], page, resolve)
     print "${report.checked} styles; ${join report.failures "; "}"

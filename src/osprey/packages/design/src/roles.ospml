@@ -7,8 +7,6 @@ module Roles
 
     titled () = [RadioGroup, TabList, Dialog, AlertDialog, Progressbar, Table]
 
-    others () = [TabPanel, Listbox, Menu, Tooltip, Alert, Status, RowGroup, TableRow, ColumnHeader, TableCell, Separator, Group, Region, Heading, Caption, PlainText, Presentation]
-
     (** A role in ARIA's own word.
     # Examples
     ```osprey
@@ -25,23 +23,7 @@ module Roles
         PlainText => "text"
         _ => toLowerCase "${role}"
 
-    (** The role ARIA's word names, or the word that is not a role.
-    # Examples
-    ```osprey
-    shown word = match Roles::named word
-        Success role => Roles::name role
-        Error message => message
-    print "${shown "tab"}; ${shown "control"}"
-    ```
-    ```output
-    tab; `control` is not a role
-    ```
-    *)
-    export named word = match filterList (listConcat (listConcat (controls ()) (titled ())) (others ()), \role => name role == word)
-        [role, ..._] => Success(value = role)
-        [] => Error(message = "`${word}` is not a role")
-
-    among (roles, role) = listContains (mapList (roles, name)) (name role)
+    among (roles, role) = listContains roles role
 
     (** Whether a person operates this part, so it must show focus and answer to a name.
     # Examples

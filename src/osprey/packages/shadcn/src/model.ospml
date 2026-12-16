@@ -2,35 +2,55 @@ namespace shadcn
 
 // Generated from typeDiagram [CONV-OSPREY].
 type Theme =
-    dark : bool
+    appearance : design::Appearance
     legible : bool
     radius : float
     swatches : List<Swatch>
 
 type Swatch =
-    name : string
+    token : shadcn::ColourToken
     colour : design::Rgba
 
 type Token =
-    name : string
+    token : shadcn::ColourToken
     light : string
     dark : string
 
+type Reach =
+    ReachSelf
+    ReachAny
+    ReachSvg
+    ReachTr
+    ReachSpan
+    ReachParagraph
+    ReachCheckbox
+    ReachAfter
+    ReachPlaceholder
+    ReachSelection
+    ReachFile
+    ReachSelectValue
+    ReachAlertDescription
+
+type Lacks =
+    LacksNone
+    LacksSize
+    LacksText
+
 type Choice =
-    prop : string
-    value : string
+    when : shadcn::PropValue
     classes : string
 
 type Source =
-    part : string
-    parent : string
+    part : shadcn::PartId
+    parent : Option<shadcn::PartId>
     role : design::Role
     browser : string
-    reach : string
+    reach : Reach
     classes : string
     choices : List<Choice>
 
 type Sheet =
+    component : shadcn::ComponentId
     anatomy : design::Component
     sources : List<Source>
 
@@ -47,17 +67,13 @@ type Need =
     Wider
         _0 : int
     Holds
-        _0 : PropValue
-
-type PropValue =
-    prop : string
-    value : string
+        _0 : shadcn::PropValue
 
 type Reading =
     needs : List<Need>
     order : int
-    reach : string
-    lacks : string
+    reach : Reach
+    lacks : Lacks
     skipped : bool
 
 type Rule =
@@ -81,3 +97,25 @@ type Drawing =
     line : design::Rgba
     glow : design::Rgba
     levels : List<Level>
+
+type MenuSlots =
+    content : shadcn::PartId
+    item : shadcn::PartId
+    itemIcon : shadcn::PartId
+    shortcut : shadcn::PartId
+    checkboxItem : shadcn::PartId
+    checkboxInd : shadcn::PartId
+    checkboxIcon : shadcn::PartId
+    radioItem : shadcn::PartId
+    radioInd : shadcn::PartId
+    radioIcon : shadcn::PartId
+    label : shadcn::PartId
+    separator : shadcn::PartId
+    subTrigger : shadcn::PartId
+    subTriggerIcon : shadcn::PartId
+    subContent : shadcn::PartId
+
+type PvRow =
+    prop : string
+    text : string
+    value : shadcn::PropValue

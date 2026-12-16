@@ -2,6 +2,7 @@
 namespace themestudio
 
 import design::Colours
+import shadcn::Names
 import shadcn::Themes
 
 (** What a person chooses: the brand colour as OKLCH, the corner radius, the appearance, and the state and sample in view. *)
@@ -38,19 +39,23 @@ module Recipes
     worn (token : shadcn::Token, colour) = token(light = colour, dark = colour)
 
     // Only the tokens a brand touches change; every other is shadcn's own.
-    branded r = \(token : shadcn::Token) => match token.name
-        "primary" => worn (token, brand r)
-        "primary-foreground" => worn (token, onBrand r)
-        "ring" => worn (token, brand r)
-        "sidebar-primary" => worn (token, brand r)
-        "sidebar-primary-foreground" => worn (token, onBrand r)
+    branded r = \(token : shadcn::Token) => match token.token
+        shadcn::TokenPrimary => worn (token, brand r)
+        shadcn::TokenPrimaryForeground => worn (token, onBrand r)
+        shadcn::TokenRing => worn (token, brand r)
+        shadcn::TokenSidebarPrimary => worn (token, brand r)
+        shadcn::TokenSidebarPrimaryForeground => worn (token, onBrand r)
         _ => token
 
     (** The complete token set `r` makes. *)
     export tokens r = mapList (Themes::neutral (), branded r)
 
+    appearanceOf dark = match dark
+        true => design::Dark
+        false => design::Light
+
     (** The shadcn theme `r` makes, or why shadcn refuses it. *)
-    export theme r = Themes::from (tokens r, toFloat r.radius, r.dark)
+    export theme r = Themes::from (tokens r, toFloat r.radius, appearanceOf r.dark)
 
     // A colour that cannot be read is clear, which stands out from nothing.
     seen text = Colours::css text ?: Colours::clear ()
@@ -67,7 +72,7 @@ module Recipes
         true => r
         false => r(lightness = range (0, 101) |> fold 1000 (\(best, lightness) => closer (r, best, lightness)))
 
-    declared (token : shadcn::Token) = "--${token.name}: ${token.light};"
+    declared (token : shadcn::Token) = "--${Names::colourTokenName token.token}: ${token.light};"
 
     (** What to paste into a shadcn project's CSS: the radius, and each token this theme changes. *)
     export css r =

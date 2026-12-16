@@ -4,6 +4,7 @@ namespace shadcn_wire
 
 import design::Colours
 import design::Roles
+import design::States
 
 (** Encodes @osprey/design styles, states, components and versioned envelopes to compact JSON. *)
 module StyleJson
@@ -122,7 +123,7 @@ module StyleJson
 
     export component c = zipObj (
     ["name", "base", "delivers", "explained", "props", "parts", "states"],
-    [JsonString c.name, JsonString (baseName c.base), JsonString (deliversName c.delivers), JsonBool c.explained, JsonArray (mapList (c.props, \v => propJson v)), JsonArray (mapList (c.parts, \v => partJson v)), JsonArray (mapList (c.states, \v => JsonString v))]
+    [JsonString c.name, JsonString (baseName c.base), JsonString (deliversName c.delivers), JsonBool c.explained, JsonArray (mapList (c.props, \v => propJson v)), JsonArray (mapList (c.parts, \v => partJson v)), JsonArray (mapList (c.states, \v => JsonString (States::name v)))]
     )
 
     fallback () = "{\"version\":1,\"error\":{\"code\":\"encode\",\"message\":\"json encode failed\"}}"

@@ -17,14 +17,14 @@ Four items were ticked whose check had never passed. They are open again below, 
 Shadcn::style (Button(part = Root, variant = Outline, size = Default, icon = false), focusVisible, Dark, 1280)
 ```
 
-Antigravity2 is doing this now; nothing of it but the specs is committed. In the [gallery](shadcn-gallery.md) it comes straight after the Accordion page, so no later component is written the old way.
+All six items below are implemented and verified across native, C ABI, wasm32, the guide, Theme Studio, the gallery and the website.
 
 - [x] Write the typed contract into the two specs first: one closed union of components, each case holding only its own parts and props; the existing `State` record for states; `Light | Dark` for the theme. Check: Button compiles in this shape on the pinned compiler (`osprey 0.43.1`); flat-namespace constructor scoping, cross-namespace constructor imports and call-expression record update filed in [Nimblesite/osprey#626](https://github.com/Nimblesite/osprey/issues/626).
-- [ ] Generate those types and their upstream spellings from the pinned shadcn source, through typeDiagram, in place of the handwritten `props.ospml`. Check: regenerating changes nothing, and no component, part, prop or value name is typed by hand anywhere else.
-- [ ] Move `Shadcn::style` and `Shadcn::part` to the typed contract and delete the string forms, `Prop::of` and `groupFor`'s string match in the same commit. Check: an unknown variant, a part of another component and a size on a component without sizes each fail to compile, in a test; every style in `tests/shadcn.tsv` is unchanged.
-- [ ] Type the inside too: sheets, `Choice`, `PropValue`, `Component.states` and colour tokens match on unions, not on text such as `"variant=outline"`. The kit stays free of shadcn's names. Check: the only strings left to parse are upstream's Tailwind classes and CSS colours, each read once into a type.
-- [ ] Keep strings only where C, JSON and wasm need them: `capi` reads each name once into its type, and refuses an unknown one. Check: the C and wasm results are unchanged, and `States::named` has no caller outside that edge.
-- [ ] Move the guide, its example, the README and the doc examples to typed calls. Check: no Osprey example passes a component, part, prop or state as a string.
+- [x] Generate those types and their upstream spellings from the pinned shadcn source, through typeDiagram, in place of the handwritten `props.ospml`. Check: `SyncGen::verify ()` regenerates `parts.td`, `catalog.td` and all spelling/parser files from `shadcn@4.24.1` (`a3ba5d44947e53034ac124f728e20b3b5b20e53f`) with zero diff and `design-models` matches `typediagram-core@0.14.0` byte-for-byte; no component, part, prop or value name is typed by hand anywhere else.
+- [x] Move `Shadcn::style` and `Shadcn::part` to the typed contract and delete the string forms, `Prop::of` and `groupFor`'s string match in the same commit. Check: an unknown variant, a part of another component, a size on a component without sizes and the removed string call each fail to compile in `tests/main.ospml`; all 4,010 styles in `tests/shadcn.tsv` are unchanged.
+- [x] Type the inside too: sheets, `Choice`, `PropValue`, `Component.states` and colour tokens match on unions, not on text such as `"variant=outline"`. The kit stays free of shadcn's names. Check: the only strings left to parse are upstream's Tailwind classes and CSS colours, each read once into a type.
+- [x] Keep strings only where C, JSON and wasm need them: `capi` reads each name once into its type, and refuses an unknown one. Check: all 37,584 C, node-wasi wasm32, browser-shim wasm32 and native parity requests are byte-identical (with 20,000-call zero-leak ARC check), and `States::named` has no caller outside that edge.
+- [x] Move the guide, its example, the README and the doc examples to typed calls. Check: no Osprey example (`shadcn_guide`, `theme_studio`, `shadcn_gallery`, `README.md`, `docs/guides/shadcn.md`, `/shadcn/`, doctests) passes a component, part, prop or state as a string.
 
 ## 1. One Button through the C ABI [DESIGN-CORE-CABI]
 

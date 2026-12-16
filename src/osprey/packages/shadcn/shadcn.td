@@ -1,47 +1,71 @@
 typeDiagram
 
 # osprey namespace shadcn
-# osprey import design::Rgba design::Edit design::State design::Component design::Role
+# osprey import design::Appearance design::Rgba design::Edit design::State design::Component design::Role shadcn::ColourToken shadcn::ComponentId shadcn::PartId shadcn::PropValue
 
-# [SHADCN-COLOURS] A complete shadcn theme: every token by shadcn's own name, and the base radius.
+# [SHADCN-COLOURS] A complete shadcn theme: every token by typed ColourToken, and the base radius.
 # `legible` keeps every focus mark at 3:1 and every word at 4.5:1, which shadcn's own colours miss in places.
 type Theme {
-    dark: Bool
+    appearance: Appearance
     legible: Bool
     radius: Float
     swatches: List<Swatch>
 }
 
 type Swatch {
-    name: String
+    token: ColourToken
     colour: Rgba
 }
 
 type Token {
-    name: String
+    token: ColourToken
     light: String
     dark: String
 }
 
-# [SHADCN-COMPONENTS] A part as upstream publishes it: its classes, and the classes one prop value adds.
-# `reach` is the part of a parent's selector that finds this one, such as `svg`; `browser` is what the browser's own stylesheet adds.
+# What child selector a parent's class targets (Tailwind `[&_svg]`, `placeholder:`, `after:`, etc.).
+union Reach {
+    ReachSelf
+    ReachAny
+    ReachSvg
+    ReachTr
+    ReachSpan
+    ReachParagraph
+    ReachCheckbox
+    ReachAfter
+    ReachPlaceholder
+    ReachSelection
+    ReachFile
+    ReachSelectValue
+    ReachAlertDescription
+}
+
+# What class prefix a child must lack for a parent's `:not([class*='...'])` selector.
+union Lacks {
+    LacksNone
+    LacksSize
+    LacksText
+}
+
+# [SHADCN-COMPONENTS] A part as upstream publishes it: its classes, and the classes one typed prop value adds.
+# `reach` is the part of a parent's selector that finds this one, such as `ReachSvg`; `browser` is what the browser's own stylesheet adds.
 type Choice {
-    prop: String
-    value: String
+    when: PropValue
     classes: String
 }
 
 type Source {
-    part: String
-    parent: String
+    part: PartId
+    parent: Option<PartId>
     role: Role
     browser: String
-    reach: String
+    reach: Reach
     classes: String
     choices: List<Choice>
 }
 
 type Sheet {
+    component: ComponentId
     anatomy: Component
     sources: List<Source>
 }
@@ -61,17 +85,12 @@ union Need {
     Holds(PropValue)
 }
 
-type PropValue {
-    prop: String
-    value: String
-}
-
-# A class's variants, read: its questions, its place in the cascade, the part it reaches, the class that part must lack.
+# A class's variants, read: its questions, its place in the cascade, the part it reaches, the class prefix that part must lack.
 type Reading {
     needs: List<Need>
     order: Int
-    reach: String
-    lacks: String
+    reach: Reach
+    lacks: Lacks
     skipped: Bool
 }
 
@@ -103,4 +122,28 @@ type Drawing {
     line: Rgba
     glow: Rgba
     levels: List<Level>
+}
+
+type MenuSlots {
+    content: PartId
+    item: PartId
+    itemIcon: PartId
+    shortcut: PartId
+    checkboxItem: PartId
+    checkboxInd: PartId
+    checkboxIcon: PartId
+    radioItem: PartId
+    radioInd: PartId
+    radioIcon: PartId
+    label: PartId
+    separator: PartId
+    subTrigger: PartId
+    subTriggerIcon: PartId
+    subContent: PartId
+}
+
+type PvRow {
+    prop: String
+    text: String
+    value: PropValue
 }

@@ -1,52 +1,80 @@
-// How a component is put together [DESIGN-CORE-COMPONENTS], built from upstream's parts.
+// How a component is put together [DESIGN-CORE-COMPONENTS], built from closed unions with zero string parsing.
 namespace shadcn
 
 import design::Roles
 
-(** Builds a component's kit description from its parts, so each name is written once. *)
+(** Builds typed component sheets and derives kit metadata from generated upstream names. *)
 module Anatomy
-    (** A part inside `parent`, the component's root when that is empty, with the classes upstream gives it.
+    (** A part inside `parent` (`None` for root) with the classes upstream gives it.
     # Examples
     ```osprey
-    title = Anatomy::part ("card-title", "card-header", "heading", "leading-none font-semibold")
-    print "${title.part} in ${title.parent}"
+    title = Anatomy::part (OfCard(_0 = CardTitle), Some(value = OfCard(_0 = CardHeader)), design::Heading, "leading-none font-semibold")
+    parent = match title.parent
+        Some p => Parts::name p
+        None => ""
+    print "${Parts::name title.part} in ${parent}"
     ```
     ```output
     card-title in card-header
     ```
     *)
-    export part (name, parent, role, classes) = Source(part = name, parent = parent, role = Roles::named role ?: design::Presentation, browser = "", reach = "", classes = classes, choices = [])
+    export part (partId, parent, role, classes) = Source(part = partId, parent = parent, role = role, browser = "", reach = ReachSelf, classes = classes, choices = [])
 
-    added (source : Source, line) = match split line " | " ?: []
-        [chosen, classes] => source(choices = listAppend source.choices (choice (split (substring (chosen, 2, length chosen) ?: "") "=" ?: [], classes)))
-        _ => source
+    (** A child part inside `parent` with the classes upstream gives it.
+    # Examples
+    ```osprey
+    title = Anatomy::child (OfCard(_0 = CardTitle), OfCard(_0 = CardHeader), design::Heading, "font-semibold")
+    print (Parts::name title.part)
+    ```
+    ```output
+    card-title
+    ```
+    *)
+    export child (partId, parent, role, classes) = part (partId, Some(value = parent), role, classes)
 
-    choice (pair, classes) = Choice(prop = listGet pair 0 ?: "", value = listGet pair 1 ?: "", classes = classes)
+    (** An SVG icon sub-part reached via `ReachSvg` inside `parent`.
+    # Examples
+    ```osprey
+    icon = Anatomy::svg (OfButton(_0 = ButtonIcon), OfButton(_0 = ButtonRoot), "size-4")
+    print "${Parts::name icon.part} ${icon.reach}"
+    ```
+    ```output
+    button-icon ReachSvg
+    ```
+    *)
+    export svg (partId, parent, classes) = partOf (partId, Some(value = parent), design::Presentation, ReachSvg, "", classes, [])
 
-    styled (source : Source, browser) = source(browser = browser)
+    (** A part with explicit child reach selector, browser defaults and typed prop-value class additions.
+    # Examples
+    ```osprey
+    icon = Anatomy::partOf (OfButton(_0 = ButtonIcon), Some(value = OfButton(_0 = ButtonRoot)), design::Presentation, ReachSvg, "", "", [])
+    print "${Parts::name icon.part} ${icon.reach}"
+    ```
+    ```output
+    button-icon ReachSvg
+    ```
+    *)
+    export partOf (partId, parent, role, reach, browser, classes, choices) = Source(part = partId, parent = parent, role = role, browser = browser, reach = reach, classes = classes, choices = choices)
 
-    // Every line but a part's own says more about the part above it.
-    amended (source, line) = match substring (line, 0, 2) ?: ""
-        "> " => source(reach = substring (line, 2, length line) ?: "")
-        _ => added (source, line)
+    (** Classes added when a typed `PropValue` holds.
+    # Examples
+    ```osprey
+    c = Anatomy::choice (ButtonSizeIs(_0 = ButtonSizeSm), "h-8")
+    print c.classes
+    ```
+    ```output
+    h-8
+    ```
+    *)
+    export choice (when, classes) = Choice(when = when, classes = classes)
 
-    read (sources : List<Source>, line) = match split line " | " ?: []
-        [name, parent, role, classes] => listConcat [part (name, trim parent, role, classes)] sources
-        [name, parent, role, classes, browser] => listConcat [styled (part (name, trim parent, role, classes), browser)] sources
-        _ => match sources
-            [] => []
-            [last, ...rest] => listConcat [amended (last, line)] rest
+    parentName parent = match parent
+        None => ""
+        Some p => Parts::name p
 
-    prop text =
-        pair = split text "=" ?: []
-        values = split (listGet pair 1 ?: "") "," ?: []
-        design::Prop(name = listGet pair 0 ?: "", values = values, initial = listGet values 0 ?: "")
+    described (source : Source) = design::Part(name = Parts::name source.part, parent = parentName source.parent, role = source.role, labelled = Roles::labelled source.role)
 
-    filled (text, mark) = filterList (split text mark ?: [], \one => one != "")
-
-    described (source : Source) = design::Part(name = source.part, parent = source.parent, role = source.role, labelled = Roles::labelled source.role)
-
-    (** Lists of lines as one list.
+    (** Lists as one list.
     # Examples
     ```osprey
     print (join (Anatomy::joined [["a"], ["b", "c"]]) " ")
@@ -57,16 +85,25 @@ module Anatomy
     *)
     export joined lists = foldList (lists, [], \(all, some) => listConcat all some)
 
-    (** A component from text: its props and their values, the default first, its states, and its parts, one to a line as `name | parent | role | classes`, with ` | text-center` after it for what the browser's own stylesheet does to that element. Under a part, `+ size=sm | h-8` is what a prop's value adds and `> svg` how its parents' classes find it.
+    (** A typed component sheet: its kit anatomy derives names and props straight from generated upstream tables.
     # Examples
     ```osprey
-    sheet = Anatomy::sheet ("label", design::Words, design::Nothing, "size=default,sm; icon=false,true", "disabled", ["label |  | text | text-sm", "+ size=sm | text-xs", "label-icon | label | presentation | ", "> svg"])
-    print "${sheet.anatomy.name} ${length sheet.anatomy.parts} ${length sheet.anatomy.props} ${join (mapList (sheet.sources, \(source : Source) => "${source.reach}${length source.choices}")) " "}"
+    sheet = Anatomy::sheet (CompLabel, design::Words, design::Nothing, [design::Disabled], [Anatomy::part (OfLabel, None, design::PlainText, "text-sm")])
+    print "${sheet.anatomy.name} ${length sheet.anatomy.parts} ${length sheet.anatomy.states}"
     ```
     ```output
-    label 2 2 1 svg0
+    label 1 1
     ```
     *)
-    export sheet (name, base, delivers, props, states, lines) =
-        sources = listReverse (foldList (lines, [], read))
-        Sheet(anatomy = design::Component(name = name, base = base, delivers = delivers, explained = listContains (filled (states, ",")) "invalid", props = mapList (filled (props, "; "), prop), parts = mapList (sources, described), states = filled (states, ",")), sources = sources)
+    export sheet (component, base, delivers, states, sources) =
+        Sheet(
+        component = component,
+        anatomy = design::Component(
+        name = Names::componentName component,
+        base = base,
+        delivers = delivers,
+        explained = listContains states design::Invalid,
+        props = Names::componentProps component,
+        parts = mapList (sources, described),
+        states = states),
+        sources = sources)

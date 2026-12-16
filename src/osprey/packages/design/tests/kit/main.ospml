@@ -94,9 +94,11 @@ test ("states are named in any order, a wrong name is refused, and a resolver is
     "hover,Focus,other => unknown state `Focus`",
     "focus => unknown state `focus`"
     ])
-    app = States::named "selected,invalid,hover" ?: States::rest ()
+    app = States::of [design::Selected, design::Invalid, design::Hover]
     six = States::across (marked, app)
-    expect (mapList ([six.rest, six.hovered, six.pressed, six.focused, six.hoveredFocused, six.pressedFocused], \style => style.text.family), ["---s-i-", "h--s-i-", "hp-s-i-", "--fs-i-", "h-fs-i-", "hpfs-i-"]))
+    expect (mapList ([six.rest, six.hovered, six.pressed, six.focused, six.hoveredFocused, six.pressedFocused], \style => style.text.family), ["---s-i-", "h--s-i-", "hp-s-i-", "--fs-i-", "h-fs-i-", "hpfs-i-"])
+    expect (mapList ([States::hover, States::pressed, States::focusVisible, States::selected, States::open, States::invalid, States::disabled], written), ["h------", "hp-----", "--f----", "---s---", "----o--", "-----i-", "------d"])
+    expect (mapList ([design::Hover, design::Pressed, design::FocusVisible, design::Selected, design::Open, design::Invalid, design::Disabled], States::name), ["hover", "pressed", "focus-visible", "selected", "open", "invalid", "disabled"]))
 
 pointsOf extent = match extent
     design::Natural => -1.0

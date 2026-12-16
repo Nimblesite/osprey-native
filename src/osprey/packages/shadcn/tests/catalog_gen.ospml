@@ -1,0 +1,251 @@
+// [SHADCN-TYPED] Extracts all 25 components, their parts, props, values and colour tokens from pinned shadcn@4.24.1
+// and emits the typeDiagram schemas (`parts.td`, `catalog.td`) that generate `src/parts_model.ospml` and `src/catalog.ospml`.
+namespace shadcntests
+
+type PropSpec =
+    name : string
+    field : string
+    typeName : string
+    ctorPrefix : string
+    pvCtor : string
+    values : List<string>
+    isBool : bool
+    shared : bool
+
+type CompSpec =
+    name : string
+    ctor : string
+    parts : List<string>
+    props : List<PropSpec>
+
+type CatalogSpec =
+    tokens : List<string>
+    components : List<CompSpec>
+
+(** Reads pinned shadcn@4.24.1 into a structured catalog and generates typeDiagram schemas. *)
+module CatalogGen
+    cap word = match length word == 0
+        true => ""
+        false => "${toUpperCase (substring (word, 0, 1) ?: "")}${substring (word, 1, length word) ?: ""}"
+
+    (** Converts kebab-case (`alert-dialog`) to PascalCase (`AlertDialog`). *)
+    export pascal text = join (mapList (split text "-" ?: [], cap)) ""
+
+    (** Constructor name for a component's part: `<Comp>Root` when the slot equals the component name, else PascalCase. *)
+    export partCtor (comp : CompSpec, slot) = match slot == comp.name
+        true => "${comp.ctor}Root"
+        false => pascal slot
+
+    (** Constructor name for an enum prop value. *)
+    export valCtor (prop : PropSpec, value) = "${prop.ctorPrefix}${pascal value}"
+
+    (** Token constructor name (`card-foreground` -> `TokenCardForeground`). *)
+    export tokenCtor name = "Token${pascal name}"
+
+    then (r, f) = match r
+        Error why => Error(message = why)
+        Success v => f v
+
+    enumProp (name, field, typeName, prefix, pvCtor, values, shared) = PropSpec(name = name, field = field, typeName = typeName, ctorPrefix = prefix, pvCtor = pvCtor, values = values, isBool = false, shared = shared)
+
+    boolProp (name, pvCtor) = PropSpec(name = name, field = name, typeName = "Bool", ctorPrefix = "", pvCtor = pvCtor, values = ["false", "true"], isBool = true, shared = false)
+
+    optBool (tsx, needle, name, pvCtor) = match contains (tsx, needle)
+        true => [boolProp (name, pvCtor)]
+        false => []
+
+    // Verifies every base `data-slot` in `slots` exists verbatim in upstream `tsx` and every CSS selector in `needles` does too.
+    verifyUpstream (compName, tsx, baseSlots, needles) =
+        upstreamSlots = Upstream::slots tsx
+        badSlot = filterList (baseSlots, \s => !(listContains upstreamSlots s))
+        badNeedle = filterList (needles, \n => !(contains (tsx, n)))
+        match badSlot
+            [s, ..._] => Error(message = "${compName}.tsx is missing data-slot=\"${s}\"")
+            [] => match badNeedle
+                [n, ..._] => Error(message = "${compName}.tsx is missing expected selector `${n}`")
+                [] => Success(value = 0)
+
+    cvaProp (compName, tsx, propName, typeName, prefix, pvCtor) =
+        vals = Upstream::cvaKeys (tsx, propName)
+        def = Upstream::propDefault (tsx, propName, listGet vals 0 ?: "")
+        match isEmpty vals
+            true => Error(message = "${compName}.tsx has no cva variants for `${propName}`")
+            false => Success(value = enumProp (propName, propName, typeName, prefix, pvCtor, Upstream::withInitial (def, vals), false))
+
+    dataProp (compName, tsx, attr, typeName, prefix, pvCtor, shared, fallbackDef) =
+        vals = Upstream::dataValues (tsx, attr)
+        def = Upstream::propDefault (tsx, attr, fallbackDef)
+        match isEmpty vals
+            true => Error(message = "${compName}.tsx has no data-[${attr}=...] values")
+            false => Success(value = enumProp (attr, attr, typeName, prefix, pvCtor, Upstream::withInitial (def, vals), shared))
+
+    sideProp (compName, tsx, initial) =
+        vals = Upstream::dataValues (tsx, "side")
+        ordered = Upstream::withInitial (initial, filterList (["top", "bottom", "left", "right"], \s => listContains vals s))
+        match length ordered == 4
+            true => Success(value = enumProp ("side", "side", "Side", "", "SideIs", ordered, true))
+            false => Error(message = "${compName}.tsx does not list all 4 sides")
+
+    comp (name, parts, props) = Success(value = CompSpec(name = name, ctor = pascal name, parts = parts, props = props))
+
+    readComp (dir, name) =
+        use tsx <- then (Upstream::tsx (dir, name))
+        match name
+            "button" =>
+                use _ <- then (verifyUpstream (name, tsx, ["button"], ["[&_svg]"]))
+                use v <- then (cvaProp (name, tsx, "variant", "ButtonVariant", "Button", "ButtonVariantIs"))
+                use s <- then (cvaProp (name, tsx, "size", "ButtonSize", "ButtonSize", "ButtonSizeIs"))
+                comp (name, ["button", "button-icon"], listConcat [v, s] (optBool (tsx, "has-[>svg]", "icon", "IconIs")))
+            "toggle" =>
+                use _ <- then (verifyUpstream (name, tsx, ["toggle"], ["[&_svg]"]))
+                use v <- then (cvaProp (name, tsx, "variant", "ToggleVariant", "Toggle", "ToggleVariantIs"))
+                use s <- then (cvaProp (name, tsx, "size", "ToggleSize", "ToggleSize", "ToggleSizeIs"))
+                comp (name, ["toggle", "toggle-icon"], [v, s])
+            "badge" =>
+                use _ <- then (verifyUpstream (name, tsx, ["badge"], ["[&>svg]"]))
+                use v <- then (cvaProp (name, tsx, "variant", "BadgeVariant", "Badge", "BadgeVariantIs"))
+                comp (name, ["badge", "badge-icon"], listConcat [v] (optBool (tsx, "[a&]", "asChild", "AsChildIs")))
+            "label" =>
+                use _ <- then (verifyUpstream (name, tsx, ["label"], []))
+                comp (name, ["label"], [])
+            "separator" =>
+                use _ <- then (verifyUpstream (name, tsx, ["separator"], []))
+                use o <- then (dataProp (name, tsx, "orientation", "Orientation", "", "OrientationIs", true, "horizontal"))
+                comp (name, ["separator"], [o])
+            "input" =>
+                use _ <- then (verifyUpstream (name, tsx, ["input"], ["placeholder:", "selection:", "file:"]))
+                comp (name, ["input", "input-placeholder", "input-selection", "input-file-button"], [enumProp ("type", "kind", "InputKind", "Input", "InputKindIs", ["text", "file"], false)])
+            "textarea" =>
+                use _ <- then (verifyUpstream (name, tsx, ["textarea"], ["placeholder:"]))
+                comp (name, ["textarea", "textarea-placeholder"], [])
+            "checkbox" =>
+                use _ <- then (verifyUpstream (name, tsx, ["checkbox", "checkbox-indicator"], ["size-3.5"]))
+                comp (name, ["checkbox", "checkbox-indicator", "checkbox-indicator-icon"], [])
+            "switch" =>
+                use _ <- then (verifyUpstream (name, tsx, ["switch", "switch-thumb"], []))
+                use s <- then (dataProp (name, tsx, "size", "SwitchSize", "SwitchSize", "SwitchSizeIs", false, "default"))
+                comp (name, ["switch", "switch-thumb"], [s])
+            "radio-group" =>
+                use _ <- then (verifyUpstream (name, tsx, ["radio-group", "radio-group-item", "radio-group-indicator"], ["fill-primary"]))
+                comp (name, ["radio-group", "radio-group-item", "radio-group-indicator", "radio-group-indicator-icon"], [])
+            "progress" =>
+                use _ <- then (verifyUpstream (name, tsx, ["progress", "progress-indicator"], []))
+                comp (name, ["progress", "progress-indicator"], [])
+            "skeleton" =>
+                use _ <- then (verifyUpstream (name, tsx, ["skeleton"], []))
+                comp (name, ["skeleton"], [])
+            "tabs" =>
+                use _ <- then (verifyUpstream (name, tsx, ["tabs", "tabs-list", "tabs-trigger", "tabs-content"], ["[&_svg]", "after:"]))
+                use v <- then (cvaProp (name, tsx, "variant", "TabsVariant", "Tabs", "TabsVariantIs"))
+                use o <- then (dataProp (name, tsx, "orientation", "Orientation", "", "OrientationIs", true, "horizontal"))
+                comp (name, ["tabs", "tabs-list", "tabs-trigger", "tabs-trigger-icon", "tabs-trigger-line", "tabs-content"], [v, o])
+            "accordion" =>
+                use _ <- then (verifyUpstream (name, tsx, ["accordion", "accordion-item", "accordion-trigger", "accordion-content"], ["last:", ">svg"]))
+                comp (name, ["accordion", "accordion-item", "accordion-trigger", "accordion-trigger-icon", "accordion-content", "accordion-content-body"], optBool (tsx, "last:", "last", "LastIs"))
+            "select" =>
+                use _ <- then (verifyUpstream (name, tsx, ["select-trigger", "select-value", "select-content", "select-group", "select-label", "select-item", "select-item-indicator", "select-separator", "select-scroll-up-button", "select-scroll-down-button"], ["[&_svg]", "*:[span]:last:", "position === \"popper\""]))
+                use sz <- then (dataProp (name, tsx, "size", "SelectSize", "SelectSize", "SelectSizeIs", false, "default"))
+                use sd <- then (sideProp (name, tsx, "bottom"))
+                pos = enumProp ("position", "position", "SelectPosition", "", "SelectPositionIs", ["item-aligned", "popper"], false)
+                comp (name, ["select-trigger", "select-value", "select-trigger-icon", "select-content", "select-viewport", "select-group", "select-label", "select-item", "select-item-text", "select-item-indicator", "select-item-indicator-icon", "select-separator", "select-scroll-up-button", "select-scroll-up-button-icon", "select-scroll-down-button", "select-scroll-down-button-icon"], listConcat (listConcat [sz] (optBool (tsx, "data-[placeholder]", "placeholder", "PlaceholderIs"))) [pos, sd])
+            "card" =>
+                use _ <- then (verifyUpstream (name, tsx, ["card", "card-header", "card-title", "card-description", "card-action", "card-content", "card-footer"], ["has-data-[slot=card-action]", "[.border-b]"]))
+                comp (name, ["card", "card-header", "card-title", "card-description", "card-action", "card-content", "card-footer"], listConcat (optBool (tsx, "has-data-[slot=card-action]", "action", "ActionIs")) (optBool (tsx, "[.border-b]", "border", "BorderIs")))
+            "alert" =>
+                use _ <- then (verifyUpstream (name, tsx, ["alert", "alert-title", "alert-description"], ["[&>svg]", "[&_p]"]))
+                use v <- then (cvaProp (name, tsx, "variant", "AlertVariant", "Alert", "AlertVariantIs"))
+                comp (name, ["alert", "alert-icon", "alert-title", "alert-description", "alert-description-paragraph"], listConcat [v] (optBool (tsx, "has-[>svg]", "icon", "IconIs")))
+            "popover" =>
+                use _ <- then (verifyUpstream (name, tsx, ["popover-content", "popover-header", "popover-title", "popover-description"], []))
+                use sd <- then (sideProp (name, tsx, "bottom"))
+                comp (name, ["popover-content", "popover-header", "popover-title", "popover-description"], [sd])
+            "tooltip" =>
+                use _ <- then (verifyUpstream (name, tsx, ["tooltip-content"], ["rotate-45"]))
+                use sd <- then (sideProp (name, tsx, "top"))
+                comp (name, ["tooltip-content", "tooltip-arrow"], [sd])
+            "table" =>
+                use _ <- then (verifyUpstream (name, tsx, ["table-container", "table", "table-caption", "table-header", "table-body", "table-footer", "table-row", "table-head", "table-cell"], ["[&_tr:last-child]", "[&:has([role=checkbox])]"]))
+                comp (name, ["table-container", "table", "table-caption", "table-header", "table-body", "table-footer", "table-row", "table-head", "table-cell", "table-footer-row", "table-footer-cell", "table-checkbox"], listConcat (optBool (tsx, "[&_tr:last-child]", "last", "LastIs")) (optBool (tsx, "[&:has([role=checkbox])]", "checkbox", "CheckboxIs")))
+            "sonner" =>
+                comp (name, ["toast", "toast-icon", "toast-content", "toast-title", "toast-description", "toast-cancel", "toast-action"], [])
+            "dialog" =>
+                use _ <- then (verifyUpstream (name, tsx, ["dialog-overlay", "dialog-content", "dialog-close", "dialog-header", "dialog-title", "dialog-description", "dialog-footer"], ["[&_svg]"]))
+                comp (name, ["dialog-overlay", "dialog-content", "dialog-close", "dialog-close-icon", "dialog-header", "dialog-title", "dialog-description", "dialog-footer"], [])
+            "alert-dialog" =>
+                use _ <- then (verifyUpstream (name, tsx, ["alert-dialog-overlay", "alert-dialog-content", "alert-dialog-header", "alert-dialog-media", "alert-dialog-title", "alert-dialog-description", "alert-dialog-footer", "alert-dialog-cancel", "alert-dialog-action"], ["has-data-[slot=alert-dialog-media]"]))
+                use sz <- then (dataProp (name, tsx, "size", "AlertDialogSize", "AlertDialogSize", "AlertDialogSizeIs", false, "default"))
+                comp (name, ["alert-dialog-overlay", "alert-dialog-content", "alert-dialog-header", "alert-dialog-media", "alert-dialog-media-icon", "alert-dialog-title", "alert-dialog-description", "alert-dialog-footer", "alert-dialog-cancel", "alert-dialog-action"], listConcat [sz] (optBool (tsx, "has-data-[slot=alert-dialog-media]", "media", "MediaIs")))
+            "dropdown-menu" => menuComp (name, tsx)
+            "context-menu" => menuComp (name, tsx)
+            _ => Error(message = "unknown component ${name}")
+
+    menuComp (name, tsx) =
+        base = ["${name}-content", "${name}-item", "${name}-shortcut", "${name}-checkbox-item", "${name}-radio-item", "${name}-label", "${name}-separator", "${name}-sub-trigger", "${name}-sub-content"]
+        use _ <- then (verifyUpstream (name, tsx, base, ["[&_svg]", "data-[inset]", "data-[variant=destructive]"]))
+        use sd <- then (sideProp (name, tsx, "bottom"))
+        v = enumProp ("variant", "variant", "MenuVariant", "Menu", "MenuVariantIs", ["default", "destructive"], true)
+        parts = ["${name}-content", "${name}-item", "${name}-item-icon", "${name}-shortcut", "${name}-checkbox-item", "${name}-checkbox-item-indicator", "${name}-checkbox-item-icon", "${name}-radio-item", "${name}-radio-item-indicator", "${name}-radio-item-icon", "${name}-label", "${name}-separator", "${name}-sub-trigger", "${name}-sub-trigger-icon", "${name}-sub-content"]
+        comp (name, parts, listConcat (listConcat [v] (optBool (tsx, "data-[inset]", "inset", "InsetIs"))) [sd])
+
+    componentOrder () = ["button", "toggle", "badge", "label", "separator", "input", "textarea", "checkbox", "switch", "radio-group", "progress", "skeleton", "tabs", "accordion", "select", "card", "alert", "popover", "tooltip", "table", "sonner", "dialog", "alert-dialog", "dropdown-menu", "context-menu"]
+
+    collectComps dir = foldList (componentOrder (), Success(value = []), \(acc, name) => then (acc, \xs => then (readComp (dir, name), \c => Success(value = listAppend xs c))))
+
+    (** Extracts the complete `CatalogSpec` directly from the pinned shadcn@4.24.1 checkout `dir`. *)
+    export extract dir =
+        use tokens <- then (Upstream::tokens dir)
+        use comps <- then (collectComps dir)
+        Success(value = CatalogSpec(tokens = tokens, components = comps))
+
+    unionLines (name, variants) = "union ${name} {\n${join (mapList (variants, \v => "    ${v}")) "\n"}\n}"
+
+    partUnion comp = match length comp.parts > 1
+        true => [unionLines ("${comp.ctor}Part", mapList (comp.parts, \p => partCtor (comp, p)))]
+        false => []
+
+    partIdVariant (comp : CompSpec) = match length comp.parts > 1
+        true => "Of${comp.ctor}(${comp.ctor}Part)"
+        false => "Of${comp.ctor}"
+
+    flat lists = foldList (lists, [], \(all, some) => listConcat all some)
+
+    (** Generates `src/osprey/packages/shadcn/parts.td`. *)
+    export emitPartsTd (spec : CatalogSpec) =
+        compId = unionLines ("ComponentId", mapList (spec.components, \c => "Comp${c.ctor}"))
+        perComp = flat (mapList (spec.components, partUnion))
+        partId = unionLines ("PartId", mapList (spec.components, partIdVariant))
+        header = "typeDiagram\n\n# osprey namespace shadcn\n# Generated from pinned shadcn@4.24.1 by tests/catalog_gen.ospml [SHADCN-TYPED]. Do not edit by hand.\n"
+        "${header}\n${compId}\n\n${join perComp "\n\n"}\n\n${partId}\n"
+
+    addProp (seen, p) = match isEmpty (filterList (seen, \(q : PropSpec) => q.pvCtor == p.pvCtor))
+        true => listAppend seen p
+        false => seen
+
+    // Deduplicates prop specs by `pvCtor` in order of first appearance.
+    distinctProps (spec : CatalogSpec) = foldList (flat (mapList (spec.components, \c => c.props)), [], addProp)
+
+    enumUnion p = match p.isBool
+        true => []
+        false => [unionLines (p.typeName, mapList (p.values, \v => valCtor (p, v)))]
+
+    elementCase (comp : CompSpec) =
+        partField = match length comp.parts > 1
+            true => ["part: ${comp.ctor}Part"]
+            false => []
+        propFields = mapList (comp.props, \p => "${p.field}: ${p.typeName}")
+        fields = listConcat partField propFields
+        match isEmpty fields
+            true => "    ${comp.ctor}"
+            false => "    ${comp.ctor} {\n${join (mapList (fields, \f => "        ${f}")) "\n"}\n    }"
+
+    (** Generates `src/osprey/packages/shadcn/catalog.td`. *)
+    export emitCatalogTd (spec : CatalogSpec) =
+        imports = mapList (filterList (spec.components, \c => length c.parts > 1), \c => "shadcn::${c.ctor}Part")
+        header = "typeDiagram\n\n# osprey namespace shadcn\n# osprey import ${join imports " "}\n# Generated from pinned shadcn@4.24.1 by tests/catalog_gen.ospml [SHADCN-TYPED]. Do not edit by hand.\n"
+        colourUnion = unionLines ("ColourToken", mapList (spec.tokens, tokenCtor))
+        radiusUnion = unionLines ("RadiusToken", ["RadiusSm", "RadiusMd", "RadiusLg", "RadiusXl"])
+        props = distinctProps spec
+        enumUnions = flat (mapList (props, enumUnion))
+        pvUnion = unionLines ("PropValue", mapList (props, \p => "${p.pvCtor}(${p.typeName})"))
+        elemUnion = "union Element {\n${join (mapList (spec.components, elementCase)) "\n"}\n}"
+        "${header}\n${colourUnion}\n\n${radiusUnion}\n\n${join enumUnions "\n\n"}\n\n${pvUnion}\n\n${elemUnion}\n"

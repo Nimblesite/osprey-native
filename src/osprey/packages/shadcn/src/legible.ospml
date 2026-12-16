@@ -56,12 +56,10 @@ module Legible
     (** The last style of `line`, its parents before it, made legible. A disabled part's words stay as they are, as WCAG allows.
     # Examples
     ```osprey
-    shown theme = match Shadcn::part (theme, 1024, "toggle", "toggle", "")
+    shown theme = match Shadcn::part (theme, 1024, Toggle(part = ToggleRoot, variant = ToggleDefault, size = ToggleSizeDefault))
         Error message => message
-        Success drawing => match design::States::named "hover"
-            Error message => message
-            Success hovered => design::Colours::hex (Cascade::paint (drawing, hovered)).ink
-    match Themes::standard false
+        Success drawing => design::Colours::hex (Cascade::paint (drawing, design::States::hover)).ink
+    match Themes::standard design::Light
         Success theme => print "${shown theme} ${shown (Themes::legible theme)}"
         Error message => print message
     ```

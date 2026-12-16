@@ -1,7 +1,7 @@
 // Tailwind variants [SHADCN-TAILWIND]: what must hold before a class applies, and its place in the cascade.
 namespace shadcn
 
-(** Reads the variants in front of a Tailwind class, such as `dark:hover:` or `data-[state=open]:`. *)
+(** Reads the variants in front of a Tailwind class, such as `dark:hover:` or `data-[state=open]:`, once into closed unions. *)
 module Variants
     count (text, mark) = satSub (length (split text mark ?: []), 1)
 
@@ -26,9 +26,9 @@ module Variants
     *)
     export pieces class = joined (split class ":" ?: [])
 
-    pseudo reach = Reading(needs = [], order = 0, reach = reach, lacks = "", skipped = false)
+    pseudo reach = Reading(needs = [], order = 0, reach = reach, lacks = LacksNone, skipped = false)
 
-    plain () = pseudo ""
+    plain () = pseudo ReachSelf
 
     needing (needs, order) =
         base = plain ()
@@ -39,14 +39,16 @@ module Variants
     reaches (reach, lacks) = Reading(needs = [], order = 32768, reach = reach, lacks = lacks, skipped = false)
 
     childNeeding (reach, need) =
-        base = reaches (reach, "")
+        base = reaches (reach, LacksNone)
         base(needs = [need])
-
-    holds (prop, value) = Holds(_0 = PropValue(prop = prop, value = value))
 
     skip () =
         base = plain ()
         base(skipped = true)
+
+    holdsReading (comp, prop, value, order) = match PropValues::forComponent (comp, prop, value)
+        Success pv => asks (Holds(_0 = pv), order)
+        Error _ => skip ()
 
     between (text, start, stop) = match split text start ?: []
         [_, after, ..._] => match split after stop ?: []
@@ -64,95 +66,111 @@ module Variants
         [word, ..._] => word
         [] => name
 
-    dataNeeds inner = match split inner "=" ?: []
-        ["state", value] => stateNeeds value
-        ["disabled", ..._] => [Disabled]
-        ["slot", name] => [holds (lastWord name, "true")]
-        [prop, value] => [holds (prop, value)]
-        _ => [holds (inner, "true")]
+    dataReading (comp, inner, order) = match split inner "=" ?: []
+        ["state", value] => needing (stateNeeds value, order)
+        ["disabled", ..._] => asks (Disabled, order)
+        ["slot", name] => holdsReading (comp, lastWord name, "true", order)
+        [prop, value] => holdsReading (comp, prop, value, order)
+        _ => holdsReading (comp, inner, "true", order)
 
-    data (text, order) = needing (dataNeeds (between (text, "[", "]")), order)
+    data (comp, text, order) = dataReading (comp, between (text, "[", "]"), order)
 
     child text = match text
-        "*" => reaches ("*", "")
-        "[svg]" => reaches ("svg", "")
-        "[&_svg]" => reaches ("svg", "")
-        "[&>svg]" => reaches ("svg", "")
-        "[&_tr]" => reaches ("tr", "")
-        "[&>tr]" => reaches ("tr", "")
-        "[span]" => reaches ("span", "")
-        "[.border-b]" => asks (holds ("border", "true"), 32768)
-        "[.border-t]" => asks (holds ("border", "true"), 32768)
-        "[&_p]" => reaches ("p", "")
-        "[&>[role=checkbox]]" => reaches ("checkbox", "")
-        "[svg:not([class*='size-'])]" => reaches ("svg", "size-")
-        "[&_svg:not([class*='size-'])]" => reaches ("svg", "size-")
-        "[&_svg:not([class*='text-'])]" => reaches ("svg", "text-")
-        "[&[data-state=open]>svg]" => childNeeding ("svg", Opened)
-        "[&_tr:last-child]" => childNeeding ("tr", holds ("last", "true"))
-        "[&:has([role=checkbox])]" => asks (holds ("checkbox", "true"), 32768)
-        "[a&]" => asks (holds ("asChild", "true"), 32768)
-        "after" => pseudo "after"
-        "placeholder" => pseudo "placeholder"
-        "selection" => pseudo "selection"
-        "file" => pseudo "file"
+        "*" => reaches (ReachAny, LacksNone)
+        "[svg]" => reaches (ReachSvg, LacksNone)
+        "[&_svg]" => reaches (ReachSvg, LacksNone)
+        "[&>svg]" => reaches (ReachSvg, LacksNone)
+        "[&_tr]" => reaches (ReachTr, LacksNone)
+        "[&>tr]" => reaches (ReachTr, LacksNone)
+        "[span]" => reaches (ReachSpan, LacksNone)
+        "[.border-b]" => asks (Holds(_0 = BorderIs(_0 = true)), 32768)
+        "[.border-t]" => asks (Holds(_0 = BorderIs(_0 = true)), 32768)
+        "[&_p]" => reaches (ReachParagraph, LacksNone)
+        "[&>[role=checkbox]]" => reaches (ReachCheckbox, LacksNone)
+        "[svg:not([class*='size-'])]" => reaches (ReachSvg, LacksSize)
+        "[&_svg:not([class*='size-'])]" => reaches (ReachSvg, LacksSize)
+        "[&_svg:not([class*='text-'])]" => reaches (ReachSvg, LacksText)
+        "[&[data-state=open]>svg]" => childNeeding (ReachSvg, Opened)
+        "[&_tr:last-child]" => childNeeding (ReachTr, Holds(_0 = LastIs(_0 = true)))
+        "[&:has([role=checkbox])]" => asks (Holds(_0 = CheckboxIs(_0 = true)), 32768)
+        "[a&]" => asks (Holds(_0 = AsChildIs(_0 = true)), 32768)
+        "after" => pseudo ReachAfter
+        "placeholder" => pseudo ReachPlaceholder
+        "selection" => pseudo ReachSelection
+        "file" => pseudo ReachFile
         _ => skip ()
 
-    family text = match startsWith (text, "data-[") || startsWith (text, "has-data-[")
-        true => data (text, 1024)
+    family (comp, text) = match startsWith (text, "data-[") || startsWith (text, "has-data-[")
+        true => data (comp, text, 1024)
         false => match startsWith (text, "group-data-[") || startsWith (text, "group-has-data-[")
-            true => data (text, 2)
+            true => data (comp, text, 2)
             false => child text
 
     // Orders follow Tailwind's own: a later variant wins, and stacking adds.
-    one dark = \text => match text
-        "dark" => match dark
-            true => needing ([], 16384)
-            false => skip ()
+    one (comp, appearance) = \text => match text
+        "dark" => match appearance
+            design::Dark => needing ([], 16384)
+            design::Light => skip ()
         "peer-disabled" => asks (Disabled, 4)
-        "last" => asks (holds ("last", "true"), 8)
+        "last" => asks (Holds(_0 = LastIs(_0 = true)), 8)
         "hover" => asks (Hovered, 16)
         "focus" => asks (Focused, 32)
         "focus-visible" => asks (FocusShown, 64)
         "disabled" => asks (Disabled, 128)
-        "has-[>svg]" => asks (holds ("icon", "true"), 256)
+        "has-[>svg]" => asks (Holds(_0 = IconIs(_0 = true)), 256)
         "has-aria-expanded" => asks (Opened, 256)
         "aria-invalid" => asks (Invalid, 512)
         "sm" => asks (Wider(_0 = 640), 4096)
         "md" => asks (Wider(_0 = 768), 8192)
-        _ => family text
+        _ => family (comp, text)
 
-    named (current, next) = match next == "" || current != "" && current != "*"
+    keepCurrent (current, incoming) = match incoming
+        ReachSelf => true
+        _ => match current
+            ReachSelf => false
+            ReachAny => false
+            _ => true
+
+    named (current, incoming) = match keepCurrent (current, incoming)
         true => current
-        false => next
+        false => incoming
+
+    mergedLacks (current, incoming) = match incoming
+        LacksNone => current
+        _ => incoming
 
     stacked (total : Reading, next : Reading) = Reading(
     needs = listConcat total.needs next.needs,
     order = satAdd (total.order, next.order),
     reach = named (total.reach, next.reach),
-    lacks = "${total.lacks}${next.lacks}",
+    lacks = mergedLacks (total.lacks, next.lacks),
     skipped = total.skipped || next.skipped)
 
-    slotOf text = between (text, "data-[slot=", "]")
+    slotReach text = match between (text, "data-[slot=", "]")
+        "select-value" => ReachSelectValue
+        "alert-description" => ReachAlertDescription
+        _ => ReachSelf
 
     // After `*`, `data-[slot=x]` is the child named x.
-    added dark = \(total, text) => match total.reach == "*" && startsWith (text, "data-[slot=")
-        true => total(reach = slotOf text)
-        false => match total.reach == "span" && text == "last"
+    added (comp, appearance) = \(total, text) => match total.reach == ReachAny && startsWith (text, "data-[slot=")
+        true => match slotReach text
+            ReachSelf => skip ()
+            found => total(reach = found)
+        false => match total.reach == ReachSpan && text == "last"
             // `*:[span]:last` is the item's text, always its last span.
             true => total
-            false => stacked (total, one dark text)
+            false => stacked (total, one (comp, appearance) text)
 
-    (** What a class's variants ask in a light or dark theme. A `dark:` class is skipped in a light one.
+    (** What a class's variants ask for `comp` in a light or dark appearance. A `dark:` class is skipped in light mode.
     # Examples
     ```osprey
-    shown (dark, texts) =
-        found = Variants::read (dark, texts)
+    shown (comp, mode, texts) =
+        found = Variants::read (comp, mode, texts)
         "${length found.needs} ${found.reach} ${found.skipped}"
-    print "${shown (true, ["dark", "hover"])}; ${shown (false, ["dark", "hover"])}; ${shown (true, ["*", "data-[slot=select-value]"])}; ${shown (true, ["[&_svg]"])}"
+    print "${shown (CompButton, design::Dark, ["dark", "hover"])}; ${shown (CompButton, design::Light, ["dark", "hover"])}; ${shown (CompSelect, design::Dark, ["*", "data-[slot=select-value]"])}; ${shown (CompButton, design::Dark, ["[&_svg]"])}"
     ```
     ```output
-    1  false; 1  true; 0 select-value false; 0 svg false
+    1 ReachSelf false; 1 ReachSelf true; 0 ReachSelectValue false; 0 ReachSvg false
     ```
     *)
-    export read (dark, texts) = foldList (texts, plain (), added dark)
+    export read (comp, appearance, texts) = foldList (texts, plain (), added (comp, appearance))

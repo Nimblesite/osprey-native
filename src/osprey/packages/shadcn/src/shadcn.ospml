@@ -1,9 +1,7 @@
-// shadcn's components and their styles [SHADCN-PACKAGE] [SHADCN-COMPONENTS].
+// shadcn's components and their styles [SHADCN-PACKAGE] [SHADCN-COMPONENTS] [SHADCN-TYPED].
 namespace shadcn
 
-import design::States
-
-(** shadcn/ui 4.24.1's `new-york-v4` style: 25 components, resolved to styles any renderer can draw. *)
+(** shadcn/ui 4.24.1's `new-york-v4` style: 25 components as closed types, resolved to styles any renderer can draw. *)
 module Shadcn
     (** The shadcn release every class and token comes from.
     # Examples
@@ -29,10 +27,10 @@ module Shadcn
     *)
     export components () = mapList (sheets (), \(sheet : Sheet) => sheet.anatomy)
 
-    (** shadcn's neutral theme, light or dark.
+    (** shadcn's neutral theme, `design::Light` or `design::Dark`.
     # Examples
     ```osprey
-    match Shadcn::theme true
+    match Shadcn::theme design::Dark
         Success theme => print "${length theme.swatches}"
         Error message => print message
     ```
@@ -40,90 +38,65 @@ module Shadcn
     31
     ```
     *)
-    export theme dark = Themes::standard dark
+    export theme appearance = Themes::standard appearance
 
     // Builds only the module that owns `component` instead of all 25 sheets on every style query.
     groupFor component = match component
-        "button" | "toggle" | "badge" | "label" | "separator" | "input" | "textarea" => Controls::sheets ()
-        "checkbox" | "switch" | "radio-group" | "progress" | "skeleton" => Choices::sheets ()
-        "tabs" | "accordion" => Sections::sheets ()
-        "select" => Selects::sheets ()
-        "card" | "alert" | "popover" | "tooltip" | "table" | "sonner" => Surfaces::sheets ()
-        "dialog" | "alert-dialog" => Dialogs::sheets ()
-        "dropdown-menu" | "context-menu" => Menus::sheets ()
-        _ => []
+        CompButton | CompToggle | CompBadge | CompLabel | CompSeparator | CompInput | CompTextarea => Controls::sheets ()
+        CompCheckbox | CompSwitch | CompRadioGroup | CompProgress | CompSkeleton => Choices::sheets ()
+        CompTabs | CompAccordion => Sections::sheets ()
+        CompSelect => Selects::sheets ()
+        CompCard | CompAlert | CompPopover | CompTooltip | CompTable | CompSonner => Surfaces::sheets ()
+        CompDialog | CompAlertDialog => Dialogs::sheets ()
+        CompDropdownMenu | CompContextMenu => Menus::sheets ()
 
-    sheetOf component = match filterList (groupFor component, \(sheet : Sheet) => sheet.anatomy.name == component)
+    sheetOf component = match filterList (groupFor component, \(sheet : Sheet) => sheet.component == component)
         [sheet, ..._] => Success(value = sheet)
-        [] => Error(message = "unknown component `${component}`")
+        [] => Error(message = "missing sheet `${Names::componentName component}`")
 
-    sourceOf (sheet : Sheet, part) = match filterList (sheet.sources, \source => source.part == part)
+    sourceOf (sheet : Sheet, partId) = match filterList (sheet.sources, \source => Parts::same (source.part, partId))
         [source, ..._] => Success(value = source)
-        [] => Error(message = "`${sheet.anatomy.name}` has no part `${part}`")
+        [] => Error(message = "`${sheet.anatomy.name}` has no part `${Parts::name partId}`")
 
-    allowed (sheet : Sheet, chosen) = !(isEmpty (filterList (sheet.anatomy.props, \prop => listContains (mapList (prop.values, \value => "${prop.name}=${value}")) chosen)))
-
-    // Every prop the caller left out takes upstream's default.
-    completed (sheet : Sheet, chosen) =
-        absent = filterList (sheet.anatomy.props, \prop => isEmpty (filterList (chosen, \one => startsWith (one, "${prop.name}="))))
-        listConcat chosen (mapList (absent, \prop => "${prop.name}=${prop.initial}"))
-
-    propOf one = listGet (split one "=" ?: []) 0 ?: one
-
-    // The first prop named more than once.
-    repeated chosen =
-        names = mapList (chosen, propOf)
-        filterList (names, \name => length (filterList (names, \one => one == name)) > 1)
-
-    // Each prop once, and each a value upstream has.
-    chosenWell (sheet, chosen) = match filterList (chosen, \one => !(allowed (sheet, one)))
-        [bad, ..._] => Error(message = "`${sheet.anatomy.name}` has no `${bad}`")
-        [] => match repeated chosen
-            [name, ..._] => Error(message = "`${sheet.anatomy.name}` is given `${name}` twice")
-            [] => Success(value = completed (sheet, chosen))
-
-    choices (sheet, props) = chosenWell (sheet, filterList (split props "," ?: [], \one => one != ""))
-
-    (** One part of a component made ready for `Cascade::paint`, in a theme and a window `width` points wide. `props` is a list such as `variant=outline,size=sm`; a prop left out takes upstream's default.
+    (** One typed component element made ready for `Cascade::paint`, in `theme` and a window `width` points wide.
     # Examples
     ```osprey
-    shown (component, part, props) = match Shadcn::theme false
-        Error message => message
-        Success theme => match Shadcn::part (theme, 1024, component, part, props)
-            Success drawing => "${length drawing.levels}"
-            Error message => message
-    print "${shown ("button", "button-icon", "size=sm")}; ${shown ("button", "button", "size=huge")}; ${shown ("button", "lid", "")}; ${shown ("btn", "btn", "")}"
+    match Shadcn::theme design::Light
+        Error message => print message
+        Success found => match Shadcn::part (found, 1024, Button(part = ButtonIcon, variant = ButtonDefault, size = ButtonSizeSm, icon = false))
+            Success drawing => print "${length drawing.levels}"
+            Error message => print message
     ```
     ```output
-    2; `button` has no `size=huge`; `button` has no part `lid`; unknown component `btn`
+    2
     ```
     *)
-    export part (theme, width, component, name, props) = match sheetOf component
-        Error message => Error(message = message)
-        Success sheet => match sourceOf (sheet, name)
+    export part (theme, width, element) =
+        comp = Names::elementComponent element
+        partId = Names::elementPart element
+        chosen = Names::elementValues element
+        match sheetOf comp
             Error message => Error(message = message)
-            Success source => match choices (sheet, props)
+            Success sheet => match sourceOf (sheet, partId)
                 Error message => Error(message = message)
-                Success chosen => match Themes::complete theme
+                Success source => match Themes::complete theme
                     Error message => Error(message = message)
-                    Success whole => Success(value = Cascade::prepare (whole, width, sheet.sources, source, chosen))
+                    Success whole => Success(value = Cascade::prepare (whole, width, comp, sheet.sources, source, chosen))
 
-    (** One part's style in shadcn's own theme, with its states as a list such as `hover,invalid`. Any name upstream does not have is an error.
+    (** One typed component element's style in shadcn's neutral theme for `states`, `appearance` and window `width`.
     # Examples
     ```osprey
-    shown (props, states) = match Shadcn::style ("button", "button", props, states, false, 1024)
-        Success style => "${design::Colours::hex style.ink} ${style.corners.topLeft} ${style.ring.width}"
-        Error message => message
-    print "${shown ("variant=outline,size=lg", "focus-visible")}; ${shown ("", "asleep")}"
+    el = Button(part = ButtonRoot, variant = ButtonOutline, size = ButtonSizeLg, icon = false)
+    match Shadcn::style (el, design::States::focusVisible, design::Light, 1024)
+        Success box => print "${design::Colours::hex box.ink} ${box.corners.topLeft} ${box.ring.width}"
+        Error message => print message
     ```
     ```output
-    #0A0A0A 8.0 3.0; unknown state `asleep`
+    #0A0A0A 8.0 3.0
     ```
     *)
-    export style (component, name, props, states, dark, width) = match theme dark
+    export style (element, states, appearance, width) = match theme appearance
         Error message => Error(message = message)
-        Success found => match part (found, width, component, name, props)
+        Success found => match part (found, width, element)
             Error message => Error(message = message)
-            Success drawing => match States::named states
-                Error message => Error(message = message)
-                Success current => Success(value = Cascade::paint (drawing, current))
+            Success drawing => Success(value = Cascade::paint (drawing, states))

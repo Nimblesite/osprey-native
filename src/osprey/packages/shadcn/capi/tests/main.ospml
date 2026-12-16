@@ -12,6 +12,7 @@ import shadcn::Cascade
 import shadcn::Shadcn
 import shadcn::Themes
 import shadcn_req::ShadcnRequest
+import shadcn_wire::StyleJson
 
 at (xs, i) = listGet xs i ?: ""
 checkOne pair = expect (contains (at (pair, 0), at (pair, 1)), true)
@@ -142,7 +143,33 @@ testShadcnAndMaterialSideBySide () =
                     expect (length (MaterialPalette::elevation (MaterialPalette::tokens false, 1)), 2)
                     expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4")
 
+animEdit m = design::SetAnimation(_0 = design::Animation(movement = m, duration = 200, easing = [], opacity = 1.0, scale = 1.0, slide = 0.0))
+
+testStyleJson () =
+    c1 = design::Rgba(red = 23, green = 23, blue = 23, alpha = 1.0)
+    c2 = design::Rgba(red = 255, green = 255, blue = 255, alpha = 0.1)
+    expect (StyleJson::rgbaHex c1, "#171717")
+    expect (StyleJson::rgbaHex c2, "#FFFFFF1A")
+    grad = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = c1), design::Stop(at = 1.0, colour = c2)]))
+    pins = design::Pinned(_0 = design::Pins(top = design::Natural, right = design::Natural, bottom = design::Natural, left = design::Natural))
+    base = design::Styles::plain c1
+    forFlows = mapList ([
+        [design::SetFlow(_0 = design::RowReverse), design::SetAlign(_0 = design::End), design::SetJustify(_0 = design::Between), animEdit design::Pulse],
+        [design::SetFlow(_0 = design::ColumnReverse), design::SetAlign(_0 = design::Stretch), animEdit design::EnterExit],
+        [design::SetFlow(_0 = design::Grid), animEdit design::Expand],
+        [design::SetFlow(_0 = design::Column), animEdit design::Spin],
+        []
+    ], \edits => design::Styles::styled (base, edits))
+    flowJ = StyleJson::ok (1, JsonArray (mapList (forFlows, StyleJson::boxStyle)))
+    _ = checkAll [
+        [StyleJson::ok (1, StyleJson::paint grad), "\"kind\":\"linear\""],
+        [StyleJson::ok (1, StyleJson::placement pins), "\"kind\":\"pinned\""],
+        [StyleJson::ok (1, JsonArray (mapList (MaterialSystem::components (), StyleJson::component))), "\"delivers\":\"text-changed\""],
+        [flowJ, "\"flow\":\"row-reverse\""], [flowJ, "\"movement\":\"spin\""]
+    ]
+
 main () =
     test ("ShadcnRequest direct exports, JSON dispatch, stateStyles, custom themes and errors", testShadcnRequest)
+    test ("StyleJson encodes gradients, pins, every layout flow and animation movement", testStyleJson)
     test ("Generic Conformance suite passes unchanged across all 25 @osprey/shadcn components", testConformanceOnShadcn)
     test ("@osprey/shadcn and Material M3 resolve cleanly side-by-side in one program", testShadcnAndMaterialSideBySide)

@@ -344,9 +344,9 @@ def resolveOrder (base : StyleFields) (layers : Layers) (s : State) :
     let next := if s.isActive flag then applyPatch base (layers.patchFor flag) else base
     resolveOrder next layers s rest
 
-/-- Default shadcn state layering order ([Q-INVALID-FOCUS]):
+/-- Default state layering order ([Q-INVALID-FOCUS]):
     rest → selected → open → hover → pressed → focus-visible → invalid → disabled. -/
-def shadcnOrder : List StateFlag :=
+def defaultOrder : List StateFlag :=
   [.selected, .open_, .hover, .pressed, .focusVisible, .invalid, .disabled]
 
 theorem rest_state_is_base (base : StyleFields) (layers : Layers) (order : List StateFlag) :
@@ -359,8 +359,8 @@ theorem rest_state_is_base (base : StyleFields) (layers : Layers) (order : List 
 
 theorem disabled_opacity_wins (base : StyleFields) (layers : Layers) (s : State) (op : Nat)
     (hdis : s.disabled = true) (hop : layers.disabled.opacity = some op) :
-    (resolveOrder base layers s shadcnOrder).opacity = op := by
-  simp only [shadcnOrder, resolveOrder, State.isActive, hdis, ↓reduceIte,
+    (resolveOrder base layers s defaultOrder).opacity = op := by
+  simp only [defaultOrder, resolveOrder, State.isActive, hdis, ↓reduceIte,
     Layers.patchFor, applyPatch, hop, Option.getD_some]
 
 /-- [Q-INVALID-FOCUS]: When `focus-visible` supplies ring width `w` and `invalid` overrides
@@ -376,9 +376,9 @@ theorem invalid_focus_preserves_ring_width
     (hiw : layers.invalid.ringWidth = none)
     (hib : layers.invalid.borderColour = some bc)
     (hir : layers.invalid.ringColour = some rc) :
-    let out := resolveOrder base layers s shadcnOrder
+    let out := resolveOrder base layers s defaultOrder
     out.ringWidth = w ∧ out.borderColour = bc ∧ out.ringColour = rc := by
-  simp only [shadcnOrder, resolveOrder, State.isActive, hfoc, hinv, hnotdis,
+  simp only [defaultOrder, resolveOrder, State.isActive, hfoc, hinv, hnotdis,
     Bool.false_eq_true, ↓reduceIte, Layers.patchFor, applyPatch,
     hfw, hiw, hib, hir, Option.getD_some, Option.getD_none, and_self]
 

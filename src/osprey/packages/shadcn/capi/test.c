@@ -78,10 +78,17 @@ static void test_styles_and_errors(void) {
         osprey_shadcn_style("button", "button", "variant=outline,size=sm", "hover,focus-visible", true, 1280),
         "outline dark hover+focus", "\"ok\":", "\"width\":3", NULL);
 
-    check_substrings(osprey_shadcn_style("nonexistent", "nonexistent", "", "", false, 1280), "unknown comp", "\"error\":", NULL, NULL);
-    check_substrings(osprey_shadcn_style("button", "button", "variant=neon", "", false, 1280), "unknown variant", "\"error\":", NULL, NULL);
-    check_substrings(osprey_shadcn_style("button", "button", "variant=default", "rest", false, 1280), "rest rejected", "\"error\":", NULL, NULL);
-    check_substrings(osprey_shadcn_style("button", "button", "variant=default", "hover,flying", false, 1280), "unknown state", "\"error\":", NULL, NULL);
+    static const char *const errs[][5] = {
+        {"nonexistent", "nonexistent", "", "", "unknown comp"},
+        {"button", "button", "variant=neon", "", "unknown variant"},
+        {"button", "button", "variant=default", "rest", "rest rejected"},
+        {"button", "button", "variant=default", "hover,flying", "unknown state"},
+    };
+    for (size_t i = 0; i < sizeof(errs) / sizeof(errs[0]); i++) {
+        check_substrings(
+            osprey_shadcn_style(errs[i][0], errs[i][1], errs[i][2], errs[i][3], false, 1280),
+            errs[i][4], "\"error\":", NULL, NULL);
+    }
 
     const char *direct = osprey_shadcn_style("button", "button", "variant=destructive,size=lg", "focus-visible", false, 1280);
     const char *via_req = osprey_shadcn_request(

@@ -26,7 +26,7 @@ module Recipes
     (** A readable blue at shadcn's own radius. *)
     export start = Store(recipe = Recipe(hue = 260, chroma = 20, lightness = 50, radius = 10, dark = false, mood = "", picked = "Default button"))
 
-    hundredths n = toFloat n * 0.01
+    hundredths n = toFloat n / 100.0
 
     brand r = "oklch(${toString (hundredths r.lightness)} ${toString (hundredths r.chroma)} ${toString r.hue})"
 
@@ -52,12 +52,11 @@ module Recipes
     (** The shadcn theme `r` makes, or why shadcn refuses it. *)
     export theme r = Themes::from (tokens r, toFloat r.radius, r.dark)
 
+    // A colour that cannot be read is clear, which stands out from nothing.
+    seen text = Colours::css text ?: Colours::clear ()
+
     (** Contrast between the brand and the ink drawn on it. *)
-    export legible r = match Colours::css (brand r)
-        Error _ => 1.0
-        Success paper => match Colours::css (onBrand r)
-            Error _ => 1.0
-            Success ink => Colours::contrast (ink, paper)
+    export legible r = Colours::contrast (seen (onBrand r), seen (brand r))
 
     closer (r, best, lightness) = match legible (r(lightness = lightness)) >= 4.5 && abs (satSub lightness r.lightness) < abs (satSub best r.lightness)
         true => lightness
@@ -68,9 +67,10 @@ module Recipes
         true => r
         false => r(lightness = range (0, 101) |> fold 1000 (\(best, lightness) => closer (r, best, lightness)))
 
-    side (token : shadcn::Token, dark) = match dark
-        true => token.dark
-        false => token.light
+    declared (token : shadcn::Token) = "--${token.name}: ${token.light};"
 
-    (** The tokens as the CSS a shadcn project pastes. *)
-    export css r = join (mapList (tokens r, \(token : shadcn::Token) => "--${token.name}: ${side (token, r.dark)};")) "\n"
+    (** What to paste into a shadcn project's CSS: the radius, and each token this theme changes. *)
+    export css r =
+        own = mapList (Themes::neutral (), declared)
+        changed = filterList (mapList (tokens r, declared), \line => !(listContains own line))
+        listConcat ["--radius: ${toString r.radius}px;"] changed

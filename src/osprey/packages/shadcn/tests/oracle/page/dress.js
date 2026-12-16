@@ -32,6 +32,8 @@
     "text-align": t.align, "white-space": t.wrap ? "normal" : "nowrap", "text-decoration-line": t.underline ? "underline" : "none", "text-underline-offset": t.underlineOffset ? `${t.underlineOffset}px` : "auto",
   })
 
+  // A placed row paints apart from its table's shared borders, so a table's inner boxes stay unplaced.
+  const inTable = el => el.matches("thead, tbody, tfoot, tr, th, td, caption")
   function css(s, layer) {
     const size = s.size
     const found = {
@@ -48,6 +50,7 @@
     if (size.width.kind === "sized") found.width = length(size.width)
     else if (s.layout.hug) found.width = "fit-content"
     if (size.height.kind === "sized") found.height = length(size.height)
+    else if (s.layout.hugHeight) found.height = "fit-content"
     return found
   }
 
@@ -86,7 +89,6 @@
     }
     const rules = worn.flatMap(({ el, part, solid }, index) => {
       el.setAttribute("data-osprey", index)
-      if (styles[0].layout.hug) el.setAttribute("data-w-fit", "")
       if (styles[0].layout.inline) el.setAttribute("data-inline-flex", "")
       return [part, ...(owners[part] ?? [])].flatMap(name => {
         const style = styles.shift()
@@ -95,7 +97,7 @@
         if (name.endsWith("-placeholder")) return [`${at} { color: ${colour(style.ink)}; opacity: 1 }`]
         if (name === "table-checkbox") return [`${at}${at} { translate: ${length(style.shift.x)} ${length(style.shift.y)} !important }`]
         if (name === "input-selection") return [`${at} { color: ${colour(style.ink)}; background-color: ${paint(style.paint)} }`]
-        return [`${at} { ${block({ ...css(style, el.parentElement === document.body), ...(name.endsWith("-icon") ? { "flex-shrink": "0" } : {}), ...(name === "table" ? { "caption-side": "bottom" } : {}), ...(solid ? { fill: colour(style.ink) } : {}), ...(name === "tabs-trigger-line" ? { content: '""' } : {}) })} }`]
+        return [`${at} { ${block({ ...css(style, el.parentElement === document.body), ...(name.endsWith("-icon") ? { "flex-shrink": "0" } : {}), ...(name === "table" ? { "caption-side": "bottom" } : {}), ...(inTable(el) ? { position: "static" } : {}), ...(solid ? { fill: colour(style.ink) } : {}), ...(name === "tabs-trigger-line" ? { content: '""' } : {}) })} }`]
       })
     })
     document.documentElement.dataset.osprey = "on"

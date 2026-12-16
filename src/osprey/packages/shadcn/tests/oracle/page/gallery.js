@@ -36,7 +36,7 @@
     if (v.app.includes("disabled") && (inert ? v.host !== "" : v.host.includes("focus"))) return parent.postMessage({ id: v.id, skip: true }, "*")
     window.force(at, v.host.split(",").filter(Boolean).flatMap(h => (h === "hover" && focusFollowsPointer.test(scene.primary) && !scene.primary.startsWith("radio") ? ["hover", "focus"] : forced[h])))
     const whole = v.host === "" && (v.app.length === 0 || v.app.includes("open"))
-    const requests = window.parts(selector).map(p => JSON.stringify({ op: "style", component: p.home ?? component, part: p.name, props: p.home ? "" : named(p.first ? { ...scene.props, last: "false" } : scene.props), states: !p.home && !p.first && (whole || p.own) ? v.states : "", dark: v.dark, width: 1024 }))
+    const requests = window.parts(selector).map(p => JSON.stringify({ op: "style", component: p.home ?? component, part: p.name, props: p.home ? "" : named(p.first ? { ...scene.props, last: "false" } : scene.props), states: p.home || p.first ? "" : whole || p.own ? v.states : v.app.includes("open") ? "open" : "", dark: v.dark, width: 1024 }))
     if (mode === "measure") return parent.postMessage({ id: v.id, rows: measured(scene, v, whole ? undefined : at) }, "*")
     const clip = window.extents()
     const boxed = lines => Object.fromEntries(Object.entries(lines).map(([part, line]) => { const r = window.seen[part].el.getBoundingClientRect(); return [part, { ...line, box: [r.x, r.y, r.width, r.height].map(n => Math.round(n * 100) / 100).join(" ") }] }))
@@ -51,7 +51,7 @@
 
   const frame = (v, clip) => {
     const cell = document.createElement("figure")
-    cell.style.cssText = `margin:0;width:${clip.width}px`
+    cell.style.cssText = `margin:0;width:max-content;min-width:${clip.width}px`
     const box = cell.appendChild(document.createElement("div"))
     box.style.cssText = `position:relative;overflow:hidden;width:${clip.width}px;height:${clip.height}px`
     const inner = box.appendChild(document.createElement("iframe"))

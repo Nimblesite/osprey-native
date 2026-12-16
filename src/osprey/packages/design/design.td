@@ -148,7 +148,7 @@ union Flow { Block Row Column RowReverse ColumnReverse Grid }
 
 union Align { Start Center End Stretch Between }
 
-# `hug` always keeps to the content's width. `inline` keeps to it in a Block parent, and a Row, Column or Grid parent lays it out as any other child.
+# `hug` always keeps to the content's width, `hugHeight` to its height, whatever the parent would stretch it to. `inline` keeps to it in a Block parent, and a Row, Column or Grid parent lays it out as any other child.
 # `grow` takes the free space, `trailing` sits at the parent's end.
 # In a Grid, `align` and `justify` place each child in its cell; a child that stretches fills it.
 # A track's share is its part of the free length; with no rows every row is as tall as its children; column 0 and row 0 are automatic.
@@ -157,6 +157,7 @@ type Layout {
     align: Align
     justify: Align
     hug: Bool
+    hugHeight: Bool
     inline: Bool
     grow: Bool
     trailing: Bool
@@ -259,6 +260,7 @@ union Edit {
     SetJustify(Align)
     SetSpread(Align)
     SetHug(Bool)
+    SetHugHeight(Bool)
     SetInline(Bool)
     SetGrow(Bool)
     SetTrailing(Bool)

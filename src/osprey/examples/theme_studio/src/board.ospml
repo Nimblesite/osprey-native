@@ -39,27 +39,23 @@ module Board
 
     (** The samples, in reading order. *)
     export samples () = [
-        sample ("Default button", "button", "variant=default", "Save changes", 32.0, 72.0, 132.0),
-        sample ("Secondary button", "button", "variant=secondary", "Preview", 180.0, 72.0, 104.0),
-        sample ("Outline button", "button", "variant=outline", "Cancel", 300.0, 72.0, 96.0),
-        sample ("Ghost button", "button", "variant=ghost", "Skip", 412.0, 72.0, 80.0),
-        sample ("Destructive button", "button", "variant=destructive", "Delete", 508.0, 72.0, 96.0),
-        sample ("Small button", "button", "variant=default,size=sm", "Add", 32.0, 136.0, 72.0),
-        sample ("Large button", "button", "variant=default,size=lg", "Get started", 124.0, 132.0, 140.0),
-        sample ("Link button", "button", "variant=link", "Read the guide", 284.0, 134.0, 132.0),
-        sample ("Default badge", "badge", "variant=default", "New", 32.0, 232.0, 48.0),
-        sample ("Secondary badge", "badge", "variant=secondary", "Draft", 96.0, 232.0, 54.0),
-        sample ("Destructive badge", "badge", "variant=destructive", "Overdue", 166.0, 232.0, 70.0),
-        sample ("Outline badge", "badge", "variant=outline", "v1.4", 252.0, 232.0, 50.0),
-        sample ("Text field", "input", "", "ada@example.com", 32.0, 308.0, 270.0),
-        sample ("Note field", "textarea", "", "Anything else we should know?", 324.0, 308.0, 280.0),
-        sample ("Card", "card", "", "Team plan", 32.0, 424.0, 270.0),
-        sample ("Alert", "alert", "", "Your trial ends on Friday", 324.0, 424.0, 280.0),
+    sample ("Default button", "button", "variant=default", "Save changes", 32.0, 72.0, 132.0),
+    sample ("Secondary button", "button", "variant=secondary", "Preview", 180.0, 72.0, 104.0),
+    sample ("Outline button", "button", "variant=outline", "Cancel", 300.0, 72.0, 96.0),
+    sample ("Ghost button", "button", "variant=ghost", "Skip", 412.0, 72.0, 80.0),
+    sample ("Destructive button", "button", "variant=destructive", "Delete", 508.0, 72.0, 96.0),
+    sample ("Small button", "button", "variant=default,size=sm", "Add", 32.0, 136.0, 72.0),
+    sample ("Large button", "button", "variant=default,size=lg", "Get started", 124.0, 132.0, 140.0),
+    sample ("Link button", "button", "variant=link", "Read the guide", 284.0, 134.0, 132.0),
+    sample ("Default badge", "badge", "variant=default", "New", 32.0, 232.0, 48.0),
+    sample ("Secondary badge", "badge", "variant=secondary", "Draft", 96.0, 232.0, 54.0),
+    sample ("Destructive badge", "badge", "variant=destructive", "Overdue", 166.0, 232.0, 70.0),
+    sample ("Outline badge", "badge", "variant=outline", "v1.4", 252.0, 232.0, 50.0),
+    sample ("Text field", "input", "", "ada@example.com", 32.0, 308.0, 270.0),
+    sample ("Note field", "textarea", "", "Anything else we should know?", 324.0, 308.0, 280.0),
+    sample ("Card", "card", "", "Team plan", 32.0, 424.0, 270.0),
+    sample ("Alert", "alert", "", "Your trial ends on Friday", 324.0, 424.0, 280.0),
     ]
-
-    part given = match given.component
-        "button" => "button"
-        name => name
 
     heightOf (box : design::BoxStyle) = match box.size.height
         design::Sized length => length.points
@@ -68,7 +64,7 @@ module Board
             design::Natural => box.text.lineHeight + box.padding.top + box.padding.bottom
 
     (** `given` as shadcn styles it in `theme` and `states`, or why it does not. *)
-    export styled (theme, states, given) = match Shadcn::part (theme, 1024, given.component, part given, given.props)
+    export styled (theme, states, given) = match Shadcn::part (theme, 1024, given.component, given.component, given.props)
         Error why => Error(message = why)
         Success drawing => match States::named states
             Error why => Error(message = why)

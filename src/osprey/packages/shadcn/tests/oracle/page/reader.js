@@ -114,7 +114,7 @@
       flow: flow(css), align: flow(css) ? align([css.alignItems, ...(grid ? [css.alignContent] : [])], "Stretch") : "",
       // A grid places its children by `justify-items`; `justify-content` moves its tracks, which matters only where they are centred.
       justify: flow(css) ? align(grid ? [css.justifyItems, ...(css.justifyContent === "center" ? ["center"] : [])] : [css.justifyContent], grid ? "Stretch" : "Start") : "",
-      hug: classed(el, "w-fit") && !pseudo ? "1" : "", inline: classed(el, "inline-flex") && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
+      hug: raw.get("width") === "fit-content" ? "1" : "", hugHeight: raw.get("height") === "fit-content" ? "1" : "", inline: classed(el, "inline-flex") && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
       column: css.gridColumnStart === "auto" ? "" : css.gridColumnStart, row: /^\d+$/.test(css.gridRowStart) ? css.gridRowStart : "", rowSpan: css.gridRowEnd.startsWith("span") ? css.gridRowEnd.slice(5) : css.gridRowStart.startsWith("span") ? css.gridRowStart.slice(5) : "",
       pins: pinned ? ["top", "right", "bottom", "left"].map(s => length(raw.get(s)) || "auto").join(" / ") : "",
       shift, turn: css.rotate === "none" ? "" : `${milli(parseFloat(css.rotate))}`,

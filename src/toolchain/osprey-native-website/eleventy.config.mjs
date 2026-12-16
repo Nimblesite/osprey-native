@@ -11,6 +11,24 @@ function versioned(url, file) {
   return `${url}?v=${hash}`;
 }
 
+const GALLERY_ASSETS = [
+  "app.wasm", "canvas.css", "ferroui-loader.js", "ferroui-osprey-page.js",
+  "ferroui.js", "ferroui_osprey_page.wasm", "host.js", "storage.js",
+];
+
+function addGalleryAssets(config, bundle) {
+  const fingerprint = createHash("sha256");
+  for (const asset of GALLERY_ASSETS) {
+    const content = fs.readFileSync(path.join(bundle, asset));
+    fingerprint.update(`${asset}:${content.length}:`).update(content);
+  }
+  const directory = `shadcn/components/assets/${fingerprint.digest("hex").slice(0, 12)}`;
+  for (const asset of GALLERY_ASSETS) {
+    config.addPassthroughCopy({ [path.join(bundle, asset)]: `${directory}/${asset}` });
+  }
+  config.addGlobalData("shadcnAssets", { script: `/${directory}/host.js`, style: `/${directory}/canvas.css` });
+}
+
 function checkCssBudget() {
   const cssDir = path.join(root, "src", "css");
   let totalLines = 0;
@@ -56,14 +74,7 @@ export default function (eleventyConfig) {
   const gallery = process.env.SHADCN_GALLERY_BUNDLE;
   eleventyConfig.addGlobalData("shadcnGallery", Boolean(gallery));
   eleventyConfig.addGlobalData("shadcnRoutes", gallery ? JSON.parse(fs.readFileSync(path.join(gallery, "routes.json"), "utf8")) : []);
-  if (gallery) {
-    for (const asset of ["host.js", "canvas.css"]) {
-      const file = path.join(gallery, asset);
-      const relative = `shadcn/components/${asset}`;
-      eleventyConfig.addPassthroughCopy({ [file]: relative });
-      eleventyConfig.addGlobalData(`shadcnAssets.${asset === "host.js" ? "script" : "style"}`, versioned(`/${relative}`, file));
-    }
-  }
+  if (gallery) addGalleryAssets(eleventyConfig, gallery);
   // Its brand, screenshots and films live in src/assets.
   eleventyConfig.addPassthroughCopy({ "src/assets": "assets" });
   // Theme Studio's screenshots are its self-test goldens, so the site cannot show a window the tests do not.

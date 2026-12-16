@@ -144,11 +144,27 @@ async function trackWasmStarts(page) {
     WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
       construct(target, args) {
         const instance = Reflect.construct(target, args);
-        window.galleryInstances++;
+        if (typeof instance.exports.osprey_app_open === "function") window.galleryInstances++;
         return instance;
       },
     });
   });
+}
+
+async function canvasCorner(page, canvas) {
+  const box = await canvas.boundingBox();
+  if (!box) return [];
+  const pixel = await page.screenshot({
+    clip: { x: Math.ceil(box.x) + 1, y: Math.ceil(box.y) + 1, width: 1, height: 1 }, scale: "css",
+  });
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+    const input = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const sample = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    sample.drawImage(input, 0, 0);
+    input.close();
+    return [...sample.getImageData(0, 0, 1, 1).data];
+  }, pixel.toString("base64"));
 }
 
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {
@@ -169,9 +185,7 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   const canvas = gallery.locator("canvas").first();
   await expect(canvas).toBeVisible();
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
-  await expect.poll(() => canvas.evaluate((surface) =>
-    Array.from(surface.getContext("2d").getImageData(1, 1, 1, 1).data)
-  )).toEqual([10, 10, 10, 255]);
+  await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
   const accordion = gallery.getByRole("button", { name: "Accordion", exact: true });
   await expect(accordion).toHaveCSS("pointer-events", "none");
   await expect(gallery.getByRole("button")).toHaveCount(68);
@@ -201,7 +215,7 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   const bundle = process.env.SHADCN_GALLERY_BUNDLE;
   if (!bundle) {
     const response = await request.get(`${serverHandle.url}/shadcn/components/`);
-    expect(await response.text()).not.toContain("/shadcn/components/host.js");
+    expect(await response.text()).not.toContain("/shadcn/components/assets/");
     return;
   }
   const routes = JSON.parse(fs.readFileSync(path.join(bundle, "routes.json"), "utf8"));
@@ -210,7 +224,7 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   for (const { url } of routes) {
     const response = await request.get(`${serverHandle.url}${url}`);
     expect(response.status(), url).toBe(200);
-    expect(await response.text(), url).toMatch(/src="\/shadcn\/components\/host\.js\?v=[0-9a-f]{12}"/);
+    expect(await response.text(), url).toMatch(/<script type="module" src="\/shadcn\/components\/assets\/[0-9a-f]{12}\/host\.js"/);
   }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -292,12 +306,24 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const modules = new Map();
+  page.on("response", (response) => {
+    const pathname = new URL(response.url()).pathname;
+    if (pathname.endsWith(".wasm")) {
+      modules.set(pathname, { status: response.status(), contentType: response.headers()["content-type"] });
+    }
+  });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto(`${serverHandle.url}/shadcn/components/base/accordion/`);
   const gallery = page.getByRole("region", { name: "Component gallery" });
   const canvas = gallery.locator("canvas");
   await expect(canvas.first()).toBeVisible();
   await expect(canvas).toHaveCount(1);
+  const host = await page.locator('script[type="module"][src$="/host.js"]').getAttribute("src");
+  const assets = new URL(".", new URL(host, page.url())).pathname;
+  for (const name of ["app.wasm", "ferroui_osprey_page.wasm"]) {
+    expect(modules.get(`${assets}${name}`), name).toEqual({ status: 200, contentType: "application/wasm" });
+  }
   const renderer = () => canvas.evaluate((surface) => window.galleryRenderer(surface));
   await expect.poll(async () => (await renderer()).kind).toBe("webgl2");
   await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(0);

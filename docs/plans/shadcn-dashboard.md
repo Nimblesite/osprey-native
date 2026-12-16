@@ -3,6 +3,8 @@
 Port shadcn's standard sample app, the `dashboard-01` block at the release pinned in `tests/oracle/stage.ospml`, to
 `src/osprey/examples/shadcn_dashboard`: sidebar, header, four metric cards, the visitors chart and the documents table.
 
+**Not started (16 December 2026).** The [gallery](shadcn-gallery.md) comes first, and its painter is what will draw this.
+
 ## Rules
 
 - **[SHADCN-DASHBOARD-ANYWHERE] It MUST run in a browser and out of one.** One source tree opens as a native window on

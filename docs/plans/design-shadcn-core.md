@@ -4,6 +4,11 @@ Contracts: [DesignCore](../specs/design/DesignCore.md), [Shadcn](../specs/design
 
 This is the first deliverable: `@osprey/design` and `@osprey/shadcn` as Osprey packages, and a C library any program can link. It needs no host change, no ospreylang release and no Osprey Native node. Button goes through every output first; the other components follow.
 
+## Where it stands (16 December 2026, 22:25)
+
+All 25 components resolve to upstream's styles, the same in Osprey, C and wasm32, and 52 of 52 picture tests match shadcn's own drawing. **Nothing is released.**
+Four items were ticked whose check had never passed. They are open again below, each with what is missing.
+
 ## Next: names are types, not strings [SHADCN-TYPED]
 
 **A string standing in for an enum is illegal.** `Shadcn::style ("button", "button", "variant=outline", "focus-visible", true, 1280)` is a placeholder: a typo compiles and fails when it runs, which breaks [DESIGN-CORE-COMPONENTS](../specs/design/DesignCore.md#component-contract-design-core-components). The unions in `props.ospml` do not fix it, because `Prop::of` turns them back into text. The target, with the final spelling set by the first item:
@@ -12,7 +17,7 @@ This is the first deliverable: `@osprey/design` and `@osprey/shadcn` as Osprey p
 Shadcn::style (Button(part = Root, variant = Outline, size = Default, icon = false), focusVisible, Dark, 1280)
 ```
 
-This is the only open work in this plan. In the [gallery](shadcn-gallery.md) it comes straight after the Accordion page, so no later component is written the old way.
+Antigravity2 is doing this now; nothing of it but the specs is committed. In the [gallery](shadcn-gallery.md) it comes straight after the Accordion page, so no later component is written the old way.
 
 - [x] Write the typed contract into the two specs first: one closed union of components, each case holding only its own parts and props; the existing `State` record for states; `Light | Dark` for the theme. Check: Button compiles in this shape on the pinned compiler (`osprey 0.43.1`); flat-namespace constructor scoping, cross-namespace constructor imports and call-expression record update filed in [Nimblesite/osprey#626](https://github.com/Nimblesite/osprey/issues/626).
 - [ ] Generate those types and their upstream spellings from the pinned shadcn source, through typeDiagram, in place of the handwritten `props.ospml`. Check: regenerating changes nothing, and no component, part, prop or value name is typed by hand anywhere else.
@@ -31,7 +36,7 @@ This is the only open work in this plan. In the [gallery](shadcn-gallery.md) it 
 - [x] Create `src/osprey/packages/shadcn`: the neutral theme, radius, shadows and Button, with `LICENSE` and a `NOTICE.md` that credits shadcn and links to it. Check: colour literals appear only in its token file; a theme missing a token is a typed error.
 - [x] Add the C library project that wraps both packages, exporting the [DESIGN-CORE-CABI] functions. Check: a small C program asks for a Button style and gets the same result as the Osprey tests; an unknown variant returns an error; 20,000 calls across all 7 exports leave ARC live objects and bytes flat (zero leak).
 - [x] Add the standalone wasm32 build over the same request function ([DESIGN-CORE-WASM]). Check: the same test table gives identical resolved styles in native, wasm32 and C (including `stateStyles` and `styleWith`).
-- [x] Register each new folder in `paths` and give each package its threshold in `scripts/coverage-thresholds.json`; add its suite to `scripts/make/osprey-native.mk` and CI. Check: `make ci` is green with each project at 95% or more.
+- [ ] Register each new folder in `paths` and give each package its threshold in `scripts/coverage-thresholds.json`; add its suite to `scripts/make/osprey-native.mk` and CI. Check: `make ci` is green with each project at 95% or more. **Missing:** registered and measured, but no CI run has passed. The first to finish (49778901437) failed two jobs: the Windows header and the toast's timings. Both are fixed in 8d9a8c93, which CI has not run yet.
 
 ## 2. Prove the kit is not shadcn-shaped [DESIGN-SYSTEM-TEMPLATE]
 
@@ -46,7 +51,7 @@ This is the only open work in this plan. In the [gallery](shadcn-gallery.md) it 
 
 ## 4. Ship it
 
-- [x] Build the C library on each platform that can build it: macOS, iOS and the iOS Simulator, Android ARM64 and x64, Linux x64 and ARM64, Windows x64. Check: the C test program passes on each; the header is held identical across all targets (`libshadcn.h`).
-- [x] Add `design` and `shadcn` to `.github/workflows/registry-release.yml`. The registry projects and their grants are the user's to create ([NATIVE-DISTRIBUTION]). Check: both packages install from the registry into a new Osprey project (verified on release).
-- [x] Publish the C libraries and header as GitHub Release assets: binaries only, no Osprey source ([NATIVE-DISTRIBUTION]). Check: a C program builds from the downloaded assets alone (cleanroom check in CI + release).
+- [ ] Build the C library on each platform that can build it: macOS, iOS and the iOS Simulator, Android ARM64 and x64, Linux x64 and ARM64, Windows x64. Check: the C test program passes on each; the header is held identical across all targets (`libshadcn.h`). **Missing:** it passes on macOS and Linux x64. It has never passed on Windows, has not run on Linux ARM64, and on iOS and Android only the header is compared; the test program does not run there.
+- [ ] Add `design` and `shadcn` to `.github/workflows/registry-release.yml`. The registry projects and their grants are the user's to create ([NATIVE-DISTRIBUTION]). Check: both packages install from the registry into a new Osprey project. **Missing:** the workflow lists them, but neither is in the registry. It needs a release, and the user to create both projects there.
+- [ ] Publish the C libraries and header as GitHub Release assets: binaries only, no Osprey source ([NATIVE-DISTRIBUTION]). Check: a C program builds from the downloaded assets alone. **Missing:** CI builds one from the archive it has just made. No release carries these files yet.
 - [x] Write a short guide: use shadcn from Osprey, and use it from C (`docs/guides/shadcn.md`). Check: CI builds, executes and compares exact output for both verbatim examples from the guide.

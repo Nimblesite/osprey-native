@@ -2,6 +2,8 @@
 
 Contracts: [Shadcn](../specs/design/Shadcn.md), [DesignNative](../specs/design/DesignNative.md). Starts after [design-native-styled](design-native-styled.md). Questions: [review](../reports/design-system-review.md). Index: [plans](README.md).
 
+**Not started (16 December 2026).** It waits for [design-native-styled](design-native-styled.md), which waits for the [gallery](shadcn-gallery.md).
+
 The styles already exist in `@osprey/shadcn`; this plan draws them and makes them work.
 
 ## 1. Static and form components

@@ -2,6 +2,8 @@
 
 Contract: [DesignNative](../specs/design/DesignNative.md). Starts after steps 1 and 2 of [design-shadcn-core](design-shadcn-core.md). Questions: [review](../reports/design-system-review.md). Index: [plans](README.md).
 
+**Not started (16 December 2026).** The [gallery](shadcn-gallery.md) comes first. It paints on a `Scene` canvas and does not need `Styled`, so this plan waits for it.
+
 Prove one fully styled Button on desktop, web, iOS and Android before building any other Osprey Native component. Do not start a step until the previous one passes.
 
 ## 1. Prove the stack

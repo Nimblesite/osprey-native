@@ -22,6 +22,29 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
   page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
   button, the code fading out under View Code, then every section below it.
 
+## Where it stands (16 December 2026, 22:25)
+
+**Almost nothing is drawn yet.** The words are here and the foundations work; the components are still to do.
+
+| Part | Done | Of |
+| --- | --- | --- |
+| Pages whose words are in the repository and held to upstream | 198 | 198 |
+| Pages the app shows in full | 0 | 198 (each shows only its title and introduction) |
+| Previews the app draws | 1 (`button-demo`) | 1,497 |
+| Components in the `nova` and `rhea` styles the previews wear | 0 | 66 |
+| Components in the older `new-york-v4` style | 25 | 25 |
+| Groups of animations | 0 | 12 |
+| Released | nothing | |
+
+**What holds it up, in order:**
+
+1. The painter places two buttons by hand. Plain text wraps, but without layout (rows, columns, mixed text, scrolling) no page or second component can be drawn.
+2. Typed names ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)) are half done and not committed, and newer commits already call them, so the branch's newest commit does not compile.
+3. The `nova` style has not been started.
+4. Clipping ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), accessible roles and focus ([osprey#627](https://github.com/Nimblesite/osprey/issues/627),
+   [#625](https://github.com/Nimblesite/osprey/issues/625), [#624](https://github.com/Nimblesite/osprey/issues/624)) and arcs ([#623](https://github.com/Nimblesite/osprey/issues/623))
+   need an ospreylang release after the one that is frozen now.
+
 ## What is ported
 
 Source: `shadcn-ui/ui` (MIT) at `e6e247e855b0a72d056db5645541a39399ddf6da`, folder `apps/v4`.
@@ -105,11 +128,20 @@ Accordion first, finished to every rule above. No second component starts until 
   The embedded website journey checks the painted canvas and the named controls. Focus can still be lost between frames
   ([osprey#625](https://github.com/Nimblesite/osprey/issues/625)).
 - [ ] The painter, in Osprey: a resolved style and its place become shapes for Osprey Native's `Scene` canvas, which every host already
-  draws. It lays out, fills, borders, rounds, rings and letters. No ospreylang change for the first Button
+  draws. No ospreylang change for the first Button
+  - [x] Fills, borders, corners, icons and letters, enough for `button-demo` (2d211fb5)
+  - [ ] Layout from the resolved style: rows, columns, gaps, padding, alignment, growing and shrinking
+  - [x] Plain text that wraps at the page's width, for a title and its introduction
+  - [ ] Bold, code and links inside a wrapped sentence
+  - [ ] Scrolling, by wheel, touch, keyboard and dragging the bar
+  - [ ] Focus rings and shadows as upstream draws them
+- [ ] A page in full from `Reader::page`: headings, paragraphs, lists, tables, code, callouts, steps and tabs. No preview is needed to start this,
+  and it fills in all 198 pages at once
 - [x] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, so text measures and draws the same on every host
   (2d211fb5, `osprey test src/osprey/examples/shadcn_gallery/letters/tests`)
 - [ ] What the canvas cannot do yet, each needed by the Accordion page or straight after it: clipping (a panel opening), blurred shadows,
-  and more accessible roles and states than today's five (heading, region, dialog, open or closed, disabled)
+  and more accessible roles and states than today's five (heading, region, dialog, open or closed, disabled). Filed:
+  [osprey#627](https://github.com/Nimblesite/osprey/issues/627), [osprey#628](https://github.com/Nimblesite/osprey/issues/628); shadows are not filed yet
 - [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI
 - [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component
 - [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)
@@ -120,6 +152,9 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] The 24 components whose older style exists: all their previews
 - [ ] The other 42 components: all their previews
 - [ ] The website serves the app at `/shadcn/components/`, with an address for each page
+  - [x] The browser host tells the app its address, moves it, and passes on back and forward (796e065f)
+  - [x] The app opens the page its address names (6706dd7e) and the local website serves each address (251cb08a)
+  - [ ] It is on the public website. It stays off until the gallery matches upstream
 - [ ] Every preview's animations, ticked only with the component they belong to
 - [ ] Goldens for every preview on both hosts, in CI, movement included
 
@@ -129,6 +164,8 @@ Accordion first, finished to every rule above. No second component starts until 
 | --- | --- |
 | OspreyNativeClaude84 | The app, the Accordion page, the drawing contract and FerroUI; every preview is reviewed here |
 | OspreyNativeAntigravity2 | `nova` and `rhea` in `@osprey/shadcn`, the 42 missing components, and the check against upstream |
-| OspreyNativeClaude1 | The browser canvas and its semantic tree, the script that brings over the pages' words, the inventory test, the website and CI |
+| OspreyNativeClaude1 | The browser canvas and its semantic tree, the pages' words, the inventory test, CI and these plans |
+| OspreyNativeCodex92 | The website that carries the app, and an address for every page |
+| OspreyNativeClaude85 | Asked for the canvas-only gallery on the user's order ([SHADCN-GALLERY-ONLY]) |
 
 Whatever the canvas needs from the shared web renderer is in Nimblesite/osprey, so it needs a release there ([Q-WEB-RENDERER](../reports/design-system-review.md#q-web-renderer)).

@@ -8,7 +8,9 @@ type TriviaScan =
 
 (** Lossless `.screen` tokenizer preserving every byte as token text or trivia ([UI-MARKUP-CST]). *)
 module Lexer
-    charAt (src, i) = substring src i (satAdd i 1) ?: ""
+    peek (src, i, n) = substring src i (satAdd i n) ?: ""
+
+    charAt (src, i) = peek (src, i, 1)
 
     isDigit ch = ch >= "0" && ch <= "9"
 
@@ -28,7 +30,7 @@ module Lexer
 
     scanBlockComment (src, i) = match satAdd i 2 > length src
         true => length src
-        false => match (substring src i (satAdd i 2) ?: "") == "*/"
+        false => match peek (src, i, 2) == "*/"
             true => satAdd i 2
             false => scanBlockComment (src, satAdd i 1)
 
@@ -46,7 +48,7 @@ module Lexer
             true => pushTrivia (src, i, satAdd i 1, TrNewline, acc)
             false => scanCommentTrivia (src, i, acc)
 
-    scanCommentTrivia (src, i, acc) = match substring src i (satAdd i 2) ?: ""
+    scanCommentTrivia (src, i, acc) = match peek (src, i, 2)
         "//" => pushTrivia (src, i, scanLineComment (src, i), TrLineComment, acc)
         "/*" => pushTrivia (src, i, scanBlockComment (src, satAdd i 2), TrBlockComment, acc)
         _ => TriviaScan(scanTrivia = acc, scanPos = i)
@@ -85,7 +87,7 @@ module Lexer
 
     scanToken (src, i, leading) =
         ch = charAt (src, i)
-        match (substring src i (satAdd i 2) ?: "") == "->"
+        match peek (src, i, 2) == "->"
             true => emitTok (src, i, satAdd i 2, TkArrow, leading)
             false => scanSingleStart (src, i, leading, ch)
 

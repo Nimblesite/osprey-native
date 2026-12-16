@@ -47,19 +47,19 @@ scopedRequestsCase () =
 loadedCase () =
     updated = Support::loaded ()
     view = View::render updated.model
-    Support::each [Support::it "pull request excluded" "2" (Support::projected view "total"), Support::it "scalar id" "101" (Support::projected view "items[0].id"), Support::it "safe URL constructed in Osprey" "https://github.com/swiftlang/swift/issues/42" (Support::projected view "items[0].url"), Support::it "loading finished" "false" (Support::projected view "loading"), Support::it "cache emitted" "sql" (Support::projected updated.commands "[0].kind")]
+    Support::each [Support::atCase view "pull request excluded" "2" "total", Support::atCase view "scalar id" "101" "items[0].id", Support::atCase view "safe URL constructed in Osprey" "https://github.com/swiftlang/swift/issues/42" "items[0].url", Support::atCase view "loading finished" "false" "loading", Support::it "cache emitted" "sql" (Support::projected updated.commands "[0].kind")]
 
 searchCase () =
     loaded = Support::loaded ()
     searched = App::dispatch loaded.model (Support::value "search" "ALICE")
     view = View::render searched.model
-    Support::each [Support::it "case insensitive author match" "101" (Support::projected view "items[0].id"), Support::it "second item filtered" "MISSING" (Support::projected view "items[1].id"), Support::it "total remains full inbox" "2" (Support::projected view "total"), Support::it "search is pure" "[]" searched.commands]
+    Support::each [Support::atCase view "case insensitive author match" "101" "items[0].id", Support::atCase view "second item filtered" "MISSING" "items[1].id", Support::atCase view "total remains full inbox" "2" "total", Support::it "search is pure" "[]" searched.commands]
 
 bookmarkCase () =
     saved = Support::bookmarked "102"
     filtered = App::dispatch saved.model (Support::value "filter" "saved")
     view = View::render filtered.model
-    Support::each [Support::it "saved count changes immediately" "1" (Support::projected view "bookmarked"), Support::it "saved filter" "102" (Support::projected view "items[0].id"), Support::it "bookmark boolean" "true" (Support::projected view "items[0].bookmarked"), Support::it "prepared write" "INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)" (Support::projected saved.commands "[0].sql")]
+    Support::each [Support::atCase view "saved count changes immediately" "1" "bookmarked", Support::atCase view "saved filter" "102" "items[0].id", Support::atCase view "bookmark boolean" "true" "items[0].bookmarked", Support::it "prepared write" "INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)" (Support::projected saved.commands "[0].sql")]
 
 cacheCase () =
     saved = Support::bookmarked "101"
@@ -99,40 +99,40 @@ injectionCase () =
 envelopeCase () =
     loaded = Support::loaded ()
     envelope = App::envelope loaded
-    Support::each [Support::it "opaque model round trip" (Model::encode loaded.model) (Support::projected envelope "model"), Support::it "native neutral UI" "scroll" (Support::projected envelope "ui.kind"), Support::it "view included" "2" (Support::projected envelope "view.total")]
+    Support::each [Support::it "opaque model round trip" (Model::encode loaded.model) (Support::projected envelope "model"), Support::atCase envelope "native neutral UI" "scroll" "ui.kind", Support::atCase envelope "view included" "2" "view.total"]
 
 testCases [
-    { name = "repository validation prevents path and query injection", work = repositoryCase },
-    { name = "startup sequences SQLite schema load and HTTP", work = startupCase },
-    { name = "callable request handler substitutes native SQL commands", work = requestHandlerCase },
-    { name = "scoped request handler changes transport without changing transitions", work = scopedRequestsCase },
-    { name = "GitHub data normalized and pull requests excluded", work = loadedCase },
-    { name = "search reacts locally without network or SQL", work = searchCase },
-    { name = "bookmarks derive views and prepared SQLite writes", work = bookmarkCase },
-    { name = "SQLite snapshot restores offline across app starts", work = cacheCase },
-    { name = "out of order HTTP response cannot replace a new repository", work = staleCase },
-    { name = "network failure retains cached issues and reports cause", work = offlineCase },
-    { name = "malformed successful API response is rejected", work = malformedCase },
-    { name = "SQLite errors remain visible without losing in memory data", work = sqliteFailureCase },
-    { name = "SQL parameter binding preserves escaped user data", work = injectionCase },
-    { name = "one boundary returns model view commands and Osprey UI", work = envelopeCase },
-    { name = "issue details and navigation are Osprey transitions", work = detailCase },
-    { name = "local notes persist safely with quotes newlines and SQL text", work = noteCase },
-    { name = "local priority changes reactively and rejects invalid values", work = priorityCase },
-    { name = "GitHub descriptions and labels normalize for details", work = bodyCase },
-    { name = "all control characters and Unicode survive shared JSON encoding", work = allControlCase },
-    { name = "SQLite schema failure is visible and supports memory only operation", work = schemaFailureCase },
-    { name = "stale SQLite completion cannot overwrite current save status", work = staleSaveCase },
-    { name = "invalid or newer SQLite cache cannot become app state", work = invalidCacheCase },
-    { name = "GitHub rate limit status and cause reach the user", work = rateLimitCase },
-    { name = "clearing notes and priority releases annotation capacity", work = clearAnnotationCase },
-    { name = "SQLite save failure cannot stop an independent HTTP loading state", work = saveDuringRefreshCase },
-    { name = "refresh removing selected issue returns to the inbox", work = removedSelectionCase },
-    { name = "issue body blocks become headings, lists, quotes, rules and code", work = markdownBlocksCase },
-    { name = "inline emphasis, code and https links are spans; unmatched markers are literal", work = markdownInlineCase },
-    { name = "degenerate Markdown never breaks rendering", work = markdownEdgeCase },
-    { name = "the detail screen renders Markdown while the view keeps the raw body", work = markdownDetailCase },
-    { name = "Unicode limits preserve complete GitHub description characters", work = unicodeBodyCase },
-    { name = "Unicode limits preserve complete search characters", work = unicodeSearchCase },
-    { name = "Unicode limits accept and restore bounded notes", work = unicodeNoteCase }
+{ name = "repository validation prevents path and query injection", work = repositoryCase },
+{ name = "startup sequences SQLite schema load and HTTP", work = startupCase },
+{ name = "callable request handler substitutes native SQL commands", work = requestHandlerCase },
+{ name = "scoped request handler changes transport without changing transitions", work = scopedRequestsCase },
+{ name = "GitHub data normalized and pull requests excluded", work = loadedCase },
+{ name = "search reacts locally without network or SQL", work = searchCase },
+{ name = "bookmarks derive views and prepared SQLite writes", work = bookmarkCase },
+{ name = "SQLite snapshot restores offline across app starts", work = cacheCase },
+{ name = "out of order HTTP response cannot replace a new repository", work = staleCase },
+{ name = "network failure retains cached issues and reports cause", work = offlineCase },
+{ name = "malformed successful API response is rejected", work = malformedCase },
+{ name = "SQLite errors remain visible without losing in memory data", work = sqliteFailureCase },
+{ name = "SQL parameter binding preserves escaped user data", work = injectionCase },
+{ name = "one boundary returns model view commands and Osprey UI", work = envelopeCase },
+{ name = "issue details and navigation are Osprey transitions", work = detailCase },
+{ name = "local notes persist safely with quotes newlines and SQL text", work = noteCase },
+{ name = "local priority changes reactively and rejects invalid values", work = priorityCase },
+{ name = "GitHub descriptions and labels normalize for details", work = bodyCase },
+{ name = "all control characters and Unicode survive shared JSON encoding", work = allControlCase },
+{ name = "SQLite schema failure is visible and supports memory only operation", work = schemaFailureCase },
+{ name = "stale SQLite completion cannot overwrite current save status", work = staleSaveCase },
+{ name = "invalid or newer SQLite cache cannot become app state", work = invalidCacheCase },
+{ name = "GitHub rate limit status and cause reach the user", work = rateLimitCase },
+{ name = "clearing notes and priority releases annotation capacity", work = clearAnnotationCase },
+{ name = "SQLite save failure cannot stop an independent HTTP loading state", work = saveDuringRefreshCase },
+{ name = "refresh removing selected issue returns to the inbox", work = removedSelectionCase },
+{ name = "issue body blocks become headings, lists, quotes, rules and code", work = markdownBlocksCase },
+{ name = "inline emphasis, code and https links are spans; unmatched markers are literal", work = markdownInlineCase },
+{ name = "degenerate Markdown never breaks rendering", work = markdownEdgeCase },
+{ name = "the detail screen renders Markdown while the view keeps the raw body", work = markdownDetailCase },
+{ name = "Unicode limits preserve complete GitHub description characters", work = unicodeBodyCase },
+{ name = "Unicode limits preserve complete search characters", work = unicodeSearchCase },
+{ name = "Unicode limits accept and restore bounded notes", work = unicodeNoteCase }
 ]

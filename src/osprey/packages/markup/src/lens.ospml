@@ -44,10 +44,10 @@ type DesignEdit =
 (** Retentive bidirectional lens between `.screen` CSTs and Osprey UI Designer trees ([UI-MARKUP-LENS]). *)
 module Lens
     designerAttrs () = [
-        "direction", "width", "height", "gap", "padding", "align", "cross", "columns",
-        "style", "tone", "label", "symbol", "alt", "detail", "title", "subtitle",
-        "x", "y", "w", "h", "right", "bottom", "radius", "fill", "colour", "alpha",
-        "depth", "angle", "turn", "stroke", "dash", "size", "anchor", "weight", "zoom", "role"
+    "direction", "width", "height", "gap", "padding", "align", "cross", "columns",
+    "style", "tone", "label", "symbol", "alt", "detail", "title", "subtitle",
+    "x", "y", "w", "h", "right", "bottom", "radius", "fill", "colour", "alpha",
+    "depth", "angle", "turn", "stroke", "dash", "size", "anchor", "weight", "zoom", "role"
     ]
 
     (** True when `attrName` is designer-owned and writable through `Lens::put` ([UI-MARKUP-LENS]).
@@ -154,6 +154,8 @@ module Lens
         colTok = GreenToken(tokKind = TkColon, tokText = ":", tokLeading = [], tokTrailing = [])
         GreenNode(greenKind = GkAttr, greenKids = [GToken(gToken = nameTok), GToken(gToken = colTok), GNode(gNode = spacedGreen (newVal, GkExpr))])
 
+    hasChildKind (node, kind) = ListOps::any (Cst::childNodes node, \n => n.greenKind == kind)
+
     hasAttrNamed (alNode, name) = ListOps::any (Cst::childNodes alNode, \n => n.greenKind == GkAttr && attrNameOf n == name)
 
     updateAttrList (alNode, attrName, newVal) = match hasAttrNamed (alNode, attrName)
@@ -161,7 +163,7 @@ module Lens
         false => insertAttrIntoList (alNode, attrName, newVal)
 
     insertAttrIntoList (alNode, attrName, newVal) =
-        hasExisting = ListOps::any (Cst::childNodes alNode, \n => n.greenKind == GkAttr)
+        hasExisting = hasChildKind (alNode, GkAttr)
         comma = GreenToken(tokKind = TkComma, tokText = ",", tokLeading = [], tokTrailing = [])
         added = ListOps::pick (hasExisting, [GToken(gToken = comma), GNode(gNode = makeAttrNode (attrName, newVal, true))], [GNode(gNode = makeAttrNode (attrName, newVal, false))])
         alNode(greenKids = insertBeforeKind (alNode.greenKids, TkRParen, added))
@@ -182,7 +184,7 @@ module Lens
         GNode _ => listAppend acc el
 
     applySetAttr (node, attrName, newVal) =
-        hasList = ListOps::any (Cst::childNodes node, \n => n.greenKind == GkAttrList)
+        hasList = hasChildKind (node, GkAttrList)
         match hasList
             true => mapChildKind (node, GkAttrList, \sub => updateAttrList (sub, attrName, newVal))
             false => node(greenKids = foldList (node.greenKids, [], \(acc, el) => insertAfterIdStep (acc, el, attrName, newVal)))
@@ -218,7 +220,7 @@ module Lens
 
     applySetText (node, newText) =
         bodyNode = spacedGreen (newText, GkBodyText)
-        hasBody = ListOps::any (Cst::childNodes node, \n => n.greenKind == GkBodyText)
+        hasBody = hasChildKind (node, GkBodyText)
         match hasBody
             true => mapChildKind (node, GkBodyText, \_ => bodyNode)
             false => node(greenKids = insertBeforeKind (node.greenKids, TkRBrace, [GNode(gNode = bodyNode)]))

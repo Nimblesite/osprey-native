@@ -68,7 +68,7 @@ module States
         BlendPose(poseAt = atVal, poseProperty = prop, poseValue = val)
 
     parseBlendDecl node =
-        toks = mapList (filterList (Cst::childTokens node, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace), \t => t.tokText)
+        toks = Cst::headerTexts node
         poses = mapList (Cst::kidsOfKind (node, GkBlendPose), parseBlendPose)
         BlendSpec(blendName = listGet toks 1 ?: "", blendInput = ListOps::after (toks, "by"), blendPoses = poses)
 

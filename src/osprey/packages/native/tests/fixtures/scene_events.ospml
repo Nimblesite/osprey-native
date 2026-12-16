@@ -1,0 +1,17 @@
+namespace fixtures
+
+import ui::Surfaces
+
+// The surface and the inputs a scene's events need, read by the native suite's
+// scene cases and by the uitest suite's wire checks alike.
+module SceneEvents
+    // A surface whose only bound control is `binding`, as a scene's events need.
+    export held binding =
+        blank = Surfaces::idle 0
+        blank(surfaceBound = [binding])
+
+    // A key event: its name, and whether it is down.
+    export key (name, down) = ui::Key(keyName = name, keyDown = down)
+
+    // A pointer event at `(x, y)` in scene units, down or up, with or without shift.
+    export pointer (x, y, down, shift) = ui::Pointer(pointerX = x, pointerY = y, pointerDown = down, pointerShift = shift)

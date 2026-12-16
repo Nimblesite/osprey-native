@@ -1,6 +1,8 @@
 // A parsed JSON document is borrowed: read one through `scanned`, which frees it before handing back the answer.
 namespace mobile
 
+import bank::Json
+
 (** A parsed JSON document, read and freed in one step. *)
 module JsonDoc
     (** `work` over the JSON `source` parses to, which is freed before the answer is handed back. *)
@@ -9,3 +11,9 @@ module JsonDoc
         output = work doc
         _freed = jsonFree doc ?: 0
         output
+    (** The integer stored at `path` in `doc`, or 0 when there is none. *)
+    export number doc path = parseInt (Json::scalar doc path) ?: 0
+    (** A string field named `name` holding the scalar at `path` in `doc`. *)
+    export strField name doc path = Json::strField name (Json::scalar doc path)
+    (** A number field named `name` holding the integer at `path` in `doc`. *)
+    export numField name doc path = Json::numField name (number doc path)

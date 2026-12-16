@@ -48,20 +48,24 @@ module WireTreeCodec
         false => Res::map (Wire::getFloat (data, flagCur.cursorNext), \c => Cursor(cursorValue = Fixed(payload = FixedBox(fixedAt = c.cursorValue)), cursorNext = c.cursorNext))
         true => Res::map (Wire::getString (data, flagCur.cursorNext), \c => Cursor(cursorValue = Templated(payload = TemplatedBox(filledFrom = c.cursorValue)), cursorNext = c.cursorNext))
 
+    putTagged (putValue, buf, tag, v) = putValue (Wire::putU32 (buf, tag), v)
+
+    getTagged (getValue, wrap, data, off) = leafCur (getValue (data, off), wrap)
+
     putAtom (buf, atom) = match atom
-        WInt n => Wire::putInt (Wire::putU32 (buf, 0), n)
-        WFloat x => Wire::putFloat (Wire::putU32 (buf, 1), x)
-        WBool b => Wire::putBool (Wire::putU32 (buf, 2), b)
-        WStr s => Wire::putString (Wire::putU32 (buf, 3), s)
+        WInt n => putTagged (Wire::putInt, buf, 0, n)
+        WFloat x => putTagged (Wire::putFloat, buf, 1, x)
+        WBool b => putTagged (Wire::putBool, buf, 2, b)
+        WStr s => putTagged (Wire::putString, buf, 3, s)
         WMeasure m => putMeasure (Wire::putU32 (buf, 4), m)
 
     leafCur (res, wrapAtom) = Res::map (res, \c => Cursor(cursorValue = WLeaf(leafAtom = wrapAtom c.cursorValue), cursorNext = c.cursorNext))
 
     getAtomTag (data, tag, off) = match tag
-        0 => leafCur (Wire::getInt (data, off), \v => WInt(wInt = v))
-        1 => leafCur (Wire::getFloat (data, off), \v => WFloat(wFloat = v))
-        2 => leafCur (Wire::getBool (data, off), \v => WBool(wBool = v))
-        3 => leafCur (Wire::getString (data, off), \v => WStr(wStr = v))
+        0 => getTagged (Wire::getInt, \v => WInt(wInt = v), data, off)
+        1 => getTagged (Wire::getFloat, \v => WFloat(wFloat = v), data, off)
+        2 => getTagged (Wire::getBool, \v => WBool(wBool = v), data, off)
+        3 => getTagged (Wire::getString, \v => WStr(wStr = v), data, off)
         4 => Res::bind (Wire::getBool (data, off), \fc => leafCur (getMeasureVal (data, fc), \v => WMeasure(wMeasure = v)))
         bad => Error(message = "invalid wire atom tag ${bad} at offset ${off}")
 

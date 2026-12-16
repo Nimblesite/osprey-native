@@ -25,12 +25,12 @@ module Storage
         http : HttpRequest => string
 
     sqlCommand request = Json::arr (Json::obj (
-        Json::strField "kind" "sql" + "," + Json::strField "id" request.id + "," +
-        Json::strField "sql" request.statement + "," + Json::rawField "params" request.params))
+    Json::strField "kind" "sql" + "," + Json::strField "id" request.id + "," +
+    Json::strField "sql" request.statement + "," + Json::rawField "params" request.params))
 
     httpCommand request = Json::arr (Json::obj (
-        Json::strField "kind" "http" + "," + Json::strField "id" request.id + "," +
-        Json::strField "url" request.url))
+    Json::strField "kind" "http" + "," + Json::strField "id" request.id + "," +
+    Json::strField "url" request.url))
 
     (** `work` run under the handler that answers each request with its command's JSON, which the native host executes after the Osprey call returns. *)
     export commands work =
@@ -54,7 +54,7 @@ module Storage
     validItem doc index =
         prefix = "[${index}]"
         id = Json::scalar doc (prefix + ".id")
-        number = parseInt (Json::scalar doc (prefix + ".number")) ?: 0
+        number = JsonDoc::number doc (prefix + ".number")
         title = Json::scalar doc (prefix + ".title")
         author = Json::scalar doc (prefix + ".author")
         comments = parseInt (Json::scalar doc (prefix + ".comments")) ?: ((0 - 1) )

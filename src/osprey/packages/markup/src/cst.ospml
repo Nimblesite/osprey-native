@@ -393,3 +393,16 @@ module Cst
     ```
     *)
     export tokenTexts node = tokTexts node
+
+    (** Texts of `node`'s own tokens minus its brace tokens: the words that head a block.
+    # Examples
+    ```osprey
+    a = GreenToken(tokKind = TkIdent, tokText = "each", tokLeading = [], tokTrailing = [])
+    o = GreenToken(tokKind = TkLBrace, tokText = "{", tokLeading = [], tokTrailing = [])
+    print "${Cst::headerTexts (GreenNode(greenKind = GkExpr, greenKids = [GToken(gToken = a), GToken(gToken = o)]))}"
+    ```
+    ```output
+    ["each"]
+    ```
+    *)
+    export headerTexts node = mapList (filterList (childTokens node, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace), \t => t.tokText)

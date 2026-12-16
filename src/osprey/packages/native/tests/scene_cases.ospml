@@ -13,6 +13,7 @@ import ui::Pick
 import ui::Surfaces
 import ui::Tell
 import ui::Tellings
+import fixtures::SceneEvents
 
 // One scene row as its numbers and text, so a table can hold exactly what a host reads.
 // Row `index` of `rows`, or a row with no code when there is none.
@@ -113,14 +114,9 @@ sceneCaseColoursPackAsRrggbbaa () =
     expect (Scenes::rgba (1, 2, 3, 4), 16909060)
     expect (Scenes::rgb (255, 255, 255), 4294967295)
 
-// A surface whose only bound control is `binding`, as a scene's events need.
-sceneHeld binding =
-    blank = Surfaces::idle 0
-    blank(surfaceBound = [binding])
-
 // What `input` means to the scene bound at control 0, spelt as its kind and numbers, or the refusal.
 sceneSaid : (ui::Binding<Act>, ui::Input) -> string
-sceneSaid (binding, input) = match Surfaces::scene (sceneHeld (binding), 0, input)
+sceneSaid (binding, input) = match Surfaces::scene (SceneEvents::held (binding), 0, input)
     Error problem => problem
     Success message =>
         still = Messages::ignoring (message, "tap")
@@ -128,10 +124,6 @@ sceneSaid (binding, input) = match Surfaces::scene (sceneHeld (binding), 0, inpu
 
 // `binding`, which owns no scene, refuses `value` as the wrong kind.
 notScene (binding, value) = expect (sceneSaid (binding, value), "A non-scene control was sent a value of the wrong kind")
-
-sceneKeyInput (name, down) = ui::Key(keyName = name, keyDown = down)
-
-scenePointerInput (x, y, down, shift) = ui::Pointer(pointerX = x, pointerY = y, pointerDown = down, pointerShift = shift)
 
 sceneViewInput (width, height) = ui::Viewed(viewWidth = width, viewHeight = height)
 
@@ -154,20 +146,20 @@ sceneCaseAPathEncodesItsStepsOutlinePaint () =
 (** a scene binding delivers keys, pointer positions and its region's size in scene units. *)
 sceneCaseASceneBindingDeliversKeysAndPointer () =
     scene = ui::SceneInput(action = Typed)
-    expect (sceneSaid (scene, sceneKeyInput ("ArrowLeft", true)), "key ArrowLeft true")
-    expect (sceneSaid (scene, scenePointerInput (12.5, 3.0, false, false)), "pointer 12.5 3.0 false false")
-    expect (sceneSaid (scene, scenePointerInput (1.0, 2.0, true, true)), "pointer 1.0 2.0 true true")
+    expect (sceneSaid (scene, SceneEvents::key ("ArrowLeft", true)), "key ArrowLeft true")
+    expect (sceneSaid (scene, SceneEvents::pointer (12.5, 3.0, false, false)), "pointer 12.5 3.0 false false")
+    expect (sceneSaid (scene, SceneEvents::pointer (1.0, 2.0, true, true)), "pointer 1.0 2.0 true true")
     expect (sceneSaid (scene, sceneViewInput (1536.0, 1008.0)), "viewed 1536.0 1008.0")
     expect (sceneSaid (scene, sceneViewInput (0.5, 2.25)), "viewed 0.5 2.25")
-    notScene (ui::Tap(action = Load), sceneKeyInput ("ArrowLeft", true))
-    notScene (ui::TextInput(action = Load), scenePointerInput (1.0, 2.0, false, false))
+    notScene (ui::Tap(action = Load), SceneEvents::key ("ArrowLeft", true))
+    notScene (ui::TextInput(action = Load), SceneEvents::pointer (1.0, 2.0, false, false))
     notScene (ui::FlagInput(action = Load), sceneViewInput (4.0, 2.0))
-    notScene (ui::ChoiceInput(action = Load), sceneKeyInput ("a", false))
+    notScene (ui::ChoiceInput(action = Load), SceneEvents::key ("a", false))
     // Every remaining control that takes another value kind refuses the same key value.
-    forEachList ([ui::SizeInput(action = Load), ui::PlaceInput(action = Load), ui::StrokeInput(action = Load), ui::LassoInput(action = Load)], \binding => notScene (binding, sceneKeyInput ("a", true)))
+    forEachList ([ui::SizeInput(action = Load), ui::PlaceInput(action = Load), ui::StrokeInput(action = Load), ui::LassoInput(action = Load)], \binding => notScene (binding, SceneEvents::key ("a", true)))
     // A surface that drew no scene at that control number refuses too.
     bare = Surfaces::idle 0
-    expect (problemOr (Surfaces::scene (bare, 0, sceneKeyInput ("a", true)), "delivered"), "Unknown control 0")
+    expect (problemOr (Surfaces::scene (bare, 0, SceneEvents::key ("a", true)), "delivered"), "Unknown control 0")
 
 // The elapsed seconds a delivered `Frame` message carried, with sentinels for other messages.
 elapsedOf : ui::Message<Act> -> float
@@ -221,14 +213,14 @@ sceneCaseLabelsIconsBadgesEmptyStatesButtonsTabs () =
     held = Ui::column [Ui::label ("L", "folder"), Ui::icon "globe", Ui::badge ("B", "shield", ui::Good), Ui::empty ("search", "E", "D"), Ui::button ("Go", "refresh", Increment), tabs, Ui::rows ([Ui::item ("plain", Ui::text "p"), Ui::entry ("led", "person", "G", Ui::text "q")], "plain", Load)]
     binds (drawnOf held, 3)
     expectToldChildren (held, [
-        { index = 0, wanted = "{kind=\"label\",label=\"L\",symbol=\"folder\"}" },
-        { index = 1, wanted = "{kind=\"icon\",symbol=\"globe\"}" },
-        { index = 2, wanted = "{kind=\"badge\",label=\"B\",symbol=\"shield\",tone=\"good\"}" },
-        { index = 3, wanted = "{kind=\"empty\",symbol=\"search\",title=\"E\",detail=\"D\"}" },
-        { index = 4, wanted = "{kind=\"button\",label=\"Go\",symbol=\"refresh\",role=\"plain\",enabled=?true,event=#0}" },
-        { index = 5, wanted = "{kind=\"tabs\",selected=\"t\",tabs=[{key=\"t\",label=\"T\",symbol=\"clock\",child={kind=\"text\",text=\"page\",role=\"body\",tone=\"primary\"}}],event=#1}" },
-        // The plain row carries no symbol or group; the led row's icon and group lead its cell.
-        { index = 6, wanted = "{kind=\"rows\",selected=\"plain\",rows=[{key=\"plain\",symbol=\"\",group=\"\",child={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"}},{key=\"led\",symbol=\"person\",group=\"G\",child={kind=\"text\",text=\"q\",role=\"body\",tone=\"primary\"}}],event=#2}" } ])
+    { index = 0, wanted = "{kind=\"label\",label=\"L\",symbol=\"folder\"}" },
+    { index = 1, wanted = "{kind=\"icon\",symbol=\"globe\"}" },
+    { index = 2, wanted = "{kind=\"badge\",label=\"B\",symbol=\"shield\",tone=\"good\"}" },
+    { index = 3, wanted = "{kind=\"empty\",symbol=\"search\",title=\"E\",detail=\"D\"}" },
+    { index = 4, wanted = "{kind=\"button\",label=\"Go\",symbol=\"refresh\",role=\"plain\",enabled=?true,event=#0}" },
+    { index = 5, wanted = "{kind=\"tabs\",selected=\"t\",tabs=[{key=\"t\",label=\"T\",symbol=\"clock\",child={kind=\"text\",text=\"page\",role=\"body\",tone=\"primary\"}}],event=#1}" },
+    // The plain row carries no symbol or group; the led row's icon and group lead its cell.
+    { index = 6, wanted = "{kind=\"rows\",selected=\"plain\",rows=[{key=\"plain\",symbol=\"\",group=\"\",child={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"}},{key=\"led\",symbol=\"person\",group=\"G\",child={kind=\"text\",text=\"q\",role=\"body\",tone=\"primary\"}}],event=#2}" } ])
     expect (tabSymbol tabs, "clock")
     delivers (held, [ui::Tap(action = Increment), ui::ChoiceInput(action = Load), ui::ChoiceInput(action = Load)])
 
@@ -338,11 +330,11 @@ sceneCaseARefusedEventLeavesTheSurfaceWhole () =
 dot layer = Ui::scene (10.0, 10.0, [], [Scenes::disc (1.0, 1.0, 1.0, 0, layer)], Typed)
 
 everyContainer () = Ui::split [
-    Ui::screen ("T", "", [dot 1], [ui::Section(title = "S", footer = "", children = [dot 2])]),
-    Ui::layer [Ui::contextMenu (dot 3, [dot 4]), Ui::aside (dot 5, ui::Leading, dot 6, 300, Typed)],
-    ui::Tabs(tabs = [Ui::tab ("t", "T", "tag", dot 7)], selected = "t", bind = Load),
-    Ui::rows ([Ui::entry ("r", "star", "", dot 8)], "r", Load),
-    Ui::disclosure ("D", true, Load, [dot 9]),
+Ui::screen ("T", "", [dot 1], [ui::Section(title = "S", footer = "", children = [dot 2])]),
+Ui::layer [Ui::contextMenu (dot 3, [dot 4]), Ui::aside (dot 5, ui::Leading, dot 6, 300, Typed)],
+ui::Tabs(tabs = [Ui::tab ("t", "T", "tag", dot 7)], selected = "t", bind = Load),
+Ui::rows ([Ui::entry ("r", "star", "", dot 8)], "r", Load),
+Ui::disclosure ("D", true, Load, [dot 9]),
 ]
 
 // [NATIVE-SHM-NODES]: every container is told in the walk's order: a screen's toolbar before its
@@ -396,14 +388,14 @@ sceneCaseProgressSwatchesAlertsProminentButtonsAndLeading () =
     held = Ui::column [ui::Progress(label = "P", detail = "d"), ui::Swatch(name = "S", light = "#fff", dark = "#000"), ui::Alert(title = "A", message = "m", visible = true, dismiss = Load), Ui::action ("Go", "play", ui::Prominent, true, Increment), Ui::aside (Ui::text "p", ui::Leading, Ui::text "c", 300, Typed)]
     binds (drawnOf held, 3)
     expectToldChildren (held, [
-        { index = 0, wanted = "{kind=\"progress\",label=\"P\",detail=\"d\"}" },
-        // A swatch tells both of its colours, one for each appearance.
-        { index = 1, wanted = "{kind=\"swatch\",name=\"S\",light=\"#fff\",dark=\"#000\"}" },
-        // A visible alert keeps its dismissal binding.
-        { index = 2, wanted = "{kind=\"alert\",title=\"A\",message=\"m\",visible=?true,event=#0}" },
-        { index = 3, wanted = "{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"prominent\",enabled=?true,event=#1}" },
-        // A leading aside tells its side, its pane and its column, 300 points wide, with the splitter's binding after them.
-        { index = 4, wanted = "{kind=\"aside\",side=\"leading\",pane={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"c\",role=\"body\",tone=\"primary\"},width=#300,least=#260,most=#640,keep=#340,event=#2}" } ])
+    { index = 0, wanted = "{kind=\"progress\",label=\"P\",detail=\"d\"}" },
+    // A swatch tells both of its colours, one for each appearance.
+    { index = 1, wanted = "{kind=\"swatch\",name=\"S\",light=\"#fff\",dark=\"#000\"}" },
+    // A visible alert keeps its dismissal binding.
+    { index = 2, wanted = "{kind=\"alert\",title=\"A\",message=\"m\",visible=?true,event=#0}" },
+    { index = 3, wanted = "{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"prominent\",enabled=?true,event=#1}" },
+    // A leading aside tells its side, its pane and its column, 300 points wide, with the splitter's binding after them.
+    { index = 4, wanted = "{kind=\"aside\",side=\"leading\",pane={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"c\",role=\"body\",tone=\"primary\"},width=#300,least=#260,most=#640,keep=#340,event=#2}" } ])
     delivers (held, [ui::Tap(action = Load), ui::Tap(action = Increment), ui::SizeInput(action = Typed)])
 
 // A drawn meter's clamped amount and total, checked against what its amount clamps to.

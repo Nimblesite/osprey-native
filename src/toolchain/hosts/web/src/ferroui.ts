@@ -27,10 +27,10 @@ interface FerroScripts {
 const ROOT = "osprey-root";
 const site = new URL(".", import.meta.url);
 
-async function ferroHost(element: HTMLElement): Promise<FerroHost> {
-  const loader = await import(new URL("ferroui-loader.js", site).href) as FerroLoader;
-  const scripts = await import(new URL("ferroui.js", site).href) as FerroScripts;
-  const loaded = await loader.loadModule({ script: "./ferroui-osprey-page.js", element });
+async function ferroHost(element: HTMLElement, base: URL): Promise<FerroHost> {
+  const loader = await import(new URL("ferroui-loader.js", base).href) as FerroLoader;
+  const scripts = await import(new URL("ferroui.js", base).href) as FerroScripts;
+  const loaded = await loader.loadModule({ script: new URL("ferroui-osprey-page.js", base).href, element });
   if (loaded === null) throw new Error("The page must reload before FerroUI can start");
   const host = await loaded.createRuntime();
   scripts.FerroExports.attach(host);
@@ -52,10 +52,11 @@ function drawn(host: FerroHost, message: HostMessage): void {
   for (const problem of [...message.diagnostics, ...host.problems()]) failed(problem);
 }
 
-async function started(): Promise<void> {
+/** Start the FerroUI WebAssembly renderer beside the application's WebAssembly module. */
+export async function start(base: URL = site): Promise<void> {
   const element = document.getElementById(ROOT);
   if (element === null) throw new Error(`The page has no #${ROOT}`);
-  const [module, host] = await Promise.all([WebAssembly.compileStreaming(fetch(new URL("app.wasm", site))), ferroHost(element)]);
+  const [module, host] = await Promise.all([WebAssembly.compileStreaming(fetch(new URL("app.wasm", base))), ferroHost(element, base)]);
   element.replaceChildren();
   const session: WorkspaceSession = browserSession(module, { send: (message) => drawn(host, message), draw: () => "" });
   host.open(ROOT, (kind, ordinal, words, detail, x, y, down, shift) =>
@@ -63,4 +64,9 @@ async function started(): Promise<void> {
   opened(session);
 }
 
-started().catch((problem: unknown) => failed(problem instanceof Error ? problem.message : String(problem)));
+/** Report a startup or runtime error to the console and `#osprey-diagnostics`. */
+export function reportError(problem: unknown): void {
+  failed(problem instanceof Error ? problem.message : String(problem));
+}
+
+void start().catch(reportError);

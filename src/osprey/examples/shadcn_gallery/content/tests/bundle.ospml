@@ -1,0 +1,62 @@
+// [SHADCN-GALLERY-WHOLE] Pack the pinned pages as strings so both hosts can read the same MDX without a network request.
+namespace shadcn_content
+
+module Bundle
+    contentRoot = "src/osprey/examples/shadcn_gallery/content"
+
+    literal text =
+        use encoded <- andThen (jsonEncode (JsonString text))
+        replace encoded ("$" + "{") "$\" + \"{"
+
+    page (folder, slug) =
+        use text <- andThen (readFile "${folder}/${slug}.mdx")
+        use escaped <- andThen (literal text)
+        Success(value = "        \"${slug}\" => Success(value = ${escaped})")
+
+    each (items, prepare) = match items
+        [] => Success(value = [])
+        [item, ...rest] =>
+            use value <- andThen (prepare item)
+            use values <- andThen (each (rest, prepare))
+            Success(value = listPrepend values value)
+
+    slugs folder =
+        use meta <- andThen (readFile "${folder}/meta.json")
+        use decoded <- andThen (jsonDecode meta)
+        use indexed <- andThen (jsonField decoded "pages")
+        match indexed
+            JsonArray values => each (values, jsonText)
+            _ => Error(message = "${folder}/meta.json has no pages array")
+
+    // The Form entry has no component MDX. Upstream routes it to the separate Forms guide.
+    source (tab, name) =
+        folder = "${contentRoot}/pages/${tab}"
+        use indexed <- andThen (slugs folder)
+        slugs = filterList (indexed, \slug => slug != "form")
+        use entries <- andThen (each (slugs, literal))
+        use pages <- andThen (each (slugs, \slug => page (folder, slug)))
+        header = "// Generated from content/pages/${tab} by content/tests/bundle.ospml.\nnamespace shadcn_content\n\n(** Pinned ${name} pages. *)\nmodule ${name}\n"
+        methods = "    (** Slugs in upstream's navigation order. *)\n    export entries () = [${join entries ", "}]\n\n    (** The component's MDX at the pin. *)\n    export source slug = match slug\n"
+        Success(value = header + methods + join pages "\n" + "\n        _ => Error(message = \"Unknown ${tab} component\")\n")
+
+    export check (tab, name) =
+        file = "${contentRoot}/src/${tab}_pages.ospml"
+        use expected <- andThen (source (tab, name))
+        _wrote = match (env "UPDATE_EMBEDDED" ?: "") == "1"
+            true => writeFile (file, expected)
+            false => Success(value = 0)
+        use _ <- andThen _wrote
+        use actual <- andThen (readFile file)
+        Success(value = actual == expected)
+
+    export roundTrip (tab, family) =
+        folder = "${contentRoot}/pages/${tab}"
+        actual = Pages::entries family
+        expected = mapList (filterList (Upstream::names folder, \name => endsWith (name, ".mdx")), \name => take name (satSub (length name) 4))
+        expect (join (listSort actual) "\n", join (listSort expected) "\n")
+        expect (listGet actual 0, Success(value = "accordion"))
+        forEachList (actual, \slug =>
+            expect (Pages::source (family, slug), readFile "${folder}/${slug}.mdx")
+            match Pages::find (family, slug)
+                Error why => expect (why, "")
+                Success page => expect (page.title != "" && page.description != "", true))

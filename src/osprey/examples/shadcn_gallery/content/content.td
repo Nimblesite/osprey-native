@@ -96,3 +96,22 @@ type Tab {
     pages: Int
     previews: Int
 }
+
+# The upstream component families whose pages the app draws.
+union Family {
+    BaseUI
+    ReactAria
+    RadixUI
+}
+
+# The component index or a page in one upstream family.
+union Route {
+    Index
+    ComponentPage { family: Family, slug: String }
+}
+
+# A route and the path prefix used to host the website.
+type Location {
+    prefix: String
+    route: Route
+}

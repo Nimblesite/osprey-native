@@ -17,6 +17,36 @@ test ("every page and picture is upstream's own, byte for byte", \() =>
         Error why => expect (why, "")
         Success _ => forEachList (Upstream::copies (), \copy => expect (held copy, "")))
 
+test ("pinned MDX is bundled in upstream's sidebar order", \() =>
+    expect (Bundle::check ("base", "BasePages"), Success(value = true))
+    expect (Bundle::check ("aria", "AriaPages"), Success(value = true))
+    expect (Bundle::check ("radix", "RadixPages"), Success(value = true))
+    Bundle::roundTrip ("base", BaseUI)
+    Bundle::roundTrip ("aria", ReactAria)
+    Bundle::roundTrip ("radix", RadixUI)
+    expect (Pages::find (BaseUI, "form"), Error(message = "Unknown base component"))
+    expect (Pages::source (ReactAria, ""), Error(message = "Unknown aria component"))
+    expect (Pages::source (RadixUI, "absent"), Error(message = "Unknown radix component")))
+
+pathsFor family = forEachList (Pages::entries family, \slug =>
+    forEachList (["", "/osprey-native"], \prefix =>
+        chosen = Location(prefix = prefix, route = ComponentPage(family = family, slug = slug))
+        address = Paths::href chosen
+        expect (Paths::read address, Success(value = chosen))
+        expect (Paths::read "${address}?theme=dark#examples", Success(value = chosen))))
+
+test ("every pinned component has a stable site-relative address", \() =>
+    forEachList ([BaseUI, ReactAria, RadixUI], pathsFor)
+    expect (Paths::href (Location(prefix = "", route = Index)), "/shadcn/components/")
+    expect (Paths::read "/osprey-native/shadcn/components/", Success(value = Location(prefix = "/osprey-native", route = Index)))
+    expect (Paths::read "/shadcn/components", Success(value = Location(prefix = "", route = Index)))
+    expect (Paths::read "/shadcn/components/base/accordion", Success(value = Location(prefix = "", route = ComponentPage(family = BaseUI, slug = "accordion"))))
+    expect (Paths::read "/shadcn/components/base/form", Error(message = "Unknown base component"))
+    expect (Paths::read "/shadcn/components/no/accordion", Error(message = "Unknown component family"))
+    expect (Paths::read "/shadcn/components/base/accordion/next", Error(message = "Invalid component path"))
+    expect (Paths::read "/other", Error(message = "Address is outside the component gallery"))
+    expect (Paths::read "//other/shadcn/components", Error(message = "Expected a site-relative gallery address")))
+
 tabs () = [Tab(tab = "base", pages = 66, previews = 503), Tab(tab = "aria", pages = 65, previews = 493), Tab(tab = "radix", pages = 67, previews = 501)]
 
 isPage name = endsWith (name, ".mdx")

@@ -1,0 +1,56 @@
+// [SHADCN-GALLERY-PAGE] The browser gives the app the same paths that the static website serves.
+namespace shadcn_content
+
+(** Routes inside the gallery under either a root domain or a project Pages prefix. *)
+module Paths
+    root = "/shadcn/components"
+
+    key family = match family
+        BaseUI => "base"
+        ReactAria => "aria"
+        RadixUI => "radix"
+
+    family tab = match tab
+        "base" => Success(value = BaseUI)
+        "aria" => Success(value = ReactAria)
+        "radix" => Success(value = RadixUI)
+        _ => Error(message = "Unknown component family")
+
+    selected (tab, slug) =
+        use found <- andThen (family tab)
+        match listContains (Pages::entries found) slug
+            true => Success(value = ComponentPage(family = found, slug = slug))
+            false => Error(message = "Unknown ${tab} component")
+
+    routed tail = match tail
+        "" => Success(value = Index)
+        _ =>
+            path = match endsWith (tail, "/")
+                true => take tail (satSub (length tail) 1)
+                false => tail
+            part = Text::cut (path, "/")
+            match part.after != "" && !(contains (part.after, "/"))
+                true => selected (part.before, part.after)
+                false => Error(message = "Invalid component path")
+
+    located (prefix, tail) =
+        use route <- andThen (routed tail)
+        Success(value = Location(prefix = prefix, route = route))
+
+    fromPath path = match indexOf path "${root}/"
+        Success at => located (take path at, drop path (satAdd at (length "${root}/")))
+        Error _ => match endsWith (path, root)
+            true => located (take path (satSub (length path) (length root)), "")
+            false => Error(message = "Address is outside the component gallery")
+
+    (** Read the component route in a browser address, allowing query and fragment text. *)
+    export read address =
+        path = (Text::cut ((Text::cut (address, "#")).before, "?")).before
+        match startsWith (path, "/") && !(startsWith (path, "//"))
+            true => fromPath path
+            false => Error(message = "Expected a site-relative gallery address")
+
+    (** The canonical browser path for the selected page. *)
+    export href location = match location.route
+        Index => "${location.prefix}${root}/"
+        ComponentPage family slug => "${location.prefix}${root}/${key family}/${slug}/"

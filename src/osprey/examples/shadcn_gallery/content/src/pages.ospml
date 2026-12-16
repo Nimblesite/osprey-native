@@ -1,0 +1,21 @@
+// [SHADCN-GALLERY-PAGE] Components and their navigation order come from the same pinned pages on both hosts.
+namespace shadcn_content
+
+(** The component pages the Osprey gallery can read on any host. *)
+module Pages
+    (** The slugs shown in the selected family's sidebar, in upstream's order. *)
+    export entries family = match family
+        BaseUI => BasePages::entries ()
+        ReactAria => AriaPages::entries ()
+        RadixUI => RadixPages::entries ()
+
+    (** The exact pinned MDX for a component in the selected family. *)
+    export source (family, slug) = match family
+        BaseUI => BasePages::source slug
+        ReactAria => AriaPages::source slug
+        RadixUI => RadixPages::source slug
+
+    (** The component's page ready for the canvas painter. *)
+    export find (family, slug) =
+        use text <- andThen (source (family, slug))
+        Reader::page text

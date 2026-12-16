@@ -71,6 +71,24 @@ No crash, overflow or use after free was found.
 - [ ] **[REVIEW-FIT-SLIDE] medium, read.** The entrance slide is one number with no direction, and the Chromium reader drops the sign with `Math.abs` to match. A popup that opens upwards slides the same way as one that opens downwards. Keep the axis and the sign in the model, the reader and the table.
 - [ ] **[REVIEW-FIT-UTILITIES] low, read.** Some classes are read as something else instead of being refused: every `ease-*` becomes CSS `ease`, `grid-cols-3` becomes one 3 px column, and any unknown `data-[state=…]` means selected. Read them properly or name them as unknown.
 
+### Test strength
+
+Each fault below was planted in a copy of the code on 16 December 2026. No suite that uses that code went red.
+
+- [ ] **[REVIEW-TEST-JSON] high, run.** `StyleJson` can name the wrong value: `Between` written as `"start"` passes everything. The suites look for a few substrings, and the parity check compares the encoder with itself. Decode the answers and compare whole objects with written-out expected values, including all six slots of `stateStyles`.
+- [ ] **[REVIEW-TEST-BREAKPOINT] high, run.** `width >= points` changed to `>` passes everything. Test 639, 640, 767 and 768.
+- [ ] **[REVIEW-TEST-RADII] medium, run.** The theme's `xl` radius multiplied by 1.5 instead of 1.4 passes the C API suite. Check all four radii for two themes.
+- [ ] **[REVIEW-TEST-CONFORMANCE] high, run.** The conformance suite can drop every warning unnoticed. Six of its failure kinds have no bad example. Add one for each, and check the warnings.
+- [ ] **[REVIEW-TEST-PARITY] medium, read.** `stateStyles` and `styleWith` are never compared across native, C and wasm, though the output says every answer is. Add both.
+- [ ] **[REVIEW-TEST-GUIDE] low, read.** The guide example exits 0 on its error branches, and CI ignores what it prints. Fail on an error and compare the output.
+
+### Duplication
+
+- [ ] **[REVIEW-DUP-GOLDEN-SCRIPT] critical, read.** `wasm/golden.mjs` is a Node script that takes screenshots and writes goldens, which `AGENTS.md` bans. It draws through `wasm/gallery.html`, a second style-to-CSS renderer that ignores the platform focus ring and popup placement. The Osprey oracle already does this job. Delete the script, the page, `wasm/goldens/` and `shadcn-goldens`. This also settles [REVIEW-CI-GOLDEN-MISSING], once [REVIEW-CI-ORACLE] is done.
+- [ ] **[REVIEW-DUP-MODEL] medium, read.** Three `model.ospml` files say "Generated from typeDiagram", but nothing generates or checks them. Generate them and fail when they differ.
+- [ ] **[REVIEW-DUP-GUIDE] low, read.** The code in `docs/guides/shadcn.md` is a second copy that already differs from the examples CI builds.
+- [ ] **[REVIEW-DUP-HELPERS] low, read.** The radius scale is written in both `utilities.ospml` and `request.ospml`, and the list-flattening helper three times. `StyleJson` exports functions nobody calls.
+
 ## Fixed
 
 - [x] **[REVIEW-HOST-INK] high, run.** The FerroUI host drew pair values, field and picker labels and section titles in black whatever the theme, so they vanished on a dark one. They now take the theme's `text` colour.
@@ -90,8 +108,8 @@ No crash, overflow or use after free was found.
 | Formal verification | OspreyNativePi4 | Checked, above |
 | Accessibility | OspreyNativePi1 | Checked, above |
 | Memory safety | OspreyNativePi2 | Checked, above |
-| Duplication | OspreyNativePi3 | Running |
-| Test coverage | OspreyNativePi5 | Running |
+| Duplication | OspreyNativePi3 | Checked, above |
+| Test coverage | OspreyNativePi5 | Checked, above |
 | Overfitting | OspreyNativePi6 | Checked, above |
 | Security and release | OspreyNativePi7 | Checked, above |
 | Correctness against the specs | OspreyNativePi8 | Checked, above |

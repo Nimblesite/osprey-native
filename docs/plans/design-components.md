@@ -16,5 +16,5 @@ The styles already exist in `@osprey/shadcn`; this plan draws them and makes the
 
 ## Later
 
-- Calendar, Combobox, Command, Chart, Data Table and the rest wait until version 1 passes on desktop, web, iOS and Android.
+- Calendar, Combobox, Command, Chart, Data Table and the rest come first through the [gallery](shadcn-gallery.md), on the web and FerroUI. iOS and Android follow.
 - Material's ripple is a generic contract feature that hosts add or refuse.

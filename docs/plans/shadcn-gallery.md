@@ -5,14 +5,25 @@ Port the component gallery at [ui.shadcn.com/docs/components](https://ui.shadcn.
 shadcn plan. Those plans supply parts of it: [styled controls](design-native-styled.md), [components](design-components.md)
 and the [dashboard](shadcn-dashboard.md).
 
+## The bug: it was never ported [SHADCN-GALLERY-PORT]
+
+[Issue #92](https://github.com/Nimblesite/osprey-native/issues/92). `/shadcn/components/` is one hand-written page with shortened
+samples and invented text. It was never compared with upstream, and the first version of this plan left out the library tabs.
+
+- [ ] **Port the real gallery.** Done when upstream's page and ours, side by side at the same size, show the same thing for every
+  page and tab, and every preview works. Popover is the second page to check after Accordion, because its preview opens over the
+  page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
+  button, the code fading out under View Code, then every section below it.
+
 ## What is ported
 
 Source: `shadcn-ui/ui` (MIT) at `e6e247e855b0a72d056db5645541a39399ddf6da`, folder `apps/v4`.
 
 | Upstream | Count | Folder |
 | --- | --- | --- |
-| Component pages, Base UI set (the tab the site opens on) | 66 | `content/docs/components/base` |
-| Live previews on them, right-to-left ones included | 503 | `examples/base` |
+| Base UI tab (the one the site opens on) | 66 pages, 503 previews | `content/docs/components/base`, `examples/base` |
+| React Aria tab | 65 pages, 493 previews | `content/docs/components/aria`, `examples/aria` |
+| Radix UI tab | 67 pages, 501 previews | `content/docs/components/radix`, `examples/radix` |
 | Components with no style in `@osprey/shadcn` today | 42 | `registry/bases/base/ui` |
 
 The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@osprey/shadcn` has only the older `new-york-v4`.
@@ -24,7 +35,7 @@ The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@ospre
 - **[SHADCN-GALLERY-OSPREY]** An Osprey program draws the page, the previews and the controls. ❌ a copy in HTML, CSS or JavaScript.
   The same source runs in a browser and in a desktop window.
 - **[SHADCN-GALLERY-PAGE]** A page has what upstream's has: the sidebar with every component, title, description, Copy Page, previous
-  and next, each preview in its frame with View Code, Installation, Usage, Composition, each example's section and the API reference.
+  and next, the Base UI, React Aria and Radix UI tabs, each preview in its frame with View Code, Installation, Usage, Composition, each example's section and the API reference.
   Each page has its own address.
 - **[SHADCN-GALLERY-CODE]** View Code shows the Osprey source that draws that preview, read from the file that is compiled.
   Installation and Usage say how to do it in Osprey.
@@ -32,10 +43,13 @@ The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@ospre
   each state, through `osprey-native goldens`. A person looks at each pair before it is ticked.
 - **[SHADCN-GALLERY-WORKS]** Each preview does what upstream's does by pointer, keyboard and touch, and meets WCAG 2.2 AA.
   Where upstream's own look fails WCAG, ours is fixed and the difference is listed here.
+- **[SHADCN-GALLERY-PROVED]** What can be proved is proved, about the code that ships and not a copy of it: colour and contrast
+  maths, and, as Osprey's proof route reaches them, popup placement and open, closed and focus states. `make design-proofs`
+  refuses a shipped function in `ColourMath.lean` that no theorem is about, and prints any that Lean cannot look inside.
 - **[SHADCN-GALLERY-CREDIT]** The app and the website name shadcn and its MIT licence.
 
-One thing is left out: the Base UI, React Aria and Radix UI tabs. They are three React libraries under the same components, and
-Osprey has one implementation.
+The three tabs are three React libraries under the same components. Osprey has one implementation, so the same controls draw all
+three, and each tab keeps its own pages, words and previews.
 
 ## Order
 
@@ -43,10 +57,11 @@ Accordion first, finished to every rule above. No second component starts until 
 
 - [ ] The Accordion page: 7 previews, in a browser and on FerroUI
 - [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component
-- [ ] The inventory test: 66 pages and 503 previews, read from upstream at the pin
+- [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)
+- [ ] The React Aria and Radix UI tabs: the same, 65 pages with 493 previews and 67 with 501
+- [ ] The inventory test fails while the app does not draw a preview
 - [ ] `Styled` and the other controls the pages need, on the web and FerroUI hosts
 - [ ] The `nova` and `rhea` styles for every component, held to upstream in Chromium
-- [ ] Every page's words, brought over by an Osprey script from upstream's own files
 - [ ] The 24 components whose older style exists: all their previews
 - [ ] The other 42 components: all their previews
 - [ ] The website serves the app at `/shadcn/`, with an address for each page; the hand-written components page is deleted

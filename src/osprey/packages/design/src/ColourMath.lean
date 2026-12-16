@@ -4,15 +4,14 @@ The Osprey module `design::ColourMath` is generated directly from this Lean 4 so
 compiler (`[MATH-CODE]`), so the shipped colour clamping, Porter-Duff source-over blending, sRGB
 transfer, relative luminance and WCAG contrast formulas are identical in Lean and Osprey.
 
-Exact range and algebraic invariants of these formulas are proved in `../proofs/DesignProofs.lean`
-over exact arithmetic; IEEE-754 `Float` rounding and float-to-integer channel conversion at the
-call site wait on Nimblesite/osprey#609.
+`../proofs/ShippedProofs.lean` proves facts about these functions themselves, over exact IEEE-754 doubles.
+Float-to-integer channel conversion at the call site waits on Nimblesite/osprey#609.
 -/
 open Float (pow floor)
 
 namespace design.ColourMath
 
-/-- Clamps `x` to the closed interval `[lo, hi]`.
+/-- Clamps `x` to the closed interval `[lo, hi]`; something that is no number becomes `lo`.
 # Examples
 ```osprey
 print "${ColourMath::clamp (-0.5, 0.0, 1.0)} ${ColourMath::clamp (0.4, 0.0, 1.0)} ${ColourMath::clamp (2.0, 0.0, 1.0)}"
@@ -22,7 +21,7 @@ print "${ColourMath::clamp (-0.5, 0.0, 1.0)} ${ColourMath::clamp (0.4, 0.0, 1.0)
 ```
 -/
 def clamp (x lo hi : Float) : Float :=
-  if x < lo then lo else if x > hi then hi else x
+  if x > hi then hi else if x >= lo then x else lo
 
 /-- Clamps `v` into the unit interval `[0.0, 1.0]`.
 # Examples

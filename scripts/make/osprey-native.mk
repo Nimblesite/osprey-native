@@ -97,12 +97,14 @@ ferroui-raw-test:
 	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"
 
 # Compiles every Lean file in the folder $(1), then audits each with scripts/proof/Axioms.lean: every theorem may
-# rest only on Lean's own axioms, so an `axiom`, a `sorry` or a `native_decide` fails.
+# rest only on Lean's own axioms, so an `axiom`, a `sorry` or a `native_decide` fails. $(2) names the Lean sources of
+# shipped code, which the theorems must be about. The folder's `lean-toolchain` picks the Lean for all of it.
 define CHECK_PROOFS
 	mkdir -p target/proofs
-	@set -eu; root=$(CURDIR); cd $(1); modules=; \
+	@set -eu; root=$(CURDIR); cd $(1); modules=; shipped=; \
+	  for source in $(2); do module=$$(basename "$$source" .lean); lean --root="$$root/$$(dirname "$$source")" -DwarningAsError=true -o "$$root/target/proofs/$$module.olean" "$$root/$$source"; shipped="$$shipped $$module"; done; \
 	  for proof in *.lean; do LEAN_PATH="$$root/target/proofs" lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; modules="$$modules $${proof%.lean}"; done; \
-	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/scripts/proof/Axioms.lean" $$modules
+	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/scripts/proof/Axioms.lean" $$modules --shipped $$shipped
 endef
 
 ## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
@@ -339,9 +341,7 @@ shadcn-oracle: goldens-launcher
 
 ## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
 design-proofs:
-	mkdir -p target/proofs
-	lean -DwarningAsError=true -o target/proofs/ColourMath.olean src/osprey/packages/design/src/ColourMath.lean
-	$(call CHECK_PROOFS,src/osprey/packages/design/proofs)
+	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.

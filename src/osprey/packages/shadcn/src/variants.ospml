@@ -26,15 +26,27 @@ module Variants
     *)
     export pieces class = joined (split class ":" ?: [])
 
-    plain () = Reading(needs = [], order = 0, reach = "", lacks = "", skipped = false)
+    pseudo reach = Reading(needs = [], order = 0, reach = reach, lacks = "", skipped = false)
 
-    asks (need, order) = Reading(needs = [need], order = order, reach = "", lacks = "", skipped = false)
+    plain () = pseudo ""
+
+    needing (needs, order) =
+        base = plain ()
+        base(needs = needs, order = order)
+
+    asks (need, order) = needing ([need], order)
 
     reaches (reach, lacks) = Reading(needs = [], order = 32768, reach = reach, lacks = lacks, skipped = false)
 
+    childNeeding (reach, need) =
+        base = reaches (reach, "")
+        base(needs = [need])
+
     holds (prop, value) = Holds(_0 = PropValue(prop = prop, value = value))
 
-    skip () = Reading(needs = [], order = 0, reach = "", lacks = "", skipped = true)
+    skip () =
+        base = plain ()
+        base(skipped = true)
 
     between (text, start, stop) = match split text start ?: []
         [_, after, ..._] => match split after stop ?: []
@@ -59,7 +71,7 @@ module Variants
         [prop, value] => [holds (prop, value)]
         _ => [holds (inner, "true")]
 
-    data (text, order) = Reading(needs = dataNeeds (between (text, "[", "]")), order = order, reach = "", lacks = "", skipped = false)
+    data (text, order) = needing (dataNeeds (between (text, "[", "]")), order)
 
     child text = match text
         "*" => reaches ("*", "")
@@ -76,14 +88,14 @@ module Variants
         "[svg:not([class*='size-'])]" => reaches ("svg", "size-")
         "[&_svg:not([class*='size-'])]" => reaches ("svg", "size-")
         "[&_svg:not([class*='text-'])]" => reaches ("svg", "text-")
-        "[&[data-state=open]>svg]" => Reading(needs = [Opened], order = 32768, reach = "svg", lacks = "", skipped = false)
-        "[&_tr:last-child]" => Reading(needs = [holds ("last", "true")], order = 32768, reach = "tr", lacks = "", skipped = false)
+        "[&[data-state=open]>svg]" => childNeeding ("svg", Opened)
+        "[&_tr:last-child]" => childNeeding ("tr", holds ("last", "true"))
         "[&:has([role=checkbox])]" => asks (holds ("checkbox", "true"), 32768)
         "[a&]" => asks (holds ("asChild", "true"), 32768)
-        "after" => Reading(needs = [], order = 0, reach = "after", lacks = "", skipped = false)
-        "placeholder" => Reading(needs = [], order = 0, reach = "placeholder", lacks = "", skipped = false)
-        "selection" => Reading(needs = [], order = 0, reach = "selection", lacks = "", skipped = false)
-        "file" => Reading(needs = [], order = 0, reach = "file", lacks = "", skipped = false)
+        "after" => pseudo "after"
+        "placeholder" => pseudo "placeholder"
+        "selection" => pseudo "selection"
+        "file" => pseudo "file"
         _ => skip ()
 
     family text = match startsWith (text, "data-[") || startsWith (text, "has-data-[")
@@ -95,7 +107,7 @@ module Variants
     // Orders follow Tailwind's own: a later variant wins, and stacking adds.
     one dark = \text => match text
         "dark" => match dark
-            true => Reading(needs = [], order = 16384, reach = "", lacks = "", skipped = false)
+            true => needing ([], 16384)
             false => skip ()
         "peer-disabled" => asks (Disabled, 4)
         "last" => asks (holds ("last", "true"), 8)
@@ -124,7 +136,7 @@ module Variants
     slotOf text = between (text, "data-[slot=", "]")
 
     // After `*`, `data-[slot=x]` is the child named x.
-    added dark = \(total : Reading, text) => match total.reach == "*" && startsWith (text, "data-[slot=")
+    added dark = \(total, text) => match total.reach == "*" && startsWith (text, "data-[slot=")
         true => total(reach = slotOf text)
         false => match total.reach == "span" && text == "last"
             // `*:[span]:last` is the item's text, always its last span.

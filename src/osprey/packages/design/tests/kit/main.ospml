@@ -4,31 +4,36 @@ import design::Colours
 import design::States
 import design::Styles
 
+// Each `input => answer` line holds for `answer`.
+mapped (answer, lines) = expect (mapList (lines, \line => "${listGet (split line " => " ?: []) 0 ?: ""} => ${answer (listGet (split line " => " ?: []) 0 ?: "")}"), lines)
+
 hexOf text = match Colours::css text
     Success colour => Colours::hex colour
     Error message => message
 
 // Expected values are what Chromium 150 paints for the same text.
 test ("oklch text becomes the sRGB colour a browser paints, and text that is not a colour says why", \() =>
-    expect (hexOf "oklch(0.145 0 0)", "#0A0A0A")
-    expect (hexOf "oklch(0.205 0 0)", "#171717")
-    expect (hexOf "oklch(0.556 0 0)", "#737373")
-    expect (hexOf "oklch(0.97 0 0)", "#F5F5F5")
-    expect (hexOf "oklch(97% 0 0)", "#F5F5F5")
-    expect (hexOf "oklch(0.577 0.245 27.325)", "#E7000B")
-    expect (hexOf "oklch(0.704 0.191 22.216)", "#FF6467")
-    expect (hexOf "oklch(0.488 0.243 264.376)", "#1447E6")
-    expect (hexOf "oklch(1 0 0 / 10%)", "#FFFFFF1A")
-    expect (hexOf "oklch(1 0 0/0.1)", "#FFFFFF1A")
-    expect (hexOf "oklch(0 0 0)", "#000000")
-    expect (hexOf "oklch(2 0 0 / 300%)", "#FFFFFF")
-    expect (hexOf "", "`` is not an oklch() colour")
-    expect (hexOf "#fff", "`#fff` is not an oklch() colour")
-    expect (hexOf "oklch(1 0 0", "`oklch(1 0 0` is not an oklch() colour")
-    expect (hexOf "oklch(1 0)", "`oklch(1 0)` is not an oklch() colour")
-    expect (hexOf "oklch(1 0 0 0 0)", "`oklch(1 0 0 0 0)` is not an oklch() colour")
-    expect (hexOf "oklch(x 0 y)", "`x` is not a number")
-    expect (hexOf "oklch(x% 0 0)", "`x%` is not a number"))
+    mapped (hexOf, [
+    "oklch(0.145 0 0) => #0A0A0A",
+    "oklch(0.205 0 0) => #171717",
+    "oklch(0.556 0 0) => #737373",
+    "oklch(0.97 0 0) => #F5F5F5",
+    "oklch(97% 0 0) => #F5F5F5",
+    "oklch(0.577 0.245 27.325) => #E7000B",
+    "oklch(0.704 0.191 22.216) => #FF6467",
+    "oklch(0.488 0.243 264.376) => #1447E6",
+    "oklch(1 0 0 / 10%) => #FFFFFF1A",
+    "oklch(1 0 0/0.1) => #FFFFFF1A",
+    "oklch(0 0 0) => #000000",
+    "oklch(2 0 0 / 300%) => #FFFFFF",
+    " => `` is not an oklch() colour",
+    "#fff => `#fff` is not an oklch() colour",
+    "oklch(1 0 0 => `oklch(1 0 0` is not an oklch() colour",
+    "oklch(1 0) => `oklch(1 0)` is not an oklch() colour",
+    "oklch(1 0 0 0 0) => `oklch(1 0 0 0 0)` is not an oklch() colour",
+    "oklch(x 0 y) => `x` is not a number",
+    "oklch(x% 0 0) => `x%` is not a number"
+    ]))
 
 white () = Colours::solid (255, 255, 255)
 
@@ -41,18 +46,12 @@ thousandths v = floatToInt (round (v * 1000.0)) ?: 0
 test ("fading multiplies opacity, layering blends in sRGB and contrast is WCAG's", \() =>
     faint = Colours::fade (white (), 0.15)
     expect (thousandths faint.alpha, 150)
-    expect (thousandths (Colours::fade (faint, 0.5)).alpha, 75)
-    expect (thousandths (Colours::fade (faint, 9.0)).alpha, 1000)
-    expect (thousandths (Colours::fade (faint, -1.0)).alpha, 0)
+    expect (mapList ([Colours::fade (faint, 0.5), Colours::fade (faint, 9.0), Colours::fade (faint, -1.0)], \colour => thousandths colour.alpha), [75, 1000, 0])
     expect (Colours::hex (Colours::over (white (), black ())), "#FFFFFF")
     expect (Colours::hex (Colours::over (Colours::clear (), grey ())), "#737373")
     expect (Colours::hex (Colours::over (faint, black ())), "#262626")
     expect (Colours::hex (Colours::over (Colours::fade (black (), 0.25), white ())), "#BFBFBF")
-    expect (thousandths (Colours::contrast (black (), white ())), 21000)
-    expect (thousandths (Colours::contrast (white (), black ())), 21000)
-    expect (thousandths (Colours::contrast (grey (), grey ())), 1000)
-    expect (thousandths (Colours::contrast (Colours::solid (10, 10, 10), black ())), 1061)
-    expect (thousandths (Colours::contrast (grey (), Colours::solid (245, 245, 245))), 4349)
+    expect (mapList ([Colours::contrast (black (), white ()), Colours::contrast (white (), black ()), Colours::contrast (grey (), grey ()), Colours::contrast (Colours::solid (10, 10, 10), black ()), Colours::contrast (grey (), Colours::solid (245, 245, 245))], thousandths), [21000, 21000, 1000, 1061, 4349])
     expect (thousandths (Colours::contrast (Colours::fade (black (), 0.5), white ())), thousandths (Colours::contrast (Colours::solid (128, 128, 128), white ()))))
 
 bit (on, letter) = match on
@@ -71,21 +70,18 @@ stateText text = match States::named text
     Error message => message
 
 test ("states are named in any order, a wrong name is refused, and a resolver is asked for the six host states", \() =>
-    expect (stateText "", "-------")
-    expect (stateText "hover", "h------")
-    expect (stateText "disabled,invalid,open,selected,focus-visible,pressed,hover", "hpfsoid")
-    expect (stateText "hover,hover", "h------")
-    expect (stateText "rest", "unknown state `rest`")
-    expect (stateText "hover,Focus,other", "unknown state `Focus`")
-    expect (stateText "focus", "unknown state `focus`")
+    mapped (stateText, [
+    " => -------",
+    "hover => h------",
+    "disabled,invalid,open,selected,focus-visible,pressed,hover => hpfsoid",
+    "hover,hover => h------",
+    "rest => unknown state `rest`",
+    "hover,Focus,other => unknown state `Focus`",
+    "focus => unknown state `focus`"
+    ])
     app = States::named "selected,invalid,hover" ?: States::rest ()
     six = States::across (marked, app)
-    expect (six.rest.text.family, "---s-i-")
-    expect (six.hovered.text.family, "h--s-i-")
-    expect (six.pressed.text.family, "hp-s-i-")
-    expect (six.focused.text.family, "--fs-i-")
-    expect (six.hoveredFocused.text.family, "h-fs-i-")
-    expect (six.pressedFocused.text.family, "hpfs-i-"))
+    expect (mapList ([six.rest, six.hovered, six.pressed, six.focused, six.hoveredFocused, six.pressedFocused], \style => style.text.family), ["---s-i-", "h--s-i-", "hp-s-i-", "--fs-i-", "h-fs-i-", "hpfs-i-"]))
 
 at points = design::Sized(_0 = design::Length(share = 0.0, points = points))
 
@@ -120,10 +116,7 @@ test ("each edit changes its own field and leaves every other one alone, and a l
 flowing (flow, direction) = "${(Styles::styled (start (), [design::SetFlow(_0 = flow), design::SetDirection(_0 = direction)])).layout.flow}"
 
 test ("direction, leading, durations and entrances follow CSS, and a child inherits only text and ink", \() =>
-    expect (flowing (design::Row, design::ColumnReverse), "ColumnReverse")
-    expect (flowing (design::Column, design::Row), "Row")
-    expect (flowing (design::Block, design::Row), "Block")
-    expect (flowing (design::Grid, design::Row), "Grid")
+    expect ([flowing (design::Row, design::ColumnReverse), flowing (design::Column, design::Row), flowing (design::Block, design::Row), flowing (design::Grid, design::Row)], ["ColumnReverse", "Row", "Block", "Grid"])
     moving = Styles::styled (start (), [design::SetTextSize(_0 = 20.0), design::SetLeading(_0 = 1.5), design::SetTracking(_0 = -0.025), design::SetUnderline(_0 = true), design::SetUnderlineOffset(_0 = 4.0), design::SetClip(_0 = true),
     design::SetAnimation(_0 = design::Animation(movement = design::EnterExit, duration = 150, easing = Styles::ease (), opacity = 1.0, scale = 1.0, slide = 0.0)), design::SetEnterOpacity(_0 = 0.0), design::SetEnterScale(_0 = 0.95), design::SetEnterSlide(_0 = 8.0), design::SetDuration(_0 = 200)])
     expect ([moving.text.size, moving.text.lineHeight, moving.text.tracking], [20.0, 30.0, -0.5])

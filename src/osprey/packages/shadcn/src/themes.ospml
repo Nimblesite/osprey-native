@@ -111,7 +111,7 @@ module Themes
     #E7000B #171717 `brand` is not a theme token
     ```
     *)
-    export colour (theme : Theme, name) = match filterList (theme.swatches, \(swatch : Swatch) => swatch.name == name)
+    export colour (theme : Theme, name) = match filterList (theme.swatches, \swatch => swatch.name == name)
         [found, ..._] => Success(value = found.colour)
         [] => sonner (theme.dark, name)
 

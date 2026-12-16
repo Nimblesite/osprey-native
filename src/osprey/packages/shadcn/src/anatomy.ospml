@@ -3,33 +3,68 @@ namespace shadcn
 
 (** Builds a component's kit description from its parts, so each name is written once. *)
 module Anatomy
-    (** A prop and its comma-separated values, the default first.
+    (** A part inside `parent`, the component's root when that is empty, with the classes upstream gives it.
     # Examples
     ```osprey
-    size = Anatomy::prop ("size", "default,sm")
-    print "${size.name} ${size.initial} ${length size.values}"
+    title = Anatomy::part ("card-title", "card-header", "text", "leading-none font-semibold")
+    print "${title.part} in ${title.parent}"
     ```
     ```output
-    size default 2
+    card-title in card-header
     ```
     *)
-    export prop (name, values) =
-        listed = split values "," ?: []
-        design::Prop(name = name, values = listed, initial = listGet listed 0 ?: "")
+    export part (name, parent, role, classes) = Source(part = name, parent = parent, role = role, browser = "", reach = "", classes = classes, choices = [])
+
+    added (source : Source, line) = match split line " | " ?: []
+        [chosen, classes] => source(choices = listAppend source.choices (choice (split (substring (chosen, 2, length chosen) ?: "") "=" ?: [], classes)))
+        _ => source
+
+    choice (pair, classes) = Choice(prop = listGet pair 0 ?: "", value = listGet pair 1 ?: "", classes = classes)
+
+    styled (source : Source, browser) = source(browser = browser)
+
+    // Every line but a part's own says more about the part above it.
+    amended (source, line) = match substring (line, 0, 2) ?: ""
+        "> " => source(reach = substring (line, 2, length line) ?: "")
+        _ => added (source, line)
+
+    read (sources : List<Source>, line) = match split line " | " ?: []
+        [name, parent, role, classes] => listAppend sources (part (name, trim parent, role, classes))
+        [name, parent, role, classes, browser] => listAppend sources (styled (part (name, trim parent, role, classes), browser))
+        _ => match listReverse sources
+            [] => []
+            [last, ..._] => listAppend (listReverse (listDrop (listReverse sources) 1)) (amended (last, line))
+
+    prop text =
+        pair = split text "=" ?: []
+        values = split (listGet pair 1 ?: "") "," ?: []
+        design::Prop(name = listGet pair 0 ?: "", values = values, initial = listGet values 0 ?: "")
+
+    filled (text, mark) = filterList (split text mark ?: [], \one => one != "")
 
     described (source : Source) = design::Part(name = source.part, parent = source.parent, role = source.role)
 
-    (** A component with its props, its comma-separated states and its styled parts.
+    (** Lists of lines as one list.
     # Examples
     ```osprey
-    label = Source(part = "label", parent = "", role = "text", browser = "", reach = "", classes = "text-sm", choices = [])
-    sheet = Anatomy::sheet ("label", design::Words, design::Nothing, false, [], "disabled", [label])
-    print "${sheet.anatomy.name} ${length sheet.anatomy.parts} ${length sheet.anatomy.states}"
+    print (join (Anatomy::joined [["a"], ["b", "c"]]) " ")
     ```
     ```output
-    label 1 1
+    a b c
     ```
     *)
-    export sheet (name, base, delivers, labelled, props, states, sources) =
-        named = filterList (split states "," ?: [], \name => name != "")
-        Sheet(anatomy = design::Component(name = name, base = base, delivers = delivers, labelled = labelled, props = props, parts = mapList (sources, described), states = named), sources = sources)
+    export joined lists = foldList (lists, [], \(all, some) => listConcat all some)
+
+    (** A component from text: its props and their values, the default first, its states, and its parts, one to a line as `name | parent | role | classes`, with ` | text-center` after it for what the browser's own stylesheet does to that element. Under a part, `+ size=sm | h-8` is what a prop's value adds and `> svg` how its parents' classes find it.
+    # Examples
+    ```osprey
+    sheet = Anatomy::sheet ("label", design::Words, design::Nothing, false, "size=default,sm; icon=false,true", "disabled", ["label |  | text | text-sm", "+ size=sm | text-xs", "label-icon | label | icon | ", "> svg"])
+    print "${sheet.anatomy.name} ${length sheet.anatomy.parts} ${length sheet.anatomy.props} ${join (mapList (sheet.sources, \(source : Source) => "${source.reach}${length source.choices}")) " "}"
+    ```
+    ```output
+    label 2 2 1 svg0
+    ```
+    *)
+    export sheet (name, base, delivers, labelled, props, states, lines) =
+        sources = foldList (lines, [], read)
+        Sheet(anatomy = design::Component(name = name, base = base, delivers = delivers, labelled = labelled, props = mapList (filled (props, "; "), prop), parts = mapList (sources, described), states = filled (states, ",")), sources = sources)

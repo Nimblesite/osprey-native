@@ -3,54 +3,40 @@ namespace shadcn
 
 (** Controls that hold a value, and progress: each part with the classes upstream gives it. *)
 module Choices
-    checkboxName () = "checkbox"
-
     choiceStates () = "hover,pressed,focus-visible,selected,invalid,disabled"
 
-    controlName () = "control"
-
-    textCenterName () = "text-center"
-
-    indicatorName () = "indicator"
-
-    switchName () = "switch"
-
-    radioGroupName () = "radio-group"
-
-    boxName () = "box"
-
-    progressName () = "progress"
-
     // The indicator shows while selected.
-    checkbox () = Anatomy::sheet (checkboxName (), design::Flag, design::FlagChanged, true, [], choiceStates (), [
-    Source(part = checkboxName (), parent = "", role = controlName (), browser = textCenterName (), reach = "", classes = "peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-destructive/40 dark:data-[state=checked]:bg-primary", choices = []),
-    Source(part = "checkbox-indicator", parent = checkboxName (), role = indicatorName (), browser = "", reach = "", classes = "grid place-content-center text-current transition-none", choices = []),
-    Source(part = "checkbox-indicator-icon", parent = "checkbox-indicator", role = "icon", browser = "", reach = "svg", classes = "size-3.5", choices = [])
+    checkbox () = Anatomy::sheet ("checkbox", design::Flag, design::FlagChanged, true, "", choiceStates (), [
+    "checkbox |  | control | peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-destructive/40 dark:data-[state=checked]:bg-primary | text-center",
+    "checkbox-indicator | checkbox | indicator | grid place-content-center text-current transition-none",
+    "checkbox-indicator-icon | checkbox-indicator | icon | size-3.5",
+    "> svg"
     ])
 
     // The thumb moves by its own width less two points.
-    switchSheet () = Anatomy::sheet (switchName (), design::Flag, design::FlagChanged, true, [Anatomy::prop ("size", "default,sm")], choiceStates (), [
-    Source(part = switchName (), parent = "", role = controlName (), browser = textCenterName (), reach = "", classes = "peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80", choices = []),
-    Source(part = "switch-thumb", parent = switchName (), role = indicatorName (), browser = "", reach = "", classes = "pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground", choices = [])
+    switchSheet () = Anatomy::sheet ("switch", design::Flag, design::FlagChanged, true, "size=default,sm", choiceStates (), [
+    "switch |  | control | peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80 | text-center",
+    "switch-thumb | switch | indicator | pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground"
     ])
 
     // States belong to one item.
-    radioGroup () = Anatomy::sheet (radioGroupName (), design::Choose, design::KeyChosen, true, [], choiceStates (), [
-    Source(part = radioGroupName (), parent = "", role = boxName (), browser = "", reach = "", classes = "grid gap-3", choices = []),
-    Source(part = "radio-group-item", parent = radioGroupName (), role = controlName (), browser = textCenterName (), reach = "", classes = "aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40", choices = []),
-    Source(part = "radio-group-indicator", parent = "radio-group-item", role = indicatorName (), browser = "", reach = "", classes = "relative flex items-center justify-center", choices = []),
-    Source(part = "radio-group-indicator-icon", parent = "radio-group-indicator", role = "icon", browser = "", reach = "svg", classes = "absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-primary", choices = [])
+    radioGroup () = Anatomy::sheet ("radio-group", design::Choose, design::KeyChosen, true, "", choiceStates (), [
+    "radio-group |  | box | grid gap-3",
+    "radio-group-item | radio-group | control | aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40 | text-center",
+    "radio-group-indicator | radio-group-item | indicator | relative flex items-center justify-center",
+    "radio-group-indicator-icon | radio-group-indicator | icon | absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-primary",
+    "> svg"
     ])
 
     // The host moves the indicator left by the part that is not done.
-    progress () = Anatomy::sheet (progressName (), design::Meter, design::Nothing, true, [], "", [
-    Source(part = progressName (), parent = "", role = boxName (), browser = "", reach = "", classes = "relative h-2 w-full overflow-hidden rounded-full bg-primary/20", choices = []),
-    Source(part = "progress-indicator", parent = progressName (), role = indicatorName (), browser = "", reach = "", classes = "h-full w-full flex-1 bg-primary transition-all", choices = [])
+    progress () = Anatomy::sheet ("progress", design::Meter, design::Nothing, true, "", "", [
+    "progress |  | box | relative h-2 w-full overflow-hidden rounded-full bg-primary/20",
+    "progress-indicator | progress | indicator | h-full w-full flex-1 bg-primary transition-all"
     ])
 
     // A placeholder that pulses.
-    skeleton () = Anatomy::sheet ("skeleton", design::Box, design::Nothing, false, [], "", [
-    Source(part = "skeleton", parent = "", role = boxName (), browser = "", reach = "", classes = "animate-pulse rounded-md bg-accent", choices = [])
+    skeleton () = Anatomy::sheet ("skeleton", design::Box, design::Nothing, false, "", "", [
+    "skeleton |  | box | animate-pulse rounded-md bg-accent"
     ])
 
     (** Every component in this file.

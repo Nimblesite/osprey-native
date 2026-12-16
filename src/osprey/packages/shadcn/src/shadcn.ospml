@@ -16,7 +16,7 @@ module Shadcn
     *)
     export release () = "shadcn@4.24.1 new-york-v4"
 
-    sheets () = foldList ([Controls::sheets (), Choices::sheets (), Sections::sheets (), Selects::sheets (), Surfaces::sheets (), Dialogs::sheets (), Menus::sheets ()], [], \(all, some) => listConcat all some)
+    sheets () = Anatomy::joined [Controls::sheets (), Choices::sheets (), Sections::sheets (), Selects::sheets (), Surfaces::sheets (), Dialogs::sheets (), Menus::sheets ()]
 
     (** Every component with its props, parts and states, for a renderer to build.
     # Examples
@@ -46,16 +46,16 @@ module Shadcn
         [sheet, ..._] => Success(value = sheet)
         [] => Error(message = "unknown component `${component}`")
 
-    sourceOf (sheet : Sheet, part) = match filterList (sheet.sources, \(source : Source) => source.part == part)
+    sourceOf (sheet : Sheet, part) = match filterList (sheet.sources, \source => source.part == part)
         [source, ..._] => Success(value = source)
         [] => Error(message = "`${sheet.anatomy.name}` has no part `${part}`")
 
-    allowed (sheet : Sheet, chosen) = !(isEmpty (filterList (sheet.anatomy.props, \(prop : design::Prop) => listContains (mapList (prop.values, \value => "${prop.name}=${value}")) chosen)))
+    allowed (sheet : Sheet, chosen) = !(isEmpty (filterList (sheet.anatomy.props, \prop => listContains (mapList (prop.values, \value => "${prop.name}=${value}")) chosen)))
 
     // Every prop the caller left out takes upstream's default.
     completed (sheet : Sheet, chosen) =
-        absent = filterList (sheet.anatomy.props, \(prop : design::Prop) => isEmpty (filterList (chosen, \one => startsWith (one, "${prop.name}="))))
-        listConcat chosen (mapList (absent, \(prop : design::Prop) => "${prop.name}=${prop.initial}"))
+        absent = filterList (sheet.anatomy.props, \prop => isEmpty (filterList (chosen, \one => startsWith (one, "${prop.name}="))))
+        listConcat chosen (mapList (absent, \prop => "${prop.name}=${prop.initial}"))
 
     choices (sheet, props) =
         chosen = filterList (split props "," ?: [], \one => one != "")

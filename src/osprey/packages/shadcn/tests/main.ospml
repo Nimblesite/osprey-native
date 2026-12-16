@@ -5,8 +5,10 @@ import shadcn::AlertDialog
 import shadcn::Badge
 import shadcn::Button
 import shadcn::Cascade
-import shadcn::ContextMenu
-import shadcn::DropdownMenu
+import shadcn::Input
+import shadcn::Menu
+import shadcn::Popup
+import shadcn::Prop
 import shadcn::Select
 import shadcn::Separator
 import shadcn::Shadcn
@@ -122,59 +124,59 @@ test ("classes upstream may write next are read too, and nonsense in any of them
             expect (join (Cascade::unknown (theme, "animate-spin items-stretch max-h-4 leading-snug")) "; ", "")
             expect (join (Cascade::unknown (theme, strange ())) "; ", join (mapList (split (strange ()) " " ?: [], \class => "unknown class `${class}`")) "; "))
 
-accepted (component, part, props) = match Shadcn::style (component, part, props, "", false, 1024)
-    Success _ => ""
-    Error message => message
+line (component, prop, values) = "${component} ${join (mapList (values, \value => Prop::of (prop, value))) " "}"
 
-test ("every closed prop type names a value upstream has", \() =>
-    buttons = joined (mapList ([Button::Variant::Default, Button::Variant::Destructive, Button::Variant::Outline, Button::Variant::Secondary, Button::Variant::Ghost, Button::Variant::Link], \variant => mapList ([Button::Size::Default, Button::Size::Xs, Button::Size::Sm, Button::Size::Lg, Button::Size::Icon, Button::Size::IconXs, Button::Size::IconSm, Button::Size::IconLg], \size => Button::props (variant, size, true))))
-    expect (length buttons, 48)
-    expect (join (mapList (buttons, \props => accepted (button (), button (), props))) "", "")
-    toggles = joined (mapList ([Toggle::Variant::Default, Toggle::Variant::Outline], \variant => mapList ([Toggle::Size::Default, Toggle::Size::Sm, Toggle::Size::Lg], \size => Toggle::props (variant, size))))
-    expect (join (mapList (toggles, \props => accepted ("toggle", "toggle", props))) "", "")
-    badges = mapList ([Badge::Variant::Default, Badge::Variant::Secondary, Badge::Variant::Destructive, Badge::Variant::Outline, Badge::Variant::Ghost, Badge::Variant::Link], \variant => Badge::props (variant, false))
-    expect (join (mapList (badges, \props => accepted ("badge", "badge", props))) "", "")
-    selects = joined (mapList ([Select::Side::Bottom, Select::Side::Top, Select::Side::Left, Select::Side::Right], \side => mapList ([Select::Position::ItemAligned, Select::Position::Popper], \position => Select::props (Select::Size::Sm, false, position, side))))
-    expect (join (mapList (selects, \props => accepted ("select", "select-content", props))) "", "")
-    tabs = joined (mapList ([Tabs::Variant::Default, Tabs::Variant::Line], \variant => mapList ([Tabs::Orientation::Horizontal, Tabs::Orientation::Vertical], \side => Tabs::props (variant, side))))
-    expect (join (mapList (tabs, \props => accepted ("tabs", "tabs-trigger", props))) "", "")
-    expect (accepted ("select", "select-trigger", Select::props (Select::Size::Default, true, Select::Position::Popper, Select::Side::Top)), "")
-    expect (accepted ("switch", "switch-thumb", Switch::props Switch::Size::Default), "")
-    expect (accepted ("switch", "switch", Switch::props Switch::Size::Sm), "")
-    expect (accepted ("separator", "separator", Separator::props Separator::Orientation::Horizontal), "")
-    expect (accepted ("separator", "separator", Separator::props Separator::Orientation::Vertical), "")
-    expect (accepted ("alert", "alert", Alert::props (Alert::Variant::Default, true)), "")
-    expect (accepted ("alert", "alert", Alert::props (Alert::Variant::Destructive, false)), "")
-    expect (accepted ("alert-dialog", "alert-dialog-media", AlertDialog::props (AlertDialog::Size::Default, true)), "")
-    expect (accepted ("alert-dialog", "alert-dialog-footer", AlertDialog::props (AlertDialog::Size::Sm, false)), "")
-    expect (accepted (menu (), menuItem (), DropdownMenu::props (DropdownMenu::Variant::Default, true, DropdownMenu::Side::Bottom)), "")
-    expect (accepted (menu (), menuItem (), DropdownMenu::props (DropdownMenu::Variant::Destructive, false, DropdownMenu::Side::Bottom)), "")
-    expect (accepted (contextMenu (), "context-menu-item", ContextMenu::props (ContextMenu::Variant::Default, true, ContextMenu::Side::Bottom)), "")
-    expect (accepted (contextMenu (), "context-menu-item", ContextMenu::props (ContextMenu::Variant::Destructive, false, ContextMenu::Side::Bottom)), "")
-    expect (join (mapList ([DropdownMenu::Side::Top, DropdownMenu::Side::Left, DropdownMenu::Side::Right], \side => accepted (menu (), "dropdown-menu-content", DropdownMenu::props (DropdownMenu::Variant::Default, false, side)))) "", "")
-    expect (join (mapList ([ContextMenu::Side::Top, ContextMenu::Side::Left, ContextMenu::Side::Right], \side => accepted (contextMenu (), "context-menu-content", ContextMenu::props (ContextMenu::Variant::Default, false, side)))) "", "")
-    expect (accepted ("accordion", "accordion-item", shadcn::Accordion::props true), "")
-    expect (accepted ("card", "card-header", shadcn::Card::props (true, true)), "")
-    expect (join (mapList ([shadcn::Input::Type::Text, shadcn::Input::Type::File], \kind => accepted ("input", "input-file-button", shadcn::Input::props kind))) "", "")
-    expect (join (mapList ([shadcn::Popover::Side::Bottom, shadcn::Popover::Side::Top, shadcn::Popover::Side::Left, shadcn::Popover::Side::Right], \side => accepted ("popover", "popover-content", shadcn::Popover::props side))) "", "")
-    expect (join (mapList ([shadcn::Tooltip::Side::Top, shadcn::Tooltip::Side::Bottom, shadcn::Tooltip::Side::Left, shadcn::Tooltip::Side::Right], \side => accepted ("tooltip", "tooltip-arrow", shadcn::Tooltip::props side))) "", "")
-    expect (accepted ("table", "table-row", shadcn::Table::props (true, false)), ""))
+variant () = "variant"
+
+size () = "size"
+
+// Every value of every closed type, as the prop it sets.
+typed () = [
+line (button (), variant (), ["${Button::Variant::Default}", "${Button::Variant::Destructive}", "${Button::Variant::Outline}", "${Button::Variant::Secondary}", "${Button::Variant::Ghost}", "${Button::Variant::Link}"]),
+line (button (), size (), ["${Button::Size::Default}", "${Button::Size::Xs}", "${Button::Size::Sm}", "${Button::Size::Lg}", "${Button::Size::Icon}", "${Button::Size::IconXs}", "${Button::Size::IconSm}", "${Button::Size::IconLg}"]),
+line ("toggle", variant (), ["${Toggle::Variant::Default}", "${Toggle::Variant::Outline}"]),
+line ("toggle", size (), ["${Toggle::Size::Default}", "${Toggle::Size::Sm}", "${Toggle::Size::Lg}"]),
+line ("badge", variant (), ["${Badge::Variant::Default}", "${Badge::Variant::Secondary}", "${Badge::Variant::Destructive}", "${Badge::Variant::Outline}", "${Badge::Variant::Ghost}", "${Badge::Variant::Link}"]),
+line ("separator", "orientation", ["${Separator::Orientation::Horizontal}", "${Separator::Orientation::Vertical}"]),
+line ("input", "type", ["${Input::Type::Text}", "${Input::Type::File}"]),
+line ("switch", size (), ["${Switch::Size::Default}", "${Switch::Size::Sm}"]),
+line ("select", size (), ["${Select::Size::Default}", "${Select::Size::Sm}"]),
+line ("select", "position", ["${Select::Position::ItemAligned}", "${Select::Position::Popper}"]),
+line ("tabs", variant (), ["${Tabs::Variant::Default}", "${Tabs::Variant::Line}"]),
+line ("tabs", "orientation", ["${Tabs::Orientation::Horizontal}", "${Tabs::Orientation::Vertical}"]),
+line ("alert", variant (), ["${Alert::Variant::Default}", "${Alert::Variant::Destructive}"]),
+line ("alert-dialog", size (), ["${AlertDialog::Size::Default}", "${AlertDialog::Size::Sm}"])]
+
+upstream (component : design::Component) = mapList (component.props, \(prop : design::Prop) => "${component.name} ${join (mapList (prop.values, \value => "${prop.name}=${value}")) " "}")
+
+flags line = endsWith (line, "=true")
+
+test ("every closed prop type names exactly the values upstream has, in its order", \() =>
+    sides = mapList (["select", "popover", "tooltip", menu (), contextMenu ()], \name => line (name, "side", ["${Popup::Side::Top}", "${Popup::Side::Bottom}", "${Popup::Side::Left}", "${Popup::Side::Right}"]))
+    variants = mapList ([menu (), contextMenu ()], \name => line (name, variant (), ["${Menu::Variant::Default}", "${Menu::Variant::Destructive}"]))
+    ours = joined [typed (), sides, variants]
+    theirs = filterList (joined (mapList (Shadcn::components (), upstream)), \line => !(flags line))
+    expect (join (listSort (mapList (ours, sorted))) "\n", join (listSort (mapList (theirs, sorted))) "\n"))
+
+// Sides have no shared default, so a line's values are compared in any order.
+sorted line = join (listSort (split line " " ?: [])) " "
+
+word (texts, at) = listGet texts at ?: ""
 
 refused (component, part, props, states) = match Shadcn::style (component, part, props, states, true, 1024)
     Success _ => "accepted"
     Error message => message
 
+// `component/part/props/states: answer` for the request before the colon.
+answered line =
+    asked = word (split line ": " ?: [], 0)
+    names = split asked "/" ?: []
+    "${asked}: ${refused (word (names, 0), word (names, 1), word (names, 2), word (names, 3))}"
+
 test ("a name upstream does not have is an error that says which, never a default style", \() =>
     expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4")
-    expect (refused ("buton", button (), "", ""), "unknown component `buton`")
-    expect (refused ("Button", button (), "", ""), "unknown component `Button`")
-    expect (refused (button (), "lid", "", ""), "`button` has no part `lid`")
-    expect (refused (button (), button (), "variant=primary", ""), "`button` has no `variant=primary`")
-    expect (refused (button (), button (), "size=small", ""), "`button` has no `size=small`")
-    expect (refused (button (), button (), "tone=loud", ""), "`button` has no `tone=loud`")
-    expect (refused (button (), button (), "variant=outline,size=icon-sm", "hover,focused"), "unknown state `focused`")
-    expect (refused (button (), button (), "variant=outline,size=icon-sm", "hover,focus-visible"), "accepted")
-    expect (refused ("dialog", "dialog-content", "size=lg", ""), "`dialog` has no `size=lg`"))
+    wrong = ["buton/button//: unknown component `buton`", "Button/button//: unknown component `Button`", "button/lid//: `button` has no part `lid`", "button/button/variant=primary/: `button` has no `variant=primary`", "button/button/size=small/: `button` has no `size=small`", "button/button/tone=loud/: `button` has no `tone=loud`", "button/button/variant=outline,size=icon-sm/hover,focused: unknown state `focused`", "button/button/variant=outline,size=icon-sm/hover,focus-visible: accepted", "dialog/dialog-content/size=lg/: `dialog` has no `size=lg`"]
+    expect (mapList (wrong, answered), wrong))
 
 summary (theme : shadcn::Theme) = "${length theme.swatches} ${theme.radius} ${theme.dark}"
 

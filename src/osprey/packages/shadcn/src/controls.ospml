@@ -3,131 +3,99 @@ namespace shadcn
 
 (** Buttons, text and text entry: each part with the classes upstream gives it. *)
 module Controls
-    usualName () = "default"
-
-    outlineName () = "outline"
-
-    iconName () = "icon"
-
-    controlName () = "control"
-
-    variantName () = "variant"
-
-    sizeName () = "size"
-
-    buttonName () = "button"
-
     fieldStates () = "hover,pressed,focus-visible,invalid,disabled"
 
-    svgName () = "svg"
+    button () = [
+    "button |  | control | inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 | text-center",
+    "+ variant=default | bg-primary text-primary-foreground hover:bg-primary/90",
+    "+ variant=destructive | bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+    "+ variant=outline | border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+    "+ variant=secondary | bg-secondary text-secondary-foreground hover:bg-secondary/80",
+    "+ variant=ghost | hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+    "+ variant=link | text-primary underline-offset-4 hover:underline",
+    "+ size=default | h-9 px-4 py-2 has-[>svg]:px-3",
+    "+ size=xs | h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+    "+ size=sm | h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
+    "+ size=lg | h-10 rounded-md px-6 has-[>svg]:px-4",
+    "+ size=icon | size-9",
+    "+ size=icon-xs | size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
+    "+ size=icon-sm | size-8",
+    "+ size=icon-lg | size-10",
+    "button-icon | button | icon | ",
+    "> svg"
+    ]
 
-    toggleName () = "toggle"
+    // What follows `start` in Button's own lines.
+    said start = match filterList (button (), \line => startsWith (line, start))
+        [line, ..._] => replace (replace line start "" ?: line) " | text-center" "" ?: line
+        [] => ""
 
-    badgeName () = "badge"
-
-    textName () = "text"
-
-    inputName () = "input"
-
-    textareaName () = "textarea"
-
-    variant name = match name
-        "destructive" => "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40"
-        "outline" => "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50"
-        "secondary" => "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-        "ghost" => "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
-        "link" => "text-primary underline-offset-4 hover:underline"
-        _ => "bg-primary text-primary-foreground hover:bg-primary/90"
-
-    size name = match name
-        "xs" => "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3"
-        "sm" => "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
-        "lg" => "h-10 rounded-md px-6 has-[>svg]:px-4"
-        "icon" => "size-9"
-        "icon-xs" => "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3"
-        "icon-sm" => "size-8"
-        "icon-lg" => "size-10"
-        _ => "h-9 px-4 py-2 has-[>svg]:px-3"
-
-    variants () = [usualName (), "destructive", outlineName (), "secondary", "ghost", "link"]
-
-    sizes () = [usualName (), "xs", "sm", "lg", iconName (), "icon-xs", "icon-sm", "icon-lg"]
-
-    chosen (prop, values, classes) = mapList (values, \value => Choice(prop = prop, value = value, classes = classes value))
-
-    button () = "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-
-    (** A part drawn as a Button: with Button's own `variant` and `size` props, or fixed to one variant at the default size.
+    (** The lines of a part drawn as a Button fixed to one variant at the default size.
     # Examples
     ```osprey
-    action = Controls::pressable ("alert-dialog-action", "alert-dialog-footer", usualName ())
-    print "${action.part} ${length action.choices} ${length (Controls::pressable (buttonName (), "", "")).choices}"
+    print "${length (Controls::pressable ("alert-dialog-action", "alert-dialog-footer", "default"))}"
     ```
     ```output
-    alert-dialog-action 0 14
+    1
     ```
     *)
-    export pressable (name, parent, fixed) =
-        plain = Source(part = name, parent = parent, role = controlName (), browser = "text-center", reach = "", classes = button (), choices = [])
-        match fixed
-            "" => plain(choices = listConcat (chosen (variantName (), variants (), variant)) (chosen (sizeName (), sizes (), size)))
-            _ => plain(classes = "${button ()} ${variant fixed} ${size ""}")
+    export pressable (name, parent, variant) = ["${name} | ${parent} | control | ${said "button |  | control | "} ${said "+ variant=${variant} | "} ${said "+ size=default | "} | text-center"]
 
     // `icon` is true when the button starts with an icon, which upstream reads as `has-[>svg]`.
-    buttonSheet () = Anatomy::sheet (buttonName (), design::Press, design::Tapped, true, [Anatomy::prop (variantName (), "default,destructive,outline,secondary,ghost,link"), Anatomy::prop (sizeName (), "default,xs,sm,lg,icon,icon-xs,icon-sm,icon-lg"), Anatomy::prop (iconName (), "false,true")], fieldStates (), [
-    pressable (buttonName (), "", ""),
-    Source(part = "button-icon", parent = buttonName (), role = iconName (), browser = "", reach = svgName (), classes = "", choices = [])
-    ])
+    buttonSheet () = Anatomy::sheet ("button", design::Press, design::Tapped, true, "variant=default,destructive,outline,secondary,ghost,link; size=default,xs,sm,lg,icon,icon-xs,icon-sm,icon-lg; icon=false,true", fieldStates (), button ())
 
     // Selected is upstream's `data-[state=on]`.
-    toggle () = Anatomy::sheet (toggleName (), design::Flag, design::FlagChanged, true, [Anatomy::prop (variantName (), "default,outline"), Anatomy::prop (sizeName (), "default,sm,lg")], "hover,pressed,focus-visible,selected,invalid,disabled", [
-    Source(part = toggleName (), parent = "", role = controlName (), browser = "text-center", reach = "", classes = "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none hover:bg-muted hover:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", choices = [
-    Choice(prop = variantName (), value = usualName (), classes = "bg-transparent"),
-    Choice(prop = variantName (), value = outlineName (), classes = "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground"),
-    Choice(prop = sizeName (), value = usualName (), classes = "h-9 min-w-9 px-2"),
-    Choice(prop = sizeName (), value = "sm", classes = "h-8 min-w-8 px-1.5"),
-    Choice(prop = sizeName (), value = "lg", classes = "h-10 min-w-10 px-2.5")
-    ]),
-    Source(part = "toggle-icon", parent = toggleName (), role = iconName (), browser = "", reach = svgName (), classes = "", choices = [])
+    toggle () = Anatomy::sheet ("toggle", design::Flag, design::FlagChanged, true, "variant=default,outline; size=default,sm,lg", "hover,pressed,focus-visible,selected,invalid,disabled", [
+    "toggle |  | control | inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none hover:bg-muted hover:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 | text-center",
+    "+ variant=default | bg-transparent",
+    "+ variant=outline | border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground",
+    "+ size=default | h-9 min-w-9 px-2",
+    "+ size=sm | h-8 min-w-8 px-1.5",
+    "+ size=lg | h-10 min-w-10 px-2.5",
+    "toggle-icon | toggle | icon | ",
+    "> svg"
     ])
 
     // `asChild` is true when the badge is a link, the only badge that answers a pointer upstream (`[a&]`).
-    badge () = Anatomy::sheet (badgeName (), design::Words, design::Nothing, false, [Anatomy::prop (variantName (), "default,destructive,outline,secondary,ghost,link"), Anatomy::prop ("asChild", "false,true")], "hover,pressed,focus-visible,invalid", [
-    Source(part = badgeName (), parent = "", role = textName (), browser = "focus-visible:outline-1 [a&]:focus-visible:outline-offset-1", reach = "", classes = "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3", choices = [
-    Choice(prop = variantName (), value = usualName (), classes = "bg-primary text-primary-foreground [a&]:hover:bg-primary/90"),
-    Choice(prop = variantName (), value = "destructive", classes = "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90"),
-    Choice(prop = variantName (), value = outlineName (), classes = "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground"),
-    Choice(prop = variantName (), value = "secondary", classes = "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90"),
-    Choice(prop = variantName (), value = "ghost", classes = "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground"),
-    Choice(prop = variantName (), value = "link", classes = "text-primary underline-offset-4 [a&]:hover:underline")
-    ]),
-    Source(part = "badge-icon", parent = badgeName (), role = iconName (), browser = "", reach = svgName (), classes = "", choices = [])
+    badge () = Anatomy::sheet ("badge", design::Words, design::Nothing, false, "variant=default,destructive,outline,secondary,ghost,link; asChild=false,true", "hover,pressed,focus-visible,invalid", [
+    "badge |  | text | inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3 | focus-visible:outline-1 [a&]:focus-visible:outline-offset-1",
+    "+ variant=default | bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+    "+ variant=destructive | bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
+    "+ variant=outline | border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+    "+ variant=secondary | bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+    "+ variant=ghost | [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+    "+ variant=link | text-primary underline-offset-4 [a&]:hover:underline",
+    "badge-icon | badge | icon | ",
+    "> svg"
     ])
 
     // Disabled follows the control it labels.
-    label () = Anatomy::sheet ("label", design::Words, design::Nothing, false, [], "disabled", [
-    Source(part = "label", parent = "", role = textName (), browser = "", reach = "", classes = "flex items-center gap-2 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50", choices = [])
+    label () = Anatomy::sheet ("label", design::Words, design::Nothing, false, "", "disabled", [
+    "label |  | text | flex items-center gap-2 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50"
     ])
 
     // Decorative unless the app labels it.
-    separator () = Anatomy::sheet ("separator", design::Box, design::Nothing, false, [Anatomy::prop ("orientation", "horizontal,vertical")], "", [
-    Source(part = "separator", parent = "", role = "line", browser = "", reach = "", classes = "shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px", choices = [])
+    separator () = Anatomy::sheet ("separator", design::Box, design::Nothing, false, "orientation=horizontal,vertical", "", [
+    "separator |  | line | shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px"
     ])
 
     // The placeholder, the selected text and a file input's button are styled apart, as upstream does.
-    input () = Anatomy::sheet (inputName (), design::Entry, design::TextChanged, true, [Anatomy::prop ("type", "text,file")], fieldStates (), [
-    Source(part = inputName (), parent = "", role = controlName (), browser = "", reach = "", classes = "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40", choices = [
-    Choice(prop = "type", value = "file", classes = "whitespace-nowrap")
-    ]),
-    Source(part = "input-placeholder", parent = inputName (), role = textName (), browser = "", reach = "placeholder", classes = "", choices = []),
-    Source(part = "input-selection", parent = inputName (), role = textName (), browser = "", reach = "selection", classes = "", choices = []),
-    Source(part = "input-file-button", parent = inputName (), role = controlName (), browser = "mr-1 text-center", reach = "file", classes = "", choices = [])
+    input () = Anatomy::sheet ("input", design::Entry, design::TextChanged, true, "type=text,file", fieldStates (), [
+    "input |  | control | h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+    "+ type=file | whitespace-nowrap",
+    "input-placeholder | input | text | ",
+    "> placeholder",
+    "input-selection | input | text | ",
+    "> selection",
+    "input-file-button | input | control |  | mr-1 text-center",
+    "> file"
     ])
 
     // A multi-line entry.
-    textarea () = Anatomy::sheet (textareaName (), design::Entry, design::TextChanged, true, [], fieldStates (), [
-    Source(part = textareaName (), parent = "", role = controlName (), browser = "", reach = "", classes = "flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:ring-destructive/40", choices = []),
-    Source(part = "textarea-placeholder", parent = textareaName (), role = textName (), browser = "", reach = "placeholder", classes = "", choices = [])
+    textarea () = Anatomy::sheet ("textarea", design::Entry, design::TextChanged, true, "", fieldStates (), [
+    "textarea |  | control | flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:ring-destructive/40",
+    "textarea-placeholder | textarea | text | ",
+    "> placeholder"
     ])
 
     (** Every component in this file.

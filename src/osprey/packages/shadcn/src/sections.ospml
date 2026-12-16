@@ -3,39 +3,29 @@ namespace shadcn
 
 (** Tabs and Accordion: each part with the classes upstream gives it. *)
 module Sections
-    tabsName () = "tabs"
-
-    variantName () = "variant"
-
-    boxName () = "box"
-
-    tabsTriggerName () = "tabs-trigger"
-
-    accordionName () = "accordion"
-
-    accordionItemName () = "accordion-item"
-
     // `tabs-trigger-line` is upstream's `after:` underline, shown by the line variant.
-    tabs () = Anatomy::sheet (tabsName (), design::Pages, design::KeyChosen, true, [Anatomy::prop (variantName (), "default,line"), Anatomy::prop ("orientation", "horizontal,vertical")], "hover,pressed,focus-visible,selected,disabled", [
-    Source(part = tabsName (), parent = "", role = boxName (), browser = "", reach = "", classes = "group/tabs flex gap-2 data-[orientation=horizontal]:flex-col", choices = []),
-    Source(part = "tabs-list", parent = tabsName (), role = boxName (), browser = "", reach = "", classes = "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none", choices = [
-    Choice(prop = variantName (), value = "default", classes = "bg-muted"),
-    Choice(prop = variantName (), value = "line", classes = "gap-1 bg-transparent")
-    ]),
-    Source(part = tabsTriggerName (), parent = "tabs-list", role = "control", browser = "text-center", reach = "", classes = "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100", choices = []),
-    Source(part = "tabs-trigger-icon", parent = tabsTriggerName (), role = "icon", browser = "", reach = "svg", classes = "", choices = []),
-    Source(part = "tabs-trigger-line", parent = tabsTriggerName (), role = "line", browser = "", reach = "after", classes = "", choices = []),
-    Source(part = "tabs-content", parent = tabsName (), role = boxName (), browser = "", reach = "", classes = "flex-1 outline-none", choices = [])
+    tabs () = Anatomy::sheet ("tabs", design::Pages, design::KeyChosen, true, "variant=default,line; orientation=horizontal,vertical", "hover,pressed,focus-visible,selected,disabled", [
+    "tabs |  | box | group/tabs flex gap-2 data-[orientation=horizontal]:flex-col",
+    "tabs-list | tabs | box | group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
+    "+ variant=default | bg-muted",
+    "+ variant=line | gap-1 bg-transparent",
+    "tabs-trigger | tabs-list | control | relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100 | text-center",
+    "tabs-trigger-icon | tabs-trigger | icon | ",
+    "> svg",
+    "tabs-trigger-line | tabs-trigger | line | ",
+    "> after",
+    "tabs-content | tabs | box | flex-1 outline-none"
     ])
 
     // `last` is true for the last item, which draws no line under itself.
-    accordion () = Anatomy::sheet (accordionName (), design::Expander, design::FlagChanged, true, [Anatomy::prop ("last", "false,true")], "hover,pressed,focus-visible,open,disabled", [
-    Source(part = accordionName (), parent = "", role = boxName (), browser = "", reach = "", classes = "", choices = []),
-    Source(part = accordionItemName (), parent = accordionName (), role = boxName (), browser = "", reach = "", classes = "border-b last:border-b-0", choices = []),
-    Source(part = "accordion-trigger", parent = accordionItemName (), role = "control", browser = "text-center", reach = "", classes = "flex flex-1 items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180", choices = []),
-    Source(part = "accordion-trigger-icon", parent = "accordion-trigger", role = "icon", browser = "", reach = "svg", classes = "pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-200", choices = []),
-    Source(part = "accordion-content", parent = accordionItemName (), role = boxName (), browser = "", reach = "", classes = "overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down", choices = []),
-    Source(part = "accordion-content-body", parent = "accordion-content", role = boxName (), browser = "", reach = "", classes = "pt-0 pb-4", choices = [])
+    accordion () = Anatomy::sheet ("accordion", design::Expander, design::FlagChanged, true, "last=false,true", "hover,pressed,focus-visible,open,disabled", [
+    "accordion |  | box | ",
+    "accordion-item | accordion | box | border-b last:border-b-0",
+    "accordion-trigger | accordion-item | control | flex flex-1 items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180 | text-center",
+    "accordion-trigger-icon | accordion-trigger | icon | pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-200",
+    "> svg",
+    "accordion-content | accordion-item | box | overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",
+    "accordion-content-body | accordion-content | box | pt-0 pb-4"
     ])
 
     (** Every component in this file.

@@ -98,8 +98,6 @@ module Styles
         true => Transition(duration = duration, easing = ease (), properties = ["all"])
         false => transition(duration = duration)
 
-    easedBy (transition : Transition, points) = transition(easing = points)
-
     (** CSS's default easing, `ease`.
     # Examples
     ```osprey
@@ -116,98 +114,102 @@ module Styles
         Block => Block
         _ => direction
 
-    // Every `Edit` has one arm, in the group of fields it changes.
-    moved (style : BoxStyle, edit) =
-        motion = style.motion
-        animation = motion.animation
-        match edit
-            SetTransition v => style(motion = motion(transition = v))
-            SetAnimation v => style(motion = motion(animation = v))
-            SetEnterOpacity v => style(motion = motion(animation = animation(opacity = v)))
-            SetEnterScale v => style(motion = motion(animation = animation(scale = v)))
-            SetEnterSlide v => style(motion = motion(animation = animation(slide = v)))
-            SetDuration v => style(motion = motion(transition = lasting (motion.transition, v), animation = animation(duration = v)))
-            SetEasing v => style(motion = motion(transition = easedBy (motion.transition, v.points)))
-            _ => style
+    // Each group below answers with its own fields after `edit`, unchanged when the edit is another group's.
+    played (animation, edit) = match edit
+        SetAnimation v => v
+        SetEnterOpacity v => animation(opacity = v)
+        SetEnterScale v => animation(scale = v)
+        SetEnterSlide v => animation(slide = v)
+        SetDuration v => animation(duration = v)
+        _ => animation
 
-    ringed (style : BoxStyle, edit) =
-        outline = style.outline
-        ring = style.ring
-        match edit
-            SetOutlineWidth v => style(outline = outline(width = v))
-            SetOutlineOffset v => style(outline = outline(offset = v))
-            SetOutlineInk v => style(outline = outline(colour = v))
-            SetRingWidth v => style(ring = ring(width = v))
-            SetRingOffset v => style(ring = ring(offset = v))
-            SetRingInk v => style(ring = ring(colour = v))
-            SetRingOffsetInk v => style(ring = ring(offsetColour = v))
-            _ => moved (style, edit)
+    eased (transition, edit) = match edit
+        SetTransition v => v
+        SetDuration v => lasting (transition, v)
+        SetEasing v => transition(easing = v.points)
+        _ => transition
 
-    arranged (style : BoxStyle, edit) =
-        layout = style.layout
-        size = style.size
-        match edit
-            SetFlow v => style(layout = layout(flow = v))
-            SetDirection v => style(layout = layout(flow = turned (layout.flow, v)))
-            SetAlign v => style(layout = layout(align = v))
-            SetJustify v => style(layout = layout(justify = v))
-            SetHug v => style(layout = layout(hug = v))
-            SetGrow v => style(layout = layout(grow = v))
-            SetTrailing v => style(layout = layout(trailing = v))
-            SetColumn v => style(layout = layout(column = v))
-            SetRow v => style(layout = layout(row = v))
-            SetRowSpan v => style(layout = layout(rowSpan = v))
-            SetColumns v => style(layout = layout(columns = v.tracks))
-            SetWidth v => style(size = size(width = v))
-            SetHeight v => style(size = size(height = v))
-            SetMinWidth v => style(size = size(minWidth = v))
-            SetMinHeight v => style(size = size(minHeight = v))
-            SetMaxWidth v => style(size = size(maxWidth = v))
-            SetMaxHeight v => style(size = size(maxHeight = v))
-            _ => ringed (style, edit)
+    outlined (ring : Ring, edit) = match edit
+        SetOutlineWidth v => ring(width = v)
+        SetOutlineOffset v => ring(offset = v)
+        SetOutlineInk v => ring(colour = v)
+        _ => ring
 
-    worded (style : BoxStyle, edit) =
-        text = style.text
-        match edit
-            SetFamily v => style(text = text(family = v))
-            SetWeight v => style(text = text(weight = v))
-            SetLineHeight v => style(text = text(lineHeight = v))
-            SetUnderline v => style(text = text(underline = v))
-            SetUnderlineOffset v => style(text = text(underlineOffset = v))
-            SetWrap v => style(text = text(wrap = v))
-            SetTextSize v => style(text = text(size = v))
-            SetTextAlign v => style(text = text(align = v))
-            SetLeading v => style(text = text(lineHeight = text.size * v))
-            SetTracking v => style(text = text(tracking = text.size * v))
-            _ => arranged (style, edit)
+    ringed (ring : Ring, edit) = match edit
+        SetRingWidth v => ring(width = v)
+        SetRingOffset v => ring(offset = v)
+        SetRingInk v => ring(colour = v)
+        SetRingOffsetInk v => ring(offsetColour = v)
+        _ => ring
 
-    boxed (style : BoxStyle, edit) =
-        border = style.border
-        gap = style.gap
-        shift = style.shift
-        match edit
-            SetBorder v => style(border = border(widths = sided (border.widths, v)))
-            SetBorderInk v => style(border = border(colour = v))
-            SetPadding v => style(padding = sided (style.padding, v))
-            SetMargin v => style(margin = sided (style.margin, v))
-            SetRowGap v => style(gap = gap(row = v))
-            SetColumnGap v => style(gap = gap(column = v))
-            SetPin v => style(placement = Pinned(_0 = pinned (style.placement, v)))
-            SetShiftX v => style(shift = shift(x = v))
-            SetShiftY v => style(shift = shift(y = v))
-            _ => worded (style, edit)
+    arranged (layout : Layout, edit) = match edit
+        SetFlow v => layout(flow = v)
+        SetDirection v => layout(flow = turned (layout.flow, v))
+        SetAlign v => layout(align = v)
+        SetJustify v => layout(justify = v)
+        SetHug v => layout(hug = v)
+        SetGrow v => layout(grow = v)
+        SetTrailing v => layout(trailing = v)
+        SetColumn v => layout(column = v)
+        SetRow v => layout(row = v)
+        SetRowSpan v => layout(rowSpan = v)
+        SetColumns v => layout(columns = v.tracks)
+        _ => layout
 
-    edited (style : BoxStyle, edit) =
-        match edit
-            SetPaint v => style(paint = v)
-            SetOverlay v => style(overlay = v)
-            SetInk v => style(ink = v)
-            SetCorners v => style(corners = v)
-            SetShadows v => style(shadows = v.layers)
-            SetTurn v => style(turn = v)
-            SetClip v => style(clip = v)
-            SetOpacity v => style(opacity = v)
-            _ => boxed (style, edit)
+    measured (size : Size, edit) = match edit
+        SetWidth v => size(width = v)
+        SetHeight v => size(height = v)
+        SetMinWidth v => size(minWidth = v)
+        SetMinHeight v => size(minHeight = v)
+        SetMaxWidth v => size(maxWidth = v)
+        SetMaxHeight v => size(maxHeight = v)
+        _ => size
+
+    worded (text : TypeStyle, edit) = match edit
+        SetFamily v => text(family = v)
+        SetWeight v => text(weight = v)
+        SetLineHeight v => text(lineHeight = v)
+        SetUnderline v => text(underline = v)
+        SetUnderlineOffset v => text(underlineOffset = v)
+        SetWrap v => text(wrap = v)
+        SetTextSize v => text(size = v)
+        SetTextAlign v => text(align = v)
+        SetLeading v => text(lineHeight = text.size * v)
+        SetTracking v => text(tracking = text.size * v)
+        _ => text
+
+    ruled (border : Border, edit) = match edit
+        SetBorder v => border(widths = sided (border.widths, v))
+        SetBorderInk v => border(colour = v)
+        _ => border
+
+    spaced (gap : Gap, edit) = match edit
+        SetRowGap v => gap(row = v)
+        SetColumnGap v => gap(column = v)
+        _ => gap
+
+    nudged (shift : Shift, edit) = match edit
+        SetShiftX v => shift(x = v)
+        SetShiftY v => shift(y = v)
+        _ => shift
+
+    moved (motion : Motion, edit) = motion(transition = eased (motion.transition, edit), animation = played (motion.animation, edit))
+
+    grouped (style : BoxStyle, edit) = style(border = ruled (style.border, edit), outline = outlined (style.outline, edit), ring = ringed (style.ring, edit), text = worded (style.text, edit), gap = spaced (style.gap, edit), size = measured (style.size, edit), layout = arranged (style.layout, edit), shift = nudged (style.shift, edit), motion = moved (style.motion, edit))
+
+    edited (style, edit) = match edit
+        SetPaint v => style(paint = v)
+        SetOverlay v => style(overlay = v)
+        SetInk v => style(ink = v)
+        SetCorners v => style(corners = v)
+        SetShadows v => style(shadows = v.layers)
+        SetTurn v => style(turn = v)
+        SetClip v => style(clip = v)
+        SetOpacity v => style(opacity = v)
+        SetPadding v => style(padding = sided (style.padding, v))
+        SetMargin v => style(margin = sided (style.margin, v))
+        SetPin v => style(placement = Pinned(_0 = pinned (style.placement, v)))
+        _ => grouped (style, edit)
 
     (** `base` after every edit, in order.
     # Examples

@@ -10,6 +10,7 @@ import ui::Lists
 import flock::App
 import flock::Simulation
 import flock::Steering
+import flock::View
 import uitest::Drive
 
 fixtureWorld (birds, hawks) = flock::World(birds = birds, hawks = hawks, player = flock::Player(playerX = 160.0, playerY = 100.0), held = flock::Held(heldLeft = false, heldRight = false, heldUp = false, heldDown = false), targetX = 0.0, targetY = 0.0, targetActive = false, roundNumber = 1, scoreValue = 0, elapsedTotal = 0.0, frameCount = 0, fps = 0)
@@ -100,7 +101,7 @@ requestKinds ran = join (mapList (askedOf ran, \request => Requests::kind reques
 // every region rebuilds ([UI-REGIONS]).
 regionKeys ran =
     store = storeOf ran
-    join (mapList (App::regions (store, store, [], []), \region => region.snapshotKey)) ","
+    join (mapList (View::regions (store, store, [], []), \region => region.snapshotKey)) ","
 
 sketchOf ran = listGet ((Surfaces::seen (ran.ranDriven.drivenSurface, App::program ())).walkSketches, 0)
 

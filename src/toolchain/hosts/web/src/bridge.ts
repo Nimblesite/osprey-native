@@ -13,12 +13,35 @@ function bytes(base64: string): Uint8Array<ArrayBuffer> {
 
 const session: Promise<WorkspaceSession> = WebAssembly.compile(bytes(OSPREY_APP_WASM)).then(pageSession);
 const dark = matchMedia("(prefers-color-scheme: dark)");
+let watching: AbortController | undefined;
+
+function pageDark(): boolean {
+  const scheme = getComputedStyle(document.documentElement).colorScheme;
+  return scheme === "dark" || (scheme !== "light" && dark.matches);
+}
+
+function watchAppearance(live: WorkspaceSession, initial: boolean): void {
+  watching?.abort();
+  watching = new AbortController();
+  let current = initial;
+  const changed = (): void => {
+    const next = pageDark();
+    if (current === next) return;
+    current = next;
+    live.appearance(next);
+  };
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributes: true });
+  watching.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+  dark.addEventListener("change", changed, { signal: watching.signal });
+}
 
 function opened(live: WorkspaceSession): void {
   const argument = document.documentElement.dataset.ospreyArgument ?? location.origin;
+  const initialDark = pageDark();
   void live.start({ now: Math.floor(Date.now() / 1000), offset: -new Date().getTimezoneOffset() * 60, platform: "web",
-    home: "", dark: dark.matches, arguments: [argument] });
-  dark.addEventListener("change", () => live.appearance(dark.matches));
+    home: "", dark: initialDark, arguments: [argument] });
+  watchAppearance(live, initialDark);
 }
 
 function received(message: unknown): void {

@@ -141,6 +141,8 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   const opened: [string, string, string][] = [];
   const compiled: number[][] = [];
   let changed: (() => void) | undefined;
+  let rootChanged: (() => void) | undefined;
+  let colorScheme = "light dark";
   const scheme = { matches: true, addEventListener: (_: string, run: () => void) => { changed = run; } };
   const live = {
     start: async (options: Started) => { started.push(options); },
@@ -152,6 +154,15 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   const globals = globalThis as Record<string, unknown>;
   globals.OSPREY_APP_WASM = Buffer.from([0, 97, 115, 109]).toString("base64");
   globals.matchMedia = (query: string) => { assert.equal(query, "(prefers-color-scheme: dark)"); return scheme; };
+  globals.getComputedStyle = () => ({ colorScheme });
+  globals.MutationObserver = class {
+    constructor(run: () => void) { rootChanged = run; }
+    observe(root: unknown, options: MutationObserverInit): void {
+      assert.equal(root, document.documentElement);
+      assert.equal(options.attributes, true);
+    }
+    disconnect(): void {}
+  };
   const keyed: { name: string; run: (event: unknown) => void; first: boolean }[] = [];
   globals.document = { documentElement: { dataset: { ospreyArgument: "http://127.0.0.1:18790" } },
     addEventListener: (name: string, run: (event: unknown) => void, first: boolean) => { keyed.push({ name, run, first }); } };
@@ -193,11 +204,24 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   scheme.matches = true;
   changed?.();
   assert.deepEqual(appearances, [false, true]);
+  colorScheme = "light";
+  rootChanged?.();
+  rootChanged?.();
+  scheme.matches = true;
+  changed?.();
+  colorScheme = "dark";
+  scheme.matches = false;
+  rootChanged?.();
+  colorScheme = "normal";
+  rootChanged?.();
+  assert.deepEqual(appearances, [false, true, false, true, false]);
   // With no launch argument on the page, the application gets the page's own origin.
   globals.document = { documentElement: { dataset: {} } };
   api.postMessage({ type: "ready" });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(started.map((options) => options.arguments), [["http://127.0.0.1:18790"], ["http://127.0.0.1:18791"]]);
+  assert.deepEqual(started.map(({ arguments: arguments_, dark }) => [arguments_, dark]), [
+    [["http://127.0.0.1:18790"], true], [["http://127.0.0.1:18791"], false],
+  ]);
 });
 
 interface Request { id: number; call: string; now?: number; slices: (readonly [string, string])[]; [key: string]: unknown }

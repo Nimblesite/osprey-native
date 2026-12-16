@@ -2,26 +2,18 @@
 // package's table holds, and everything on it can be read and driven.
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
 
-const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../osprey/packages/shadcn");
+const contractProject = fileURLToPath(new URL("./shadcn_contract/", import.meta.url));
 const PAGES = ["/shadcn/", "/shadcn/components/", "/shadcn/start/"];
 
-/** The package's neutral tokens as `name -> [light, dark]`. */
-const tokens = () => new Map([...fs.readFileSync(path.join(packageRoot, "src/themes.ospml"), "utf8")
-  .matchAll(/"([a-z0-9-]+); (oklch\([^;]+\)); (oklch\([^"]+\))"/g)].map(([, name, light, dark]) => [name, [light, dark]]));
-
-/** The measured table as `component|part|props|state@scheme -> { field: text }`. */
-function measured() {
-  const rows = new Map();
-  for (const line of fs.readFileSync(path.join(packageRoot, "tests/shadcn.tsv"), "utf8").trim().split("\n")) {
-    const [component, part, props, states, fields] = line.split("\t");
-    const values = Object.fromEntries(fields.split("; ").map((field) => field.split("=")));
-    for (const state of states.split("|")) rows.set([component, part, props, state].join("|"), values);
-  }
-  return rows;
+let checkedContract;
+function websiteContract() {
+  return checkedContract ??= JSON.parse(execFileSync(process.env.OSPREY_BIN ?? "osprey",
+    [contractProject, "--run", "--quiet", "--warnings-as-errors"], { encoding: "utf8" }));
 }
 
 // Runs in the page: each colour painted onto a canvas, so every CSS colour syntax reads as RGBA bytes.
@@ -121,9 +113,9 @@ test("The section wears the package's theme inside the same site, reads well, fi
   const theirs = declared.filter(([name]) => name !== "strong" && name !== "focus");
   expect(ours).toHaveLength(2);
   expect(theirs.length).toBeGreaterThanOrEqual(16);
-  const neutral = tokens();
-  expect(neutral.size).toBe(31);
-  for (const [name, sides] of theirs) expect(sides, `--${name} is the package's`).toEqual(neutral.get(name));
+  const { neutral } = websiteContract();
+  expect(Object.keys(neutral)).toHaveLength(31);
+  for (const [name, sides] of theirs) expect(sides, `--${name} is the package's`).toEqual(neutral[name]);
 
   for (const [index, where] of PAGES.entries()) {
     expect(sitemap).toContain(`<loc>https://nimblesite.github.io/osprey-native${where}</loc>`);
@@ -259,13 +251,13 @@ test("Every control answers the keyboard by its plain name, and the whole sectio
   // The landing page prints what the package answers, and shows the pictures the package's tests hold.
   await open(page, "/shadcn/");
   const [call, answer] = await page.locator(".ui-steps pre").allTextContents();
-  const [, component, part, props] = call.match(/"([a-z-]+)", "([a-z-]+)",\s+"([^"]+)",\s+"",\s+false, 1280\)/);
-  const button = measured().get(`${component}|${part}|${props}|@light`);
-  const hex = (text) => `#${text.split(" ").slice(0, 3).map((byte) => Number(byte).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
-  const points = (text, ...at) => at.map((index) => Number(text.split(" ")[index]) / 1000).join(" ");
+  const expression = fs.readFileSync(path.join(contractProject, "button.ospml"), "utf8").split("export button () =")[1];
+  expect(call.trim().replace(/\s+/g, " ")).toBe(expression.trim().replace(/\s+/g, " "));
+  const { button } = websiteContract();
+  const [size, line, weight] = button.text;
   expect(answer.split("\n").map((line) => line.replace(/ +/, "="))).toEqual([
-    `paint=${hex(button.paint)}`, `ink=${hex(button.ink)}`, `corners=${points(button.corners, 0)}`, `height=${points(button.height, 1)}`,
-    `padding=${points(button.padding, 0, 1)}`, `text=${points(button.text, 0)} / ${points(button.text, 2)}, weight ${button.text.split(" ")[1]}`]);
+    `paint=${button.paint}`, `ink=${button.ink}`, `corners=${button.corners}`, `height=${button.height}`,
+    `padding=${button.padding.join(" ")}`, `text=${size} / ${line}, weight ${weight}`]);
   // The wall shows all 25: the ones that open do, from the keyboard, and close again.
   const wall = page.locator(".ui-hero");
   const worn = ["accordion", "alert", "badge", "button", "card", "check", "dialog", "input", "label", "menu", "progress", "radio", "select", "separator", "sheet", "skeleton", "switch", "table", "tabs", "toast", "toggle", "tooltip"];

@@ -407,12 +407,12 @@ native-website:
 .PHONY: native-website-gallery
 native-website-gallery: shadcn-gallery-web
 	SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" $(MAKE) -f scripts/make/osprey-native.mk native-website
-	cd src/toolchain/osprey-native-website && SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" npx playwright test tests/shadcn-section.spec.mjs
+	cd src/toolchain/osprey-native-website && OSPREY_BIN="$(abspath $(BIN))" SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" npx playwright test tests/shadcn-section.spec.mjs
 
 ## website-test: The Osprey Native website's browser journeys against its built site, writing the
 ##               line coverage of its script to $(NATIVE_COVERAGE_DIR)/website.lcov.
 website-test: native-website
-	cd src/toolchain/osprey-native-website && npx playwright install --with-deps chromium && npm test
+	cd src/toolchain/osprey-native-website && npx playwright install --with-deps chromium && OSPREY_BIN="$(abspath $(BIN))" npm test
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	sed 's#^SF:#SF:src/toolchain/osprey-native-website/#' src/toolchain/osprey-native-website/coverage/site.lcov > $(NATIVE_COVERAGE_DIR)/website.lcov
 

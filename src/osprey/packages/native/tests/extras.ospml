@@ -70,7 +70,7 @@ module Extras
 
     (** "start sends every region once with the theme (extra: the open export hands init the platform, clock and appearance)". *)
     export openFacts () =
-        held = Views::quiet (\() => Hosting::opened (Surfaces::idle (probe (0, "")), program (), 7, 0, "macos", "/Users/ada", true))
+        held = Views::quiet (\() => Hosting::opened (Surfaces::idle (probe::App::make 0 ""), program (), 7, 0, "macos", "/Users/ada", true))
         expectMemo (held, "macos")
         expect (held.surfaceSession.sessionContext.now, 7)
         expect (held.surfaceDark, true)
@@ -106,16 +106,16 @@ module Extras
     (** "tabs carry their pages and bind after the pages' controls, and segments carry their tones (extra: three pages bind in order before the choice)". *)
     export tabsPages () =
         paged = Ui::column [
-            ui::Tabs(tabs = [
-                Ui::tab ("one", "One", "1.circle", Ui::button ("First", "", Increment)),
-                Ui::tab ("two", "Two", "2.circle", ui::Picker(label = "Pick", choices = [Ui::choice ("a", "A")], selected = "a", bind = Load)),
-                Ui::tab ("three", "Three", "3.circle", Ui::toggle ("On", false, Typed)),
-            ], selected = "three", bind = Load),
-            ui::Segments(tones = [ui::Good, ui::Caution, ui::Danger], label = "3 states"),
+        ui::Tabs(tabs = [
+        Ui::tab ("one", "One", "1.circle", Ui::button ("First", "", probe::Increment)),
+        Ui::tab ("two", "Two", "2.circle", ui::Picker(label = "Pick", choices = [Ui::choice ("a", "A")], selected = "a", bind = probe::Load)),
+        Ui::tab ("three", "Three", "3.circle", Ui::toggle ("On", false, probe::Typed)),
+        ], selected = "three", bind = probe::Load),
+        ui::Segments(tones = [ui::Good, ui::Caution, ui::Danger], label = "3 states"),
         ]
         binds (drawnOf paged, 4)
         expectChild (paged, 0, "{kind=\"tabs\",selected=\"three\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"First\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"picker\",label=\"Pick\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#1}},{key=\"three\",label=\"Three\",symbol=\"3.circle\",child={kind=\"toggle\",label=\"On\",on=?false,event=#2}}],event=#3}")
-        delivers (paged, [ui::Tap(action = Increment), ui::ChoiceInput(action = Load), ui::FlagInput(action = Typed), ui::ChoiceInput(action = Load)])
+        delivers (paged, [ui::Tap(action = probe::Increment), ui::ChoiceInput(action = probe::Load), ui::FlagInput(action = probe::Typed), ui::ChoiceInput(action = probe::Load)])
 
     (** "inline text retains mathematical emphasis and semantic source colours without bindings (extra: explicit emphasis tells under its own name)". *)
     export inlineEmphasis () =
@@ -145,25 +145,25 @@ module Extras
     (** "filesystem and store requests preserve paths bounds and slices (extra: empty paths still name their fields and slices)". *)
     export filesystemRows () =
         expectRequests [
-            { capability = ui::ListDirectories(directories = [], entryLimit = 0, listSlice = "none"), encoded = "0/2/job:7;2/0/;3/0/none" },
-            { capability = ui::ReadTexts(texts = [], textLimit = 1, textSlice = ""), encoded = "0/4/job:7;2/1/;3/0/" },
-            { capability = ui::StoreList(folder = ""), encoded = "0/8/job:7;1/0/" },
+        { capability = ui::ListDirectories(directories = [], entryLimit = 0, listSlice = "none"), encoded = "0/2/job:7;2/0/;3/0/none" },
+        { capability = ui::ReadTexts(texts = [], textLimit = 1, textSlice = ""), encoded = "0/4/job:7;2/1/;3/0/" },
+        { capability = ui::StoreList(folder = ""), encoded = "0/8/job:7;1/0/" },
         ]
 
     (** "desktop requests preserve picker export and cancellation payloads (extra: a typeless picker and empty reveals keep their rows)". *)
     export desktopRows () =
         expectRequests [
-            { capability = ui::ChooseFile(types = [], chosenLimit = 1, chosenSlice = "none"), encoded = "0/13/job:7;2/1/;3/0/none" },
-            { capability = ui::Reveal(revealPath = ""), encoded = "0/17/job:7;1/0/" },
-            { capability = ui::OpenSettings(pane = ""), encoded = "0/18/job:7;1/0/" },
+        { capability = ui::ChooseFile(types = [], chosenLimit = 1, chosenSlice = "none"), encoded = "0/13/job:7;2/1/;3/0/none" },
+        { capability = ui::Reveal(revealPath = ""), encoded = "0/17/job:7;1/0/" },
+        { capability = ui::OpenSettings(pane = ""), encoded = "0/18/job:7;1/0/" },
         ]
 
     (** "process capabilities encode their handles bounds arguments and environment (extra: arguments without an environment, and a long read deadline)". *)
     export processRows () =
         expectRequests [
-            { capability = ui::ProcessStart(processCommand = "tool", processArguments = ["--flag", "x"], processEnv = [], processHandle = "h"), encoded = "0/22/job:7;1/0/tool;2/0/--flag;2/0/x;4/0/h" },
-            { capability = ui::ProcessRead(readHandle = "h", readBytesLimit = 16777216, readDeadline = 60000), encoded = "0/24/job:7;1/0/h;2/16777216/;3/60000/" },
-            { capability = ui::ProcessWrite(writeHandle = "", writeBytes = ""), encoded = "0/23/job:7;1/0/;2/0/" },
+        { capability = ui::ProcessStart(processCommand = "tool", processArguments = ["--flag", "x"], processEnv = [], processHandle = "h"), encoded = "0/22/job:7;1/0/tool;2/0/--flag;2/0/x;4/0/h" },
+        { capability = ui::ProcessRead(readHandle = "h", readBytesLimit = 16777216, readDeadline = 60000), encoded = "0/24/job:7;1/0/h;2/16777216/;3/60000/" },
+        { capability = ui::ProcessWrite(writeHandle = "", writeBytes = ""), encoded = "0/23/job:7;1/0/;2/0/" },
         ]
 
     // ---- the machine documents ----

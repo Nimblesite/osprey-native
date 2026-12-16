@@ -40,6 +40,7 @@ test("Perception shows Instrument mode and its live cutoff sweep", async ({ page
   const studio = page.getByLabel("Perception Studio instrument controls", { exact: true });
   await expect(studio).toHaveJSProperty("muted", false);
   const captions = await served(request, await studio.locator("track").getAttribute("src"));
+  expect(captions.split("\n\n")[1]).toContain("This is Perception Studio");
   expect(captions).toContain("instrument panel");
   expect(captions).toContain("Cutoff turns down");
   const [voice, before, closed, open] = await studio.evaluate(async video => {

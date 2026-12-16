@@ -24,13 +24,13 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
 
 ## Where it stands (16 December 2026, 22:45)
 
-The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at all 198 component addresses. The canvas lays out the pinned page bodies. Its family tabs work with the keyboard and browser history, and the default Accordion opens and closes on all three tabs.
+The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at all 198 component addresses. The canvas lays out the pinned page bodies. Its family tabs work with the keyboard and browser history, and five of the Accordion page's seven previews open and close on all three tabs.
 
 | Part | Done | Of |
 | --- | --- | --- |
 | Pages whose words are in the repository and held to upstream | 198 | 198 |
 | Page bodies laid out on the canvas | 198 | 198 (scrolling and complete interactive previews are pending) |
-| Previews the app draws | 4 (`button-demo`, plus `accordion-demo` on all three tabs) | 1,497 |
+| Previews the app draws | 16 (`button-demo`, and five Accordion previews on each of three tabs) | 1,497 |
 | Components in the `nova` and `rhea` styles the previews wear | 0 | 66 |
 | Components in the older `new-york-v4` style | 25 | 25 |
 | Groups of animations | 0 | 12 |
@@ -38,8 +38,8 @@ The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at 
 
 **What holds it up, in order:**
 
-1. The painter lays out the pinned articles and places the default Accordion preview. Scrollable canvas tiles and the remaining controls are in progress.
-2. Typed names ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)) are half done and not committed, and newer commits already call them, so the branch's newest commit does not compile.
+1. The painter lays out the pinned articles and places five Accordion previews. Accordion's `card` preview waits for `nova`, and `rtl` for Arabic letters and right-to-left lines, which Geist's outlines do not have. Scrollable canvas tiles and the remaining controls are in progress.
+2. Geist has no ⌘ and no emoji, so the Menubar page's ⌘ and the Bubble page's 👍 and 🔥 are drawn as a space.
 3. The `nova` style has not been started.
 4. Clipping ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), accessible roles and focus ([osprey#627](https://github.com/Nimblesite/osprey/issues/627),
    [#625](https://github.com/Nimblesite/osprey/issues/625), [#624](https://github.com/Nimblesite/osprey/issues/624)) and arcs ([#623](https://github.com/Nimblesite/osprey/issues/623))
@@ -132,22 +132,26 @@ Accordion first, finished to every rule above. No second component starts until 
   - [x] Fills, borders, corners, icons and letters, enough for `button-demo` (2d211fb5)
   - [ ] Layout from the resolved style: rows, columns, gaps, padding, alignment, growing and shrinking
   - [x] Plain text that wraps at the page's width, for a title and its introduction
-  - [ ] Bold, code and links inside a wrapped sentence
+  - [x] Bold, code and links inside a wrapped sentence (0138002f). A link is drawn, but only the family tabs can be pressed
   - [ ] Scrolling, by wheel, touch, keyboard and dragging the bar
     - [x] The way to do it, with no ospreylang change: a scene hears no wheel, so the page is canvases of at most 2,000 points, each in a frame
       of that height, inside one frame with `frameScrollY`. The browser scrolls it. One canvas for a whole page would pass a browser's size limit.
       Tried on a 6,000-point page in Chromium with the wheel
     - [ ] The same on FerroUI, and the gallery's own pages and sidebar drawn this way, with a browser test
   - [ ] Focus rings and shadows as upstream draws them
-- [ ] A page in full from `Reader::page`: headings, paragraphs, lists, tables, code, callouts, steps and tabs. No preview is needed to start this,
-  and it fills in all 198 pages at once
+- [ ] A page in full from `Reader::page`: headings, paragraphs, lists, tables, code, callouts, steps and tabs, on all 198 pages
+  - [x] All of them laid out at upstream's sizes and spaces, code in Geist Mono (0138002f, `osprey test src/osprey/examples/shadcn_gallery/test`)
+  - [ ] Coloured code, Copy, View Code, the second code tab, links inside the text, Copy Page, previous and next, and the table of contents
+  - [ ] Held to upstream's own page side by side, in a test
 - [x] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, so text measures and draws the same on every host
   (2d211fb5, `osprey test src/osprey/examples/shadcn_gallery/letters/tests`)
 - [ ] What the canvas cannot do yet, each needed by the Accordion page or straight after it: clipping (a panel opening), blurred shadows,
   and more accessible roles and states than today's five (heading, region, dialog, open or closed, disabled). Filed:
   [osprey#627](https://github.com/Nimblesite/osprey/issues/627), [osprey#628](https://github.com/Nimblesite/osprey/issues/628); shadows are not filed yet
 - [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI
-- [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component
+  - [x] demo, basic, multiple, disabled and borders, without animations, in a browser (b6030456)
+  - [ ] card and rtl
+- [x] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component (d2081697)
 - [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)
 - [x] The React Aria and Radix UI tabs: the same, 65 pages with 493 previews and 67 with 501, and the sidebar page's four pictures (7345998d)
 - [ ] The inventory test fails while the app does not draw a preview

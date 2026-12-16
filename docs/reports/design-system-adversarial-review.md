@@ -45,7 +45,7 @@ Branch `design-system`, reviewed against `main` on 16 December 2026. Eight read-
 - [x] **[REVIEW-TEST-RADII] medium, run.** Multiply the `xl` radius in the theme JSON by 1.5 instead of 1.4 and the C API suite stays green. The suite now compares the whole scale in both themes. Done by OspreyNativeClaude84.
 - [ ] **[REVIEW-TEST-PARITY] medium, read.** `capi/parity.mjs` never sends `stateStyles` or `styleWith`. Add both.
 - [ ] **[REVIEW-MEMORY-LEAK-TEST] medium, read.** `capi/test.c` allows 8 MB of growth over 20,000 calls, so a leak of up to 419 bytes a call passes. It loops over one export of seven, and prints "ok" where it cannot read memory use. Compare exact live object counts for all seven.
-- [ ] **[REVIEW-RELEASE-CARRY] medium, read.** When `scripts/shadcn-capi.sh` cannot download the previous archive it builds one, but on Windows and Android the workflow has skipped the steps that build needs. Fail instead. Check a carried archive against the release's `SHA256SUMS`.
+- [x] **[REVIEW-RELEASE-CARRY] medium, read.** When `scripts/shadcn-capi.sh` cannot download the previous archive it builds one, but on Windows and Android the workflow has skipped the steps that build needs. Fail instead. Check a carried archive against the release's `SHA256SUMS`. **Done:** `scripts/carried.sh` refuses a missing archive and checks it against `SHA256SUMS`; the host kits use it too. d79c0879
 - [ ] **[REVIEW-PROOFS-HOST-TABLE] medium, run.** `host_table_exact_equivalence` assumes a pressed part is hovered. The C library does not ensure that until [REVIEW-STATE-PRESSED] is fixed.
 - [ ] **[REVIEW-PROOFS-CONTRAST] medium, run.** "Always between 1:1 and 21:1" is proved only for luminance already in range. It becomes true once [REVIEW-COLOUR-RANGE] is fixed.
 - [ ] **[REVIEW-SPEC-STALE] medium, read.** `docs/specs/design/README.md` says "Nothing here is built". In `DesignCore.md`, the signature of `style` is not the C library's, and focus-visible beats invalid, where the code, the proofs and Chromium have it the other way round. The chart colours in `Shadcn.md` are not those of the pinned release, which the code matches.
@@ -54,16 +54,16 @@ Branch `design-system`, reviewed against `main` on 16 December 2026. Eight read-
 
 ## OspreyNativeClaude1: goldens, CI and release wiring, second round
 
-- [ ] **[REVIEW-CI-ORACLE-ROOTS] high, read.** The oracle runs in `.split`, and its `osprey.toml` names `../../../json/src`. `scripts/workspace.sh` links that folder only off CI, so the `shadcn-oracle` job cannot compile. Run it from the workspace root and name the goldens under `.split`.
-- [ ] **[REVIEW-RELEASE-GOLDENS-KIT] high, read.** `kits-changed.sh` does not list `hosts/goldens` for `ferroui`, though that host compiles it. A release that changes only the comparer ships the old FerroUI kit.
-- [ ] **[REVIEW-GOLDENS-DAMAGED] medium, read.** Two identical damaged files pass, because equal bytes return before any row is read. Decode one first.
-- [ ] **[REVIEW-GOLDENS-SHADE] medium, read.** `--shade 255` can never fail, and two suites expect it to pass. Refuse it.
-- [ ] **[REVIEW-GOLDENS-PINNED] medium, read.** `shadcn-oracle` runs on `macos-latest` and keys its goldens by system alone. `HostGoldens.md` wants a pinned `macos-NN`, and the environment and scale in the path.
-- [ ] **[REVIEW-WASM-VALIDATE] medium, read.** `wasm-validate` is skipped where it is missing, and no runner installs it. Install it, and fail without it.
-- [ ] **[REVIEW-CI-HEADERS] medium, read.** Headers are compared only across Apple targets and, with an NDK, Android. Compare Linux's and Windows's too.
+- [x] **[REVIEW-CI-ORACLE-ROOTS] high, read.** The oracle runs in `.split`, and its `osprey.toml` names `../../../json/src`. `scripts/workspace.sh` links that folder only off CI, so the `shadcn-oracle` job cannot compile. Run it from the workspace root and name the goldens under `.split`. **Done:** The suite runs from the workspace root and reads and writes its goldens under `.split`. 6acaa349
+- [x] **[REVIEW-RELEASE-GOLDENS-KIT] high, read.** `kits-changed.sh` does not list `hosts/goldens` for `ferroui`, though that host compiles it. A release that changes only the comparer ships the old FerroUI kit. **Done:** A test now rebuilds a host's kit for every crate its `Cargo.toml` names by path. ae8bd068
+- [x] **[REVIEW-GOLDENS-DAMAGED] medium, read.** Two identical damaged files pass, because equal bytes return before any row is read. Decode one first. **Done:** The golden is read to its end before two equal files pass. 30a346c3
+- [x] **[REVIEW-GOLDENS-SHADE] medium, read.** `--shade 255` can never fail, and two suites expect it to pass. Refuse it. **Done:** 255 is refused; 254 is the most. 30a346c3
+- [x] **[REVIEW-GOLDENS-PINNED] medium, read.** `shadcn-oracle` runs on `macos-latest` and keys its goldens by system alone. `HostGoldens.md` wants a pinned `macos-NN`, and the environment and scale in the path. **Done:** The job runs on `macos-26`; the goldens are in `goldens/headless/macos-26-chromium-1248/2x`. 6acaa349
+- [x] **[REVIEW-WASM-VALIDATE] medium, read.** `wasm-validate` is skipped where it is missing, and no runner installs it. Install it, and fail without it. **Done:** The wasm job installs WABT, and the script fails without it. d79c0879
+- [x] **[REVIEW-CI-HEADERS] medium, read.** Headers are compared only across Apple targets and, with an NDK, Android. Compare Linux's and Windows's too. **Done:** `capi/libshadcn.h` is kept in git, and every system holds its own header to it. d79c0879
 - [ ] **[REVIEW-DUP-COMPARERS] medium, read.** SwiftUI, WinUI, Android and Talon still have their own golden comparers, with other limits. Move each to `osprey-native goldens`.
-- [ ] **[REVIEW-GOLDENS-SMALL] low, read.** `--allow 0.29` refuses exactly 29 of 10,000 pixels; `--update` leaves an old `-diff.png`; `SHADCN_ONLY` with a misspelt name passes with nothing compared; the oracle keeps old modules after its lock file changes; folder mode skips `.PNG`.
-- [ ] **[REVIEW-WASM-UNGATED] low, read.** `shadcn/wasm` has no coverage threshold, and its "browser shim" is a third copy that drops bytes. Use the web host's.
+- [x] **[REVIEW-GOLDENS-SMALL] low, read.** `--allow 0.29` refuses exactly 29 of 10,000 pixels; `--update` leaves an old `-diff.png`; `SHADCN_ONLY` with a misspelt name passes with nothing compared; the oracle keeps old modules after its lock file changes; folder mode skips `.PNG`. **Done:** All five are fixed. 6acaa349
+- [x] **[REVIEW-WASM-UNGATED] low, read.** `shadcn/wasm` has no coverage threshold, and its "browser shim" is a third copy that drops bytes. Use the web host's. **Done:** The check uses the web host's WASI layer. No threshold: the compiler reports no line coverage for wasm32, and the module is one call that the parity run drives 37,584 times. d79c0879
 
 ## Fixed
 

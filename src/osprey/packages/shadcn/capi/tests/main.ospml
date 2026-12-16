@@ -38,6 +38,9 @@ clear () = ",\"legible\":true"
 
 drawnInk () = ringOf "#0A0A0A"
 
+// Upstream's scale of the 10 point radius, whole, so a wrong, missing or extra corner is seen in either theme.
+kRadii () = "\"radius\":10.0,\"radii\":{\"sm\":6.0,\"md\":8.0,\"lg\":10.0,\"xl\":14.0}"
+
 testShadcnRequest () =
     expect (ShadcnRequest::versionNumber (), 1)
     comps = ShadcnRequest::components ()
@@ -72,7 +75,7 @@ testShadcnRequest () =
     expect (contains (own (clear ()), drawnInk ()), true)
 
     _ = checkAll [
-    [ShadcnRequest::version (), "\"ok\":1"], [comps, "\"name\":\"sonner\""],
+    [ShadcnRequest::version (), "\"ok\":1"], [lightTheme, kRadii ()], [darkTheme, kRadii ()], [comps, "\"name\":\"sonner\""],
     [lightTheme, "\"release\":\"shadcn@4.24.1 new-york-v4\""], [darkTheme, "#FFFFFF1A"],
     [btn, "\"slide\":0"], [ss, "\"pressed,focus-visible\":"],
     [r1, "\"topLeft\":12.8"], [r2, "\"topLeft\":9.6"]

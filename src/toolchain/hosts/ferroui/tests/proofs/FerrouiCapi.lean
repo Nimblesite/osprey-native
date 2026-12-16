@@ -185,9 +185,3 @@ theorem press_ignores_the_value (binding : Binding) (key words : String) (index 
 
 end FerrouiCapi
 
-#print axioms FerrouiCapi.unissued_tags_are_refused
-#print axioms FerrouiCapi.issued_tags_reach_their_control
-#print axioms FerrouiCapi.issuing_keeps_earlier_tags
-#print axioms FerrouiCapi.keyed_is_sound
-#print axioms FerrouiCapi.keyed_is_complete
-#print axioms FerrouiCapi.flag_on_iff

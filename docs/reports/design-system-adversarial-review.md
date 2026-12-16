@@ -40,9 +40,9 @@ Branch `design-system`, reviewed against `main` on 16 December 2026. Eight read-
   | `radiusSm 1 = 0` | `radius * 0.6` gives 0.6 |
 
   Generate the Osprey from the Lean. Osprey 0.43.0 can do this for clamp, blend and contrast; `round`, `min`, `max` and `floatToInt` wait on Nimblesite/osprey#609. Remove the claim from the spec for anything still unproved.
-- [ ] **[REVIEW-PROOFS-GATE] high, run.** Add `axiom cheat : (1 : Nat) = 2` and a theorem that uses it, and the `design-proofs` check still passes: it only looks for `sorryAx`. Check the axioms every theorem rests on.
+- [x] **[REVIEW-PROOFS-GATE] high, run.** Add `axiom cheat : (1 : Nat) = 2` and a theorem that uses it, and the `design-proofs` check still passes: it only looked for `sorryAx`. `scripts/proof/Axioms.lean` now audits every theorem in both proof folders, 22 of which nothing listed before. Done by OspreyNativeClaude84.
 - [ ] **[REVIEW-TEST-JSON] high, run.** Make `StyleJson` write `Between` as `"start"` and every Osprey suite stays green. The suites look for a few substrings, and the parity check compares the encoder with itself. Compare whole decoded answers with written-out expected values, including all six slots of `stateStyles`.
-- [ ] **[REVIEW-TEST-RADII] medium, run.** Multiply the `xl` radius in the theme JSON by 1.5 instead of 1.4 and the C API suite stays green. Check all four radii for two themes.
+- [x] **[REVIEW-TEST-RADII] medium, run.** Multiply the `xl` radius in the theme JSON by 1.5 instead of 1.4 and the C API suite stays green. The suite now compares the whole scale in both themes. Done by OspreyNativeClaude84.
 - [ ] **[REVIEW-TEST-PARITY] medium, read.** `capi/parity.mjs` never sends `stateStyles` or `styleWith`. Add both.
 - [ ] **[REVIEW-MEMORY-LEAK-TEST] medium, read.** `capi/test.c` allows 8 MB of growth over 20,000 calls, so a leak of up to 419 bytes a call passes. It loops over one export of seven, and prints "ok" where it cannot read memory use. Compare exact live object counts for all seven.
 - [ ] **[REVIEW-RELEASE-CARRY] medium, read.** When `scripts/shadcn-capi.sh` cannot download the previous archive it builds one, but on Windows and Android the workflow has skipped the steps that build needs. Fail instead. Check a carried archive against the release's `SHA256SUMS`.

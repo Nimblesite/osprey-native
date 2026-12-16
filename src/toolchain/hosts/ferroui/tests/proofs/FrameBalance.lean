@@ -222,5 +222,3 @@ theorem window_frame_balanced (root : NodeShape) :
 
 end FrameBalance
 
-#print axioms FrameBalance.emit_balanced_and_mono
-#print axioms FrameBalance.window_frame_balanced

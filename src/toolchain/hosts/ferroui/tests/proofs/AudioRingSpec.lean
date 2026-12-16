@@ -177,11 +177,3 @@ theorem starved_callback_freezes_clocks (s : RingState) (req : Nat) (hv : valid 
 
 end AudioRingSpec
 
-#print axioms AudioRingSpec.available_add_free
-#print axioms AudioRingSpec.write_preserves_valid
-#print axioms AudioRingSpec.write_read_slots_disjoint
-#print axioms AudioRingSpec.callback_preserves_valid
-#print axioms AudioRingSpec.observe_presented_monotone_and_clamped
-#print axioms AudioRingSpec.mark_eof_preserves_valid
-#print axioms AudioRingSpec.drained_means_zero_frames_lost
-#print axioms AudioRingSpec.starved_callback_freezes_clocks

@@ -96,18 +96,24 @@ ferroui-raw-test:
 	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
 	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"
 
+# Compiles every Lean file in the folder $(1), then audits each with scripts/proof/Axioms.lean: every theorem may
+# rest only on Lean's own axioms, so an `axiom`, a `sorry` or a `native_decide` fails.
+define CHECK_PROOFS
+	mkdir -p target/proofs
+	@set -eu; root=$(CURDIR); cd $(1); modules=; \
+	  for proof in *.lean; do lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; modules="$$modules $${proof%.lean}"; done; \
+	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/scripts/proof/Axioms.lean" $$modules
+endef
+
 ## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
+	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
 	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
 	  tests=src/toolchain/hosts/ferroui/tests; \
 	  python3 "$$tests/prove_tags.py"; \
-	  for proof in $$tests/proofs/*.lean; do \
-	    proved=$$(cd $$tests/proofs && lean -DwarningAsError=true $$(basename $$proof)); \
-	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
-	  done; \
 	  for memory in gc arc; do \
 	    for suite in capi kinds probe; do \
 	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
@@ -280,11 +286,7 @@ design-suites:
 
 ## design-proofs: Lean 4 formal proofs for @osprey/design colour clamping, Porter-Duff blending, contrast and state layering.
 design-proofs:
-	@set -eu; \
-	  for proof in src/osprey/packages/design/proofs/*.lean; do \
-	    proved=$$(cd src/osprey/packages/design/proofs && lean -DwarningAsError=true $$(basename $$proof)); \
-	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
-	  done
+	$(call CHECK_PROOFS,src/osprey/packages/design/proofs)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.

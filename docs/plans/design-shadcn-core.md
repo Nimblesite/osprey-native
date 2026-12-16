@@ -4,6 +4,23 @@ Contracts: [DesignCore](../specs/design/DesignCore.md), [Shadcn](../specs/design
 
 This is the first deliverable: `@osprey/design` and `@osprey/shadcn` as Osprey packages, and a C library any program can link. It needs no host change, no ospreylang release and no Osprey Native node. Button goes through every output first; the other components follow.
 
+## Next: names are types, not strings [SHADCN-TYPED]
+
+**A string standing in for an enum is illegal.** `Shadcn::style ("button", "button", "variant=outline", "focus-visible", true, 1280)` is a placeholder: a typo compiles and fails when it runs, which breaks [DESIGN-CORE-COMPONENTS](../specs/design/DesignCore.md#component-contract-design-core-components). The unions in `props.ospml` do not fix it, because `Prop::of` turns them back into text. The target, with the final spelling set by the first item:
+
+```text
+Shadcn::style (Button(part = Root, variant = Outline, size = Default, icon = false), focusVisible, Dark, 1280)
+```
+
+This is the only open work in this plan. In the [gallery](shadcn-gallery.md) it comes straight after the Accordion page, so no later component is written the old way.
+
+- [ ] Write the typed contract into the two specs first: one closed union of components, each case holding only its own parts and props; the existing `State` record for states; `Light | Dark` for the theme. Check: Button compiles in this shape on the pinned compiler; anything Osprey cannot express is an issue in Nimblesite/osprey.
+- [ ] Generate those types and their upstream spellings from the pinned shadcn source, through typeDiagram, in place of the handwritten `props.ospml`. Check: regenerating changes nothing, and no component, part, prop or value name is typed by hand anywhere else.
+- [ ] Move `Shadcn::style` and `Shadcn::part` to the typed contract and delete the string forms, `Prop::of` and `groupFor`'s string match in the same commit. Check: an unknown variant, a part of another component and a size on a component without sizes each fail to compile, in a test; every style in `tests/shadcn.tsv` is unchanged.
+- [ ] Type the inside too: sheets, `Choice`, `PropValue`, `Component.states` and colour tokens match on unions, not on text such as `"variant=outline"`. The kit stays free of shadcn's names. Check: the only strings left to parse are upstream's Tailwind classes and CSS colours, each read once into a type.
+- [ ] Keep strings only where C, JSON and wasm need them: `capi` reads each name once into its type, and refuses an unknown one. Check: the C and wasm results are unchanged, and `States::named` has no caller outside that edge.
+- [ ] Move the guide, its example, the README and the doc examples to typed calls. Check: no Osprey example passes a component, part, prop or state as a string.
+
 ## 1. One Button through the C ABI [DESIGN-CORE-CABI]
 
 - [x] Prove the route. Check: a two-function Osprey project built with osprey 0.43.0 `--target=macos` links into a C program, which prints a JSON string and an integer (trial, 16 December 2026).
@@ -33,20 +50,3 @@ This is the first deliverable: `@osprey/design` and `@osprey/shadcn` as Osprey p
 - [x] Add `design` and `shadcn` to `.github/workflows/registry-release.yml`. The registry projects and their grants are the user's to create ([NATIVE-DISTRIBUTION]). Check: both packages install from the registry into a new Osprey project (verified on release).
 - [x] Publish the C libraries and header as GitHub Release assets: binaries only, no Osprey source ([NATIVE-DISTRIBUTION]). Check: a C program builds from the downloaded assets alone (cleanroom check in CI + release).
 - [x] Write a short guide: use shadcn from Osprey, and use it from C (`docs/guides/shadcn.md`). Check: CI builds, executes and compares exact output for both verbatim examples from the guide.
-
-## 5. Names are types, not strings [SHADCN-TYPED]
-
-**A string standing in for an enum is illegal.** `Shadcn::style ("button", "button", "variant=outline", "focus-visible", true, 1280)` is a placeholder: a typo compiles and fails when it runs, which breaks [DESIGN-CORE-COMPONENTS](../specs/design/DesignCore.md#component-contract-design-core-components). The unions in `props.ospml` do not fix it, because `Prop::of` turns them back into text. The target, with the final spelling set by the first item:
-
-```text
-Shadcn::style (Button(part = Root, variant = Outline, size = Default, icon = false), focusVisible, Dark, 1280)
-```
-
-Finish this before the [gallery](shadcn-gallery.md) adds its other 42 components, so that they are never written the old way.
-
-- [ ] Write the typed contract into the two specs first: one closed union of components, each case holding only its own parts and props; the existing `State` record for states; `Light | Dark` for the theme. Check: Button compiles in this shape on the pinned compiler; anything Osprey cannot express is an issue in Nimblesite/osprey.
-- [ ] Generate those types and their upstream spellings from the pinned shadcn source, through typeDiagram, in place of the handwritten `props.ospml`. Check: regenerating changes nothing, and no component, part, prop or value name is typed by hand anywhere else.
-- [ ] Move `Shadcn::style` and `Shadcn::part` to the typed contract and delete the string forms, `Prop::of` and `groupFor`'s string match in the same commit. Check: an unknown variant, a part of another component and a size on a component without sizes each fail to compile, in a test; every style in `tests/shadcn.tsv` is unchanged.
-- [ ] Type the inside too: sheets, `Choice`, `PropValue`, `Component.states` and colour tokens match on unions, not on text such as `"variant=outline"`. The kit stays free of shadcn's names. Check: the only strings left to parse are upstream's Tailwind classes and CSS colours, each read once into a type.
-- [ ] Keep strings only where C, JSON and wasm need them: `capi` reads each name once into its type, and refuses an unknown one. Check: the C and wasm results are unchanged, and `States::named` has no caller outside that edge.
-- [ ] Move the guide, its example, the README and the doc examples to typed calls. Check: no Osprey example passes a component, part, prop or state as a string.

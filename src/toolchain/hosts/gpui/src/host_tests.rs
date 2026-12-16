@@ -7,18 +7,17 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use super::{opened, HostView};
 use crate::adapters::tests::{ask, field};
 use crate::drawn_test_support::{serial, window};
-use crate::ffi::tests::{canvas_each_time, exports, quiet};
+use crate::ffi::tests::{canvas_each_time, exports, quiet, take_completions};
 use crate::rows::Ask;
 
-/// Answers `asks` as a frame's requests and returns how many exports their answers took.
-fn answered(cx: &mut VisualTestContext, view: &Entity<HostView>, asks: Vec<Ask>) -> usize {
-    let before = exports();
+/// Answers a frame's requests and returns their completion tickets.
+fn answered(cx: &mut VisualTestContext, view: &Entity<HostView>, asks: Vec<Ask>) -> Vec<String> {
     view.update_in(cx, |view, window, cx| {
         view.pending = asks;
         view.answer_pending(window, cx);
     });
     cx.run_until_parked();
-    exports() - before
+    take_completions()
 }
 
 #[gpui_kit::test]
@@ -39,14 +38,14 @@ fn every_request_is_answered_or_refused_by_name(app: &mut TestAppContext) {
             ask(9, "delete", name),
         ],
     );
-    assert_eq!(answers, 4, "each request completed through the boundary");
+    assert_eq!(answers, ["tick", "stop", "read", "delete"], "each request completed through the boundary");
     assert!(
         view.update_in(cx, |view, _, _| view.animating),
         "an animation arms the clock"
     );
 
     let refused = answered(cx, &view, vec![ask(10, "web", vec![])]);
-    assert_eq!(refused, 1, "a refused request still completes");
+    assert_eq!(refused, ["web"], "a refused request still completes");
     let messages = view.update_in(cx, |view, _, _| view.messages.clone());
     assert!(
         messages

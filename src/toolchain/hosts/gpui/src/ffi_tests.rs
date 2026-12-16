@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicI32, AtomicIsize, AtomicUsize};
 
 static MODE: AtomicUsize = AtomicUsize::new(0);
 static EXPORTS: AtomicUsize = AtomicUsize::new(0);
+static COMPLETIONS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static ABI: AtomicI32 = AtomicI32::new(1);
 static MAIN_STATUS: AtomicI32 = AtomicI32::new(0);
 static MAIN_OUTPUT: Mutex<Option<String>> = Mutex::new(None);
@@ -75,6 +76,7 @@ extern "C" {
 fn reset(mode: usize) {
     MODE.store(mode, Ordering::SeqCst);
     EXPORTS.store(0, Ordering::SeqCst);
+    locked(&COMPLETIONS).clear();
     ABI.store(1, Ordering::SeqCst);
     MAIN_STATUS.store(0, Ordering::SeqCst);
     INITIALIZED.store(false, Ordering::SeqCst);
@@ -96,6 +98,12 @@ pub(crate) fn canvas_each_time() {
 /// How many exports the application answered since the fixture was last reset.
 pub(crate) fn exports() -> usize {
     EXPORTS.load(Ordering::SeqCst)
+}
+
+/// Takes the completion tickets since the last read, in the order the app received them.
+#[cfg(gpui_host)]
+pub(crate) fn take_completions() -> Vec<String> {
+    std::mem::take(&mut *locked(&COMPLETIONS))
 }
 
 /// One C string a writer copies before returning.
@@ -298,20 +306,25 @@ extern "C" fn osprey_app_open(
 #[allow(clippy::too_many_arguments)]
 extern "C" fn osprey_app_event(
     _now: i64,
-    _kind: i64,
+    kind: i64,
     _ordinal: i64,
-    _words: *const c_char,
+    words: *const c_char,
     _detail: *const c_char,
     _x: f64,
     _y: f64,
     _down: bool,
     _shift: bool,
 ) -> i64 {
+    if kind == crate::events::kind::COMPLETED && !words.is_null() {
+        // SAFETY: the bridge keeps this event's C string alive throughout the export.
+        let ticket = unsafe { CStr::from_ptr(words) }.to_string_lossy().into_owned();
+        locked(&COMPLETIONS).push(ticket);
+    }
     output()
 }
 
-/// Locks a static string cell, treating a poisoned lock as recoverable.
-fn locked(cell: &'static Mutex<Option<String>>) -> std::sync::MutexGuard<'static, Option<String>> {
+/// Locks a static fixture cell, treating a poisoned lock as recoverable.
+fn locked<T>(cell: &'static Mutex<T>) -> std::sync::MutexGuard<'static, T> {
     cell.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

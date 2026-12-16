@@ -45,8 +45,17 @@ struct Placed {
 
 thread_local! {
     static PLACED: RefCell<Vec<Placed>> = const { RefCell::new(Vec::new()) };
-    /// The live controls that have a value or a selection, with what assistive technology was last told of it.
-    static TOLD: RefCell<HashMap<FerroHandle, (usize, f64)>> = RefCell::new(HashMap::new());
+    /// Retained live sliders and menu items with the last state assistive technology was told of.
+    static TOLD: RefCell<HashMap<FerroHandle, (usize, Option<f64>)>> = RefCell::new(HashMap::new());
+}
+
+fn class_of(role: Role) -> &'static Class {
+    match role {
+        Role::Button => &CLASSES[0],
+        Role::Slider => &CLASSES[1],
+        Role::MenuItem => &CLASSES[2],
+        Role::Label => &CLASSES[3],
+    }
 }
 
 /// Registers the four classes, once, on FerroUI's UI thread.
@@ -62,6 +71,7 @@ fn registered<const KIND: usize>() -> Result<(), String> {
     let id = cabi::class_register(class.name, cabi::FERRO_BASE_CONTROL)?;
     let _ = cabi::property_register(id, class.place, cabi::FERRO_SIGNAL_I64, -1.0, 0)?;
     cabi::class_set_callbacks(id, Some(created::<KIND>), None, None, None, Some(key::<KIND>), Some(detached))?;
+    cabi::class_on_attached(id, Some(attached::<KIND>))?;
     peer::describe_class(id, class.control, class.patterns, automation::<KIND>)
 }
 
@@ -74,11 +84,10 @@ pub fn begin_frame() {
 pub fn end_frame() {
     let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, state)| (*object, *state)).collect());
     for (object, (kind, told)) in live {
-        let Some(now) = placed_at(object, kind).map(|found| value_of(&found.access)) else {
-            continue;
-        };
-        if (now - told).abs() > 0.0 {
-            TOLD.with(|all| all.borrow_mut().insert(object, (kind, now)));
+        let Some(now) = placed_at(object, kind).map(|found| value_of(&found.access)) else { continue };
+        if told.is_some_and(|prev| (now - prev).abs() <= 0.0) { continue }
+        TOLD.with(|all| all.borrow_mut().insert(object, (kind, Some(now))));
+        if told.is_some() {
             let query = if CLASSES[kind].role == Role::Slider { peer::RANGE_VALUE } else { peer::IS_SELECTED };
             // A control assistive technology has not read yet has nobody to tell.
             let _ = peer::changed(object, query);
@@ -100,21 +109,23 @@ pub fn emit(host: &Rc<Host>, ordinal: i64, controls: &[Access], scale: f64) -> R
     cabi::frame_bool("IsHitTestVisible", false)?;
     cabi::frame_bool("ClipToBounds", true)?;
     for access in controls {
-        let Some(class) = CLASSES.iter().find(|class| class.role == access.role) else {
-            return Err(format!("no class announces {}", access.label));
-        };
-        let place = PLACED.with(|placed| {
-            let mut placed = placed.borrow_mut();
-            placed.push(Placed { host: Rc::downgrade(host), ordinal, access: access.clone() });
-            i64::try_from(placed.len() - 1).unwrap_or(-1)
-        });
-        cabi::frame_open(class.name, 0)?;
-        cabi::frame_i64(class.place, place)?;
-        cabi::frame_str("AutomationProperties.Name", &access.label)?;
-        for (property, at) in [("Canvas.Left", access.x), ("Canvas.Top", access.y), ("Width", access.w), ("Height", access.h)] {
-            cabi::frame_f64(property, at * scale)?;
-        }
-        cabi::frame_close()?;
+        emit_control(host, ordinal, access, scale)?;
+    }
+    cabi::frame_close()
+}
+
+fn emit_control(host: &Rc<Host>, ordinal: i64, access: &Access, scale: f64) -> Result<(), String> {
+    let class = class_of(access.role);
+    let place = PLACED.with(|placed| {
+        let mut placed = placed.borrow_mut();
+        placed.push(Placed { host: Rc::downgrade(host), ordinal, access: access.clone() });
+        i64::try_from(placed.len() - 1).unwrap_or(-1)
+    });
+    cabi::frame_open(class.name, 0)?;
+    cabi::frame_i64(class.place, place)?;
+    cabi::frame_str("AutomationProperties.Name", &access.label)?;
+    for (property, at) in [("Canvas.Left", access.x), ("Canvas.Top", access.y), ("Width", access.w), ("Height", access.h)] {
+        cabi::frame_f64(property, at * scale)?;
     }
     cabi::frame_close()
 }
@@ -126,12 +137,21 @@ fn placed_at(object: FerroHandle, kind: usize) -> Option<Placed> {
 
 extern "C" fn created<const KIND: usize>(_class: *mut c_void, object: FerroHandle) -> FerroStatus {
     let _ = cabi::set_bool(object, "Focusable", CLASSES[KIND].role != Role::Label);
-    TOLD.with(|told| told.borrow_mut().insert(object, (KIND, f64::NAN)));
+    cabi::FERRO_OK
+}
+
+extern "C" fn attached<const KIND: usize>(_data: *mut c_void, object: FerroHandle, _arg: i64) -> FerroStatus {
+    let tracks = matches!(CLASSES[KIND].role, Role::Slider | Role::MenuItem);
+    if tracks && !TOLD.with(|told| told.borrow().contains_key(&object)) && cabi::retain(object).is_ok() {
+        TOLD.with(|told| told.borrow_mut().insert(object, (KIND, None)));
+    }
     cabi::FERRO_OK
 }
 
 extern "C" fn detached(_data: *mut c_void, object: FerroHandle, _arg: i64) -> FerroStatus {
-    TOLD.with(|told| told.borrow_mut().remove(&object));
+    if TOLD.with(|told| told.borrow_mut().remove(&object)).is_some() {
+        cabi::release(object);
+    }
     cabi::FERRO_OK
 }
 
@@ -146,19 +166,28 @@ fn press(found: &Placed, at: (f64, f64)) -> FerroStatus {
     if posted.is_ok() { cabi::FERRO_OK } else { -1 }
 }
 
+/// Numeric answer for an automation property query, when `query` is one a control reports.
+pub(crate) fn queried(access: &Access, query: i32) -> Option<f64> {
+    match query {
+        peer::RANGE_VALUE => Some(access.value),
+        peer::RANGE_MINIMUM => Some(access.min),
+        peer::RANGE_MAXIMUM => Some(access.max),
+        peer::RANGE_SMALL_CHANGE | peer::RANGE_LARGE_CHANGE => Some(access.step()),
+        peer::IS_SELECTED => Some(value_of(access)),
+        _ => None,
+    }
+}
+
 pub(crate) extern "C" fn automation<const KIND: usize>(_data: *mut c_void, object: FerroHandle, query: i32, argument: f64) -> FerroStatus {
     let Some(found) = placed_at(object, KIND) else {
         return cabi::FERRO_OK;
     };
-    let access = &found.access;
+    if let Some(value) = queried(&found.access, query) {
+        return peer::answer(value);
+    }
     match query {
-        peer::RANGE_VALUE => peer::answer(access.value),
-        peer::RANGE_MINIMUM => peer::answer(access.min),
-        peer::RANGE_MAXIMUM => peer::answer(access.max),
-        peer::RANGE_SMALL_CHANGE | peer::RANGE_LARGE_CHANGE => peer::answer(access.step()),
-        peer::IS_SELECTED => peer::answer(value_of(access)),
-        peer::INVOKE | peer::SELECT => press(&found, access.centre()),
-        peer::SET_RANGE_VALUE => access.along(argument).map_or(-1, |at| press(&found, at)),
+        peer::INVOKE | peer::SELECT => press(&found, found.access.centre()),
+        peer::SET_RANGE_VALUE => found.access.along(argument).map_or(-1, |at| press(&found, at)),
         _ => cabi::FERRO_OK,
     }
 }

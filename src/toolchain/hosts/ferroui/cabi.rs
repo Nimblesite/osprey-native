@@ -8,6 +8,9 @@ use std::cell::RefCell;
 
 #[path = "cabi_access.rs"]
 pub mod access;
+#[cfg(any(target_os = "emscripten", test))]
+#[path = "cabi_classes.rs"]
+pub mod classes;
 
 pub type FerroStatus = i32;
 pub type FerroHandle = u64;
@@ -100,6 +103,7 @@ extern "C" {
     fn ferro_event_id(name: *const c_char, length: i64) -> i64;
 
     fn ferro_create(type_id: i64) -> FerroHandle;
+    fn ferro_retain(object: FerroHandle) -> FerroStatus;
     fn ferro_release(object: FerroHandle) -> FerroStatus;
     fn ferro_type_of(object: FerroHandle) -> i64;
     #[cfg(feature = "desktop")]
@@ -152,6 +156,7 @@ extern "C" {
     fn ferro_class_on_render(class_id: i64, callback: Option<RenderFn>) -> FerroStatus;
     fn ferro_class_on_pointer(class_id: i64, callback: Option<PointerFn>) -> FerroStatus;
     fn ferro_class_on_key(class_id: i64, callback: Option<KeyFn>) -> FerroStatus;
+    fn ferro_class_on_attached(class_id: i64, callback: Option<NotifyFn>) -> FerroStatus;
     fn ferro_class_on_detached(class_id: i64, callback: Option<NotifyFn>) -> FerroStatus;
     fn ferro_property_register(
         owner: i64,
@@ -341,6 +346,7 @@ pub fn page_view(element: &str) -> Result<FerroHandle, String> {
     /// `FERRO_VIEW_BROWSER` of `ferroui.h`.
     const VIEW_BROWSER: i64 = 6;
     check_abi_version()?;
+    classes::register()?;
     let id = std::ffi::CString::new(element).map_err(|_| "an element ID with a NUL byte".to_owned())?;
     // SAFETY: called once on the page's one thread, before any other call that needs the platform.
     check(unsafe { ferro_app_init_hosted(0) })?;
@@ -467,6 +473,11 @@ pub fn create(type_name: &str) -> Result<FerroHandle, String> {
     // SAFETY: `tid` is a valid positive FerroUI type ID on the UI thread.
     let handle = unsafe { ferro_create(tid) };
     if handle == 0 { Err(last_error()) } else { Ok(handle) }
+}
+
+pub fn retain(object: FerroHandle) -> Result<(), String> {
+    // SAFETY: retains a live FerroUI handle on the UI thread; paired with `release`.
+    check(unsafe { ferro_retain(object) })
 }
 
 pub fn release(object: FerroHandle) {
@@ -631,11 +642,19 @@ pub fn frame_begin() -> Result<(), String> {
     check(unsafe { ferro_frame_begin() })
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Every class a test's frames have named.
+    pub static OPENED: RefCell<std::collections::BTreeSet<String>> = const { RefCell::new(std::collections::BTreeSet::new()) };
+}
+
 pub fn frame_open(type_name: &str, key: i64) -> Result<(), String> {
     let tid = type_id(type_name);
     if tid <= 0 {
         return Err(format!("FerroUI type {type_name:?} not found"));
     }
+    #[cfg(test)]
+    OPENED.with(|opened| opened.borrow_mut().insert(type_name.to_owned()));
     // SAFETY: opens an element in the thread's frame buffer.
     check(unsafe { ferro_frame_open(tid, key) })
 }
@@ -761,6 +780,11 @@ pub fn class_set_callbacks(
         check(ferro_class_on_detached(class_id, on_detached))?;
     }
     Ok(())
+}
+
+pub fn class_on_attached(class_id: i64, on_attached: Option<NotifyFn>) -> Result<(), String> {
+    // SAFETY: installs the visual-tree attach callback for `class_id` on the UI thread.
+    check(unsafe { ferro_class_on_attached(class_id, on_attached) })
 }
 
 pub fn layout_result(width: f64, height: f64) -> FerroStatus {

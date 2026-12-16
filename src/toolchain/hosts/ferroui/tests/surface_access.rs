@@ -12,7 +12,7 @@ use crate::events::{kind, Touch};
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::{Access, Role, Shape};
-use crate::surface_access::automation;
+use crate::surface_access::{automation, queried};
 
 extern "C" {
     fn ferro_headless_key(window: FerroHandle, action: i32, key: i64, physical: i64, modifiers: i64, device: i64) -> FerroStatus;
@@ -33,7 +33,9 @@ fn control(role: Role, label: &str, y: f64, value: f64) -> Access {
 }
 
 /// Four controls in a 100 by 100 scene shown twice as large.
-fn described(volume: f64) -> Scene {
+fn described(volume: f64, selected: bool) -> Scene {
+    let mut copy = control(Role::MenuItem, "Copy", 40.0, 0.0);
+    copy.selected = selected;
     Scene {
         width: 200.0,
         height: 100.0,
@@ -43,7 +45,7 @@ fn described(volume: f64) -> Scene {
         access: vec![
             control(Role::Button, "Is it accessible?", 0.0, 0.0),
             control(Role::Slider, "Volume", 20.0, volume),
-            control(Role::MenuItem, "Copy", 40.0, 0.0),
+            copy,
             control(Role::Label, "Total: 12 tracks", 60.0, 0.0),
         ],
     }
@@ -94,7 +96,7 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         let _ = host.listen();
         for _ in 0..2 {
             // The second frame knows the size the first was drawn at.
-            adopt(&host, described(5.0));
+            adopt(&host, described(5.0, false));
             headless_layout_window(window, 808.0, 200.0).expect("lay the window out");
         }
         let handles = collect_handles(window);
@@ -121,26 +123,54 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         assert_eq!(heard, [true, false].map(|down| Touch::key(SCENE, "escape", down)), "the application hears Escape");
         assert!(heard.iter().all(|touch| touch.kind == kind::KEY));
 
-        adopt(&host, described(5.0));
+        adopt(&host, described(5.0, false));
         let _ = strike(window, &host, TAB);
         assert_eq!(focused(&handles).as_deref(), Some("Volume"));
         let pressed = |touches: &[Touch]| touches.first().map(|touch| (touch.x, touch.y, touch.down));
         let up = pressed(&strike(window, &host, RIGHT)).expect("Right steps the slider");
-        let at = described(5.0).access[1].along(5.5).expect("the slider has a range");
+        let at = described(5.0, false).access[1].along(5.5).expect("the slider has a range");
         assert_eq!(up, (at.0, at.1, true), "one step is a twentieth of the range");
-        adopt(&host, described(5.5));
+        // Changing both slider value and menu selection triggers end_frame() change notifications.
+        adopt(&host, described(5.5, true));
         let down = pressed(&strike(window, &host, LEFT)).expect("Left steps it back");
         assert!(down.0 < up.0, "{down:?} is left of {up:?}");
 
-        adopt(&host, described(5.5));
+        adopt(&host, described(5.5, true));
         let _ = strike(window, &host, TAB);
         assert_eq!(focused(&handles).as_deref(), Some("Copy"));
         assert_eq!(strike(window, &host, ENTER), clicked(60.0, 50.0));
-        adopt(&host, described(5.5));
+        adopt(&host, described(5.5, true));
         let _ = strike(window, &host, TAB);
         assert_eq!(focused(&handles).as_deref(), Some("Is it accessible?"), "a label and a picture take no focus");
 
-        // A screen reader, a voice or an agent does the same through the control's peer.
+        // A screen reader, a voice or an agent reads every range/selection property and invokes actions through the peer.
+        let slider_access = &described(5.5, true).access[1];
+        let copy_access = &described(5.5, true).access[2];
+        assert_eq!(queried(slider_access, peer::RANGE_VALUE), Some(5.5));
+        assert_eq!(queried(slider_access, peer::RANGE_MINIMUM), Some(0.0));
+        assert_eq!(queried(slider_access, peer::RANGE_MAXIMUM), Some(10.0));
+        assert_eq!(queried(slider_access, peer::RANGE_SMALL_CHANGE), Some(0.5));
+        assert_eq!(queried(slider_access, peer::RANGE_LARGE_CHANGE), Some(0.5));
+        assert_eq!(queried(copy_access, peer::IS_SELECTED), Some(1.0));
+        assert_eq!(queried(&described(5.5, false).access[2], peer::IS_SELECTED), Some(0.0));
+        assert_eq!(queried(slider_access, 999), None);
+
+        // Outside an active peer query, ferro_automation_result rejects the answer with a non-OK status;
+        // unknown queries and unplaced handles return FERRO_OK without error.
+        let queries: [(peer::AutomationFn, usize, i32); 6] = [
+            (automation::<1>, 1, peer::RANGE_VALUE),
+            (automation::<1>, 1, peer::RANGE_MINIMUM),
+            (automation::<1>, 1, peer::RANGE_MAXIMUM),
+            (automation::<1>, 1, peer::RANGE_SMALL_CHANGE),
+            (automation::<1>, 1, peer::RANGE_LARGE_CHANGE),
+            (automation::<2>, 2, peer::IS_SELECTED),
+        ];
+        for (act, place, query) in queries {
+            assert_ne!(act(std::ptr::null_mut(), named[place].1, query, 0.0), FERRO_OK);
+        }
+        assert_eq!(automation::<0>(std::ptr::null_mut(), 0, peer::INVOKE, 0.0), FERRO_OK);
+        assert_eq!(automation::<0>(std::ptr::null_mut(), named[0].1, 999, 0.0), FERRO_OK);
+
         let asked = |act: extern "C" fn(*mut std::ffi::c_void, FerroHandle, i32, f64) -> FerroStatus, place: usize, query, argument| {
             assert_eq!(act(std::ptr::null_mut(), named[place].1, query, argument), FERRO_OK, "{}", named[place].0);
             cabi::run_jobs().expect("run what the peer posted");
@@ -148,11 +178,11 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         };
         assert_eq!(asked(automation::<0>, 0, peer::INVOKE, 0.0), clicked(60.0, 10.0));
         assert_eq!(asked(automation::<2>, 2, peer::SELECT, 0.0), clicked(60.0, 50.0));
-        let whole = described(5.5).access[1].along(10.0).expect("the slider has a range");
+        let whole = described(5.5, true).access[1].along(10.0).expect("the slider has a range");
         assert_eq!(pressed(&asked(automation::<1>, 1, peer::SET_RANGE_VALUE, 10.0)), Some((whole.0, whole.1, true)));
 
         // A frame whose scenes name no control is one Tab stop per scene, which hears Tab and lets it go on.
-        adopt(&host, Scene { access: vec![], ..described(5.5) });
+        adopt(&host, Scene { access: vec![], ..described(5.5, true) });
         for ordinal in [SCENE, 9] {
             let _ = strike(window, &host, TAB);
             assert_eq!(strike(window, &host, SPACE), [true, false].map(|down| Touch::key(ordinal, "space", down)));

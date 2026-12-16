@@ -41,6 +41,8 @@ The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@ospre
   Installation and Usage say how to do it in Osprey.
 - **[SHADCN-GALLERY-SAME]** Each preview is compared with upstream's own, drawn in Chromium at the pin, light and dark, at rest and in
   each state, through `osprey-native goldens`. A person looks at each pair before it is ticked.
+- **[SHADCN-GALLERY-MOTION]** Everything that moves upstream moves here the same way: same property, distance, time and curve, on
+  the web and FerroUI. See [Animations](#animations-shadcn-gallery-motion). A still picture cannot prove it.
 - **[SHADCN-GALLERY-WORKS]** Each preview does what upstream's does by pointer, keyboard and touch, and meets WCAG 2.2 AA.
   Where upstream's own look fails WCAG, ours is fixed and the difference is listed here.
 - **[SHADCN-GALLERY-PROVED]** What can be proved is proved, about the code that ships and not a copy of it: colour and contrast
@@ -51,11 +53,43 @@ The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@ospre
 The three tabs are three React libraries under the same components. Osprey has one implementation, so the same controls draw all
 three, and each tab keeps its own pages, words and previews.
 
+## Animations [SHADCN-GALLERY-MOTION]
+
+Today ours have almost none. The website's stylesheet has one movement, the Switch thumb; the Skeleton does not pulse
+([#90](https://github.com/Nimblesite/osprey-native/issues/90)). `@osprey/shadcn` already carries `transition` values, but nothing draws
+them, and no test compares movement. Read from upstream's `style-nova.css` and `registry/bases/base/ui` at the pin:
+
+- [ ] **Accordion, Collapsible:** the panel opens and closes by height, and the chevron changes
+- [ ] **Popover, Dropdown, Context Menu, Menubar, Select, Combobox, Hover Card, Tooltip:** fade, grow from 95%, and slide 2 units in from
+  the side it opens on; the same in reverse on closing, 100 ms
+- [ ] **Dialog, Alert Dialog:** fade and grow, with the backdrop fading behind
+- [ ] **Sheet, Drawer:** slide from their edge; the drawer follows the finger and springs back or closes
+- [ ] **Navigation Menu:** panels slide left or right by the way you move, and the frame resizes to fit
+- [ ] **Sidebar:** collapses by width, with its labels fading
+- [ ] **Toast, Sonner:** enter, stack, spread on hover, swipe away, leave
+- [ ] **Carousel, Message Scroller, Scroll Area:** glide to their place, and edges fade as there is more to scroll
+- [ ] **Skeleton** pulses, **Spinner** turns, **Input OTP**'s caret blinks, shimmering text shimmers
+- [ ] **Switch, Tabs, Progress, Slider, Checkbox:** the thumb, marker and bar move to their new place
+- [ ] **Button, Badge, Input, Textarea, Toggle, Table rows, links and the rest:** colour and focus ring changes fade
+- [ ] **Chart:** lines, bars and slices draw themselves in
+
+How it is built and held:
+
+- [ ] `@osprey/design` describes every one of these movements as data, so each host draws the same thing. The GPU does the moving
+- [ ] Closing plays in full: the overlay stays until it has left, yet focus returns at once and the part takes no more input
+- [ ] Interrupting works: reopening halfway carries on from where it is, with no jump
+- [ ] Reduced motion: when the person's system asks for it, nothing slides, grows or pulses, and everything still works (WCAG 2.3.3)
+- [ ] The test stops the clock at 0, 25, 50, 75 and 100% of each movement, here and in upstream's own page, and compares the two
+  through `osprey-native goldens`, on the web and FerroUI. It fails when upstream moves and ours does not
+- [ ] No dropped frames at 120 Hz on FerroUI and in the browser, measured and kept in the test
+- [ ] Proved where it can be: each movement starts and ends exactly on its resting states and never leaves the range between them,
+  apart from springs
+
 ## Order
 
 Accordion first, finished to every rule above. No second component starts until a person has seen it beside upstream's.
 
-- [ ] The Accordion page: 7 previews, in a browser and on FerroUI
+- [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI
 - [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component
 - [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)
 - [ ] The React Aria and Radix UI tabs: the same, 65 pages with 493 previews and 67 with 501
@@ -65,7 +99,8 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] The 24 components whose older style exists: all their previews
 - [ ] The other 42 components: all their previews
 - [ ] The website serves the app at `/shadcn/`, with an address for each page; the hand-written components page is deleted
-- [ ] Goldens for every preview on both hosts, in CI
+- [ ] Every preview's animations, ticked only with the component they belong to
+- [ ] Goldens for every preview on both hosts, in CI, movement included
 
 ## Who does what
 

@@ -64,9 +64,18 @@ module Themes
             Error message => Error(message = "${token.name}: ${message}")
             Success colour => Success(value = listAppend swatches (Swatch(name = token.name, colour = colour)))
 
-    missing (swatches, required) =
+    requiredNames () = [
+    "background", "foreground", "card", "card-foreground", "popover", "popover-foreground",
+    "primary", "primary-foreground", "secondary", "secondary-foreground", "muted", "muted-foreground",
+    "accent", "accent-foreground", "destructive", "border", "input", "ring",
+    "chart-1", "chart-2", "chart-3", "chart-4", "chart-5",
+    "sidebar", "sidebar-foreground", "sidebar-primary", "sidebar-primary-foreground",
+    "sidebar-accent", "sidebar-accent-foreground", "sidebar-border", "sidebar-ring"
+    ]
+
+    missing swatches =
         names = mapList (swatches, \(swatch : Swatch) => swatch.name)
-        filterList (mapList (required, \(token : Token) => token.name), \name => !(listContains names name))
+        filterList (requiredNames (), \name => !(listContains names name))
 
     (** `theme` when it has every token a style can ask for, or the first one it lacks.
     # Examples
@@ -79,7 +88,7 @@ module Themes
     the theme has no `background`
     ```
     *)
-    export complete (theme : Theme) = match missing (theme.swatches, neutral ())
+    export complete (theme : Theme) = match missing theme.swatches
         [] => Success(value = theme)
         [name, ..._] => Error(message = "the theme has no `${name}`")
 
@@ -147,6 +156,24 @@ module Themes
     ```
     *)
     export legible (theme : Theme) = theme(legible = true)
+
+    (** A named radius on shadcn's scale (`sm` = 0.6×, `md` = 0.8×, `lg` = 1×, `xl` = 1.4×), or the unknown name.
+    # Examples
+    ```osprey
+    match Themes::standard false
+        Error message => print message
+        Success theme => print "${Themes::radius (theme, "sm") ?: 0.0} ${Themes::radius (theme, "md") ?: 0.0} ${Themes::radius (theme, "lg") ?: 0.0} ${Themes::radius (theme, "xl") ?: 0.0}"
+    ```
+    ```output
+    6.0 8.0 10.0 14.0
+    ```
+    *)
+    export radius (theme : Theme, name) = match name
+        "sm" => Success(value = theme.radius * 0.6)
+        "md" => Success(value = theme.radius * 0.8)
+        "lg" => Success(value = theme.radius)
+        "xl" => Success(value = theme.radius * 1.4)
+        _ => Error(message = "unknown radius `${name}`")
 
     (** shadcn's default theme: its neutral tokens at its radius, 10 points.
     # Examples

@@ -42,7 +42,18 @@ module Shadcn
     *)
     export theme dark = Themes::standard dark
 
-    sheetOf component = match filterList (sheets (), \(sheet : Sheet) => sheet.anatomy.name == component)
+    // Builds only the module that owns `component` instead of all 25 sheets on every style query.
+    groupFor component = match component
+        "button" | "toggle" | "badge" | "label" | "separator" | "input" | "textarea" => Controls::sheets ()
+        "checkbox" | "switch" | "radio-group" | "progress" | "skeleton" => Choices::sheets ()
+        "tabs" | "accordion" => Sections::sheets ()
+        "select" => Selects::sheets ()
+        "card" | "alert" | "popover" | "tooltip" | "table" | "sonner" => Surfaces::sheets ()
+        "dialog" | "alert-dialog" => Dialogs::sheets ()
+        "dropdown-menu" | "context-menu" => Menus::sheets ()
+        _ => []
+
+    sheetOf component = match filterList (groupFor component, \(sheet : Sheet) => sheet.anatomy.name == component)
         [sheet, ..._] => Success(value = sheet)
         [] => Error(message = "unknown component `${component}`")
 

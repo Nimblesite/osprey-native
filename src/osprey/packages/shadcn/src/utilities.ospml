@@ -107,15 +107,13 @@ module Utilities
         "none" => cast []
         _ => unread "shadow-${name}"
 
-    radius (theme : Theme, name) = match name
+    radius (theme, name) = match name
         "none" => Success(value = 0.0)
         "xs" => Success(value = 2.0)
-        "sm" => Success(value = theme.radius * 0.6)
-        "md" => Success(value = theme.radius * 0.8)
-        "lg" => Success(value = theme.radius)
-        "xl" => Success(value = theme.radius * 1.4)
         "full" => Success(value = 9999.0)
-        _ => points (name, \v => Success(value = v))
+        _ => match Themes::radius (theme, name)
+            Success value => Success(value = value)
+            Error _ => points (name, \v => Success(value = v))
 
     sized (size, height) = Success(value = [design::SetTextSize(_0 = size), design::SetLineHeight(_0 = height)])
 

@@ -31,11 +31,11 @@ module Anatomy
         _ => added (source, line)
 
     read (sources : List<Source>, line) = match split line " | " ?: []
-        [name, parent, role, classes] => listAppend sources (part (name, trim parent, role, classes))
-        [name, parent, role, classes, browser] => listAppend sources (styled (part (name, trim parent, role, classes), browser))
-        _ => match listReverse sources
+        [name, parent, role, classes] => listConcat [part (name, trim parent, role, classes)] sources
+        [name, parent, role, classes, browser] => listConcat [styled (part (name, trim parent, role, classes), browser)] sources
+        _ => match sources
             [] => []
-            [last, ..._] => listAppend (listReverse (listDrop (listReverse sources) 1)) (amended (last, line))
+            [last, ...rest] => listConcat [amended (last, line)] rest
 
     prop text =
         pair = split text "=" ?: []
@@ -68,5 +68,5 @@ module Anatomy
     ```
     *)
     export sheet (name, base, delivers, props, states, lines) =
-        sources = foldList (lines, [], read)
+        sources = listReverse (foldList (lines, [], read))
         Sheet(anatomy = design::Component(name = name, base = base, delivers = delivers, explained = listContains (filled (states, ",")) "invalid", props = mapList (filled (props, "; "), prop), parts = mapList (sources, described), states = filled (states, ",")), sources = sources)

@@ -1,12 +1,12 @@
 # shadcn for Osprey [SHADCN-PACKAGE]
 
-**Status:** proposed. Plans: [design-shadcn-core](../../plans/design-shadcn-core.md), the first deliverable, then [design-components](../../plans/design-components.md). Overview: [design systems](README.md). Core contract: [DesignCore](DesignCore.md). Questions: [review](../../reports/design-system-review.md).
+**Status:** Layer 1 package, C ABI and standalone wasm32 are implemented at `shadcn@4.24.1` (`new-york-v4`); Osprey Native component bindings follow in [design-components](../../plans/design-components.md). Overview: [design systems](README.md). Core contract: [DesignCore](DesignCore.md). Questions: [review](../../reports/design-system-review.md).
 
 `@osprey/shadcn` is one design system: tokens, variants and styles built on the kit.
 
 ## Upstream [SHADCN-PIN]
 
-Pin one shadcn release and take each component's shadow, focus ring, padding and state colours from its source. Record that version in the package. shadcn is [MIT licensed](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md): the package's `NOTICE.md` credits it and links back, and its licence notice ships with any copied code.
+Pinned to **`shadcn@4.24.1` (`new-york-v4`, commit `a3ba5d44947e53034ac124f728e20b3b5b20e53f`)**, recorded in `Shadcn::release ()` and verified by `src/osprey/packages/shadcn/tests/oracle/stage.ospml`. Every component's shadow, focus ring, padding and state colours come from its upstream source and are held pixel-for-pixel against headless Chromium. shadcn is [MIT licensed](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md): `src/osprey/packages/shadcn/NOTICE.md` credits shadcn, sonner and Tailwind and ships in every package and C archive alongside `LICENSE`.
 
 ## Names [SHADCN-PACKAGE-NAMES]
 
@@ -38,9 +38,9 @@ Use shadcn's own names, letter for letter. JSON, C and wasm strings are its spel
 | Popover | `popover` | `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverAnchor`, `PopoverHeader`, `PopoverTitle`, `PopoverDescription` | | |
 | Tooltip | `tooltip` | `Tooltip`, `TooltipTrigger`, `TooltipContent`, `TooltipProvider` | | |
 | Table | `table` | `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableHead`, `TableRow`, `TableCell`, `TableCaption` | | |
-| Toast | `toast` or `sonner` | `Toaster` | | |
+| Toast | `sonner` | `Toaster` | | |
 
-Read from shadcn's [`new-york-v4` source](https://github.com/shadcn-ui/ui/tree/main/apps/v4/registry/new-york-v4/ui) on 16 December 2026. Which of its styles to pin, and so Toast's exact name, is [Q-SHADCN-STYLE](../../reports/design-system-review.md#q-shadcn-style). The pinned release decides every name.
+Read from pinned `shadcn@4.24.1` [`new-york-v4`](https://github.com/shadcn-ui/ui/tree/shadcn%404.24.1/apps/v4/registry/new-york-v4/ui) ([Q-SHADCN-STYLE](../../reports/design-system-review.md#q-shadcn-style)). Every component, part, prop, size and token name is held equal to upstream by `src/osprey/packages/shadcn/tests`.
 
 ## Colours [SHADCN-COLOURS]
 
@@ -74,11 +74,11 @@ The research doc leaves out the tokens below, although a theme without them is a
 | sidebar-accent-foreground | #171717 | #FAFAFA |
 | sidebar-border | #E5E5E5 | #FFFFFF1A |
 | sidebar-ring | #A1A1A1 | #737373 |
-| chart-1 | #F54900 | #1447E6 |
-| chart-2 | #009689 | #00BC7D |
-| chart-3 | #104E64 | #FE9A00 |
-| chart-4 | #FFB900 | #AD46FF |
-| chart-5 | #FE9A00 | #FF2056 |
+| chart-1 | #D4D4D4 | #D4D4D4 |
+| chart-2 | #737373 | #737373 |
+| chart-3 | #525252 | #525252 |
+| chart-4 | #404040 | #404040 |
+| chart-5 | #262626 | #262626 |
 
 - **Component styles use resolved colours**, not Osprey Native token names. The last column only keeps ordinary Osprey Native controls in the same theme.
 - **Name clash:** shadcn's `accent` is a subtle hover fill. Osprey Native's `accent` is the strong action colour. Map by role, never by name.
@@ -97,7 +97,7 @@ Over the C ABI, `style`, `stateStyles` and a `styleWith` theme take an optional 
 
 ## Radius [SHADCN-RADIUS]
 
-The base radius is 10 points, giving 6 small, 8 medium, 10 large and 14 extra large. The formula for other bases is open: [Q-RADIUS](../../reports/design-system-review.md#q-radius).
+The base radius is 10 points (`0.625rem`). Named radii multiply the base radius (`Themes::radius`): `sm` = `0.6×` (6), `md` = `0.8×` (8), `lg` = `1.0×` (10), `xl` = `1.4×` (14), matching pinned `shadcn@4.24.1` `globals.css` ([Q-RADIUS](../../reports/design-system-review.md#q-radius)).
 
 ## Shadows [SHADCN-SHADOWS]
 
@@ -112,7 +112,7 @@ shadcn uses Tailwind's shadow scale. All layers are black with the opacity shown
 
 ## Button [SHADCN-BUTTON]
 
-Button variants are default, secondary, outline, ghost, destructive and link. Sizes are small (`sm`), default (`default`), large (`lg`) and icon (`icon`). Current shadcn has more sizes: [Q-BUTTON-SIZES](../../reports/design-system-review.md#q-button-sizes).
+Button variants are `default`, `destructive`, `outline`, `secondary`, `ghost` and `link`. Sizes are `default`, `xs`, `sm`, `lg`, `icon`, `icon-xs`, `icon-sm` and `icon-lg` ([Q-BUTTON-SIZES](../../reports/design-system-review.md#q-button-sizes)). Pressed falls back to hover where upstream defines no distinct active style.
 
 ## Components [SHADCN-COMPONENTS]
 

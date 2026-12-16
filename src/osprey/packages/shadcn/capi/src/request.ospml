@@ -40,12 +40,7 @@ module ShadcnRequest
     swatchMember s = JsonMember s.name (StyleJson::rgba s.colour)
 
     themeObj t =
-        radii = JsonObject [
-        JsonMember "sm" (JsonFloat (t.radius * 0.6)),
-        JsonMember "md" (JsonFloat (t.radius * 0.8)),
-        JsonMember "lg" (JsonFloat t.radius),
-        JsonMember "xl" (JsonFloat (t.radius * 1.4))
-        ]
+        radii = JsonObject (mapList (["sm", "md", "lg", "xl"], \name => JsonMember name (JsonFloat (Themes::radius (t, name) ?: t.radius))))
         JsonObject [
         JsonMember "release" (JsonString (Shadcn::release ())),
         JsonMember (kDark ()) (JsonBool t.dark),

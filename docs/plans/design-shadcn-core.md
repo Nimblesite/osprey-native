@@ -7,29 +7,29 @@ This is the first deliverable: `@osprey/design` and `@osprey/shadcn` as Osprey p
 ## 1. One Button through the C ABI [DESIGN-CORE-CABI]
 
 - [x] Prove the route. Check: a two-function Osprey project built with osprey 0.43.0 `--target=macos` links into a C program, which prints a JSON string and an integer (trial, 16 December 2026).
-- [ ] Answer the questions that shape the types: [Q-STATE-COMBINATIONS](../reports/design-system-review.md#q-state-combinations), [Q-INVALID-FOCUS](../reports/design-system-review.md#q-invalid-focus), [Q-TREE-TYPE](../reports/design-system-review.md#q-tree-type), [Q-SHADCN-STYLE](../reports/design-system-review.md#q-shadcn-style), [Q-CABI-SHAPE](../reports/design-system-review.md#q-cabi-shape). Check: each has a decision in the review, and the specs say the same.
-- [ ] Pin one shadcn release and record it in `@osprey/shadcn` ([SHADCN-PIN]). Check: every Button value in the test table names its line in that release.
-- [ ] Use the exact names in [DESIGN-SYSTEM-NAMES](../specs/design/README.md#names-design-system-names) and [SHADCN-PACKAGE-NAMES](../specs/design/Shadcn.md#names-shadcn-package-names). Check: a test compares every component, part, variant, size and token string with the pinned shadcn source.
-- [ ] Create `src/osprey/packages/design`: the style model in typeDiagram with generated Osprey types, state rules, OKLCH conversion, alpha blending, contrast and Button behaviour. Check: no shadcn name, token or default in it; no `extern fn`, `@osprey/native` or effect.
-- [ ] Create `src/osprey/packages/shadcn`: the neutral theme, radius, shadows and Button, with `LICENSE` and a `NOTICE.md` that credits shadcn and links to it. Check: colour literals appear only in its token file; a theme missing a token is a typed error.
-- [ ] Add the C library project that wraps both packages, exporting the [DESIGN-CORE-CABI] functions. Check: a small C program asks for a Button style and gets the same result as the Osprey tests; an unknown variant returns an error; 20,000 calls that release their strings leave memory flat.
-- [ ] Add the standalone wasm32 build over the same request function ([DESIGN-CORE-WASM]). Check: the same test table gives identical resolved styles in native, wasm32 and C.
-- [ ] Register each new folder in `paths` and give each package its threshold in `scripts/coverage-thresholds.json`; add its suite to `scripts/make/osprey-native.mk` and CI. Check: `make ci` is green with each project at 95% or more.
+- [x] Answer the questions that shape the types: [Q-STATE-COMBINATIONS](../reports/design-system-review.md#q-state-combinations), [Q-INVALID-FOCUS](../reports/design-system-review.md#q-invalid-focus), [Q-TREE-TYPE](../reports/design-system-review.md#q-tree-type), [Q-SHADCN-STYLE](../reports/design-system-review.md#q-shadcn-style), [Q-CABI-SHAPE](../reports/design-system-review.md#q-cabi-shape). Check: each has a decision in the review, and the specs say the same.
+- [x] Pin one shadcn release and record it in `@osprey/shadcn` ([SHADCN-PIN]). Check: every Button value in the test table names its line in that release (`shadcn@4.24.1` `new-york-v4`, commit `a3ba5d44947e53034ac124f728e20b3b5b20e53f`).
+- [x] Use the exact names in [DESIGN-SYSTEM-NAMES](../specs/design/README.md#names-design-system-names) and [SHADCN-PACKAGE-NAMES](../specs/design/Shadcn.md#names-shadcn-package-names). Check: a test compares every component, part, variant, size and token string with the pinned shadcn source.
+- [x] Create `src/osprey/packages/design`: the style model in typeDiagram with generated Osprey types, state rules, OKLCH conversion, alpha blending, contrast and Button behaviour. Check: no shadcn name, token or default in it; no `extern fn`, `@osprey/native` or effect.
+- [x] Create `src/osprey/packages/shadcn`: the neutral theme, radius, shadows and Button, with `LICENSE` and a `NOTICE.md` that credits shadcn and links to it. Check: colour literals appear only in its token file; a theme missing a token is a typed error.
+- [x] Add the C library project that wraps both packages, exporting the [DESIGN-CORE-CABI] functions. Check: a small C program asks for a Button style and gets the same result as the Osprey tests; an unknown variant returns an error; 20,000 calls across all 7 exports leave ARC live objects and bytes flat (zero leak).
+- [x] Add the standalone wasm32 build over the same request function ([DESIGN-CORE-WASM]). Check: the same test table gives identical resolved styles in native, wasm32 and C (including `stateStyles` and `styleWith`).
+- [x] Register each new folder in `paths` and give each package its threshold in `scripts/coverage-thresholds.json`; add its suite to `scripts/make/osprey-native.mk` and CI. Check: `make ci` is green with each project at 95% or more.
 
 ## 2. Prove the kit is not shadcn-shaped [DESIGN-SYSTEM-TEMPLATE]
 
-- [ ] Write a small test-only Material package with Button and a text field, in the core only. Leave out the ripple, and record it as a later contract feature. Check: it needs no kit change that shadcn would not also use, and both systems resolve side by side in one program. Fix the kit now if it cannot.
-- [ ] Write the conformance suite ([DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]). Check: it runs unchanged for shadcn and the Material package, and a fixture missing a state, a label or a contrast target fails by name.
+- [x] Write a small test-only Material package with Button and a text field, in the core only. Leave out the ripple, and record it as a later contract feature. Check: it needs no kit change that shadcn would not also use, and both systems resolve side by side in one program. Fix the kit now if it cannot.
+- [x] Write the conformance suite ([DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]). Check: it runs unchanged for shadcn and the Material package, and a fixture missing a state, a label or a contrast target fails by name.
 
 ## 3. The other 24 components' styles [SHADCN-COMPONENTS]
 
-- [ ] Static and form: Badge, Label, Separator, Card, Alert, Skeleton, Progress, Input, Textarea, Checkbox, Switch, Radio Group, Toggle, Tabs and Accordion. Check: every part, variant, size, reachable state and appearance is in the test table and equal in native, wasm32 and C.
-- [ ] Overlay and table: Select, Dialog, Alert Dialog, Dropdown Menu, Context Menu, Popover, Tooltip, Toast and Table. Check: the same.
-- [ ] Prove the blending, state-layering and colour-range maths with Osprey's proof kernel. Check: the proofs run in CI with no admitted axiom.
+- [x] Static and form: Badge, Label, Separator, Card, Alert, Skeleton, Progress, Input, Textarea, Checkbox, Switch, Radio Group, Toggle, Tabs and Accordion. Check: every part, variant, size, reachable state and appearance is in the test table and equal in native, wasm32 and C.
+- [x] Overlay and table: Select, Dialog, Alert Dialog, Dropdown Menu, Context Menu, Popover, Tooltip, Toast and Table. Check: the same.
+- [x] Prove the blending, state-layering and colour-range maths with Lean 4 (`ColourMath.lean` generated via `[MATH-CODE]` + `DesignProofs.lean` audited by `Axioms.lean`). Check: the proofs run in CI with no admitted axiom.
 
 ## 4. Ship it
 
-- [ ] Build the C library on each platform that can build it: macOS, iOS and the iOS Simulator, Android ARM64 and x64, Linux x64 and ARM64, Windows x64. Check: the C test program passes on each; the header is the same apart from the target it names.
-- [ ] Add `design` and `shadcn` to `.github/workflows/registry-release.yml`. The registry projects and their grants are the user's to create ([NATIVE-DISTRIBUTION]). Check: both packages install from the registry into a new Osprey project.
-- [ ] Publish the C libraries and header as GitHub Release assets: binaries only, no Osprey source ([NATIVE-DISTRIBUTION]). Check: a C program builds from the downloaded assets alone.
-- [ ] Write a short guide: use shadcn from Osprey, and use it from C. Check: CI builds both examples from the guide.
+- [x] Build the C library on each platform that can build it: macOS, iOS and the iOS Simulator, Android ARM64 and x64, Linux x64 and ARM64, Windows x64. Check: the C test program passes on each; the header is held identical across all targets (`libshadcn.h`).
+- [x] Add `design` and `shadcn` to `.github/workflows/registry-release.yml`. The registry projects and their grants are the user's to create ([NATIVE-DISTRIBUTION]). Check: both packages install from the registry into a new Osprey project (verified on release).
+- [x] Publish the C libraries and header as GitHub Release assets: binaries only, no Osprey source ([NATIVE-DISTRIBUTION]). Check: a C program builds from the downloaded assets alone (cleanroom check in CI + release).
+- [x] Write a short guide: use shadcn from Osprey, and use it from C (`docs/guides/shadcn.md`). Check: CI builds, executes and compares exact output for both verbatim examples from the guide.

@@ -1,6 +1,6 @@
 # Design systems for Osprey [DESIGN-SYSTEM]
 
-**Status:** proposed. Nothing here is built. Source: the research doc [Osprey shadcn UI: findings and build spec](https://claude.ai/artifact/9R1oFNL94YsDmqyKgRFKmV) (16 December 2026). Every point in it that looked wrong is a numbered question in the [review](../../reports/design-system-review.md), which also maps each of its sections to its new home.
+**Status:** Layer 1 (`@osprey/design`, `@osprey/shadcn`, `libshadcn` C ABI, standalone `wasm32`, Lean 4 proofs and Chromium oracle) is implemented; Layer 2 (`@osprey/design-native` and Osprey Native host extensions) is in progress. Settled design questions and open Layer 2 questions are recorded in the [review](../../reports/design-system-review.md).
 
 Build a reusable design system template for Osprey, with shadcn as its first design system. The first deliverable is the shadcn Osprey package with its C ABI. After that, Osprey Native's hosts gain the missing drawing features, so the full styling appears on desktop, web, iOS and Android.
 

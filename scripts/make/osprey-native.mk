@@ -101,7 +101,7 @@ ferroui-raw-test:
 define CHECK_PROOFS
 	mkdir -p target/proofs
 	@set -eu; root=$(CURDIR); cd $(1); modules=; \
-	  for proof in *.lean; do lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; modules="$$modules $${proof%.lean}"; done; \
+	  for proof in *.lean; do LEAN_PATH="$$root/target/proofs" lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; modules="$$modules $${proof%.lean}"; done; \
 	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/scripts/proof/Axioms.lean" $$modules
 endef
 
@@ -294,7 +294,7 @@ design-suites:
 	  $(BIN) test src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
 	  $(BIN) test src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
 	done
-	$(BIN) src/osprey/examples/shadcn_guide --run --quiet
+	mkdir -p target && $(BIN) src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out
 
 ## design-models: Every model.ospml in @osprey/design, @osprey/shadcn, the shadcn oracle and @osprey/uitest is what typeDiagram
 ##                generates from the .td beside it; UPDATE=1 writes them instead. The generator is ospreylang's, with the
@@ -329,8 +329,10 @@ shadcn-oracle: goldens-launcher
 	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
 	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle
 
-## design-proofs: Lean 4 formal proofs for @osprey/design colour clamping, Porter-Duff blending, contrast and state layering.
+## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
 design-proofs:
+	mkdir -p target/proofs
+	lean -DwarningAsError=true -o target/proofs/ColourMath.olean src/osprey/packages/design/src/ColourMath.lean
 	$(call CHECK_PROOFS,src/osprey/packages/design/proofs)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +

@@ -12,6 +12,8 @@ if (!wasmPath) {
 }
 
 const bytes = readFileSync(wasmPath);
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder("utf-8");
 
 async function createRunner(kind) {
   let memory = null;
@@ -20,7 +22,7 @@ async function createRunner(kind) {
     const mem = new Uint8Array(memory.buffer);
     let end = ptr;
     while (mem[end] !== 0) end++;
-    return new TextDecoder("utf-8").decode(mem.subarray(ptr, end));
+    return textDecoder.decode(mem.subarray(ptr, end));
   };
   const ospreyWeb = {
     render: (ptr) => {
@@ -42,7 +44,7 @@ async function createRunner(kind) {
   }
   return (requestJson) => {
     lastRendered = null;
-    const enc = new TextEncoder().encode(`${requestJson}\0`);
+    const enc = textEncoder.encode(`${requestJson}\0`);
     const ptr = Number(instance.exports.osp_alloc(BigInt(enc.length)));
     new Uint8Array(memory.buffer).set(enc, ptr);
     const rc = instance.exports.osprey_web_dispatch(ptr);

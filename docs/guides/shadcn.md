@@ -2,7 +2,7 @@
 
 `@osprey/shadcn` resolves all 25 components from pinned `shadcn@4.24.1` (`new-york-v4`) into pure `@osprey/design` styles (`BoxStyle` and `StateStyles`). It has no effects, no host bindings and no renderer lock-in, so any Osprey program, C/C++/Swift/Kotlin/Rust caller or WebAssembly host receives byte-identical styles ([DESIGN-CORE-OUTPUTS](../specs/design/DesignCore.md#outputs-design-core-outputs), [SHADCN-PACKAGE](../specs/design/Shadcn.md)).
 
-Both runnable examples below are built and executed in CI:
+Both runnable examples below are shown verbatim from the built and output-checked sources in CI:
 
 - Osprey example: [`src/osprey/examples/shadcn_guide/main.ospml`](../../src/osprey/examples/shadcn_guide/main.ospml)
 - C11 example: [`src/osprey/examples/shadcn_guide/example.c`](../../src/osprey/examples/shadcn_guide/example.c)
@@ -20,23 +20,42 @@ Neither package is in the registry yet. Until they are, name their folders in yo
 Query single states with `Shadcn::style`, or pre-resolve all six host-interactive states (`rest`, `hover`, `pressed`, `focus-visible`, `hover,focus-visible`, `pressed,focus-visible`) with `Shadcn::part` + `States::across` so a host renders pointer/focus changes without round-tripping through your app:
 
 ```osprey
+// Guide example: using @osprey/shadcn from Osprey ([SHADCN-PACKAGE], [DESIGN-CORE-OUTPUTS]).
+// Built, executed and compared against expected_output.txt in CI; shown verbatim in docs/guides/shadcn.md.
+namespace shadcn_guide
+
 import design::Colours
 import design::States
 import shadcn::Cascade
 import shadcn::Shadcn
 
-main () =
-    match Shadcn::style ("button", "button", "variant=outline,size=sm", "hover,focus-visible", true, 1280)
-        Success box => print "ink=${Colours::hex box.ink} ring=${box.ring.width}"
-        Error msg => print "error: ${msg}"
+describe (label, result) = match result
+    Error msg => Error(message = "error(${label}): ${msg}")
+    Success box => Success(value = "${label}: ink=${Colours::hex box.ink} radius=${box.corners.topLeft} ring=${box.ring.width}")
 
-    match Shadcn::theme false
-        Error msg => print msg
-        Success light => match Shadcn::part (light, 1280, "button", "button", "variant=destructive,size=lg")
-            Error msg => print msg
-            Success drawing =>
-                all = States::across (\st => Cascade::paint (drawing, st), States::rest ())
-                print "rest=${Colours::hex all.rest.ink} focus-ring=${all.focused.ring.width}"
+formatAll () =
+    comps = Shadcn::components ()
+    line1 = "release=${Shadcn::release ()} components=${length comps}"
+    match describe ("button-default-light", Shadcn::style ("button", "button", "variant=default,size=default", "", false, 1280))
+        Error msg => Error(message = msg)
+        Success line2 => match describe ("button-outline-sm-focus-dark", Shadcn::style ("button", "button", "variant=outline,size=sm", "hover,focus-visible", true, 1280))
+            Error msg => Error(message = msg)
+            Success line3 => match Shadcn::theme false
+                Error msg => Error(message = "theme error: ${msg}")
+                Success light => match Shadcn::part (light, 1280, "button", "button", "variant=destructive,size=lg")
+                    Error msg => Error(message = "part error: ${msg}")
+                    Success drawing =>
+                        all = States::across (\st => Cascade::paint (drawing, st), States::rest ())
+                        line4 = "state-styles: rest-ink=${Colours::hex all.rest.ink} focus-ring=${all.focused.ring.width}"
+                        Success(value = "${line1}\n${line2}\n${line3}\n${line4}")
+
+main () = match formatAll ()
+    Error msg =>
+        print msg
+        1
+    Success out =>
+        print out
+        0
 ```
 
 Notes:
@@ -66,16 +85,37 @@ Generated header exports (`#include "libshadcn.h"`):
 Every string export returns either `{"version":1,"ok":...}` or `{"version":1,"error":{"code":"...","message":"..."}}`. Keep all calls on one thread and release every returned pointer with `osprey_release_string`. Because `libshadcn.a` embeds the Osprey runtime and `osprey_main`, link at most one Osprey static archive per native binary.
 
 ```c
+// Guide example: using libshadcn from C11 ([DESIGN-CORE-CABI]).
+// Built and verified in CI from the packaged binaries-only C archive.
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "libshadcn.h"
 
 int main(void) {
-    if (osprey_main() != 0) return 1;
-    const char *json = osprey_shadcn_style(
+    if (osprey_main() != 0) {
+        fprintf(stderr, "osprey_main failed\n");
+        return 1;
+    }
+
+    printf("abi=%lld\n", (long long)osprey_shadcn_abiVersion());
+
+    const char *theme = osprey_shadcn_theme(false);
+    if (!theme || !strstr(theme, "#171717")) {
+        fprintf(stderr, "unexpected theme: %s\n", theme ? theme : "(null)");
+        return 1;
+    }
+    osprey_release_string(theme);
+
+    const char *style = osprey_shadcn_style(
         "button", "button", "variant=outline,size=sm", "hover,focus-visible", false, 1280);
-    puts(json);
-    osprey_release_string(json);
+    if (!style || !strstr(style, "\"ok\":")) {
+        fprintf(stderr, "unexpected style: %s\n", style ? style : "(null)");
+        return 1;
+    }
+    printf("button-outline-sm-hover-focus=%s\n", style);
+    osprey_release_string(style);
     return 0;
 }
 ```

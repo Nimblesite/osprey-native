@@ -16,26 +16,24 @@ module StyleJson
     tagged (kind, rest) = JsonObject (listConcat [JsonMember "kind" (JsonString kind)] rest)
     sideKeys () = ["top", "right", "bottom", "left"]
 
-    export rgbaHex c = Colours::hex c
-
     export rgba c = zipObj (["red", "green", "blue", "alpha", "hex"], [JsonInt c.red, JsonInt c.green, JsonInt c.blue, JsonFloat c.alpha, JsonString (Colours::hex c)])
 
     stop s = zipObj (["at", "colour"], [JsonFloat s.at, rgba s.colour])
 
-    export paint p = match p
+    paint p = match p
         design::NoPaint => tagged ("none", [])
         design::Solid c => tagged ("solid", [JsonMember "colour" (rgba c)])
         design::Linear g => tagged ("linear", [JsonMember "angle" (JsonFloat g.angle), JsonMember "stops" (JsonArray (mapList (g.stops, stop)))])
 
-    export shadow s = zipObj (["x", "y", "blur", "spread", "colour", "inset"], [JsonFloat s.x, JsonFloat s.y, JsonFloat s.blur, JsonFloat s.spread, rgba s.colour, JsonBool s.inset])
+    shadow s = zipObj (["x", "y", "blur", "spread", "colour", "inset"], [JsonFloat s.x, JsonFloat s.y, JsonFloat s.blur, JsonFloat s.spread, rgba s.colour, JsonBool s.inset])
 
-    export edges e = JsonObject (floats (sideKeys (), [e.top, e.right, e.bottom, e.left]))
+    edges e = JsonObject (floats (sideKeys (), [e.top, e.right, e.bottom, e.left]))
 
-    export border b = zipObj (["widths", "colour"], [edges b.widths, rgba b.colour])
+    border b = zipObj (["widths", "colour"], [edges b.widths, rgba b.colour])
 
-    export corners c = JsonObject (floats (["topLeft", "topRight", "bottomRight", "bottomLeft"], [c.topLeft, c.topRight, c.bottomRight, c.bottomLeft]))
+    corners c = JsonObject (floats (["topLeft", "topRight", "bottomRight", "bottomLeft"], [c.topLeft, c.topRight, c.bottomRight, c.bottomLeft]))
 
-    export ring r = zipObj (["width", "offset", "colour", "offsetColour", "platform"], [JsonFloat r.width, JsonFloat r.offset, rgba r.colour, rgba r.offsetColour, JsonBool r.platform])
+    ring r = zipObj (["width", "offset", "colour", "offsetColour", "platform"], [JsonFloat r.width, JsonFloat r.offset, rgba r.colour, rgba r.offsetColour, JsonBool r.platform])
 
     alignName a = match a
         design::Start => "start"
@@ -59,33 +57,33 @@ module StyleJson
         design::Expand => "expand"
         design::Spin => "spin"
 
-    export typeStyle t = zipObj (
+    typeStyle t = zipObj (
     ["family", "size", "weight", "lineHeight", "tracking", "underline", "underlineOffset", "align", "wrap"],
     [JsonString t.family, JsonFloat t.size, JsonInt t.weight, JsonFloat t.lineHeight, JsonFloat t.tracking, JsonBool t.underline, JsonFloat t.underlineOffset, JsonString (alignName t.align), JsonBool t.wrap]
     )
 
-    export motion m =
+    motion m =
         tr = zipObj (["duration", "easing", "properties"], [JsonInt m.transition.duration, JsonArray (mapList (m.transition.easing, \v => JsonFloat v)), JsonArray (mapList (m.transition.properties, \v => JsonString v))])
         an = zipObj (["movement", "duration", "easing", "opacity", "scale", "slide"], [JsonString (movementName m.animation.movement), JsonInt m.animation.duration, JsonArray (mapList (m.animation.easing, \v => JsonFloat v)), JsonFloat m.animation.opacity, JsonFloat m.animation.scale, JsonFloat m.animation.slide])
         zipObj (["transition", "animation"], [tr, an])
 
-    export extent e = match e
+    extent e = match e
         design::Natural => tagged ("natural", [])
         design::Sized l => tagged ("sized", floats (["share", "points"], [l.share, l.points]))
 
-    export size s = zipObj (["width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"], mapList ([s.width, s.height, s.minWidth, s.minHeight, s.maxWidth, s.maxHeight], \v => extent v))
+    size s = zipObj (["width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"], mapList ([s.width, s.height, s.minWidth, s.minHeight, s.maxWidth, s.maxHeight], \v => extent v))
 
     lenObj l = JsonObject (floats (["share", "points"], [l.share, l.points]))
 
-    export shift s = zipObj (["x", "y"], [lenObj s.x, lenObj s.y])
+    shift s = zipObj (["x", "y"], [lenObj s.x, lenObj s.y])
 
-    export placement p = match p
+    placement p = match p
         design::Flowing => tagged ("flowing", [])
         design::Pinned pins => tagged ("pinned", zipStep (sideKeys (), mapList ([pins.top, pins.right, pins.bottom, pins.left], \v => extent v), 0))
 
-    export gap g = JsonObject (floats (["row", "column"], [g.row, g.column]))
+    gap g = JsonObject (floats (["row", "column"], [g.row, g.column]))
 
-    export layout l = zipObj (
+    layout l = zipObj (
     ["flow", "align", "justify", "hug", "hugHeight", "inline", "grow", "trailing", "columns", "rows", "column", "row", "rowSpan"],
     [JsonString (flowName l.flow), JsonString (alignName l.align), JsonString (alignName l.justify), JsonBool l.hug, JsonBool l.hugHeight, JsonBool l.inline, JsonBool l.grow, JsonBool l.trailing, JsonArray (mapList (l.columns, \v => extent v)), JsonArray (mapList (l.rows, \v => extent v)), JsonInt l.column, JsonInt l.row, JsonInt l.rowSpan]
     )

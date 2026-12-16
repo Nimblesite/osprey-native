@@ -3,17 +3,7 @@ namespace design
 
 (** Colour conversion, fading, layering and contrast. It names no design system's colours. *)
 module Colours
-    unit v = max (0.0, min (v, 1.0))
-
-    channel v = floatToInt (round (unit v * 255.0)) ?: 0
-
-    encoded v = match v <= 0.0031308
-        true => 12.92 * v
-        false => 1.055 * pow (v, 1.0 / 2.4) - 0.055
-
-    linear v = match v <= 0.04045
-        true => v / 12.92
-        false => pow ((v + 0.055) / 1.055, 2.4)
+    channel v = floatToInt (ColourMath::roundHalfUp (ColourMath::unit v * 255.0)) ?: 0
 
     radians degrees = degrees * 3.141592653589793 / 180.0
 
@@ -24,7 +14,7 @@ module Colours
         red = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
         green = 2.6097574011 * m - 1.2684380046 * l - 0.3413193965 * s
         blue = 1.707614701 * s - 0.0041960863 * l - 0.7034186147 * m
-        Rgba(red = channel (encoded red), green = channel (encoded green), blue = channel (encoded blue), alpha = unit alpha)
+        Rgba(red = channel (ColourMath::encoded red), green = channel (ColourMath::encoded green), blue = channel (ColourMath::encoded blue), alpha = ColourMath::unit alpha)
 
     (** An OKLCH colour in sRGB: lightness 0 to 1, chroma, hue in degrees and alpha 0 to 1. A channel outside sRGB is clamped to it.
     # Examples
@@ -112,11 +102,11 @@ module Colours
     0.075
     ```
     *)
-    export fade (colour : Rgba, share) = colour(alpha = unit (colour.alpha * share))
+    export fade (colour : Rgba, share) = colour(alpha = ColourMath::fadeAlpha (colour.alpha, share))
 
-    mixed (upper, lower, share) = floatToInt (round (toFloat upper * share + toFloat lower * (1.0 - share))) ?: lower
+    mixed (upper, lower, upperAlpha, lowerAlpha) = floatToInt (ColourMath::roundHalfUp (ColourMath::blendOver (toFloat (nearest upper), toFloat (nearest lower), upperAlpha, lowerAlpha))) ?: nearest lower
 
-    (** `upper` drawn over the opaque colour `lower`.
+    (** `upper` drawn over `lower` using Porter-Duff source-over blending.
     # Examples
     ```osprey
     half = Colours::fade (Colours::solid (0, 0, 0), 0.5)
@@ -126,15 +116,14 @@ module Colours
     #808080
     ```
     *)
-    export over (upper : Rgba, lower : Rgba) = lower(red = mixed (upper.red, lower.red, unit upper.alpha), green = mixed (upper.green, lower.green, unit upper.alpha), blue = mixed (upper.blue, lower.blue, unit upper.alpha))
+    export over (upper : Rgba, lower : Rgba) = Rgba(red = mixed (upper.red, lower.red, upper.alpha, lower.alpha), green = mixed (upper.green, lower.green, upper.alpha, lower.alpha), blue = mixed (upper.blue, lower.blue, upper.alpha, lower.alpha), alpha = ColourMath::blendAlpha (upper.alpha, lower.alpha))
 
     // The nearest channel a screen can show.
     nearest n = max (0, min (n, 255))
 
-    light v = linear (toFloat (nearest v) / 255.0)
+    light v = ColourMath::linear (toFloat (nearest v) / 255.0)
 
-    luminance (colour : Rgba) =
-        0.2126 * light colour.red + 0.7152 * light colour.green + 0.0722 * light colour.blue
+    luminance (colour : Rgba) = ColourMath::luminance (light colour.red, light colour.green, light colour.blue)
 
     (** WCAG's contrast ratio of `ink` drawn on the opaque colour `paper`, 1 to 21.
     # Examples
@@ -145,11 +134,7 @@ module Colours
     21.0
     ```
     *)
-    export contrast (ink, paper) =
-        a = luminance (over (ink, paper))
-        b = luminance paper
-        // A luminance is never below zero, so the divisor is at least 0.05 and the default is never taken.
-        try (max (a, b) + 0.05) / (min (a, b) + 0.05) ?: 1.0
+    export contrast (ink, paper) = ColourMath::contrastRatio (luminance (over (ink, paper)), luminance paper)
 
     digit n = substring ("0123456789ABCDEF", n, satAdd (n, 1)) ?: "0"
 

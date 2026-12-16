@@ -127,9 +127,18 @@ test_package_cleanroom() {
     if [ -f "$repo/src/osprey/examples/shadcn_guide/example.c" ]; then
         clang -std=c11 -Wall -Wextra -Werror -I"$tmp/include" "$repo/src/osprey/examples/shadcn_guide/example.c" "$link_lib" \
             "${link_flags[@]}" -o "$tmp/guide_example"
-        "$tmp/guide_example"
+        local guide_out
+        guide_out=$("$tmp/guide_example")
+        printf '%s\n' "$guide_out" | grep -qx 'abi=1' || { echo "FAIL: C guide example missing abi=1: $guide_out" >&2; exit 1; }
+        printf '%s\n' "$guide_out" | grep -q '^button-outline-sm-hover-focus={"version":1,"ok":{' || { echo "FAIL: C guide example unexpected style line: $guide_out" >&2; exit 1; }
+        local doc code
+        doc=$(cat "$repo/docs/guides/shadcn.md")
+        for src in "$repo/src/osprey/examples/shadcn_guide/main.ospml" "$repo/src/osprey/examples/shadcn_guide/example.c"; do
+            code=$(cat "$src")
+            [[ "$doc" == *"$code"* ]] || { echo "FAIL: docs/guides/shadcn.md does not contain verbatim $src" >&2; exit 1; }
+        done
     fi
-    echo "cleanroom: built and ran C consumer + guide example from $archive alone"
+    echo "cleanroom: built and verified C consumer + guide example + docs parity from $archive alone"
 }
 
 shadcn_inputs=(scripts/osprey-version scripts/shadcn-capi.sh src/osprey/packages/shadcn/LICENSE src/osprey/packages/shadcn/NOTICE.md src/osprey/packages/design/src src/osprey/packages/shadcn/src src/osprey/packages/shadcn/capi)

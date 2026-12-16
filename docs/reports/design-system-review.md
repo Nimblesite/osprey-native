@@ -10,49 +10,49 @@ A **working answer** is a recommendation, not a decision, until the specs change
 
 **The doc contradicts itself.** `StateStyles` holds one full `BoxStyle` for each of eight states, the host "only picks one", and yet the core must resolve combinations such as selected plus hover. One style per state has nowhere to put a combination. Layering full styles does not help either: a later full style erases everything the earlier ones set.
 
-**Working answer:** the app already knows selected, open, invalid and disabled when it builds a frame, so the core resolves those first. Only the states the host tracks need sending: rest, hover and pressed, each with and without focus-visible. That is at most six styles, covers every combination and makes frames smaller. Inside a design system, states are partial changes, not full styles.
+**Decided:** the app resolves `selected`, `open`, `invalid` and `disabled`, and `States::across` pre-resolves the six host-tracked combinations (`rest`, `hover`, `pressed`, `focus-visible`, `hover,focus-visible`, `pressed,focus-visible`). Inside the kit, states apply partial `Edit` lists (`DesignCore.md`).
 
 ### Q-INVALID-FOCUS
 
 The doc layers focus-visible over invalid, so focusing an invalid field would replace its red ring with the grey one. shadcn's [button source](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/button.tsx) gives invalid controls their own border and ring colour (`aria-invalid:border-destructive`, `aria-invalid:ring-destructive/20`), which suggests red should survive focus.
 
-**Working answer:** swap them, so invalid wins over focus-visible and focus adds only the ring's width. Confirm in a browser at the pinned release. The order is also a design system's choice, so the kit should not fix it for Material.
+**Decided:** swapped in `DesignCore.md`, `Cascade`, and `DesignProofs.lean`: `focus-visible` layers before `invalid`, so invalid overrides border and ring colour while preserving focus ring width. Confirmed against pinned `shadcn@4.24.1` in Chromium.
 
 ### Q-TREE-TYPE
 
 The core returns "a component tree with resolved styles", and wasm and C callers "receive styles and a tree", but the style model has no tree type. Typed messages are a second problem: an app's message type cannot cross C.
 
-**Working answer:** the first C release returns styles and the list of parts, not a tree. Define the tree type with the adapter, where messages stay typed.
+**Decided:** Layer 1 (C ABI and standalone wasm32) returns resolved `BoxStyle` / `StateStyles` and component metadata (`DesignCore.md`); typed view trees live in `@osprey/design-native`.
 
 ### Q-CABI-SHAPE
 
 The doc says only "scalar functions and strings with a generated header" returning versioned JSON. Still to decide:
 
-- **Custom themes.** The kit accepts any complete token set, but the sketched functions reach only the neutral theme. Working answer: a later `styleWith(themeJson, …)`; no stored handles, because the core has no mutable state.
-- **Errors.** `Result` cannot cross C. Working answer: the one-envelope form in [DESIGN-CORE-CABI](../specs/design/DesignCore.md#c-abi-design-core-cabi).
-- **Linking limits.** The archive contains the Osprey runtime and `osprey_main`, so a program that already links another Osprey archive will probably clash. Untested; test it before documenting support.
-- **Static only.** Apple, Android and Linux give a static archive and Windows a DLL. Callers that load libraries at run time, such as Python or Node, need a shared library on the others.
+- **Custom themes.** **Decided:** stateless `styleWith(themeJson, ...)` export (`DesignCore.md`).
+- **Errors.** **Decided:** one-envelope `{"version":1,"ok":...}` / `{"version":1,"error":{"code":...,"message":...}}` (`DesignCore.md`).
+- **Linking limits.** **Decided:** documented in `docs/guides/shadcn.md` (at most one Osprey static archive per native binary).
+- **Static only.** **Decided:** static `.a` on Apple/Android/Linux, `.dll`/`.lib` on Windows.
 - **Intel Macs** have no target.
 
 ### Q-BUTTON-SIZES
 
-The doc lists small, default, large and icon. shadcn spells the first and third `sm` and `lg`, and the specs use its spelling. shadcn's `main` also has `xs`, `icon-xs`, `icon-sm` and `icon-lg`. It has no pressed style for Button at all, though the doc requires one for every state. **Working answer:** take the pinned release's full list; pressed falls back to hover where shadcn defines none.
+The doc lists small, default, large and icon. shadcn spells the first and third `sm` and `lg`, and the specs use its spelling. shadcn's `main` also has `xs`, `icon-xs`, `icon-sm` and `icon-lg`. It has no pressed style for Button at all, though the doc requires one for every state. **Decided:** take pinned `shadcn@4.24.1`'s full list (`default`, `xs`, `sm`, `lg`, `icon`, `icon-xs`, `icon-sm`, `icon-lg`); pressed falls back to hover where upstream defines none (`Shadcn.md`).
 
 ### Q-SHADCN-STYLE
 
-The doc says "pin one shadcn release", but a release now holds several looks. shadcn's site documents Radix, Base UI and React Aria versions of each component, and several styles besides `new-york`. They can differ in names too: `new-york-v4` has `sonner` and no `toast`, while the Base UI and React Aria docs have `toast`. **Working answer:** pin `new-york-v4`, the one this review read, as well as the release. Then Toast's string is `sonner` upstream, and the doc's name Toast stays as the label.
+The doc says "pin one shadcn release", but a release now holds several looks. shadcn's site documents Radix, Base UI and React Aria versions of each component, and several styles besides `new-york`. They can differ in names too: `new-york-v4` has `sonner` and no `toast`, while the Base UI and React Aria docs have `toast`. **Decided:** pinned `shadcn@4.24.1` `new-york-v4` (`a3ba5d44947e53034ac124f728e20b3b5b20e53f`); Toast's string is `sonner` (`Shadcn.md`).
 
 ### Q-DERIVED-COLOURS
 
-shadcn styles use tokens at partial opacity (`primary/90`, `ring/50`, `dark:bg-input/30`) and a literal white on destructive buttons. The doc's token table cannot express the first, and the second breaks "colour literals appear only in the token file". **Working answer:** the kit gets one function that scales a colour's alpha; white becomes a named value in the token file.
+shadcn styles use tokens at partial opacity (`primary/90`, `ring/50`, `dark:bg-input/30`) and a literal white on destructive buttons. The doc's token table cannot express the first, and the second breaks "colour literals appear only in the token file". **Decided:** `Colours::fade` scales a colour's alpha (`ColourMath::fadeAlpha`); white/black/transparent are resolved in `Utilities::named` and `Themes` (`Shadcn.md`).
 
 ### Q-RADIUS
 
-6, 8, 10 and 14 are right for a base of 10. shadcn's theming page now computes them by multiplying (0.6, 0.8, 1, 1.4) and adds 2xl to 4xl. The same four numbers also fit adding and subtracting 2 and 4, and the two rules differ for any other base. **Working answer:** multiply, as the page does, and confirm at the pin.
+6, 8, 10 and 14 are right for a base of 10. shadcn's theming page now computes them by multiplying (0.6, 0.8, 1, 1.4) and adds 2xl to 4xl. The same four numbers also fit adding and subtracting 2 and 4, and the two rules differ for any other base. **Decided:** multiply (`0.6`, `0.8`, `1.0`, `1.4`) via `Themes::radius`, confirmed against pinned `shadcn@4.24.1` `globals.css` (`Shadcn.md`).
 
 ### Q-GAMUT
 
-Several of shadcn's colours, including light `destructive` and most chart colours, fall slightly outside sRGB. Clamping each channel reproduces the doc's `#E7000B`, so the doc did that without saying so. **Working answer:** state clamping as the rule and test it.
+Several of shadcn's colours, including light `destructive` and most chart colours, fall slightly outside sRGB. Clamping each channel reproduces the doc's `#E7000B`, so the doc did that without saying so. **Decided:** clamp each linear/sRGB channel to `[0, 1]` (`ColourMath::unit`), stated in `DesignCore.md` and verified in `design/tests/kit`.
 
 ### Q-CONTRAST
 
@@ -67,7 +67,7 @@ The doc's 4.35:1 is correct. It is not the only low pair:
 | Light `ring` on white at 50%, as shadcn draws it | 1.54:1 |
 | Light `border` on white | 1.26:1 |
 
-If the suite applies WCAG's 3:1 target to focus rings and control borders, shadcn fails its own conformance suite. If it does not, the suite must say so. Darkening a colour also means no longer matching the pinned release. **Working answer:** require 4.5:1 for text, report rings and borders without failing, and list each deliberate difference from shadcn in the package.
+If the suite applies WCAG's 3:1 target to focus rings and control borders, shadcn fails its own conformance suite. If it does not, the suite must say so. Darkening a colour also means no longer matching the pinned release. **Decided:** conformance requires 4.5:1 for readable text and 3:1 for focus marks; `Themes::legible` lifts shadcn's faint focus rings and low-contrast text to WCAG 2.2 AA while raw themes stay faithful to pinned upstream (`Shadcn.md`, `[SHADCN-LEGIBLE]`).
 
 ### Q-DUPLICATE-CONTRAST
 

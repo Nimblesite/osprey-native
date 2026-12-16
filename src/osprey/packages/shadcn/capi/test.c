@@ -1,22 +1,26 @@
-// Implements [DESIGN-CORE-CABI] [DESIGN-CORE-VERIFY]: C11 test program for libshadcn.
-// Verifies ABI exports, light/dark themes, component styles, error envelopes, input buffer
-// lifetime, 20,000-call flat resident memory, and --batch JSON parity with Osprey & wasm32.
+// Implements [DESIGN-CORE-CABI] [DESIGN-CORE-VERIFY] [REVIEW-MEMORY-LEAK-TEST]:
+// C11 test program for libshadcn. Verifies all 7 ABI exports, light/dark themes, component
+// styles, error envelopes, synchronous input buffer copying, exact zero-leak ARC live object
+// and byte counts across all 7 exports over 20,000 calls, and --batch JSON parity.
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__APPLE__)
-#include <mach/mach.h>
-#elif defined(__linux__)
-#include <unistd.h>
-#elif defined(_WIN32)
-#include <windows.h>
-#include <psapi.h>
+#include "libshadcn.h"
+
+#if defined(_WIN32)
+#include <stdlib.h>
+static void arm_arc_tracking(void) { _putenv_s("OSPREY_ARC_DEBUG", "1"); }
+#else
+static void arm_arc_tracking(void) { setenv("OSPREY_ARC_DEBUG", "1", 1); }
 #endif
 
-#include "libshadcn.h"
+// Exported by the Osprey ARC runtime linked into libshadcn.
+extern size_t osp_arc_live_objects(void);
+extern size_t osp_arc_live_bytes(void);
 
 static void fail_msg(const char *what, const char *detail) {
     fprintf(stderr, "FAIL: %s (%s)\n", what, detail ? detail : "null");
@@ -32,29 +36,6 @@ static void check_substrings(const char *raw, const char *label, const char *s1,
         }
     }
     osprey_release_string(raw);
-}
-
-static uint64_t current_rss_bytes(void) {
-#if defined(__APPLE__)
-    struct mach_task_basic_info info;
-    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
-    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&info, &count) == KERN_SUCCESS)
-        return (uint64_t)info.resident_size;
-    return 0;
-#elif defined(__linux__)
-    FILE *f = fopen("/proc/self/statm", "r");
-    if (!f) return 0;
-    unsigned long sz = 0, res = 0;
-    int ok = fscanf(f, "%lu %lu", &sz, &res);
-    fclose(f);
-    long pg = sysconf(_SC_PAGESIZE);
-    return (ok == 2 && pg > 0) ? (uint64_t)res * (uint64_t)pg : 0;
-#elif defined(_WIN32)
-    PROCESS_MEMORY_COUNTERS pmc;
-    return GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc)) ? (uint64_t)pmc.WorkingSetSize : 0;
-#else
-    return 0;
-#endif
 }
 
 static void test_basics(void) {
@@ -108,31 +89,75 @@ static void test_styles_and_errors(void) {
         "wrong field type bad_request", "\"bad_request\"", "dark", NULL);
 }
 
-static void test_flat_memory_20000_calls(void) {
-    for (int i = 0; i < 1000; i++) {
-        const char *s = osprey_shadcn_style("button", "button", "variant=outline,size=sm", "hover", (i & 1) != 0, 1280);
-        if (!s || !strstr(s, "\"ok\":")) fail_msg("warmup", s);
-        osprey_release_string(s);
+static void exercise_one_export(int idx) {
+    bool dark = (idx & 1) != 0;
+    const char *s = NULL;
+    switch (idx % 7) {
+        case 0:
+            if (osprey_shadcn_abiVersion() != 1) fail_msg("leak abiVersion", "expected 1");
+            return;
+        case 1:
+            s = osprey_shadcn_components();
+            break;
+        case 2:
+            s = osprey_shadcn_theme(dark);
+            break;
+        case 3:
+            s = osprey_shadcn_style("button", "button", "variant=outline,size=sm", "hover,focus-visible", dark, 1280);
+            break;
+        case 4:
+            s = osprey_shadcn_stateStyles("button", "button", "variant=default,size=default", "", dark, 1280);
+            break;
+        case 5:
+            s = osprey_shadcn_styleWith("{\"dark\":false,\"radius\":10,\"tokens\":{}}", "button", "button", "", "", 1280);
+            break;
+        case 6:
+            s = osprey_shadcn_request("{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=ghost\",\"states\":\"hover\",\"dark\":false,\"width\":1280}");
+            break;
     }
-    uint64_t before = current_rss_bytes();
-    for (int i = 0; i < 20000; i++) {
-        const char *s = osprey_shadcn_style("button", "button", "variant=default,size=default", "hover,focus-visible", (i & 1) != 0, 1280);
-        if (!s || !strstr(s, "\"ok\":")) fail_msg("20k loop", s);
-        osprey_release_string(s);
+    if (!s || (!strstr(s, "\"ok\":") && !strstr(s, "\"error\":"))) fail_msg("leak export envelope", s);
+    osprey_release_string(s);
+}
+
+static void test_exact_arc_zero_leak_all_exports(void) {
+    for (int i = 0; i < 700; i++) {
+        exercise_one_export(i);
     }
-    uint64_t after = current_rss_bytes();
-    uint64_t delta = after > before ? (after - before) : 0;
-    if (before > 0 && delta > 8ULL * 1024ULL * 1024ULL) {
-        fprintf(stderr, "FAIL: 20000 calls grew RSS by %llu bytes\n", (unsigned long long)delta);
+    size_t before_objs = osp_arc_live_objects();
+    size_t before_bytes = osp_arc_live_bytes();
+
+    // Prove ARC tracking is genuinely armed: an un-released return MUST raise live counts.
+    const char *probe = osprey_shadcn_style("button", "button", "variant=default", "", false, 1280);
+    if (!probe) fail_msg("arc probe", "null");
+    if (osp_arc_live_objects() <= before_objs || osp_arc_live_bytes() <= before_bytes) {
+        fprintf(stderr, "FAIL: ARC tracking not armed (before=%zu/%zu held=%zu/%zu)\n",
+                before_objs, before_bytes, osp_arc_live_objects(), osp_arc_live_bytes());
         exit(1);
     }
-    printf("capi: 20000 calls flat memory ok (before=%llu after=%llu delta=%llu bytes)\n",
-           (unsigned long long)before, (unsigned long long)after, (unsigned long long)delta);
+    osprey_release_string(probe);
+    if (osp_arc_live_objects() != before_objs || osp_arc_live_bytes() != before_bytes) {
+        fprintf(stderr, "FAIL: ARC probe did not return to baseline (%zu/%zu -> %zu/%zu)\n",
+                before_objs, before_bytes, osp_arc_live_objects(), osp_arc_live_bytes());
+        exit(1);
+    }
+
+    for (int i = 0; i < 20000; i++) {
+        exercise_one_export(i);
+    }
+    size_t after_objs = osp_arc_live_objects();
+    size_t after_bytes = osp_arc_live_bytes();
+    if (after_objs != before_objs || after_bytes != before_bytes) {
+        fprintf(stderr, "FAIL: ARC leak across 20000 calls (all 7 exports): objects %zu -> %zu, bytes %zu -> %zu\n",
+                before_objs, after_objs, before_bytes, after_bytes);
+        exit(1);
+    }
+    printf("capi: 20000 calls across all 7 exports exact ARC zero leak (live_objects=%zu live_bytes=%zu)\n",
+           after_objs, after_bytes);
 }
 
 static void run_batch(void) {
     if (osprey_main() != 0) fail_msg("osprey_main batch", "nonzero");
-    char buf[8192];
+    char buf[16384];
     while (fgets(buf, sizeof(buf), stdin)) {
         size_t len = strlen(buf);
         while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) buf[--len] = '\0';
@@ -147,9 +172,10 @@ static void run_batch(void) {
 
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--batch") == 0) { run_batch(); return 0; }
+    arm_arc_tracking();
     test_basics();
     test_styles_and_errors();
-    test_flat_memory_20000_calls();
+    test_exact_arc_zero_leak_all_exports();
     printf("capi: all tests passed\n");
     return 0;
 }

@@ -1,43 +1,41 @@
 # The design core [DESIGN-CORE]
 
-**Status:** proposed. Plan: [design-shadcn-core](../../plans/design-shadcn-core.md), the first deliverable. Overview: [design systems](README.md). Questions: [review](../../reports/design-system-review.md).
+**Status:** implemented. Plan: [design-shadcn-core](../../plans/design-shadcn-core.md), the first deliverable. Overview: [design systems](README.md). Settled questions: [review](../../reports/design-system-review.md).
 
-The core is the kit (`@osprey/design`) plus one design system. Its functions are pure: theme, component, variant, size and appearance go in; a component tree with resolved styles comes out.
+The core is the kit (`@osprey/design`) plus one design system. Its functions are pure: theme, component, part, props, states, appearance and viewport width go in; resolved `BoxStyle` / `StateStyles` and component metadata come out.
 
 ## Style model [DESIGN-CORE-STYLE]
 
-Every component part resolves to one `BoxStyle`. These are proposed types, not existing Osprey APIs.
+Every component part resolves to one `BoxStyle`, declared in [`design.td`](../../../src/osprey/packages/design/design.td) and generated into `src/osprey/packages/design/src/model.ospml`.
 
 | Type | Fields |
 | --- | --- |
-| `Rgba` | Red, green, blue and alpha, 0 to 255 |
-| `Paint` | None, solid `Rgba`, or linear gradient with an angle and stops |
+| `Rgba` | Red, green and blue bytes (0 to 255) and float alpha (0.0 to 1.0) |
+| `Paint` | `NoPaint`, `Solid Rgba`, or `Linear` gradient with angle and stops |
 | `Shadow` | X, y, blur, spread, `Rgba`, inset |
-| `Border` | Width per side, `Rgba` |
-| `Corners` | Four radii |
-| `Ring` | Width, offset, `Rgba` |
-| `TypeStyle` | Family, size, weight, line height, tracking |
-| `Motion` | Duration, easing, animated properties |
-| `BoxStyle` | Paint, overlay paint, ink, border, corners, ring, shadows, type, padding, gap, size, opacity, motion |
-| `StateStyles` | A full `BoxStyle` for each state below |
+| `Border` | Width per side (`Edges`), `Rgba` |
+| `Corners` | Four radii (`topLeft`, `topRight`, `bottomRight`, `bottomLeft`) |
+| `Ring` | Width, offset, `Rgba` colour, `Rgba` offset colour, platform flag |
+| `TypeStyle` | Family, size, weight, line height, tracking, underline, underline offset, align, wrap |
+| `Motion` | `Transition` (duration, easing, properties) and `Animation` (movement, duration, easing, opacity, scale, slide) |
+| `BoxStyle` | Paint, overlay, ink, border, corners, outline, ring, shadows, text, padding, margin, gap, size, layout, placement, shift, turn, clip, opacity, motion |
+| `StateStyles` | Six pre-resolved `BoxStyle` slots for host-tracked states: `rest`, `hovered`, `pressed`, `focused`, `hoveredFocused`, `pressedFocused` |
 
-The models are declared in typeDiagram and their Osprey code is generated from them. The component tree the core returns has no type in the research doc yet: [Q-TREE-TYPE](../../reports/design-system-review.md#q-tree-type).
+The models are declared in typeDiagram and generated into Osprey (`make _design-models` verifies zero drift). The first C and wasm32 release returns resolved styles and component metadata, not a UI tree; typed views live in `@osprey/design-native` ([Q-TREE-TYPE](../../reports/design-system-review.md#q-tree-type)).
 
 ## States [DESIGN-CORE-STATES]
 
-The states are rest, hover, pressed, focus-visible, selected, open, invalid and disabled.
+The states are hover, pressed, focus-visible, selected, open, invalid and disabled (`""` is rest; `"rest"` is rejected as an unknown state). A pressed part is always hovered (`States::named` sets both).
 
-The core resolves every state before the frame is sent. The host only picks one, so hovering does not need a round trip through the app. When several states apply, they layer in this order, with later ones winning:
+The app resolves `selected`, `open`, `invalid` and `disabled`, and `States::across` pre-resolves the six host-tracked combinations (`rest`, `hover`, `pressed`, `focus-visible`, `hover,focus-visible`, `pressed,focus-visible`) so hovering and focusing never round-trip through the app ([Q-STATE-COMBINATIONS](../../reports/design-system-review.md#q-state-combinations)). When several states apply, they layer in this order, with later ones winning ([Q-INVALID-FOCUS](../../reports/design-system-review.md#q-invalid-focus)):
 
 1. Rest
 2. Selected or open
 3. Hover
 4. Pressed
-5. Invalid
-6. Focus-visible
+5. Focus-visible
+6. Invalid (overrides border and ring colour while preserving the focus ring's width)
 7. Disabled
-
-The core must resolve the combinations a component can reach, such as selected plus hover. One full style per state cannot express that, so the shape of `StateStyles` is open: [Q-STATE-COMBINATIONS](../../reports/design-system-review.md#q-state-combinations). The order of invalid and focus-visible is also open: [Q-INVALID-FOCUS](../../reports/design-system-review.md#q-invalid-focus).
 
 ## Component contract [DESIGN-CORE-COMPONENTS]
 
@@ -56,7 +54,7 @@ A part's role is one of a closed union, in ARIA's words: `button`, `tab`, `menui
 
 ## Colour conversion [DESIGN-CORE-OKLCH]
 
-OKLCH input is converted in the kit, so every design system and target gets the same hex values. Colours outside sRGB need one stated rule: [Q-GAMUT](../../reports/design-system-review.md#q-gamut).
+OKLCH input is converted in the kit (`Colours::oklch` / `Colours::css`), so every design system and target gets the same sRGB hex values. Out-of-gamut channels are clamped to `[0, 1]` before sRGB encoding ([Q-GAMUT](../../reports/design-system-review.md#q-gamut)).
 
 ## Outputs [DESIGN-CORE-OUTPUTS]
 
@@ -88,24 +86,27 @@ Facts, from [`[IOS-HOST-ABI]`](https://github.com/Nimblesite/osprey/blob/v0.43.0
 - The Mac archive links the Metal and Foundation frameworks.
 - `linux-x64`, `linux-arm64` and `windows-x64` build only on a machine of that platform. Apple archives are ARM64 only.
 
-Proposed exports, namespace `shadcn`, library `libshadcn.a` with header `libshadcn.h`. The research doc names no functions, so these names are ours:
+Exports, namespace `shadcn`, library `libshadcn.a` (or `libshadcn.dll` on Windows) with generated header `libshadcn.h`:
 
 | Osprey function | C symbol | Returns |
 | --- | --- | --- |
-| `abiVersion() -> int` | `osprey_shadcn_abiVersion` | The JSON format's version |
-| `components() -> string` | `osprey_shadcn_components` | Every component with its parts, variants, sizes and states |
-| `theme(dark: bool) -> string` | `osprey_shadcn_theme` | The resolved tokens |
-| `style(component, part, variant, size, states: string, dark: bool) -> string` | `osprey_shadcn_style` | One resolved style; `states` is a comma-separated set such as `hover,focus-visible` |
+| `abiVersion() -> int` | `osprey_shadcn_abiVersion` | The JSON format's version (`1`) |
+| `components() -> string` | `osprey_shadcn_components` | Every component with its parts, props, defaults and states |
+| `theme(dark: bool) -> string` | `osprey_shadcn_theme` | The resolved tokens, release pin and radius scale |
+| `style(component, part, props, states: string, dark: bool, width: int) -> string` | `osprey_shadcn_style` | One resolved `BoxStyle`; `props` is `k=v,...`, `states` is comma-separated (`""` for rest), `width` is viewport points |
+| `stateStyles(component, part, props, states: string, dark: bool, width: int) -> string` | `osprey_shadcn_stateStyles` | All six host-tracked `StateStyles` slots for the given base app states |
+| `styleWith(themeJson, component, part, props, states: string, width: int) -> string` | `osprey_shadcn_styleWith` | One resolved `BoxStyle` against a custom complete theme JSON object |
+| `request(raw: string) -> string` | `osprey_shadcn_request` | Single JSON envelope dispatcher (`op`: `abiVersion`, `components`, `theme`, `style`, `stateStyles`, `styleWith`) |
 
-Every result is one envelope: `{"version":1,"ok":{…}}` or `{"version":1,"error":{"code":"…","message":"…"}}`. An unknown component, part, variant, size or state is an error, never a default style. The call shape, custom themes and binary delivery are open: [Q-CABI-SHAPE](../../reports/design-system-review.md#q-cabi-shape).
+Every string result is one envelope: `{"version":1,"ok":{…}}` or `{"version":1,"error":{"code":"…","message":"…"}}`. An unknown component, part, prop, state, missing required field or wrong field type is an error, never a default style ([Q-CABI-SHAPE](../../reports/design-system-review.md#q-cabi-shape)).
 
 ### Standalone wasm32 [DESIGN-CORE-WASM]
 
-Standalone wasm uses Osprey's browser bridge: the page calls `osprey_web_dispatch(message)`, and the module replies through `osprey_web_render` ([WebAssembly target](https://github.com/Nimblesite/osprey/blob/v0.43.0/docs/specs/compiler/0022-WebAssemblyTarget.md), `[WASM-WEB-ABI]`). `osprey_web_render` is an `extern fn`, so this wrapper is also its own project, outside the core. The wasm wrapper and the C library share one request function and one JSON encoder.
+Standalone wasm uses Osprey's browser bridge: the page calls `osprey_web_dispatch(message)`, and the module replies through `osprey_web_render` ([WebAssembly target](https://github.com/Nimblesite/osprey/blob/v0.43.0/docs/specs/compiler/0022-WebAssemblyTarget.md), `[WASM-WEB-ABI]`). `osprey_web_render` is an `extern fn`, so this wrapper is also its own project, outside the core. The wasm wrapper and the C library share one request function (`ShadcnRequest::dispatch`) and one JSON encoder (`StyleJson`).
 
 ## Verification [DESIGN-CORE-VERIFY]
 
-- A table of component, variant, size, state and appearance runs as native and wasm32 and gives identical resolved styles. The C library returns the same results.
+- Every component, part, prop, state, appearance and width runs as native Osprey, compiled C (`libshadcn`), and standalone `wasm32`, giving byte-identical JSON envelopes, including `stateStyles` and `styleWith`.
 - The kit contains no shadcn names, tokens or defaults.
-- Colour, blending and state-layering maths is proved with Osprey's proof kernel where it can be.
+- Shipped colour clamping, Porter-Duff blending, sRGB transfer, luminance and WCAG contrast formulas live in Lean 4 (`src/osprey/packages/design/src/ColourMath.lean`) and are generated directly into `@osprey/design` by `osprey math` (`[MATH-CODE]`); `src/osprey/packages/design/proofs/DesignProofs.lean` imports `ColourMath` and proves the exact scaled arithmetic, unconditional contrast bounds, state-parsing and 6-slot host-table theorems under Lean 4 with zero admitted axioms (`scripts/proof/Axioms.lean`). IEEE-754 float-to-integer channel conversion at the call site awaits `Nimblesite/osprey#609`.
 - Each package has its own line coverage threshold of at least 95% ([COVERAGE-RATCHET]).

@@ -49,6 +49,11 @@ export default function (eleventyConfig) {
 
   eleventyConfig.addPassthroughCopy({ "src/css": "css" });
   eleventyConfig.addPassthroughCopy({ "src/js": "js" });
+  const gallery = process.env.SHADCN_GALLERY_BUNDLE;
+  eleventyConfig.addGlobalData("shadcnGallery", Boolean(gallery));
+  if (gallery) {
+    eleventyConfig.addPassthroughCopy({ [path.join(gallery, "host.js")]: "shadcn/components/host.js" });
+  }
   // Its brand, screenshots and films live in src/assets.
   eleventyConfig.addPassthroughCopy({ "src/assets": "assets" });
   // Theme Studio's screenshots are its self-test goldens, so the site cannot show a window the tests do not.

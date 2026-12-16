@@ -146,13 +146,44 @@ test("The section wears the package's theme inside the same site, reads well, fi
   expect(errors).toEqual([]);
 });
 
-test("The components page holds no imitation of the gallery [SHADCN-GALLERY-ONLY]", async ({ page }) => {
+test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.galleryInstances = 0;
+    WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
+      construct(target, args) {
+        const instance = Reflect.construct(target, args);
+        window.galleryInstances++;
+        return instance;
+      },
+    });
+  });
   await open(page, "/shadcn/components/");
-  const main = page.locator("main");
-  await expect(main).toContainText("The gallery is not here yet.");
-  await expect(main.getByRole("link", { name: "shadcn's own gallery" })).toHaveAttribute("href", "https://ui.shadcn.com/docs/components");
-  await expect(main.getByRole("link", { name: "Follow the port" })).toHaveAttribute("href", /docs\/plans\/shadcn-gallery\.md$/);
-  await expect(main.locator("> .site-container").locator("[class*='ui-'], [data-style], button, input, select, textarea, details, dialog, pre, img")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+  await expect(page.locator("main iframe")).toHaveCount(0);
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  if (!process.env.SHADCN_GALLERY_BUNDLE) {
+    const placeholder = page.locator("main > .site-container");
+    await expect(placeholder).toContainText("The gallery is not here yet.");
+    await expect(placeholder.getByRole("link", { name: "shadcn's own gallery" })).toHaveAttribute("href", "https://ui.shadcn.com/docs/components");
+    await expect(placeholder.getByRole("link", { name: "Follow the port" })).toHaveAttribute("href", /docs\/plans\/shadcn-gallery\.md$/);
+    await expect(placeholder.locator("[class*='ui-'], [data-style], canvas, button, input, select, textarea, details, dialog, pre, img")).toHaveCount(0);
+    return;
+  }
+  const canvas = gallery.locator("canvas");
+  await expect(canvas).toHaveCount(1);
+  expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
+  const button = gallery.getByRole("button", { name: "Button", exact: true });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const [frame, control] = await Promise.all([canvas.boundingBox(), button.boundingBox()]);
+      return frame && control && control.x > frame.x && control.y > frame.y &&
+        control.x + control.width < frame.x + frame.width && control.y + control.height < frame.y + frame.height;
+    }).toBe(true);
+    await button.focus();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+  }
 });
 
 test("Every control answers the keyboard by its plain name, and the whole section follows the brand you choose", async ({ page }, testInfo) => {

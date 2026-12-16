@@ -19,14 +19,12 @@
   --input: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 15%));
   --sidebar: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
   --radius: 0.625rem;
-
   /* Ours, not shadcn's: the keyboard's focus ring always reaches WCAG's 3:1, and the High contrast switch,
      or a system that asks for more contrast, lifts every control's edge to it. Without it the edges are shadcn's. */
   --strong: light-dark(oklch(0.62 0 0), oklch(0.6 0 0));
   --focus: light-dark(oklch(0.556 0 0), oklch(0.708 0 0));
   --edge: var(--input);
   --track: light-dark(var(--input), color-mix(in oklab, var(--input) 80%, transparent));
-
   --surface: var(--background);
   --surface-alt: var(--sidebar);
   --surface-raised: var(--card);
@@ -224,3 +222,8 @@ select.ui-input { padding-block: 0.5rem; appearance: none; }
   .ui-dialog { animation-duration: 200ms; transition-duration: 200ms; }
   :is(.ui-menu, .ui-sheet)[popover]:not(:popover-open), .ui-dialog:not([open]) { opacity: 0; scale: 0.95; translate: 0 var(--ui-slide, -0.5rem); }
 }
+.shadcn-gallery .osp-canvas-frame { position: relative; }
+.shadcn-gallery #osprey-root { overflow: hidden; }
+.shadcn-gallery #osprey-root[aria-busy="true"] canvas { pointer-events: none; }
+.shadcn-gallery .osp-canvas:focus-visible,
+.shadcn-gallery:has(.osp-access:focus-visible) { outline: 2px solid currentColor; }

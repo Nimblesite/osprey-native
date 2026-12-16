@@ -355,6 +355,14 @@ shadcn-wasm-parity:
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh wasm
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh parity
 
+## shadcn-gallery-web: [SHADCN-GALLERY-OSPREY] Build the canvas app in the shared browser host for local review.
+.PHONY: shadcn-gallery-web web-bundle-deps
+SHADCN_GALLERY_WEB := $(CURDIR)/src/toolchain/hosts/web/build/shadcn
+shadcn-gallery-web: web-bundle-deps
+	OSPREY_BIN="$(abspath $(BIN))" node src/toolchain/hosts/web/scripts/build.mjs \
+	    --app src/osprey/examples/shadcn_gallery --title "shadcn component gallery" \
+	    --out "$(SHADCN_GALLERY_WEB)"
+
 ## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that
 ##                   refuses every malformed bundle, the @osprey/workbench package published into a folder registry as the
 ##                   registry checks it, then osprey-workbench-any.tar.gz in $(WORKBENCH_OUT). Needs the
@@ -368,14 +376,16 @@ workbench-bundle:
 
 ## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey
 ##            against its goldens.
-talon-e2e:
-	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
-	# The web build bundles the extension's shared UI styles and its icon font.
-	npm ci --prefix src/toolchain/vscode-extension --no-audit --no-fund
+talon-e2e: web-bundle-deps
 	node src/toolchain/hosts/web/scripts/build.mjs --app src/osprey/examples/talon/app --title "Talon Bank" \
 	    --out src/toolchain/hosts/web/build/talon --argument http://127.0.0.1:18790
 	cd src/osprey/examples/talon/playwright-e2e-tests && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
 	cd src/osprey/examples/talon/playwright-e2e-tests && npx playwright test && npx playwright test -c journey.config.js
+
+web-bundle-deps:
+	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
+	# The web build bundles the extension's shared UI styles and its icon font.
+	npm ci --prefix src/toolchain/vscode-extension --no-audit --no-fund
 
 ## compiler: The C runtime archives and the release osprey binary this product builds with.
 compiler: _runtime
@@ -389,6 +399,11 @@ native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swi
 native-website:
 	cd src/toolchain/osprey-native-website && npm ci --no-audit --no-fund
 	$(MAKE) -C src/toolchain/osprey-native-website build
+
+.PHONY: native-website-gallery
+native-website-gallery: shadcn-gallery-web
+	SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" $(MAKE) -f scripts/make/osprey-native.mk native-website
+	cd src/toolchain/osprey-native-website && SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" npx playwright test tests/shadcn-section.spec.mjs
 
 ## website-test: The Osprey Native website's browser journeys against its built site, writing the
 ##               line coverage of its script to $(NATIVE_COVERAGE_DIR)/website.lcov.

@@ -83,8 +83,9 @@ pub fn compare(shot: (&Path, &[u8]), golden: (&Path, &[u8]), shade: u8) -> Resul
         total,
         ..Difference::default()
     };
-    // The same file draws the same picture.
+    // The same file draws the same picture, if it draws one at all.
     if shot.1 == golden.1 {
+        whole(golden.0, golden.1)?;
         return Ok(Verdict::Compared(found));
     }
     let (shown_as, saved_as) = (shown.color, saved.color);

@@ -64,6 +64,11 @@ fn a_shot_passes_up_to_the_allowed_percentage_and_fails_one_pixel_above_it() {
         (0.01, 2, false),
         (0.1, 10, true),
         (0.1, 11, false),
+        // No decimal fraction is exact in binary, so the edge itself must still pass.
+        (0.29, 29, true),
+        (0.29, 30, false),
+        (0.57, 57, true),
+        (0.57, 58, false),
         (1.0, 100, true),
         (1.0, 101, false),
         (50.0, 5_000, true),
@@ -116,6 +121,11 @@ fn a_shot_passes_up_to_the_allowed_percentage_and_fails_one_pixel_above_it() {
             .unwrap_err()
             .ends_with("is not a percentage from 0 to below 100"));
     }
+    assert_eq!(Allowance::new(0.1, 254).unwrap().shade(), 254);
+    assert_eq!(
+        Allowance::new(0.1, 255).unwrap_err(),
+        "a shade of 255 allows any colour; use 0 to 254"
+    );
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -205,7 +215,7 @@ fn a_channel_counts_only_beyond_its_allowed_shade_whatever_holds_the_colour() {
 fn a_missing_resized_damaged_or_unreadable_picture_fails_and_is_never_saved() {
     let root = folder("refused");
     let (shot, golden) = (root.join("shot.png"), root.join("goldens/shot.png"));
-    let held = |update| check(&shot, &golden, &Allowance::new(99.0, 255).unwrap(), update);
+    let held = |update| check(&shot, &golden, &Allowance::new(99.0, 254).unwrap(), update);
     assert!(
         held(false)
             .unwrap_err()
@@ -270,6 +280,12 @@ fn a_missing_resized_damaged_or_unreadable_picture_fails_and_is_never_saved() {
     std::fs::write(&golden, b"").unwrap();
     std::fs::write(&shot, b"").unwrap();
     assert!(held(false).is_err(), "two empty files are not a match");
+    // The same damage on both sides is still damage.
+    for (what, bytes) in [("cut", &good[..good.len() / 2]), ("flipped", &flipped)] {
+        std::fs::write(&golden, bytes).unwrap();
+        std::fs::write(&shot, bytes).unwrap();
+        assert!(held(false).is_err(), "two files {what} alike passed");
+    }
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -334,11 +350,30 @@ fn a_folder_passes_only_when_every_shot_and_every_golden_has_its_pair() {
     assert!(all(true)
         .unwrap_err()
         .starts_with("20: no shot drew this golden"));
+    assert!(
+        !shots.join("07-diff.png").exists(),
+        "a saved golden leaves no picture of old differences"
+    );
     std::fs::remove_file(goldens.join("20.png")).unwrap();
     assert_eq!(
         all(false).unwrap().lines().count(),
         39,
         "the updated goldens hold"
+    );
+    std::fs::write(shots.join("07-diff.png"), "old").unwrap();
+    assert!(all(false).is_ok());
+    assert!(
+        !shots.join("07-diff.png").exists(),
+        "a shot that passes leaves none either"
+    );
+    // A shot no comparison would open is refused, never skipped.
+    save(&shots.join("loud.PNG"), 100, ColorType::Rgb, &flat(0, 0));
+    assert_eq!(
+        all(false).unwrap_err(),
+        format!(
+            "{}: name it .png, in small letters",
+            shots.join("loud.PNG").display()
+        )
     );
     std::fs::remove_dir_all(&shots).unwrap();
     assert!(all(false)

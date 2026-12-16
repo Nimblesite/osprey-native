@@ -49,9 +49,11 @@ fn new_screenshots_are_held_to_saved_ones_within_the_percentage_asked_for() {
     assert!(goldens(&[shot, &golden, "--allow", "99.9%"])
         .unwrap()
         .starts_with("window: "));
-    assert!(goldens(&["--shade", "255", shot, &golden])
-        .unwrap()
-        .starts_with(same.trim_end()));
+    assert_eq!(
+        goldens(&["--shade", "254", shot, &golden]).unwrap(),
+        "window: 0.0071% of pixels differ (68 of 960000)
+"
+    );
 
     for (words, want) in [
         (&["--allow", "lots"][..], "--allow cannot be lots"),
@@ -60,6 +62,10 @@ fn new_screenshots_are_held_to_saved_ones_within_the_percentage_asked_for() {
             "100 is not a percentage from 0 to below 100",
         ),
         (&["--shade", "256"], "--shade cannot be 256"),
+        (
+            &["--shade", "255"],
+            "a shade of 255 allows any colour; use 0 to 254",
+        ),
         (&["--shade"], "--shade needs a value"),
     ] {
         assert_eq!(

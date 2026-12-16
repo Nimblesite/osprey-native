@@ -39,8 +39,11 @@ impl Allowance {
     ///
     /// # Errors
     ///
-    /// `percent` is not a number from 0 up to, but not including, 100: at 100 no picture could fail.
+    /// `percent` is not a number from 0 up to, but not including, 100, or `shade` is 255: no picture could fail.
     pub fn new(percent: f64, shade: u8) -> Result<Self, String> {
+        if shade == u8::MAX {
+            return Err("a shade of 255 allows any colour; use 0 to 254".to_owned());
+        }
         if (0.0..100.0).contains(&percent) {
             return Ok(Self { percent, shade });
         }
@@ -59,9 +62,10 @@ impl Allowance {
         self.shade
     }
 
-    /// Whether this many differing pixels are allowed.
+    /// Whether this many differing pixels are allowed. One more pixel adds 100 to the left side, so the millionth
+    /// only forgives a percentage such as 0.29 for having no exact binary form.
     fn allows(&self, found: &Difference) -> bool {
-        f64::from(found.differing) * 100.0 <= self.percent * f64::from(found.total)
+        f64::from(found.differing) * 100.0 <= self.percent.mul_add(f64::from(found.total), 1e-6)
     }
 }
 
@@ -78,6 +82,14 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|problem| at(path, problem))
 }
 
+/// Deletes the picture of differences an earlier comparison left.
+fn forget(diff: &Path) -> Result<(), String> {
+    match std::fs::remove_file(diff) {
+        Err(problem) if problem.kind() != std::io::ErrorKind::NotFound => Err(at(diff, problem)),
+        _ => Ok(()),
+    }
+}
+
 /// Holds the picture `shot` to `golden`, or with `update` saves it there. The words say what happened.
 ///
 /// # Errors
@@ -91,6 +103,8 @@ pub fn check(
 ) -> Result<String, String> {
     let name = shot.file_stem().unwrap_or_default().to_string_lossy();
     let shown = read(shot)?;
+    let diff = shot.with_file_name(format!("{name}{DIFF}.png"));
+    forget(&diff)?;
     if update {
         compare::whole(shot, &shown)?;
         golden
@@ -114,7 +128,6 @@ pub fn check(
             Ok(format!("{name}: {}", share(&found)))
         }
         Verdict::Compared(found) => {
-            let diff = shot.with_file_name(format!("{name}{DIFF}.png"));
             compare::mark(shown, saved, allowance, &diff)?;
             let [left, top, right, bottom] = found.area.unwrap_or_default();
             Err(format!(
@@ -135,9 +148,16 @@ fn names(folder: &Path) -> Result<Vec<String>, String> {
                 .map_err(|problem| at(folder, problem))
         })
         .collect::<Result<_, _>>()?;
-    let pictures = paths
-        .iter()
-        .filter(|path| path.extension().is_some_and(|kind| kind == "png"));
+    let pictures = paths.iter().filter(|path| {
+        path.extension()
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("png"))
+    });
+    if let Some(loud) = pictures
+        .clone()
+        .find(|path| path.extension().is_some_and(|kind| kind != "png"))
+    {
+        return Err(at(loud, "name it .png, in small letters"));
+    }
     let mut names: Vec<String> = pictures
         .filter_map(|path| path.file_stem()?.to_str().map(str::to_owned))
         .collect();

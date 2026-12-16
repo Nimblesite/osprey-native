@@ -4,7 +4,7 @@ import bank::Json
 
 (** Reading GitHub's open issues for one repository: the rules of a repository name, the API URL, and the issue page checked into inbox items. *)
 module Github
-    allowed code = (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code == 45 || code == 46 || code == 95
+    allowed code = Text::letterOrDigit code || code == 45 || code == 46 || code == 95
 
     componentFrom source index = match index >= byteLength source
         true => true

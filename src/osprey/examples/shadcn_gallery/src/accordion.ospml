@@ -13,24 +13,12 @@ module Accordion
         use element <- andThen (shadcn::Shadcn::part (theme, 1280, shadcn::Accordion(part = part, last = false)))
         Success(value = shadcn::Cascade::paint (element, states))
 
-    body () =
-        plain = design::Styles::plain (design::Colours::solid (0, 0, 0))
-        typography = plain.text
-        plain(text = typography(size = 14.0, lineHeight = 20.0))
-
-    rowsAt (name, rest, expanded, trigger, reverse) = match rest
+    rowsAt (store, rest : List<Lettering>, trigger, reverse) = match rest
         [] => listReverse reverse
         [item, ...more] =>
-            key = "${name}/${item.id}"
-            text = body ()
-            panel = match listContains expanded key
-                true => Document::wrap (text, trigger.wide, item.answer)
-                false => []
-            height = match panel
-                [] => trigger.tall
-                _ => trigger.tall + text.text.lineHeight * toFloat (listLength panel) + 10.0
-            row = DisclosureRow(key = key, item = item, trigger = trigger, panel = panel, height = height, last = isEmpty more)
-            rowsAt (name, more, expanded, trigger(top = trigger.top + height + 1.0), listPrepend reverse row)
+            share = Movement::share (store.moving, store.clock, item.key, listContains store.expanded item.key)
+            row = DisclosureRow(lettering = item, trigger = trigger, height = trigger.tall + item.full * share)
+            rowsAt (store, more, trigger(top = trigger.top + row.height + 1.0), listPrepend reverse row)
 
     // `max-w-sm`, in a preview's 40 points of padding and its border.
     box (frame : Area) =
@@ -44,20 +32,40 @@ module Accordion
             true => outer(left = outer.left + 17.0, top = outer.top + 1.0, wide = outer.wide - 34.0)
             false => outer
 
-    rows (example : DisclosureExample, frame, expanded) = rowsAt (example.name, example.items, expanded, first (example, frame), [])
+    lettered (example : DisclosureExample, trigger, body : design::BoxStyle, width, item : Disclosure, last) =
+        lines = Document::wrap (body, width, item.answer)
+        Lettering(key = "${example.name}/${item.id}", item = item, question = Painter::words (trigger, item.question, 0.0, 0.0, 1),
+            answer = Document::placed (body, 0.0, 0.0, lines), full = body.text.lineHeight * toFloat (listLength lines) + 10.0, last = last)
+
+    items (example : DisclosureExample, theme, body, width, rest) = match rest
+        [] => Success(value = [])
+        [item, ...more] =>
+            still = design::States::rest ()
+            use trigger <- andThen (style (theme, shadcn::AccordionTrigger, still(disabled = item.disabled)))
+            use others <- andThen (items (example, theme, body, width, more))
+            Success(value = listPrepend others (lettered (example, trigger, body, width, item, isEmpty more)))
 
     named (frames, example : DisclosureExample) = filterList (frames, \(frame : Frame) => frame.name == example.name)
 
-    framed (frames, example, expanded) = mapList (frames, \(one : Frame) => PlacedExample(example = example, frame = one.place, rows = rows (example, one.place, expanded)))
+    framed (theme, body, example : DisclosureExample) = \(given, one : Frame) =>
+        use all <- andThen given
+        width = (first (example, one.place)).wide
+        use letters <- andThen (items (example, theme, body, width, example.items))
+        Success(value = listAppend all (LaidExample(example = example, frame = one.place, items = letters)))
 
-    (** Every example that has a frame on the page, with its rows in it. *)
-    export placed (frames, expanded) = foldList (AccordionExamples::all (), [], \(all, example) => listConcat all (framed (named (frames, example), example, expanded)))
+    (** Every example that has a frame on the page, with its letters traced once. *)
+    export laid (theme, frames) =
+        use body <- andThen (style (theme, shadcn::AccordionContent, design::States::rest ()))
+        foldList (AccordionExamples::all (), Success(value = []), \(given, example) => foldList (named (frames, example), given, framed (theme, body, example)))
+
+    (** The page's examples with their rows as they stand at this moment. *)
+    export placed store = mapList (store.page.examples, \(one : LaidExample) => PlacedExample(laid = one, rows = rowsAt (store, one.items, first (one.example, one.frame), [])))
 
     everyRow (placed : List<PlacedExample>) = foldList (placed, [], \(all, one) => listConcat all one.rows)
 
     (** The trigger under the pointer, unless it is disabled: its example and item. *)
-    export target (placed, x, y) = match filterList (everyRow placed, \row => !row.item.disabled && Areas::contains (row.trigger, x, y))
-        [row, ..._] => row.key
+    export target (placed, x, y) = match filterList (everyRow placed, \row => !row.lettering.item.disabled && Areas::contains (row.trigger, x, y))
+        [row, ..._] => row.lettering.key
         [] => ""
 
     others (example, expanded) = match example.multiple
@@ -71,9 +79,20 @@ module Accordion
             [example, ..._] => listAppend (others (example, expanded)) key
             [] => expanded
 
+    moves (look : design::BoxStyle) =
+        motion = look.motion
+        motion.animation
+
+    (** How a panel opens and closes, as the package resolved it; none when it cannot be resolved, so the panel opens at once. *)
+    export motion store =
+        opened = shadcn::Shadcn::theme (Laying::appearance store) |> andThen (\theme => style (theme, shadcn::AccordionContent, design::States::open))
+        match opened
+            Error _ => moves (design::Styles::plain store.page.ground)
+            Success look => moves look
+
     strip (colour, area) =
         bare = design::Styles::plain colour
-        Painter::box (bare(paint = design::Solid(_0 = colour)), area, 0)
+        Painter::box (bare(paint = design::Solid(_0 = colour)), area, 1)
 
     chevron expanded = match expanded
         true => [[6.0, 15.0, 12.0, 9.0, 18.0, 15.0]]
@@ -83,24 +102,42 @@ module Accordion
     divided (boxed, row : DisclosureRow, divider) =
         area = row.trigger
         line = area(top = area.top + row.height, tall = 1.0)
-        match row.last
+        match row.lettering.last
             true => []
             false => match boxed
                 true => strip (divider, line(left = line.left - 16.0, wide = line.wide + 32.0))
                 false => strip (divider, line)
 
+    // What a moving panel does not show yet is covered by the page's own colour, and the rows below are drawn over that: a canvas
+    // cannot clip (Nimblesite/osprey#628).
+    covered (row : DisclosureRow, ground) =
+        area = row.trigger
+        hidden = area.tall + row.lettering.full - row.height
+        match hidden > 0.0
+            true => strip (ground, area(top = area.top + row.height, tall = hidden))
+            false => []
+
+    // The box keeps 11 points over and beside its words: upstream's `py-2.5` and its clear border.
+    asked (store, trigger, row : DisclosureRow) =
+        area = row.trigger
+        words = mapList (row.lettering.question, \shape => Tiles::moved (shape, area.left + 1.0, area.top + 11.0))
+        match Areas::contains (area, store.x, store.y) && !row.lettering.item.disabled
+            true => listConcat words (Painter::underline (trigger, row.lettering.item.question, area.left + 1.0, area.top + 11.0, 1))
+            false => words
+
+    answered (row : DisclosureRow) = match row.height > row.trigger.tall
+        true => mapList (row.lettering.answer, \shape => Tiles::moved (shape, row.trigger.left, row.trigger.top + row.trigger.tall))
+        false => []
+
     rowShapes (theme, store, boxed, row : DisclosureRow, inks : AccordionInks) =
         area = row.trigger
-        over = Areas::contains (area, store.x, store.y) && !row.item.disabled
         rest = design::States::rest ()
-        opened = listContains store.expanded row.key
-        use trigger <- andThen (style (theme, shadcn::AccordionTrigger, rest(hover = over, pressed = over && store.down, open = opened, disabled = row.item.disabled)))
+        use trigger <- andThen (style (theme, shadcn::AccordionTrigger, rest(hover = true, disabled = row.lettering.item.disabled)))
         bare = inks.icon
         faint = bare(opacity = trigger.opacity)
-        label = Painter::words (trigger, row.item.question, area.left + 1.0, area.top + 11.0, 1)
-        caret = Painter::icon (faint, chevron opened, area.left + area.wide - 17.0, area.top + 11.0, 16.0, 1)
-        panel = Document::placed (inks.body, area.left, area.top + area.tall, row.panel)
-        Success(value = listConcat (listConcat label caret) (listConcat panel (divided (boxed, row, inks.divider))))
+        caret = Painter::icon (faint, chevron (listContains store.expanded row.lettering.key), area.left + area.wide - 17.0, area.top + 11.0, 16.0, 1)
+        panel = listConcat (answered row) (covered (row, inks.ground))
+        Success(value = listConcat (listConcat (asked (store, trigger, row)) caret) (listConcat panel (divided (boxed, row, inks.divider))))
 
     appendRow (theme, store, boxed, inks) = \(given, row) =>
         use all <- andThen given
@@ -109,24 +146,24 @@ module Accordion
 
     // Upstream's `rounded-lg border`, around all the rows.
     around (one : PlacedExample, colour) =
-        outer = box one.frame
+        outer = box one.laid.frame
         tall = foldList (one.rows, 1.0, \(sum, row) => sum + row.height + 1.0)
         bare = design::Styles::plain colour
         line = design::Border(widths = design::Styles::around 1.0, colour = colour)
-        match one.example.boxed
-            true => Painter::box (bare(corners = design::Styles::rounded 10.0, border = line), outer(tall = tall), 0)
+        match one.laid.example.boxed
+            true => Painter::box (bare(corners = design::Styles::rounded 10.0, border = line), outer(tall = tall), 1)
             false => []
 
     appendExample (theme, store, inks) = \(given, one : PlacedExample) =>
         use all <- andThen given
-        foldList (one.rows, Success(value = listConcat all (around (one, inks.divider))), appendRow (theme, store, one.example.boxed, inks))
+        use rows <- andThen (foldList (one.rows, Success(value = all), appendRow (theme, store, one.laid.example.boxed, inks)))
+        Success(value = listConcat rows (around (one, inks.divider)))
 
     (** The examples inside their frames, using the package's typed styles. *)
     export draw (theme, store, placed) =
         use divider <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
-        use text <- andThen (style (theme, shadcn::AccordionContent, design::States::rest ()))
         use icon <- andThen (style (theme, shadcn::AccordionTriggerIcon, design::States::rest ()))
-        foldList (placed, Success(value = []), appendExample (theme, store, AccordionInks(divider = divider, body = text, icon = icon)))
+        foldList (placed, Success(value = []), appendExample (theme, store, AccordionInks(ground = store.page.ground, divider = divider, icon = icon)))
 
     // A canvas control cannot say that it is disabled, so its name does.
     label item = match item.disabled
@@ -134,4 +171,4 @@ module Accordion
         false => item.question
 
     (** The same triggers by their readable names and open states. *)
-    export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.item, row.trigger, listContains expanded row.key))
+    export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.lettering.item, row.trigger, listContains expanded row.lettering.key))

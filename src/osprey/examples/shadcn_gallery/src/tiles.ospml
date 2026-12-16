@@ -39,13 +39,14 @@ module Tiles
             span (found.top - stroke, found.bottom + stroke)
         _ => span (0.0 - 1000000000.0, 1000000000.0)
 
-    raised (points, by) = match points
-        [x, y, ...more] => listConcat [x, y - by] (raised (more, by))
+    stripped (points, x, y) = match points
+        [across, down, ...more] => listConcat [across + x, down + y] (stripped (more, x, y))
         _ => []
 
-    lifted by = \shape => match shape
-        ui::Path steps outline paint moveX moveY scale depth => ui::Path(steps = steps, outline = outline, paint = paint, moveX = moveX, moveY = moveY - by, scale = scale, depth = depth)
-        ui::Strip points colour stroke depth => ui::Strip(points = raised (points, by), color = colour, stroke = stroke, depth = depth)
+    (** `shape` moved `x` along and `y` down. Its letters are not traced again. *)
+    export moved (shape, x, y) = match shape
+        ui::Path steps outline paint moveX moveY scale depth => ui::Path(steps = steps, outline = outline, paint = paint, moveX = moveX + x, moveY = moveY + y, scale = scale, depth = depth)
+        ui::Strip points colour stroke depth => ui::Strip(points = stripped (points, x, y), color = colour, stroke = stroke, depth = depth)
         other => other
 
     crosses (top, bottom, reach : Span) = reach.bottom > top && reach.top < bottom
@@ -69,7 +70,7 @@ module Tiles
 
     (** The shapes the canvas numbered `tile` shows, placed from its own top. One that crosses an edge is on both. *)
     export shapes (all, tile) =
-        mapList (filterList (all, \shape => crosses (top tile, top tile + limit, extent shape)), lifted (top tile))
+        mapList (filterList (all, \shape => crosses (top tile, top tile + limit, extent shape)), \shape => moved (shape, 0.0, 0.0 - top tile))
 
     (** The controls the canvas numbered `tile` holds: each is on the canvas with its middle, so it is named once. *)
     export controls (all, tile) =

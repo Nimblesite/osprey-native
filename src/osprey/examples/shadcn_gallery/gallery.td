@@ -61,27 +61,40 @@ type DisclosureExample {
     items: List<Disclosure>
 }
 
-# A trigger and its wrapped panel on the page. The key is its example's name and its own.
-type DisclosureRow {
+# An item traced once at the page's corner: its question, its wrapped answer, and how tall the open panel is.
+type Lettering {
     key: String
     item: Disclosure
-    trigger: Area
-    panel: List<String>
-    height: Float
+    question: List<Primitive>
+    answer: List<Primitive>
+    full: Float
     last: Bool
 }
 
-# An example in its frame.
-type PlacedExample {
+# A trigger and its panel where they stand at this moment. The key is its example's name and its own.
+type DisclosureRow {
+    lettering: Lettering
+    trigger: Area
+    height: Float
+}
+
+# An example in its frame, as the page laid it out.
+type LaidExample {
     example: DisclosureExample
     frame: Area
+    items: List<Lettering>
+}
+
+# An example with its rows as they stand at this moment.
+type PlacedExample {
+    laid: LaidExample
     rows: List<DisclosureRow>
 }
 
 # What an Accordion is drawn with.
 type AccordionInks {
+    ground: Rgba
     divider: Rgba
-    body: BoxStyle
     icon: BoxStyle
 }
 
@@ -137,6 +150,39 @@ type Inks {
     code: Rgba
 }
 
+# One canvas of a page: its number down the page, its height and what never changes on it.
+type Tile {
+    number: Int
+    tall: Float
+    shapes: List<Primitive>
+}
+
+# A page laid out for one address, width and theme, which its key names, or the problem that stopped it.
+type Laid {
+    key: String
+    problem: String
+    ground: Rgba
+    anchors: List<Anchor>
+    examples: List<LaidExample>
+    tiles: List<Tile>
+}
+
+# A panel on its way: how much of it showed at the start, how much will, and when it began. The first display frame begins it.
+type Move {
+    key: String
+    from: Float
+    toward: Float
+    began: Option<Float>
+    duration: Float
+    easing: List<Float>
+}
+
+# One display frame the browser told.
+type Told {
+    now: Float
+    reduced: Bool
+}
+
 # Gallery state shared by the desktop and browser hosts.
 type Store {
     dark: Bool
@@ -149,6 +195,8 @@ type Store {
     navigation: Navigation
     expanded: List<String>
     armed: String
-    frames: List<Frame>
-    framedFor: String
+    page: Laid
+    moving: List<Move>
+    clock: Float
+    ticking: Bool
 }

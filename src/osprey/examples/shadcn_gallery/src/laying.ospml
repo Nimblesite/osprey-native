@@ -1,0 +1,58 @@
+// [SHADCN-GALLERY-PAGE] A page laid out once: pointer moves and display frames draw on top of it, and only another page, width or
+// theme lays one out again.
+namespace gallery
+
+(** Lays out the page a store shows. *)
+module Laying
+    (** The theme a store is shown in. *)
+    export appearance store = match store.dark
+        true => design::Dark
+        false => design::Light
+
+    (** The box of `ground` that a canvas `tall` points tall starts with. *)
+    export grounded (wide, ground, tall) =
+        bare = design::Styles::plain ground
+        Painter::box (bare(paint = design::Solid(_0 = ground)), Area(left = 0.0, top = 0.0, wide = wide, tall = tall), 0)
+
+    (** No page yet. *)
+    export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], examples = [], tiles = [])
+
+    tiled (wide, ground, tall, shapes) = mapList (range (0, Tiles::count tall) |> toList, \n =>
+        height = Tiles::height (tall, n)
+        Tile(number = n, tall = height, shapes = listConcat (grounded (wide, ground, height)) (Tiles::shapes (shapes, n))))
+
+    laid (store, key, theme, body : Flow, shapes, examples) =
+        use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
+        Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, examples = examples, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
+
+    article (store, location, family, slug, key) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use component <- andThen (shadcn_content::Pages::find (family, slug))
+        use intro <- andThen (Document::intro (component, store.wide, theme))
+        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
+        use examples <- andThen (Accordion::laid (theme, body.frames))
+        laid (store, key, theme, body, listConcat intro.shapes body.shapes, examples)
+
+    index (store, location, key) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use body <- andThen (ComponentsIndex::laid (store, location, theme))
+        laid (store, key, theme, body, body.shapes, [])
+
+    made (store, location : shadcn_content::Location, key) = match location.route
+        shadcn_content::Index => index (store, location, key)
+        shadcn_content::ComponentPage family slug => article (store, location, family, slug, key)
+
+    located (store, location) =
+        key = "${shadcn_content::Paths::href location} ${store.wide} ${store.dark}"
+        match store.page.key == key
+            true => store
+            false => match made (store, location, key)
+                Success page => store(page = page)
+                Error problem =>
+                    blank = nothing ()
+                    store(page = blank(key = key, problem = problem))
+
+    (** `store` with its page laid out. The site's own address shows the sample, which has no page. *)
+    export settled store = match store.navigation
+        Viewing _ "/" | Opening | AddressFailed _ => store
+        Local location | Viewing location _ => located (store, location)

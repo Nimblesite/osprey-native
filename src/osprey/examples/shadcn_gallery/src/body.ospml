@@ -306,17 +306,6 @@ module Body
 
     available slug = filterList (shadcn_content::Paths::families (), \one => listContains (shadcn_content::Pages::entries one) slug)
 
-    (** Find a family tab using the same bounds as the drawn tab strip. *)
-    export tabAt (location, slug, area : Area, theme, dark, x, y) =
-        top = tabsTop area
-        match y >= top && y < top + 30.0
-            false => Success(value = None)
-            true =>
-                use found <- andThen (inks (theme, dark))
-                match filterList (links (found, location, slug, available slug, area.left, top), \link => Areas::contains (link.place, x, y))
-                    [link, ..._] => Success(value = Some(value = link))
-                    [] => Success(value = None)
-
     (** The family tabs, then every block of `page`, from `top` down `area`'s column: its shapes, the places that lead elsewhere, its frames for the examples, and where it ends. *)
     export laid (page : shadcn_content::Page, location, family, slug, area, top, theme, dark) =
         use found <- andThen (inks (theme, dark))

@@ -3,6 +3,8 @@ namespace gallery
 
 (** The Components index displayed on the same canvas as the documentation. *)
 module ComponentsIndex
+    new slug = slug == "code-block" || slug == "trace"
+
     // The responsive columns and gaps in upstream's ComponentsList.
     columns wide = match wide >= 768.0
         true => 3.0
@@ -37,27 +39,25 @@ module ComponentsIndex
         style = bare(paint = design::Solid(_0 = ink), corners = design::Styles::rounded 4.0)
         Painter::box (style, Area(left = end + 8.0, top = bounds.top + (bounds.tall - 8.0) / 2.0, wide = 8.0, tall = 8.0), 1)
 
-    inked (store, style : design::BoxStyle, lines, marked, bounds) =
-        font = style.text
-        link = style(text = font(underline = Areas::contains (bounds, store.x, store.y), underlineOffset = 4.0))
-        words = Document::placed (link, bounds.left, bounds.top, lines)
+    inked (style : design::BoxStyle, lines, marked, bounds) =
+        words = Document::placed (style, bounds.left, bounds.top, lines)
         match marked
             false => words
             true => listConcat words (dot (bounds, bounds.left + widest (style, lines)))
 
     widest (style, lines) = foldList (lines, 0.0, \(maxWidth, text) => max maxWidth (Painter::wide (style, text)))
 
-    placed (store, location, style : design::BoxStyle, area : Area, showNew, slug, all : Flow) =
+    placed (location, style : design::BoxStyle, area : Area, showNew, slug, all : Flow) =
         use raw <- andThen (shadcn_content::Pages::source (shadcn_content::BaseUI, slug))
         title = shadcn_content::Reader::title raw
-        marked = showNew && shadcn_content::Catalog::recent slug
+        marked = showNew && new slug
         extra = match marked
             true => 16.0
             false => 0.0
         lines = Document::wrap (style, area.wide - extra, title)
         bounds = area(wide = min area.wide (widest (style, lines) + extra), tall = toFloat (listLength lines) * style.text.lineHeight)
         Success(value = all(bottom = max all.bottom (bounds.top + bounds.tall),
-            shapes = listConcat (inked (store, style, lines, marked, bounds)) all.shapes,
+            shapes = listConcat (inked (style, lines, marked, bounds)) all.shapes,
             anchors = listPrepend all.anchors (item (location, slug, marked, title, bounds))))
 
     rows (store, location, style, area : Area, showNew, pending, column, all : Flow) = match pending
@@ -65,7 +65,7 @@ module ComponentsIndex
         [slug, ...rest] =>
             gap = across store.wide
             bounds = area(left = area.left + column * (area.wide + gap))
-            use next <- andThen (placed (store, location, style, bounds, showNew, slug, all))
+            use next <- andThen (placed (location, style, bounds, showNew, slug, all))
             match column + 1.0 == columns store.wide
                 true => rows (store, location, style, area(top = next.bottom + down store.wide), showNew, rest, 0.0, next)
                 false => rows (store, location, style, area, showNew, rest, column + 1.0, next)
@@ -82,17 +82,39 @@ module ComponentsIndex
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
         bare = design::Styles::plain ink
         line = Painter::box (bare(paint = design::Solid(_0 = ink)), area(tall = 1.0), 1)
-        use paragraph <- andThen (Body::paragraph (theme, store.dark, area(top = area.top + 25.0), shadcn_content::Words::read shadcn_content::Catalog::closing))
+        use paragraph <- andThen (Body::paragraph (theme, store.dark, area(top = area.top + 25.0), [
+            shadcn_content::Plain(plain = "Can't find what you need? Try the "),
+            shadcn_content::Link(link = [shadcn_content::Plain(plain = "registry directory")], address = "https://ui.shadcn.com/docs/directory"),
+            shadcn_content::Plain(plain = " for community-maintained components.")]))
         Success(value = paragraph(shapes = listConcat line paragraph.shapes))
 
     (** The index's shapes and named destinations, from its title to its last paragraph. *)
     export laid (store, location, theme) =
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
-        use header <- andThen (Document::header (shadcn_content::Catalog::title, shadcn_content::Catalog::description, store.wide, theme))
+        use header <- andThen (Document::header ("Components", "Here you can find all the components available in the library. We are working on adding more components.", store.wide, theme))
         area = header.preview
         pages = shadcn_content::Pages::entries shadcn_content::BaseUI
-        use recent <- andThen (section (store, location, ink, area, shadcn_content::Catalog::newHeading, false, filterList (pages, shadcn_content::Catalog::recent)))
-        use all <- andThen (section (store, location, ink, area(top = recent.bottom + 32.8125), shadcn_content::Catalog::allHeading, true, pages))
+        use recent <- andThen (section (store, location, ink, area, "New Components", false, filterList (pages, new)))
+        use all <- andThen (section (store, location, ink, area(top = recent.bottom + 32.8125), "All Components", true, pages))
         use note <- andThen (closing (store, area(top = all.bottom + 32.0), theme))
         shapes = listConcat (listConcat header.shapes recent.shapes) (listConcat all.shapes note.shapes)
         Success(value = all(bottom = note.bottom, shapes = shapes, anchors = listConcat recent.anchors all.anchors))
+
+    underlines (style : design::BoxStyle, left, top, lines) = match lines
+        [] => []
+        [line, ...rest] => listConcat (Painter::underline (style, line, left, top, 1)) (underlines (style, left, top + style.text.lineHeight, rest))
+
+    lined (style : design::BoxStyle, anchor) =
+        font = style.text
+        link = style(text = font(underlineOffset = 4.0))
+        title = match endsWith (anchor.label, " New")
+            true => take anchor.label (satSub (length anchor.label) 4)
+            false => anchor.label
+        underlines (link, anchor.place.left, anchor.place.top, Document::wrap (link, anchor.place.wide, title))
+
+    (** The underline of the link under the pointer. *)
+    export hovered store =
+        use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
+        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
+        under = filterList (store.page.anchors, \anchor => Areas::contains (anchor.place, store.x, store.y))
+        Success(value = Drawn(shapes = foldList (under, [], \(all, anchor) => listConcat all (lined (itemStyle (ink, store.wide), anchor))), controls = []))

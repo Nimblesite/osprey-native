@@ -48,22 +48,31 @@ type DisclosureExample =
     boxed : bool
     items : List<Disclosure>
 
-type DisclosureRow =
+type Lettering =
     key : string
     item : Disclosure
-    trigger : Area
-    panel : List<string>
-    height : float
+    question : List<ui::Primitive>
+    answer : List<ui::Primitive>
+    full : float
     last : bool
 
-type PlacedExample =
+type DisclosureRow =
+    lettering : Lettering
+    trigger : Area
+    height : float
+
+type LaidExample =
     example : DisclosureExample
     frame : Area
+    items : List<Lettering>
+
+type PlacedExample =
+    laid : LaidExample
     rows : List<DisclosureRow>
 
 type AccordionInks =
+    ground : design::Rgba
     divider : design::Rgba
-    body : design::BoxStyle
     icon : design::BoxStyle
 
 type Drawn =
@@ -104,6 +113,31 @@ type Inks =
     muted : design::Rgba
     code : design::Rgba
 
+type Tile =
+    number : int
+    tall : float
+    shapes : List<ui::Primitive>
+
+type Laid =
+    key : string
+    problem : string
+    ground : design::Rgba
+    anchors : List<Anchor>
+    examples : List<LaidExample>
+    tiles : List<Tile>
+
+type Move =
+    key : string
+    from : float
+    toward : float
+    began : Option<float>
+    duration : float
+    easing : List<float>
+
+type Told =
+    now : float
+    reduced : bool
+
 type Store =
     dark : bool
     wide : float
@@ -115,5 +149,7 @@ type Store =
     navigation : Navigation
     expanded : List<string>
     armed : string
-    frames : List<Frame>
-    framedFor : string
+    page : Laid
+    moving : List<Move>
+    clock : float
+    ticking : bool

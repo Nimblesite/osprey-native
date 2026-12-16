@@ -9,7 +9,7 @@ compiled directly by Osprey into `design::ColourMath`.
 This module imports `ColourMath` and proves the exact range, boundary, monotonicity and
 state-machine invariants of those formulas over exact scaled arithmetic (arbitrary scale `S > 0`
 representing `[0, 1]`, eliminating the `0..255` alpha restriction and integer radius truncation
-mismatch) with zero admitted axioms (`scripts/proof/Axioms.lean`):
+mismatch) with zero admitted axioms (`src/osprey/packages/uitest/tests/proofs/Axioms.lean`):
 
 * **Unit-interval & channel clamping (`[DESIGN-CORE-OKLCH]`):** `clampUnit` over any positive
   scale `S` stays in `[0, S]`, is the identity on `[0, S]`, is idempotent and monotone;

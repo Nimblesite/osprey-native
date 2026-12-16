@@ -10,6 +10,21 @@ Port the component gallery at [ui.shadcn.com/docs/components](https://ui.shadcn.
 shadcn plan. Those plans supply parts of it: [styled controls](design-native-styled.md), [components](design-components.md)
 and the [dashboard](shadcn-dashboard.md).
 
+## 🚨 FerroUI must paint the gallery, in the browser too [SHADCN-GALLERY-FERROUI]
+
+User order, 17 Dec 2026: the gallery exists to show FerroUI rendering in the browser. This replaces every line below that lets the web host's canvas paint it.
+
+**Today:** the Osprey app is wasm, but ospreylang's shared TypeScript (`osprey-ui/webview/scene.ts`) paints its shapes with Canvas 2D. No FerroUI code is in the page.
+
+**Keep:** the Osprey app, its content, addresses and scene shapes. **Replace:** the browser painter.
+
+- [ ] `libferroui_capi` builds for `wasm32-unknown-emscripten` with its `browser` feature and the areas our host calls. FerroUI's CI only type-checks this build (`capi.yml`, `hosts-browser`); it has not been run in a page
+- [ ] A page shows one shape painted by FerroUI through `ferro_view_create(id, FERRO_VIEW_BROWSER)`
+- [ ] `src/toolchain/hosts/ferroui` runs on it, driven by the page instead of `ferro_app_run`
+- [ ] The Osprey gallery module's frames and events go through that host; the Accordion page works by pointer, keyboard and screen reader
+- [ ] A browser test fails unless FerroUI painted the canvas
+- [ ] The gallery no longer loads the TypeScript painter, and its size, start-up and frame times are measured
+
 ## The bug: it was never ported [SHADCN-GALLERY-PORT]
 
 [Issue #92](https://github.com/Nimblesite/osprey-native/issues/92). The website's components page was a hand-written HTML and CSS

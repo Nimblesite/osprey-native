@@ -6,58 +6,81 @@ module App
     wornBy (store, place) =
         over = store.x >= place.left && store.x < place.left + place.wide && store.y >= place.top && store.y < place.top + place.tall
         match over
-            false => ""
+            false => design::States::rest ()
             true => match store.down
-                true => "hover,pressed"
-                false => "hover"
+                true => design::States::pressed
+                false => design::States::hover
+
+    appearance store = match store.dark
+        true => design::Dark
+        false => design::Light
 
     // The one place that asks `@osprey/shadcn` for a style.
-    style (store, props, states) = shadcn::Shadcn::style ("button", "button", props, states, store.dark, 1280) ?: design::Styles::plain (design::Colours::clear ())
+    style (store, element, states) = shadcn::Shadcn::style (element, states, appearance store, 1280)
 
     sized extent = match extent
+        design::Sized length => Success(value = length.points)
+        design::Natural => Error(message = "The Button theme did not specify a height.")
+
+    natural (look, words) = match look.size.width
         design::Sized length => length.points
-        design::Natural => 0.0
+        design::Natural => Painter::around look + Painter::wide (look, words)
 
-    natural (store, props, words) =
-        look = style (store, props, "")
-        match look.size.width
-            design::Sized length => length.points
-            design::Natural => Painter::around look + Painter::wide (look, words)
-
-    outline () = "variant=outline"
+    outline size = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonOutline, size = size, icon = false)
 
     // Upstream's ArrowUpIcon.
     arrowUp () = [[5.0, 12.0, 12.0, 5.0, 19.0, 12.0], [12.0, 19.0, 12.0, 5.0]]
 
     (** Upstream's `button-demo`: two buttons in a row, 8 points apart, in the middle of the window. *)
-    export demo store =
-        first = natural (store, outline (), "Button")
-        tall = sized ((style (store, outline (), "")).size.height)
+    demo store =
+        element = outline shadcn::ButtonSizeDefault
+        use look <- andThen (style (store, element, design::States::rest ()))
+        use tall <- andThen (sized look.size.height)
+        first = natural (look, "Button")
         left = (store.wide - first - 8.0 - tall) / 2.0
         top = (store.tall - tall) / 2.0
-        [Pressable(name = "Button", props = outline (), words = "Button", strokes = [], place = Area(left = left, top = top, wide = first, tall = tall)),
-         Pressable(name = "Submit", props = "${outline ()},size=icon", words = "", strokes = arrowUp (), place = Area(left = left + first + 8.0, top = top, wide = tall, tall = tall))]
+        Success(value = [Pressable(name = "Button", element = element, words = "Button", strokes = [], place = Area(left = left, top = top, wide = first, tall = tall)),
+         Pressable(name = "Submit", element = outline shadcn::ButtonSizeIcon, words = "", strokes = arrowUp (), place = Area(left = left + first + 8.0, top = top, wide = tall, tall = tall))])
 
     drawn (store, one) =
-        look = style (store, one.props, wornBy (store, one.place))
+        use look <- andThen (style (store, one.element, wornBy (store, one.place)))
         inside = match one.words == ""
             true => Painter::icon (look, one.strokes, one.place.left + (one.place.wide - 16.0) / 2.0, one.place.top + (one.place.tall - 16.0) / 2.0, 16.0, 2)
             false => Painter::words (look, one.words, one.place.left + (one.place.wide - Painter::wide (look, one.words)) / 2.0, one.place.top + (one.place.tall - look.text.lineHeight) / 2.0, 2)
-        listConcat (Painter::box (look, one.place, 1)) inside
+        Success(value = listConcat (Painter::box (look, one.place, 1)) inside)
 
     access one = ui::Accessible(accessRole = ui::Pressable, accessLabel = one.name, accessLeft = one.place.left, accessTop = one.place.top, accessWidth = one.place.wide, accessHeight = one.place.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = false)
 
     // The page behind everything, in the theme's background.
-    page store =
-        theme = shadcn::Shadcn::theme store.dark ?: shadcn::Theme(dark = store.dark, legible = false, radius = 0.0, swatches = [])
-        ground = shadcn::Themes::colour (theme, "background") ?: design::Colours::clear ()
+    page (store, ground) =
         bare = design::Styles::plain ground
         Painter::box (bare(paint = design::Solid(_0 = ground)), Area(left = 0.0, top = 0.0, wide = store.wide, tall = store.tall), 0)
 
-    shapes store = foldList (demo store, page store, \(all, one) => listConcat all (drawn (store, one)))
+    appended (store, collected, one) =
+        use all <- andThen collected
+        use shape <- andThen (drawn (store, one))
+        Success(value = listConcat all shape)
+
+    shapes (store, controls) =
+        use theme <- andThen (shadcn::Shadcn::theme (appearance store))
+        use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
+        foldList (controls, Success(value = page (store, ground)), \(all, one) => appended (store, all, one))
+
+    canvas (store, primitives, controls) =
+        ui::Scene(sceneWidth = store.wide, sceneHeight = store.tall, sceneZoom = 0.0 - 1.0, atlas = [], primitives = primitives, play = Touched, sceneAccess = controls)
+
+    failure (store, reason) =
+        white = design::Colours::solid (255, 255, 255)
+        black = design::Colours::solid (0, 0, 0)
+        ink = design::Styles::plain black
+        canvas (store, listConcat (page (store, white)) (Painter::words (ink, reason, 16.0, 16.0, 1)), [])
 
     (** The canvas for `store`: every shape, and every control by its name. *)
-    export scene store = ui::Scene(sceneWidth = store.wide, sceneHeight = store.tall, sceneZoom = 0.0 - 1.0, atlas = [], primitives = shapes store, play = Touched, sceneAccess = mapList (demo store, access))
+    export scene store = match demo store
+        Error reason => failure (store, reason)
+        Success controls => match shapes (store, controls)
+            Error reason => failure (store, reason)
+            Success primitives => canvas (store, primitives, mapList (controls, access))
 
     (** The gallery in shadcn's documentation width, until its window says its own size: a browser measures only a scene that has one. *)
     export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()))
@@ -69,19 +92,23 @@ module App
             "web" => ui::Runtime::asking (store(navigation = Opening), [BrowserRoute::address ()])
             _ => ui::Runtime::step store
 
-    under (store, x, y) = match filterList (demo store, \one => x >= one.place.left && x < one.place.left + one.place.wide && y >= one.place.top && y < one.place.top + one.place.tall)
+    under (controls : List<Pressable>, x : float, y : float) = match filterList (controls, \one => x >= one.place.left && x < one.place.left + one.place.wide && y >= one.place.top && y < one.place.top + one.place.tall)
         [one, ..._] => one.name
         [] => ""
 
     // A press counts when the button goes up on what it went down on, as in a browser.
-    pointed (store, x, y, down) =
-        there = under (store, x, y)
-        pressed = match store.down && !down && there != "" && there == under (store, store.x, store.y)
+    pointed (store, controls, x, y, down) =
+        there = under (controls, x, y)
+        pressed = match store.down && !down && there != "" && there == under (controls, store.x, store.y)
             true => there
             false => store.last
         ui::Runtime::step (store(x = x, y = y, down = down, last = pressed))
 
-    touched (store, input) = ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointed (store, x, y, down), \(wide, tall) => ui::Runtime::step (store(wide = wide, tall = tall)), \(_, _) => ui::Runtime::step store)
+    pointer (store, x, y, down) = match demo store
+        Error _ => ui::Runtime::step store
+        Success controls => pointed (store, controls, x, y, down)
+
+    touched (store, input) = ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointer (store, x, y, down), \(wide, tall) => ui::Runtime::step (store(wide = wide, tall = tall)), \(_, _) => ui::Runtime::step store)
 
     // The theme follows the host's, which may change while the gallery is open.
     update (context, held, message) =

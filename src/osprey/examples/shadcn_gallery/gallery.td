@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import shadcn_content::Location
+# osprey import shadcn_content::Location shadcn::Element
 
 # The canvas action.
 union Act {
@@ -19,7 +19,7 @@ type Area {
 # A Button and its place on the canvas.
 type Pressable {
     name: String
-    props: String
+    element: Element
     words: String
     strokes: List<List<Float>>
     place: Area

@@ -24,13 +24,13 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
 
 ## Where it stands (16 December 2026, 22:25)
 
-**Almost nothing is drawn yet.** The words are here and the foundations work; the components are still to do.
+The local WASM website draws the component titles and introductions and the default Accordion preview. The full pages remain open.
 
 | Part | Done | Of |
 | --- | --- | --- |
 | Pages whose words are in the repository and held to upstream | 198 | 198 |
 | Pages the app shows in full | 0 | 198 (each shows only its title and introduction) |
-| Previews the app draws | 1 (`button-demo`) | 1,497 |
+| Previews the app draws | 4 (`button-demo`, plus `accordion-demo` on all three tabs) | 1,497 |
 | Components in the `nova` and `rhea` styles the previews wear | 0 | 66 |
 | Components in the older `new-york-v4` style | 25 | 25 |
 | Groups of animations | 0 | 12 |
@@ -38,7 +38,7 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
 
 **What holds it up, in order:**
 
-1. The painter places two buttons by hand. Plain text wraps, but without layout (rows, columns, mixed text, scrolling) no page or second component can be drawn.
+1. The painter places the default Accordion preview and wraps the introduction. The remaining page layout, controls and scrolling are still in progress.
 2. Typed names ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)) are half done and not committed, and newer commits already call them, so the branch's newest commit does not compile.
 3. The `nova` style has not been started.
 4. Clipping ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), accessible roles and focus ([osprey#627](https://github.com/Nimblesite/osprey/issues/627),

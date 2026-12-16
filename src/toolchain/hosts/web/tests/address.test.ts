@@ -1,4 +1,4 @@
-// The browser host's page addresses (`browser`: `address`, `visit`, `visited`) ([UI-EFFECTS]).
+// The browser host's page addresses and display frames (`browser`: `address`, `visit`, `visited`, `frame`) ([UI-EFFECTS]).
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
@@ -98,4 +98,46 @@ test("a canvas link and the browser's Back button answer the same address subscr
   back();
   assert.equal(await next, initial);
   assert.equal(steps.length, 1);
+});
+
+test("each display frame is told once with its moment and the person's motion setting, and a cancelled one never comes", async (t) => {
+  const due = new Map<number, (now: number) => void>();
+  let next = 0;
+  let still = false;
+  const doubles: Record<string, unknown> = {
+    requestAnimationFrame: (tell: (now: number) => void) => { due.set((next += 1), tell); return next; },
+    cancelAnimationFrame: (id: number) => { due.delete(id); },
+    matchMedia: (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" && still }),
+  };
+  for (const [name, value] of Object.entries(doubles)) globals[name] = value;
+  t.after(() => { for (const name of Object.keys(doubles)) delete globals[name]; });
+  const shown = (now: number): void => {
+    const told = [...due.values()];
+    due.clear();
+    for (const tell of told) tell(now);
+  };
+  const told = async (answer: Promise<{ detail: string }>): Promise<unknown> => JSON.parse((await answer).detail) as unknown;
+
+  const first = told(call("frame"));
+  let answered = false;
+  void first.then(() => { answered = true; });
+  await Promise.resolve();
+  assert.equal(answered, false, "nothing is told before the display draws");
+  shown(1000.5);
+  assert.deepEqual(await first, { now: 1000.5, reduced: false });
+  assert.equal(due.size, 0, "one question asks for one frame");
+
+  still = true;
+  const second = told(call("frame"));
+  shown(1008.8);
+  assert.deepEqual(await second, { now: 1008.8, reduced: true });
+
+  const asked = new AbortController();
+  const waiting = call("frame", undefined, asked.signal);
+  assert.equal(due.size, 1);
+  asked.abort(new Error("cancelled"));
+  await assert.rejects(waiting, /cancelled/);
+  assert.equal(due.size, 0);
+  await assert.rejects(call("frame", undefined, asked.signal), /cancelled/);
+  assert.equal(due.size, 0, "a question already cancelled asks for no frame");
 });

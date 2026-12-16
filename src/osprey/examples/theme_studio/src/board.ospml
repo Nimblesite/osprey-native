@@ -1,0 +1,157 @@
+// Real shadcn components, styled by `@osprey/shadcn` and drawn as shapes on a canvas ([UI-SCENE]): the same numbers a
+// browser would be given, with no browser.
+namespace themestudio
+
+import design::Colours
+import design::States
+import shadcn::Cascade
+import shadcn::Shadcn
+import ui::Scenes
+
+(** One component on the board: its name, which shadcn part it is, the words on it and where it sits. *)
+type Sample =
+    label : string
+    component : string
+    props : string
+    words : string
+    left : float
+    top : float
+    wide : float
+
+(** A sample with the style shadcn gives it now. *)
+type Styled =
+    sample : Sample
+    box : design::BoxStyle
+    tall : float
+
+(** What a check found: how far the words stand out from what is behind them, and how far they must. *)
+type Verdict =
+    ratio : float
+    needed : float
+
+(** Lays out, styles, draws and checks the samples. *)
+module Board
+    (** The board's size in points. *)
+    export wide = 640.0
+    export tall = 560.0
+
+    sample (label, component, props, words, left, top, wide) = Sample(label = label, component = component, props = props, words = words, left = left, top = top, wide = wide)
+
+    (** The samples, in reading order. *)
+    export samples () = [
+        sample ("Default button", "button", "variant=default", "Save changes", 32.0, 72.0, 132.0),
+        sample ("Secondary button", "button", "variant=secondary", "Preview", 180.0, 72.0, 104.0),
+        sample ("Outline button", "button", "variant=outline", "Cancel", 300.0, 72.0, 96.0),
+        sample ("Ghost button", "button", "variant=ghost", "Skip", 412.0, 72.0, 80.0),
+        sample ("Destructive button", "button", "variant=destructive", "Delete", 508.0, 72.0, 96.0),
+        sample ("Small button", "button", "variant=default,size=sm", "Add", 32.0, 136.0, 72.0),
+        sample ("Large button", "button", "variant=default,size=lg", "Get started", 124.0, 132.0, 140.0),
+        sample ("Link button", "button", "variant=link", "Read the guide", 284.0, 134.0, 132.0),
+        sample ("Default badge", "badge", "variant=default", "New", 32.0, 232.0, 48.0),
+        sample ("Secondary badge", "badge", "variant=secondary", "Draft", 96.0, 232.0, 54.0),
+        sample ("Destructive badge", "badge", "variant=destructive", "Overdue", 166.0, 232.0, 70.0),
+        sample ("Outline badge", "badge", "variant=outline", "v1.4", 252.0, 232.0, 50.0),
+        sample ("Text field", "input", "", "ada@example.com", 32.0, 308.0, 270.0),
+        sample ("Note field", "textarea", "", "Anything else we should know?", 324.0, 308.0, 280.0),
+        sample ("Card", "card", "", "Team plan", 32.0, 424.0, 270.0),
+        sample ("Alert", "alert", "", "Your trial ends on Friday", 324.0, 424.0, 280.0),
+    ]
+
+    part given = match given.component
+        "button" => "button"
+        name => name
+
+    heightOf (box : design::BoxStyle) = match box.size.height
+        design::Sized length => length.points
+        design::Natural => match box.size.minHeight
+            design::Sized length => length.points
+            design::Natural => box.text.lineHeight + box.padding.top + box.padding.bottom
+
+    (** `given` as shadcn styles it in `theme` and `states`, or why it does not. *)
+    export styled (theme, states, given) = match Shadcn::part (theme, 1024, given.component, part given, given.props)
+        Error why => Error(message = why)
+        Success drawing => match States::named states
+            Error why => Error(message = why)
+            Success now =>
+                box = Cascade::paint (drawing, now)
+                Success(value = Styled(sample = given, box = box, tall = heightOf box))
+
+    // ---- shapes ----
+    tint (c : design::Rgba, share) = ui::Solid(tint = ui::Rgb(red = toFloat c.red / 255.0, green = toFloat c.green / 255.0, blue = toFloat c.blue / 255.0, alpha = c.alpha * share))
+
+    arc (r, x, y) = ui::ArcTo(radiusX = r, radiusY = r, rotation = 0.0, large = false, sweep = true, toX = x, toY = y)
+
+    // A rounded box `out` points bigger than (x, y, w, h) on every side; a corner never passes half the shorter side.
+    rounded (x, y, w, h, corner, out) =
+        l = x - out
+        t = y - out
+        r = x + w + out
+        b = y + h + out
+        c = max 0.0 (min (corner + out) (min (r - l) (b - t) * 0.5))
+        [ui::MoveTo(toX = l + c, toY = t), ui::LineTo(toX = r - c, toY = t), arc (c, r, t + c), ui::LineTo(toX = r, toY = b - c), arc (c, r - c, b), ui::LineTo(toX = l + c, toY = b), arc (c, l, b - c), ui::LineTo(toX = l, toY = t + c), arc (c, l + c, t), ui::Close]
+
+    around (s, out) = rounded (s.sample.left, s.sample.top, s.sample.wide, s.tall, s.box.corners.topLeft, out)
+
+    stroke width = ui::Line(width = width, dashes = [], bevel = false)
+
+    filled s = match s.box.paint
+        design::Solid colour => [Scenes::path (around (s, 0.0), ui::Fill, tint (colour, s.box.opacity), 2)]
+        _ => []
+
+    edged s = match s.box.border.widths.top > 0.0
+        true => [Scenes::path (around (s, 0.0 - s.box.border.widths.top * 0.5), stroke s.box.border.widths.top, tint (s.box.border.colour, s.box.opacity), 3)]
+        false => []
+
+    ringed s = match s.box.ring.width > 0.0
+        true => [Scenes::path (around (s, s.box.ring.width * 0.5 + s.box.ring.offset), stroke s.box.ring.width, tint (s.box.ring.colour, s.box.opacity), 1)]
+        false => []
+
+    packed (c : design::Rgba, share) = Scenes::rgba (c.red, c.green, c.blue, floatToInt (round (c.alpha * share * 255.0)) ?: 255)
+
+    // Buttons and badges centre their words; fields, cards and alerts start them at their padding.
+    centred s = s.sample.component == "button" || s.sample.component == "badge"
+
+    lettered s =
+        size = s.box.text.size
+        pad = max 12.0 s.box.padding.left
+        top = match s.sample.component == "textarea" || s.sample.component == "card"
+            true => s.sample.top + max 8.0 s.box.padding.top
+            false => s.sample.top + (s.tall - size * 1.25) * 0.5
+        match centred s
+            true => [Scenes::lettering (s.sample.words, s.sample.left + s.sample.wide * 0.5, top, size, packed (s.box.ink, s.box.opacity), 1, toFloat s.box.text.weight, 4)]
+            false => [Scenes::lettering (s.sample.words, s.sample.left + pad, top, size, packed (s.box.ink, s.box.opacity), 0, toFloat s.box.text.weight, 4)]
+
+    // A dashed frame, so what is picked never rests on colour alone.
+    picked (s, name, ink) = match s.sample.label == name
+        true => [Scenes::path (around (s, 7.0), ui::Line(width = 1.5, dashes = [4.0, 3.0], bevel = false), tint (ink, 1.0), 5)]
+        false => []
+
+    (** Every shape of `s`; the sample called `name` is framed in `ink`. *)
+    export drawn (s, name, ink) = listConcat (listConcat (ringed s) (filled s)) (listConcat (edged s) (listConcat (lettered s) (picked (s, name, ink))))
+
+    (** A heading over a row of samples. *)
+    export heading (text, top, ink) = Scenes::lettering (text, 32.0, top, 13.0, packed (ink, 1.0), 0, 600.0, 4)
+
+    (** The page colour behind the samples. *)
+    export page colour = Scenes::rect (wide * 0.5, tall * 0.5, wide, tall, 0.0, packed (colour, 1.0), 0)
+
+    // ---- the check ----
+    // What is really behind the words: the sample's own fill over the page, or the page alone.
+    behind (box : design::BoxStyle, page) = match box.paint
+        design::Solid colour => Colours::over (colour, page)
+        _ => page
+
+    (** How well `s` can be read on `page`. WCAG AA asks 4.5 to 1 of words this size, and nothing of a disabled control. *)
+    export verdict (s, page, disabled) =
+        needed = match disabled
+            true => 1.0
+            false => 4.5
+        Verdict(ratio = Colours::contrast (s.box.ink, behind (s.box, page)), needed = needed)
+
+    (** Whether a verdict passes. *)
+    export passes v = v.ratio >= v.needed
+
+    (** The sample at (x, y), or `otherwise`. *)
+    export hit (all, x, y, otherwise) = match filterList (all, \(s : Styled) => x >= s.sample.left && x <= s.sample.left + s.sample.wide && y >= s.sample.top && y <= s.sample.top + max 24.0 s.tall)
+        [s, ..._] => s.sample.label
+        [] => otherwise

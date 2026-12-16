@@ -1,0 +1,15 @@
+namespace app
+
+import ui::Views
+import themestudio::App
+import themestudio::Recipes
+
+(** Retains the application-specific surface between host calls. *)
+effect Keep
+    keep : ui::Surface<themestudio::Store, themestudio::Act> => Unit
+
+initial () = Recipes::start
+program () = App::program ()
+
+platform work =
+    ( Views::shared work)

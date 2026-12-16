@@ -1,0 +1,47 @@
+// Theme Studio's callbacks and message routing ([UI-STORE], [NATIVE-SHM-EVENT]).
+namespace themestudio
+
+import ui::Runtime
+import ui::Messages
+import ui::Inputs
+
+(** The application every Osprey Native host runs. *)
+module App
+    // The appearance starts as the system's own.
+    initial context = with (Recipes::start, \r => r(dark = context.hostDark))
+
+    with (store, change) = Runtime::step (store(recipe = change store.recipe))
+
+    texted (store, action, words) =
+        n = parseInt words ?: 0
+        match action
+            HueChosen => with (store, \r => r(hue = n))
+            ChromaChosen => with (store, \r => r(chroma = n))
+            LightnessChosen => with (store, \r => r(lightness = n))
+            RadiusChosen => with (store, \r => r(radius = n))
+            StateChosen => with (store, \r => r(mood = words))
+            _ => Runtime::step store
+
+    tapped (store, action) = match action
+        Mend => with (store, Recipes::mended)
+        _ => Runtime::step store
+
+    toggled (store, action, on) = match action
+        DarkChosen => with (store, \r => r(dark = on))
+        _ => Runtime::step store
+
+    touched (store, x, y, down) = match down
+        true => with (store, \r => r(picked = Board::hit (View::styled r, x, y, r.picked)))
+        false => Runtime::step store
+
+    controlled (store, action, input) = match action
+        Touched => Inputs::route (input, \(_, _) => Runtime::step store, \(x, y, down, _) => touched (store, x, y, down), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store)
+        _ => Runtime::step store
+
+    (** Routes each message to the change it makes; the rest leave the store as it is. *)
+    export update (_, store, message) =
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(action, words) => texted (store, action, words), onToggle = \(action, on) => toggled (store, action, on), onControl = \(action, input) => controlled (store, action, input)))
+
+    (** Theme Studio as its boundary runs it. *)
+    export program () = ui::Surfaces::themed (initial, update, View::regions, View::theme ())

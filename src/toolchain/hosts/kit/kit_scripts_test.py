@@ -274,6 +274,21 @@ class KitScriptsTests(unittest.TestCase):
             )
             self.assertEqual(bumped.stdout.splitlines(), all_hosts)
 
+            # A crate a host compiles by path is that host's input: every `path =` in its Cargo.toml rebuilds its kit.
+            hosts = "src/toolchain/hosts"
+            for host in ("gpui", "ferroui"):
+                for used in re.findall(r'path = "\.\./(\w[^"/]*)', (KIT.parent / host / "Cargo.toml").read_text(encoding="utf-8")):
+                    subprocess.run(["git", "tag", "-f", "v0.10.5"], cwd=repo, check=True, env=env, capture_output=True)
+                    source = repo / hosts / used / "src" / "lib.rs"
+                    source.parent.mkdir(parents=True, exist_ok=True)
+                    source.write_text(f"// {host}\n", encoding="utf-8")
+                    subprocess.run(["git", "add", "."], cwd=repo, check=True, env=env)
+                    subprocess.run(["git", "commit", "-q", "-m", used], cwd=repo, check=True, env=env)
+                    rebuilt = subprocess.run(
+                        ["bash", str(repo / "scripts" / "kits-changed.sh"), "v0.10.5", host], check=True, capture_output=True, text=True
+                    )
+                    self.assertEqual(rebuilt.stdout.splitlines(), [host], f"{host} compiles {used}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -261,6 +261,10 @@ stands (gaps, moving) =
     expect ([apart (shipping, returns), apart (returns, support)], gaps)
     expect (isEmpty driven.drivenSeen.renderedRequests, !moving)
 
+reaches (now, gaps, moving) =
+    displayed (now, false)
+    stands (gaps, moving)
+
 test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns back from where it is, and jumps for a person who wants less motion", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     opens accordionPage
@@ -276,19 +280,15 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     forEachList [["5000", "930", "430"], ["5050", "741", "695"], ["5100", "588", "909"], ["5150", "477", "1065"]] (\row =>
         displayed (toFloat (parseInt (listGet row 0 ?: "") ?: 0), false)
         stands (listDrop row 1, true))
-    displayed (5200.0, false)
-    stands (["430", "1130"], false)
+    reaches (5200.0, ["430", "1130"], false)
     // Turned back halfway, it carries on from there, with no jump, and asks for one frame at a time.
     tap returns
     displayed (6000.0, false)
-    displayed (6100.0, false)
-    stands (["430", "651"], true)
+    reaches (6100.0, ["430", "651"], true)
     tap returns
     stands (["430", "651"], false)
-    displayed (6108.0, false)
-    stands (["430", "651"], true)
-    displayed (6308.0, false)
-    stands (["430", "1130"], false)
+    reaches (6108.0, ["430", "651"], true)
+    reaches (6308.0, ["430", "1130"], false)
     // Less motion: the first frame ends it.
     tap shipping
     hostRequested ()

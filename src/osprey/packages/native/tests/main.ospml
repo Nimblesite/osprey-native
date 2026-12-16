@@ -83,24 +83,26 @@ said (binding, words) = delivered (Surfaces::told (binding, words))
 // Every binding in `cases`, each beside the words it is sent and the message that routes or the refusal it names.
 expectSaid cases = forEachList (cases, \probe => expect (said (probe.binding, probe.words), probe.expected))
 
+hears (binding, words, expected) = { binding = binding, words = words, expected = expected }
+
 // The value kinds that accept no words, each beside the refusal it names; a lasso is sent `lassoWords`.
 wrongKindCases lassoWords = [
-{ binding = ui::StrokeInput(action = probe::Load), words = "1,2", expected = "A board control was sent a value of the wrong kind" },
-{ binding = ui::LassoInput(action = probe::Load), words = lassoWords, expected = "A lasso control was sent a value of the wrong kind" },
-{ binding = ui::SceneInput(action = probe::Load), words = "", expected = "A scene control was sent a value of the wrong kind" },
+hears (ui::StrokeInput(action = probe::Load), "1,2", "A board control was sent a value of the wrong kind"),
+hears (ui::LassoInput(action = probe::Load), lassoWords, "A lasso control was sent a value of the wrong kind"),
+hears (ui::SceneInput(action = probe::Load), "", "A scene control was sent a value of the wrong kind"),
 ]
 
 // The value kinds that carry words, each beside the message those words route.
 saidValueCases () = [
-{ binding = ui::Tap(action = probe::Load), words = "ignored", expected = "tap load" },
-{ binding = ui::FlagInput(action = probe::Load), words = "true", expected = "flag load:true" },
-{ binding = ui::FlagInput(action = probe::Load), words = "yes", expected = "flag load:false" },
-{ binding = ui::ChoiceInput(action = probe::Load), words = "b", expected = "text load:b" },
-{ binding = ui::TextInput(action = probe::Typed), words = "Zoë", expected = "text typed:Zoë" },
-{ binding = ui::SizeInput(action = probe::Load), words = "junk", expected = "integer load:${Splitters::least}" },
-{ binding = ui::SizeInput(action = probe::Load), words = "99999", expected = "integer load:${Splitters::most}" },
-{ binding = ui::PlaceInput(action = probe::Load), words = "-4", expected = "integer load:0" },
-{ binding = ui::PlaceInput(action = probe::Load), words = "12", expected = "integer load:12" },
+hears (ui::Tap(action = probe::Load), "ignored", "tap load"),
+hears (ui::FlagInput(action = probe::Load), "true", "flag load:true"),
+hears (ui::FlagInput(action = probe::Load), "yes", "flag load:false"),
+hears (ui::ChoiceInput(action = probe::Load), "b", "text load:b"),
+hears (ui::TextInput(action = probe::Typed), "Zoë", "text typed:Zoë"),
+hears (ui::SizeInput(action = probe::Load), "junk", "integer load:${Splitters::least}"),
+hears (ui::SizeInput(action = probe::Load), "99999", "integer load:${Splitters::most}"),
+hears (ui::PlaceInput(action = probe::Load), "-4", "integer load:0"),
+hears (ui::PlaceInput(action = probe::Load), "12", "integer load:12"),
 ]
 
 // `held` reports no problem.

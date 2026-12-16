@@ -359,6 +359,9 @@ test ("malformed events are diagnosed, never guessed", \() => ui::Runtime::check
     refusedFrame (Probes::started ())
     // An appearance change redraws the same store in the other appearance.
     night = Probes::sent (Probes::started (), touchOf (Hosting::appearance, 0, "", true))
+    // What the host shows reaches the application's own context, or every later update would still see the light one.
+    expect (night.surfaceSession.sessionContext.hostDark, true)
+    expect ((Probes::sent (night, touchOf (Hosting::appearance, 0, "", false))).surfaceSession.sessionContext.hostDark, false)
     expect (Probes::problem night, "")
     expect (night.surfaceDark, true)))
 test ("contrast follows WCAG relative luminance", \() => ui::Runtime::checked (\() =>

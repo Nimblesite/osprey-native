@@ -350,6 +350,19 @@ module Drive
     *)
     export phase (d, name) = sent (d, touch (d, Hosting::phase, 0, name, "", 0.0, 0.0, false, false))
 
+    (** The host changes to its dark or light appearance.
+    # Examples
+    ```osprey
+    program = ui::Program(programInit = \_ => ui::Runtime::step 0, programUpdate = \(_, store, _) => ui::Runtime::step store, programRender = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::button ("Add", "", 1))], programTheme = \_ => ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    night = Drive::appearance (Drive::launched (Drive::idle (program, 0), "macos", []), true)
+    print "${night.drivenSurface.surfaceSession.sessionContext.hostDark}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export appearance (d, dark) = sent (d, touch (d, Hosting::appearance, 0, "", "", 0.0, 0.0, dark, false))
+
     (** The platform opening `path` with the app.
     # Examples
     ```osprey

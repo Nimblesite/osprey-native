@@ -70,3 +70,14 @@ test ("a button is pressed by its name, and only where the pointer went down and
     pointer (first.accessLeft + 2.0, first.accessTop + 2.0, false)
     check "hover shows" "true" (toString (toString before != toString (scene ())))
     check "names stay" "Button,Submit" (join (mapList (tree (), \one => one.accessLabel)) ",")))
+
+test ("the gallery turns dark and back with the system while it is open", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "web", []))
+    viewed (480.0, 320.0)
+    light = toString (scene ())
+    forEachList [true, false] (\dark =>
+        step (\d => Drive::appearance (d, dark))
+        // The browser measures a canvas again whenever it is redrawn.
+        viewed (480.0, 320.0)
+        check "dark ${dark}" (toString dark) (toString (store ()).dark)
+        check "painted again, dark ${dark}" (toString dark) (toString (toString (scene ()) != light)))))

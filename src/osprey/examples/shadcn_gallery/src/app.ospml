@@ -101,7 +101,9 @@ module App
 
     touched (store, input) = ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointed (store, x, y, down), \(wide, tall) => ui::Runtime::step (store(wide = wide, tall = tall)), \(_, _) => ui::Runtime::step store)
 
-    update (_, store, message) =
+    // The theme follows the host's, which may change while the gallery is open.
+    update (context, held, message) =
+        store = held(dark = context.hostDark)
         still = ui::Messages::ignoring (message, ui::Runtime::step store)
         ui::Messages::dispatch (message, still(onControl = \(_, input) => touched (store, input)))
 

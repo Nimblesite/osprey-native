@@ -89,12 +89,12 @@ module Shadcn
     # Examples
     ```osprey
     shown (props, states) = match Shadcn::style ("button", "button", props, states, false, 1024)
-        Success style => "${design::Colours::hex style.ink} ${style.size.height} ${style.ring.width}"
+        Success style => "${design::Colours::hex style.ink} ${style.corners.topLeft} ${style.ring.width}"
         Error message => message
     print "${shown ("variant=outline,size=lg", "focus-visible")}; ${shown ("", "asleep")}"
     ```
     ```output
-    #0A0A0A Sized(Length(0.0, 40.0)) 3.0; unknown state `asleep`
+    #0A0A0A 8.0 3.0; unknown state `asleep`
     ```
     *)
     export style (component, name, props, states, dark, width) = match theme dark

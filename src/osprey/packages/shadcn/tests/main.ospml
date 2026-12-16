@@ -25,6 +25,8 @@ menu () = "dropdown-menu"
 
 menuItem () = "dropdown-menu-item"
 
+contextMenu () = "context-menu"
+
 widthOf mode = match endsWith (mode, " narrow")
     true => 375
     false => 1024
@@ -111,6 +113,15 @@ test ("every class upstream writes is understood, and one it does not write is n
         Error message => expect (message, "")
     expect (join (leftOut ()) " ", ""))
 
+strange () = "bg-primary/x items-stretchy shadow-huge rotate-x opacity-x leading-x text-[x] max-h-x gap-x-x"
+
+test ("classes upstream may write next are read too, and nonsense in any of them is named", \() =>
+    match Shadcn::theme false
+        Error message => expect (message, "")
+        Success theme =>
+            expect (join (Cascade::unknown (theme, "animate-spin items-stretch max-h-4 leading-snug")) "; ", "")
+            expect (join (Cascade::unknown (theme, strange ())) "; ", join (mapList (split (strange ()) " " ?: [], \class => "unknown class `${class}`")) "; "))
+
 accepted (component, part, props) = match Shadcn::style (component, part, props, "", false, 1024)
     Success _ => ""
     Error message => message
@@ -138,8 +149,10 @@ test ("every closed prop type names a value upstream has", \() =>
     expect (accepted ("alert-dialog", "alert-dialog-footer", AlertDialog::props (AlertDialog::Size::Sm, false)), "")
     expect (accepted (menu (), menuItem (), DropdownMenu::props (DropdownMenu::Variant::Default, true, DropdownMenu::Side::Bottom)), "")
     expect (accepted (menu (), menuItem (), DropdownMenu::props (DropdownMenu::Variant::Destructive, false, DropdownMenu::Side::Bottom)), "")
-    expect (accepted ("context-menu", "context-menu-item", ContextMenu::props (ContextMenu::Variant::Default, true, ContextMenu::Side::Bottom)), "")
-    expect (accepted ("context-menu", "context-menu-item", ContextMenu::props (ContextMenu::Variant::Destructive, false, ContextMenu::Side::Bottom)), "")
+    expect (accepted (contextMenu (), "context-menu-item", ContextMenu::props (ContextMenu::Variant::Default, true, ContextMenu::Side::Bottom)), "")
+    expect (accepted (contextMenu (), "context-menu-item", ContextMenu::props (ContextMenu::Variant::Destructive, false, ContextMenu::Side::Bottom)), "")
+    expect (join (mapList ([DropdownMenu::Side::Top, DropdownMenu::Side::Left, DropdownMenu::Side::Right], \side => accepted (menu (), "dropdown-menu-content", DropdownMenu::props (DropdownMenu::Variant::Default, false, side)))) "", "")
+    expect (join (mapList ([ContextMenu::Side::Top, ContextMenu::Side::Left, ContextMenu::Side::Right], \side => accepted (contextMenu (), "context-menu-content", ContextMenu::props (ContextMenu::Variant::Default, false, side)))) "", "")
     expect (accepted ("accordion", "accordion-item", shadcn::Accordion::props true), "")
     expect (accepted ("card", "card-header", shadcn::Card::props (true, true)), "")
     expect (join (mapList ([shadcn::Input::Type::Text, shadcn::Input::Type::File], \kind => accepted ("input", "input-file-button", shadcn::Input::props kind))) "", "")
@@ -152,6 +165,7 @@ refused (component, part, props, states) = match Shadcn::style (component, part,
     Error message => message
 
 test ("a name upstream does not have is an error that says which, never a default style", \() =>
+    expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4")
     expect (refused ("buton", button (), "", ""), "unknown component `buton`")
     expect (refused ("Button", button (), "", ""), "unknown component `Button`")
     expect (refused (button (), "lid", "", ""), "`button` has no part `lid`")

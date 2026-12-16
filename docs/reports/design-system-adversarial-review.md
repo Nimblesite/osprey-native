@@ -32,15 +32,59 @@ Fix a finding test-first, then tick it here with the commit. If you think one is
 - [ ] **[REVIEW-PROOFS-HOST-TABLE] medium, run.** `host_table_exact_equivalence` assumes a pressed part is hovered, which [REVIEW-STATE-PRESSED] shows the C ABI does not ensure. Fix that first, then prove the theorem about `States::across`.
 - [ ] **[REVIEW-PROOFS-CONTRAST] medium, run.** "Always between 1:1 and 21:1" is proved only for luminance already in range. [REVIEW-COLOUR-RANGE] breaks it.
 
+### Accessibility
+
+Upstream shadcn fails WCAG in places, so matching it exactly is not enough. Keep the Chromium comparison, and list each place the package is deliberately better than upstream.
+
+- [ ] **[REVIEW-A11Y-FOCUS] high, run.** The focus ring is `#A1A1A1` at 50%, which is 1.54:1 on a white page. WCAG 2.2 criterion 1.4.11 needs 3:1. A focused menu item changes only its fill, `#FFFFFF` to `#F5F5F5`, which is 1.09:1. Make both reach 3:1, light and dark, and make the conformance suite measure every focused style.
+- [ ] **[REVIEW-A11Y-ROLE] high, read.** `Part.role` holds drawing words such as `control` and `box`, and conformance accepts any non-empty string. A host or agent cannot tell a tab from a button. Give each part a role from a closed union.
+- [ ] **[REVIEW-A11Y-LABEL] high, read.** `labelled` is set per component, so `dialog-close`, an icon-only button, needs no name. Both select scroll buttons have the same gap. Ask for the name per part, and fail a control without one.
+- [ ] **[REVIEW-A11Y-CONTRAST] medium, read.** Conformance measures only the pairs its caller lists, and shadcn lists three. `Themes::from` checks that a custom theme's colours exist, not that they can be read. Derive the pairs from the resolved styles, and name the failing pair.
+- [ ] **[REVIEW-A11Y-INVALID] medium, run.** An invalid input differs from a resting one only in border colour (criterion 1.4.1). Say in the component contract that an invalid control carries a message, and enforce it.
+- [ ] **[REVIEW-A11Y-BADGE] low, read.** A link badge answers hover and focus, yet `badge` is declared as plain words that need no label.
+
+### Memory
+
+No crash, overflow or use after free was found.
+
+- [ ] **[REVIEW-MEMORY-LEAK-TEST] medium, read.** `capi/test.c` allows 8 MB of growth over 20,000 calls, so a leak of up to 419 bytes a call passes. It loops over one export of seven, and prints "ok" where it cannot read memory use. Compare exact live object and byte counts across all seven.
+- [ ] **[REVIEW-MEMORY-WASM] low, read.** Each wasm request allocates with `osp_alloc` and nothing frees it. If the compiler exports no release function, log that in Nimblesite/osprey.
+- [ ] **[REVIEW-MEMORY-RADIUS] low, read.** `Themes::from` does not check the radius, so a negative one is accepted. Refuse it by name.
+
+### Continuous integration and release
+
+- [ ] **[REVIEW-CI-ORACLE] high, read.** No make goal or workflow runs `tests/oracle`, so nothing compares the shadcn goldens. Run it in CI.
+- [ ] **[REVIEW-CI-GOLDEN-MISSING] high, read.** `wasm/golden.mjs` passes when an operating system has no committed goldens. CI runs it on Linux, which has none. A missing golden must fail.
+- [ ] **[REVIEW-CI-EXAMPLES] medium, read.** CI does not compare Orrery's goldens either. Owner: the lead.
+- [ ] **[REVIEW-RELEASE-LICENCE] high, run.** Seven source files say their class lists are copied under MIT and point to `NOTICE.md`. The package has no `NOTICE.md` and no `LICENSE`, and the archive script skips a missing licence silently. Add both, and make the script fail without them.
+- [ ] **[REVIEW-RELEASE-CARRY] medium, read.** `scripts/shadcn-capi.sh` builds when it cannot download the previous archive, though the steps that prepare that build were skipped. It also republishes a carried archive without checking its checksum.
+- [ ] **[REVIEW-RELEASE-ARM] low, read.** The script and spec support `linux-arm64`, but no release job builds it.
+
+### Specs
+
+- [ ] **[REVIEW-SPEC-STALE] medium, read.** `docs/specs/design/README.md` says "Nothing here is built". `DesignCore.md` gives `style` a signature the C library does not have, and names a proof kernel where the proofs are Lean.
+- [ ] **[REVIEW-SPEC-CHART] low, run.** The chart colours in `Shadcn.md` are not those of the pinned release. The code is right: its ten values match upstream's `themes.ts`. Correct the spec.
+- [ ] **[REVIEW-KIT-CONFORMANCE] medium, read.** The spec says `@osprey/design` owns the conformance suite, but it sits in that package's Material test folder, where no consumer can use it. Move it into the package.
+- [ ] **[REVIEW-TOKEN-MISSING] low, read.** `Cascade::token` answers a transparent colour for a token the theme lacks, so `Shadcn::part` with an incomplete `Theme` draws nothing and reports no error.
+
+## Fixed
+
+- [x] **[REVIEW-HOST-INK] high, run.** The FerroUI host drew pair values, field and picker labels and section titles in black whatever the theme, so they vanished on a dark one. They now take the theme's `text` colour.
+- [x] **[REVIEW-HOST-PICKER] high, run.** When a picker gained a choice at the front, the FerroUI host selected the right one but showed the words of another. Its items are now matched by key, not position. Theme Studio found it.
+
+## Rejected
+
+- The correctness reviewer wanted the chart tokens changed to match the spec. The pinned release has the values the code has.
+
 ## Reviews
 
 | Angle | Reviewer | State |
 | --- | --- | --- |
 | Formal verification | OspreyNativePi4 | Checked, above |
-| Accessibility | OspreyNativePi1 | Running |
-| Memory safety | OspreyNativePi2 | Running |
+| Accessibility | OspreyNativePi1 | Checked, above |
+| Memory safety | OspreyNativePi2 | Checked, above |
 | Duplication | OspreyNativePi3 | Running |
 | Test coverage | OspreyNativePi5 | Running |
 | Overfitting | OspreyNativePi6 | Running |
-| Security and release | OspreyNativePi7 | Running |
-| Correctness against the specs | OspreyNativePi8 | Running |
+| Security and release | OspreyNativePi7 | Checked, above |
+| Correctness against the specs | OspreyNativePi8 | Checked, above |

@@ -48,9 +48,12 @@ fn open_row(spacing: f64) -> Result<(), String> {
     cabi::frame_f64("Spacing", spacing)
 }
 
-fn emit_plain_text(text: &str, centered: bool) -> Result<(), String> {
+/// Text in the theme's own ink, or it would keep FerroUI's default black on a dark theme. A button's words wear the
+/// button's ink instead: `ink` is empty there and the block takes what its button sets.
+fn emit_plain_text(cx: &Cx<'_>, ink: &str, text: &str, centered: bool) -> Result<(), String> {
     cabi::frame_open("TextBlock", 0)?;
     cabi::frame_str("Text", text)?;
+    view::emit_colour(cx, "Foreground", ink)?;
     if centered {
         cabi::frame_str("VerticalAlignment", "Center")?;
     }
@@ -60,7 +63,7 @@ fn emit_plain_text(text: &str, centered: bool) -> Result<(), String> {
 pub(crate) fn pair(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_row(cx.look.gap())?;
     emit_muted(cx, tree::string(node, "label"))?;
-    emit_plain_text(tree::string(node, "value"), false)?;
+    emit_plain_text(cx, "text", tree::string(node, "value"), false)?;
     cabi::frame_close()
 }
 
@@ -70,7 +73,7 @@ pub(crate) fn label_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     if !sym.is_empty() {
         emit_symbol(cx, sym)?;
     }
-    emit_plain_text(tree::string(node, "label"), true)?;
+    emit_plain_text(cx, "text", tree::string(node, "label"), true)?;
     cabi::frame_close()
 }
 
@@ -156,7 +159,7 @@ pub(crate) fn empty(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 pub(crate) fn progress(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", 4.0)?;
-    emit_plain_text(tree::string(node, "label"), false)?;
+    emit_plain_text(cx, "text", tree::string(node, "label"), false)?;
     emit_muted(cx, tree::string(node, "detail"))?;
     cabi::frame_open("ProgressBar", 0)?;
     cabi::frame_bool("IsIndeterminate", true)?;
@@ -189,7 +192,7 @@ pub(crate) fn swatch(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     };
     open_row(cx.look.gap())?;
     emit_tile((16.0, 16.0), 3.0, fill, Some(HAIRLINE))?;
-    emit_plain_text(tree::string(node, "name"), true)?;
+    emit_plain_text(cx, "text", tree::string(node, "name"), true)?;
     cabi::frame_close()
 }
 
@@ -209,7 +212,7 @@ pub(crate) fn button_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     } else {
         open_row(6.0)?;
         emit_symbol(cx, sym)?;
-        emit_plain_text(label, true)?;
+        emit_plain_text(cx, "", label, true)?;
         cabi::frame_close()?;
     }
     cabi::frame_close()
@@ -230,11 +233,11 @@ fn apply_button_role(cx: &Cx<'_>, role: &str) -> Result<(), String> {
     }
 }
 
-fn open_labelled_box(label: &str) -> Result<(), String> {
+fn open_labelled_box(cx: &Cx<'_>, label: &str) -> Result<(), String> {
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", 4.0)?;
     if !label.is_empty() {
-        emit_plain_text(label, false)?;
+        emit_plain_text(cx, "text", label, false)?;
     }
     cabi::frame_open("TextBox", 0)
 }
@@ -261,7 +264,7 @@ pub(crate) fn field(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let value = tree::string(node, "value");
     let edit = tree::string(node, "commit") == "edit";
     let multiline = tree::flag(node, "multiline");
-    open_labelled_box(tree::string(node, "label"))?;
+    open_labelled_box(cx, tree::string(node, "label"))?;
     cabi::frame_str("Text", value)?;
     cabi::frame_str("PlaceholderText", tree::string(node, "prompt"))?;
     cabi::frame_bool("AcceptsReturn", multiline)?;
@@ -309,13 +312,14 @@ pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_row(cx.look.gap())?;
     let label = tree::string(node, "label");
     if !label.is_empty() {
-        emit_plain_text(label, true)?;
+        emit_plain_text(cx, "text", label, true)?;
     }
     open_selector(cx, "ComboBox", event, keys, tree::string(node, "selected").to_owned())?;
     cabi::frame_f64("MinWidth", 120.0)?;
     view::emit_colour(cx, "Foreground", "text")?;
     for choice in choices {
         cabi::frame_open("ComboBoxItem", 0)?;
+        cabi::frame_key_str(&format!("choice:{}", tree::string(choice, "key")))?;
         cabi::frame_str("Content", tree::string(choice, "label"))?;
         view::emit_colour(cx, "Foreground", "text")?;
         cabi::frame_close()?;
@@ -357,7 +361,7 @@ pub(crate) fn editor(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let inline = tree::flag(node, "inline");
     let edit_tag = cx.issue(Action::Text { event: edit, current: value.to_owned() });
     let _place_tag = cx.issue(Action::Caret { event: place, current: cursor });
-    open_labelled_box(tree::string(node, "label"))?;
+    open_labelled_box(cx, tree::string(node, "label"))?;
     cabi::frame_str("Text", value)?;
     cabi::frame_i64("CaretIndex", cursor)?;
     cabi::frame_bool("AcceptsReturn", !inline)?;

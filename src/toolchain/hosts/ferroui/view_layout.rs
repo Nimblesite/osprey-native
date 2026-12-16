@@ -86,9 +86,10 @@ fn open_card(cx: &Cx<'_>, line: &str, with_background: bool) -> Result<(), Strin
     Ok(())
 }
 
-fn emit_title(node: &Tree, size: Option<f64>) -> Result<(), String> {
+fn emit_title(cx: &Cx<'_>, node: &Tree, size: Option<f64>) -> Result<(), String> {
     cabi::frame_open("TextBlock", 0)?;
     cabi::frame_str("Text", tree::string(node, "title"))?;
+    view::emit_colour(cx, "Foreground", "text")?;
     cabi::frame_str("FontWeight", "SemiBold")?;
     if let Some(size) = size {
         cabi::frame_f64("FontSize", size)?;
@@ -116,7 +117,7 @@ pub(crate) fn alert(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_card(cx, "caution", false)?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", cx.look.gap())?;
-    emit_title(node, None)?;
+    emit_title(cx, node, None)?;
     cabi::frame_open("TextBlock", 0)?;
     cabi::frame_str("Text", tree::string(node, "message"))?;
     cabi::frame_str("TextWrapping", "Wrap")?;
@@ -130,7 +131,7 @@ pub(crate) fn section(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_card(cx, "separator", false)?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", cx.look.gap())?;
-    emit_title(node, None)?;
+    emit_title(cx, node, None)?;
     for item in tree::list(node, "children") {
         view::node(cx, item)?;
     }
@@ -152,7 +153,7 @@ pub(crate) fn screen(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_str("ColumnDefinitions", "*,Auto")?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_i64("Grid.Column", 0)?;
-    emit_title(node, Some(20.0))?;
+    emit_title(cx, node, Some(20.0))?;
     let subtitle = tree::string(node, "subtitle");
     if !subtitle.is_empty() {
         emit_muted(cx, subtitle)?;
@@ -272,7 +273,7 @@ pub(crate) fn dialog(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_card(cx, "separator", true)?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", cx.look.gap())?;
-    emit_title(node, Some(17.0))?;
+    emit_title(cx, node, Some(17.0))?;
     child(cx, node, "body")?;
     emit_dismissing(cx, "Close", event)?;
     cabi::frame_close()?;

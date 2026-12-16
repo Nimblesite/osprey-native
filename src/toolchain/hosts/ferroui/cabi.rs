@@ -98,6 +98,9 @@ extern "C" {
     fn ferro_get_i64_or(object: FerroHandle, property: i64, fallback: i64) -> i64;
     fn ferro_get_handle(object: FerroHandle, property: i64, result: *mut FerroHandle) -> FerroStatus;
 
+    #[cfg(test)]
+    fn ferro_get_value(object: FerroHandle, property: i64, kind: i32, value: *mut TaggedValue) -> FerroStatus;
+
     fn ferro_focus(object: FerroHandle) -> FerroStatus;
     #[cfg(feature = "desktop")]
     fn ferro_subscribe_dispatch(object: FerroHandle, event: i64, tag: i64) -> i64;
@@ -446,6 +449,26 @@ pub fn get_str(object: FerroHandle, prop: &str) -> String {
 pub fn get_i64(object: FerroHandle, prop: &str, fallback: i64) -> i64 {
     // SAFETY: reads an integer property with fallback on the UI thread.
     unsafe { ferro_get_i64_or(object, prop_id(prop), fallback) }
+}
+
+/// `FerroValue`: the kind, a reserved word, then 32 bytes of data whose first word holds a colour.
+#[cfg(test)]
+#[repr(C)]
+#[derive(Default)]
+struct TaggedValue {
+    kind: i32,
+    reserved: i32,
+    data: [i64; 4],
+}
+
+/// The colour of a brush or colour property as `0xAARRGGBB`.
+#[cfg(test)]
+pub fn get_colour(object: FerroHandle, prop: &str) -> Option<i64> {
+    const COLOUR: i32 = 6;
+    let mut out = TaggedValue::default();
+    // SAFETY: `out` is a live, aligned `FerroValue` of 40 bytes, written before the call returns.
+    let status = unsafe { ferro_get_value(object, prop_id(prop), COLOUR, &mut out) };
+    (status == FERRO_OK && out.kind == COLOUR).then_some(out.data[0])
 }
 
 pub fn get_handle(object: FerroHandle, prop: &str) -> Option<FerroHandle> {

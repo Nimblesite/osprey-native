@@ -356,3 +356,67 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         release_all(handles2);
     });
 }
+
+#[test]
+fn plain_text_wears_the_theme_ink_in_light_and_dark() {
+    let _serial = crate::ffi::test_support::serial();
+    with_root(|root, host| {
+        // Every kind whose words the host draws itself, away from a button, which wears `buttonText`.
+        let regions = vec![(
+            "root",
+            json!({"kind": "stack", "axis": "vertical", "children": [
+                {"kind": "pair", "label": "Key", "value": "Val"},
+                {"kind": "label", "label": "Tagged", "symbol": "info"},
+                {"kind": "field", "label": "Name", "value": "", "prompt": "", "event": 1},
+                {"kind": "picker", "label": "Size", "selected": "s", "event": 2, "choices": [{"key": "s", "label": "Small"}]},
+                {"kind": "section", "title": "Group", "footer": "", "children": []}
+            ]}),
+        )];
+        for (dark, ink) in [(false, "#111111"), (true, "#EEEEEE")] {
+            host.set_dark(dark);
+            host.adopt_for_test(shown_from_json(&regions, Some(full_theme_json()), HashMap::new(), vec![]));
+            host.redraw();
+            let handles = collect_handles(root);
+            let blocks = handles_of(&handles, "TextBlock");
+            for words in ["Val", "Tagged", "Name", "Size", "Group"] {
+                let block = blocks.iter().copied().find(|b| cabi::get_str(*b, "Text") == words).expect(words);
+                let worn = cabi::get_colour(block, "Foreground").map(|argb| format!("#{:06X}", argb & 0x00FF_FFFF));
+                assert_eq!(worn.as_deref(), Some(ink), "{words} with dark {dark}");
+            }
+            release_all(handles);
+        }
+    });
+}
+
+#[test]
+fn a_picker_shows_its_selection_when_choices_come_and_go() {
+    let _serial = crate::ffi::test_support::serial();
+    with_root(|root, host| {
+        let steps: [(&[&str], &str); 8] = [
+            (&["20", "40", "60"], "60"),
+            (&["47", "20", "40", "60"], "47"),
+            (&["20", "40", "60"], "20"),
+            (&["33", "20", "40", "60"], "60"),
+            (&["20", "40", "60"], "60"),
+            (&["60", "40"], "40"),
+            (&["5"], "5"),
+            (&["7", "7", "9"], "9"),
+        ];
+        for (at, (keys, selected)) in steps.into_iter().enumerate() {
+            let choices: Vec<_> = keys.iter().map(|k| json!({"key": k, "label": format!("{k}%")})).collect();
+            let regions = vec![(
+                "root",
+                json!({"kind": "picker", "label": "Lightness", "selected": selected, "event": 1, "choices": choices}),
+            )];
+            host.adopt_for_test(shown_from_json(&regions, Some(full_theme_json()), HashMap::new(), vec![]));
+            host.redraw();
+            let handles = collect_handles(root);
+            let combos = handles_of(&handles, "ComboBox");
+            assert_eq!(combos.len(), 1, "step {at}");
+            let index = keys.iter().position(|k| *k == selected).and_then(|i| i64::try_from(i).ok());
+            assert_eq!(Some(cabi::get_i64(combos[0], "SelectedIndex", -99)), index, "step {at} index");
+            assert_eq!(cabi::get_str(combos[0], "SelectionBoxItem"), format!("{selected}%"), "step {at} words");
+            release_all(handles);
+        }
+    });
+}

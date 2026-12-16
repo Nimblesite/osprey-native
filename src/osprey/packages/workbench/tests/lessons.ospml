@@ -186,6 +186,10 @@ module LessonCases
 
     markOf tutor = markKey (tutor, "l/swap")
 
+    marksSaved (tutor, mark, tries) =
+        expect (savedMark (tutor, "l/swap"), mark)
+        expect ((Tutors::attempt (tutor, "l/swap")).attemptCount, tries)
+
     (** [LESSONS-FEEDBACK]: editing the answer after a right submission clears the mark, so the badge describes the text on screen. *)
     export clearing () =
         right = submitted ("l/swap", "q ∧ p", challenge ())
@@ -202,12 +206,10 @@ module LessonCases
         expect (length (Tutors::submit (right, "l/swap", challenge ())).tutorCompleted, 1)
         unfinished = submitted ("l/swap", "q and p", challenge ())
         expect (markOf unfinished, "unfinished")
-        expect (savedMark (unfinished, "l/swap"), "unfinished")
-        expect ((Tutors::attempt (unfinished, "l/swap")).attemptCount, 0)
+        marksSaved (unfinished, "unfinished", 0)
         expect (isEmpty unfinished.tutorCompleted, true)
         wrong = submitted ("l/swap", "p ∧ q", challenge ())
-        expect (savedMark (wrong, "l/swap"), "incorrect")
-        expect ((Tutors::attempt (wrong, "l/swap")).attemptCount, 1)
+        marksSaved (wrong, "incorrect", 1)
 
     (** [LESSONS-PROGRESS]: progress saves only the completed keys and restores them; unreadable text is no progress. *)
     export progress () =

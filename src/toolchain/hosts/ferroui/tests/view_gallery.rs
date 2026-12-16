@@ -104,8 +104,8 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
             {"kind": "button", "label": "Inspect", "enabled": true, "event": 19},
             {"kind": "text", "text": "InvalidAction"}
         ]}),
-        json!({"kind": "aside", "side": "leading", "width": 200, "least": 100, "most": 400, "event": 20, "pane": {"kind": "text", "text": "Pane"}, "aside": {"kind": "text", "text": "Side"}}),
-        json!({"kind": "aside", "side": "trailing", "width": 200, "least": 100, "most": 0, "event": 21, "pane": {"kind": "text", "text": "Pane2"}, "aside": {"kind": "text", "text": "Side2"}}),
+        aside_json("leading", 400, 20, "Pane", "Side"),
+        aside_json("trailing", 0, 21, "Pane2", "Side2"),
         json!({"kind": "aside", "side": "leading"}),
         json!({"kind": "tabs", "selected": "t1", "event": 22, "tabs": [
             {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab1"}},
@@ -166,6 +166,15 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
 fn draw_themed(host: &std::rc::Rc<Host>, regions: &[(&str, serde_json::Value)]) {
     host.adopt_for_test(shown_from_json(regions, Some(full_theme_json()), HashMap::new(), vec![]));
     host.redraw();
+}
+
+fn aside_json(side: &str, most: i64, event: i64, pane: &str, aside: &str) -> serde_json::Value {
+    json!({"kind": "aside", "side": side, "width": 200, "least": 100, "most": most, "event": event, "pane": {"kind": "text", "text": pane}, "aside": {"kind": "text", "text": aside}})
+}
+
+fn assert_combo(handle: cabi::FerroHandle, index: i64, selected: &str, label: &str) {
+    assert_eq!(cabi::get_i64(handle, "SelectedIndex", -99), index, "{label} SelectedIndex");
+    assert_eq!(cabi::get_str(handle, "SelectionBoxItem"), selected, "{label} SelectionBoxItem");
 }
 
 #[test]
@@ -307,12 +316,9 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         let handles = collect_handles(root);
         let combos = handles_of(&handles, "ComboBox");
         assert_eq!(combos.len(), 3, "expected 3 ComboBoxes");
-        assert_eq!(cabi::get_i64(combos[0], "SelectedIndex", -99), 0, "first picker initial SelectedIndex");
-        assert_eq!(cabi::get_str(combos[0], "SelectionBoxItem"), "Choose module…", "first picker SelectionBoxItem");
-        assert_eq!(cabi::get_i64(combos[1], "SelectedIndex", -99), 1, "second picker initial SelectedIndex");
-        assert_eq!(cabi::get_str(combos[1], "SelectionBoxItem"), "Delay 5", "second picker SelectionBoxItem");
-        assert_eq!(cabi::get_i64(combos[2], "SelectedIndex", -99), -1, "unselected picker SelectedIndex");
-        assert_eq!(cabi::get_str(combos[2], "SelectionBoxItem"), "", "unselected picker SelectionBoxItem");
+        assert_combo(combos[0], 0, "Choose module…", "first picker");
+        assert_combo(combos[1], 1, "Delay 5", "second picker");
+        assert_combo(combos[2], -1, "", "unselected picker");
         assert!(
             host.diagnostics().is_empty(),
             "unexpected dark-mode picker diagnostics: {:?}",
@@ -351,8 +357,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         let handles2 = collect_handles(root);
         let combos2 = handles_of(&handles2, "ComboBox");
         assert_eq!(combos2.len(), 1);
-        assert_eq!(cabi::get_i64(combos2[0], "SelectedIndex", -99), 3, "appended choice SelectedIndex");
-        assert_eq!(cabi::get_str(combos2[0], "SelectionBoxItem"), "Reverb 9", "appended choice SelectionBoxItem");
+        assert_combo(combos2[0], 3, "Reverb 9", "appended choice");
         assert!(
             host.diagnostics().is_empty(),
             "unexpected light-mode picker diagnostics: {:?}",

@@ -3,22 +3,16 @@
 // through the bindings the frame issued.
 namespace probe
 
-import ferro::Ferro
 import ferro::Nodes
 
 import reading::Reading
 
-// What FerroUI's dispatcher heard, oldest first: "tag:value".
-effect Heard
-    hear : string => Unit
-
 mut heard = [""]
 
 listened (tag, _sender, _value) =
-    handle Heard
+    handle reading::Heard
         hear note => heard := listConcat heard [note]
-    perform Heard.hear "${tag}:${Ferro::eventText ()}"
-    0
+    Reading::record tag
 
 // The probe application's view, written under `root`, and what it issued.
 probed (root, held) =
@@ -67,9 +61,8 @@ noting (root, held, shown, words) =
     expect (Reading::labels root, ["Count 5", "Add", "Note", words, "Load"])
     next
 
-test ("the probe application counts and takes a note through FerroUI's own events, every frame read by label", \() => ui::Runtime::checked (\() =>
-    root = Reading::panel ()
-    expect (toInt (ferroui::ferro_frame_dispatcher listened), 0)
+test ("the probe application counts and takes a note through FerroUI's own events, every frame read by label", \() => Reading::withPanel (\root =>
+    Reading::ok (ferroui::ferro_frame_dispatcher listened)
     opened = stepped (\() => ui::Hosting::opened (ui::Surfaces::idle (app::initial ()), app::program (), 1700000000, 0, "macos", "/Users/ada", false))
     expect (opened.surfaceProblem, "")
     expect (length (probed (root, opened)), 3)
@@ -81,5 +74,4 @@ test ("the probe application counts and takes a note through FerroUI's own event
     noted = noting (root, counted, "macos", "osprey 🐦")
     renoted = noting (root, noting (root, noted, "osprey 🐦", "日本語 ✓"), "日本語 ✓", "a much longer note, with commas: and colons")
     expect (renoted.surfaceSession.sessionStore.counter.tally, 5)
-    expect (heard, ["", "1:", "1:", "1:", "1:", "1:", "2:osprey 🐦", "2:日本語 ✓", "2:a much longer note, with commas: and colons"])
-    Reading::closed root))
+    expect (heard, ["", "1:", "1:", "1:", "1:", "1:", "2:osprey 🐦", "2:日本語 ✓", "2:a much longer note, with commas: and colons"])))

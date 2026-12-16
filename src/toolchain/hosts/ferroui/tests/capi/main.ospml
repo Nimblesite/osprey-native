@@ -8,11 +8,11 @@ import ui::Ui
 import reading::Reading
 
 controls choices = Ui::column [
-    Ui::button ("Add", "", 11),
-    ui::Field(label = "Note", value = "🐦", prompt = "Enter", secure = false, multiline = false, commit = ui::OnEdit, bind = 22),
-    ui::Toggle(label = "Active", on = true, bind = 33),
-    ui::Picker(label = "Pick", choices = choices, selected = "α", bind = 44),
-    ui::Disclosure(title = "Details", expanded = false, bind = 55, children = [])]
+Ui::button ("Add", "", 11),
+ui::Field(label = "Note", value = "🐦", prompt = "Enter", secure = false, multiline = false, commit = ui::OnEdit, bind = 22),
+ui::Toggle(label = "Active", on = true, bind = 33),
+ui::Picker(label = "Pick", choices = choices, selected = "α", bind = 44),
+ui::Disclosure(title = "Details", expanded = false, bind = 55, children = [])]
 
 draw (root, choices) =
     issued = Reading::drawn (root, controls choices)
@@ -36,8 +36,7 @@ checkPicker (issued, keys) =
     forEachList (["", "wrong", "-1", "99"], \value => expect (refused (Nodes::message (issued, 4, value)), true))
     forEachList (keys, \entry => expect (Nodes::message (issued, 4, entry.index), Success(value = ui::Chose(chooser = 44, chosen = entry.key))))
 
-test ("windowless frames reconcile controls and route only valid events", \() => ui::Runtime::checked (\() =>
-    root = Reading::panel ()
+test ("windowless frames reconcile controls and route only valid events", \() => Reading::withPanel (\root =>
     expect (root > 0, true)
     expect (Ferro::begin (), 0)
     _ = Ferro::open ("UnknownOspreyControl", 0)
@@ -51,16 +50,13 @@ test ("windowless frames reconcile controls and route only valid events", \() =>
     checkPicker (full, [{index = "0", key = "α"}, {index = "1", key = "β"}])
     checkPicker (draw (root, [alpha]), [{index = "0", key = "α"}])
     empty = draw (root, [])
-    expect (refused (Nodes::message (empty, 4, "0")), true)
-    Reading::closed root))
+    expect (refused (Nodes::message (empty, 4, "0")), true)))
 
 tabFrame (root, selected, page) =
     tabs = ui::Tabs(tabs = [Ui::tab ("α", "Alpha", "", Ui::text "First page"), Ui::tab ("β", "Beta", "", Ui::text "Second page")], selected = selected, bind = 77)
     issued = Reading::drawn (root, tabs)
     expect (length issued, 2)
-    Reading::routed (issued, [
-        {tag = 1, value = "", message = ui::Chose(chooser = 77, chosen = "α")},
-        {tag = 2, value = "", message = ui::Chose(chooser = 77, chosen = "β")}])
+    Reading::routed (issued, [Reading::chose (1, 77, "", "α"), Reading::chose (2, 77, "", "β")])
     bar = Reading::nth (root, 0)
     expect (Reading::text (bar, "Orientation"), "Horizontal")
     expect (Reading::count bar, 2)
@@ -69,8 +65,6 @@ tabFrame (root, selected, page) =
     expect (Reading::count root, 2)
     expect (Reading::childText (root, 1, "Text"), page)
 
-test ("tab headers stay inside their horizontal bar while selected pages change", \() => ui::Runtime::checked (\() =>
-    root = Reading::panel ()
+test ("tab headers stay inside their horizontal bar while selected pages change", \() => Reading::withPanel (\root =>
     tabFrame (root, "α", "First page")
-    tabFrame (root, "β", "Second page")
-    Reading::closed root))
+    tabFrame (root, "β", "Second page")))

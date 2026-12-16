@@ -287,15 +287,22 @@ pub(crate) fn field(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_close()
 }
 
+fn open_flag(cx: &mut Cx<'_>, node: &Tree, what: &str, control: &str, flag: &str, label: (&str, &str), state_prop: &str) -> Result<Option<i64>, String> {
+    let Some(event) = bound(cx, node, what)? else {
+        return Ok(None);
+    };
+    let on = tree::flag(node, flag);
+    let tag = cx.issue(Action::Flag { event, current: on });
+    cabi::frame_open(control, 0)?;
+    cabi::frame_str(label.1, tree::string(node, label.0))?;
+    cabi::frame_bool(state_prop, on)?;
+    Ok(Some(tag))
+}
+
 pub(crate) fn toggle(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = bound(cx, node, "a toggle")? else {
+    let Some(tag) = open_flag(cx, node, "a toggle", "CheckBox", "on", ("label", "Content"), "IsChecked")? else {
         return Ok(());
     };
-    let on = tree::flag(node, "on");
-    let tag = cx.issue(Action::Flag { event, current: on });
-    cabi::frame_open("CheckBox", 0)?;
-    cabi::frame_str("Content", tree::string(node, "label"))?;
-    cabi::frame_bool("IsChecked", on)?;
     cabi::frame_on("IsCheckedChanged", tag, "IsChecked")?;
     cabi::frame_close()
 }
@@ -329,14 +336,9 @@ pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn disclosure(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = bound(cx, node, "a disclosure")? else {
+    let Some(tag) = open_flag(cx, node, "a disclosure", "Expander", "expanded", ("title", "Header"), "IsExpanded")? else {
         return Ok(());
     };
-    let expanded = tree::flag(node, "expanded");
-    let tag = cx.issue(Action::Flag { event, current: expanded });
-    cabi::frame_open("Expander", 0)?;
-    cabi::frame_str("Header", tree::string(node, "title"))?;
-    cabi::frame_bool("IsExpanded", expanded)?;
     cabi::frame_str("HorizontalAlignment", "Stretch")?;
     cabi::frame_on("Expanded", tag, "IsExpanded")?;
     cabi::frame_on("Collapsed", tag, "IsExpanded")?;

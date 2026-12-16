@@ -56,6 +56,21 @@ names () = foldList (tabs (), [], \(sofar, one) => listConcat sofar (namesOn one
 
 source name = readFile "${Upstream::kept ()}/pages/${name}" ?: ""
 
+test ("Copy Page uses the pinned MDX on every component and expands the index lists", \() =>
+    forEachList (Paths::families (), \family => forEachList (Pages::entries family, \slug =>
+        expect (Catalog::clipboard (ComponentPage(family = family, slug = slug)), Success(value = source "${Paths::key family}/${slug}.mdx"))))
+    index = Catalog::clipboard Index ?: ""
+    listed = filterList (lines index, \line => startsWith (line, "- ["))
+    expect (startsWith (index, "---\ntitle: Components\ndescription: "), true)
+    expect (contains (index, "<ComponentsList"), false)
+    expect (listLength listed, 68)
+    first = match listed
+        [code, trace, accordion, ..._] => [code, trace, accordion]
+        _ => []
+    expect (mapList (first, \line => (Text::cut (line, "](")).before), ["- [Code Block", "- [Trace", "- [Accordion"])
+    expect (listLength (filterList (listed, \line => contains (line, "/docs/components/code-block): "))), 2)
+    expect (endsWith (index, "${Catalog::closing}\n"), true))
+
 bodied name = (Text::cut (source name, "\n---\n")).after
 
 lost (name, page) = match Spoken::bare (Spoken::blocks page.blocks) == Spoken::bare (bodied name)

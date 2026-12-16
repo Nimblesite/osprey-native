@@ -10,6 +10,7 @@ import { register } from "node:module";
 interface FakeHost {
   open(element: string, send: (...args: unknown[]) => void): void;
   draw(shapes: Uint8Array, views: Uint8Array, text: Uint8Array, dark: boolean): void;
+  enter(backwards: boolean): void;
   problems(): string[];
 }
 
@@ -19,14 +20,19 @@ interface SessionDepsDouble {
 }
 
 class FakeElement {
+  static readonly DOCUMENT_POSITION_FOLLOWING = 4;
   hidden = false;
   textContent = "";
   cleared = 0;
   blurred = 0;
   focused: unknown[] = [];
   clicked = 0;
+  focusVisible = true;
   enableButton: FakeElement | null = null;
   readonly attributes = new Map<string, string>();
+  readonly listeners = new Map<string, ((event: { relatedTarget: unknown }) => void)[]>();
+  readonly children = new Set<unknown>();
+  readonly following = new Set<unknown>();
   replaceChildren(): void { this.cleared += 1; }
   blur(): void { this.blurred += 1; }
   click(): void { this.clicked += 1; }
@@ -35,6 +41,19 @@ class FakeElement {
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
   querySelector(selector: string): FakeElement | null {
     return selector === ".ferroui-enable-accessibility" ? this.enableButton : null;
+  }
+  addEventListener(type: string, listener: (event: { relatedTarget: unknown }) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+  dispatch(type: string, relatedTarget: unknown = null): void {
+    for (const listener of this.listeners.get(type) ?? []) listener({ relatedTarget });
+  }
+  contains(node: unknown): boolean { return node === this || this.children.has(node); }
+  matches(selector: string): boolean { return selector === ":focus-visible" && this.focusVisible; }
+  compareDocumentPosition(other: unknown): number {
+    return this.following.has(other) ? FakeElement.DOCUMENT_POSITION_FOLLOWING : 0;
   }
 }
 
@@ -88,6 +107,7 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
     getElementById: (id: string) => elements[id] ?? null,
   };
   globals.HTMLElement = FakeElement;
+  globals.Node = FakeElement;
   globals.matchMedia = () => scheme;
   globals.getComputedStyle = () => ({ colorScheme });
   globals.MutationObserver = class {
@@ -129,6 +149,7 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   // Full live path setup.
   const drawnFrames: { shapes: number[]; views: number[]; text: number[]; dark: boolean }[] = [];
   const hostOpened: string[] = [];
+  const enteredDirs: boolean[] = [];
   const forwarded: unknown[] = [];
   const startedOptions: unknown[] = [];
   let onTouch: ((...args: unknown[]) => void) | undefined;
@@ -136,6 +157,7 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   const fakeHost: FakeHost = {
     open(element, send) { hostOpened.push(element); onTouch = send; },
     draw(shapes, views, text, dark) { drawnFrames.push({ shapes: [...shapes], views: [...views], text: [...text], dark }); },
+    enter(backwards) { enteredDirs.push(backwards); },
     problems: () => hostProblems,
   };
   state.loadResult = { createRuntime: async () => fakeHost };
@@ -174,11 +196,36 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   assert.equal(startedOptions.length, 1);
   assert.equal(deps!.draw(), "");
 
+  // Keyboard focus entry (WCAG 2.4.3): forward from preceding or null, backward from following, ignored when inside or non-keyboard.
+  const preceding = new FakeElement();
+  const following = new FakeElement();
+  const child = new FakeElement();
+  root.children.add(child);
+  root.following.add(following);
+  root.dispatch("focusin", preceding);
+  // Staying inside does not re-enter on focusout + focusin.
+  doc.activeElement = child;
+  root.dispatch("focusout");
+  root.dispatch("focusin", following);
+  // Leaving to the page and Shift+Tabbing back enters from the last control.
+  doc.activeElement = following;
+  root.dispatch("focusout");
+  root.dispatch("focusin", following);
+  // Pointer focus (not :focus-visible) leaves the current control alone.
+  doc.activeElement = body;
+  root.dispatch("focusout");
+  root.focusVisible = false;
+  root.dispatch("focusin", null);
+  assert.deepEqual(enteredDirs, [false, true]);
+
   // Existing aria-label is preserved and document.body is not refocused.
-  root.attributes.set("aria-label", "Custom Gallery");
+  const customRoot = new FakeElement();
+  customRoot.enableButton = new FakeElement();
+  customRoot.attributes.set("aria-label", "Custom Gallery");
+  elements = { "osprey-root": customRoot, "osprey-diagnostics": diag };
   doc.activeElement = body;
   await start(assetBase);
-  assert.equal(root.attributes.get("aria-label"), "Custom Gallery");
+  assert.equal(customRoot.attributes.get("aria-label"), "Custom Gallery");
   assert.deepEqual(body.focused, []);
 
   // Non-render/frame messages: busy ignored, fatal surfaces in #osprey-diagnostics.

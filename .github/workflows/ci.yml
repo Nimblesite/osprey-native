@@ -69,43 +69,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - &wasi_cache
-        name: Cache WASI sysroot
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/wasi-sysroot
-          key: wasi-sysroot-25.0
-      - &wasi_setup
-        name: WASI sysroot and WebAssembly linker
-        run: |
-          set -euo pipefail
-          if [ ! -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1" ]; then
-            curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
-            echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
-            mkdir -p "$HOME/.cache/wasi-sysroot"
-            tar -xzf /tmp/wasi-sysroot.tar.gz -C "$HOME/.cache/wasi-sysroot" --strip-components=1
-          fi
-          test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
-          echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
-          if ! command -v wasm-ld >/dev/null; then
-            bash scripts/ci/apt-update.sh
-            sudo apt-get install -y lld
-          fi
-      - name: Cache FerroUI's browser tools and renderer
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/osprey-native/ferroui-page/tools
-            ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
-          key: ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', 'src/toolchain/hosts/gpui/src/**') }}
-          restore-keys: ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-
-      - name: Website build with the embedded FerroUI WASM gallery
-        run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: website-gallery-bundle
-          path: src/toolchain/hosts/web/build/shadcn/
-          if-no-files-found: error
       - name: Host coverage matrix is current ([NATIVE-HOSTS-COVERAGE])
         run: |
           python3 .split/scripts/coverage-matrix.py --check
@@ -184,11 +147,77 @@ jobs:
           path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
 
+  # Runs in parallel with `build` and `ferroui-capi-build` so a cold Emscripten + Skia browser build
+  # never delays the desktop/mobile Phase 2 jobs or exceeds `build`'s 15-minute budget.
+  ferroui-page-build:
+    name: Build FerroUI browser renderer & gallery bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - *node
+      - &wasi_cache
+        name: Cache WASI sysroot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/wasi-sysroot
+          key: wasi-sysroot-25.0
+      - &wasi_setup
+        name: WASI sysroot and WebAssembly linker
+        run: |
+          set -euo pipefail
+          if [ ! -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1" ]; then
+            curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+            echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+            mkdir -p "$HOME/.cache/wasi-sysroot"
+            tar -xzf /tmp/wasi-sysroot.tar.gz -C "$HOME/.cache/wasi-sysroot" --strip-components=1
+          fi
+          test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
+          echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
+          if ! command -v wasm-ld >/dev/null; then
+            bash scripts/ci/apt-update.sh
+            sudo apt-get install -y lld
+          fi
+      - name: Restore the built FerroUI browser module
+        id: ferroui-page-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
+          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', 'src/toolchain/hosts/gpui/src/**') }}
+      - name: Restore FerroUI browser tools (emsdk, wasm-bindgen)
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
+        id: ferroui-page-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/tools
+          key: &ferroui-page-tools-key ferroui-page-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}
+      - name: Website build with the embedded FerroUI WASM gallery
+        run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
+      - name: Save FerroUI browser tools
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/tools
+          key: *ferroui-page-tools-key
+      - name: Save the built FerroUI browser module
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
+          key: *ferroui-page-key
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-gallery-bundle
+          path: src/toolchain/hosts/web/build/shadcn/
+          if-no-files-found: error
+
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
 
   canary:
     name: "Canary (${{ matrix.os }})"
-    needs: build
+    needs: [build, ferroui-page-build]
     strategy:
       fail-fast: false
       matrix:
@@ -825,13 +854,14 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, audit, canary, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
+    needs: [build, audit, ferroui-page-build, canary, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job
         run: |
           test "${{ needs.build.result }}" = success && \
           test "${{ needs.audit.result }}" = success && \
+          test "${{ needs.ferroui-page-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
           test "${{ needs.gpui-unit.result }}" = success && \
           test "${{ needs.ferroui-host.result }}" = success && \

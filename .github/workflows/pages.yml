@@ -19,23 +19,74 @@ concurrency:
 
 jobs:
   build:
-    name: Build the website
+    name: Build the website with the FerroUI WASM gallery
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: .split
           lfs: true
+      - name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
+      - name: The released compiler at scripts/osprey-version
+        uses: ./.split/.github/actions/released-osprey
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+      - name: Cache WASI sysroot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/wasi-sysroot
+          key: wasi-sysroot-25.0
+      - name: WASI sysroot and WebAssembly linker
+        run: |
+          set -euo pipefail
+          if [ ! -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1" ]; then
+            curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+            echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+            mkdir -p "$HOME/.cache/wasi-sysroot"
+            tar -xzf /tmp/wasi-sysroot.tar.gz -C "$HOME/.cache/wasi-sysroot" --strip-components=1
+          fi
+          test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
+          echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
+          if ! command -v wasm-ld >/dev/null; then
+            bash scripts/ci/apt-update.sh
+            sudo apt-get install -y lld
+          fi
+      - name: Restore the built FerroUI browser module
+        id: ferroui-page-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
+          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', 'src/toolchain/hosts/gpui/src/**') }}
+      - name: Restore FerroUI browser tools (emsdk, wasm-bindgen)
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
+        id: ferroui-page-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/tools
+          key: &ferroui-page-tools-key ferroui-page-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Build
         env:
           PAGES_PATH_PREFIX: ${{ steps.pages.outputs.base_path }}/
-        working-directory: src/toolchain/osprey-native-website
-        run: npm ci --no-audit --no-fund && make build
+        run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
+      - name: Save FerroUI browser tools
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/tools
+          key: *ferroui-page-tools-key
+      - name: Save the built FerroUI browser module
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
+          key: *ferroui-page-key
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: src/toolchain/osprey-native-website/_site

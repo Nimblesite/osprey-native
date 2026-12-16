@@ -24,9 +24,13 @@ module Stage
 
     pinned work = Steps::after (Chromium::ran ("git", ["rev-parse", "HEAD"], "${work}/ui"), released)
 
-    installed work = match fileSize "${work}/node_modules/.package-lock.json"
-        Success _ => Success(value = "")
-        Error _ => Chromium::ran ("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], work)
+    // The lock file the modules came from is kept among them, so a changed one installs again.
+    installed work =
+        lock = readFile "${work}/package-lock.json" ?: ""
+        kept = "${work}/node_modules/.installed-from"
+        match lock != "" && (readFile kept ?: "") == lock
+            true => Success(value = 0)
+            false => Steps::after (Chromium::ran ("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], work), \_ => writeFile (kept, lock))
 
     bare text = replace (replace (trim text) "\"" "" ?: text) "," "" ?: text
 

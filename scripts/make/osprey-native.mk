@@ -318,13 +318,16 @@ design-models:
 ## shadcn-oracle: The golden pictures [DESIGN-CORE-VERIFY]: every component drawn from Osprey's styles in a headless Chromium, held to
 ##                shadcn's own pixel for pixel, to its committed golden and to the committed measurements. UPDATE=1 writes the
 ##                goldens and measurements into this repository; ONLY=<component> draws one. The browser is Playwright's.
+##                It works in this workspace's own target/shadcn-oracle, so two workspaces never collide, and keeps its
+##                goldens by the system and browser that drew them [NATIVE-GOLDENS-KEY].
 ORACLE_PLAYWRIGHT := 1.64.1
 # The browser that release installs, so every machine draws with the same one.
 ORACLE_CHROMIUM := 1248
+ORACLE_SYSTEM = $(if $(MAC),macos-$(firstword $(subst ., ,$(shell sw_vers -productVersion))),$(shell uname -s))
 shadcn-oracle: goldens-launcher
 	npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell
 	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
-	cd .split && CHROMIUM="$$chromium" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle
+	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle
 
 ## design-proofs: Lean 4 formal proofs for @osprey/design colour clamping, Porter-Duff blending, contrast and state layering.
 design-proofs:

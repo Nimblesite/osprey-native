@@ -315,9 +315,10 @@ jobs:
 
   # [DESIGN-CORE-VERIFY] The goldens are macOS's, whose fonts differ from Linux's, so they are held on a Mac alone.
   shadcn-oracle:
-    name: shadcn golden pictures (macos-latest)
+    name: shadcn golden pictures (macos-26)
     needs: build
-    runs-on: macos-latest
+    # The system that drew the goldens, never -latest [NATIVE-GOLDENS-ENV-PLATFORM].
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - *checkout
@@ -332,7 +333,9 @@ jobs:
         if: failure()
         with:
           name: shadcn-oracle
-          path: .split/target/shadcn-oracle/**/*.png
+          path: |
+            target/shadcn-oracle/ours/*.png
+            target/shadcn-oracle/theirs/*.png
           if-no-files-found: ignore
 
   swift-host:

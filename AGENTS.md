@@ -13,10 +13,8 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 - 🔗 ospreylang owns the bridge ABI (`native.td`, `native_abi.h`, `native_bridge.c`), Native specs and FerroUI wrapper (registry `@osprey/ferroui`; `libferroui_capi` built at its FerroUI pin). ❌ change them here: take them at `scripts/osprey-version`
 - 🐛 Any problem along FerroUI → ospreylang → here MUST become an issue in the owning repo (wieslawsoltes/FerroUI, Nimblesite/osprey, Nimblesite/osprey-native)
 
-## 📜 Scripts = Osprey
-- 🛑 **Every script MUST be written in Osprey AND run by the Osprey compiler:** `osprey <script> --run --quiet -- <args>`. ❌ bash, `python3`, `node`, `tsx`, `deno`, `bun`
-- 🥇 ML flavor (`.ospml`) by default. Python (`.py`) and TypeScript (`.ts`) flavors allowed, still run by `osprey`
-- 🐛 **Osprey lacks something a script needs → LOG A BUG in Nimblesite/osprey**, with a minimal repro. ❌ silently fall back to another language
+## 📜 Scripts
+- 🛑 Osprey only, ML flavor preferred (Python/TypeScript flavors OK): `osprey <script> --run`. Osprey falls short → LOG A BUG in Nimblesite/osprey
 
 ## 🐦 Osprey
 - 🛠️ Use the installed compiler: the VS Code extension's, or `brew install nimblesite/tap/osprey` / `scoop install osprey` ([install](https://www.ospreylang.dev/docs/installation/)). ❌ build ospreylang just to run a program

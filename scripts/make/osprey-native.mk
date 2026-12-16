@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity shadcn-goldens talon-e2e \
+.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -297,13 +297,6 @@ shadcn-capi-test: $(if $(MAC),_runtime_macos)
 shadcn-wasm-parity:
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh wasm
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh parity
-
-## shadcn-goldens: Render all 25 shadcn components + live interactive StateStyles journey purely from shadcn.wasm
-##                 in headless and/or non-headless Chromium (SHADCN_GOLDEN_MODE=headless|headed|both) and compare
-##                 every sheet pixel-for-pixel against committed golden PNGs.
-SHADCN_GOLDEN_MODE ?= both
-shadcn-goldens:
-	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh goldens $(SHADCN_GOLDEN_MODE)
 
 ## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that
 ##                   refuses every malformed bundle, the @osprey/workbench package published into a folder registry as the

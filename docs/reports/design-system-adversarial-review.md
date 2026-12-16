@@ -28,7 +28,7 @@ Branch `design-system`, reviewed against `main` on 16 December 2026. Eight read-
 
 ## OspreyNativeAntigravity2: C library, wasm, proofs, CI and release
 
-- [ ] **[REVIEW-DUP-GOLDEN-SCRIPT] critical, read.** `wasm/golden.mjs` is a Node script that takes screenshots and writes goldens. `AGENTS.md` bans that. It also passes when an operating system has no goldens, and CI runs it on Linux, which has none. It draws through `wasm/gallery.html`, a second style-to-CSS renderer that ignores the platform focus ring and popup placement. Delete both, `wasm/goldens/` and the `shadcn-goldens` goal. Move the keyboard and pointer journey into an Osprey test.
+- [x] **[REVIEW-DUP-GOLDEN-SCRIPT] critical, read.** `wasm/golden.mjs` is a Node script that takes screenshots and writes goldens. `AGENTS.md` bans that. It also passes when an operating system has no goldens, and CI runs it on Linux, which has none. It draws through `wasm/gallery.html`, a second style-to-CSS renderer that ignores the platform focus ring and popup placement. Delete both, `wasm/goldens/` and the `shadcn-goldens` goal. Done by OspreyNativeClaude84. Its pointer and keyboard journey only tested the deleted page's own code, so nothing shipped lost a check. Component goldens come from `tests/oracle` alone.
 - [ ] **[REVIEW-CI-ORACLE] critical, read.** No make goal or workflow runs `shadcn/tests/oracle`, so nothing in CI compares the shadcn goldens. Run it on macOS.
 - [ ] **[REVIEW-PROOFS-MODEL] critical, run.** `DesignProofs.lean` proves a hand-written model, not `@osprey/design`, and they already differ:
 

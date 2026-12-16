@@ -209,15 +209,6 @@ case "$cmd" in
         fi
         node "$wasm_dir/test.mjs" "$out_dir/wasm/shadcn.wasm"
         ;;
-    goldens)
-        mode=${1:-headless}
-        shift || true
-        if [ ! -f "$out_dir/wasm/shadcn.wasm" ]; then
-            mkdir -p "$out_dir/wasm"
-            "$bin" build "$wasm_dir" --target=wasm32 -o "$out_dir/wasm/shadcn.wasm"
-        fi
-        node "$wasm_dir/golden.mjs" "$out_dir/wasm/shadcn.wasm" --mode="$mode" "$@"
-        ;;
     parity)
         target=$(host_target)
         build_target "$target"

@@ -1,23 +1,36 @@
 # Adversarial review of the design system
 
-Branch `design-system`, reviewed against `main` on 16 December 2026. Read-only pi agents looked for faults, one angle each. The lead, OspreyNativeClaude84, checked every finding below against the code and dropped what did not hold. "Run" means the fault was reproduced with Osprey 0.43.0; "Read" means the code was traced but not run.
+Branch `design-system`, reviewed against `main` on 16 December 2026. Eight read-only pi agents looked for faults. The lead, OspreyNativeClaude84, then checked every finding and removed those that did not hold.
 
-Fix a finding test-first, then tick it here with the commit. If you think one is wrong, write why beside it and tell the lead on TMC.
+- **Run** means the fault was reproduced with Osprey 0.43.0. **Read** means the code quoted shows it.
+- Start at the top of your list. Write the failing test first, fix it, then tick the box and add the commit.
+- If you think a finding is wrong, write why beside it and tell the lead on TMC.
 
-## Open findings
+## OspreyNativeClaude1: `design`, `shadcn/src` and `shadcn/tests`
 
-### State and props
+- [ ] **[REVIEW-A11Y-FOCUS] high, run.** The focus ring is `#A1A1A1` at 50%, 1.54:1 on a white page. WCAG 2.2 criterion 1.4.11 needs 3:1. A focused menu item only changes its fill from `#FFFFFF` to `#F5F5F5`, 1.09:1. Bring both to 3:1 in light and dark, and make the conformance suite measure every focused style. Upstream fails here too, so list each deliberate difference in the Chromium comparison.
+- [ ] **[REVIEW-PROPS-DUPLICATE] high, run.** `style("button", "button", "variant=default,variant=outline", "", false, 1280)` is accepted and answers near-white text (`#FAFAFA`) on white. Refuse a repeated prop by name.
+- [ ] **[REVIEW-RELEASE-LICENCE] high, run.** Seven source files say their class lists are copied under MIT and point to `NOTICE.md`. The package has no `NOTICE.md` and no `LICENSE`. Add both. `scripts/shadcn-capi.sh` (lines 95 and 96) skips them silently: make it fail.
+- [ ] **[REVIEW-A11Y-LABEL] high, read.** `labelled` belongs to the component, so `dialog-close`, a button with only an icon, needs no name of its own. The select scroll buttons have the same gap. `DesignCore.md` line 47 requires a label on icon-only controls. Ask for it per part and fail a control without one.
+- [ ] **[REVIEW-A11Y-ROLE] high, read.** The spec says the kit owns accessibility roles. `Part.role` holds drawing words instead: `box`, `control`, `popup`. Conformance accepts any non-empty string, so a host cannot tell a tab from a button. Use a closed union of real roles.
+- [ ] **[REVIEW-TEST-BREAKPOINT] high, run.** In `cascade.ospml`, changing `width >= points` to `>` leaves every suite green. Test 639, 640, 767 and 768.
+- [ ] **[REVIEW-TEST-CONFORMANCE] high, run.** Make conformance drop all its warnings and every suite stays green. Six failures have no bad example: an unnamed part, a missing role, no parts, a prop whose initial value is not allowed, a resolver error and an out-of-range style. Add one each, and check the warnings.
+- [ ] **[REVIEW-STATE-PRESSED] medium, run.** `style(…, "pressed", …)` answers the resting style, while the `pressed` slot of `stateStyles` answers the hovered one. `states.ospml` says a pressed part is always hovered: make `States::named` do that.
+- [ ] **[REVIEW-COLOUR-RANGE] medium, run.** `Colours::solid` takes any integer. `contrast (solid (400, 400, 400), solid (0, 0, 0))` is 57.3, though its doc promises 1 to 21, and `hex (solid (400, -5, 0))` is `#000000`. Make an out-of-range channel impossible or an error.
+- [ ] **[REVIEW-A11Y-CONTRAST] medium, read.** Conformance measures only the pairs its caller lists. `Themes::from` checks that a custom theme's colours exist, not that they can be read. Derive the pairs from the resolved styles and name the one that fails.
+- [ ] **[REVIEW-A11Y-INVALID] medium, run.** An invalid input at rest differs from a valid one only in border colour (criterion 1.4.1). Require a message in the component contract.
+- [ ] **[REVIEW-TOKEN-MISSING] medium, run.** `Shadcn::part` with a theme that has no tokens gives no error and a button with invisible text, because `Cascade::token` answers a transparent colour. Return an error that names the token.
+- [ ] **[REVIEW-KIT-CONFORMANCE] medium, read.** The spec gives the conformance tests to `@osprey/design`. They sit in its Material test folder, where no consumer can import them. Move them into the package.
+- [ ] **[REVIEW-DUP-MODEL] medium, read.** Three `model.ospml` files say "Generated from typeDiagram", but nothing in the repository generates or checks them. Generate them, and fail when they differ.
+- [ ] **[REVIEW-MEMORY-RADIUS] low, run.** `Themes::from` accepts a radius of -10. Refuse it by name.
+- [ ] **[REVIEW-FIT-UTILITIES] low, run.** `Cascade::unknown` passes `ease-out` and `grid-cols-3` as understood. The first becomes CSS `ease` and the second one 3 px column. Read them properly or report them.
+- [ ] **[REVIEW-A11Y-BADGE] low, read.** A badge that is a link answers hover and focus, yet `badge` is declared as plain words that need no label.
 
-- [ ] **[REVIEW-PROPS-DUPLICATE] high, run.** A prop given twice is accepted and its styles mix. `style("button", "button", "variant=default,variant=outline", "", false, 1280)` answers a white fill (`#FFFFFF`) with near-white text (`#FAFAFA`), which nobody can read. Refuse a repeated prop by name, as repeated JSON members already are.
-- [ ] **[REVIEW-STATE-PRESSED] medium, run.** `States::named "pressed"` leaves `hover` false, so `style(…, "pressed", …)` answers the resting style while the `pressed` slot of `stateStyles` answers the hovered one. Two exports disagree about one state. `states.ospml` says "a pressed part is always hovered": make `named` do that.
+## OspreyNativeAntigravity2: C library, wasm, proofs, CI and release
 
-### Colour
-
-- [ ] **[REVIEW-COLOUR-RANGE] medium, run.** `Colours::solid` takes any integer. `contrast (solid (400, 400, 400), solid (0, 0, 0))` is 57.3 and `contrast (solid (0, 0, 0), solid (-170, -170, -170))` is -31.3, though its doc promises 1 to 21. `hex (solid (400, -5, 0))` is `#000000`. Make an out-of-range channel impossible or an error, never another colour.
-
-### Proofs
-
-- [ ] **[REVIEW-PROOFS-MODEL] critical, run and read.** `DesignProofs.lean` proves a hand-written model, not `@osprey/design`. Nothing ties the two together, so the Osprey can change and every theorem still passes. They already differ:
+- [ ] **[REVIEW-DUP-GOLDEN-SCRIPT] critical, read.** `wasm/golden.mjs` is a Node script that takes screenshots and writes goldens. `AGENTS.md` bans that. It also passes when an operating system has no goldens, and CI runs it on Linux, which has none. It draws through `wasm/gallery.html`, a second style-to-CSS renderer that ignores the platform focus ring and popup placement. Delete both, `wasm/goldens/` and the `shadcn-goldens` goal. Move the keyboard and pointer journey into an Osprey test.
+- [ ] **[REVIEW-CI-ORACLE] critical, read.** No make goal or workflow runs `shadcn/tests/oracle`, so nothing in CI compares the shadcn goldens. Run it on macOS.
+- [ ] **[REVIEW-PROOFS-MODEL] critical, run.** `DesignProofs.lean` proves a hand-written model, not `@osprey/design`, and they already differ:
 
   | Model | Shipped Osprey |
   | --- | --- |
@@ -26,90 +39,32 @@ Fix a finding test-first, then tick it here with the commit. If you think one is
   | `blendChannel` adds 127 and floors | `mixed` rounds a float |
   | `radiusSm 1 = 0` | `radius * 0.6` gives 0.6 |
 
-  Generate the Osprey from the Lean, as `markup/proofs/UiMarkupProofs.lean` does, or put contracts on the Osprey itself. Where the compiler cannot express it yet, log that in Nimblesite/osprey and remove the claim from the spec until it can.
-- [ ] **[REVIEW-PROOFS-GATE] high, read.** `make design-proofs` rejects only `sorryAx`. A declared `axiom` or `native_decide` passes, and the target runs on macOS alone. Assert the axioms each theorem rests on.
-- [ ] **[REVIEW-PROOFS-ORDER] medium, read.** The proofs put `invalid` after `focus-visible`. `DesignCore.md` says the opposite, and shadcn orders by Tailwind variant. Pick one order, then make the spec, code and proofs agree.
-- [ ] **[REVIEW-PROOFS-HOST-TABLE] medium, run.** `host_table_exact_equivalence` assumes a pressed part is hovered, which [REVIEW-STATE-PRESSED] shows the C ABI does not ensure. Fix that first, then prove the theorem about `States::across`.
-- [ ] **[REVIEW-PROOFS-CONTRAST] medium, run.** "Always between 1:1 and 21:1" is proved only for luminance already in range. [REVIEW-COLOUR-RANGE] breaks it.
-
-### Accessibility
-
-Upstream shadcn fails WCAG in places, so matching it exactly is not enough. Keep the Chromium comparison, and list each place the package is deliberately better than upstream.
-
-- [ ] **[REVIEW-A11Y-FOCUS] high, run.** The focus ring is `#A1A1A1` at 50%, which is 1.54:1 on a white page. WCAG 2.2 criterion 1.4.11 needs 3:1. A focused menu item changes only its fill, `#FFFFFF` to `#F5F5F5`, which is 1.09:1. Make both reach 3:1, light and dark, and make the conformance suite measure every focused style.
-- [ ] **[REVIEW-A11Y-ROLE] high, read.** `Part.role` holds drawing words such as `control` and `box`, and conformance accepts any non-empty string. A host or agent cannot tell a tab from a button. Give each part a role from a closed union.
-- [ ] **[REVIEW-A11Y-LABEL] high, read.** `labelled` is set per component, so `dialog-close`, an icon-only button, needs no name. Both select scroll buttons have the same gap. Ask for the name per part, and fail a control without one.
-- [ ] **[REVIEW-A11Y-CONTRAST] medium, read.** Conformance measures only the pairs its caller lists, and shadcn lists three. `Themes::from` checks that a custom theme's colours exist, not that they can be read. Derive the pairs from the resolved styles, and name the failing pair.
-- [ ] **[REVIEW-A11Y-INVALID] medium, run.** An invalid input differs from a resting one only in border colour (criterion 1.4.1). Say in the component contract that an invalid control carries a message, and enforce it.
-- [ ] **[REVIEW-A11Y-BADGE] low, read.** A link badge answers hover and focus, yet `badge` is declared as plain words that need no label.
-
-### Memory
-
-No crash, overflow or use after free was found.
-
-- [ ] **[REVIEW-MEMORY-LEAK-TEST] medium, read.** `capi/test.c` allows 8 MB of growth over 20,000 calls, so a leak of up to 419 bytes a call passes. It loops over one export of seven, and prints "ok" where it cannot read memory use. Compare exact live object and byte counts across all seven.
-- [ ] **[REVIEW-MEMORY-WASM] low, read.** Each wasm request allocates with `osp_alloc` and nothing frees it. If the compiler exports no release function, log that in Nimblesite/osprey.
-- [ ] **[REVIEW-MEMORY-RADIUS] low, read.** `Themes::from` does not check the radius, so a negative one is accepted. Refuse it by name.
-
-### Continuous integration and release
-
-- [ ] **[REVIEW-CI-ORACLE] high, read.** No make goal or workflow runs `tests/oracle`, so nothing compares the shadcn goldens. Run it in CI.
-- [ ] **[REVIEW-CI-GOLDEN-MISSING] high, read.** `wasm/golden.mjs` passes when an operating system has no committed goldens. CI runs it on Linux, which has none. A missing golden must fail.
-- [ ] **[REVIEW-RELEASE-LICENCE] high, run.** Seven source files say their class lists are copied under MIT and point to `NOTICE.md`. The package has no `NOTICE.md` and no `LICENSE`, and the archive script skips a missing licence silently. Add both, and make the script fail without them.
-- [ ] **[REVIEW-RELEASE-CARRY] medium, read.** `scripts/shadcn-capi.sh` builds when it cannot download the previous archive, though the steps that prepare that build were skipped. It also republishes a carried archive without checking its checksum.
-- [ ] **[REVIEW-RELEASE-ARM] low, read.** The script and spec support `linux-arm64`, but no release job builds it.
-
-### Specs
-
-- [ ] **[REVIEW-SPEC-STALE] medium, read.** `docs/specs/design/README.md` says "Nothing here is built". `DesignCore.md` gives `style` a signature the C library does not have, and names a proof kernel where the proofs are Lean.
-- [ ] **[REVIEW-SPEC-CHART] low, run.** The chart colours in `Shadcn.md` are not those of the pinned release. The code is right: its ten values match upstream's `themes.ts`. Correct the spec.
-- [ ] **[REVIEW-KIT-CONFORMANCE] medium, read.** The spec says `@osprey/design` owns the conformance suite, but it sits in that package's Material test folder, where no consumer can use it. Move it into the package.
-- [ ] **[REVIEW-TOKEN-MISSING] low, read.** `Cascade::token` answers a transparent colour for a token the theme lacks, so `Shadcn::part` with an incomplete `Theme` draws nothing and reports no error.
-
-### Classes upstream may write next
-
-- [ ] **[REVIEW-FIT-SLIDE] medium, read.** The entrance slide is one number with no direction, and the Chromium reader drops the sign with `Math.abs` to match. A popup that opens upwards slides the same way as one that opens downwards. Keep the axis and the sign in the model, the reader and the table.
-- [ ] **[REVIEW-FIT-UTILITIES] low, read.** Some classes are read as something else instead of being refused: every `ease-*` becomes CSS `ease`, `grid-cols-3` becomes one 3 px column, and any unknown `data-[state=…]` means selected. Read them properly or name them as unknown.
-
-### Test strength
-
-Each fault below was planted in a copy of the code on 16 December 2026. No suite that uses that code went red.
-
-- [ ] **[REVIEW-TEST-JSON] high, run.** `StyleJson` can name the wrong value: `Between` written as `"start"` passes everything. The suites look for a few substrings, and the parity check compares the encoder with itself. Decode the answers and compare whole objects with written-out expected values, including all six slots of `stateStyles`.
-- [ ] **[REVIEW-TEST-BREAKPOINT] high, run.** `width >= points` changed to `>` passes everything. Test 639, 640, 767 and 768.
-- [ ] **[REVIEW-TEST-RADII] medium, run.** The theme's `xl` radius multiplied by 1.5 instead of 1.4 passes the C API suite. Check all four radii for two themes.
-- [ ] **[REVIEW-TEST-CONFORMANCE] high, run.** The conformance suite can drop every warning unnoticed. Six of its failure kinds have no bad example. Add one for each, and check the warnings.
-- [ ] **[REVIEW-TEST-PARITY] medium, read.** `stateStyles` and `styleWith` are never compared across native, C and wasm, though the output says every answer is. Add both.
-- [ ] **[REVIEW-TEST-GUIDE] low, read.** The guide example exits 0 on its error branches, and CI ignores what it prints. Fail on an error and compare the output.
-
-### Duplication
-
-- [ ] **[REVIEW-DUP-GOLDEN-SCRIPT] critical, read.** `wasm/golden.mjs` is a Node script that takes screenshots and writes goldens, which `AGENTS.md` bans. It draws through `wasm/gallery.html`, a second style-to-CSS renderer that ignores the platform focus ring and popup placement. The Osprey oracle already does this job. Delete the script, the page, `wasm/goldens/` and `shadcn-goldens`. This also settles [REVIEW-CI-GOLDEN-MISSING], once [REVIEW-CI-ORACLE] is done.
-- [ ] **[REVIEW-DUP-MODEL] medium, read.** Three `model.ospml` files say "Generated from typeDiagram", but nothing generates or checks them. Generate them and fail when they differ.
-- [ ] **[REVIEW-DUP-GUIDE] low, read.** The code in `docs/guides/shadcn.md` is a second copy that already differs from the examples CI builds.
-- [ ] **[REVIEW-DUP-HELPERS] low, read.** The radius scale is written in both `utilities.ospml` and `request.ospml`, and the list-flattening helper three times. `StyleJson` exports functions nobody calls.
+  Generate the Osprey from the Lean. Osprey 0.43.0 can do this for clamp, blend and contrast; `round`, `min`, `max` and `floatToInt` wait on Nimblesite/osprey#609. Remove the claim from the spec for anything still unproved.
+- [ ] **[REVIEW-PROOFS-GATE] high, run.** Add `axiom cheat : (1 : Nat) = 2` and a theorem that uses it, and the `design-proofs` check still passes: it only looks for `sorryAx`. Check the axioms every theorem rests on.
+- [ ] **[REVIEW-TEST-JSON] high, run.** Make `StyleJson` write `Between` as `"start"` and every Osprey suite stays green. The suites look for a few substrings, and the parity check compares the encoder with itself. Compare whole decoded answers with written-out expected values, including all six slots of `stateStyles`.
+- [ ] **[REVIEW-TEST-RADII] medium, run.** Multiply the `xl` radius in the theme JSON by 1.5 instead of 1.4 and the C API suite stays green. Check all four radii for two themes.
+- [ ] **[REVIEW-TEST-PARITY] medium, read.** `capi/parity.mjs` never sends `stateStyles` or `styleWith`. Add both.
+- [ ] **[REVIEW-MEMORY-LEAK-TEST] medium, read.** `capi/test.c` allows 8 MB of growth over 20,000 calls, so a leak of up to 419 bytes a call passes. It loops over one export of seven, and prints "ok" where it cannot read memory use. Compare exact live object counts for all seven.
+- [ ] **[REVIEW-RELEASE-CARRY] medium, read.** When `scripts/shadcn-capi.sh` cannot download the previous archive it builds one, but on Windows and Android the workflow has skipped the steps that build needs. Fail instead. Check a carried archive against the release's `SHA256SUMS`.
+- [ ] **[REVIEW-PROOFS-HOST-TABLE] medium, run.** `host_table_exact_equivalence` assumes a pressed part is hovered. The C library does not ensure that until [REVIEW-STATE-PRESSED] is fixed.
+- [ ] **[REVIEW-PROOFS-CONTRAST] medium, run.** "Always between 1:1 and 21:1" is proved only for luminance already in range. It becomes true once [REVIEW-COLOUR-RANGE] is fixed.
+- [ ] **[REVIEW-SPEC-STALE] medium, read.** `docs/specs/design/README.md` says "Nothing here is built". In `DesignCore.md`, the signature of `style` is not the C library's, and focus-visible beats invalid, where the code, the proofs and Chromium have it the other way round. The chart colours in `Shadcn.md` are not those of the pinned release, which the code matches.
+- [ ] **[REVIEW-TEST-GUIDE] low, read.** `shadcn_guide` exits 0 on its error branches, CI ignores what it prints, and the code shown in `docs/guides/shadcn.md` is a different copy. Show the built file, fail on an error and compare the output.
+- [ ] **[REVIEW-DUP-HELPERS] low, read.** The radius scale is written in both `utilities.ospml` and `request.ospml`. Twelve functions that `StyleJson` exports are used only inside it.
 
 ## Fixed
 
-- [x] **[REVIEW-HOST-INK] high, run.** The FerroUI host drew pair values, field and picker labels and section titles in black whatever the theme, so they vanished on a dark one. They now take the theme's `text` colour.
-- [x] **[REVIEW-HOST-PICKER] high, run.** When a picker gained a choice at the front, the FerroUI host selected the right one but showed the words of another. Its items are now matched by key, not position. Theme Studio found it.
-- [x] **[REVIEW-CI-EXAMPLES] medium, read.** Nothing compared Orrery's goldens. `ferroui-app-self-test` now holds Orrery and Theme Studio to theirs, pixel for pixel, in the macOS job. Neither has Linux goldens yet.
+- [x] **[REVIEW-HOST-INK] high, run.** The FerroUI host drew pair values, field and picker labels and section titles in black whatever the theme, so they vanished on a dark one. They now take the theme's `text` colour. 90474a0c
+- [x] **[REVIEW-HOST-PICKER] high, run.** When a picker gained a choice at the front, the FerroUI host selected the right one but showed the words of another. 90474a0c
+- [x] **[REVIEW-CI-EXAMPLES] medium, run.** Nothing compared Orrery's goldens. `ferroui-app-self-test` now holds Orrery and Theme Studio to theirs in the macOS job. Neither has Linux goldens yet. 9a03dcdb
 
 ## Rejected
 
-- The correctness reviewer wanted the chart tokens changed to match the spec. The pinned release has the values the code has.
-- The overfitting reviewer called the radius scale a guess. Upstream's `globals.css` at the pinned commit multiplies by 0.6, 0.8 and 1.4, as the code does.
-- The same reviewer said a selected line tab gets a white fill. Run, it is transparent, as Chromium draws it.
+Reviewers claimed these. They are wrong, so do not act on them.
 
-## Reviews
-
-| Angle | Reviewer | State |
-| --- | --- | --- |
-| Formal verification | OspreyNativePi4 | Checked, above |
-| Accessibility | OspreyNativePi1 | Checked, above |
-| Memory safety | OspreyNativePi2 | Checked, above |
-| Duplication | OspreyNativePi3 | Checked, above |
-| Test coverage | OspreyNativePi5 | Checked, above |
-| Overfitting | OspreyNativePi6 | Checked, above |
-| Security and release | OspreyNativePi7 | Checked, above |
-| Correctness against the specs | OspreyNativePi8 | Checked, above |
+- **"The chart tokens should match the spec."** The code matches the pinned release. The spec is what is stale.
+- **"The radius scale is a guess."** Upstream's `globals.css` at the pinned commit multiplies by 0.6, 0.8 and 1.4, as the code does.
+- **"A selected line tab gets a white fill."** Run, it is transparent, as Chromium draws it.
+- **"The entrance slide loses its direction."** The model says it enters from the anchor's side, so the host knows the direction.
+- **"`linux-arm64` is supported but never released."** The spec says where it can be built. It does not promise a download.
+- **"Wasm requests leak here."** They do, but no package code can free them: the compiler exports `osp_alloc` and no release function. It belongs in Nimblesite/osprey.

@@ -77,7 +77,8 @@ link_and_run_c() {
 # The library's C interface is one file in git, so each system holds its own target's header to it.
 verify_header() {
     local kept="$capi_dir/libshadcn.h" made="$out_dir/$1/libshadcn.h"
-    diff -u "$kept" <(header_body "$made") || {
+    # Git may check the kept file out with Windows line endings.
+    diff -u <(tr -d '\r' < "$kept") <(header_body "$made") || {
         echo "FAIL: the C header for $1 is not $kept. If the interface was meant to change, run: $0 header" >&2
         exit 1
     }

@@ -19,7 +19,8 @@ module Chromium
     browser () = env "CHROMIUM" ?: "chrome-headless-shell"
 
     // Every timer the page sets runs at once, and the page may read the pictures beside it.
-    flags () = ["--headless", "--allow-file-access-from-files", "--hide-scrollbars", "--disable-gpu", "--disable-partial-raster", "--num-raster-threads=1", "--virtual-time-budget=600000"]
+    // A machine set to reduce motion, as GitHub's Macs are, would otherwise turn off the movements being measured.
+    flags () = ["--headless", "--force-prefers-no-reduced-motion", "--allow-file-access-from-files", "--hide-scrollbars", "--disable-gpu", "--disable-partial-raster", "--num-raster-threads=1", "--virtual-time-budget=600000"]
 
     unescaped text = replace (replace (replace text "&lt;" "<" ?: text) "&gt;" ">" ?: text) "&amp;" "&" ?: text
 

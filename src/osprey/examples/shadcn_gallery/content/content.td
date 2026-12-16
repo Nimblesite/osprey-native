@@ -83,3 +83,16 @@ type Cut {
     before: String
     after: String
 }
+
+# Where something of upstream's is kept here, and where upstream has it.
+type Copy {
+    ours: String
+    theirs: String
+}
+
+# One tab of the gallery, and how many pages and previews upstream has on it.
+type Tab {
+    tab: String
+    pages: Int
+    previews: Int
+}

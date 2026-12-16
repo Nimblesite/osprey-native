@@ -5,32 +5,27 @@ namespace shadcn_content
 
 updating () = (env "UPDATE" ?: "") == "1"
 
-brought (from, name) = writeFile ("${Upstream::kept ()}/${name}", readFile "${from}/${name}" ?: "") ?: 0
+// What went wrong with one copy, after an update when one is asked for.
+held copy = match updating ()
+    false => Upstream::differing copy
+    true => match Upstream::brought copy
+        Error why => why
+        Success _ => Upstream::differing copy
 
-bring from = match updating ()
-    true =>
-        _licence = writeFile ("${Upstream::kept ()}/../LICENSE", readFile (Upstream::licence ()) ?: "") ?: 0
-        listLength (mapList (Upstream::names from, \name => brought (from, name)))
-    false => 0
-
-differing from = filterList (Upstream::names from, \name => (readFile "${from}/${name}" ?: "upstream cannot be read") != (readFile "${Upstream::kept ()}/${name}" ?: "missing here"))
-
-same from =
-    _brought = bring from
-    expect (join (Upstream::names (Upstream::kept ())) " ", join (Upstream::names from) " ")
-    expect (join (differing from) " ", "")
-    expect (readFile "${Upstream::kept ()}/../LICENSE" ?: "missing", readFile (Upstream::licence ()) ?: "none")
-
-test ("every page is upstream's own, byte for byte", \() =>
-    match Upstream::pages ()
+test ("every page and picture is upstream's own, byte for byte", \() =>
+    match Upstream::ready ()
         Error why => expect (why, "")
-        Success from => same from)
+        Success _ => forEachList (Upstream::copies (), \copy => expect (held copy, "")))
+
+tabs () = [Tab(tab = "base", pages = 66, previews = 503), Tab(tab = "aria", pages = 65, previews = 493), Tab(tab = "radix", pages = 67, previews = 501)]
 
 isPage name = endsWith (name, ".mdx")
 
-names () = filterList (Upstream::names (Upstream::kept ()), isPage)
+namesOn tab = mapList (filterList (Upstream::names "${Upstream::kept ()}/pages/${tab}", isPage), \name => "${tab}/${name}")
 
-source name = readFile "${Upstream::kept ()}/${name}" ?: ""
+names () = foldList (tabs (), [], \(sofar, one) => listConcat sofar (namesOn one.tab))
+
+source name = readFile "${Upstream::kept ()}/pages/${name}" ?: ""
 
 bodied name = (Text::cut (source name, "\n---\n")).after
 
@@ -48,14 +43,16 @@ previews name = match Reader::page (source name)
     Error _ => []
     Success page => Spoken::previews page.blocks
 
-test ("all 66 pages read, and no word of any is lost", \() =>
-    expect (listLength (names ()), 66)
+shown tab = foldList (namesOn tab, [], \(sofar, name) => listConcat sofar (previews name))
+
+test ("every page of every tab reads, and no word of any is lost", \() =>
+    forEachList (tabs (), \one => expect (listLength (namesOn one.tab), one.pages))
     expect (join (filterList (mapList (names (), faults), \fault => fault != "")) "\n", ""))
 
-test ("all 503 previews are found where upstream shows them", \() =>
-    expect (listLength (foldList (names (), [], \(sofar, name) => listConcat sofar (previews name))), 503)
-    expect (join (previews "accordion.mdx") " ", "accordion-demo accordion-basic accordion-multiple accordion-disabled accordion-borders accordion-card accordion-rtl")
-    expect (join (previews "sidebar.mdx") " ", "sidebar-demo"))
+test ("every preview is found where upstream shows it", \() =>
+    forEachList (tabs (), \one => expect (listLength (shown one.tab), one.previews))
+    expect (join (previews "base/accordion.mdx") " ", "accordion-demo accordion-basic accordion-multiple accordion-disabled accordion-borders accordion-card accordion-rtl")
+    expect (join (previews "radix/sidebar.mdx") " ", "sidebar-demo"))
 
 marked text = length (filterList (["`", "**", "](", "```", "<Com", "</", "| "], \mark => contains (text, mark))) > 0
 

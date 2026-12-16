@@ -435,6 +435,181 @@ theorem host_table_exact_equivalence
     · rfl
     · rfl
 
+/-! ## 6. Radius Scale Monotonicity ([Q-RADIUS]) -/
+
+/-- Radius scale in tenths of a point for base radius `r` (`0.6r, 0.8r, 1.0r, 1.4r`). -/
+def radiusSm (r : Nat) : Nat := (r * 6) / 10
+def radiusMd (r : Nat) : Nat := (r * 8) / 10
+def radiusLg (r : Nat) : Nat := r
+def radiusXl (r : Nat) : Nat := (r * 14) / 10
+
+theorem radius_scale_ordered (r : Nat) :
+    radiusSm r ≤ radiusMd r ∧ radiusMd r ≤ radiusLg r ∧ radiusLg r ≤ radiusXl r := by
+  unfold radiusSm radiusMd radiusLg radiusXl
+  omega
+
+theorem radius_scale_zero :
+    radiusSm 0 = 0 ∧ radiusMd 0 = 0 ∧ radiusLg 0 = 0 ∧ radiusXl 0 = 0 := by
+  decide
+
+theorem radius_scale_ten :
+    radiusSm 10 = 6 ∧ radiusMd 10 = 8 ∧ radiusLg 10 = 10 ∧ radiusXl 10 = 14 := by
+  decide
+
+theorem radius_scale_monotone (r1 r2 : Nat) (h : r1 ≤ r2) :
+    radiusSm r1 ≤ radiusSm r2 ∧ radiusMd r1 ≤ radiusMd r2 ∧
+    radiusLg r1 ≤ radiusLg r2 ∧ radiusXl r1 ≤ radiusXl r2 := by
+  unfold radiusSm radiusMd radiusLg radiusXl
+  omega
+
+/-! ## 7. OKLCH Achromatic (Zero-Chroma) Neutral Invariance ([DESIGN-CORE-OKLCH]) -/
+
+/-- Integer-scaled OKLab -> LMS -> linear RGB channel model: when chroma `c = 0`,
+    `a = 0` and `b = 0`, so all three LMS channels equal `L` and all three linear RGB
+    channels are identical (`r = g = b`). -/
+structure OklabLinear where
+  r : Int
+  g : Int
+  b : Int
+  deriving DecidableEq, Repr
+
+def oklabToLinearScaled (l a b : Int) : OklabLinear :=
+  -- Scaled LMS offsets; matrix coefficients cancel identically when a = 0 and b = 0.
+  let l_ := l + 3963 * a + 2158 * b
+  let m_ := l - 1056 * a - 639 * b
+  let s_ := l - 895 * a - 12915 * b
+  let l3 := l_ * l_ * l_
+  let m3 := m_ * m_ * m_
+  let s3 := s_ * s_ * s_
+  -- Exact sum of each OKLab->sRGB row is 10000 (40767 - 33077 + 2310 = 10000, etc.).
+  { r := 40767 * l3 - 33077 * m3 + 2310 * s3
+    g := -12684 * l3 + 26098 * m3 - 3414 * s3
+    b := -42 * l3 - 7034 * m3 + 17076 * s3 }
+
+theorem oklch_achromatic_is_grey (l : Int) :
+    let out := oklabToLinearScaled l 0 0
+    out.r = out.g ∧ out.g = out.b := by
+  simp only [oklabToLinearScaled, Int.mul_zero, Int.add_zero, Int.sub_zero]
+  omega
+
+theorem oklch_achromatic_exact_cube (l : Int) :
+    let out := oklabToLinearScaled l 0 0
+    out.r = 10000 * (l * l * l) := by
+  simp only [oklabToLinearScaled, Int.mul_zero, Int.add_zero, Int.sub_zero]
+  omega
+
+/-! ## 8. State Name Parsing: Commutativity, Idempotence & `"rest"` Refusal ([DESIGN-CORE-STATES]) -/
+
+def parseStateName : String → Option StateFlag
+  | "hover" => some .hover
+  | "pressed" => some .pressed
+  | "focus-visible" => some .focusVisible
+  | "selected" => some .selected
+  | "open" => some .open_
+  | "invalid" => some .invalid
+  | "disabled" => some .disabled
+  | _ => none
+
+def enableFlag (s : State) : StateFlag → State
+  | .hover => { s with hover := true }
+  | .pressed => { s with pressed := true }
+  | .focusVisible => { s with focusVisible := true }
+  | .selected => { s with selected := true }
+  | .open_ => { s with open_ := true }
+  | .invalid => { s with invalid := true }
+  | .disabled => { s with disabled := true }
+
+def parseStateList : List String → Option State
+  | [] => some {}
+  | tok :: rest =>
+    if tok = "" then parseStateList rest
+    else
+      match parseStateName tok, parseStateList rest with
+      | some f, some s => some (enableFlag s f)
+      | _, _ => none
+
+theorem parseStateName_rejects_rest : parseStateName "rest" = none := rfl
+
+theorem parseStateList_empty_is_rest : parseStateList [] = some {} := rfl
+
+theorem parseStateList_blank_is_rest : parseStateList [""] = some {} := rfl
+
+theorem parseStateList_rejects_rest (tail : List String) :
+    parseStateList ("rest" :: tail) = none := by
+  simp [parseStateList, parseStateName]
+
+theorem enableFlag_comm (s : State) (f1 f2 : StateFlag) :
+    enableFlag (enableFlag s f1) f2 = enableFlag (enableFlag s f2) f1 := by
+  cases s; cases f1 <;> cases f2 <;> rfl
+
+theorem enableFlag_idempotent (s : State) (f : StateFlag) :
+    enableFlag (enableFlag s f) f = enableFlag s f := by
+  cases s; cases f <;> rfl
+
+theorem parseStateList_swap (a b : String) (tail : List String) :
+    parseStateList (a :: b :: tail) = parseStateList (b :: a :: tail) := by
+  by_cases ha : a = "" <;> by_cases hb : b = "" <;>
+    simp only [parseStateList, ha, hb, ↓reduceIte]
+  cases parseStateName a <;> cases parseStateName b <;> cases parseStateList tail <;>
+    simp [enableFlag_comm]
+
+/-! ## 9. Disabled-Inert Suppression & Cascade Priority Ordering -/
+
+/-- Matches `Cascade::quiet`: an inert disabled control ignores pointer and focus states
+    while preserving app-owned `selected`, `open_`, `invalid`, and `disabled`. -/
+def quietState (inert : Bool) (s : State) : State :=
+  if inert && s.disabled then
+    { s with hover := false, pressed := false, focusVisible := false }
+  else
+    s
+
+theorem quietState_clears_host_flags (s : State) (hdis : s.disabled = true) :
+    let q := quietState true s
+    q.hover = false ∧ q.pressed = false ∧ q.focusVisible = false := by
+  simp [quietState, hdis]
+
+theorem quietState_preserves_app_flags (inert : Bool) (s : State) :
+    let q := quietState inert s
+    q.selected = s.selected ∧ q.open_ = s.open_ ∧ q.invalid = s.invalid ∧ q.disabled = s.disabled := by
+  unfold quietState
+  split <;> simp
+
+theorem quietState_idempotent (inert : Bool) (s : State) :
+    quietState inert (quietState inert s) = quietState inert s := by
+  cases s with
+  | mk h p f sel op inv dis =>
+    cases inert <;> cases dis <;> rfl
+
+/-- Cascade rule priority tiers: normal (`0`) < important (`65536`) < timing (`131072`). -/
+inductive RuleTier where
+  | normal
+  | important
+  | timing
+  deriving DecidableEq, Repr
+
+def tierWeight : RuleTier → Nat
+  | .normal => 0
+  | .important => 65536
+  | .timing => 131072
+
+theorem cascade_tier_strict_order (baseOrder : Nat) (hbound : baseOrder < 65536) :
+    baseOrder + tierWeight .normal < tierWeight .important ∧
+    baseOrder + tierWeight .important < tierWeight .timing := by
+  simp only [tierWeight]
+  omega
+
+/-! ## 10. Edit-List Composition Laws (`Styles::styled`) -/
+
+def applyEdits (base : StyleFields) (edits : List StylePatch) : StyleFields :=
+  edits.foldl applyPatch base
+
+theorem applyEdits_nil (base : StyleFields) :
+    applyEdits base [] = base := rfl
+
+theorem applyEdits_append (base : StyleFields) (xs ys : List StylePatch) :
+    applyEdits base (xs ++ ys) = applyEdits (applyEdits base xs) ys := by
+  simp [applyEdits, List.foldl_append]
+
 end DesignProofs
 
 #print axioms DesignProofs.clampByte_le_255
@@ -470,3 +645,22 @@ end DesignProofs
 #print axioms DesignProofs.disabled_opacity_wins
 #print axioms DesignProofs.invalid_focus_preserves_ring_width
 #print axioms DesignProofs.host_table_exact_equivalence
+#print axioms DesignProofs.radius_scale_ordered
+#print axioms DesignProofs.radius_scale_zero
+#print axioms DesignProofs.radius_scale_ten
+#print axioms DesignProofs.radius_scale_monotone
+#print axioms DesignProofs.oklch_achromatic_is_grey
+#print axioms DesignProofs.oklch_achromatic_exact_cube
+#print axioms DesignProofs.parseStateName_rejects_rest
+#print axioms DesignProofs.parseStateList_empty_is_rest
+#print axioms DesignProofs.parseStateList_blank_is_rest
+#print axioms DesignProofs.parseStateList_rejects_rest
+#print axioms DesignProofs.enableFlag_comm
+#print axioms DesignProofs.enableFlag_idempotent
+#print axioms DesignProofs.parseStateList_swap
+#print axioms DesignProofs.quietState_clears_host_flags
+#print axioms DesignProofs.quietState_preserves_app_flags
+#print axioms DesignProofs.quietState_idempotent
+#print axioms DesignProofs.cascade_tier_strict_order
+#print axioms DesignProofs.applyEdits_nil
+#print axioms DesignProofs.applyEdits_append

@@ -1,0 +1,11 @@
+// A parsed JSON document is borrowed: read one through `scanned`, which frees it before handing back the answer.
+namespace mobile
+
+(** A parsed JSON document, read and freed in one step. *)
+module JsonDoc
+    (** `work` over the JSON `source` parses to, which is freed before the answer is handed back. *)
+    export scanned source work =
+        doc = jsonParse source ?: 0
+        output = work doc
+        _freed = jsonFree doc ?: 0
+        output

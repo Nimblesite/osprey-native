@@ -202,17 +202,17 @@ module MachineDocs
 
     // ---- templates, shapes and listeners ----
 
-    measured (doc, key, otherwise) = match Doc::kind (Doc::field (doc, key))
-        "text" => Templated(filledFrom = Doc::text (doc, key))
-        "number" => Fixed(fixedAt = Doc::real (Doc::field (doc, key)))
-        _ => Fixed(fixedAt = otherwise)
-
-    at (doc, key) = measured (doc, key, 0.0)
-
     // One coordinate of a polyline point: a number, or a `{{template}}`.
     point value = match Doc::kind value
         "text" => Templated(filledFrom = Doc::string value)
         _ => Fixed(fixedAt = Doc::real value)
+
+    // A member as a measure: a `{{template}}` or a number, or `otherwise` when it is neither.
+    measured (doc, key, otherwise) = match Doc::kind (Doc::field (doc, key))
+        "text" | "number" => point (Doc::field (doc, key))
+        _ => Fixed(fixedAt = otherwise)
+
+    at (doc, key) = measured (doc, key, 0.0)
 
     repeat item = match Doc::has (item, "each")
         false => Once

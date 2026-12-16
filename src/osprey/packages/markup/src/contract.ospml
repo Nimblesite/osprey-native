@@ -213,9 +213,7 @@ module Contract
         listConcat own (ListOps::flatten (mapList (Cst::childNodes node, \c => walkContract (contract, c, nextEach))))
 
     // Compare `.screen` data contract against an external typeDiagram `.td` source, emitting dual-side spans.
-    lineHasField (line, fieldName) = match indexOf line "${fieldName}:"
-        Success _ => true
-        Error _ => false
+    lineHasField (line, fieldName) = Res::isOk (indexOf line "${fieldName}:")
 
     tdFieldLine (tdSource, fieldName) =
         lines = split tdSource "\n" ?: []

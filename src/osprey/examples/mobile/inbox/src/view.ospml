@@ -13,11 +13,7 @@ module View
     export saved model id = contains model.saved ("|" + id + "|")
 
     (** Whether an issue with the id `wanted` is in `model`'s items. *)
-    export exists model wanted =
-        doc = jsonParse model.items ?: 0
-        found = containsId doc 0 (jsonLength doc "") wanted
-        _freed = jsonFree doc ?: 0
-        found
+    export exists model wanted = JsonDoc::scanned model.items (\doc => containsId doc 0 (jsonLength doc "") wanted)
 
     containsId doc index count wanted = match index >= count
         true => false
@@ -65,8 +61,6 @@ module View
 
     (** `model` as the JSON document the UI draws: the issues matching its search and filter, the selected issue's detail, and its status and errors. *)
     export render model =
-        doc = jsonParse model.items ?: 0
-        result = rows model doc 0 (jsonLength doc "") "" 0
-        output = document model result (detail model doc 0 (jsonLength doc ""))
-        _freed = jsonFree doc ?: 0
-        output
+        JsonDoc::scanned model.items (\doc =>
+            result = rows model doc 0 (jsonLength doc "") "" 0
+            document model result (detail model doc 0 (jsonLength doc "")))

@@ -15,9 +15,7 @@ type ProofCertificate =
 module Proofs
     proofAttr () = "@design.proofCheck"
 
-    checkGetPut src = match Lens::put ([], src)
-        Success out => out == src
-        Error _ => false
+    checkGetPut src = Res::isOk (Res::map (Lens::put ([], src), \out => out == src))
 
     checkPutGetAndRetentive src = match Lens::get src
         Error _ => false

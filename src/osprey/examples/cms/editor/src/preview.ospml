@@ -93,9 +93,7 @@ module Preview
 
     (** One block with its typography. *)
     export block item = match item.blockStyle
-        "h1" => para (item.blockText, "h1", "ink", ui::Heading)
-        "h2" => para (item.blockText, "h2", "ink", ui::Heading)
-        "h3" => para (item.blockText, "h3", "ink", ui::Heading)
+        "h1" | "h2" | "h3" => para (item.blockText, item.blockStyle, "ink", ui::Heading)
         "bullets" => bullets item.blockText
         "quote" => quote item.blockText
         "code" => code item.blockText

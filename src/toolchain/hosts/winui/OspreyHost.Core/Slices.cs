@@ -41,7 +41,7 @@ public static unsafe class Slices
         return (byte*)(name is not null && Held.TryGetValue(name, out var text) ? text : Empty);
     }
 
-    static nint Allocate(string text)
+    internal static nint Allocate(string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);
         var buffer = (byte*)NativeMemory.Alloc((nuint)bytes.Length + 1);
@@ -65,10 +65,7 @@ public readonly unsafe struct Utf8Text : IEquatable<Utf8Text>, IDisposable
         {
             throw new HostException("Host text contained a NUL character, which no C string can carry");
         }
-        var bytes = Encoding.UTF8.GetBytes(text);
-        Address = (byte*)NativeMemory.Alloc((nuint)bytes.Length + 1);
-        bytes.CopyTo(new Span<byte>(Address, bytes.Length));
-        Address[bytes.Length] = 0;
+        Address = (byte*)Slices.Allocate(text);
     }
 
     /// <summary>Frees the copy.</summary>

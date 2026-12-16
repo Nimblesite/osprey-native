@@ -225,6 +225,8 @@ module Cst
         Error _ => []
         Success sc => kidsOfKind (sc, kind)
 
+    childTokenOf (node, kind) = ListOps::find (childTokens node, \t => t.tokKind == kind)
+
     (** Extract the `#id` text (without leading `#`) of a `GkNode`, or `""` if none.
     # Examples
     ```osprey
@@ -236,7 +238,7 @@ module Cst
     play
     ```
     *)
-    export nodeId node = match ListOps::find (childTokens node, \t => t.tokKind == TkHashId)
+    export nodeId node = match childTokenOf (node, TkHashId)
         Error _ => ""
         Success tok => substring tok.tokText 1 (length tok.tokText) ?: ""
 
@@ -251,7 +253,7 @@ module Cst
     button
     ```
     *)
-    export headIdent node = match ListOps::find (childTokens node, \t => t.tokKind == TkIdent)
+    export headIdent node = match childTokenOf (node, TkIdent)
         Error _ => ""
         Success tok => tok.tokText
 
@@ -390,4 +392,4 @@ module Cst
     ["ok"]
     ```
     *)
-    export tokenTexts node = mapList (allTokens node, \t => t.tokText)
+    export tokenTexts node = tokTexts node

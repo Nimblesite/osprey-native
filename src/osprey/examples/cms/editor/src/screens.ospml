@@ -15,8 +15,7 @@ module Screens
     symbolOf kind = match kind
         "markdown" => "document"
         "image" => "sparkle"
-        "video" => "play"
-        "audio" => "play"
+        "video" | "audio" => "play"
         _ => "package"
 
     shown (store, item) = store.filter == "" || contains (toLowerCase item.entryPath) (toLowerCase store.filter)
@@ -134,9 +133,7 @@ module Screens
         style(frameShadow = "floating", frameWidth = 820, frameGap = 18)
 
     typeOf style = match style
-        "h1" => "h1"
-        "h2" => "h2"
-        "h3" => "h3"
+        "h1" | "h2" | "h3" => style
         "quote" => "h3"
         _ => "body"
 

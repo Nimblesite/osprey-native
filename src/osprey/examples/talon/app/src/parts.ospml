@@ -36,25 +36,23 @@ module Parts
         style = Frames::plain
         Ui::framed (style(frameFlatRows = true, frameGap = 12), Ui::rows (mapList (accounts, \account => accountRow (account, chosen)), chosen, PickRow))
 
-    ink kind = match kind
-        "credit" => "mintDark"
-        "debit" => "ink900"
-        _ => "red"
+    // A journal kind's look: its ink, its soft fill, its words and its symbol, with the declined look for any other.
+    credit () = { ink = "mintDark", soft = "mintSoft", said = "Money in", mark = Symbols::name ui::Add }
+    debit () = { ink = "ink900", soft = "ink100", said = "Money out", mark = Symbols::name ui::Send }
+    declined () = { ink = "red", soft = "redSoft", said = "Declined", mark = Symbols::name ui::Warning }
 
-    soft kind = match kind
-        "credit" => "mintSoft"
-        "debit" => "ink100"
-        _ => "redSoft"
+    lookOf kind = match kind
+        "credit" => credit ()
+        "debit" => debit ()
+        _ => declined ()
 
-    said kind = match kind
-        "credit" => "Money in"
-        "debit" => "Money out"
-        _ => "Declined"
+    ink kind = (lookOf kind).ink
 
-    mark kind = match kind
-        "credit" => Symbols::name ui::Add
-        "debit" => Symbols::name ui::Send
-        _ => Symbols::name ui::Warning
+    soft kind = (lookOf kind).soft
+
+    said kind = (lookOf kind).said
+
+    mark kind = (lookOf kind).mark
 
     signed line = match line.movementKind
         "credit" => "+${money line.movementCents}"

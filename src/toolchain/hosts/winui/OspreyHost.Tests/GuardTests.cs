@@ -58,13 +58,9 @@ public sealed partial class GuardTests
     public void TheHostSpeaksTheTypedAbiAndLeasesEveryRun()
     {
         var library = File.ReadAllText(Path.Combine(Framework.Host, "OspreyHost.Core", "Library.cs"));
-        Assert.Contains("osprey_app_argument", library, StringComparison.Ordinal);
-        Assert.Contains("osprey_app_open", library, StringComparison.Ordinal);
-        Assert.Contains("osprey_app_event", library, StringComparison.Ordinal);
+        Assert.All(["osprey_app_argument", "osprey_app_open", "osprey_app_event"], name => Assert.Contains(name, library, StringComparison.Ordinal));
         var bridge = File.ReadAllText(Path.Combine(Framework.Host, "OspreyHost.Core", "Bridge.cs"));
-        Assert.Contains("ShapesRun = 0", bridge, StringComparison.Ordinal);
-        Assert.Contains("AsksRun = 3", bridge, StringComparison.Ordinal);
-        Assert.Contains("public static Frame Lease", bridge, StringComparison.Ordinal);
+        Assert.All(["ShapesRun = 0", "AsksRun = 3", "public static Frame Lease"], text => Assert.Contains(text, bridge, StringComparison.Ordinal));
     }
 
     /// <summary>The renderer reads only fields the framework writes.</summary>

@@ -208,6 +208,14 @@ class CompareScriptTests(unittest.TestCase):
             time.sleep(0.05)
         self.fail(f"child {pid} survived compare.sh")
 
+    def assert_fails(self, environment, message, *stderr_lines):
+        result = self.run_compare(**environment)
+        self.assertNotEqual(result.returncode, 0, message)
+        for line in stderr_lines:
+            self.assertIn(line, result.stderr)
+        self.assertTrue((self.root / "out/diff.png").exists(), "the diff mask must be kept")
+        return result
+
     def assert_absent_window_fails(self, environment, process, forbidden_capture):
         result = self.run_compare(**environment)
         self.assertNotEqual(result.returncode, 0, f"an absent {process} window must fail")
@@ -273,27 +281,19 @@ class CompareScriptTests(unittest.TestCase):
                                          "changed no content")
 
     def test_painting_compare_fails_when_the_diff_finds_differing_pixels(self):
-        result = self.run_compare(FIXTURE_DIFF_DIFFERING="3")
-        self.assertNotEqual(result.returncode, 0, "a nonzero differing-pixel count must fail")
+        result = self.assert_fails({"FIXTURE_DIFF_DIFFERING": "3"}, "a nonzero differing-pixel count must fail",
+                                   "pixel comparison failed")
         self.assertIn("px: 3 differing pixels", result.stdout)
-        self.assertIn("pixel comparison failed", result.stderr)
-        self.assertTrue((self.root / "out/diff.png").exists(), "the diff mask must be kept")
 
     def test_painting_compare_fails_closed_on_a_report_that_does_not_condemn_itself(self):
         for environment, diagnostic in (
                 ({"FIXTURE_DIFF_DIFFERING": "3", "FIXTURE_DIFF_EXIT": "0"}, "differs in 3 pixels"),
                 ({"FIXTURE_DIFF_OUTPUT": "malformed"}, "no differing-pixel count")):
             with self.subTest(diagnostic=diagnostic):
-                result = self.run_compare(**environment)
-                self.assertNotEqual(result.returncode, 0, diagnostic)
-                self.assertIn(diagnostic, result.stderr)
-                self.assertTrue((self.root / "out/diff.png").exists(), "the diff mask must be kept")
+                self.assert_fails(environment, diagnostic, diagnostic)
 
     def test_painting_compare_fails_closed_when_the_diff_command_fails(self):
-        result = self.run_compare(FIXTURE_DIFF_EXIT="7")
-        self.assertNotEqual(result.returncode, 0, "a failing diff command must fail")
-        self.assertIn("pixel comparison failed", result.stderr)
-        self.assertTrue((self.root / "out/diff.png").exists(), "the diff mask must be kept")
+        self.assert_fails({"FIXTURE_DIFF_EXIT": "7"}, "a failing diff command must fail", "pixel comparison failed")
 
     def test_painting_compare_fails_closed_when_the_port_build_fails(self):
         result = self.run_compare(FIXTURE_BUILD_FAILED="1")

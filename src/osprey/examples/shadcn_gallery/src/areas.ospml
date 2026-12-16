@@ -11,3 +11,8 @@ module Areas
         ui::Accessible(accessRole = ui::Pressable, accessLabel = label, accessLeft = area.left, accessTop = area.top,
             accessWidth = area.wide, accessHeight = area.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0,
             accessMovable = false, accessSelected = selected)
+
+    (** Static canvas text, readable without adding a stop to the keyboard order. *)
+    export label (text, area) =
+        target = pressable (text, area, false)
+        target(accessRole = ui::Unannounced)

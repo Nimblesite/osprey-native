@@ -77,7 +77,7 @@ module Body
 
     // Greedy lines, as a browser breaks them: a word that does not fit starts the next one.
     lined (inks, area, gap, height, rest, x, top, shapes) = match rest
-        [] => Flow(bottom = top + height, headed = false, after = 0.0, shapes = shapes, anchors = [], frames = [])
+        [] => Flow(bottom = top + height, headed = false, after = 0.0, shapes = shapes, labels = [], anchors = [], frames = [])
         [word, ...more] =>
             wide = span word
             lead = match word.spaced && x > 0.0
@@ -89,7 +89,11 @@ module Body
 
     sentence (inks, area, style : design::BoxStyle, spans) =
         read = runs (Read(words = [], spaced = false), style, spans)
-        lined (inks, area, Painter::wide (style, " "), style.text.lineHeight, read.words, 0.0, area.top, [])
+        placed = lined (inks, area, Painter::wide (style, " "), style.text.lineHeight, read.words, 0.0, area.top, [])
+        text = said spans
+        match trim text == ""
+            true => placed
+            false => placed(labels = [Areas::label (text, area(tall = placed.bottom - area.top))])
 
     (** The index's closing paragraph uses the same inline typesetting as component pages. *)
     export paragraph (theme, dark, area, spans) =
@@ -97,7 +101,8 @@ module Body
         Success(value = sentence (found, area, prose found, spans))
 
     joined (all : Flow, made : Flow) =
-        made(headed = false, shapes = listConcat all.shapes made.shapes, anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
+        made(headed = false, shapes = listConcat all.shapes made.shapes, labels = listConcat all.labels made.labels,
+            anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
 
     // `next` under `all`, after a space that a heading above always sets to one em.
     below (all : Flow, space, next) =
@@ -160,20 +165,23 @@ module Body
             false => area.left + 16.0
         tall = height * toFloat (listLength rows) + 28.0
         back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), corner, 0)
-        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, rows, 1, counted, [])), anchors = [], frames = []))
+        labels = match trim source == ""
+            true => []
+            false => [Areas::label (source, area(top = top, tall = tall))]
+        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, rows, 1, counted, [])), labels = labels, anchors = [], frames = []))
 
     line (colour, left, top, wide) = Painter::fill (colour, Area(left = left, top = top, wide = wide, tall = 1.0), 0.0, 0)
 
     cells (inks, area, style, row, top) =
         wide = area.wide / toFloat (max 1 (listLength row))
-        foldList (range (0, listLength row) |> toList, Flow(bottom = top, headed = false, after = 0.0, shapes = [], anchors = [], frames = []), \(all : Flow, n) =>
+        foldList (range (0, listLength row) |> toList, Flow(bottom = top, headed = false, after = 0.0, shapes = [], labels = [], anchors = [], frames = []), \(all : Flow, n) =>
             made = sentence (inks, Area(left = area.left + wide * toFloat n, top = top, wide = wide - 12.0, tall = 0.0), style, listGet row n ?: [])
-            all(bottom = max all.bottom made.bottom, shapes = listConcat all.shapes made.shapes))
+            all(bottom = max all.bottom made.bottom, shapes = listConcat all.shapes made.shapes, labels = listConcat all.labels made.labels))
 
     row (inks, area, style, row) = \(all : Flow, _) =>
         made = cells (inks, area, style, row, all.bottom + 8.0)
         bottom = made.bottom + 8.0
-        all(bottom = bottom + 1.0, shapes = listConcat all.shapes (listConcat made.shapes (line (inks.rule, area.left, bottom, area.wide))))
+        all(bottom = bottom + 1.0, shapes = listConcat all.shapes (listConcat made.shapes (line (inks.rule, area.left, bottom, area.wide))), labels = listConcat all.labels made.labels)
 
     table (inks, area, all : Flow, rows) = match rows
         [] => all
@@ -198,7 +206,7 @@ module Body
             frame = Area(left = area.left, top = top, wide = area.wide, tall = height (attribute (attributes, "previewClassName")) + 2.0)
             bare = design::Styles::plain inks.rule
             edge = bare(corners = design::Styles::rounded corner, border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule))
-            Flow(bottom = top + frame.tall, headed = false, after = 48.0, shapes = Painter::box (edge, frame, 0), anchors = [], frames = [Frame(name = attribute (attributes, "name"), place = frame)]))
+            Flow(bottom = top + frame.tall, headed = false, after = 48.0, shapes = Painter::box (edge, frame, 0), labels = [], anchors = [], frames = [Frame(name = attribute (attributes, "name"), place = frame)]))
 
     tabNames inside = match inside
         [] => []
@@ -246,7 +254,7 @@ module Body
 
     tabs (inks, area, all, inside) =
         names = tabNames inside
-        bar = below (all, 24.0, \top => Flow(bottom = top + 34.0, headed = false, after = 0.0, shapes = strip (inks, area.left, top, names, first names, 16.0), anchors = [], frames = []))
+        bar = below (all, 24.0, \top => Flow(bottom = top + 34.0, headed = false, after = 0.0, shapes = strip (inks, area.left, top, names, first names, 16.0), labels = [], anchors = [], frames = []))
         blocks (inks, area, bar, content inside)
 
     steps (inks, area : Area, all, inside) =
@@ -258,7 +266,7 @@ module Body
     callout (inks, area : Area, all : Flow, inside) =
         top = all.bottom + 24.0
         inner = area(left = area.left + 12.0, wide = area.wide - 24.0)
-        start = Flow(bottom = top + 12.0 - flow, headed = false, after = 0.0, shapes = [], anchors = [], frames = [])
+        start = Flow(bottom = top + 12.0 - flow, headed = false, after = 0.0, shapes = [], labels = [], anchors = [], frames = [])
         made = blocks (inks, inner, start, inside)
         back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = made.bottom + 12.0 - top), corner, 0)
         joined (all, made(bottom = made.bottom + 12.0, after = 0.0, shapes = listConcat back made.shapes))
@@ -308,4 +316,4 @@ module Body
         use found <- andThen (inks (theme, dark))
         families = available slug
         bar = strip (found, area.left, top, mapList (families, title), title family, 24.0)
-        Success(value = blocks (found, area, Flow(bottom = top + switcher, headed = false, after = 0.0, shapes = bar, anchors = links (found, location, slug, families, area.left, top), frames = []), page.blocks))
+        Success(value = blocks (found, area, Flow(bottom = top + switcher, headed = false, after = 0.0, shapes = bar, labels = [], anchors = links (found, location, slug, families, area.left, top), frames = []), page.blocks))

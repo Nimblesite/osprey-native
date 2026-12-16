@@ -74,7 +74,11 @@ module Document
         body = wrap (description, descriptionWidth (area, wide), summary)
         bodyTop = descriptionTop + toFloat (listLength body) * description.text.lineHeight + 24.0
         shapes = listConcat (placed (title, area.left, area.top, titleLines)) (placed (description, area.left, descriptionTop, body))
-        Success(value = Introduction(shapes = shapes, preview = area(top = bodyTop)))
+        descriptionArea = area(top = descriptionTop, wide = descriptionWidth (area, wide), tall = bodyTop - descriptionTop - 24.0)
+        labels = match summary == ""
+            true => []
+            false => [Areas::label (summary, descriptionArea)]
+        Success(value = Introduction(shapes = shapes, labels = labels, preview = area(top = bodyTop)))
 
     (** The real title and description selected by the browser's component route. *)
     export intro (page : shadcn_content::Page, wide, theme) =

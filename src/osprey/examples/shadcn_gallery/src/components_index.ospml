@@ -71,7 +71,8 @@ module ComponentsIndex
         letters = Painter::words (heading, title, area.left, area.top, 1)
         count = columns store.wide
         below = area(top = area.top + heading.text.lineHeight + 32.0, wide = max 0.0 ((area.wide - (count - 1.0) * across store.wide) / count))
-        opening = Flow(bottom = below.top, headed = false, after = 0.0, shapes = letters, anchors = [], frames = [])
+        labels = [Areas::label (title, area(tall = heading.text.lineHeight))]
+        opening = Flow(bottom = below.top, headed = false, after = 0.0, shapes = letters, labels = labels, anchors = [], frames = [])
         rows (store, location, itemStyle (ink, store.wide), below, marked, pages, 0.0, opening)
 
     closing (store, area : Area, theme) =
@@ -90,7 +91,8 @@ module ComponentsIndex
         use all <- andThen (section (store, location, ink, area(top = recent.bottom + 32.8125), shadcn_content::Catalog::allHeading, true, pages))
         use note <- andThen (closing (store, area(top = all.bottom + 32.0), theme))
         shapes = listConcat (listConcat header.shapes recent.shapes) (listConcat all.shapes note.shapes)
-        Success(value = all(bottom = note.bottom, shapes = shapes, anchors = listConcat recent.anchors all.anchors))
+        labels = listConcat (listConcat header.labels recent.labels) (listConcat all.labels note.labels)
+        Success(value = all(bottom = note.bottom, shapes = shapes, labels = labels, anchors = listConcat recent.anchors all.anchors))
 
     underlines (style : design::BoxStyle, left, top, lines) = match lines
         [] => []

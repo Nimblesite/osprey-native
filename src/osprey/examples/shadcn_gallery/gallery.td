@@ -33,6 +33,7 @@ union Navigation {
 # The title and description and the position of the first preview below them.
 type Introduction {
     shapes: List<Primitive>
+    labels: List<Accessible>
     preview: Area
 }
 
@@ -128,6 +129,7 @@ type Flow {
     headed: Bool
     after: Float
     shapes: List<Primitive>
+    labels: List<Accessible>
     anchors: List<Anchor>
     frames: List<Frame>
 }
@@ -153,6 +155,7 @@ type Laid {
     key: String
     problem: String
     ground: Rgba
+    labels: List<Accessible>
     anchors: List<Anchor>
     examples: List<LaidExample>
     inlinePreviews: List<PlacedInline>

@@ -133,6 +133,12 @@
     target.addEventListener("click", (event) => {
       if (event.target.closest("a")) setOpen(false);
     });
+    // A click or the keyboard going elsewhere closes the menu.
+    for (const leaving of ["click", "focusin"]) {
+      document.addEventListener(leaving, ({ target: to }) => {
+        if (!btn.contains(to) && !target.contains(to)) setOpen(false);
+      });
+    }
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && btn.getAttribute("aria-expanded") === "true") {
         setOpen(false);

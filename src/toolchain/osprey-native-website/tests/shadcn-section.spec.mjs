@@ -84,7 +84,31 @@ test("The section wears the package's theme inside the same site, reads well, fi
   await expect(page.locator("html")).not.toHaveAttribute("data-section", /.*/);
   const shellOf = () => page.locator("header.site-header, nav[aria-label='Primary'], footer.site-footer, #theme-toggle").evaluateAll((all) => all.map((one) => one.id || one.className));
   const shell = await shellOf();
-  await page.locator('nav[aria-label="Primary"] a', { hasText: "shadcn" }).click();
+  // shadcn is tucked under Design Systems, which opens by mouse and keyboard and closes on Escape, a click elsewhere or Tab.
+  const systems = page.getByRole("button", { name: "Design Systems", exact: true });
+  const link = page.locator("#design-systems").getByRole("link", { name: "shadcn", exact: true });
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width === 375) await page.locator("#nav-toggle").click();
+    for (const leave of [() => page.keyboard.press("Escape"), () => page.locator(".site-brand").dispatchEvent("click"), async () => { await systems.press("Tab"); await expect(link).toBeFocused(); await page.locator("#theme-toggle").focus(); }]) {
+      if (width === 375 && !(await systems.isVisible())) await page.locator("#nav-toggle").click();
+      await expect(link).toBeHidden();
+      await systems.focus();
+      await page.keyboard.press("Enter");
+      await expect(systems).toHaveAttribute("aria-expanded", "true");
+      await expect(link).toBeVisible();
+      const box = await link.boundingBox();
+      expect(box.x >= 0 && box.x + box.width <= width, `the menu is inside a ${width}px window`).toBe(true);
+      expect(box.height).toBeGreaterThanOrEqual(24);
+      await leave();
+      await expect(page.locator("[data-menu-toggle='design-systems']")).toHaveAttribute("aria-expanded", "false");
+      await expect(link).toBeHidden();
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await systems.click();
+  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("design-systems-open.png"), clip: { x: 0, y: 0, width: 1440, height: 260 } });
+  await link.click();
   await expect(page).toHaveURL(/\/shadcn\/$/);
   expect(await shellOf(), "the same header, menu, footer and theme switch").toEqual(shell);
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("shadcn");
@@ -186,6 +210,20 @@ test("The components page shows the package's 25 components, each measuring what
       }
       expect(one.shadowed, `${label} shadow`).toBe(Boolean(want.shadow));
     }
+    // Movement: what the package animates animates here as long and as smoothly, and only for those who have not asked for less.
+    const moves = () => page.locator("[data-style]").evaluateAll((all) => all.map((element) => {
+      const { animationName, animationDuration, animationTimingFunction, animationIterationCount } = getComputedStyle(element);
+      return { name: element.dataset.style, still: animationName === "none", moves: `${Number.parseFloat(animationDuration) * 1000} / ${(animationTimingFunction.match(/[\d.]+/g) ?? []).map((one) => one * 1000).join(" ")}`, forever: animationIterationCount === "infinite" };
+    }));
+    for (const one of await moves()) expect(one.still, `${one.name} rests for reduced motion`).toBe(true);
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "no-preference" });
+    for (const one of await moves()) {
+      const [component, part, props, state = ""] = one.name.split("|");
+      const [, kind, want] = table.get([component, part, props, `${state}@${scheme}`].join("|")).animation?.match(/^(\w+) (\d+ \/ [\d ]+?)(?: \/|$)/) ?? [];
+      expect(one.still, `${one.name} moves as the package's does`).toBe(!want);
+      if (want) expect([one.moves, one.forever], `${one.name} ${kind}`).toEqual([want, kind === "pulse"]);
+    }
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     const shot = (await page.locator("#progress progress").screenshot()).toString("base64");
     const [bar, primary] = await page.evaluate(async (png) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());

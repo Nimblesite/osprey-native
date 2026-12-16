@@ -47,9 +47,9 @@ sealed partial class SharedViewPage
     }
 
     // A control seated as a row of its kind and restyled in place from its later rows.
-    static Seat Seated<T>(T element, RowKind kind, Shown shown, int index, Action<T, ShownControl> restyle) where T : FrameworkElement
+    static Seat Seated<T>(T element, RowKind kind, Shown shown, int index, Action<T, ShownControl> restyle, bool secure = false) where T : FrameworkElement
     {
-        var seat = new Seat(element, kind);
+        var seat = new Seat(element, kind) { Secure = secure };
         seat.Style(shown, index, (next, at) => restyle(element, next.Controls[at]));
         return seat;
     }
@@ -153,7 +153,7 @@ sealed partial class SharedViewPage
     Seat Secured(Shown shown, int index)
     {
         var box = new PasswordBox();
-        var seat = Seated(box, RowKind.Entry, shown, index, Secured) { Secure = true };
+        var seat = Seated(box, RowKind.Entry, shown, index, Secured, secure: true);
         box.PasswordChanged += (_, _) => { if (!applying) control(seat.Action, box.Password); };
         return seat;
     }

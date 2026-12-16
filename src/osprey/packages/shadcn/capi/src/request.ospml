@@ -32,17 +32,17 @@ module ShadcnRequest
 
     themeObj t =
         radii = JsonObject [
-            JsonMember "sm" (JsonFloat (t.radius * 0.6)),
-            JsonMember "md" (JsonFloat (t.radius * 0.8)),
-            JsonMember "lg" (JsonFloat t.radius),
-            JsonMember "xl" (JsonFloat (t.radius * 1.4))
+        JsonMember "sm" (JsonFloat (t.radius * 0.6)),
+        JsonMember "md" (JsonFloat (t.radius * 0.8)),
+        JsonMember "lg" (JsonFloat t.radius),
+        JsonMember "xl" (JsonFloat (t.radius * 1.4))
         ]
         JsonObject [
-            JsonMember "release" (JsonString (Shadcn::release ())),
-            JsonMember (kDark ()) (JsonBool t.dark),
-            JsonMember "radius" (JsonFloat t.radius),
-            JsonMember "radii" radii,
-            JsonMember "tokens" (JsonObject (mapList (t.swatches, swatchMember)))
+        JsonMember "release" (JsonString (Shadcn::release ())),
+        JsonMember (kDark ()) (JsonBool t.dark),
+        JsonMember "radius" (JsonFloat t.radius),
+        JsonMember "radii" radii,
+        JsonMember "tokens" (JsonObject (mapList (t.swatches, swatchMember)))
         ]
 
     withTheme (themeRes, f) = match themeRes

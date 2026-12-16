@@ -150,7 +150,8 @@ union Align { Start Center End Stretch Between }
 
 # `hug` always keeps to the content's width. `inline` keeps to it in a Block parent, and a Row, Column or Grid parent lays it out as any other child.
 # `grow` takes the free space, `trailing` sits at the parent's end.
-# A column's share is its part of the free width; column 0 and row 0 are automatic.
+# In a Grid, `align` and `justify` place each child in its cell; a child that stretches fills it.
+# A track's share is its part of the free length; with no rows every row is as tall as its children; column 0 and row 0 are automatic.
 type Layout {
     flow: Flow
     align: Align
@@ -160,6 +161,7 @@ type Layout {
     grow: Bool
     trailing: Bool
     columns: List<Extent>
+    rows: List<Extent>
     column: Int
     row: Int
     rowSpan: Int
@@ -192,7 +194,7 @@ type Shadows {
     layers: List<Shadow>
 }
 
-type Columns {
+type Tracks {
     tracks: List<Extent>
 }
 
@@ -213,7 +215,7 @@ type Curve {
 }
 
 # One change to a style. A design system is a list of these per state, and a later one wins.
-# SetDirection turns a row or column and leaves a grid alone, as CSS does.
+# SetSpread justifies a row or column and leaves a grid's children as they are. SetDirection turns a row or column and leaves a grid alone, as CSS does.
 # SetLeading is a share of the text size, SetTracking too. SetDuration times the transition and the animation.
 union Edit {
     SetPaint(Paint)
@@ -255,11 +257,13 @@ union Edit {
     SetDirection(Flow)
     SetAlign(Align)
     SetJustify(Align)
+    SetSpread(Align)
     SetHug(Bool)
     SetInline(Bool)
     SetGrow(Bool)
     SetTrailing(Bool)
-    SetColumns(Columns)
+    SetColumns(Tracks)
+    SetRows(Tracks)
     SetColumn(Int)
     SetRow(Int)
     SetRowSpan(Int)

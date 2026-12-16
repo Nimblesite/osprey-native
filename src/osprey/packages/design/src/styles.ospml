@@ -5,7 +5,7 @@ namespace design
 module Styles
     natural () = Size(width = Natural, height = Natural, minWidth = Natural, minHeight = Natural, maxWidth = Natural, maxHeight = Natural)
 
-    block () = Layout(flow = Block, align = Stretch, justify = Start, hug = false, inline = false, grow = false, trailing = false, columns = [], column = 0, row = 0, rowSpan = 1)
+    block () = Layout(flow = Block, align = Stretch, justify = Start, hug = false, inline = false, grow = false, trailing = false, columns = [], rows = [], column = 0, row = 0, rowSpan = 1)
 
     (** The same distance on all four sides.
     # Examples
@@ -109,6 +109,10 @@ module Styles
     *)
     export ease () = [0.25, 0.1, 0.25, 1.0]
 
+    spread (layout : Layout, justify) = match layout.flow
+        Grid => layout.justify
+        _ => justify
+
     turned (flow, direction) = match flow
         Grid => Grid
         Block => Block
@@ -143,11 +147,12 @@ module Styles
         SetRingOffsetInk v => ring(offsetColour = v)
         _ => ring
 
-    arranged (layout : Layout, edit) = match edit
+    arranged (layout, edit) = match edit
         SetFlow v => layout(flow = v)
         SetDirection v => layout(flow = turned (layout.flow, v))
         SetAlign v => layout(align = v)
         SetJustify v => layout(justify = v)
+        SetSpread v => layout(justify = spread (layout, v))
         SetHug v => layout(hug = v)
         SetInline v => layout(inline = v)
         SetGrow v => layout(grow = v)
@@ -156,6 +161,7 @@ module Styles
         SetRow v => layout(row = v)
         SetRowSpan v => layout(rowSpan = v)
         SetColumns v => layout(columns = v.tracks)
+        SetRows v => layout(rows = v.tracks)
         _ => layout
 
     measured (size : Size, edit) = match edit

@@ -36,15 +36,15 @@ module Gallery
         lines = mapList (answers, \answer => answer ?: "")
         Steps::after (Steps::settled (answers, 0), \_ => writeFile ("${run.work}/data.js", join (listConcat ["window.data = { views: ${found.views}, styles: {} }", "const s = window.data.styles"] lines) "\n"))
 
-    both (run, name, dark, height) = Steps::after (Chromium::shot (drawing (run, name, dark, "theirs"), "${run.work}/theirs.png", height, dark), \_ => Chromium::shot (drawing (run, name, dark, "ours"), "${run.work}/ours.png", height, dark))
+    both (run, name, dark, height) = Steps::after (Chromium::shot (drawing (run, name, dark, "theirs"), "${run.work}/theirs.png", height), \_ => Chromium::shot (drawing (run, name, dark, "ours"), "${run.work}/ours.png", height))
 
     // A line the compare page wrote, as a fault.
     fault (title, line) = match split line "\t" ?: []
-        ["D", view, count, worst] => "${title} ${view}: ${count} pixels differ, worst channel ${worst}"
+        ["D", view, count, worst, where] => "${title} ${view}: ${count} pixels differ, worst channel ${worst}, from ${where}"
         ["S", sizes] => "${title}: the pictures are ${sizes}"
         _ => "${title}: ${line}"
 
-    compared (run, title, query) = match Chromium::told (url (run, "compare", query), false)
+    compared (run, title, query) = match Chromium::told (url (run, "compare", query))
         Error why => [why]
         Success "same" => []
         Success text => mapList (split text "\n" ?: [text], \line => fault (title, line))
@@ -69,15 +69,18 @@ module Gallery
                 Success _ => compared (run, "${title} golden", "whole=1&a=ours.png&b=file://${golden}")
 
     // Which fields part ways, so a fault names its cause.
-    audited (run, name, dark) = match Chromium::told (drawing (run, name, dark, "audit"), dark)
+    audited (run, name, dark) = match Chromium::told (drawing (run, name, dark, "audit"))
         Error why => [why]
         Success text => mapList (tagged (split text "\n" ?: [], "A"), \line => "${name}-${appearance dark} ${replace line "\t" ": " ?: line}")
 
     export drawn (run, name, dark) =
         title = "${name}-${appearance dark}"
-        found = Steps::after (Chromium::told (drawing (run, name, dark, "parts"), dark), \text => Success(value = listing text))
+        found = Steps::after (Chromium::told (drawing (run, name, dark, "parts")), \text => Success(value = listing text))
         match Steps::after (found, \listed => Steps::after (styled (run, listed), \_ => both (run, name, dark, listed.height)))
             Error why => ["${title}: ${why}"]
             Success _ => match compared (run, title, "scale=${Chromium::scale ()}&a=theirs.png&b=ours.png")
                 [] => held (run, title)
                 faults => kept (run, title, listConcat faults (audited (run, name, dark)))
+
+    // What the pinned shadcn resolves for every part of `name`, one line per distinct style, as the committed measurements hold it.
+    export measured (run, name) = Steps::after (Chromium::told (url (run, "gallery", "component=${name}&mode=measure")), \text => Success(value = tagged (split text "\n" ?: [], "M")))

@@ -12,7 +12,9 @@ here () = "${root ()}/src/osprey/packages/shadcn/tests/oracle"
 
 work () = "${root ()}/target/shadcn-oracle"
 
-run () = Run(work = work (), goldens = "${here ()}/goldens/${osName ()}/headless", update = (env "SHADCN_GOLDENS" ?: "") == "update")
+updating () = (env "SHADCN_GOLDENS" ?: "") == "update"
+
+run () = Run(work = work (), goldens = "${here ()}/goldens/${osName ()}/headless", update = updating ())
 
 // Arithmetic that overflows is a fault the test reports.
 faults name = match try (Steps::flat (mapList ([false, true], \dark => Gallery::drawn (run (), name, dark))))
@@ -29,3 +31,25 @@ test ("the pinned shadcn release bundles into one page", \() =>
         Success folder => expect (folder, work ()))
 
 forEachList (filterList (mapList (Shadcn::components (), \c => c.name), wanted), \name => test ("${name} drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its goldens", \() => expect (join (faults name) "\n", "")))
+
+measurements () = "${root ()}/src/osprey/packages/shadcn/tests/shadcn.tsv"
+
+held name = filterList (split (readFile (measurements ()) ?: "") "\n" ?: [], \line => startsWith (line, "${name}\t"))
+
+// The committed measurements with `name`'s lines in its place, every other component's kept.
+own (name, lines, other) = match other == name
+    true => lines
+    false => held other
+
+rewritten (name, lines) = Steps::flat (mapList (Shadcn::components (), \c => own (name, lines, c.name)))
+
+// `update` writes the component's measurements; otherwise they must be what shadcn draws today.
+compared (name, lines) = match updating ()
+    true => expect ((writeFile (measurements (), "${join (rewritten (name, lines)) "\n"}\n") ?: -1) > 0, true)
+    false => expect (join lines "\n", join (held name) "\n")
+
+measuredAs name = match Gallery::measured (run (), name)
+    Error why => expect (why, "")
+    Success lines => compared (name, lines)
+
+forEachList (filterList (mapList (Shadcn::components (), \c => c.name), wanted), \name => test ("${name} measures in Chromium as the committed measurements say", \() => measuredAs name))

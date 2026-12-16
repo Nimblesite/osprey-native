@@ -10,20 +10,33 @@
   const title = v => [named(v.props).replaceAll(",", ", ") || "default", v.states.replaceAll(",", ", ")].filter(Boolean).join(" · ")
   const width = 1600
 
+  // A popup library places its layers over a few frames: the view is ready once nothing has moved for three looks.
+  async function stilled() {
+    const look = () => [...document.querySelectorAll("[data-slot], [data-sonner-toast], [data-radix-popper-content-wrapper]")].map(el => Object.values(el.getBoundingClientRect().toJSON()).join(" ")).join("|")
+    for (let [last, same] = [look(), 0]; same < 3;) {
+      await new Promise(done => setTimeout(done, 20))
+      const now = look()
+      same = now === last ? same + 1 : 0
+      last = now
+    }
+  }
+
   // Inside a frame: show one view, mark its host state, and say what it needs and where it draws.
   async function view() {
     const v = JSON.parse(query.get("view"))
     const scene = window.oracle.list()[v.scene]
     window.forceable()
+    // Still from the start: a layer placed while its anchor zooms in lands wherever that moment put it.
+    window.still(mode !== "measure")
     await window.oracle.show(v.scene, v.app, v.dark)
-    window.still(true)
     const selector = scene.component === "sonner" ? "[data-action]" : `[data-slot="${scene.primary}"]`
     const at = document.querySelector(selector)
+    await stilled()
     const inert = v.app.includes("disabled") && getComputedStyle(at).pointerEvents === "none"
     if (v.app.includes("disabled") && (inert ? v.host !== "" : v.host.includes("focus"))) return parent.postMessage({ id: v.id, skip: true }, "*")
     window.force(at, v.host.split(",").filter(Boolean).flatMap(h => (h === "hover" && focusFollowsPointer.test(scene.primary) && !scene.primary.startsWith("radio") ? ["hover", "focus"] : forced[h])))
     const whole = v.host === "" && (v.app.length === 0 || v.app.includes("open"))
-    const requests = window.parts(selector).map(p => JSON.stringify({ op: "style", component, part: p.name, props: named(scene.props), states: whole || p.own ? v.states : "", dark: v.dark, width: 1024 }))
+    const requests = window.parts(selector).map(p => JSON.stringify({ op: "style", component: p.home ?? component, part: p.name, props: p.home ? "" : named(p.first ? { ...scene.props, last: "false" } : scene.props), states: !p.home && !p.first && (whole || p.own) ? v.states : "", dark: v.dark, width: 1024 }))
     if (mode === "measure") return parent.postMessage({ id: v.id, rows: measured(scene, v, whole ? undefined : at) }, "*")
     const clip = window.extents()
     const boxed = lines => Object.fromEntries(Object.entries(lines).map(([part, line]) => { const r = window.seen[part].el.getBoundingClientRect(); return [part, { ...line, box: [r.x, r.y, r.width, r.height].map(n => Math.round(n * 100) / 100).join(" ") }] }))
@@ -90,24 +103,25 @@
   }
 
   // The track list a part's rules write, as written: Chromium answers only the tracks it laid out.
-  function columns(el) {
+  function tracks(el, axis) {
     let found
-    const walk = rules => {
+    const walk = (rules, outer) => {
       for (const rule of rules) {
         if (rule.media && !matchMedia(rule.media.mediaText).matches) continue
-        if (rule.cssRules) walk(rule.cssRules)
-        const value = rule.style?.getPropertyValue("grid-template-columns")
-        if (value && rule.selectorText && !rule.selectorText.includes("&") && el.matches(rule.selectorText)) found = value
+        const selector = rule.selectorText ? rule.selectorText.replaceAll("&", `:is(${outer})`) : outer
+        const value = rule.style?.getPropertyValue(`grid-template-${axis}`)
+        if (value && el.matches(selector)) found = value
+        if (rule.cssRules) walk(rule.cssRules, selector)
       }
     }
-    for (const sheet of document.styleSheets) walk(sheet.cssRules)
+    for (const sheet of document.styleSheets) walk(sheet.cssRules, "*")
     return found?.replace(/calc\(var\(--spacing\) ?\* ?4\)/, "16px").replace(/^0$/, "0px").replace(/repeat\(2, minmax\(0(px)?, 1fr\)\)/, "1fr 1fr")
   }
 
   // Each part's line, with the case it was read in.
   function measured(scene, v, within) {
     const lines = window.read(within)
-    for (const [part, { el }] of Object.entries(window.seen)) if (getComputedStyle(el).display.includes("grid") && part in lines && columns(el)) lines[part].columns = columns(el)
+    for (const [part, { el }] of Object.entries(window.seen)) if (getComputedStyle(el).display.includes("grid") && part in lines) for (const axis of ["columns", "rows"]) if (tracks(el, axis)) lines[part][axis] = tracks(el, axis)
     const text = line => Object.entries(line).map(([k, val]) => `${k}=${val}`).join("; ")
     return Object.entries(lines).map(([part, line]) => [part, named(scene.props), `${v.states}@${v.dark ? "dark" : "light"}${v.width === 375 ? " narrow" : ""}`, text(line)])
   }

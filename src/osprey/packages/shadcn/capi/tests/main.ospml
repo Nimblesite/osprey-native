@@ -52,19 +52,19 @@ testShadcnRequest () =
     r2 = ShadcnRequest::styleWith (customObjectThemeJson (), kBtn (), kBtn (), kDefProps (), "", 1280)
 
     _ = mapList ([
-        ["{\"op\":\"abiVersion\"}", ShadcnRequest::version ()],
-        ["{\"op\":\"components\"}", comps],
-        ["{\"op\":\"theme\",\"dark\":true}", darkTheme],
-        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=outline,size=sm\",\"states\":\"hover,focus-visible\",\"dark\":false,\"width\":1280}", btn],
-        ["{\"op\":\"stateStyles\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"dark\":false,\"width\":1280}", ss],
-        ["{\"op\":\"styleWith\",\"theme\":${custom1},\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"width\":1280}", r1]
+    ["{\"op\":\"abiVersion\"}", ShadcnRequest::version ()],
+    ["{\"op\":\"components\"}", comps],
+    ["{\"op\":\"theme\",\"dark\":true}", darkTheme],
+    ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=outline,size=sm\",\"states\":\"hover,focus-visible\",\"dark\":false,\"width\":1280}", btn],
+    ["{\"op\":\"stateStyles\",\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"dark\":false,\"width\":1280}", ss],
+    ["{\"op\":\"styleWith\",\"theme\":${custom1},\"component\":\"button\",\"part\":\"button\",\"props\":\"variant=default,size=default\",\"states\":\"\",\"width\":1280}", r1]
     ], \p => expect (ShadcnRequest::dispatch (at (p, 0)), at (p, 1)))
 
     _ = checkAll [
-        [ShadcnRequest::version (), "\"ok\":1"], [comps, "\"name\":\"sonner\""],
-        [lightTheme, "\"release\":\"shadcn@4.24.1 new-york-v4\""], [darkTheme, "#FFFFFF1A"],
-        [btn, "\"slide\":0"], [ss, "\"pressed,focus-visible\":"],
-        [r1, "\"topLeft\":12.8"], [r2, "\"topLeft\":9.6"]
+    [ShadcnRequest::version (), "\"ok\":1"], [comps, "\"name\":\"sonner\""],
+    [lightTheme, "\"release\":\"shadcn@4.24.1 new-york-v4\""], [darkTheme, "#FFFFFF1A"],
+    [btn, "\"slide\":0"], [ss, "\"pressed,focus-visible\":"],
+    [r1, "\"topLeft\":12.8"], [r2, "\"topLeft\":9.6"]
     ]
     _ = mapList ([["missing", "", "\"code\":\"style\""], [kBtn (), "rest", "\"code\":\"state\""]], \row =>
         c = at (row, 0)
@@ -74,31 +74,31 @@ testShadcnRequest () =
         checkOne [ShadcnRequest::stateStyles (c, c, "", st, false, 1280), want])
 
     _ = mapList ([
-        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":1280}", kOk ()],
-        ["{\"op\":\"theme\"}", "missing required field `dark`"],
-        ["{\"op\":\"theme\",\"dark\":\"yes\"}", "`dark` must be a boolean"],
-        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false}", "missing required field `width`"],
-        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":\"wide\"}", "`width` must be an integer"],
-        ["{\"op\":\"style\",\"component\":1,\"part\":\"button\",\"dark\":false,\"width\":1280}", "`component` must be a string"],
-        ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":123,\"dark\":false,\"width\":1280}", "`props` must be a string"],
-        ["{}", "missing required field `op`"],
-        ["{bad", kBadReq ()],
-        ["42", kBadReq ()],
-        ["{\"op\":\"nope\"}", "\"code\":\"unknown_op\""],
-        ["{\"op\":\"styleWith\"}", "missing required field `theme`"],
-        ["{\"op\":\"styleWith\",\"theme\":123}", "`theme` must be an object"],
-        ["{\"op\":\"styleWith\",\"theme\":{\"dark\":false,\"radius\":10,\"tokens\":{}},\"component\":\"button\",\"part\":\"button\",\"width\":1280}", kThemeErr ()]
+    ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":1280}", kOk ()],
+    ["{\"op\":\"theme\"}", "missing required field `dark`"],
+    ["{\"op\":\"theme\",\"dark\":\"yes\"}", "`dark` must be a boolean"],
+    ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false}", "missing required field `width`"],
+    ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":\"wide\"}", "`width` must be an integer"],
+    ["{\"op\":\"style\",\"component\":1,\"part\":\"button\",\"dark\":false,\"width\":1280}", "`component` must be a string"],
+    ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":123,\"dark\":false,\"width\":1280}", "`props` must be a string"],
+    ["{}", "missing required field `op`"],
+    ["{bad", kBadReq ()],
+    ["42", kBadReq ()],
+    ["{\"op\":\"nope\"}", "\"code\":\"unknown_op\""],
+    ["{\"op\":\"styleWith\"}", "missing required field `theme`"],
+    ["{\"op\":\"styleWith\",\"theme\":123}", "`theme` must be an object"],
+    ["{\"op\":\"styleWith\",\"theme\":{\"dark\":false,\"radius\":10,\"tokens\":{}},\"component\":\"button\",\"part\":\"button\",\"width\":1280}", kThemeErr ()]
     ], \p => checkOne [ShadcnRequest::dispatch (at (p, 0)), at (p, 1)])
 
     _ = mapList ([
-        ["not-json", kBadReq ()],
-        ["[]", kBadReq ()],
-        ["{\"dark\":false,\"tokens\":{}}", "missing required field `radius`"],
-        ["{\"dark\":false,\"radius\":10}", "missing required field `tokens`"],
-        ["{\"dark\":false,\"radius\":\"ten\",\"tokens\":{}}", "`radius` must be a number"],
-        ["{\"dark\":false,\"radius\":10,\"tokens\":[]}", "`tokens` must be an object"],
-        ["{\"dark\":false,\"radius\":10,\"tokens\":{\"background\":123}}", "`background` must be a string or {light, dark} object"],
-        ["{\"dark\":false,\"radius\":10,\"tokens\":{}}", kThemeErr ()]
+    ["not-json", kBadReq ()],
+    ["[]", kBadReq ()],
+    ["{\"dark\":false,\"tokens\":{}}", "missing required field `radius`"],
+    ["{\"dark\":false,\"radius\":10}", "missing required field `tokens`"],
+    ["{\"dark\":false,\"radius\":\"ten\",\"tokens\":{}}", "`radius` must be a number"],
+    ["{\"dark\":false,\"radius\":10,\"tokens\":[]}", "`tokens` must be an object"],
+    ["{\"dark\":false,\"radius\":10,\"tokens\":{\"background\":123}}", "`background` must be a string or {light, dark} object"],
+    ["{\"dark\":false,\"radius\":10,\"tokens\":{}}", kThemeErr ()]
     ], \p => checkOne [ShadcnRequest::styleWith (at (p, 0), kBtn (), kBtn (), "", "", 1280), at (p, 1)])
 
 mkPair (label, t, fgN, bgN, req) = material::ContrastPair(pairName = label, fg = tokenColor (t, fgN), bg = tokenColor (t, bgN), required = req)
@@ -154,18 +154,18 @@ testStyleJson () =
     pins = design::Pinned(_0 = design::Pins(top = design::Natural, right = design::Natural, bottom = design::Natural, left = design::Natural))
     base = design::Styles::plain c1
     forFlows = mapList ([
-        [design::SetFlow(_0 = design::RowReverse), design::SetAlign(_0 = design::End), design::SetJustify(_0 = design::Between), animEdit design::Pulse],
-        [design::SetFlow(_0 = design::ColumnReverse), design::SetAlign(_0 = design::Stretch), animEdit design::EnterExit],
-        [design::SetFlow(_0 = design::Grid), animEdit design::Expand],
-        [design::SetFlow(_0 = design::Column), animEdit design::Spin],
-        []
+    [design::SetFlow(_0 = design::RowReverse), design::SetAlign(_0 = design::End), design::SetJustify(_0 = design::Between), animEdit design::Pulse],
+    [design::SetFlow(_0 = design::ColumnReverse), design::SetAlign(_0 = design::Stretch), animEdit design::EnterExit],
+    [design::SetFlow(_0 = design::Grid), animEdit design::Expand],
+    [design::SetFlow(_0 = design::Column), animEdit design::Spin],
+    []
     ], \edits => design::Styles::styled (base, edits))
     flowJ = StyleJson::ok (1, JsonArray (mapList (forFlows, StyleJson::boxStyle)))
     _ = checkAll [
-        [StyleJson::ok (1, StyleJson::paint grad), "\"kind\":\"linear\""],
-        [StyleJson::ok (1, StyleJson::placement pins), "\"kind\":\"pinned\""],
-        [StyleJson::ok (1, JsonArray (mapList (MaterialSystem::components (), StyleJson::component))), "\"delivers\":\"text-changed\""],
-        [flowJ, "\"flow\":\"row-reverse\""], [flowJ, "\"movement\":\"spin\""]
+    [StyleJson::ok (1, StyleJson::paint grad), "\"kind\":\"linear\""],
+    [StyleJson::ok (1, StyleJson::placement pins), "\"kind\":\"pinned\""],
+    [StyleJson::ok (1, JsonArray (mapList (MaterialSystem::components (), StyleJson::component))), "\"delivers\":\"text-changed\""],
+    [flowJ, "\"flow\":\"row-reverse\""], [flowJ, "\"movement\":\"spin\""]
     ]
 
 main () =

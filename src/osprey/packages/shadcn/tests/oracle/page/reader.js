@@ -112,7 +112,8 @@
       gap: edges([px(css.rowGap), px(css.columnGap)]),
       ...size,
       flow: flow(css), align: flow(css) ? align([css.alignItems, ...(grid ? [css.alignContent] : [])], "Stretch") : "",
-      justify: flow(css) ? align([css.justifyContent, ...(grid ? [css.justifyItems] : [])], "Start") : "",
+      // A grid places its children by `justify-items`; `justify-content` moves its tracks, which matters only where they are centred.
+      justify: flow(css) ? align(grid ? [css.justifyItems, ...(css.justifyContent === "center" ? ["center"] : [])] : [css.justifyContent], grid ? "Stretch" : "Start") : "",
       hug: classed(el, "w-fit") && !pseudo ? "1" : "", inline: classed(el, "inline-flex") && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
       column: css.gridColumnStart === "auto" ? "" : css.gridColumnStart, row: /^\d+$/.test(css.gridRowStart) ? css.gridRowStart : "", rowSpan: css.gridRowEnd.startsWith("span") ? css.gridRowEnd.slice(5) : css.gridRowStart.startsWith("span") ? css.gridRowStart.slice(5) : "",
       pins: pinned ? ["top", "right", "bottom", "left"].map(s => length(raw.get(s)) || "auto").join(" / ") : "",
@@ -149,7 +150,8 @@
     return undefined
   }
   // Every part on the page with its element, first of each name only when measuring.
-  window.partOf = el => (named(el) === "checkbox" && el.closest("tbody td") ? "table-checkbox" : partOf(el))
+  // A header's row is a table row that is never the last one.
+  window.partOf = el => (el.tagName === "TR" && el.closest("thead") ? "table-row" : named(el) === "checkbox" && el.closest("[data-slot=table]") ? "table-checkbox" : partOf(el))
   window.still = on => { stillSheet.disabled = !on }
   window.read = within => {
     const out = {}

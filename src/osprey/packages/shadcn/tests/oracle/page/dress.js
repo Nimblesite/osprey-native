@@ -15,13 +15,13 @@
   const ring = r => (r.width > 0 ? [`0 0 0 ${r.offset}px ${colour(r.offsetColour)}`, `0 0 0 ${r.offset + r.width}px ${colour(r.colour)}`] : [])
   const shadow = s => `${s.inset ? "inset " : ""}${s.x}px ${s.y}px ${s.blur}px ${s.spread}px ${colour(s.colour)}`
 
-  function laid({ flow, align, justify, inline, columns }) {
+  function laid({ flow, align, justify, inline, columns, rows }) {
     if (flow === "block") return {}
     const grid = flow === "grid"
     return {
       display: `${inline ? "inline-" : ""}${grid ? "grid" : "flex"}`,
-      ...(grid ? { "grid-template-columns": columns.map(track).join(" ") || "none", "align-content": align === "stretch" ? "normal" : place[align], "justify-items": justify === "start" ? "normal" : place[justify] } : { "flex-direction": flows[flow] }),
-      "align-items": align === "stretch" ? "normal" : place[align], "justify-content": justify === "start" ? "normal" : place[justify],
+      ...(grid ? { "grid-template-columns": columns.map(track).join(" ") || "none", "grid-template-rows": rows.map(track).join(" ") || "none", "justify-items": place[justify] } : { "flex-direction": flows[flow] }),
+      "align-items": align === "stretch" ? "normal" : place[align], ...(grid ? {} : { "justify-content": place[justify] }),
     }
   }
   // A layer over the window hangs from the window; everything else from its parent.
@@ -54,7 +54,9 @@
   const block = fields => Object.entries(fields).map(([k, v]) => `${k}: ${v} !important`).join("; ")
   // Parts a browser draws inside another element, and where.
   const inner = { "input-placeholder": "::placeholder", "textarea-placeholder": "::placeholder", "input-selection": "::selection", "input-file-button": "::file-selector-button", "tabs-trigger-line": "::after" }
-  const owners = { input: ["input-placeholder", "input-selection", "input-file-button"], textarea: ["textarea-placeholder"], "tabs-trigger": ["tabs-trigger-line"] }
+  const owners = { input: ["input-placeholder", "input-selection", "input-file-button"], textarea: ["textarea-placeholder"], "tabs-trigger": ["tabs-trigger-line"], "table-checkbox": ["checkbox"] }
+  // A checkbox in a table is the app's own checkbox, which the table only moves.
+  const homes = { "table-checkbox": { checkbox: "checkbox" } }
   let worn = []
 
   const everything = () => [...document.querySelectorAll("#stage *, body > :not(#stage):not(script) *, body > [data-slot]")]
@@ -62,11 +64,11 @@
   window.parts = selector => {
     const at = document.querySelector(selector)
     worn = everything().map(el => ({ el, part: window.partOf(el), solid: el instanceof SVGElement && !["none", "rgb(0, 0, 0)"].includes(getComputedStyle(el).fill) })).filter(w => w.part)
-    return worn.flatMap(({ el, part }) => [part, ...(owners[part] ?? [])].map(name => ({ name, own: at.contains(el) })))
+    return worn.flatMap(({ el, part }) => [part, ...(owners[part] ?? [])].map(name => ({ name, home: homes[part]?.[name], first: el.matches("thead tr"), own: at.contains(el) })))
   }
   function framed(el, kept) {
     const now = getComputedStyle(el)
-    const places = now.position === "static" ? [] : ["position", "top", "right", "bottom", "left", "transform", "z-index", ...(now.width === "1px" || el.hasAttribute("data-sonner-toaster") ? ["width"] : []), ...(now.width === "1px" ? ["height", "overflow", "clip-path", "white-space"] : [])]
+    const places = now.position === "static" || el.style.position ? [] : ["position", "top", "right", "bottom", "left", "transform", "z-index", ...(now.width === "1px" || el.hasAttribute("data-sonner-toaster") ? ["width"] : []), ...(now.width === "1px" ? ["height", "overflow", "clip-path", "white-space"] : [])]
     for (const [name, value] of [...kept, ...places].map(n => [n, now.getPropertyValue(n)])) el.style.setProperty(name, value, "important")
   }
   window.dress = styles => {
@@ -74,6 +76,7 @@
     const parts = new Map(worn.map(w => [w.el, w.part]))
     for (const el of everything()) {
       // An element upstream gives no name is the host's own frame, and so is a toast's place in its stack: it stays where the host put it.
+      if (el.tagName === "svg" && !parts.has(el)) framed(el, ["width", "height", "margin", "flex-shrink"])
       if (!(el instanceof SVGElement) && (!parts.has(el) || parts.get(el) === "toast")) framed(el, parts.has(el) ? [] : ["display"])
     }
     for (const el of everything()) {
@@ -90,8 +93,9 @@
         if (!style) return []
         const at = `[data-osprey="${index}"]${inner[name] ?? ""}`
         if (name.endsWith("-placeholder")) return [`${at} { color: ${colour(style.ink)}; opacity: 1 }`]
+        if (name === "table-checkbox") return [`${at}${at} { translate: ${length(style.shift.x)} ${length(style.shift.y)} !important }`]
         if (name === "input-selection") return [`${at} { color: ${colour(style.ink)}; background-color: ${paint(style.paint)} }`]
-        return [`${at} { ${block({ ...css(style, el.parentElement === document.body), ...(name.endsWith("-icon") ? { "flex-shrink": "0" } : {}), ...(solid ? { fill: colour(style.ink) } : {}), ...(name === "tabs-trigger-line" ? { content: '""' } : {}) })} }`]
+        return [`${at} { ${block({ ...css(style, el.parentElement === document.body), ...(name.endsWith("-icon") ? { "flex-shrink": "0" } : {}), ...(name === "table" ? { "caption-side": "bottom" } : {}), ...(solid ? { fill: colour(style.ink) } : {}), ...(name === "tabs-trigger-line" ? { content: '""' } : {}) })} }`]
       })
     })
     document.documentElement.dataset.osprey = "on"

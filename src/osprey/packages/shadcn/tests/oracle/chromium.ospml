@@ -19,16 +19,12 @@ module Chromium
     browser () = env "CHROMIUM" ?: "chrome-headless-shell"
 
     // Every timer the page sets runs at once, and the page may read the pictures beside it.
-    scheme dark = match dark
-        true => ["--force-dark-mode"]
-        false => []
-
-    flags dark = listConcat ["--headless", "--allow-file-access-from-files", "--hide-scrollbars", "--virtual-time-budget=600000"] (scheme dark)
+    flags () = ["--headless", "--allow-file-access-from-files", "--hide-scrollbars", "--disable-gpu", "--disable-partial-raster", "--num-raster-threads=1", "--virtual-time-budget=600000"]
 
     unescaped text = replace (replace (replace text "&lt;" "<" ?: text) "&gt;" ">" ?: text) "&amp;" "&" ?: text
 
     // The text a page leaves in its `out` block.
-    export told (url, dark) = match ran (browser (), listConcat (flags dark) ["--dump-dom", url], "")
+    export told url = match ran (browser (), listConcat (flags ()) ["--dump-dom", url], "")
         Error why => Error(message = why)
         Success page => match listGet (split page "<pre id=\"out\">" ?: []) 1
             Error _ => Error(message = "${url} left no answer")
@@ -37,4 +33,4 @@ module Chromium
     // Device pixels to a CSS pixel, so a picture is sharp enough to judge by eye.
     export scale () = 2
 
-    export shot (url, file, height, dark) = ran (browser (), listConcat (flags dark) ["--screenshot=${file}", "--force-device-scale-factor=${scale ()}", "--window-size=1600,${toString height}", url], "")
+    export shot (url, file, height) = ran (browser (), listConcat (flags ()) ["--screenshot=${file}", "--force-device-scale-factor=${scale ()}", "--window-size=1600,${toString height}", url], "")

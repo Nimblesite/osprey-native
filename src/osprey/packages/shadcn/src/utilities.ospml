@@ -128,12 +128,12 @@ module Utilities
 
     tracked (found, text) = then (found, \tracks => then (track text, \next => Success(value = listAppend tracks next)))
 
-    columns name =
+    tracks (name, make) =
         inner = bare name
         texts = match inner
             "2" => ["1fr", "1fr"]
             _ => split inner "_" ?: []
-        then (foldList (texts, Success(value = []), tracked), \tracks => one (design::SetColumns(_0 = design::Columns(tracks = tracks))))
+        then (foldList (texts, Success(value = []), tracked), \found => one (make (design::Tracks(tracks = found))))
 
     aligning name = match name
         "start" => Success(value = design::Start)
@@ -193,7 +193,8 @@ module Utilities
     word class = match class
         "flex" => one (flowing design::Row)
         "inline-flex" => inlined design::Row
-        "grid" => one (flowing design::Grid)
+        "grid" => Success(value = [flowing design::Grid, design::SetJustify(_0 = design::Stretch)])
+        "justify-items-start" => one (design::SetJustify(_0 = design::Start))
         "flex-col" => turning design::Column
         "flex-row" => turning design::Row
         "flex-col-reverse" => turning design::ColumnReverse
@@ -314,9 +315,10 @@ module Utilities
         "animate" => animate value
         "transition" => transition value
         "shadow" => shadow value
-        "grid-cols" => columns value
+        "grid-cols" => tracks (value, \v => design::SetColumns(_0 = v))
+        "grid-rows" => tracks (value, \v => design::SetRows(_0 = v))
         "items" => aligned (value, \v => design::SetAlign(_0 = v))
-        "justify" => aligned (value, \v => design::SetJustify(_0 = v))
+        "justify" => aligned (value, \v => design::SetSpread(_0 = v))
         _ => Error(message = key)
 
     themed (theme, key, value) = match key
@@ -330,13 +332,13 @@ module Utilities
         _ => Error(message = key)
 
     // Classes about layers, cursors, selection, scrolling or leaving, which a host decides for itself.
-    silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "block", "self-start", "justify-items-start", "overflow-y-auto"]
+    silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "block", "self-start", "overflow-y-auto"]
 
-    silentStarts () = ["z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "grid-rows-", "caption-", "align-", "scroll-", "fade-out-", "zoom-out-", "group/", "@container/", "aspect-"]
+    silentStarts () = ["z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "caption-", "align-", "scroll-", "fade-out-", "zoom-out-", "group/", "@container/", "aspect-"]
 
     silent class = listContains (silentWords ()) class || contains (class, "--radix") || !(isEmpty (filterList (silentStarts (), \start => startsWith (class, start))))
 
-    compound () = ["gap-x", "gap-y", "min-w", "min-h", "max-w", "max-h", "inset-x", "inset-y", "translate-x", "translate-y", "fade-in", "zoom-in", "col-start", "row-span", "row-start", "slide-in-from", "underline-offset", "grid-cols"]
+    compound () = ["gap-x", "gap-y", "min-w", "min-h", "max-w", "max-h", "inset-x", "inset-y", "translate-x", "translate-y", "fade-in", "zoom-in", "col-start", "row-span", "row-start", "slide-in-from", "underline-offset", "grid-cols", "grid-rows"]
 
     keyOf class = match filterList (compound (), \key => startsWith (class, "${key}-"))
         [key, ..._] => key

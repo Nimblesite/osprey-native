@@ -71,6 +71,11 @@ module Describe
         true => "1"
         false => ""
 
+    // How a child sits along its parent when nothing says: a grid's child fills its cell.
+    settled flow = match flow
+        design::Grid => "Stretch"
+        _ => "Start"
+
     other (value, usual) = match value == usual
         true => ""
         false => value
@@ -112,12 +117,12 @@ module Describe
     ["width", extent s.size.width], ["height", extent s.size.height], ["minWidth", least s.size.minWidth], ["minHeight", least s.size.minHeight], ["maxWidth", extent s.size.maxWidth], ["maxHeight", extent s.size.maxHeight]]
 
     layout (l : design::Layout) = [
-    ["flow", other ("${l.flow}", "Block")], ["align", other ("${l.align}", "Stretch")], ["justify", other ("${l.justify}", "Start")],
+    ["flow", other ("${l.flow}", "Block")], ["align", other ("${l.align}", "Stretch")], ["justify", other ("${l.justify}", settled l.flow)],
     ["hug", flag l.hug], ["inline", flag l.inline], ["grow", flag l.grow], ["trailing", flag l.trailing], ["column", count l.column], ["row", count l.row], ["rowSpan", other ("${l.rowSpan}", "1")]]
 
     places (s : design::BoxStyle) = [
     ["pins", pins s.placement], ["shift", shift s.shift], ["turn", other (milli s.turn, "0")], ["clip", flag s.clip], ["opacity", other (milli s.opacity, "1000")],
-    ["transition", transition s.motion.transition], ["animation", animation s.motion.animation], ["columns", join (mapList (s.layout.columns, track)) " "]]
+    ["transition", transition s.motion.transition], ["animation", animation s.motion.animation], ["columns", join (mapList (s.layout.columns, track)) " "], ["rows", join (mapList (s.layout.rows, track)) " "]]
 
     entry pair = match pair
         [name, value] => "${name}=${value}"

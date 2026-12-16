@@ -69,16 +69,14 @@ link_and_run_c() {
     esac
 }
 
-verify_headers_match() {
-    local ref=$1
-    shift
-    for other in "$@"; do
-        diff -u <(header_body "$ref") <(header_body "$other") || {
-            echo "FAIL: generated C header differs beyond target comment between $ref and $other" >&2
-            exit 1
-        }
-    done
-    echo "headers: identical across all built targets"
+# The library's C interface is one file in git, so each system holds its own target's header to it.
+verify_header() {
+    local kept="$capi_dir/libshadcn.h" made="$out_dir/$1/libshadcn.h"
+    diff -u "$kept" <(header_body "$made" | tr -d '\r') || {
+        echo "FAIL: the C header for $1 is not $kept. If the interface was meant to change, run: $0 header" >&2
+        exit 1
+    }
+    echo "header: $1 has the interface in $kept"
 }
 
 package_target() {
@@ -134,7 +132,7 @@ test_package_cleanroom() {
     echo "cleanroom: built and ran C consumer + guide example from $archive alone"
 }
 
-shadcn_inputs=(scripts/osprey-version scripts/shadcn-capi.sh src/osprey/packages/design/src src/osprey/packages/shadcn/src src/osprey/packages/shadcn/capi)
+shadcn_inputs=(scripts/osprey-version scripts/shadcn-capi.sh src/osprey/packages/shadcn/LICENSE src/osprey/packages/shadcn/NOTICE.md src/osprey/packages/design/src src/osprey/packages/shadcn/src src/osprey/packages/shadcn/capi)
 
 shadcn_changed() {
     local prev=${1:-}
@@ -147,26 +145,19 @@ shadcn_changed() {
 }
 
 carry_or_build() {
-    local target=$1
-    local pkg_out=$2
-    local prev=${3:-}
-    mkdir -p "$pkg_out"
-    local archive="$pkg_out/osprey-shadcn-capi-$version-$target.tar.gz"
-    if ! shadcn_changed "$prev" && [ -n "$prev" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
-        local dl="$out_dir/carry-$target"
-        rm -rf "$dl" && mkdir -p "$dl"
-        if gh release download "$prev" --repo "$GITHUB_REPOSITORY" --pattern "osprey-shadcn-capi-*-$target.tar.gz" --dir "$dl" 2>/dev/null; then
-            local fetched
-            fetched=$(ls "$dl"/osprey-shadcn-capi-*-"$target".tar.gz 2>/dev/null | head -n 1 || true)
-            if [ -n "$fetched" ]; then
-                cp "$fetched" "$archive"
-                echo "carried: $archive (unchanged since $prev)"
-                return 0
-            fi
-        fi
+    local target=$1 pkg_out=$2 prev=${3:-} scripts="$repo/scripts"
+    if shadcn_changed "$prev"; then
+        build_target "$target"
+        verify_header "$target"
+        package_target "$target" "$pkg_out"
+        return
     fi
-    build_target "$target"
-    package_target "$target" "$pkg_out"
+    [ -f "$scripts/carried.sh" ] || scripts="$repo/.split/scripts"
+    local fetched
+    fetched=$(bash "$scripts/carried.sh" "$prev" "osprey-shadcn-capi-${prev#v}-$target.tar.gz" "$out_dir/carry-$target")
+    mkdir -p "$pkg_out"
+    cp "$fetched" "$pkg_out/osprey-shadcn-capi-$version-$target.tar.gz"
+    echo "carried: libshadcn for $target, unchanged since $prev"
 }
 
 case "$cmd" in
@@ -186,27 +177,33 @@ case "$cmd" in
     test)
         target=$(host_target)
         build_target "$target"
+        verify_header "$target"
         link_and_run_c "$target"
         if [ "$target" = "macos" ]; then
-            build_target ios
-            build_target ios-sim
-            headers=("$out_dir/macos/libshadcn.h" "$out_dir/ios/libshadcn.h" "$out_dir/ios-sim/libshadcn.h")
+            others=(ios ios-sim)
             ws=${OSPREY_WORKSPACE:-"$HOME/.cache/osprey-native/workspace"}
             ndk=${ANDROID_NDK_HOME:-$(ls -d "$HOME/Library/Android/sdk/ndk"/* 2>/dev/null | sort | tail -n 1 || true)}
             if [ -n "$ndk" ] && { [ -f "$repo/src/toolchain/compiler/bin/libosprey_runtime_android_arm64_arc.a" ] || [ -f "$ws/src/toolchain/compiler/bin/libosprey_runtime_android_arm64_arc.a" ]; }; then
-                ANDROID_NDK_HOME="$ndk" build_target android-arm64
-                ANDROID_NDK_HOME="$ndk" build_target android-x64
-                headers+=("$out_dir/android-arm64/libshadcn.h" "$out_dir/android-x64/libshadcn.h")
+                export ANDROID_NDK_HOME="$ndk"
+                others+=(android-arm64 android-x64)
             fi
-            verify_headers_match "${headers[@]}"
+            for other in "${others[@]}"; do
+                build_target "$other"
+                verify_header "$other"
+            done
         fi
+        ;;
+    header)
+        target=$(host_target)
+        build_target "$target"
+        kept="$repo/.split/src/osprey/packages/shadcn/capi/libshadcn.h"
+        [ -d "$repo/.split" ] || kept="$capi_dir/libshadcn.h"
+        header_body "$out_dir/$target/libshadcn.h" | tr -d '\r' > "$kept"
         ;;
     wasm)
         mkdir -p "$out_dir/wasm"
         "$bin" build "$wasm_dir" --target=wasm32 -o "$out_dir/wasm/shadcn.wasm"
-        if command -v wasm-validate >/dev/null 2>&1; then
-            wasm-validate "$out_dir/wasm/shadcn.wasm"
-        fi
+        wasm-validate "$out_dir/wasm/shadcn.wasm" # WABT's: a system without it fails here.
         node "$wasm_dir/test.mjs" "$out_dir/wasm/shadcn.wasm"
         ;;
     parity)
@@ -227,7 +224,7 @@ case "$cmd" in
         fi
         ;;
     *)
-        echo "usage: $0 {build [target]|test|wasm|parity|package [target] [out-dir]}" >&2
+        echo "usage: $0 {build [target]|test|header|wasm|parity|package [target] [out-dir]}" >&2
         exit 2
         ;;
 esac

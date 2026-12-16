@@ -335,7 +335,7 @@ design-proofs:
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.
-shadcn-capi-test: $(if $(MAC),_runtime_macos)
+shadcn-capi-test: $(if $(MAC),_runtime_macos _runtime_ios_arc _runtime_ios_sim_arc)
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh test
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh package
 

@@ -289,6 +289,34 @@ class KitScriptsTests(unittest.TestCase):
                     )
                     self.assertEqual(rebuilt.stdout.splitlines(), [host], f"{host} compiles {used}")
 
+    @unittest.skipIf(os.name == "nt", "the stand-in gh is a POSIX script")
+    def test_a_carried_archive_is_the_file_its_release_listed(self) -> None:
+        root = KIT.parents[3]
+        script = next(path for path in (root / "scripts" / "carried.sh", root / ".split" / "scripts" / "carried.sh") if path.exists())
+        archive, body = "osprey-shadcn-capi-0.1.0-ios.tar.gz", b"archive"
+        listed = f"{hashlib.sha256(body).hexdigest()}  {archive}\n"
+        near = f"{hashlib.sha256(body).hexdigest()}  osprey-shadcn-capi-0.1.0-ios-sim.tar.gz\n"
+        for files, passes in (
+            ({archive: body, "SHA256SUMS": listed.encode()}, True),
+            ({archive: body + b"!", "SHA256SUMS": listed.encode()}, False),
+            ({archive: body, "SHA256SUMS": near.encode()}, False),
+            ({archive: body}, False),
+            ({"SHA256SUMS": listed.encode()}, False),
+            ({}, False),
+        ):
+            with self.subTest(files=sorted(files)), tempfile.TemporaryDirectory() as tmp:
+                released, to = Path(tmp) / "released", Path(tmp) / "to"
+                released.mkdir()
+                for name, content in files.items():
+                    (released / name).write_bytes(content)
+                gh = Path(tmp) / "gh"
+                gh.write_text(f"#!/bin/sh\ncp '{released}'/* '{to}'\n", encoding="utf-8")
+                gh.chmod(0o755)
+                env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}"}
+                res = subprocess.run(["bash", str(script), "v0.1.0", archive, str(to)], capture_output=True, text=True, env=env)
+                self.assertEqual(res.returncode == 0, passes, res.stderr)
+                self.assertEqual(res.stdout, f"{to / archive}\n" if passes else "")
+
 
 if __name__ == "__main__":
     unittest.main()

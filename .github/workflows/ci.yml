@@ -438,7 +438,8 @@ jobs:
           test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
           echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
           bash scripts/ci/apt-update.sh
-          sudo apt-get install -y lld
+          # WABT's wasm-validate checks the standalone shadcn module.
+          sudo apt-get install -y lld wabt
           make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
       - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1

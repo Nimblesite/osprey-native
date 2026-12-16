@@ -253,14 +253,13 @@ jobs:
             done
           else
             bash scripts/shadcn-capi.sh release linux-x64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
-            if [ -n "${ANDROID_NDK_HOME:-}" ] || [ -n "${ANDROID_NDK_LATEST_HOME:-}" ]; then
-              export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
-              if [ "$(bash scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" = true ]; then
-                make _runtime_android_arm64_arc _runtime_android_x64_arc
-              fi
-              bash scripts/shadcn-capi.sh release android-arm64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
-              bash scripts/shadcn-capi.sh release android-x64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            # A runner without an NDK stops here: a release never goes out short of its Android archives.
+            export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+            if [ "$(bash scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" = true ]; then
+              make _runtime_android_arm64_arc _runtime_android_x64_arc
             fi
+            bash scripts/shadcn-capi.sh release android-arm64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            bash scripts/shadcn-capi.sh release android-x64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
           fi
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with:

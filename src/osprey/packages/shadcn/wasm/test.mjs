@@ -1,8 +1,9 @@
 // Implements [DESIGN-CORE-WASM] [DESIGN-CORE-VERIFY]: standalone wasm32 runner & parity oracle.
-// Runs shadcn.wasm under BOTH Node's WASI preview1 host and a minimal browser-compatible WASI shim,
+// Runs shadcn.wasm under BOTH Node's WASI preview1 host and the browser host's own WASI layer,
 // verifying identical JSON output for every request line on stdin (or built-in smoke suite).
 import { readFileSync } from "node:fs";
 import { WASI } from "node:wasi";
+import { browserGuest } from "../../../../toolchain/hosts/web/src/wasi.ts";
 
 const [wasmPath, mode] = process.argv.slice(2);
 if (!wasmPath) {
@@ -11,44 +12,6 @@ if (!wasmPath) {
 }
 
 const bytes = readFileSync(wasmPath);
-
-function makeMinimalBrowserWasi() {
-  let memory = null;
-  const zeroPair = (a, b) => {
-    const dv = new DataView(memory.buffer);
-    dv.setUint32(a, 0, true);
-    dv.setUint32(b, 0, true);
-    return 0;
-  };
-  return {
-    bind(mem) { memory = mem; },
-    imports: {
-      fd_write: (_fd, iovs, iovsLen, nwritten) => {
-        const dv = new DataView(memory.buffer);
-        let written = 0;
-        for (let i = 0; i < iovsLen; i++) written += dv.getUint32(iovs + i * 8 + 4, true);
-        dv.setUint32(nwritten, written, true);
-        return 0;
-      },
-      fd_read: (_fd, _iovs, _count, nread) => { new DataView(memory.buffer).setUint32(nread, 0, true); return 0; },
-      proc_exit: () => {},
-      fd_close: () => 0,
-      fd_seek: () => 0,
-      fd_fdstat_get: () => 0,
-      fd_fdstat_set_flags: () => 0,
-      environ_sizes_get: zeroPair,
-      environ_get: () => 0,
-      args_sizes_get: zeroPair,
-      args_get: () => 0,
-      clock_time_get: (_id, _prec, out) => { new DataView(memory.buffer).setBigUint64(out, 0n, true); return 0; },
-      random_get: (ptr, len) => { new Uint8Array(memory.buffer, ptr, len).fill(0); return 0; },
-      poll_oneoff: () => 52,
-      path_open: () => 52,
-      fd_prestat_get: () => 8,
-      fd_prestat_dir_name: () => 8,
-    },
-  };
-}
 
 async function createRunner(kind) {
   let memory = null;
@@ -73,11 +36,9 @@ async function createRunner(kind) {
     memory = instance.exports.memory;
     wasi.start(instance);
   } else {
-    const shim = makeMinimalBrowserWasi();
-    ({ instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: shim.imports, osprey_web: ospreyWeb }));
+    ({ instance } = await WebAssembly.instantiate(bytes, { ...browserGuest.imports(() => memory?.buffer), osprey_web: ospreyWeb }));
     memory = instance.exports.memory;
-    shim.bind(memory);
-    instance.exports._start();
+    browserGuest.start(instance);
   }
   return (requestJson) => {
     lastRendered = null;

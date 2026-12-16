@@ -68,7 +68,22 @@ module Themes
         names = mapList (swatches, \(swatch : Swatch) => swatch.name)
         filterList (mapList (required, \(token : Token) => token.name), \name => !(listContains names name))
 
-    (** A theme from a complete token set, with its base radius in points. A missing token or a bad colour is an error that names it.
+    (** `theme` when it has every token a style can ask for, or the first one it lacks.
+    # Examples
+    ```osprey
+    match Themes::complete (Theme(dark = true, legible = false, radius = 10.0, swatches = []))
+        Success _ => print "complete"
+        Error message => print message
+    ```
+    ```output
+    the theme has no `background`
+    ```
+    *)
+    export complete (theme : Theme) = match missing (theme.swatches, neutral ())
+        [] => Success(value = theme)
+        [name, ..._] => Error(message = "the theme has no `${name}`")
+
+    (** A theme from a complete token set, with its base radius in points. A missing token, a bad colour or a radius below zero is an error that names it.
     # Examples
     ```osprey
     shown theme = match theme
@@ -80,11 +95,11 @@ module Themes
     31 tokens, radius 10.0; the theme has no `background`
     ```
     *)
-    export from (tokens, radius, dark) = match foldList (tokens, Success(value = []), gathered dark)
-        Error message => Error(message = message)
-        Success swatches => match missing (swatches, neutral ())
-            [] => Success(value = Theme(dark = dark, legible = false, radius = radius, swatches = swatches))
-            [name, ..._] => Error(message = "the theme has no `${name}`")
+    export from (tokens, radius, dark) = match radius < 0.0
+        true => Error(message = "the radius ${radius} is below zero")
+        false => match foldList (tokens, Success(value = []), gathered dark)
+            Error message => Error(message = message)
+            Success swatches => complete (Theme(dark = dark, legible = false, radius = radius, swatches = swatches))
 
     // Two colours sonner 2.0.0 sets in its own CSS rather than from shadcn's tokens.
     sided (dark, light, night) = match dark

@@ -57,11 +57,21 @@ module Shadcn
         absent = filterList (sheet.anatomy.props, \prop => isEmpty (filterList (chosen, \one => startsWith (one, "${prop.name}="))))
         listConcat chosen (mapList (absent, \prop => "${prop.name}=${prop.initial}"))
 
-    choices (sheet, props) =
-        chosen = filterList (split props "," ?: [], \one => one != "")
-        match filterList (chosen, \one => !(allowed (sheet, one)))
-            [bad, ..._] => Error(message = "`${sheet.anatomy.name}` has no `${bad}`")
+    propOf one = listGet (split one "=" ?: []) 0 ?: one
+
+    // The first prop named more than once.
+    repeated chosen =
+        names = mapList (chosen, propOf)
+        filterList (names, \name => length (filterList (names, \one => one == name)) > 1)
+
+    // Each prop once, and each a value upstream has.
+    chosenWell (sheet, chosen) = match filterList (chosen, \one => !(allowed (sheet, one)))
+        [bad, ..._] => Error(message = "`${sheet.anatomy.name}` has no `${bad}`")
+        [] => match repeated chosen
+            [name, ..._] => Error(message = "`${sheet.anatomy.name}` is given `${name}` twice")
             [] => Success(value = completed (sheet, chosen))
+
+    choices (sheet, props) = chosenWell (sheet, filterList (split props "," ?: [], \one => one != ""))
 
     (** One part of a component made ready for `Cascade::paint`, in a theme and a window `width` points wide. `props` is a list such as `variant=outline,size=sm`; a prop left out takes upstream's default.
     # Examples
@@ -83,7 +93,9 @@ module Shadcn
             Error message => Error(message = message)
             Success source => match choices (sheet, props)
                 Error message => Error(message = message)
-                Success chosen => Success(value = Cascade::prepare (theme, width, sheet.sources, source, chosen))
+                Success chosen => match Themes::complete theme
+                    Error message => Error(message = message)
+                    Success whole => Success(value = Cascade::prepare (whole, width, sheet.sources, source, chosen))
 
     (** One part's style in shadcn's own theme, with its states as a list such as `hover,invalid`. Any name upstream does not have is an error.
     # Examples

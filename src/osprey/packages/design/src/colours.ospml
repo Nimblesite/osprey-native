@@ -81,7 +81,7 @@ module Colours
                 Success [lightness, chroma, hue, alpha] => Success(value = oklch (lightness, chroma, hue, alpha))
                 Success _ => Error(message = "`${text}` is not an oklch() colour")
 
-    (** An opaque colour from its channels, 0 to 255.
+    (** An opaque colour from its channels, 0 to 255. One outside that takes the nearer end, as `oklch` does.
     # Examples
     ```osprey
     print (Colours::hex (Colours::solid (255, 128, 0)))
@@ -90,7 +90,7 @@ module Colours
     #FF8000
     ```
     *)
-    export solid (red, green, blue) = Rgba(red = red, green = green, blue = blue, alpha = 1.0)
+    export solid (red, green, blue) = Rgba(red = nearest red, green = nearest green, blue = nearest blue, alpha = 1.0)
 
     (** The colour that draws nothing.
     # Examples
@@ -126,9 +126,12 @@ module Colours
     #808080
     ```
     *)
-    export over (upper : Rgba, lower : Rgba) = lower(red = mixed (upper.red, lower.red, upper.alpha), green = mixed (upper.green, lower.green, upper.alpha), blue = mixed (upper.blue, lower.blue, upper.alpha))
+    export over (upper : Rgba, lower : Rgba) = lower(red = mixed (upper.red, lower.red, unit upper.alpha), green = mixed (upper.green, lower.green, unit upper.alpha), blue = mixed (upper.blue, lower.blue, unit upper.alpha))
 
-    light v = linear (toFloat v / 255.0)
+    // The nearest channel a screen can show.
+    nearest n = max (0, min (n, 255))
+
+    light v = linear (toFloat (nearest v) / 255.0)
 
     luminance (colour : Rgba) =
         0.2126 * light colour.red + 0.7152 * light colour.green + 0.0722 * light colour.blue

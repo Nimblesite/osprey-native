@@ -59,6 +59,17 @@ module Utilities
         "pulse" => [0.4, 0.0, 0.6, 1.0]
         _ => [0.4, 0.0, 0.2, 1.0]
 
+    // `[ease]` is CSS's own word; the rest are Tailwind's.
+    easing name = match name
+        "[ease]" => timed (Styles::ease ())
+        "linear" => timed [0.0, 0.0, 1.0, 1.0]
+        "in" => timed [0.4, 0.0, 1.0, 1.0]
+        "out" => timed [0.0, 0.0, 0.2, 1.0]
+        "in-out" => timed (bezier "")
+        _ => Error(message = name)
+
+    timed points = one (design::SetEasing(_0 = design::Curve(points = points)))
+
     moves properties = one (design::SetTransition(_0 = design::Transition(duration = 150, easing = bezier "", properties = properties)))
 
     shape () = ["transform", "translate", "scale", "rotate"]
@@ -128,12 +139,21 @@ module Utilities
 
     tracked (found, text) = then (found, \tracks => then (track text, \next => Success(value = listAppend tracks next)))
 
-    tracks (name, make) =
-        inner = bare name
-        texts = match inner
-            "2" => ["1fr", "1fr"]
-            _ => split inner "_" ?: []
-        then (foldList (texts, Success(value = []), tracked), \found => one (make (design::Tracks(tracks = found))))
+    // `3` is three equal tracks, `none` leaves them to the content, and brackets list each one.
+    listed name = match startsWith (name, "[")
+        true => split (bare name) "_" ?: []
+        false => match name
+            "none" => []
+            _ => fold (range (0, parseInt name ?: 0), [], \(all, _) => listAppend all "1fr")
+
+    // Tailwind counts to twelve.
+    twelfth name = match parseInt name
+        Success n => n > 0 && n <= 12
+        Error _ => false
+
+    tracks (name, make) = match startsWith (name, "[") || name == "none" || twelfth name
+        true => then (foldList (listed name, Success(value = []), tracked), \found => one (make (design::Tracks(tracks = found))))
+        false => Error(message = name)
 
     aligning name = match name
         "start" => Success(value = design::Start)
@@ -312,7 +332,7 @@ module Utilities
             Success ratio => one (design::SetLeading(_0 = ratio))
             Error _ => unread "leading-${value}"
         "slide-in-from" => slid (listGet (listReverse (split value "-" ?: [])) 0 ?: value)
-        "ease" => one (design::SetEasing(_0 = design::Curve(points = Styles::ease ())))
+        "ease" => easing value
         "animate" => animate value
         "transition" => transition value
         "shadow" => shadow value

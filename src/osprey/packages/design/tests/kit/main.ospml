@@ -48,6 +48,11 @@ test ("fading multiplies opacity, layering blends in sRGB and contrast is WCAG's
     expect (thousandths faint.alpha, 150)
     expect (mapList ([Colours::fade (faint, 0.5), Colours::fade (faint, 9.0), Colours::fade (faint, -1.0)], \colour => thousandths colour.alpha), [75, 1000, 0])
     expect (Colours::hex (Colours::over (white (), black ())), "#FFFFFF")
+    // A channel outside 0 to 255 takes the nearer end, so contrast keeps to 1 to 21 whatever it is given.
+    expect (mapList ([Colours::solid (400, -5, 0), Colours::solid (255, 256, -1), Colours::solid (0, 255, 128)], Colours::hex), ["#FF0000", "#FFFF00", "#00FF80"])
+    expect (thousandths (Colours::contrast (Colours::solid (400, 400, 400), Colours::solid (-9, -9, -9))), 21000)
+    beyond = design::Rgba(red = 900, green = 900, blue = 900, alpha = 5.0)
+    expect (thousandths (Colours::contrast (beyond, black ())), 21000)
     expect (Colours::hex (Colours::over (Colours::clear (), grey ())), "#737373")
     expect (Colours::hex (Colours::over (faint, black ())), "#262626")
     expect (Colours::hex (Colours::over (Colours::fade (black (), 0.25), white ())), "#BFBFBF")
@@ -73,6 +78,7 @@ test ("states are named in any order, a wrong name is refused, and a resolver is
     mapped (stateText, [
     " => -------",
     "hover => h------",
+    "pressed => hp-----",
     "disabled,invalid,open,selected,focus-visible,pressed,hover => hpfsoid",
     "hover,hover => h------",
     "rest => unknown state `rest`",

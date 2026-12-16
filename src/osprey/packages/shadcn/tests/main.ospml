@@ -116,13 +116,13 @@ test ("every class upstream writes is understood, and one it does not write is n
         Error message => expect (message, "")
     expect (join (leftOut ()) " ", ""))
 
-strange () = "bg-primary/x items-stretchy shadow-huge rotate-x opacity-x leading-x text-[x] max-h-x gap-x-x"
+strange () = "ease-elastic ease-[x] grid-cols-x grid-cols-0 grid-rows-99 bg-primary/x items-stretchy shadow-huge rotate-x opacity-x leading-x text-[x] max-h-x gap-x-x"
 
 test ("classes upstream may write next are read too, and nonsense in any of them is named", \() =>
     match Shadcn::theme false
         Error message => expect (message, "")
         Success theme =>
-            expect (join (Cascade::unknown (theme, "animate-spin items-stretch max-h-4 leading-snug")) "; ", "")
+            expect (join (Cascade::unknown (theme, "animate-spin items-stretch max-h-4 leading-snug ease-linear ease-in ease-out ease-in-out grid-cols-3 grid-rows-1 grid-cols-none")) "; ", "")
             expect (join (Cascade::unknown (theme, strange ())) "; ", join (mapList (split (strange ()) " " ?: [], \class => "unknown class `${class}`")) "; "))
 
 line (component, prop, values) = "${component} ${join (mapList (values, \value => Prop::of (prop, value))) " "}"
@@ -176,7 +176,7 @@ answered line =
 
 test ("a name upstream does not have is an error that says which, never a default style", \() =>
     expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4")
-    wrong = ["buton/button//: unknown component `buton`", "Button/button//: unknown component `Button`", "button/lid//: `button` has no part `lid`", "button/button/variant=primary/: `button` has no `variant=primary`", "button/button/size=small/: `button` has no `size=small`", "button/button/tone=loud/: `button` has no `tone=loud`", "button/button/variant=outline,size=icon-sm/hover,focused: unknown state `focused`", "button/button/variant=outline,size=icon-sm/hover,focus-visible: accepted", "dialog/dialog-content/size=lg/: `dialog` has no `size=lg`"]
+    wrong = ["buton/button//: unknown component `buton`", "Button/button//: unknown component `Button`", "button/lid//: `button` has no part `lid`", "button/button/variant=primary/: `button` has no `variant=primary`", "button/button/size=small/: `button` has no `size=small`", "button/button/tone=loud/: `button` has no `tone=loud`", "button/button/variant=outline,size=icon-sm/hover,focused: unknown state `focused`", "button/button/variant=outline,size=icon-sm/hover,focus-visible: accepted", "dialog/dialog-content/size=lg/: `dialog` has no `size=lg`", "button/button/variant=default,variant=outline/: `button` is given `variant` twice", "button/button/size=sm,variant=link,size=sm/: `button` is given `size` twice"]
     expect (mapList (wrong, answered), wrong))
 
 summary (theme : shadcn::Theme) = "${length theme.swatches} ${theme.radius} ${theme.dark}"
@@ -195,6 +195,12 @@ test ("a custom theme reaches every style, and an incomplete or malformed one is
     neutral = Themes::neutral ()
     expect (shown (Themes::from (neutral, 10.0, false)), "31 10.0 false")
     expect (shown (Themes::from (filterList (neutral, \(token : shadcn::Token) => token.name != "ring"), 10.0, false)), "the theme has no `ring`")
+    expect (shown (Themes::from (neutral, -10.0, false)), "the radius -10.0 is below zero")
+    expect (shown (Themes::from (neutral, 0.0, false)), "31 0.0 false")
+    bare = shadcn::Theme(dark = false, legible = false, radius = 10.0, swatches = [])
+    match Shadcn::part (bare, 1024, button (), button (), "")
+        Success _ => expect ("accepted", "refused")
+        Error message => expect (message, "the theme has no `background`")
     expect (shown (Themes::from (changed (neutral, "chart-3", "teal"), 10.0, true)), "chart-3: `teal` is not an oklch() colour")
     expect (shown (Themes::from (changed (neutral, "border", "oklch(a 0 0)"), 10.0, true)), "border: `a` is not a number")
     match Themes::from (changed (neutral, "primary", "oklch(0.577 0.245 27.325)"), 4.0, true)
@@ -269,3 +275,39 @@ test ("every control has the role a screen reader, an agent or a voice asks for 
     "select-trigger combobox", "select-item option", "toast-cancel button", "toast-action button", "dialog-close button", "alert-dialog-cancel button", "alert-dialog-action button",
     "dropdown-menu-item menuitem", "dropdown-menu-checkbox-item menuitemcheckbox", "dropdown-menu-radio-item menuitemradio", "dropdown-menu-sub-trigger menuitem",
     "context-menu-item menuitem", "context-menu-checkbox-item menuitemcheckbox", "context-menu-radio-item menuitemradio", "context-menu-sub-trigger menuitem"]))
+
+curveOf class = match Shadcn::theme false
+    Error _ => []
+    Success theme => match shadcn::Utilities::read (theme, class)
+        Success [design::SetEasing curve] => curve.points
+        Success _ => []
+        Error _ => []
+
+columnsOf class = match Shadcn::theme false
+    Error _ => -1
+    Success theme => match shadcn::Utilities::read (theme, class)
+        Success [design::SetColumns found] => length (filterList (found.tracks, sharing))
+        Success _ => -1
+        Error _ => -1
+
+sharing track = match track
+    design::Sized found => found.share == 1.0
+    design::Natural => false
+
+test ("each easing is Tailwind's own curve, and a counted grid has that many equal columns", \() =>
+    expect (mapList (["ease-linear", "ease-in", "ease-out", "ease-in-out"], curveOf), [[0.0, 0.0, 1.0, 1.0], [0.4, 0.0, 1.0, 1.0], [0.0, 0.0, 0.2, 1.0], [0.4, 0.0, 0.2, 1.0]])
+    expect (mapList (["grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-12", "grid-cols-none"], columnsOf), [1, 2, 3, 12, 0]))
+
+paddedAt width = match Shadcn::theme false
+    Error message => message
+    Success theme =>
+        sm = shadcn::Anatomy::part ("box", "", "group", "p-1 sm:p-2 md:p-3")
+        "${(Cascade::paint (Cascade::prepare (theme, width, [sm], sm, []), design::States::rest ())).padding.top}"
+
+test ("a breakpoint starts at its own width: sm at 640 and md at 768", \() =>
+    expect (mapList ([0, 639, 640, 767, 768, 1024], paddedAt), ["4.0", "4.0", "8.0", "8.0", "12.0", "12.0"]))
+
+test ("a pressed part is a hovered one, however a host asks", \() =>
+    forEachList ([button (), "toggle"], \name =>
+        expect (resolved (name, name, "") "pressed@light", resolved (name, name, "") "hover,pressed@light")
+        expect (resolved (name, name, "") "pressed@light" == resolved (name, name, "") "@light", false)))

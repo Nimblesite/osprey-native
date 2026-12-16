@@ -18,7 +18,7 @@ module States
         Error message => Error(message = message)
         Success now => match name
             "hover" => Success(value = now(hover = true))
-            "pressed" => Success(value = now(pressed = true))
+            "pressed" => Success(value = now(hover = true, pressed = true))
             "focus-visible" => Success(value = now(focusVisible = true))
             "selected" => Success(value = now(selected = true))
             "open" => Success(value = now(open = true))
@@ -26,7 +26,7 @@ module States
             "disabled" => Success(value = now(disabled = true))
             _ => Error(message = "unknown state `${name}`")
 
-    (** The states named in a comma-separated list, or the name that is not a state.
+    (** The states named in a comma-separated list, or the name that is not a state. A pressed part is always hovered.
     # Examples
     ```osprey
     shown text = match States::named text

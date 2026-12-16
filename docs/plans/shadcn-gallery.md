@@ -47,6 +47,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] The `nova` and `rhea` styles for every component, held to upstream in Chromium
 - [ ] Every page's words, brought over by an Osprey script from upstream's own files
 - [ ] The 24 components whose older style exists: all their previews
+- [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#5-names-are-types-not-strings-shadcn-typed)), before the next item
 - [ ] The other 42 components: all their previews
 - [ ] The website serves the app at `/shadcn/`, with an address for each page; the hand-written components page is deleted
 - [ ] Goldens for every preview on both hosts, in CI

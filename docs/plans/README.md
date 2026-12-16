@@ -4,7 +4,7 @@ Each plan is one deliverable with its own checklist; the specs in [docs/specs](.
 
 ## Design systems [DESIGN-SYSTEM]
 
-- [design-shadcn-core](design-shadcn-core.md): **first**: the shadcn Osprey package and its C ABI [DESIGN-CORE] [SHADCN-PACKAGE] [DESIGN-CORE-CABI]
+- [design-shadcn-core](design-shadcn-core.md): **first**: the shadcn Osprey package and its C ABI, then typed names in place of strings [DESIGN-CORE] [SHADCN-PACKAGE] [DESIGN-CORE-CABI] [SHADCN-TYPED]
 - [design-native-styled](design-native-styled.md): one styled Button on FerroUI, web, iOS and Android [DESIGN-NATIVE]
 - [design-components](design-components.md): the 25 shadcn components on Osprey Native [SHADCN-COMPONENTS]
 - [design-release](design-release.md): the gallery, starter package and release [DESIGN-SYSTEM-TEMPLATE-START]

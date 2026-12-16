@@ -27,10 +27,18 @@ export function visit(target: string): Completion {
   return address();
 }
 
-/** Answer when the page is no longer at `known`, including navigation initiated by the app. */
-export function visited(known: string, signal: AbortSignal): Promise<Completion> {
+function titled(heading: string): void {
+  const target = document.querySelector("[data-osprey-page-heading]");
+  if (target !== null) target.textContent = heading;
+  const site = document.querySelector<HTMLMetaElement>('meta[property="og:site_name"]')?.content;
+  document.title = site ? `${heading} | ${site}` : heading;
+}
+
+/** Show the current page's heading, then answer when the address changes. */
+export function visited(known: string, signal: AbortSignal, heading = ""): Promise<Completion> {
   if (signal.aborted) return Promise.reject(signal.reason);
   if (known !== "" && known !== here()) return Promise.resolve(address());
+  if (known !== "" && heading !== "") titled(heading);
   return new Promise((resolve, reject) => {
     const done = new AbortController();
     const options = { signal: done.signal };

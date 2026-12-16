@@ -15,7 +15,13 @@ module BrowserRoute
 
     destination (ticket, operation, known) = requested (ticket, operation, [ui::Header(headerName = known, headerValue = "")])
 
-    visited known = destination ("gallery-visited", "visited", known)
+    heading route = match route
+        shadcn_content::Index => "Components"
+        shadcn_content::ComponentPage family slug => match shadcn_content::Pages::source (family, slug)
+            Success raw => shadcn_content::Reader::title raw
+            Error _ => ""
+
+    visited (known, title) = requested ("gallery-visited", "visited", [ui::Header(headerName = known, headerValue = title)])
 
     location address = match address
         "/" => Success(value = index ())
@@ -42,8 +48,12 @@ module BrowserRoute
         cleared (store, Viewing(location = found, address = address), samePage)
 
     moved (store, address) = match location address
-        Success found => ui::Runtime::asking (followed (store, found, address), [visited address])
-        Error why => ui::Runtime::asking (store(navigation = AddressFailed(reason = why)), [visited address])
+        Success found =>
+            title = match address
+                "/" => ""
+                _ => heading found.route
+            ui::Runtime::asking (followed (store, found, address), [visited (address, title)])
+        Error why => ui::Runtime::asking (store(navigation = AddressFailed(reason = why)), [visited (address, "")])
 
     (** Follow a canvas link using browser history, or change the page directly on the desktop. *)
     export choose (store, route) = match store.navigation

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { hostCalled } from "../src/host_call.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
-const held = ["location", "history", "addEventListener"].map((name) => [name, globals[name]] as const);
+const held = ["location", "history", "addEventListener", "document"].map((name) => [name, globals[name]] as const);
 let steps: URL[] = [];
 let page = new EventTarget();
 
@@ -27,12 +27,12 @@ function back(): void {
   page.dispatchEvent(new Event("popstate"));
 }
 
-function call(operation: string, argument?: string, signal = new AbortController().signal): Promise<{ detail: string }> {
+function call(operation: string, argument?: string, signal = new AbortController().signal, value = ""): Promise<{ detail: string }> {
   const ask = {
     kind: "host-call",
     ticket: "t1",
     text: (at: number) => (at === 1 ? "browser" : operation),
-    pairs: () => (argument === undefined ? [] : [{ name: argument, value: "" }]),
+    pairs: () => (argument === undefined ? [] : [{ name: argument, value }]),
   } as unknown as Parameters<typeof hostCalled>[0];
   return hostCalled(ask, signal) as Promise<{ detail: string }>;
 }
@@ -98,6 +98,37 @@ test("a canvas link and the browser's Back button answer the same address subscr
   back();
   assert.equal(await next, initial);
   assert.equal(steps.length, 1);
+});
+
+test("only the current canvas page sets the heading and title", async () => {
+  const initial = await at(call("address"));
+  const heading = { textContent: "Accordion" };
+  const site = { content: "Gallery" };
+  let embedded = true;
+  const document = {
+    title: "Accordion | Gallery",
+    querySelector: (selector: string) => {
+      if (!embedded) return null;
+      return selector === "[data-osprey-page-heading]" ? heading : site;
+    },
+  };
+  globals["document"] = document;
+  const target = "/shadcn/components/card/";
+  assert.equal(await at(call("visited", target, undefined, "Card")), initial);
+  assert.equal(document.title, "Accordion | Gallery");
+
+  await call("visit", target);
+  const card = call("visited", target, undefined, "Card");
+  assert.equal(document.title, "Card | Gallery");
+  assert.equal(heading.textContent, "Card");
+  back();
+  assert.equal(await at(card), initial);
+
+  embedded = false;
+  const restored = call("visited", initial, undefined, "Accordion");
+  assert.equal(document.title, "Accordion");
+  assert.equal(await at(call("visit", target)), target);
+  assert.equal(await at(restored), target);
 });
 
 test("each display frame is told once with its moment and the person's motion setting, and a cancelled one never comes", async (t) => {

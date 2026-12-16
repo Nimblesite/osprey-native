@@ -187,8 +187,12 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   await expect(accordion).toBeEnabled();
   await accordion.press("Enter");
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
+  await expect(page).toHaveTitle("Accordion | Osprey Native");
+  await expect(page.getByRole("heading", { name: "Accordion", level: 1 })).toHaveCount(1);
   await expect(gallery.getByRole("button", { name: "What are your shipping options?" })).toBeVisible();
   await page.goBack();
+  await expect(page).toHaveTitle("Components | Osprey Native");
+  await expect(page.getByRole("heading", { name: "Components", level: 1 })).toHaveCount(1);
   await expect(accordion).toBeVisible();
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
 });

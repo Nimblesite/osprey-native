@@ -5,7 +5,7 @@ namespace design
 module Styles
     natural () = Size(width = Natural, height = Natural, minWidth = Natural, minHeight = Natural, maxWidth = Natural, maxHeight = Natural)
 
-    block () = Layout(flow = Block, align = Stretch, justify = Start, hug = false, grow = false, trailing = false, columns = [], column = 0, rowSpan = 1)
+    block () = Layout(flow = Block, align = Stretch, justify = Start, hug = false, grow = false, trailing = false, columns = [], column = 0, row = 0, rowSpan = 1)
 
     (** The same distance on all four sides.
     # Examples
@@ -40,7 +40,7 @@ module Styles
     *)
     export noRing () = Ring(width = 0.0, offset = 0.0, colour = Colours::clear (), offsetColour = Colours::clear ())
 
-    still () = Motion(transition = Transition(duration = 0, easing = [], properties = []), animation = Animation(movement = Still, duration = 0, easing = [], opacity = 1.0, scale = 1.0))
+    still () = Motion(transition = Transition(duration = 0, easing = [], properties = []), animation = Animation(movement = Still, duration = 0, easing = [], opacity = 1.0, scale = 1.0, slide = 0.0))
 
     nowhere () = Length(share = 0.0, points = 0.0)
 
@@ -125,6 +125,7 @@ module Styles
             SetAnimation v => style(motion = motion(animation = v))
             SetEnterOpacity v => style(motion = motion(animation = animation(opacity = v)))
             SetEnterScale v => style(motion = motion(animation = animation(scale = v)))
+            SetEnterSlide v => style(motion = motion(animation = animation(slide = v)))
             SetDuration v => style(motion = motion(transition = lasting (motion.transition, v), animation = animation(duration = v)))
             SetEasing v => style(motion = motion(transition = easedBy (motion.transition, v.points)))
             _ => style
@@ -154,6 +155,7 @@ module Styles
             SetGrow v => style(layout = layout(grow = v))
             SetTrailing v => style(layout = layout(trailing = v))
             SetColumn v => style(layout = layout(column = v))
+            SetRow v => style(layout = layout(row = v))
             SetRowSpan v => style(layout = layout(rowSpan = v))
             SetColumns v => style(layout = layout(columns = v.tracks))
             SetWidth v => style(size = size(width = v))

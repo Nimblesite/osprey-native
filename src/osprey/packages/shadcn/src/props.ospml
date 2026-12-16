@@ -1,0 +1,395 @@
+// Every component's props as closed types [DESIGN-CORE-COMPONENTS] [SHADCN-PACKAGE-NAMES], in upstream's words: a variant or size upstream does not have fails to compile.
+namespace shadcn
+
+(** Button's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Button
+    export module Variant
+        export type Variant = Default | Destructive | Outline | Secondary | Ghost | Link
+
+    export module Size
+        export type Size = Default | Xs | Sm | Lg | Icon | IconXs | IconSm | IconLg
+
+    variantName variant = match variant
+        Variant::Default => "default"
+        Variant::Destructive => "destructive"
+        Variant::Outline => "outline"
+        Variant::Secondary => "secondary"
+        Variant::Ghost => "ghost"
+        Variant::Link => "link"
+
+    sizeName size = match size
+        Size::Default => "default"
+        Size::Xs => "xs"
+        Size::Sm => "sm"
+        Size::Lg => "lg"
+        Size::Icon => "icon"
+        Size::IconXs => "icon-xs"
+        Size::IconSm => "icon-sm"
+        Size::IconLg => "icon-lg"
+
+    (** The props upstream's `<Button>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Button::props (Button::Variant::Link, Button::Size::IconLg, true))
+    ```
+    ```output
+    variant=link,size=icon-lg,icon=true
+    ```
+    *)
+    export props (variant, size, icon) = "variant=${variantName variant},size=${sizeName size},icon=${icon}"
+
+(** Toggle's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Toggle
+    export module Variant
+        export type Variant = Default | Outline
+
+    export module Size
+        export type Size = Default | Sm | Lg
+
+    variantName variant = match variant
+        Variant::Default => "default"
+        Variant::Outline => "outline"
+
+    sizeName size = match size
+        Size::Default => "default"
+        Size::Sm => "sm"
+        Size::Lg => "lg"
+
+    (** The props upstream's `<Toggle>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Toggle::props (Toggle::Variant::Outline, Toggle::Size::Lg))
+    ```
+    ```output
+    variant=outline,size=lg
+    ```
+    *)
+    export props (variant, size) = "variant=${variantName variant},size=${sizeName size}"
+
+(** Badge's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Badge
+    export module Variant
+        export type Variant = Default | Destructive | Outline | Secondary | Ghost | Link
+
+    variantName variant = match variant
+        Variant::Default => "default"
+        Variant::Destructive => "destructive"
+        Variant::Outline => "outline"
+        Variant::Secondary => "secondary"
+        Variant::Ghost => "ghost"
+        Variant::Link => "link"
+
+    (** The props upstream's `<Badge>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Badge::props (Badge::Variant::Link, true))
+    ```
+    ```output
+    variant=link,asChild=true
+    ```
+    *)
+    export props (variant, asChild) = "variant=${variantName variant},asChild=${asChild}"
+
+(** Separator's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Separator
+    export module Orientation
+        export type Orientation = Horizontal | Vertical
+
+    orientationName orientation = match orientation
+        Orientation::Horizontal => "horizontal"
+        Orientation::Vertical => "vertical"
+
+    (** The props upstream's `<Separator>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Separator::props Separator::Orientation::Vertical)
+    ```
+    ```output
+    orientation=vertical
+    ```
+    *)
+    export props orientation = "orientation=${orientationName orientation}"
+
+(** Switch's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Switch
+    export module Size
+        export type Size = Default | Sm
+
+    sizeName size = match size
+        Size::Default => "default"
+        Size::Sm => "sm"
+
+    (** The props upstream's `<Switch>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Switch::props Switch::Size::Sm)
+    ```
+    ```output
+    size=sm
+    ```
+    *)
+    export props size = "size=${sizeName size}"
+
+(** Select's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Select
+    export module Size
+        export type Size = Default | Sm
+
+    export module Position
+        export type Position = ItemAligned | Popper
+
+    export module Side
+        export type Side = Bottom | Top | Left | Right
+
+    sizeName size = match size
+        Size::Default => "default"
+        Size::Sm => "sm"
+
+    positionName position = match position
+        Position::ItemAligned => "item-aligned"
+        Position::Popper => "popper"
+
+    sideName side = match side
+        Side::Bottom => "bottom"
+        Side::Top => "top"
+        Side::Left => "left"
+        Side::Right => "right"
+
+    (** The props upstream's `<Select>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Select::props (Select::Size::Sm, true, Select::Position::Popper, Select::Side::Right))
+    ```
+    ```output
+    size=sm,placeholder=true,position=popper,side=right
+    ```
+    *)
+    export props (size, placeholder, position, side) = "size=${sizeName size},placeholder=${placeholder},position=${positionName position},side=${sideName side}"
+
+(** Tabs's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Tabs
+    export module Variant
+        export type Variant = Default | Line
+
+    export module Orientation
+        export type Orientation = Horizontal | Vertical
+
+    variantName variant = match variant
+        Variant::Default => "default"
+        Variant::Line => "line"
+
+    orientationName orientation = match orientation
+        Orientation::Horizontal => "horizontal"
+        Orientation::Vertical => "vertical"
+
+    (** The props upstream's `<Tabs>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Tabs::props (Tabs::Variant::Line, Tabs::Orientation::Vertical))
+    ```
+    ```output
+    variant=line,orientation=vertical
+    ```
+    *)
+    export props (variant, orientation) = "variant=${variantName variant},orientation=${orientationName orientation}"
+
+(** Accordion's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Accordion
+    (** The props upstream's `<Accordion>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Accordion::props true)
+    ```
+    ```output
+    last=true
+    ```
+    *)
+    export props last = "last=${last}"
+
+(** Card's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Card
+    (** The props upstream's `<Card>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Card::props (true, true))
+    ```
+    ```output
+    action=true,border=true
+    ```
+    *)
+    export props (action, border) = "action=${action},border=${border}"
+
+(** Input's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Input
+    export module Type
+        export type Type = Text | File
+
+    typeName kind = match kind
+        Type::Text => "text"
+        Type::File => "file"
+
+    (** The props upstream's `<Input>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Input::props Input::Type::File)
+    ```
+    ```output
+    type=file
+    ```
+    *)
+    export props kind = "type=${typeName kind}"
+
+(** Popover's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Popover
+    export module Side
+        export type Side = Bottom | Top | Left | Right
+
+    sideName side = match side
+        Side::Bottom => "bottom"
+        Side::Top => "top"
+        Side::Left => "left"
+        Side::Right => "right"
+
+    (** The props upstream's `<Popover>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Popover::props Popover::Side::Right)
+    ```
+    ```output
+    side=right
+    ```
+    *)
+    export props side = "side=${sideName side}"
+
+(** Tooltip's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Tooltip
+    export module Side
+        export type Side = Top | Bottom | Left | Right
+
+    sideName side = match side
+        Side::Top => "top"
+        Side::Bottom => "bottom"
+        Side::Left => "left"
+        Side::Right => "right"
+
+    (** The props upstream's `<Tooltip>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Tooltip::props Tooltip::Side::Right)
+    ```
+    ```output
+    side=right
+    ```
+    *)
+    export props side = "side=${sideName side}"
+
+(** Alert's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Alert
+    export module Variant
+        export type Variant = Default | Destructive
+
+    variantName variant = match variant
+        Variant::Default => "default"
+        Variant::Destructive => "destructive"
+
+    (** The props upstream's `<Alert>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Alert::props (Alert::Variant::Destructive, true))
+    ```
+    ```output
+    variant=destructive,icon=true
+    ```
+    *)
+    export props (variant, icon) = "variant=${variantName variant},icon=${icon}"
+
+(** AlertDialog's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module AlertDialog
+    export module Size
+        export type Size = Default | Sm
+
+    sizeName size = match size
+        Size::Default => "default"
+        Size::Sm => "sm"
+
+    (** The props upstream's `<AlertDialog>` takes that change its look.
+    # Examples
+    ```osprey
+    print (AlertDialog::props (AlertDialog::Size::Sm, true))
+    ```
+    ```output
+    size=sm,media=true
+    ```
+    *)
+    export props (size, media) = "size=${sizeName size},media=${media}"
+
+(** DropdownMenu's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module DropdownMenu
+    export module Variant
+        export type Variant = Default | Destructive
+
+    export module Side
+        export type Side = Bottom | Top | Left | Right
+
+    variantName variant = match variant
+        Variant::Default => "default"
+        Variant::Destructive => "destructive"
+
+    sideName side = match side
+        Side::Bottom => "bottom"
+        Side::Top => "top"
+        Side::Left => "left"
+        Side::Right => "right"
+
+    (** The props upstream's `<DropdownMenu>` takes that change its look.
+    # Examples
+    ```osprey
+    print (DropdownMenu::props (DropdownMenu::Variant::Destructive, true, DropdownMenu::Side::Right))
+    ```
+    ```output
+    variant=destructive,inset=true,side=right
+    ```
+    *)
+    export props (variant, inset, side) = "variant=${variantName variant},inset=${inset},side=${sideName side}"
+
+(** ContextMenu's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module ContextMenu
+    export module Variant
+        export type Variant = Default | Destructive
+
+    export module Side
+        export type Side = Bottom | Top | Left | Right
+
+    variantName variant = match variant
+        Variant::Default => "default"
+        Variant::Destructive => "destructive"
+
+    sideName side = match side
+        Side::Bottom => "bottom"
+        Side::Top => "top"
+        Side::Left => "left"
+        Side::Right => "right"
+
+    (** The props upstream's `<ContextMenu>` takes that change its look.
+    # Examples
+    ```osprey
+    print (ContextMenu::props (ContextMenu::Variant::Destructive, true, ContextMenu::Side::Right))
+    ```
+    ```output
+    variant=destructive,inset=true,side=right
+    ```
+    *)
+    export props (variant, inset, side) = "variant=${variantName variant},inset=${inset},side=${sideName side}"
+
+(** Table's props, as `Shadcn::part` and `Shadcn::style` take them. *)
+module Table
+    (** The props upstream's `<Table>` takes that change its look.
+    # Examples
+    ```osprey
+    print (Table::props (true, true))
+    ```
+    ```output
+    last=true,checkbox=true
+    ```
+    *)
+    export props (last, checkbox) = "last=${last},checkbox=${checkbox}"

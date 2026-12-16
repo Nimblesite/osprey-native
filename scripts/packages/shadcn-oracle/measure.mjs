@@ -130,4 +130,4 @@ function folded(rows) {
 }
 const rows = await measured()
 writeFileSync(output, folded(rows).join("\n") + "\n")
-console.log(`${rows.length} styles, ${new Set(rows.map(r => r[6])).size} distinct`)
+console.log(`${new Set(rows.map(r => r.slice(0, 6).join("\t"))).size} styles, ${new Set(rows.map(r => r[6])).size} distinct`)

@@ -3,31 +3,45 @@ namespace shadcn
 
 (** Dialog and Alert Dialog: each part with the classes upstream gives it. *)
 module Dialogs
+    dialogContentName () = "dialog-content"
+
+    dialogHeaderName () = "dialog-header"
+
+    boxName () = "box"
+
+    textName () = "text"
+
+    alertDialogContentName () = "alert-dialog-content"
+
+    alertDialogHeaderName () = "alert-dialog-header"
+
+    alertDialogFooterName () = "alert-dialog-footer"
+
     // Pressing the backdrop or Escape dismisses it.
     dialog () = Anatomy::sheet ("dialog", design::Overlay, design::Dismissed, true, [], "hover,pressed,focus-visible,open", [
-            Source(part = "dialog-overlay", parent = "", role = "backdrop", browser = "", reach = "", classes = "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0", choices = []),
-            Source(part = "dialog-content", parent = "", role = "popup", browser = "", reach = "", classes = "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg", choices = []),
-            Source(part = "dialog-close", parent = "dialog-content", role = "control", browser = "text-center", reach = "", classes = "absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", choices = []),
-            Source(part = "dialog-close-icon", parent = "dialog-close", role = "icon", browser = "", reach = "svg", classes = "", choices = []),
-            Source(part = "dialog-header", parent = "dialog-content", role = "box", browser = "", reach = "", classes = "flex flex-col gap-2 text-center sm:text-left", choices = []),
-            Source(part = "dialog-title", parent = "dialog-header", role = "text", browser = "", reach = "", classes = "text-lg leading-none font-semibold", choices = []),
-            Source(part = "dialog-description", parent = "dialog-header", role = "text", browser = "", reach = "", classes = "text-sm text-muted-foreground", choices = []),
-            Source(part = "dialog-footer", parent = "dialog-content", role = "box", browser = "", reach = "", classes = "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", choices = [])
-        ])
+    Source(part = "dialog-overlay", parent = "", role = "backdrop", browser = "", reach = "", classes = "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0", choices = []),
+    Source(part = dialogContentName (), parent = "", role = "popup", browser = "", reach = "", classes = "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg", choices = []),
+    Source(part = "dialog-close", parent = dialogContentName (), role = "control", browser = "text-center", reach = "", classes = "absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", choices = []),
+    Source(part = "dialog-close-icon", parent = "dialog-close", role = "icon", browser = "", reach = "svg", classes = "", choices = []),
+    Source(part = dialogHeaderName (), parent = dialogContentName (), role = boxName (), browser = "", reach = "", classes = "flex flex-col gap-2 text-center sm:text-left", choices = []),
+    Source(part = "dialog-title", parent = dialogHeaderName (), role = textName (), browser = "", reach = "", classes = "text-lg leading-none font-semibold", choices = []),
+    Source(part = "dialog-description", parent = dialogHeaderName (), role = textName (), browser = "", reach = "", classes = "text-sm text-muted-foreground", choices = []),
+    Source(part = "dialog-footer", parent = dialogContentName (), role = boxName (), browser = "", reach = "", classes = "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", choices = [])
+    ])
 
     // Only its buttons dismiss it. `media` is true when the header holds one.
     alertDialog () = Anatomy::sheet ("alert-dialog", design::Overlay, design::Dismissed, true, [Anatomy::prop ("size", "default,sm"), Anatomy::prop ("media", "false,true")], "hover,pressed,focus-visible,open,disabled", [
-            Source(part = "alert-dialog-overlay", parent = "", role = "backdrop", browser = "", reach = "", classes = "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0", choices = []),
-            Source(part = "alert-dialog-content", parent = "", role = "popup", browser = "", reach = "", classes = "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg", choices = []),
-            Source(part = "alert-dialog-header", parent = "alert-dialog-content", role = "box", browser = "", reach = "", classes = "grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]", choices = []),
-            Source(part = "alert-dialog-media", parent = "alert-dialog-header", role = "box", browser = "", reach = "", classes = "mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8", choices = []),
-            Source(part = "alert-dialog-media-icon", parent = "alert-dialog-media", role = "icon", browser = "", reach = "svg", classes = "", choices = []),
-            Source(part = "alert-dialog-title", parent = "alert-dialog-header", role = "text", browser = "", reach = "", classes = "text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2", choices = []),
-            Source(part = "alert-dialog-description", parent = "alert-dialog-header", role = "text", browser = "", reach = "", classes = "text-sm text-muted-foreground", choices = []),
-            Source(part = "alert-dialog-footer", parent = "alert-dialog-content", role = "box", browser = "", reach = "", classes = "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end", choices = []),
-            Controls::pressable ("alert-dialog-cancel", "alert-dialog-footer", "outline"),
-            Controls::pressable ("alert-dialog-action", "alert-dialog-footer", "default")
-        ])
+    Source(part = "alert-dialog-overlay", parent = "", role = "backdrop", browser = "", reach = "", classes = "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0", choices = []),
+    Source(part = alertDialogContentName (), parent = "", role = "popup", browser = "", reach = "", classes = "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg", choices = []),
+    Source(part = alertDialogHeaderName (), parent = alertDialogContentName (), role = boxName (), browser = "", reach = "", classes = "grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]", choices = []),
+    Source(part = "alert-dialog-media", parent = alertDialogHeaderName (), role = boxName (), browser = "", reach = "", classes = "mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8", choices = []),
+    Source(part = "alert-dialog-media-icon", parent = "alert-dialog-media", role = "icon", browser = "", reach = "svg", classes = "", choices = []),
+    Source(part = "alert-dialog-title", parent = alertDialogHeaderName (), role = textName (), browser = "", reach = "", classes = "text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2", choices = []),
+    Source(part = "alert-dialog-description", parent = alertDialogHeaderName (), role = textName (), browser = "", reach = "", classes = "text-sm text-muted-foreground", choices = []),
+    Source(part = alertDialogFooterName (), parent = alertDialogContentName (), role = boxName (), browser = "", reach = "", classes = "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end", choices = []),
+    Controls::pressable ("alert-dialog-cancel", alertDialogFooterName (), "outline"),
+    Controls::pressable ("alert-dialog-action", alertDialogFooterName (), "default")
+    ])
 
     (** Every component in this file.
     # Examples

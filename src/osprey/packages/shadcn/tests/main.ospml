@@ -1,9 +1,29 @@
-// Every style shadcn resolves to in Chromium, resolved again by the package [DESIGN-CORE-VERIFY] [SHADCN-COMPONENTS].
-import design::States
-import shadcn::Shadcn
+// @osprey/shadcn against shadcn itself: what Chromium resolved for the pinned release is in `shadcn.tsv`,
+// written by scripts/packages/shadcn-oracle [DESIGN-CORE-VERIFY] [SHADCN-PIN].
+import shadcn::Alert
+import shadcn::AlertDialog
+import shadcn::Badge
+import shadcn::Button
 import shadcn::Cascade
+import shadcn::ContextMenu
+import shadcn::DropdownMenu
+import shadcn::Select
+import shadcn::Separator
+import shadcn::Shadcn
+import shadcn::Switch
+import shadcn::Tabs
+import shadcn::Themes
+import shadcn::Toggle
 
-fixture () = "src/osprey/packages/shadcn/tests/shadcn.tsv"
+button () = "button"
+
+malformed () = "malformed fixture line"
+
+ghost () = "variant=ghost"
+
+menu () = "dropdown-menu"
+
+menuItem () = "dropdown-menu-item"
 
 widthOf mode = match endsWith (mode, " narrow")
     true => 375
@@ -14,27 +34,170 @@ resolved (component, part, props) = \one => match split one "@" ?: []
     [states, mode] => match Shadcn::style (component, part, props, states, startsWith (mode, "dark"), widthOf mode)
         Success style => Describe::style style
         Error message => message
-    _ => "malformed fixture line"
+    _ => malformed ()
 
 fields text = split text "; " ?: []
 
-// The fields that differ, ours then Chromium's.
-difference (ours, theirs) =
-    extra = filterList (fields ours, \field => !(listContains (fields theirs) field))
-    lost = filterList (fields theirs, \field => !(listContains (fields ours) field))
-    "ours [${join extra "; "}] chromium [${join lost "; "}]"
+without (some, others) = join (filterList (fields some, \field => !(listContains (fields others) field))) "; "
 
+// Every case that differs, with the fields that do: ours, then Chromium's.
 judged (component, part, props, cases, theirs) =
     found = mapList (split cases "|" ?: [], \one => [one, resolved (component, part, props) one])
     wrong = filterList (found, \pair => (listGet pair 1 ?: "") != theirs)
-    mapList (wrong, \pair => "${component} ${part} {${props}} ${listGet pair 0 ?: ""}: ${difference (listGet pair 1 ?: "", theirs)}")
+    mapList (wrong, \pair => "${component} ${part} {${props}} ${listGet pair 0 ?: ""}: ours [${without (listGet pair 1 ?: "", theirs)}] chromium [${without (theirs, listGet pair 1 ?: "")}]")
 
-line text = match split text "\t" ?: []
+judge text = match split text "\t" ?: []
     [component, part, props, cases, theirs] => judged (component, part, props, cases, theirs)
-    _ => []
+    _ => [malformed ()]
 
-main () = match readFile (fixture ())
-    Error message => print message
-    Success text =>
-        faults = foldList (mapList (filterList (lines text, \one => one != ""), line), [], \(all, some) => listConcat all some)
-        print (join faults "\n")
+joined lists = foldList (lists, [], \(all, some) => listConcat all some)
+
+fixture () = filterList (lines (readFile "src/osprey/packages/shadcn/tests/shadcn.tsv" ?: ""), \one => one != "")
+
+columns text = split text "\t" ?: []
+
+casesIn text = match columns text
+    [_, _, _, cases, _] => length (split cases "|" ?: [])
+    _ => 0
+
+measured text = match columns text
+    [component, part, ..._] => "${component}/${part}"
+    _ => text
+
+// Parts upstream gives no style, or that Chromium shows only while a long list scrolls.
+unmeasured () = ["accordion/accordion", "select/select-group", "select/select-scroll-up-button", "select/select-scroll-up-button-icon", "select/select-scroll-down-button", "select/select-scroll-down-button-icon"]
+
+partsOf (component : design::Component) = mapList (component.parts, \(part : design::Part) => "${component.name}/${part.name}")
+
+test ("every part, prop, state, appearance and width resolves to exactly what Chromium drew, and a wrong expectation is caught", \() =>
+    rows = fixture ()
+    check ("styles measured", 4058, foldList (rows, 0, \(total, row) => satAdd (total, casesIn row)))
+    check ("styles that differ from Chromium", "", join (joined (mapList (rows, judge))) "\n")
+    check ("planted fault", 1, length (judge "button\tbutton\tvariant=default,size=default\thover@light\tpaint=1 2 3 1000"))
+    check ("planted line", malformed (), join (judge "button") ""))
+
+test ("the package has every part Chromium drew and no part upstream lacks", \() =>
+    ours = joined (mapList (Shadcn::components (), partsOf))
+    drawn = mapList (fixture (), measured)
+    check ("parts nobody measured", "", join (filterList (ours, \part => !(listContains drawn part || listContains (unmeasured ()) part))) " ")
+    check ("parts we lack", "", join (filterList (drawn, \part => !(listContains ours part))) " ")
+    check ("components", "button toggle badge label separator input textarea checkbox switch radio-group progress skeleton tabs accordion select card alert popover tooltip table sonner dialog alert-dialog dropdown-menu context-menu", join (mapList (Shadcn::components (), \(component : design::Component) => component.name)) " "))
+
+// Every class of every part, with the classes each prop value adds.
+classesOf (source : shadcn::Source) = listPrepend (mapList (source.choices, \(choice : shadcn::Choice) => choice.classes)) "${source.browser} ${source.classes}"
+
+sources () = joined (mapList (joined [shadcn::Controls::sheets (), shadcn::Choices::sheets (), shadcn::Sections::sheets (), shadcn::Selects::sheets (), shadcn::Surfaces::sheets (), shadcn::Dialogs::sheets (), shadcn::Menus::sheets ()], \(sheet : shadcn::Sheet) => sheet.sources))
+
+unread theme = join (joined (mapList (joined (mapList (sources (), classesOf)), \classes => Cascade::unknown (theme, classes)))) "; "
+
+variantsOf classes = mapList (mapList (filterList (split classes " " ?: [], \class => class != ""), shadcn::Variants::pieces), \pieces => listReverse (listDrop (listReverse pieces) 1))
+
+skipped variants = (shadcn::Variants::read (true, variants)).skipped
+
+firstSeen (seen, name) = match listContains seen name
+    true => seen
+    false => listAppend seen name
+
+// The variants the package leaves out in the dark theme, where every one counts.
+leftOut () =
+    found = filterList (joined (mapList (joined (mapList (sources (), classesOf)), variantsOf)), skipped)
+    foldList (mapList (found, \variants => join variants ":"), [], firstSeen)
+
+test ("every class upstream writes is understood, and one it does not write is named", \() =>
+    match Shadcn::theme true
+        Success theme =>
+            expect (unread theme, "")
+            expect (join (Cascade::unknown (theme, "bg-primary hover:bg-brand [&_svg:not([class*='size-'])]:blur-sm w-[12em] -p-x")) "; ", "unknown class `bg-brand`; unknown class `blur-sm`; unknown class `w-[12em]`; unknown class `-p-x`")
+        Error message => expect (message, "")
+    expect (join (leftOut ()) " ", ""))
+
+accepted (component, part, props) = match Shadcn::style (component, part, props, "", false, 1024)
+    Success _ => ""
+    Error message => message
+
+test ("every closed prop type names a value upstream has", \() =>
+    buttons = joined (mapList ([Button::Variant::Default, Button::Variant::Destructive, Button::Variant::Outline, Button::Variant::Secondary, Button::Variant::Ghost, Button::Variant::Link], \variant => mapList ([Button::Size::Default, Button::Size::Xs, Button::Size::Sm, Button::Size::Lg, Button::Size::Icon, Button::Size::IconXs, Button::Size::IconSm, Button::Size::IconLg], \size => Button::props (variant, size, true))))
+    expect (length buttons, 48)
+    expect (join (mapList (buttons, \props => accepted (button (), button (), props))) "", "")
+    toggles = joined (mapList ([Toggle::Variant::Default, Toggle::Variant::Outline], \variant => mapList ([Toggle::Size::Default, Toggle::Size::Sm, Toggle::Size::Lg], \size => Toggle::props (variant, size))))
+    expect (join (mapList (toggles, \props => accepted ("toggle", "toggle", props))) "", "")
+    badges = mapList ([Badge::Variant::Default, Badge::Variant::Secondary, Badge::Variant::Destructive, Badge::Variant::Outline, Badge::Variant::Ghost, Badge::Variant::Link], \variant => Badge::props (variant, false))
+    expect (join (mapList (badges, \props => accepted ("badge", "badge", props))) "", "")
+    selects = joined (mapList ([Select::Side::Bottom, Select::Side::Top, Select::Side::Left, Select::Side::Right], \side => mapList ([Select::Position::ItemAligned, Select::Position::Popper], \position => Select::props (Select::Size::Sm, false, position, side))))
+    expect (join (mapList (selects, \props => accepted ("select", "select-content", props))) "", "")
+    tabs = joined (mapList ([Tabs::Variant::Default, Tabs::Variant::Line], \variant => mapList ([Tabs::Orientation::Horizontal, Tabs::Orientation::Vertical], \side => Tabs::props (variant, side))))
+    expect (join (mapList (tabs, \props => accepted ("tabs", "tabs-trigger", props))) "", "")
+    expect (accepted ("select", "select-trigger", Select::props (Select::Size::Default, true, Select::Position::Popper, Select::Side::Top)), "")
+    expect (accepted ("switch", "switch-thumb", Switch::props Switch::Size::Default), "")
+    expect (accepted ("switch", "switch", Switch::props Switch::Size::Sm), "")
+    expect (accepted ("separator", "separator", Separator::props Separator::Orientation::Horizontal), "")
+    expect (accepted ("separator", "separator", Separator::props Separator::Orientation::Vertical), "")
+    expect (accepted ("alert", "alert", Alert::props (Alert::Variant::Default, true)), "")
+    expect (accepted ("alert", "alert", Alert::props (Alert::Variant::Destructive, false)), "")
+    expect (accepted ("alert-dialog", "alert-dialog-media", AlertDialog::props (AlertDialog::Size::Default, true)), "")
+    expect (accepted ("alert-dialog", "alert-dialog-footer", AlertDialog::props (AlertDialog::Size::Sm, false)), "")
+    expect (accepted (menu (), menuItem (), DropdownMenu::props (DropdownMenu::Variant::Default, true, DropdownMenu::Side::Bottom)), "")
+    expect (accepted (menu (), menuItem (), DropdownMenu::props (DropdownMenu::Variant::Destructive, false, DropdownMenu::Side::Bottom)), "")
+    expect (accepted ("context-menu", "context-menu-item", ContextMenu::props (ContextMenu::Variant::Default, true, ContextMenu::Side::Bottom)), "")
+    expect (accepted ("context-menu", "context-menu-item", ContextMenu::props (ContextMenu::Variant::Destructive, false, ContextMenu::Side::Bottom)), "")
+    expect (accepted ("accordion", "accordion-item", shadcn::Accordion::props true), "")
+    expect (accepted ("card", "card-header", shadcn::Card::props (true, true)), "")
+    expect (join (mapList ([shadcn::Input::Type::Text, shadcn::Input::Type::File], \kind => accepted ("input", "input-file-button", shadcn::Input::props kind))) "", "")
+    expect (join (mapList ([shadcn::Popover::Side::Bottom, shadcn::Popover::Side::Top, shadcn::Popover::Side::Left, shadcn::Popover::Side::Right], \side => accepted ("popover", "popover-content", shadcn::Popover::props side))) "", "")
+    expect (join (mapList ([shadcn::Tooltip::Side::Top, shadcn::Tooltip::Side::Bottom, shadcn::Tooltip::Side::Left, shadcn::Tooltip::Side::Right], \side => accepted ("tooltip", "tooltip-arrow", shadcn::Tooltip::props side))) "", "")
+    expect (accepted ("table", "table-row", shadcn::Table::props (true, false)), ""))
+
+refused (component, part, props, states) = match Shadcn::style (component, part, props, states, true, 1024)
+    Success _ => "accepted"
+    Error message => message
+
+test ("a name upstream does not have is an error that says which, never a default style", \() =>
+    expect (refused ("buton", button (), "", ""), "unknown component `buton`")
+    expect (refused ("Button", button (), "", ""), "unknown component `Button`")
+    expect (refused (button (), "lid", "", ""), "`button` has no part `lid`")
+    expect (refused (button (), button (), "variant=primary", ""), "`button` has no `variant=primary`")
+    expect (refused (button (), button (), "size=small", ""), "`button` has no `size=small`")
+    expect (refused (button (), button (), "tone=loud", ""), "`button` has no `tone=loud`")
+    expect (refused (button (), button (), "variant=outline,size=icon-sm", "hover,focused"), "unknown state `focused`")
+    expect (refused (button (), button (), "variant=outline,size=icon-sm", "hover,focus-visible"), "accepted")
+    expect (refused ("dialog", "dialog-content", "size=lg", ""), "`dialog` has no `size=lg`"))
+
+summary (theme : shadcn::Theme) = "${length theme.swatches} ${theme.radius} ${theme.dark}"
+
+shown theme = match theme
+    Success found => summary found
+    Error message => message
+
+recoloured (name, value) = \(token : shadcn::Token) => match token.name == name
+    true => token(light = value, dark = value)
+    false => token
+
+changed (tokens, name, value) = mapList (tokens, recoloured (name, value))
+
+test ("a custom theme reaches every style, and an incomplete or malformed one is refused by token name", \() =>
+    neutral = Themes::neutral ()
+    expect (shown (Themes::from (neutral, 10.0, false)), "31 10.0 false")
+    expect (shown (Themes::from (filterList (neutral, \(token : shadcn::Token) => token.name != "ring"), 10.0, false)), "the theme has no `ring`")
+    expect (shown (Themes::from (changed (neutral, "chart-3", "teal"), 10.0, true)), "chart-3: `teal` is not an oklch() colour")
+    expect (shown (Themes::from (changed (neutral, "border", "oklch(a 0 0)"), 10.0, true)), "border: `a` is not a number")
+    match Themes::from (changed (neutral, "primary", "oklch(0.577 0.245 27.325)"), 4.0, true)
+        Error message => expect (message, "")
+        Success theme => match Shadcn::part (theme, 1024, button (), button (), "")
+            Error message => expect (message, "")
+            Success drawing =>
+                six = design::States::across (\current => Cascade::paint (drawing, current), design::States::rest ())
+                expect (Describe::paint six.rest.paint, "231 0 11 1000")
+                expect (Describe::paint six.hovered.paint, "231 0 11 900")
+                expect (Describe::paint six.pressed.paint, "231 0 11 900")
+                expect (six.rest.corners.topLeft, 3.2)
+                expect (Describe::ring six.rest.ring, "")
+                expect (Describe::ring six.focused.ring, "3000 0 / 115 115 115 500 / ")
+                expect (Describe::ring six.hoveredFocused.ring, Describe::ring six.pressedFocused.ring))
+
+// A disabled button ignores the pointer upstream, so no host state can change it.
+test ("a disabled inert part ignores hover, press and focus, and a disabled field does not change its own look either", \() =>
+    still = resolved (button (), button (), ghost ()) "disabled@dark"
+    forEachList (["hover,disabled@dark", "hover,pressed,disabled@dark", "focus-visible,disabled@dark", "hover,pressed,focus-visible,disabled@dark"], \one => expect (resolved (button (), button (), ghost ()) one, still))
+    expect (contains (still, "opacity=500"), true)
+    expect (contains (resolved (button (), "button-icon", ghost ()) "hover,disabled@light", "opacity"), false)
+    expect (resolved (menu (), menuItem (), "") "hover,disabled@light", resolved (menu (), menuItem (), "") "disabled@light"))

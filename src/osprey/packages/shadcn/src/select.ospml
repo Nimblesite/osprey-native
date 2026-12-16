@@ -3,28 +3,51 @@ namespace shadcn
 
 (** Select: each part with the classes upstream gives it. *)
 module Selects
-    // `placeholder` is true while nothing is chosen; `position` is how the list opens, and `side` is where a popper one does. Radix lays the open list out as a column.
-    selectSheet () = Anatomy::sheet ("select", design::Choose, design::KeyChosen, true, [Anatomy::prop ("size", "default,sm"), Anatomy::prop ("placeholder", "false,true"), Anatomy::prop ("position", "item-aligned,popper"), Anatomy::prop ("side", "bottom,top,left,right")], "hover,pressed,focus-visible,selected,open,invalid,disabled", [
-            Source(part = "select-trigger", parent = "", role = "control", browser = "text-center", reach = "", classes = "flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground", choices = []),
-            Source(part = "select-value", parent = "select-trigger", role = "text", browser = "", reach = "select-value", classes = "", choices = []),
-            Source(part = "select-trigger-icon", parent = "select-trigger", role = "icon", browser = "", reach = "svg", classes = "size-4 opacity-50", choices = []),
-            Source(part = "select-content", parent = "", role = "popup", browser = "", reach = "", classes = "relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 flex flex-col", choices = [
-                    Choice(prop = "position", value = "popper", classes = "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1")
-                ]),
-            Source(part = "select-viewport", parent = "select-content", role = "box", browser = "", reach = "", classes = "p-1 flex-1 overflow-hidden", choices = [
-                    Choice(prop = "position", value = "popper", classes = "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1")
-                ]),
-            Source(part = "select-group", parent = "select-viewport", role = "box", browser = "", reach = "", classes = "", choices = []),
-            Source(part = "select-label", parent = "select-group", role = "text", browser = "", reach = "", classes = "px-2 py-1.5 text-xs text-muted-foreground", choices = []),
-            Source(part = "select-item", parent = "select-group", role = "item", browser = "", reach = "", classes = "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2", choices = []),
-            Source(part = "select-item-indicator", parent = "select-item", role = "indicator", browser = "", reach = "", classes = "absolute right-2 flex size-3.5 items-center justify-center", choices = []),
-            Source(part = "select-item-indicator-icon", parent = "select-item-indicator", role = "icon", browser = "", reach = "svg", classes = "size-4", choices = []),
-            Source(part = "select-separator", parent = "select-viewport", role = "line", browser = "", reach = "", classes = "pointer-events-none -mx-1 my-1 h-px bg-border", choices = []),
-            Source(part = "select-scroll-up-button", parent = "select-content", role = "control", browser = "", reach = "", classes = "flex cursor-default items-center justify-center py-1", choices = []),
-            Source(part = "select-scroll-up-button-icon", parent = "select-scroll-up-button", role = "icon", browser = "", reach = "svg", classes = "size-4", choices = []),
-            Source(part = "select-scroll-down-button", parent = "select-content", role = "control", browser = "", reach = "", classes = "flex cursor-default items-center justify-center py-1", choices = []),
-            Source(part = "select-scroll-down-button-icon", parent = "select-scroll-down-button", role = "icon", browser = "", reach = "svg", classes = "size-4", choices = [])
-        ])
+    positionName () = "position"
+
+    selectTriggerName () = "select-trigger"
+
+    controlName () = "control"
+
+    textName () = "text"
+
+    iconName () = "icon"
+
+    svgName () = "svg"
+
+    selectContentName () = "select-content"
+
+    selectViewportName () = "select-viewport"
+
+    selectGroupName () = "select-group"
+
+    selectItemName () = "select-item"
+
+    size4Name () = "size-4"
+
+    // `placeholder` is true while nothing is chosen; `position` is how the list opens, and `side` is where a popper one does. Radix lays the open list out as a column and gives only a popper one a side, so upstream's `data-[side=…]` classes sit with it.
+    selectSheet () = Anatomy::sheet ("select", design::Choose, design::KeyChosen, true, [Anatomy::prop ("size", "default,sm"), Anatomy::prop ("placeholder", "false,true"), Anatomy::prop (positionName (), "item-aligned,popper"), Anatomy::prop ("side", "bottom,top,left,right")], "hover,pressed,focus-visible,selected,open,invalid,disabled", [
+    Source(part = selectTriggerName (), parent = "", role = controlName (), browser = "text-center", reach = "", classes = "flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground", choices = []),
+    Source(part = "select-value", parent = selectTriggerName (), role = textName (), browser = "", reach = "select-value", classes = "", choices = []),
+    Source(part = "select-trigger-icon", parent = selectTriggerName (), role = iconName (), browser = "", reach = svgName (), classes = "size-4 opacity-50", choices = []),
+    Source(part = selectContentName (), parent = "", role = "popup", browser = "", reach = "", classes = "relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 flex flex-col", choices = [
+    Choice(prop = positionName (), value = "popper", classes = "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1")
+    ]),
+    Source(part = selectViewportName (), parent = selectContentName (), role = "box", browser = "", reach = "", classes = "p-1 flex-1 overflow-hidden", choices = [
+    Choice(prop = positionName (), value = "popper", classes = "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1")
+    ]),
+    Source(part = selectGroupName (), parent = selectViewportName (), role = "box", browser = "", reach = "", classes = "", choices = []),
+    Source(part = "select-label", parent = selectGroupName (), role = textName (), browser = "", reach = "", classes = "px-2 py-1.5 text-xs text-muted-foreground", choices = []),
+    Source(part = selectItemName (), parent = selectGroupName (), role = "item", browser = "", reach = "", classes = "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2", choices = []),
+    Source(part = "select-item-text", parent = selectItemName (), role = textName (), browser = "", reach = "span", classes = "", choices = []),
+    Source(part = "select-item-indicator", parent = selectItemName (), role = "indicator", browser = "", reach = "", classes = "absolute right-2 flex size-3.5 items-center justify-center", choices = []),
+    Source(part = "select-item-indicator-icon", parent = "select-item-indicator", role = iconName (), browser = "", reach = svgName (), classes = size4Name (), choices = []),
+    Source(part = "select-separator", parent = selectViewportName (), role = "line", browser = "", reach = "", classes = "pointer-events-none -mx-1 my-1 h-px bg-border", choices = []),
+    Source(part = "select-scroll-up-button", parent = selectContentName (), role = controlName (), browser = "", reach = "", classes = "flex cursor-default items-center justify-center py-1", choices = []),
+    Source(part = "select-scroll-up-button-icon", parent = "select-scroll-up-button", role = iconName (), browser = "", reach = svgName (), classes = size4Name (), choices = []),
+    Source(part = "select-scroll-down-button", parent = selectContentName (), role = controlName (), browser = "", reach = "", classes = "flex cursor-default items-center justify-center py-1", choices = []),
+    Source(part = "select-scroll-down-button-icon", parent = "select-scroll-down-button", role = iconName (), browser = "", reach = svgName (), classes = size4Name (), choices = [])
+    ])
 
     (** Every component in this file.
     # Examples

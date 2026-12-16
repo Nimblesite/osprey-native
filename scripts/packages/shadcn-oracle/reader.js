@@ -50,16 +50,23 @@
   const curve = text => curves[text] ?? text.replace(/cubic-bezier\(|\)/g, "").split(",").map(n => milli(parseFloat(n))).join(" ")
   const ms = text => Math.round(parseFloat(text) * (text.endsWith("ms") ? 1 : 1000))
   const first = text => text.split(/,(?![^(]*\))/)[0].trim()
+  // What a length in a custom property comes to once used.
+  const used = text => {
+    const probe = document.body.appendChild(document.createElement("div"))
+    probe.style.marginLeft = text
+    const found = px(getComputedStyle(probe).marginLeft)
+    probe.remove()
+    return found
+  }
   function motion(css) {
     const moves = css.transitionProperty !== "none" && first(css.transitionDuration) !== "0s"
     const named = first(css.animationName).replace(/^accordion-(up|down)$/, "accordion")
     const enter = named === "enter" ? ["opacity", "scale", "translate-x", "translate-y"].map(n => css.getPropertyValue(`--tw-enter-${n}`).trim() || (n.startsWith("t") ? "0" : "1")) : []
     const asNumber = t => (t.endsWith("%") ? parseFloat(t) / 100 : parseFloat(t))
-    const slide = enter.length ? Math.max(...enter.slice(2).map(t => Math.abs(/rem|px|calc/.test(t) ? px(t.replace(/calc\(|\)/g, "")) : 0))) : 0
+    const slide = Math.max(0, ...enter.slice(2).map(used).map(Math.abs))
     return {
       transition: moves ? `${ms(first(css.transitionDuration))} / ${curve(first(css.transitionTimingFunction))} / ${css.transitionProperty.split(", ").filter(n => !n.startsWith("--")).join(", ")}` : "",
-      animation: named === "none" ? "" : `${named} ${ms(first(css.animationDuration))} / ${curve(first(css.animationTimingFunction))}${enter.length ? ` / ${milli(asNumber(enter[0]))} ${milli(asNumber(enter[1]))}` : ""}`,
-      _slide: slide,
+      animation: named === "none" ? "" : `${named} ${ms(first(css.animationDuration))} / ${curve(first(css.animationTimingFunction))}${enter.length ? ` / ${milli(asNumber(enter[0]))} ${milli(asNumber(enter[1]))} ${milli(slide)}` : ""}`,
     }
   }
   // Chromium reports used lengths for a pseudo-element; its line stretches between two pins, so those lengths are the parent's.
@@ -68,6 +75,8 @@
     if (across) { fields.width = ""; pins[0] = "auto" } else { fields.height = ""; pins[3] = "auto" }
     fields.pins = pins.join(" / ")
   }
+  // A pseudo-element reports its used width; upstream's `file:inline-flex` button keeps to its words.
+  const hugging = ({ width: _, ...fields }) => ({ ...fields, hug: "1" })
   function line(el, pseudo) {
     const css = getComputedStyle(el, pseudo)
     const raw = pseudo ? { get: name => css.getPropertyValue(name) } : { get: name => { const v = el.computedStyleMap().get(name); return v ? v.toString() : "" } }
@@ -105,7 +114,7 @@
       flow: flow(css), align: flow(css) ? align([css.alignItems, ...(grid ? [css.alignContent] : [])], "Stretch") : "",
       justify: flow(css) ? align([css.justifyContent, ...(grid ? [css.justifyItems] : [])], "Start") : "",
       hug: hugs(el) && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
-      column: css.gridColumnStart === "auto" ? "" : css.gridColumnStart, rowSpan: css.gridRowEnd.startsWith("span") ? css.gridRowEnd.slice(5) : css.gridRowStart.startsWith("span") ? css.gridRowStart.slice(5) : "",
+      column: css.gridColumnStart === "auto" ? "" : css.gridColumnStart, row: /^\d+$/.test(css.gridRowStart) ? css.gridRowStart : "", rowSpan: css.gridRowEnd.startsWith("span") ? css.gridRowEnd.slice(5) : css.gridRowStart.startsWith("span") ? css.gridRowStart.slice(5) : "",
       pins: pinned ? ["top", "right", "bottom", "left"].map(s => length(raw.get(s)) || "auto").join(" / ") : "",
       shift, turn: css.rotate === "none" ? "" : `${milli(parseFloat(css.rotate))}`,
       clip: css.overflowX !== "visible" && !["INPUT", "TEXTAREA", "svg"].includes(el.tagName) ? "1" : "", opacity: css.opacity === "1" ? "" : `${milli(parseFloat(css.opacity))}`,
@@ -126,12 +135,15 @@
   const plain = /^((dropdown-menu|context-menu|tooltip)-trigger|popover-anchor|.*-menu-radio-group|.*-radio-group(?<!^radio-group)|select-group|accordion)$/
   function partOf(el) {
     if (plain.test(named(el) ?? "")) return undefined
+    if (el.closest("tfoot") && /^table-(row|cell)$/.test(named(el))) return named(el).replace("table-", "table-footer-")
     if (named(el)) return named(el)
     const owner = el.parentElement?.closest("[data-slot]")
     if (!owner) return undefined
     const slot = owner.dataset.slot
     if (el.tagName === "svg") return slot === "tooltip-content" ? "tooltip-arrow" : `${slot}-icon`
     if (el.hasAttribute("data-radix-select-viewport")) return "select-viewport"
+    if (el.tagName === "SPAN" && slot === "select-item") return "select-item-text"
+    if (el.tagName === "P" && slot === "alert-description") return "alert-description-paragraph"
     if (slot === "accordion-content") return "accordion-content-body"
     if (el.tagName === "SPAN" && /checkbox-item|radio-item/.test(slot) && el.className.includes("absolute")) return `${slot}-indicator`
     return undefined
@@ -142,10 +154,14 @@
       const part = partOf(el)
       if (!part || part in out || within && !within.contains(el)) continue
       if (part === "checkbox" && el.closest("[data-slot=table]")) {
-        if (el.closest("td")) out["table-checkbox"] = { el, line: (({ ink, text, nowrap, shift }) => ({ ink, text, nowrap, shift }))(line(el)) }
+        if (el.closest("tbody td")) out["table-checkbox"] = { el, line: (({ ink, text, nowrap, shift }) => ({ ink, text, nowrap, shift }))(line(el)) }
         continue
       }
       out[part] = { el, line: line(el) }
+      if (el.type === "file") {
+        out["input-file-button"] = { el, line: hugging(line(el, "::file-selector-button")) }
+        continue
+      }
       if (part === "input" || part === "textarea") out[`${part}-placeholder`] = { el, line: { ink: line(el, "::placeholder").ink, text: out[part].line.text } }
       if (part === "input") out["input-selection"] = { el, line: (({ ink, paint }) => ({ paint, ink, text: out[part].line.text }))(line(el, "::selection")) }
       if (part === "tabs-trigger") out["tabs-trigger-line"] = { el, line: line(el, "::after") }

@@ -8,7 +8,7 @@ module Describe
         true => ""
         false => "${c.red} ${c.green} ${c.blue} ${milli c.alpha}"
 
-    paint p = match p
+    export paint p = match p
         design::NoPaint => ""
         design::Solid c => colour c
         design::Linear _ => "gradient"
@@ -31,7 +31,7 @@ module Describe
         true => ""
         false => "${milli r.width} ${milli r.offset} / ${colour r.colour}"
 
-    ring (r : design::Ring) = match r.width <= 0.0
+    export ring (r : design::Ring) = match r.width <= 0.0
         true => ""
         false => "${milli r.width} ${milli r.offset} / ${colour r.colour} / ${offsetInk r}"
 
@@ -89,7 +89,7 @@ module Describe
 
     animation (a : design::Animation) = match a.movement
         design::Still => ""
-        design::EnterExit => "enter ${a.duration} / ${all a.easing} / ${milli a.opacity} ${milli a.scale}"
+        design::EnterExit => "enter ${a.duration} / ${all a.easing} / ${milli a.opacity} ${milli a.scale} ${milli a.slide}"
         design::Expand => "accordion ${a.duration} / ${all a.easing}"
         design::Pulse => "pulse ${a.duration} / ${all a.easing}"
         design::Spin => "spin ${a.duration} / ${all a.easing}"
@@ -99,21 +99,21 @@ module Describe
         _ => "${v}"
 
     looks (s : design::BoxStyle) = [
-        ["paint", paint s.paint], ["ink", colour s.ink], ["border", border s.border], ["corners", corners s.corners],
-        ["outline", outline s.outline], ["ring", ring s.ring], ["shadow", join (mapList (s.shadows, shadow)) ", "],
-        ["text", text s.text], ["underline", underline s.text], ["textAlign", other ("${s.text.align}", "Start")], ["nowrap", flag (!s.text.wrap)]]
+    ["paint", paint s.paint], ["ink", colour s.ink], ["border", border s.border], ["corners", corners s.corners],
+    ["outline", outline s.outline], ["ring", ring s.ring], ["shadow", join (mapList (s.shadows, shadow)) ", "],
+    ["text", text s.text], ["underline", underline s.text], ["textAlign", other ("${s.text.align}", "Start")], ["nowrap", flag (!s.text.wrap)]]
 
     sizes (s : design::BoxStyle) = [
-        ["padding", someOf (sides s.padding)], ["margin", someOf (sides s.margin)], ["gap", someOf [s.gap.row, s.gap.column]],
-        ["width", extent s.size.width], ["height", extent s.size.height], ["minWidth", least s.size.minWidth], ["minHeight", least s.size.minHeight], ["maxWidth", extent s.size.maxWidth], ["maxHeight", extent s.size.maxHeight]]
+    ["padding", someOf (sides s.padding)], ["margin", someOf (sides s.margin)], ["gap", someOf [s.gap.row, s.gap.column]],
+    ["width", extent s.size.width], ["height", extent s.size.height], ["minWidth", least s.size.minWidth], ["minHeight", least s.size.minHeight], ["maxWidth", extent s.size.maxWidth], ["maxHeight", extent s.size.maxHeight]]
 
     layout (l : design::Layout) = [
-        ["flow", other ("${l.flow}", "Block")], ["align", other ("${l.align}", "Stretch")], ["justify", other ("${l.justify}", "Start")],
-        ["hug", flag l.hug], ["grow", flag l.grow], ["trailing", flag l.trailing], ["column", count l.column], ["rowSpan", other ("${l.rowSpan}", "1")]]
+    ["flow", other ("${l.flow}", "Block")], ["align", other ("${l.align}", "Stretch")], ["justify", other ("${l.justify}", "Start")],
+    ["hug", flag l.hug], ["grow", flag l.grow], ["trailing", flag l.trailing], ["column", count l.column], ["row", count l.row], ["rowSpan", other ("${l.rowSpan}", "1")]]
 
     places (s : design::BoxStyle) = [
-        ["pins", pins s.placement], ["shift", shift s.shift], ["turn", other (milli s.turn, "0")], ["clip", flag s.clip], ["opacity", other (milli s.opacity, "1000")],
-        ["transition", transition s.motion.transition], ["animation", animation s.motion.animation], ["columns", join (mapList (s.layout.columns, track)) " "]]
+    ["pins", pins s.placement], ["shift", shift s.shift], ["turn", other (milli s.turn, "0")], ["clip", flag s.clip], ["opacity", other (milli s.opacity, "1000")],
+    ["transition", transition s.motion.transition], ["animation", animation s.motion.animation], ["columns", join (mapList (s.layout.columns, track)) " "]]
 
     entry pair = match pair
         [name, value] => "${name}=${value}"

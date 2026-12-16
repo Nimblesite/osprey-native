@@ -46,10 +46,10 @@ add("separator", "separator", { orientation: ["horizontal", "vertical"] }, none,
 add("skeleton", "skeleton", {}, none, still, () => <Ui.Skeleton />)
 add("progress", "progress", {}, none, still, () => <Ui.Progress value={40} />)
 
-add("card", "card", { action: yes }, none, still, p => <Ui.Card><Ui.CardHeader><Ui.CardTitle>T</Ui.CardTitle><Ui.CardDescription>D</Ui.CardDescription>{on(p, "action") && <Ui.CardAction>A</Ui.CardAction>}</Ui.CardHeader><Ui.CardContent>C</Ui.CardContent><Ui.CardFooter>F</Ui.CardFooter></Ui.Card>)
-add("alert", "alert", { variant: ["default", "destructive"], icon: yes }, none, still, p => <Ui.Alert variant={p.variant as never}>{on(p, "icon") && <ArrowRight />}<Ui.AlertTitle>T</Ui.AlertTitle><Ui.AlertDescription>D</Ui.AlertDescription></Ui.Alert>)
+add("card", "card", { action: yes, border: yes }, none, still, p => <Ui.Card><Ui.CardHeader className={on(p, "border") ? "border-b" : ""}><Ui.CardTitle>T</Ui.CardTitle><Ui.CardDescription>D</Ui.CardDescription>{on(p, "action") && <Ui.CardAction>A</Ui.CardAction>}</Ui.CardHeader><Ui.CardContent>C</Ui.CardContent><Ui.CardFooter className={on(p, "border") ? "border-t" : ""}>F</Ui.CardFooter></Ui.Card>)
+add("alert", "alert", { variant: ["default", "destructive"], icon: yes }, none, still, p => <Ui.Alert variant={p.variant as never}>{on(p, "icon") && <ArrowRight />}<Ui.AlertTitle>T</Ui.AlertTitle><Ui.AlertDescription>D<p>P</p></Ui.AlertDescription></Ui.Alert>)
 
-add("input", "input", {}, form, pointer, (_, has) => <Ui.Input placeholder="Name" disabled={has("disabled")} {...aria(has)} />, true)
+add("input", "input", { type: ["text", "file"] }, form, pointer, (p, has) => <Ui.Input type={p.type} placeholder="Name" disabled={has("disabled")} {...aria(has)} />, true)
 add("textarea", "textarea", {}, form, pointer, (_, has) => <Ui.Textarea placeholder="Name" disabled={has("disabled")} {...aria(has)} />, true)
 add("checkbox", "checkbox", {}, chosen, pointer, (_, has) => <Ui.Checkbox checked={has("selected")} disabled={has("disabled")} {...aria(has)} />)
 add("switch", "switch", { size: ["default", "sm"] }, chosen, pointer, (p, has) => <Ui.Switch size={p.size as never} checked={has("selected")} disabled={has("disabled")} {...aria(has)} />)
@@ -88,7 +88,7 @@ for (const [component, name, Root] of menus) {
 add("popover", "popover-content", {}, none, still, () => <Ui.Popover open><Ui.PopoverAnchor /><Ui.PopoverContent><Ui.PopoverHeader><Ui.PopoverTitle>T</Ui.PopoverTitle><Ui.PopoverDescription>D</Ui.PopoverDescription></Ui.PopoverHeader></Ui.PopoverContent></Ui.Popover>)
 add("tooltip", "tooltip-content", {}, none, still, () => <Ui.TooltipProvider><Ui.Tooltip open><Ui.TooltipTrigger>T</Ui.TooltipTrigger><Ui.TooltipContent>X</Ui.TooltipContent></Ui.Tooltip></Ui.TooltipProvider>)
 add("table", "table-row", { last: yes, checkbox: yes }, [[], ["selected"], ["open"]], ["", "hover"],
-  (p, has) => { const box = on(p, "checkbox") ? <Ui.Checkbox /> : "C"; return <Ui.Table><Ui.TableCaption>C</Ui.TableCaption><Ui.TableHeader><tr><Ui.TableHead>{box}</Ui.TableHead></tr></Ui.TableHeader><Ui.TableBody><Ui.TableRow data-state={has("selected") ? "selected" : undefined}><Ui.TableCell>{box}{has("open") && <i aria-expanded="true" />}</Ui.TableCell></Ui.TableRow>{!on(p, "last") && <tr />}</Ui.TableBody><Ui.TableFooter><tr><td>F</td></tr></Ui.TableFooter></Ui.Table> })
+  (p, has) => { const box = on(p, "checkbox") ? <Ui.Checkbox /> : "C"; const cell = <Ui.TableCell>{box}{has("open") && <i aria-expanded="true" />}</Ui.TableCell>; return <Ui.Table><Ui.TableCaption>C</Ui.TableCaption><Ui.TableHeader><tr><Ui.TableHead>{box}</Ui.TableHead></tr></Ui.TableHeader><Ui.TableBody><Ui.TableRow data-state={has("selected") ? "selected" : undefined}>{cell}</Ui.TableRow>{!on(p, "last") && <tr />}</Ui.TableBody><Ui.TableFooter><Ui.TableRow>{cell}</Ui.TableRow>{!on(p, "last") && <tr />}</Ui.TableFooter></Ui.Table> })
 add("sonner", "toast-action", {}, none, ["", "hover", "focus-visible"], () => <Ui.Toaster />)
 
 const root = createRoot(document.getElementById("stage")!)

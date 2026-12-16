@@ -83,12 +83,14 @@ type Transition {
 union Movement { Still Pulse EnterExit Expand Spin }
 
 # An EnterExit part comes in from this opacity and scale, and leaves the same way.
+# EnterExit starts from `opacity` and `scale` and leaves to them; it also enters `slide` points from its anchor's side.
 type Animation {
     movement: Movement
     duration: Int
     easing: List<Float>
     opacity: Float
     scale: Float
+    slide: Float
 }
 
 type Motion {
@@ -145,7 +147,7 @@ union Flow { Block Row Column RowReverse ColumnReverse Grid }
 union Align { Start Center End Stretch Between }
 
 # `hug` keeps to the content's width, `grow` takes the free space, `trailing` sits at the parent's end.
-# A column's share is its part of the free width; column 0 is automatic.
+# A column's share is its part of the free width; column 0 and row 0 are automatic.
 type Layout {
     flow: Flow
     align: Align
@@ -155,6 +157,7 @@ type Layout {
     trailing: Bool
     columns: List<Extent>
     column: Int
+    row: Int
     rowSpan: Int
 }
 
@@ -252,6 +255,7 @@ union Edit {
     SetTrailing(Bool)
     SetColumns(Columns)
     SetColumn(Int)
+    SetRow(Int)
     SetRowSpan(Int)
     SetPin(Pin)
     SetShiftX(Length)
@@ -263,6 +267,7 @@ union Edit {
     SetAnimation(Animation)
     SetEnterOpacity(Float)
     SetEnterScale(Float)
+    SetEnterSlide(Float)
     SetDuration(Int)
     SetEasing(Curve)
 }

@@ -75,7 +75,7 @@ module Utilities
         "none" => one (design::SetTransition(_0 = design::Transition(duration = 0, easing = [], properties = [])))
         _ => moves (split (replace (replace name "[" "" ?: name) "]" "" ?: name) "," ?: [])
 
-    animated (movement, duration, easing) = one (design::SetAnimation(_0 = design::Animation(movement = movement, duration = duration, easing = easing, opacity = 1.0, scale = 1.0)))
+    animated (movement, duration, easing) = one (design::SetAnimation(_0 = design::Animation(movement = movement, duration = duration, easing = easing, opacity = 1.0, scale = 1.0, slide = 0.0)))
 
     animate name = match name
         "in" => animated (design::EnterExit, 150, Styles::ease ())
@@ -273,20 +273,35 @@ module Utilities
         Success number => next number
         Error _ => Error(message = "`${value}` is not a whole number")
 
+    // Tailwind counts in four-point steps.
+    slid value = counted (value, \v => one (design::SetEnterSlide(_0 = 4.0 * toFloat v)))
+
     percent (value, next) = match parseFloat value
         Success number => next (number / 100.0)
         Error _ => Error(message = "`${value}` is not a percentage")
+
+    leadings () = ["none=1", "tight=1.25", "snug=1.375", "normal=1.5", "relaxed=1.625", "loose=2"]
+
+    // Tailwind's named line heights, or a bracketed number.
+    ratioOf value = match filterList (leadings (), \one => startsWith (one, "${value}="))
+        [found, ..._] => replace found "${value}=" "" ?: value
+        [] => replace (replace value "[" "" ?: value) "]" "" ?: value
 
     valued (key, value) = match key
         "opacity" => percent (value, \v => one (design::SetOpacity(_0 = v)))
         "fade-in" => percent (value, \v => one (design::SetEnterOpacity(_0 = v)))
         "zoom-in" => percent (value, \v => one (design::SetEnterScale(_0 = v)))
+        "slide-in-from-top" => slid value
+        "slide-in-from-right" => slid value
+        "slide-in-from-bottom" => slid value
+        "slide-in-from-left" => slid value
         "duration" => counted (value, \v => one (design::SetDuration(_0 = v)))
         "rotate" => counted (value, \v => one (design::SetTurn(_0 = toFloat v)))
         "col-start" => counted (value, \v => one (design::SetColumn(_0 = v)))
+        "row-start" => counted (value, \v => one (design::SetRow(_0 = v)))
         "row-span" => counted (value, \v => one (design::SetRowSpan(_0 = v)))
         "underline-offset" => counted (value, \v => one (design::SetUnderlineOffset(_0 = toFloat v)))
-        "leading" => match parseFloat (replace (replace value "[" "" ?: value) "]" "" ?: value)
+        "leading" => match parseFloat (ratioOf value)
             Success ratio => one (design::SetLeading(_0 = ratio))
             Error _ => unread "leading-${value}"
         "ease" => one (design::SetEasing(_0 = design::Curve(points = Styles::ease ())))
@@ -311,11 +326,11 @@ module Utilities
     // Classes about layers, cursors, selection, scrolling or leaving, which a host decides for itself.
     silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "block", "self-start", "justify-items-start", "overflow-y-auto"]
 
-    silentStarts () = ["z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "grid-rows-", "caption-", "align-", "scroll-", "slide-in-", "fade-out-", "zoom-out-", "group/", "@container/", "aspect-"]
+    silentStarts () = ["z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "grid-rows-", "caption-", "align-", "scroll-", "fade-out-", "zoom-out-", "group/", "@container/", "aspect-"]
 
     silent class = listContains (silentWords ()) class || contains (class, "--radix") || !(isEmpty (filterList (silentStarts (), \start => startsWith (class, start))))
 
-    compound () = ["gap-x", "gap-y", "min-w", "min-h", "max-w", "max-h", "inset-x", "inset-y", "translate-x", "translate-y", "fade-in", "zoom-in", "col-start", "row-span", "underline-offset", "grid-cols"]
+    compound () = ["gap-x", "gap-y", "min-w", "min-h", "max-w", "max-h", "inset-x", "inset-y", "translate-x", "translate-y", "fade-in", "zoom-in", "col-start", "row-span", "row-start", "slide-in-from-top", "slide-in-from-right", "slide-in-from-bottom", "slide-in-from-left", "underline-offset", "grid-cols"]
 
     keyOf class = match filterList (compound (), \key => startsWith (class, "${key}-"))
         [key, ..._] => key

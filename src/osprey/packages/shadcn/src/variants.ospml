@@ -67,6 +67,11 @@ module Variants
         "[&_svg]" => reaches ("svg", "")
         "[&>svg]" => reaches ("svg", "")
         "[&_tr]" => reaches ("tr", "")
+        "[&>tr]" => reaches ("tr", "")
+        "[span]" => reaches ("span", "")
+        "[.border-b]" => asks (holds ("border", "true"), 32768)
+        "[.border-t]" => asks (holds ("border", "true"), 32768)
+        "[&_p]" => reaches ("p", "")
         "[&>[role=checkbox]]" => reaches ("checkbox", "")
         "[svg:not([class*='size-'])]" => reaches ("svg", "size-")
         "[&_svg:not([class*='size-'])]" => reaches ("svg", "size-")
@@ -78,6 +83,7 @@ module Variants
         "after" => Reading(needs = [], order = 0, reach = "after", lacks = "", skipped = false)
         "placeholder" => Reading(needs = [], order = 0, reach = "placeholder", lacks = "", skipped = false)
         "selection" => Reading(needs = [], order = 0, reach = "selection", lacks = "", skipped = false)
+        "file" => Reading(needs = [], order = 0, reach = "file", lacks = "", skipped = false)
         _ => skip ()
 
     family text = match startsWith (text, "data-[") || startsWith (text, "has-data-[")
@@ -109,18 +115,21 @@ module Variants
         false => next
 
     stacked (total : Reading, next : Reading) = Reading(
-        needs = listConcat total.needs next.needs,
-        order = satAdd (total.order, next.order),
-        reach = named (total.reach, next.reach),
-        lacks = "${total.lacks}${next.lacks}",
-        skipped = total.skipped || next.skipped)
+    needs = listConcat total.needs next.needs,
+    order = satAdd (total.order, next.order),
+    reach = named (total.reach, next.reach),
+    lacks = "${total.lacks}${next.lacks}",
+    skipped = total.skipped || next.skipped)
 
     slotOf text = between (text, "data-[slot=", "]")
 
     // After `*`, `data-[slot=x]` is the child named x.
     added dark = \(total : Reading, text) => match total.reach == "*" && startsWith (text, "data-[slot=")
         true => total(reach = slotOf text)
-        false => stacked (total, one dark text)
+        false => match total.reach == "span" && text == "last"
+            // `*:[span]:last` is the item's text, always its last span.
+            true => total
+            false => stacked (total, one dark text)
 
     (** What a class's variants ask in a light or dark theme. A `dark:` class is skipped in a light one.
     # Examples

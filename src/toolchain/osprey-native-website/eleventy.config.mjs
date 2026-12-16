@@ -11,19 +11,25 @@ function versioned(url, file) {
   return `${url}?v=${hash}`;
 }
 
-const GALLERY_ASSETS = [
-  "app.wasm", "canvas.css", "ferroui-loader.js", "ferroui-osprey-page.js",
-  "ferroui.js", "ferroui_osprey_page.wasm", "host.js", "storage.js",
-];
+function galleryFiles(bundle) {
+  const assets = JSON.parse(fs.readFileSync(path.join(bundle, "assets.json"), "utf8"));
+  const required = ["app.wasm", "canvas.css", "host.js", "ferroui_osprey_page.wasm.br"];
+  if (!Array.isArray(assets) || assets.some((asset) => typeof asset !== "string" || !/^[a-z0-9][a-z0-9_.-]*$/i.test(asset)) ||
+      new Set(assets).size !== assets.length || !required.every((asset) => assets.includes(asset))) {
+    throw new Error("The FerroUI gallery bundle has an invalid asset manifest");
+  }
+  return assets.sort();
+}
 
 function addGalleryAssets(config, bundle) {
+  const assets = galleryFiles(bundle);
   const fingerprint = createHash("sha256");
-  for (const asset of GALLERY_ASSETS) {
+  for (const asset of assets) {
     const content = fs.readFileSync(path.join(bundle, asset));
     fingerprint.update(`${asset}:${content.length}:`).update(content);
   }
   const directory = `shadcn/components/assets/${fingerprint.digest("hex").slice(0, 12)}`;
-  for (const asset of GALLERY_ASSETS) {
+  for (const asset of assets) {
     config.addPassthroughCopy({ [path.join(bundle, asset)]: `${directory}/${asset}` });
   }
   config.addGlobalData("shadcnAssets", { script: `/${directory}/host.js`, style: `/${directory}/canvas.css` });

@@ -324,8 +324,11 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   const modules = new Map();
   page.on("response", (response) => {
     const pathname = new URL(response.url()).pathname;
-    if (pathname.endsWith(".wasm")) {
-      modules.set(pathname, { status: response.status(), contentType: response.headers()["content-type"] });
+    if (/\.wasm(?:\.br)?$/.test(pathname)) {
+      const headers = response.headers();
+      modules.set(pathname, {
+        status: response.status(), contentType: headers["content-type"], contentEncoding: headers["content-encoding"],
+      });
     }
   });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -336,9 +339,8 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   await expect(canvas).toHaveCount(1);
   const host = await page.locator('script[type="module"][src$="/host.js"]').getAttribute("src");
   const assets = new URL(".", new URL(host, page.url())).pathname;
-  for (const name of ["app.wasm", "ferroui_osprey_page.wasm"]) {
-    expect(modules.get(`${assets}${name}`), name).toEqual({ status: 200, contentType: "application/wasm" });
-  }
+  expect(modules.get(`${assets}app.wasm`)).toEqual({ status: 200, contentType: "application/wasm", contentEncoding: undefined });
+  expect(modules.get(`${assets}ferroui_osprey_page.wasm.br`)).toEqual({ status: 200, contentType: "application/octet-stream", contentEncoding: undefined });
   const renderer = () => canvas.evaluate((surface) => window.galleryRenderer(surface));
   await expect.poll(async () => (await renderer()).kind).toBe("webgl2");
   await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(0);

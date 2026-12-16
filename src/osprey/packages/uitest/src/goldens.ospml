@@ -1,0 +1,58 @@
+// Golden testing ([NATIVE-GOLDENS]): a new screenshot is held to the saved one, a percentage of its pixels may differ, and
+// above that the test fails. `osprey-native goldens` compares, the same command every host and script uses.
+namespace uitest
+
+(** Holds new screenshots to saved goldens. *)
+module Goldens
+    (** The shots in one folder against the goldens in another: a tenth of a percent of the pixels may differ, each counted when a channel is more than 4 of 255 off. A run with `OSPREY_UPDATE_GOLDENS=1` saves the goldens instead. The command is `OSPREY_NATIVE`, or `osprey-native` on the path. State a suite's own allowance with a record update.
+    # Examples
+    ```osprey
+    shelf = Goldens::shelf ("target/shots", "tests/goldens")
+    strict = shelf(percent = 0.01)
+    print "${strict.shots} ${strict.goldens} ${strict.percent} ${strict.shade}"
+    ```
+    ```output
+    target/shots tests/goldens 0.01 4
+    ```
+    *)
+    export shelf (shots, goldens) = Shelf(command = env "OSPREY_NATIVE" ?: "osprey-native", shots = shots, goldens = goldens, percent = 0.1, shade = 4, update = (env "OSPREY_UPDATE_GOLDENS" ?: "") == "1")
+
+    saving update = match update
+        true => ["--update"]
+        false => []
+
+    // Nothing when the command passed, or what it said failed.
+    finished job =
+        status = runStatus job
+        why = runStderr job
+        _freed = runFree job
+        match status == 0
+            true => ""
+            false => "golden comparison failed (${toString status}): ${trim why}"
+
+    compared (shelf, shot, golden) = match runArgv (shelf.command, listConcat ["goldens", shot, golden, "--allow", toString shelf.percent, "--shade", toString shelf.shade] (saving shelf.update), "")
+        Error why => "${shelf.command}: ${why}. Install the launcher, or name it in OSPREY_NATIVE."
+        Success job => finished job
+
+    (** Why the shot `name` fails, or "" when it is its golden within the allowance, so a test reads `expect (Goldens::held (shelf, "checkout"), "")`. It fails when more than the allowed percentage differs, when its size changed, when either file is damaged or missing, and when the comparison cannot run. A failing shot leaves `<name>-diff.png` beside it, each differing pixel red.
+    # Examples
+    ```osprey
+    shelf = Goldens::shelf ("no/such/shots", "no/such/goldens")
+    print "${Goldens::held (shelf, "checkout") == ""}"
+    ```
+    ```output
+    false
+    ```
+    *)
+    export held (shelf, name) = compared (shelf, "${shelf.shots}/${name}.png", "${shelf.goldens}/${name}.png")
+
+    (** Why any shot in the folder fails, a line each, or "" when every one passes. A golden no shot drew fails too.
+    # Examples
+    ```osprey
+    print "${Goldens::heldAll (Goldens::shelf ("no/such/shots", "no/such/goldens")) == ""}"
+    ```
+    ```output
+    false
+    ```
+    *)
+    export heldAll shelf = compared (shelf, shelf.shots, shelf.goldens)

@@ -4,9 +4,9 @@
 # scripts/make/osprey-native.mk there. Everyday targets have plain names; the rest start with `_`.
 WORKSPACE ?= $(HOME)/.cache/osprey-native/workspace
 RUN = $(MAKE) -C "$(WORKSPACE)" -f scripts/make/osprey-native.mk
-RARE := ferroui-capi-test compiler rust-hosts ferroui-studio swift-host android-host web-host website-test gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites app-suites talon-e2e workbench-bundle
+RARE := ferroui-capi-test compiler rust-hosts ferroui-studio swift-host android-host web-host website-test gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites app-suites talon-e2e workbench-bundle design-suites design-models shadcn-oracle shadcn-gallery-content shadcn-gallery-web goldens-suite ferroui-self-test ferroui-app-self-test
 
-.PHONY: help test ci website _workspace $(addprefix _,$(RARE))
+.PHONY: help test ci website website-gallery _workspace $(addprefix _,$(RARE))
 
 ## help: List the targets.
 help:
@@ -24,6 +24,10 @@ ci: _workspace
 website: _workspace
 	$(RUN) native-website
 
+## website-gallery: Build the local website with its Osprey WASM gallery embedded.
+website-gallery: _workspace
+	$(RUN) native-website-gallery
+
 ## _workspace: Lay ospreylang, then this repository, into ~/.cache/osprey-native/workspace.
 _workspace:
 	scripts/workspace.sh "$(WORKSPACE)"
@@ -35,6 +39,6 @@ _workspace:
 _kit-cli _kit-launcher _kits _kits-any _kit-index _kit-e2e: _workspace
 	$(MAKE) -C "$(WORKSPACE)" -f scripts/make/host-kits.mk $(@:_%=%) OSPREY_PIN=$(shell sed 's/^v//' scripts/osprey-version)
 
-## _<recipe>: Run another recipe in scripts/make/osprey-native.mk: _compiler, _rust-hosts, _swift-host, _android-host, _web-host, _website-test, _gpui-apps, _gpui-smoke, _gpui-self-test, _gpui-app-self-test, _gpui-suites, _workbench-bundle.
+## _<recipe>: Run another recipe in scripts/make/osprey-native.mk: _compiler, _rust-hosts, _swift-host, _android-host, _web-host, _website-test, _gpui-apps, _gpui-smoke, _gpui-self-test, _gpui-app-self-test, _gpui-suites, _workbench-bundle, _design-suites, _design-models, _shadcn-oracle, _shadcn-gallery-content, _shadcn-gallery-web, _goldens-suite, _ferroui-self-test, _ferroui-app-self-test.
 $(addprefix _,$(RARE)): _workspace
 	$(RUN) $(@:_%=%)

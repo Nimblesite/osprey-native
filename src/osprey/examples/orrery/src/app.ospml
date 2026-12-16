@@ -1,0 +1,50 @@
+// Orrery's callbacks and message routing ([UI-STORE], [NATIVE-SHM-EVENT]).
+namespace orrery
+
+import ui::Runtime
+import ui::Messages
+import ui::Inputs
+
+(** The application every Osprey Native host runs. *)
+module App
+    initial context = Voyage::settled (Voyage::start (Voyage::clocked context.now))
+
+    jumped (store, days) = Runtime::step (Voyage::visit (store, store.sky.at + days))
+
+    tapped (store, action) = match action
+        PlayPause => Voyage::settled (Voyage::run (store, store.deck.playing == false))
+        Back => jumped (store, 0.0 - 30.0)
+        Forward => jumped (store, 30.0)
+        Tell => Voyage::settled (Talk::obey (store, store.deck.asked))
+        _ => Runtime::step store
+
+    attended (store, key) = match filterList (Voyage::moments (), \m => m.keyword == key)
+        [m] => Voyage::settled (Voyage::attend (store, m))
+        _ => Runtime::step store
+
+    typed (store, words) = Voyage::decked (store, \deck => deck(asked = words))
+
+    texted (store, action, words) = match action
+        PlanetChosen => Runtime::step (Voyage::follow (store, words))
+        SpeedChosen => Runtime::step (Voyage::hurry (store, parseInt words ?: store.deck.speed))
+        MomentChosen => attended (store, words)
+        Asked => Runtime::step (typed (store, words))
+        _ => Runtime::step store
+
+    touched (store, x, y, down) = match down
+        true => Runtime::step (Voyage::follow (Voyage::told (store, ""), View::pressed (store.sky, x, y)))
+        false => Runtime::step store
+
+    controlled (store, action, input) = match action
+        Touched => Inputs::route (input, \(_, _) => Runtime::step store, \(x, y, down, _) => touched (store, x, y, down), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store)
+        _ => Runtime::step store
+
+    // What was last said is about the last command, so using any control puts it away.
+    (** Routes each message to the change it makes; the rest leave the store as it is. *)
+    export update (_, store, message) =
+        hushed = Voyage::told (store, "")
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \action => tapped (hushed, action), onText = \(action, words) => texted (hushed, action, words), onFrame = \elapsed => Voyage::frame (store, elapsed), onControl = \(action, input) => controlled (store, action, input)))
+
+    (** Orrery as its boundary runs it. *)
+    export program () = ui::Surfaces::themed (initial, update, View::regions, View::theme ())

@@ -1,0 +1,131 @@
+// Theme Studio's page: the board of components, the choices beside it and the verdict on every one
+// ([UI-SCENE], [UI-REGIONS], [UI-MACHINE-A11Y]).
+namespace themestudio
+
+import ui::Ui
+import ui::Keyed
+import ui::Frames
+import ui::Symbols
+import shadcn::Themes
+import design::Colours
+
+(** The board, the choices and the report. *)
+module View
+    now () = perform Signal<Recipe>.read ()
+
+    colour (theme, tok) = Themes::colour (theme, tok) ?: Colours::solid (0, 0, 0)
+
+    kept (out, result) = match result
+        Success s => listAppend out s
+        Error _ => out
+
+    worn (theme, r) = foldList (Board::samples (), [], \(out, given) => kept (out, Board::styled (theme, r.mood, given)))
+
+    (** Every sample as `r` styles it; a theme shadcn refuses styles none. *)
+    export styled r = match Recipes::theme r
+        Error _ => []
+        Success theme => worn (theme, r)
+
+    judged (r, page) = \s => Board::verdict (s, page, r.mood == "disabled")
+
+    // The samples whose words cannot be read well enough, in reading order.
+    failing (theme, r) = filterList (worn (theme, r), \s => Board::passes (judged (r, colour (theme, shadcn::TokenBackground)) s) == false)
+
+    told (s, name) = ui::Accessible(accessRole = ui::Pressable, accessLabel = s.sample.label, accessLeft = s.sample.left, accessTop = s.sample.top, accessWidth = s.sample.wide, accessHeight = max 24.0 s.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = s.sample.label == name)
+
+    painted (r, theme) =
+        ink = colour (theme, shadcn::TokenForeground)
+        all = worn (theme, r)
+        heads = [Board::page (colour (theme, shadcn::TokenBackground)), Board::heading ("Buttons", 36.0, ink), Board::heading ("Badges", 200.0, ink), Board::heading ("Fields", 276.0, ink), Board::heading ("Surfaces", 392.0, ink)]
+        shapes = foldList (all, heads, \(out, s) => listConcat out (Board::drawn (s, r.picked, ink)))
+        Ui::described (Ui::scene (Board::wide, Board::tall, [], shapes, Touched), mapList (all, \s => told (s, r.picked)))
+
+    (** The components, drawn in the theme being made. *)
+    export board () =
+        r = now ()
+        match Recipes::theme r
+            Error why => Ui::empty ((Symbols::name ui::Warning), "shadcn refuses this theme", why)
+            Success theme => painted (r, theme)
+
+    options (from, to, by, unit) = mapList (toList (range (0, satAdd (intDiv (satSub to from) by) 1)), \i => Ui::choice (toString (satAdd from (satMul i by)), "${toString (satAdd from (satMul i by))}${unit}"))
+
+    // A mended lightness may fall between the steps offered, and is then offered too.
+    offering (choices, value, unit) = match length (filterList (choices, \c => c.choiceKey == toString value)) > 0
+        true => choices
+        false => listConcat [Ui::choice (toString value, "${toString value}${unit}")] choices
+
+    (** The choices a theme is made of. *)
+    export choices () =
+        r = now ()
+        Ui::column [
+        Ui::styled ("Theme Studio", ui::Title, ui::Primary),
+        Ui::picker ("Hue", options (0, 345, 15, "°") |> \all => offering (all, r.hue, "°"), toString r.hue, HueChosen),
+        Ui::picker ("Strength", options (0, 30, 5, "%"), toString r.chroma, ChromaChosen),
+        Ui::picker ("Lightness", offering (options (20, 90, 10, "%"), r.lightness, "%"), toString r.lightness, LightnessChosen),
+        Ui::picker ("Corner radius", options (0, 24, 2, " pt"), toString r.radius, RadiusChosen),
+        Ui::picker ("State", [Ui::choice ("", "At rest"), Ui::choice ("hover", "Hovered"), Ui::choice ("hover,pressed", "Pressed"), Ui::choice ("focus-visible", "Focused"), Ui::choice ("invalid", "Invalid"), Ui::choice ("disabled", "Disabled")], r.mood, StateChosen),
+        Ui::toggle ("Dark appearance", r.dark, DarkChosen),
+        ]
+
+    decimal n = toString (round (n * 100.0) / 100.0)
+
+    figure v = "${decimal v.ratio} to 1"
+
+    result v = match Board::passes v
+        true => Ui::badge ("Readable", (Symbols::name ui::Check), ui::Good)
+        false => Ui::badge ("Too faint", (Symbols::name ui::Warning), ui::Danger)
+
+    detail (r, theme) = match filterList (worn (theme, r), \s => s.sample.label == r.picked)
+        [s, ..._] =>
+            v = judged (r, colour (theme, shadcn::TokenBackground)) s
+            [Ui::styled (s.sample.label, ui::Heading, ui::Primary), result v, Ui::pair ("Contrast", figure v), Ui::pair ("Text", Colours::hex s.box.ink), Ui::pair ("Radius", "${decimal s.box.corners.topLeft} pt")]
+        [] => []
+
+    summary names = match names
+        [] => [Ui::badge ("Every component is readable", (Symbols::name ui::Check), ui::Good)]
+        _ => [Ui::badge ("${toString (length names)} too faint to read", (Symbols::name ui::Warning), ui::Danger), Ui::text (join names ", ")]
+
+    // Mending moves the brand colour, so it is offered only when the brand is what cannot be read.
+    mend r = match Recipes::legible r >= 4.5
+        true => []
+        false => [Ui::button ("Make it readable", (Symbols::name ui::Sparkle), Mend)]
+
+    (** The picked sample's figures, then everything that fails. *)
+    export report () =
+        r = now ()
+        match Recipes::theme r
+            Error _ => Ui::column []
+            Success theme => Ui::column (listConcat (detail (r, theme)) (listConcat (summary (mapList (failing (theme, r), \s => s.sample.label))) (mend r)))
+
+    (** The CSS that gives a shadcn project this theme. *)
+    export source () = Ui::column (listConcat [Ui::styled ("Paste into your CSS", ui::Heading, ui::Primary)] (mapList (Recipes::css (now ()), \line => Ui::styled (line, ui::Mono, ui::Primary))))
+
+    inset width =
+        style = Frames::inset (20, 20, 20, 20)
+        style(frameWidth = width)
+
+    (** The page: the board, with the choices and the report beside it. *)
+    export root () = Ui::row [Ui::share (Ui::column [Ui::slot "board", Ui::framed (Frames::inset (12, 32, 12, 32), Ui::slot "source")]), Ui::framed (inset 320, Ui::column [Ui::slot "choices", ui::Divider, Ui::slot "report"])]
+
+    json r = JsonObject [JsonMember "hue" (JsonInt r.hue), JsonMember "chroma" (JsonInt r.chroma), JsonMember "lightness" (JsonInt r.lightness), JsonMember "radius" (JsonInt r.radius), JsonMember "dark" (JsonBool r.dark), JsonMember "state" (JsonString r.mood), JsonMember "picked" (JsonString r.picked)]
+
+    (** Redraws everything a changed choice touches. *)
+    export regions (before, store, frames, _) =
+        handle static Signal<Recipe>
+            read => store.recipe
+        changed = signalChanges before.recipe store.recipe json (signalDependencies now)
+        [Keyed::region (frames, "board", changed, board), Keyed::region (frames, "choices", changed, choices), Keyed::region (frames, "report", changed, report), Keyed::region (frames, "source", changed, source), Keyed::region (frames, "root", changed, root)]
+
+    token (name, light, dark) = ui::Token(tokenName = name, tokenLight = light, tokenDark = dark)
+
+    (** The studio's own quiet look, which never borrows the theme being made. *)
+    export theme () = ui::Theme(tokens = [
+    token ("background", "#F4F4F7", "#16171C"),
+    token ("text", "#17181D", "#F1F2F6"),
+    token ("secondary", "#50535F", "#B3B7C5"),
+    token ("accent", "#3B4BC8", "#A9B4FF"),
+    token ("good", "#136C3A", "#6FDC9B"),
+    token ("danger", "#B3261E", "#FF9C94"),
+    token ("button", "#2B2E3A", "#E6E8F2"),
+    token ("buttonText", "#FFFFFF", "#17181D"),
+    ], spacing = [4, 8, 12, 20, 28, 36], feedback = 120, settle = 220)

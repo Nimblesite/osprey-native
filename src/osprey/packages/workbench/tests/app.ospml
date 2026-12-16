@@ -162,11 +162,14 @@ module Drive
     (** The regions the last step redrew, as a list. *)
     export redrawn case = case.caseDrawn
 
+    // What `nameOf` says of each of `items`, in order.
+    namesOf (items, nameOf) = join (mapList (items, nameOf)) ","
+
     (** The tickets of the requests the last step made. *)
-    export tickets case = join (mapList (case.caseDriven.drivenSurface.surfaceAsked, \request => request.ticket)) ","
+    export tickets case = namesOf (case.caseDriven.drivenSurface.surfaceAsked, \request => request.ticket)
 
     (** The keys of the slices the last step wrote. *)
-    export written case = join (mapList (case.caseDriven.drivenSurface.surfaceWritten, \write => write.sliceKey)) ","
+    export written case = namesOf (case.caseDriven.drivenSurface.surfaceWritten, \write => write.sliceKey)
 
     (** Why the last step was refused, empty when it was not. *)
     export problem case = case.caseDriven.drivenSurface.surfaceProblem
@@ -198,10 +201,13 @@ module Drive
     (** The first frame of a session started in `theme`, as the host's appearance. *)
     export began (theme) = openedOn ("vscode", theme == "dark")
 
+    // A press of the first control `label` names.
+    pressedFirst (case, label) = step (case, \d => uitest::Drive::press (d, label))
+
     (** A press of the control labelled `label`; `region` is named by call sites that keep it. *)
     export press (case, key, label) = match region (case, key)
         Success found => pressedIn (case, buttonIn (label, found.snapshotValue), label)
-        Error _ => step (case, \d => uitest::Drive::press (d, label))
+        Error _ => pressedFirst (case, label)
 
     (** A press of `label` in `key` that must have requested `ticket`. *)
     export requested (case, key, label, ticket) =
@@ -217,7 +223,7 @@ module Drive
     // A host press on the binding of the button the region drew, or the first control `label` names when it drew none.
     pressedIn (case, found, label) = match found
         Success act => sent (case, Lists::position (case.caseDriven.drivenSurface.surfaceBound, \bound => structuralEquals bound (ui::Tap(action = act))), "")
-        Error _ => step (case, \d => uitest::Drive::press (d, label))
+        Error _ => pressedFirst (case, label)
 
     labelledAct (named, act) = match named
         true => Success(value = act)
@@ -288,11 +294,14 @@ module Drive
     (** The caret of the first editor in `region`'s tree placed at `offset`. *)
     export placed (case, region, offset) = exported (case, ui::Placed(placer = editorPlace (case, region), placed = offset, reach = offset))
 
+    // The gesture that completes `ticket`, `ok` or not, with `text`.
+    completion (ticket, ok, text) = \d => uitest::Drive::completed (d, ticket, ok, text)
+
     (** A completion of `ticket`: `ok` with its result `text`, or its reason. *)
-    export completed (case, ticket, text) = step (case, \d => uitest::Drive::completed (d, ticket, true, text))
+    export completed (case, ticket, text) = step (case, completion (ticket, true, text))
 
     (** A failed completion of `ticket` with `error`. *)
-    export failed (case, ticket, error) = step (case, \d => uitest::Drive::completed (d, ticket, false, error))
+    export failed (case, ticket, error) = step (case, completion (ticket, false, error))
 
     (** A completion of `ticket` with no path: the chooser was cancelled. *)
     export cancelled (case, ticket) = completed (case, ticket, "")
@@ -304,7 +313,7 @@ module Drive
     export forgetting (case, key) = case(caseHeld = JsonObject (withoutKey (Doc::members case.caseHeld, key)))
 
     (** A completion of `ticket` with `result` that also delivers the host slices it read. *)
-    export completedHeld (case, ticket, result, extras) = postHeld (case, \d => uitest::Drive::completed (d, ticket, true, result), extras)
+    export completedHeld (case, ticket, result, extras) = postHeld (case, completion (ticket, true, result), extras)
 
     (** A successful read of `path`, completed as `ticket` with its file contents held by the host. *)
     export readCompleted (case, ticket, path, source) =

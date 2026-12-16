@@ -1,0 +1,423 @@
+// The shadcn gallery end to end ([SHADCN-GALLERY-OSPREY], [UI-SCENE], [UI-MACHINE-A11Y]): the real program behind
+// the typed host boundary, every control found by its accessible name.
+namespace shadcngallerytests
+
+import uitest::Drive
+import uitest::Semantics
+import gallery::App
+
+type Sheet =
+    tall : float
+    access : List<ui::Accessible>
+
+type Passed =
+    before : List<float>
+    found : bool
+
+(** Keeps the surface the step just produced, so the next step starts from it. *)
+effect Bench
+    drive : uitest::Driven<gallery::Store, gallery::Act> => Unit
+
+mut driven = Drive::idle (App::program (), App::start ())
+
+bench work =
+    handle Bench
+        drive next => driven := next
+    ui::Views::quiet (\() => work ())
+
+step move = bench (\() =>
+    next = move driven
+    perform Bench.drive next)
+
+pointer (x, y, down) = step (\d => Drive::pointer (d, x, y, down))
+viewed (wide, tall) = step (\d => Drive::viewed (d, wide, tall))
+store () = Drive::holding driven
+scene () = App::scene (store ())
+sheet () = match scene ()
+    ui::Scene wide tall zoom _ _ _ _ => "${tenth wide} ${tenth tall} ${zoom}"
+    _ => "not a scene"
+
+tree () = driven.drivenSeen.renderedAccess
+at label = Semantics::element (tree (), label)
+tenth x = "${floatToInt (round (x * 10.0)) ?: -1}"
+
+// One canvas of a page: its height and the controls on it.
+sheeted one = match one
+    ui::Framed _ inner => sheeted inner
+    ui::Scene _ tall _ _ _ _ access => [Sheet(tall = tall, access = access)]
+    _ => []
+
+// The page's canvases, from the top. A window that does not scroll is one canvas.
+sheets () = match scene ()
+    ui::Framed _ (ui::Stack _ tiles) => foldList (tiles, [], \(all, one) => listConcat all (sheeted one))
+    other => sheeted other
+
+holds (one : Sheet, label) = Semantics::offered (one.access, label)
+
+// Which canvas holds `label`, as a host finds it: the pointer belongs to the canvas it is over.
+passed label = \(all : Passed, one : Sheet) => match all.found || holds (one, label)
+    true => all(found = true)
+    false => all(before = listAppend all.before one.tall)
+
+canvasOf label =
+    above = foldList (sheets (), Passed(before = [], found = false), passed label)
+    listLength above.before
+
+aimed (d, n) =
+    seen = d.drivenSeen
+    d(drivenSeen = seen(renderedOrdinal = listGet seen.renderedScenes n ?: 0 - 1))
+
+tap label =
+    one = at label
+    tile = canvasOf label
+    x = one.accessLeft + one.accessWidth / 2.0
+    y = one.accessTop + one.accessHeight / 2.0
+    step (\d => Drive::pointer (aimed (d, tile), x, y, true))
+    step (\d => Drive::pointer (aimed (d, tile), x, y, false))
+
+launchWeb () = step (\d => Drive::launched (d, "web", []))
+
+preview () =
+    launchWeb ()
+    opens "/"
+
+test ("the buttons open with a size a browser can measure, then sit in the middle of any window", \() => ui::Runtime::checked (\() =>
+    preview ()
+    // A browser tells an app its size only once the scene has one.
+    check "a size before any window, in points" "12800 8000 -1.0" (sheet ())
+    forEachList [[480.0, 320.0], [1440.0, 320.0], [320.0, 900.0]] (\size =>
+        wide = listGet size 0 ?: 0.0
+        tall = listGet size 1 ?: 0.0
+        viewed (wide, tall)
+        first = at "Button"
+        second = at "Submit"
+        check "${wide} wide: centred" (tenth wide) (tenth (first.accessLeft + second.accessLeft + second.accessWidth))
+        check "${wide} wide: middle" (tenth tall) (tenth (first.accessTop * 2.0 + first.accessHeight))
+        check "${wide} wide: 8 apart" "80" (tenth (second.accessLeft - first.accessLeft - first.accessWidth))
+        check "${wide} wide: icon button" "360 360" "${tenth second.accessWidth} ${tenth second.accessHeight}")))
+
+test ("a button is pressed by its name, and only where the pointer went down and came up", \() => ui::Runtime::checked (\() =>
+    preview ()
+    viewed (480.0, 320.0)
+    check "nothing pressed yet" "" (store ()).last
+    tap "Button"
+    check "Button" "Button" (store ()).last
+    tap "Submit"
+    check "Submit" "Submit" (store ()).last
+    first = at "Button"
+    pointer (first.accessLeft + 2.0, first.accessTop + 2.0, true)
+    pointer (2.0, 2.0, false)
+    check "let go elsewhere" "Submit" (store ()).last
+    before = scene ()
+    pointer (first.accessLeft + 2.0, first.accessTop + 2.0, false)
+    check "hover shows" "true" (toString (toString before != toString (scene ())))
+    check "names stay" "Button,Submit" (join (mapList (tree (), \one => one.accessLabel)) ",")))
+
+test ("the gallery turns dark and back with the system while it is open", \() => ui::Runtime::checked (\() =>
+    preview ()
+    viewed (480.0, 320.0)
+    light = toString (scene ())
+    forEachList [true, false] (\dark =>
+        step (\d => Drive::appearance (d, dark))
+        // The browser measures a canvas again whenever it is redrawn.
+        viewed (480.0, 320.0)
+        check "dark ${dark}" (toString dark) (toString (store ()).dark)
+        check "painted again, dark ${dark}" (toString dark) (toString (toString (scene ()) != light)))))
+
+arrive (ticket, address) = step (\d => Drive::completed (d, ticket, true, "{\"address\":\"${address}\"}"))
+opens address = arrive ("gallery-address", address)
+accordionPage = "/shadcn/components/base/accordion/"
+historyTicket = "gallery-visited"
+frameTicket = "gallery-frame"
+resetQuestion = "How do I reset my password?"
+noticesTitle = "Notification Settings"
+billingQuestion = "How does billing work?"
+// One display frame at `now` milliseconds, as the browser host tells it.
+displayed (now, reduced) = step (\d => Drive::completed (d, frameTicket, true, "{\"now\":${now},\"reduced\":${reduced}}"))
+// Two frames far enough apart for anything to finish.
+rested now =
+    displayed (now, false)
+    displayed (now + 1000.0, false)
+hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
+
+test ("Button and Badge frames contain their own styled parts on all three family pages", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    forEachList ["base", "aria", "radix"] (\family =>
+        opens "/shadcn/components/${family}/button/"
+        forEachList ["Button", "Submit", "Button, default", "Outline", "Secondary", "Ghost", "Destructive", "Link", "Get Started"] (\label =>
+            expect (Semantics::offered (tree (), label), true))
+        first = at "Button"
+        icon = at "Submit"
+        expect (first.accessHeight, icon.accessHeight)
+        expect (tenth (icon.accessLeft - first.accessLeft - first.accessWidth), "80")
+        pointer (0.0, 0.0, false)
+        before = scene ()
+        tap "Button"
+        expect (toString (scene ()) != toString before, true)
+        opens "/shadcn/components/${family}/badge/"
+        parts = (store ()).page.inlinePreviews
+        expect (mapList (parts, \piece => piece.part.content.text),
+        ["Badge", "Secondary", "Destructive", "Outline", "Default", "Secondary", "Destructive", "Outline", "Ghost", "Verified", "Bookmark"])
+        expect (mapList (filterList (parts, \piece => !isEmpty piece.part.content.icon), \piece => piece.part.content.trailing), [false, true]))))
+
+test ("the pinned Components index lays out the whole catalog and opens Accordion by name", \() => ui::Runtime::checked (\() =>
+    root = "/osprey-native/shadcn/components/"
+    launchWeb ()
+    opens root
+    forEachList [1440.0, 390.0, 320.0] (\wide =>
+        viewed (wide, 900.0)
+        labels = mapList (tree (), \one => one.accessLabel)
+        expect (listLength labels, 68)
+        expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), ["Code Block", "Trace", "Code Block New", "Typography"])
+        accordion = at "Accordion"
+        alert = at "Alert"
+        dialog = at "Alert Dialog"
+        expect (accordion.accessTop == alert.accessTop && accordion.accessLeft < alert.accessLeft, true)
+        expect (dialog.accessTop == accordion.accessTop, wide >= 768.0))
+    tap "Accordion"
+    hostRequested ()
+    arrive (historyTicket, "${root}base/accordion/")
+    expect (Semantics::offered (tree (), shipping), true)
+    arrive (historyTicket, root)
+    expect (Semantics::offered (tree (), "Accordion"), true)))
+
+// What the app shows at `address`, a page of `family`'s Accordion on the published site.
+viewing (family, address) = gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native", route = shadcn_content::ComponentPage(family = family, slug = "accordion")), address = address)
+
+failed reason = expect ((store ()).navigation, gallery::AddressFailed(reason = reason))
+
+test ("the canvas app follows the browser's initial address and history", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "macos", []))
+    expect ((store ()).navigation, gallery::Local(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index)))
+    expect (driven.drivenSeen.renderedRequests, [])
+    launchWeb ()
+    expect ((store ()).navigation, gallery::Opening)
+    hostRequested ()
+    initial = "/osprey-native/shadcn/components/base/accordion/"
+    opens initial
+    expect ((store ()).navigation, viewing (shadcn_content::BaseUI, initial))
+    hostRequested ()
+    tap "Base UI"
+    expect (driven.drivenSeen.renderedRequests, [])
+    tap "React Aria"
+    hostRequested ()
+    aria = "/osprey-native/shadcn/components/aria/accordion/"
+    arrive (historyTicket, aria)
+    expect ((store ()).navigation, viewing (shadcn_content::ReactAria, aria))
+    arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
+    failed "Unknown aria component"
+    hostRequested ()
+    arrive (historyTicket, "/")
+    expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index), address = "/"))
+    step (\d => Drive::completed (d, historyTicket, false, "unavailable"))
+    failed "unavailable"))
+
+shipping = "What are your shipping options?"
+returns = "What is your return policy?"
+support = "How can I contact customer support?"
+
+// Whether each of `triggers`, by label, is open.
+open triggers = mapList (triggers, \label => (at label).accessSelected)
+
+test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    address = accordionPage
+    opens address
+    labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support,
+    resetQuestion, "Can I change my subscription plan?", "What payment methods do you accept?",
+    noticesTitle, "Privacy & Security", "Billing & Subscription",
+    "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
+    billingQuestion, "Is my data secure?", "What integrations do you support?"]
+    expect (Semantics::labels (tree ()), join labels "|")
+    forEachList [390.0, 830.0, 1440.0] (\width =>
+        viewed (width, 900.0)
+        expect (open [shipping], [true])
+        before = (at returns).accessTop
+        tap returns
+        rested 0.0
+        expect (open [shipping, returns], [false, true])
+        expect ((at returns).accessTop < before, true)
+        arrive (historyTicket, "${address}#examples")
+        expect (open [returns], [true])
+        tap returns
+        expect (open [returns], [false])
+        tap shipping
+        rested 0.0)
+    before = (at shipping).accessTop
+    pointer ((at shipping).accessLeft + 2.0, before + 2.0, true)
+    pointer ((at support).accessLeft + 2.0, (at support).accessTop + 2.0, false)
+    expect (open [shipping, support], [true, false])
+    arrive (historyTicket, "/shadcn/components/")
+    arrive (historyTicket, address)
+    expect (open [shipping], [true])
+    forEachList ["aria", "radix"] (\family =>
+        arrive (historyTicket, "/shadcn/components/${family}/accordion/")
+        expect (Semantics::labels (tree ()), join labels "|")
+        expect (open [shipping], [true])
+        tap support
+        expect (open [support], [true]))))
+
+// How far below `upper` the trigger `lower` is, to a tenth of a point.
+apart (upper, lower) = tenth ((at lower).accessTop - (at upper).accessTop)
+
+// The first two panels as tall as `gaps` say, and whether the app asks for another frame.
+stands (gaps, moving) =
+    expect ([apart (shipping, returns), apart (returns, support)], gaps)
+    expect (driven.drivenSeen.renderedRequests, ui::Pick::either (moving, ["host-call"], []))
+
+reaches (now, gaps, moving) =
+    displayed (now, false)
+    stands (gaps, moving)
+
+test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns back from where it is, and jumps for a person who wants less motion", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    opens accordionPage
+    viewed (1280.0, 900.0)
+    // At rest: a 42 point trigger, two lines of 20 and 10 under them, and the line between items.
+    stands (["930", "430"], false)
+    tap returns
+    hostRequested ()
+    expect (opened (), ["Base UI", returns, resetQuestion, noticesTitle, billingQuestion])
+    expect (apart (shipping, returns), "930")
+    // The share of the way at each quarter, from a browser's cubic-bezier(0, 0, 0.58, 1): 0, 0.3781, 0.6846, 0.9065, 1.
+    // One panel of 50 points closes while one of 70 opens.
+    forEachList [["5000", "930", "430"], ["5050", "741", "695"], ["5100", "588", "909"], ["5150", "477", "1065"]] (\row =>
+        displayed (toFloat (parseInt (listGet row 0 ?: "") ?: 0), false)
+        stands (listDrop row 1, true))
+    reaches (5200.0, ["430", "1130"], false)
+    halfway = ["430", "651"]
+    // Turned back halfway, it carries on from there, with no jump, and asks for one frame at a time.
+    tap returns
+    displayed (6000.0, false)
+    reaches (6100.0, halfway, true)
+    tap returns
+    stands (halfway, false)
+    reaches (6108.0, halfway, true)
+    reaches (6308.0, ["430", "1130"], false)
+    // Less motion: the first frame ends it.
+    tap shipping
+    hostRequested ()
+    displayed (7000.0, true)
+    stands (["930", "430"], false)
+    // A host that cannot tell frames, or tells one badly, leaves the panels open or closed.
+    tap returns
+    step (\d => Drive::completed (d, frameTicket, false, "no frames here"))
+    expect (apart (returns, support), "1130")
+    tap shipping
+    step (\d => Drive::completed (d, frameTicket, true, "{\"now\":\"soon\"}"))
+    expect (apart (shipping, returns), "930")))
+
+opened () = mapList (filterList (tree (), \one => one.accessSelected), \one => one.accessLabel)
+
+// Uses the triggers `labels` in turn, and expects only `open` to be open after them.
+uses (labels, open) =
+    forEachList labels (\label => tap label)
+    expect (opened (), listPrepend open "Base UI")
+
+test ("each Accordion example opens its own items: one at a time, several where upstream allows it, and never a disabled one", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    opens accordionPage
+    shipping = "What are your shipping options?"
+    reset = resetQuestion
+    plan = "Can I change my subscription plan?"
+    notices = noticesTitle
+    privacy = "Privacy & Security"
+    billing = "Billing & Subscription"
+    history = "Can I access my account history?"
+    email = "How do I update my email address?"
+    bordered = billingQuestion
+    secure = "Is my data secure?"
+    forEachList [390.0, 1280.0] (\width =>
+        viewed (width, 900.0)
+        uses ([], [shipping, reset, notices, bordered])
+        uses ([plan], [shipping, plan, notices, bordered])
+        uses ([privacy, billing], [shipping, plan, notices, privacy, billing, bordered])
+        uses ([notices, "Premium feature information, disabled"], [shipping, plan, privacy, billing, bordered])
+        uses ([history], [shipping, plan, privacy, billing, history, bordered])
+        uses ([email, secure], [shipping, plan, privacy, billing, email, secure])
+        uses ([reset, privacy, billing, notices, email, bordered], [shipping, reset, notices, bordered]))
+    // The bordered example's rows sit inside its border and padding.
+    expect (tenth ((at bordered).accessLeft - (at reset).accessLeft), "170")
+    expect (tenth ((at reset).accessWidth - (at bordered).accessWidth), "340")))
+
+laid (family, slug, wide, dark) =
+    use page <- andThen (shadcn_content::Pages::find (family, slug))
+    use theme <- andThen (shadcn::Shadcn::theme design::Light)
+    location = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = family, slug = slug))
+    gallery::Body::laid (page, location, family, slug, gallery::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, theme, dark)
+
+names (flow : gallery::Flow) = mapList (flow.frames, \one => one.name)
+
+// How far down `flow`'s frames go, each below the one before it.
+descended (flow : gallery::Flow) = foldList (flow.frames, 0.0, \(above, one) =>
+    expect (one.place.top > above, true)
+    one.place.top + one.place.tall)
+
+shadcnsAccordion found = match found
+    Error why => expect (why, "")
+    Success flow =>
+        expect (names flow, ["accordion-demo", "accordion-basic", "accordion-multiple", "accordion-disabled", "accordion-borders", "accordion-card", "accordion-rtl"])
+        expect (mapList (flow.anchors, \one => one.address), [accordionPage, "/shadcn/components/aria/accordion/", "/shadcn/components/radix/accordion/"])
+        expect (descended flow < flow.bottom, true)
+
+bottom found = match found
+    Error _ => 0.0
+    Success flow => flow.bottom
+
+first (flow : gallery::Flow) = match flow.frames
+    [one, ..._] => [one.place]
+    [] => []
+
+firstPlace found = match found
+    Error _ => []
+    Success flow => first flow
+
+test ("the page's own words, links and preview frames are laid out under its title", \() => ui::Runtime::checked (\() =>
+    wide = laid (shadcn_content::BaseUI, "accordion", 640.0, false)
+    narrow = laid (shadcn_content::BaseUI, "accordion", 320.0, true)
+    shadcnsAccordion wide
+    shadcnsAccordion narrow
+    // Upstream's first preview asks for 300 points and has a border; it starts 16 under the tabs.
+    expect (firstPlace wide, [gallery::Area(left = 20.0, top = 162.0, wide = 640.0, tall = 302.0)])
+    expect (bottom narrow > bottom wide, true)))
+
+// Whether the page has no preview; one that cannot be laid out counts as none, so it fails the list below.
+bare family = \slug => match laid (family, slug, 640.0, false)
+    Error _ => true
+    Success flow => isEmpty flow.frames
+
+test ("every component page of every family is laid out, and only the two that say Toast is deprecated have no preview", \() => ui::Runtime::checked (\() =>
+    without = \family => filterList (shadcn_content::Pages::entries family, bare family)
+    expect (without shadcn_content::BaseUI, [])
+    expect (without shadcn_content::ReactAria, ["toast"])
+    expect (without shadcn_content::RadixUI, ["toast"])
+    forEachList [shadcn_content::ReactAria, shadcn_content::RadixUI] (\family => expect (bottom (laid (family, "toast", 640.0, false)) > 146.0, true))))
+
+// [SHADCN-GALLERY-PAGE] Every page scrolls as canvases a browser can make, with each control on one of them.
+scrolls (family, slug) =
+    opens "/shadcn/components/${shadcn_content::Paths::key family}/${slug}/"
+    pages = sheets ()
+    forEachList pages (\one => expect (one.tall >= 320.0 && one.tall <= gallery::Tiles::limit, true))
+    forEachList (listDrop (listReverse pages) 1) (\one => expect (one.tall, gallery::Tiles::limit))
+    held = foldList (pages, [], \(all, one) => listConcat all one.access)
+    expect (held, tree ())
+    forEachList pages (\one => forEachList one.access (\control => expect (control.accessTop > 0.0 - control.accessHeight && control.accessTop < one.tall, true)))
+    listLength pages
+
+test ("a page scrolls as canvases no taller than a browser allows, and each control is on one of them", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    viewed (1280.0, 900.0)
+    // Scrolling is the host's: one frame as tall as the window, and the page inside it.
+    opens accordionPage
+    frame = match scene ()
+        ui::Framed style _ => "${style.frameScrollY} ${style.frameViewportHeightInset}"
+        _ => "not a frame"
+    expect (frame, "true 0")
+    expect (scrolls (shadcn_content::BaseUI, "accordion") > 1, true)
+    expect (scrolls (shadcn_content::ReactAria, "sidebar") > scrolls (shadcn_content::BaseUI, "label"), true)
+    // A tall canvas is the page's doing. The index is also sized by its content.
+    viewed (1280.0, 2000.0)
+    opens "/shadcn/components/"
+    expect ((store ()).tall, 900.0)
+    expect (mapList (sheets (), \one => one.tall >= 1200.0 && one.tall <= gallery::Tiles::limit), [true])
+    expect (Semantics::offered (tree (), "Typography"), true)))

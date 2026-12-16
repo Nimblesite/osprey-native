@@ -59,6 +59,7 @@ fn process_input_validates_the_complete_host_call_shape() {
     assert_eq!(arguments(&wrong_operation).err().as_deref(), Some("Unsupported host call; expected process.input"));
     let mut wrong_namespace = call("input", &[], "out");
     wrong_namespace.fields[0].text = "files".to_owned();
+    assert_eq!(answer(&wrong_namespace).err(), arguments(&wrong_namespace).err());
     assert_eq!(arguments(&wrong_namespace).err().as_deref(), Some("Unsupported host call; expected process.input"));
     for pairs in [
         &["executable"][..],

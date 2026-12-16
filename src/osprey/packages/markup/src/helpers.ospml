@@ -37,6 +37,20 @@ module Res
         Error m => Error(message = m)
         Success v => Success(value = f v)
 
+    (** Whether a `Result` is a `Success`.
+    # Examples
+    ```osprey
+    print "${Res::isOk (Success(value = 1))} ${Res::isOk (Error(message = "no"))}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export isOk<A> : Result<A, string> -> bool
+    isOk r = match r
+        Success _ => true
+        Error _ => false
+
 (** Pure list helpers used across the markup compiler and verifier. *)
 module ListOps
     stepIndex (acc, item, pred) = match acc.cursorValue >= 0

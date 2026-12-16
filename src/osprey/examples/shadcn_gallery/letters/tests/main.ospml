@@ -1,0 +1,58 @@
+// [SHADCN-GALLERY-OSPREY] The gallery's letters are shadcn's own typeface, Geist, at its own widths. This suite reads the font files in
+// Osprey and holds `outlines.ospml` to them. UPDATE=1 writes it again.
+namespace shadcn_letters
+
+root = "src/osprey/examples/shadcn_gallery/letters"
+
+font weight =
+    file = "${root}/fonts/Geist-${weight}.ttf"
+    TrueType::opened (readFileBytes (file, 0, fileSize file ?: 0) ?: [])
+
+// Everything on a keyboard, then the marks shadcn's pages use besides.
+codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8592, 8593, 8594, 8595, 8722, 8984, 9472, 9474, 9484, 9492, 9500]
+
+line (file, code) =
+    glyph = TrueType::glyphOf (file, code)
+    "${code} ${TrueType::advance (file, glyph)} ${TrueType::outline (file, glyph)}"
+
+held file = filterList (codes (), \code => TrueType::glyphOf (file, code) != 0)
+
+glyph file = \code =>
+    drawn = TrueType::glyphOf (file, code)
+    "        ${code} => Glyph(advance = ${TrueType::advance (file, drawn)}.0, outline = \"${TrueType::outline (file, drawn)}\")"
+
+face (name, weight) =
+    file = font weight
+    "    (** Geist ${weight}'s character `code`; one it lacks is a space. *)\n    export ${name} code = match code\n${join (mapList (held file, glyph file)) "\n"}\n        _ => Glyph(advance = ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0, outline = \"\")\n"
+
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** How far a character moves the next one along, and its outline, in thousandths of the text size. *)\ntype Glyph =\n    advance : float\n    outline : string\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
+
+generated = "${root}/src/outlines.ospml"
+
+test ("the outlines are Geist's own", \() =>
+    _wrote = match (env "UPDATE" ?: "") == "1"
+        true => writeFile (generated, written ()) ?: 0
+        false => 0
+    expect ((readFile generated ?: "missing") == written (), true))
+
+test ("a character is read with its width, its curves and its holes; an accent is placed on its letter; one the font lacks is 0", \() =>
+    file = font "Medium"
+    exclamation = TrueType::glyphOf (file, 33)
+    expect (line (file, 66), "66 688 M86 0L86 -710L341 -710Q469 -710 534 -664Q599 -618 599 -518Q599 -457 564 -417Q529 -376 467 -367Q544 -358 586 -312Q629 -266 629 -195Q629 -98 564 -49Q499 0 379 0ZM194 -407L339 -407Q410 -407 449 -434Q488 -461 488 -510Q488 -613 339 -613L194 -613ZM194 -97L376 -97Q443 -97 480 -125Q518 -152 518 -205Q518 -257 480 -286Q443 -315 376 -315L194 -315Z")
+    expect (line (file, 32), "32 ${TrueType::advance (file, TrueType::glyphOf (file, 32))} ")
+    expect (contains (TrueType::outline (file, TrueType::glyphOf (file, 233)), TrueType::outline (file, TrueType::glyphOf (file, 101))), true)
+    expect (exclamation != 0, true)
+    expect (TrueType::glyphOf (file, 57344), 0))
+
+wide (text, family, weight) = Letters::width (text, 10.0, Letters::face (family, weight), 0.0)
+steps text = match Letters::drawn (text, 0.0, 0.0, 1000.0, GeistMono, 0.0, ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0)), 0)
+    ui::Path found _ _ _ _ _ _ => found
+    _ => []
+
+test ("each weight and Geist Mono measure at their own widths, and an outline is read back to its exact commands", \() => ui::Runtime::checked (\() =>
+    expect (mapList ([400, 500, 600], \weight => wide ("!", "Geist", weight)), [2.13, 2.28, 2.43])
+    expect (mapList (["i", "W", "─", " "], \one => wide (one, "Geist Mono", 400)), [6.0, 6.0, 6.0, 6.0])
+    expect (wide ("", "Geist", 400), 0.0)
+    expect (steps "─", [ui::MoveTo(toX = 0.0 - 5.0, toY = 0.0 - 268.0), ui::LineTo(toX = 0.0 - 5.0, toY = 0.0 - 352.0), ui::LineTo(toX = 605.0, toY = 0.0 - 352.0), ui::LineTo(toX = 605.0, toY = 0.0 - 268.0), ui::Close])
+    expect (listLength (steps "──"), 10)
+    expect (steps " ", [])))

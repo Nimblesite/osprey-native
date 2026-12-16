@@ -17,11 +17,7 @@ module Annotations
             false => find doc id ((satAdd index 1) ) count
 
     (** The note and priority saved for issue `id` in `source`, or an empty note with normal priority when it has none. *)
-    export get source id =
-        doc = jsonParse source ?: 0
-        found = find doc id 0 (jsonLength doc "")
-        _freed = jsonFree doc ?: 0
-        found
+    export get source id = JsonDoc::scanned source (\doc => find doc id 0 (jsonLength doc ""))
 
     row id note priority = Json::obj (Json::strField "id" id + "," + Json::strField "note" note + "," + Json::strField "priority" priority)
 
@@ -36,13 +32,11 @@ module Annotations
 
     (** `source` with issue `id`'s row set to `note` and `priority`, or removed when the note is empty and the priority normal. *)
     export set source id note priority =
-        doc = jsonParse source ?: 0
-        rest = retain doc id 0 (jsonLength doc "")
-        output = match note == "" && priority == "normal"
-            true => Json::arr (drop rest 1)
-            false => Json::arr (row id note priority + rest)
-        _freed = jsonFree doc ?: 0
-        output
+        JsonDoc::scanned source (\doc =>
+            rest = retain doc id 0 (jsonLength doc "")
+            match note == "" && priority == "normal"
+                true => Json::arr (drop rest 1)
+                false => Json::arr (row id note priority + rest))
 
     validRow doc index =
         id = parseInt (field doc index "id" "") ?: 0
@@ -57,8 +51,7 @@ module Annotations
 
     (** Whether a note may still be saved for issue `id`: fewer than 200 rows exist, or the issue already has one. *)
     export capacity source id =
-        doc = jsonParse source ?: 0
-        count = jsonLength doc ""
-        existing = find doc id 0 count
-        _freed = jsonFree doc ?: 0
-        count < 200 || existing.note != "" || existing.priority != "normal"
+        JsonDoc::scanned source (\doc =>
+            count = jsonLength doc ""
+            existing = find doc id 0 count
+            count < 200 || existing.note != "" || existing.priority != "normal")

@@ -1,0 +1,101 @@
+// Orrery's store and every way it changes ([UI-STORE]): time passing, a planet chosen, a moment visited.
+namespace orrery
+
+import ui::Runtime
+import ui::Requests
+
+(** What the sky shows: the day, in days after J2000, and the planet being followed. *)
+type Sky =
+    at : float
+    chosen : string
+
+(** The controls: whether time runs, how many days pass in a second, what was typed and what came of it. *)
+type Deck =
+    playing : bool
+    speed : int
+    asked : string
+    reply : string
+
+(** Everything Orrery knows; `today` is the day it was opened. *)
+type Store =
+    sky : Sky
+    deck : Deck
+    today : float
+
+(** What the controls and the sky send. *)
+type Act = PlayPause | SpeedChosen | PlanetChosen | MomentChosen | Back | Forward | Asked | Tell | Touched
+
+(** A day worth visiting, the planet to watch and the word that names it in a command. *)
+type Moment =
+    title : string
+    when : Day
+    watch : string
+    keyword : string
+
+(** Moves the store through time and from planet to planet. *)
+module Voyage
+    moment (title, year, month, date, watch, keyword) = Moment(title = title, when = Day(year = year, month = month, date = date), watch = watch, keyword = keyword)
+
+    (** The moments offered, oldest first. *)
+    export moments () = [
+    moment ("Apollo 11 lands on the Moon", 1969, 7, 20, "Earth", "apollo"),
+    moment ("Voyager 2 reaches Neptune", 1989, 8, 25, "Neptune", "voyager"),
+    moment ("Mars at its closest in 60,000 years", 2003, 8, 27, "Mars", "closest"),
+    moment ("Venus crosses the Sun", 2012, 6, 6, "Venus", "transit"),
+    moment ("Jupiter meets Saturn", 2020, 12, 21, "Saturn", "conjunction"),
+    ]
+
+    (** The speeds offered, in days a second. *)
+    export speeds = [1, 10, 30, 100, 365]
+
+    (** The first and last days the planets' elements are good for. *)
+    export first () = Days::since (Day(year = 1800, month = 1, date = 1))
+    export last () = Days::since (Day(year = 2050, month = 12, date = 31))
+
+    bounded at = max (first ()) (min (last ()) at)
+
+    (** The store for a launch on `today`, with time already running. *)
+    export start today = Store(sky = Sky(at = bounded today, chosen = "Saturn"), deck = Deck(playing = true, speed = 10, asked = "", reply = ""), today = bounded today)
+
+    (** Days after J2000 at `seconds` of Unix time. *)
+    export clocked seconds = toFloat seconds * 0.000011574074074074073 - 10957.5
+
+    (** `store` with the frame clock asked to match whether time runs. *)
+    export settled store = Runtime::asking (store, [Requests::ask ("clock", ui::Animate(animated = store.deck.playing))])
+
+    (** `store` with its deck remade by `change`. *)
+    export decked (store, change) = store(deck = change store.deck)
+
+    (** `store` with `reply` as the last thing said. *)
+    export told (store, reply) = decked (store, \deck => deck(reply = reply))
+
+    export run (store, playing) = decked (store, \deck => deck(playing = playing))
+
+    (** `store` on the day `at`, held to the years the planets are known for, saying so when that stops it. *)
+    export visit (store, at) =
+        sky = store.sky
+        moved = store(sky = sky(at = bounded at))
+        match at == bounded at
+            true => moved
+            false => told (run (moved, false), "Orrery knows the planets from 1800 to 2050.")
+
+    (** Follows the planet called `name`. *)
+    export follow (store, name) =
+        sky = store.sky
+        store(sky = sky(chosen = (Planets::named name).name))
+
+    (** Sets the days a second. *)
+    export hurry (store, speed) = decked (store, \deck => deck(speed = speed))
+
+    (** Goes to a moment and stops there, so it can be looked at. *)
+    export attend (store, m) = told (run (follow (visit (store, Days::since m.when), m.watch), false), "${m.title}, ${Days::words (Days::since m.when)}.")
+
+    (** One display frame: time passes when it runs. *)
+    export frame (store, elapsed) = match store.deck.playing
+        true => passed (visit (store, store.sky.at + elapsed * toFloat store.deck.speed))
+        false => Runtime::step store
+
+    // Only reaching the last day stops time on its own, and then the frame clock stops with it.
+    passed store = match store.deck.playing
+        true => Runtime::step store
+        false => settled store

@@ -1,0 +1,42 @@
+// [SHADCN-GALLERY-PAGE] The pinned Components index and its Copy Page expansion (upstream index.mdx and lib/llm.ts).
+namespace shadcn_content
+
+(** Words and catalog order shared by the scrollable index and its clipboard text. *)
+module Catalog
+    (** The upstream article's title and frontmatter description. *)
+    export title = "Components"
+    export description = "Here you can find all the components available in the library. We are working on adding more components."
+
+    (** The index sections as named by upstream. *)
+    export newHeading = "New Components"
+    export allHeading = "All Components"
+
+    (** The closing sentence's Markdown, including its registry link. *)
+    export closing = "Can't find what you need? Try the [registry directory](/docs/directory) for community-maintained components."
+
+    (** Whether upstream's PAGES_NEW marks this Base UI component. *)
+    export recent slug = slug == "code-block" || slug == "trace"
+
+    line slug =
+        use raw <- andThen (Pages::source (BaseUI, slug))
+        title = Reader::title raw
+        description = trim (Reader::description raw)
+        address = "https://ui.shadcn.com/docs/components/${slug}"
+        Success(value = "- [${title}](${address}): ${description}")
+
+    entries (pages, done) = match pages
+        [] => Success(value = join (listReverse done) "\n")
+        [slug, ...rest] =>
+            use found <- andThen (line slug)
+            entries (rest, listPrepend done found)
+
+    index () =
+        pages = Pages::entries BaseUI
+        use new <- andThen (entries (filterList (pages, recent), []))
+        use all <- andThen (entries (pages, []))
+        Success(value = "---\ntitle: ${title}\ndescription: ${description}\n---\n\n## ${newHeading}\n\n${new}\n\n## ${allHeading}\n\n${all}\n\n---\n\n${closing}\n")
+
+    (** The Copy Page payload, with both ComponentsList calls expanded when copying the index. *)
+    export clipboard route = match route
+        Index => index ()
+        ComponentPage family slug => Pages::source (family, slug)

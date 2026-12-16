@@ -1,0 +1,77 @@
+// [DESIGN-CORE-VERIFY] One component in one appearance: list its views, answer every style they need from Osprey,
+// draw them from shadcn and from Osprey, hold Osprey's pixels to shadcn's, then the picture to its golden.
+namespace shadcn_oracle
+
+import shadcn_req::ShadcnRequest
+import uitest::Goldens
+
+(** The golden pictures of one component. *)
+module Gallery
+    bit dark = match dark
+        true => "1"
+        false => "0"
+
+    appearance dark = match dark
+        true => "dark"
+        false => "light"
+
+    titled (name, dark) = "${name}-${appearance dark}"
+
+    url (run, page, query) = "file://${run.work}/${page}.html?${query}"
+
+    drawing (run, name, dark, mode) = url (run, "gallery", "component=${name}&dark=${bit dark}&mode=${mode}")
+
+    tagged (lines, tag) = mapList (filterList (lines, \line => startsWith (line, "${tag}\t")), \line => drop (line, 2))
+
+    listing text =
+        lines = split text "\n" ?: []
+        Listing(height = parseInt (listGet (tagged (lines, "H")) 0 ?: "") ?: 0, views = listGet (tagged (lines, "L")) 0 ?: "[]", requests = tagged (lines, "R"))
+
+    // One style as the pages read it: keyed by the request, as the page wrote it.
+    answered request =
+        reply = ShadcnRequest::dispatch request
+        match startsWith (reply, "{\"version\":1,\"ok\":")
+            true => Success(value = "s[JSON.stringify(${request})] = (${reply}).ok")
+            false => Error(message = "${request}: ${reply}")
+
+    styled (run, found) =
+        answers = mapList (found.requests, answered)
+        lines = mapList (answers, \answer => answer ?: "")
+        Steps::after (Steps::settled (answers, 0), \_ => writeFile ("${run.work}/data.js", join (listConcat ["window.data = { views: ${found.views}, styles: {} }", "const s = window.data.styles"] lines) "\n"))
+
+    both (run, name, dark, height) = Steps::after (Chromium::shot (drawing (run, name, dark, "theirs"), "${run.work}/theirs/${titled (name, dark)}.png", height), \_ => Chromium::shot (drawing (run, name, dark, "ours"), "${run.work}/ours/${titled (name, dark)}.png", height))
+
+    // Osprey's pictures against those in `folder`, by the one golden framework ([NATIVE-GOLDENS]).
+    shelf (run, folder) = Goldens::shelf ("${run.work}/ours", folder)
+
+    // Not one pixel may part from shadcn's own: a pixel does when a channel moves by more than 4 of 255, which is what
+    // rounding colours to bytes adds up to where a ring, a border and a fill meet on one edge.
+    copied (run, title) =
+        theirs = shelf (run, "${run.work}/theirs")
+        Goldens::held (theirs(percent = 0.0, update = false), title)
+
+    // At most one pixel in ten thousand may part from the saved golden; `update` saves it instead.
+    held (run, title) =
+        saved = shelf (run, run.goldens)
+        Goldens::held (saved(percent = 0.01, update = run.update), title)
+
+    told why = match why
+        "" => []
+        _ => [why]
+
+    // Which fields part ways, so a fault names its cause.
+    audited (run, name, dark) = match Chromium::told (drawing (run, name, dark, "audit"))
+        Error why => [why]
+        Success text => mapList (tagged (split text "\n" ?: [], "A"), \line => "${titled (name, dark)} ${replace line "\t" ": " ?: line}")
+
+    export drawn (run, name, dark) =
+        title = titled (name, dark)
+        found = Steps::after (Chromium::told (drawing (run, name, dark, "parts")), \text => Success(value = listing text))
+        match Steps::after (found, \listed => Steps::after (styled (run, listed), \_ => both (run, name, dark, listed.height)))
+            Error why => ["${title}: ${why}"]
+            Success _ => match copied (run, title)
+                "" => told (held (run, title))
+                why => listConcat ["not shadcn's: ${why}"] (audited (run, name, dark))
+
+    // What the pinned shadcn resolves for every part of `name`, one line per distinct style, as the committed measurements hold it.
+    export measured (run, name) = Steps::after (Chromium::told (url (run, "gallery", "component=${name}&mode=measure")), \text => Success(value = tagged (split text "\n" ?: [], "M")))

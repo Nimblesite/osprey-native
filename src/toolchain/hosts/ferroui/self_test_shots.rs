@@ -2,22 +2,24 @@
 //! application's real FerroUI window on FerroUI's headless platform (`FERROUI_HEADLESS=1`: Skia on the CPU and
 //! the embedded Inter family, no display), plays the shared script ([`crate::self_test`]) through the host, and
 //! makes each `shot` keep `<name>.png` beside `<name>.access.txt`. `--goldens <dir>` holds every picture to the
-//! golden of its name ([`crate::goldens`]); `--update-goldens` writes the goldens instead.
+//! golden of its name ([`osprey_goldens`]); `--update-goldens` writes the goldens instead.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use osprey_goldens::Allowance;
+
 use crate::cabi::{self, FerroHandle};
 use crate::events::Touch;
-use crate::goldens;
 use crate::host::Host;
 use crate::rows::Shown;
-use crate::self_test::{attempt, clean, failed, record, Attempt, Run, FRAMES, FRAME_SECONDS};
+use crate::self_test::{attempt, clean, failed_with, record, Attempt, Run, FRAMES, FRAME_SECONDS};
 
-/// Where the goldens are and whether the run writes them.
+/// Where the goldens are, how much a shot may differ and whether the run writes them.
 struct Goldens {
     folder: PathBuf,
+    allowance: Allowance,
     update: bool,
 }
 
@@ -53,7 +55,9 @@ fn goldens(arguments: &[String]) -> Result<Option<Goldens>, String> {
         };
     };
     let folder = arguments.get(index + 1).ok_or("--goldens needs a folder")?;
-    Ok(Some(Goldens { folder: PathBuf::from(folder), update }))
+    // FerroUI's headless platform draws on the CPU with the embedded Inter family: the same frame is the same pixels.
+    let allowance = Allowance::new(0.0, 0)?;
+    Ok(Some(Goldens { folder: PathBuf::from(folder), allowance, update }))
 }
 
 /// Reads the script and puts the next `ferro_app_run` on the headless platform.
@@ -142,14 +146,21 @@ fn advance(host: &Rc<Host>, window: FerroHandle, stepping: &mut Stepping) -> Res
     while let Some((verb, words)) = stepping.run.steps.get(stepping.index).cloned() {
         let shown = host.shown();
         let index = stepping.index;
-        let fail = |why: &str| failed(index, &verb, &words, why, &shown);
-        match attempt(&shown, &verb, &words).map_err(|why| fail(&why))? {
-            Attempt::Waiting(why) => return if spent(host, stepping) { Err(fail(&why)) } else { Ok(false) },
+        let fail = |why: &str, extra: &[String]| {
+            let mut combined = extra.to_vec();
+            combined.extend(host.diagnostics());
+            failed_with(index, &verb, &words, why, &shown, &combined)
+        };
+        match attempt(&shown, &verb, &words).map_err(|why| fail(&why, &stepping.reported))? {
+            Attempt::Waiting(why) => {
+                return if spent(host, stepping) { Err(fail(&why, &stepping.reported)) } else { Ok(false) }
+            }
             Attempt::Sending(sends) => sends.into_iter().for_each(|send| host.send(send)),
             Attempt::Framing(count) => (0..count).for_each(|_| host.send(Touch::frame(FRAME_SECONDS))),
             Attempt::Recording(name, None) => shot(window, stepping, &name, &shown)?,
             Attempt::Recording(name, Some(title)) => {
-                shot(crate::desktop::window_titled(&title).map_err(|why| fail(&why))?, stepping, &name, &shown)?;
+                let target = crate::desktop::window_titled(&title).map_err(|why| fail(&why, &stepping.reported))?;
+                shot(target, stepping, &name, &shown)?;
             }
         }
         stepping.reported.extend(host.diagnostics());
@@ -182,7 +193,8 @@ fn shot(window: FerroHandle, stepping: &mut Stepping, name: &str, shown: &Shown)
     let picture = shots.join(format!("{name}.png"));
     cabi::capture_png(window, &picture.to_string_lossy()).map_err(|problem| format!("could not capture {name}: {problem}"))?;
     if let Some(goldens) = &stepping.goldens {
-        stepping.compared.push(goldens::check(shots, &goldens.folder, name, goldens.update));
+        let golden = goldens.folder.join(format!("{name}.png"));
+        stepping.compared.push(osprey_goldens::check(&picture, &golden, &goldens.allowance, goldens.update));
     }
     Ok(())
 }

@@ -1,0 +1,58 @@
+---
+layout: layouts/shadcn.njk
+title: Get started with shadcn styles
+description: Run the shadcn styles example in Osprey, call them from C, or build them for WebAssembly.
+permalink: /shadcn/start/
+---
+<div class="site-container" style="max-inline-size: 52rem; padding-block: var(--space-5);">
+  <h1 id="main-content" tabindex="-1" class="prose-h1">Get started</h1>
+  <p class="prose-lead">Ask for a part, get its style. Osprey, C and WebAssembly share one answer.</p>
+  <div class="ui-alert"><strong>Not released yet</strong><span class="ui-text">There is no package to install today, so these steps build from the source.</span></div>
+  <div class="docs-body">
+    <h2>1. Run the example</h2>
+    <p>Install <a href="https://www.ospreylang.dev/docs/installation/">Osprey</a>, then:</p>
+<pre><code>git clone https://github.com/Nimblesite/osprey-native
+cd osprey-native
+osprey src/osprey/examples/shadcn_guide --run</code></pre>
+    <p>It prints the styles of three buttons.</p>
+
+    <h2>2. Ask for a style</h2>
+    <p>Name the component, the part, its variant, its state, dark or light, and the width of the window.</p>
+<pre><code>import design::Colours
+import design::States
+import shadcn::Shadcn
+
+main () =
+    btn = shadcn::Button(
+        part = shadcn::ButtonRoot,
+        variant = shadcn::ButtonOutline,
+        size = shadcn::ButtonSizeDefault,
+        icon = false)
+    match Shadcn::style (btn, States::focusVisible, design::Dark, 1280)
+        Success box => print "ink=${Colours::hex box.ink} ring=${box.ring.width}"
+        Error msg => print "error: ${msg}"</code></pre>
+    <p>Components, parts, variants, sizes, states and appearance are closed types, so an invalid name fails to compile. You never get a made-up style.</p>
+
+    <h2>3. Use it from C</h2>
+    <p>The C library gives the same styles as JSON. Release every string it returns.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include "libshadcn.h"
+
+int main(void) {
+    if (osprey_main() != 0) return 1;
+    const char *json = osprey_shadcn_style(
+        "button", "button", "variant=outline,size=sm", "hover,focus-visible", false, 1280);
+    puts(json);
+    osprey_release_string(json);
+    return 0;
+}</code></pre>
+
+    <h2>4. Build it for WebAssembly</h2>
+<pre><code>osprey build src/osprey/packages/shadcn/wasm --target=wasm32 -o shadcn.wasm</code></pre>
+    <p>Send it a JSON request and it answers with the same JSON as the C library.</p>
+
+    <h2>Keep it readable</h2>
+    <p>The package keeps shadcn's look as it is, and its focus ring is faint: 1.54 to 1, where WCAG asks for 3 to 1. Give your app a stronger one. Your app also brings the opening, closing and keyboard handling.</p>
+    <p><a href="https://github.com/Nimblesite/osprey-native/blob/main/docs/guides/shadcn.md">Read the full guide</a></p>
+  </div>
+</div>

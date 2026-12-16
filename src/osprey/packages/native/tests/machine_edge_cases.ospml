@@ -183,7 +183,6 @@ completeLayerLimits () =
     expect (Machines::current (moved, "loop"), "missing")
     expect (moved.machineFault, "")
 
-
 completeRequestPayloads () =
     native = realSkinned (playerMachine (), "midnight")
     ready = Machines::feed (native, [Machines::fact ("receiver", Values::text "Living Room TV"), Machines::fact ("file", Values::text "/music/demo.mp3")])
@@ -197,7 +196,7 @@ completeRequestPayloads () =
     seeking = realFire (playing, "seek")
     expectVia (Machines::askedNumber, asked (seeking, "cast.seek"), [{ name = "position", value = 50.0 }, { name = "skip", value = 0.0 }])
 
-deniedOf : ui::Message<Act> -> string
+deniedOf : ui::Message<probe::Act> -> string
 deniedOf message =
     still = Messages::ignoring (message, wrongMessage)
     Messages::dispatch (message, still(onCompleted = \(_, outcome) => loaded outcome))

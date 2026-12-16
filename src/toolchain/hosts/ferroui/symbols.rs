@@ -3,14 +3,6 @@
 //! the system font in text presentation; each symbol has exactly one, and the tests fail when the
 //! framework names a symbol without one.
 
-/// Every symbol name Osprey Native 0.29 defines, in the order of `ui::Symbols::name`.
-pub const SYMBOLS: [&str; 33] = [
-    "add", "delete", "dismiss", "check", "warning", "info", "question", "search", "settings",
-    "star", "play", "pause", "stop", "refresh", "folder", "document", "package", "inbox", "globe",
-    "external", "lock", "shield", "branch", "tag", "clock", "person", "cursor", "chevron", "send",
-    "terminal", "edit", "panel", "sparkle",
-];
-
 /// The glyph of a symbol, or `None` for a name the framework does not define. U+FE0E asks for
 /// the text presentation where a character also has a coloured one.
 pub fn glyph(name: &str) -> Option<&'static str> {
@@ -54,21 +46,8 @@ pub fn glyph(name: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{glyph, SYMBOLS};
-
     #[test]
-    fn every_framework_symbol_has_one_glyph() {
-        let missing: Vec<_> = SYMBOLS
-            .iter()
-            .filter(|name| glyph(name).is_none())
-            .collect();
-        assert!(missing.is_empty(), "no glyph for {missing:?}");
-    }
-
-    #[test]
-    fn platform_spellings_are_not_symbols() {
-        for name in ["xmark", "trash", "gear", "chevron.right", ""] {
-            assert!(glyph(name).is_none(), "{name} is not a framework symbol");
-        }
+    fn every_framework_symbol_has_one_glyph_and_nothing_else_does() {
+        crate::symbol_names::assert_only_symbols(|name| super::glyph(name).is_some());
     }
 }

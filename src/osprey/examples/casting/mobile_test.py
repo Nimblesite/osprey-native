@@ -361,15 +361,13 @@ def verify_log(path, platform):
     assert remote == [], remote
     kinds = [record["payload"].get("type") for record in records if record.get("event") == "recv"]
     verify_load_metadata(records, kinds)
+    for kind in ["LAUNCH", "LOAD", "PAUSE", "PLAY", "SEEK", "SET_VOLUME", "SET_PLAYBACK_RATE", "STOP"]:
+        assert kind in kinds, (kind, kinds)
     if platform == "android":
         # [CAST-MOBILE-GPUI] the journey in android/test.py waits for each command itself.
-        for kind in ["LAUNCH", "LOAD", "PAUSE", "PLAY", "SEEK", "SET_VOLUME", "SET_PLAYBACK_RATE", "STOP"]:
-            assert kind in kinds, (kind, kinds)
         assert kinds.count("LOAD") == 2 and kinds.count("PAUSE") == 2 and kinds.count("PLAY") == 2 and kinds.count("STOP") == 2, kinds
         print("PASS: Android GPUI Cast commands")
         return
-    for kind in ["LAUNCH", "LOAD", "PAUSE", "PLAY", "SEEK", "SET_VOLUME", "SET_PLAYBACK_RATE", "STOP"]:
-        assert kind in kinds, (kind, kinds)
     assert kinds.count("LOAD") == 7, kinds
     payloads = [record["payload"] for record in records if record.get("event") == "recv"]
     assert any(item.get("type") == "SET_VOLUME" and abs(item["volume"]["level"] - 0.5) < 0.02 for item in payloads), payloads

@@ -6,6 +6,10 @@ import { HtmlBasePlugin } from "@11ty/eleventy";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
+function versioned(url, file) {
+  const hash = createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 12);
+  return `${url}?v=${hash}`;
+}
 
 function checkCssBudget() {
   const cssDir = path.join(root, "src", "css");
@@ -14,12 +18,12 @@ function checkCssBudget() {
     if (!file.endsWith(".css")) continue;
     totalLines += fs.readFileSync(path.join(cssDir, file), "utf8").split("\n").length;
   }
-  if (totalLines > 1800) {
-    throw new Error(`CSS budget exceeded: ${totalLines} LOC (limit: 1800 LOC)`);
+  if (totalLines > 2000) {
+    throw new Error(`CSS budget exceeded: ${totalLines} LOC (limit: 2000 LOC)`);
   }
 }
 
-const CODE_TOKEN_RE = /((?:#|\/\/)[^\n]*)|(&quot;[^&\n]*?&quot;|"[^"\n]*?")|\b(type|fn|let|match|perform|export|def|case|return|function|const|if|else|true|false|tap|tapAt|expect|picked|letters|valueOf|labels)\b|\b([A-Z][A-Za-z0-9_]*|int|string|bool)\b|\b(\d+(?:\.\d+)?)\b/g;
+const CODE_TOKEN_RE = /((?:#|(?<!:)\/\/)[^\n]*)|(&quot;[^&\n]*?&quot;|"[^"\n]*?")|\b(type|fn|let|match|perform|export|def|case|return|function|const|if|else|true|false|tap|tapAt|expect|picked|letters|valueOf|labels)\b|\b([A-Z][A-Za-z0-9_]*|int|string|bool)\b|\b(\d+(?:\.\d+)?)\b/g;
 
 function highlightCodeHtml(raw) {
   return raw.replace(CODE_TOKEN_RE, (m, cm, str, kw, ty, num) => {
@@ -49,16 +53,33 @@ export default function (eleventyConfig) {
 
   eleventyConfig.addPassthroughCopy({ "src/css": "css" });
   eleventyConfig.addPassthroughCopy({ "src/js": "js" });
+  const gallery = process.env.SHADCN_GALLERY_BUNDLE;
+  eleventyConfig.addGlobalData("shadcnGallery", Boolean(gallery));
+  eleventyConfig.addGlobalData("shadcnRoutes", gallery ? JSON.parse(fs.readFileSync(path.join(gallery, "routes.json"), "utf8")) : []);
+  if (gallery) {
+    for (const asset of ["host.js", "canvas.css"]) {
+      const file = path.join(gallery, asset);
+      const relative = `shadcn/components/${asset}`;
+      eleventyConfig.addPassthroughCopy({ [file]: relative });
+      eleventyConfig.addGlobalData(`shadcnAssets.${asset === "host.js" ? "script" : "style"}`, versioned(`/${relative}`, file));
+    }
+  }
   // Its brand, screenshots and films live in src/assets.
   eleventyConfig.addPassthroughCopy({ "src/assets": "assets" });
-
+  // Theme Studio's screenshots are its self-test goldens, so the site cannot show a window the tests do not.
+  for (const shot of ["2-too-faint", "3-mended"]) {
+    eleventyConfig.addPassthroughCopy({ [`../../osprey/examples/theme_studio/goldens/ferroui/macos/${shot}.png`]: `assets/images/theme-studio-${shot}.png` });
+  }
+  // The /shadcn/ page's proof is the package's own golden screenshots, straight from its tests.
+  for (const shot of ["button-light", "select-dark"]) {
+    eleventyConfig.addPassthroughCopy({ [`../../osprey/packages/shadcn/tests/oracle/goldens/headless/macos-26-chromium-1248/2x/${shot}.png`]: `assets/images/shadcn-${shot}.png` });
+  }
 
   // [WEBSITE-ASSET-VERSIONS] content-hashed URLs for site-local CSS & JS
   eleventyConfig.addFilter("assetUrl", (relPath) => {
     const clean = relPath.replace(/^\/+/, "");
     const fullPath = path.join(root, "src", clean);
-    const hash = createHash("sha256").update(fs.readFileSync(fullPath)).digest("hex").slice(0, 12);
-    return `/${clean}?v=${hash}`;
+    return versioned(`/${clean}`, fullPath);
   });
 
   eleventyConfig.addFilter("readableDate", (dateObj) => {

@@ -1,0 +1,80 @@
+// [SHADCN-GALLERY-PAGE] A long page as a stack of canvases in one scrolling frame: the host scrolls it, by wheel, touch and keyboard,
+// and no canvas passes the size a browser allows. Upstream's page scrolls the same way.
+namespace gallery
+
+(** Cuts a painted page into canvases. *)
+module Tiles
+    (** The tallest canvas, in points: 4,000 pixels on a doubled screen. *)
+    export limit = 2000.0
+
+    // A letter stands on a grid of a thousand, its tallest part a little over one line from its baseline.
+    letters = 1500.0
+
+    span (top, bottom) = Span(top = top, bottom = bottom)
+
+    stretched (all : Span, y) = span (min all.top y, max all.bottom y)
+
+    reached (all, step) = match step
+        ui::MoveTo _ y => stretched (all, y)
+        ui::LineTo _ y => stretched (all, y)
+        ui::ArcTo _ _ _ _ _ _ y => stretched (all, y)
+        _ => all
+
+    // Every other number is a y.
+    downs (all, points) = match points
+        [_, y, ...more] => downs (stretched (all, y), more)
+        _ => all
+
+    nowhere () = span (1000000000.0, 0.0 - 1000000000.0)
+
+    // Where a shape starts and ends down the page, its line's width included.
+    extent shape = match shape
+        ui::Path steps _ _ _ moveY scale _ => match scale == 1.0
+            true =>
+                found = foldList (steps, nowhere (), reached)
+                span (found.top + moveY - 2.0, found.bottom + moveY + 2.0)
+            false => span (moveY - letters * scale, moveY + letters * scale)
+        ui::Strip points _ stroke _ =>
+            found = downs (nowhere (), points)
+            span (found.top - stroke, found.bottom + stroke)
+        _ => span (0.0 - 1000000000.0, 1000000000.0)
+
+    stripped (points, x, y) = match points
+        [across, down, ...more] => listConcat [across + x, down + y] (stripped (more, x, y))
+        _ => []
+
+    (** `shape` moved `x` along and `y` down. Its letters are not traced again. *)
+    export moved (shape, x, y) = match shape
+        ui::Path steps outline paint moveX moveY scale depth => ui::Path(steps = steps, outline = outline, paint = paint, moveX = moveX + x, moveY = moveY + y, scale = scale, depth = depth)
+        ui::Strip points colour stroke depth => ui::Strip(points = stripped (points, x, y), color = colour, stroke = stroke, depth = depth)
+        other => other
+
+    crosses (top, bottom, reach : Span) = reach.bottom > top && reach.top < bottom
+
+    (** Where the canvas numbered `tile`, from 0, starts down the page. *)
+    export top tile = toFloat tile * limit
+
+    (** How tall a page is whose last line ends at `bottom`: upstream's space under it, and never a last canvas shorter than a host draws. *)
+    export tall bottom =
+        page = bottom + 64.0
+        over = page - top (count page - 1)
+        match over < 320.0 && count page > 1
+            true => page + 320.0 - over
+            false => max page 1200.0
+
+    (** How many canvases a page `tall` points long needs. *)
+    export count tall = max 1 (floatToInt (ceil (tall / limit)) ?: 1)
+
+    (** How tall the canvas numbered `tile` is on a page `tall` points long. *)
+    export height (tall, tile) = min limit (tall - top tile)
+
+    (** The shapes the canvas numbered `tile` shows, placed from its own top. One that crosses an edge is on both. *)
+    export shapes (all, tile) =
+        mapList (filterList (all, \shape => crosses (top tile, top tile + limit, extent shape)), \shape => moved (shape, 0.0, 0.0 - top tile))
+
+    (** The controls the canvas numbered `tile` holds: each is on the canvas with its middle, so it is named once. *)
+    export controls (all, tile) =
+        held = filterList (all, \one =>
+            middle = one.accessTop + one.accessHeight / 2.0
+            middle >= top tile && middle < top tile + limit)
+        mapList (held, \one => one(accessTop = one.accessTop - top tile))

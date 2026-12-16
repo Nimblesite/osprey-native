@@ -1,0 +1,116 @@
+// Where the planets are: E. M. Standish's approximate Keplerian elements (JPL, "Keplerian Elements for
+// Approximate Positions of the Major Planets", table 1), good from 1800 to 2050.
+namespace orrery
+
+(** Six orbital elements at J2000 and how far each moves in a century: semi-major axis (AU), eccentricity, then inclination, mean longitude, longitude of perihelion and of the ascending node (degrees). *)
+type Orbit =
+    axis : float
+    axisRate : float
+    ecc : float
+    eccRate : float
+    incl : float
+    inclRate : float
+    mean : float
+    meanRate : float
+    peri : float
+    periRate : float
+    node : float
+    nodeRate : float
+
+(** One planet: its name, its orbit, how it is drawn and what is worth knowing. *)
+type Planet =
+    name : string
+    orbit : Orbit
+    size : float
+    red : int
+    green : int
+    blue : int
+    fact : string
+
+(** A place in astronomical units, the Sun at the origin and the ecliptic as the x, y plane. *)
+type Place =
+    px : float
+    py : float
+    pz : float
+
+(** Solves the planets' orbits for a day and measures between them. *)
+module Planets
+    orbit (axis, axisRate, ecc, eccRate, incl, inclRate, mean, meanRate, peri, periRate, node, nodeRate) = Orbit(axis = axis, axisRate = axisRate, ecc = ecc, eccRate = eccRate, incl = incl, inclRate = inclRate, mean = mean, meanRate = meanRate, peri = peri, periRate = periRate, node = node, nodeRate = nodeRate)
+
+    planet (name, orbit, size, red, green, blue, fact) = Planet(name = name, orbit = orbit, size = size, red = red, green = green, blue = blue, fact = fact)
+
+    earth () = planet ("Earth", orbit (1.00000261, 0.00000562, 0.01671123, 0.0 - 0.00004392, 0.0 - 0.00001531, 0.0 - 0.01294668, 100.46457166, 35999.37244981, 102.93768193, 0.32327364, 0.0, 0.0), 7.0, 92, 164, 245, "You are here.")
+
+    (** Every planet, from the Sun outwards. *)
+    export all () = [
+    planet ("Mercury", orbit (0.38709927, 0.00000037, 0.20563593, 0.00001906, 7.00497902, 0.0 - 0.00594749, 252.2503235, 149472.67411175, 77.45779628, 0.16047689, 48.33076593, 0.0 - 0.12534081), 4.0, 181, 168, 154, "A year here lasts 88 Earth days."),
+    planet ("Venus", orbit (0.72333566, 0.0000039, 0.00677672, 0.0 - 0.00004107, 3.39467605, 0.0 - 0.0007889, 181.9790995, 58517.81538729, 131.60246718, 0.00268329, 76.67984255, 0.0 - 0.27769418), 6.5, 240, 214, 158, "Its surface is hot enough to melt lead."),
+    earth (),
+    planet ("Mars", orbit (1.52371034, 0.00001847, 0.0933941, 0.00007882, 1.84969142, 0.0 - 0.00813131, 0.0 - 4.55343205, 19140.30268499, 0.0 - 23.94362959, 0.44441088, 49.55953891, 0.0 - 0.29257343), 5.5, 232, 112, 76, "Home to the tallest volcano known, Olympus Mons."),
+    planet ("Jupiter", orbit (5.202887, 0.0 - 0.00011607, 0.04838624, 0.0 - 0.00013253, 1.30439695, 0.0 - 0.00183714, 34.39644051, 3034.74612775, 14.72847983, 0.21252668, 100.47390909, 0.20469106), 15.0, 226, 184, 140, "Heavier than all the other planets together."),
+    planet ("Saturn", orbit (9.53667594, 0.0 - 0.0012506, 0.05386179, 0.0 - 0.00050991, 2.48599187, 0.00193609, 49.95424423, 1222.49362201, 92.59887831, 0.0 - 0.41897216, 113.66242448, 0.0 - 0.28867794), 12.0, 236, 212, 160, "Its rings are mostly water ice."),
+    planet ("Uranus", orbit (19.18916464, 0.0 - 0.00196176, 0.04725744, 0.0 - 0.00004397, 0.77263783, 0.0 - 0.00242939, 313.23810451, 428.48202785, 170.9542763, 0.40805281, 74.01692503, 0.04240589), 9.5, 158, 224, 230, "It spins lying on its side."),
+    planet ("Neptune", orbit (30.06992276, 0.00026291, 0.00859048, 0.00005105, 1.77004347, 0.00035372, 0.0 - 55.12002969, 218.45945325, 44.96476227, 0.0 - 0.32241464, 131.78422574, 0.0 - 0.00508664), 9.5, 96, 138, 250, "Found by arithmetic before anyone saw it."),
+    ]
+
+    (** `a / b`, or `other` when `b` is zero. *)
+    export over (a, b, other) = (try (a / b)) ?: other
+
+    radians degrees = degrees * 0.017453292519943295
+
+    (** `angle` in degrees brought between -180 and 180. *)
+    export turned angle = angle - 360.0 * floor ((angle + 180.0) / 360.0)
+
+    // One step of Newton's method on Kepler's equation, M = E - e sin E.
+    step (mean, ecc, guess) = guess - over (guess - ecc * sin guess - mean, 1.0 - ecc * cos guess, 0.0)
+
+    (** The eccentric anomaly for a mean anomaly, both in radians; eight steps settle every ellipse here to the last digit. *)
+    export kepler (mean, ecc) = range (0, 8) |> fold (mean + ecc * sin mean) (\(guess, _) => step (mean, ecc, guess))
+
+    // The point on `o`'s ellipse at eccentric anomaly `e`, turned into the plane of the ecliptic, `t` centuries from J2000.
+    on (o, t, e) =
+        axis = o.axis + o.axisRate * t
+        ecc = o.ecc + o.eccRate * t
+        node = radians (o.node + o.nodeRate * t)
+        arg = radians (o.peri + o.periRate * t) - node
+        incl = radians (o.incl + o.inclRate * t)
+        x = axis * (cos e - ecc)
+        y = axis * sqrt (1.0 - ecc * ecc) * sin e
+        u = x * cos arg - y * sin arg
+        v = x * sin arg + y * cos arg
+        Place(px = u * cos node - v * sin node * cos incl, py = u * sin node + v * cos node * cos incl, pz = v * sin incl)
+
+    anomaly (o, t) = kepler (radians (turned (o.mean + o.meanRate * t - o.peri - o.periRate * t)), o.ecc + o.eccRate * t)
+
+    centuries day = day / 36525.0
+
+    (** Where `p` is `day` days after J2000. *)
+    export at (p, day) = on (p.orbit, centuries day, anomaly (p.orbit, centuries day))
+
+    (** `count` places along the orbit of `p`, from where it is now backwards through `sweep` radians. *)
+    export behind (p, day, sweep, count) =
+        t = centuries day
+        now = anomaly (p.orbit, t)
+        mapList (toList (range (0, satAdd count 1)), \i => on (p.orbit, t, now - sweep * over (toFloat i, toFloat count, 0.0)))
+
+    sought (name, found, p) = match p.name == name
+        true => p
+        false => found
+
+    (** The planet called `name`, or Earth for a name the Solar System does not have. *)
+    export named name = foldList (all (), earth (), \(found, p) => sought (name, found, p))
+
+    (** Astronomical units between two places. *)
+    export gap (a, b) = sqrt ((a.px - b.px) * (a.px - b.px) + (a.py - b.py) * (a.py - b.py) + (a.pz - b.pz) * (a.pz - b.pz))
+
+    (** The Sun's own place. *)
+    export sun = Place(px = 0.0, py = 0.0, pz = 0.0)
+
+    (** The angle in degrees between `a` and `b` as seen from `eye`. *)
+    export apart (eye, a, b) =
+        dot = (a.px - eye.px) * (b.px - eye.px) + (a.py - eye.py) * (b.py - eye.py) + (a.pz - eye.pz) * (b.pz - eye.pz)
+        cosine = over (dot, gap (eye, a) * gap (eye, b), 1.0)
+        acos (max (0.0 - 1.0) (min 1.0 cosine)) * 57.29577951308232
+
+    (** How far east of the Sun `p` stands in Earth's sky, in degrees: positive sets after the Sun, negative rises before it. *)
+    export east (earth, p) = turned ((atan2 (p.py - earth.py) (p.px - earth.px) - atan2 (0.0 - earth.py) (0.0 - earth.px)) * 57.29577951308232)

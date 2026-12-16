@@ -148,7 +148,7 @@ pre code {
   padding: 0;
 }
 
-.site-nav a {
+.site-nav :is(a, button) {
   display: inline-flex;
   align-items: center;
   min-block-size: 2.5rem;
@@ -159,10 +159,15 @@ pre code {
   transition: color 150ms ease;
 }
 
-.site-nav a:hover,
-.site-nav a[aria-current="page"] {
+.site-nav :is(a, button):hover,
+.site-nav :is(a[aria-current="page"], button:has(+ ul [aria-current])) {
   color: var(--brand-native);
 }
+.site-nav button { gap: 0.35rem; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.site-nav button::after { content: "\25BE" / ""; }
+.site-popout { position: relative; }
+.site-nav .site-popout ul { display: none; position: absolute; inset-block-start: 100%; min-inline-size: 11rem; padding: 0.4rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-md); }
+.site-nav .site-popout ul[data-open] { display: block; }
 
 .header-controls {
   display: flex;
@@ -215,7 +220,8 @@ pre code {
   }
   .site-nav[data-open="true"] { display: block; }
   .site-nav ul { flex-direction: column; align-items: stretch; gap: 0.15rem; }
-  .site-nav a { inline-size: 100%; padding-inline: 0.5rem; border-radius: var(--radius-sm); }
+  .site-nav .site-popout ul { position: static; border: 0; box-shadow: none; }
+  .site-nav :is(a, button) { inline-size: 100%; padding-inline: 0.5rem; border-radius: var(--radius-sm); }
   .site-nav a:hover { background-color: var(--surface-alt); }
 }
 
@@ -284,12 +290,11 @@ pre code {
 }
 
 @media (pointer: coarse) {
-  .site-nav a,
+  .site-nav :is(a, button),
   .theme-toggle,
   .btn,
   .tab-btn,
-  .mode-btn,
-  .a11y-node-btn {
+  .mode-btn {
     min-block-size: 2.75rem;
   }
 }

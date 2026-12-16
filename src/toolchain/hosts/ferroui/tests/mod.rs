@@ -14,7 +14,66 @@ use std::sync::{mpsc, OnceLock};
 
 use serde_json::Value;
 
-use crate::cabi::{self, FerroHandle};
+use crate::cabi::{self, FerroHandle, FerroStatus, FERRO_OK};
+
+#[repr(C)]
+struct FerroBuffer {
+    layout: u32,
+    format: i32,
+    alpha: i32,
+    width: i32,
+    height: i32,
+    stride: i32,
+    data: *mut u8,
+    length: i64,
+    generation: u64,
+}
+
+extern "C" {
+    fn ferro_headless_init(theme: i32, accent: i64) -> FerroStatus;
+    fn ferro_headless_resize(window: FerroHandle, width: f64, height: f64, scale: f64) -> FerroStatus;
+    fn ferro_headless_render(window: FerroHandle) -> i64;
+    fn ferro_buffer_lock(object: FerroHandle, access: i32, buffer: *mut FerroBuffer) -> i64;
+    fn ferro_buffer_release(lock: i64) -> FerroStatus;
+    fn ferro_show(window: FerroHandle) -> FerroStatus;
+    fn ferro_close(window: FerroHandle) -> FerroStatus;
+}
+
+pub(crate) fn headless_render_window(window: FerroHandle, width: f64, height: f64) -> Result<(usize, usize, Vec<[u8; 4]>), String> {
+    // SAFETY: called on the headless test UI thread with a live Window handle.
+    unsafe {
+        if ferro_show(window) != FERRO_OK || ferro_headless_resize(window, width, height, 1.0) != FERRO_OK || ferro_headless_render(window) < 0 {
+            return Err(cabi::last_error());
+        }
+        let mut buf = FerroBuffer {
+            layout: 1, format: 0, alpha: 0, width: 0, height: 0, stride: 0,
+            data: std::ptr::null_mut(), length: 0, generation: 0,
+        };
+        let lock = ferro_buffer_lock(window, 1, &raw mut buf);
+        if lock < 0 {
+            return Err(cabi::last_error());
+        }
+        let (w, h, stride, len) = (
+            usize::try_from(buf.width).unwrap_or(0),
+            usize::try_from(buf.height).unwrap_or(0),
+            usize::try_from(buf.stride).unwrap_or(0),
+            usize::try_from(buf.length).unwrap_or(0),
+        );
+        let bytes = if buf.data.is_null() || len == 0 { &[] } else { std::slice::from_raw_parts(buf.data, len) };
+        let bgra = buf.format == 1;
+        let mut pixels = Vec::with_capacity(w * h);
+        for row in 0..h {
+            let base = row * stride;
+            for col in 0..w {
+                let px = bytes.get(base + col * 4..base + col * 4 + 4).unwrap_or(&[0, 0, 0, 0]);
+                pixels.push(if bgra { [px[2], px[1], px[0], px[3]] } else { [px[0], px[1], px[2], px[3]] });
+            }
+        }
+        let _ = ferro_buffer_release(lock);
+        let _ = ferro_close(window);
+        Ok((w, h, pixels))
+    }
+}
 use crate::rows::{Ask, Control as Row, Fit, Kind, Look as RowLook, Scene, Shown};
 
 type UiJob = Box<dyn FnOnce() + Send>;
@@ -27,7 +86,9 @@ pub(crate) fn on_ui_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 
     let tx = UI_TX.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<UiJob>();
         std::thread::spawn(move || {
-            cabi::init().expect("initialize FerroUI C ABI UI thread");
+            // SAFETY: initializes FerroUI's headless platform once on the test UI thread.
+            assert_eq!(unsafe { ferro_headless_init(0, 0) }, FERRO_OK, "initialize headless FerroUI C ABI UI thread");
+            cabi::init().expect("verify ABI version and idempotent UI thread init");
             while let Ok(job) = rx.recv() {
                 job();
             }

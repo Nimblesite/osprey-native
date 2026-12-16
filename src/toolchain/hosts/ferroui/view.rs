@@ -194,8 +194,8 @@ fn divider() -> Result<(), String> {
 }
 
 fn scene_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(ordinal) = tree::ordinal(node) else {
-        return unbound(cx, "a scene");
+    let Some(ordinal) = bound(cx, node, "a scene")? else {
+        return Ok(());
     };
     let Some(row) = node
         .get("sceneRow")
@@ -218,8 +218,9 @@ pub(crate) fn child(cx: &mut Cx<'_>, node: &Tree, member: &str) -> Result<(), St
     }
 }
 
+/// The ink of a tone. The primary tone is the words' own ink, never a theme's brand token named `primary`.
 pub(crate) fn tone(cx: &Cx<'_>, tone: &str, fallback: &str) -> Option<Color> {
-    cx.look.colour(tone).or_else(|| cx.look.colour(fallback))
+    Some(tone).filter(|named| *named != "primary").and_then(|named| cx.look.colour(named)).or_else(|| cx.look.colour(fallback))
 }
 
 pub(crate) fn tone_or_accent(cx: &Cx<'_>, tone: &str) -> Option<Color> {
@@ -277,6 +278,11 @@ pub(crate) fn emit_tile(extent: (f64, f64), radius: f64, fill: Color, outline: O
 /// Rejects a control that lacks the event ordinal it must return.
 pub(crate) fn unbound(cx: &mut Cx<'_>, control: &str) -> Result<(), String> {
     refused(cx, format!("{control} has no event ordinal"))
+}
+
+/// The event ordinal `node` is bound to, or `None` once a `control` that has none is rejected.
+pub(crate) fn bound(cx: &mut Cx<'_>, node: &Tree, control: &str) -> Result<Option<i64>, String> {
+    tree::ordinal(node).map_or_else(|| unbound(cx, control).map(|()| None), |event| Ok(Some(event)))
 }
 
 pub(crate) fn emit_colour(cx: &Cx<'_>, prop: &str, role: &str) -> Result<(), String> {

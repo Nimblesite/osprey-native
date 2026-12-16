@@ -1,0 +1,32 @@
+// Steps that can each refuse, and the files they move.
+namespace shadcn_oracle
+
+(** Work done in order, stopping at the first refusal. *)
+module Steps
+    export after (result, next) = match result
+        Error why => Error(message = why)
+        Success value => next value
+
+    export flat lists = match lists
+        [] => []
+        [first, ...rest] => listConcat first (flat rest)
+
+    // The first refusal among `results`, or `value`.
+    export settled (results, value) = match results
+        [] => Success(value = value)
+        [first, ...rest] => after (first, \_ => settled (rest, value))
+
+    madeFrom (done, rest) = match rest
+        [] => done
+        [next, ...more] =>
+            here = "${done}/${next}"
+            _made = makeDir here
+            madeFrom (here, more)
+
+    // Each folder down to `path`, made when missing.
+    export made path = madeFrom ("", filterList (split path "/" ?: [], \part => part != ""))
+
+    // Every file of one folder, into another.
+    export copied (from, to) =
+        folder = made to
+        after (listDir from, \paths => settled (mapList (paths, \path => after (readFile path, \text => writeFile ("${folder}/${replace path "${from}/" "" ?: path}", text))), folder))

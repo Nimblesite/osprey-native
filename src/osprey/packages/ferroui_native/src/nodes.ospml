@@ -24,39 +24,44 @@ type Issued A =
     issuedBinding : ui::Binding<A>
     issuedReading : Reading
 
-(** A frame being written: what has been issued, and the regions a `Slot` can name. *)
+(** What a view is drawn in at one place of its tree: the nearest theme, the ink of words without a tone of their own
+(empty for FerroUI's own) and the gap between the children of a stack, in points. *)
+type Look =
+    lookTheme : ui::Theme
+    lookInk : string
+    lookGap : int
+
+(** A FerroUI property and the text it is set from. *)
+type Setting =
+    settingName : string
+    settingText : string
+
+(** A frame being written: what has been issued, the regions a `Slot` can name, and the look in force. *)
 type Writing A =
     writingIssued : List<Issued<A>>
     writingRegions : List<KeyedSnapshot<ui::Node<A>>>
+    writingLook : Look
 
 (** Maps Osprey Native `ui::Node` trees into FerroUI frames and decodes FerroUI event tags back into typed messages. *)
 module Nodes
     none () = 0
 
-    leaf (writing, kind, setup) =
+    // An element of `kind` set up by `setup`, holding what `filled` writes.
+    control (writing, kind, setup, filled) =
         _ = Ferro::open (kind, 0)
         _ = setup ()
-        _ = Ferro::close ()
-        writing
-
-    container (writing, kind, setup, children) =
-        _ = Ferro::open (kind, 0)
-        _ = setup ()
-        after = foldList (children, writing, node)
+        after = filled writing
         _ = Ferro::close ()
         after
+
+    leaf (writing, kind, setup) = control (writing, kind, setup, \same => same)
+
+    container (writing, kind, setup, children) = control (writing, kind, setup, \w => foldList (children, w, node))
 
     // Binds `event` of the open element to the next tag and issues `binding` for it, its value read as `reading`.
     issue (writing, binding, reading, event, value) =
         _ = Ferro::on (event, satAdd (length writing.writingIssued) 1, value)
         writing(writingIssued = listAppend writing.writingIssued (Issued(issuedBinding = binding, issuedReading = reading)))
-
-    control (writing, kind, setup, issued) =
-        _ = Ferro::open (kind, 0)
-        _ = setup ()
-        after = issued writing
-        _ = Ferro::close ()
-        after
 
     sizeOf role = match role
         ui::Display => 34.0
@@ -68,6 +73,50 @@ module Nodes
         ui::Eyebrow => 12.0
         _ => 14.0
 
+    // The colour `theme` gives the role `name`, else `fallback`. The C ABI host draws in the light appearance.
+    colour (theme, name, fallback) = match Lists::find (theme.tokens, \token => token.tokenName == name)
+        Error _ => fallback
+        Success token => token.tokenLight
+
+    (** The look of `theme`: its text ink, and its scale's second step as the gap, else 8 points.
+    # Examples
+    ```osprey
+    worn = Nodes::look (ui::Theme(tokens = [ui::Token(tokenName = "text", tokenLight = "#111111", tokenDark = "#EEEEEE")], spacing = [4, 10], feedback = 0, settle = 0))
+    print "${worn.lookInk} ${worn.lookGap}"
+    ```
+    ```output
+    #111111 10
+    ```
+    *)
+    export look theme = Look(lookTheme = theme, lookInk = colour (theme, "text", ""), lookGap = theme.spacing[1] ?: 8)
+
+    (** The look inside a frame of `style`: its ink and its gap where it names them, else the ones around it.
+    # Examples
+    ```osprey
+    worn = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    bare = ui::Frames::plain
+    print "${(Nodes::within (worn, bare(frameGap = 24))).lookGap} ${(Nodes::within (worn, bare)).lookGap}"
+    ```
+    ```output
+    24 8
+    ```
+    *)
+    export within (outer, style) = outer(lookInk = colour (outer.lookTheme, style.frameInk, outer.lookInk), lookGap = Pick::either (style.frameGap > 0, style.frameGap, outer.lookGap))
+
+    (** The ink of `tone`: the theme's, else this host's own; words of the primary tone wear the ink around them.
+    # Examples
+    ```osprey
+    worn = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    print "${Nodes::ink (worn, ui::Danger)} '${Nodes::ink (worn, ui::Primary)}'"
+    ```
+    ```output
+    #FFD13438 ''
+    ```
+    *)
+    export ink (worn, tone) = match tone
+        ui::Primary => worn.lookInk
+        _ => colour (worn.lookTheme, ui::Tell::tone tone, inkOf tone)
+
     inkOf tone = match tone
         ui::Danger => "#FFD13438"
         ui::Good => "#FF107C10"
@@ -75,28 +124,84 @@ module Nodes
         ui::Secondary => "#FF6E6E6E"
         _ => ""
 
-    words (content, role, tone) =
+    setting (name, text) = Setting(settingName = name, settingText = text)
+
+    sized (name, points) = Pick::either (points > 0, [setting (name, "${points}")], [])
+
+    toned (name, value) = Pick::either (value == "", [], [setting (name, value)])
+
+    // The sides a line is drawn on, as FerroUI's left, top, right, bottom thickness.
+    sides edge = match edge
+        "left" => "1,0,0,0"
+        "top" => "0,1,0,0"
+        "right" => "0,0,1,0"
+        "bottom" => "0,0,0,1"
+        _ => "1"
+
+    lined (theme, style) = match colour (theme, style.frameLine, "")
+        "" => []
+        line => [setting ("BorderBrush", line), setting ("BorderThickness", sides style.frameLineEdge)]
+
+    lifted (theme, style) = match style.frameShadow
+        "floating" => [setting ("BoxShadow", "0 20 50 0 #22${substring (colour (theme, "primary", "#000000")) 1 7 ?: "000000"}")]
+        _ => []
+
+    placed style = match style.frameGrow
+        true => [setting ("HorizontalAlignment", "Stretch"), setting ("VerticalAlignment", "Stretch")]
+        false => Pick::either (style.frameHug, [setting ("HorizontalAlignment", "Left")], [])
+
+    (** What a frame of `style` sets on FerroUI's `Border` in the look `worn` ([UI-COMPONENTS-FRAMED]).
+    # Examples
+    ```osprey
+    theme = ui::Theme(tokens = [ui::Token(tokenName = "card", tokenLight = "#FAFAFA", tokenDark = "#18181B")], spacing = [], feedback = 0, settle = 0)
+    bare = ui::Frames::plain
+    print "${mapList (Nodes::surface (Nodes::look theme, bare(frameFill = "card", frameRadius = 12)), \set => "${set.settingName} ${set.settingText}")}"
+    ```
+    ```output
+    ["Background #FAFAFA", "CornerRadius 12", "Padding 0,0,0,0"]
+    ```
+    *)
+    export surface (worn, style) = foldList ([
+    sized ("CornerRadius", style.frameRadius),
+    lined (worn.lookTheme, style),
+    lifted (worn.lookTheme, style),
+    [setting ("Padding", "${style.frameLeft},${style.frameTop},${style.frameRight},${style.frameBottom}")],
+    sized ("Width", style.frameWidth),
+    sized ("Height", style.frameHeight),
+    placed style], toned ("Background", colour (worn.lookTheme, style.frameFill, "")), listConcat)
+
+    applied settings = foldList (settings, 0, \(_, set) => Ferro::text (set.settingName, set.settingText))
+
+    // A border set up by `settings` around `content`, drawn in the look `inner`; what follows it is drawn in the one before.
+    bordered (writing, inner, settings, content) =
+        after = control (writing(writingLook = inner), "Border", \() => applied settings, \w => node (w, content))
+        after(writingLook = writing.writingLook)
+
+    themed (writing, theme, content) =
+        inner = look theme
+        bordered (writing, inner, listConcat (toned ("Background", colour (theme, "background", ""))) [setting ("Padding", "${satMul inner.lookGap 3}")], content)
+
+    words (worn, content, role, tone) =
         _ = Ferro::text ("Text", content)
         _ = Ferro::text ("TextWrapping", "Wrap")
         _ = Ferro::number ("FontSize", sizeOf role)
-        ink = inkOf tone
-        match ink == ""
-            true => 0
-            false => Ferro::text ("Foreground", ink)
+        match ink (worn, tone)
+            "" => 0
+            shade => Ferro::text ("Foreground", shade)
 
     orientation axis = match axis
         ui::Horizontal => "Horizontal"
         ui::Vertical => "Vertical"
 
-    stacked axis =
+    stacked (writing, axis) =
         _ = Ferro::text ("Orientation", orientation axis)
-        Ferro::number ("Spacing", 8.0)
+        Ferro::number ("Spacing", toFloat writing.writingLook.lookGap)
 
-    padded () =
-        _ = stacked ui::Vertical
+    padded writing =
+        _ = stacked (writing, ui::Vertical)
         Ferro::text ("Margin", "24")
 
-    said (writing, content, role, tone) = leaf (writing, "TextBlock", \() => words (content, role, tone))
+    said (writing, content, role, tone) = leaf (writing, "TextBlock", \() => words (writing.writingLook, content, role, tone))
 
     text (content, role) = ui::Text(content = content, role = role, tone = ui::Primary)
 
@@ -134,7 +239,7 @@ module Nodes
 
     tabbed (writing, tabs, selected, bind) =
         _ = Ferro::open ("StackPanel", 0)
-        _ = stacked ui::Horizontal
+        _ = stacked (writing, ui::Horizontal)
         pressed = foldList (tabs, writing, \(w, tab) => choosing (w, tab.tabLabel, bind, tab.tabKey))
         _ = Ferro::close ()
         match Lists::find (tabs, \tab => tab.tabKey == selected)
@@ -151,7 +256,7 @@ module Nodes
 
     alerted (writing, title, message, visible, dismiss) = match visible
         false => writing
-        true => container (writing, "StackPanel", padded, [text (title, ui::Title), text (message, ui::Body), ui::Button(label = "OK", symbol = "", role = ui::Prominent, enabled = true, action = dismiss)])
+        true => container (writing, "StackPanel", \() => padded writing, [text (title, ui::Title), text (message, ui::Body), ui::Button(label = "OK", symbol = "", role = ui::Prominent, enabled = true, action = dismiss)])
 
     sided (side, aside, pane) = match side
         ui::Leading => [aside, pane]
@@ -164,7 +269,7 @@ module Nodes
         _ = ferroui::ferro_init ()
         _ = Ferro::begin ()
         regions = [ui::Keyed::region ([], "root", [], \() => ui::Button(label = "Ok", symbol = "", role = ui::Plain, enabled = true, action = "ok"))]
-        after = Nodes::node (Writing(writingIssued = [], writingRegions = regions), ui::Text(content = "Hi", role = ui::Body, tone = ui::Primary))
+        after = Nodes::node (Writing(writingIssued = [], writingRegions = regions, writingLook = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))), ui::Text(content = "Hi", role = ui::Body, tone = ui::Primary))
         length after.writingIssued
     counted attempt = match attempt
         Success count => toString count
@@ -177,16 +282,16 @@ module Nodes
     *)
     export node (writing, n) = match n
         ui::Text content role tone => said (writing, content, role, tone)
-        ui::Stack axis children => container (writing, "StackPanel", \() => stacked axis, children)
-        ui::Section title footer children => container (writing, "StackPanel", padded, listConcat [text (title, ui::Heading)] (listConcat children [text (footer, ui::Caption)]))
-        ui::Screen title subtitle toolbar children => container (writing, "StackPanel", padded, listConcat [text (title, ui::Title), text (subtitle, ui::Caption), ui::Stack(axis = ui::Horizontal, children = toolbar)] children)
-        ui::Split panes => container (writing, "StackPanel", \() => stacked ui::Horizontal, panes)
+        ui::Stack axis children => container (writing, "StackPanel", \() => stacked (writing, axis), children)
+        ui::Section title footer children => container (writing, "StackPanel", \() => padded writing, listConcat [text (title, ui::Heading)] (listConcat children [text (footer, ui::Caption)]))
+        ui::Screen title subtitle toolbar children => container (writing, "StackPanel", \() => padded writing, listConcat [text (title, ui::Title), text (subtitle, ui::Caption), ui::Stack(axis = ui::Horizontal, children = toolbar)] children)
+        ui::Split panes => container (writing, "StackPanel", \() => stacked (writing, ui::Horizontal), panes)
         ui::Layer children => container (writing, "Grid", none, children)
-        ui::Framed _ content => node (writing, content)
-        ui::Themed _ content => node (writing, content)
-        ui::Dialog title body dismiss => container (writing, "StackPanel", padded, [text (title, ui::Title), body, ui::Button(label = "Close", symbol = "", role = ui::Plain, enabled = true, action = dismiss)])
+        ui::Framed style content => bordered (writing, within (writing.writingLook, style), surface (writing.writingLook, style), content)
+        ui::Themed theme content => themed (writing, theme, content)
+        ui::Dialog title body dismiss => container (writing, "StackPanel", \() => padded writing, [text (title, ui::Title), body, ui::Button(label = "Close", symbol = "", role = ui::Plain, enabled = true, action = dismiss)])
         ui::ContextMenu body _ => node (writing, body)
-        ui::Aside side aside pane _ _ _ _ _ => container (writing, "StackPanel", \() => stacked ui::Horizontal, sided (side, aside, pane))
+        ui::Aside side aside pane _ _ _ _ _ => container (writing, "StackPanel", \() => stacked (writing, ui::Horizontal), sided (side, aside, pane))
         ui::Tabs tabs selected bind => tabbed (writing, tabs, selected, bind)
         ui::Slot key => slotted (writing, key)
         ui::Pair label value => said (writing, "${label}  ${value}", ui::Body, ui::Primary)
@@ -197,8 +302,8 @@ module Nodes
         ui::Spacer => leaf (writing, "Border", none)
         ui::Divider => leaf (writing, "Separator", none)
         ui::Segments _ label => said (writing, label, ui::Caption, ui::Secondary)
-        ui::Empty _ title detail => container (writing, "StackPanel", padded, [text (title, ui::Heading), text (detail, ui::Caption)])
-        ui::Progress label detail => container (writing, "StackPanel", \() => stacked ui::Vertical, [text (label, ui::Body), text (detail, ui::Caption)])
+        ui::Empty _ title detail => container (writing, "StackPanel", \() => padded writing, [text (title, ui::Heading), text (detail, ui::Caption)])
+        ui::Progress label detail => container (writing, "StackPanel", \() => stacked (writing, ui::Vertical), [text (label, ui::Body), text (detail, ui::Caption)])
         ui::Meter label amount total tone => said (writing, "${label} ${amount}/${total}", ui::Body, tone)
         ui::Swatch name _ _ => said (writing, name, ui::Body, ui::Primary)
         ui::Rows rows _ bind => listed (writing, rows, bind)
@@ -216,7 +321,7 @@ module Nodes
         ui::Board _ _ _ _ _ _ _ _ _ => unsupported (writing, "board")
         ui::Scene _ _ _ _ _ _ _ => unsupported (writing, "scene")
 
-    (** Writes the root region of `regions` into the one window titled `title`, commits it, and answers what it issued
+    (** Writes the root region of `regions` into the one window titled `title` in `theme`, commits it, and answers what it issued
     after `earlier`: tags already issued for events still waiting keep the controls they name; `[]` starts the tags again.
     # Examples
     ```osprey
@@ -224,7 +329,7 @@ module Nodes
         _ = ferroui::ferro_init ()
         _ = Ferro::begin ()
         regions = [ui::Keyed::region ([], "root", [], \() => ui::Button(label = "Go", symbol = "", role = ui::Plain, enabled = true, action = "go"))]
-        after = Nodes::node (Writing(writingIssued = [], writingRegions = regions), ui::Slot(key = "root"))
+        after = Nodes::node (Writing(writingIssued = [], writingRegions = regions, writingLook = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))), ui::Slot(key = "root"))
         length after.writingIssued
     counted attempt = match attempt
         Success count => toString count
@@ -235,13 +340,14 @@ module Nodes
     1
     ```
     *)
-    export frame (regions, title, earlier) =
+    export frame (regions, title, theme, earlier) =
         _ = Ferro::begin ()
         _ = Ferro::open ("Window", 1)
         _ = Ferro::text ("Title", title)
         _ = Ferro::number ("Width", 1200.0)
         _ = Ferro::number ("Height", 800.0)
-        written = slotted (Writing(writingIssued = earlier, writingRegions = regions), Surfaces::rootKey)
+        _ = applied (toned ("Background", colour (theme, "background", "")))
+        written = slotted (Writing(writingIssued = earlier, writingRegions = regions, writingLook = look theme), Surfaces::rootKey)
         _ = Ferro::close ()
         match Ferro::commit ()
             Error problem => Error(message = problem)

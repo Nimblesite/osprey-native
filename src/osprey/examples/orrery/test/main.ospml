@@ -1,0 +1,212 @@
+// Orrery end to end ([UI-SCENE], [UI-MACHINE-A11Y], [NATIVE-SHM-EVENT]): the real program behind the typed
+// host boundary, driven by label as a screen reader, a voice or an AI agent would. What the planets should be
+// doing comes from the astronomical record, never from this program.
+namespace orrerytests
+
+import uitest::Drive
+import uitest::Picking
+import uitest::Semantics
+import uitest::Views
+import orrery::App
+import orrery::Days
+import orrery::Planets
+import orrery::Say
+import orrery::Talk
+import orrery::View
+import orrery::Voyage
+
+(** Keeps the surface the step just produced, so the next step starts from it. *)
+effect Bench
+    drive : uitest::Driven<orrery::Store, orrery::Act> => Unit
+
+mut driven = Drive::idle (App::program (), Voyage::start 0.0)
+
+bench work =
+    handle Bench
+        drive next => driven := next
+    ui::Views::quiet (\() => work ())
+
+step move = bench (\() =>
+    next = move driven
+    perform Bench.drive next)
+
+started () = step (\d => Drive::launched (d, "macos", []))
+tap label = step (\d => Drive::press (d, label))
+choose (label, key) = step (\d => Drive::choose (d, label, key))
+pass seconds = step (\d => Drive::frame (d, seconds))
+pointer (x, y, down) = step (\d => Drive::pointer (d, x, y, down))
+
+tell text =
+    choose ("Tell Orrery", text)
+    tap "Do it"
+
+store () = Drive::holding driven
+sky () = (store ()).sky
+deck () = (store ()).deck
+date () = Days::words (sky ()).at
+shown label = Views::shows (driven.drivenSeen, label)
+tree () = driven.drivenSeen.renderedAccess
+
+on (year, month, date) = Days::since (orrery::Day(year = year, month = month, date = date))
+place (name, day) = Planets::at (Planets::named name, day)
+distance (a, b, day) = Planets::gap (place (a, day), place (b, day))
+fromSun (name, day) = Planets::gap (Planets::sun, place (name, day))
+near (found, recorded, slack) = abs (found - recorded) <= slack
+back = "Back 30 days"
+names = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
+
+test ("the planets are where the astronomical record puts them", \() => ui::Runtime::checked (\() =>
+    expect (near (distance ("Earth", "Mars", on (2003, 8, 27)), 0.37272, 0.001), true)
+    expect (near (distance ("Earth", "Mars", on (2020, 10, 6)), 0.41492, 0.001), true)
+    expect (near (distance ("Earth", "Mars", on (2018, 7, 31)), 0.38496, 0.001), true)
+    expect (near (fromSun ("Earth", on (2020, 1, 5)), 0.98324, 0.0005), true)
+    expect (near (fromSun ("Earth", on (2020, 7, 4)), 1.01669, 0.0005), true)
+    conjunction = on (2020, 12, 21)
+    expect (Planets::apart (place ("Earth", conjunction), place ("Jupiter", conjunction), place ("Saturn", conjunction)) < 0.2, true)
+    transit = on (2012, 6, 6)
+    expect (Planets::apart (place ("Earth", transit), Planets::sun, place ("Venus", transit)) < 1.0, true)
+    opposition = on (2020, 10, 13)
+    expect (Planets::apart (place ("Earth", opposition), Planets::sun, place ("Mars", opposition)) > 174.0, true)))
+
+test ("every planet keeps between its nearest and farthest distance across 250 years", \() => ui::Runtime::checked (\() =>
+    forEachList (Planets::all ()) (\p => forEachList (toList (range (0, 250))) (\y =>
+        r = Planets::gap (Planets::sun, Planets::at (p, Voyage::first () + toFloat y * 365.25))
+        low = p.orbit.axis * (1.0 - p.orbit.ecc) * 0.99
+        high = p.orbit.axis * (1.0 + p.orbit.ecc) * 1.01
+        check "${p.name} year ${toString y}" "true" (toString (r > low && r < high))))))
+
+test ("days count and read back across leap years, centuries and both ends", \() => ui::Runtime::checked (\() =>
+    expect (on (2000, 1, 1), 0.0)
+    expect (on (1970, 1, 1), 0.0 - 10957.0)
+    expect (on (2024, 3, 1) - on (2024, 2, 28), 2.0)
+    expect (on (1900, 3, 1) - on (1900, 2, 28), 1.0)
+    expect (on (2000, 3, 1) - on (2000, 2, 28), 2.0)
+    forEachList (toList (range (0, 3050))) (\i =>
+        at = Voyage::first () + toFloat i * 30.0
+        check (toString at) (toString at) (toString (Days::since (Days::day at))))
+    expect (Days::real (orrery::Day(year = 2023, month = 2, date = 29)), false)
+    expect (Days::real (orrery::Day(year = 2024, month = 2, date = 29)), true)
+    expect (Days::real (orrery::Day(year = 2024, month = 13, date = 1)), false)))
+
+test ("an agent finds, tells apart and presses every planet by name", \() => ui::Runtime::checked (\() =>
+    started ()
+    tap "Pause"
+    Picking::names (names, tree ())
+    forEachList names (\name =>
+        Drive::tapAt (pointer, Picking::target (tree (), name), 0.5)
+        Picking::selected (tree (), name, (sky ()).chosen))
+    pointer (3.0, 3.0, true)
+    expect ((sky ()).chosen, "Neptune")))
+
+test ("time runs, pauses, steps and stops at the last year it knows", \() => ui::Runtime::checked (\() =>
+    started ()
+    before = (sky ()).at
+    pass 2.0
+    expect (near ((sky ()).at - before, 20.0, 0.000001), true)
+    choose ("Speed", "365")
+    pass 1.0
+    expect (near ((sky ()).at - before, 385.0, 0.000001), true)
+    tap "Pause"
+    expect (shown "Play", true)
+    expect (shown "Pause", false)
+    held = (sky ()).at
+    pass 5.0
+    expect ((sky ()).at, held)
+    tap "Forward 30 days"
+    forEachList [1, 2] (\_ => tap back)
+    expect (near ((sky ()).at, held - 30.0, 0.000001), true)
+    tell "31 december 2050"
+    tap "Play"
+    pass 1.0
+    expect (date (), "31 December 2050")
+    expect ((deck ()).playing, false)
+    expect (shown "Orrery knows the planets from 1800 to 2050.", true)))
+
+test ("plain words do what the controls do, however they are put", \() => ui::Runtime::checked (\() =>
+    started ()
+    forEachList ["Show me Mars on 27 August 2003", "mars, August 27th 2003!", "take me to 2003-08-27 and look at MARS", "27 aug 2003 mars please"] (\words =>
+        tell "saturn today"
+        tell words
+        check words "27 August 2003 Mars false" "${date ()} ${(sky ()).chosen} ${toString (deck ()).playing}")
+    expect (shown "27 August 2003", true)
+    expect ((deck ()).asked, "")
+    tell "go faster"
+    expect ((deck ()).speed, 30)
+    expect ((deck ()).playing, true)
+    tell "slower"
+    tell "slower"
+    tell "slower"
+    expect ((deck ()).speed, 1)
+    expect (shown "1 day a second.", true)
+    tell "pause"
+    expect (shown "Paused.", true)
+    expect (shown "Play", true)
+    tell "show me the conjunction"
+    expect ("${date ()} ${(sky ()).chosen}", "21 December 2020 Saturn")))
+
+test ("what was last said goes once a control is used, so it is never out of date", \() => ui::Runtime::checked (\() =>
+    forEachList ["Forward 30 days", back, "Play"] (\label =>
+        started ()
+        tell "saturn 21 december 2020"
+        check "said before ${label}" "true" (toString (shown "Following Saturn, stopped on 21 December 2020."))
+        tap label
+        check "gone after ${label}" "" (deck ()).reply
+        check "the hint is back after ${label}" "true" (toString (shown Talk::hint)))
+    tell "saturn 21 december 2020"
+    choose ("Planet", "Mars")
+    expect ((deck ()).reply, "")
+    tell "saturn"
+    p = Semantics::point (Semantics::element (tree (), "Mars"), 0.5)
+    pointer (p.pointX, p.pointY, true)
+    expect ("${(sky ()).chosen}${(deck ()).reply}", "Mars")))
+
+test ("what it cannot do, it says, and changes nothing", \() => ui::Runtime::checked (\() =>
+    started ()
+    tap "Pause"
+    here = date ()
+    forEachList ["", "sing me a song", "????", "pluto"] (\words =>
+        tell words
+        check words "${here} Saturn" "${date ()} ${(sky ()).chosen}"
+        check "${words} is answered" "true" (toString (startsWith (deck ()).reply "I did not catch that.")))
+    forEachList ["30 february 2021", "5 may 1492", "1 january 2300"] (\words =>
+        tell words
+        check words here (date ())
+        check "${words} is refused" "true" (toString (contains (deck ()).reply "the date stays")))))
+
+test ("every moment offered arrives on its day with its planet and time stopped", \() => ui::Runtime::checked (\() =>
+    started ()
+    forEachList (Voyage::moments ()) (\m =>
+        tell "mercury today play"
+        choose ("Moment", m.keyword)
+        check m.title "${m.watch} false" "${(sky ()).chosen} ${toString (deck ()).playing}"
+        check "${m.title} day" (Days::words (Days::since m.when)) (date ()))))
+
+colour (theme, name, dark) = match ui::Themes::named (theme, name)
+    Error _ => "#000000"
+    Success t => match dark
+        true => t.tokenDark
+        false => t.tokenLight
+
+test ("every text colour can be read on what it sits on, light and dark", \() => ui::Runtime::checked (\() =>
+    theme = View::theme ()
+    forEachList [false, true] (\dark => forEachList [["text", "background"], ["secondary", "background"], ["accent", "background"], ["text", "surface"], ["secondary", "surface"], ["buttonText", "button"]] (\pair =>
+        ink = listGet pair 0 ?: ""
+        ground = listGet pair 1 ?: ""
+        check "${ink} on ${ground}, dark ${toString dark}" "true" (toString (ui::Contrast::ratio (colour (theme, ink, dark), colour (theme, ground, dark)) >= 4.5))))))
+
+test ("sentences about the sky are right and whole", \() => ui::Runtime::checked (\() =>
+    expect (Say::light 1.0, "8 min 19 s")
+    expect (Say::light 30.0, "4 h 9 min")
+    expect (Say::decimal (0.05, 2), "0.05")
+    expect (Say::decimal (12.999, 2), "13.00")
+    expect (Say::look (5.0, 5.0), "Lost in the Sun's glare")
+    expect (Say::look (45.0, 45.0), "In the evening, after sunset")
+    expect (Say::look (45.0, 0.0 - 45.0), "In the morning, before sunrise")
+    expect (Say::look (178.0, 178.0), "Up all night")
+    started ()
+    tell "venus 2012-06-06"
+    expect (shown "Lost in the Sun's glare", true)
+    tell "mars 13 october 2020"
+    expect (shown "Up all night", true)
+    tell "earth"
+    expect (shown "Under your feet", true)))

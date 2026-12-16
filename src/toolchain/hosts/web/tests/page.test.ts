@@ -141,6 +141,8 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   const opened: [string, string, string][] = [];
   const compiled: number[][] = [];
   let changed: (() => void) | undefined;
+  let rootChanged: (() => void) | undefined;
+  let colorScheme = "light dark";
   const scheme = { matches: true, addEventListener: (_: string, run: () => void) => { changed = run; } };
   const live = {
     start: async (options: Started) => { started.push(options); },
@@ -152,7 +154,22 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   const globals = globalThis as Record<string, unknown>;
   globals.OSPREY_APP_WASM = Buffer.from([0, 97, 115, 109]).toString("base64");
   globals.matchMedia = (query: string) => { assert.equal(query, "(prefers-color-scheme: dark)"); return scheme; };
-  globals.document = { documentElement: { dataset: { ospreyArgument: "http://127.0.0.1:18790" } } };
+  globals.getComputedStyle = () => ({ colorScheme });
+  globals.MutationObserver = class {
+    constructor(run: () => void) { rootChanged = run; }
+    observe(root: unknown, options: MutationObserverInit): void {
+      assert.equal(root, document.documentElement);
+      assert.equal(options.attributes, true);
+    }
+    disconnect(): void {}
+  };
+  const keyed: { name: string; run: (event: unknown) => void; first: boolean }[] = [];
+  class Canvas {}
+  let viewport = new Canvas();
+  globals.document = { documentElement: { dataset: { ospreyArgument: "http://127.0.0.1:18790" } },
+    querySelector: (selector: string) => selector === 'canvas.osp-canvas[data-ordinal="4"]' ? viewport : null,
+    addEventListener: (name: string, run: (event: unknown) => void, first: boolean) => { keyed.push({ name, run, first }); } };
+  globals.HTMLCanvasElement = Canvas;
   globals.location = { origin: "http://127.0.0.1:18791" };
   globals.window = { open: (...args: [string, string, string]) => { opened.push(args); } };
   t.mock.method(WebAssembly, "compile", async (bytes: Uint8Array) => { compiled.push([...bytes]); return "module"; });
@@ -164,6 +181,16 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
   api.postMessage({ type: "event", binding: 3 });
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.deepEqual(compiled, [[0, 97, 115, 109]]);
+  // WCAG 2.1.2: Tab always leaves a canvas, so the client, which would cancel it, never hears it. Every other key goes on,
+  // and so does Tab anywhere else, where the client holds focus in an open dialog.
+  const [keys] = keyed;
+  assert.deepEqual([keyed.length, keys?.name, keys?.first], [1, "keydown", true]);
+  const stopped = [new Canvas(), {}].flatMap((target) => ["Tab", "Enter", " ", "ArrowDown", "a"].filter((key) => {
+    let held = false;
+    keys?.run({ key, target, stopImmediatePropagation: () => { held = true; } });
+    return held;
+  }).map((key) => `${key} ${target instanceof Canvas ? "canvas" : "elsewhere"}`));
+  assert.deepEqual(stopped, ["Tab canvas"]);
   assert.deepEqual(opened, [["https://ospreylang.dev/docs/", "_blank", "noopener"]]);
   assert.equal(started.length, 1);
   const [first] = started;
@@ -174,16 +201,39 @@ test("the bridge opens the app on ready, opens only https pages and hands every 
     { type: "external", url: "http://example.com/" }, { type: "external", url: "javascript:alert(1)" },
     { type: "external", url: 7 }, { type: "event", binding: 3 },
   ]);
+  const viewed = (x: number, y: number, ordinal = 4) => ({ type: "event", kind: 3, ordinal, x, y });
+  const firstView = viewed(640, 480);
+  const resized = viewed(640, 800);
+  const lostCanvas = viewed(640, 480, 9);
+  const invalidView = viewed(Infinity, 480);
+  for (const event of [firstView, firstView, resized, resized, lostCanvas, invalidView]) api.postMessage(event);
+  viewport = new Canvas();
+  api.postMessage(resized);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(messages.slice(4), [firstView, resized, lostCanvas, invalidView, resized]);
   scheme.matches = false;
   changed?.();
   scheme.matches = true;
   changed?.();
   assert.deepEqual(appearances, [false, true]);
+  colorScheme = "light";
+  rootChanged?.();
+  rootChanged?.();
+  scheme.matches = true;
+  changed?.();
+  colorScheme = "dark";
+  scheme.matches = false;
+  rootChanged?.();
+  colorScheme = "normal";
+  rootChanged?.();
+  assert.deepEqual(appearances, [false, true, false, true, false]);
   // With no launch argument on the page, the application gets the page's own origin.
   globals.document = { documentElement: { dataset: {} } };
   api.postMessage({ type: "ready" });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(started.map((options) => options.arguments), [["http://127.0.0.1:18790"], ["http://127.0.0.1:18791"]]);
+  assert.deepEqual(started.map(({ arguments: arguments_, dark }) => [arguments_, dark]), [
+    [["http://127.0.0.1:18790"], true], [["http://127.0.0.1:18791"], false],
+  ]);
 });
 
 interface Request { id: number; call: string; now?: number; slices: (readonly [string, string])[]; [key: string]: unknown }

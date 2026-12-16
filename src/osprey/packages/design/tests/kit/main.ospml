@@ -1,0 +1,151 @@
+// The kit on its own, with no design system: colours, states and every edit a design system can make
+// [DESIGN-CORE-OKLCH] [DESIGN-CORE-STATES] [DESIGN-CORE-VERIFY].
+import design::Colours
+import design::States
+import design::Styles
+
+// Each `input => answer` line holds for `answer`.
+mapped (answer, lines) = expect (mapList (lines, \line => "${listGet (split line " => " ?: []) 0 ?: ""} => ${answer (listGet (split line " => " ?: []) 0 ?: "")}"), lines)
+
+hexOf text = match Colours::css text
+    Success colour => Colours::hex colour
+    Error message => message
+
+// Expected values are what Chromium 150 paints for the same text.
+test ("oklch text becomes the sRGB colour a browser paints, and text that is not a colour says why", \() =>
+    mapped (hexOf, [
+    "oklch(0.145 0 0) => #0A0A0A",
+    "oklch(0.205 0 0) => #171717",
+    "oklch(0.556 0 0) => #737373",
+    "oklch(0.97 0 0) => #F5F5F5",
+    "oklch(97% 0 0) => #F5F5F5",
+    "oklch(0.577 0.245 27.325) => #E7000B",
+    "oklch(0.704 0.191 22.216) => #FF6467",
+    "oklch(0.488 0.243 264.376) => #1447E6",
+    "oklch(1 0 0 / 10%) => #FFFFFF1A",
+    "oklch(1 0 0/0.1) => #FFFFFF1A",
+    "oklch(0 0 0) => #000000",
+    "oklch(2 0 0 / 300%) => #FFFFFF",
+    " => `` is not an oklch() colour",
+    "#fff => `#fff` is not an oklch() colour",
+    "oklch(1 0 0 => `oklch(1 0 0` is not an oklch() colour",
+    "oklch(1 0) => `oklch(1 0)` is not an oklch() colour",
+    "oklch(1 0 0 0 0) => `oklch(1 0 0 0 0)` is not an oklch() colour",
+    "oklch(x 0 y) => `x` is not a number",
+    "oklch(x% 0 0) => `x%` is not a number"
+    ]))
+
+white () = Colours::solid (255, 255, 255)
+
+black () = Colours::solid (0, 0, 0)
+
+grey () = Colours::solid (115, 115, 115)
+
+thousandths v = floatToInt (round (v * 1000.0)) ?: 0
+
+test ("fading multiplies opacity, layering blends in sRGB and contrast is WCAG's", \() =>
+    faint = Colours::fade (white (), 0.15)
+    expect (thousandths faint.alpha, 150)
+    expect (mapList ([Colours::fade (faint, 0.5), Colours::fade (faint, 9.0), Colours::fade (faint, -1.0)], \colour => thousandths colour.alpha), [75, 1000, 0])
+    expect (Colours::hex (Colours::over (white (), black ())), "#FFFFFF")
+    // A channel outside 0 to 255 takes the nearer end, so contrast keeps to 1 to 21 whatever it is given.
+    expect (mapList ([Colours::solid (400, -5, 0), Colours::solid (255, 256, -1), Colours::solid (0, 255, 128)], Colours::hex), ["#FF0000", "#FFFF00", "#00FF80"])
+    expect (thousandths (Colours::contrast (Colours::solid (400, 400, 400), Colours::solid (-9, -9, -9))), 21000)
+    beyond = design::Rgba(red = 900, green = 900, blue = 900, alpha = 5.0)
+    expect (thousandths (Colours::contrast (beyond, black ())), 21000)
+    expect (Colours::hex (Colours::over (Colours::clear (), grey ())), "#737373")
+    expect (Colours::hex (Colours::over (faint, black ())), "#262626")
+    // A colour a design system wrote by hand may hold any alpha; laid over another it counts as 0 to 1.
+    held = \alpha => Colours::hex (Colours::over (design::Rgba(red = 255, green = 255, blue = 255, alpha = alpha), grey ()))
+    expect (mapList ([5.0, 1.0, 0.0, -3.0], held), ["#FFFFFF", "#FFFFFF", "#737373", "#737373"])
+    expect (mapList ([5.0, 0.5, -3.0], \alpha => thousandths (Colours::oklch (0.5, 0.1, 40.0, alpha)).alpha), [1000, 500, 0])
+    expect (Colours::hex (Colours::over (Colours::fade (black (), 0.25), white ())), "#BFBFBF")
+    // Porter-Duff source-over blends translucent lower alpha too: 50% white over 20% black gives alpha 0.6.
+    layered = Colours::over (Colours::fade (white (), 0.5), Colours::fade (black (), 0.2))
+    expect (thousandths layered.alpha, 600)
+    expect (Colours::hex layered, "#D5D5D599")
+    expect (Colours::hex (Colours::over (Colours::clear (), Colours::clear ())), "#00000000")
+    expect (mapList ([Colours::contrast (black (), white ()), Colours::contrast (white (), black ()), Colours::contrast (grey (), grey ()), Colours::contrast (Colours::solid (10, 10, 10), black ()), Colours::contrast (grey (), Colours::solid (245, 245, 245))], thousandths), [21000, 21000, 1000, 1061, 4349])
+    expect (thousandths (Colours::contrast (Colours::fade (black (), 0.5), white ())), thousandths (Colours::contrast (Colours::solid (128, 128, 128), white ()))))
+
+bit (on, letter) = match on
+    true => letter
+    false => "-"
+
+written (current : design::State) = join [bit (current.hover, "h"), bit (current.pressed, "p"), bit (current.focusVisible, "f"), bit (current.selected, "s"), bit (current.open, "o"), bit (current.invalid, "i"), bit (current.disabled, "d")] ""
+
+start () = Styles::plain (Colours::solid (10, 10, 10))
+
+// A style that says in its font which states it was asked for.
+marked current = Styles::styled (start (), [design::SetFamily(_0 = written current)])
+
+stateText text = match States::named text
+    Success current => written current
+    Error message => message
+
+test ("states are named in any order, a wrong name is refused, and a resolver is asked for the six host states", \() =>
+    mapped (stateText, [
+    " => -------",
+    "hover => h------",
+    "pressed => hp-----",
+    "disabled,invalid,open,selected,focus-visible,pressed,hover => hpfsoid",
+    "hover,hover => h------",
+    "rest => unknown state `rest`",
+    "hover,Focus,other => unknown state `Focus`",
+    "focus => unknown state `focus`"
+    ])
+    app = States::of [design::Selected, design::Invalid, design::Hover]
+    six = States::across (marked, app)
+    expect (mapList ([six.rest, six.hovered, six.pressed, six.focused, six.hoveredFocused, six.pressedFocused], \style => style.text.family), ["---s-i-", "h--s-i-", "hp-s-i-", "--fs-i-", "h-fs-i-", "hpfs-i-"])
+    expect (mapList ([States::hover, States::pressed, States::focusVisible, States::selected, States::open, States::invalid, States::disabled], written), ["h------", "hp-----", "--f----", "---s---", "----o--", "-----i-", "------d"])
+    expect (mapList ([design::Hover, design::Pressed, design::FocusVisible, design::Selected, design::Open, design::Invalid, design::Disabled], States::name), ["hover", "pressed", "focus-visible", "selected", "open", "invalid", "disabled"]))
+
+pointsOf extent = match extent
+    design::Natural => -1.0
+    design::Sized (found) => found.points
+
+side (edge, distance) = design::Side(edge = edge, distance = distance)
+
+pinsOf placement = match placement
+    design::Flowing => []
+    design::Pinned pins => mapList ([pins.top, pins.right, pins.bottom, pins.left], pointsOf)
+
+test ("each edit changes its own field and leaves every other one alone, and a later edit wins", \() =>
+    box = Styles::styled (start (), [
+    design::SetPadding(_0 = side (design::Top, 1.0)), design::SetPadding(_0 = side (design::Right, 2.0)), design::SetPadding(_0 = side (design::Bottom, 3.0)), design::SetPadding(_0 = side (design::Left, 4.0)),
+    design::SetMargin(_0 = side (design::Left, 5.0)), design::SetBorder(_0 = side (design::Bottom, 1.0)), design::SetBorderInk(_0 = grey ()),
+    design::SetPin(_0 = design::Pin(edge = design::Top, at = Styles::fixed 6.0)), design::SetPin(_0 = design::Pin(edge = design::Left, at = Styles::fixed 7.0)),
+    design::SetWidth(_0 = Styles::fixed 8.0), design::SetHeight(_0 = Styles::fixed 9.0), design::SetMinWidth(_0 = Styles::fixed 10.0), design::SetMinHeight(_0 = Styles::fixed 11.0), design::SetMaxWidth(_0 = Styles::fixed 12.0), design::SetMaxHeight(_0 = Styles::fixed 13.0),
+    design::SetRowGap(_0 = 14.0), design::SetColumnGap(_0 = 15.0), design::SetColumn(_0 = 2), design::SetRow(_0 = 3), design::SetRowSpan(_0 = 4), design::SetOpacity(_0 = 0.2), design::SetOpacity(_0 = 0.5)])
+    expect ([box.padding.top, box.padding.right, box.padding.bottom, box.padding.left], [1.0, 2.0, 3.0, 4.0])
+    expect ([box.margin.top, box.margin.right, box.margin.bottom, box.margin.left], [0.0, 0.0, 0.0, 5.0])
+    expect ([box.border.widths.top, box.border.widths.right, box.border.widths.bottom, box.border.widths.left], [0.0, 0.0, 1.0, 0.0])
+    expect (Colours::hex box.border.colour, "#737373")
+    expect (pinsOf box.placement, [6.0, -1.0, -1.0, 7.0])
+    expect (mapList ([box.size.width, box.size.height, box.size.minWidth, box.size.minHeight, box.size.maxWidth, box.size.maxHeight], pointsOf), [8.0, 9.0, 10.0, 11.0, 12.0, 13.0])
+    expect ([box.gap.row, box.gap.column, box.opacity, box.turn], [14.0, 15.0, 0.5, 0.0])
+    expect ([box.layout.column, box.layout.row, box.layout.rowSpan], [2, 3, 4])
+    expect (pinsOf (start ()).placement, [])
+    expect (mapList ([(start ()).size.width, (start ()).size.maxHeight], pointsOf), [-1.0, -1.0]))
+
+flowing (flow, direction) = "${(Styles::styled (start (), [design::SetFlow(_0 = flow), design::SetDirection(_0 = direction)])).layout.flow}"
+
+test ("direction, leading, durations and entrances follow CSS, and a child inherits only text and ink", \() =>
+    expect ([flowing (design::Row, design::ColumnReverse), flowing (design::Column, design::Row), flowing (design::Block, design::Row), flowing (design::Grid, design::Row)], ["ColumnReverse", "Row", "Block", "Grid"])
+    moving = Styles::styled (start (), [design::SetTextSize(_0 = 20.0), design::SetLeading(_0 = 1.5), design::SetTracking(_0 = -0.025), design::SetUnderline(_0 = true), design::SetUnderlineOffset(_0 = 4.0), design::SetClip(_0 = true),
+    design::SetAnimation(_0 = design::Animation(movement = design::EnterExit, duration = 150, easing = Styles::ease (), opacity = 1.0, scale = 1.0, slide = 0.0)), design::SetEnterOpacity(_0 = 0.0), design::SetEnterScale(_0 = 0.95), design::SetEnterSlide(_0 = 8.0), design::SetDuration(_0 = 200)])
+    expect ([moving.text.size, moving.text.lineHeight, moving.text.tracking], [20.0, 30.0, -0.5])
+    entrance = moving.motion.animation
+    expect ([entrance.opacity, entrance.scale, entrance.slide], [0.0, 0.95, 8.0])
+    expect ([entrance.duration, moving.motion.transition.duration], [200, 200])
+    expect (moving.motion.transition.properties, ["all"])
+    expect (moving.motion.transition.easing, Styles::ease ())
+    timed = Styles::styled (start (), [design::SetTransition(_0 = design::Transition(duration = 150, easing = [0.4, 0.0, 0.2, 1.0], properties = ["opacity"])), design::SetDuration(_0 = 300)])
+    expect (timed.motion.transition.properties, ["opacity"])
+    expect (timed.motion.transition.easing, [0.4, 0.0, 0.2, 1.0])
+    expect (timed.motion.transition.duration, 300)
+    child = Styles::inside moving
+    expect ([child.text.size, child.text.lineHeight, child.text.tracking, child.text.underlineOffset], [20.0, 30.0, -0.5, 0.0])
+    expect ([child.text.underline, child.clip], [false, false])
+    expect (Colours::hex child.ink, "#0A0A0A")
+    expect (child.motion.animation.duration, 0))

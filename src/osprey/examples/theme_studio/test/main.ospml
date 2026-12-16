@@ -1,0 +1,177 @@
+// Theme Studio end to end ([UI-SCENE], [UI-MACHINE-A11Y]): the real program behind the typed host boundary, driven by
+// label as a screen reader, a voice or an AI agent would. Contrast is worked out here again from the hex drawn, with
+// WCAG's own formula, so the app is never asked to mark its own work.
+namespace themestudiotests
+
+import design::Colours
+import uitest::Drive
+import uitest::Picking
+import uitest::Semantics
+import uitest::Views
+import shadcn::Themes
+import themestudio::App
+import themestudio::Board
+import themestudio::Recipes
+import themestudio::View
+
+(** Keeps the surface the step just produced, so the next step starts from it. *)
+effect Bench
+    drive : uitest::Driven<themestudio::Store, themestudio::Act> => Unit
+
+mut driven = Drive::idle (App::program (), Recipes::start)
+
+bench work =
+    handle Bench
+        drive next => driven := next
+    ui::Views::quiet (\() => work ())
+
+step move = bench (\() =>
+    next = move driven
+    perform Bench.drive next)
+
+started () = step (\d => Drive::launched (d, "macos", []))
+tap label = step (\d => Drive::press (d, label))
+choose (label, key) = step (\d => Drive::choose (d, label, key))
+pointer (x, y, down) = step (\d => Drive::pointer (d, x, y, down))
+recipe () = (Drive::holding driven).recipe
+shown label = Views::shows (driven.drivenSeen, label)
+tree () = driven.drivenSeen.renderedAccess
+
+corner = "Corner radius"
+mendIt = "Make it readable"
+
+moods = ["", "hover", "hover,pressed", "focus-visible", "invalid"]
+names = ["Default button", "Secondary button", "Outline button", "Ghost button", "Destructive button", "Small button", "Large button", "Link button", "Default badge", "Secondary badge", "Destructive badge", "Outline badge", "Text field", "Note field", "Card", "Alert"]
+
+// WCAG 2.2's relative luminance, from its definition.
+channel n =
+    c = toFloat n / 255.0
+    match c <= 0.04045
+        true => c / 12.92
+        false => pow ((c + 0.055) / 1.055) 2.4
+
+luminance (c : design::Rgba) = 0.2126 * channel c.red + 0.7152 * channel c.green + 0.0722 * channel c.blue
+
+ratio (a, b) =
+    x = luminance a
+    y = luminance b
+    (max x y + 0.05) / (min x y + 0.05)
+
+made (hue, chroma, lightness, dark) =
+    r = (Recipes::start).recipe
+    r(hue = hue, chroma = chroma, lightness = lightness, dark = dark)
+
+own (name, dark) = match filterList ((View::theme ()).tokens, \t => t.tokenName == name)
+    [t, ..._] => match dark
+        true => t.tokenDark
+        false => t.tokenLight
+    [] => ""
+
+legible (ink, paper, dark) = check "${ink} on ${paper}, dark ${toString dark}" "true" (toString (ui::Contrast::ratio (own (ink, dark), own (paper, dark)) >= 4.5))
+
+test ("an agent finds, tells apart and picks every component by name", \() => ui::Runtime::checked (\() =>
+    started ()
+    Picking::names (names, tree ())
+    forEachList names (\name =>
+        Drive::tapAt (pointer, Picking::target (tree (), name), 0.5)
+        Picking::selected (tree (), name, (recipe ()).picked)
+        check "${name} is described" "true" (toString (shown name)))
+    pointer (2.0, 2.0, true)
+    expect ((recipe ()).picked, "Alert")))
+
+test ("every choice changes the theme it names and nothing else", \() => ui::Runtime::checked (\() =>
+    started ()
+    choose ("Hue", "135")
+    expect ((recipe ()).hue, 135)
+    choose ("Strength", "10")
+    expect ((recipe ()).chroma, 10)
+    choose ("Lightness", "40")
+    expect ((recipe ()).lightness, 40)
+    choose (corner, "24")
+    expect ((recipe ()).radius, 24)
+    expect (shown "19.2 pt", true)
+    forEachList ["hover", "hover,pressed", "focus-visible", "invalid", "disabled", ""] (\mood =>
+        choose ("State", mood)
+        check mood mood (recipe ()).mood)
+    expect ((recipe ()).picked, "Default button")
+    expect ((recipe ()).dark, false)
+    choose ("Dark appearance", "true")
+    expect ((recipe ()).dark, true)
+    choose ("Dark appearance", "false")
+    expect ((recipe ()).dark, false)
+    expect ((recipe ()).hue, 135)))
+
+test ("a brand nobody can read is named, offered a mend, and mended to the nearest lightness", \() => ui::Runtime::checked (\() =>
+    started ()
+    choose ("Hue", "90")
+    choose ("Lightness", "60")
+    expect (shown "Too faint", true)
+    expect (shown mendIt, true)
+    tap mendIt
+    expect (shown mendIt, false)
+    expect (shown "Readable", true)
+    expect (shown "Every component is readable", true)
+    expect ((recipe ()).hue, 90)
+    expect ((recipe ()).chroma, 20)
+    expect ((recipe ()).lightness < 60 && (recipe ()).lightness > 40, true)
+    r = recipe ()
+    expect (Recipes::legible (r(lightness = satAdd r.lightness 1)) < 4.5, true)))
+
+test ("mending works for every hue, strength and lightness offered, and leaves a readable brand alone", \() => ui::Runtime::checked (\() =>
+    forEachList (toList (range (0, 12))) (\h => forEachList [0, 10, 20, 30] (\chroma => forEachList [20, 40, 50, 60, 70, 90] (\lightness =>
+        before = made (satMul h 30, chroma, lightness, false)
+        after = Recipes::mended before
+        name = "hue ${toString before.hue}, strength ${toString chroma}, lightness ${toString lightness}"
+        check "${name} can be read" "true" (toString (Recipes::legible after >= 4.5))
+        check "${name} keeps its hue" "true" (toString (after.hue == before.hue && after.chroma == before.chroma))
+        match Recipes::legible before >= 4.5
+            true => check "${name} is left alone" (toString lightness) (toString after.lightness)
+            false => check "${name} moves" "true" (toString (after.lightness != lightness)))))))
+
+test ("each verdict agrees with WCAG's formula, light and dark, in every state", \() => ui::Runtime::checked (\() =>
+    forEachList [false, true] (\dark => forEachList moods (\mood =>
+        plain = made (260, 20, 50, dark)
+        r = plain(mood = mood)
+        match Recipes::theme r
+            Error why => expect (why, "a theme")
+            Success theme => match Themes::colour (theme, shadcn::TokenBackground)
+                Error why => expect (why, "a page colour")
+                Success page =>
+                    all = View::styled r
+                    check "every sample is styled in ${mood}" "16" (toString (length all))
+                    forEachList all (\s =>
+                        under = match s.box.paint
+                            design::Solid colour => Colours::over (colour, page)
+                            _ => page
+                        found = (Board::verdict (s, page, false)).ratio
+                        check "${s.sample.label} ${mood} dark ${toString dark}" "true" (toString (abs (found - ratio (s.box.ink, under)) < 0.01)))))
+    forEachList (View::styled (made (260, 20, 50, false))) (\s => check "${s.sample.label} disabled" "1.0" (toString (Board::verdict (s, Colours::solid (255, 255, 255), true)).needed))))
+
+test ("the CSS offered is the theme in view, and only what it changes", \() => ui::Runtime::checked (\() =>
+    started ()
+    choose ("Hue", "135")
+    choose ("Lightness", "40")
+    choose (corner, "6")
+    expect (join (Recipes::css (recipe ())) " ", join ["--radius: 6px;", "--primary: oklch(0.4 0.2 135);", "--ring: oklch(0.4 0.2 135);", "--sidebar-primary: oklch(0.4 0.2 135);"] " ")
+    forEachList (Recipes::css (recipe ())) (\line => check "shows ${line}" "true" (toString (shown line)))
+    choose ("Lightness", "70")
+    expect (shown "--primary: oklch(0.7 0.2 135);", true)
+    expect (shown "--primary-foreground: oklch(0.145 0 0);", true)
+    expect (shown "--primary: oklch(0.4 0.2 135);", false)))
+
+test ("the studio's own text can be read, light and dark", \() => ui::Runtime::checked (\() =>
+    forEachList [false, true] (\dark => forEachList ["text", "secondary", "accent", "good", "danger"] (\ink => legible (ink, "background", dark)))
+    legible ("buttonText", "button", false)
+    legible ("buttonText", "button", true)))
+
+test ("what a host should never send is refused in words or changes nothing", \() => ui::Runtime::checked (\() =>
+    started ()
+    forEachList ["Hue", "Strength", "Lightness", corner] (\label => forEachList ["", "blue", "12px", "99999999999999999999"] (\junk =>
+        before = Recipes::css (recipe ())
+        choose (label, junk)
+        check "${label} ignores '${junk}'" (join before " ") (join (Recipes::css (recipe ())) " ")))
+    choose ("State", "melted")
+    expect (Semantics::labels (tree ()), "")
+    expect (shown "Contrast", false)
+    choose ("State", "")
+    expect (Semantics::labels (tree ()), join names "|")))

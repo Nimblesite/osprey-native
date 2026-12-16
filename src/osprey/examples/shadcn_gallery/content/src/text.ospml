@@ -1,0 +1,23 @@
+// Cutting text at marks. Every cut is total: a mark that is missing leaves all the text before it.
+namespace shadcn_content
+
+(** Cuts text in two. *)
+module Text
+    // The text either side of the first `mark`.
+    export cut (text, mark) = match indexOf text mark
+        Error _ => Cut(before = text, after = "")
+        Success at => Cut(before = take text at, after = drop (drop text at) (length mark))
+
+    // Where the first `mark` is, or the text's end.
+    export place (text, mark) = indexOf text mark ?: length text
+
+    // Whether any of `marks` starts `text`.
+    export opens (text, marks) = length (filterList (marks, \mark => startsWith (text, mark))) > 0
+
+    (** Removes one trailing mark when it is present. *)
+    export withoutEnd (text, mark) = match endsWith (text, mark)
+        true => take text (satSub (length text) (length mark))
+        false => text
+
+    // Lines joined as one sentence, as a browser wraps them.
+    export sentence text = join (mapList (lines text, trim)) " "

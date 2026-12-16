@@ -22,6 +22,7 @@ mod drawn_test_support;
 mod events;
 mod ffi;
 mod frame;
+mod home;
 mod host;
 mod launch;
 mod regions;
@@ -33,18 +34,15 @@ mod self_test;
 mod self_test_window;
 #[path = "smoke.rs"]
 mod replay;
+#[cfg(test)]
+mod symbol_names;
 mod store;
 #[cfg(all(test, not(app_dll)))]
 mod told_test_support;
 mod tree;
 mod view;
 
-/// The person's home folder: `HOME`, or `USERPROFILE` on Windows.
-pub(crate) fn home() -> Result<String, String> {
-    std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .map_err(|problem| format!("neither HOME nor USERPROFILE is set: {problem}"))
-}
+pub(crate) use home::home;
 
 /// Where this platform keeps application logs: `~/Library/Logs/Osprey` on macOS,
 /// `$XDG_STATE_HOME/osprey` (or `~/.local/state/osprey`) on Linux, `%LOCALAPPDATA%\Osprey\Logs` on Windows.

@@ -212,18 +212,13 @@ module Read
 
     flagged (members, name, absent) = foldList (members, absent, \(found, member) => flagNamed (name, found, member))
 
-    listNamed (name, member) = match member
-        ui::ToldList key items => Pick::either (key == name, items, [])
+    // The list or record member named `name`, or none.
+    kidsNamed (name, member) = match member
+        ui::ToldList key kids | ui::ToldRecord key kids => Pick::either (key == name, kids, [])
         _ => []
 
-    listed (members, name) = Lists::flatten (mapList (members, \member => listNamed (name, member)))
-
-    recordNamed (name, member) = match member
-        ui::ToldRecord key members => Pick::either (key == name, members, [])
-        _ => []
-
-    // The members of the record member called `name`, or none.
-    recorded (members, name) = Lists::flatten (mapList (members, \member => recordNamed (name, member)))
+    // Every list or record member called `name` under `members`, in telling order.
+    listed (members, name) = Lists::flatten (mapList (members, \member => kidsNamed (name, member)))
 
     (** The entries `told` keeps under its member named `name`, in drawing order.
     # Examples
@@ -278,7 +273,7 @@ module Read
 
     runs members = join (mapList (listed (members, "runs"), \run => words (inside run, "text"))) ""
 
-    control members = Control(controlKind = words (members, "kind"), controlText = firstOf [words (members, "label"), words (members, "text"), words (members, "title"), runs members], controlHint = firstOf [words (members, "prompt"), words (members, "symbol")], controlValue = words (members, "value"), controlTone = firstOf [words (members, "tone"), words (recorded (members, "style"), "ink")], controlOrdinal = whole (members, "event", 0 - 1), controlEnabled = flagged (members, "enabled", true), controlSelected = words (members, "selected"), controlChoices = listConcat (keys (members, "choices")) (listConcat (keys (members, "rows")) (keys (members, "tabs"))))
+    control members = Control(controlKind = words (members, "kind"), controlText = firstOf [words (members, "label"), words (members, "text"), words (members, "title"), runs members], controlHint = firstOf [words (members, "prompt"), words (members, "symbol")], controlValue = words (members, "value"), controlTone = firstOf [words (members, "tone"), words (listed (members, "style"), "ink")], controlOrdinal = whole (members, "event", 0 - 1), controlEnabled = flagged (members, "enabled", true), controlSelected = words (members, "selected"), controlChoices = listConcat (keys (members, "choices")) (listConcat (keys (members, "rows")) (keys (members, "tabs"))))
 
     own members = match words (members, "kind") == ""
         true => []

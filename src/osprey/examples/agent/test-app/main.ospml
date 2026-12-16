@@ -1094,7 +1094,7 @@ testing ("launch asks for the MCP documents, connects enabled servers and keeps 
     expectMcpTab (reopened.stepStore, ".mcp.json"))
 
 testing ("no MCP documents at all is no problem and no servers", \() =>
-    missing = McpModel::projectMissing (McpModel::globalMissing (McpModel::fresh projectFolder))
+    missing = McpModel::projectLoaded (McpModel::globalLoaded (McpModel::fresh projectFolder, McpModel::noDocument), McpModel::noDocument)
     expect (length missing.stateProblems, 0)
     expect (length missing.stateServers, 0)
     empty = McpModel::projectLoaded (McpModel::globalLoaded (McpModel::fresh projectFolder, "{}"), "{\"mcpServers\":{}}")

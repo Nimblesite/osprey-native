@@ -39,11 +39,20 @@ pub fn hex(text: &str) -> Option<Color> {
 pub struct Look {
     pub theme: Option<Rc<Theme>>,
     pub dark: bool,
+    /// The ink of the nearest frame that names one: what untoned words wear instead of `text`.
+    pub ink: Option<Color>,
+    /// The gap of the nearest frame that names one, in points.
+    pub spaced: Option<f64>,
 }
 
 impl Look {
-    /// The colour of the role `name`, if the theme names it.
+    /// The colour the role `name` is drawn in: the theme's, or for `text` the nearest frame's ink.
     pub fn colour(&self, name: &str) -> Option<Color> {
+        self.ink.filter(|_| name == "text").or_else(|| self.token(name))
+    }
+
+    /// The colour the theme itself gives the role `name`, if it names it.
+    pub fn token(&self, name: &str) -> Option<Color> {
         let token = self
             .theme
             .as_ref()?
@@ -62,10 +71,10 @@ impl Look {
             .map(|step| (*step).max(0) as f64)
     }
 
-    /// The gap between the children of a container: the scale's second step, as the GPUI host
-    /// uses it, else 8 points.
+    /// The gap between the children of a container: the nearest frame's, else the scale's second
+    /// step, as the GPUI host uses it, else 8 points.
     pub fn gap(&self) -> f64 {
-        self.step(1).unwrap_or(8.0)
+        self.spaced.or_else(|| self.step(1)).unwrap_or(8.0)
     }
 }
 

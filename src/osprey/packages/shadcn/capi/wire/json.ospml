@@ -1,0 +1,133 @@
+// Implements [DESIGN-CORE-OUTPUTS] [DESIGN-CORE-CABI]: pure JSON serialization for @osprey/design
+// models and versioned C ABI / standalone wasm32 envelopes. Shared by shadcn/capi and shadcn/wasm.
+namespace shadcn_wire
+
+import design::Colours
+import design::Roles
+import design::States
+
+(** Encodes @osprey/design styles, states, components and versioned envelopes to compact JSON. *)
+module StyleJson
+    zipStep (keys, vals, i) = match listGet keys i
+        Error _ => []
+        Success k => listConcat [JsonMember k (listGet vals i ?: JsonNull)] (zipStep (keys, vals, satAdd i 1))
+
+    zipObj (keys, vals) = JsonObject (zipStep (keys, vals, 0))
+    floats (ks, vs) = zipStep (ks, mapList (vs, \v => JsonFloat v), 0)
+    tagged (kind, rest) = JsonObject (listConcat [JsonMember "kind" (JsonString kind)] rest)
+    sideKeys () = ["top", "right", "bottom", "left"]
+
+    export rgba c = zipObj (["red", "green", "blue", "alpha", "hex"], [JsonInt c.red, JsonInt c.green, JsonInt c.blue, JsonFloat c.alpha, JsonString (Colours::hex c)])
+
+    stop s = zipObj (["at", "colour"], [JsonFloat s.at, rgba s.colour])
+
+    paint p = match p
+        design::NoPaint => tagged ("none", [])
+        design::Solid c => tagged ("solid", [JsonMember "colour" (rgba c)])
+        design::Linear g => tagged ("linear", [JsonMember "angle" (JsonFloat g.angle), JsonMember "stops" (JsonArray (mapList (g.stops, stop)))])
+
+    shadow s = zipObj (["x", "y", "blur", "spread", "colour", "inset"], [JsonFloat s.x, JsonFloat s.y, JsonFloat s.blur, JsonFloat s.spread, rgba s.colour, JsonBool s.inset])
+
+    edges e = JsonObject (floats (sideKeys (), [e.top, e.right, e.bottom, e.left]))
+
+    border b = zipObj (["widths", "colour"], [edges b.widths, rgba b.colour])
+
+    corners c = JsonObject (floats (["topLeft", "topRight", "bottomRight", "bottomLeft"], [c.topLeft, c.topRight, c.bottomRight, c.bottomLeft]))
+
+    ring r = zipObj (["width", "offset", "colour", "offsetColour", "platform"], [JsonFloat r.width, JsonFloat r.offset, rgba r.colour, rgba r.offsetColour, JsonBool r.platform])
+
+    alignName a = match a
+        design::Start => "start"
+        design::Center => "center"
+        design::End => "end"
+        design::Stretch => "stretch"
+        design::Between => "between"
+
+    flowName f = match f
+        design::Block => "block"
+        design::Row => "row"
+        design::Column => "column"
+        design::RowReverse => "row-reverse"
+        design::ColumnReverse => "column-reverse"
+        design::Grid => "grid"
+
+    movementName m = match m
+        design::Still => "still"
+        design::Pulse => "pulse"
+        design::EnterExit => "enter-exit"
+        design::Expand => "expand"
+        design::Spin => "spin"
+
+    typeStyle t = zipObj (
+    ["family", "size", "weight", "lineHeight", "tracking", "underline", "underlineOffset", "align", "wrap"],
+    [JsonString t.family, JsonFloat t.size, JsonInt t.weight, JsonFloat t.lineHeight, JsonFloat t.tracking, JsonBool t.underline, JsonFloat t.underlineOffset, JsonString (alignName t.align), JsonBool t.wrap]
+    )
+
+    motion m =
+        tr = zipObj (["duration", "easing", "properties"], [JsonInt m.transition.duration, JsonArray (mapList (m.transition.easing, \v => JsonFloat v)), JsonArray (mapList (m.transition.properties, \v => JsonString v))])
+        an = zipObj (["movement", "duration", "easing", "opacity", "scale", "slide"], [JsonString (movementName m.animation.movement), JsonInt m.animation.duration, JsonArray (mapList (m.animation.easing, \v => JsonFloat v)), JsonFloat m.animation.opacity, JsonFloat m.animation.scale, JsonFloat m.animation.slide])
+        zipObj (["transition", "animation"], [tr, an])
+
+    extent e = match e
+        design::Natural => tagged ("natural", [])
+        design::Sized l => tagged ("sized", floats (["share", "points"], [l.share, l.points]))
+
+    size s = zipObj (["width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"], mapList ([s.width, s.height, s.minWidth, s.minHeight, s.maxWidth, s.maxHeight], \v => extent v))
+
+    lenObj l = JsonObject (floats (["share", "points"], [l.share, l.points]))
+
+    shift s = zipObj (["x", "y"], [lenObj s.x, lenObj s.y])
+
+    placement p = match p
+        design::Flowing => tagged ("flowing", [])
+        design::Pinned pins => tagged ("pinned", zipStep (sideKeys (), mapList ([pins.top, pins.right, pins.bottom, pins.left], \v => extent v), 0))
+
+    gap g = JsonObject (floats (["row", "column"], [g.row, g.column]))
+
+    layout l = zipObj (
+    ["flow", "align", "justify", "hug", "hugHeight", "inline", "grow", "trailing", "columns", "rows", "column", "row", "rowSpan"],
+    [JsonString (flowName l.flow), JsonString (alignName l.align), JsonString (alignName l.justify), JsonBool l.hug, JsonBool l.hugHeight, JsonBool l.inline, JsonBool l.grow, JsonBool l.trailing, JsonArray (mapList (l.columns, \v => extent v)), JsonArray (mapList (l.rows, \v => extent v)), JsonInt l.column, JsonInt l.row, JsonInt l.rowSpan]
+    )
+
+    export boxStyle b = zipObj (
+    ["paint", "overlay", "ink", "border", "corners", "outline", "ring", "shadows", "text", "padding", "margin", "gap", "size", "layout", "placement", "shift", "turn", "clip", "opacity", "motion"],
+    [paint b.paint, paint b.overlay, rgba b.ink, border b.border, corners b.corners, ring b.outline, ring b.ring, JsonArray (mapList (b.shadows, \v => shadow v)), typeStyle b.text, edges b.padding, edges b.margin, gap b.gap, size b.size, layout b.layout, placement b.placement, shift b.shift, JsonFloat b.turn, JsonBool b.clip, JsonFloat b.opacity, motion b.motion]
+    )
+
+    export stateStyles ss = zipObj (["rest", "hover", "pressed", "focus-visible", "hover,focus-visible", "pressed,focus-visible"], mapList ([ss.rest, ss.hovered, ss.pressed, ss.focused, ss.hoveredFocused, ss.pressedFocused], \v => boxStyle v))
+
+    baseName b = match b
+        design::Box => "box"
+        design::Words => "words"
+        design::Press => "press"
+        design::Entry => "entry"
+        design::Flag => "flag"
+        design::Choose => "choose"
+        design::Pages => "pages"
+        design::Expander => "expander"
+        design::Overlay => "overlay"
+        design::Meter => "meter"
+        design::Lines => "lines"
+
+    deliversName d = match d
+        design::Nothing => "nothing"
+        design::Tapped => "tapped"
+        design::TextChanged => "text-changed"
+        design::FlagChanged => "flag-changed"
+        design::KeyChosen => "key-chosen"
+        design::Dismissed => "dismissed"
+
+    propJson p = zipObj (["name", "values", "initial"], [JsonString p.name, JsonArray (mapList (p.values, \v => JsonString v)), JsonString p.initial])
+
+    partJson p = zipObj (["name", "parent", "role", "labelled"], [JsonString p.name, JsonString p.parent, JsonString (Roles::name p.role), JsonBool p.labelled])
+
+    export component c = zipObj (
+    ["name", "base", "delivers", "explained", "props", "parts", "states"],
+    [JsonString c.name, JsonString (baseName c.base), JsonString (deliversName c.delivers), JsonBool c.explained, JsonArray (mapList (c.props, \v => propJson v)), JsonArray (mapList (c.parts, \v => partJson v)), JsonArray (mapList (c.states, \v => JsonString (States::name v)))]
+    )
+
+    encodeEnvelope obj = jsonEncode obj ?: "{\"version\":1,\"error\":{\"code\":\"encode\",\"message\":\"json encode failed\"}}"
+
+    export ok (version, payload) = encodeEnvelope (zipObj (["version", "ok"], [JsonInt version, payload]))
+
+    export error (version, code, message) = encodeEnvelope (zipObj (["version", "error"], [JsonInt version, zipObj (["code", "message"], [JsonString code, JsonString message])]))

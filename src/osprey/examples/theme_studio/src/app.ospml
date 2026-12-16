@@ -1,0 +1,42 @@
+// Theme Studio's callbacks and message routing ([UI-STORE], [NATIVE-SHM-EVENT]).
+namespace themestudio
+
+import ui::Runtime
+import ui::Messages
+import ui::Inputs
+
+(** The application every Osprey Native host runs. *)
+module App
+    // The appearance starts as the system's own.
+    initial context = with (Recipes::start, \r => r(dark = context.hostDark))
+
+    with (store, change) = Runtime::step (store(recipe = change store.recipe))
+
+    numbered (store, action, n) = match action
+        HueChosen => with (store, \r => r(hue = n))
+        ChromaChosen => with (store, \r => r(chroma = n))
+        LightnessChosen => with (store, \r => r(lightness = n))
+        RadiusChosen => with (store, \r => r(radius = n))
+        _ => Runtime::step store
+
+    // Words that are not a number change nothing.
+    texted (store, action, words) = match action
+        StateChosen => with (store, \r => r(mood = words))
+        _ => match parseInt words
+            Success n => numbered (store, action, n)
+            Error _ => Runtime::step store
+
+    touched (store, x, y, down) = match down
+        true => with (store, \r => r(picked = Board::hit (View::styled r, x, y, r.picked)))
+        false => Runtime::step store
+
+    // The board is the only surface that takes a pointer, Mend the only button and the appearance the only toggle.
+    pointed (store, input) = Inputs::route (input, \(_, _) => Runtime::step store, \(x, y, down, _) => touched (store, x, y, down), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store)
+
+    (** Routes each message to the change it makes; the rest leave the store as it is. *)
+    export update (_, store, message) =
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(onTap = \_ => with (store, Recipes::mended), onText = \(action, words) => texted (store, action, words), onToggle = \(_, on) => with (store, \r => r(dark = on)), onControl = \(_, input) => pointed (store, input)))
+
+    (** Theme Studio as its boundary runs it. *)
+    export program () = ui::Surfaces::themed (initial, update, View::regions, View::theme ())

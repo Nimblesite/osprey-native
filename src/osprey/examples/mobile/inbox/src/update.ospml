@@ -60,9 +60,7 @@ module Update
             true => unchanged (Model::set cached.model "status" "Loaded from SQLite · refresh when ready")
 
     loadedOk model event =
-        doc = jsonParse event ?: 0
-        count = jsonLength doc "rows"
-        _freed = jsonFree doc ?: 0
+        count = JsonDoc::scanned event (\doc => jsonLength doc "rows")
         match count
             0 => fetch (ready model)
             1 => restore model (eventValue event "rows[0].value")

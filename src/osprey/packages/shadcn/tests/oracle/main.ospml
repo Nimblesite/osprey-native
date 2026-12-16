@@ -1,0 +1,68 @@
+// [DESIGN-CORE-VERIFY] Golden snapshots of every shadcn component, headless. Each test draws one component from Osprey's styles alone, every
+// variant, size and state in both appearances, holds it to what the pinned shadcn draws pixel for pixel, then to its committed golden.
+// `make _shadcn-oracle` runs it from the workspace's root, this repository under .split. OSPREY_UPDATE_GOLDENS=1 writes the goldens,
+// SHADCN_ONLY=badge draws one component, CHROMIUM names the browser, GOLDENS_ENVIRONMENT what drew the goldens it is held to
+// ([NATIVE-GOLDENS-KEY]) and OSPREY_NATIVE the launcher that compares ([NATIVE-GOLDENS]).
+namespace shadcn_oracle
+
+import shadcn::Shadcn
+
+root () = env "PWD" ?: "."
+
+// The checkout, not the copy laid into the workspace: what a run updates is what git holds.
+suites () = "${root ()}/.split/src/osprey/packages/shadcn/tests"
+
+here () = "${suites ()}/oracle"
+
+work () = "${root ()}/target/shadcn-oracle"
+
+updating () = (env "OSPREY_UPDATE_GOLDENS" ?: "") == "1"
+
+run () = Run(work = work (), goldens = "${here ()}/goldens/headless/${env "GOLDENS_ENVIRONMENT" ?: osName ()}/${toString (Chromium::scale ())}x", update = updating ())
+
+// Arithmetic that overflows is a fault the test reports.
+faults name = match try (Steps::flat (mapList ([false, true], \dark => Gallery::drawn (run (), name, dark))))
+    Success found => found
+    Error fault => ["${name}: arithmetic fault ${toString fault.kind}"]
+
+only () = env "SHADCN_ONLY" ?: ""
+
+wanted name = only () == "" || only () == name
+
+drawn () = filterList (mapList (Shadcn::components (), \c => c.name), wanted)
+
+// A misspelt SHADCN_ONLY would otherwise pass with nothing compared.
+named () = match drawn ()
+    [] => "SHADCN_ONLY=${only ()} names no component"
+    _ => ""
+
+test ("there is a component to draw", \() => expect (named (), ""))
+
+test ("the pinned shadcn release bundles into one page", \() =>
+    match Stage::built ("${here ()}/page", work ())
+        Error why => expect (why, "")
+        Success folder => expect (folder, work ()))
+
+forEachList (drawn (), \name => test ("${name} drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its goldens", \() => expect (join (faults name) "\n", "")))
+
+measurements () = "${suites ()}/shadcn.tsv"
+
+held name = filterList (split (readFile (measurements ()) ?: "") "\n" ?: [], \line => startsWith (line, "${name}\t"))
+
+// The committed measurements with `name`'s lines in its place, every other component's kept.
+own (name, lines, other) = match other == name
+    true => lines
+    false => held other
+
+rewritten (name, lines) = Steps::flat (mapList (Shadcn::components (), \c => own (name, lines, c.name)))
+
+// `update` writes the component's measurements; otherwise they must be what shadcn draws today.
+compared (name, lines) = match updating ()
+    true => expect ((writeFile (measurements (), "${join (rewritten (name, lines)) "\n"}\n") ?: -1) > 0, true)
+    false => expect (join lines "\n", join (held name) "\n")
+
+measuredAs name = match Gallery::measured (run (), name)
+    Error why => expect (why, "")
+    Success lines => compared (name, lines)
+
+forEachList (drawn (), \name => test ("${name} measures in Chromium as the committed measurements say", \() => measuredAs name))

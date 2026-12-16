@@ -9,6 +9,9 @@
 mod capi;
 mod doctor;
 mod files;
+mod goldens;
+#[path = "../../gpui/src/home.rs"]
+mod home;
 mod kit;
 mod project;
 mod store;
@@ -32,6 +35,8 @@ const USAGE: &str = "usage:
   osprey-native run [--host <host>] [-- args]    build the application and open it in the host
   osprey-native build [--host <host>]            build the application for the host
   osprey-native hosts [list|add <host>|remove <host>]
+  osprey-native goldens <shots> <goldens> [--allow 0.1%] [--shade 4] [--update]
+                                                 hold new screenshots to saved ones
   osprey-native doctor                           say what each host needs on this machine
   osprey-native --version";
 
@@ -52,7 +57,7 @@ impl Context {
     fn from_environment() -> Result<Self, String> {
         let home = match std::env::var_os("OSPREY_NATIVE_HOME") {
             Some(named) => PathBuf::from(named),
-            None => PathBuf::from(user_home()?).join(".osprey").join("hosts"),
+            None => PathBuf::from(home::home()?).join(".osprey").join("hosts"),
         };
         let source = std::env::var("OSPREY_NATIVE_KITS").unwrap_or_else(|_| {
             format!("https://github.com/Nimblesite/osprey-native/releases/download/v{VERSION}")
@@ -66,12 +71,6 @@ impl Context {
             pkg,
         })
     }
-}
-
-fn user_home() -> Result<String, String> {
-    std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .map_err(|problem| format!("neither HOME nor USERPROFILE is set: {problem}"))
 }
 
 /// The value after `flag`, and the arguments without the pair.
@@ -119,6 +118,7 @@ pub fn run(arguments: &[String], out: &mut dyn Write) -> Result<(), String> {
         ["hosts"] | ["hosts", "list"] => store::list(&context, out),
         ["hosts", "add", name] => store::ensure(&context, name, out).map(|_| ()),
         ["hosts", "remove", name] => store::remove(&context, name, out),
+        ["goldens", ..] => say(out, &goldens::hold(ours.get(1..).unwrap_or_default())?),
         ["doctor"] => doctor::report(&context, out),
         _ => Err(USAGE.to_owned()),
     }

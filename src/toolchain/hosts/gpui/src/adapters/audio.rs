@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use super::audio_device::{AudioSink, BackendKind};
 use super::audio_ring::AudioRing;
 use super::audio_stream::{parse_samples, spawn_pcm_producer, wait_for_prebuffer, ProducerHandle};
-use super::process_input::{argv, one, optional_one, paired};
+use super::process_input::{argv, checked_pairs, one, optional_one};
 use super::process_policy::{require_absolute, QosPolicy};
 use super::{number, text};
 use crate::{ffi, rows::Ask};
@@ -123,29 +123,24 @@ pub(crate) fn reap() {
 }
 
 fn pairs(ask: &Ask, allowed: &[&str]) -> Result<Vec<String>, String> {
-    let items = ask.texts(3);
-    if !paired(&items, allowed) {
-        return Err("Invalid audio argument pairs".to_owned());
-    }
-    Ok(items)
+    checked_pairs(ask, allowed, "audio")
+}
+
+/// The number under `key`, none when it is absent, or a refusal naming the text that is no number.
+fn parsed<T: std::str::FromStr>(pairs: &[String], key: &str) -> Result<Option<T>, String> {
+    optional_one(pairs, key)?
+        .map(|raw| raw.parse().map_err(|_| format!("Invalid audio {key}: {raw}")))
+        .transpose()
 }
 
 fn parse_u32(pairs: &[String], key: &str, default: Option<u32>) -> Result<u32, String> {
-    match optional_one(pairs, key)? {
-        Some(raw) => raw
-            .parse::<u32>()
-            .map_err(|_| format!("Invalid audio {key}: {raw}")),
-        None => default.ok_or_else(|| format!("Process call requires exactly one {key}")),
-    }
+    parsed(pairs, key)?
+        .or(default)
+        .ok_or_else(|| format!("Process call requires exactly one {key}"))
 }
 
 fn parse_usize(pairs: &[String], key: &str, default: usize) -> Result<usize, String> {
-    match optional_one(pairs, key)? {
-        Some(raw) => raw
-            .parse::<usize>()
-            .map_err(|_| format!("Invalid audio {key}: {raw}")),
-        None => Ok(default),
-    }
+    Ok(parsed(pairs, key)?.unwrap_or(default))
 }
 
 fn validate_config(
@@ -309,23 +304,11 @@ fn status(ask: &Ask) -> Result<String, String> {
 fn step(ask: &Ask) -> Result<String, String> {
     let args = pairs(ask, &["handle", "frames", "presentFrames"])?;
     let handle = one(&args, "handle")?;
-    let frames = match optional_one(&args, "frames")? {
-        Some(raw) => Some(
-            raw.parse::<usize>()
-                .map_err(|_| format!("Invalid audio frames: {raw}"))?,
-        ),
-        None => None,
-    };
+    let frames = parsed::<usize>(&args, "frames")?;
     if frames.is_some_and(|count| count > MAX_BUFFER_FRAMES) {
         return Err(format!("Audio step exceeds {MAX_BUFFER_FRAMES} frames"));
     }
-    let present = match optional_one(&args, "presentFrames")? {
-        Some(raw) => Some(
-            raw.parse::<u64>()
-                .map_err(|_| format!("Invalid audio presentFrames: {raw}"))?,
-        ),
-        None => None,
-    };
+    let present = parsed::<u64>(&args, "presentFrames")?;
     let entry = lookup(&handle)?;
     let mut stream = entry
         .lock()

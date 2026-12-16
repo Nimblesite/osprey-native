@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites talon-e2e \
+.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -96,18 +96,26 @@ ferroui-raw-test:
 	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
 	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"
 
+# Compiles every Lean file in the folder $(1), then audits each with src/osprey/packages/uitest/tests/proofs/Axioms.lean: every theorem may
+# rest only on Lean's own axioms, so an `axiom`, a `sorry` or a `native_decide` fails. $(2) names the Lean sources of
+# shipped code, which the theorems must be about. The folder's `lean-toolchain` picks the Lean for all of it.
+define CHECK_PROOFS
+	mkdir -p target/proofs
+	@set -eu; root=$(CURDIR); cd $(1); modules=; shipped=; \
+	  for source in $(2); do module=$$(basename "$$source" .lean); lean --root="$$root/$$(dirname "$$source")" -DwarningAsError=true -o "$$root/target/proofs/$$module.olean" "$$root/$$source"; shipped="$$shipped $$module"; done; \
+	  for proof in *.lean; do LEAN_PATH="$$root/target/proofs" lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; modules="$$modules $${proof%.lean}"; done; \
+	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/src/osprey/packages/uitest/tests/proofs/Axioms.lean" $$modules --shipped $$shipped
+endef
+
 ## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
+	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
 	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
 	  tests=src/toolchain/hosts/ferroui/tests; \
 	  python3 "$$tests/prove_tags.py"; \
-	  for proof in $$tests/proofs/*.lean; do \
-	    proved=$$(cd $$tests/proofs && lean -DwarningAsError=true $$(basename $$proof)); \
-	    ! printf '%s' "$$proved" | grep -q sorryAx || { echo "$$proof: a proof rests on sorry"; exit 1; }; \
-	  done; \
 	  for memory in gc arc; do \
 	    for suite in capi kinds probe; do \
 	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
@@ -126,6 +134,18 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 	$(if $(MAC),cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo test --features desktop --test menu_bar)
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-self-test
+	$(if $(MAC),$(MAKE) -f scripts/make/osprey-native.mk ferroui-app-self-test)
+
+## ferroui-app-self-test: Each example's own self-test.json on the FerroUI host, its shots held pixel for pixel to its
+##                    goldens/ferroui/macos. FERROUI_UPDATE_GOLDENS=1 writes them. A Mac only: no Linux goldens yet.
+FERROUI_APPS ?= orrery theme_studio
+ferroui-app-self-test:
+	@set -eu; for app in $(FERROUI_APPS); do \
+	  from="$(CURDIR)/src/osprey/examples/$$app"; out="$(CURDIR)/target/ferroui-self-test/$$app"; mkdir -p "$$out/app"; \
+	  $(BIN) "$$from" --compile --quiet --no-warnings --target=macos -o "$$out/app/libOspreyApp.a" </dev/null; \
+	  (cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) OSPREY_NATIVE_APP_DIR="$$out/app" cargo run --features desktop -- \
+	    --self-test "$$from/self-test.json" "$$out" --headless --goldens "$$from/goldens/ferroui/macos" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)); \
+	done
 
 ## ferroui-self-test: The probe's self-test.json in a headless FerroUI window [UI-MACHINE-SELF-TEST] (FerroUI's CPU
 ##                    renderer, no display): each shot's PNG held pixel for pixel to the probe's goldens/ferroui/<os>
@@ -231,6 +251,17 @@ app-suites:
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
+# The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.
+GOLDENS_LAUNCHER = $(CURDIR)/target/launcher/release/osprey-native
+goldens-launcher:
+	cd src/toolchain/hosts/kit && cargo build --release --target-dir "$(CURDIR)/target/launcher"
+
+## goldens-suite: uitest::Goldens against real screenshots [NATIVE-GOLDENS]: one passes within its allowed percentage of
+##                difference and fails above it.
+goldens-suite: goldens-launcher
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(BIN) test src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
+
 ## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
@@ -240,6 +271,7 @@ ui-suites:
 	for package in uitest signal_flow graphics vscode markup; do \
 	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
+	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
 	$(BIN) test src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \
 	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
@@ -250,6 +282,90 @@ ui-suites:
 	python3 scripts/workbench-package.py --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
+	$(MAKE) -f scripts/make/osprey-native.mk design-suites
+
+## design-suites: @osprey/design, @osprey/shadcn, Material M3, generic Conformance across all 25 shadcn components,
+##                C ABI request/JSON suites, doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
+design-suites: shadcn-gallery-content
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	$(BIN) src/osprey/packages/design --doctests
+	$(BIN) src/osprey/packages/shadcn --doctests
+	for memory in gc arc; do \
+	  $(BIN) test src/osprey/packages/design/tests/kit --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-kit-$$memory.json || exit 1; \
+	  $(BIN) test src/osprey/packages/design/tests/material --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-material-$$memory.json || exit 1; \
+	  $(BIN) test src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
+	  $(BIN) test src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
+	done
+	mkdir -p target && $(BIN) src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out
+
+## shadcn-gallery-content: [SHADCN-GALLERY-WHOLE] Every component page of shadcn's, held to upstream at the pin byte for byte and
+##                read with no word or preview lost. UPDATE=1 brings the pages over again.
+shadcn-gallery-content:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
+	for memory in gc arc; do \
+	  UPDATE=$(UPDATE) $(BIN) test src/osprey/examples/shadcn_gallery/content/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json || exit 1; \
+	done
+
+## design-models: Every model.ospml in @osprey/design, @osprey/shadcn, the shadcn oracle, its gallery and @osprey/uitest is what typeDiagram
+##                generates from the .td beside it; UPDATE=1 writes them instead. The generator is ospreylang's, with the
+##                typediagram-core release pinned here by its digest.
+TYPEDIAGRAM_VERSION := 0.14.0
+TYPEDIAGRAM_SHA256 := 70b9c89a39a1b32cbfca03cb4f7e35850ab190f5b3f75d8c41476f42990ee257
+DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/shadcn/parts.td:packages/shadcn/src/parts_model.ospml:shadcn packages/shadcn/catalog.td:packages/shadcn/src/catalog.ospml:shadcn packages/shadcn/shadcn.td:packages/shadcn/src:shadcn packages/shadcn/tests/oracle/oracle.td:packages/shadcn/tests/oracle:shadcn_oracle packages/uitest/uitest.td:packages/uitest/src:uitest examples/shadcn_gallery/content/content.td:examples/shadcn_gallery/content/src:shadcn_content \
+	examples/shadcn_gallery/gallery.td:examples/shadcn_gallery/src:gallery examples/shadcn_gallery/previews.td:examples/shadcn_gallery/src/preview_model.ospml:gallery
+design-models:
+	mkdir -p target/typediagram
+	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null
+	echo "$(TYPEDIAGRAM_SHA256)  target/typediagram/typediagram-core-$(TYPEDIAGRAM_VERSION).tgz" | shasum -a 256 -c -
+	tar -xzf target/typediagram/typediagram-core-$(TYPEDIAGRAM_VERSION).tgz -C target/typediagram
+	@set -eu; for one in $(DESIGN_MODELS); do \
+	  schema=src/osprey/$${one%%:*}; rest=$${one#*:}; dest=$${rest%%:*}; ns=$${rest#*:}; \
+	  case "$$dest" in *.ospml) model=src/osprey/$$dest ;; *) model=src/osprey/$$dest/model.ospml ;; esac; \
+	  made=target/typediagram/$$ns-$$(basename "$$model"); \
+	  node scripts/make/osprey-schema.mjs target/typediagram/package/dist "$$schema" "$$made" "$$ns"; \
+	  $(BIN) fmt "$$made" >/dev/null; \
+	  if [ -n "$(UPDATE)" ]; then cp "$$made" ".split/$$model"; cp "$$made" "$$model"; fi; \
+	  cmp "$$made" "$$model" || { echo "$$model is not what $$schema generates: run make _design-models UPDATE=1"; exit 1; }; \
+	done
+
+## shadcn-oracle: The golden pictures [DESIGN-CORE-VERIFY]: every component drawn from Osprey's styles in a headless Chromium, held to
+##                shadcn's own pixel for pixel, to its committed golden and to the committed measurements. UPDATE=1 writes the
+##                goldens and measurements into this repository; ONLY=<component> draws one. The browser is Playwright's.
+##                It works in this workspace's own target/shadcn-oracle, so two workspaces never collide, and keeps its
+##                goldens by the system and browser that drew them [NATIVE-GOLDENS-KEY].
+ORACLE_PLAYWRIGHT := 1.64.1
+# The browser that release installs, so every machine draws with the same one.
+ORACLE_CHROMIUM := 1248
+ORACLE_SYSTEM = $(if $(MAC),macos-$(firstword $(subst ., ,$(shell sw_vers -productVersion))),$(shell uname -s))
+shadcn-oracle: goldens-launcher
+	npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell
+	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
+	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle
+
+## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
+design-proofs:
+	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
+
+## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
+##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.
+shadcn-capi-test: $(if $(MAC),_runtime_macos _runtime_ios_arc _runtime_ios_sim_arc)
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh test
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh package
+
+## shadcn-wasm-parity: Build standalone shadcn.wasm, validate with wasm-validate, and prove byte-for-byte parity
+##                     across Native Osprey, C ABI, Node WASI wasm32 and browser-shim wasm32 for all 25 components.
+shadcn-wasm-parity:
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh wasm
+	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh parity
+
+## shadcn-gallery-web: [SHADCN-GALLERY-OSPREY] Build the canvas app in the shared browser host for local review.
+.PHONY: shadcn-gallery-web web-bundle-deps
+SHADCN_GALLERY_WEB := $(CURDIR)/src/toolchain/hosts/web/build/shadcn
+shadcn-gallery-web: web-bundle-deps
+	OSPREY_BIN="$(abspath $(BIN))" node src/toolchain/hosts/web/scripts/build.mjs \
+	    --app src/osprey/examples/shadcn_gallery --title "shadcn component gallery" \
+	    --out "$(SHADCN_GALLERY_WEB)"
+	$(BIN) src/osprey/examples/shadcn_gallery/content --run --quiet --warnings-as-errors > "$(SHADCN_GALLERY_WEB)/routes.json"
 
 ## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that
 ##                   refuses every malformed bundle, the @osprey/workbench package published into a folder registry as the
@@ -264,14 +380,16 @@ workbench-bundle:
 
 ## talon-e2e: Talon Bank built for the web host against its ledger, then its Playwright suites and its journey
 ##            against its goldens.
-talon-e2e:
-	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
-	# The web build bundles the extension's shared UI styles and its icon font.
-	npm ci --prefix src/toolchain/vscode-extension --no-audit --no-fund
+talon-e2e: web-bundle-deps
 	node src/toolchain/hosts/web/scripts/build.mjs --app src/osprey/examples/talon/app --title "Talon Bank" \
 	    --out src/toolchain/hosts/web/build/talon --argument http://127.0.0.1:18790
 	cd src/osprey/examples/talon/playwright-e2e-tests && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
 	cd src/osprey/examples/talon/playwright-e2e-tests && npx playwright test && npx playwright test -c journey.config.js
+
+web-bundle-deps:
+	npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund
+	# The web build bundles the extension's shared UI styles and its icon font.
+	npm ci --prefix src/toolchain/vscode-extension --no-audit --no-fund
 
 ## compiler: The C runtime archives and the release osprey binary this product builds with.
 compiler: _runtime
@@ -279,17 +397,22 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary rust-hosts $(if $(MAC),swift-host ferroui-capi-test) web-host website-test app-suites talon-e2e
+native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:
 	cd src/toolchain/osprey-native-website && npm ci --no-audit --no-fund
 	$(MAKE) -C src/toolchain/osprey-native-website build
 
+.PHONY: native-website-gallery
+native-website-gallery: shadcn-gallery-web
+	SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" $(MAKE) -f scripts/make/osprey-native.mk native-website
+	cd src/toolchain/osprey-native-website && OSPREY_BIN="$(abspath $(BIN))" SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" npx playwright test tests/shadcn-section.spec.mjs
+
 ## website-test: The Osprey Native website's browser journeys against its built site, writing the
 ##               line coverage of its script to $(NATIVE_COVERAGE_DIR)/website.lcov.
 website-test: native-website
-	cd src/toolchain/osprey-native-website && npx playwright install --with-deps chromium && npm test
+	cd src/toolchain/osprey-native-website && npx playwright install --with-deps chromium && OSPREY_BIN="$(abspath $(BIN))" npm test
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	sed 's#^SF:#SF:src/toolchain/osprey-native-website/#' src/toolchain/osprey-native-website/coverage/site.lcov > $(NATIVE_COVERAGE_DIR)/website.lcov
 
@@ -320,13 +443,15 @@ gpui-app-self-test: $(if $(MAC),_runtime_macos)
 	$(COMPILER_BUILD)
 	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(APP_DIR)/run.sh --self-test "$(CURDIR)/$(SCRIPT_DIR)/self-test.json" "$(CURDIR)/target/gpui-self-test/$(notdir $(SCRIPT_DIR))" $(GPUI_WINDOW)
 
-## gpui-suites: Flock's, Painting's and Casting's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
-##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting}.json for scripts/coverage.mjs.
+## gpui-suites: Flock's, Painting's, Casting's, Orrery's and Theme Studio's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
+##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery,theme-studio}.json for scripts/coverage.mjs.
 gpui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
 	$(BIN) test src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
 	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
+	$(BIN) test src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
+	$(BIN) test src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works

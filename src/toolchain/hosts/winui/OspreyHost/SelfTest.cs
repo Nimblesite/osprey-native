@@ -165,19 +165,8 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     // shows them) and no frame has come for a moment, so an entrance or close animation is over —
     // a window that has not changed since its last frame is quiet at once. A window that keeps
     // laying out or drawing fails the step instead of capturing a blank or mid-animation picture.
-    async Task<string?> Settled(string what)
-    {
-        var clock = Stopwatch.StartNew();
-        while (Unsettled(DateTime.UtcNow))
-        {
-            if (clock.Elapsed > Still)
-            {
-                return $"{what} never settled within {Still.TotalSeconds:0} s";
-            }
-            await Task.Delay(Poll).ConfigureAwait(true);
-        }
-        return null;
-    }
+    async Task<string?> Settled(string what) =>
+        await Polled(() => !Unsettled(DateTime.UtcNow), Still, $"{what} never settled within {Still.TotalSeconds:0} s").ConfigureAwait(true);
 
     async Task<string?> Shoot(string name)
     {
@@ -425,20 +414,24 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         return holds();
     }
 
-    async Task<string?> Until(Func<bool> holds, string failure)
+    // Polls until `holds`, answering `failure` once `limit` has passed; null once it holds.
+    static async Task<string?> Polled(Func<bool> holds, TimeSpan limit, string failure)
     {
         var clock = Stopwatch.StartNew();
-        // A control a redraw just made has no size until layout runs, and would read as not shown.
-        while (!Laid(holds))
+        while (!holds())
         {
-            if (clock.Elapsed > patience)
+            if (clock.Elapsed > limit)
             {
-                return $"{failure} after {patience.TotalSeconds:0} s";
+                return failure;
             }
             await Task.Delay(Poll).ConfigureAwait(true);
         }
         return null;
     }
+
+    // A control a redraw just made has no size until layout runs, and would read as not shown.
+    async Task<string?> Until(Func<bool> holds, string failure) =>
+        await Polled(() => Laid(holds), patience, $"{failure} after {patience.TotalSeconds:0} s").ConfigureAwait(true);
 
     // The first element on screen that shows `words`: a text, a command's label, or an automation name.
     FrameworkElement? Find(string words) =>

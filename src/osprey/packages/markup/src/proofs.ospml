@@ -15,9 +15,21 @@ type ProofCertificate =
 module Proofs
     proofAttr () = "@design.proofCheck"
 
-    checkGetPut src = match Lens::put ([], src)
+    (** Whether what the lens `written` back is `src` itself: an edit of nothing changes nothing ([UI-MARKUP-VERIFY]).
+    # Examples
+    ```osprey
+    print "${Proofs::restores (Success(value = "a"), "a")} ${Proofs::restores (Success(value = "b"), "a")} ${Proofs::restores (Error(message = "no"), "a")}"
+    ```
+    ```output
+    true false false
+    ```
+    *)
+    export restores : (Result<string, string>, string) -> bool
+    restores (written, src) = match written
         Success out => out == src
         Error _ => false
+
+    checkGetPut src = restores (Lens::put ([], src), src)
 
     checkPutGetAndRetentive src = match Lens::get src
         Error _ => false

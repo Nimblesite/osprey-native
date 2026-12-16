@@ -1,0 +1,59 @@
+// `uitest::Goldens` against real screenshots ([NATIVE-GOLDENS]): a window before and after its text arrived. The launcher
+// compares, named by OSPREY_NATIVE.
+namespace uitestgoldens
+
+import uitest::Goldens
+
+window name = "src/toolchain/hosts/gpui/probe/goldens/ferroui/macos/${name}.png"
+
+work () = "target/uitest-goldens/${toString (nowUnixMillis ())}"
+
+drawn (shelf, name, from) =
+    size = fileSize (window from) ?: 0
+    bytes = readFileBytes (window from, 0, size) ?: []
+    expect (writeFileBytes ("${shelf.shots}/${name}.png", bytes) ?: 0, size)
+    expect (size > 1000, true)
+
+// A failure that does not say `want` is shown whole.
+saying (found, want) = match contains (found, want)
+    true => expect (true, true)
+    false => expect (found, want)
+
+says (found, words) = forEachList (words, \want => saying (found, want))
+
+made folder =
+    _all = makeDir "target"
+    _suite = makeDir "target/uitest-goldens"
+    _run = makeDir folder
+    expect ((makeDir "${folder}/shots" ?: -1) >= 0, true)
+    Goldens::shelf ("${folder}/shots", "${folder}/goldens")
+
+test ("a shot is held to its golden: unsaved, saved, unchanged, changed past the allowance, and within a wider one", \() =>
+    shelf = made (work ())
+    expect ("${shelf.percent} ${shelf.shade} ${shelf.update}", "0.1 4 false")
+    saving = shelf(update = true)
+    says (Goldens::held (shelf, "window"), ["golden comparison failed (1)", "window.png"])
+    drawn (shelf, "window", "1-started")
+    says (Goldens::held (shelf, "window"), ["window: no golden at ${shelf.goldens}/window.png"])
+    says (Goldens::heldAll shelf, ["window: no golden at ${shelf.goldens}/window.png"])
+    expect (Goldens::held (saving, "window"), "")
+    expect (Goldens::held (shelf(percent = 0.0, shade = 0), "window"), "")
+    expect (Goldens::heldAll shelf, "")
+    drawn (shelf, "window", "3-loaded")
+    says (Goldens::held (shelf, "window"), ["of 960000), more than the 0.1% allowed", "see ${shelf.shots}/window-diff.png"])
+    expect ((fileSize "${shelf.shots}/window-diff.png" ?: 0) > 1000, true)
+    expect (Goldens::held (shelf(percent = 99.9), "window"), "")
+    expect (Goldens::held (shelf(shade = 254), "window"), "")
+    drawn (shelf, "extra", "1-started")
+    says (Goldens::heldAll (shelf(percent = 99.9)), ["extra: no golden at"])
+    expect (Goldens::heldAll saving, "")
+    expect (Goldens::heldAll shelf, ""))
+
+test ("an allowance that could never fail and a launcher that is not there are failures, never passes", \() =>
+    shelf = Goldens::shelf ("no/such/shots", "no/such/goldens")
+    says (Goldens::held (shelf(percent = 100.0), "window"), ["100 is not a percentage from 0 to below 100"])
+    says (Goldens::held (shelf(shade = 256), "window"), ["--shade cannot be 256"])
+    says (Goldens::held (shelf(shade = 255), "window"), ["a shade of 255 allows any colour"])
+    missing = shelf(command = "no-such-launcher")
+    says (Goldens::held (missing, "window"), ["no-such-launcher: ", "Install the launcher, or name it in OSPREY_NATIVE."])
+    says (Goldens::heldAll missing, ["no-such-launcher: "]))

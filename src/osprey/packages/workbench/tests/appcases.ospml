@@ -141,16 +141,24 @@ module AppCases
         Success _ => true
         Error _ => false
 
+    told (text, parts, want) = forEachList (parts, \part => expect (has (text, part), want))
+
+    held (fields, names, want) = forEachList (names, \name => expect (Doc::has (fields, name), want))
+
+    reads (fields, pairs, read) = forEachList (pairs, \pair => expect (read (fields, pair.key), pair.value))
+
+    kept (after, before, names, read) = forEachList (names, \name => expect (read (after, name), read (before, name)))
+
     // Assertion tables: a run of checks that differ only in their literals
     // reads as one list, and every entry still reports its own soft assertion.
     (** Expects each of `parts` to occur in `text`. *)
-    export present (text, parts) = forEachList (parts, \part => expect (has (text, part), true))
+    export present (text, parts) = told (text, parts, true)
     (** Expects none of `parts` to occur in `text`. *)
-    export absent (text, parts) = forEachList (parts, \part => expect (has (text, part), false))
+    export absent (text, parts) = told (text, parts, false)
     (** Expects each of `names` to be a field of `fields`. *)
-    export holds (fields, names) = forEachList (names, \name => expect (Doc::has (fields, name), true))
+    export holds (fields, names) = held (fields, names, true)
     (** Expects none of `names` to be a field of `fields`. *)
-    export lacks (fields, names) = forEachList (names, \name => expect (Doc::has (fields, name), false))
+    export lacks (fields, names) = held (fields, names, false)
     (** Expects each flag in `names` to be `on` in `fields`. *)
     export flagIs (fields, names, on) = forEachList (names, \name => expect (Doc::flag (fields, name), on))
     (** Expects each flag in `names` to be set in `fields`. *)
@@ -158,13 +166,13 @@ module AppCases
     (** Expects each flag in `names` to be clear in `fields`. *)
     export unflagged (fields, names) = flagIs (fields, names, false)
     (** Expects each `key` of `pairs` to read as its `value` in `fields`. *)
-    export spelled (fields, pairs) = forEachList (pairs, \pair => expect (Doc::text (fields, pair.key), pair.value))
+    export spelled (fields, pairs) = reads (fields, pairs, Doc::text)
     (** Expects each `key` of `pairs` to count as its `value` in `fields`. *)
-    export sized (fields, pairs) = forEachList (pairs, \pair => expect (Doc::number (fields, pair.key), pair.value))
+    export sized (fields, pairs) = reads (fields, pairs, Doc::number)
     (** Expects each text field in `names` to read the same in `after` and `before`. *)
-    export agrees (after, before, names) = forEachList (names, \name => expect (Doc::text (after, name), Doc::text (before, name)))
+    export agrees (after, before, names) = kept (after, before, names, Doc::text)
     (** Expects each number field in `names` to be equal in `after` and `before`. *)
-    export counts (after, before, names) = forEachList (names, \name => expect (Doc::number (after, name), Doc::number (before, name)))
+    export counts (after, before, names) = kept (after, before, names, Doc::number)
 
     // One-value checks and the host-flow accessors the cases read next.
     (** The items of the `name` field of `envelope`'s stored document. *)

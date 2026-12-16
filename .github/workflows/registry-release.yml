@@ -15,7 +15,7 @@ on:
         description: The package under src/osprey/packages to release, or workbench (src/osprey/packages/workbench)
         required: true
         type: choice
-        options: [native, signal_flow, uitest, vscode, workbench]
+        options: [design, native, shadcn, signal_flow, uitest, vscode, workbench]
 
 permissions: {}
 
@@ -34,10 +34,10 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Nimblesite/osprey-packages/.github/actions/release@ed33aa398d86a55516bc9a2f35f8b144690b9b33
+      - uses: Nimblesite/osprey-packages/.github/actions/release@9ea6749f762f03af299ccbf129f44398ce4fc9c7 # v0.12.3
         with:
-          osprey-pkg-version: v0.11.0
+          osprey-pkg-version: v0.12.3
           project: ${{ inputs.package == 'workbench' && 'src/osprey/packages/workbench' || format('src/osprey/packages/{0}', inputs.package) }}

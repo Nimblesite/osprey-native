@@ -1,0 +1,133 @@
+// How a component is put together [DESIGN-CORE-COMPONENTS], built from closed unions with zero string parsing.
+namespace shadcn
+
+import design::Roles
+
+(** Builds typed component sheets and derives kit metadata from generated upstream names. *)
+module Anatomy
+    (** A part inside `parent` (`None` for root) with the classes upstream gives it.
+    # Examples
+    ```osprey
+    title = Anatomy::part (OfCard(_0 = CardTitle), Some(value = OfCard(_0 = CardHeader)), design::Heading, "leading-none font-semibold")
+    parent = match title.parent
+        Some p => Parts::name p
+        None => ""
+    print "${Parts::name title.part} in ${parent}"
+    ```
+    ```output
+    card-title in card-header
+    ```
+    *)
+    export part (partId, parent, role, classes) = Source(part = partId, parent = parent, role = role, browser = "", reach = ReachSelf, classes = classes, choices = [])
+
+    (** A child part inside `parent` with the classes upstream gives it.
+    # Examples
+    ```osprey
+    title = Anatomy::child (OfCard(_0 = CardTitle), OfCard(_0 = CardHeader), design::Heading, "font-semibold")
+    print (Parts::name title.part)
+    ```
+    ```output
+    card-title
+    ```
+    *)
+    export child (partId, parent, role, classes) = part (partId, Some(value = parent), role, classes)
+
+    (** An SVG icon sub-part reached via `ReachSvg` inside `parent`.
+    # Examples
+    ```osprey
+    icon = Anatomy::svg (OfButton(_0 = ButtonIcon), OfButton(_0 = ButtonRoot), "size-4")
+    print "${Parts::name icon.part} ${icon.reach}"
+    ```
+    ```output
+    button-icon ReachSvg
+    ```
+    *)
+    export svg (partId, parent, classes) = partOf (partId, Some(value = parent), design::Presentation, ReachSvg, "", classes, [])
+
+    (** A part upstream gives no classes of its own, reached through `reach` inside `parent`.
+    # Examples
+    ```osprey
+    value = Anatomy::bare (OfSelect(_0 = SelectValue), OfSelect(_0 = SelectTrigger), design::PlainText, ReachSelectValue)
+    print "${Parts::name value.part} ${value.reach}"
+    ```
+    ```output
+    select-value ReachSelectValue
+    ```
+    *)
+    export bare (partId, parent, role, reach) = partOf (partId, Some(value = parent), role, reach, "", "", [])
+
+    (** A child part whose text the browser centres, as it does in a `button`.
+    # Examples
+    ```osprey
+    close = Anatomy::centred (OfDialog(_0 = DialogClose), OfDialog(_0 = DialogContent), design::Button, "rounded-xs")
+    print close.browser
+    ```
+    ```output
+    text-center
+    ```
+    *)
+    export centred (partId, parent, role, classes) = partOf (partId, Some(value = parent), role, ReachSelf, "text-center", classes, [])
+
+    (** A part with explicit child reach selector, browser defaults and typed prop-value class additions.
+    # Examples
+    ```osprey
+    icon = Anatomy::partOf (OfButton(_0 = ButtonIcon), Some(value = OfButton(_0 = ButtonRoot)), design::Presentation, ReachSvg, "", "", [])
+    print "${Parts::name icon.part} ${icon.reach}"
+    ```
+    ```output
+    button-icon ReachSvg
+    ```
+    *)
+    export partOf (partId, parent, role, reach, browser, classes, choices) = Source(part = partId, parent = parent, role = role, browser = browser, reach = reach, classes = classes, choices = choices)
+
+    (** Classes added when a typed `PropValue` holds.
+    # Examples
+    ```osprey
+    c = Anatomy::choice (ButtonSizeIs(_0 = ButtonSizeSm), "h-8")
+    print c.classes
+    ```
+    ```output
+    h-8
+    ```
+    *)
+    export choice (when, classes) = Choice(when = when, classes = classes)
+
+    parentName parent = match parent
+        None => ""
+        Some p => Parts::name p
+
+    described (source : Source) = design::Part(name = Parts::name source.part, parent = parentName source.parent, role = source.role, labelled = Roles::labelled source.role)
+
+    (** Lists as one list.
+    # Examples
+    ```osprey
+    print (join (Anatomy::joined [["a"], ["b", "c"]]) " ")
+    ```
+    ```output
+    a b c
+    ```
+    *)
+    export joined lists = foldList (lists, [], \(all, some) => listConcat all some)
+
+    (** A typed component sheet: its kit anatomy derives names and props straight from generated upstream tables.
+    # Examples
+    ```osprey
+    sheet = Anatomy::sheet (CompLabel, design::Words, design::Nothing, [design::Disabled], [Anatomy::part (OfLabel, None, design::PlainText, "text-sm")])
+    print "${sheet.anatomy.name} ${length sheet.anatomy.parts} ${length sheet.anatomy.states}"
+    ```
+    ```output
+    label 1 1
+    ```
+    *)
+    export sheet (component, base, delivers, states, sources) =
+        Sheet(
+        component = component,
+        anatomy = design::Component(
+        name = Names::componentName component,
+        base = base,
+        delivers = delivers,
+        explained = listContains states design::Invalid,
+        props = Names::componentProps component,
+        parts = mapList (sources, described),
+        states = states),
+        sources = sources)

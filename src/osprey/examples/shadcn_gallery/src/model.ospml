@@ -1,0 +1,149 @@
+namespace gallery
+
+// Generated from typeDiagram [CONV-OSPREY].
+type Act =
+    Touched
+        tile : int
+
+type Span =
+    top : float
+    bottom : float
+
+type Area =
+    left : float
+    top : float
+    wide : float
+    tall : float
+
+type Navigation =
+    Local
+        location : shadcn_content::Location
+    Opening
+    Viewing
+        location : shadcn_content::Location
+        address : string
+    AddressFailed
+        reason : string
+
+type Introduction =
+    shapes : List<ui::Primitive>
+    preview : Area
+
+type Disclosure =
+    id : string
+    question : string
+    answer : string
+    disabled : bool
+
+type DisclosureExample =
+    name : string
+    multiple : bool
+    boxed : bool
+    items : List<Disclosure>
+
+type Lettering =
+    key : string
+    item : Disclosure
+    question : List<ui::Primitive>
+    answer : List<ui::Primitive>
+    full : float
+    last : bool
+
+type DisclosureRow =
+    lettering : Lettering
+    trigger : Area
+    height : float
+
+type LaidExample =
+    example : DisclosureExample
+    frame : Area
+    items : List<Lettering>
+
+type PlacedExample =
+    laid : LaidExample
+    rows : List<DisclosureRow>
+
+type AccordionInks =
+    ground : design::Rgba
+    divider : design::Rgba
+    icon : design::BoxStyle
+
+type Drawn =
+    shapes : List<ui::Primitive>
+    controls : List<ui::Accessible>
+
+type Word =
+    text : string
+    look : design::BoxStyle
+    coded : bool
+    spaced : bool
+
+type Read =
+    words : List<Word>
+    spaced : bool
+
+type Anchor =
+    label : string
+    address : string
+    place : Area
+
+type Frame =
+    name : string
+    place : Area
+
+type Flow =
+    bottom : float
+    headed : bool
+    after : float
+    shapes : List<ui::Primitive>
+    anchors : List<Anchor>
+    frames : List<Frame>
+
+type Inks =
+    ink : design::Rgba
+    quiet : design::Rgba
+    rule : design::Rgba
+    muted : design::Rgba
+    code : design::Rgba
+
+type Tile =
+    number : int
+    tall : float
+    shapes : List<ui::Primitive>
+
+type Laid =
+    key : string
+    problem : string
+    ground : design::Rgba
+    anchors : List<Anchor>
+    examples : List<LaidExample>
+    inlinePreviews : List<gallery::PlacedInline>
+    tiles : List<Tile>
+
+type Move =
+    key : string
+    from : float
+    toward : float
+    began : Option<float>
+    duration : float
+    easing : List<float>
+
+type Told =
+    now : float
+    reduced : bool
+
+type Store =
+    dark : bool
+    wide : float
+    tall : float
+    x : float
+    y : float
+    down : bool
+    last : string
+    navigation : Navigation
+    expanded : List<string>
+    armed : string
+    page : Laid
+    moving : List<Move>
+    clock : float
+    ticking : bool

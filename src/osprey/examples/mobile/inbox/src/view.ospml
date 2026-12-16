@@ -13,11 +13,7 @@ module View
     export saved model id = contains model.saved ("|" + id + "|")
 
     (** Whether an issue with the id `wanted` is in `model`'s items. *)
-    export exists model wanted =
-        doc = jsonParse model.items ?: 0
-        found = containsId doc 0 (jsonLength doc "") wanted
-        _freed = jsonFree doc ?: 0
-        found
+    export exists model wanted = JsonDoc::scanned model.items (\doc => containsId doc 0 (jsonLength doc "") wanted)
 
     containsId doc index count wanted = match index >= count
         true => false
@@ -32,9 +28,9 @@ module View
 
     metadata model doc prefix =
         local = Annotations::get model.annotations (Json::scalar doc (prefix + ".id"))
-        Json::members [Json::strField "body" (Json::scalar doc (prefix + ".body")), Json::strField "labels" (Json::scalar doc (prefix + ".labels")), Json::strField "note" local.note, Json::strField "priority" local.priority]
+        Json::members [JsonDoc::strField "body" doc (prefix + ".body"), JsonDoc::strField "labels" doc (prefix + ".labels"), Json::strField "note" local.note, Json::strField "priority" local.priority]
 
-    item model doc prefix bookmarked = Json::obj (Json::members [Json::strField "id" (Json::scalar doc (prefix + ".id")), Json::numField "number" (parseInt (Json::scalar doc (prefix + ".number")) ?: 0), Json::strField "title" (Json::scalar doc (prefix + ".title")), Json::strField "url" ("https://github.com/" + model.repo + "/issues/" + Json::scalar doc (prefix + ".number")), Json::strField "author" (Json::scalar doc (prefix + ".author")), Json::numField "comments" (parseInt (Json::scalar doc (prefix + ".comments")) ?: 0), Json::rawField "bookmarked" (toString bookmarked), metadata model doc prefix])
+    item model doc prefix bookmarked = Json::obj (Json::members [JsonDoc::strField "id" doc (prefix + ".id"), JsonDoc::numField "number" doc (prefix + ".number"), JsonDoc::strField "title" doc (prefix + ".title"), Json::strField "url" ("https://github.com/" + model.repo + "/issues/" + Json::scalar doc (prefix + ".number")), JsonDoc::strField "author" doc (prefix + ".author"), JsonDoc::numField "comments" doc (prefix + ".comments"), Json::rawField "bookmarked" (toString bookmarked), metadata model doc prefix])
 
     detail model doc index count = match index >= count
         true => "null"
@@ -65,8 +61,6 @@ module View
 
     (** `model` as the JSON document the UI draws: the issues matching its search and filter, the selected issue's detail, and its status and errors. *)
     export render model =
-        doc = jsonParse model.items ?: 0
-        result = rows model doc 0 (jsonLength doc "") "" 0
-        output = document model result (detail model doc 0 (jsonLength doc ""))
-        _freed = jsonFree doc ?: 0
-        output
+        JsonDoc::scanned model.items (\doc =>
+            result = rows model doc 0 (jsonLength doc "") "" 0
+            document model result (detail model doc 0 (jsonLength doc "")))

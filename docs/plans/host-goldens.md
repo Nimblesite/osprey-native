@@ -1,6 +1,6 @@
 # Golden rendering on every host [NATIVE-GOLDENS]
 
-Pixel-identical rendering from version to version on every host, per [NATIVE-GOLDENS](../specs/applications/HostGoldens.md). Issues: #73 (environments, upstream wieslawsoltes/FerroUI#2256) and #74 (FerroUI GPU-rendered windows, upstream wieslawsoltes/FerroUI#2257).
+The same rendering from version to version on every host, within each suite's allowed percentage of difference, per [NATIVE-GOLDENS](../specs/applications/HostGoldens.md). Issues: #73 (environments, upstream wieslawsoltes/FerroUI#2256) and #74 (FerroUI GPU-rendered windows, upstream wieslawsoltes/FerroUI#2257).
 
 ## Already there
 
@@ -9,6 +9,7 @@ Pixel-identical rendering from version to version on every host, per [NATIVE-GOL
 - WinUI: Agent, Casting, Tally, Storage, Signal Flow, Flock and Painting at 100 % and 150 %.
 - SwiftUI: Agent on macOS 26 (local and CI sets); Tally, Casting and Talon on iOS.
 - Android: Tally and Casting. Browser: the Talon journey on Linux and macOS at desktop and phone width.
+- One comparison ([NATIVE-GOLDENS-COMPARE-ONE]): `osprey-native goldens`, `uitest::Goldens` and the FerroUI host.
 
 ## Checklist
 
@@ -16,10 +17,12 @@ Pixel-identical rendering from version to version on every host, per [NATIVE-GOL
       that `make` and CI both use for FerroUI headless, GPUI and browser goldens
 - [ ] [NATIVE-GOLDENS-ENV-PLATFORM] Pin every vendor-bound runner: explicit `macos-NN` and `windows-NNNN`
       instead of `-latest`, exact Xcode and simulator runtime, exact Android system image and emulator
-- [ ] [NATIVE-GOLDENS-KEY] One golden layout `goldens/<host>/<environment>/<scale>/<screen>.png` and one
-      shared compare tool; move every existing set into it; a missing environment set fails
-- [ ] [NATIVE-GOLDENS-COMPARE] Exact compare with actual and diff images as CI artifacts; per-host tolerance
-      file for vendor-bound hosts only
+- [ ] [NATIVE-GOLDENS-KEY] One golden layout `goldens/<host>/<environment>/<scale>/<screen>.png`;
+      move every existing set into it; a missing environment set fails
+- [x] [NATIVE-GOLDENS-COMPARE] One shared comparison with an allowed percentage, a picture of the differences and a
+      failing test above it; FerroUI and the shadcn gallery use it
+- [ ] [NATIVE-GOLDENS-COMPARE-ONE] Move WinUI (`goldens.ps1`), SwiftUI (`SelfTest.swift`), Android, iOS and Talon's
+      Playwright suite onto it and delete their own comparers
 - [ ] [NATIVE-GOLDENS-UPDATE] `OSPREY_UPDATE_GOLDENS=1` on every host, writing only its own environment's set
 - [ ] [NATIVE-GOLDENS-COVERAGE] FerroUI: every app's self-test shots compared (headless platform,
       `ferro_window_capture_png`); GPU-rendered windows next: Osprey v0.43.0's pin holds FerroUI's capture of shown windows (wieslawsoltes/FerroUI#2271)

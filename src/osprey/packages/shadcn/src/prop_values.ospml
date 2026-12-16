@@ -1,0 +1,75 @@
+// Generated from pinned shadcn@4.24.1 by tests/emit_code.ospml [SHADCN-TYPED]. Do not edit by hand.
+namespace shadcn
+
+(** Parses Tailwind `data-[prop=value]` attributes once into `PropValue` and compares `PropValue`s by union. *)
+module PropValues
+
+    offOn () = [false, true]
+
+    // One list per prop, in the order of `Names::componentProps` and its values.
+    valuesFor comp = match comp
+        CompButton => [mapList ([ButtonDefault, ButtonDestructive, ButtonOutline, ButtonSecondary, ButtonGhost, ButtonLink], \v => ButtonVariantIs(_0 = v)), mapList ([ButtonSizeDefault, ButtonSizeXs, ButtonSizeSm, ButtonSizeLg, ButtonSizeIcon, ButtonSizeIconXs, ButtonSizeIconSm, ButtonSizeIconLg], \v => ButtonSizeIs(_0 = v)), mapList (offOn (), \v => IconIs(_0 = v))]
+        CompToggle => [mapList ([ToggleDefault, ToggleOutline], \v => ToggleVariantIs(_0 = v)), mapList ([ToggleSizeDefault, ToggleSizeSm, ToggleSizeLg], \v => ToggleSizeIs(_0 = v))]
+        CompBadge => [mapList ([BadgeDefault, BadgeSecondary, BadgeDestructive, BadgeOutline, BadgeGhost, BadgeLink], \v => BadgeVariantIs(_0 = v)), mapList (offOn (), \v => AsChildIs(_0 = v))]
+        CompSeparator => [mapList ([Horizontal, Vertical], \v => OrientationIs(_0 = v))]
+        CompInput => [mapList ([InputText, InputFile], \v => InputKindIs(_0 = v))]
+        CompSwitch => [mapList ([SwitchSizeDefault, SwitchSizeSm], \v => SwitchSizeIs(_0 = v))]
+        CompTabs => [mapList ([TabsDefault, TabsLine], \v => TabsVariantIs(_0 = v)), mapList ([Horizontal, Vertical], \v => OrientationIs(_0 = v))]
+        CompAccordion => [mapList (offOn (), \v => LastIs(_0 = v))]
+        CompSelect => [mapList ([SelectSizeDefault, SelectSizeSm], \v => SelectSizeIs(_0 = v)), mapList (offOn (), \v => PlaceholderIs(_0 = v)), mapList ([ItemAligned, Popper], \v => SelectPositionIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompCard => [mapList (offOn (), \v => ActionIs(_0 = v)), mapList (offOn (), \v => BorderIs(_0 = v))]
+        CompAlert => [mapList ([AlertDefault, AlertDestructive], \v => AlertVariantIs(_0 = v)), mapList (offOn (), \v => IconIs(_0 = v))]
+        CompPopover => [mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompTooltip => [mapList ([Top, Bottom, Left, Right], \v => SideIs(_0 = v))]
+        CompTable => [mapList (offOn (), \v => LastIs(_0 = v)), mapList (offOn (), \v => CheckboxIs(_0 = v))]
+        CompAlertDialog => [mapList ([AlertDialogSizeDefault, AlertDialogSizeSm], \v => AlertDialogSizeIs(_0 = v)), mapList (offOn (), \v => MediaIs(_0 = v))]
+        CompDropdownMenu => [mapList ([MenuDefault, MenuDestructive], \v => MenuVariantIs(_0 = v)), mapList (offOn (), \v => InsetIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompContextMenu => [mapList ([MenuDefault, MenuDestructive], \v => MenuVariantIs(_0 = v)), mapList (offOn (), \v => InsetIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        _ => []
+
+    at (values, i) = match listGet values i
+        Error _ => Error(message = "none")
+        Success v => Success(value = v)
+
+    after (texts, choices, text, i) = match at (texts, i)
+        Error why => Error(message = why)
+        Success found => match found == text
+            true => at (choices, i)
+            false => after (texts, choices, text, satAdd i 1)
+
+    (** The one of `choices` standing where `text` stands in `texts`.
+    # Examples
+    ```osprey
+    print "${PropValues::chosen (["sm", "lg"], [1, 2], "lg") ?: 0}"
+    ```
+    ```output
+    2
+    ```
+    *)
+    export chosen (texts, choices, text) = after (texts, choices, text, 0)
+
+    (** Reads an upstream Tailwind `data-[prop=value]` pair for `comp` into a `PropValue`.
+    # Examples
+    ```osprey
+    print "${PropValues::same (PropValues::forComponent (CompTabs, "variant", "line") ?: IconIs(_0 = false), TabsVariantIs(_0 = TabsLine))}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export forComponent (comp, prop, value) =
+        props = Names::componentProps comp
+        names = mapList (props, \(p : design::Prop) => p.name)
+        texts = chosen (names, mapList (props, \(p : design::Prop) => p.values), prop) ?: []
+        chosen (texts, chosen (names, valuesFor comp, prop) ?: [], value)
+
+    (** Typed equality on `PropValue`, with zero string comparisons.
+    # Examples
+    ```osprey
+    print "${PropValues::same (IconIs(_0 = true), IconIs(_0 = true))} ${PropValues::same (IconIs(_0 = true), IconIs(_0 = false))}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export same (a, b) = structuralEquals(a, b)

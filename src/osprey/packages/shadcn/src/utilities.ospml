@@ -1,0 +1,407 @@
+// Tailwind utilities [SHADCN-TAILWIND]: the style edits one class makes. Classes a renderer has no use for make none.
+namespace shadcn
+
+import design::Colours
+import design::Styles
+
+(** Reads a Tailwind class without its variants as style edits. *)
+module Utilities
+    none () = Success(value = [])
+
+    one edit = Success(value = [edit])
+
+    unread class = Error(message = "unknown class `${class}`")
+
+    // `[13px]` without its brackets.
+    bare text = replace (replace text "[" "" ?: text) "]" "" ?: text
+
+    then (found, next) = match found
+        Success value => next value
+        Error message => Error(message = message)
+
+    points (text, next) = then (Lengths::read text, \(found : design::Length) => next found.points)
+
+    pointed (text, make) = points (text, \v => one (make v))
+
+    extent text = match text == "fit" || text == "none"
+        true => Success(value = design::Natural)
+        false => match Lengths::read text
+            Success found => Success(value = design::Sized(_0 = found))
+            Error message => Error(message = message)
+
+    // Tailwind's container widths; everything else is a length.
+    widest text = match text
+        "xs" => extent "[320px]"
+        "lg" => extent "[512px]"
+        _ => extent text
+
+    faded (colour, percent) = match parseFloat percent
+        Success value => Success(value = Colours::fade (colour, value / 100.0))
+        Error _ => Error(message = "`${percent}` is not an opacity")
+
+    named (theme, name) = match name
+        "white" => Success(value = Colours::solid (255, 255, 255))
+        "black" => Success(value = Colours::solid (0, 0, 0))
+        "transparent" => Success(value = Colours::clear ())
+        "sonner-description" => Success(value = Themes::sonnerDescription theme.appearance)
+        "sonner-cancel" => Success(value = Themes::sonnerCancel theme.appearance)
+        _ => then (Names::colourToken name, \tok => Themes::colour (theme, tok))
+
+    // `primary/90` is the token at 90% of its own opacity.
+    colour (theme, text) = match split text "/" ?: []
+        [name, percent] => then (named (theme, name), \found => faded (found, percent))
+        _ => named (theme, text)
+
+    inked (theme, text, make) = then (colour (theme, text), \found => one (make found))
+
+    filled found = design::SetPaint(_0 = design::Solid(_0 = found))
+
+    bezier text = match text
+        "out" => [0.0, 0.0, 0.58, 1.0]
+        "pulse" => [0.4, 0.0, 0.6, 1.0]
+        _ => [0.4, 0.0, 0.2, 1.0]
+
+    // `[ease]` is CSS's own word; the rest are Tailwind's.
+    easing name = match name
+        "[ease]" => timed (Styles::ease ())
+        "linear" => timed [0.0, 0.0, 1.0, 1.0]
+        "in" => timed [0.4, 0.0, 1.0, 1.0]
+        "out" => timed [0.0, 0.0, 0.2, 1.0]
+        "in-out" => timed (bezier "")
+        _ => Error(message = name)
+
+    timed points = one (design::SetEasing(_0 = design::Curve(points = points)))
+
+    moves properties = one (design::SetTransition(_0 = design::Transition(duration = 150, easing = bezier "", properties = properties)))
+
+    shape () = ["transform", "translate", "scale", "rotate"]
+
+    paints () = ["color", "background-color", "border-color", "outline-color", "text-decoration-color", "fill", "stroke"]
+
+    transition name = match name
+        "all" => moves ["all"]
+        "shadow" => moves ["box-shadow"]
+        "opacity" => moves ["opacity"]
+        "transform" => moves (shape ())
+        "colors" => moves (paints ())
+        "none" => one (design::SetTransition(_0 = design::Transition(duration = 0, easing = [], properties = [])))
+        _ => moves (split (bare name) "," ?: [])
+
+    animated (movement, duration, easing) = one (design::SetAnimation(_0 = design::Animation(movement = movement, duration = duration, easing = easing, opacity = 1.0, scale = 1.0, slide = 0.0)))
+
+    animate name = match name
+        "in" => animated (design::EnterExit, 150, Styles::ease ())
+        "pulse" => animated (design::Pulse, 2000, bezier "pulse")
+        "spin" => animated (design::Spin, 1000, [0.0, 0.0, 1.0, 1.0])
+        "accordion-down" => animated (design::Expand, 200, bezier "out")
+        _ => none ()
+
+    layer (y, blur, spread, alpha) = design::Shadow(x = 0.0, y = y, blur = blur, spread = spread, colour = Colours::fade (Colours::solid (0, 0, 0), alpha), inset = false)
+
+    cast layers = one (design::SetShadows(_0 = design::Shadows(layers = layers)))
+
+    shadow name = match name
+        "xs" => cast [layer (1.0, 2.0, 0.0, 0.05)]
+        "sm" => cast [layer (1.0, 3.0, 0.0, 0.1), layer (1.0, 2.0, -1.0, 0.1)]
+        "md" => cast [layer (4.0, 6.0, -1.0, 0.1), layer (2.0, 4.0, -2.0, 0.1)]
+        "lg" => cast [layer (10.0, 15.0, -3.0, 0.1), layer (4.0, 6.0, -4.0, 0.1)]
+        "toast" => cast [layer (4.0, 12.0, 0.0, 0.1)]
+        "none" => cast []
+        _ => unread "shadow-${name}"
+
+    radius (theme, name) = match name
+        "none" => Success(value = 0.0)
+        "xs" => Success(value = 2.0)
+        "full" => Success(value = 9999.0)
+        _ => match Names::radiusToken name
+            Success token => Success(value = Themes::radius (theme, token))
+            Error _ => points (name, \v => Success(value = v))
+
+    sized (size, height) = Success(value = [design::SetTextSize(_0 = size), design::SetLineHeight(_0 = height)])
+
+    text (theme, name) = match name
+        "xs" => sized (12.0, 16.0)
+        "sm" => sized (14.0, 20.0)
+        "base" => sized (16.0, 24.0)
+        "lg" => sized (18.0, 28.0)
+        "left" => one (design::SetTextAlign(_0 = design::Start))
+        "center" => one (design::SetTextAlign(_0 = design::Center))
+        "current" => none ()
+        "balance" => none ()
+        _ => match startsWith (name, "[")
+            true => pointed (name, \v => design::SetTextSize(_0 = v))
+            false => inked (theme, name, \v => design::SetInk(_0 = v))
+
+    track text = match text
+        "1fr" => extent "full"
+        "auto" => extent "fit"
+        _ => extent "[${text}]"
+
+    tracked (found, text) = then (found, \tracks => then (track text, \next => Success(value = listAppend tracks next)))
+
+    // `3` is three equal tracks, `none` leaves them to the content, and brackets list each one.
+    listed name = match startsWith (name, "[")
+        true => split (bare name) "_" ?: []
+        false => match name
+            "none" => []
+            _ => fold (range (0, parseInt name ?: 0), [], \(all, _) => listAppend all "1fr")
+
+    // Tailwind counts to twelve.
+    twelfth name = match parseInt name
+        Success n => n > 0 && n <= 12
+        Error _ => false
+
+    tracks (name, make) = match startsWith (name, "[") || name == "none" || twelfth name
+        true => then (foldList (listed name, Success(value = []), tracked), \found => one (make (design::Tracks(tracks = found))))
+        false => Error(message = name)
+
+    aligning name = match name
+        "start" => Success(value = design::Start)
+        "center" => Success(value = design::Center)
+        "end" => Success(value = design::End)
+        "stretch" => Success(value = design::Stretch)
+        "between" => Success(value = design::Between)
+        _ => Error(message = name)
+
+    aligned (name, make) = measured (aligning name, make)
+
+    // A number is a width; any other word is a colour.
+    wideOrInked (theme, text, wide, ink) = match parseFloat text
+        Success width => one (wide width)
+        Error _ => inked (theme, text, ink)
+
+    ringed (theme, name) = match startsWith (name, "offset-")
+        true => wideOrInked (theme, drop (name, 7), \v => design::SetRingOffset(_0 = v), \v => design::SetRingOffsetInk(_0 = v))
+        false => match startsWith (name, "[")
+            true => pointed (name, \v => design::SetRingWidth(_0 = v))
+            false => wideOrInked (theme, name, \v => design::SetRingWidth(_0 = v), \v => design::SetRingInk(_0 = v))
+
+    outlineWide width = one (design::SetOutlineWidth(_0 = width))
+
+    outlined (theme, name) = match name
+        "none" => outlineWide 0.0
+        "hidden" => outlineWide 0.0
+        "1" => outlineWide 1.0
+        "auto" => Success(value = [design::SetOutlineWidth(_0 = 1.0), design::SetOutlinePlatform(_0 = true)])
+        "offset-1" => one (design::SetOutlineOffset(_0 = 1.0))
+        _ => inked (theme, name, \v => design::SetOutlineInk(_0 = v))
+
+    ruled (edge, width) = Success(value = Styles::bordered ([edge], width))
+
+    bordered (theme, name) = match name
+        "0" => Success(value = Styles::bordered (Styles::edges (), 0.0))
+        "b" => ruled (design::Bottom, 1.0)
+        "t" => ruled (design::Top, 1.0)
+        "b-0" => ruled (design::Bottom, 0.0)
+        _ => inked (theme, name, \v => design::SetBorderInk(_0 = v))
+
+    flowing flow = design::SetFlow(_0 = flow)
+
+    inlined flow = Success(value = [flowing flow, design::SetInline(_0 = true)])
+
+    turning flow = one (design::SetDirection(_0 = flow))
+
+    weighing weight = one (design::SetWeight(_0 = weight))
+
+    trailing () = one (design::SetTrailing(_0 = true))
+
+    clipped () = one (design::SetClip(_0 = true))
+
+    placed (align, justify) = Success(value = [design::SetAlign(_0 = align), design::SetJustify(_0 = justify)])
+
+    // Utilities that are a whole word.
+    word class = match class
+        "flex" => one (flowing design::Row)
+        "inline-flex" => inlined design::Row
+        "grid" => Success(value = [flowing design::Grid, design::SetJustify(_0 = design::Stretch)])
+        "justify-items-start" => one (design::SetJustify(_0 = design::Start))
+        "flex-col" => turning design::Column
+        "flex-row" => turning design::Row
+        "flex-col-reverse" => turning design::ColumnReverse
+        "flex-1" => one (design::SetGrow(_0 = true))
+        "w-fit" => Success(value = [design::SetWidth(_0 = design::Natural), design::SetHug(_0 = true)])
+        "h-fit" => Success(value = [design::SetHeight(_0 = design::Natural), design::SetHugHeight(_0 = true)])
+        "place-content-center" => placed (design::Center, design::Center)
+        "place-items-center" => placed (design::Center, design::Center)
+        "place-items-start" => placed (design::Start, design::Start)
+        "ml-auto" => trailing ()
+        "justify-self-end" => trailing ()
+        "overflow-hidden" => clipped ()
+        "overflow-x-hidden" => clipped ()
+        "overflow-x-auto" => clipped ()
+        "line-clamp-1" => clipped ()
+        "border" => Success(value = Styles::bordered (Styles::edges (), 1.0))
+        "underline" => one (design::SetUnderline(_0 = true))
+        "whitespace-nowrap" => one (design::SetWrap(_0 = false))
+        "font-normal" => weighing 400
+        "font-medium" => weighing 500
+        "font-semibold" => weighing 600
+        "tracking-tight" => one (design::SetTracking(_0 = -0.025))
+        "tracking-widest" => one (design::SetTracking(_0 = 0.1))
+        "leading-none" => one (design::SetLeading(_0 = 1.0))
+        "fill-current" => none ()
+        _ => Error(message = class)
+
+    margin edges = \v => Success(value = mapList (edges, \edge => design::SetMargin(_0 = design::Side(edge = edge, distance = v))))
+
+    pinning (edges, sign, text) = then (Lengths::read text, \found => Success(value = mapList (edges, \edge => design::SetPin(_0 = design::Pin(edge = edge, at = design::Sized(_0 = sign found))))))
+
+    // The edges a class names by letter or by word: `px` and `inset-x` are the two sides.
+    edgesOf name = match name
+        "x" => Success(value = [design::Right, design::Left])
+        "y" => Success(value = [design::Top, design::Bottom])
+        "t" => Success(value = [design::Top])
+        "r" => Success(value = [design::Right])
+        "b" => Success(value = [design::Bottom])
+        "l" => Success(value = [design::Left])
+        "" => Success(value = Styles::edges ())
+        _ => Error(message = name)
+
+    // `turn` is what a leading minus does to a margin.
+    spacing (key, value, turn) = match key
+        "gap" => points (value, \v => Success(value = [design::SetRowGap(_0 = v), design::SetColumnGap(_0 = v)]))
+        "gap-x" => pointed (value, \v => design::SetColumnGap(_0 = v))
+        "gap-y" => pointed (value, \v => design::SetRowGap(_0 = v))
+        _ => match startsWith (key, "p")
+            true => then (edgesOf (drop (key, 1)), \edges => points (value, \v => Success(value = Styles::padded (edges, v))))
+            false => match startsWith (key, "m")
+                true => then (edgesOf (drop (key, 1)), \edges => points (value, \v => margin edges (turn v)))
+                false => Error(message = key)
+
+    measured (read, make) = then (read, \found => one (make found))
+
+    long (value, make) = measured (extent value, make)
+
+    sizing (key, value) = match key
+        "w" => long (value, \v => design::SetWidth(_0 = v))
+        "h" => long (value, \v => design::SetHeight(_0 = v))
+        "size" => then (extent value, \v => Success(value = [design::SetWidth(_0 = v), design::SetHeight(_0 = v)]))
+        "min-w" => long (value, \v => design::SetMinWidth(_0 = v))
+        "min-h" => long (value, \v => design::SetMinHeight(_0 = v))
+        "max-w" => measured (widest value, \v => design::SetMaxWidth(_0 = v))
+        "max-h" => long (value, \v => design::SetMaxHeight(_0 = v))
+        _ => Error(message = key)
+
+    // `inset-x` is `x`, `inset` is every edge and `top` is `t`.
+    pinLetter key = match key
+        "top" => "t"
+        "right" => "r"
+        "bottom" => "b"
+        "left" => "l"
+        "inset" => ""
+        "inset-x" => "x"
+        "inset-y" => "y"
+        _ => key
+
+    shifted (sign, value, make) = measured (Lengths::read value, \v => make (sign v))
+
+    placing (key, value, sign) = match key
+        "translate-x" => shifted (sign, value, \v => design::SetShiftX(_0 = v))
+        "translate-y" => shifted (sign, value, \v => design::SetShiftY(_0 = v))
+        _ => then (edgesOf (pinLetter key), \edges => pinning (edges, sign, value))
+
+    counted (value, make) = match parseInt value
+        Success number => one (make number)
+        Error _ => Error(message = "`${value}` is not a whole number")
+
+    // Tailwind counts in four-point steps.
+    slid value = counted (value, \v => design::SetEnterSlide(_0 = 4.0 * toFloat v))
+
+    percent (value, make) = match parseFloat value
+        Success number => one (make (number / 100.0))
+        Error _ => Error(message = "`${value}` is not a percentage")
+
+    leadings () = ["none=1", "tight=1.25", "snug=1.375", "normal=1.5", "relaxed=1.625", "loose=2"]
+
+    // Tailwind's named line heights, or a bracketed number.
+    ratioOf value = match filterList (leadings (), \one => startsWith (one, "${value}="))
+        [found, ..._] => replace found "${value}=" "" ?: value
+        [] => bare value
+
+    valued (key, value) = match key
+        "opacity" => percent (value, \v => design::SetOpacity(_0 = v))
+        "fade-in" => percent (value, \v => design::SetEnterOpacity(_0 = v))
+        "zoom-in" => percent (value, \v => design::SetEnterScale(_0 = v))
+        "duration" => counted (value, \v => design::SetDuration(_0 = v))
+        "rotate" => counted (value, \v => design::SetTurn(_0 = toFloat v))
+        "col-start" => counted (value, \v => design::SetColumn(_0 = v))
+        "row-start" => counted (value, \v => design::SetRow(_0 = v))
+        "row-span" => counted (value, \v => design::SetRowSpan(_0 = v))
+        "underline-offset" => counted (value, \v => design::SetUnderlineOffset(_0 = toFloat v))
+        "leading" => match parseFloat (ratioOf value)
+            Success ratio => one (design::SetLeading(_0 = ratio))
+            Error _ => unread "leading-${value}"
+        "slide-in-from" => slid (listGet (listReverse (split value "-" ?: [])) 0 ?: value)
+        "ease" => easing value
+        "animate" => animate value
+        "transition" => transition value
+        "shadow" => shadow value
+        "grid-cols" => tracks (value, \v => design::SetColumns(_0 = v))
+        "grid-rows" => tracks (value, \v => design::SetRows(_0 = v))
+        "items" => aligned (value, \v => design::SetAlign(_0 = v))
+        "justify" => aligned (value, \v => design::SetSpread(_0 = v))
+        _ => Error(message = key)
+
+    themed (theme, key, value) = match key
+        "bg" => inked (theme, value, filled)
+        "text" => text (theme, value)
+        "fill" => inked (theme, value, \v => design::SetInk(_0 = v))
+        "border" => bordered (theme, value)
+        "ring" => ringed (theme, value)
+        "outline" => outlined (theme, value)
+        "rounded" => measured (radius (theme, value), \v => design::SetCorners(_0 = Styles::rounded v))
+        _ => Error(message = key)
+
+    // Classes about layers, cursors, selection, scrolling or leaving, which a host decides for itself.
+    silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "block", "self-start", "overflow-y-auto"]
+
+    silentStarts () = ["z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "caption-", "align-", "scroll-", "fade-out-", "zoom-out-", "group/", "@container/", "aspect-"]
+
+    silent class = listContains (silentWords ()) class || contains (class, "--radix") || !(isEmpty (filterList (silentStarts (), \start => startsWith (class, start))))
+
+    compound () = ["gap-x", "gap-y", "min-w", "min-h", "max-w", "max-h", "inset-x", "inset-y", "translate-x", "translate-y", "fade-in", "zoom-in", "col-start", "row-span", "row-start", "slide-in-from", "underline-offset", "grid-cols", "grid-rows"]
+
+    keyOf class = match filterList (compound (), \key => startsWith (class, "${key}-"))
+        [key, ..._] => key
+        [] => match split class "-" ?: []
+            [key, ..._] => key
+            [] => class
+
+    otherwise (found, next) = match found
+        Success edits => Success(value = edits)
+        Error _ => next ()
+
+    pair (theme, key, value) = otherwise (themed (theme, key, value), \() => otherwise (sizing (key, value), \() => valued (key, value)))
+
+    // Spacing first, then a place; `turn` and `sign` are what a leading minus does to each.
+    laid (key, value, turn, sign) = otherwise (spacing (key, value, turn), \() => placing (key, value, sign))
+
+    valueOf class = drop (class, satAdd (length (keyOf class), 1))
+
+    keyed (theme, class) = otherwise (pair (theme, keyOf class, valueOf class), \() => laid (keyOf class, valueOf class, \v => v, \length => length))
+
+    negative class = laid (keyOf class, valueOf class, \v => 0.0 - v, Lengths::negated)
+
+    spoken (theme, class) = match startsWith (class, "-")
+        true => negative (drop (class, 1))
+        false => otherwise (word class, \() => keyed (theme, class))
+
+    (** The edits a class makes in `theme`, none for a class a renderer has no use for, or an error for one this reader does not know.
+    # Examples
+    ```osprey
+    shown class = match Themes::standard design::Light
+        Error message => message
+        Success theme => match Utilities::read (theme, class)
+            Success edits => "${length edits}"
+            Error message => message
+    print "${shown "px-4"} ${shown "bg-primary/90"} ${shown "cursor-default"} ${shown "blur-md"}"
+    ```
+    ```output
+    2 1 0 unknown class `blur-md`
+    ```
+    *)
+    export read (theme, class) = match silent class
+        true => none ()
+        false => match spoken (theme, class)
+            Success edits => Success(value = edits)
+            Error _ => unread class

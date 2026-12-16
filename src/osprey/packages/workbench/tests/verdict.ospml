@@ -59,6 +59,9 @@ module VerdictCases
 
     applyProof () = [assume ("f", "p → q"), assume ("x", "p"), workbench::Apply "f", workbench::Exact "x"]
 
+    // A proof that names two hypotheses, then goes on with `rest`.
+    both (one, first, two, second, rest) = listConcat [assume (one, first), assume (two, second)] rest
+
     // The goal table, one passing proof per row, plus the spec's and_swap.
     table () = [
     swap ("hq", "hp"),
@@ -66,18 +69,18 @@ module VerdictCases
     row ("assume-forall", single "∀ q, p → q → p", [workbench::Assume "q" workbench::Top, assume ("h", "p"), assume ("k", "q"), workbench::Exact "h"]),
     row ("cases-and", pq "p ∧ q → p", [assume ("h", "p ∧ q"), workbench::Cases "h" ["a", "b"], workbench::Exact "a"]),
     row ("cases-or", pq "p ∨ q → q ∨ p", [assume ("h", "p ∨ q"), workbench::Cases "h" ["a", "b"], workbench::Right, workbench::Exact "a", workbench::Left, workbench::Exact "b"]),
-    row ("split-and", pq "p → q → p ∧ q", [assume ("a", "p"), assume ("b", "q"), workbench::Split, workbench::Exact "a", workbench::Exact "b"]),
+    row ("split-and", pq "p → q → p ∧ q", both ("a", "p", "b", "q", [workbench::Split, workbench::Exact "a", workbench::Exact "b"])),
     row ("split-iff", single "p ↔ p", listConcat [workbench::Split] (listConcat (idProof ()) [assume ("k", "p"), workbench::Exact "k"])),
     row ("left", pq "p → p ∨ q", [assume ("h", "p"), workbench::Left, workbench::Exact "h"]),
     row ("right", pq "q → p ∨ q", [assume ("h", "q"), workbench::Right, workbench::Exact "h"]),
     row ("exact", pq "p ∧ q → q", [assume ("h", "p ∧ q"), workbench::Cases "h" ["a", "b"], workbench::Exact "b"]),
     row ("apply", pq "(p → q) → p → q", applyProof ()),
-    row ("absurd", pq "p → ¬p → q", [assume ("x", "p"), assume ("y", "¬p"), workbench::Absurd "x" "y"]),
-    row ("absurd-implication", pq "p → (p → ⊥) → q", [assume ("x", "p"), assume ("f", "p → ⊥"), workbench::Absurd "x" "f"]),
-    row ("apply-not-hypothesis", single "p → ¬p → ⊥", [assume ("x", "p"), assume ("h", "¬p"), workbench::Apply "h", workbench::Exact "x"]),
-    row ("apply-not-hypothesis-implication", single "p → (p → ⊥) → ⊥", [assume ("x", "p"), assume ("f", "p → ⊥"), workbench::Apply "f", workbench::Exact "x"]),
-    row ("assume-not-target", single "¬p → ¬p", [assume ("h", "¬p"), assume ("x", "p"), workbench::Apply "h", workbench::Exact "x"]),
-    row ("navier-remaining-outcome", claim (["smooth", "blowup"], "(smooth ∨ blowup) → (blowup → ⊥) → smooth"), [assume ("outcomes", "smooth ∨ blowup"), assume ("noBlowup", "blowup → ⊥"), workbench::Cases "outcomes" ["isSmooth", "isBlowup"], workbench::Exact "isSmooth", workbench::Absurd "isBlowup" "noBlowup"]),
+    row ("absurd", pq "p → ¬p → q", both ("x", "p", "y", "¬p", [workbench::Absurd "x" "y"])),
+    row ("absurd-implication", pq "p → (p → ⊥) → q", both ("x", "p", "f", "p → ⊥", [workbench::Absurd "x" "f"])),
+    row ("apply-not-hypothesis", single "p → ¬p → ⊥", both ("x", "p", "h", "¬p", [workbench::Apply "h", workbench::Exact "x"])),
+    row ("apply-not-hypothesis-implication", single "p → (p → ⊥) → ⊥", both ("x", "p", "f", "p → ⊥", [workbench::Apply "f", workbench::Exact "x"])),
+    row ("assume-not-target", single "¬p → ¬p", both ("h", "¬p", "x", "p", [workbench::Apply "h", workbench::Exact "x"])),
+    row ("navier-remaining-outcome", claim (["smooth", "blowup"], "(smooth ∨ blowup) → (blowup → ⊥) → smooth"), both ("outcomes", "smooth ∨ blowup", "noBlowup", "blowup → ⊥", [workbench::Cases "outcomes" ["isSmooth", "isBlowup"], workbench::Exact "isSmooth", workbench::Absurd "isBlowup" "noBlowup"])),
     row ("trailing-done", single "p → p", listAppend (idProof ()) workbench::Done),
     ]
 
@@ -97,11 +100,11 @@ module VerdictCases
     row ("left-atom", pq "p", [workbench::Left]),
     row ("right-atom", pq "p", [workbench::Right]),
     row ("cases-atom", single "p → p", [assume ("h", "p"), workbench::Cases "h" ["a", "b"]]),
-    row ("exact-mismatch", pq "p → q → p", [assume ("h", "p"), assume ("k", "q"), workbench::Exact "k"]),
+    row ("exact-mismatch", pq "p → q → p", both ("h", "p", "k", "q", [workbench::Exact "k"])),
     row ("apply-mismatch", pq "(p → q) → p → p", applyProof ()),
-    row ("absurd-implication-reversed", pq "(p → ⊥) → p → q", [assume ("f", "p → ⊥"), assume ("x", "p"), workbench::Absurd "f" "x"]),
-    row ("absurd-other-implication", pqr "p → (q → ⊥) → r", [assume ("x", "p"), assume ("f", "q → ⊥"), workbench::Absurd "x" "f"]),
-    row ("absurd-mismatch", pqr "p → q → r", [assume ("x", "p"), assume ("y", "q"), workbench::Absurd "x" "y"]),
+    row ("absurd-implication-reversed", pq "(p → ⊥) → p → q", both ("f", "p → ⊥", "x", "p", [workbench::Absurd "f" "x"])),
+    row ("absurd-other-implication", pqr "p → (q → ⊥) → r", both ("x", "p", "f", "q → ⊥", [workbench::Absurd "x" "f"])),
+    row ("absurd-mismatch", pqr "p → q → r", both ("x", "p", "y", "q", [workbench::Absurd "x" "y"])),
     row ("apply-not-implication", pq "p → q", [assume ("h", "p"), workbench::Apply "h"]),
     ]
 

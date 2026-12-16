@@ -17,19 +17,8 @@ import ui::Hosting
 import ui::Lists
 import ui::Messages
 
-type Tally =
-    tally : int
-
-type Memo =
-    memo : string
-
-type Probe =
-    counter : Tally
-    note : Memo
-
-// One action union per program until Nimblesite/osprey#278 generalizes the
-// mutually recursive lowering.
-type Act = Increment | Typed | Load
+// The store and its action union are the GPUI probe's own (`probe::`), reached
+// through a source root; only this program's views, theme and update differ.
 
 // Field checks shared by every case file: one assertion per `{ name = …, value = … }`, in order.
 expectRead (read, fields) = forEachList (fields, \field => expect (read field.name, field.value))
@@ -38,52 +27,48 @@ expectRead (read, fields) = forEachList (fields, \field => expect (read field.na
 expectVia (read, doc, fields) = expectRead (\name => read (doc, name), fields)
 expectPresence (doc, fields) = expectVia (Doc::has, doc, fields)
 
-tallied () = (perform Signal<Tally>.read ()).tally
+tallied () = (perform Signal<probe::Tally>.read ()).tally
 
-memoed () = (perform Signal<Memo>.read ()).memo
+memoed () = (perform Signal<probe::Memo>.read ()).memo
 
 // The Go buttons deliberately look identical while changing meaning with the
 // count: at 0 the first tap increments, at 1 the increment is withdrawn and
 // Load shifts to the first ordinal.
 goButtons () = match tallied ()
-    1 => [Ui::button ("Go", "play", Load)]
-    _ => [Ui::button ("Go", "play", Increment), Ui::button ("Go", "play", Load)]
+    1 => [Ui::button ("Go", "play", probe::Load)]
+    _ => [Ui::button ("Go", "play", probe::Increment), Ui::button ("Go", "play", probe::Load)]
 
 rootView () = Ui::column (listConcat (listConcat [Ui::text "Count ${tallied ()}"] (goButtons ())) [Ui::slot "note"])
 
-noteView () = Ui::column [ui::Field(label = "Note", value = memoed (), prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = Typed), Ui::button ("Load", "tray", Load), Ui::button ("Load", "tray", Load)]
+noteView () = Ui::column [ui::Field(label = "Note", value = memoed (), prompt = "", secure = false, multiline = false, commit = ui::OnEdit, bind = probe::Typed), Ui::button ("Load", "tray", probe::Load), Ui::button ("Load", "tray", probe::Load)]
 
-tallySlice () = perform Signal<Tally>.read ()
+tallySlice () = perform Signal<probe::Tally>.read ()
 
-memoSlice () = perform Signal<Memo>.read ()
+memoSlice () = perform Signal<probe::Memo>.read ()
 
 regions (before, store, frames, _) =
-    handle static Signal<Tally>
+    handle static Signal<probe::Tally>
         read => store.counter
-    handle static Signal<Memo>
+    handle static Signal<probe::Memo>
         read => store.note
     changed = listConcat (signalChanges before.counter store.counter countJson (signalDependencies tallySlice)) (signalChanges before.note store.note memoJson (signalDependencies memoSlice))
     [Keyed::region (frames, "root", changed, rootView), Keyed::region (frames, "note", changed, noteView)]
-
-probe (count, text) = Probe(counter = Tally(tally = count), note = Memo(memo = text))
-
-initial context = Runtime::step (probe (0, context.platform))
 
 loaded outcome = match outcome
     Success result => result
     Error problem => problem
 
 // Typed text is kept in the store and echoed to a host-held slice, so the step sends a slice write.
-typed (store, text) = ui::Step(stepStore = probe (store.counter.tally, text), requests = [], writes = [Requests::write ("echo", text)])
+typed (store, text) = ui::Step(stepStore = probe::App::make store.counter.tally text, requests = [], writes = [Requests::write ("echo", text)])
 
 tapped (store, action) = match action
-    Increment => Runtime::step (probe (satAdd store.counter.tally 1, store.note.memo))
-    Load => Runtime::asking (store, [Requests::ask ("load:1", ui::StoreRead(readName = "memo.txt", readLimit = 100, readSlice = "memo"))])
-    Typed => Runtime::step store
+    probe::Increment => Runtime::step (probe::App::make (satAdd store.counter.tally 1) store.note.memo)
+    probe::Load => Runtime::asking (store, [Requests::ask ("load:1", ui::StoreRead(readName = "memo.txt", readLimit = 100, readSlice = "memo"))])
+    probe::Typed => Runtime::step store
 
 update (_, store, message) =
     still = Messages::ignoring (message, Runtime::step store)
-    Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(_, text) => typed (store, text), onCompleted = \(_, outcome) => Runtime::step (probe (store.counter.tally, loaded outcome))))
+    Messages::dispatch (message, still(onTap = \action => tapped (store, action), onText = \(_, text) => typed (store, text), onCompleted = \(_, outcome) => Runtime::step (probe::App::make store.counter.tally (loaded outcome))))
 
 countJson value = JsonInt value.tally
 
@@ -91,9 +76,9 @@ memoJson value = JsonString value.memo
 
 // One action spelt as its name, so a message table can hold it.
 acted action = match action
-    Increment => "increment"
-    Typed => "typed"
-    Load => "load"
+    probe::Increment => "increment"
+    probe::Typed => "typed"
+    probe::Load => "load"
 
 // One message spelt as its handler sees it, so a table can hold it.
 routed message =
@@ -116,10 +101,10 @@ delivered result = match result
 theme = ui::Theme(tokens = [ui::Token(tokenName = "canvas", tokenLight = "#FFFFFF", tokenDark = "#000000")], spacing = [4, 8], feedback = 120, settle = 220)
 
 (** The probe application as its boundary runs it: the store drawn with the probe theme. *)
-program () = ui::Surfaces::themed (initial, update, regions, theme)
+program () = ui::Surfaces::themed (probe::App::initial, update, regions, theme)
 
 // A node drawn as the rows of one root region with no theme tokens: the frame a test reads a single component from ([NATIVE-SHM-NODES]). Monomorphic at the suite's action union: the telling walk is instantiated at one action type (Nimblesite/osprey#278).
-drawnOf : ui::Node<Act> -> ui::Walk<ui::Binding<Act>>
+drawnOf : ui::Node<probe::Act> -> ui::Walk<ui::Binding<probe::Act>>
 drawnOf node = Tellings::alone node
 
 // The `index`th row of `walked`, or the blank row past the end.
@@ -203,7 +188,7 @@ spelled told = match told
     ui::ToldScene name members sketch => spelledName (name, "{scene ${sketch.sketchWidth}x${sketch.sketchHeight}x${sketch.sketchZoom},${join (mapList (members, spelled)) ","}}")
 
 // `node`'s one told record, as Tell walks it.
-toldOf : ui::Node<Act> -> ui::Told
+toldOf : ui::Node<probe::Act> -> ui::Told
 toldOf node = Tell::first (Tell::walk ([], node))
 
 // The members of `node`'s one told record.
@@ -259,7 +244,7 @@ wordsOfControl members = listGet (filterList ([memberText (members, "label"), me
 eventsOf (node, kind) = join (mapList (filterList (controlsOf (toldOf node), \told => memberText (insideTold told, "kind") == kind), \told => "${wordsOfControl (insideTold told)}@${memberCount (insideTold told, "event", 0 - 1)}")) ","
 
 // Whether the control numbered `ordinal` of `node`'s walk delivers `binding`.
-deliversBinding : (ui::Node<Act>, int, ui::Binding<Act>) -> bool
+deliversBinding : (ui::Node<probe::Act>, int, ui::Binding<probe::Act>) -> bool
 deliversBinding (node, ordinal, binding) = match listGet ((Tell::walk ([], node)).bindings) ordinal
     Success found => structuralEquals found binding
     Error _ => false
@@ -267,7 +252,7 @@ deliversBinding (node, ordinal, binding) = match listGet ((Tell::walk ([], node)
 (** Drives the probe application through the real surface open and event path, and reads its surfaces. *)
 module Probes
     (** The probe application's first surface, opened on `host`, in `dark` or light. *)
-    export opened (host, dark) = Views::quiet (\() => Surfaces::open (Surfaces::idle (probe (0, "")), program (), host, dark))
+    export opened (host, dark) = Views::quiet (\() => Surfaces::open (Surfaces::idle (probe::App::make 0 ""), program (), host, dark))
 
     (** The probe application's first surface, opened on a Linux host at clock 1, in light. *)
     export started () = opened (Runtime::host (1, 0, "linux", "", []), false)

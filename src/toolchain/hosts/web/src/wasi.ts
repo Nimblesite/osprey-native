@@ -56,5 +56,5 @@ export const browserGuest: GuestHost = {
     (instance.exports._start as () => void)();
     return 0;
   },
-  random: (bytes) => { crypto.getRandomValues(bytes); },
+  random: (bytes) => { bytes.set(crypto.getRandomValues(new Uint8Array(bytes.length))); },
 };

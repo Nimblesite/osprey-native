@@ -15,6 +15,7 @@ on:
     branches: [main]
     paths:
       - src/toolchain/hosts/kit/**
+      - src/toolchain/hosts/goldens/**
       - src/toolchain/hosts/gpui/**
       - src/toolchain/hosts/ferroui/**
       - src/toolchain/hosts/web/**
@@ -57,7 +58,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          KIT_PATH_REGEX='^(src/toolchain/hosts/(kit|gpui|ferroui|web)/|src/osprey/packages/|scripts/workspace\.sh$|scripts/make/(host-kits|osprey-native)\.mk$|scripts/osprey-version$|\.github/workflows/host-kits\.yml$|\.github/actions/released-osprey/)'
+          KIT_PATH_REGEX='^(src/toolchain/hosts/(kit|goldens|gpui|ferroui|web)/|src/osprey/packages/|scripts/workspace\.sh$|scripts/make/(host-kits|osprey-native)\.mk$|scripts/osprey-version$|\.github/workflows/host-kits\.yml$|\.github/actions/released-osprey/)'
           files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
           if grep -Eq "$KIT_PATH_REGEX" <<< "$files"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -72,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .split
           lfs: true
@@ -104,10 +105,10 @@ jobs:
           # A released compiler ships the wasm runtime archive; the one built here from source needs it built.
           sudo apt-get install -y lld
           make _runtime_wasm WASI_SYSROOT="$RUNNER_TEMP/wasi-sysroot"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             src/toolchain/hosts/gpui
@@ -118,7 +119,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # FerroUI's C library for the C ABI kit [FERROUI-CAPI-HOST], built once per pinned FerroUI revision.
       - name: FerroUI's C library
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey/ferroui-capi
           key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('scripts/ferroui-capi-version', 'scripts/fetch-ferroui-capi.sh') }}

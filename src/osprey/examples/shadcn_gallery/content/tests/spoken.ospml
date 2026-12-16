@@ -1,0 +1,72 @@
+// A page written out again, word for word, so that a word lost in reading shows.
+namespace shadcn_content
+
+(** Everything a page holds, in order. *)
+module Spoken
+    words spans = join (mapList (spans, span)) ""
+
+    span one = match one
+        Plain plain => plain
+        Code code => code
+        Key key => "Kbd${key}Kbd"
+        Strong strong => words strong
+        Link link address => words link + address
+
+    entry one = one.mark + words one.words
+
+    attribute one = one.name + one.value
+
+    naming tag = match filterList (Tags::known (), \one => one.tag == tag)
+        [found, ..._] => found.name
+        [] => ""
+
+    closing (tag, inside) = match inside
+        [] => ""
+        _ => naming tag
+
+    (** All that `found` holds, in upstream's order. *)
+    export blocks found = join (mapList (found, block)) ""
+
+    block one = match one
+        Heading _ heading => words heading
+        Paragraph paragraph => words paragraph
+        Entries entries => join (mapList (entries, entry)) ""
+        Fence info source => info + source
+        Table rows => join (mapList (rows, \row => join (mapList (row, words)) "")) ""
+        Element tag attributes inside => naming tag + join (mapList (attributes, attribute)) "" + blocks inside + closing (tag, inside)
+        Aside aside => aside
+
+    // Space and the marks that only shape a page. What is left is every letter, digit and other sign.
+    marks () = [" ", "\n", "`", "*", "[", "]", "(", ")", "<", ">", "/", "=", "\"", "{", "}", "#", "|", "\\", "-", ":"]
+
+    (** `text` without space or markup. *)
+    export bare text = foldList (marks (), text, \(left, mark) => replace left mark "" ?: left)
+
+    (** The names of the previews in `found`, in order. *)
+    export previews found = foldList (found, [], \(sofar, one) => listConcat sofar (shown one))
+
+    shown one = match one
+        Element tag attributes inside => match tag
+            Preview => [Tags::attributeOf (attributes, "name")]
+            _ => previews inside
+        _ => []
+
+    loose one = match one
+        Plain plain => [plain]
+        Strong strong => every (strong, loose)
+        Link link _ => every (link, loose)
+        Code _ => []
+        Key _ => []
+
+    every (items, of) = foldList (items, [], \(sofar, one) => listConcat sofar (of one))
+
+    (** Every run of plain words in `found`: text a reader sees as it is, so no mark may be left in it. *)
+    export plain found = every (found, plainIn)
+
+    plainIn one = match one
+        Heading _ heading => every (heading, loose)
+        Paragraph paragraph => every (paragraph, loose)
+        Entries entries => every (entries, \one => every (one.words, loose))
+        Table rows => every (rows, \row => every (row, \cell => every (cell, loose)))
+        Element _ _ inside => plain inside
+        _ => []

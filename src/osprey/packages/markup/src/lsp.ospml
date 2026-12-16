@@ -74,9 +74,7 @@ module Lsp
             Success c => Success(value = "command ${c.cdName} (${length c.cdParams} params)")
             Error _ => ListOps::pick (ListOps::contains (contract.scLayers, symbol), Success(value = "states ${symbol}"), Error(message = "no hover info for `${symbol}`"))
 
-    lineHas (line, needle) = match indexOf line needle
-        Success _ => true
-        Error _ => false
+    lineHas (line, needle) = Res::isOk (indexOf line needle)
 
     findLineMatching (src, needle) =
         lines = split src "\n" ?: []

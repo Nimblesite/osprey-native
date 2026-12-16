@@ -1,0 +1,38 @@
+// [SHADCN-GALLERY-OSPREY] Read the real package's values for the website's theme and example assertions.
+namespace website_shadcn
+
+import design::Colours
+import shadcn::Names
+import shadcn::Themes
+
+token one = JsonMember (Names::colourTokenName one.token) (JsonArray [JsonString one.light, JsonString one.dark])
+
+height style = match style.size.height
+    design::Sized extent => Success(value = extent.points)
+    design::Natural => Error(message = "The sample button has no fixed height.")
+
+fill style = match style.paint
+    design::Solid colour => Success(value = Colours::hex colour)
+    design::NoPaint | design::Linear _ => Error(message = "The sample button has no solid fill.")
+
+fields (style, tall, paint) = JsonObject [
+    JsonMember "paint" (JsonString paint),
+    JsonMember "ink" (JsonString (Colours::hex style.ink)),
+    JsonMember "corners" (JsonFloat style.corners.topLeft),
+    JsonMember "height" (JsonFloat tall),
+    JsonMember "padding" (JsonArray [JsonFloat style.padding.top, JsonFloat style.padding.right]),
+    JsonMember "text" (JsonArray [JsonFloat style.text.size, JsonFloat style.text.lineHeight, JsonInt style.text.weight])
+]
+
+contract () =
+    use style <- andThen (Example::button ())
+    use tall <- andThen (height style)
+    use paint <- andThen (fill style)
+    jsonEncode (JsonObject [
+        JsonMember "neutral" (JsonObject (mapList (Themes::neutral (), token))),
+        JsonMember "button" (fields (style, tall, paint))
+    ])
+
+match contract ()
+    Success encoded => print encoded
+    Error why => print "The shadcn website contract failed. ${why}"

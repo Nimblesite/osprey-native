@@ -6,17 +6,38 @@ import ferro::Ferro
 import ferro::Nodes
 import ui::Pick
 
+// `labs` answers a handle FerroUI wrote into a cell as the whole number it is; handles are never negative.
+extern labs (value : Ptr) -> int
+
+// What FerroUI's dispatcher heard, oldest first: "tag:value".
+effect Heard
+    hear : string => Unit
+
 module Reading
+    (** Asserts a FerroUI C ABI call returned status 0. *)
+    export ok status = expect (toInt status, 0)
+
     (** A windowless FerroUI with a fresh StackPanel to write frames under. *)
     export panel () =
-        expect (toInt (ferroui::ferro_init ()), 0)
+        ok (ferroui::ferro_init ())
         ferroui::ferro_create (Ferro::kind "StackPanel")
+
+    (** Emits one "tag:value" entry for the current FerroUI event through `Heard`. *)
+    export record tag =
+        perform Heard.hear "${tag}:${Ferro::eventText ()}"
+        0
 
     (** Empties the panel `root`, checks nothing is left drawn under it, and releases it. *)
     export closed root =
-        expect (toInt (ferroui::ferro_frame_clear root), 0)
+        ok (ferroui::ferro_frame_clear root)
         expect (labels root, [])
-        expect (toInt (ferroui::ferro_release root), 0)
+        ok (ferroui::ferro_release root)
+
+    (** Runs `body` inside `ui::Runtime::checked` with a fresh panel that is closed afterwards. *)
+    export withPanel body = ui::Runtime::checked (\() =>
+        root = panel ()
+        body root
+        closed root)
 
     (** The text an element shows: its Text, or its Content when it holds text. *)
     shows element = "${text (element, "Text")}${text (element, "Content")}"
@@ -26,30 +47,38 @@ module Reading
 
     (** Releases the handle `element` once `result` is read from it. *)
     export released (element, result) =
-        expect (toInt (ferroui::ferro_release element), 0)
+        ok (ferroui::ferro_release element)
         result
 
+    walk (element, visit) = listConcat (visit element) (foldList (children element, [], \(found, child) => listConcat found (released (child, walk (child, visit)))))
+
     (** Every label under `element`, in drawing order. *)
-    export labels element = listConcat (Pick::either (shows element == "", [], [shows element])) (foldList (children element, [], \(found, child) => listConcat found (released (child, labels child))))
+    export labels element = walk (element, \e => Pick::either (shows e == "", [], [shows e]))
+
+    (** The width and height FerroUI was given for every border drawn under `element`, in drawing order. *)
+    export borders element = walk (element, \e => Pick::either (isBorder e, ["${extent (e, "Width")}x${extent (e, "Height")}"], []))
+
+    extent (element, name) = ferroui::ferro_get_f64_or (element, Ferro::property name, 0.0)
+
+    isBorder element = Ferro::kind "Border" == toInt (ferroui::ferro_type_of element)
+
+    readControl (root, label, reader) =
+        element = control (root, label)
+        released (element, reader element)
 
     (** The boolean property `name` of `element`, false when it has none. *)
-    export flag (root, label, name) =
-        element = control (root, label)
-        released (element, ferroui::ferro_get_bool_or (element, Ferro::property name, false))
+    export flag (root, label, name) = readControl (root, label, \e => ferroui::ferro_get_bool_or (e, Ferro::property name, false))
 
     (** The number property `name` of `element`, 0 when it has none. *)
-    export number (root, label, name) =
-        element = control (root, label)
-        released (element, ferroui::ferro_get_f64_or (element, Ferro::property name, 0.0))
+    export number (root, label, name) = readControl (root, label, \e => ferroui::ferro_get_f64_or (e, Ferro::property name, 0.0))
 
     (** Types `words` into the Text of the control labelled `label` and runs the UI thread's queue, where its TextChanged is raised. *)
     export typed (root, label, words) =
-        element = control (root, label)
-        expect (released (element, toInt (ferroui::ferro_set_str (element, Ferro::property "Text", words, -1))), 0)
-        expect (toInt (ferroui::ferro_run_jobs ()), 0)
+        expect (readControl (root, label, \e => toInt (ferroui::ferro_set_str (e, Ferro::property "Text", words, -1))), 0)
+        settled ()
 
     (** Runs the UI thread's queue: the events FerroUI raises after a change. *)
-    export settled () = expect (toInt (ferroui::ferro_run_jobs ()), 0)
+    export settled () = ok (ferroui::ferro_run_jobs ())
 
     (** How many elements the panel `element` holds. *)
     export count element = ferroui::ferro_panel_child_count element
@@ -65,13 +94,25 @@ module Reading
         child = nth (panel, index)
         released (child, text (child, name))
 
-    (** The elements a panel holds, in order. *)
-    children element = range (0, ferroui::ferro_panel_child_count element) |> map (\i => ferroui::ferro_panel_child (element, i)) |> toList
+    (** The elements a panel holds, in order, or the one a border holds. *)
+    children element = listConcat (range (0, ferroui::ferro_panel_child_count element) |> map (\i => ferroui::ferro_panel_child (element, i)) |> toList) (Pick::either (isBorder element, only (held element), []))
+
+    only found = Pick::either (found == 0, [], [found])
+
+    // The handle of the element a border holds, with one reference counted, or 0.
+    held element =
+        cell = ferroui::osprey_ffi_cell ()
+        status = toInt (ferroui::ferro_get_handle (element, Ferro::property "Child", cell))
+        found = match status
+            0 => labs (ferroui::osprey_ffi_deref cell)
+            _ => 0
+        _ = ferroui::osprey_ffi_free cell
+        found
 
     (** The control under `element` whose label is `label`, or 0 when there is none. *)
     find (element, label) = match shows element == label
         true =>
-            expect (toInt (ferroui::ferro_retain element), 0)
+            ok (ferroui::ferro_retain element)
             element
         false => foldList (children element, 0, \(found, child) => released (child, sought (found, child, label)))
 
@@ -86,9 +127,16 @@ module Reading
         found
 
     (** Raises FerroUI's event `event` on the control labelled `label`. *)
-    export raised (root, label, event) =
-        element = control (root, label)
-        expect (released (element, toInt (ferroui::ferro_raise (element, Ferro::event event))), 0)
+    export raised (root, label, event) = expect (readControl (root, label, \e => toInt (ferroui::ferro_raise (e, Ferro::event event))), 0)
+
+    (** Route expectation for a button or alert action. *)
+    export act (tag, id) = {tag = tag, value = "", message = ui::Act(act = id)}
+
+    (** Route expectation for a chooser (picker, tabs, rows, disclosure). *)
+    export chose (tag, id, value, chosen) = {tag = tag, value = value, message = ui::Chose(chooser = id, chosen = chosen)}
+
+    (** Route expectation for a text entry. *)
+    export entered (tag, id, value) = {tag = tag, value = value, message = ui::Entered(entry = id, entered = value)}
 
     (** Each of `routes` ({tag, value, message}) is the message FerroUI's event with that tag and value delivers. *)
     export routed (issued, routes) = forEachList (routes, \route => expect (Nodes::message (issued, route.tag, route.value), Success(value = route.message)))
@@ -99,6 +147,8 @@ module Reading
     (** Writes `view` as one frame under `root`, its slots filled from `regions`, and returns the bindings it issued. *)
     export written (root, regions, view) =
         expect (Ferro::begin (), 0)
-        writing = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = regions), view)
-        expect (toInt (ferroui::ferro_frame_commit root), 0)
+        bare = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+        writing = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = regions, writingLook = bare), view)
+        expect (structuralEquals (writing.writingLook, bare), true)
+        ok (ferroui::ferro_frame_commit root)
         writing.writingIssued

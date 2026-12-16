@@ -6,6 +6,16 @@ Drive an Osprey Native app with no host and no window ([UI-MACHINE-TEST]). Find 
 - `Read` reads what a host is sent, typed: `ui::Surfaces::seen` walks the current view into the rows, fits and scenes a host gets, and `Read::seen` turns them into a `Rendered` (`Control` records with their words, hint, control number, ink, enabled state and picker choices; canvas lettering and curves; the scene's `ui::Accessible` tree; the kinds of the requests the last step made). Nothing is decoded.
 - `Views` finds controls by their words, prompt or picker name, and reads lettering and requests.
 - `Semantics` reads the typed `ui::Canvases::semantics` tree (`ui::Accessible`), with roles, values and pointer positions from accessible bounds. `Semantics::outline` is the tree as an agent reads it, one `button "Play"` or `slider "Volume" value 0.5 of 0.0 to 1.0` a line, which a failed `Drive::offers` prints. `Semantics::unclear` names every empty, cut-short or repeated label; every app's suite asserts it is empty.
+- `Goldens` is golden testing ([NATIVE-GOLDENS]): it compares a new screenshot with the saved one, lets a percentage of the pixels differ, and fails the test above that.
+
+```ospml
+shelf = Goldens::shelf ("target/shots", "tests/goldens")
+strict = shelf(percent = 0.01)
+
+test ("checkout looks as it did", \() => expect (Goldens::held (strict, "checkout"), ""))
+```
+
+A test draws `target/shots/checkout.png` first. Run with `OSPREY_UPDATE_GOLDENS=1` to save the goldens, then commit them. A failure names the percentage, the pixels and the area that differ, and leaves `checkout-diff.png` beside the shot. The `osprey-native` launcher does the comparing, so install it or name it in `OSPREY_NATIVE`.
 
 A test keeps its `Driven` in a cell written by one effect arm. This is from the casting test:
 

@@ -44,12 +44,12 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Nimblesite/osprey-packages/.github/actions/release@ed33aa398d86a55516bc9a2f35f8b144690b9b33
+      - uses: Nimblesite/osprey-packages/.github/actions/release@9ea6749f762f03af299ccbf129f44398ce4fc9c7 # v0.12.3
         with:
-          osprey-pkg-version: v0.11.0
+          osprey-pkg-version: v0.12.3
           project: src/osprey/packages/graphics
 
   scope:
@@ -72,7 +72,7 @@ jobs:
       osprey: ${{ steps.v.outputs.osprey }}
       previous: ${{ steps.v.outputs.previous }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -116,7 +116,7 @@ jobs:
         shell: bash
         working-directory: src/toolchain/hosts/kit
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .split
           persist-credentials: false
@@ -129,7 +129,7 @@ jobs:
           ws=$GITHUB_WORKSPACE
           [ "$RUNNER_OS" != Windows ] || ws=$(cygpath -u "$ws")
           bash .split/scripts/workspace.sh "$ws"
-      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # 1.100.1
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
         with:
           toolchain: 1.100.1
       # The tag's version reaches the binary through OSPREY_NATIVE_VERSION; no tracked file is rewritten.
@@ -150,10 +150,10 @@ jobs:
           archive="osprey-native-$VERSION-${{ matrix.platform }}.tar.gz"
           tar -czf "$dist/$archive" -C target/release "osprey-native$exe"
           echo "archive=dist/$archive" >> "$GITHUB_OUTPUT"
-      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.pkg.outputs.archive }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: launcher-${{ matrix.platform }}
           path: dist/*
@@ -184,7 +184,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .split
           fetch-depth: 0
@@ -207,7 +207,7 @@ jobs:
       - name: Restore or build pinned FerroUI C ABI library
         id: capi-cache
         if: contains(steps.plan.outputs.build, 'ferroui')
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey/ferroui-capi
           key: &release-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('scripts/ferroui-capi-version', 'scripts/fetch-ferroui-capi.sh') }}
@@ -229,7 +229,7 @@ jobs:
           # A released compiler ships the wasm runtime archive; the one built here from source needs it built.
           sudo apt-get install -y lld
           make _runtime_wasm WASI_SYSROOT="$RUNNER_TEMP/wasi-sysroot"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: matrix.any
         with:
           node-version: 24
@@ -242,12 +242,32 @@ jobs:
       - name: The proof workbench bundle
         if: matrix.any
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1 WORKBENCH_OUT="$GITHUB_WORKSPACE/dist"
-      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+      - name: libshadcn C ABI binaries-only archives (built only when changed, zero Osprey source)
+        run: |
+          set -euo pipefail
+          export SHADCN_CAPI_VERSION="$OSPREY_NATIVE_VERSION"
+          export OSPREY_BIN="$GITHUB_WORKSPACE/target/release/osprey"
+          if [ "${{ runner.os }}" = macOS ]; then
+            for t in macos ios ios-sim; do
+              bash scripts/shadcn-capi.sh release "$t" "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            done
+          else
+            bash scripts/shadcn-capi.sh release linux-x64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            # A runner without an NDK stops here: a release never goes out short of its Android archives.
+            export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+            if [ "$(bash scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" = true ]; then
+              make _runtime_android_arm64_arc _runtime_android_x64_arc
+            fi
+            bash scripts/shadcn-capi.sh release android-arm64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+            bash scripts/shadcn-capi.sh release android-x64 "$GITHUB_WORKSPACE/dist" "$KIT_CARRY_FROM"
+          fi
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/osprey-host-*.tar.gz
             dist/osprey-workbench-*.tar.gz
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+            dist/osprey-shadcn-capi-*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kits-${{ matrix.platform }}
           path: dist/*
@@ -271,7 +291,7 @@ jobs:
       KIT_CARRY_FROM: ${{ needs.version.outputs.previous }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .split
           fetch-depth: 0
@@ -280,17 +300,20 @@ jobs:
       - name: The kits that changed since the previous tag; the rest are carried over
         id: plan
         shell: bash
-        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
+          echo "shadcn=$(bash .split/scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
-      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           msystem: UCRT64
           path-type: inherit
           update: true
           install: >-
             make
+            diffutils
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-clang
             mingw-w64-ucrt-x86_64-llvm
@@ -298,7 +321,7 @@ jobs:
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-sqlite3
       - name: Build C runtime archives (MinGW)
-        if: steps.plan.outputs.build != ''
+        if: steps.plan.outputs.build != '' || steps.plan.outputs.shadcn == 'true'
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
       - name: The released compiler at scripts/osprey-version
@@ -312,7 +335,7 @@ jobs:
       - name: Restore pinned FerroUI C ABI library (Windows)
         id: capi-cache-win
         if: contains(steps.plan.outputs.build, 'ferroui')
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey/ferroui-capi
           key: *release-capi-key
@@ -327,10 +350,18 @@ jobs:
       - name: This system's host kits (GPUI, FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
-      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+      - name: libshadcn C ABI binaries-only archive (Windows x64)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          SHADCN_CAPI_VERSION="$OSPREY_NATIVE_VERSION" OSPREY_BIN="$PWD/target/release/osprey.exe" \
+            bash scripts/shadcn-capi.sh release windows-x64 "$(cygpath -u "$GITHUB_WORKSPACE")/dist" "$KIT_CARRY_FROM"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/osprey-host-*.tar.gz
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          subject-path: |
+            dist/osprey-host-*.tar.gz
+            dist/osprey-shadcn-capi-*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kits-win32-x64
           path: dist/*
@@ -349,11 +380,11 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .split
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
@@ -366,15 +397,15 @@ jobs:
           for archive in osprey-native-*.tar.gz; do sha256sum "$archive" > "$archive.sha256"; done
           sha256sum kits.json osprey-*.tar.gz > SHA256SUMS
           cat SHA256SUMS
-      - uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign SHA256SUMS (cosign keyless)
         run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: v${{ needs.version.outputs.version }}
           files: dist/*
           fail_on_unmatched_files: true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: checksums
           path: dist/*.sha256
@@ -391,11 +422,11 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: checksums
           path: dist
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Nimblesite/homebrew-tap
           token: ${{ secrets.BREW_SCOOP_PAT }}
@@ -460,11 +491,11 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: checksums
           path: dist
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Nimblesite/scoop-bucket
           token: ${{ secrets.BREW_SCOOP_PAT }}

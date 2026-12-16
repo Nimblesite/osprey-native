@@ -139,6 +139,18 @@ module ImportedFlowCases
         shows (envelope, [reason])
         hides (envelope, [checkedTheorem])
 
+    // A Lean file opened by name: its path and badge show, and no proof is claimed or refused.
+    showsLean (envelope, path) =
+        shows (envelope, [path, leanBadge])
+        hides (envelope, [checkedTheorem, importRefused])
+
+    // `id_imp` is selected, checked and rests on no axiom.
+    showsIdentity envelope =
+        readsSelection (envelope, "id_imp")
+        shows (envelope, [checkedTheorem, idImpStatement, axiomsNone])
+
+    inspected (envelope, kind) = expect (AppCases::namedKind (Drive::node (envelope, "root"), proofLibraryInspection), kind)
+
     readsSelection (envelope, name) = expect (Doc::text (current envelope, "selected"), name)
 
     readsSource (envelope, source) = expect (Doc::text (current envelope, "source"), source)
@@ -174,8 +186,7 @@ module ImportedFlowCases
         source = Fixtures::idImp ()
         after = askLoaded source
         readsSource (after, source)
-        readsSelection (after, "id_imp")
-        shows (after, [checkedTheorem, idImpStatement, axiomsNone])
+        showsIdentity after
         expect (Doc::text (selectedMath after, "kind"), "math")
         arithmetic ()
         customEquality ()
@@ -194,8 +205,7 @@ module ImportedFlowCases
             expect (endsWith (Drive::tickets opened) "${proofCatalogue},${proofBundled1}", true)
             checked = Drive::readCompleted (opened, proofBundled1, path, Fixtures::idImp ())
             readsSource (checked, Fixtures::idImp ())
-            readsSelection (checked, "id_imp")
-            shows (checked, [checkedTheorem, idImpStatement, axiomsNone])
+            showsIdentity checked
             catalogued = Drive::readCompleted (opened, proofCatalogue, cataloguePath, "{\"libraries\":[{\"title\":\"Identity fixture\",\"path\":\"proof-libraries/identity.ndjson\"}]}")
             shows (Drive::readCompleted (catalogued, proofBundled1, path, Fixtures::idImp ()), [checkedTheorem])
             forEachList ([Fixtures::idImpBad (), ""], \source => refusedWith (Drive::readCompleted (opened, proofBundled1, path, source), importRefused))
@@ -211,17 +221,14 @@ module ImportedFlowCases
         opened = Drive::readCompleted (launched, proofBundled1, leanPath, leanSource)
         readsSource (opened, leanSource)
         expect (Doc::text (current opened, "leanPath"), leanPath)
-        shows (opened, [leanPath, leanBadge])
-        hides (opened, [checkedTheorem, importRefused])
+        showsLean (opened, leanPath)
         editedLean = Drive::post (opened, Drive::labelled (opened, opened, "library", "Edit Lean 4 source", Drive::quoted (leanSource + "\n")))
         readsSource (editedLean, leanSource + "\n")
-        shows (editedLean, [leanPath, leanBadge])
-        hides (editedLean, [checkedTheorem, importRefused])
+        showsLean (editedLean, leanPath)
         refusedWith (Drive::readCompleted (launched, proofBundled1, leanPath, ""), "The Lean file is empty.")
         pickedLean = Drive::completedHeld (asked (Drive::started ()), proofOpened, sampleLeanPath, JsonObject [Doc::str (proofImport, leanSource)])
         expect (Doc::text (current pickedLean, "leanPath"), sampleLeanPath)
-        shows (pickedLean, [sampleLeanPath, leanBadge])
-        hides (pickedLean, [checkedTheorem, importRefused])
+        showsLean (pickedLean, sampleLeanPath)
         switched = loaded (asked (Drive::forgetting (opened, proofImport)), Fixtures::idImp ())
         expect (Doc::text (current switched, "leanPath"), "")
         shows (switched, [checkedTheorem, idImpStatement, axiomsNone])
@@ -229,15 +236,15 @@ module ImportedFlowCases
     (** [WORKBENCH-LIBRARY] Work is the checked library at full width; Lessons and back keep the imported selection. *)
     export inspectionLayout () =
         before = Drive::started ()
-        expect (AppCases::namedKind (Drive::node (before, "root"), proofLibraryInspection), "framed")
+        inspected (before, "framed")
         after = loaded (asked before, Fixtures::idImp ())
         root = Drive::node (after, "root")
         expect (AppCases::namedKind (root, proofLibraryInspection), "framed")
         expect (Doc::text (Drive::findNode ("aside", root), "kind"), "")
         lessons = Drive::press (after, "root", "Lessons")
-        expect (AppCases::namedKind (Drive::node (lessons, "root"), proofLibraryInspection), "")
+        inspected (lessons, "")
         back = Drive::press (lessons, "root", "Library")
-        expect (AppCases::namedKind (Drive::node (back, "root"), proofLibraryInspection), "framed")
+        inspected (back, "framed")
         expect (Doc::write (current back), Doc::write (current after))
         readsSelection (back, "id_imp")
         AppCases::withoutDrawing (Drive::stored back)

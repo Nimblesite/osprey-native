@@ -35,15 +35,27 @@ sealed partial class SharedViewPage
         _ => throw new HostException("A row kind the frame reader never lets through"),
     };
 
-    // A column or a line: a card for the row's own look, holding one grid of its children.
-    static Seat Stacked(Shown shown, int index, bool across)
+    // A card around a grid of the row's children: the seat of a panel row. A later view restyles the
+    // card and the grid's spacing from the row.
+    static Seat Piled(Shown shown, int index, RowKind kind, Func<Grid, UIElement> content, bool across = false)
     {
         var pile = new Grid();
-        var card = new Border { Child = pile };
-        var seat = new Seat(card, across ? RowKind.Line : RowKind.Column) { Panel = pile, Across = across };
+        var card = new Border { Child = content(pile) };
+        var seat = new Seat(card, kind) { Panel = pile, Across = across };
         seat.Style(shown, index, (next, at) => Stacked(card, pile, next.Controls[at], across));
         return seat;
     }
+
+    // A control seated as a row of its kind and restyled in place from its later rows.
+    static Seat Seated<T>(T element, RowKind kind, Shown shown, int index, Action<T, ShownControl> restyle, bool secure = false) where T : FrameworkElement
+    {
+        var seat = new Seat(element, kind) { Secure = secure };
+        seat.Style(shown, index, (next, at) => restyle(element, next.Controls[at]));
+        return seat;
+    }
+
+    // A column or a line: a card for the row's own look, holding one grid of its children.
+    static Seat Stacked(Shown shown, int index, bool across) => Piled(shown, index, across ? RowKind.Line : RowKind.Column, pile => pile, across);
 
     static void Stacked(Border card, Grid pile, ShownControl row, bool across)
     {
@@ -53,31 +65,16 @@ sealed partial class SharedViewPage
     }
 
     // A column that scrolls when its children outgrow it.
-    static Seat Scrolled(Shown shown, int index)
+    static Seat Scrolled(Shown shown, int index) => Piled(shown, index, RowKind.Scroll, pile => new ScrollViewer
     {
-        var pile = new Grid();
-        var through = new ScrollViewer
-        {
-            Content = pile,
-            VerticalScrollMode = ScrollMode.Enabled,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollMode = ScrollMode.Disabled,
-        };
-        var card = new Border { Child = through };
-        var seat = new Seat(card, RowKind.Scroll) { Panel = pile };
-        seat.Style(shown, index, (next, at) => Stacked(card, pile, next.Controls[at], across: false));
-        return seat;
-    }
+        Content = pile,
+        VerticalScrollMode = ScrollMode.Enabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollMode = ScrollMode.Disabled,
+    });
 
     // Children on top of each other: one grid cell holds them all, the last added in front.
-    static Seat Layered(Shown shown, int index)
-    {
-        var pile = new Grid();
-        var card = new Border { Child = pile };
-        var seat = new Seat(card, RowKind.Layer) { Panel = pile };
-        seat.Style(shown, index, (next, at) => Stacked(card, pile, next.Controls[at], across: false));
-        return seat;
-    }
+    static Seat Layered(Shown shown, int index) => Piled(shown, index, RowKind.Layer, pile => pile);
 
     Seat Worded(Shown shown, int index, bool icon)
     {
@@ -109,8 +106,7 @@ sealed partial class SharedViewPage
     Seat Pressed(Shown shown, int index)
     {
         var button = new Button();
-        var seat = new Seat(button, RowKind.Press);
-        seat.Style(shown, index, (next, at) => Pressed(button, next.Controls[at]));
+        var seat = Seated(button, RowKind.Press, shown, index, Pressed);
         button.Click += (_, _) => control(seat.Action, "");
         return seat;
     }
@@ -157,8 +153,7 @@ sealed partial class SharedViewPage
     Seat Secured(Shown shown, int index)
     {
         var box = new PasswordBox();
-        var seat = new Seat(box, RowKind.Entry) { Secure = true };
-        seat.Style(shown, index, (next, at) => Secured(box, next.Controls[at]));
+        var seat = Seated(box, RowKind.Entry, shown, index, Secured, secure: true);
         box.PasswordChanged += (_, _) => { if (!applying) control(seat.Action, box.Password); };
         return seat;
     }
@@ -175,8 +170,7 @@ sealed partial class SharedViewPage
     {
         var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-        var seat = new Seat(box, RowKind.Editor);
-        seat.Style(shown, index, (next, at) => Wrote(box, next.Controls[at]));
+        var seat = Seated(box, RowKind.Editor, shown, index, Wrote);
         box.TextChanged += (_, _) => { if (!applying) control(seat.Action, box.Text); };
         return seat;
     }
@@ -191,8 +185,7 @@ sealed partial class SharedViewPage
     Seat Switched(Shown shown, int index)
     {
         var flip = new ToggleSwitch();
-        var seat = new Seat(flip, RowKind.Toggle);
-        seat.Style(shown, index, (next, at) => Switched(flip, next.Controls[at]));
+        var seat = Seated(flip, RowKind.Toggle, shown, index, Switched);
         flip.Toggled += (_, _) => { if (!applying) control(seat.Action, flip.IsOn ? "true" : "false"); };
         return seat;
     }

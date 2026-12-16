@@ -56,9 +56,11 @@ module States
     parseStateDecl node =
         name = Cst::tokenAt (node, 1)
         items = mapList (Cst::kidsOfKind (node, GkExpr), parsePhaseBody)
-        enters = mapList (filterList (items, \x => x.kind == "enter"), \x => x.cmd)
-        exits = mapList (filterList (items, \x => x.kind == "exit"), \x => x.cmd)
+        enters = cmdsOfKind (items, "enter")
+        exits = cmdsOfKind (items, "exit")
         ParsedPhase(ppName = name, ppEnter = enters, ppExit = exits)
+
+    cmdsOfKind (items, kind) = mapList (filterList (items, \x => x.kind == kind), \x => x.cmd)
 
     parseBlendPose node =
         toks = Cst::tokenTexts node
@@ -68,7 +70,7 @@ module States
         BlendPose(poseAt = atVal, poseProperty = prop, poseValue = val)
 
     parseBlendDecl node =
-        toks = mapList (filterList (Cst::childTokens node, \t => t.tokKind != TkLBrace && t.tokKind != TkRBrace), \t => t.tokText)
+        toks = Cst::headerTexts node
         poses = mapList (Cst::kidsOfKind (node, GkBlendPose), parseBlendPose)
         BlendSpec(blendName = listGet toks 1 ?: "", blendInput = ListOps::after (toks, "by"), blendPoses = poses)
 
@@ -80,9 +82,11 @@ module States
         guard = ListOps::pick (whenIdx >= 0, join (ListOps::slice (toks, satAdd whenIdx 1, guardEnd)) " ", "")
         ParsedMove(pmFrom = listGet toks 0 ?: "", pmTo = ListOps::after (toks, "->"), pmTrigger = ListOps::after (toks, "on"), pmGuard = guard, pmEase = ListOps::after (toks, "ease"))
 
-    isInitialLine node = (listGet (Cst::allTokens node) 0 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText == "initial"
+    allTextAt (node, idx) = (listGet (Cst::allTokens node) idx ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText
 
-    initialNameOf node = (listGet (Cst::allTokens node) 1 ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText
+    isInitialLine node = allTextAt (node, 0) == "initial"
+
+    initialNameOf node = allTextAt (node, 1)
 
     extractLayer stNode =
         name = Cst::tokenAt (stNode, 1)

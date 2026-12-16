@@ -1,0 +1,102 @@
+// shadcn's components and their styles [SHADCN-PACKAGE] [SHADCN-COMPONENTS] [SHADCN-TYPED].
+namespace shadcn
+
+(** shadcn/ui 4.24.1's `new-york-v4` style: 25 components as closed types, resolved to styles any renderer can draw. *)
+module Shadcn
+    (** The shadcn release every class and token comes from.
+    # Examples
+    ```osprey
+    print (Shadcn::release ())
+    ```
+    ```output
+    shadcn@4.24.1 new-york-v4
+    ```
+    *)
+    export release () = "shadcn@4.24.1 new-york-v4"
+
+    sheets () = Anatomy::joined [Controls::sheets (), Choices::sheets (), Sections::sheets (), Selects::sheets (), Surfaces::sheets (), Dialogs::sheets (), Menus::sheets ()]
+
+    (** Every component with its props, parts and states, for a renderer to build.
+    # Examples
+    ```osprey
+    print "${length (Shadcn::components ())}"
+    ```
+    ```output
+    25
+    ```
+    *)
+    export components () = mapList (sheets (), \(sheet : Sheet) => sheet.anatomy)
+
+    (** shadcn's neutral theme, `design::Light` or `design::Dark`.
+    # Examples
+    ```osprey
+    match Shadcn::theme design::Dark
+        Success theme => print "${length theme.swatches}"
+        Error message => print message
+    ```
+    ```output
+    31
+    ```
+    *)
+    export theme appearance = Themes::standard appearance
+
+    // Builds only the module that owns `component` instead of all 25 sheets on every style query.
+    groupFor component = match component
+        CompButton | CompToggle | CompBadge | CompLabel | CompSeparator | CompInput | CompTextarea => Controls::sheets ()
+        CompCheckbox | CompSwitch | CompRadioGroup | CompProgress | CompSkeleton => Choices::sheets ()
+        CompTabs | CompAccordion => Sections::sheets ()
+        CompSelect => Selects::sheets ()
+        CompCard | CompAlert | CompPopover | CompTooltip | CompTable | CompSonner => Surfaces::sheets ()
+        CompDialog | CompAlertDialog => Dialogs::sheets ()
+        CompDropdownMenu | CompContextMenu => Menus::sheets ()
+
+    sheetOf component = match filterList (groupFor component, \(sheet : Sheet) => sheet.component == component)
+        [sheet, ..._] => Success(value = sheet)
+        [] => Error(message = "missing sheet `${Names::componentName component}`")
+
+    sourceOf (sheet : Sheet, partId) = match filterList (sheet.sources, \source => Parts::same (source.part, partId))
+        [source, ..._] => Success(value = source)
+        [] => Error(message = "`${sheet.anatomy.name}` has no part `${Parts::name partId}`")
+
+    (** One typed component element made ready for `Cascade::paint`, in `theme` and a window `width` points wide.
+    # Examples
+    ```osprey
+    match Shadcn::theme design::Light
+        Error message => print message
+        Success found => match Shadcn::part (found, 1024, Button(part = ButtonIcon, variant = ButtonDefault, size = ButtonSizeSm, icon = false))
+            Success drawing => print "${length drawing.levels}"
+            Error message => print message
+    ```
+    ```output
+    2
+    ```
+    *)
+    export part (theme, width, element) =
+        comp = Names::elementComponent element
+        partId = Names::elementPart element
+        chosen = Names::elementValues element
+        match sheetOf comp
+            Error message => Error(message = message)
+            Success sheet => match sourceOf (sheet, partId)
+                Error message => Error(message = message)
+                Success source => match Themes::complete theme
+                    Error message => Error(message = message)
+                    Success whole => Success(value = Cascade::prepare (whole, width, comp, sheet.sources, source, chosen))
+
+    (** One typed component element's style in shadcn's neutral theme for `states`, `appearance` and window `width`.
+    # Examples
+    ```osprey
+    el = Button(part = ButtonRoot, variant = ButtonOutline, size = ButtonSizeLg, icon = false)
+    match Shadcn::style (el, design::States::focusVisible, design::Light, 1024)
+        Success box => print "${design::Colours::hex box.ink} ${box.corners.topLeft} ${box.ring.width}"
+        Error message => print message
+    ```
+    ```output
+    #0A0A0A 8.0 3.0
+    ```
+    *)
+    export style (element, states, appearance, width) = match theme appearance
+        Error message => Error(message = message)
+        Success found => match part (found, width, element)
+            Error message => Error(message = message)
+            Success drawing => Success(value = Cascade::paint (drawing, states))

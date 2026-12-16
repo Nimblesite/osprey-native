@@ -1,0 +1,70 @@
+// Implements [DESIGN-SYSTEM-TEMPLATE]: test-only Material Design 3 tokens (colour literals live ONLY here).
+namespace material
+
+import design::Colours
+
+type MaterialTokens =
+    primary : design::Rgba
+    onPrimary : design::Rgba
+    secondaryContainer : design::Rgba
+    onSecondaryContainer : design::Rgba
+    surface : design::Rgba
+    onSurface : design::Rgba
+    surfaceContainerLow : design::Rgba
+    surfaceContainerHighest : design::Rgba
+    onSurfaceVariant : design::Rgba
+    outline : design::Rgba
+    outlineVariant : design::Rgba
+    error : design::Rgba
+    onError : design::Rgba
+    shadow : design::Rgba
+    transparent : design::Rgba
+
+type NativeTokenPair =
+    nativeName : string
+    lightColour : design::Rgba
+    darkColour : design::Rgba
+
+module MaterialPalette
+    rgb (r, g, b) = Colours::solid (r, g, b)
+    sh (t, y, blur, spread, alpha) = design::Shadow(x = 0.0, y = y, blur = blur, spread = spread, colour = Colours::fade (t.shadow, alpha), inset = false)
+
+    export withAlpha (c, a) = Colours::fade (c, a)
+
+    pick (appearance, l, d) = match appearance
+        design::Dark => d
+        design::Light => l
+
+    tone (appearance, lr, lg, lb, dr, dg, db) = pick (appearance, rgb (lr, lg, lb), rgb (dr, dg, db))
+
+    export tokens appearance = MaterialTokens(
+    primary = tone (appearance, 103, 80, 164, 208, 188, 255),
+    onPrimary = tone (appearance, 255, 255, 255, 56, 30, 114),
+    secondaryContainer = tone (appearance, 232, 222, 248, 74, 68, 88),
+    onSecondaryContainer = tone (appearance, 29, 25, 43, 232, 222, 248),
+    surface = tone (appearance, 254, 247, 255, 20, 18, 24),
+    onSurface = tone (appearance, 29, 27, 32, 230, 224, 233),
+    surfaceContainerLow = tone (appearance, 247, 242, 250, 29, 27, 32),
+    surfaceContainerHighest = tone (appearance, 230, 224, 233, 54, 52, 59),
+    onSurfaceVariant = tone (appearance, 73, 69, 79, 202, 196, 208),
+    outline = tone (appearance, 121, 116, 126, 147, 143, 153),
+    outlineVariant = tone (appearance, 202, 196, 208, 73, 69, 79),
+    error = tone (appearance, 179, 38, 30, 242, 184, 181),
+    onError = tone (appearance, 255, 255, 255, 96, 20, 16),
+    shadow = Colours::fade (rgb (0, 0, 0), pick (appearance, 0.15, 0.30)),
+    transparent = Colours::clear ()
+    )
+
+    export light () = tokens design::Light
+    export dark () = tokens design::Dark
+
+    export elevation (t, level) = match level
+        2 => [sh (t, 1.0, 2.0, 0.0, 0.30), sh (t, 2.0, 6.0, 2.0, 0.15)]
+        _ => [sh (t, 1.0, 2.0, 0.0, 0.30), sh (t, 1.0, 3.0, 1.0, 0.15)]
+
+    pair (n, l, d) = NativeTokenPair(nativeName = n, lightColour = l, darkColour = d)
+
+    export nativeThemeMap () =
+        l = light ()
+        d = dark ()
+        [pair ("background", l.surface, d.surface), pair ("canvas", l.surface, d.surface), pair ("text", l.onSurface, d.onSurface), pair ("surface", l.surfaceContainerLow, d.surfaceContainerLow), pair ("accent", l.primary, d.primary), pair ("onAccent", l.onPrimary, d.onPrimary), pair ("secondary", l.onSurfaceVariant, d.onSurfaceVariant), pair ("danger", l.error, d.error), pair ("border", l.outlineVariant, d.outlineVariant), pair ("divider", l.outlineVariant, d.outlineVariant), pair ("outline", l.outline, d.outline), pair ("sidebar", l.surfaceContainerHighest, d.surfaceContainerHighest)]

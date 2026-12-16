@@ -22,6 +22,55 @@ test.afterAll(async () => {
   coverage.write(root);
 });
 
+// The body of a file the site serves, which must answer 200.
+async function served(request, path) {
+  const answer = await request.get(`${serverHandle.url}${path}`);
+  expect(answer.status(), path).toBe(200);
+  return answer.text();
+}
+
+// The page wears `mode` and its button says so.
+async function wears(page, mode, label) {
+  await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+  await expect(page.locator("#theme-label")).toHaveText(`Theme: ${label}`);
+}
+
+test("Perception shows Instrument mode and its live cutoff sweep", async ({ page, request }) => {
+  await page.goto(serverHandle.url);
+  const closeup = page.locator(".device-desktop video");
+  await expect(closeup).toHaveAccessibleName("Melt Lead instrument panel in Perception Studio");
+  await expect(closeup).toHaveJSProperty("muted", false);
+  await closeup.evaluate(video => video.play());
+  await expect.poll(() => closeup.evaluate(video => video.currentTime)).toBeGreaterThan(0.2);
+  expect(await closeup.evaluate(video => { video.pause(); return video.duration; })).toBeCloseTo(24, 1);
+  await page.getByRole("tab", { name: "Custom Canvas" }).click();
+  const panel = page.getByRole("img", { name: /Circuit instrument panel/ });
+  await panel.scrollIntoViewIfNeeded();
+  await expect(panel).toHaveJSProperty("naturalWidth", 1200);
+  const studio = page.getByLabel("Perception Studio instrument controls", { exact: true });
+  await expect(studio).toHaveJSProperty("muted", false);
+  const captions = await served(request, await studio.locator("track").getAttribute("src"));
+  expect(captions.split("\n\n")[1]).toContain("This is Perception Studio");
+  expect(captions).toContain("Airlock Nine");
+  expect(captions).toContain("Melt Lead");
+  expect(captions).toContain("instrument panel");
+  expect(captions).toContain("Cutoff down");
+  const [voice, timeline, before, narration, closed, open] = await studio.evaluate(async video => {
+    const bytes = await (await fetch(video.currentSrc)).arrayBuffer();
+    const context = new OfflineAudioContext(2, 1, 48000);
+    const audio = await context.decodeAudioData(bytes);
+    const samples = audio.getChannelData(0);
+    return [1, 11, 21, 25, 27, 30].map(second =>
+      samples.subarray(second * audio.sampleRate, (second + 1) * audio.sampleRate)
+        .reduce((peak, value) => Math.max(peak, Math.abs(value)), 0));
+  });
+  expect(voice).toBeGreaterThan(0.01);
+  expect(timeline).toBeGreaterThan(0.01);
+  expect(narration).toBeGreaterThan(0.1);
+  expect(closed).toBeGreaterThan(0.005);
+  expect(Math.min(before, open)).toBeGreaterThan(1.5 * closed);
+});
+
 test("Osprey Native website renders cleanly with flagship media, logo/favicon, and passes interactive journeys", async ({ page, request }) => {
   await coverage.watch(page);
   const errors = [];
@@ -50,15 +99,11 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator('.footer-note a[href="https://nimblesite.co"]')).toHaveText("NIMBLESITE PTY LTD");
   await expect(page.locator('.footer-links a[href="https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/uitest"]')).toHaveText("@osprey/uitest Package");
 
-  const robotsRes = await request.get(`${serverHandle.url}/robots.txt`);
-  expect(robotsRes.status()).toBe(200);
-  const robotsText = await robotsRes.text();
+  const robotsText = await served(request, "/robots.txt");
   expect(robotsText).toContain("Allow: /");
   expect(robotsText).toContain("Sitemap: https://nimblesite.github.io/osprey-native/sitemap.xml");
 
-  const sitemapRes = await request.get(`${serverHandle.url}/sitemap.xml`);
-  expect(sitemapRes.status()).toBe(200);
-  const sitemapText = await sitemapRes.text();
+  const sitemapText = await served(request, "/sitemap.xml");
   for (const expectedLoc of [
     "https://nimblesite.github.io/osprey-native/",
     "https://nimblesite.github.io/osprey-native/docs/",
@@ -71,8 +116,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
 
   const faviconHref = await page.locator('link[rel="icon"]').getAttribute("href");
   expect(faviconHref).toMatch(/^\/assets\/brand\/favicon\.svg\?v=[0-9a-f]{12}$/);
-  const favRes = await request.get(`${serverHandle.url}${faviconHref}`);
-  expect(favRes.status()).toBe(200);
+  await served(request, faviconHref);
 
   const cssHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(cssHrefs.length).toBe(7);
@@ -80,7 +124,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
     expect(href).toMatch(/^\/css\/[a-z]+\.css\?v=[0-9a-f]{12}$/);
   }
   const navLabels = await page.locator('nav[aria-label="Primary"] a').allTextContents();
-  expect(navLabels).toEqual(["Features", "Showcase", "Compare", "Blog", "Docs", "GitHub"]);
+  expect(navLabels).toEqual(["Features", "Showcase", "Compare", "shadcn", "Blog", "Docs", "GitHub"]);
   const jsSrc = await page.locator("script[src]").getAttribute("src");
   expect(jsSrc).toMatch(/^\/js\/site\.js\?v=[0-9a-f]{12}$/);
 
@@ -107,12 +151,11 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
 
   // 3. Playable videos have posters and English WebVTT caption tracks
   const videos = page.locator("video");
-  await expect(videos).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
+  await expect(videos).toHaveCount(4);
+  for (let i = 0; i < 4; i++) {
     const poster = await videos.nth(i).getAttribute("poster");
     expect(poster).toMatch(/^\/assets\/videos\/.+\.jpg$/);
-    const posterRes = await request.get(`${serverHandle.url}${poster}`);
-    expect(posterRes.status()).toBe(200);
+    await served(request, poster);
     await expect(videos.nth(i).locator('track[kind="captions"]')).toHaveCount(1);
   }
 
@@ -168,29 +211,25 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   const themeBtn = page.locator("#theme-toggle");
   const themeLabel = page.locator("#theme-label");
   await themeBtn.click(); // Light
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(themeLabel).toHaveText("Theme: Light");
+  await wears(page, "light", "Light");
   const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   // Navigate to /docs/ and verify Light theme + button label persist
   await coverage.checkpoint(page);
   await page.locator('nav[aria-label="Primary"] a[href="/docs/"]').click();
   await expect(page).toHaveURL(/\/docs\/$/);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(themeLabel).toHaveText("Theme: Light");
-  await expect(themeBtn).toHaveAttribute("aria-pressed", "true");
+  await wears(page, "light", "Light");
+  await expect(themeBtn).toHaveAccessibleName("Theme: Light");
 
   await themeBtn.click(); // Dark
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(themeLabel).toHaveText("Theme: Dark");
+  await wears(page, "dark", "Dark");
   await expect(page.locator("body")).not.toHaveCSS("background-color", lightBg);
 
   // Navigate back home and verify Dark theme + button label persist
   await coverage.checkpoint(page);
   await page.locator(".site-brand").click();
   await expect(page).toHaveURL(`${serverHandle.url}/`);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(themeLabel).toHaveText("Theme: Dark");
+  await wears(page, "dark", "Dark");
 
   await themeBtn.click(); // Auto
   await expect(page.locator("html")).not.toHaveAttribute("data-theme");
@@ -383,14 +422,14 @@ test("Find-in-page reveals its tab, the theme follows other tabs and survives bl
     for (let press = 0; press < presses; press += 1) await other.locator("#theme-toggle").click();
     await expect(html).toHaveAttribute("data-theme", theme);
     await expect(label).toHaveText(text);
-    await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#theme-toggle")).toHaveAccessibleName(text);
   }
   await other.evaluate(() => localStorage.setItem("unrelated-key", "light"));
   await expect(html).toHaveAttribute("data-theme", "dark");
   await other.locator("#theme-toggle").click();
   await expect(html).not.toHaveAttribute("data-theme", /.*/);
   await expect(label).toHaveText("Theme: Auto");
-  await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#theme-toggle")).toHaveAccessibleName("Theme: Auto");
   // The page's own toggle carries on from the theme the other tab set.
   await page.locator("#theme-toggle").click();
   await expect(html).toHaveAttribute("data-theme", "light");

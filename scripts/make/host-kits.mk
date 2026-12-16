@@ -22,13 +22,14 @@ KIT_HOSTS_ANY ?= web android
 KIT_E2E ?= gpui $(if $(MAC),swift)
 LAUNCHER = $(KIT)/target/release/osprey-native
 
-## kit-cli: The osprey-native launcher: strict clippy, every warning an error [NATIVE-LINTS], then its journey with line
-##          coverage to $(NATIVE_COVERAGE_DIR)/kit.lcov.
+## kit-cli: The osprey-native launcher and the golden comparison it runs [NATIVE-GOLDENS]: strict clippy, every warning an
+##          error [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{goldens,kit}.lcov.
 kit-cli:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	cd $(KIT) && cargo clippy --all-targets -- -D warnings
-	cd $(KIT) && cargo llvm-cov clean --workspace
-	cd $(KIT) && cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/kit.lcov
+	set -e; for crate in goldens kit; do \
+	  (cd src/toolchain/hosts/$$crate && cargo clippy --all-targets -- -D warnings && cargo llvm-cov clean --workspace && \
+	    cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/$$crate.lcov); \
+	done
 
 ## kit-launcher: The release build of osprey-native, at $(LAUNCHER) whatever target folder the workspace configures,
 ##               stamped with $(OSPREY_NATIVE_VERSION): a launcher takes only kits of its own version [NATIVE-KIT-PIN].

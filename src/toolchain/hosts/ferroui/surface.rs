@@ -100,7 +100,7 @@ struct SceneEntry {
 struct SurfaceState {
     told: Option<(f64, f64)>,
     pressed: bool,
-    moved: Option<Touch>,
+    moved: Option<(f64, f64, bool, bool)>,
 }
 
 thread_local! {
@@ -188,6 +188,9 @@ pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), St
 }
 
 fn entry_for(object: FerroHandle) -> Option<(Rc<Prepared>, i64, Weak<Host>)> {
+    if cabi::get_i64(object, PROP_REVISION, -1) != REVISION.with(Cell::get) {
+        return None;
+    }
     let slot = cabi::get_i64(object, PROP_SLOT, -1);
     let idx = usize::try_from(slot).ok()?;
     SCENES.with(|scenes| {
@@ -214,6 +217,7 @@ extern "C" fn on_create(_class_data: *mut c_void, object: FerroHandle) -> FerroS
 }
 
 extern "C" fn on_detached(_data: *mut c_void, object: FerroHandle, _arg: i64) -> FerroStatus {
+    let _ = cabi::set_i64(object, PROP_REVISION, -1);
     STATES.with(|states| {
         states.borrow_mut().remove(&object);
     });
@@ -237,10 +241,10 @@ extern "C" fn on_measure(
 
 extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> FerroStatus {
     let started = std::time::Instant::now();
-    if let Some((scene, ordinal, _)) = entry_for(object) {
+    if let Some((scene, _, _)) = entry_for(object) {
         let (bw, bh) = cabi::layout_bounds(object);
         let placement = Placement::of(&scene, bw, bh);
-        tell_size(object, &scene, bw, bh, placement.viewed, ordinal);
+        tell_size(object, &scene, bw, bh, placement.viewed);
         cabi::draw_push_transform(ctx, placement.scale, 0.0, 0.0, placement.scale, 0.0, 0.0);
         for shape in &scene.shapes {
             draw_shape(ctx, shape);
@@ -251,13 +255,16 @@ extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> Fe
     cabi::FERRO_OK
 }
 
+fn live_ordinal(object: FerroHandle) -> Option<i64> {
+    entry_for(object).map(|(_, ordinal, _)| ordinal)
+}
+
 fn tell_size(
     object: FerroHandle,
     scene: &Prepared,
     bw: f64,
     bh: f64,
     viewed: (f64, f64),
-    ordinal: i64,
 ) {
     if scene.in_window_pixels() || bw <= 0.0 || bh <= 0.0 {
         return;
@@ -273,8 +280,12 @@ fn tell_size(
         }
     });
     if changed {
+        // Resolve the scene's current ordinal on delivery so a re-adopted frame never routes a
+        // queued size event to a different control (#85).
         let _ = cabi::post(move || {
-            crate::host::deliver(Touch::viewed(ordinal, viewed.0, viewed.1));
+            if let Some(current) = live_ordinal(object) {
+                crate::host::deliver(Touch::viewed(current, viewed.0, viewed.1));
+            }
         });
     }
 }
@@ -316,26 +327,25 @@ extern "C" fn on_pointer(
                 state.pressed = true;
                 state.moved.take()
             });
-            if let Some(touch) = waiting {
-                host.send(touch);
+            if let Some((mx, my, mp, ms)) = waiting {
+                host.send(Touch::pointer(ordinal, mx, my, mp, ms));
             }
             host.send(Touch::pointer(ordinal, sx, sy, true, shift));
             1
         }
         cabi::FERRO_POINTER_MOVED => {
             let pressed = STATES.with(|states| states.borrow().get(&object).is_some_and(|s| s.pressed));
-            let touch = Touch::pointer(ordinal, sx, sy, pressed, shift);
             let schedule = STATES.with(|states| {
                 let mut map = states.borrow_mut();
-                map.entry(object).or_default().moved.replace(touch).is_none()
+                map.entry(object).or_default().moved.replace((sx, sy, pressed, shift)).is_none()
             });
             if schedule {
                 let _ = cabi::post(move || {
                     let pending = STATES.with(|states| {
                         states.borrow_mut().get_mut(&object).and_then(|s| s.moved.take())
                     });
-                    if let Some(touch) = pending {
-                        crate::host::deliver(touch);
+                    if let (Some(current), Some((mx, my, mp, ms))) = (live_ordinal(object), pending) {
+                        crate::host::deliver(Touch::pointer(current, mx, my, mp, ms));
                     }
                 });
             }
@@ -349,8 +359,8 @@ extern "C" fn on_pointer(
                 (was, state.moved.take())
             });
             if was_pressed {
-                if let Some(touch) = waiting {
-                    host.send(touch);
+                if let Some((mx, my, mp, ms)) = waiting {
+                    host.send(Touch::pointer(ordinal, mx, my, mp, ms));
                 }
                 host.send(Touch::pointer(ordinal, sx, sy, false, shift));
                 return 1;
@@ -419,34 +429,55 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
             });
         });
         let _ = cabi::set_i64(object, PROP_SLOT, 0);
+        let _ = cabi::set_i64(object, PROP_REVISION, REVISION.with(Cell::get));
     };
     let mut w = 0.0;
     let mut h = 0.0;
     let _ = on_measure(std::ptr::null_mut(), object, 400.0, 300.0, &mut w, &mut h);
     let _ = on_render(std::ptr::null_mut(), object, 0);
-    if let Some((prepared, ordinal, _)) = entry_for(object) {
-        tell_size(object, &prepared, 400.0, 300.0, (400.0, 300.0), ordinal);
-        tell_size(object, &prepared, 400.0, 300.0, (400.0, 300.0), ordinal);
+    if let Some((prepared, _, _)) = entry_for(object) {
+        tell_size(object, &prepared, 400.0, 300.0, (400.0, 300.0));
+        tell_size(object, &prepared, 400.0, 300.0, (400.0, 300.0));
     }
-    rearm();
-    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 5.0, 5.0, 0);
-    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_PRESSED, 10.0, 12.0, MOD_SHIFT);
-    rearm();
-    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 20.0, 22.0, 0);
-    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 25.0, 27.0, 0);
-    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_RELEASED, 30.0, 32.0, 0);
-    rearm();
-    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_RELEASED, 30.0, 32.0, 0);
-    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_PRESSED, 10.0, 12.0, MOD_CONTROL);
-    rearm();
-    let _ = on_pointer(std::ptr::null_mut(), object, 99, 0.0, 0.0, 0);
+    let pointers = [
+        (true, cabi::FERRO_POINTER_MOVED, 5.0, 5.0, 0),
+        (false, cabi::FERRO_POINTER_PRESSED, 10.0, 12.0, MOD_SHIFT),
+        (true, cabi::FERRO_POINTER_MOVED, 20.0, 22.0, 0),
+        (false, cabi::FERRO_POINTER_MOVED, 25.0, 27.0, 0),
+        (false, cabi::FERRO_POINTER_RELEASED, 30.0, 32.0, 0),
+        (true, cabi::FERRO_POINTER_RELEASED, 30.0, 32.0, 0),
+        (false, cabi::FERRO_POINTER_PRESSED, 10.0, 12.0, MOD_CONTROL),
+        (true, 99, 0.0, 0.0, 0),
+    ];
+    for (reset, kind, x, y, mods) in pointers {
+        if reset {
+            rearm();
+        }
+        let _ = on_pointer(std::ptr::null_mut(), object, kind, x, y, mods);
+    }
     let _ = on_key(std::ptr::null_mut(), object, cabi::FERRO_KEY_DOWN, 0, 0);
-    rearm();
-    let _ = handle_key(object, cabi::FERRO_KEY_DOWN, "Space", 0);
-    rearm();
-    let _ = handle_key(object, cabi::FERRO_KEY_UP, "Left", 0);
+    for (kind, key) in [(cabi::FERRO_KEY_DOWN, "Space"), (cabi::FERRO_KEY_UP, "Left")] {
+        rearm();
+        let _ = handle_key(object, kind, key, 0);
+    }
     rearm();
     let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 40.0, 40.0, 0);
     let _ = cabi::run_jobs();
     let _ = on_detached(std::ptr::null_mut(), object, 0);
+    let _ = on_measure(std::ptr::null_mut(), object, 400.0, 300.0, &mut w, &mut h);
+    let _ = on_render(std::ptr::null_mut(), object, 0);
+    let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 0.0, 0.0, 0);
+    let _ = handle_key(object, cabi::FERRO_KEY_DOWN, "Space", 0);
+}
+
+#[cfg(all(test, not(app_dll)))]
+pub(crate) fn queue_size_for_test(object: FerroHandle, viewed: (f64, f64)) {
+    if let Some((prepared, _, _)) = entry_for(object) {
+        tell_size(object, &prepared, viewed.0, viewed.1, viewed);
+    }
+}
+
+#[cfg(all(test, not(app_dll)))]
+pub(crate) fn live_ordinal_for_test(object: FerroHandle) -> Option<i64> {
+    live_ordinal(object)
 }

@@ -45,6 +45,9 @@ mod self_test;
 pub mod store;
 pub mod surface;
 pub mod surface_draw;
+#[cfg(test)]
+#[path = "../gpui/src/symbol_names.rs"]
+mod symbol_names;
 pub mod symbols;
 pub mod theme;
 #[path = "../gpui/src/tree.rs"]
@@ -58,20 +61,15 @@ pub mod desktop;
 #[cfg(feature = "desktop")]
 pub mod bench;
 #[cfg(feature = "desktop")]
-pub mod goldens;
-#[cfg(feature = "desktop")]
 mod self_test_shots;
 
 #[cfg(all(test, not(app_dll)))]
 #[path = "tests/mod.rs"]
 mod tests;
 
-/// The person's home folder: `HOME`, or `USERPROFILE` on Windows.
-pub fn home() -> Result<String, String> {
-    std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .map_err(|problem| format!("neither HOME nor USERPROFILE is set: {problem}"))
-}
+#[path = "../gpui/src/home.rs"]
+mod home;
+pub(crate) use home::home;
 
 /// Unix seconds for an event or the launch context.
 pub fn now() -> i64 {

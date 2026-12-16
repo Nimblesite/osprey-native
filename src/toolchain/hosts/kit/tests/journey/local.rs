@@ -4,6 +4,12 @@ use crate::support::*;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
+/// The text of `file` under `folder` holds `text`.
+fn holds(folder: &Path, file: &str, text: &str) {
+    let read = std::fs::read_to_string(folder.join(file)).unwrap();
+    assert!(read.contains(text), "{file} does not hold {text:?}: {read}");
+}
+
 pub(crate) fn basics(journey: &Journey) {
     let Journey {
         root,
@@ -102,12 +108,8 @@ pub(crate) fn basics(journey: &Journey) {
     assert!(std::fs::read_to_string(scaffold.join("osprey.toml"))
         .unwrap()
         .contains("name = \"scaffold\""));
-    assert!(std::fs::read_to_string(scaffold.join("host/entry.ospml"))
-        .unwrap()
-        .contains("Surfaces::idle"));
-    assert!(std::fs::read_to_string(scaffold.join("host/slices.ospml"))
-        .unwrap()
-        .contains("extern native_slice"));
+    holds(&scaffold, "host/entry.ospml", "Surfaces::idle");
+    holds(&scaffold, "host/slices.ospml", "extern native_slice");
     assert!(scaffold.join("src/main.ospml").is_file());
     assert!(scaffold.join("src/probe.ospml").is_file());
     assert!(scaffold.join(".gitignore").is_file());
@@ -164,21 +166,11 @@ pub(crate) fn starting(journey: &Journey) {
             "{toml}"
         );
     }
-    assert!(std::fs::read_to_string(project.join("host/entry.ospml"))
-        .unwrap()
-        .contains("Surfaces::idle"));
-    assert!(std::fs::read_to_string(project.join("host/slices.ospml"))
-        .unwrap()
-        .contains("extern native_slice"));
-    assert!(std::fs::read_to_string(project.join("src/main.ospml"))
-        .unwrap()
-        .contains("import probe::App"));
-    assert!(std::fs::read_to_string(project.join("src/probe.ospml"))
-        .unwrap()
-        .contains("module App"));
-    assert!(std::fs::read_to_string(project.join(".gitignore"))
-        .unwrap()
-        .contains(".osprey/"));
+    holds(project, "host/entry.ospml", "Surfaces::idle");
+    holds(project, "host/slices.ospml", "extern native_slice");
+    holds(project, "src/main.ospml", "import probe::App");
+    holds(project, "src/probe.ospml", "module App");
+    holds(project, ".gitignore", ".osprey/");
     assert!(run(&["hosts"]).unwrap().contains("tool       installed"));
 
     // Building follows the kit's steps with its environment; the host comes from the manifest.
@@ -443,7 +435,9 @@ fn capi(project: &std::path::Path) {
     let _ = run(&["build", "--host", "capi"]).unwrap();
     assert!(laid.join("host.ospml").is_file());
     // An entry file listed as a source root itself (Perception Studio's) gives way to the host folder.
-    assert!(run(&["build", "--host", "capifile"]).unwrap().contains("Built for capifile: "));
+    assert!(run(&["build", "--host", "capifile"])
+        .unwrap()
+        .contains("Built for capifile: "));
     assert_eq!(
         std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
         "[project]\nsource_roots = [\".\", \"../../main.ospml\", \"../../src\", \"../../.osprey/packages/@osprey/ferroui/1/src\", \"../../.osprey/packages/@osprey/ferroui-native/2/src\"]\nentry = \"host.ospml\"\n"

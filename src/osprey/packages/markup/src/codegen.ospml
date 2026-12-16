@@ -29,20 +29,16 @@ module Codegen
         "list" => "List<string>"
         other => ospParamType other
 
-    emitDataType contract =
-        fields = mapList (contract.scData, \f => "    ${f.dfName} : ${ospFieldType f}")
-        body = ListOps::pick (length fields == 0, ["    _unit : bool"], fields)
-        join (listConcat ["(** Generated typed data record for `${contract.scName}` ([UI-MARKUP-CODEGEN]). *)", "type ${contract.scName}Data ="] body) "\n"
+    emitType (summary, name, fields, fallback) = join (listConcat ["(** ${summary} *)", "type ${name} ="] (ListOps::pick (length fields == 0, [fallback], fields))) "\n"
+
+    emitDataType contract = emitType ("Generated typed data record for `${contract.scName}` ([UI-MARKUP-CODEGEN]).", "${contract.scName}Data", mapList (contract.scData, \f => "    ${f.dfName} : ${ospFieldType f}"), "    _unit : bool")
 
     emitCmdVariant cmd =
         ctor = capitalize cmd.cdName
         params = mapList (cmd.cdParams, \p => "        ${cmd.cdName}_${p.cpName} : ${ospParamType p.cpType}")
         join (listConcat ["    ${ctor}"] params) "\n"
 
-    emitCommandType contract =
-        variants = mapList (contract.scCommands, emitCmdVariant)
-        body = ListOps::pick (length variants == 0, ["    NoOp"], variants)
-        join (listConcat ["(** Generated closed command sum type for `${contract.scName}` enabling exhaustive `match` ([UI-MARKUP-CODEGEN]). *)", "type ${contract.scName}Command ="] body) "\n"
+    emitCommandType contract = emitType ("Generated closed command sum type for `${contract.scName}` enabling exhaustive `match` ([UI-MARKUP-CODEGEN]).", "${contract.scName}Command", mapList (contract.scCommands, emitCmdVariant), "    NoOp")
 
     emitLayerEntry layer =
         moves = join (mapList (layer.plMoves, \m => "\"${m.pmFrom}->${m.pmTo}:${m.pmTrigger}\"")) ", "

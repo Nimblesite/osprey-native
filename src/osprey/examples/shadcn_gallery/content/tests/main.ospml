@@ -1,0 +1,148 @@
+// [SHADCN-GALLERY-WHOLE] Every component page of shadcn's is here, word for word. The pages are upstream's own files: this suite holds
+// them to upstream at the pin byte for byte, then reads each one and proves that no word or preview was lost in reading.
+// `make _shadcn-gallery-content` runs it from the workspace's root; UPDATE=1 brings the pages over again.
+namespace shadcn_content
+
+updating () = (env "UPDATE" ?: "") == "1"
+
+// What went wrong with one copy, after an update when one is asked for.
+held copy = match updating ()
+    false => Upstream::differing copy
+    true => match Upstream::brought copy
+        Error why => why
+        Success _ => Upstream::differing copy
+
+test ("every page and picture is upstream's own, byte for byte", \() =>
+    match Upstream::ready ()
+        Error why => expect (why, "")
+        Success _ => forEachList (Upstream::copies (), \copy => expect (held copy, "")))
+
+test ("the generated Osprey bundle is current", \() =>
+    forEachList (Paths::families (), \family => expect (Bundle::check family, Success(value = true))))
+
+test ("pinned MDX is bundled in upstream's sidebar order", \() =>
+    forEachList (Paths::families (), Bundle::roundTrip)
+    expect (Pages::find (BaseUI, "form"), Error(message = "Unknown base component"))
+    expect (Pages::source (ReactAria, ""), Error(message = "Unknown aria component"))
+    expect (Pages::source (RadixUI, "absent"), Error(message = "Unknown radix component")))
+
+pathsFor family = forEachList (Pages::entries family, \slug =>
+    forEachList (["", "/osprey-native"], \prefix =>
+        chosen = Location(prefix = prefix, route = ComponentPage(family = family, slug = slug))
+        address = Paths::href chosen
+        expect (Paths::read address, Success(value = chosen))
+        expect (Paths::read "${address}?theme=dark#examples", Success(value = chosen))))
+
+test ("every pinned component has a stable site-relative address", \() =>
+    forEachList (Paths::families (), pathsFor)
+    expect (Paths::href (Location(prefix = "", route = Index)), "/shadcn/components/")
+    valid = ["/osprey-native/shadcn/components/", "/shadcn/components", "/shadcn/components/base/accordion"]
+    expected = [Location(prefix = "/osprey-native", route = Index), Location(prefix = "", route = Index),
+    Location(prefix = "", route = ComponentPage(family = BaseUI, slug = "accordion"))]
+    expect (mapList (valid, Paths::read), mapList (expected, \location => Success(value = location)))
+    invalid = ["/shadcn/components/base/form", "/shadcn/components/no/accordion", "/shadcn/components/base/accordion/next",
+    "/other", "//other/shadcn/components"]
+    reasons = ["Unknown base component", "Unknown component family", "Invalid component path",
+    "Address is outside the component gallery", "Expected a site-relative gallery address"]
+    expect (mapList (invalid, Paths::read), mapList (reasons, \reason => Error(message = reason))))
+
+tabs () = [Tab(tab = "base", pages = 66, previews = 503), Tab(tab = "aria", pages = 65, previews = 493), Tab(tab = "radix", pages = 67, previews = 501)]
+
+isPage name = endsWith (name, ".mdx")
+
+namesOn tab = mapList (filterList (Upstream::names "${Upstream::kept ()}/pages/${tab}", isPage), \name => "${tab}/${name}")
+
+names () = foldList (tabs (), [], \(sofar, one) => listConcat sofar (namesOn one.tab))
+
+source name = readFile "${Upstream::kept ()}/pages/${name}" ?: ""
+
+test ("Copy Page uses the pinned MDX on every component and expands the index lists", \() =>
+    forEachList (Paths::families (), \family => forEachList (Pages::entries family, \slug =>
+        expect (Catalog::clipboard (ComponentPage(family = family, slug = slug)), Success(value = source "${Paths::key family}/${slug}.mdx"))))
+    index = Catalog::clipboard Index ?: ""
+    listed = filterList (lines index, \line => startsWith (line, "- ["))
+    expect (startsWith (index, "---\ntitle: Components\ndescription: "), true)
+    expect (contains (index, "<ComponentsList"), false)
+    expect (listLength listed, 68)
+    first = match listed
+        [code, trace, accordion, ..._] => [code, trace, accordion]
+        _ => []
+    expect (mapList (first, \line => (Text::cut (line, "](")).before), ["- [Code Block", "- [Trace", "- [Accordion"])
+    expect (listLength (filterList (listed, \line => contains (line, "/docs/components/code-block): "))), 2)
+    expect (endsWith (index, "${Catalog::closing}\n"), true))
+
+bodied name = (Text::cut (source name, "\n---\n")).after
+
+lost (name, page) = match Spoken::bare (Spoken::blocks page.blocks) == Spoken::bare (bodied name)
+    true => ""
+    false => "${name} lost words"
+
+faults name = match Reader::page (source name)
+    Error why => "${name}: ${why}"
+    Success page => match page.title == "" || page.description == ""
+        true => "${name} has no title or description"
+        false => lost (name, page)
+
+previews name = match Reader::page (source name)
+    Error _ => []
+    Success page => Spoken::previews page.blocks
+
+shown tab = foldList (namesOn tab, [], \(sofar, name) => listConcat sofar (previews name))
+
+test ("every page of every tab reads, and no word of any is lost", \() =>
+    forEachList (tabs (), \one => expect (listLength (namesOn one.tab), one.pages))
+    expect (join (filterList (mapList (names (), faults), \fault => fault != "")) "\n", ""))
+
+test ("every preview is found where upstream shows it", \() =>
+    forEachList (tabs (), \one => expect (listLength (shown one.tab), one.previews))
+    expect (join (previews "base/accordion.mdx") " ", "accordion-demo accordion-basic accordion-multiple accordion-disabled accordion-borders accordion-card accordion-rtl")
+    expect (join (previews "radix/sidebar.mdx") " ", "sidebar-demo"))
+
+marked text = length (filterList (["`", "**", "](", "```", "<Com", "</", "| "], \mark => contains (text, mark))) > 0
+
+unread name = match Reader::page (source name)
+    Error why => [why]
+    Success page => mapList (filterList (Spoken::plain page.blocks, marked), \text => "${name}: ${text}")
+
+test ("no mark is left among the words a reader sees", \() => expect (join (foldList (names (), [], \(sofar, name) => listConcat sofar (unread name))) "\n", ""))
+
+refusal text = match Reader::blocks text
+    Error why => why
+    Success _ => "read"
+
+shape one = match one
+    Heading level heading => "h${toString level}:${toString (listLength heading)}"
+    Paragraph paragraph => "p:${toString (listLength paragraph)}"
+    Entries entries => "list:${join (mapList (entries, \entry => entry.mark)) ","}"
+    Fence info source => "code:${info}:${source}"
+    Table rows => "table:${join (mapList (rows, \row => toString (listLength row))) ","}"
+    Element _ attributes inside => "element:${join (mapList (attributes, \one => "${one.name}=${one.value}")) ";"}:[${shapes inside}]"
+    Aside _ => "aside"
+
+shapes found = join (mapList (found, shape)) " "
+
+shaped text = match Reader::blocks text
+    Error why => why
+    Success found => shapes found
+
+test ("each kind of block reads as it is written", \() =>
+    expect (shaped "", "")
+    expect (shaped "### Sizes of `Button`", "h3:2")
+    expect (shaped "One sentence\nover **two `lines`** of [text](/docs).\n\nAnother.", "p:5 p:1")
+    expect (shaped "Press <Kbd>Tab</Kbd> to move", "p:3")
+    expect (shaped "A bracket [alone] and\n- a list\n  that wraps\n- again", "p:3 list:-,-")
+    expect (shaped "1. First\n2. Second\n\n```bash\nnpm i\n\n<Step>\n```\nAfter", "list:1.,2. code:bash:npm i\n\n<Step> p:1")
+    expect (shaped "| Prop | Type |\n| --- | :-- |\n| `a` | `\"x\" \\| \"y\"` |\n\nEnd", "table:2,2 p:1")
+    expect (shaped "<Callout icon={<Info />} title=\"Focus > all\">\n  Words.\n</Callout>", "element:icon=<Info />;title=Focus > all:[p:1]")
+    expect (shaped "<ComponentPreview\n  name=\"a\"\n  hideCode\n/>\n<Steps>\n\n<Step>One</Step>\n\n</Steps>", "element:name=a;hideCode=:[] element::[element::[p:1]]")
+    expect (shaped "import { X } from \"x\"\n{/* note */}", "aside aside"))
+
+test ("what the gallery cannot draw is refused, never dropped", \() =>
+    expect (refusal "Fine.\n\n<Marquee>Words</Marquee>", "the gallery has no <Marquee>")
+    expect (refusal "<Callout title=\"Never", "an element's tag never ends, at: ")
+    expect (refusal "<Steps>\n\n<Blink />\n\n</Steps>", "the gallery has no <Blink>"))
+
+test ("an attribute that is not there has no value", \() =>
+    expect (Tags::attributeOf ([Attribute(name = "name", value = "card-rtl")], "name"), "card-rtl")
+    expect (Tags::attributeOf ([Attribute(name = "name", value = "card-rtl")], "align"), "")
+    expect (Tags::attributeOf ([], "name"), ""))

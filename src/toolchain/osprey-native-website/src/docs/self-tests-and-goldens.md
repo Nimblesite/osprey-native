@@ -150,10 +150,25 @@ A WinUI self-test writes more than the shared records:
 
 ## Goldens
 
-Goldens are the committed pictures a self-test's shots are compared with. Text rendering, font files, hinting and rasterizers change between OS and UI toolkit versions: the same frame draws differently on macOS 15 and macOS 26, and likewise across SwiftUI versions, Windows builds, Android system images and browser releases. A golden is therefore pixel-identical only inside one pinned environment, never across every machine.
+A golden is a saved screenshot. The test takes a new one and compares the two: a percentage of the pixels you choose may differ, and above it the test fails. `osprey-native goldens` compares two pictures, or two folders of them:
+
+```sh
+osprey-native goldens target/shots tests/goldens --allow 0.1%
+osprey-native goldens target/shots tests/goldens --update   # save these shots as the goldens
+```
+
+A failure says what share of the pixels changed and where, and leaves `<name>-diff.png` beside the shot with each changed pixel in red. A shot with no golden, a golden with no shot, a changed size and a damaged file always fail. From an Osprey test, `uitest::Goldens` runs the same comparison:
+
+```ospml
+shelf = Goldens::shelf ("target/shots", "tests/goldens")
+
+test ("checkout looks as it did", \() => expect (Goldens::held (shelf, "checkout"), ""))
+```
+
+Text rendering, font files, hinting and rasterizers change between OS and UI toolkit versions: the same frame draws differently on macOS 15 and macOS 26, and likewise across SwiftUI versions, Windows builds, Android system images and browser releases. A golden is therefore pixel-identical only inside one pinned environment, never across every machine.
 
 <ul class="prose-list">
-  <li><strong>One pinned Linux container:</strong> hosts that render on Linux (FerroUI headless, GPUI and the browser) share one container image pinned by digest, with its fonts, Mesa/llvmpipe and browser fixed together. Developers and CI run that same container, so its goldens compare exact pixels with zero tolerance on any machine.</li>
+  <li><strong>One pinned Linux container:</strong> hosts that render on Linux (FerroUI headless, GPUI and the browser) share one container image pinned by digest, with its fonts, Mesa/llvmpipe and browser fixed together. Developers and CI run that same container, so a suite can allow little or no difference on any machine.</li>
   <li><strong>Pinned vendor runners:</strong> hosts bound to their vendor's OS (SwiftUI on macOS and iOS, WinUI and Android) run on explicit OS and SDK versions (<code>macos-NN</code>, <code>windows-NNNN</code>, exact Xcode and simulator runtime, exact Android system image — never <code>-latest</code>). Expect drift across macOS, SwiftUI, Windows and Android releases; each new environment records its own golden set via <code>OSPREY_UPDATE_GOLDENS=1</code> in a reviewed update instead of absorbing drift into an older set.</li>
   <li><strong>Environment key:</strong> the target layout keys every golden by everything that changes its pixels, <code>goldens/&lt;host&gt;/&lt;environment&gt;/&lt;scale&gt;/&lt;screen&gt;.png</code> (for example <code>macos-26-swiftui-7</code>, <code>windows-26100</code> or <code>android-36</code>). An environment with no golden set fails explicitly rather than falling back to another environment's set.</li>
 </ul>

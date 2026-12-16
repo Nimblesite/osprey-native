@@ -57,7 +57,7 @@ module Markdown
                     true => wrapped rest "_" "italic" true
                     false => linked rest
 
-    isWordByte code = (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code == 95
+    isWordByte code = Text::letterOrDigit code || code == 95
     isBreak code = code == 32 || code == 10 || code == 9 || code == 40
 
     // The first `_` that opens a word, or the end: GitHub's `_No Description_`
@@ -87,11 +87,10 @@ module Markdown
         after = drop inner (satAdd close 2)
         end = position after ")"
         url = take after end
-        match close >= length inner || end >= length after || close == 0
-            true => Json::append (plain "[") (spans inner)
-            false => match startsWith url "https://"
-                true => Json::append (span "link" (take inner close) url) (spans (drop after (satAdd end 1)))
-                false => Json::append (plain "[") (spans inner)
+        linkable = close < length inner && end < length after && close > 0 && startsWith url "https://"
+        match linkable
+            true => Json::append (span "link" (take inner close) url) (spans (drop after (satAdd end 1)))
+            false => Json::append (plain "[") (spans inner)
 
     line s = match indexOf s "\n"
         Success i => Cut(head = take s i, tail = drop s (satAdd i 1))
@@ -131,13 +130,14 @@ module Markdown
     onlyOf text symbol = length text >= 3 && length (replace text symbol "" ?: text) == 0
     isRule text = onlyOf text "-" || onlyOf text "*" || onlyOf text "_"
 
-    hashes text count = match startsWith (drop text count) "#"
-        true => hashes text ((satAdd count 1) )
-        false => count
+    // How many bytes `text` starts with whose remainder passes `test`.
+    leading (text, at, test) = match at < length text && test (drop text at)
+        true => leading (text, satAdd at 1, test)
+        false => at
 
     // `#`…`######` followed by a space (or nothing) is a heading; `#tag` is text.
     headingLevel body =
-        level = hashes body 0
+        level = leading (body, 0, \rest => startsWith rest "#")
         rest = drop body level
         match level >= 1 && level <= 6 && (length rest == 0 || startsWith rest " ")
             true => level
@@ -148,13 +148,10 @@ module Markdown
         false => richNode "subheading" (trim (drop body level))
 
     isDigit code = code >= 48 && code <= 57
-    digits text count = match isDigit (byteAt text count ?: 0)
-        true => digits text ((satAdd count 1) )
-        false => count
 
     // `1. item` keeps its own number; `- item`, `* item`, `+ item` get a bullet.
     orderedWidth body =
-        width = digits body 0
+        width = leading (body, 0, \rest => isDigit (byteAt rest 0 ?: 0))
         match width > 0 && startsWith (drop body width) ". "
             true => width
             false => 0

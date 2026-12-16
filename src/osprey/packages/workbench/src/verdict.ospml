@@ -22,12 +22,6 @@ type Refusal =
 module Elaborate
     of formula = Propositions::of formula
 
-    held (goal, name) = foldList (goal.hypotheses, Absent, \(found, hypothesis) => matching (found, hypothesis, name))
-
-    matching (found, hypothesis, name) = match hypothesis.name == name
-        true => Held hypothesis.formula
-        false => found
-
     hypothesis (name, formula) = Hypothesis(name = name, formula = formula)
 
     wrap (built, make) = match built
@@ -80,7 +74,7 @@ module Elaborate
         true => parts.body
         false => Forall (Lists::rest parts.names) parts.body
 
-    cases (goal, steps, at, parts) = match held (goal, parts.name)
+    cases (goal, steps, at, parts) = match Goals::lookup (goal, parts.name)
         Absent => Proved (NVar parts.name) (satAdd at 1)
         Held formula => casesOn (goal, steps, at, { parts = parts, formula = formula })
 
@@ -109,7 +103,7 @@ module Elaborate
         false => right
 
     // `Apply h` with `h : A` on goal `A` is `h` itself, as in the goal engine.
-    applied (goal, steps, at, name) = match held (goal, name)
+    applied (goal, steps, at, name) = match Goals::lookup (goal, name)
         Held formula => match Formulas::equivalent (formula, goal.target)
             true => Proved (NVar name) (satAdd at 1)
             false => implication (goal, steps, at, { name = name, formula = formula })
@@ -120,7 +114,7 @@ module Elaborate
         Imp premise _ => wrap (prove (goal(target = premise), steps, satAdd at 1), \term => NApp (NVar parts.name) term)
         _ => Proved (NVar parts.name) (satAdd at 1)
 
-    absurd (goal, at, name, other) = match held (goal, name)
+    absurd (goal, at, name, other) = match Goals::lookup (goal, name)
         Held formula => Proved (Propositions::apply (NConst "absurd", [of formula, of goal.target, NVar name, NVar other])) (satAdd at 1)
         Absent => Proved (NVar name) (satAdd at 1)
 

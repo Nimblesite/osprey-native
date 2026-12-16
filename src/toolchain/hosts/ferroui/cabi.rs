@@ -19,6 +19,19 @@ pub const FERRO_KEY_UP: i32 = 2;
 pub const FERRO_SIGNAL_I64: i32 = 1;
 pub const FERRO_PROPERTY_AFFECTS_MEASURE: i64 = 1;
 pub const FERRO_PROPERTY_AFFECTS_RENDER: i64 = 4;
+pub const FERRO_SPREAD_PAD: i32 = 0;
+pub const FERRO_CAP_FLAT: i32 = 0;
+pub const FERRO_JOIN_BEVEL: i32 = 0;
+pub const FERRO_JOIN_MITER: i32 = 1;
+pub const FERRO_FONT_NORMAL: i32 = 0;
+
+/// One stop of a FerroUI gradient (`ferroui.h`: `FerroGradientStop`).
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct FerroGradientStop {
+    pub offset: f64,
+    pub argb: i64,
+}
 
 pub type StartFn = extern "C" fn(token: i64) -> i64;
 pub type EventFn = extern "C" fn(token: i64, sender: FerroHandle, arg: i64) -> i64;
@@ -98,6 +111,9 @@ extern "C" {
     fn ferro_get_i64_or(object: FerroHandle, property: i64, fallback: i64) -> i64;
     fn ferro_get_handle(object: FerroHandle, property: i64, result: *mut FerroHandle) -> FerroStatus;
 
+    #[cfg(test)]
+    fn ferro_get_value(object: FerroHandle, property: i64, kind: i32, value: *mut TaggedValue) -> FerroStatus;
+
     fn ferro_focus(object: FerroHandle) -> FerroStatus;
     #[cfg(feature = "desktop")]
     fn ferro_subscribe_dispatch(object: FerroHandle, event: i64, tag: i64) -> i64;
@@ -145,6 +161,37 @@ extern "C" {
 
     fn ferro_draw_brush(argb: i64) -> i64;
     fn ferro_draw_pen(argb: i64, thickness: f64) -> i64;
+    fn ferro_draw_linear_gradient(
+        x1: f64,
+        y1: f64,
+        x2: f64,
+        y2: f64,
+        stops: *const FerroGradientStop,
+        count: i32,
+        spread: i32,
+    ) -> i64;
+    fn ferro_draw_stroke(
+        brush: i64,
+        thickness: f64,
+        cap: i32,
+        join: i32,
+        miter_limit: f64,
+        dashes: *const f64,
+        dash_count: i32,
+        dash_offset: f64,
+    ) -> i64;
+    fn ferro_text_layout_create(
+        text: *const c_char,
+        length: i64,
+        family: *const c_char,
+        family_length: i64,
+        size: f64,
+        weight: i32,
+        style: i32,
+    ) -> FerroHandle;
+    fn ferro_text_layout_set_brush(layout: FerroHandle, brush: i64) -> FerroStatus;
+    fn ferro_text_layout_width(layout: FerroHandle) -> f64;
+    fn ferro_draw_text_layout(context: i64, layout: FerroHandle, x: f64, y: f64) -> FerroStatus;
     fn ferro_draw_rect(
         context: i64,
         x: f64,
@@ -209,6 +256,12 @@ thread_local! {
 
 fn as_slice_args(text: &str) -> (*const c_char, i64) {
     (text.as_ptr().cast::<c_char>(), text.len().try_into().unwrap_or(i64::MAX))
+}
+
+/// Hands `text` to `call` as the pointer and byte length the C ABI takes, and checks the status it answers.
+fn with_text(text: &str, call: impl FnOnce(*const c_char, i64) -> FerroStatus) -> Result<(), String> {
+    let (ptr, len) = as_slice_args(text);
+    check(call(ptr, len))
 }
 
 fn cstr_to_string(ptr: *const c_char) -> String {
@@ -288,18 +341,16 @@ pub fn close(window: FerroHandle) -> Result<(), String> {
 /// and the process name read it instead of "FerroUI Application".
 #[cfg(feature = "desktop")]
 pub fn app_set_name(name: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(name);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call; any thread.
-    check(unsafe { ferro_app_set_name(ptr, len) })
+    with_text(name, |ptr, len| unsafe { ferro_app_set_name(ptr, len) })
 }
 
 /// Writes the frame the shown `window` renders now to `path` as a PNG: only on FerroUI's headless platform
 /// (`FERROUI_HEADLESS=1`), whose pixels no machine's fonts or graphics reach.
 #[cfg(feature = "desktop")]
 pub fn capture_png(window: FerroHandle, path: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(path);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call, made on the UI thread.
-    check(unsafe { ferro_window_capture_png(window, ptr, len) })
+    with_text(path, |ptr, len| unsafe { ferro_window_capture_png(window, ptr, len) })
 }
 
 /// Posts a boxed Rust closure to run once on FerroUI's UI thread (safe from any thread).
@@ -391,22 +442,30 @@ pub fn type_of(object: FerroHandle) -> i64 {
     unsafe { ferro_type_of(object) }
 }
 
+/// Calls `change` with `parent` and `child`, two live handles, on the UI thread.
+#[cfg(feature = "desktop")]
+fn relate(
+    parent: FerroHandle,
+    child: FerroHandle,
+    change: unsafe extern "C" fn(FerroHandle, FerroHandle) -> FerroStatus,
+) -> Result<(), String> {
+    // SAFETY: both handles are live and the call is made on the UI thread.
+    check(unsafe { change(parent, child) })
+}
+
 #[cfg(feature = "desktop")]
 pub fn add_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
-    // SAFETY: attaches `child` to `parent` on the UI thread.
-    check(unsafe { ferro_add_child(parent, child) })
+    relate(parent, child, ferro_add_child)
 }
 
 #[cfg(feature = "desktop")]
 pub fn remove_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
-    // SAFETY: detaches `child` from `parent` on the UI thread.
-    check(unsafe { ferro_remove_child(parent, child) })
+    relate(parent, child, ferro_remove_child)
 }
 
 pub fn set_str(object: FerroHandle, prop: &str, text: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(text);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call.
-    check(unsafe { ferro_set_str(object, prop_id(prop), ptr, len) })
+    with_text(text, |ptr, len| unsafe { ferro_set_str(object, prop_id(prop), ptr, len) })
 }
 
 fn set_prop<T>(
@@ -446,6 +505,43 @@ pub fn get_str(object: FerroHandle, prop: &str) -> String {
 pub fn get_i64(object: FerroHandle, prop: &str, fallback: i64) -> i64 {
     // SAFETY: reads an integer property with fallback on the UI thread.
     unsafe { ferro_get_i64_or(object, prop_id(prop), fallback) }
+}
+
+/// `FerroValue`: the kind, a reserved word, then 32 bytes of data whose first word holds a colour.
+#[cfg(test)]
+#[repr(C)]
+#[derive(Default)]
+struct TaggedValue {
+    kind: i32,
+    reserved: i32,
+    data: [i64; 4],
+}
+
+/// The data of `prop` read as the value kind `kind` (`FERRO_VALUE_*`), when it holds one.
+#[cfg(test)]
+fn tagged(object: FerroHandle, prop: &str, kind: i32) -> Option<[i64; 4]> {
+    let mut out = TaggedValue::default();
+    // SAFETY: `out` is a live, aligned `FerroValue` of 40 bytes, written before the call returns.
+    let status = unsafe { ferro_get_value(object, prop_id(prop), kind, &mut out) };
+    (status == FERRO_OK && out.kind == kind).then_some(out.data)
+}
+
+/// The colour of a brush or colour property as `0xAARRGGBB`.
+#[cfg(test)]
+pub fn get_colour(object: FerroHandle, prop: &str) -> Option<i64> {
+    tagged(object, prop, 6).map(|data| data[0])
+}
+
+/// A number property.
+#[cfg(test)]
+pub fn get_number(object: FerroHandle, prop: &str) -> Option<f64> {
+    tagged(object, prop, 3).map(|data| f64::from_ne_bytes(data[0].to_ne_bytes()))
+}
+
+/// The sides (left, top, right, bottom) of a thickness property, or the corners of a radius one.
+#[cfg(test)]
+pub fn get_sides(object: FerroHandle, prop: &str) -> Option<[f64; 4]> {
+    tagged(object, prop, 7).map(|data| data.map(|word| f64::from_ne_bytes(word.to_ne_bytes())))
 }
 
 pub fn get_handle(object: FerroHandle, prop: &str) -> Option<FerroHandle> {
@@ -506,9 +602,8 @@ pub fn frame_open(type_name: &str, key: i64) -> Result<(), String> {
 }
 
 pub fn frame_key_str(key: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(key);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call.
-    check(unsafe { ferro_frame_key_str(ptr, len) })
+    with_text(key, |ptr, len| unsafe { ferro_frame_key_str(ptr, len) })
 }
 
 pub fn frame_close() -> Result<(), String> {
@@ -517,9 +612,8 @@ pub fn frame_close() -> Result<(), String> {
 }
 
 pub fn frame_str(prop: &str, value: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(value);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call.
-    check(unsafe { ferro_frame_str(prop_id(prop), ptr, len) })
+    with_text(value, |ptr, len| unsafe { ferro_frame_str(prop_id(prop), ptr, len) })
 }
 
 fn frame_prop<T>(
@@ -664,6 +758,60 @@ pub fn draw_brush(argb: u32) -> i64 {
 pub fn draw_pen(argb: u32, thickness: f64) -> i64 {
     // SAFETY: returns a solid pen ID on the UI thread.
     unsafe { ferro_draw_pen(i64::from(argb), thickness) }
+}
+
+pub fn draw_linear_gradient(start: (f64, f64), end: (f64, f64), stops: &[FerroGradientStop]) -> i64 {
+    let count = i32::try_from(stops.len()).unwrap_or(0);
+    // SAFETY: `stops` points to `count` initialized `FerroGradientStop` values on the UI thread.
+    unsafe {
+        ferro_draw_linear_gradient(
+            start.0,
+            start.1,
+            end.0,
+            end.1,
+            stops.as_ptr(),
+            count,
+            FERRO_SPREAD_PAD,
+        )
+    }
+}
+
+pub fn draw_stroke(brush: i64, thickness: f64, bevel: bool, dashes: &[f64]) -> i64 {
+    let join = if bevel { FERRO_JOIN_BEVEL } else { FERRO_JOIN_MITER };
+    let dash_count = i32::try_from(dashes.len()).unwrap_or(0);
+    let ptr = if dashes.is_empty() { std::ptr::null() } else { dashes.as_ptr() };
+    // SAFETY: `ptr` is null when `dash_count == 0`, otherwise points to `dash_count` `f64` values.
+    unsafe { ferro_draw_stroke(brush, thickness, FERRO_CAP_FLAT, join, 10.0, ptr, dash_count, 0.0) }
+}
+
+pub fn text_layout_create(text: &str, size: f64, weight: i32) -> FerroHandle {
+    let (ptr, len) = as_slice_args(text);
+    // SAFETY: `ptr` is valid UTF-8 of `len` bytes; empty family uses platform default font.
+    unsafe { ferro_text_layout_create(ptr, len, std::ptr::null(), 0, size, weight, FERRO_FONT_NORMAL) }
+}
+
+pub fn text_layout_set_brush(layout: FerroHandle, brush: i64) {
+    if layout != 0 {
+        // SAFETY: `layout` is a live `TextLayout` handle created on the UI thread.
+        let _ = unsafe { ferro_text_layout_set_brush(layout, brush) };
+    }
+}
+
+pub fn text_layout_width(layout: FerroHandle) -> f64 {
+    if layout == 0 {
+        return 0.0;
+    }
+    // SAFETY: `layout` is a live `TextLayout` handle created on the UI thread.
+    let width = unsafe { ferro_text_layout_width(layout) };
+    if width.is_finite() && width >= 0.0 { width } else { 0.0 }
+}
+
+pub fn draw_text_layout(ctx: i64, layout: FerroHandle, x: f64, y: f64) {
+    if ctx <= 0 || layout == 0 {
+        return;
+    }
+    // SAFETY: `ctx` is active inside `on_render` and `layout` is a live `TextLayout` handle.
+    let _ = unsafe { ferro_draw_text_layout(ctx, layout, x, y) };
 }
 
 pub fn draw_rect(ctx: i64, rect: (f64, f64, f64, f64), radius: (f64, f64), brush: i64, pen: i64) {

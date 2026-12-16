@@ -1,0 +1,185 @@
+// Which classes apply, and in what order [SHADCN-TAILWIND] [DESIGN-CORE-STATES].
+namespace shadcn
+
+import design::Colours
+import design::Roles
+import design::Styles
+
+(** Resolves a part's classes to its style for one set of states, as a browser's cascade does. *)
+module Cascade
+    lastOf pieces = listGet (listReverse pieces) 0 ?: ""
+
+    moving class = !(isEmpty (filterList (["animate-", "fade-in-", "zoom-in-"], \start => startsWith (class, start))))
+
+    // `animate-in` starts an entrance that the fade, zoom and slide beside it then shape.
+    entrance class = match startsWith (class, "animate-")
+        true => -1
+        false => 0
+
+    // A duration and an important class win over the rest; a duration also times the animation set beside it.
+    weight class = match startsWith (class, "duration-") || startsWith (class, "ease-")
+        true => 131072
+        false => match endsWith (class, "!")
+            true => 65536
+            false => entrance class
+
+    // A popup's entrance belongs to the part, not to a state: the host plays it when the part appears.
+    asked (reading : Reading, class) = match moving class
+        true => []
+        false => reading.needs
+
+    ruled (theme, class, reading) =
+        plain = replace class "!" "" ?: class
+        Rule(order = satAdd (reading.order, weight class), needs = asked (reading, class), edits = Utilities::read (theme, plain) ?: [])
+
+    lacksClass (lacks, classes) = match lacks
+        LacksNone => false
+        LacksSize => contains (classes, "size-")
+        LacksText => contains (classes, "text-")
+
+    reaching (reading : Reading, source : Source) =
+        !reading.skipped && reading.reach == source.reach && !(lacksClass (reading.lacks, source.classes))
+
+    own (reading : Reading) = !reading.skipped && reading.reach == ReachSelf
+
+    hasPropValue (chosen, wanted) = !(isEmpty (filterList (chosen, \one => PropValues::same (one, wanted))))
+
+    // Props and width are settled once; states are asked on every draw.
+    settled (width, chosen) = \need => match need
+        Wider points => width >= points
+        Holds wanted => hasPropValue (chosen, wanted)
+        _ => true
+
+    lasting need = match need
+        Wider _ => false
+        Holds _ => false
+        _ => true
+
+    allHold (needs, holds) = isEmpty (filterList (needs, \need => !(holds need)))
+
+    added (comp, theme, kept) = \(rules, pieces) =>
+        class = lastOf pieces
+        reading = Variants::read (comp, theme.appearance, filterList (pieces, \piece => piece != class))
+        match kept reading
+            true => listAppend rules (ruled (theme, class, reading))
+            false => rules
+
+    rulesOf (comp, theme, classes, kept) = foldList (mapList (words classes, Variants::pieces), [], added (comp, theme, kept))
+
+    chosenClasses (source : Source, chosen) =
+        picked = filterList (source.choices, \choice => hasPropValue (chosen, choice.when))
+        foldList (picked, "${source.browser} ${source.classes}", \(text, choice) => "${text} ${choice.classes}")
+
+    named (sources, part) = filterList (sources, \(source : Source) => Parts::same (source.part, part))
+
+    // The part's own line of parents, the root first.
+    lineage (sources, source) = match source.parent
+        None => [source]
+        Some parentPart => match named (sources, parentPart)
+            [parent, ..._] => listAppend (lineage (sources, parent)) source
+            [] => [source]
+
+    ordered rules = listSortBy (rules, \(a, b : Rule) => satSub (a.order, b.order))
+
+    applying (rules, width, chosen) =
+        static = filterList (rules, \rule => allHold (rule.needs, settled (width, chosen)))
+        ordered (mapList (static, \rule => rule(needs = filterList (rule.needs, lasting))))
+
+    levelled (comp, theme, width, chosen) = \(levels : List<Level>, source, above) =>
+        reached = foldList (above, [], \(rules, parent) => listConcat rules (rulesOf (comp, theme, chosenClasses (parent, chosen), \reading => source.reach != ReachSelf && reaching (reading, source))))
+        mine = rulesOf (comp, theme, chosenClasses (source, chosen), own)
+        listAppend levels (Level(role = source.role, rules = applying (listConcat reached mine, width, chosen)))
+
+    descended (comp, theme, width, chosen, line) = match line
+        [] => []
+        _ =>
+            above = listReverse (listDrop (listReverse line) 1)
+            levelled (comp, theme, width, chosen) (descended (comp, theme, width, chosen, above), listGet (listReverse line) 0 ?: blank (), above)
+
+    blank () = Anatomy::part (OfLabel, None, design::Presentation, "")
+
+    still line = !(isEmpty (filterList (line, \(source : Source) => contains (source.classes, "isabled:pointer-events-none") || contains (source.classes, "[disabled]:pointer-events-none"))))
+
+    token (theme, tok) = Themes::colour (theme, tok) ?: Colours::clear ()
+
+    (** One part of a component made ready: its classes read, its props and width settled. Keep it and `paint` it for each set of states.
+    # Examples
+    ```osprey
+    label = Anatomy::part (OfLabel, None, design::PlainText, "text-sm hover:underline")
+    match Themes::standard design::Light
+        Success theme => print "${length (Cascade::prepare (theme, 1024, CompLabel, [label], label, [])).levels}"
+        Error message => print message
+    ```
+    ```output
+    1
+    ```
+    *)
+    export prepare (theme, width, comp, sources, source, chosen) =
+        line = lineage (sources, source)
+        Drawing(inert = still line, legible = theme.legible, page = token (theme, TokenBackground), ink = token (theme, TokenForeground), line = token (theme, TokenBorder), glow = Colours::fade (token (theme, TokenRing), 0.5), levels = descended (comp, theme, width, chosen, line))
+
+    // Upstream's menus move focus with the pointer, so a hovered item is a focused one.
+    answered (current : design::State, role) = \need => match need
+        Hovered => current.hover
+        Focused => current.focusVisible || current.hover && Roles::followsPointer role
+        FocusShown => current.focusVisible
+        Selected => current.selected
+        Unselected => !current.selected
+        Opened => current.open
+        Closed => !current.open
+        Invalid => current.invalid
+        Disabled => current.disabled
+        _ => true
+
+    edits (level : Level, current) =
+        rules = filterList (level.rules, \rule => allHold (rule.needs, answered (current, level.role)))
+        foldList (rules, [], \(all, rule) => listConcat all rule.edits)
+
+    nearest (drawing : Drawing, line) = listGet (listReverse line) 0 ?: Styles::plain drawing.ink
+
+    started (drawing : Drawing) = [design::SetBorderInk(_0 = drawing.line), design::SetOutlineInk(_0 = drawing.glow)]
+
+    quiet (drawing : Drawing, current : design::State) = match drawing.inert && current.disabled
+        true => current(hover = false, pressed = false, focusVisible = false)
+        false => current
+
+    (** A prepared part's style in one set of states. A part inside another starts from that part's text and ink.
+    # Examples
+    ```osprey
+    label = Anatomy::part (OfLabel, None, design::PlainText, "text-sm hover:underline")
+    shown (drawing, st) = "${(Cascade::paint (drawing, st)).text.underline}"
+    match Themes::standard design::Light
+        Success theme =>
+            d = Cascade::prepare (theme, 1024, CompLabel, [label], label, [])
+            print "${shown (d, design::States::rest ())} ${shown (d, design::States::hover)}"
+        Error message => print message
+    ```
+    ```output
+    false true
+    ```
+    *)
+    export paint (drawing : Drawing, states) =
+        current = quiet (drawing, states)
+        line = foldList (drawing.levels, [], \(above, level) => listAppend above (Styles::styled (Styles::inside (nearest (drawing, above)), listConcat (started drawing) (edits (level, current)))))
+        match drawing.legible
+            true => Legible::corrected (drawing, current, line)
+            false => nearest (drawing, line)
+
+    fault theme = \class => match Utilities::read (theme, replace (lastOf (Variants::pieces class)) "!" "" ?: class)
+        Success _ => ""
+        Error message => message
+
+    (** The classes of `classes` this package cannot read in `theme`. Upstream adding one fails the package's tests rather than changing a style silently.
+    # Examples
+    ```osprey
+    match Themes::standard design::Light
+        Success theme => print (join (Cascade::unknown (theme, "px-4 hover:blur-md flex")) " ")
+        Error message => print message
+    ```
+    ```output
+    unknown class `blur-md`
+    ```
+    *)
+    export unknown (theme, classes) =
+        faults = mapList (words classes, fault theme)
+        filterList (faults, \fault => fault != "")

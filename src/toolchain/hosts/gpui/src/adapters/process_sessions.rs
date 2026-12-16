@@ -1,7 +1,7 @@
 //! Desktop ownership and bounded handles for [SYNTH-HOST-STREAM-SESSION].
 use super::{
     number,
-    process_input::{one, paired},
+    process_input::{one, checked_pairs},
     process_session::Session,
     text,
 };
@@ -27,11 +27,7 @@ fn registry() -> Result<MutexGuard<'static, HashMap<String, Held>>, String> {
 }
 
 fn pairs(ask: &Ask, allowed: &[&str]) -> Result<Vec<String>, String> {
-    let pairs = ask.texts(3);
-    if !paired(&pairs, allowed) {
-        return Err("Invalid process session argument pairs".to_owned());
-    }
-    Ok(pairs)
+    checked_pairs(ask, allowed, "process session")
 }
 
 fn open(ask: &Ask) -> Result<String, String> {

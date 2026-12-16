@@ -49,11 +49,9 @@ class CastingGoldenVerdict(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="casting sdk ") as directory:
             root = Path(directory)
             script = root / "src/osprey/examples/casting/android/build.sh"
-            script.parent.mkdir(parents=True)
-            shutil.copyfile(ROOT / script.relative_to(root), script)
-            common = root / "scripts/mobile/android-env.sh"
-            common.parent.mkdir(parents=True)
-            shutil.copyfile(ROOT / common.relative_to(root), common)
+            for relative in (script, root / "scripts/mobile/android-env.sh"):
+                relative.parent.mkdir(parents=True)
+                shutil.copyfile(ROOT / relative.relative_to(root), relative)
             sdk, ndk = root / "sdk", root / "custom ndk"
             (sdk / "build-tools/37.0.0").mkdir(parents=True)
             host = "darwin-x86_64" if sys.platform == "darwin" else "linux-x86_64"

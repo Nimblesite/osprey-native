@@ -79,7 +79,10 @@ fn hosted(manifest: &str) -> Result<String, String> {
     let (roots, quoted) = [entry, bridge]
         .iter()
         .map(|root| format!("\"{root}\""))
-        .find_map(|quoted| line.filter(|line| line.contains(&quoted)).map(|line| (line, quoted)))
+        .find_map(|quoted| {
+            line.filter(|line| line.contains(&quoted))
+                .map(|line| (line, quoted))
+        })
         .ok_or_else(|| format!("no source root names the entry's folder {bridge}"))?;
     Ok(manifest
         .lines()

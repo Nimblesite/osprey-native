@@ -1,0 +1,37 @@
+// [DESIGN-CORE-VERIFY] Chromium run as a program: one page per run, read back as its DOM or as a picture.
+// Osprey's WebSocket client cannot read a reply yet (Nimblesite/osprey#469), so no DevTools session: pages force their own states.
+namespace shadcn_oracle
+
+(** Runs programs and the headless browser. *)
+module Chromium
+    // What a program printed once it finished cleanly, or why it did not.
+    export ran (program, arguments, folder) = match runArgv (program, arguments, folder)
+        Error why => Error(message = "${program}: ${why}")
+        Success job =>
+            status = runStatus job
+            out = runStdout job
+            err = runStderr job
+            _freed = runFree job
+            match status == 0
+                true => Success(value = out)
+                false => Error(message = "${program} ${join arguments " "} stopped with ${toString status}: ${err}")
+
+    browser () = env "CHROMIUM" ?: "chrome-headless-shell"
+
+    // Every timer the page sets runs at once, and the page may read the pictures beside it.
+    // A machine set to reduce motion, as GitHub's Macs are, would otherwise turn off the movements being measured.
+    flags () = ["--headless", "--force-prefers-no-reduced-motion", "--allow-file-access-from-files", "--hide-scrollbars", "--disable-gpu", "--disable-partial-raster", "--num-raster-threads=1", "--virtual-time-budget=600000"]
+
+    unescaped text = replace (replace (replace text "&lt;" "<" ?: text) "&gt;" ">" ?: text) "&amp;" "&" ?: text
+
+    // The text a page leaves in its `out` block.
+    export told url = match ran (browser (), listConcat (flags ()) ["--dump-dom", url], "")
+        Error why => Error(message = why)
+        Success page => match listGet (split page "<pre id=\"out\">" ?: []) 1
+            Error _ => Error(message = "${url} left no answer")
+            Success rest => Success(value = unescaped (listGet (split rest "</pre>" ?: []) 0 ?: ""))
+
+    // Device pixels to a CSS pixel, so a picture is sharp enough to judge by eye.
+    export scale () = 2
+
+    export shot (url, file, height) = ran (browser (), listConcat (flags ()) ["--screenshot=${file}", "--force-device-scale-factor=${scale ()}", "--window-size=1600,${toString height}", url], "")

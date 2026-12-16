@@ -64,18 +64,18 @@ module Link
 
     machineOf store = store.screen.screenMachine
 
-    // One field of the cast replaced, the rest as they were.
+    // Fields of the cast replaced, the rest as they were.
     relinked (store, linked, player, polled) =
         l = store.link
-        store(link = Connection(linked = linked, player = player, devices = l.devices, clock = l.clock, polled = polled))
+        store(link = l(linked = linked, player = player, polled = polled))
 
     withDevices (store, devices) =
         l = store.link
-        store(link = Connection(linked = l.linked, player = l.player, devices = devices, clock = l.clock, polled = l.polled))
+        store(link = l(devices = devices))
 
     withClock (store, now) =
         l = store.link
-        store(link = Connection(linked = l.linked, player = l.player, devices = l.devices, clock = now, polled = l.polled))
+        store(link = l(clock = now))
 
     (** The store with `facts` fed to its machine, then settled. *)
     export fed (store, facts) = store(screen = Screen(screenMachine = Machines::feed (machineOf store, facts)))
@@ -228,15 +228,15 @@ module Link
     // ---- the frame clock ----
 
     facts (p, now) = [
-        fact ("player", Values::text p.player_state),
-        fact ("position", Values::number (Player::elapsed (p, now))),
-        fact ("duration", Values::number p.duration),
-        fact ("volume", Values::number (ui::Pick::either (p.volume < 0.0, 1.0, p.volume))),
-        fact ("rate", Values::number p.rate),
-        fact ("ended", Values::text (ui::Pick::either (startsWith p.ending "ERROR", "", p.ending))),
-        fact ("canPause", Values::flag (bitAnd p.commands 1 == 1)),
-        fact ("canSeek", Values::flag (bitAnd p.commands 2 == 2)),
-        fact ("connected", Values::flag (p.phase != "ended")),
+    fact ("player", Values::text p.player_state),
+    fact ("position", Values::number (Player::elapsed (p, now))),
+    fact ("duration", Values::number p.duration),
+    fact ("volume", Values::number (ui::Pick::either (p.volume < 0.0, 1.0, p.volume))),
+    fact ("rate", Values::number p.rate),
+    fact ("ended", Values::text (ui::Pick::either (startsWith p.ending "ERROR", "", p.ending))),
+    fact ("canPause", Values::flag (bitAnd p.commands 1 == 1)),
+    fact ("canSeek", Values::flag (bitAnd p.commands 2 == 2)),
+    fact ("connected", Values::flag (p.phase != "ended")),
     ]
 
     // A refused cast is an error; a finished one is not.

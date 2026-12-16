@@ -1,0 +1,40 @@
+// Guide example: using @osprey/shadcn from Osprey ([SHADCN-PACKAGE], [DESIGN-CORE-OUTPUTS]).
+// Built, executed and compared against expected_output.txt in CI; shown verbatim in docs/guides/shadcn.md.
+namespace shadcn_guide
+
+import design::Colours
+import design::States
+import shadcn::Cascade
+import shadcn::Shadcn
+
+describe (label, result) = match result
+    Error msg => Error(message = "error(${label}): ${msg}")
+    Success box => Success(value = "${label}: ink=${Colours::hex box.ink} radius=${box.corners.topLeft} ring=${box.ring.width}")
+
+formatAll () =
+    comps = Shadcn::components ()
+    line1 = "release=${Shadcn::release ()} components=${length comps}"
+    defaultBtn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonDefault, size = shadcn::ButtonSizeDefault, icon = false)
+    outlineSmBtn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonOutline, size = shadcn::ButtonSizeSm, icon = false)
+    destructiveLgBtn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonDestructive, size = shadcn::ButtonSizeLg, icon = false)
+    hoverFocus = States::of [design::Hover, design::FocusVisible]
+    match describe ("button-default-light", Shadcn::style (defaultBtn, States::rest (), design::Light, 1280))
+        Error msg => Error(message = msg)
+        Success line2 => match describe ("button-outline-sm-focus-dark", Shadcn::style (outlineSmBtn, hoverFocus, design::Dark, 1280))
+            Error msg => Error(message = msg)
+            Success line3 => match Shadcn::theme design::Light
+                Error msg => Error(message = "theme error: ${msg}")
+                Success light => match Shadcn::part (light, 1280, destructiveLgBtn)
+                    Error msg => Error(message = "part error: ${msg}")
+                    Success drawing =>
+                        all = States::across (\st => Cascade::paint (drawing, st), States::rest ())
+                        line4 = "state-styles: rest-ink=${Colours::hex all.rest.ink} focus-ring=${all.focused.ring.width}"
+                        Success(value = "${line1}\n${line2}\n${line3}\n${line4}")
+
+main () = match formatAll ()
+    Error msg =>
+        print msg
+        1
+    Success out =>
+        print out
+        0

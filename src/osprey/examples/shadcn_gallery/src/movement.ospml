@@ -1,0 +1,77 @@
+// [SHADCN-GALLERY-PAGE] What is opening or closing, and how far along it is. The time and the curve are the ones `@osprey/shadcn`
+// resolved; the host only tells each display frame ([UI-SCENE]).
+namespace gallery
+
+(** Plays a style's movement over display frames. *)
+module Movement
+    (** The request a told frame answers. *)
+    export ticket = "gallery-frame"
+
+    curve (a, b, t) =
+        left = 1.0 - t
+        3.0 * left * left * t * a + 3.0 * left * t * t * b + t * t * t
+
+    // The curve's own time for the moment `x`, found by halving: a CSS easing never turns back along x.
+    solved (a, b, x, low, high, steps) =
+        middle = (low + high) / 2.0
+        match steps
+            0 => middle
+            _ => match curve (a, b, middle) < x
+                true => solved (a, b, x, middle, high, satSub steps 1)
+                false => solved (a, b, x, low, middle, satSub steps 1)
+
+    (** CSS's `cubic-bezier` at `x`, from 0 to 1, as a style's `easing` gives its four numbers. Any other list is a straight line. *)
+    export eased (easing, x) = match x <= 0.0
+        true => 0.0
+        false => match x >= 1.0
+            true => 1.0
+            false => match easing
+                [ax, ay, bx, by] => curve (ay, by, solved (ax, bx, x, 0.0, 1.0, 20))
+                _ => x
+
+    progress (move, clock) = match move.began
+        None => 0.0
+        Some began => match move.duration > 0.0
+            true => (clock - began) / move.duration
+            false => 1.0
+
+    at (move, clock) = move.from + (move.toward - move.from) * eased (move.easing, progress (move, clock))
+
+    resting open = match open
+        true => 1.0
+        false => 0.0
+
+    (** How much of the panel `key` shows, from 0 to 1: part of it while it moves, and all or nothing at rest. *)
+    export share (moving, clock, key, open) = match filterList (moving, \move => move.key == key)
+        [move, ..._] => at (move, clock)
+        [] => resting open
+
+    (** The moves once the open panels change from `before` to `after`. A panel turned back halfway sets off from where it is. *)
+    export begun (moving, clock, before, after, animation : design::Animation) =
+        changed = listConcat (filterList (before, \key => !listContains after key)) (filterList (after, \key => !listContains before key))
+        kept = filterList (moving, \move => !listContains changed move.key)
+        listConcat kept (mapList (changed, \key =>
+            was = listContains before key
+            Move(key = key, from = share (moving, clock, key, was), toward = resting (!was), began = None, duration = toFloat animation.duration, easing = animation.easing)))
+
+    setOff (move, now) = match move.began
+        None => move(began = Some(value = now))
+        Some _ => move
+
+    (** The moves at the moment `now`: new ones start here, and finished ones are dropped. *)
+    export ticked (moving, now) =
+        started = mapList (moving, \move => setOff (move, now))
+        filterList (started, \move => progress (move, now) < 1.0)
+
+    (** Asks the browser for its next display frame. *)
+    export next () = ui::Requests::ask (ticket, ui::HostCall(hostNamespace = "browser", hostOperation = "frame", hostArguments = [], hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))
+
+    (** A told frame: its moment in milliseconds, and whether the person asked for less motion. *)
+    export told result =
+        use detail <- andThen result
+        use document <- andThen (jsonDecode detail)
+        use now <- andThen (jsonField document "now")
+        use reduced <- andThen (jsonField document "reduced")
+        use moment <- andThen (jsonFloat now)
+        use still <- andThen (jsonBool reduced)
+        Success(value = Told(now = moment, reduced = still))

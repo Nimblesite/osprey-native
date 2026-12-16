@@ -1,0 +1,93 @@
+// [SHADCN-GALLERY-OSPREY] Text as shapes: Geist's outlines, set one after another at the typeface's own widths, so a line measures and
+// draws the same on every host.
+namespace shadcn_letters
+
+(** The typefaces the gallery is set in. *)
+type Face =
+    GeistRegular
+    GeistMedium
+    GeistSemiBold
+    GeistMono
+
+(** A number of an outline, and where the next one starts. *)
+type Count =
+    value : float
+    next : int
+
+(** Measures and draws text in Geist and Geist Mono. *)
+module Letters
+    // Geist's own line metrics, in thousandths: its tallest letter part, and how far it hangs below the line.
+    ascent = 1005.0
+    descent = 295.0
+
+    (** The face that a style's typeface and weight name. *)
+    export face (family, weight) = match contains (family, "Mono")
+        true => GeistMono
+        false => match weight >= 600
+            true => GeistSemiBold
+            false => match weight >= 500
+                true => GeistMedium
+                false => GeistRegular
+
+    glyph (face, code) = match face
+        GeistRegular => Outlines::regular code
+        GeistMedium => Outlines::medium code
+        GeistSemiBold => Outlines::semibold code
+        GeistMono => Outlines::mono code
+
+    spread (face, text, size, tracking, at, sum) = match codePointAt text at
+        Success code => spread (face, text, size, tracking, satAdd at (codePointWidth code ?: 1), sum + (glyph (face, code)).advance * size / 1000.0 + tracking)
+        Error _ => sum
+
+    (** How wide `text` is at `size` points. *)
+    export width (text, size, face, tracking) = spread (face, text, size, tracking, 0, 0.0)
+
+    (** How far below the top of a line `height` points tall its letters stand, as CSS centres them. *)
+    export baseline (size, height) = (height - (ascent + descent) * size / 1000.0) / 2.0 + ascent * size / 1000.0
+
+    // One whole number of an outline and where it ends: `-12` is read from `at`, past the space before it.
+    digits (outline, at, sum) = match byteAt outline at
+        Success byte => match byte >= 48 && byte <= 57
+            true => digits (outline, satAdd at 1, satAdd (satMul sum 10) (satSub byte 48))
+            false => Count(value = toFloat sum, next = at)
+        Error _ => Count(value = toFloat sum, next = at)
+
+    number (outline, at) = match byteAt outline at ?: 0
+        32 => number (outline, satAdd at 1)
+        45 =>
+            read = digits (outline, satAdd at 1, 0)
+            read(value = 0.0 - read.value)
+        _ => digits (outline, at, 0)
+
+    // An outline's commands, each a letter and its numbers, moved `dx` along and added to `steps`.
+    traced (steps, outline, at, dx) = match byteAt outline at ?: 0
+        77 =>
+            x = number (outline, satAdd at 1)
+            y = number (outline, x.next)
+            traced (listAppend steps (ui::MoveTo(toX = x.value + dx, toY = y.value)), outline, y.next, dx)
+        76 =>
+            x = number (outline, satAdd at 1)
+            y = number (outline, x.next)
+            traced (listAppend steps (ui::LineTo(toX = x.value + dx, toY = y.value)), outline, y.next, dx)
+        81 =>
+            across = number (outline, satAdd at 1)
+            down = number (outline, across.next)
+            x = number (outline, down.next)
+            y = number (outline, x.next)
+            traced (listAppend steps (ui::CurveTo(toX = x.value + dx, toY = y.value, ctrlX = across.value + dx, ctrlY = down.value)), outline, y.next, dx)
+        90 => traced (listAppend steps ui::Close, outline, satAdd at 1, dx)
+        _ => steps
+
+    set (face, text, at, dx, tracking, steps) = match codePointAt text at
+        Error _ => steps
+        Success code =>
+            one = glyph (face, code)
+            set (face, text, satAdd at (codePointWidth code ?: 1), dx + one.advance + tracking, tracking, traced (steps, one.outline, 0, dx))
+
+    (** `text` drawn with its left edge at `x` and its letters standing on `y`. *)
+    export drawn (text, x, y, size, face, tracking, paint, depth) =
+        scale = size / 1000.0
+        space = match scale > 0.0
+            true => tracking / scale
+            false => 0.0
+        ui::Scenes::moved (set (face, text, 0, 0.0, space, []), ui::Fill, paint, x, y, scale, depth)

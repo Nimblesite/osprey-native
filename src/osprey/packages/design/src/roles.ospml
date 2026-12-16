@@ -1,0 +1,70 @@
+// What each part is to assistive technology [DESIGN-CORE-ROLES].
+namespace design
+
+(** ARIA's roles, closed: a host, an agent or a voice reads every part by one of these. *)
+module Roles
+    controls () = [Button, Link, Checkbox, Switch, Radio, Textbox, Combobox, Tab, ListOption, MenuItem, MenuItemCheckbox, MenuItemRadio]
+
+    titled () = [RadioGroup, TabList, Dialog, AlertDialog, Progressbar, Table]
+
+    (** A role in ARIA's own word.
+    # Examples
+    ```osprey
+    print "${Roles::name design::MenuItemCheckbox} ${Roles::name design::TableRow}"
+    ```
+    ```output
+    menuitemcheckbox row
+    ```
+    *)
+    export name role = match role
+        TableRow => "row"
+        TableCell => "cell"
+        ListOption => "option"
+        PlainText => "text"
+        _ => toLowerCase "${role}"
+
+    among (roles, role) = listContains roles role
+
+    (** Whether a person operates this part, so it must show focus and answer to a name.
+    # Examples
+    ```osprey
+    print "${Roles::control design::Tab} ${Roles::control design::Heading}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export control role = among (controls (), role)
+
+    (** Whether a part with this role must have an accessible name: every control, and whatever a reader is told it has entered.
+    # Examples
+    ```osprey
+    print "${Roles::labelled design::Dialog} ${Roles::labelled design::Group}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export labelled role = control role || among (titled (), role)
+
+    (** Whether a hovered part takes focus too, as a menu's items and a list's options do.
+    # Examples
+    ```osprey
+    print "${Roles::followsPointer design::MenuItem} ${Roles::followsPointer design::Button}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export followsPointer role = among ([ListOption, MenuItem, MenuItemCheckbox, MenuItemRadio], role)
+
+    (** Whether a part with this role draws words of its own, which must be readable on what is behind them.
+    # Examples
+    ```osprey
+    print "${Roles::worded design::Caption} ${Roles::worded design::Switch}"
+    ```
+    ```output
+    true false
+    ```
+    *)
+    export worded role = among ([Button, Link, Textbox, Combobox, Tab, ListOption, MenuItem, MenuItemCheckbox, MenuItemRadio, Tooltip, ColumnHeader, TableCell, Heading, Caption, PlainText], role)

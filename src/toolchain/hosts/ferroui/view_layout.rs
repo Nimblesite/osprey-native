@@ -4,9 +4,9 @@ use std::rc::Rc;
 
 use crate::cabi;
 use crate::host::Action;
-use crate::theme::Look;
+use crate::theme::{Color, Look};
 use crate::tree::{self, Tree};
-use crate::view::{self, child, emit_muted, emit_symbol, refused, unbound, window_menus, Cx, HAIRLINE};
+use crate::view::{self, bound, child, emit_muted, emit_symbol, refused, window_menus, Cx, HAIRLINE};
 use crate::view_controls::open_selector;
 
 pub(crate) fn stack(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
@@ -86,9 +86,10 @@ fn open_card(cx: &Cx<'_>, line: &str, with_background: bool) -> Result<(), Strin
     Ok(())
 }
 
-fn emit_title(node: &Tree, size: Option<f64>) -> Result<(), String> {
+fn emit_title(cx: &Cx<'_>, node: &Tree, size: Option<f64>) -> Result<(), String> {
     cabi::frame_open("TextBlock", 0)?;
     cabi::frame_str("Text", tree::string(node, "title"))?;
+    view::emit_colour(cx, "Foreground", "text")?;
     cabi::frame_str("FontWeight", "SemiBold")?;
     if let Some(size) = size {
         cabi::frame_f64("FontSize", size)?;
@@ -106,8 +107,8 @@ fn emit_dismissing(cx: &mut Cx<'_>, label: &str, event: i64) -> Result<(), Strin
 }
 
 pub(crate) fn alert(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "an alert");
+    let Some(event) = bound(cx, node, "an alert")? else {
+        return Ok(());
     };
     if !tree::flag(node, "visible") {
         cabi::frame_open("Border", 0)?;
@@ -116,7 +117,7 @@ pub(crate) fn alert(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_card(cx, "caution", false)?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", cx.look.gap())?;
-    emit_title(node, None)?;
+    emit_title(cx, node, None)?;
     cabi::frame_open("TextBlock", 0)?;
     cabi::frame_str("Text", tree::string(node, "message"))?;
     cabi::frame_str("TextWrapping", "Wrap")?;
@@ -130,7 +131,7 @@ pub(crate) fn section(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_card(cx, "separator", false)?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", cx.look.gap())?;
-    emit_title(node, None)?;
+    emit_title(cx, node, None)?;
     for item in tree::list(node, "children") {
         view::node(cx, item)?;
     }
@@ -152,7 +153,7 @@ pub(crate) fn screen(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_str("ColumnDefinitions", "*,Auto")?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_i64("Grid.Column", 0)?;
-    emit_title(node, Some(20.0))?;
+    emit_title(cx, node, Some(20.0))?;
     let subtitle = tree::string(node, "subtitle");
     if !subtitle.is_empty() {
         emit_muted(cx, subtitle)?;
@@ -222,31 +223,99 @@ pub(crate) fn layer(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 
 pub(crate) fn framed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let style = node.get("style").unwrap_or(&Tree::Null);
-    let edge = |name: &str| tree::whole(style, name).max(0);
+    let outer = cx.look.clone();
     cabi::frame_open("Border", 0)?;
-    cabi::frame_str(
-        "Padding",
-        &format!("{},{},{},{}", edge("left"), edge("top"), edge("right"), edge("bottom")),
-    )?;
-    if tree::whole(style, "width") > 0 {
-        cabi::frame_f64("Width", tree::whole(style, "width") as f64)?;
+    emit_surface(&outer, style)?;
+    emit_extent(style)?;
+    cabi::frame_open("ContentControl", 0)?;
+    emit_face(style)?;
+    cx.look.ink = outer.token(tree::string(style, "ink")).or(outer.ink);
+    cx.look.spaced = positive(style, "gap").or(outer.spaced);
+    let drawn = child(cx, node, "body");
+    cx.look = outer;
+    drawn?;
+    cabi::frame_close()?;
+    cabi::frame_close()
+}
+
+/// A whole member of a style in points, when it is above zero.
+fn positive(style: &Tree, name: &str) -> Option<f64> {
+    Some(tree::whole(style, name)).filter(|given| *given > 0).map(|given| given as f64)
+}
+
+/// A frame's fill, corners, outline and shadow ([UI-COMPONENTS-FRAMED]): the line is one point wide, on
+/// every edge or on the one `lineEdge` names.
+fn emit_surface(look: &Look, style: &Tree) -> Result<(), String> {
+    if let Some(fill) = look.token(tree::string(style, "fill")) {
+        cabi::frame_str("Background", &fill.to_hex())?;
     }
-    if tree::whole(style, "height") > 0 {
-        cabi::frame_f64("Height", tree::whole(style, "height") as f64)?;
+    if let Some(radius) = positive(style, "radius") {
+        cabi::frame_str("CornerRadius", &format!("{radius}"))?;
+    }
+    if let Some(line) = look.token(tree::string(style, "line")) {
+        cabi::frame_str("BorderBrush", &line.to_hex())?;
+        cabi::frame_str("BorderThickness", edges(tree::string(style, "lineEdge")))?;
+    }
+    if tree::string(style, "shadow") == "floating" {
+        let cast = look.token("primary").unwrap_or(Color::from_argb(0xFF, 0, 0, 0));
+        cabi::frame_str("BoxShadow", &format!("0 20 50 0 #22{:06X}", cast.0 & 0x00FF_FFFF))?;
+    }
+    Ok(())
+}
+
+/// The sides a line is drawn on, as FerroUI's left, top, right, bottom thickness.
+fn edges(edge: &str) -> &'static str {
+    match edge {
+        "left" => "1,0,0,0",
+        "top" => "0,1,0,0",
+        "right" => "0,0,1,0",
+        "bottom" => "0,0,0,1",
+        _ => "1",
+    }
+}
+
+/// A frame's insets, size and the room it takes.
+fn emit_extent(style: &Tree) -> Result<(), String> {
+    let inset = |name: &str| tree::whole(style, name).max(0);
+    let insets = format!("{},{},{},{}", inset("left"), inset("top"), inset("right"), inset("bottom"));
+    cabi::frame_str("Padding", &insets)?;
+    for (member, property) in [("width", "Width"), ("height", "Height")] {
+        if let Some(extent) = positive(style, member) {
+            cabi::frame_f64(property, extent)?;
+        }
     }
     if tree::flag(style, "grow") {
         cabi::frame_str("HorizontalAlignment", "Stretch")?;
-        cabi::frame_str("VerticalAlignment", "Stretch")?;
+        return cabi::frame_str("VerticalAlignment", "Stretch");
     }
-    cabi::frame_open("ContentControl", 0)?;
-    cabi::frame_str("HorizontalContentAlignment", "Stretch")?;
-    cabi::frame_str("VerticalContentAlignment", "Stretch")?;
-    if tree::whole(style, "textSize") > 0 {
-        cabi::frame_f64("FontSize", tree::whole(style, "textSize") as f64)?;
+    if tree::flag(style, "hug") {
+        cabi::frame_str("HorizontalAlignment", "Left")?;
     }
-    child(cx, node, "body")?;
-    cabi::frame_close()?;
-    cabi::frame_close()
+    Ok(())
+}
+
+/// The body's place in its frame and the face its words inherit.
+fn emit_face(style: &Tree) -> Result<(), String> {
+    let across = match tree::string(style, "cross") {
+        "start" => "Left",
+        "center" => "Center",
+        "end" => "Right",
+        _ => "Stretch",
+    };
+    let down = match tree::string(style, "align") {
+        "center" => "Center",
+        "end" => "Bottom",
+        _ => "Stretch",
+    };
+    cabi::frame_str("HorizontalContentAlignment", across)?;
+    cabi::frame_str("VerticalContentAlignment", down)?;
+    if let Some(size) = positive(style, "textSize") {
+        cabi::frame_f64("FontSize", size)?;
+    }
+    if tree::flag(style, "italic") {
+        cabi::frame_str("FontStyle", "Italic")?;
+    }
+    Ok(())
 }
 
 pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
@@ -254,7 +323,7 @@ pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         return refused(cx, "a themed node without a valid theme".to_owned());
     };
     let dark = cx.look.dark;
-    let outer = std::mem::replace(&mut cx.look, Look { theme: Some(Rc::new(theme)), dark });
+    let outer = std::mem::replace(&mut cx.look, Look { theme: Some(Rc::new(theme)), dark, ..Look::default() });
     let pad = cx.look.gap() * 3.0;
     cabi::frame_open("Border", 0)?;
     cabi::frame_str("Padding", &format!("{pad}"))?;
@@ -266,13 +335,13 @@ pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn dialog(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "a dialog");
+    let Some(event) = bound(cx, node, "a dialog")? else {
+        return Ok(());
     };
     open_card(cx, "separator", true)?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", cx.look.gap())?;
-    emit_title(node, Some(17.0))?;
+    emit_title(cx, node, Some(17.0))?;
     child(cx, node, "body")?;
     emit_dismissing(cx, "Close", event)?;
     cabi::frame_close()?;
@@ -291,8 +360,8 @@ pub(crate) fn context_menu(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 }
 
 pub(crate) fn aside(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
-    let Some(event) = tree::ordinal(node) else {
-        return unbound(cx, "an aside");
+    let Some(event) = bound(cx, node, "an aside")? else {
+        return Ok(());
     };
     let width = tree::whole(node, "width").max(0) as f64;
     let leading = tree::string(node, "side") == "leading";

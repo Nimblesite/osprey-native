@@ -1,0 +1,208 @@
+// shadcn's themes [SHADCN-COLOURS] [SHADCN-RADIUS]. This is the only file that holds a colour.
+namespace shadcn
+
+import design::Colours
+
+(** shadcn's neutral theme, and any other complete set of its tokens. *)
+module Themes
+    tok (token, light, dark) = Token(token = token, light = light, dark = dark)
+
+    // Neutral palette stops reused across shadcn's 31 tokens.
+    cWhite () = "oklch(1 0 0)"
+    c50 () = "oklch(0.985 0 0)"
+    c100 () = "oklch(0.97 0 0)"
+    c200 () = "oklch(0.922 0 0)"
+    c400 () = "oklch(0.708 0 0)"
+    c500 () = "oklch(0.556 0 0)"
+    c800 () = "oklch(0.269 0 0)"
+    c900 () = "oklch(0.205 0 0)"
+    c950 () = "oklch(0.145 0 0)"
+
+    // The four pairs of greys upstream gives most surfaces and the text on them.
+    paper token = tok (token, cWhite (), c900 ())
+    ink token = tok (token, c950 (), c50 ())
+    soft token = tok (token, c100 (), c800 ())
+    softInk token = tok (token, c900 (), c50 ())
+
+    (** shadcn's own neutral tokens, as the pinned release writes them.
+    # Examples
+    ```osprey
+    match Themes::neutral ()
+        [first, ...rest] => print "${Names::colourTokenName first.token} ${first.light} ${length rest}"
+        [] => print "none"
+    ```
+    ```output
+    background oklch(1 0 0) 30
+    ```
+    *)
+    export neutral () = [
+    tok (TokenBackground, cWhite (), c950 ()),
+    ink TokenForeground,
+    paper TokenCard,
+    ink TokenCardForeground,
+    paper TokenPopover,
+    ink TokenPopoverForeground,
+    tok (TokenPrimary, c900 (), c200 ()),
+    tok (TokenPrimaryForeground, c50 (), c900 ()),
+    soft TokenSecondary,
+    softInk TokenSecondaryForeground,
+    soft TokenMuted,
+    tok (TokenMutedForeground, c500 (), c400 ()),
+    soft TokenAccent,
+    softInk TokenAccentForeground,
+    tok (TokenDestructive, "oklch(0.577 0.245 27.325)", "oklch(0.704 0.191 22.216)"),
+    tok (TokenBorder, c200 (), "oklch(1 0 0 / 10%)"),
+    tok (TokenInput, c200 (), "oklch(1 0 0 / 15%)"),
+    tok (TokenRing, c400 (), c500 ()),
+    tok (TokenChart1, "oklch(0.87 0 0)", "oklch(0.87 0 0)"),
+    tok (TokenChart2, c500 (), c500 ()),
+    tok (TokenChart3, "oklch(0.439 0 0)", "oklch(0.439 0 0)"),
+    tok (TokenChart4, "oklch(0.371 0 0)", "oklch(0.371 0 0)"),
+    tok (TokenChart5, c800 (), c800 ()),
+    tok (TokenSidebar, c50 (), c900 ()),
+    ink TokenSidebarForeground,
+    tok (TokenSidebarPrimary, c900 (), "oklch(0.488 0.243 264.376)"),
+    tok (TokenSidebarPrimaryForeground, c50 (), c50 ()),
+    soft TokenSidebarAccent,
+    softInk TokenSidebarAccentForeground,
+    tok (TokenSidebarBorder, c200 (), "oklch(1 0 0 / 10%)"),
+    tok (TokenSidebarRing, c400 (), c500 ())
+    ]
+
+    side (token : Token, appearance) = match appearance
+        design::Dark => token.dark
+        design::Light => token.light
+
+    gathered appearance = \(found, token) => match found
+        Error message => Error(message = message)
+        Success swatches => match Colours::css (side (token, appearance))
+            Error message => Error(message = "${Names::colourTokenName token.token}: ${message}")
+            Success colour => Success(value = listAppend swatches (Swatch(token = token.token, colour = colour)))
+
+    missing swatches =
+        present = mapList (swatches, \(swatch : Swatch) => swatch.token)
+        filterList (Names::colourTokens (), \one => !(listContains present one))
+
+    (** `theme` when it has every token a style can ask for, or the first one it lacks.
+    # Examples
+    ```osprey
+    match Themes::complete (Theme(appearance = design::Dark, legible = false, radius = 10.0, swatches = []))
+        Success _ => print "complete"
+        Error message => print message
+    ```
+    ```output
+    the theme has no `background`
+    ```
+    *)
+    export complete (theme : Theme) = match missing theme.swatches
+        [] => Success(value = theme)
+        [one, ..._] => Error(message = "the theme has no `${Names::colourTokenName one}`")
+
+    (** A theme from a complete token set, with its base radius in points. A missing token, a bad colour or a radius below zero is an error that names it.
+    # Examples
+    ```osprey
+    shown theme = match theme
+        Success found => "${length found.swatches} tokens, radius ${found.radius}"
+        Error message => message
+    print "${shown (Themes::from (Themes::neutral (), 10.0, design::Dark))}; ${shown (Themes::from ([], 10.0, design::Dark))}"
+    ```
+    ```output
+    31 tokens, radius 10.0; the theme has no `background`
+    ```
+    *)
+    export from (tokens, radius, appearance) = match radius < 0.0
+        true => Error(message = "the radius ${radius} is below zero")
+        false => match foldList (tokens, Success(value = []), gathered appearance)
+            Error message => Error(message = message)
+            Success swatches => complete (Theme(appearance = appearance, legible = false, radius = radius, swatches = swatches))
+
+    (** Sonner 2.0.0's own description text colour for `appearance`.
+    # Examples
+    ```osprey
+    print (design::Colours::hex (Themes::sonnerDescription design::Light))
+    ```
+    ```output
+    #3F3F3F
+    ```
+    *)
+    export sonnerDescription appearance = match appearance
+        design::Dark => Colours::solid (232, 232, 232)
+        design::Light => Colours::solid (63, 63, 63)
+
+    (** Sonner 2.0.0's own cancel button background colour for `appearance`.
+    # Examples
+    ```osprey
+    print (design::Colours::hex (Themes::sonnerCancel design::Dark))
+    ```
+    ```output
+    #FFFFFF4D
+    ```
+    *)
+    export sonnerCancel appearance = match appearance
+        design::Dark => Colours::fade (Colours::solid (255, 255, 255), 0.3)
+        design::Light => Colours::fade (Colours::solid (0, 0, 0), 0.08)
+
+    (** A token's colour, or an error when `theme` lacks it.
+    # Examples
+    ```osprey
+    import design::Colours
+    shown tok = match Themes::standard design::Light
+        Error message => message
+        Success theme => match Themes::colour (theme, tok)
+            Success found => Colours::hex found
+            Error message => message
+    print "${shown TokenDestructive} ${shown TokenAccentForeground}"
+    ```
+    ```output
+    #E7000B #171717
+    ```
+    *)
+    export colour (theme : Theme, token) = match filterList (theme.swatches, \swatch => swatch.token == token)
+        [found, ..._] => Success(value = found.colour)
+        [] => Error(message = "the theme has no `${Names::colourTokenName token}`")
+
+    (** `theme` with keyboard focus anyone can see: every focused part gets a ring in the text colour, which WCAG 2.2 criterion 1.4.11 wants at 3:1 or more. shadcn's own ring reaches 1.54:1 on white, and its focused menu items 1.09:1. Nothing else changes.
+    # Examples
+    ```osprey
+    shown theme = match Shadcn::part (theme, 1024, Button(part = ButtonRoot, variant = ButtonDefault, size = ButtonSizeDefault, icon = false))
+        Error message => message
+        Success drawing => design::Colours::hex ((Cascade::paint (drawing, design::States::focusVisible)).ring.colour)
+    match Themes::standard design::Light
+        Success theme => print "${shown theme} ${shown (Themes::legible theme)}"
+        Error message => print message
+    ```
+    ```output
+    #A1A1A180 #0A0A0A
+    ```
+    *)
+    export legible (theme : Theme) = theme(legible = true)
+
+    (** A named radius on shadcn's scale (`RadiusSm` = 0.6x, `RadiusMd` = 0.8x, `RadiusLg` = 1x, `RadiusXl` = 1.4x).
+    # Examples
+    ```osprey
+    match Themes::standard design::Light
+        Error message => print message
+        Success theme => print "${Themes::radius (theme, RadiusSm)} ${Themes::radius (theme, RadiusMd)} ${Themes::radius (theme, RadiusLg)} ${Themes::radius (theme, RadiusXl)}"
+    ```
+    ```output
+    6.0 8.0 10.0 14.0
+    ```
+    *)
+    export radius (theme : Theme, token) = match token
+        RadiusSm => theme.radius * 0.6
+        RadiusMd => theme.radius * 0.8
+        RadiusLg => theme.radius
+        RadiusXl => theme.radius * 1.4
+
+    (** shadcn's default theme: its neutral tokens at its radius, 10 points.
+    # Examples
+    ```osprey
+    match Themes::standard design::Dark
+        Success theme => print "${theme.appearance} ${theme.radius}"
+        Error message => print message
+    ```
+    ```output
+    Dark 10.0
+    ```
+    *)
+    export standard appearance = from (neutral (), 10.0, appearance)

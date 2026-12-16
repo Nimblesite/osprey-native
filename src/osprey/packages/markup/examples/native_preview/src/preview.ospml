@@ -120,10 +120,8 @@ module App
     renderLeaf (store, tpl, kids) = match tpl.tplSort
         markup::Stacked => renderStack (tpl, kids)
         markup::Gridded => Ui::spacedRow (12, kids)
-        markup::Screened => Ui::spaced (12, kids)
         markup::SplitView => Ui::spacedRow (16, kids)
-        markup::AsideView => Ui::spaced (12, kids)
-        markup::Framing => Ui::spaced (12, kids)
+        markup::Screened | markup::AsideView | markup::Framing => Ui::spaced (12, kids)
         markup::Worded => Ui::styled (resolveBody (store, tpl.tplText.tplText), mapTextRole tpl.tplText.tplTextRole, mapTone tpl.tplText.tplTone)
         markup::Labelled => Ui::label (resolveBody (store, tpl.tplText.tplText), tpl.tplText.tplSymbol)
         markup::Badged => Ui::badge (resolveBody (store, tpl.tplText.tplText), tpl.tplText.tplSymbol, phaseTone store.phase)

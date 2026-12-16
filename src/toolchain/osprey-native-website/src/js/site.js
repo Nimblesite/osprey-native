@@ -96,11 +96,9 @@
   function applyTheme(mode, { persist = true } = {}) {
     if (mode === "auto") {
       document.documentElement.removeAttribute("data-theme");
-      toggleBtn?.setAttribute("aria-pressed", "false");
       if (themeLabel) themeLabel.textContent = "Theme: Auto";
     } else {
       document.documentElement.setAttribute("data-theme", mode);
-      toggleBtn?.setAttribute("aria-pressed", "true");
       if (themeLabel) themeLabel.textContent = mode === "dark" ? "Theme: Dark" : "Theme: Light";
     }
     if (persist) writeStoredTheme(mode);
@@ -135,6 +133,12 @@
     target.addEventListener("click", (event) => {
       if (event.target.closest("a")) setOpen(false);
     });
+    // A click or the keyboard going elsewhere closes the menu.
+    for (const leaving of ["click", "focusin"]) {
+      document.addEventListener(leaving, ({ target: to }) => {
+        if (!btn.contains(to) && !target.contains(to)) setOpen(false);
+      });
+    }
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && btn.getAttribute("aria-expanded") === "true") {
         setOpen(false);

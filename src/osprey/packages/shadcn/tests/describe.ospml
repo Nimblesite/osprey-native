@@ -1,0 +1,134 @@
+// A style as the Chromium fixture writes it [DESIGN-CORE-VERIFY]: every length, share and alpha in thousandths, defaults left out.
+namespace shadcntests
+
+module Describe
+    milli v = "${floatToInt (round (v * 1000.0)) ?: 0}"
+
+    colour (c : design::Rgba) = match c.alpha <= 0.0
+        true => ""
+        false => "${c.red} ${c.green} ${c.blue} ${milli c.alpha}"
+
+    export paint p = match p
+        design::NoPaint => ""
+        design::Solid c => colour c
+        design::Linear _ => "gradient"
+
+    all values = join (mapList (values, milli)) " "
+
+    someOf values = match isEmpty (filterList (values, \v => v != 0.0))
+        true => ""
+        false => all values
+
+    sides (e : design::Edges) = [e.top, e.right, e.bottom, e.left]
+
+    border (b : design::Border) = match someOf (sides b.widths)
+        "" => ""
+        widths => "${widths} / ${colour b.colour}"
+
+    corners (c : design::Corners) = someOf [c.topLeft, c.topRight, c.bottomRight, c.bottomLeft]
+
+    outline (r : design::Ring) = match r.width <= 0.0
+        true => ""
+        false => "${milli r.width} ${milli r.offset} / ${colour r.colour}${drawnBy r}"
+
+    drawnBy (r : design::Ring) = match r.platform
+        true => " / platform"
+        false => ""
+
+    export ring (r : design::Ring) = match r.width <= 0.0
+        true => ""
+        false => "${milli r.width} ${milli r.offset} / ${colour r.colour} / ${offsetInk r}"
+
+    offsetInk (r : design::Ring) = match r.offset <= 0.0
+        true => ""
+        false => colour r.offsetColour
+
+    shadow (s : design::Shadow) = "${all [s.x, s.y, s.blur, s.spread]} / ${colour s.colour}"
+
+    text (t : design::TypeStyle) = "${milli t.size} ${t.weight} ${milli t.lineHeight} ${milli t.tracking}"
+
+    underline (t : design::TypeStyle) = match t.underline
+        true => milli t.underlineOffset
+        false => ""
+
+    length (l : design::Length) = "${milli l.share} ${milli l.points}"
+
+    extent e = match e
+        design::Natural => ""
+        design::Sized l => length l
+
+    least e = match extent e
+        "0 0" => ""
+        found => found
+
+    track e = match e
+        design::Natural => "auto"
+        design::Sized l => match l.share > 0.0
+            true => "1fr"
+            false => "${floatToInt l.points ?: 0}px"
+
+    flag v = match v
+        true => "1"
+        false => ""
+
+    // How a child sits along its parent when nothing says: a grid's child fills its cell.
+    settled flow = match flow
+        design::Grid => "Stretch"
+        _ => "Start"
+
+    other (value, usual) = match value == usual
+        true => ""
+        false => value
+
+    pin e = match extent e
+        "" => "auto"
+        found => found
+
+    pins placement = match placement
+        design::Flowing => ""
+        design::Pinned p => join [pin p.top, pin p.right, pin p.bottom, pin p.left] " / "
+
+    shift (s : design::Shift) = match "${length s.x} / ${length s.y}"
+        "0 0 / 0 0" => ""
+        found => found
+
+    transition (t : design::Transition) = match isEmpty t.properties || t.duration == 0
+        true => ""
+        false => "${t.duration} / ${all t.easing} / ${join t.properties ", "}"
+
+    animation (a : design::Animation) = match a.movement
+        design::Still => ""
+        design::EnterExit => "enter ${a.duration} / ${all a.easing} / ${milli a.opacity} ${milli a.scale} ${milli a.slide}"
+        design::Expand => "accordion ${a.duration} / ${all a.easing}"
+        design::Pulse => "pulse ${a.duration} / ${all a.easing}"
+        design::Spin => "spin ${a.duration} / ${all a.easing}"
+
+    count v = match v
+        0 => ""
+        _ => "${v}"
+
+    looks (s : design::BoxStyle) = [
+    ["paint", paint s.paint], ["ink", colour s.ink], ["border", border s.border], ["corners", corners s.corners],
+    ["outline", outline s.outline], ["ring", ring s.ring], ["shadow", join (mapList (s.shadows, shadow)) ", "],
+    ["text", text s.text], ["underline", underline s.text], ["textAlign", other ("${s.text.align}", "Start")], ["nowrap", flag (!s.text.wrap)]]
+
+    sizes (s : design::BoxStyle) = [
+    ["padding", someOf (sides s.padding)], ["margin", someOf (sides s.margin)], ["gap", someOf [s.gap.row, s.gap.column]],
+    ["width", extent s.size.width], ["height", extent s.size.height], ["minWidth", least s.size.minWidth], ["minHeight", least s.size.minHeight], ["maxWidth", extent s.size.maxWidth], ["maxHeight", extent s.size.maxHeight]]
+
+    layout (l : design::Layout) = [
+    ["flow", other ("${l.flow}", "Block")], ["align", other ("${l.align}", "Stretch")], ["justify", other ("${l.justify}", settled l.flow)],
+    ["hug", flag l.hug], ["hugHeight", flag l.hugHeight], ["inline", flag l.inline], ["grow", flag l.grow], ["trailing", flag l.trailing], ["column", count l.column], ["row", count l.row], ["rowSpan", other ("${l.rowSpan}", "1")]]
+
+    places (s : design::BoxStyle) = [
+    ["pins", pins s.placement], ["shift", shift s.shift], ["turn", other (milli s.turn, "0")], ["clip", flag s.clip], ["opacity", other (milli s.opacity, "1000")],
+    ["transition", transition s.motion.transition], ["animation", animation s.motion.animation], ["columns", join (mapList (s.layout.columns, track)) " "], ["rows", join (mapList (s.layout.rows, track)) " "]]
+
+    entry pair = match pair
+        [name, value] => "${name}=${value}"
+        _ => ""
+
+    (** The fixture's line for `style`. *)
+    export style (s : design::BoxStyle) =
+        fields = foldList ([looks s, sizes s, layout s.layout, places s], [], \(some, more) => listConcat some more)
+        join (filterList (mapList (fields, entry), \field => !(endsWith (field, "=")))) "; "

@@ -9,8 +9,8 @@ delivers the rest.
 
 Every host draws the same frame identically from one Osprey Native version to the next. Each app's self-test
 captures its screens on **every** host (FerroUI, GPUI while it lives, SwiftUI on macOS and iOS, Android, WinUI
-and the browser), and CI compares every capture byte for byte with a committed golden. A pixel that changes
-between versions is a regression until a reviewed golden update says otherwise.
+and the browser), and CI holds every capture to a committed golden. More change than the suite allows is a
+regression until a reviewed golden update says otherwise.
 
 ## Pixel perfect means one pinned environment [NATIVE-GOLDENS-ENV]
 
@@ -37,10 +37,24 @@ with no set fails**: it never falls back to another environment's set.
 
 ## Comparison [NATIVE-GOLDENS-COMPARE]
 
-- **Exact** by default: equal decoded pixels. ❌ tolerance on the pinned Linux container.
-- **[NATIVE-GOLDENS-COMPARE-TOLERANCE]** A vendor-bound host may declare a per-host tolerance in one checked-in
-  file (maximum changed pixels and channel delta). A tolerance can only shrink; raising it is a reviewed spec change.
-- A failure writes the actual image and a diff image beside the golden, as CI artifacts.
+A golden test compares the new screenshot with the saved one. A stated percentage of the pixels may differ; above it the
+test **fails**.
+
+- **[NATIVE-GOLDENS-COMPARE-ONE]** One comparison serves every host and suite: the Rust crate
+  `src/toolchain/hosts/goldens`. `osprey-native goldens <shots> <goldens> [--allow 0.1%] [--shade 4] [--update]` runs it
+  from any script; `uitest::Goldens` in `@osprey/uitest` runs it from an Osprey test; FerroUI's host links it. ❌ a second
+  comparer in any language. WinUI (`goldens.ps1`), SwiftUI (`SelfTest.swift`), Android and iOS (ospreylang's
+  `scripts/mobile/goldens.mjs`) and Talon's Playwright suite still carry their own.
+- **[NATIVE-GOLDENS-COMPARE-ALLOWANCE]** `--allow` is the percentage of pixels that may differ, from 0 to below 100; 0.1
+  when a suite states none. `--shade` is how far, of 255, a channel may move before its pixel counts; 4 when unstated. A
+  suite states the smallest allowance that holds on its pinned environment, and raising one is a reviewed change. FerroUI's
+  headless platform draws the same pixels every time, so its host allows 0.
+- **[NATIVE-GOLDENS-COMPARE-FAILS]** These fail whatever the allowance: a shot with no golden, a golden with no shot, a
+  changed size, a missing or damaged file, a folder with no shots, and a comparison that cannot run.
+- A failure says the percentage, the pixel count, the furthest channel and the area that differs, and writes
+  `<name>-diff.png` beside the shot, each differing pixel red and the rest faded. CI keeps both as artifacts.
+- A percentage covers the whole picture, so one small control can vanish from a large one within it. Keep shots to one
+  screen or component, and assert what the screen says by label as well ([UI-MACHINE-TEST]).
 
 ## Updating goldens [NATIVE-GOLDENS-UPDATE]
 

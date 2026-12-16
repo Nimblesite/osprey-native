@@ -1,0 +1,156 @@
+// Colour maths every design system shares [DESIGN-CORE-OKLCH] [DESIGN-CORE-VERIFY].
+namespace design
+
+(** Colour conversion, fading, layering and contrast. It names no design system's colours. *)
+module Colours
+    channel v = floatToInt (ColourMath::roundHalfUp (ColourMath::unit v * 255.0)) ?: 0
+
+    radians degrees = degrees * 3.141592653589793 / 180.0
+
+    cubed v = v * v * v
+
+    // Björn Ottosson's OKLab to linear sRGB matrix, https://bottosson.github.io/posts/oklab/.
+    ofCones (l, m, s, alpha) =
+        red = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+        green = 2.6097574011 * m - 1.2684380046 * l - 0.3413193965 * s
+        blue = 1.707614701 * s - 0.0041960863 * l - 0.7034186147 * m
+        Rgba(red = channel (ColourMath::encoded red), green = channel (ColourMath::encoded green), blue = channel (ColourMath::encoded blue), alpha = ColourMath::unit alpha)
+
+    (** An OKLCH colour in sRGB: lightness 0 to 1, chroma, hue in degrees and alpha 0 to 1. A channel outside sRGB is clamped to it.
+    # Examples
+    ```osprey
+    print "${Colours::hex (Colours::oklch (0.577, 0.245, 27.325, 1.0))} ${Colours::hex (Colours::oklch (1.0, 0.0, 0.0, 0.1))}"
+    ```
+    ```output
+    #E7000B #FFFFFF1A
+    ```
+    *)
+    export oklch (lightness, chroma, hue, alpha) =
+        a = chroma * cos (radians hue)
+        b = chroma * sin (radians hue)
+        l = cubed (lightness + 0.3963377774 * a + 0.2158037573 * b)
+        m = cubed (lightness - 0.1055613458 * a - 0.0638541728 * b)
+        s = cubed (lightness - 0.0894841775 * a - 1.291485548 * b)
+        ofCones (l, m, s, alpha)
+
+    // `45%` is 0.45; anything else is its own number.
+    amount text = match endsWith (text, "%")
+        true => match parseFloat (replace text "%" "" ?: text)
+            Success value => Success(value = value / 100.0)
+            Error message => Error(message = message)
+        false => parseFloat text
+
+    // Every number, or the first one that is not.
+    gathered (found, text) = match found
+        Error message => Error(message = message)
+        Success values => match amount text
+            Error _ => Error(message = "`${text}` is not a number")
+            Success value => Success(value = listAppend values value)
+
+    amounts texts = foldList (texts, Success(value = []), gathered)
+
+    (** The colour a CSS `oklch(lightness chroma hue / alpha)` names, as design systems publish their tokens, or why it is not one.
+    # Examples
+    ```osprey
+    shown text = match Colours::css text
+        Success colour => Colours::hex colour
+        Error message => message
+    print "${shown "oklch(1 0 0 / 15%)"} ${shown "oklch(0.488 0.243 264.376)"} ${shown "red"}"
+    ```
+    ```output
+    #FFFFFF26 #1447E6 `red` is not an oklch() colour
+    ```
+    *)
+    export css text =
+        inner = replace (replace (replace text "oklch(" "" ?: text) ")" "" ?: text) "/" " " ?: text
+        match startsWith (text, "oklch(") && endsWith (text, ")")
+            false => Error(message = "`${text}` is not an oklch() colour")
+            true => match amounts (words inner)
+                Error message => Error(message = message)
+                Success [lightness, chroma, hue] => Success(value = oklch (lightness, chroma, hue, 1.0))
+                Success [lightness, chroma, hue, alpha] => Success(value = oklch (lightness, chroma, hue, alpha))
+                Success _ => Error(message = "`${text}` is not an oklch() colour")
+
+    (** An opaque colour from its channels, 0 to 255. One outside that takes the nearer end, as `oklch` does.
+    # Examples
+    ```osprey
+    print (Colours::hex (Colours::solid (255, 128, 0)))
+    ```
+    ```output
+    #FF8000
+    ```
+    *)
+    export solid (red, green, blue) = Rgba(red = nearest red, green = nearest green, blue = nearest blue, alpha = 1.0)
+
+    (** The colour that draws nothing.
+    # Examples
+    ```osprey
+    print (Colours::hex (Colours::clear ()))
+    ```
+    ```output
+    #00000000
+    ```
+    *)
+    export clear () = Rgba(red = 0, green = 0, blue = 0, alpha = 0.0)
+
+    (** `colour` at `share` of its own opacity: a 15% white faded by a half is 7.5%, not 50%.
+    # Examples
+    ```osprey
+    print "${(Colours::fade (Colours::oklch (1.0, 0.0, 0.0, 0.15), 0.5)).alpha}"
+    ```
+    ```output
+    0.075
+    ```
+    *)
+    export fade (colour : Rgba, share) = colour(alpha = ColourMath::fadeAlpha (colour.alpha, share))
+
+    mixed (upper, lower, upperAlpha, lowerAlpha) = floatToInt (ColourMath::roundHalfUp (ColourMath::blendOver (toFloat (nearest upper), toFloat (nearest lower), upperAlpha, lowerAlpha))) ?: nearest lower
+
+    (** `upper` drawn over `lower` using Porter-Duff source-over blending.
+    # Examples
+    ```osprey
+    half = Colours::fade (Colours::solid (0, 0, 0), 0.5)
+    print (Colours::hex (Colours::over (half, Colours::solid (255, 255, 255))))
+    ```
+    ```output
+    #808080
+    ```
+    *)
+    export over (upper : Rgba, lower : Rgba) = Rgba(red = mixed (upper.red, lower.red, upper.alpha, lower.alpha), green = mixed (upper.green, lower.green, upper.alpha, lower.alpha), blue = mixed (upper.blue, lower.blue, upper.alpha, lower.alpha), alpha = ColourMath::blendAlpha (upper.alpha, lower.alpha))
+
+    // The nearest channel a screen can show.
+    nearest n = max (0, min (n, 255))
+
+    light v = ColourMath::linear (toFloat (nearest v) / 255.0)
+
+    luminance (colour : Rgba) = ColourMath::luminance (light colour.red, light colour.green, light colour.blue)
+
+    (** WCAG's contrast ratio of `ink` drawn on the opaque colour `paper`, 1 to 21.
+    # Examples
+    ```osprey
+    print "${round (Colours::contrast (Colours::solid (0, 0, 0), Colours::solid (255, 255, 255)))}"
+    ```
+    ```output
+    21.0
+    ```
+    *)
+    export contrast (ink, paper) = ColourMath::contrastRatio (luminance (over (ink, paper)), luminance paper)
+
+    digit n = substring ("0123456789ABCDEF", n, satAdd (n, 1)) ?: "0"
+
+    pair n = digit (intDiv (n, 16)) + digit (n % 16)
+
+    (** `#RRGGBB`, with `AA` after it when the colour is not opaque.
+    # Examples
+    ```osprey
+    print (Colours::hex (Colours::solid (23, 23, 23)))
+    ```
+    ```output
+    #171717
+    ```
+    *)
+    export hex (colour : Rgba) =
+        tail = match colour.alpha >= 1.0
+            true => ""
+            false => pair (channel colour.alpha)
+        "#${pair colour.red}${pair colour.green}${pair colour.blue}${tail}"

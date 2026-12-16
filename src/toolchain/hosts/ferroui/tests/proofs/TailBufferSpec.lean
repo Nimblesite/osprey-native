@@ -97,7 +97,3 @@ theorem push_zero_limit_empty {α : Type} (buf chunk : List α) :
 
 end TailBufferSpec
 
-#print axioms TailBufferSpec.push_eq_lastN
-#print axioms TailBufferSpec.push_length_le
-#print axioms TailBufferSpec.pushAll_exact_suffix
-#print axioms TailBufferSpec.push_zero_limit_empty

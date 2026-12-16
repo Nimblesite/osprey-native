@@ -1,0 +1,79 @@
+// What a legible theme changes in a resolved style [SHADCN-LEGIBLE], so shadcn's colours meet WCAG 2.2 where upstream's do not.
+namespace shadcn
+
+import design::Colours
+import design::Roles
+import design::Styles
+
+(** Corrects one part's style: a focus mark that can be seen, and words that can be read. *)
+module Legible
+    asksFocus need = match need
+        Focused => true
+        FocusShown => true
+        _ => false
+
+    focusable (rule : Rule) = !(isEmpty (filterList (rule.needs, asksFocus)))
+
+    // A link with nowhere to go upstream is plain words, and has no focus style.
+    operated (level : Level) = match level.role
+        design::Link => !(isEmpty (filterList (level.rules, focusable)))
+        _ => Roles::control level.role
+
+    // A ring in the text colour, as wide as upstream's, or two points where upstream draws none.
+    ringed (drawing : Drawing, style) = Styles::styled (style, [design::SetRingWidth(_0 = max (style.ring.width, 2.0)), design::SetRingInk(_0 = drawing.ink), design::SetOutlineInk(_0 = drawing.ink)])
+
+    solid paint = match paint
+        design::Solid colour => colour
+        _ => Colours::clear ()
+
+    // What is behind a part's words once every parent has painted, and how much of them shows through.
+    layered (ground : Ground, style : design::BoxStyle) =
+        shown = ground.shown * style.opacity
+        Ground(paper = Colours::over (Colours::fade (solid style.paint, shown), ground.paper), shown = shown)
+
+    readable (ground : Ground, ink) = (try Colours::contrast (Colours::fade (ink, ground.shown), ground.paper) ?: 1.0) >= 4.5
+
+    // Black or white, whichever the paper takes better.
+    strongest paper =
+        black = Colours::solid (0, 0, 0)
+        white = Colours::solid (255, 255, 255)
+        dark = try Colours::contrast (black, paper) ?: 1.0
+        light = try Colours::contrast (white, paper) ?: 1.0
+        match dark > light
+            true => black
+            false => white
+
+    // The least move towards black or white that can be read, so a colour keeps its hue.
+    moved (ground, ink) =
+        goal = strongest ground.paper
+        nearer = \(found, step) => match readable (ground, found)
+            true => found
+            false => Colours::over (Colours::fade (goal, toFloat step / 20.0), ink)
+        fold (range (1, 21), ink, nearer)
+
+    inked (ground, style) = Styles::styled (style, [design::SetInk(_0 = moved (ground, style.ink))])
+
+    (** The last style of `line`, its parents before it, made legible. A disabled part's words stay as they are, as WCAG allows.
+    # Examples
+    ```osprey
+    shown theme = match Shadcn::part (theme, 1024, Toggle(part = ToggleRoot, variant = ToggleDefault, size = ToggleSizeDefault))
+        Error message => message
+        Success drawing => design::Colours::hex (Cascade::paint (drawing, design::States::hover)).ink
+    match Themes::standard design::Light
+        Success theme => print "${shown theme} ${shown (Themes::legible theme)}"
+        Error message => print message
+    ```
+    ```output
+    #737373 #6D6D6D
+    ```
+    *)
+    export corrected (drawing : Drawing, current : design::State, line) =
+        ground = foldList (line, Ground(paper = drawing.page, shown = 1.0), layered)
+        style = listGet (listReverse line) 0 ?: Styles::plain drawing.ink
+        own = listGet (listReverse drawing.levels) 0 ?: Level(role = design::Presentation, rules = [])
+        read = match Roles::worded own.role && !current.disabled
+            true => inked (ground, style)
+            false => style
+        match current.focusVisible && operated own
+            true => ringed (drawing, read)
+            false => read

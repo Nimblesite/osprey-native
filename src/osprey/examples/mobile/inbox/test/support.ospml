@@ -44,6 +44,9 @@ module Support
     (** The value at `path` in the JSON `source`, or `MISSING` when there is none. *)
     export projected source path = Json::getOr source path "MISSING"
 
+    (** A case expecting `expected` at `path` of `source`. *)
+    export atCase source label expected path = it label expected (projected source path)
+
     (** The update after a refresh event on `envelope`'s model. *)
     export refresh envelope = App::dispatch envelope.model (event "refresh")
 

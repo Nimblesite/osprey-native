@@ -1,0 +1,35 @@
+import ui::Canvases
+import ui::Inputs
+import ui::Keyed
+import ui::MachineDocs
+import ui::Machines
+import ui::Messages
+import ui::Runtime
+import ui::Templates
+import ui::Values
+
+// The same fixture as a driven surface: its machine is the store, its
+// ordinary template is the root region and every host event comes from Drive.
+effect Bench
+    drive : uitest::Driven<ui::Machine, ui::Lever> => Unit
+
+fixture () = loaded (\machine => machine, MachineDocs::faulty)
+
+initial context =
+    skin = listGet context.arguments 1 ?: "tiny"
+    caption = ui::Pick::either (skin == "plain", "Native", "Hello")
+    Runtime::step (Machines::feed (fixture (), [Machines::fact ("skin", Values::text skin), Machines::fact ("caption", Values::text caption)]))
+
+pulled (machine, lever, value) = Runtime::step (Machines::pull (machine, lever, value))
+update (_, machine, message) =
+    still = Messages::ignoring (message, Runtime::step machine)
+    Messages::dispatch (message, still(onTap = \lever => pulled (machine, lever, Values::none ()), onText = \(lever, text) => pulled (machine, lever, Values::text text), onToggle = \(lever, on) => pulled (machine, lever, Values::flag on), onControl = \(_, input) => Inputs::route (input, \(_, _) => Runtime::step machine, \(x, y, down, _) => Runtime::step (Canvases::pointer (machine, x, y, down)), \(width, height) => Runtime::step (Canvases::viewed (machine, width, height)), \(_, _) => Runtime::step machine)))
+machineSlice () = perform Signal<ui::Machine>.read ()
+root () = Templates::view (machineSlice ())
+regions (before, after, frames, _) =
+    handle static Signal<ui::Machine>
+        read => after
+    changed = signalChanges before after MachineDocs::snapshot (signalDependencies machineSlice)
+    [Keyed::region (frames, "root", changed, root)]
+
+program () = ui::Surfaces::themed (initial, update, regions, Templates::theme (fixture ()))

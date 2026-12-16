@@ -1,0 +1,39 @@
+// The words of one sentence: code, keys, bold and links among plain text.
+namespace shadcn_content
+
+(** Reads the marks inside a sentence. *)
+module Words
+    plainly text = match text
+        "" => []
+        _ => [Plain(plain = text)]
+
+    nearest text = foldList (["`", "**", "[", "<Kbd>"], length text, \(best, mark) => min (best, Text::place (text, mark)))
+
+    // `[words](address)`; a bracket that opens no link is a bracket.
+    linked text =
+        words = Text::cut (text, "](")
+        address = Text::cut (words.after, ")")
+        match words.after
+            "" => listPrepend (read text) (Plain(plain = "["))
+            _ => listPrepend (read address.after) (Link(link = read words.before, address = address.before))
+
+    marked text = match text
+        "" => []
+        _ => match startsWith (text, "`")
+            true =>
+                code = Text::cut (drop text 1, "`")
+                listPrepend (read code.after) (Code(code = code.before))
+            false => match startsWith (text, "**")
+                true =>
+                    bold = Text::cut (drop text 2, "**")
+                    listPrepend (read bold.after) (Strong(strong = read bold.before))
+                false => match startsWith (text, "<Kbd>")
+                    true =>
+                        key = Text::cut (drop text 5, "</Kbd>")
+                        listPrepend (read key.after) (Key(key = key.before))
+                    false => linked (drop text 1)
+
+    (** The runs of words in `text`. *)
+    export read text =
+        at = nearest text
+        listConcat (plainly (take text at)) (marked (drop text at))

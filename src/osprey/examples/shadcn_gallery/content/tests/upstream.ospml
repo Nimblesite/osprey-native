@@ -1,0 +1,62 @@
+// [SHADCN-GALLERY-WHOLE] shadcn's own pages and pictures at the pin, fetched with git into target/. Nothing fetched is built or run.
+namespace shadcn_content
+
+(** Upstream's checkout and the copy of its pages kept here. *)
+module Upstream
+    pin () = "e6e247e855b0a72d056db5645541a39399ddf6da"
+    root () = env "PWD" ?: "."
+    clone () = "${root ()}/target/shadcn-gallery/${pin ()}"
+
+    // The checkout, not the copy laid into the workspace: what an update writes is what git holds.
+    export kept () = "${root ()}/.split/src/osprey/examples/shadcn_gallery/content"
+
+    tab name = Copy(ours = "pages/${name}", theirs = "apps/v4/content/docs/components/${name}")
+
+    (** What is kept here, and where upstream has it: the pages of each tab, the pictures on them and the licence. *)
+    export copies () = [tab "base", tab "aria", tab "radix", Copy(ours = "images", theirs = "apps/v4/public/images"), Copy(ours = "LICENSE", theirs = "LICENSE.md")]
+
+    // What git checks out: those folders, but only the pictures the pages show.
+    wanted () = ["/apps/v4/content/docs/components/base/", "/apps/v4/content/docs/components/aria/", "/apps/v4/content/docs/components/radix/", "/apps/v4/public/images/sidebar-*.png", "/LICENSE.md"]
+
+    run (program, arguments) = match runArgv (program, arguments, clone ())
+        Error why => Error(message = "${program}: ${why}")
+        Success job =>
+            status = runStatus job
+            said = runStdout job + runStderr job
+            _freed = runFree job
+            match status == 0
+                true => Success(value = clone ())
+                false => Error(message = "${program} stopped with ${toString status}: ${said}")
+
+    git arguments = run ("git", arguments)
+
+    then (result, next) = match result
+        Error why => Error(message = why)
+        Success value => next value
+
+    fetched () =
+        _made = mapList (["${root ()}/target", "${root ()}/target/shadcn-gallery", clone ()], makeDir)
+        use _ <- then (git ["init", "--quiet"])
+        use _ <- then (git (listConcat ["sparse-checkout", "set", "--no-cone"] (wanted ())))
+        use _ <- then (git ["fetch", "--quiet", "--depth=1", "--filter=blob:none", "https://github.com/shadcn-ui/ui.git", pin ()])
+        git ["-c", "advice.detachedHead=false", "checkout", "--quiet", pin ()]
+
+    (** Upstream's checkout at the pin, fetched once. *)
+    export ready () = match fileSize "${clone ()}/apps/v4/public/images/sidebar-menu.png"
+        Success _ => Success(value = clone ())
+        Error _ => fetched ()
+
+    (** Upstream's `copy`, put in place of ours. *)
+    export brought copy =
+        use _ <- then (run ("rm", ["-rf", "${kept ()}/${copy.ours}"]))
+        run ("cp", ["-R", copy.theirs, "${kept ()}/${copy.ours}"])
+
+    (** How our `copy` differs from upstream's, or an empty string. *)
+    export differing copy = match run ("diff", ["-r", "-q", copy.theirs, "${kept ()}/${copy.ours}"])
+        Error why => why
+        Success _ => ""
+
+    (** The file names in `folder`, without it. *)
+    export names folder = match listDir folder
+        Error why => [why]
+        Success paths => listSort (mapList (paths, \path => replace path "${folder}/" "" ?: path))

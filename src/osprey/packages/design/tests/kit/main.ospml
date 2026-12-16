@@ -55,6 +55,10 @@ test ("fading multiplies opacity, layering blends in sRGB and contrast is WCAG's
     expect (thousandths (Colours::contrast (beyond, black ())), 21000)
     expect (Colours::hex (Colours::over (Colours::clear (), grey ())), "#737373")
     expect (Colours::hex (Colours::over (faint, black ())), "#262626")
+    // A colour a design system wrote by hand may hold any alpha; laid over another it counts as 0 to 1.
+    held = \alpha => Colours::hex (Colours::over (design::Rgba(red = 255, green = 255, blue = 255, alpha = alpha), grey ()))
+    expect (mapList ([5.0, 1.0, 0.0, -3.0], held), ["#FFFFFF", "#FFFFFF", "#737373", "#737373"])
+    expect (mapList ([5.0, 0.5, -3.0], \alpha => thousandths (Colours::oklch (0.5, 0.1, 40.0, alpha)).alpha), [1000, 500, 0])
     expect (Colours::hex (Colours::over (Colours::fade (black (), 0.25), white ())), "#BFBFBF")
     expect (mapList ([Colours::contrast (black (), white ()), Colours::contrast (white (), black ()), Colours::contrast (grey (), grey ()), Colours::contrast (Colours::solid (10, 10, 10), black ()), Colours::contrast (grey (), Colours::solid (245, 245, 245))], thousandths), [21000, 21000, 1000, 1061, 4349])
     expect (thousandths (Colours::contrast (Colours::fade (black (), 0.5), white ())), thousandths (Colours::contrast (Colours::solid (128, 128, 128), white ()))))

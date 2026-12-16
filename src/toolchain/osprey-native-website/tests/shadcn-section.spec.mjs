@@ -253,6 +253,24 @@ test("Every control answers the keyboard by its plain name, and the whole sectio
   await expect(page.getByText("Yes, within 30 days.")).toBeVisible();
   await expect(page.getByText("Within two working days.")).toBeHidden();
 
+  // The landing page prints what the package answers, and shows the pictures the package's tests hold.
+  await open(page, "/shadcn/");
+  const [call, answer] = await page.locator(".ui-steps pre").allTextContents();
+  const [, component, part, props] = call.match(/"([a-z-]+)", "([a-z-]+)",\s+"([^"]+)",\s+"",\s+false, 1280\)/);
+  const button = measured().get(`${component}|${part}|${props}|@light`);
+  const hex = (text) => `#${text.split(" ").slice(0, 3).map((byte) => Number(byte).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  const points = (text, ...at) => at.map((index) => Number(text.split(" ")[index]) / 1000).join(" ");
+  expect(answer.split("\n").map((line) => line.replace(/ +/, "="))).toEqual([
+    `paint=${hex(button.paint)}`, `ink=${hex(button.ink)}`, `corners=${points(button.corners, 0)}`, `height=${points(button.height, 1)}`,
+    `padding=${points(button.padding, 0, 1)}`, `text=${points(button.text, 0)} / ${points(button.text, 2)}, weight ${button.text.split(" ")[1]}`]);
+  await expect(page.locator(".ui-figures dd")).toHaveText(["25", "4,010", "3", "0"]);
+  for (const shot of await page.locator("main img").all()) {
+    await shot.scrollIntoViewIfNeeded();
+    await expect.poll(() => shot.evaluate((one) => one.complete && one.naturalWidth === Number(one.getAttribute("width")) && one.naturalHeight === Number(one.getAttribute("height"))), { message: await shot.getAttribute("alt") }).toBe(true);
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("landing-full.png"), fullPage: true });
+
   for (const scheme of ["light", "dark"]) {
     await open(page, "/shadcn/", scheme);
     const skipLink = () => page.locator(".ui-hero .ui-button").first().evaluate((one) => getComputedStyle(one).backgroundColor);

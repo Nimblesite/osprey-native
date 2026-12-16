@@ -4,8 +4,8 @@ title: shadcn styles for Osprey
 description: 25 shadcn components as plain style data for Osprey, C and WebAssembly. Same look as shadcn 4.24.1 in light and dark, with no React and no CSS.
 permalink: /shadcn/
 ---
-<section class="site-container ui-hero" aria-labelledby="main-content">
-  <div>
+<section class="ui-hero" aria-labelledby="main-content">
+  <div class="site-container">
     <p class="ui-row"><span class="ui-badge" data-variant="secondary">25 components</span><span class="ui-badge" data-variant="outline">Not released yet</span></p>
     <h1 id="main-content" tabindex="-1" class="prose-h1">The shadcn look, outside the browser.</h1>
     <p class="prose-lead">Ask for a button and get its colours, corners, padding and focus ring as plain data. Use them from Osprey, C or WebAssembly. No React, no CSS.</p>
@@ -13,40 +13,20 @@ permalink: /shadcn/
       <a class="ui-button" href="/shadcn/components/">Browse components</a>
       <a class="ui-button" data-variant="outline" href="/shadcn/start/">Get started</a>
     </div>
-  </div>
-  <form class="ui-card" aria-labelledby="yours">
-    <header>
-      <h2 class="ui-title" id="yours">Make it yours</h2>
-      <p class="ui-text">Pick a brand and a corner. This whole section follows, header included.</p>
-    </header>
-    <div class="ui-stack">
-      <div class="ui-stack" role="radiogroup" aria-labelledby="brand-title">
-        <p class="ui-label" id="brand-title">Brand colour</p>
-        <div class="ui-row">
-          {%- for brand in ["Neutral", "Blue", "Green", "Violet", "Rose"] %}
-          <label class="ui-label"><input class="ui-radio" type="radio" name="brand" id="brand-{{ brand | lower }}"{% if loop.first %} checked{% endif %}>{{ brand }}</label>
-          {%- endfor %}
-        </div>
+    <form class="ui-picker" aria-label="Make it yours">
+      <div class="ui-row" role="radiogroup" aria-label="Brand colour">
+        <label class="ui-label"><input class="ui-radio" type="radio" name="brand" id="brand-neutral" checked><span class="ui-dot" style="--dot: light-dark(oklch(0.205 0 0), oklch(0.922 0 0))"></span>Neutral</label>
+        <label class="ui-label"><input class="ui-radio" type="radio" name="brand" id="brand-blue"><span class="ui-dot" style="--dot: oklch(0.588 0.2 260)"></span>Blue</label>
+        <label class="ui-label"><input class="ui-radio" type="radio" name="brand" id="brand-green"><span class="ui-dot" style="--dot: oklch(0.65 0.18 150)"></span>Green</label>
+        <label class="ui-label"><input class="ui-radio" type="radio" name="brand" id="brand-violet"><span class="ui-dot" style="--dot: oklch(0.606 0.22 292)"></span>Violet</label>
+        <label class="ui-label"><input class="ui-radio" type="radio" name="brand" id="brand-rose"><span class="ui-dot" style="--dot: oklch(0.645 0.22 16)"></span>Rose</label>
       </div>
-      <hr class="ui-separator">
-      <div class="ui-stack" role="radiogroup" aria-labelledby="corners-title">
-        <p class="ui-label" id="corners-title">Corners</p>
-        <div class="ui-row">
-          {%- for corners in ["Square", "Standard", "Round"] %}
-          <label class="ui-label"><input class="ui-radio" type="radio" name="corners" id="corners-{{ corners | lower }}"{% if loop.index == 2 %} checked{% endif %}>{{ corners }}</label>
-          {%- endfor %}
-        </div>
+      <div class="ui-row" role="radiogroup" aria-label="Corners">
+        <label class="ui-label"><input class="ui-radio" type="radio" name="corners" id="corners-square">Square</label>
+        <label class="ui-label"><input class="ui-radio" type="radio" name="corners" id="corners-standard" checked>Standard</label>
+        <label class="ui-label"><input class="ui-radio" type="radio" name="corners" id="corners-round">Round</label>
       </div>
-      <hr class="ui-separator">
-      <div class="ui-row"><span class="ui-badge">New</span><span class="ui-badge" data-variant="secondary">Draft</span><span class="ui-badge" data-variant="destructive">Overdue</span><span class="ui-badge" data-variant="outline">v1.4</span></div>
-    </div>
-  </form>
-</section>
-
-<section class="prose-section prose-section-alt" aria-labelledby="wall-title">
-  <div class="site-container">
-    <h2 class="prose-h2" id="wall-title">One set of styles. Every piece fits.</h2>
-    <p class="prose-lead">Every control below works. Try them.</p>
+    </form>
     <div class="ui-wall">
       <form class="ui-card" method="dialog" aria-labelledby="wall-account">
         <header><h3 class="ui-title" id="wall-account">Create an account</h3><p class="ui-text">We only need an email to begin.</p></header>
@@ -95,6 +75,52 @@ permalink: /shadcn/
   </div>
 </section>
 
+<section class="prose-section prose-section-alt" aria-labelledby="numbers-title">
+  <div class="site-container">
+    <h2 class="visually-hidden" id="numbers-title">In numbers</h2>
+    <dl class="ui-figures">
+      <div><dt>components, light and dark</dt><dd>25</dd></div>
+      <div><dt>styles measured against shadcn</dt><dd>4,010</dd></div>
+      <div><dt>ways in: Osprey, C, WebAssembly</dt><dd>3</dd></div>
+      <div><dt>lines of React or CSS</dt><dd>0</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="prose-section" aria-labelledby="how-title">
+  <div class="site-container">
+    <h2 class="prose-h2" id="how-title">One question. One answer. Draw it anywhere.</h2>
+    <ol class="ui-steps">
+      <li><h3 class="ui-title">1. Ask for a part</h3>
+<pre><code>Shadcn::style (
+    "button", "button",
+    "variant=default,size=default",
+    "",
+    false, 1280)</code></pre></li>
+      <li><h3 class="ui-title">2. Get plain data</h3>
+<pre><code>paint    #171717
+ink      #FAFAFA
+corners  8
+height   36
+padding  8 16
+text     14 / 20, weight 500</code></pre></li>
+      <li><h3 class="ui-title">3. Draw it your way</h3>
+        <div class="ui-stage"><span class="ui-button">Continue</span></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="prose-section prose-section-alt" aria-labelledby="match-title">
+  <div class="site-container">
+    <h2 class="prose-h2" id="match-title">Every state, checked pixel by pixel.</h2>
+    <p class="prose-lead">These are our test screenshots. Chromium drew them from Osprey's data alone, and they match shadcn 4.24.1's new-york-v4 style.</p>
+    <div class="ui-shots">
+      <figure><div class="ui-golden"><img src="/assets/images/shadcn-button-light.png" width="3200" height="4928" loading="lazy" alt="Rows of buttons in light mode: default and destructive, at rest, hovered, pressed, focused, invalid and disabled, each with its variant, size and state written under it."></div><figcaption>Button, light</figcaption></figure>
+      <figure><div class="ui-golden"><img src="/assets/images/shadcn-select-dark.png" width="3200" height="2232" loading="lazy" alt="Rows of select controls in dark mode: at rest, hovered, pressed, focused, invalid, disabled and open, each with its size and state written under it."></div><figcaption>Select, dark</figcaption></figure>
+    </div>
+  </div>
+</section>
+
 <section class="prose-section" aria-labelledby="studio-title">
   <div class="site-container">
     <h2 class="prose-h2" id="studio-title">A brand colour people can read.</h2>
@@ -107,14 +133,23 @@ permalink: /shadcn/
   </div>
 </section>
 
-<section class="prose-section prose-section-alt" aria-labelledby="match-title">
+<section class="prose-section prose-section-alt" aria-labelledby="limits-title">
   <div class="site-container">
-    <h2 class="prose-h2" id="match-title">How close is the match?</h2>
-    <p class="prose-lead">All 25 components, drawn from Osprey's styles alone, match shadcn 4.24.1's new-york-v4 style in Chromium, in light and dark.</p>
+    <h2 class="prose-h2" id="limits-title">What you get, and what is not there yet.</h2>
     <div class="ui-shots">
       <div class="ui-card"><h3 class="ui-title">What we checked</h3><div class="ui-text"><ul><li>Every component, pixel by pixel, in Chromium on a Mac.</li><li>4,010 measured styles across variants and states.</li><li>A pixel counts as different when any colour channel is off by more than 4 of 255.</li></ul></div></div>
       <div class="ui-card"><h3 class="ui-title">What is not there yet</h3><div class="ui-text"><ul><li>A release. For now you build it from the source.</li><li>Pixel checks in Firefox, Safari, Windows or Linux.</li><li>Behaviour. Opening, focus and keys are up to your app.</li></ul></div></div>
     </div>
     <p class="prose-body">shadcn's own focus ring and field borders are too faint for <abbr title="Web Content Accessibility Guidelines">WCAG</abbr>. The package keeps them as designed. These pages use stronger ones.</p>
+  </div>
+</section>
+
+<section class="prose-section ui-close" aria-labelledby="close-title">
+  <div class="site-container">
+    <h2 class="prose-h2" id="close-title">Build something that looks this good.</h2>
+    <div class="btn-row">
+      <a class="ui-button" href="/shadcn/start/">Get started</a>
+      <a class="ui-button" data-variant="outline" href="https://github.com/Nimblesite/osprey-native">See the source</a>
+    </div>
   </div>
 </section>

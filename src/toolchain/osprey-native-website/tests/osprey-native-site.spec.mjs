@@ -22,6 +22,19 @@ test.afterAll(async () => {
   coverage.write(root);
 });
 
+// The body of a file the site serves, which must answer 200.
+async function served(request, path) {
+  const answer = await request.get(`${serverHandle.url}${path}`);
+  expect(answer.status(), path).toBe(200);
+  return answer.text();
+}
+
+// The page wears `mode` and its button says so.
+async function wears(page, mode, label) {
+  await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+  await expect(page.locator("#theme-label")).toHaveText(`Theme: ${label}`);
+}
+
 test("Osprey Native website renders cleanly with flagship media, logo/favicon, and passes interactive journeys", async ({ page, request }) => {
   await coverage.watch(page);
   const errors = [];
@@ -50,15 +63,11 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator('.footer-note a[href="https://nimblesite.co"]')).toHaveText("NIMBLESITE PTY LTD");
   await expect(page.locator('.footer-links a[href="https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/uitest"]')).toHaveText("@osprey/uitest Package");
 
-  const robotsRes = await request.get(`${serverHandle.url}/robots.txt`);
-  expect(robotsRes.status()).toBe(200);
-  const robotsText = await robotsRes.text();
+  const robotsText = await served(request, "/robots.txt");
   expect(robotsText).toContain("Allow: /");
   expect(robotsText).toContain("Sitemap: https://nimblesite.github.io/osprey-native/sitemap.xml");
 
-  const sitemapRes = await request.get(`${serverHandle.url}/sitemap.xml`);
-  expect(sitemapRes.status()).toBe(200);
-  const sitemapText = await sitemapRes.text();
+  const sitemapText = await served(request, "/sitemap.xml");
   for (const expectedLoc of [
     "https://nimblesite.github.io/osprey-native/",
     "https://nimblesite.github.io/osprey-native/docs/",
@@ -71,8 +80,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
 
   const faviconHref = await page.locator('link[rel="icon"]').getAttribute("href");
   expect(faviconHref).toMatch(/^\/assets\/brand\/favicon\.svg\?v=[0-9a-f]{12}$/);
-  const favRes = await request.get(`${serverHandle.url}${faviconHref}`);
-  expect(favRes.status()).toBe(200);
+  await served(request, faviconHref);
 
   const cssHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(cssHrefs.length).toBe(7);
@@ -111,8 +119,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   for (let i = 0; i < 3; i++) {
     const poster = await videos.nth(i).getAttribute("poster");
     expect(poster).toMatch(/^\/assets\/videos\/.+\.jpg$/);
-    const posterRes = await request.get(`${serverHandle.url}${poster}`);
-    expect(posterRes.status()).toBe(200);
+    await served(request, poster);
     await expect(videos.nth(i).locator('track[kind="captions"]')).toHaveCount(1);
   }
 
@@ -168,29 +175,25 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   const themeBtn = page.locator("#theme-toggle");
   const themeLabel = page.locator("#theme-label");
   await themeBtn.click(); // Light
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(themeLabel).toHaveText("Theme: Light");
+  await wears(page, "light", "Light");
   const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   // Navigate to /docs/ and verify Light theme + button label persist
   await coverage.checkpoint(page);
   await page.locator('nav[aria-label="Primary"] a[href="/docs/"]').click();
   await expect(page).toHaveURL(/\/docs\/$/);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(themeLabel).toHaveText("Theme: Light");
+  await wears(page, "light", "Light");
   await expect(themeBtn).toHaveAttribute("aria-pressed", "true");
 
   await themeBtn.click(); // Dark
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(themeLabel).toHaveText("Theme: Dark");
+  await wears(page, "dark", "Dark");
   await expect(page.locator("body")).not.toHaveCSS("background-color", lightBg);
 
   // Navigate back home and verify Dark theme + button label persist
   await coverage.checkpoint(page);
   await page.locator(".site-brand").click();
   await expect(page).toHaveURL(`${serverHandle.url}/`);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(themeLabel).toHaveText("Theme: Dark");
+  await wears(page, "dark", "Dark");
 
   await themeBtn.click(); // Auto
   await expect(page.locator("html")).not.toHaveAttribute("data-theme");

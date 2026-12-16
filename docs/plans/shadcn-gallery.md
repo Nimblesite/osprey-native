@@ -134,6 +134,10 @@ Accordion first, finished to every rule above. No second component starts until 
   - [x] Plain text that wraps at the page's width, for a title and its introduction
   - [ ] Bold, code and links inside a wrapped sentence
   - [ ] Scrolling, by wheel, touch, keyboard and dragging the bar
+    - [x] The way to do it, with no ospreylang change: a scene hears no wheel, so the page is canvases of at most 2,000 points, each in a frame
+      of that height, inside one frame with `frameScrollY`. The browser scrolls it. One canvas for a whole page would pass a browser's size limit.
+      Tried on a 6,000-point page in Chromium with the wheel
+    - [ ] The same on FerroUI, and the gallery's own pages and sidebar drawn this way, with a browser test
   - [ ] Focus rings and shadows as upstream draws them
 - [ ] A page in full from `Reader::page`: headings, paragraphs, lists, tables, code, callouts, steps and tabs. No preview is needed to start this,
   and it fills in all 198 pages at once

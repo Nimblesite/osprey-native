@@ -10,6 +10,8 @@ mod capi;
 mod doctor;
 mod files;
 mod goldens;
+#[path = "../../gpui/src/home.rs"]
+mod home;
 mod kit;
 mod project;
 mod store;
@@ -55,7 +57,7 @@ impl Context {
     fn from_environment() -> Result<Self, String> {
         let home = match std::env::var_os("OSPREY_NATIVE_HOME") {
             Some(named) => PathBuf::from(named),
-            None => PathBuf::from(user_home()?).join(".osprey").join("hosts"),
+            None => PathBuf::from(home::home()?).join(".osprey").join("hosts"),
         };
         let source = std::env::var("OSPREY_NATIVE_KITS").unwrap_or_else(|_| {
             format!("https://github.com/Nimblesite/osprey-native/releases/download/v{VERSION}")
@@ -69,12 +71,6 @@ impl Context {
             pkg,
         })
     }
-}
-
-fn user_home() -> Result<String, String> {
-    std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .map_err(|problem| format!("neither HOME nor USERPROFILE is set: {problem}"))
 }
 
 /// The value after `flag`, and the arguments without the pair.

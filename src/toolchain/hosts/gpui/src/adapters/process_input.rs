@@ -52,6 +52,15 @@ pub(super) fn paired(pairs: &[String], keys: &[&str]) -> bool {
     odd.is_empty() && pairs.iter().all(|[key, _]| keys.contains(&key.as_str()))
 }
 
+/// The key/value pairs of `ask`, refused as `what` unless every key is among `allowed`.
+pub(super) fn checked_pairs(ask: &Ask, allowed: &[&str], what: &str) -> Result<Vec<String>, String> {
+    let pairs = ask.texts(3);
+    if !paired(&pairs, allowed) {
+        return Err(format!("Invalid {what} argument pairs"));
+    }
+    Ok(pairs)
+}
+
 fn arguments(ask: &Ask) -> Result<Vec<String>, String> {
     if text(ask, 1, "namespace")? != "process" {
         return Err("Unsupported host call; expected process.input".to_owned());
@@ -60,12 +69,8 @@ fn arguments(ask: &Ask) -> Result<Vec<String>, String> {
     if operation != "input" && operation != "run" {
         return Err("Unsupported host call; expected process.input".to_owned());
     }
-    let pairs = ask.texts(3);
     let allowed = ["executable", "argv", "stdinSlice", "qos", "stderrMode"];
-    if !paired(&pairs, &allowed) {
-        return Err(format!("Invalid process.{operation} argument pairs"));
-    }
-    Ok(pairs)
+    checked_pairs(ask, &allowed, &format!("process.{operation}"))
 }
 
 fn request(ask: &Ask, pairs: &[String]) -> Result<Ask, String> {

@@ -330,30 +330,9 @@ pub(super) fn unbound(view: &mut HostView, key: &str) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use super::icon_name;
-
-    /// Every `Symbols::name` in src/osprey/packages/native/src/symbol.ospml ([UI-COMPONENTS-SYMBOLS]).
-    const SYMBOLS: [&str; 33] = [
-        "add", "delete", "dismiss", "check", "warning", "info", "question", "search", "settings",
-        "star", "play", "pause", "stop", "refresh", "folder", "document", "package", "inbox",
-        "globe", "external", "lock", "shield", "branch", "tag", "clock", "person", "cursor",
-        "chevron", "send", "terminal", "edit", "panel", "sparkle",
-    ];
-
     #[test]
-    fn every_framework_symbol_has_a_kit_icon() {
-        let missing: Vec<_> = SYMBOLS
-            .iter()
-            .filter(|name| icon_name(name).is_none())
-            .collect();
-        assert!(missing.is_empty(), "no kit icon for {missing:?}");
-    }
-
-    #[test]
-    fn platform_icon_spellings_are_not_symbols() {
-        for name in ["xmark", "trash", "gear", "shippingbox", "chevron.right", ""] {
-            assert!(icon_name(name).is_none(), "{name} should not map");
-        }
+    fn every_framework_symbol_has_a_kit_icon_and_nothing_else_does() {
+        crate::symbol_names::assert_only_symbols(|name| super::icon_name(name).is_some());
     }
 }
 

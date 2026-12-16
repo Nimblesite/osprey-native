@@ -128,8 +128,12 @@ arrive (ticket, address) = step (\d => Drive::completed (d, ticket, true, "{\"ad
 opens address = arrive ("gallery-address", address)
 accordionPage = "/shadcn/components/base/accordion/"
 historyTicket = "gallery-visited"
+frameTicket = "gallery-frame"
+resetQuestion = "How do I reset my password?"
+noticesTitle = "Notification Settings"
+billingQuestion = "How does billing work?"
 // One display frame at `now` milliseconds, as the browser host tells it.
-displayed (now, reduced) = step (\d => Drive::completed (d, "gallery-frame", true, "{\"now\":${now},\"reduced\":${reduced}}"))
+displayed (now, reduced) = step (\d => Drive::completed (d, frameTicket, true, "{\"now\":${now},\"reduced\":${reduced}}"))
 // Two frames far enough apart for anything to finish.
 rested now =
     displayed (now, false)
@@ -220,10 +224,10 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     address = accordionPage
     opens address
     labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support,
-    "How do I reset my password?", "Can I change my subscription plan?", "What payment methods do you accept?",
-    "Notification Settings", "Privacy & Security", "Billing & Subscription",
+    resetQuestion, "Can I change my subscription plan?", "What payment methods do you accept?",
+    noticesTitle, "Privacy & Security", "Billing & Subscription",
     "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
-    "How does billing work?", "Is my data secure?", "What integrations do you support?"]
+    billingQuestion, "Is my data secure?", "What integrations do you support?"]
     expect (Semantics::labels (tree ()), join labels "|")
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)
@@ -273,7 +277,7 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     stands (["930", "430"], false)
     tap returns
     hostRequested ()
-    expect (opened (), ["Base UI", returns, "How do I reset my password?", "Notification Settings", "How does billing work?"])
+    expect (opened (), ["Base UI", returns, resetQuestion, noticesTitle, billingQuestion])
     expect (apart (shipping, returns), "930")
     // The share of the way at each quarter, from a browser's cubic-bezier(0, 0, 0.58, 1): 0, 0.3781, 0.6846, 0.9065, 1.
     // One panel of 50 points closes while one of 70 opens.
@@ -281,13 +285,14 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
         displayed (toFloat (parseInt (listGet row 0 ?: "") ?: 0), false)
         stands (listDrop row 1, true))
     reaches (5200.0, ["430", "1130"], false)
+    halfway = ["430", "651"]
     // Turned back halfway, it carries on from there, with no jump, and asks for one frame at a time.
     tap returns
     displayed (6000.0, false)
-    reaches (6100.0, ["430", "651"], true)
+    reaches (6100.0, settled, true)
     tap returns
-    stands (["430", "651"], false)
-    reaches (6108.0, ["430", "651"], true)
+    stands (settled, false)
+    reaches (6108.0, settled, true)
     reaches (6308.0, ["430", "1130"], false)
     // Less motion: the first frame ends it.
     tap shipping
@@ -296,10 +301,10 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     stands (["930", "430"], false)
     // A host that cannot tell frames, or tells one badly, leaves the panels open or closed.
     tap returns
-    step (\d => Drive::completed (d, "gallery-frame", false, "no frames here"))
+    step (\d => Drive::completed (d, frameTicket, false, "no frames here"))
     expect (apart (returns, support), "1130")
     tap shipping
-    step (\d => Drive::completed (d, "gallery-frame", true, "{\"now\":\"soon\"}"))
+    step (\d => Drive::completed (d, frameTicket, true, "{\"now\":\"soon\"}"))
     expect (apart (shipping, returns), "930")))
 
 opened () = mapList (filterList (tree (), \one => one.accessSelected), \one => one.accessLabel)
@@ -313,14 +318,14 @@ test ("each Accordion example opens its own items: one at a time, several where 
     launchWeb ()
     opens accordionPage
     shipping = "What are your shipping options?"
-    reset = "How do I reset my password?"
+    reset = resetQuestion
     plan = "Can I change my subscription plan?"
-    notices = "Notification Settings"
+    notices = noticesTitle
     privacy = "Privacy & Security"
     billing = "Billing & Subscription"
     history = "Can I access my account history?"
     email = "How do I update my email address?"
-    bordered = "How does billing work?"
+    bordered = billingQuestion
     secure = "Is my data secure?"
     forEachList [390.0, 1280.0] (\width =>
         viewed (width, 900.0)

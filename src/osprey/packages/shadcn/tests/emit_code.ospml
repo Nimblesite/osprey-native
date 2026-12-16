@@ -117,7 +117,7 @@ module EmitCode
         ] "\n\n" + "\n"
 
     // ---- src/prop_values.ospml ----
-    choicesExpr (prefix, p : PropSpec) = match p.isBool
+    choicesExpr (prefix, p) = match p.isBool
         true => "offOn ()"
         false => "[${join (mapList (p.values, \v => "${prefix}${CatalogGen::valCtor (p, v)}")) ", "}]"
 
@@ -188,6 +188,9 @@ module EmitCode
             false => "single (\"${comp.name}\", part), \\(_, ${given})"
         "        \"${comp.name}\" => built (shadcn::Comp${comp.ctor}, props, ${reader} => ${value})"
 
+    // The emitted line that takes the first value or stops at its fault.
+    useFirst () = "        use x <- then a"
+
     parseHelpers () = join [
     "type PropPair =",
     "    key : string",
@@ -257,19 +260,19 @@ module EmitCode
     "        Error _ => Error(message = \"`${interp "comp"}` has no `${interp "prop.name"}=${interp "text"}`\")",
     "",
     "    one (a, make) =",
-    "        use x <- then a",
+    useFirst (),
     "        Success(value = make x)",
     "",
     "    two (a, b, make) =",
-    "        use x <- then a",
+    useFirst (),
     "        one (b, \\y => make (x, y))",
     "",
     "    three (a, b, c, make) =",
-    "        use x <- then a",
+    useFirst (),
     "        two (b, c, \\(y, z) => make (x, y, z))",
     "",
     "    four (a, b, c, d, make) =",
-    "        use x <- then a",
+    useFirst (),
     "        three (b, c, d, \\(y, z, w) => make (x, y, z, w))"
     ] "\n"
 

@@ -1,0 +1,34 @@
+# The page's module ([SHADCN-GALLERY-FERROUI]). The build writes this beside FerroUI's source at ospreylang's pin:
+# @FERROUI@ is that source and @HOST@ this repository's FerroUI host.
+[package]
+name = "ferroui-osprey-page"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "ferroui-osprey-page"
+path = "@HOST@/browser/page/main.rs"
+test = false
+
+[dependencies]
+ferroui-osprey-native = { path = "@HOST@" }
+# `areas` is every call of `ferroui.h`; `type-tables` finds FerroUI's controls by name.
+ferroui-capi = { path = "@FERROUI@/src/FerroUI.CApi", default-features = false, features = ["browser", "type-tables", "areas"] }
+# The page's default face, which the C library sets up on no browser.
+ferroui-base = { path = "@FERROUI@/src/FerroUI.Base" }
+ferroui-fonts-inter = { path = "@FERROUI@/src/FerroUI.Fonts.Inter" }
+wasm-bindgen = "=0.2.129"
+js-sys = "=0.3.106"
+
+[patch.crates-io]
+skia-bindings = { path = "@FERROUI@/external/rust-skia-bindings" }
+
+[workspace]
+
+[profile.browser]
+inherits = "release"
+opt-level = "z"
+lto = "thin"
+codegen-units = 1

@@ -224,6 +224,15 @@ fn placement_measure_colours_paths_and_keys_work_precisely() {
     assert!(svg.contains("C 6,7 8,9 9,10"));
     assert!(svg.contains("A 5,5 0 1,0 12,14"));
     assert!(svg.contains('Z'));
+    let letter = [Step::Move((100.0, 200.0)), Step::Line((300.0, 400.0))];
+    for (moved, words, bounds) in [
+        ((-8.0, 4.0, 0.5), "M 46,102 L 146,202", (46.0, 102.0, 146.0, 202.0)),
+        ((10.0, 20.0, 1.0), "M 110,220 L 310,420", (110.0, 220.0, 310.0, 420.0)),
+        ((0.0, 0.0, 2.0), "M 200,400 L 600,800", (200.0, 400.0, 600.0, 800.0)),
+    ] {
+        assert_eq!(path_data(&letter, moved), words, "moved, then scaled, as `Scenes::moved` documents: {moved:?}");
+        assert_eq!(path_bounds(&letter, moved), Some(bounds), "the gradient box of {moved:?}");
+    }
 
     for (raw, expected) in [
         ("Left", Some("left")),

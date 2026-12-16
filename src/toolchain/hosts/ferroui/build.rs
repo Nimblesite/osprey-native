@@ -37,6 +37,11 @@ fn main() {
             .map(PathBuf::from)
             .unwrap_or_else(|| panic!("{name} must be set (see the crate's README)"))
     };
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("emscripten") {
+        // The page's module links FerroUI as a crate and runs the application's own module beside it.
+        abi_version(&capi_prefix().join("include").join("ferroui.h"));
+        return;
+    }
     fingerprint(&required("OSPREY_NATIVE_ABI"));
     let kit_mode = env::var("OSPREY_HOST_KIT").as_deref() == Ok("1");
     link_ferroui_capi(kit_mode);

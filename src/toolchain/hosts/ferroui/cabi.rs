@@ -82,6 +82,11 @@ extern "C" {
     #[cfg(feature = "desktop")]
     fn ferro_window_capture_png(window: FerroHandle, path: *const c_char, length: i64) -> FerroStatus;
 
+    #[cfg(target_os = "emscripten")]
+    fn ferro_app_init_hosted(flags: i64) -> FerroStatus;
+    #[cfg(target_os = "emscripten")]
+    fn ferro_view_create(parent: *mut c_void, kind: i64) -> FerroHandle;
+
     fn ferro_post_data(function: PostDataFn, user_data: *mut c_void) -> FerroStatus;
     fn ferro_run_jobs() -> FerroStatus;
     #[cfg(feature = "desktop")]
@@ -323,6 +328,22 @@ pub fn app_run(on_start: StartFn, token: i64) -> Result<(), String> {
     check_abi_version()?;
     // SAFETY: `options` must be NULL in ABI v1; `on_start` is a valid C callback.
     check(unsafe { ferro_app_run(std::ptr::null(), on_start, token) })
+}
+
+/// Sets FerroUI up in this page and answers a view over the element whose ID is `element` ([NATIVE-HOSTS-FAMILY]).
+#[cfg(target_os = "emscripten")]
+pub fn page_view(element: &str) -> Result<FerroHandle, String> {
+    /// `FERRO_VIEW_BROWSER` of `ferroui.h`.
+    const VIEW_BROWSER: i64 = 6;
+    check_abi_version()?;
+    let id = std::ffi::CString::new(element).map_err(|_| "an element ID with a NUL byte".to_owned())?;
+    // SAFETY: called once on the page's one thread, before any other call that needs the platform.
+    check(unsafe { ferro_app_init_hosted(0) })?;
+    // SAFETY: for a browser view `parent` is the element's ID, NUL-terminated and read during the call.
+    match unsafe { ferro_view_create(id.as_ptr().cast_mut().cast(), VIEW_BROWSER) } {
+        0 => Err(last_error()),
+        view => Ok(view),
+    }
 }
 
 #[cfg(feature = "desktop")]

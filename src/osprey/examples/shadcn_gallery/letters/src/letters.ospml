@@ -59,35 +59,31 @@ module Letters
             read(value = 0.0 - read.value)
         _ => digits (outline, at, 0)
 
-    // An outline's commands, each a letter and its numbers, moved `dx` along and added to `steps`.
-    traced (steps, outline, at, dx) = match byteAt outline at ?: 0
+    // An outline's commands, each a letter and its numbers, sized by `scale`, moved `dx` along and added to `steps`.
+    traced (steps, outline, at, dx, scale) = match byteAt outline at ?: 0
         77 =>
             x = number (outline, satAdd at 1)
             y = number (outline, x.next)
-            traced (listAppend steps (ui::MoveTo(toX = x.value + dx, toY = y.value)), outline, y.next, dx)
+            traced (listAppend steps (ui::MoveTo(toX = x.value * scale + dx, toY = y.value * scale)), outline, y.next, dx, scale)
         76 =>
             x = number (outline, satAdd at 1)
             y = number (outline, x.next)
-            traced (listAppend steps (ui::LineTo(toX = x.value + dx, toY = y.value)), outline, y.next, dx)
+            traced (listAppend steps (ui::LineTo(toX = x.value * scale + dx, toY = y.value * scale)), outline, y.next, dx, scale)
         81 =>
             across = number (outline, satAdd at 1)
             down = number (outline, across.next)
             x = number (outline, down.next)
             y = number (outline, x.next)
-            traced (listAppend steps (ui::CurveTo(toX = x.value + dx, toY = y.value, ctrlX = across.value + dx, ctrlY = down.value)), outline, y.next, dx)
-        90 => traced (listAppend steps ui::Close, outline, satAdd at 1, dx)
+            traced (listAppend steps (ui::CurveTo(toX = x.value * scale + dx, toY = y.value * scale, ctrlX = across.value * scale + dx, ctrlY = down.value * scale)), outline, y.next, dx, scale)
+        90 => traced (listAppend steps ui::Close, outline, satAdd at 1, dx, scale)
         _ => steps
 
-    set (face, text, at, dx, tracking, steps) = match codePointAt text at
+    set (face, text, at, dx, tracking, scale, steps) = match codePointAt text at
         Error _ => steps
         Success code =>
             one = glyph (face, code)
-            set (face, text, satAdd at (codePointWidth code ?: 1), dx + one.advance + tracking, tracking, traced (steps, one.outline, 0, dx))
+            set (face, text, satAdd at (codePointWidth code ?: 1), dx + one.advance * scale + tracking, tracking, scale, traced (steps, one.outline, 0, dx, scale))
 
-    (** `text` drawn with its left edge at `x` and its letters standing on `y`. *)
+    (** `text` drawn with its left edge at `x` and its letters standing on `y`. Its steps are in points already: hosts disagree on a path that is both moved and scaled. *)
     export drawn (text, x, y, size, face, tracking, paint, depth) =
-        scale = size / 1000.0
-        space = match scale > 0.0
-            true => tracking / scale
-            false => 0.0
-        ui::Scenes::moved (set (face, text, 0, 0.0, space, []), ui::Fill, paint, x, y, scale, depth)
+        ui::Scenes::moved (set (face, text, 0, 0.0, tracking, size / 1000.0, []), ui::Fill, paint, x, y, 1.0, depth)

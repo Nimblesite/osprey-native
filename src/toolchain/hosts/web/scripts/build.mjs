@@ -3,12 +3,14 @@
 // page, all static files any web server can serve (serve.mjs does, on this machine).
 //   node scripts/build.mjs --app <folder> --title <title> --out <folder> [--argument <launch argument>]
 //   node scripts/build.mjs --kit <folder>
+// `--ferroui <folder>` has FerroUI paint the application ([SHADCN-GALLERY-FERROUI]): <folder> is the site
+// scripts/ferroui-page.sh builds, copied beside the application's own module.
 // `--kit` writes the host with no application ([NATIVE-KIT-WEB]): `__OSPREY_APP_WASM__` stands where
 // an application's WebAssembly goes, `__OSPREY_TITLE__` where its name goes and `__OSPREY_FACES__`
 // where its bundled typefaces go, and `osprey-native` fills them in for each project, so a developer
 // needs no Node.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -49,6 +51,18 @@ async function script(wasm) {
   return result.outputFiles[0].text;
 }
 
+// FerroUI fills the element its canvas is in.
+const PAGE_STYLE = "#osprey-root{position:relative;inline-size:100%;block-size:100dvh}";
+
+// FerroUI's module and the scripts it needs, as its own build names them.
+const FERROUI = ["ferroui_osprey_page.wasm", "ferroui-osprey-page.js", "ferroui.js", "ferroui-loader.js", "storage.js"];
+
+async function ferroui(from, out) {
+  for (const file of FERROUI) copyFileSync(path.join(from, file), path.join(out, file));
+  await build({ entryPoints: [path.join(here, "../src/ferroui.ts")], bundle: true, format: "esm", target: "es2022",
+    minify: true, outfile: path.join(out, "host.js"), plugins: [noFs], logLevel: "warning" });
+}
+
 // [UI-COMPONENTS-FRAMED] The typefaces an application bundles in assets/fonts travel inside its
 // stylesheet, each named by its file, so a frame's `frameFont = "Inter"` draws fonts/Inter.ttf.
 function faces(app) {
@@ -77,11 +91,18 @@ const out = path.resolve(kit === "" ? option("--out") : kit);
 const title = kit === "" ? option("--title", "Osprey") : "__OSPREY_TITLE__";
 mkdirSync(out, { recursive: true });
 execFileSync(process.execPath, [path.join(extension, "scripts/generate-native-abi.mjs")], { stdio: "inherit" });
-const wasm = kit === "" ? compiled(app, out) : "__OSPREY_APP_WASM__";
 const canvasStyle = readFileSync(path.join(here, "../src/canvas.css"), "utf8");
-const files = { page: page(title, option("--argument", "")), script: await script(wasm), style: (kit === "" ? faces(app) : "__OSPREY_FACES__") + await styles(out) + canvasStyle };
+const painter = option("--ferroui", "");
+const wasm = kit === "" ? compiled(app, out) : "__OSPREY_APP_WASM__";
+let files = { page: page(title, option("--argument", "")) };
+if (painter === "") {
+  files = { ...files, style: (kit === "" ? faces(app) : "__OSPREY_FACES__") + await styles(out) + canvasStyle };
+  writeFileSync(path.join(out, "host.js"), await script(wasm));
+} else {
+  files = { page: files.page.replace("<script defer", '<script type="module"'), style: PAGE_STYLE };
+  await ferroui(path.resolve(painter), out);
+}
 writeFileSync(path.join(out, "index.html"), files.page);
-writeFileSync(path.join(out, "host.js"), files.script);
 writeFileSync(path.join(out, "host.css"), files.style);
-if (kit === "") writeFileSync(path.join(out, "canvas.css"), canvasStyle);
+if (kit === "") writeFileSync(path.join(out, "canvas.css"), painter === "" ? canvasStyle : PAGE_STYLE);
 console.log(`[web] ${title}: ${out}`);

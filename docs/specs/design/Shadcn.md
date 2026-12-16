@@ -14,9 +14,9 @@ Pinned to **`shadcn@4.24.1` (`new-york-v4`, commit `a3ba5d44947e53034ac124f728e2
 
 - **A direct port** of shadcn's own gallery, [ui.shadcn.com/docs/components](https://ui.shadcn.com/docs/components): every page, tab, section, preview and word, such as [Radix UI's Popover](https://ui.shadcn.com/docs/components/radix/popover). ❌ our own samples, layout or text.
 - **Painted on a canvas.** In a browser the wasm module paints the whole app, page and controls, on one canvas, from the library's styles. On a desktop the same source paints on FerroUI's canvas.
-- **❌ Imitations.** No component, preview or page drawn in HTML, CSS, JavaScript, React or a picture, on the website or anywhere else. The host page holds the canvas and what loads it, and nothing that looks like shadcn.
+- **❌ Imitations.** No gallery component, preview or page drawn in HTML, CSS, JavaScript, React or a picture. The gallery's host page holds the canvas and what loads it. The website's `/shadcn/` landing page is not the gallery: its design stays.
 - **Accessible all the same.** A canvas is silent to a screen reader, so the module also gives the browser its one semantic tree (role, label, value, state, action), as invisible elements kept in step with the canvas. Typing, input methods and paste go through an invisible native field. These elements never draw a component.
-- **Held by tests.** A test fails if a preview's pixels do not come from the wasm module's canvas, if the website has shadcn look-alike markup or styles, or if an upstream page or preview is missing.
+- **Held by tests.** A test fails if a preview's pixels do not come from the wasm module's canvas, if the gallery page has look-alike markup, or if an upstream page or preview is missing.
 
 Plan: [shadcn-gallery](../../plans/shadcn-gallery.md).
 
@@ -24,7 +24,7 @@ Plan: [shadcn-gallery](../../plans/shadcn-gallery.md).
 
 **A string standing in for an enum is illegal.** Components, parts, variants, sizes, states and light or dark are closed types, so a wrong name does not compile. Strings are for C, JSON and wasm callers only, and are read once into those types at that edge.
 
-`Shadcn::style ("accordion", "accordion-trigger", "", "hover", dark, 1280)` breaks this rule. It is a placeholder until the [plan](../../plans/design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed) replaces it. ❌ show it on the website or in any new example.
+`Shadcn::style ("accordion", "accordion-trigger", "", "hover", dark, 1280)` breaks this rule. It is a placeholder until the [plan](../../plans/design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed) replaces it. ❌ use it in any new example; the landing and Get started pages change to typed calls with the plan.
 
 ## Names [SHADCN-PACKAGE-NAMES]
 

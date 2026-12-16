@@ -34,9 +34,15 @@ Declares `<meta name="color-scheme" content="light dark">` and `:root { color-sc
 - **No pill spam or dashed borders:** use generous whitespace (`5.5rem`–`6.5rem` section padding), soft realistic elevation shadows (`0 24px 60px rgba(15, 23, 42, 0.10)`), rounded `16px–24px` media frames, and subtle blue-to-violet ambient glow behind device stages.
 - **Accessible by default:** ≥4.5:1 text contrast, ≥3:1 non-text contrast, never color alone (WCAG 1.4.1), `:focus-visible` outlines with `3px` offset, `prefers-reduced-motion` respected, and zero horizontal overflow at `375px` and `1440px`.
 
-## The shadcn page
+## The shadcn section
 
-`/shadcn/` wears the site's own design and says the gallery is not here yet, until the wasm app replaces it ([SHADCN-GALLERY-ONLY](../../../docs/specs/design/Shadcn.md#gallery-shadcn-gallery)). ❌ any shadcn look-alike in HTML, CSS or JavaScript.
+`/shadcn/` wears shadcn's neutral theme instead of Luminous Flight, inside the same header, footer and theme switch.
+
+- A page joins by using `layouts/shadcn.njk`. Its `wears: shadcn` front matter sets `data-section="shadcn"` on `<html>` and links `src/css/shadcn.css`; other pages never load it.
+- `shadcn.css` re-points this site's tokens (`--surface`, `--ink`, `--brand-native`…) at the package's. A journey holds each package token equal to `src/osprey/packages/shadcn/src/themes.ospml`. ❌ hand-tuned colours.
+- `--edge` and `--focus` are ours: shadcn's own control edges and focus ring are under WCAG's 3:1.
+- Component classes start with `ui-`. Controls are native HTML elements; the section adds no script.
+- 🔒 The landing page's design is approved by the user. ❌ remove or restyle it unless they ask. Only the gallery, `/shadcn/components/`, is limited to Osprey wasm ([SHADCN-GALLERY-ONLY](../../../docs/specs/design/Shadcn.md#gallery-shadcn-gallery)).
 
 ## Typography & layout
 

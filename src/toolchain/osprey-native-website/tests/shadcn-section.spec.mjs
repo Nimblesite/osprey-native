@@ -1,6 +1,28 @@
-// The /shadcn/ page until the gallery arrives [SHADCN-GALLERY-ONLY]: it says so, it fakes nothing, and it reads well.
+// The /shadcn/ section: it wears the package's own theme, its landing page prints what the
+// package's table holds, and everything on it can be read and driven.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
+
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../osprey/packages/shadcn");
+const PAGES = ["/shadcn/", "/shadcn/components/", "/shadcn/start/"];
+
+/** The package's neutral tokens as `name -> [light, dark]`. */
+const tokens = () => new Map([...fs.readFileSync(path.join(packageRoot, "src/themes.ospml"), "utf8")
+  .matchAll(/"([a-z0-9-]+); (oklch\([^;]+\)); (oklch\([^"]+\))"/g)].map(([, name, light, dark]) => [name, [light, dark]]));
+
+/** The measured table as `component|part|props|state@scheme -> { field: text }`. */
+function measured() {
+  const rows = new Map();
+  for (const line of fs.readFileSync(path.join(packageRoot, "tests/shadcn.tsv"), "utf8").trim().split("\n")) {
+    const [component, part, props, states, fields] = line.split("\t");
+    const values = Object.fromEntries(fields.split("; ").map((field) => field.split("=")));
+    for (const state of states.split("|")) rows.set([component, part, props, state].join("|"), values);
+  }
+  return rows;
+}
 
 // Runs in the page: each colour painted onto a canvas, so every CSS colour syntax reads as RGBA bytes.
 function installProbe() {
@@ -52,13 +74,14 @@ async function open(page, where, colorScheme = "light") {
   await page.evaluate(installProbe);
 }
 
-test("The shadcn page opens from the Design Systems menu, says the gallery is not here yet, and shows no imitation of it", async ({ page, request }, testInfo) => {
+test("The section wears the package's theme inside the same site, reads well, fits every width and opens from the home page", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("response", (response) => { if (response.status() >= 400) errors.push(`HTTP ${response.status()} for ${response.url()}`); });
 
   await open(page, "/");
+  await expect(page.locator("html")).not.toHaveAttribute("data-section", /.*/);
   const shellOf = () => page.locator("header.site-header, nav[aria-label='Primary'], footer.site-footer, #theme-toggle").evaluateAll((all) => all.map((one) => one.id || one.className));
   const shell = await shellOf();
   // shadcn is tucked under Design Systems, which opens by mouse and keyboard and closes on Escape, a click elsewhere or Tab.
@@ -89,38 +112,132 @@ test("The shadcn page opens from the Design Systems menu, says the gallery is no
   await expect(page).toHaveURL(/\/shadcn\/$/);
   expect(await shellOf(), "the same header, menu, footer and theme switch").toEqual(shell);
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("shadcn");
-  await expect(page.locator("h1")).toHaveText("shadcn for Osprey");
+  await expect(page.locator("h1")).toHaveText("The shadcn look, in the browser and beyond.");
 
   const sitemap = await (await request.get(`${serverHandle.url}/sitemap.xml`)).text();
-  expect(sitemap).toContain("<loc>https://nimblesite.github.io/osprey-native/shadcn/</loc>");
-  for (const gone of ["/shadcn/components/", "/shadcn/start/", "/css/shadcn.css"]) {
-    expect(sitemap).not.toContain(gone);
-    expect((await request.get(`${serverHandle.url}${gone}`)).status(), `${gone} is gone`).toBe(404);
-  }
+  const declared = [...fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/css/shadcn.css"), "utf8")
+    .matchAll(/^ {2}--([a-z-]+): light-dark\((oklch\(.+?\)), (oklch\(.+\))\);$/gm)].map(([, name, light, dark]) => [name, [light, dark]]);
+  const ours = declared.filter(([name]) => name === "strong" || name === "focus");
+  const theirs = declared.filter(([name]) => name !== "strong" && name !== "focus");
+  expect(ours).toHaveLength(2);
+  expect(theirs.length).toBeGreaterThanOrEqual(16);
+  const neutral = tokens();
+  expect(neutral.size).toBe(31);
+  for (const [name, sides] of theirs) expect(sides, `--${name} is the package's`).toEqual(neutral.get(name));
 
-  const main = page.locator("main");
-  await expect(main).toContainText("The gallery is not here yet.");
-  await expect(main.getByRole("link", { name: "shadcn's component gallery" })).toHaveAttribute("href", "https://ui.shadcn.com/docs/components");
-  await expect(main.getByRole("link", { name: "Follow the port" })).toHaveAttribute("href", /docs\/plans\/shadcn-gallery\.md$/);
-  await expect(main.locator("button, input, select, textarea, details, dialog, progress, [popover], [role=tab], [role=switch]"), "no hand-made controls").toHaveCount(0);
-  await expect(page.locator("[class^='ui-'], [class*=' ui-'], [data-section]"), "no copied styles").toHaveCount(0);
-  await expect(main.locator("pre"), "no untyped samples").toHaveCount(0);
-  for (const shot of await main.locator("img").all()) {
-    await shot.scrollIntoViewIfNeeded();
-    await expect.poll(() => shot.evaluate((one) => one.complete && one.naturalWidth === Number(one.getAttribute("width"))), { message: await shot.getAttribute("alt") }).toBe(true);
-  }
-
-  for (const scheme of ["light", "dark"]) {
-    for (const [width, height] of [[1440, 900], [375, 812], [900, 800]]) {
-      await page.setViewportSize({ width, height });
-      await open(page, "/shadcn/", scheme);
-      await expect(page.locator("h1")).toHaveCount(1);
-      expect(await fits(page), `${scheme} fits ${width}px`).toBe(true);
-      const worst = await contrasts(page);
-      expect(worst.length).toBeGreaterThan(20);
-      expect(worst.filter((one) => one.ratio < 4.5), `${scheme} ${width}px: text under 4.5:1`).toEqual([]);
-      await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`shadcn-${scheme}-${width}.png`), fullPage: true });
+  for (const [index, where] of PAGES.entries()) {
+    expect(sitemap).toContain(`<loc>https://nimblesite.github.io/osprey-native${where}</loc>`);
+    for (const scheme of ["light", "dark"]) {
+      for (const [width, height] of [[1440, 900], [375, 812], [900, 800]]) {
+        await page.setViewportSize({ width, height });
+        await open(page, where, scheme);
+        await expect(page.locator("html")).toHaveAttribute("data-section", "shadcn");
+        await expect(page.locator("h1")).toHaveCount(1);
+        await expect(page.locator('.ui-nav a[aria-current="page"]')).toHaveText(["Overview", "Components", "Get started"][index]);
+        expect(await fits(page), `${where} ${scheme} fits ${width}px`).toBe(true);
+        const worst = await contrasts(page);
+        expect(worst.length).toBeGreaterThan(20);
+        expect(worst.filter((one) => one.ratio < 4.5), `${where} ${scheme} ${width}px: text under 4.5:1`).toEqual([]);
+        if (width !== 900) await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${["overview", "components", "start"][index]}-${scheme}-${width}.png`), fullPage: width === 375 || index !== 0 });
+        if (width === 1440 && index === 0) await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`overview-full-${scheme}.png`), fullPage: true });
+      }
     }
   }
   expect(errors).toEqual([]);
+});
+
+test("The components page holds no imitation of the gallery [SHADCN-GALLERY-ONLY]", async ({ page }) => {
+  await open(page, "/shadcn/components/");
+  const main = page.locator("main");
+  await expect(main).toContainText("The gallery is not here yet.");
+  await expect(main.getByRole("link", { name: "shadcn's own gallery" })).toHaveAttribute("href", "https://ui.shadcn.com/docs/components");
+  await expect(main.getByRole("link", { name: "Follow the port" })).toHaveAttribute("href", /docs\/plans\/shadcn-gallery\.md$/);
+  await expect(main.locator("> .site-container").locator("[class*='ui-'], [data-style], button, input, select, textarea, details, dialog, pre, img")).toHaveCount(0);
+});
+
+test("Every control answers the keyboard by its plain name, and the whole section follows the brand you choose", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/shadcn/");
+
+  for (const control of await page.locator("main :is(a[href], button, input, select, textarea, summary):visible").all()) {
+    const name = await control.evaluate((one) => (one.labels?.[0] ?? one).textContent.trim() || one.getAttribute("aria-label"));
+    expect(name, "every control has a name").toBeTruthy();
+    // Left under the sticky header, a control must come out from it when the keyboard reaches it.
+    await control.evaluate((one) => window.scrollBy(0, one.getBoundingClientRect().top - 10));
+    await control.focus();
+    const ring = await control.evaluate((one) => {
+      const worn = getComputedStyle(one).outlineStyle === "none" ? one.closest("label") ?? one : one;
+      const style = getComputedStyle(worn);
+      const under = window.probe.behind(worn.parentElement);
+      const room = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+      const index = one.closest(".ui-index")?.getBoundingClientRect();
+      const box = worn.getBoundingClientRect();
+      return {
+        hidden: !one.closest(".ui-index") && box.top < document.querySelector(".site-header").getBoundingClientRect().bottom && window.scrollY > 0,
+        cut: Boolean(index) && (box.left - room < index.left || box.right + room > index.right),
+        width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle, ratio: window.probe.ratio(window.probe.paint(...under, style.outlineColor), window.probe.paint(...under)),
+      };
+    });
+    expect(ring.hidden, `${name} is under the header`).toBe(false);
+    expect(ring.cut, `${name}: focus ring is cut off`).toBe(false);
+    const link = await control.evaluate((one) => one.closest("#button") && { name: one.textContent.trim(), heading: document.querySelector(one.hash || "none")?.querySelector("h2, h3")?.textContent.trim() });
+    if (link?.heading) expect(link.name, "a link within the page is named after the part it leads to").toBe(link.heading);
+    expect(ring.style, `${name} shows focus`).not.toBe("none");
+    expect(ring.width, name).toBeGreaterThanOrEqual(2);
+    expect(ring.ratio, `${name}: focus ring`).toBeGreaterThanOrEqual(3);
+  }
+
+  // The landing page prints what the package answers, and shows the pictures the package's tests hold.
+  await open(page, "/shadcn/");
+  const [call, answer] = await page.locator(".ui-steps pre").allTextContents();
+  const [, component, part, props] = call.match(/"([a-z-]+)", "([a-z-]+)",\s+"([^"]+)",\s+"",\s+false, 1280\)/);
+  const button = measured().get(`${component}|${part}|${props}|@light`);
+  const hex = (text) => `#${text.split(" ").slice(0, 3).map((byte) => Number(byte).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  const points = (text, ...at) => at.map((index) => Number(text.split(" ")[index]) / 1000).join(" ");
+  expect(answer.split("\n").map((line) => line.replace(/ +/, "="))).toEqual([
+    `paint=${hex(button.paint)}`, `ink=${hex(button.ink)}`, `corners=${points(button.corners, 0)}`, `height=${points(button.height, 1)}`,
+    `padding=${points(button.padding, 0, 1)}`, `text=${points(button.text, 0)} / ${points(button.text, 2)}, weight ${button.text.split(" ")[1]}`]);
+  // The wall shows all 25: the ones that open do, from the keyboard, and close again.
+  const wall = page.locator(".ui-hero");
+  const worn = ["accordion", "alert", "badge", "button", "card", "check", "dialog", "input", "label", "menu", "progress", "radio", "select", "separator", "sheet", "skeleton", "switch", "table", "tabs", "toast", "toggle", "tooltip"];
+  for (const name of worn) expect(await wall.locator(`.ui-${name}`).count(), `the wall shows ui-${name}`).toBeGreaterThan(0);
+  await expect(wall.locator("textarea")).toHaveCount(1);
+  for (const [button, opened, role] of [["Edit profile", "Edit profile", "dialog"], ["Delete", "Delete this project?", "alertdialog"], ["File actions", "File actions", "list"], ["Size guide", "Size guide", "dialog"]]) {
+    await wall.getByRole("button", { name: button, exact: true }).press("Enter");
+    const panel = page.getByRole(role, { name: opened, exact: true });
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS("text-align", "start");
+    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`landing-open-${button.replace(" ", "-")}.png`) });
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  }
+  await wall.getByRole("tab", { name: "Account" }).press("ArrowRight");
+  await expect(wall.getByRole("tabpanel", { name: "Password" })).toContainText("Choose a new password here.");
+
+  await expect(page.locator(".ui-figures dd")).toHaveText(["25", "4,010", "3", "0"]);
+  for (const shot of await page.locator("main img").all()) {
+    await shot.scrollIntoViewIfNeeded();
+    await expect.poll(() => shot.evaluate((one) => one.complete && one.naturalWidth === Number(one.getAttribute("width")) && one.naturalHeight === Number(one.getAttribute("height"))), { message: await shot.getAttribute("alt") }).toBe(true);
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("landing-full.png"), fullPage: true });
+
+  for (const scheme of ["light", "dark"]) {
+    await open(page, "/shadcn/", scheme);
+    const skipLink = () => page.locator(".ui-hero .ui-button").first().evaluate((one) => getComputedStyle(one).backgroundColor);
+    const seen = new Set([await skipLink()]);
+    for (const brand of ["Blue", "Green", "Violet", "Rose"]) {
+      await page.getByRole("radio", { name: brand }).check();
+      seen.add(await skipLink());
+      expect((await contrasts(page)).filter((one) => one.ratio < 4.5), `${brand} ${scheme}: text under 4.5:1`).toEqual([]);
+    }
+    expect(seen.size, "five brands, five colours").toBe(5);
+    await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveCSS("color", await skipLink());
+    await page.getByRole("radio", { name: "Violet" }).check();
+    await page.getByRole("radio", { name: "Round" }).check();
+    await expect(page.locator("#theme-toggle")).toHaveCSS("border-radius", "12.8px");
+    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`violet-round-${scheme}.png`) });
+    await page.getByRole("radio", { name: "Square" }).check();
+    await expect(page.locator("#theme-toggle")).toHaveCSS("border-radius", "0px");
+  }
 });

@@ -3,19 +3,20 @@
 **The only thing allowed in the gallery is the `@osprey/shadcn` library, running as Osprey compiled to wasm and painting on a canvas.
 It is a direct port of [shadcn's gallery](https://ui.shadcn.com/docs/components). ❌ Anything else, even for a while.**
 Spec: [SHADCN-GALLERY-ONLY](../specs/design/Shadcn.md#gallery-shadcn-gallery).
+MUST BE ALMOST INDETICAL TO https://ui.shadcn.com/docs/components
 
 Port the component gallery at [ui.shadcn.com/docs/components](https://ui.shadcn.com/docs/components) to one Osprey app,
-`src/osprey/examples/shadcn_gallery`, and put it on the website at `/shadcn/`. This comes before every other
+`src/osprey/examples/shadcn_gallery`, and put it on the website at `/shadcn/components/`. This comes before every other
 shadcn plan. Those plans supply parts of it: [styled controls](design-native-styled.md), [components](design-components.md)
 and the [dashboard](shadcn-dashboard.md).
 
 ## The bug: it was never ported [SHADCN-GALLERY-PORT]
 
-[Issue #92](https://github.com/Nimblesite/osprey-native/issues/92). The website had hand-written HTML and CSS copies with invented
-text, and no Osprey in them. They were not a gallery, and they are deleted.
+[Issue #92](https://github.com/Nimblesite/osprey-native/issues/92). The website's components page was a hand-written HTML and CSS
+copy with invented text, and no Osprey in it. It was not a gallery, and it is deleted.
 
-- [x] Delete the copies: `/shadcn/components/`, the landing page's wall of controls, `shadcn.css` and their tests. `/shadcn/` says the
-  gallery is not here yet, and a test refuses any imitation
+- [x] Delete the copy. `/shadcn/components/` says the gallery is not here yet, and a test refuses any imitation. The `/shadcn/` landing
+  page is not the gallery and stays as it is
 - [ ] **Port the real gallery.** Done when upstream's page and ours, side by side at the same size, show the same thing for every
   page and tab, and every preview works. Popover is the second page to check after Accordion, because its preview opens over the
   page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
@@ -110,7 +111,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] The `nova` and `rhea` styles for every component, held to upstream in Chromium
 - [ ] The 24 components whose older style exists: all their previews
 - [ ] The other 42 components: all their previews
-- [ ] The website serves the app at `/shadcn/`, with an address for each page
+- [ ] The website serves the app at `/shadcn/components/`, with an address for each page
 - [ ] Every preview's animations, ticked only with the component they belong to
 - [ ] Goldens for every preview on both hosts, in CI, movement included
 

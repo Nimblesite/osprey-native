@@ -1,0 +1,120 @@
+// Implements [DESIGN-CORE-OUTPUTS] [DESIGN-CORE-CABI]: pure JSON serialization for @osprey/design
+// models and versioned C ABI / standalone wasm32 envelopes. Shared by shadcn/capi and shadcn/wasm.
+namespace shadcn_wire
+
+import design::Colours
+
+(** Encodes @osprey/design styles, states, components and versioned envelopes to compact JSON. *)
+module StyleJson
+    str (k, v) = JsonMember k (JsonString v)
+    num (k, v) = JsonMember k (JsonInt v)
+    dec (k, v) = JsonMember k (JsonFloat v)
+    bit (k, v) = JsonMember k (JsonBool v)
+    obj (k, v) = JsonMember k v
+    arr (k, xs, f) = obj (k, JsonArray (mapList (xs, f)))
+    quadF (k1, v1, k2, v2, k3, v3, k4, v4) = JsonObject [dec (k1, v1), dec (k2, v2), dec (k3, v3), dec (k4, v4)]
+
+    export rgbaHex c = Colours::hex c
+
+    export rgba c = JsonObject [num ("red", c.red), num ("green", c.green), num ("blue", c.blue), dec ("alpha", c.alpha), str ("hex", Colours::hex c)]
+
+    stop s = JsonObject [dec ("at", s.at), obj ("colour", rgba s.colour)]
+
+    export paint p = match p
+        design::NoPaint => JsonObject [str ("kind", "none")]
+        design::Solid c => JsonObject [str ("kind", "solid"), obj ("colour", rgba c)]
+        design::Linear g => JsonObject [str ("kind", "linear"), dec ("angle", g.angle), arr ("stops", g.stops, stop)]
+
+    export shadow s = JsonObject [dec ("x", s.x), dec ("y", s.y), dec ("blur", s.blur), dec ("spread", s.spread), obj ("colour", rgba s.colour), bit ("inset", s.inset)]
+
+    export edges e = quadF ("top", e.top, "right", e.right, "bottom", e.bottom, "left", e.left)
+
+    export border b = JsonObject [obj ("widths", edges b.widths), obj ("colour", rgba b.colour)]
+
+    export corners c = quadF ("topLeft", c.topLeft, "topRight", c.topRight, "bottomRight", c.bottomRight, "bottomLeft", c.bottomLeft)
+
+    export ring r = JsonObject [dec ("width", r.width), dec ("offset", r.offset), obj ("colour", rgba r.colour), obj ("offsetColour", rgba r.offsetColour)]
+
+    alignName a = match a
+        design::Start => "start"
+        design::Center => "center"
+        design::End => "end"
+        design::Stretch => "stretch"
+        design::Between => "between"
+
+    flowName f = match f
+        design::Block => "block"
+        design::Row => "row"
+        design::Column => "column"
+        design::RowReverse => "row-reverse"
+        design::ColumnReverse => "column-reverse"
+        design::Grid => "grid"
+
+    movementName m = match m
+        design::Still => "still"
+        design::Pulse => "pulse"
+        design::EnterExit => "enter-exit"
+        design::Expand => "expand"
+        design::Spin => "spin"
+
+    export typeStyle t = JsonObject [str ("family", t.family), dec ("size", t.size), num ("weight", t.weight), dec ("lineHeight", t.lineHeight), dec ("tracking", t.tracking), bit ("underline", t.underline), dec ("underlineOffset", t.underlineOffset), str ("align", alignName t.align), bit ("wrap", t.wrap)]
+
+    export motion m =
+        tr = JsonObject [num ("duration", m.transition.duration), arr ("easing", m.transition.easing, \x => JsonFloat x), arr ("properties", m.transition.properties, \x => JsonString x)]
+        an = JsonObject [str ("movement", movementName m.animation.movement), num ("duration", m.animation.duration), arr ("easing", m.animation.easing, \x => JsonFloat x), dec ("opacity", m.animation.opacity), dec ("scale", m.animation.scale)]
+        JsonObject [obj ("transition", tr), obj ("animation", an)]
+
+    pairF (k1, v1, k2, v2) = JsonObject [dec (k1, v1), dec (k2, v2)]
+
+    export extent e = match e
+        design::Natural => JsonObject [str ("kind", "natural")]
+        design::Sized l => JsonObject [str ("kind", "sized"), dec ("share", l.share), dec ("points", l.points)]
+
+    export size s = JsonObject [obj ("width", extent s.width), obj ("height", extent s.height), obj ("minWidth", extent s.minWidth), obj ("minHeight", extent s.minHeight), obj ("maxWidth", extent s.maxWidth), obj ("maxHeight", extent s.maxHeight)]
+
+    export shift s = JsonObject [obj ("x", pairF ("share", s.x.share, "points", s.x.points)), obj ("y", pairF ("share", s.y.share, "points", s.y.points))]
+
+    export placement p = match p
+        design::Flowing => JsonObject [str ("kind", "flowing")]
+        design::Pinned pins => JsonObject [str ("kind", "pinned"), obj ("top", extent pins.top), obj ("right", extent pins.right), obj ("bottom", extent pins.bottom), obj ("left", extent pins.left)]
+
+    export gap g = pairF ("row", g.row, "column", g.column)
+
+    export layout l = JsonObject [str ("flow", flowName l.flow), str ("align", alignName l.align), str ("justify", alignName l.justify), bit ("hug", l.hug), bit ("grow", l.grow), bit ("trailing", l.trailing), arr ("columns", l.columns, extent), num ("column", l.column), num ("rowSpan", l.rowSpan)]
+
+    export boxStyle b = JsonObject [obj ("paint", paint b.paint), obj ("overlay", paint b.overlay), obj ("ink", rgba b.ink), obj ("border", border b.border), obj ("corners", corners b.corners), obj ("outline", ring b.outline), obj ("ring", ring b.ring), arr ("shadows", b.shadows, shadow), obj ("text", typeStyle b.text), obj ("padding", edges b.padding), obj ("margin", edges b.margin), obj ("gap", gap b.gap), obj ("size", size b.size), obj ("layout", layout b.layout), obj ("placement", placement b.placement), obj ("shift", shift b.shift), dec ("turn", b.turn), bit ("clip", b.clip), dec ("opacity", b.opacity), obj ("motion", motion b.motion)]
+
+    export stateStyles ss = JsonObject [obj ("rest", boxStyle ss.rest), obj ("hover", boxStyle ss.hovered), obj ("pressed", boxStyle ss.pressed), obj ("focus-visible", boxStyle ss.focused), obj ("hover,focus-visible", boxStyle ss.hoveredFocused), obj ("pressed,focus-visible", boxStyle ss.pressedFocused)]
+
+    baseName b = match b
+        design::Box => "box"
+        design::Words => "words"
+        design::Press => "press"
+        design::Entry => "entry"
+        design::Flag => "flag"
+        design::Choose => "choose"
+        design::Pages => "pages"
+        design::Expander => "expander"
+        design::Overlay => "overlay"
+        design::Meter => "meter"
+        design::Lines => "lines"
+
+    deliversName d = match d
+        design::Nothing => "nothing"
+        design::Tapped => "tapped"
+        design::TextChanged => "text-changed"
+        design::FlagChanged => "flag-changed"
+        design::KeyChosen => "key-chosen"
+        design::Dismissed => "dismissed"
+
+    propJson p = JsonObject [str ("name", p.name), arr ("values", p.values, \x => JsonString x), str ("initial", p.initial)]
+
+    partJson p = JsonObject [str ("name", p.name), str ("parent", p.parent), str ("role", p.role)]
+
+    export component c = JsonObject [str ("name", c.name), str ("base", baseName c.base), str ("delivers", deliversName c.delivers), bit ("labelled", c.labelled), arr ("props", c.props, propJson), arr ("parts", c.parts, partJson), arr ("states", c.states, \x => JsonString x)]
+
+    fallback () = "{\"version\":1,\"error\":{\"code\":\"encode\",\"message\":\"json encode failed\"}}"
+
+    export ok (version, payload) = jsonEncode (JsonObject [num ("version", version), obj ("ok", payload)]) ?: fallback ()
+
+    export error (version, code, message) = jsonEncode (JsonObject [num ("version", version), obj ("error", JsonObject [str ("code", code), str ("message", message)])]) ?: fallback ()

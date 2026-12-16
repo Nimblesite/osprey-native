@@ -1,0 +1,124 @@
+// Implements [DESIGN-SYSTEM-TEMPLATE] & [DESIGN-SYSTEM-TEMPLATE-CONFORMANCE]:
+// verifies the test-only Material Design 3 package, StyleJson serialization, and conformance failures by name.
+namespace material
+
+import shadcn_wire::StyleJson
+import design::States
+
+restState () = States::rest ()
+stateOf name = States::named name ?: States::rest ()
+filledProp () = "variant=filled"
+outlinedProp () = "variant=outlined"
+focusKey () = "focus-visible"
+invFocusKey () = "invalid,focus-visible"
+animEdit m = design::SetAnimation(_0 = design::Animation(movement = m, duration = 200, easing = [], opacity = 1.0, scale = 1.0))
+cp (n, fg, bg, req) = ContrastPair(pairName = n, fg = fg, bg = bg, required = req)
+stubComp (n, b, d) = design::Component(name = n, base = b, delivers = d, labelled = false, props = [], parts = [], states = [])
+
+materialPairs () =
+    l = MaterialPalette::light ()
+    d = MaterialPalette::dark ()
+    [cp ("light-filled-button", l.onPrimary, l.primary, true), cp ("dark-filled-button", d.onPrimary, d.primary, true), cp ("light-tonal-button", l.onSecondaryContainer, l.secondaryContainer, true), cp ("dark-tonal-button", d.onSecondaryContainer, d.secondaryContainer, true), cp ("light-surface-text", l.onSurface, l.surface, true), cp ("dark-surface-text", d.onSurface, d.surface, true), cp ("light-outlined-text", l.primary, l.surface, true), cp ("dark-outlined-text", d.primary, d.surface, true), cp ("light-outline-border", l.outline, l.surface, false)]
+
+expectBox (comp, part, props, st, dark, check) = match MaterialSystem::style (comp, part, props, st, dark, 1280)
+    Error m => expect (m, "expected success")
+    Success box => check box
+
+testMaterialButton () =
+    expectBox ("button", "button", filledProp (), restState (), false, \box =>
+        expect (StyleJson::rgbaHex box.ink, "#FFFFFF")
+        expect (box.corners.topLeft, 20.0)
+        expect (box.padding.left, 24.0)
+        expect (box.opacity, 1.0))
+    expectBox ("button", "button", filledProp (), stateOf "hover", false, \box =>
+        j = StyleJson::ok (1, StyleJson::boxStyle box)
+        expect (contains (j, "\"overlay\":{\"kind\":\"solid\""), true)
+        expect (contains (j, "\"alpha\":0.08"), true))
+    expectBox ("button", "button", "variant=elevated", stateOf "hover", false, \box =>
+        expect (length box.shadows, 2)
+        expect (StyleJson::rgbaHex box.ink, "#6750A4")
+        expect (contains (StyleJson::ok (1, StyleJson::boxStyle box), "\"blur\":6"), true))
+    expectBox ("button", "button", outlinedProp (), stateOf (invFocusKey ()), true, \box =>
+        expect (StyleJson::rgbaHex box.border.colour, "#F2B8B5")
+        expect (StyleJson::rgbaHex box.ring.colour, "#F2B8B5")
+        expect (box.ring.width, 3.0))
+    expectBox ("button", "button", "variant=text", stateOf "hover,focus-visible,disabled", false, \box =>
+        expect (box.opacity, 0.38)
+        expect (box.padding.left, 12.0))
+    six = States::across (\st => MaterialSystem::style ("button", "button", filledProp (), st, false, 1280) ?: design::Styles::plain (MaterialPalette::light ()).onPrimary, restState ())
+    expect (six.rest.opacity, 1.0)
+    expect (contains (StyleJson::ok (1, StyleJson::stateStyles six), "\"hover,focus-visible\""), true)
+    expect (join (MaterialSystem::deferredFeatures, ","), "ripple")
+    expect (length (MaterialPalette::nativeThemeMap ()), 12)
+
+testMaterialTextField () =
+    expectBox ("text-field", "text-field", filledProp (), stateOf (focusKey ()), false, \box =>
+        expect (box.corners.topLeft, 4.0)
+        expect (box.corners.bottomLeft, 0.0)
+        expect (box.border.widths.bottom, 2.0)
+        expect (box.border.widths.top, 0.0)
+        expect (contains (StyleJson::ok (1, StyleJson::boxStyle box), "\"flow\":\"column\""), true))
+    expectBox ("text-field", "text-field", outlinedProp (), stateOf (invFocusKey ()), false, \box =>
+        expect (box.corners.bottomLeft, 4.0)
+        expect (box.border.widths.top, 2.0)
+        expect (StyleJson::rgbaHex box.border.colour, "#B3261E"))
+    expectBox ("text-field", "text-field-supporting", outlinedProp (), stateOf (invFocusKey ()), false, \box =>
+        expect (StyleJson::rgbaHex box.ink, "#B3261E"))
+    match MaterialSystem::style ("text-field", "unknown-part", filledProp (), restState (), false, 1280)
+        Success _ => expect ("ok", "should fail")
+        Error msg => expect (contains (msg, "unknown material text-field part"), true)
+
+testConformancePassesMaterial () =
+    report = Conformance::run ("material", MaterialSystem::components (), MaterialSystem::style, materialPairs ())
+    expect (report.systemName, "material")
+    expect (length report.failures, 0)
+    expect (report.checkedResolutions > 100, true)
+
+runBad (tag, comps, pairs) =
+    join ((Conformance::run (tag, comps, \(_, _, _, _, _, _) => MaterialSystem::style ("button", "button", "", restState (), false, 1280), pairs)).failures, "|")
+
+badComp (name, base, deliv, lbl, partName, parent, role, states) =
+    design::Component(name = name, base = base, delivers = deliv, labelled = lbl, props = [], parts = [design::Part(name = partName, parent = parent, role = role)], states = states)
+
+testConformanceNegativeFixtures () =
+    fullStates = ["hover", "pressed", focusKey (), "disabled"]
+    r1 = runBad ("bad-state", [badComp ("broken-button", design::Press, design::Tapped, true, "broken-button", "", "button", ["pressed", focusKey (), "disabled"])], [])
+    expect (contains (r1, "state: broken-button missing required state hover"), true)
+    r2 = runBad ("bad-label", [badComp ("unlabelled-button", design::Press, design::Tapped, false, "unlabelled-button", "", "button", fullStates)], [])
+    expect (contains (r2, "label: unlabelled-button is interactive without accessible label"), true)
+    grey1 = design::Rgba(red = 136, green = 136, blue = 136, alpha = 1.0)
+    grey2 = design::Rgba(red = 153, green = 153, blue = 153, alpha = 1.0)
+    r3 = runBad ("bad-contrast", [], [cp ("bad-pair", grey1, grey2, true)])
+    expect (contains (r3, "contrast: bad-pair"), true)
+    r4 = runBad ("bad-parent", [badComp ("orphan-card", design::Box, design::Nothing, false, "broken-part", "ghost", "region", fullStates)], [])
+    expect (contains (r4, "part: broken-part references unknown parent ghost"), true)
+    r5 = runBad ("bad-rest-name", [badComp ("named-rest", design::Box, design::Nothing, false, "named-rest", "", "region", listConcat ["rest"] fullStates)], [])
+    expect (contains (r5, "unknown state `rest`"), true)
+
+testStyleJsonCoverage () =
+    c1 = design::Rgba(red = 23, green = 23, blue = 23, alpha = 1.0)
+    c2 = design::Rgba(red = 255, green = 255, blue = 255, alpha = 0.1)
+    expect (StyleJson::rgbaHex c1, "#171717")
+    expect (StyleJson::rgbaHex c2, "#FFFFFF1A")
+    grad = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = c1), design::Stop(at = 1.0, colour = c2)]))
+    expect (contains (StyleJson::ok (1, StyleJson::paint grad), "\"kind\":\"linear\""), true)
+    expect (StyleJson::error (1, "unknown_variant", "no variant"), "{\"version\":1,\"error\":{\"code\":\"unknown_variant\",\"message\":\"no variant\"}}")
+    expect (contains (StyleJson::ok (1, JsonArray (mapList (MaterialSystem::components (), StyleJson::component))), "\"delivers\":\"text-changed\""), true)
+    pins = design::Pinned(_0 = design::Pins(top = design::Natural, right = design::Natural, bottom = design::Natural, left = design::Natural))
+    expect (contains (StyleJson::ok (1, StyleJson::placement pins), "\"kind\":\"pinned\""), true)
+    allEnums = [stubComp ("z", design::Box, design::Nothing), stubComp ("a", design::Words, design::FlagChanged), stubComp ("b", design::Flag, design::KeyChosen), stubComp ("c", design::Choose, design::Dismissed), stubComp ("d", design::Pages, design::Nothing), stubComp ("e", design::Expander, design::Nothing), stubComp ("f", design::Overlay, design::Nothing), stubComp ("g", design::Meter, design::Nothing), stubComp ("h", design::Lines, design::Nothing)]
+    enumJ = StyleJson::ok (1, JsonArray (mapList (allEnums, StyleJson::component)))
+    expect (contains (enumJ, "\"base\":\"lines\""), true)
+    expect (contains (enumJ, "\"delivers\":\"dismissed\""), true)
+    base = design::Styles::plain c1
+    forFlows = [design::Styles::styled (base, [design::SetFlow(_0 = design::RowReverse), design::SetAlign(_0 = design::End), design::SetJustify(_0 = design::Between), animEdit design::Pulse]), design::Styles::styled (base, [design::SetFlow(_0 = design::ColumnReverse), design::SetAlign(_0 = design::Stretch), animEdit design::EnterExit]), design::Styles::styled (base, [design::SetFlow(_0 = design::Grid), animEdit design::Expand]), design::Styles::styled (base, [animEdit design::Spin])]
+    flowJ = StyleJson::ok (1, JsonArray (mapList (forFlows, StyleJson::boxStyle)))
+    expect (contains (flowJ, "\"flow\":\"row-reverse\""), true)
+    expect (contains (flowJ, "\"movement\":\"spin\""), true)
+
+main () =
+    test ("Material M3 Button: 5 variants, overlay state layers, elevation, invalid+focus, disabled, deferred ripple", testMaterialButton)
+    test ("Material M3 TextField: filled/outlined, 4 parts, focus/invalid/error refusal", testMaterialTextField)
+    test ("Conformance suite passes unchanged on Material Design 3", testConformancePassesMaterial)
+    test ("Conformance suite rejects missing state, missing label, low contrast and unknown parent by name", testConformanceNegativeFixtures)
+    test ("StyleJson encodes BoxStyle, gradients, components and versioned envelopes", testStyleJsonCoverage)

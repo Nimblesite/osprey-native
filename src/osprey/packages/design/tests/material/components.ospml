@@ -1,0 +1,213 @@
+// Implements [DESIGN-SYSTEM-TEMPLATE]: test-only Material Design 3 Button and TextField built
+// purely with @osprey/design's Styles::plain, Styles::inside and Edit lists (zero kit changes).
+// Uses SetOverlay for M3 state layers (8% hover, 10% focus-visible/pressed); ripple is omitted
+// and recorded in `deferredFeatures` as a later generic contract feature.
+namespace material
+
+import design::Styles
+
+module MaterialSystem
+    export deferredFeatures = ["ripple"]
+
+    fontFamily () = "Roboto, system-ui, sans-serif"
+    fixedLen p = design::Sized(_0 = design::Length(share = 0.0, points = p))
+    fullLen () = design::Sized(_0 = design::Length(share = 1.0, points = 0.0))
+    side (e, d) = design::Side(edge = e, distance = d)
+    allSides () = [design::Top, design::Right, design::Bottom, design::Left]
+    borderAll w = mapList (allSides (), \e => design::SetBorder(_0 = side (e, w)))
+    padVH (v, h) = [design::SetPadding(_0 = side (design::Top, v)), design::SetPadding(_0 = side (design::Bottom, v)), design::SetPadding(_0 = side (design::Left, h)), design::SetPadding(_0 = side (design::Right, h))]
+
+    m3Transition () = design::Transition(
+        duration = 200,
+        easing = [0.2, 0.0, 0.0, 1.0],
+        properties = ["background-color", "box-shadow", "border-color"]
+    )
+
+    stateOverlay (layerInk, s) = match s.disabled
+        true => design::NoPaint
+        false => match s.pressed || s.focusVisible
+            true => design::Solid(_0 = MaterialPalette::withAlpha (layerInk, 0.10))
+            false => match s.hover
+                true => design::Solid(_0 = MaterialPalette::withAlpha (layerInk, 0.08))
+                false => design::NoPaint
+
+    ringEdits (t, s) = match s.focusVisible && !s.disabled
+        false => []
+        true =>
+            col = match s.invalid
+                true => t.error
+                false => t.primary
+            [design::SetRingWidth(_0 = 3.0), design::SetRingOffset(_0 = 2.0), design::SetRingInk(_0 = col), design::SetRingOffsetInk(_0 = t.surface)]
+
+    buttonBox (t, fill, ink, layerInk, borderW, borderCol, shads, padH, s) =
+        bCol = match s.invalid
+            true => t.error
+            false => borderCol
+        bW = match s.invalid && borderW == 0.0
+            true => 1.0
+            false => borderW
+        op = match s.disabled
+            true => 0.38
+            false => 1.0
+        core = [
+            design::SetPaint(_0 = fill),
+            design::SetOverlay(_0 = stateOverlay (layerInk, s)),
+            design::SetBorderInk(_0 = bCol),
+            design::SetCorners(_0 = Styles::rounded 20.0),
+            design::SetShadows(_0 = design::Shadows(layers = shads)),
+            design::SetFamily(_0 = fontFamily ()),
+            design::SetTextSize(_0 = 14.0),
+            design::SetWeight(_0 = 500),
+            design::SetLineHeight(_0 = 20.0),
+            design::SetTracking(_0 = 0.007),
+            design::SetTextAlign(_0 = design::Center),
+            design::SetWrap(_0 = false),
+            design::SetColumnGap(_0 = 8.0),
+            design::SetHeight(_0 = fixedLen 40.0),
+            design::SetFlow(_0 = design::Row),
+            design::SetAlign(_0 = design::Center),
+            design::SetJustify(_0 = design::Center),
+            design::SetHug(_0 = true),
+            design::SetClip(_0 = true),
+            design::SetOpacity(_0 = op),
+            design::SetTransition(_0 = m3Transition ())
+        ]
+        Styles::styled (Styles::plain ink, listConcat (listConcat (borderAll bW) (padVH (0.0, padH))) (listConcat core (ringEdits (t, s))))
+
+    resolveButton (t, variant, s) = match variant
+        "filled" => Success(value = buttonBox (t, design::Solid(_0 = t.primary), t.onPrimary, t.onPrimary, 0.0, t.transparent, [], 24.0, s))
+        "tonal" => Success(value = buttonBox (t, design::Solid(_0 = t.secondaryContainer), t.onSecondaryContainer, t.onSecondaryContainer, 0.0, t.transparent, [], 24.0, s))
+        "outlined" => Success(value = buttonBox (t, design::NoPaint, t.primary, t.primary, 1.0, t.outline, [], 24.0, s))
+        "text" => Success(value = buttonBox (t, design::NoPaint, t.primary, t.primary, 0.0, t.transparent, [], 12.0, s))
+        "elevated" =>
+            lvl = match s.hover && !s.disabled
+                true => 2
+                false => 1
+            Success(value = buttonBox (t, design::Solid(_0 = t.surfaceContainerLow), t.primary, t.primary, 0.0, t.transparent, MaterialPalette::elevation (t, lvl), 24.0, s))
+        _ => Error(message = "unknown material button variant `${variant}`")
+
+    fieldContainer (t, variant, s) =
+        isFilled = variant == "filled"
+        fill = match isFilled
+            true => design::Solid(_0 = t.surfaceContainerHighest)
+            false => design::NoPaint
+        corners = match isFilled
+            true => design::Corners(topLeft = 4.0, topRight = 4.0, bottomRight = 0.0, bottomLeft = 0.0)
+            false => Styles::rounded 4.0
+        strokeW = match s.focusVisible || s.invalid
+            true => 2.0
+            false => 1.0
+        bEdits = match isFilled
+            true => [design::SetBorder(_0 = side (design::Bottom, strokeW))]
+            false => borderAll strokeW
+        bCol = match s.invalid
+            true => t.error
+            false => match s.focusVisible
+                true => t.primary
+                false => t.outline
+        op = match s.disabled
+            true => 0.38
+            false => 1.0
+        core = [
+            design::SetPaint(_0 = fill),
+            design::SetOverlay(_0 = stateOverlay (t.onSurface, s)),
+            design::SetBorderInk(_0 = bCol),
+            design::SetCorners(_0 = corners),
+            design::SetFamily(_0 = fontFamily ()),
+            design::SetTextSize(_0 = 16.0),
+            design::SetLineHeight(_0 = 24.0),
+            design::SetTracking(_0 = 0.03),
+            design::SetWrap(_0 = false),
+            design::SetRowGap(_0 = 4.0),
+            design::SetWidth(_0 = fullLen ()),
+            design::SetHeight(_0 = fixedLen 56.0),
+            design::SetMinHeight(_0 = fixedLen 56.0),
+            design::SetFlow(_0 = design::Column),
+            design::SetAlign(_0 = design::Start),
+            design::SetJustify(_0 = design::Center),
+            design::SetGrow(_0 = true),
+            design::SetOpacity(_0 = op),
+            design::SetTransition(_0 = m3Transition ())
+        ]
+        Styles::styled (Styles::plain t.onSurface, listConcat (listConcat bEdits (padVH (8.0, 16.0))) core)
+
+    fieldSubPart (parent, ink, sz, lh, trk, pv, ph, s) =
+        op = match s.disabled
+            true => 0.38
+            false => 1.0
+        edits = [
+            design::SetInk(_0 = ink),
+            design::SetTextSize(_0 = sz),
+            design::SetLineHeight(_0 = lh),
+            design::SetTracking(_0 = trk),
+            design::SetHug(_0 = true),
+            design::SetOpacity(_0 = op)
+        ]
+        Styles::styled (Styles::inside parent, listConcat (padVH (pv, ph)) edits)
+
+    resolveTextField (t, part, variant, s) =
+        validVariant = variant == "filled" || variant == "outlined"
+        match validVariant
+            false => Error(message = "unknown material text-field variant `${variant}`")
+            true =>
+                container = fieldContainer (t, variant, s)
+                accentInk = match s.invalid
+                    true => t.error
+                    false => match s.focusVisible
+                        true => t.primary
+                        false => t.onSurfaceVariant
+                match part
+                    "text-field" => Success(value = container)
+                    "text-field-label" => Success(value = fieldSubPart (container, accentInk, 12.0, 16.0, 0.03, 0.0, 0.0, s))
+                    "text-field-input" => Success(value = fieldSubPart (container, t.onSurface, 16.0, 24.0, 0.03, 0.0, 0.0, s))
+                    "text-field-supporting" => Success(value = fieldSubPart (container, accentInk, 12.0, 16.0, 0.03, 4.0, 16.0, s))
+                    _ => Error(message = "unknown material text-field part `${part}`")
+
+    stepVariant (acc, item) =
+        kv = split (trim item) "=" ?: []
+        k = listGet kv 0 ?: ""
+        v = listGet kv 1 ?: ""
+        match k == "variant"
+            true => v
+            false => acc
+
+    variantOf (props, fallback) = match props == ""
+        true => fallback
+        false => foldList (split props "," ?: [], fallback, stepVariant)
+
+    sharedStates () = ["hover", "pressed", "focus-visible", "invalid", "disabled"]
+
+    export components () = [
+        design::Component(
+            name = "button",
+            base = design::Press,
+            delivers = design::Tapped,
+            labelled = true,
+            props = [design::Prop(name = "variant", values = ["filled", "tonal", "outlined", "text", "elevated"], initial = "filled")],
+            parts = [design::Part(name = "button", parent = "", role = "button")],
+            states = sharedStates ()
+        ),
+        design::Component(
+            name = "text-field",
+            base = design::Entry,
+            delivers = design::TextChanged,
+            labelled = true,
+            props = [design::Prop(name = "variant", values = ["filled", "outlined"], initial = "filled")],
+            parts = [
+                design::Part(name = "text-field", parent = "", role = "group"),
+                design::Part(name = "text-field-label", parent = "text-field", role = "label"),
+                design::Part(name = "text-field-input", parent = "text-field", role = "textbox"),
+                design::Part(name = "text-field-supporting", parent = "text-field", role = "note")
+            ],
+            states = sharedStates ()
+        )
+    ]
+
+    export style (component, part, props, s, dark, _width) =
+        t = MaterialPalette::tokens dark
+        match component
+            "button" => match part == "button"
+                true => resolveButton (t, variantOf (props, "filled"), s)
+                false => Error(message = "unknown material button part `${part}`")
+            "text-field" => resolveTextField (t, part, variantOf (props, "filled"), s)
+            _ => Error(message = "unknown material component `${component}`")

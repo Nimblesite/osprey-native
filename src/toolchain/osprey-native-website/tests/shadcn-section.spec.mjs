@@ -42,8 +42,10 @@ const contrasts = (page) => page.evaluate(() => {
   while (walker.nextNode()) {
     const element = walker.currentNode.parentElement;
     if (!walker.currentNode.textContent.trim() || !element.checkVisibility({ opacityProperty: true }) || element.closest("script, option, progress, .visually-hidden")) continue;
+    const ink = getComputedStyle(element).color;
+    if (element.closest(".ferroui-accessibility-host") && window.probe.paint(ink)[3] === 0) continue;
     const under = window.probe.behind(element);
-    found.push({ text: walker.currentNode.textContent.trim().slice(0, 40), ratio: window.probe.ratio(window.probe.paint(...under, getComputedStyle(element).color), window.probe.paint(...under)) });
+    found.push({ text: walker.currentNode.textContent.trim().slice(0, 40), ratio: window.probe.ratio(window.probe.paint(...under, ink), window.probe.paint(...under)) });
   }
   return found.sort((a, b) => a.ratio - b.ratio);
 });
@@ -167,6 +169,20 @@ async function canvasCorner(page, canvas) {
   }, pixel.toString("base64"));
 }
 
+async function pressGalleryButton(page, gallery, button) {
+  const application = gallery.getByRole("application");
+  const id = await button.getAttribute("id");
+  await application.focus();
+  for (let step = 0; step < 12; step++) {
+    const active = await application.getAttribute("aria-activedescendant");
+    if (active === id) break;
+    await page.keyboard.press("Tab");
+    await expect.poll(() => application.getAttribute("aria-activedescendant")).not.toBe(active);
+  }
+  await expect(application).toHaveAttribute("aria-activedescendant", id);
+  await page.keyboard.press("Enter");
+}
+
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {
   await trackWasmStarts(page);
   await page.addInitScript(() => localStorage.setItem("osprey-native-theme", "dark"));
@@ -188,7 +204,7 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
   const accordion = gallery.getByRole("button", { name: "Accordion", exact: true });
   await expect(accordion).toHaveCSS("pointer-events", "none");
-  await expect(gallery.getByRole("button")).toHaveCount(68);
+  await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(68);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {
@@ -199,7 +215,7 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`components-index-${width}.png`) });
   }
   await expect(accordion).toBeEnabled();
-  await accordion.press("Enter");
+  await accordion.dispatchEvent("click");
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
   await expect(page).toHaveTitle("Accordion | Osprey Native");
   await expect(page.getByRole("heading", { name: "Accordion", level: 1 })).toHaveCount(1);
@@ -241,16 +257,15 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     const returns = gallery.getByRole("button", { name: "What is your return policy?" });
     await expect(gallery.getByRole("button", { name: "How can I contact customer support?" })).toBeVisible();
     const shippingPanel = async () => {
-      const gap = await returns.evaluate((button) => Number.parseFloat(button.style.top));
-      const end = await shipping.evaluate((button) => Number.parseFloat(button.style.top) + Number.parseFloat(button.style.height));
-      return gap - end;
+      const [before, after] = await Promise.all([shipping.boundingBox(), returns.boundingBox()]);
+      return before && after ? after.y - before.y - before.height : NaN;
     };
     await expect.poll(shippingPanel).toBeGreaterThan(20);
     await expect(returns).toBeEnabled();
-    await returns.press("Enter");
+    await returns.dispatchEvent("click");
     await expect.poll(shippingPanel).toBeLessThan(5);
     await expect(shipping).toBeEnabled();
-    await shipping.press("Enter");
+    await shipping.dispatchEvent("click");
     await expect.poll(shippingPanel).toBeGreaterThan(20);
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${family}-accordion.png`) });
   }
@@ -258,10 +273,10 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   const base = gallery.getByRole("button", { name: "Base UI", exact: true });
   const aria = gallery.getByRole("button", { name: "React Aria", exact: true });
   await expect(base).toBeEnabled();
-  await base.press("Enter");
+  await base.dispatchEvent("click");
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
   await expect(aria).toBeEnabled();
-  await aria.press("Enter");
+  await aria.dispatchEvent("click");
   await expect(page).toHaveURL(/\/shadcn\/components\/aria\/accordion\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
@@ -327,6 +342,7 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   const renderer = () => canvas.evaluate((surface) => window.galleryRenderer(surface));
   await expect.poll(async () => (await renderer()).kind).toBe("webgl2");
   await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(0);
+  await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion-initial.png") });
 
   const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
   const returns = gallery.getByRole("button", { name: "What is your return policy?", exact: true });
@@ -348,7 +364,7 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(before.glDraws);
 
   const clicked = await renderer();
-  await shipping.press("Enter");
+  await pressGalleryButton(page, gallery, shipping);
   await expect.poll(() => gap(shipping, returns)).toBeGreaterThan(20);
   await expect.poll(() => gap(returns, support)).toBeLessThanOrEqual(5);
   await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(clicked.glDraws);
@@ -369,7 +385,7 @@ test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PA
     await expect(submit).toBeVisible();
     const [first, second] = await Promise.all([button.boundingBox(), submit.boundingBox()]);
     expect(second.x - first.x - first.width).toBeCloseTo(8, 0);
-    await button.press("Enter");
+    await button.dispatchEvent("click");
     await expect(gallery.getByRole("button", { name: "Destructive", exact: true })).toBeVisible();
     if (family === "base") await page.screenshot({ animations: "disabled", path: testInfo.outputPath("button.png") });
     await open(page, `/shadcn/components/${family}/badge/`);

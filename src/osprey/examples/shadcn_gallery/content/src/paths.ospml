@@ -5,16 +5,18 @@ namespace shadcn_content
 module Paths
     root = "/shadcn/components"
 
-    key family = match family
+    (** The gallery's three tabs, in their display order. *)
+    export families () = [BaseUI, ReactAria, RadixUI]
+
+    (** The family segment used by upstream and by local page paths. *)
+    export key family = match family
         BaseUI => "base"
         ReactAria => "aria"
         RadixUI => "radix"
 
-    family tab = match tab
-        "base" => Success(value = BaseUI)
-        "aria" => Success(value = ReactAria)
-        "radix" => Success(value = RadixUI)
-        _ => Error(message = "Unknown component family")
+    family tab = match filterList (families (), \family => key family == tab)
+        [found, ..._] => Success(value = found)
+        [] => Error(message = "Unknown component family")
 
     selected (tab, slug) =
         use found <- andThen (family tab)
@@ -25,9 +27,7 @@ module Paths
     routed tail = match tail
         "" => Success(value = Index)
         _ =>
-            path = match endsWith (tail, "/")
-                true => take tail (satSub (length tail) 1)
-                false => tail
+            path = Text::withoutEnd (tail, "/")
             part = Text::cut (path, "/")
             match part.after != "" && !(contains (part.after, "/"))
                 true => selected (part.before, part.after)
@@ -40,7 +40,7 @@ module Paths
     fromPath path = match indexOf path "${root}/"
         Success at => located (take path at, drop path (satAdd at (length "${root}/")))
         Error _ => match endsWith (path, root)
-            true => located (take path (satSub (length path) (length root)), "")
+            true => located (Text::withoutEnd (path, root), "")
             false => Error(message = "Address is outside the component gallery")
 
     (** Read the component route in a browser address, allowing query and fragment text. *)

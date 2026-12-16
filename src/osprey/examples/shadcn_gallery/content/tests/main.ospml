@@ -17,13 +17,11 @@ test ("every page and picture is upstream's own, byte for byte", \() =>
         Error why => expect (why, "")
         Success _ => forEachList (Upstream::copies (), \copy => expect (held copy, "")))
 
+test ("the generated Osprey bundle is current", \() =>
+    forEachList (Paths::families (), \family => expect (Bundle::check family, Success(value = true))))
+
 test ("pinned MDX is bundled in upstream's sidebar order", \() =>
-    expect (Bundle::check ("base", "BasePages"), Success(value = true))
-    expect (Bundle::check ("aria", "AriaPages"), Success(value = true))
-    expect (Bundle::check ("radix", "RadixPages"), Success(value = true))
-    Bundle::roundTrip ("base", BaseUI)
-    Bundle::roundTrip ("aria", ReactAria)
-    Bundle::roundTrip ("radix", RadixUI)
+    forEachList (Paths::families (), Bundle::roundTrip)
     expect (Pages::find (BaseUI, "form"), Error(message = "Unknown base component"))
     expect (Pages::source (ReactAria, ""), Error(message = "Unknown aria component"))
     expect (Pages::source (RadixUI, "absent"), Error(message = "Unknown radix component")))
@@ -36,16 +34,17 @@ pathsFor family = forEachList (Pages::entries family, \slug =>
         expect (Paths::read "${address}?theme=dark#examples", Success(value = chosen))))
 
 test ("every pinned component has a stable site-relative address", \() =>
-    forEachList ([BaseUI, ReactAria, RadixUI], pathsFor)
+    forEachList (Paths::families (), pathsFor)
     expect (Paths::href (Location(prefix = "", route = Index)), "/shadcn/components/")
-    expect (Paths::read "/osprey-native/shadcn/components/", Success(value = Location(prefix = "/osprey-native", route = Index)))
-    expect (Paths::read "/shadcn/components", Success(value = Location(prefix = "", route = Index)))
-    expect (Paths::read "/shadcn/components/base/accordion", Success(value = Location(prefix = "", route = ComponentPage(family = BaseUI, slug = "accordion"))))
-    expect (Paths::read "/shadcn/components/base/form", Error(message = "Unknown base component"))
-    expect (Paths::read "/shadcn/components/no/accordion", Error(message = "Unknown component family"))
-    expect (Paths::read "/shadcn/components/base/accordion/next", Error(message = "Invalid component path"))
-    expect (Paths::read "/other", Error(message = "Address is outside the component gallery"))
-    expect (Paths::read "//other/shadcn/components", Error(message = "Expected a site-relative gallery address")))
+    valid = ["/osprey-native/shadcn/components/", "/shadcn/components", "/shadcn/components/base/accordion"]
+    expected = [Location(prefix = "/osprey-native", route = Index), Location(prefix = "", route = Index),
+        Location(prefix = "", route = ComponentPage(family = BaseUI, slug = "accordion"))]
+    expect (mapList (valid, Paths::read), mapList (expected, \location => Success(value = location)))
+    invalid = ["/shadcn/components/base/form", "/shadcn/components/no/accordion", "/shadcn/components/base/accordion/next",
+        "/other", "//other/shadcn/components"]
+    reasons = ["Unknown base component", "Unknown component family", "Invalid component path",
+        "Address is outside the component gallery", "Expected a site-relative gallery address"]
+    expect (mapList (invalid, Paths::read), mapList (reasons, \reason => Error(message = reason))))
 
 tabs () = [Tab(tab = "base", pages = 66, previews = 503), Tab(tab = "aria", pages = 65, previews = 493), Tab(tab = "radix", pages = 67, previews = 501)]
 

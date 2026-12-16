@@ -35,6 +35,11 @@ Source: `shadcn-ui/ui` (MIT) at `e6e247e855b0a72d056db5645541a39399ddf6da`, fold
 
 The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@osprey/shadcn` has only the older `new-york-v4`.
 
+The Osprey content bundle preserves the pinned MDX and sidebar order for all 198 component pages. After updating the pin
+with `make _shadcn-gallery-content UPDATE=1`, regenerate the embedded sources from the repository root with
+`UPDATE_EMBEDDED=1 osprey test src/osprey/examples/shadcn_gallery/content/tests --filter "the generated Osprey bundle is current"`.
+Run `make _shadcn-gallery-content` again to check each compiled page against its source and round-trip every component path.
+
 ## Rules
 
 - **[SHADCN-GALLERY-WHOLE]** Every page, section, preview and word. ❌ invented text, merged samples, "representative" subsets.

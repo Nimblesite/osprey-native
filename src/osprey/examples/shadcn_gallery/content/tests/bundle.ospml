@@ -39,9 +39,15 @@ module Bundle
         methods = "    (** Slugs in upstream's navigation order. *)\n    export entries () = [${join entries ", "}]\n\n    (** The component's MDX at the pin. *)\n    export source slug = match slug\n"
         Success(value = header + methods + join pages "\n" + "\n        _ => Error(message = \"Unknown ${tab} component\")\n")
 
-    export check (tab, name) =
+    moduleName family = match family
+        BaseUI => "BasePages"
+        ReactAria => "AriaPages"
+        RadixUI => "RadixPages"
+
+    export check family =
+        tab = Paths::key family
         file = "${contentRoot}/src/${tab}_pages.ospml"
-        use expected <- andThen (source (tab, name))
+        use expected <- andThen (source (tab, moduleName family))
         _wrote = match (env "UPDATE_EMBEDDED" ?: "") == "1"
             true => writeFile (file, expected)
             false => Success(value = 0)
@@ -49,10 +55,11 @@ module Bundle
         use actual <- andThen (readFile file)
         Success(value = actual == expected)
 
-    export roundTrip (tab, family) =
+    export roundTrip family =
+        tab = Paths::key family
         folder = "${contentRoot}/pages/${tab}"
         actual = Pages::entries family
-        expected = mapList (filterList (Upstream::names folder, \name => endsWith (name, ".mdx")), \name => take name (satSub (length name) 4))
+        expected = mapList (filterList (Upstream::names folder, \name => endsWith (name, ".mdx")), \name => Text::withoutEnd (name, ".mdx"))
         expect (join (listSort actual) "\n", join (listSort expected) "\n")
         expect (listGet actual 0, Success(value = "accordion"))
         forEachList (actual, \slug =>

@@ -404,9 +404,11 @@ native-website:
 	cd src/toolchain/osprey-native-website && npm ci --no-audit --no-fund
 	$(MAKE) -C src/toolchain/osprey-native-website build
 
-.PHONY: native-website-gallery
-native-website-gallery: shadcn-gallery-web
+.PHONY: shadcn-gallery-website native-website-gallery
+shadcn-gallery-website: shadcn-gallery-web
 	SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" $(MAKE) -f scripts/make/osprey-native.mk native-website
+
+native-website-gallery: shadcn-gallery-website
 	cd src/toolchain/osprey-native-website && OSPREY_BIN="$(abspath $(BIN))" SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" npx playwright test tests/shadcn-section.spec.mjs
 
 ## website-test: The Osprey Native website's browser journeys against its built site, writing the

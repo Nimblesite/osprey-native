@@ -25,6 +25,7 @@ website: _workspace
 	$(RUN) native-website
 
 ## website-gallery: Build the local website with its Osprey WASM gallery embedded.
+website-gallery _shadcn-gallery-web: export BIN ?= $(shell command -v osprey)
 website-gallery: _workspace
 	$(RUN) native-website-gallery
 

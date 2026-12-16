@@ -69,8 +69,38 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Website build
-        run: make -f scripts/make/osprey-native.mk native-website
+      - &wasi_cache
+        name: Cache WASI sysroot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/wasi-sysroot
+          key: wasi-sysroot-25.0
+      - &wasi_setup
+        name: WASI sysroot and WebAssembly linker
+        run: |
+          set -euo pipefail
+          if [ ! -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1" ]; then
+            curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+            echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+            mkdir -p "$HOME/.cache/wasi-sysroot"
+            tar -xzf /tmp/wasi-sysroot.tar.gz -C "$HOME/.cache/wasi-sysroot" --strip-components=1
+          fi
+          test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
+          echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
+          if ! command -v wasm-ld >/dev/null; then
+            bash scripts/ci/apt-update.sh
+            sudo apt-get install -y lld
+          fi
+      - name: Website build with the embedded Osprey gallery
+        run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-gallery-bundle
+          path: |
+            src/toolchain/hosts/web/build/shadcn/canvas.css
+            src/toolchain/hosts/web/build/shadcn/host.js
+            src/toolchain/hosts/web/build/shadcn/routes.json
+          if-no-files-found: error
       - name: Host coverage matrix is current ([NATIVE-HOSTS-COVERAGE])
         run: |
           python3 .split/scripts/coverage-matrix.py --check
@@ -177,9 +207,17 @@ jobs:
       - name: Web host suites, with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk web-host NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
-      - name: Website journeys, with line coverage of its script
+      - name: Download the built gallery bundle
         if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk website-test NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website-gallery-bundle
+          path: src/toolchain/hosts/web/build/shadcn
+      - name: Website and embedded WASM gallery journeys, with line coverage of the website script
+        if: runner.os == 'Linux'
+        run: |
+          export SHADCN_GALLERY_BUNDLE="$PWD/src/toolchain/hosts/web/build/shadcn"
+          make -f scripts/make/osprey-native.mk website-test NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
       # The apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT].
       - name: Storage, the mobile Inbox domain, Talon Bank and UI suites, with line coverage
         if: runner.os == 'Linux'
@@ -420,27 +458,13 @@ jobs:
       - *node
       # Talon's web build compiles the app to wasm32-wasi, which needs WASI's C library and the wasm runtime
       # archive the laid compiler sources build.
-      - name: Cache WASI sysroot
-        id: wasi-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/wasi-sysroot
-          key: wasi-sysroot-25.0
-      - name: WASI sysroot and wasm runtime for Talon's web build
+      - *wasi_cache
+      - *wasi_setup
+      - name: WebAssembly validator and runtime for Talon's web build
         run: |
-          set -euo pipefail
-          if [ ! -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1" ]; then
-            curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
-            echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
-            mkdir -p "$HOME/.cache/wasi-sysroot"
-            tar -xzf /tmp/wasi-sysroot.tar.gz -C "$HOME/.cache/wasi-sysroot" --strip-components=1
-          fi
-          test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
-          echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
           bash scripts/ci/apt-update.sh
-          # WABT's wasm-validate checks the standalone shadcn module.
-          sudo apt-get install -y lld wabt
-          make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
+          sudo apt-get install -y wabt
+          make _runtime_wasm WASI_SYSROOT="$OSPREY_WASI_SYSROOT"
       - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1
       - name: Every design and shadcn model is what its typeDiagram schema generates

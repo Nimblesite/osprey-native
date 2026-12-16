@@ -118,7 +118,8 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     shipping = "What are your shipping options?"
     returns = "What is your return policy?"
     support = "How can I contact customer support?"
-    expect (mapList (tree (), \item => item.accessLabel), [shipping, returns, support])
+    labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support]
+    expect (mapList (tree (), \item => item.accessLabel), labels)
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)
         expect ((at shipping).accessSelected, true)
@@ -142,7 +143,61 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     expect ((at shipping).accessSelected, true)
     forEachList ["aria", "radix"] (\family =>
         arrive (historyTicket, "/shadcn/components/${family}/accordion/")
-        expect (mapList (tree (), \item => item.accessLabel), [shipping, returns, support])
+        expect (mapList (tree (), \item => item.accessLabel), labels)
         expect ((at shipping).accessSelected, true)
         tap support
         expect ((at support).accessSelected, true))))
+
+laid (family, slug, wide, dark) =
+    use page <- andThen (shadcn_content::Pages::find (family, slug))
+    use theme <- andThen (shadcn::Shadcn::theme design::Light)
+    location = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = family, slug = slug))
+    gallery::Body::laid (page, location, family, slug, gallery::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, theme, dark)
+
+names (flow : gallery::Flow) = mapList (flow.frames, \one => one.name)
+
+
+// How far down `flow`'s frames go, each below the one before it.
+descended (flow : gallery::Flow) = foldList (flow.frames, 0.0, \(above, one) =>
+    expect (one.place.top > above, true)
+    one.place.top + one.place.tall)
+
+shadcnsAccordion found = match found
+    Error why => expect (why, "")
+    Success flow =>
+        expect (names flow, ["accordion-demo", "accordion-basic", "accordion-multiple", "accordion-disabled", "accordion-borders", "accordion-card", "accordion-rtl"])
+        expect (mapList (flow.anchors, \one => one.address), ["/shadcn/components/base/accordion/", "/shadcn/components/aria/accordion/", "/shadcn/components/radix/accordion/"])
+        expect (descended flow < flow.bottom, true)
+
+bottom found = match found
+    Error _ => 0.0
+    Success flow => flow.bottom
+
+first (flow : gallery::Flow) = match flow.frames
+    [one, ..._] => [one.place]
+    [] => []
+
+firstPlace found = match found
+    Error _ => []
+    Success flow => first flow
+
+test ("the page's own words, links and preview frames are laid out under its title", \() => ui::Runtime::checked (\() =>
+    wide = laid (shadcn_content::BaseUI, "accordion", 640.0, false)
+    narrow = laid (shadcn_content::BaseUI, "accordion", 320.0, true)
+    shadcnsAccordion wide
+    shadcnsAccordion narrow
+    // Upstream's first preview asks for 300 points and has a border; it starts 16 under the tabs.
+    expect (firstPlace wide, [gallery::Area(left = 20.0, top = 162.0, wide = 640.0, tall = 302.0)])
+    expect (bottom narrow > bottom wide, true)))
+
+// Whether the page has no preview; one that cannot be laid out counts as none, so it fails the list below.
+bare family = \slug => match laid (family, slug, 640.0, false)
+    Error _ => true
+    Success flow => isEmpty flow.frames
+
+test ("every component page of every family is laid out, and only the two that say Toast is deprecated have no preview", \() => ui::Runtime::checked (\() =>
+    without = \family => filterList (shadcn_content::Pages::entries family, bare family)
+    expect (without shadcn_content::BaseUI, [])
+    expect (without shadcn_content::ReactAria, ["toast"])
+    expect (without shadcn_content::RadixUI, ["toast"])
+    forEachList [shadcn_content::ReactAria, shadcn_content::RadixUI] (\family => expect (bottom (laid (family, "toast", 640.0, false)) > 146.0, true))))

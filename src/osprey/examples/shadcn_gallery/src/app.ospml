@@ -85,23 +85,29 @@ module App
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         Document::intro (component, store.wide, theme)
 
-    accordionView (store, theme, ground, intro) =
-        rows = Accordion::rows (intro.preview, store.expanded)
-        use preview <- andThen (Accordion::draw (theme, store, intro.preview, rows))
-        shape = listConcat (listConcat (page (store, ground)) intro.shapes) preview
-        Success(value = canvas (store, shape, Accordion::controls (rows, store.expanded)))
+    anchored anchor = ui::Accessible(accessRole = ui::Pressable, accessLabel = anchor.label, accessLeft = anchor.place.left, accessTop = anchor.place.top, accessWidth = anchor.place.wide, accessHeight = anchor.place.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = false)
 
-    article (store, family, slug) =
+    // The examples this page draws so far, and the controls in them.
+    examples (store, slug, theme, intro) = match Accordion::selected slug
+        false => Success(value = Drawn(shapes = [], controls = []))
+        true =>
+            rows = Accordion::rows (intro.preview, store.expanded)
+            use shapes <- andThen (Accordion::draw (theme, store, rows))
+            Success(value = Drawn(shapes = shapes, controls = Accordion::controls (rows, store.expanded)))
+
+    article (store, location, family, slug) =
         use theme <- andThen (shadcn::Shadcn::theme (appearance store))
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
-        use intro <- andThen (introduction (store, family, slug, theme))
-        match Accordion::selected slug
-            true => accordionView (store, theme, ground, intro)
-            false => Success(value = canvas (store, listConcat (page (store, ground)) intro.shapes, []))
+        use component <- andThen (shadcn_content::Pages::find (family, slug))
+        use intro <- andThen (Document::intro (component, store.wide, theme))
+        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, intro.preview.top - Body::switcher - 16.0, theme, store.dark))
+        use live <- andThen (examples (store, slug, theme, intro))
+        shapes = listConcat (listConcat (page (store, ground)) intro.shapes) (listConcat body.shapes live.shapes)
+        Success(value = canvas (store, shapes, listConcat (mapList (body.anchors, anchored)) live.controls))
 
     shown (store, location : shadcn_content::Location) = match location.route
         shadcn_content::Index => sample store
-        shadcn_content::ComponentPage family slug => match article (store, family, slug)
+        shadcn_content::ComponentPage family slug => match article (store, location, family, slug)
             Success view => view
             Error reason => failure (store, reason)
 

@@ -9,7 +9,7 @@ font weight =
     TrueType::opened (readFileBytes (file, 0, fileSize file ?: 0) ?: [])
 
 // Everything on a keyboard, then the marks shadcn's pages use besides.
-codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8592, 8593, 8594, 8595, 8984]
+codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8592, 8593, 8594, 8595, 8722, 8984, 9472, 9474, 9484, 9492, 9500]
 
 line (file, code) =
     glyph = TrueType::glyphOf (file, code)
@@ -17,11 +17,15 @@ line (file, code) =
 
 held file = filterList (codes (), \code => TrueType::glyphOf (file, code) != 0)
 
+glyph file = \code =>
+    drawn = TrueType::glyphOf (file, code)
+    "        ${code} => Glyph(advance = ${TrueType::advance (file, drawn)}.0, outline = \"${TrueType::outline (file, drawn)}\")"
+
 face (name, weight) =
     file = font weight
-    "    (** Geist ${weight}: each line is a character, how far it moves the next one along, and its outline, in thousandths of the text size. *)\n    export ${name} () = \"${join (mapList (held file, \code => line (file, code))) "\\n"}\"\n"
+    "    (** Geist ${weight}'s character `code`; one it lacks is a space. *)\n    export ${name} code = match code\n${join (mapList (held file, glyph file)) "\n"}\n        _ => Glyph(advance = ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0, outline = \"\")\n"
 
-written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold")] "\n"
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** How far a character moves the next one along, and its outline, in thousandths of the text size. *)\ntype Glyph =\n    advance : float\n    outline : string\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
 
 generated = "${root}/src/outlines.ospml"
 
@@ -39,3 +43,16 @@ test ("a character is read with its width, its curves and its holes; an accent i
     expect (contains (TrueType::outline (file, TrueType::glyphOf (file, 233)), TrueType::outline (file, TrueType::glyphOf (file, 101))), true)
     expect (exclamation != 0, true)
     expect (TrueType::glyphOf (file, 57344), 0))
+
+wide (text, family, weight) = Letters::width (text, 10.0, Letters::face (family, weight), 0.0)
+steps text = match Letters::drawn (text, 0.0, 0.0, 1000.0, GeistMono, 0.0, ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0)), 0)
+    ui::Path found _ _ _ _ _ _ => found
+    _ => []
+
+test ("each weight and Geist Mono measure at their own widths, and an outline is read back to its exact commands", \() => ui::Runtime::checked (\() =>
+    expect (mapList ([400, 500, 600], \weight => wide ("!", "Geist", weight)), [2.13, 2.28, 2.43])
+    expect (mapList (["i", "W", "─", " "], \one => wide (one, "Geist Mono", 400)), [6.0, 6.0, 6.0, 6.0])
+    expect (wide ("", "Geist", 400), 0.0)
+    expect (steps "─", [ui::MoveTo(toX = 0.0 - 5.0, toY = 0.0 - 268.0), ui::LineTo(toX = 0.0 - 5.0, toY = 0.0 - 352.0), ui::LineTo(toX = 605.0, toY = 0.0 - 352.0), ui::LineTo(toX = 605.0, toY = 0.0 - 268.0), ui::Close])
+    expect (listLength (steps "──"), 10)
+    expect (steps " ", [])))

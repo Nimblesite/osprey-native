@@ -1,0 +1,307 @@
+// [SHADCN-GALLERY-PAGE] Everything under a page's introduction, from the pinned page's own blocks, at the sizes and spaces of
+// upstream's `typeset.css` and `mdx-components.tsx`. One em is the documentation's 15 points.
+namespace gallery
+
+(** Lays a page's blocks down its column. *)
+module Body
+    em = 15.0
+    flow = 18.75
+
+    // Upstream's `rounded-2xl`.
+    corner = 18.0
+
+    // Upstream's `--code`, which shadcn's own theme does not have.
+    surface dark = match dark
+        true => design::Colours::oklch (0.2, 0.0, 0.0, 1.0)
+        false => design::Colours::oklch (0.98, 0.0, 0.0, 1.0)
+
+    inks (theme, dark) =
+        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
+        use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
+        use rule <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
+        use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMuted))
+        Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface dark))
+
+    look (ink, size, height, weight) =
+        bare = design::Styles::plain ink
+        typography = bare.text
+        bare(text = typography(size = size, lineHeight = height, weight = weight))
+
+    prose inks = look (inks.ink, em, em * 1.75, 400)
+
+    mono (ink, size, height) =
+        bare = look (ink, size, height, 400)
+        typography = bare.text
+        bare(text = typography(family = "Geist Mono"))
+
+    linked (style : design::BoxStyle) =
+        typography = style.text
+        style(text = typography(weight = 500, underline = true, underlineOffset = 2.0))
+
+    heavy (style : design::BoxStyle) =
+        typography = style.text
+        style(text = typography(weight = 600))
+
+    // A space at either end of a run belongs between its words and the next run's.
+    pieced style = \(read : Read, piece) => match piece
+        "" => read(spaced = true)
+        _ => Read(words = listAppend read.words (Word(text = piece, look = style, coded = false, spaced = read.spaced)), spaced = true)
+
+    plain (read : Read, style, text) =
+        done = foldList (split text " " ?: [text], read, pieced style)
+        done(spaced = endsWith (text, " "))
+
+    coded (read : Read, style : design::BoxStyle, text) =
+        small = mono (style.ink, style.text.size * 0.85, style.text.lineHeight)
+        Read(words = listAppend read.words (Word(text = text, look = small, coded = true, spaced = read.spaced)), spaced = false)
+
+    run style = \(all, one) => match one
+        shadcn_content::Plain text => plain (all, style, text)
+        shadcn_content::Code text => coded (all, style, text)
+        shadcn_content::Key text => coded (all, style, text)
+        shadcn_content::Strong inner => runs (all, heavy style, inner)
+        shadcn_content::Link inner _ => runs (all, linked style, inner)
+
+    runs (read, style, spans) = foldList (spans, read, run style)
+
+    span word = match word.coded
+        true => Painter::wide (word.look, word.text) + word.look.text.size * 0.6
+        false => Painter::wide (word.look, word.text)
+
+    chip (inks, word, left, top) =
+        size = word.look.text.size
+        height = size * 1.5
+        bare = design::Styles::plain inks.muted
+        box = bare(paint = design::Solid(_0 = inks.muted), corners = design::Styles::rounded (size * 0.35))
+        listConcat (Painter::box (box, Area(left = left, top = top + (word.look.text.lineHeight - height) / 2.0, wide = span word, tall = height), 0)) (Painter::words (word.look, word.text, left + size * 0.3, top, 1))
+
+    written (inks, word, left, top) = match word.coded
+        true => chip (inks, word, left, top)
+        false => Painter::words (word.look, word.text, left, top, 1)
+
+    // Greedy lines, as a browser breaks them: a word that does not fit starts the next one.
+    lined (inks, area, gap, height, rest, x, top, shapes) = match rest
+        [] => Flow(bottom = top + height, headed = false, after = 0.0, shapes = shapes, anchors = [], frames = [])
+        [word, ...more] =>
+            wide = span word
+            lead = match word.spaced && x > 0.0
+                true => gap
+                false => 0.0
+            match word.spaced && x > 0.0 && x + lead + wide > area.wide
+                true => lined (inks, area, gap, height, more, wide, top + height, listConcat shapes (written (inks, word, area.left, top + height)))
+                false => lined (inks, area, gap, height, more, x + lead + wide, top, listConcat shapes (written (inks, word, area.left + x + lead, top)))
+
+    sentence (inks, area, style : design::BoxStyle, spans) =
+        read = runs (Read(words = [], spaced = false), style, spans)
+        lined (inks, area, Painter::wide (style, " "), style.text.lineHeight, read.words, 0.0, area.top, [])
+
+    // `next` under `all`, after a space that a heading above always sets to one em.
+    below (all : Flow, space, next) =
+        gap = match all.headed
+            true => em
+            // Margins collapse, as in CSS: the larger of the two is the space.
+            false => max space all.after
+        made = next (all.bottom + gap)
+        Flow(bottom = made.bottom, headed = false, after = made.after, shapes = listConcat all.shapes made.shapes, anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
+
+    at (area : Area, top) = area(top = top)
+
+    heading (inks, area, all, level, spans) =
+        size = match level
+            2 => 1.25
+            3 => 1.125
+            _ => 1.0
+        leading = match level
+            2 => 1.4
+            3 => 1.45
+            _ => 1.5
+        before = match level
+            2 => 1.75
+            _ => 1.25
+        style = look (inks.ink, em * size, em * size * leading, 600)
+        made = below (all, em * size * before, \top => sentence (inks, at (area, top), style, spans))
+        made(headed = true)
+
+    entry (inks, area) = \(all, item : shadcn_content::Entry) =>
+        inner = Area(left = area.left + em * 1.9, top = 0.0, wide = area.wide - em * 1.9, tall = 0.0)
+        mark = match item.mark
+            "-" => "•"
+            _ => item.mark
+        below (all, em * 0.5, \top =>
+            body = sentence (inks, at (inner, top), prose inks, item.words)
+            body(shapes = listConcat (Painter::words (look (inks.quiet, em, em * 1.75, 400), mark, area.left + em * 0.7, top, 1)) body.shapes))
+
+    entries (inks, area, all : Flow, items) = foldList (items, all(bottom = all.bottom + flow - em * 0.5), entry (inks, area))
+
+    panel (colour, corners) =
+        bare = design::Styles::plain colour
+        bare(paint = design::Solid(_0 = colour), corners = design::Styles::rounded corners)
+
+    numbered info = contains (info, "showLineNumbers")
+
+    codeLines (inks, left, top, height, rest, number, counted, shapes) = match rest
+        [] => shapes
+        [line, ...more] =>
+            style = mono (inks.ink, 14.0, height)
+            count = "${number}"
+            counter = match counted
+                true => Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - Painter::wide (style, count) + 16.0, top, 1)
+                false => []
+            codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (Painter::words (style, line, left, top, 1))))
+
+    fence (inks, area, all, info, source) = below (all, 24.0, \top =>
+        rows = lines source
+        // Box-drawing lines must touch, so upstream packs a composition tree tighter.
+        height = match startsWith (info, "text")
+            true => 13.3
+            false => 24.5
+        counted = numbered info
+        left = match counted
+            true => area.left + 64.0
+            false => area.left + 16.0
+        tall = height * toFloat (listLength rows) + 28.0
+        back = Painter::box (panel (inks.code, corner), Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), 0)
+        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, rows, 1, counted, [])), anchors = [], frames = []))
+
+    line (colour, left, top, wide) = Painter::box (panel (colour, 0.0), Area(left = left, top = top, wide = wide, tall = 1.0), 0)
+
+    cells (inks, area, style, row, top) =
+        wide = area.wide / toFloat (max 1 (listLength row))
+        foldList (range (0, listLength row) |> toList, Flow(bottom = top, headed = false, after = 0.0, shapes = [], anchors = [], frames = []), \(all : Flow, n) =>
+            made = sentence (inks, Area(left = area.left + wide * toFloat n, top = top, wide = wide - 12.0, tall = 0.0), style, listGet row n ?: [])
+            all(bottom = max all.bottom made.bottom, shapes = listConcat all.shapes made.shapes))
+
+    row (inks, area, style, row) = \(all : Flow, _) =>
+        made = cells (inks, area, style, row, all.bottom + 8.0)
+        bottom = made.bottom + 8.0
+        all(bottom = bottom + 1.0, shapes = listConcat all.shapes (listConcat made.shapes (line (inks.rule, area.left, bottom, area.wide))))
+
+    table (inks, area, all : Flow, rows) = match rows
+        [] => all
+        [head, ...rest] =>
+            started = (row (inks, area, look (inks.ink, 14.0, 20.0, 500), head)) (all(bottom = all.bottom + flow, headed = false), 0)
+            foldList (rest, started, \(sofar, one) => (row (inks, area, look (inks.ink, 14.0, 20.0, 400), one)) (sofar, 0))
+
+    attribute (attributes, name) = match filterList (attributes, \(one : shadcn_content::Attribute) => one.name == name)
+        [one, ..._] => one.value
+        [] => ""
+
+    // `h-[300px]` among a preview's classes; 288 unless it says. Its border adds one above and below.
+    height classes = match split classes "h-[" ?: []
+        [_, after, ..._] => toFloat (parseInt ((split after "px" ?: [""]) |> first) ?: 288)
+        _ => 288.0
+
+    first texts = listGet texts 0 ?: ""
+
+    // The frame alone: the app draws the example in it, or it says that it is still to come.
+    preview (inks, area, all, attributes) =
+        below (all, 16.0, \top =>
+            frame = Area(left = area.left, top = top, wide = area.wide, tall = height (attribute (attributes, "previewClassName")) + 2.0)
+            bare = design::Styles::plain inks.rule
+            edge = bare(corners = design::Styles::rounded corner, border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule))
+            Flow(bottom = top + frame.tall, headed = false, after = 48.0, shapes = Painter::box (edge, frame, 0), anchors = [], frames = [Frame(name = attribute (attributes, "name"), place = frame)]))
+
+    tabNames inside = match inside
+        [] => []
+        [shadcn_content::Element tag _ within, ...rest] => match tag
+            shadcn_content::TabsTrigger => listPrepend (tabNames rest) (words within)
+            _ => listConcat (tabNames within) (tabNames rest)
+        [_, ...rest] => tabNames rest
+
+    saidOne one = match one
+        shadcn_content::Plain text => text
+        shadcn_content::Code text => text
+        shadcn_content::Key text => text
+        shadcn_content::Strong inner => said inner
+        shadcn_content::Link inner _ => said inner
+
+    said spans = join (mapList (spans, saidOne)) ""
+
+    wordsOne one = match one
+        shadcn_content::Paragraph spans => said spans
+        _ => ""
+
+    words blocks = join (mapList (blocks, wordsOne)) ""
+
+    // The names in a row, the chosen one over a line.
+    strip (inks, left, top, names, chosen, gap) = match names
+        [] => []
+        [name, ...rest] =>
+            ink = match name == chosen
+                true => inks.ink
+                false => inks.quiet
+            style = look (ink, 16.0, 24.0, 500)
+            wide = Painter::wide (style, name)
+            under = match name == chosen
+                true => Painter::box (panel (inks.ink, 0.0), Area(left = left, top = top + 32.0, wide = wide, tall = 2.0), 0)
+                false => []
+            listConcat (listConcat (Painter::words (style, name, left, top + 4.0, 1)) under) (strip (inks, left + wide + gap, top, rest, chosen, gap))
+
+    // What the chosen tab, the first, holds.
+    content inside = match inside
+        [] => []
+        [shadcn_content::Element tag _ within, ...rest] => match tag
+            shadcn_content::TabsContent => within
+            _ => content rest
+        [_, ...rest] => content rest
+
+    tabs (inks, area, all, inside) =
+        names = tabNames inside
+        bar = below (all, 24.0, \top => Flow(bottom = top + 34.0, headed = false, after = 0.0, shapes = strip (inks, area.left, top, names, first names, 16.0), anchors = [], frames = []))
+        blocks (inks, area, bar, content inside)
+
+    steps (inks, area : Area, all, inside) =
+        inner = area(left = area.left + 49.0, wide = area.wide - 49.0)
+        made = blocks (inks, inner, all, inside)
+        side = Painter::box (panel (inks.rule, 0.0), Area(left = area.left + 16.0, top = all.bottom + 24.0, wide = 1.0, tall = max 0.0 (made.bottom - all.bottom - 24.0)), 0)
+        made(after = 48.0, shapes = listConcat made.shapes side)
+
+    callout (inks, area : Area, all : Flow, inside) =
+        top = all.bottom + 24.0
+        inner = area(left = area.left + 12.0, wide = area.wide - 24.0)
+        start = Flow(bottom = top + 12.0 - flow, headed = false, after = 0.0, shapes = [], anchors = [], frames = [])
+        made = blocks (inks, inner, start, inside)
+        back = Painter::box (panel (inks.code, corner), Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = made.bottom + 12.0 - top), 0)
+        Flow(bottom = made.bottom + 12.0, headed = false, after = 0.0, shapes = listConcat all.shapes (listConcat back made.shapes), anchors = listConcat all.anchors made.anchors, frames = listConcat all.frames made.frames)
+
+    element (inks, area, all, tag, attributes, inside) = match tag
+        shadcn_content::Preview => preview (inks, area, all, attributes)
+        shadcn_content::CodeTabs => tabs (inks, area, all, inside)
+        shadcn_content::Steps => steps (inks, area, all, inside)
+        shadcn_content::Step => heading (inks, area, all, 3, [shadcn_content::Plain(plain = words inside)])
+        shadcn_content::Callout => callout (inks, area, all, inside)
+        _ => blocks (inks, area, all, inside)
+
+    block (inks, area) = \(all, one) => match one
+        shadcn_content::Heading level spans => heading (inks, area, all, level, spans)
+        shadcn_content::Paragraph spans => below (all, flow, \top => sentence (inks, at (area, top), prose inks, spans))
+        shadcn_content::Entries items => entries (inks, area, all, items)
+        shadcn_content::Fence info source => fence (inks, area, all, info, source)
+        shadcn_content::Table rows => table (inks, area, all, rows)
+        shadcn_content::Element tag attributes inside => element (inks, area, all, tag, attributes, inside)
+        shadcn_content::Aside _ => all
+
+    blocks (inks, area, all, inside) = foldList (inside, all, block (inks, area))
+
+    title family = match family
+        shadcn_content::BaseUI => "Base UI"
+        shadcn_content::ReactAria => "React Aria"
+        shadcn_content::RadixUI => "Radix UI"
+
+    // The families that have this component, each leading to its own page of it.
+    links (inks, location : shadcn_content::Location, slug, families, left, top) = match families
+        [] => []
+        [family, ...rest] =>
+            wide = Painter::wide (look (inks.ink, 16.0, 24.0, 500), title family)
+            here = location(route = shadcn_content::ComponentPage(family = family, slug = slug))
+            listPrepend (links (inks, location, slug, rest, left + wide + 24.0, top)) (Anchor(label = title family, address = shadcn_content::Paths::href here, place = Area(left = left, top = top, wide = wide, tall = 30.0)))
+
+    (** How far the first block starts below the top of the family tabs. *)
+    export switcher = 46.0
+
+    (** The family tabs, then every block of `page`, from `top` down `area`'s column: its shapes, the places that lead elsewhere, its frames for the examples, and where it ends. *)
+    export laid (page : shadcn_content::Page, location, family, slug, area, top, theme, dark) =
+        use found <- andThen (inks (theme, dark))
+        families = filterList (shadcn_content::Paths::families (), \one => listContains (shadcn_content::Pages::entries one) slug)
+        bar = strip (found, area.left, top, mapList (families, title), title family, 24.0)
+        Success(value = blocks (found, area, Flow(bottom = top + switcher, headed = false, after = 0.0, shapes = bar, anchors = links (found, location, slug, families, area.left, top), frames = []), page.blocks))

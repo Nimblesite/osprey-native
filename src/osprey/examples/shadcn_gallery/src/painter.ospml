@@ -66,11 +66,13 @@ module Painter
     (** How much of `style`'s width is not its content: its borders and its padding. *)
     export around (style : design::BoxStyle) = style.border.widths.left + style.padding.left + style.padding.right + style.border.widths.right
 
+    face (style : design::BoxStyle) = shadcn_letters::Letters::face (style.text.family, style.text.weight)
+
     (** One line of `text` in `style`'s type, starting at `x`, in a line whose top is `y`. *)
     export words (style : design::BoxStyle, text, x, y, depth) =
         stands = y + shadcn_letters::Letters::baseline (style.text.size, style.text.lineHeight)
         paint = faded (style.ink, style.opacity)
-        letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, style.text.weight, style.text.tracking, paint, depth)
+        letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, face style, style.text.tracking, paint, depth)
         match style.text.underline
             false => [letters]
             true =>
@@ -78,7 +80,7 @@ module Painter
                 [letters, ui::Scenes::path (rounded (under, 0.0), ui::Fill, paint, depth)]
 
     (** How wide `text` is in `style`'s type. *)
-    export wide (style : design::BoxStyle, text) = shadcn_letters::Letters::width (text, style.text.size, style.text.weight, style.text.tracking)
+    export wide (style : design::BoxStyle, text) = shadcn_letters::Letters::width (text, style.text.size, face style, style.text.tracking)
 
     packed (colour : design::Rgba, share) = ui::Scenes::rgba (colour.red, colour.green, colour.blue, floatToInt (floor (colour.alpha * share * 255.0 + 0.5)) ?: 255)
 

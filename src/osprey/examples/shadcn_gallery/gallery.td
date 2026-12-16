@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import shadcn_content::Location shadcn::Element ui::Primitive
+# osprey import shadcn_content::Location shadcn_content::Route shadcn::Element ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action.
 union Act {
@@ -14,6 +14,14 @@ type Area {
     top: Float
     wide: Float
     tall: Float
+}
+
+# A document link and its bounds in the canvas.
+type PageLink {
+    label: String
+    route: Route
+    area: Area
+    active: Bool
 }
 
 # A Button and its place on the canvas.
@@ -52,6 +60,58 @@ type DisclosureRow {
     trigger: Area
     panel: List<String>
     height: Float
+}
+
+# What the examples on a page draw, and their controls.
+type Drawn {
+    shapes: List<Primitive>
+    controls: List<Accessible>
+}
+
+# One word, or one piece of code, of a sentence.
+type Word {
+    text: String
+    look: BoxStyle
+    coded: Bool
+    spaced: Bool
+}
+
+# The words of a sentence read so far, and whether a space came last.
+type Read {
+    words: List<Word>
+    spaced: Bool
+}
+
+# A place that leads to an address.
+type Anchor {
+    label: String
+    address: String
+    place: Area
+}
+
+# A preview's frame and the name upstream gives the example in it.
+type Frame {
+    name: String
+    place: Area
+}
+
+# What is laid out so far: where it ends, whether a heading came last, and the least space its last block wants after it.
+type Flow {
+    bottom: Float
+    headed: Bool
+    after: Float
+    shapes: List<Primitive>
+    anchors: List<Anchor>
+    frames: List<Frame>
+}
+
+# The colours a page is written in.
+type Inks {
+    ink: Rgba
+    quiet: Rgba
+    rule: Rgba
+    muted: Rgba
+    code: Rgba
 }
 
 # Gallery state shared by the desktop and browser hosts.

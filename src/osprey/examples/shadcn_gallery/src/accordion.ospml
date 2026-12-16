@@ -74,15 +74,12 @@ module Accordion
         use shapes <- andThen (rowShapes (theme, store, row, divider, body, icon))
         Success(value = listConcat all shapes)
 
-    (** The preview frame and its Accordion, using the package's typed styles. *)
-    export draw (theme, store, frame, rows) =
+    (** The Accordion inside its preview frame, using the package's typed styles. *)
+    export draw (theme, store, rows) =
         use divider <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
         use body <- andThen (style (theme, shadcn::AccordionContent, design::States::rest ()))
         use icon <- andThen (style (theme, shadcn::AccordionTriggerIcon, design::States::rest ()))
-        bare = design::Styles::plain divider
-        fill = Painter::box (bare(corners = design::Styles::rounded 12.0,
-            border = design::Border(widths = design::Styles::around 1.0, colour = divider)), frame, 0)
-        foldList (rows, Success(value = fill), \(all, row) => appendRow (theme, store, divider, body, icon, all, row))
+        foldList (rows, Success(value = []), \(all, row) => appendRow (theme, store, divider, body, icon, all, row))
 
     (** The same triggers by their readable names and open states. *)
     export controls (rows, expanded) = mapList (rows, \row =>

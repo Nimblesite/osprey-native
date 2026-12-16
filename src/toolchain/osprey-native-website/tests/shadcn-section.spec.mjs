@@ -8,8 +8,6 @@ import { startServer } from "../scripts/serve.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../osprey/packages/shadcn");
 const PAGES = ["/shadcn/", "/shadcn/components/", "/shadcn/start/"];
-// Parts whose edge this site darkens to reach WCAG's 3:1; every other colour is the package's.
-const STRONGER_EDGE = new Set(["input", "textarea", "checkbox", "radio-group-item", "select-trigger", "toggle"]);
 
 /** The package's neutral tokens as `name -> [light, dark]`. */
 const tokens = () => new Map([...fs.readFileSync(path.join(packageRoot, "src/themes.ospml"), "utf8")
@@ -84,13 +82,13 @@ test("The section wears the package's theme inside the same site, reads well, fi
   await expect(page).toHaveURL(/\/shadcn\/$/);
   expect(await shellOf(), "the same header, menu, footer and theme switch").toEqual(shell);
   await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveText("shadcn");
-  await expect(page.locator("h1")).toHaveText("The shadcn look, outside the browser.");
+  await expect(page.locator("h1")).toHaveText("The shadcn look, in the browser and beyond.");
 
   const sitemap = await (await request.get(`${serverHandle.url}/sitemap.xml`)).text();
   const declared = [...fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/css/shadcn.css"), "utf8")
     .matchAll(/^ {2}--([a-z-]+): light-dark\((oklch\(.+?\)), (oklch\(.+\))\);$/gm)].map(([, name, light, dark]) => [name, [light, dark]]);
-  const ours = declared.filter(([name]) => name === "edge" || name === "focus");
-  const theirs = declared.filter(([name]) => name !== "edge" && name !== "focus");
+  const ours = declared.filter(([name]) => name === "strong" || name === "focus");
+  const theirs = declared.filter(([name]) => name !== "strong" && name !== "focus");
   expect(ours).toHaveLength(2);
   expect(theirs.length).toBeGreaterThanOrEqual(16);
   const neutral = tokens();
@@ -164,11 +162,10 @@ test("The components page shows the package's 25 components, each measuring what
       const want = table.get([component, part, props, `${state}@${scheme}`].join("|"));
       const label = `${one.name} ${scheme}`;
       expect(want, `${label} is measured`).toBeTruthy();
-      const offSwitch = part === "switch" && state === "";
-      if (!offSwitch) want.paint ? near(one.paint, want.paint, `${label} paint`) : expect(one.paint[3], `${label} has no paint`).toBe(0);
+      want.paint ? near(one.paint, want.paint, `${label} paint`) : expect(one.paint[3], `${label} has no paint`).toBe(0);
       const [widths, colour = ""] = (want.border ?? "0 0 0 0 / ").split(" / ");
       expect(one.border, `${label} border`).toEqual(widths.split(" ").map(Number));
-      if (colour && !(STRONGER_EDGE.has(part) && state === "")) near(one.edge, colour, `${label} edge`);
+      if (colour) near(one.edge, colour, `${label} edge`);
       if (want.corners) expect(one.corners, `${label} corners`).toBe(Number(want.corners.split(" ")[0]));
       if (want.padding) expect(one.padding, `${label} padding`).toEqual(want.padding.split(" ").map(Number));
       if (/button|badge|label|input$|textarea$|caption|title|description|menu-item|trigger|toggle|tooltip|cell|head$/.test(part)) {
@@ -190,9 +187,16 @@ test("The components page shows the package's 25 components, each measuring what
       return [[...context.getImageData(Math.round(image.width / 4), Math.round(image.height / 2), 1, 1).data], worn];
     }, shot);
     expect(bar, `${scheme} progress bar wears the primary colour`).toEqual(primary);
-    const colour = (name) => page.evaluate((token) => window.probe.paint(...window.probe.behind(document.body), getComputedStyle(document.querySelector(token === "edge" ? "#input-email" : "body")).borderTopColor), name);
-    const edge = await colour("edge");
-    expect(await page.evaluate((one) => window.probe.ratio(one, window.probe.paint(...window.probe.behind(document.body))), edge), `${scheme} field edge`).toBeGreaterThanOrEqual(3);
+    // High contrast lifts every edge shadcn draws faintly to 3:1, and its own switch reaches that before it is pressed.
+    const edges = () => page.evaluate(() => Object.fromEntries([["#high-contrast", "backgroundColor"], ["#input-email", "borderTopColor"], ["#textarea-message", "borderTopColor"], ["#select-fruit", "borderTopColor"],
+      [".ui-stage .ui-check:not(:checked)", "borderTopColor"], [".ui-stage .ui-radio:not(:checked)", "borderTopColor"], [".ui-stage .ui-switch:not(:checked)", "backgroundColor"]].map(([where, side]) => {
+      const element = document.querySelector(where);
+      const under = window.probe.behind(element.parentElement);
+      return [where, window.probe.ratio(window.probe.paint(...under, getComputedStyle(element)[side]), window.probe.paint(...under))];
+    })));
+    expect((await edges())["#high-contrast"], `${scheme} High contrast switch`).toBeGreaterThanOrEqual(3);
+    await page.getByRole("switch", { name: "High contrast" }).check();
+    for (const [where, ratio] of Object.entries(await edges())) expect(ratio, `${scheme} ${where} in high contrast`).toBeGreaterThanOrEqual(3);
   }
 });
 
@@ -263,6 +267,22 @@ test("Every control answers the keyboard by its plain name, and the whole sectio
   expect(answer.split("\n").map((line) => line.replace(/ +/, "="))).toEqual([
     `paint=${hex(button.paint)}`, `ink=${hex(button.ink)}`, `corners=${points(button.corners, 0)}`, `height=${points(button.height, 1)}`,
     `padding=${points(button.padding, 0, 1)}`, `text=${points(button.text, 0)} / ${points(button.text, 2)}, weight ${button.text.split(" ")[1]}`]);
+  // The wall shows all 25: the ones that open do, from the keyboard, and close again.
+  const wall = page.locator(".ui-hero");
+  const worn = ["accordion", "alert", "badge", "button", "card", "check", "dialog", "input", "label", "menu", "progress", "radio", "select", "separator", "sheet", "skeleton", "switch", "table", "tabs", "toast", "toggle", "tooltip"];
+  for (const name of worn) expect(await wall.locator(`.ui-${name}`).count(), `the wall shows ui-${name}`).toBeGreaterThan(0);
+  await expect(wall.locator("textarea")).toHaveCount(1);
+  for (const [button, opened, role] of [["Edit profile", "Edit profile", "dialog"], ["Delete", "Delete this project?", "alertdialog"], ["File actions", "File actions", "list"], ["Size guide", "Size guide", "dialog"]]) {
+    await wall.getByRole("button", { name: button, exact: true }).press("Enter");
+    const panel = page.getByRole(role, { name: opened, exact: true });
+    await expect(panel).toBeVisible();
+    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`landing-open-${button.replace(" ", "-")}.png`) });
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  }
+  await wall.getByRole("tab", { name: "Account" }).press("ArrowRight");
+  await expect(wall.getByRole("tabpanel", { name: "Password" })).toContainText("Choose a new password here.");
+
   await expect(page.locator(".ui-figures dd")).toHaveText(["25", "4,010", "3", "0"]);
   for (const shot of await page.locator("main img").all()) {
     await shot.scrollIntoViewIfNeeded();

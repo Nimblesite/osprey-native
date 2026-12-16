@@ -20,9 +20,12 @@
   --sidebar: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
   --radius: 0.625rem;
 
-  /* Ours, not shadcn's: its control edges and focus ring fall short of WCAG's 3:1. */
-  --edge: light-dark(oklch(0.62 0 0), oklch(0.6 0 0));
+  /* Ours, not shadcn's: the keyboard's focus ring always reaches WCAG's 3:1, and the High contrast switch,
+     or a system that asks for more contrast, lifts every control's edge to it. Without it the edges are shadcn's. */
+  --strong: light-dark(oklch(0.62 0 0), oklch(0.6 0 0));
   --focus: light-dark(oklch(0.556 0 0), oklch(0.708 0 0));
+  --edge: var(--input);
+  --track: light-dark(var(--input), color-mix(in oklab, var(--input) 80%, transparent));
 
   --surface: var(--background);
   --surface-alt: var(--sidebar);
@@ -50,6 +53,10 @@
   accent-color: var(--primary);
 }
 
+@media (prefers-contrast: more) { :root[data-section="shadcn"] { --edge: var(--strong); --track: var(--strong); } }
+:root:has(#high-contrast:checked), #high-contrast { --edge: var(--strong); --track: var(--strong); }
+:root:has(#high-contrast:checked) .ui-toggle:has(:checked) { text-decoration: underline; }
+
 /* Make it yours: a brand colour and a corner size, chosen with radios. */
 :root:has(#brand-blue:checked) { --primary: light-dark(oklch(0.488 0.243 264.376), oklch(0.707 0.165 254.624)); }
 :root:has(#brand-green:checked) { --primary: light-dark(oklch(0.5 0.15 150), oklch(0.792 0.2 151)); }
@@ -68,6 +75,7 @@
 [data-section="shadcn"] label:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .ui-nav { border-block-end: 1px solid var(--border); background-color: var(--surface); }
+.ui-nav > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .ui-nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0.4rem 0; list-style: none; }
 .ui-nav a, .ui-index a { display: inline-flex; align-items: center; min-block-size: 2.25rem; padding-inline: 0.75rem; border-radius: var(--radius-sm); color: var(--ink-muted); font-size: 0.875rem; font-weight: 500; text-decoration: none; }
 .ui-nav a:first-child { margin-inline-start: 0; }
@@ -76,10 +84,10 @@
 
 /* The landing page: a headline, the live wall and the brand picker in one view, washed in the chosen brand. */
 .ui-hero { padding-block: var(--space-6); text-align: center; background: radial-gradient(60rem 34rem at 50% 18rem, color-mix(in oklab, var(--primary) 14%, transparent), transparent) no-repeat; }
-.ui-hero .prose-h1 { max-inline-size: 14ch; margin-inline: auto; font-size: clamp(2.75rem, 8vw, 6rem); line-height: 0.98; letter-spacing: -0.05em; }
+.ui-hero .prose-h1 { margin-inline: auto; font-size: clamp(2.5rem, 6.4vw, 5.5rem); line-height: 0.98; letter-spacing: -0.05em; }
 .ui-hero .prose-lead { max-inline-size: 38rem; margin-inline: auto; color: var(--ink); text-wrap: balance; }
 .ui-hero .ui-row { justify-content: center; }
-.ui-hero .ui-wall { text-align: start; }
+.ui-hero .ui-wall { max-inline-size: 92rem; margin-inline: auto; padding-inline: var(--space-3, 1rem); columns: 4 17.5rem; text-align: start; }
 .ui-hero .ui-wall .ui-row { justify-content: flex-start; }
 .ui-hero .btn-row .ui-button { block-size: 2.75rem; padding-inline: 1.5rem; font-size: 1rem; }
 .ui-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem 2rem; inline-size: fit-content; margin: var(--space-5) auto 2rem; padding: 0.9rem 1.5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); box-shadow: var(--shadow-md); }
@@ -95,7 +103,7 @@
 .ui-golden img { inline-size: max(100%, 72rem); max-inline-size: none; block-size: auto; border: 0; border-radius: 0; }
 .ui-close { text-align: center; }
 .ui-wall { columns: 3 19rem; column-gap: 1.5rem; }
-.ui-wall > * { break-inside: avoid; margin-block-end: 1.5rem; }
+.ui-wall > *, .ui-wall > .ui-menu { break-inside: avoid; margin-block-end: 1.5rem; }
 .ui-shots { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
 .ui-shots figure { margin: 0; }
 .ui-shots + p { margin-block: 1.5rem 0; }
@@ -131,7 +139,7 @@
 .ui-toggle { position: relative; padding: 0 0.5rem; min-inline-size: 2.25rem; }
 .ui-toggle input { position: absolute; inset: 0; margin: 0; appearance: none; cursor: pointer; }
 .ui-toggle[data-variant="outline"] { border: 1px solid var(--edge); box-shadow: var(--shadow-xs); }
-.ui-toggle:has(:checked) { background: var(--accent); color: var(--accent-foreground); text-decoration: underline; }
+.ui-toggle:has(:checked) { background: var(--accent); color: var(--accent-foreground); }
 
 .ui-badge { display: inline-flex; padding: 0.125rem 0.5rem; border: 1px solid transparent; border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); font-size: 0.75rem; font-weight: 500; line-height: 1rem; white-space: nowrap; }
 .ui-badge[data-variant="secondary"] { background: var(--secondary); color: var(--secondary-foreground); }
@@ -153,7 +161,7 @@ select.ui-input { padding-block: 0.5rem; appearance: none; }
 .ui-check:checked::after { content: ""; inline-size: 0.3rem; block-size: 0.6rem; margin-block-end: 0.1rem; border: solid var(--primary-foreground); border-width: 0 2px 2px 0; rotate: 45deg; }
 .ui-radio { border-radius: 9999px; }
 .ui-radio:checked::after { content: ""; border: 0.25rem solid var(--primary); border-radius: 9999px; }
-.ui-switch { inline-size: 2rem; block-size: 1.15rem; justify-content: start; border-color: transparent; border-radius: 9999px; background: var(--edge); }
+.ui-switch { inline-size: 2rem; block-size: 1.15rem; justify-content: start; border-color: transparent; border-radius: 9999px; background: var(--track); }
 .ui-switch::after { content: ""; inline-size: 1rem; block-size: 1rem; border: 1px solid transparent; border-radius: 9999px; background: light-dark(var(--background), var(--foreground)); transition: translate 150ms; }
 .ui-switch:checked { background: var(--primary); }
 .ui-switch:checked::after { background: light-dark(var(--background), var(--primary-foreground)); translate: calc(100% - 2px); }

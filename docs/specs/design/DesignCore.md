@@ -44,7 +44,7 @@ The app resolves `selected`, `open`, `invalid` and `disabled`, and `States::acro
 - The app's store owns values and open flags. Components hold no hidden state.
 - Each part says whether it must be given an accessible name. Every control must be, even when the app's name never shows, as on an icon-only button.
 - A component that can be invalid says why in words, never by colour alone.
-- Text entry uses native controls, never custom drawing.
+- Text entry uses native controls, never custom drawing. The one exception is the [shadcn gallery](Shadcn.md#gallery-shadcn-gallery), where an invisible native field takes the typing and the canvas draws it.
 - Colour literals appear only in a design system's token file.
 - Components must not need HTTP, files, clipboard or storage.
 

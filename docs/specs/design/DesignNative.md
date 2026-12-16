@@ -91,7 +91,9 @@ This repository's [rules](../../../AGENTS.md) forbid editing ospreylang files fr
 
 The web build runs the app's own Osprey code as a wasm32 module. The browser host reads its frames from WebAssembly memory and draws them as HTML and CSS ([bridge](https://ospreynative.dev/docs/bridge/), [web host](https://ospreynative.dev/docs/host-web/)).
 
-It is therefore not FerroUI's GPU canvas in the browser. Scenes use the web renderer's canvas; controls are page elements. Desktop and web should match in tokens, sizes and behaviour, not pixel for pixel.
+**The shadcn gallery is different:** its wasm module paints everything on one canvas ([SHADCN-GALLERY-ONLY](Shadcn.md#gallery-shadcn-gallery)). The rest of this section is for other apps.
+
+For those it is not FerroUI's GPU canvas in the browser. Scenes use the web renderer's canvas; controls are page elements. Desktop and web should match in tokens, sizes and behaviour, not pixel for pixel.
 
 Set the hosts in `native.toml`:
 

@@ -55,10 +55,6 @@ export default function (eleventyConfig) {
   for (const shot of ["2-too-faint", "3-mended"]) {
     eleventyConfig.addPassthroughCopy({ [`../../osprey/examples/theme_studio/goldens/ferroui/macos/${shot}.png`]: `assets/images/theme-studio-${shot}.png` });
   }
-  // The /shadcn/ page's proof is the package's own golden screenshots, straight from its tests.
-  for (const shot of ["button-light", "select-dark"]) {
-    eleventyConfig.addPassthroughCopy({ [`../../osprey/packages/shadcn/tests/oracle/goldens/headless/macos-26-chromium-1248/2x/${shot}.png`]: `assets/images/shadcn-${shot}.png` });
-  }
 
   // [WEBSITE-ASSET-VERSIONS] content-hashed URLs for site-local CSS & JS
   eleventyConfig.addFilter("assetUrl", (relPath) => {

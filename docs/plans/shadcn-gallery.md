@@ -1,15 +1,21 @@
 # Plan: shadcn's component gallery, all of it, in Osprey [SHADCN-GALLERY]
 
+**The only thing allowed in the gallery is the `@osprey/shadcn` library, running as Osprey compiled to wasm and painting on a canvas.
+It is a direct port of [shadcn's gallery](https://ui.shadcn.com/docs/components). ❌ Anything else, even for a while.**
+Spec: [SHADCN-GALLERY-ONLY](../specs/design/Shadcn.md#gallery-shadcn-gallery).
+
 Port the component gallery at [ui.shadcn.com/docs/components](https://ui.shadcn.com/docs/components) to one Osprey app,
-`src/osprey/examples/shadcn_gallery`, and put it on the website in place of `/shadcn/components/`. This comes before every other
+`src/osprey/examples/shadcn_gallery`, and put it on the website at `/shadcn/`. This comes before every other
 shadcn plan. Those plans supply parts of it: [styled controls](design-native-styled.md), [components](design-components.md)
 and the [dashboard](shadcn-dashboard.md).
 
 ## The bug: it was never ported [SHADCN-GALLERY-PORT]
 
-[Issue #92](https://github.com/Nimblesite/osprey-native/issues/92). `/shadcn/components/` is one hand-written page with shortened
-samples and invented text. It was never compared with upstream, and the first version of this plan left out the library tabs.
+[Issue #92](https://github.com/Nimblesite/osprey-native/issues/92). The website had hand-written HTML and CSS copies with invented
+text, and no Osprey in them. They were not a gallery, and they are deleted.
 
+- [x] Delete the copies: `/shadcn/components/`, the landing page's wall of controls, `shadcn.css` and their tests. `/shadcn/` says the
+  gallery is not here yet, and a test refuses any imitation
 - [ ] **Port the real gallery.** Done when upstream's page and ours, side by side at the same size, show the same thing for every
   page and tab, and every preview works. Popover is the second page to check after Accordion, because its preview opens over the
   page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
@@ -32,8 +38,9 @@ The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@ospre
 
 - **[SHADCN-GALLERY-WHOLE]** Every page, section, preview and word. ❌ invented text, merged samples, "representative" subsets.
   A test lists upstream's pages and previews at the pin, and fails while one is missing here.
-- **[SHADCN-GALLERY-OSPREY]** An Osprey program draws the page, the previews and the controls. ❌ a copy in HTML, CSS or JavaScript.
-  The same source runs in a browser and in a desktop window.
+- **[SHADCN-GALLERY-OSPREY]** One Osprey program paints the page, the previews and the controls with `@osprey/shadcn`: as wasm on one
+  canvas in a browser, and on FerroUI's canvas in a desktop window. ❌ a copy in HTML, CSS, JavaScript or pictures. Beside the canvas
+  are only the invisible semantic tree and the invisible field that takes typing.
 - **[SHADCN-GALLERY-PAGE]** A page has what upstream's has: the sidebar with every component, title, description, Copy Page, previous
   and next, the Base UI, React Aria and Radix UI tabs, each preview in its frame with View Code, Installation, Usage, Composition, each example's section and the API reference.
   Each page has its own address.
@@ -55,8 +62,7 @@ three, and each tab keeps its own pages, words and previews.
 
 ## Animations [SHADCN-GALLERY-MOTION]
 
-Today ours have almost none. The website's stylesheet has one movement, the Switch thumb; the Skeleton does not pulse
-([#90](https://github.com/Nimblesite/osprey-native/issues/90)). `@osprey/shadcn` already carries `transition` values, but nothing draws
+Nothing moves today. `@osprey/shadcn` already carries `transition` values, but nothing draws
 them, and no test compares movement. Read from upstream's `style-nova.css` and `registry/bases/base/ui` at the pin:
 
 - [ ] **Accordion, Collapsible:** the panel opens and closes by height, and the chevron changes
@@ -89,16 +95,17 @@ How it is built and held:
 
 Accordion first, finished to every rule above. No second component starts until a person has seen it beside upstream's.
 
+- [ ] The wasm app paints one Button from `@osprey/shadcn` on a canvas in a browser; a screen reader can find and press it
 - [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI
 - [ ] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component
 - [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)
 - [ ] The React Aria and Radix UI tabs: the same, 65 pages with 493 previews and 67 with 501
 - [ ] The inventory test fails while the app does not draw a preview
-- [ ] `Styled` and the other controls the pages need, on the web and FerroUI hosts
+- [ ] The other controls the pages need, painted on the browser's canvas and FerroUI's
 - [ ] The `nova` and `rhea` styles for every component, held to upstream in Chromium
 - [ ] The 24 components whose older style exists: all their previews
 - [ ] The other 42 components: all their previews
-- [ ] The website serves the app at `/shadcn/`, with an address for each page; the hand-written components page is deleted
+- [ ] The website serves the app at `/shadcn/`, with an address for each page
 - [ ] Every preview's animations, ticked only with the component they belong to
 - [ ] Goldens for every preview on both hosts, in CI, movement included
 
@@ -106,8 +113,8 @@ Accordion first, finished to every rule above. No second component starts until 
 
 | Agent | Part |
 | --- | --- |
-| OspreyNativeClaude84 | The app, the Accordion page, the `Styled` contract and FerroUI; every preview is reviewed here |
+| OspreyNativeClaude84 | The app, the Accordion page, the drawing contract and FerroUI; every preview is reviewed here |
 | OspreyNativeAntigravity2 | `nova` and `rhea` in `@osprey/shadcn`, the 42 missing components, and the check against upstream |
-| OspreyNativeClaude1 | The web half of `Styled`, the script that brings over the pages' words, the inventory test, the website and CI |
+| OspreyNativeClaude1 | The browser canvas and its semantic tree, the script that brings over the pages' words, the inventory test, the website and CI |
 
-The shared web renderer is in Nimblesite/osprey, so its part needs a release there ([Q-WEB-RENDERER](../reports/design-system-review.md#q-web-renderer)).
+Whatever the canvas needs from the shared web renderer is in Nimblesite/osprey, so it needs a release there ([Q-WEB-RENDERER](../reports/design-system-review.md#q-web-renderer)).

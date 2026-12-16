@@ -8,6 +8,24 @@
 
 Pinned to **`shadcn@4.24.1` (`new-york-v4`, commit `a3ba5d44947e53034ac124f728e20b3b5b20e53f`)**, recorded in `Shadcn::release ()` and verified by `src/osprey/packages/shadcn/tests/oracle/stage.ospml`. Every component's shadow, focus ring, padding and state colours come from its upstream source and are held pixel-for-pixel against headless Chromium. shadcn is [MIT licensed](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md): `src/osprey/packages/shadcn/NOTICE.md` credits shadcn, sonner and Tailwind and ships in every package and C archive alongside `LICENSE`.
 
+## Gallery [SHADCN-GALLERY]
+
+**[SHADCN-GALLERY-ONLY] The only thing allowed in the gallery is `@osprey/shadcn`, running as Osprey compiled to wasm.** There is no interim version. A component that is not ported is absent.
+
+- **A direct port** of shadcn's own gallery, [ui.shadcn.com/docs/components](https://ui.shadcn.com/docs/components): every page, tab, section, preview and word, such as [Radix UI's Popover](https://ui.shadcn.com/docs/components/radix/popover). ❌ our own samples, layout or text.
+- **Painted on a canvas.** In a browser the wasm module paints the whole app, page and controls, on one canvas, from the library's styles. On a desktop the same source paints on FerroUI's canvas.
+- **❌ Imitations.** No component, preview or page drawn in HTML, CSS, JavaScript, React or a picture, on the website or anywhere else. The host page holds the canvas and what loads it, and nothing that looks like shadcn.
+- **Accessible all the same.** A canvas is silent to a screen reader, so the module also gives the browser its one semantic tree (role, label, value, state, action), as invisible elements kept in step with the canvas. Typing, input methods and paste go through an invisible native field. These elements never draw a component.
+- **Held by tests.** A test fails if a preview's pixels do not come from the wasm module's canvas, if the website has shadcn look-alike markup or styles, or if an upstream page or preview is missing.
+
+Plan: [shadcn-gallery](../../plans/shadcn-gallery.md).
+
+## Typed names [SHADCN-TYPED]
+
+**A string standing in for an enum is illegal.** Components, parts, variants, sizes, states and light or dark are closed types, so a wrong name does not compile. Strings are for C, JSON and wasm callers only, and are read once into those types at that edge.
+
+`Shadcn::style ("accordion", "accordion-trigger", "", "hover", dark, 1280)` breaks this rule. It is a placeholder until the [plan](../../plans/design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed) replaces it. ❌ show it on the website or in any new example.
+
 ## Names [SHADCN-PACKAGE-NAMES]
 
 Use shadcn's own names, letter for letter. JSON, C and wasm strings are its spelling (`alert-dialog`, `icon-sm`, `muted-foreground`); Osprey types use the same words in PascalCase (`AlertDialog`, `IconSm`). Parts take the value of shadcn's `data-slot`, such as `card-header`.

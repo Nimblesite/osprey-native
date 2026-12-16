@@ -4,7 +4,7 @@
 
 import { startInstance } from "../../../vscode-extension/client/src/osprey-ui/instance";
 import { renderWorkspace } from "../../../vscode-extension/client/src/osprey-ui/render";
-import { createWorkspaceSession, type WorkspaceSession } from "../../../vscode-extension/client/src/osprey-ui/session";
+import { createWorkspaceSession, type SessionDeps, type WorkspaceSession } from "../../../vscode-extension/client/src/osprey-ui/session";
 import type { NativeRuntime, SliceDelta } from "../../../vscode-extension/client/src/osprey-ui/wasi-runner";
 import type { Ask, Completion } from "../../../vscode-extension/client/src/osprey-ui/asks";
 import { chosen, saved } from "./files";
@@ -34,8 +34,8 @@ function resolveAsset(source: string): string {
   return /^(data|blob):/i.test(source) ? source : new URL(source, location.href).href;
 }
 
-/** Start the application in `module`, drawing into this page. */
-export function pageSession(module: WebAssembly.Module): WorkspaceSession {
+/** Run an Osprey app with browser capabilities and deliver frames to the selected host. */
+export function browserSession(module: WebAssembly.Module, output: Pick<SessionDeps, "send" | "draw">): WorkspaceSession {
   const pending = new Map<string, AbortController>();
   const cancel = (ticket: string): Completion => {
     const controller = pending.get(ticket);
@@ -64,10 +64,17 @@ export function pageSession(module: WebAssembly.Module): WorkspaceSession {
                 : fetched(ask)
   );
   return createWorkspaceSession({
+    ...output,
     runtime: runtime(module),
-    send: (message) => window.postMessage(message, location.origin),
     execute,
-    draw: (frame, regions, slices) => renderWorkspace({ regions, slices, theme: frame.theme, brand: false, loadingText: "Loading…", resolveAsset }),
     report: (error) => console.error("Osprey Native application:", error),
+  });
+}
+
+/** Start the application in `module`, drawing into the shared browser client. */
+export function pageSession(module: WebAssembly.Module): WorkspaceSession {
+  return browserSession(module, {
+    send: (message) => window.postMessage(message, location.origin),
+    draw: (frame, regions, slices) => renderWorkspace({ regions, slices, theme: frame.theme, brand: false, loadingText: "Loading…", resolveAsset }),
   });
 }

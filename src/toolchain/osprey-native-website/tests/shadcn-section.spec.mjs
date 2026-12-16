@@ -257,6 +257,81 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   expect(errors).toEqual([]);
 });
 
+test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GALLERY-FERROUI]", async ({ page }, testInfo) => {
+  if (!process.env.SHADCN_GALLERY_BUNDLE) return;
+  await page.addInitScript(() => {
+    const contexts = new WeakMap();
+    const glDraws = new WeakMap();
+    let canvas2dDraws = 0;
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+      const context = Reflect.apply(getContext, this, [kind, ...options]);
+      if (context !== null) contexts.set(this, kind);
+      return context;
+    };
+    const canvas2d = CanvasRenderingContext2D.prototype;
+    for (const method of ["fill", "fillRect", "fillText", "stroke", "strokeRect", "strokeText", "drawImage", "putImageData"]) {
+      const draw = canvas2d[method];
+      canvas2d[method] = function (...args) {
+        canvas2dDraws += 1;
+        return Reflect.apply(draw, this, args);
+      };
+    }
+    const gl = WebGL2RenderingContext.prototype;
+    for (const method of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "blitFramebuffer"]) {
+      const draw = gl[method];
+      gl[method] = function (...args) {
+        const result = Reflect.apply(draw, this, args);
+        glDraws.set(this.canvas, (glDraws.get(this.canvas) ?? 0) + 1);
+        return result;
+      };
+    }
+    window.galleryRenderer = (canvas) => ({
+      kind: contexts.get(canvas), glDraws: glDraws.get(canvas) ?? 0, canvas2dDraws,
+    });
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(`${serverHandle.url}/shadcn/components/base/accordion/`);
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const canvas = gallery.locator("canvas");
+  await expect(canvas.first()).toBeVisible();
+  await expect(canvas).toHaveCount(1);
+  const renderer = () => canvas.evaluate((surface) => window.galleryRenderer(surface));
+  await expect.poll(async () => (await renderer()).kind).toBe("webgl2");
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(0);
+
+  const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
+  const returns = gallery.getByRole("button", { name: "What is your return policy?", exact: true });
+  const support = gallery.getByRole("button", { name: "How can I contact customer support?", exact: true });
+  const gap = async (before, after) => {
+    const [a, b] = await Promise.all([before.boundingBox(), after.boundingBox()]);
+    return a && b ? b.y - a.y - a.height : NaN;
+  };
+  await expect(shipping).toBeEnabled();
+  await expect(returns).toBeEnabled();
+  await expect(support).toBeEnabled();
+  await expect.poll(() => gap(shipping, returns)).toBeGreaterThan(20);
+  const before = await renderer();
+  const box = await returns.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(() => gap(returns, support)).toBeGreaterThan(20);
+  await expect.poll(() => gap(shipping, returns)).toBeLessThanOrEqual(5);
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(before.glDraws);
+
+  const clicked = await renderer();
+  await shipping.press("Enter");
+  await expect.poll(() => gap(shipping, returns)).toBeGreaterThan(20);
+  await expect.poll(() => gap(returns, support)).toBeLessThanOrEqual(5);
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(clicked.glDraws);
+  expect((await renderer()).canvas2dDraws).toBe(0);
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+  await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion.png") });
+});
+
 test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PAGE]", async ({ page }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   for (const family of ["base", "aria", "radix"]) {

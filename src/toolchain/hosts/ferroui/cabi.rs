@@ -214,6 +214,12 @@ fn as_slice_args(text: &str) -> (*const c_char, i64) {
     (text.as_ptr().cast::<c_char>(), text.len().try_into().unwrap_or(i64::MAX))
 }
 
+/// Hands `text` to `call` as the pointer and byte length the C ABI takes, and checks the status it answers.
+fn with_text(text: &str, call: impl FnOnce(*const c_char, i64) -> FerroStatus) -> Result<(), String> {
+    let (ptr, len) = as_slice_args(text);
+    check(call(ptr, len))
+}
+
 fn cstr_to_string(ptr: *const c_char) -> String {
     if ptr.is_null() {
         return String::new();
@@ -291,18 +297,16 @@ pub fn close(window: FerroHandle) -> Result<(), String> {
 /// and the process name read it instead of "FerroUI Application".
 #[cfg(feature = "desktop")]
 pub fn app_set_name(name: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(name);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call; any thread.
-    check(unsafe { ferro_app_set_name(ptr, len) })
+    with_text(name, |ptr, len| unsafe { ferro_app_set_name(ptr, len) })
 }
 
 /// Writes the frame the shown `window` renders now to `path` as a PNG: only on FerroUI's headless platform
 /// (`FERROUI_HEADLESS=1`), whose pixels no machine's fonts or graphics reach.
 #[cfg(feature = "desktop")]
 pub fn capture_png(window: FerroHandle, path: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(path);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call, made on the UI thread.
-    check(unsafe { ferro_window_capture_png(window, ptr, len) })
+    with_text(path, |ptr, len| unsafe { ferro_window_capture_png(window, ptr, len) })
 }
 
 /// Posts a boxed Rust closure to run once on FerroUI's UI thread (safe from any thread).
@@ -394,22 +398,30 @@ pub fn type_of(object: FerroHandle) -> i64 {
     unsafe { ferro_type_of(object) }
 }
 
+/// Calls `change` with `parent` and `child`, two live handles, on the UI thread.
+#[cfg(feature = "desktop")]
+fn relate(
+    parent: FerroHandle,
+    child: FerroHandle,
+    change: unsafe extern "C" fn(FerroHandle, FerroHandle) -> FerroStatus,
+) -> Result<(), String> {
+    // SAFETY: both handles are live and the call is made on the UI thread.
+    check(unsafe { change(parent, child) })
+}
+
 #[cfg(feature = "desktop")]
 pub fn add_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
-    // SAFETY: attaches `child` to `parent` on the UI thread.
-    check(unsafe { ferro_add_child(parent, child) })
+    relate(parent, child, ferro_add_child)
 }
 
 #[cfg(feature = "desktop")]
 pub fn remove_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
-    // SAFETY: detaches `child` from `parent` on the UI thread.
-    check(unsafe { ferro_remove_child(parent, child) })
+    relate(parent, child, ferro_remove_child)
 }
 
 pub fn set_str(object: FerroHandle, prop: &str, text: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(text);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call.
-    check(unsafe { ferro_set_str(object, prop_id(prop), ptr, len) })
+    with_text(text, |ptr, len| unsafe { ferro_set_str(object, prop_id(prop), ptr, len) })
 }
 
 fn set_prop<T>(
@@ -461,14 +473,31 @@ struct TaggedValue {
     data: [i64; 4],
 }
 
+/// The data of `prop` read as the value kind `kind` (`FERRO_VALUE_*`), when it holds one.
+#[cfg(test)]
+fn tagged(object: FerroHandle, prop: &str, kind: i32) -> Option<[i64; 4]> {
+    let mut out = TaggedValue::default();
+    // SAFETY: `out` is a live, aligned `FerroValue` of 40 bytes, written before the call returns.
+    let status = unsafe { ferro_get_value(object, prop_id(prop), kind, &mut out) };
+    (status == FERRO_OK && out.kind == kind).then_some(out.data)
+}
+
 /// The colour of a brush or colour property as `0xAARRGGBB`.
 #[cfg(test)]
 pub fn get_colour(object: FerroHandle, prop: &str) -> Option<i64> {
-    const COLOUR: i32 = 6;
-    let mut out = TaggedValue::default();
-    // SAFETY: `out` is a live, aligned `FerroValue` of 40 bytes, written before the call returns.
-    let status = unsafe { ferro_get_value(object, prop_id(prop), COLOUR, &mut out) };
-    (status == FERRO_OK && out.kind == COLOUR).then_some(out.data[0])
+    tagged(object, prop, 6).map(|data| data[0])
+}
+
+/// A number property.
+#[cfg(test)]
+pub fn get_number(object: FerroHandle, prop: &str) -> Option<f64> {
+    tagged(object, prop, 3).map(|data| f64::from_ne_bytes(data[0].to_ne_bytes()))
+}
+
+/// The sides (left, top, right, bottom) of a thickness property, or the corners of a radius one.
+#[cfg(test)]
+pub fn get_sides(object: FerroHandle, prop: &str) -> Option<[f64; 4]> {
+    tagged(object, prop, 7).map(|data| data.map(|word| f64::from_ne_bytes(word.to_ne_bytes())))
 }
 
 pub fn get_handle(object: FerroHandle, prop: &str) -> Option<FerroHandle> {
@@ -529,9 +558,8 @@ pub fn frame_open(type_name: &str, key: i64) -> Result<(), String> {
 }
 
 pub fn frame_key_str(key: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(key);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call.
-    check(unsafe { ferro_frame_key_str(ptr, len) })
+    with_text(key, |ptr, len| unsafe { ferro_frame_key_str(ptr, len) })
 }
 
 pub fn frame_close() -> Result<(), String> {
@@ -540,9 +568,8 @@ pub fn frame_close() -> Result<(), String> {
 }
 
 pub fn frame_str(prop: &str, value: &str) -> Result<(), String> {
-    let (ptr, len) = as_slice_args(value);
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call.
-    check(unsafe { ferro_frame_str(prop_id(prop), ptr, len) })
+    with_text(value, |ptr, len| unsafe { ferro_frame_str(prop_id(prop), ptr, len) })
 }
 
 fn frame_prop<T>(

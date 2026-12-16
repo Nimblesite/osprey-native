@@ -6,6 +6,9 @@ import ferro::Ferro
 import ferro::Nodes
 import ui::Pick
 
+// `labs` answers a handle FerroUI wrote into a cell as the whole number it is; handles are never negative.
+extern labs (value : Ptr) -> int
+
 module Reading
     (** A windowless FerroUI with a fresh StackPanel to write frames under. *)
     export panel () =
@@ -31,6 +34,13 @@ module Reading
 
     (** Every label under `element`, in drawing order. *)
     export labels element = listConcat (Pick::either (shows element == "", [], [shows element])) (foldList (children element, [], \(found, child) => listConcat found (released (child, labels child))))
+
+    (** The width and height FerroUI was given for every border drawn under `element`, in drawing order. *)
+    export borders element = listConcat (Pick::either (isBorder element, ["${extent (element, "Width")}x${extent (element, "Height")}"], [])) (foldList (children element, [], \(found, child) => listConcat found (released (child, borders child))))
+
+    extent (element, name) = ferroui::ferro_get_f64_or (element, Ferro::property name, 0.0)
+
+    isBorder element = Ferro::kind "Border" == toInt (ferroui::ferro_type_of element)
 
     (** The boolean property `name` of `element`, false when it has none. *)
     export flag (root, label, name) =
@@ -65,8 +75,20 @@ module Reading
         child = nth (panel, index)
         released (child, text (child, name))
 
-    (** The elements a panel holds, in order. *)
-    children element = range (0, ferroui::ferro_panel_child_count element) |> map (\i => ferroui::ferro_panel_child (element, i)) |> toList
+    (** The elements a panel holds, in order, or the one a border holds. *)
+    children element = listConcat (range (0, ferroui::ferro_panel_child_count element) |> map (\i => ferroui::ferro_panel_child (element, i)) |> toList) (Pick::either (isBorder element, only (held element), []))
+
+    only found = Pick::either (found == 0, [], [found])
+
+    // The handle of the element a border holds, with one reference counted, or 0.
+    held element =
+        cell = ferroui::osprey_ffi_cell ()
+        status = toInt (ferroui::ferro_get_handle (element, Ferro::property "Child", cell))
+        found = match status
+            0 => labs (ferroui::osprey_ffi_deref cell)
+            _ => 0
+        _ = ferroui::osprey_ffi_free cell
+        found
 
     (** The control under `element` whose label is `label`, or 0 when there is none. *)
     find (element, label) = match shows element == label
@@ -99,6 +121,8 @@ module Reading
     (** Writes `view` as one frame under `root`, its slots filled from `regions`, and returns the bindings it issued. *)
     export written (root, regions, view) =
         expect (Ferro::begin (), 0)
-        writing = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = regions), view)
+        bare = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+        writing = Nodes::node (ferro::Writing(writingIssued = [], writingRegions = regions, writingLook = bare), view)
+        expect (structuralEquals (writing.writingLook, bare), true)
         expect (toInt (ferroui::ferro_frame_commit root), 0)
         writing.writingIssued

@@ -218,8 +218,9 @@ pub(crate) fn child(cx: &mut Cx<'_>, node: &Tree, member: &str) -> Result<(), St
     }
 }
 
+/// The ink of a tone. The primary tone is the words' own ink, never a theme's brand token named `primary`.
 pub(crate) fn tone(cx: &Cx<'_>, tone: &str, fallback: &str) -> Option<Color> {
-    cx.look.colour(tone).or_else(|| cx.look.colour(fallback))
+    Some(tone).filter(|named| *named != "primary").and_then(|named| cx.look.colour(named)).or_else(|| cx.look.colour(fallback))
 }
 
 pub(crate) fn tone_or_accent(cx: &Cx<'_>, tone: &str) -> Option<Color> {

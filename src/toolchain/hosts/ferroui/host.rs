@@ -206,6 +206,7 @@ impl Host {
         let look = Look {
             theme: self.regions.borrow().theme().cloned().map(Rc::new),
             dark: self.dark.get(),
+            ..Look::default()
         };
         let committed = self.commit_root_frame(root, &look);
         self.patching.set(false);
@@ -250,6 +251,7 @@ impl Host {
         let look = Look {
             theme: self.regions.borrow().theme().cloned().map(Rc::new),
             dark: self.dark.get(),
+            ..Look::default()
         };
         self.patching.set(true);
         let result = (|| {

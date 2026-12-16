@@ -58,10 +58,12 @@ fn theme_and_lib_helpers_cover_light_dark_and_roles() {
     let light = Look {
         theme: Some(theme.clone()),
         dark: false,
+        ..Look::default()
     };
     let dark = Look {
         theme: Some(theme),
         dark: true,
+        ..Look::default()
     };
     assert_eq!(light.colour("accent"), hex("#112233"));
     assert_eq!(dark.colour("accent"), hex("#445566"));

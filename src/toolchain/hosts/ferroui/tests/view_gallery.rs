@@ -7,11 +7,13 @@ use std::collections::HashMap;
 use serde_json::json;
 
 use crate::cabi;
+use crate::host::Host;
 use crate::rows::Scene;
 
 use super::{collect_handles, handles_of, release_all, shown_from_json, texts_of, with_root};
 
-const TOKENS: [(&str, &str, &str); 9] = [
+const TOKENS: [(&str, &str, &str); 10] = [
+    ("primary", "#7C3AED", "#A78BFA"),
     ("text", "#111111", "#EEEEEE"),
     ("secondary", "#666666", "#AAAAAA"),
     ("accent", "#2563EB", "#60A5FA"),
@@ -160,6 +162,12 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
     ]
 }
 
+/// Draws `regions` on `host` in the full test theme.
+fn draw_themed(host: &std::rc::Rc<Host>, regions: &[(&str, serde_json::Value)]) {
+    host.adopt_for_test(shown_from_json(regions, Some(full_theme_json()), HashMap::new(), vec![]));
+    host.redraw();
+}
+
 #[test]
 fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
     let _serial = crate::ffi::test_support::serial();
@@ -294,8 +302,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
                 ]
             }),
         )];
-        host.adopt_for_test(shown_from_json(&regions, Some(full_theme_json()), HashMap::new(), vec![]));
-        host.redraw();
+        draw_themed(host, &regions);
 
         let handles = collect_handles(root);
         let combos = handles_of(&handles, "ComboBox");
@@ -335,8 +342,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
                 ]
             }),
         )];
-        host.adopt_for_test(shown_from_json(&updated, Some(full_theme_json()), HashMap::new(), vec![]));
-        host.redraw();
+        draw_themed(host, &updated);
         // Second identical redraw and unknown key confirm sync_selections is idempotent and ignores absent keys.
         host.redraw();
         assert!(crate::view::sync_selections(root, &[(1, 3), (999, 0)]).is_ok());
@@ -374,8 +380,7 @@ fn plain_text_wears_the_theme_ink_in_light_and_dark() {
         )];
         for (dark, ink) in [(false, "#111111"), (true, "#EEEEEE")] {
             host.set_dark(dark);
-            host.adopt_for_test(shown_from_json(&regions, Some(full_theme_json()), HashMap::new(), vec![]));
-            host.redraw();
+            draw_themed(host, &regions);
             let handles = collect_handles(root);
             let blocks = handles_of(&handles, "TextBlock");
             for words in ["Val", "Tagged", "Name", "Size", "Group"] {
@@ -408,8 +413,7 @@ fn a_picker_shows_its_selection_when_choices_come_and_go() {
                 "root",
                 json!({"kind": "picker", "label": "Lightness", "selected": selected, "event": 1, "choices": choices}),
             )];
-            host.adopt_for_test(shown_from_json(&regions, Some(full_theme_json()), HashMap::new(), vec![]));
-            host.redraw();
+            draw_themed(host, &regions);
             let handles = collect_handles(root);
             let combos = handles_of(&handles, "ComboBox");
             assert_eq!(combos.len(), 1, "step {at}");
@@ -418,5 +422,70 @@ fn a_picker_shows_its_selection_when_choices_come_and_go() {
             assert_eq!(cabi::get_str(combos[0], "SelectionBoxItem"), format!("{selected}%"), "step {at} words");
             release_all(handles);
         }
+    });
+}
+
+/// Draws `node` alone in the appearance `dark` and answers the border filled `fill` and the ink of each of `words`.
+fn framed(host: &std::rc::Rc<Host>, root: cabi::FerroHandle, dark: bool, node: &serde_json::Value, checked: impl FnOnce(&[cabi::FerroHandle])) {
+    host.set_dark(dark);
+    draw_themed(host, &[("root", node.clone())]);
+    assert!(host.diagnostics().is_empty(), "{node}: {:?}", host.diagnostics());
+    let handles = collect_handles(root);
+    checked(&handles);
+    release_all(handles);
+}
+
+fn worn(handle: cabi::FerroHandle, property: &str) -> Option<String> {
+    cabi::get_colour(handle, property).map(|argb| format!("#{:06X}", argb & 0x00FF_FFFF))
+}
+
+fn filled(handles: &[cabi::FerroHandle], fill: &str) -> Option<cabi::FerroHandle> {
+    handles_of(handles, "Border").into_iter().find(|border| worn(*border, "Background").as_deref() == Some(fill))
+}
+
+fn inks(handles: &[cabi::FerroHandle]) -> Vec<(String, Option<String>)> {
+    handles_of(handles, "TextBlock").into_iter().map(|block| (cabi::get_str(block, "Text"), worn(block, "Foreground"))).collect()
+}
+
+/// [UI-COMPONENTS-FRAMED] A frame's whole surface reaches FerroUI, and its ink and gap what it holds (#86).
+#[test]
+fn a_frame_wears_its_fill_line_corners_ink_and_gap() {
+    let _serial = crate::ffi::test_support::serial();
+    with_root(|root, host| {
+        let words = |text: &str| json!({"kind": "text", "text": text, "tone": "primary"});
+        let edges = [
+            ("all", [1.0; 4]), ("left", [1.0, 0.0, 0.0, 0.0]), ("top", [0.0, 1.0, 0.0, 0.0]),
+            ("right", [0.0, 0.0, 1.0, 0.0]), ("bottom", [0.0, 0.0, 0.0, 1.0]),
+        ];
+        for (dark, fill, line, ink) in [(false, "#F3F4F6", "#DDDDDD", "#2563EB"), (true, "#1F2937", "#333333", "#60A5FA")] {
+            for (edge, sides) in edges {
+                let style = json!({"fill": "button", "line": "separator", "lineEdge": edge, "ink": "accent", "radius": 12, "gap": 24, "shadow": "floating"});
+                let body = json!({"kind": "stack", "axis": "vertical", "children": [words("Card")]});
+                framed(host, root, dark, &json!({"kind": "framed", "style": style, "body": body}), |handles| {
+                    let card = filled(handles, fill).expect("the frame's fill");
+                    assert_eq!(worn(card, "BorderBrush").as_deref(), Some(line), "{edge}");
+                    assert_eq!(cabi::get_sides(card, "BorderThickness"), Some(sides), "{edge}");
+                    assert_eq!(cabi::get_sides(card, "CornerRadius"), Some([12.0; 4]));
+                    assert_eq!(inks(handles), [("Card".to_owned(), Some(ink.to_owned()))]);
+                    let panel = handles_of(handles, "StackPanel").pop().expect("the body's stack");
+                    assert_eq!(cabi::get_number(panel, "Spacing"), Some(24.0));
+                });
+            }
+        }
+        // Ink is inherited, gives way to a nearer frame's, a tone's and another theme's, and ends with its frame.
+        let nested = json!({"kind": "stack", "axis": "vertical", "children": [
+            {"kind": "framed", "style": {"ink": "accent", "fill": "text"}, "body": {"kind": "stack", "axis": "vertical", "children": [
+                {"kind": "text", "text": "Toned", "tone": "danger"},
+                {"kind": "framed", "style": {"radius": 4}, "body": words("Inherits")},
+                {"kind": "framed", "style": {"ink": "secondary"}, "body": words("Nearer")},
+                {"kind": "themed", "theme": full_theme_json(), "body": words("Themed")}
+            ]}},
+            words("After")
+        ]});
+        framed(host, root, false, &nested, |handles| {
+            let expected = [("Toned", "#DC2626"), ("Inherits", "#2563EB"), ("Nearer", "#666666"), ("Themed", "#111111"), ("After", "#111111")];
+            assert_eq!(inks(handles), expected.map(|(text, ink)| (text.to_owned(), Some(ink.to_owned()))));
+            assert!(filled(handles, "#111111").is_some(), "a fill named text is the theme's own, never the ink");
+        });
     });
 }

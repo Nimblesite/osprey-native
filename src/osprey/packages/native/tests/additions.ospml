@@ -88,20 +88,17 @@ module AdditionCases
     (** [UI-COMPONENTS-EDITOR]: cursor offsets arrive as placed integers, clamp at zero and read non-numbers as zero. *)
     export cursorValues () =
         forEachList ([
-        { raw = "7", want = "integer typed:7" },
-        { raw = "${0 - 3}", want = integerTyped0 },
-        { raw = "junk", want = integerTyped0 },
-        { raw = "", want = integerTyped0 },
-        { raw = "3 9", want = "integer typed:3" },
-        ], \case => expect (placed case.raw, case.want))
-        forEachList ([
-        { raw = "7", want = "7..7" },
-        { raw = "3 9", want = "3..9" },
-        { raw = "9 3", want = "9..9" },
-        { raw = "${0 - 2} 5", want = "0..5" },
-        { raw = "4 junk", want = "4..4" },
-        { raw = "junk", want = "0..0" },
-        ], \case => expect (reached case.raw, case.want))
+        { raw = "7", caret = "integer typed:7", span = "7..7" },
+        { raw = "${0 - 3}", caret = integerTyped0, span = "0..0" },
+        { raw = "junk", caret = integerTyped0, span = "0..0" },
+        { raw = "", caret = integerTyped0, span = "0..0" },
+        { raw = "3 9", caret = "integer typed:3", span = "3..9" },
+        { raw = "9 3", caret = "integer typed:9", span = "9..9" },
+        { raw = "${0 - 2} 5", caret = integerTyped0, span = "0..5" },
+        { raw = "4 junk", caret = "integer typed:4", span = "4..4" },
+        ], \case =>
+            expect (placed case.raw, case.caret)
+            expect (reached case.raw, case.span))
 
     (** `node`'s board fields, spelt as one string a table can hold. *)
     export boardSpelled node = match node
@@ -181,19 +178,21 @@ module AdditionCases
 
     refusedCase tested = expect (decodeError tested.source, tested.expected)
 
+    faulty (source, expected) = { source = source, expected = expected }
+
     (** [UI-COMPONENTS-MATH]: decoding refuses an unknown kind, a missing kind, field or child, a non-array `items`, a non-object node and non-string text or symbol with the exact diagnostic. *)
     export mathRefusals () = forEachList ([
-    { source = "{\"kind\":\"foo\"}", expected = "a math node has the unknown kind `foo`" }, { source = "{\"kind\":\"root\"}", expected = "a math node of kind `root` is missing its child `body`" },
-    { source = "{\"kind\":\"seq\",\"items\":7}", expected = "a math node of kind `seq` has a non-array `items`" }, { source = "7", expected = "a math node must be an object" },
-    { source = "{\"kind\":\"sym\",\"text\":7}", expected = "a math node of kind `sym` has a non-string `text`" }, { source = "{\"kind\":\"op\",\"symbol\":7,\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}", expected = "a math node of kind `op` has a non-string `symbol`" },
-    { source = "{}", expected = aMathNodeIs }, { source = "{\"kind\":7}", expected = aMathNodeIs },
-    { source = "{\"kind\":\"sym\"}", expected = "a math node of kind `sym` is missing its `text`" }, { source = "{\"kind\":\"seq\"}", expected = "a math node of kind `seq` is missing its `items`" },
-    { source = "{\"kind\":\"seq\",\"items\":[{},{}]}", expected = aMathNodeIs }, { source = "{\"kind\":\"binder\"}", expected = "a math node of kind `binder` is missing its `symbol`" },
-    { source = "{\"kind\":\"binder\",\"symbol\":\"∀\"}", expected = "a math node of kind `binder` is missing its `names`" }, { source = "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[]}", expected = "a math node of kind `binder` is missing its child `body`" },
-    { source = "{\"kind\":\"sup\"}", expected = "a math node of kind `sup` is missing its child `base`" }, { source = "{\"kind\":\"sup\",\"base\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `sup` is missing its child `script`" },
-    { source = "{\"kind\":\"op\",\"symbol\":\"=\"}", expected = "a math node of kind `op` is missing its child `left`" }, { source = "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `op` is missing its child `right`" },
-    { source = "{\"kind\":\"big\"}", expected = "a math node of kind `big` is missing its `symbol`" }, { source = "{\"kind\":\"big\",\"symbol\":\"∑\"}", expected = "a math node of kind `big` is missing its child `lower`" },
-    { source = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}}", expected = "a math node of kind `big` is missing its child `upper`" }, { source = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}}", expected = "a math node of kind `big` is missing its child `body`" },
+    faulty ("{\"kind\":\"foo\"}", "a math node has the unknown kind `foo`"), faulty ("{\"kind\":\"root\"}", "a math node of kind `root` is missing its child `body`"),
+    faulty ("{\"kind\":\"seq\",\"items\":7}", "a math node of kind `seq` has a non-array `items`"), faulty ("7", "a math node must be an object"),
+    faulty ("{\"kind\":\"sym\",\"text\":7}", "a math node of kind `sym` has a non-string `text`"), faulty ("{\"kind\":\"op\",\"symbol\":7,\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}", "a math node of kind `op` has a non-string `symbol`"),
+    faulty ("{}", aMathNodeIs), faulty ("{\"kind\":7}", aMathNodeIs),
+    faulty ("{\"kind\":\"sym\"}", "a math node of kind `sym` is missing its `text`"), faulty ("{\"kind\":\"seq\"}", "a math node of kind `seq` is missing its `items`"),
+    faulty ("{\"kind\":\"seq\",\"items\":[{},{}]}", aMathNodeIs), faulty ("{\"kind\":\"binder\"}", "a math node of kind `binder` is missing its `symbol`"),
+    faulty ("{\"kind\":\"binder\",\"symbol\":\"∀\"}", "a math node of kind `binder` is missing its `names`"), faulty ("{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[]}", "a math node of kind `binder` is missing its child `body`"),
+    faulty ("{\"kind\":\"sup\"}", "a math node of kind `sup` is missing its child `base`"), faulty ("{\"kind\":\"sup\",\"base\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `sup` is missing its child `script`"),
+    faulty ("{\"kind\":\"op\",\"symbol\":\"=\"}", "a math node of kind `op` is missing its child `left`"), faulty ("{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `op` is missing its child `right`"),
+    faulty ("{\"kind\":\"big\"}", "a math node of kind `big` is missing its `symbol`"), faulty ("{\"kind\":\"big\",\"symbol\":\"∑\"}", "a math node of kind `big` is missing its child `lower`"),
+    faulty ("{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `big` is missing its child `upper`"), faulty ("{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}}", "a math node of kind `big` is missing its child `body`"),
     ], refusedCase)
 
     (** [UI-COMPONENTS-MEDIA]: an image and a video tell as leaves with their media fields and take no control ordinal. *)

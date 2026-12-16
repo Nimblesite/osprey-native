@@ -166,10 +166,9 @@ test ("the pinned Components index lays out the whole catalog and opens Accordio
     opens root
     forEachList [1440.0, 390.0, 320.0] (\wide =>
         viewed (wide, 900.0)
-        labels = mapList (actionable (), \one => one.accessLabel)
+        labels = mapList (tree (), \one => one.accessLabel)
         expect (listLength labels, 68)
         expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), ["Code Block", "Trace", "Code Block New", "Typography"])
-        expect (mapList (readable (), \one => one.accessLabel) |> listContains "New Components", true)
         accordion = at "Accordion"
         alert = at "Alert"
         dialog = at "Alert Dialog"
@@ -219,8 +218,6 @@ support = "How can I contact customer support?"
 
 // Whether each of `triggers`, by label, is open.
 open triggers = mapList (triggers, \label => (at label).accessSelected)
-actionable () = filterList (tree (), \one => one.accessRole == ui::Pressable)
-readable () = filterList (tree (), \one => one.accessRole == ui::Unannounced)
 
 test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtime::checked (\() =>
     launchWeb ()
@@ -231,11 +228,7 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     noticesTitle, "Privacy & Security", "Billing & Subscription",
     "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
     billingQuestion, "Is my data secure?", "What integrations do you support?"]
-    expect (Semantics::labels (actionable ()), join labels "|")
-    summary = "A vertically stacked set of interactive headings that each reveal a section of content."
-    firstLabels = mapList (readable (), \one => one.accessLabel)
-    answer = "We offer standard (5-7 days), express (2-3 days), and overnight shipping. Free shipping on international orders."
-    expect (mapList ([0, 1, 2], \i => listGet firstLabels i ?: ""), [summary, answer, "Installation"])
+    expect (Semantics::labels (tree ()), join labels "|")
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)
         expect (open [shipping], [true])
@@ -259,7 +252,7 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     expect (open [shipping], [true])
     forEachList ["aria", "radix"] (\family =>
         arrive (historyTicket, "/shadcn/components/${family}/accordion/")
-        expect (Semantics::labels (actionable ()), join labels "|")
+        expect (Semantics::labels (tree ()), join labels "|")
         expect (open [shipping], [true])
         tap support
         expect (open [support], [true]))))

@@ -168,15 +168,5 @@ module Accordion
         true => "${item.question}, disabled"
         false => item.question
 
-    announced (row, expanded) =
-        open = listContains expanded row.lettering.key
-        trigger = Areas::pressable (label row.lettering.item, row.trigger, open)
-        answer = row.lettering.item.answer
-        match open && answer != ""
-            false => [trigger]
-            true =>
-                area = row.trigger
-                [trigger, Areas::label (answer, area(top = area.top + area.tall, tall = row.lettering.full))]
-
-    (** The named triggers and only those answers whose panel is open. *)
-    export controls (placed, expanded) = foldList (everyRow placed, [], \(all, row) => listConcat all (announced (row, expanded)))
+    (** The same triggers by their readable names and open states. *)
+    export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.lettering.item, row.trigger, listContains expanded row.lettering.key))

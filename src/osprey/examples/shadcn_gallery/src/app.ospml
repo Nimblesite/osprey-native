@@ -59,15 +59,10 @@ module App
         shadcn_content::Index => ComponentsIndex::hovered store
         shadcn_content::ComponentPage _ slug => examples (store, slug)
 
-    reading (store, location, controls) =
-        links = mapList (store.page.anchors, \anchor => anchored (location, anchor))
-        all = listConcat (listConcat links controls) store.page.labels
-        ui::Lists::sortBy (all, \(a, b) => a.accessTop < b.accessTop || (a.accessTop == b.accessTop && a.accessLeft < b.accessLeft))
-
     shown (store, location) = match store.page.problem
         "" => match live (store, location)
             Error reason => failure (store, reason)
-            Success drawn => scrolled (store, drawn(controls = reading (store, location, drawn.controls)))
+            Success drawn => scrolled (store, drawn(controls = listConcat (mapList (store.page.anchors, \anchor => anchored (location, anchor))) drawn.controls))
         reason => failure (store, reason)
 
     (** The canvas for `store`: the page selected by the host's address. *)

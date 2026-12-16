@@ -89,7 +89,7 @@ add("popover", "popover-content", {}, none, still, () => <Ui.Popover open><Ui.Po
 add("tooltip", "tooltip-content", {}, none, still, () => <Ui.TooltipProvider><Ui.Tooltip open><Ui.TooltipTrigger>T</Ui.TooltipTrigger><Ui.TooltipContent>X</Ui.TooltipContent></Ui.Tooltip></Ui.TooltipProvider>)
 add("table", "table-row", { last: yes, checkbox: yes }, [[], ["selected"], ["open"]], ["", "hover"],
   (p, has) => { const box = on(p, "checkbox") ? <Ui.Checkbox /> : "C"; return <Ui.Table><Ui.TableCaption>C</Ui.TableCaption><Ui.TableHeader><tr><Ui.TableHead>{box}</Ui.TableHead></tr></Ui.TableHeader><Ui.TableBody><Ui.TableRow data-state={has("selected") ? "selected" : undefined}><Ui.TableCell>{box}{has("open") && <i aria-expanded="true" />}</Ui.TableCell></Ui.TableRow>{!on(p, "last") && <tr />}</Ui.TableBody><Ui.TableFooter><tr><td>F</td></tr></Ui.TableFooter></Ui.Table> })
-add("sonner", "toast", {}, none, still, () => <Ui.Toaster />)
+add("sonner", "toast-action", {}, none, ["", "hover", "focus-visible"], () => <Ui.Toaster />)
 
 const root = createRoot(document.getElementById("stage")!)
 ;(window as any).oracle = {

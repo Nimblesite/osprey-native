@@ -1,0 +1,76 @@
+// Tailwind lengths [SHADCN-TAILWIND]: spacing steps of 4 points, fractions, and CSS lengths in brackets.
+namespace shadcn
+
+(** Reads the length a Tailwind class ends with. *)
+module Lengths
+    points v = design::Length(share = 0.0, points = v)
+
+    shared v = design::Length(share = v, points = 0.0)
+
+    number text = match parseFloat text
+        Success value => Success(value = value)
+        Error _ => Error(message = "`${text}` is not a length")
+
+    unit (text, suffix) = number (replace text suffix "" ?: text)
+
+    scaled (found, make) = match found
+        Success value => Success(value = make value)
+        Error message => Error(message = message)
+
+    term text = match endsWith (text, "%")
+        true => scaled (unit (text, "%"), \v => shared (v / 100.0))
+        false => match endsWith (text, "rem")
+            true => scaled (unit (text, "rem"), \v => points (v * 16.0))
+            false => scaled (unit (text, "px"), points)
+
+    summed (found, text) = match found
+        Error message => Error(message = message)
+        Success total => match term text
+            Error message => Error(message = message)
+            Success next => Success(value = design::Length(share = total.share + next.share, points = total.points + next.points))
+
+    without (text, marks) = foldList (marks, text, \(left, mark) => replace left mark "" ?: left)
+
+    // `calc(100%-2rem)` is the sum of `100%` and `-2rem`; `calc(var(--spacing)*4)` is four spacing steps.
+    css text =
+        plain = without (text, ["[", "]", "calc(", ")", "_"])
+        match contains (text, "var(--spacing)*")
+            true => scaled (number (without (plain, ["var(--spacing*"])), \v => points (v * 4.0))
+            false => foldList (filterList (split (replace plain "-" "+-" ?: plain) "+" ?: [], \piece => piece != ""), Success(value = points 0.0), summed)
+
+    halved text = match split text "/" ?: []
+        [above, below] => match number above
+            Success a => scaled (number below, \b => shared (try a / b ?: 0.0))
+            Error message => Error(message = message)
+        _ => scaled (number text, \v => points (v * 4.0))
+
+    (** The length `text` names, as Tailwind writes it after the utility's name.
+    # Examples
+    ```osprey
+    shown text = match Lengths::read text
+        Success found => "${found.share} ${found.points}"
+        Error message => message
+    print "${shown "3.5"}; ${shown "full"}; ${shown "1/2"}; ${shown "[calc(100%-2rem)]"}; ${shown "[1.15rem]"}; ${shown "wide"}"
+    ```
+    ```output
+    0.0 14.0; 1.0 0.0; 0.5 0.0; 1.0 -32.0; 0.0 18.4; `wide` is not a length
+    ```
+    *)
+    export read text = match text
+        "full" => Success(value = shared 1.0)
+        "px" => Success(value = points 1.0)
+        _ => match startsWith (text, "[")
+            true => css text
+            false => halved text
+
+    (** The same length the other way: `-mx-1` is `mx-1` negated.
+    # Examples
+    ```osprey
+    back = Lengths::negated (design::Length(share = 0.5, points = 2.0))
+    print "${back.share} ${back.points}"
+    ```
+    ```output
+    -0.5 -2.0
+    ```
+    *)
+    export negated (length : design::Length) = design::Length(share = 0.0 - length.share, points = 0.0 - length.points)

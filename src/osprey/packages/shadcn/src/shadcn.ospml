@@ -1,0 +1,107 @@
+// shadcn's components and their styles [SHADCN-PACKAGE] [SHADCN-COMPONENTS].
+namespace shadcn
+
+import design::States
+
+(** shadcn/ui 4.24.1's `new-york-v4` style: 25 components, resolved to styles any renderer can draw. *)
+module Shadcn
+    (** The shadcn release every class and token comes from.
+    # Examples
+    ```osprey
+    print (Shadcn::release ())
+    ```
+    ```output
+    shadcn@4.24.1 new-york-v4
+    ```
+    *)
+    export release () = "shadcn@4.24.1 new-york-v4"
+
+    sheets () = foldList ([Controls::sheets (), Choices::sheets (), Sections::sheets (), Selects::sheets (), Surfaces::sheets (), Dialogs::sheets (), Menus::sheets ()], [], \(all, some) => listConcat all some)
+
+    (** Every component with its props, parts and states, for a renderer to build.
+    # Examples
+    ```osprey
+    print "${length (Shadcn::components ())}"
+    ```
+    ```output
+    25
+    ```
+    *)
+    export components () = mapList (sheets (), \(sheet : Sheet) => sheet.anatomy)
+
+    (** shadcn's neutral theme, light or dark.
+    # Examples
+    ```osprey
+    match Shadcn::theme true
+        Success theme => print "${length theme.swatches}"
+        Error message => print message
+    ```
+    ```output
+    31
+    ```
+    *)
+    export theme dark = Themes::standard dark
+
+    sheetOf component = match filterList (sheets (), \(sheet : Sheet) => sheet.anatomy.name == component)
+        [sheet, ..._] => Success(value = sheet)
+        [] => Error(message = "unknown component `${component}`")
+
+    sourceOf (sheet : Sheet, part) = match filterList (sheet.sources, \(source : Source) => source.part == part)
+        [source, ..._] => Success(value = source)
+        [] => Error(message = "`${sheet.anatomy.name}` has no part `${part}`")
+
+    allowed (sheet : Sheet, chosen) = !(isEmpty (filterList (sheet.anatomy.props, \(prop : design::Prop) => listContains (mapList (prop.values, \value => "${prop.name}=${value}")) chosen)))
+
+    // Every prop the caller left out takes upstream's default.
+    completed (sheet : Sheet, chosen) =
+        absent = filterList (sheet.anatomy.props, \(prop : design::Prop) => isEmpty (filterList (chosen, \one => startsWith (one, "${prop.name}="))))
+        listConcat chosen (mapList (absent, \(prop : design::Prop) => "${prop.name}=${prop.initial}"))
+
+    choices (sheet, props) =
+        chosen = filterList (split props "," ?: [], \one => one != "")
+        match filterList (chosen, \one => !(allowed (sheet, one)))
+            [bad, ..._] => Error(message = "`${sheet.anatomy.name}` has no `${bad}`")
+            [] => Success(value = completed (sheet, chosen))
+
+    (** One part of a component made ready for `Cascade::paint`, in a theme and a window `width` points wide. `props` is a list such as `variant=outline,size=sm`; a prop left out takes upstream's default.
+    # Examples
+    ```osprey
+    shown (component, part, props) = match Shadcn::theme false
+        Error message => message
+        Success theme => match Shadcn::part (theme, 1024, component, part, props)
+            Success drawing => "${length drawing.levels}"
+            Error message => message
+    print "${shown ("button", "button-icon", "size=sm")}; ${shown ("button", "button", "size=huge")}; ${shown ("button", "lid", "")}; ${shown ("btn", "btn", "")}"
+    ```
+    ```output
+    2; `button` has no `size=huge`; `button` has no part `lid`; unknown component `btn`
+    ```
+    *)
+    export part (theme, width, component, name, props) = match sheetOf component
+        Error message => Error(message = message)
+        Success sheet => match sourceOf (sheet, name)
+            Error message => Error(message = message)
+            Success source => match choices (sheet, props)
+                Error message => Error(message = message)
+                Success chosen => Success(value = Cascade::prepare (theme, width, sheet.sources, source, chosen))
+
+    (** One part's style in shadcn's own theme, with its states as a list such as `hover,invalid`. Any name upstream does not have is an error.
+    # Examples
+    ```osprey
+    import design::Colours
+    shown (props, states) = match Shadcn::style ("button", "button", props, states, false, 1024)
+        Success style => "${Colours::hex style.ink} ${style.size.height} ${style.ring.width}"
+        Error message => message
+    print "${shown ("variant=outline,size=lg", "focus-visible")}; ${shown ("", "asleep")}"
+    ```
+    ```output
+    #0A0A0A Sized(Length(0.0, 40.0)) 3.0; unknown state `asleep`
+    ```
+    *)
+    export style (component, name, props, states, dark, width) = match theme dark
+        Error message => Error(message = message)
+        Success found => match part (found, width, component, name, props)
+            Error message => Error(message = message)
+            Success drawing => match States::named states
+                Error message => Error(message = message)
+                Success current => Success(value = Cascade::paint (drawing, current))

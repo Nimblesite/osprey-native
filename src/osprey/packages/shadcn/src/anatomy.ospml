@@ -1,0 +1,35 @@
+// How a component is put together [DESIGN-CORE-COMPONENTS], built from upstream's parts.
+namespace shadcn
+
+(** Builds a component's kit description from its parts, so each name is written once. *)
+module Anatomy
+    (** A prop and its comma-separated values, the default first.
+    # Examples
+    ```osprey
+    size = Anatomy::prop ("size", "default,sm")
+    print "${size.name} ${size.initial} ${length size.values}"
+    ```
+    ```output
+    size default 2
+    ```
+    *)
+    export prop (name, values) =
+        listed = split values "," ?: []
+        design::Prop(name = name, values = listed, initial = listGet listed 0 ?: "")
+
+    described (source : Source) = design::Part(name = source.part, parent = source.parent, role = source.role)
+
+    (** A component with its props, its comma-separated states and its styled parts.
+    # Examples
+    ```osprey
+    label = Source(part = "label", parent = "", role = "text", browser = "", reach = "", classes = "text-sm", choices = [])
+    sheet = Anatomy::sheet ("label", design::Words, design::Nothing, false, [], "disabled", [label])
+    print "${sheet.anatomy.name} ${length sheet.anatomy.parts} ${length sheet.anatomy.states}"
+    ```
+    ```output
+    label 1 1
+    ```
+    *)
+    export sheet (name, base, delivers, labelled, props, states, sources) =
+        named = filterList (split states "," ?: [], \name => name != "")
+        Sheet(anatomy = design::Component(name = name, base = base, delivers = delivers, labelled = labelled, props = props, parts = mapList (sources, described), states = named), sources = sources)

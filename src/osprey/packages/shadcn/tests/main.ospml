@@ -1,0 +1,40 @@
+// Every style shadcn resolves to in Chromium, resolved again by the package [DESIGN-CORE-VERIFY] [SHADCN-COMPONENTS].
+import design::States
+import shadcn::Shadcn
+import shadcn::Cascade
+
+fixture () = "src/osprey/packages/shadcn/tests/shadcn.tsv"
+
+widthOf mode = match endsWith (mode, " narrow")
+    true => 375
+    false => 1024
+
+// `states@appearance`, as the package resolves it.
+resolved (component, part, props) = \one => match split one "@" ?: []
+    [states, mode] => match Shadcn::style (component, part, props, states, startsWith (mode, "dark"), widthOf mode)
+        Success style => Describe::style style
+        Error message => message
+    _ => "malformed fixture line"
+
+fields text = split text "; " ?: []
+
+// The fields that differ, ours then Chromium's.
+difference (ours, theirs) =
+    extra = filterList (fields ours, \field => !(listContains (fields theirs) field))
+    lost = filterList (fields theirs, \field => !(listContains (fields ours) field))
+    "ours [${join extra "; "}] chromium [${join lost "; "}]"
+
+judged (component, part, props, cases, theirs) =
+    found = mapList (split cases "|" ?: [], \one => [one, resolved (component, part, props) one])
+    wrong = filterList (found, \pair => (listGet pair 1 ?: "") != theirs)
+    mapList (wrong, \pair => "${component} ${part} {${props}} ${listGet pair 0 ?: ""}: ${difference (listGet pair 1 ?: "", theirs)}")
+
+line text = match split text "\t" ?: []
+    [component, part, props, cases, theirs] => judged (component, part, props, cases, theirs)
+    _ => []
+
+main () = match readFile (fixture ())
+    Error message => print message
+    Success text =>
+        faults = foldList (mapList (filterList (lines text, \one => one != ""), line), [], \(all, some) => listConcat all some)
+        print (join faults "\n")

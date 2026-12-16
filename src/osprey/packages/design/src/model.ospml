@@ -176,6 +176,23 @@ type Shadows =
 type Columns =
     tracks : List<Extent>
 
+type Edge =
+    Top
+    Right
+    Bottom
+    Left
+
+type Side =
+    edge : Edge
+    distance : float
+
+type Pin =
+    edge : Edge
+    at : Extent
+
+type Curve =
+    points : List<float>
+
 type Edit =
     SetPaint
         _0 : Paint
@@ -184,15 +201,25 @@ type Edit =
     SetInk
         _0 : Rgba
     SetBorder
-        _0 : Edges
+        _0 : Side
     SetBorderInk
         _0 : Rgba
     SetCorners
         _0 : Corners
-    SetOutline
-        _0 : Ring
-    SetRing
-        _0 : Ring
+    SetOutlineWidth
+        _0 : float
+    SetOutlineOffset
+        _0 : float
+    SetOutlineInk
+        _0 : Rgba
+    SetRingWidth
+        _0 : float
+    SetRingOffset
+        _0 : float
+    SetRingInk
+        _0 : Rgba
+    SetRingOffsetInk
+        _0 : Rgba
     SetShadows
         _0 : Shadows
     SetFamily
@@ -202,6 +229,8 @@ type Edit =
     SetWeight
         _0 : int
     SetLineHeight
+        _0 : float
+    SetLeading
         _0 : float
     SetTracking
         _0 : float
@@ -214,11 +243,13 @@ type Edit =
     SetWrap
         _0 : bool
     SetPadding
-        _0 : Edges
+        _0 : Side
     SetMargin
-        _0 : Edges
-    SetGap
-        _0 : Gap
+        _0 : Side
+    SetRowGap
+        _0 : float
+    SetColumnGap
+        _0 : float
     SetWidth
         _0 : Extent
     SetHeight
@@ -232,6 +263,8 @@ type Edit =
     SetMaxHeight
         _0 : Extent
     SetFlow
+        _0 : Flow
+    SetDirection
         _0 : Flow
     SetAlign
         _0 : Align
@@ -249,10 +282,12 @@ type Edit =
         _0 : int
     SetRowSpan
         _0 : int
-    SetPlacement
-        _0 : Placement
-    SetShift
-        _0 : Shift
+    SetPin
+        _0 : Pin
+    SetShiftX
+        _0 : Length
+    SetShiftY
+        _0 : Length
     SetTurn
         _0 : float
     SetClip
@@ -263,6 +298,14 @@ type Edit =
         _0 : Transition
     SetAnimation
         _0 : Animation
+    SetEnterOpacity
+        _0 : float
+    SetEnterScale
+        _0 : float
+    SetDuration
+        _0 : int
+    SetEasing
+        _0 : Curve
 
 type State =
     hover : bool

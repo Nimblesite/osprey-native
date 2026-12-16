@@ -69,6 +69,8 @@ OKLCH input is converted in the kit, so every design system and target gets the 
 
 ### C ABI [DESIGN-CORE-CABI]
 
+**The C library is written in Osprey and compiled by Osprey.** `osprey build` makes both the archive and its header; none of our C goes into either. The only C is the test program that calls it. Anything the compiler cannot do is a bug to log in Nimblesite/osprey, never a reason to write C.
+
 The C library is a thin Osprey project whose entry source wraps the packages, because the compiler exports only the entry source's functions. The packages themselves stay free of C concerns.
 
 Facts, from [`[IOS-HOST-ABI]`](https://github.com/Nimblesite/osprey/blob/v0.43.0/docs/specs/compiler/iOSCodegen.md) and from a trial on 16 December 2026 that built a two-function library with the released osprey 0.43.0 and called it from a C program on macOS:

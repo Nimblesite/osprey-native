@@ -1,0 +1,129 @@
+// shadcn's themes [SHADCN-COLOURS] [SHADCN-RADIUS]. This is the only file that holds a colour.
+namespace shadcn
+
+import design::Colours
+
+(** shadcn's neutral theme, and any other complete set of its tokens. *)
+module Themes
+    token text = match split text "; " ?: []
+        [name, light, dark] => Token(name = name, light = light, dark = dark)
+        _ => Token(name = text, light = "", dark = "")
+
+    (** shadcn's own neutral tokens, as the pinned release writes them.
+    # Examples
+    ```osprey
+    match Themes::neutral ()
+        [first, ...rest] => print "${first.name} ${first.light} ${length rest}"
+        [] => print "none"
+    ```
+    ```output
+    background oklch(1 0 0) 30
+    ```
+    *)
+    export neutral () = mapList ([
+        "background; oklch(1 0 0); oklch(0.145 0 0)",
+        "foreground; oklch(0.145 0 0); oklch(0.985 0 0)",
+        "card; oklch(1 0 0); oklch(0.205 0 0)",
+        "card-foreground; oklch(0.145 0 0); oklch(0.985 0 0)",
+        "popover; oklch(1 0 0); oklch(0.205 0 0)",
+        "popover-foreground; oklch(0.145 0 0); oklch(0.985 0 0)",
+        "primary; oklch(0.205 0 0); oklch(0.922 0 0)",
+        "primary-foreground; oklch(0.985 0 0); oklch(0.205 0 0)",
+        "secondary; oklch(0.97 0 0); oklch(0.269 0 0)",
+        "secondary-foreground; oklch(0.205 0 0); oklch(0.985 0 0)",
+        "muted; oklch(0.97 0 0); oklch(0.269 0 0)",
+        "muted-foreground; oklch(0.556 0 0); oklch(0.708 0 0)",
+        "accent; oklch(0.97 0 0); oklch(0.269 0 0)",
+        "accent-foreground; oklch(0.205 0 0); oklch(0.985 0 0)",
+        "destructive; oklch(0.577 0.245 27.325); oklch(0.704 0.191 22.216)",
+        "border; oklch(0.922 0 0); oklch(1 0 0 / 10%)",
+        "input; oklch(0.922 0 0); oklch(1 0 0 / 15%)",
+        "ring; oklch(0.708 0 0); oklch(0.556 0 0)",
+        "chart-1; oklch(0.87 0 0); oklch(0.87 0 0)",
+        "chart-2; oklch(0.556 0 0); oklch(0.556 0 0)",
+        "chart-3; oklch(0.439 0 0); oklch(0.439 0 0)",
+        "chart-4; oklch(0.371 0 0); oklch(0.371 0 0)",
+        "chart-5; oklch(0.269 0 0); oklch(0.269 0 0)",
+        "sidebar; oklch(0.985 0 0); oklch(0.205 0 0)",
+        "sidebar-foreground; oklch(0.145 0 0); oklch(0.985 0 0)",
+        "sidebar-primary; oklch(0.205 0 0); oklch(0.488 0.243 264.376)",
+        "sidebar-primary-foreground; oklch(0.985 0 0); oklch(0.985 0 0)",
+        "sidebar-accent; oklch(0.97 0 0); oklch(0.269 0 0)",
+        "sidebar-accent-foreground; oklch(0.205 0 0); oklch(0.985 0 0)",
+        "sidebar-border; oklch(0.922 0 0); oklch(1 0 0 / 10%)",
+        "sidebar-ring; oklch(0.708 0 0); oklch(0.556 0 0)"
+    ], token)
+
+    side (token : Token, dark) = match dark
+        true => token.dark
+        false => token.light
+
+    gathered dark = \(found, token) => match found
+        Error message => Error(message = message)
+        Success swatches => match Colours::css (side (token, dark))
+            Error message => Error(message = "${token.name}: ${message}")
+            Success colour => Success(value = listAppend swatches (Swatch(name = token.name, colour = colour)))
+
+    missing (swatches, required) =
+        names = mapList (swatches, \(swatch : Swatch) => swatch.name)
+        filterList (mapList (required, \(token : Token) => token.name), \name => !(listContains names name))
+
+    (** A theme from a complete token set, with its base radius in points. A missing token or a bad colour is an error that names it.
+    # Examples
+    ```osprey
+    shown theme = match theme
+        Success found => "${length found.swatches} tokens, radius ${found.radius}"
+        Error message => message
+    print "${shown (Themes::from (Themes::neutral (), 10.0, true))}; ${shown (Themes::from ([], 10.0, true))}"
+    ```
+    ```output
+    31 tokens, radius 10.0; the theme has no `background`
+    ```
+    *)
+    export from (tokens, radius, dark) = match foldList (tokens, Success(value = []), gathered dark)
+        Error message => Error(message = message)
+        Success swatches => match missing (swatches, neutral ())
+            [] => Success(value = Theme(dark = dark, radius = radius, swatches = swatches))
+            [name, ..._] => Error(message = "the theme has no `${name}`")
+
+    // Two colours sonner 2.0.0 sets in its own CSS rather than from shadcn's tokens.
+    sided (dark, light, night) = match dark
+        true => Success(value = night)
+        false => Success(value = light)
+
+    sonner (dark, name) = match name
+        "sonner-description" => sided (dark, Colours::solid (63, 63, 63), Colours::solid (232, 232, 232))
+        "sonner-cancel" => sided (dark, Colours::fade (Colours::solid (0, 0, 0), 0.08), Colours::fade (Colours::solid (255, 255, 255), 0.3))
+        _ => Error(message = "`${name}` is not a theme token")
+
+    (** A token's colour, or the name that is not a token.
+    # Examples
+    ```osprey
+    import design::Colours
+    shown name = match Themes::standard false
+        Error message => message
+        Success theme => match Themes::colour (theme, name)
+            Success found => Colours::hex found
+            Error message => message
+    print "${shown "destructive"} ${shown "accent-foreground"} ${shown "brand"}"
+    ```
+    ```output
+    #E7000B #171717 `brand` is not a theme token
+    ```
+    *)
+    export colour (theme : Theme, name) = match filterList (theme.swatches, \(swatch : Swatch) => swatch.name == name)
+        [found, ..._] => Success(value = found.colour)
+        [] => sonner (theme.dark, name)
+
+    (** shadcn's default theme: its neutral tokens at its radius, 10 points.
+    # Examples
+    ```osprey
+    match Themes::standard true
+        Success theme => print "${theme.dark} ${theme.radius}"
+        Error message => print message
+    ```
+    ```output
+    true 10.0
+    ```
+    *)
+    export standard dark = from (neutral (), 10.0, dark)

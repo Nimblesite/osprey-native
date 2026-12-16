@@ -189,29 +189,54 @@ type Columns {
     tracks: List<Extent>
 }
 
+union Edge { Top Right Bottom Left }
+
+type Side {
+    edge: Edge
+    distance: Float
+}
+
+type Pin {
+    edge: Edge
+    at: Extent
+}
+
+type Curve {
+    points: List<Float>
+}
+
 # One change to a style. A design system is a list of these per state, and a later one wins.
+# SetDirection turns a row or column and leaves a grid alone, as CSS does.
+# SetLeading is a share of the text size, SetTracking too. SetDuration times the transition and the animation.
 union Edit {
     SetPaint(Paint)
     SetOverlay(Paint)
     SetInk(Rgba)
-    SetBorder(Edges)
+    SetBorder(Side)
     SetBorderInk(Rgba)
     SetCorners(Corners)
-    SetOutline(Ring)
-    SetRing(Ring)
+    SetOutlineWidth(Float)
+    SetOutlineOffset(Float)
+    SetOutlineInk(Rgba)
+    SetRingWidth(Float)
+    SetRingOffset(Float)
+    SetRingInk(Rgba)
+    SetRingOffsetInk(Rgba)
     SetShadows(Shadows)
     SetFamily(String)
     SetTextSize(Float)
     SetWeight(Int)
     SetLineHeight(Float)
+    SetLeading(Float)
     SetTracking(Float)
     SetUnderline(Bool)
     SetUnderlineOffset(Float)
     SetTextAlign(Align)
     SetWrap(Bool)
-    SetPadding(Edges)
-    SetMargin(Edges)
-    SetGap(Gap)
+    SetPadding(Side)
+    SetMargin(Side)
+    SetRowGap(Float)
+    SetColumnGap(Float)
     SetWidth(Extent)
     SetHeight(Extent)
     SetMinWidth(Extent)
@@ -219,6 +244,7 @@ union Edit {
     SetMaxWidth(Extent)
     SetMaxHeight(Extent)
     SetFlow(Flow)
+    SetDirection(Flow)
     SetAlign(Align)
     SetJustify(Align)
     SetHug(Bool)
@@ -227,13 +253,18 @@ union Edit {
     SetColumns(Columns)
     SetColumn(Int)
     SetRowSpan(Int)
-    SetPlacement(Placement)
-    SetShift(Shift)
+    SetPin(Pin)
+    SetShiftX(Length)
+    SetShiftY(Length)
     SetTurn(Float)
     SetClip(Bool)
     SetOpacity(Float)
     SetTransition(Transition)
     SetAnimation(Animation)
+    SetEnterOpacity(Float)
+    SetEnterScale(Float)
+    SetDuration(Int)
+    SetEasing(Curve)
 }
 
 # [DESIGN-CORE-STATES] The app knows the last four; the host tracks the first three.

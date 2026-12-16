@@ -45,15 +45,14 @@
       shadow: layers.filter(l => !isRing(l)).map(l => `${l.n.map(milli).join(" ")} ${l.inset ? "inset " : ""}/ ${l.colour}`).join(", "),
     }
   }
-  const typed = el => ["INPUT", "TEXTAREA"].includes(el.tagName)
-  const hugs = (el, css) => !(el instanceof SVGElement) && !typed(el) && (css.display.startsWith("inline-") || /(^|\s)(inline-flex|w-fit)(\s|$)/.test(el.getAttribute("class") ?? ""))
+    const hugs = el => /(^|\s)(inline-flex|w-fit)(\s|$)/.test(el.getAttribute("class") ?? "")
   const curves = { linear: "0 0 1000 1000", ease: "250 100 250 1000", "ease-out": "0 0 580 1000", "ease-in": "420 0 1000 1000", "ease-in-out": "420 0 580 1000" }
   const curve = text => curves[text] ?? text.replace(/cubic-bezier\(|\)/g, "").split(",").map(n => milli(parseFloat(n))).join(" ")
   const ms = text => Math.round(parseFloat(text) * (text.endsWith("ms") ? 1 : 1000))
   const first = text => text.split(/,(?![^(]*\))/)[0].trim()
   function motion(css) {
     const moves = css.transitionProperty !== "none" && first(css.transitionDuration) !== "0s"
-    const named = first(css.animationName)
+    const named = first(css.animationName).replace(/^accordion-(up|down)$/, "accordion")
     const enter = named === "enter" ? ["opacity", "scale", "translate-x", "translate-y"].map(n => css.getPropertyValue(`--tw-enter-${n}`).trim() || (n.startsWith("t") ? "0" : "1")) : []
     const asNumber = t => (t.endsWith("%") ? parseFloat(t) / 100 : parseFloat(t))
     const slide = enter.length ? Math.max(...enter.slice(2).map(t => Math.abs(/rem|px|calc/.test(t) ? px(t.replace(/calc\(|\)/g, "")) : 0))) : 0
@@ -88,7 +87,8 @@
     }
     const pinned = (css.position === "absolute" || css.position === "fixed") && !el.hasAttribute("data-sonner-toast")
     const grid = css.display.includes("grid")
-    const shift = css.translate === "none" ? "" : (([x, y]) => `${length(x)} / ${length(y ?? "0px")}`)(css.translate.split(/\s(?![^(]*\))/))
+    const moved = css.translate === "none" ? "" : (([x, y]) => `${length(x)} / ${length(y ?? "0px")}`)(css.translate.split(/\s(?![^(]*\))/))
+    const shift = moved === "0 0 / 0 0" ? "" : moved
     const fields = {
       paint: colour(css.backgroundColor), ink: colour(el instanceof SVGElement && css.fill !== "none" && css.fill !== "rgb(0, 0, 0)" ? css.fill : css.color),
       border: widths.some(Boolean) ? `${widths.map(milli).join(" ")} / ${colour(css[`border${sides[widths.findIndex(Boolean)]}Color`])}` : "",
@@ -102,9 +102,9 @@
       margin: edges(sides.map(s => px(raw.get(`margin-${s.toLowerCase()}`)))),
       gap: edges([px(css.rowGap), px(css.columnGap)]),
       ...size,
-      flow: typed(el) ? "" : flow(css), align: flow(css) ? align([css.alignItems, ...(grid ? [css.alignContent] : [])], "Stretch") : "",
+      flow: flow(css), align: flow(css) ? align([css.alignItems, ...(grid ? [css.alignContent] : [])], "Stretch") : "",
       justify: flow(css) ? align([css.justifyContent, ...(grid ? [css.justifyItems] : [])], "Start") : "",
-      hug: hugs(el, css) && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
+      hug: hugs(el) && !pseudo ? "1" : "", grow: css.flexGrow === "1" ? "1" : "", trailing: raw.get("margin-left") === "auto" || /end$/.test(css.justifySelf) ? "1" : "",
       column: css.gridColumnStart === "auto" ? "" : css.gridColumnStart, rowSpan: css.gridRowEnd.startsWith("span") ? css.gridRowEnd.slice(5) : css.gridRowStart.startsWith("span") ? css.gridRowStart.slice(5) : "",
       pins: pinned ? ["top", "right", "bottom", "left"].map(s => length(raw.get(s)) || "auto").join(" / ") : "",
       shift, turn: css.rotate === "none" ? "" : `${milli(parseFloat(css.rotate))}`,
@@ -136,14 +136,18 @@
     if (el.tagName === "SPAN" && /checkbox-item|radio-item/.test(slot) && el.className.includes("absolute")) return `${slot}-indicator`
     return undefined
   }
-  window.read = () => {
+  window.read = within => {
     const out = {}
     for (const el of document.querySelectorAll("#stage *, body > :not(#stage):not(script) *, body > [data-slot]")) {
       const part = partOf(el)
-      if (!part || part in out) continue
+      if (!part || part in out || within && !within.contains(el)) continue
+      if (part === "checkbox" && el.closest("[data-slot=table]")) {
+        if (el.closest("td")) out["table-checkbox"] = { el, line: (({ ink, text, nowrap, shift }) => ({ ink, text, nowrap, shift }))(line(el)) }
+        continue
+      }
       out[part] = { el, line: line(el) }
-      if (part === "input" || part === "textarea") out[`${part}-placeholder`] = { el, line: (({ ink }) => ({ ink }))(line(el, "::placeholder")) }
-      if (part === "input") out["input-selection"] = { el, line: (({ ink, paint }) => ({ ink, paint }))(line(el, "::selection")) }
+      if (part === "input" || part === "textarea") out[`${part}-placeholder`] = { el, line: { ink: line(el, "::placeholder").ink, text: out[part].line.text } }
+      if (part === "input") out["input-selection"] = { el, line: (({ ink, paint }) => ({ paint, ink, text: out[part].line.text }))(line(el, "::selection")) }
       if (part === "tabs-trigger") out["tabs-trigger-line"] = { el, line: line(el, "::after") }
     }
     window.seen = out

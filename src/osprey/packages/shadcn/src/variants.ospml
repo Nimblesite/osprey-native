@@ -1,0 +1,137 @@
+// Tailwind variants [SHADCN-TAILWIND]: what must hold before a class applies, and its place in the cascade.
+namespace shadcn
+
+(** Reads the variants in front of a Tailwind class, such as `dark:hover:` or `data-[state=open]:`. *)
+module Variants
+    count (text, mark) = satSub (length (split text mark ?: []), 1)
+
+    closed text = count (text, "[") == count (text, "]")
+
+    // A colon inside brackets belongs to its selector, not to the list of variants.
+    joined pieces = match pieces
+        [] => []
+        [last] => [last]
+        [first, next, ...rest] => match closed first
+            true => listPrepend (joined (listPrepend rest next)) first
+            false => joined (listPrepend rest "${first}:${next}")
+
+    (** A class's variants, then the class itself.
+    # Examples
+    ```osprey
+    print "${join (Variants::pieces "dark:[&_svg:not([class*='size-'])]:size-4") " | "}"
+    ```
+    ```output
+    dark | [&_svg:not([class*='size-'])] | size-4
+    ```
+    *)
+    export pieces class = joined (split class ":" ?: [])
+
+    plain () = Reading(needs = [], order = 0, reach = "", lacks = "", skipped = false)
+
+    asks (need, order) = Reading(needs = [need], order = order, reach = "", lacks = "", skipped = false)
+
+    reaches (reach, lacks) = Reading(needs = [], order = 32768, reach = reach, lacks = lacks, skipped = false)
+
+    holds (prop, value) = Holds(_0 = PropValue(prop = prop, value = value))
+
+    skip () = Reading(needs = [], order = 0, reach = "", lacks = "", skipped = true)
+
+    between (text, start, stop) = match split text start ?: []
+        [_, after, ..._] => match split after stop ?: []
+            [inner, ..._] => inner
+            [] => ""
+        _ => ""
+
+    stateNeeds value = match value
+        "open" => [Opened]
+        "closed" => [Closed]
+        "unchecked" => [Unselected]
+        _ => [Selected]
+
+    lastWord name = match listReverse (split name "-" ?: [])
+        [word, ..._] => word
+        [] => name
+
+    dataNeeds inner = match split inner "=" ?: []
+        ["state", value] => stateNeeds value
+        ["disabled", ..._] => [Disabled]
+        ["slot", name] => [holds (lastWord name, "true")]
+        [prop, value] => [holds (prop, value)]
+        _ => [holds (inner, "true")]
+
+    data (text, order) = Reading(needs = dataNeeds (between (text, "[", "]")), order = order, reach = "", lacks = "", skipped = false)
+
+    child text = match text
+        "*" => reaches ("*", "")
+        "[svg]" => reaches ("svg", "")
+        "[&_svg]" => reaches ("svg", "")
+        "[&>svg]" => reaches ("svg", "")
+        "[&_tr]" => reaches ("tr", "")
+        "[&>[role=checkbox]]" => reaches ("checkbox", "")
+        "[svg:not([class*='size-'])]" => reaches ("svg", "size-")
+        "[&_svg:not([class*='size-'])]" => reaches ("svg", "size-")
+        "[&_svg:not([class*='text-'])]" => reaches ("svg", "text-")
+        "[&[data-state=open]>svg]" => Reading(needs = [Opened], order = 32768, reach = "svg", lacks = "", skipped = false)
+        "[&_tr:last-child]" => Reading(needs = [holds ("last", "true")], order = 32768, reach = "tr", lacks = "", skipped = false)
+        "[&:has([role=checkbox])]" => asks (holds ("checkbox", "true"), 32768)
+        "[a&]" => asks (holds ("asChild", "true"), 32768)
+        "after" => Reading(needs = [], order = 0, reach = "after", lacks = "", skipped = false)
+        "placeholder" => Reading(needs = [], order = 0, reach = "placeholder", lacks = "", skipped = false)
+        "selection" => Reading(needs = [], order = 0, reach = "selection", lacks = "", skipped = false)
+        _ => skip ()
+
+    family text = match startsWith (text, "data-[") || startsWith (text, "has-data-[")
+        true => data (text, 1024)
+        false => match startsWith (text, "group-data-[") || startsWith (text, "group-has-data-[")
+            true => data (text, 2)
+            false => child text
+
+    // Orders follow Tailwind's own: a later variant wins, and stacking adds.
+    one dark = \text => match text
+        "dark" => match dark
+            true => Reading(needs = [], order = 16384, reach = "", lacks = "", skipped = false)
+            false => skip ()
+        "peer-disabled" => asks (Disabled, 4)
+        "last" => asks (holds ("last", "true"), 8)
+        "hover" => asks (Hovered, 16)
+        "focus" => asks (Focused, 32)
+        "focus-visible" => asks (FocusShown, 64)
+        "disabled" => asks (Disabled, 128)
+        "has-[>svg]" => asks (holds ("icon", "true"), 256)
+        "has-aria-expanded" => asks (Opened, 256)
+        "aria-invalid" => asks (Invalid, 512)
+        "sm" => asks (Wider(_0 = 640), 4096)
+        "md" => asks (Wider(_0 = 768), 8192)
+        _ => family text
+
+    named (current, next) = match next == "" || current != "" && current != "*"
+        true => current
+        false => next
+
+    stacked (total : Reading, next : Reading) = Reading(
+        needs = listConcat total.needs next.needs,
+        order = satAdd (total.order, next.order),
+        reach = named (total.reach, next.reach),
+        lacks = "${total.lacks}${next.lacks}",
+        skipped = total.skipped || next.skipped)
+
+    slotOf text = between (text, "data-[slot=", "]")
+
+    // After `*`, `data-[slot=x]` is the child named x.
+    added dark = \(total : Reading, text) => match total.reach == "*" && startsWith (text, "data-[slot=")
+        true => total(reach = slotOf text)
+        false => stacked (total, one dark text)
+
+    (** What a class's variants ask in a light or dark theme. A `dark:` class is skipped in a light one.
+    # Examples
+    ```osprey
+    shown (dark, texts) =
+        found = Variants::read (dark, texts)
+        "${length found.needs} ${found.reach} ${found.skipped}"
+    print "${shown (true, ["dark", "hover"])}; ${shown (false, ["dark", "hover"])}; ${shown (true, ["*", "data-[slot=select-value]"])}; ${shown (true, ["[&_svg]"])}"
+    ```
+    ```output
+    1  false; 1  true; 0 select-value false; 0 svg false
+    ```
+    *)
+    export read (dark, texts) = foldList (texts, plain (), added dark)

@@ -78,7 +78,7 @@ async function measured() {
       const { nodeId } = await cdp.send("DOM.requestNode", { objectId: result.objectId })
       const { matchedCSSRules } = await cdp.send("CSS.getMatchedStylesForNode", { nodeId })
       const set = matchedCSSRules.flatMap(r => r.rule.style.cssProperties).filter(p => p.name === "grid-template-columns" && !p.disabled).at(-1)
-      if (set) found[part] = set.value.replace("calc(var(--spacing)*4)", "16px").replace("calc(var(--spacing) * 4)", "16px")
+      if (set) found[part] = set.value.replace(/calc\(var\(--spacing\) ?\* ?4\)/, "16px").replace(/^0$/, "0px").replace(/repeat\(2, minmax\(0(px)?, 1fr\)\)/, "1fr 1fr")
     }
     return found
   }
@@ -95,14 +95,16 @@ async function measured() {
     for (const width of scene.narrow ? [1024, 375] : [1024]) {
       await page.setViewportSize({ width, height: 900 })
       for (const dark of [false, true]) for (const app of scene.apps) {
+        await page.emulateMedia({ colorScheme: dark ? "dark" : "light" })
         await page.evaluate(([i, a, d]) => window.oracle.show(i, a, d), [index, app, dark])
-        const selector = scene.component === "sonner" ? "[data-sonner-toast]" : `[data-slot="${scene.primary}"]`
+        const selector = scene.component === "sonner" ? "[data-action]" : `[data-slot="${scene.primary}"]`
         const inert = app.includes("disabled") && await page.evaluate(s => getComputedStyle(document.querySelector(s)).pointerEvents === "none", selector)
         for (const host of scene.hosts) {
           if (app.includes("disabled") && (inert ? host !== "" : host.includes("focus"))) continue
           const pseudo = host.split(",").filter(Boolean).flatMap(h => (h === "hover" && focusFollowsPointer.test(scene.primary) && !scene.primary.startsWith("radio") ? ["hover", "focus"] : forced[h]))
           await force(selector, pseudo)
-          const lines = await page.evaluate(() => window.read())
+          // A state belongs to the part under it, so only that part and what is inside it answer. An open part also opens what it controls.
+          const lines = await page.evaluate(([s, all]) => window.read(all ? undefined : document.querySelector(s)), [selector, host === "" && (app.length === 0 || app.includes("open"))])
           for (const [part, value] of Object.entries(await columns())) lines[part].columns = value
           const states = [...host.split(","), ...app].filter(Boolean).join(",")
           for (const [part, line] of Object.entries(lines)) rows.push([scene.component, part, named(scene.props), states, dark ? "dark" : "light", width, text(line)])

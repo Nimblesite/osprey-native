@@ -75,7 +75,7 @@ partsOf (component : design::Component) = mapList (component.parts, \(part : des
 
 test ("every part, prop, state, appearance and width resolves to exactly what Chromium drew, and a wrong expectation is caught", \() =>
     rows = fixture ()
-    check ("styles measured", 4058, foldList (rows, 0, \(total, row) => satAdd (total, casesIn row)))
+    check ("styles measured", 4010, foldList (rows, 0, \(total, row) => satAdd (total, casesIn row)))
     check ("styles that differ from Chromium", "", join (joined (mapList (rows, judge))) "\n")
     check ("planted fault", 1, length (judge "button\tbutton\tvariant=default,size=default\thover@light\tpaint=1 2 3 1000"))
     check ("planted line", malformed (), join (judge "button") ""))

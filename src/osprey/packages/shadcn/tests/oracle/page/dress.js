@@ -104,9 +104,11 @@
     own.textContent = rules.join("\n")
   }
   window.undress = () => { document.getElementById("osprey")?.remove(); delete document.documentElement.dataset.osprey }
-  // The rectangle every part draws in, with room for rings and shadows. A backdrop covers the window, so it does not count.
+  // The rectangle every part draws in, with the trigger a menu opens from, and room for rings and shadows. A backdrop covers the
+  // window, so it does not count.
   window.extents = () => {
-    const boxes = worn.filter(w => !w.part.endsWith("-overlay")).map(w => w.el.getBoundingClientRect()).filter(b => b.width && b.height)
+    const shown = [...worn.filter(w => !w.part.endsWith("-overlay")).map(w => w.el), ...document.querySelectorAll("[data-slot$=\"-trigger\"]")]
+    const boxes = shown.map(el => el.getBoundingClientRect()).filter(b => b.width && b.height)
     const [x, y] = [Math.floor(Math.min(...boxes.map(b => b.left))) - 12, Math.floor(Math.min(...boxes.map(b => b.top))) - 12]
     const [left, top] = [Math.max(0, x), Math.max(0, y)]
     return { x: left, y: top, width: Math.min(1024, Math.ceil(Math.max(...boxes.map(b => b.right))) + 12) - left, height: Math.min(900, Math.ceil(Math.max(...boxes.map(b => b.bottom))) + 12) - top }

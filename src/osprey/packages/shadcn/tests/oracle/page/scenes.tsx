@@ -21,10 +21,13 @@ const every = (axes: Record<string, string[]>): Props[] =>
 
 const yes = ["false", "true"]
 const aria = (has: (s: string) => boolean) => (has("invalid") ? { "aria-invalid": true } : {}) as object
+// A size named for an icon holds an icon and nothing else.
+const iconic = (p: Props) => p.size?.startsWith("icon") ?? false
+const usable = (p: Props) => !iconic(p) || p.icon === "true"
 const scenes: Scene[] = []
 const add = (component: string, primary: string, axes: Record<string, string[]>, apps: string[][], hosts: string[], draw: Scene["draw"], narrow = false) =>
   // Sizes and icons never change what a state does, so only the first of each meets every state.
-  every(axes).forEach(props => {
+  every(axes).filter(usable).forEach(props => {
     const plain = ["size", "icon"].every(axis => !axes[axis] || props[axis] === axes[axis][0])
     scenes.push({ component, primary, props, apps: plain ? apps : apps.filter(a => a.length === 0 || a[0] === "selected" && a.length === 1), hosts: plain ? hosts : still, draw, narrow })
   })
@@ -33,7 +36,7 @@ const any = Ui as any
 const on = (p: Props, name: string) => p[name] === "true"
 
 add("button", "button", { variant: ["default", "destructive", "outline", "secondary", "ghost", "link"], size: ["default", "xs", "sm", "lg", "icon", "icon-xs", "icon-sm", "icon-lg"], icon: yes }, form, pointer,
-  (p, has) => <Ui.Button variant={p.variant as never} size={p.size as never} disabled={has("disabled")} {...aria(has)}>{on(p, "icon") && <ArrowRight />}Continue</Ui.Button>)
+  (p, has) => <Ui.Button variant={p.variant as never} size={p.size as never} disabled={has("disabled")} aria-label={iconic(p) ? "Continue" : undefined} {...aria(has)}>{on(p, "icon") && <ArrowRight />}{!iconic(p) && "Continue"}</Ui.Button>)
 
 add("toggle", "toggle", { variant: ["default", "outline"], size: ["default", "sm", "lg"] }, chosen, pointer,
   (p, has) => <Ui.Toggle variant={p.variant as never} size={p.size as never} pressed={has("selected")} disabled={has("disabled")} {...aria(has)}><ArrowRight />Follow</Ui.Toggle>)

@@ -32,6 +32,9 @@
     const selector = scene.component === "sonner" ? "[data-action]" : `[data-slot="${scene.primary}"]`
     const at = document.querySelector(selector)
     await stilled()
+    // A submenu may be placed before its menu is, so every layer is placed once more from where things stand.
+    dispatchEvent(new Event("resize"))
+    await stilled()
     const inert = v.app.includes("disabled") && getComputedStyle(at).pointerEvents === "none"
     if (v.app.includes("disabled") && (inert ? v.host !== "" : v.host.includes("focus"))) return parent.postMessage({ id: v.id, skip: true }, "*")
     window.force(at, v.host.split(",").filter(Boolean).flatMap(h => (h === "hover" && focusFollowsPointer.test(scene.primary) && !scene.primary.startsWith("radio") ? ["hover", "focus"] : forced[h])))

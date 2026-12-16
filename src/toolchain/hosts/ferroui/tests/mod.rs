@@ -7,6 +7,7 @@ mod conformance;
 mod host_smoke;
 mod surface_render;
 mod view_gallery;
+mod view_scroll;
 
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -39,12 +40,27 @@ extern "C" {
     fn ferro_close(window: FerroHandle) -> FerroStatus;
 }
 
-pub(crate) fn headless_render_window(window: FerroHandle, width: f64, height: f64) -> Result<(usize, usize, Vec<[u8; 4]>), String> {
+pub(crate) fn headless_layout_window(window: FerroHandle, width: f64, height: f64) -> Result<(), String> {
     // SAFETY: called on the headless test UI thread with a live Window handle.
     unsafe {
         if ferro_show(window) != FERRO_OK || ferro_headless_resize(window, width, height, 1.0) != FERRO_OK || ferro_headless_render(window) < 0 {
             return Err(cabi::last_error());
         }
+    }
+    Ok(())
+}
+
+pub(crate) fn headless_close_window(window: FerroHandle) {
+    // SAFETY: called on the headless test UI thread with a live Window handle.
+    unsafe {
+        let _ = ferro_close(window);
+    }
+}
+
+pub(crate) fn headless_render_window(window: FerroHandle, width: f64, height: f64) -> Result<(usize, usize, Vec<[u8; 4]>), String> {
+    headless_layout_window(window, width, height)?;
+    // SAFETY: called on the headless test UI thread with a live Window handle.
+    unsafe {
         let mut buf = FerroBuffer {
             layout: 1, format: 0, alpha: 0, width: 0, height: 0, stride: 0,
             data: std::ptr::null_mut(), length: 0, generation: 0,

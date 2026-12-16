@@ -55,6 +55,7 @@ fn grows(cx: &Cx<'_>, child: &Tree, horizontal: bool) -> bool {
     match () {
         _ if tree::string(child, "kind") == "spacer" => true,
         _ if framed && tree::flag(style, "grow") => true,
+        _ if framed && !horizontal && viewport_inset(style).is_some() => true,
         _ if framed && extent > 0 => false,
         _ => holds_scene(cx, child, 0),
     }
@@ -224,11 +225,11 @@ pub(crate) fn layer(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
 pub(crate) fn framed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let style = node.get("style").unwrap_or(&Tree::Null);
     let outer = cx.look.clone();
+    let scrolls = tree::flag(style, "scrollY");
     cabi::frame_open("Border", 0)?;
     emit_surface(&outer, style)?;
-    emit_extent(style)?;
-    cabi::frame_open("ContentControl", 0)?;
-    emit_face(style)?;
+    emit_extent(cx, style, scrolls)?;
+    open_frame_host(style, scrolls)?;
     cx.look.ink = outer.token(tree::string(style, "ink")).or(outer.ink);
     cx.look.spaced = positive(style, "gap").or(outer.spaced);
     let drawn = child(cx, node, "body");
@@ -236,6 +237,22 @@ pub(crate) fn framed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     drawn?;
     cabi::frame_close()?;
     cabi::frame_close()
+}
+
+fn open_frame_host(style: &Tree, scrolls: bool) -> Result<(), String> {
+    cabi::frame_open(if scrolls { "ScrollViewer" } else { "ContentControl" }, 0)?;
+    if scrolls {
+        cabi::frame_str("HorizontalScrollBarVisibility", "Disabled")?;
+        cabi::frame_str("VerticalScrollBarVisibility", "Auto")?;
+    }
+    emit_face(style)
+}
+
+fn viewport_inset(style: &Tree) -> Option<f64> {
+    style.get("viewportHeightInset").and_then(Tree::as_i64)
+        .filter(|inset| *inset >= 0)
+        .and_then(|inset| u32::try_from(inset).ok())
+        .map(f64::from)
 }
 
 /// A whole member of a style in points, when it is above zero.
@@ -275,15 +292,22 @@ fn edges(edge: &str) -> &'static str {
 }
 
 /// A frame's insets, size and the room it takes.
-fn emit_extent(style: &Tree) -> Result<(), String> {
+fn emit_extent(cx: &Cx<'_>, style: &Tree, scrolls: bool) -> Result<(), String> {
     let inset = |name: &str| tree::whole(style, name).max(0);
-    let insets = format!("{},{},{},{}", inset("left"), inset("top"), inset("right"), inset("bottom"));
-    cabi::frame_str("Padding", &insets)?;
-    for (member, property) in [("width", "Width"), ("height", "Height")] {
-        if let Some(extent) = positive(style, member) {
-            cabi::frame_f64(property, extent)?;
-        }
+    cabi::frame_str("Padding", &format!("{},{},{},{}", inset("left"), inset("top"), inset("right"), inset("bottom")))?;
+    if let Some(width) = positive(style, "width") {
+        cabi::frame_f64("Width", width)?;
     }
+    if let Some(viewport) = viewport_inset(style) {
+        return emit_viewport_height(cx, style, viewport, scrolls);
+    }
+    if let Some(height) = positive(style, "height") {
+        cabi::frame_f64("Height", height)?;
+    }
+    emit_alignment(style)
+}
+
+fn emit_alignment(style: &Tree) -> Result<(), String> {
     if tree::flag(style, "grow") {
         cabi::frame_str("HorizontalAlignment", "Stretch")?;
         return cabi::frame_str("VerticalAlignment", "Stretch");
@@ -292,6 +316,25 @@ fn emit_extent(style: &Tree) -> Result<(), String> {
         cabi::frame_str("HorizontalAlignment", "Left")?;
     }
     Ok(())
+}
+
+/// Bounds a viewport-sized frame (`viewportHeightInset >= 0`) to `max(height, viewport - inset)`.
+fn emit_viewport_height(cx: &Cx<'_>, style: &Tree, inset: f64, scrolls: bool) -> Result<(), String> {
+    let floor = positive(style, "height").unwrap_or(0.0);
+    if floor > 0.0 {
+        cabi::frame_f64("MinHeight", floor)?;
+    }
+    let root = cx.host.root_handle();
+    let viewport = if root == 0 { 0.0 } else { cabi::layout_bounds(root).1 };
+    if inset > 0.0 && viewport > 0.0 {
+        let bound = (viewport - inset).max(floor).max(0.0);
+        cabi::frame_f64(if scrolls { "MaxHeight" } else { "Height" }, bound)?;
+    } else if inset > 0.0 {
+        cabi::frame_str("Margin", &format!("0,0,0,{inset}"))?;
+    }
+    let across = if tree::flag(style, "hug") && !tree::flag(style, "grow") { "Left" } else { "Stretch" };
+    cabi::frame_str("HorizontalAlignment", across)?;
+    cabi::frame_str("VerticalAlignment", "Stretch")
 }
 
 /// The body's place in its frame and the face its words inherit.

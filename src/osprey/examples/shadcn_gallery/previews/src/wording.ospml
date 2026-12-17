@@ -14,12 +14,17 @@ module Wording
         done = foldList (split text " " ?: [text], all, word (owner, look))
         done(spaced = endsWith (text, " "))
 
-    // Kept text breaks where it says, and its spaces are its own.
-    keptLine (owner, look) = \(all : Reading, line) =>
-        begun = if isEmpty all.tokens && !all.spaced => all.tokens else listPrepend all.tokens Break
-        Reading(tokens = listPrepend begun (Word(owner = owner, text = line, look = look, spaced = false)), spaced = true)
+    verbatim (all : Reading, owner, look, text) = if text == "" => all else Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, spaced = false)), spaced = false)
 
-    say (all : Reading, owner, look, text, kept) = if kept && contains (text, "⏎") => foldList (split text "⏎" ?: [], all, keptLine (owner, look)) else if kept => Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, spaced = false)), spaced = false) else sentence (all, owner, look, text)
+    // A preserved newline finishes a line. A final newline leaves no additional empty line.
+    keptLines (all, owner, look, lines) = match lines
+        [] => all
+        [line] => verbatim (all, owner, look, line)
+        [line, ...rest] =>
+            before = verbatim (all, owner, look, line)
+            keptLines (Reading(tokens = listPrepend before.tokens Break, spaced = false), owner, look, rest)
+
+    say (all : Reading, owner, look, text, kept) = if kept => keptLines (all, owner, look, split text "⏎" ?: [text]) else sentence (all, owner, look, text)
 
     token (owner, kept) = \(all : Reading, one : Grown) => if
         one.piece.kind == Said => say (all, owner, one.look, one.piece.text, kept)

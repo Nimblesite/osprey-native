@@ -171,3 +171,18 @@ test ("what a host should never send is refused in words or changes nothing", \(
     expect (shown "Contrast", false)
     choose ("State", "")
     expect (Semantics::labels (tree ()), join names "|")))
+
+test ("a theme shadcn refuses says why, draws nothing, and is left by choosing a real one", \() => ui::Runtime::checked (\() =>
+    started ()
+    forEachList ["-1", "-24"] (\wild =>
+        choose (corner, wild)
+        check "radius ${wild} is refused" "true" (toString (shown "shadcn refuses this theme"))
+        match Recipes::theme (recipe ())
+            Error why => check "radius ${wild} says why" "true" (toString (contains (why, "below zero")))
+            Success _ => check "radius ${wild} says why" "refused" "accepted"
+        check "radius ${wild} draws nothing" "" (Semantics::labels (tree ()))
+        check "radius ${wild} styles nothing" "0" (toString (length (View::styled (recipe ()))))
+        expect (shown "Contrast", false)
+        choose (corner, "10")
+        check "radius 10 follows ${wild}" (join names "|") (Semantics::labels (tree ()))
+        expect (shown "shadcn refuses this theme", false))))

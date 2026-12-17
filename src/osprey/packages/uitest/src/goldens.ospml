@@ -21,14 +21,12 @@ module Goldens
         true => ["--update"]
         false => []
 
-    // Nothing when the command passed, or what it said failed.
+    // Nothing when the command passed, or what it said failed. A status that cannot be read is a failure.
     finished job =
-        ended = runStatus job
+        status = runStatus job ?: -1
         why = runStderr job ?: "its error output could not be read"
         _freed = runFree job
-        match ended
-            Error lost => "golden comparison did not finish: ${lost}"
-            Success status => if status == 0 => "" else "golden comparison failed (${toString status}): ${trim why}"
+        if status == 0 => "" else "golden comparison failed (${toString status}): ${trim why}"
 
     compared (shelf, shot, golden) = match runArgv (shelf.command, listConcat ["goldens", shot, golden, "--allow", toString shelf.percent, "--shade", toString shelf.shade] (saving shelf.update), "")
         Error why => "${shelf.command}: ${why}. Install the launcher, or name it in OSPREY_NATIVE."

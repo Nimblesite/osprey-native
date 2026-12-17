@@ -185,7 +185,7 @@ module Styles
         SetUnderline v => text(underline = v)
         SetUnderlineOffset v => text(underlineOffset = v)
         SetWrap v => text(wrap = v)
-        SetTextSize v => text(size = v)
+        SetTextSize v => text(size = v, lineHeight = if v > 0.0 && text.size > 0.0 => try (text.lineHeight * v / text.size) ?: text.lineHeight else text.lineHeight)
         SetTextAlign v => text(align = v)
         SetLeading v => text(lineHeight = text.size * v)
         SetTracking v => text(tracking = text.size * v)

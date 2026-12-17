@@ -43,7 +43,7 @@ module Corpus
 
     filed (name, text) = Filed(path = "${root}/src/${name}.ospml", text = text)
 
-    trees all = \one => filed ("trees_${one}", finder ("Trees${capital one}", "Upstream's previews whose names start with `${one}`.", filterList (all, \(block : Block) => word block.name == one)))
+    trees all = \one => filed ("trees_${one}", finder ("Trees${capital one}", "Upstream's previews whose names start with `${one}`.", filterList (all, \block => word block.name == one)))
 
     directory all =
         ways = join (mapList (words all, \one => "        \"${one}\" => Trees${capital one}::find name\n")) ""

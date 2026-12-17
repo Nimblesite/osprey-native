@@ -24,7 +24,7 @@ pub(super) struct Asked {
     /// Whether the application is answering a call, so no event reaches it twice at once.
     calling: Cell<bool>,
     /// The events a test hears in the application's place, once it listens.
-    #[cfg(test)]
+    #[cfg(all(test, not(app_dll)))]
     heard: RefCell<Option<Vec<Touch>>>,
 }
 
@@ -45,14 +45,14 @@ impl Host {
     }
 
     /// Takes the events sent since the last call; from the first one, no event reaches the application.
-    #[cfg(test)]
+    #[cfg(all(test, not(app_dll)))]
     pub(crate) fn listen(&self) -> Vec<Touch> {
         self.asked.heard.replace(Some(Vec::new())).unwrap_or_default()
     }
 
     /// Sends one host event, applies the frame it draws and answers what that frame asks.
     pub fn send(self: &Rc<Self>, touch: Touch) {
-        #[cfg(test)]
+        #[cfg(all(test, not(app_dll)))]
         if let Some(heard) = self.asked.heard.borrow_mut().as_mut() {
             heard.push(touch);
             return;

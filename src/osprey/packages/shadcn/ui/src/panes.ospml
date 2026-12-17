@@ -110,7 +110,7 @@ module Panes
     // Edits above change the words below, so every look under them is made again.
     worn (node : Grown, edits, above : Option<design::BoxStyle>) = match above
         None => design::Styles::styled (node.look, edits)
-        Some look => design::Styles::styled (design::Styles::styled (design::Styles::inside look, node.dress.rest), edits)
+        Some look => design::Styles::styled (Growing::worn (node.dress, look), edits)
 
     // As much of `text` as its box shows, since a canvas cannot cut a letter.
     showing (limit : Option<Clip>, look : design::BoxStyle, text, left : float) = match limit

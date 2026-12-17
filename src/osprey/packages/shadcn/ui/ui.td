@@ -153,6 +153,7 @@ type Lay {
     margin: Sides
     edge: Edges
     dashed: Bool
+    inheritCorners: Bool
     rowGap: Float
     columnGap: Float
     items: Hold

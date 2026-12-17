@@ -72,7 +72,23 @@ module Growing
         content = if piece.kind == Entry => entry else widest (lay, flowing kids, of, wrapped)
         bounded (lay, held (lay.wide, content + edging lay))
 
-    worn (dress : Dress, above) = design::Styles::styled (design::Styles::inside above, dress.rest)
+    (** The child's resting appearance, including any corners explicitly inherited from its parent.
+    # Examples
+    ```osprey
+    base = design::Styles::plain (design::Colours::clear ())
+    parent = base(corners = design::Styles::rounded 24.0)
+    plain = Dresses::plain ()
+    dress = Dress(lay = plain(inheritCorners = true), rest = [], lively = [])
+    print (Growing::worn (dress, parent)).corners.topLeft
+    ```
+    ```output
+    24.0
+    ```
+    *)
+    export worn (dress : Dress, above : design::BoxStyle) =
+        inside = design::Styles::inside above
+        base = if dress.lay.inheritCorners => inside(corners = above.corners) else inside
+        design::Styles::styled (base, dress.rest)
 
     hintInk (piece : Piece, look : design::BoxStyle, quiet) = if piece.facts.hint => look(ink = quiet) else look
 

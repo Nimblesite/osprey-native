@@ -85,6 +85,7 @@ module Layouts
     flexed (lay : Lay, grow, shrink, basis) = lay(grow = grow, shrink = shrink, basis = basis)
 
     shown (lay, class) = match class
+        "rounded-[inherit]" => Some(value = lay(inheritCorners = true))
         "block" => Some(value = shaped (lay, Stacked, false))
         "inline-block" => Some(value = shaped (lay, Stacked, true))
         "inline" => Some(value = shaped (lay, Inline, true))

@@ -5,7 +5,7 @@ namespace shadcn_ui
 module Elements
     calm () = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
 
-    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], styles = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], homes = [], floats = None, kids = [])
+    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], styles = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], homes = [], floats = None, content = None, kids = [])
 
     (** A plain element, as upstream's examples write `<div className="flex gap-2">`. *)
     export plain (tag, classes, kids) =
@@ -17,6 +17,22 @@ module Elements
 
     (** `kids` with nothing of their own around them, as a React provider or `<>` has. *)
     export group kids = plain (TagNothing, "", kids)
+
+    (** The number of elements in `one`, including any positions its dynamic content can occupy.
+    # Examples
+    ```osprey
+    print (Elements::count (Elements::group [Elements::said "One", Elements::said "Two"]))
+    ```
+    ```output
+    3
+    ```
+    *)
+    export count (one : Element) =
+        measured = foldList (one.kids, 0, \(all, child) => satAdd all (count child))
+        room = match one.content
+            Some (MonthContent _ _ _ capacity) => max capacity measured
+            _ => measured
+        satAdd room 1
 
     (** Words. *)
     export said text =

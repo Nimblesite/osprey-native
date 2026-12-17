@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch
+# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch shadcn_ui::CalendarDate shadcn_ui::CalendarMonth
 # [SHADCN-COMPONENTS] What a component is made of: typed parts with their props and state, and no look of their own. `Dressing` gives them
 # upstream's classes in one style, theme and width.
 
@@ -62,6 +62,8 @@ union Value {
     Named { name: String }
     Amount { amount: Float }
     Typed { text: String }
+    SelectedDate { date: CalendarDate }
+    CalendarPage { first: CalendarDate }
 }
 
 # A state that starts as `start` and is kept for as long as the page shows its element.
@@ -150,6 +152,12 @@ type Floats {
     home: Option<StateKey>
 }
 
+# Content rebuilt from typed state. A month reserves enough reading-order positions for a six-week grid.
+union SceneContent {
+    MonthContent { month: CalendarMonth, home: Keeper, classes: String, capacity: Int }
+    DateContent { home: Keeper }
+}
+
 # One element of a component. `TagNothing` is no element of its own: what is in it stands in its place. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `styles` are upstream's own styles on a part that fills no slot. `classes` are the ones an app adds itself, after the component's own.
 type Element {
     kind: PieceKind
@@ -173,6 +181,7 @@ type Element {
     anchors: List<Keeper>
     homes: List<StateKey>
     floats: Option<Floats>
+    content: Option<SceneContent>
     kids: List<Element>
 }
 
@@ -238,6 +247,12 @@ type Risen {
     spot: Spot
 }
 
+# A picture in a mounted scene, addressed by the number of its element.
+type NumberedArt {
+    number: Int
+    art: Art
+}
+
 # A tree of components on a page: how it is dressed, what a person has changed, where it stands, and what it has open over the page.
 type Mounted {
     title: String
@@ -247,6 +262,7 @@ type Mounted {
     place: Area
     box: Boxed
     over: List<Risen>
+    arts: List<NumberedArt>
     touch: Touch
     lively: Bool
 }

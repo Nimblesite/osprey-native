@@ -236,7 +236,9 @@ module Arranging
             _ => natural.tall
         least = if own.clips => 0.0 else natural.tall
         floor = if own.leastTall == Unset => least else known (set (own.leastTall, tall), 0.0)
-        ColumnMember(member = Member(node = node, base = base, floor = floor, cap = known (set (own.mostTall, tall), 1000000.0), size = base, frozen = false, margins = vertical own), box = natural)
+        cap = known (set (own.mostTall, tall), 1000000.0)
+        hypothetical = max floor (min cap base)
+        ColumnMember(member = Member(node = node, base = base, floor = floor, cap = cap, size = hypothetical, frozen = false, margins = vertical own), box = natural)
 
     sideOf (hold, own : Lay, free) = match hold
         Middle => points own.margin.left + (free - Growing::sideways own) / 2.0
@@ -356,6 +358,12 @@ module Arranging
             Hung(node = node, x = x + lay.edge.left + lay.pad.left, y = y + top))
         foldList (box.spots, own, \(all, spot) => if spot.box.node.dress.lay.standing == InFlow => listConcat all (hanging (spot.box, x + spot.x, y + spot.y)) else all)
 
+    // Vertical auto margins on an absolutely positioned box pinned on both top and bottom center it between the pins (CSS 2.1 §10.6.4).
+    vertically (margin : Sides, free) = if
+        auto margin.top && auto margin.bottom => max 0.0 (free / 2.0)
+        auto margin.top => free - points margin.bottom
+        else => points margin.top
+
     lifted (wide, tall, edge : design::Edges) = \(hung : Hung) =>
         node = hung.node
         lay = node.dress.lay
@@ -364,13 +372,15 @@ module Arranging
         roomY = tall - edge.top - edge.bottom
         left = solved (pins.left, roomX)
         right = solved (pins.right, roomX)
+        top = solved (pins.top, roomY)
+        bottom = solved (pins.bottom, roomY)
         stretchedX = !(auto pins.left) && !(auto pins.right) && lay.wide == Unset
         own = if stretchedX => across (node, roomX, roomX - left - right - Growing::sideways lay) else fitted (node, if auto pins.left => roomX - right else roomX - left)
         stretchedY = !(auto pins.top) && !(auto pins.bottom) && lay.tall == Unset && lay.ratio == 0.0
-        high = if stretchedY => Some(value = roomY - solved (pins.top, roomY) - solved (pins.bottom, roomY) - vertical lay) else None
+        high = if stretchedY => Some(value = roomY - top - bottom - vertical lay) else None
         box = arrange (node, own, high, Some(value = roomY))
-        x = if !(auto pins.left) => edge.left + left + beside (lay.margin, roomX - left - right - own) else if !(auto pins.right) => wide - edge.right - right - own - points lay.margin.right else hung.x + points lay.margin.left
-        y = if !(auto pins.top) => edge.top + solved (pins.top, roomY) + points lay.margin.top else if !(auto pins.bottom) => tall - edge.bottom - solved (pins.bottom, roomY) - box.tall - points lay.margin.bottom else hung.y + points lay.margin.top
+        x = if !(auto pins.left) && !(auto pins.right) => edge.left + left + beside (lay.margin, roomX - left - right - own) else if !(auto pins.left) => edge.left + left + points lay.margin.left else if !(auto pins.right) => wide - edge.right - right - own - points lay.margin.right else hung.x + points lay.margin.left
+        y = if !(auto pins.top) && !(auto pins.bottom) => edge.top + top + vertically (lay.margin, roomY - top - bottom - box.tall) else if !(auto pins.top) => edge.top + top + points lay.margin.top else if !(auto pins.bottom) => tall - edge.bottom - bottom - box.tall - points lay.margin.bottom else hung.y + points lay.margin.top
         nudged (Spot(x = x, y = y, box = box), roomX, roomY)
 
     // An aspect ratio supplies a preferred height. Visible content can make the box taller.

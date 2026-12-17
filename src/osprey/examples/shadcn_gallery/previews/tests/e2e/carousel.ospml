@@ -16,6 +16,10 @@ module CarouselJourney
         d0 = Bench::openPage (family, "carousel")
         Bench::checkExamples (d0, examples ())
         forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        frame = (Bench::showNamed (d0, demo ())).place
+        prev = Bench::at (d0, prevDis ())
+        next = Bench::at (d0, nextDemo ())
+        expect (abs (prev.accessTop - next.accessTop) < 1.0 && prev.accessTop > frame.top + 100.0, true)
         d1 = Bench::checkDisabled (d0, demo (), prevDis ())
         _ = Bench::checkToggle (Bench::checkToggle (Bench::checkToggle (d1, demo (), nextDemo ()), "carousel-api", "Next slide, api"), "carousel-rtl", nextRtl ())
         d2 = Bench::checkDarkAndLight d0

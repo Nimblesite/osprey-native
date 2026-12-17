@@ -29,23 +29,29 @@ module Growing
 
     outerLeast (one : Grown) = one.least + sideways one.dress.lay
 
-    // A grid's columns share its content out evenly enough to guess from: as many of the widest as it has columns.
-    columned (lay : Lay, nodes, of) =
+    zeroed reach = match reach
+        Exact share points => share == 0.0 && points == 0.0
+        _ => false
+
+    // In `min-content`, `minmax(0px, 1fr)` / `fr` tracks can shrink to 0 (Tailwind `grid-cols-N`), while `auto` tracks hold content.
+    trackMin (track, widestKid, wrapped) = match track
+        Points points => points
+        Fraction _ => if wrapped => 0.0 else widestKid
+        _ => widestKid
+
+    // A grid's columns share its content out evenly enough to guess from: fixed tracks keep their width, flexible ones shrink in min-content.
+    columned (lay : Lay, nodes, of, wrapped) =
         count = if lay.downward => listLength nodes else max 1 (listLength lay.columns)
-        fixed = foldList (lay.columns, 0.0, \(all, track) => all + pinned track)
-        free = filterList (lay.columns, \track => pinned track == 0.0)
+        widestKid = largest (nodes, of)
+        summed = foldList (lay.columns, 0.0, \(all, track) => all + trackMin (track, widestKid, wrapped))
         if
             lay.downward => sum (nodes, of) + gaps (lay, nodes)
-            isEmpty lay.columns => largest (nodes, of)
-            else => fixed + toFloat (listLength free) * largest (nodes, of) + lay.columnGap * toFloat (satSub count 1)
-
-    pinned track = match track
-        Points points => points
-        _ => 0.0
+            isEmpty lay.columns => widestKid
+            else => summed + lay.columnGap * toFloat (satSub count 1)
 
     widest (lay : Lay, nodes, of, wrapped) = match lay.shape
         RowWise | TableRow => if wrapped && lay.wraps => largest (nodes, of) else sum (nodes, of) + gaps (lay, nodes)
-        Gridded => columned (lay, nodes, of)
+        Gridded => columned (lay, nodes, of, wrapped)
         _ => if wordy nodes => Wording::spread (nodes, wrapped && !lay.single, lay.kept) else largest (nodes, of)
 
     (** Whether a box holds words, or boxes that stand among words. *)
@@ -62,7 +68,8 @@ module Growing
 
     measured (piece : Piece, dress : Dress, kids, wrapped, of) =
         lay = dress.lay
-        content = if piece.kind == Entry => 154.0 else widest (lay, flowing kids, of, wrapped)
+        entry = if wrapped && zeroed lay.leastWide => 0.0 else 154.0
+        content = if piece.kind == Entry => entry else widest (lay, flowing kids, of, wrapped)
         bounded (lay, held (lay.wide, content + edging lay))
 
     worn (dress : Dress, above) = design::Styles::styled (design::Styles::inside above, dress.rest)

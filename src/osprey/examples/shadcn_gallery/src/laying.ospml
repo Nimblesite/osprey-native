@@ -14,16 +14,21 @@ module Laying
         Painter::fill (ground, Area(left = 0.0, top = 0.0, wide = wide, tall = tall), 0.0, 0)
 
     (** No page yet. *)
-    export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], examples = [], shows = [], tiles = [])
+    export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], codes = [], examples = [], shows = [], tiles = [])
 
     tiled (wide, ground, tall, shapes) = mapList (range (0, Tiles::count tall) |> toList, \n =>
         height = Tiles::height (tall, n)
         Tile(number = n, tall = height, shapes = listConcat (grounded (wide, ground, height)) (Tiles::shapes (shapes, n))))
 
+    withCode (all, frame : Frame) = match frame.code
+        Some panel => listAppend all panel
+        None => all
+
     laid (store, key, theme, body : Flow, shapes, examples) =
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
         shows = foldList (body.frames, [], \(all, frame : Frame) => listConcat all frame.shows)
-        Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, examples = examples, shows = shows, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
+        codes = foldList (body.frames, [], withCode)
+        Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, codes = codes, examples = examples, shows = shows, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
 
     within (frame : Area, area : Area) = Areas::contains (frame, area.left, area.top)
 
@@ -44,7 +49,7 @@ module Laying
     article (store, location, family, slug, key, theme) =
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme))
-        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
+        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark, store.openCode))
         use body <- andThen (Chrome::article (store.wide, location, family, slug, body, theme))
         use examples <- andThen (Accordion::laid (theme, body.frames))
         use waiting <- andThen (awaited (theme, body.frames, examples))
@@ -61,7 +66,8 @@ module Laying
             shadcn_content::ComponentPage family slug => article (store, location, family, slug, key, theme)
 
     located (store, location) =
-        key = "${shadcn_content::Paths::href location} ${store.wide} ${store.dark}"
+        opened = join store.openCode " "
+        key = "${shadcn_content::Paths::href location} ${store.wide} ${store.dark} ${opened}"
         match store.page.key == key
             true => store
             false => match made (store, location, key)

@@ -27,5 +27,10 @@ module Shelf
     (** The styles `source` wears, by their numbers, as `theme` colours them. *)
     export wardrobe (theme, dark, source) = foldList (numbers (source, \(one : Piece) => one.style), Map (), kept (lines (shadcn_previews::PreviewStyles::all ()), \text => Dresses::read (theme, dark, text)))
 
+    (** Whether upstream keeps any part of `source` moving. *)
+    export lively source =
+        styles = lines (shadcn_previews::PreviewStyles::all ())
+        !isEmpty (filterList (numbers (source, \(one : Piece) => one.style), \number => number >= 0 && contains (listGet styles number ?: "", ";an=")))
+
     (** The pictures `source` shows, by their numbers. *)
     export arts source = foldList (numbers (source, \(one : Piece) => one.art), Map (), kept (lines (shadcn_previews::PreviewArts::all ()), Arts::read))

@@ -115,6 +115,13 @@ union Standing {
     Lifted
 }
 
+# What upstream keeps moving: a spinner's turn and a skeleton's fading.
+union Motion {
+    Resting
+    Spinning
+    Pulsing
+}
+
 # How a box is laid out: CSS's computed values, read once.
 type Lay {
     shape: Shape
@@ -168,6 +175,7 @@ type Lay {
     breaks: Bool
     hidden: Bool
     mirrored: Bool
+    motion: Motion
 }
 
 # One class list of the previews, read for one theme.
@@ -360,6 +368,7 @@ type Art {
 type Touch {
     over: List<Int>
     held: Int
+    clock: Float
 }
 
 # A control where it stands on the page.

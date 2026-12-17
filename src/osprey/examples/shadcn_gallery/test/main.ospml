@@ -134,9 +134,7 @@ noticesTitle = "Notification Settings"
 billingQuestion = "How does billing work?"
 cardQuestion = "What subscription plans do you offer?"
 rtlQuestion = "كيف يمكنني إعادة تعيين كلمة المرور؟"
-// One display frame at `now` milliseconds, as the browser host tells it.
 displayed (now, reduced) = step (\d => Drive::completed (d, frameTicket, true, "{\"now\":${now},\"reduced\":${reduced}}"))
-// Two frames far enough apart for anything to finish.
 rested now =
     displayed (now, false)
     displayed (now + 1000.0, false)
@@ -242,20 +240,19 @@ shipping = "What are your shipping options?"
 returns = "What is your return policy?"
 support = "How can I contact customer support?"
 
-// Whether each of `triggers`, by label, is open.
 open triggers = mapList (triggers, \label => (at label).accessSelected)
 
 test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     address = accordionPage
     opens address
-    labels = ["Previous component, Components", "Next component, Alert", "Base UI", "React Aria", "Radix UI", shipping, returns, support,
-    resetQuestion, "Can I change my subscription plan?", "What payment methods do you accept?",
-    noticesTitle, "Privacy & Security", "Billing & Subscription",
-    "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
-    billingQuestion, "Is my data secure?", "What integrations do you support?",
-    cardQuestion, "How does billing work?, card", "How do I cancel my subscription?",
-    rtlQuestion, "هل يمكنني تغيير خطة الاشتراك الخاصة بي؟", "ما هي طرق الدفع التي تقبلونها؟",
+    labels = ["Previous component, Components", "Next component, Alert", "Base UI", "React Aria", "Radix UI", shipping, returns, support, "View Code, accordion-demo",
+    resetQuestion, "Can I change my subscription plan?", "What payment methods do you accept?", "View Code, accordion-basic",
+    noticesTitle, "Privacy & Security", "Billing & Subscription", "View Code, accordion-multiple",
+    "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?", "View Code, accordion-disabled",
+    billingQuestion, "Is my data secure?", "What integrations do you support?", "View Code, accordion-borders",
+    cardQuestion, "How does billing work?, card", "How do I cancel my subscription?", "View Code, accordion-card",
+    rtlQuestion, "هل يمكنني تغيير خطة الاشتراك الخاصة بي؟", "ما هي طرق الدفع التي تقبلونها؟", "View Code, accordion-rtl",
     "Previous component, Components, end of article", "Next component, Alert, end of article"]
     expect (Semantics::labels (tree ()), join labels "|")
     forEachList [390.0, 830.0, 1440.0] (\width =>
@@ -272,6 +269,15 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
         expect (open [returns], [false])
         tap shipping
         rested 0.0)
+    source = "View Code, accordion-demo"
+    copy = "Copy code, accordion-demo"
+    upper = at source
+    pointer (upper.accessLeft + 2.0, upper.accessTop + 2.0, false)
+    expect (Semantics::offered (tree (), copy), false)
+    tap source
+    expect (Semantics::offered (tree (), source), false)
+    tap copy
+    hostRequested ()
     before = (at shipping).accessTop
     pointer ((at shipping).accessLeft + 2.0, before + 2.0, true)
     pointer ((at support).accessLeft + 2.0, (at support).accessTop + 2.0, false)
@@ -286,7 +292,6 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
         tap support
         expect (open [support], [true]))))
 
-// How far below `upper` the trigger `lower` is, to a tenth of a point.
 apart (upper, lower) = tenth ((at lower).accessTop - (at upper).accessTop)
 
 // The first two panels as tall as `gaps` say, and whether the app asks for another frame.
@@ -323,12 +328,10 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     stands (halfway, false)
     reaches (6108.0, halfway, true)
     reaches (6308.0, ["430", "1170"], false)
-    // Less motion: the first frame ends it.
     tap shipping
     hostRequested ()
     displayed (7000.0, true)
     stands (["970", "430"], false)
-    // A host that cannot tell frames, or tells one badly, leaves the panels open or closed.
     tap returns
     step (\d => Drive::completed (d, frameTicket, false, "no frames here"))
     expect (apart (returns, support), "1170")
@@ -374,7 +377,6 @@ test ("each Accordion example opens its own items: one at a time, several where 
         uses ([cardCancel, rtlPayment], [shipping, reset, notices, bordered])
         uses ([cardBilling, rtlPlan], [shipping, reset, notices, bordered, cardBilling, rtlPlan])
         uses ([cardQuestion, rtlQuestion], [shipping, reset, notices, bordered, cardQuestion, rtlQuestion]))
-    // The bordered example's rows sit inside its border and padding.
     expect (tenth ((at bordered).accessLeft - (at reset).accessLeft), "170")
     expect (tenth ((at reset).accessWidth - (at bordered).accessWidth), "340")))
 
@@ -481,10 +483,8 @@ test ("however long a page is, it sends only what is near the screen, and draws 
             culled = filterList (range (0, count) |> toList, \i => (listGet rows i ?: 0) < (listGet full i ?: 0))
             check "${slug} tile ${n}: distant tiles are culled" true (listLength culled >= satSub count 4)
             hostRequested ()))
-    // Nothing stands between two canvases: a host without a spacing step puts 8 points there.
     program = App::program ()
     expect ((program.programTheme (store ())).spacing, [0, 0])
-    // Every control is still offered, however far away it is.
     offered = length (tree ())
     scrolledTo (0.0, 900.0)
     expect (length (tree ()), offered)

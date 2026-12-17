@@ -40,4 +40,4 @@ module Scrolling
     (** Whether the canvas that starts at `top` and is `tall` points tall is near enough to the screen to draw. *)
     export near (window, top, tall) = match window
         None => true
-        Some shown => top < shown.top + shown.tall + margin && top + tall > shown.top - margin
+        Some shown => Tiling::near (shown.top - margin, shown.top + shown.tall + margin, top, tall)

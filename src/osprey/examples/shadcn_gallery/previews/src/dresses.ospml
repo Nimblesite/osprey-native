@@ -18,7 +18,7 @@ module Dresses
     anywhere () = Cover(start = 0, span = 1)
 
     (** A box as CSS starts one: stacked, its size its content's own. *)
-    export plain () = Lay(shape = Stacked, atom = false, reverse = false, wraps = false, wide = Unset, tall = Unset, leastWide = Unset, leastTall = Unset, mostWide = Unset, mostTall = Unset, pad = none (), margin = flush (), edge = none (), dashed = false, rowGap = 0.0, columnGap = 0.0, items = Normal, self = Normal, along = Normal, selfAlong = Normal, itemsAlong = Normal, grow = 0.0, shrink = 1.0, basis = Unset, columns = [], rows = [], downward = false, columnAt = anywhere (), rowAt = anywhere (), order = 0, standing = InFlow, pins = open (), shiftX = Unset, shiftY = Unset, moveX = 0.0, moveY = 0.0, zoom = 1.0, turn = 0.0, level = 0, ratio = 0.0, scrollLeft = 0.0, scrollTop = 0.0, legend = false, clips = false, ellipsis = false, clamp = 0, kept = false, single = false, breaks = false, hidden = false, mirrored = false)
+    export plain () = Lay(shape = Stacked, atom = false, reverse = false, wraps = false, wide = Unset, tall = Unset, leastWide = Unset, leastTall = Unset, mostWide = Unset, mostTall = Unset, pad = none (), margin = flush (), edge = none (), dashed = false, rowGap = 0.0, columnGap = 0.0, items = Normal, self = Normal, along = Normal, selfAlong = Normal, itemsAlong = Normal, grow = 0.0, shrink = 1.0, basis = Unset, columns = [], rows = [], downward = false, columnAt = anywhere (), rowAt = anywhere (), order = 0, standing = InFlow, pins = open (), shiftX = Unset, shiftY = Unset, moveX = 0.0, moveY = 0.0, zoom = 1.0, turn = 0.0, level = 0, ratio = 0.0, scrollLeft = 0.0, scrollTop = 0.0, legend = false, clips = false, ellipsis = false, clamp = 0, kept = false, single = false, breaks = false, hidden = false, mirrored = false, motion = Resting)
 
     // `50%-12` is half the room less 12 points.
     shared text = match split text "%" ?: []
@@ -189,6 +189,7 @@ module Dresses
         "br" => lay(breaks = true)
         "rl" => lay(mirrored = true)
         "vh" => lay(hidden = true)
+        "an" => lay(motion = if value == "s" => Spinning else Pulsing)
         _ => lay
 
     given (lay, pair) = match split pair "=" ?: []

@@ -124,6 +124,7 @@ type Show {
     shapes: List<Primitive>
     above: List<Primitive>
     held: List<Accessible>
+    lively: Bool
 }
 
 # A preview's frame and the name upstream gives the example in it, with the example once it is laid out.
@@ -131,6 +132,15 @@ type Frame {
     name: String
     place: Area
     shows: List<Show>
+    code: Option<CodePanel>
+}
+
+# Source behind a preview and the canvas button that reveals or copies it.
+type CodePanel {
+    name: String
+    source: List<String>
+    button: Area
+    open: Bool
 }
 
 # What is laid out so far: where it ends, whether a heading came last, and the least space its last block wants after it.
@@ -152,6 +162,7 @@ type Inks {
     code: Rgba
     theme: Theme
     dark: Bool
+    openCode: List<String>
 }
 
 # One canvas of a page: its number down the page, its height and what never changes on it.
@@ -167,6 +178,7 @@ type Laid {
     problem: String
     ground: Rgba
     anchors: List<Anchor>
+    codes: List<CodePanel>
     examples: List<LaidExample>
     shows: List<Show>
     tiles: List<Tile>
@@ -205,10 +217,12 @@ type Store {
     last: String
     navigation: Navigation
     expanded: List<String>
+    openCode: List<String>
     armed: String
     page: Laid
     moving: List<Move>
     clock: Float
     ticking: Bool
+    calm: Bool
     window: Option<Window>
 }

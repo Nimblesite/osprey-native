@@ -5,7 +5,7 @@ namespace gallery
 (** Cuts a painted page into canvases. *)
 module Tiles
     (** The tallest canvas, in points: a browser allows more, but only those near the screen are drawn, so smaller ones send less. *)
-    export limit = 1000.0
+    export limit = Tiling::limit
 
     // A letter stands on a grid of a thousand, its tallest part a little over one line from its baseline.
     letters = 1500.0
@@ -49,26 +49,23 @@ module Tiles
         ui::Strip points colour stroke depth => ui::Strip(points = stripped (points, x, y), color = colour, stroke = stroke, depth = depth)
         other => other
 
-    crosses (top, bottom, reach : Span) = reach.bottom > top && reach.top < bottom
-
     (** Where the canvas numbered `tile`, from 0, starts down the page. *)
-    export top tile = toFloat tile * limit
+    export top tile = Tiling::top (toFloat tile)
 
     (** How tall a page is whose last line ends at `bottom`: upstream's space under it, and never a last canvas shorter than a host draws. *)
-    export tall bottom =
-        page = bottom + 64.0
-        over = page - top (count page - 1)
-        if over < 320.0 && count page > 1 => page + 320.0 - over else max page 1200.0
+    export tall bottom = Tiling::tall bottom
 
     (** How many canvases a page `tall` points long needs. *)
-    export count tall = max 1 (floatToInt (ceil (tall / limit)) ?: 1)
+    export count tall = max 1 (floatToInt (Tiling::count tall) ?: 1)
 
     (** How tall the canvas numbered `tile` is on a page `tall` points long. *)
-    export height (tall, tile) = min limit (tall - top tile)
+    export height (tall, tile) = Tiling::height (tall, toFloat tile)
 
     (** The shapes the canvas numbered `tile` shows, placed from its own top. One that crosses an edge is on both. *)
     export shapes (all, tile) =
-        mapList (filterList (all, \shape => crosses (top tile, top tile + limit, extent shape)), \shape => moved (shape, 0.0, 0.0 - top tile))
+        mapList (filterList (all, \shape =>
+            reach = extent shape
+            Tiling::crosses (reach.top, reach.bottom, toFloat tile)), \shape => moved (shape, 0.0, 0.0 - top tile))
 
     // Keep the authors' order within a row, including rows read from right to left.
     vertically (one, other : ui::Accessible) = if
@@ -78,7 +75,5 @@ module Tiles
 
     (** The controls of canvas `tile` in reading order, each on the canvas with its middle so it is named once. *)
     export controls (all, tile) =
-        held = filterList (all, \one =>
-            middle = one.accessTop + one.accessHeight / 2.0
-            middle >= top tile && middle < top tile + limit)
+        held = filterList (all, \one => Tiling::holds (one.accessTop + one.accessHeight / 2.0, toFloat tile))
         mapList (listSortBy (held, vertically), \one => one(accessTop = one.accessTop - top tile))

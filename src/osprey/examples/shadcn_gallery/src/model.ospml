@@ -94,11 +94,19 @@ type Show =
     shapes : List<ui::Primitive>
     above : List<ui::Primitive>
     held : List<ui::Accessible>
+    lively : bool
 
 type Frame =
     name : string
     place : Area
     shows : List<Show>
+    code : Option<CodePanel>
+
+type CodePanel =
+    name : string
+    source : List<string>
+    button : Area
+    open : bool
 
 type Flow =
     bottom : float
@@ -116,6 +124,7 @@ type Inks =
     code : design::Rgba
     theme : shadcn::Theme
     dark : bool
+    openCode : List<string>
 
 type Tile =
     number : int
@@ -127,6 +136,7 @@ type Laid =
     problem : string
     ground : design::Rgba
     anchors : List<Anchor>
+    codes : List<CodePanel>
     examples : List<LaidExample>
     shows : List<Show>
     tiles : List<Tile>
@@ -157,9 +167,11 @@ type Store =
     last : string
     navigation : Navigation
     expanded : List<string>
+    openCode : List<string>
     armed : string
     page : Laid
     moving : List<Move>
     clock : float
     ticking : bool
+    calm : bool
     window : Option<Window>

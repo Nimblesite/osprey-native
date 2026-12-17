@@ -15,12 +15,12 @@ module Body
         dark => design::Colours::oklch (0.2, 0.0, 0.0, 1.0)
         else => design::Colours::oklch (0.98, 0.0, 0.0, 1.0)
 
-    inks (theme, dark) =
+    inks (theme, dark, opened) =
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
         use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         use rule <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
         use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMuted))
-        Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface dark, theme = theme, dark = dark))
+        Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface dark, theme = theme, dark = dark, openCode = opened))
 
     look (ink, size, height, weight) = Document::textStyle (ink, size, height, weight, 0.0)
 
@@ -91,7 +91,7 @@ module Body
 
     (** The index's closing paragraph uses the same inline typesetting as component pages. *)
     export paragraph (theme, dark, area, spans) =
-        use found <- andThen (inks (theme, dark))
+        use found <- andThen (inks (theme, dark, []))
         Success(value = sentence (found, area, prose found, spans))
 
     joined (all : Flow, made : Flow) =
@@ -198,15 +198,59 @@ module Body
         [show, ..._] => show.place.tall
         [] => unless
 
-    // The frame alone: the app draws the example in it, or it says that it is still to come.
+    codeButton (inks, panel : CodePanel) =
+        bare = look (inks.ink, 14.0, 20.0, 500)
+        colour = if inks.dark => design::Colours::solid (10, 10, 10) else design::Colours::solid (255, 255, 255)
+        style = bare(paint = design::Solid(_0 = colour), border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule), corners = design::Styles::rounded 8.0)
+        label = if panel.open => "Copy" else "View Code"
+        button = panel.button
+        listConcat (Painter::box (style, button, 3)) (Painter::words (style, label, button.left + (button.wide - Painter::wide (style, label)) / 2.0, button.top + 6.0, 4))
+
+    fadeCode (inks, box : Area) =
+        colour = inks.code
+        bare = design::Styles::plain colour
+        stops = [design::Stop(at = 0.0, colour = colour(alpha = 0.0)), design::Stop(at = 1.0, colour = colour)]
+        shade = design::Linear(_0 = design::Gradient(angle = 180.0, stops = stops))
+        Painter::box (bare(paint = shade, corners = design::Styles::rounded corner), box, 2)
+
+    visible (panel : CodePanel) = if panel.open => panel.source else match panel.source
+        [one, two, three, ..._] => [one, two, three]
+        some => some
+
+    codeFrame (frame : Area, panel) =
+        tall = 24.5 * toFloat (listLength (visible panel)) + 28.0
+        frame(top = frame.top + frame.tall - 1.0, tall = tall)
+
+    codeFigure (inks, box : Area, panel : CodePanel) =
+        height = 24.5
+        width = satSub (floatToInt ((box.wide - 32.0) / 8.4) ?: 0) 1
+        source = codeLines (inks, box.left + 16.0, box.top + 14.0, height, mapList (visible panel, fitting width), 1, false, [])
+        ground = listConcat (Painter::fill (inks.code, box, corner, 0)) (Painter::fill (inks.code, box(tall = corner), 0.0, 0))
+        fade = if panel.open => [] else fadeCode (inks, box)
+        listConcat ground (listConcat (line (inks.rule, box.left, box.top, box.wide)) (listConcat source (listConcat fade (codeButton (inks, panel)))))
+
+    framedCode (inks, frame : Area, code, bottom) =
+        shapes = match code
+            Some panel => codeFigure (inks, codeFrame (frame, panel), panel)
+            None => []
+        bare = design::Styles::plain inks.rule
+        edge = bare(corners = design::Styles::rounded corner, border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule))
+        listConcat shapes (Painter::box (edge, frame(tall = bottom - frame.top), 0))
+
+    // The example and its source share the same frame.
     preview (inks, area, all, attributes) =
         below (all, 16.0, \top =>
             name = attribute (attributes, "name")
             shows = Showing::begun (inks.theme, inks.dark, name, area.left, top, area.wide)
             frame = Area(left = area.left, top = top, wide = area.wide, tall = framed (shows, height (attribute (attributes, "previewClassName"))) + 2.0)
-            bare = design::Styles::plain inks.rule
-            edge = bare(corners = design::Styles::rounded corner, border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule))
-            Flow(bottom = top + frame.tall, headed = false, after = 48.0, shapes = Painter::box (edge, frame, 0), anchors = [], frames = [Frame(name = name, place = frame, shows = shows)]))
+            code = CodePanels::panel (name, frame, attribute (attributes, "hideCode") == "true", inks.openCode)
+            bottom = match code
+                Some panel =>
+                    box = codeFrame (frame, panel)
+                    box.top + box.tall
+                None => frame.top + frame.tall
+            shapes = framedCode (inks, frame, code, bottom)
+            Flow(bottom = bottom, headed = false, after = 48.0, shapes = shapes, anchors = [], frames = [Frame(name = name, place = frame, shows = shows, code = code)]))
 
     tabNames inside = match inside
         [] => []
@@ -310,8 +354,8 @@ module Body
     available slug = filterList (shadcn_content::Paths::families (), \one => listContains (shadcn_content::Pages::entries one) slug)
 
     (** The family tabs, then every block of `page`, from `top` down `area`'s column: its shapes, the places that lead elsewhere, its frames for the examples, and where it ends. *)
-    export laid (page : shadcn_content::Page, location, family, slug, area, top, theme, dark) =
-        use found <- andThen (inks (theme, dark))
+    export laid (page : shadcn_content::Page, location, family, slug, area, top, theme, dark, opened) =
+        use found <- andThen (inks (theme, dark, opened))
         families = available slug
         bar = strip (found, area.left, top, mapList (families, title), title family, 24.0)
         Success(value = blocks (found, area, Flow(bottom = top + switcher, headed = false, after = 0.0, shapes = bar, anchors = links (found, location, slug, families, area.left, top), frames = []), page.blocks))

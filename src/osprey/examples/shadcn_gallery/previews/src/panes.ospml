@@ -117,9 +117,9 @@ module Panes
         middle = top + run.y + mine.text.lineHeight / 2.0
         if shows (limit, left + run.x + 1.0, middle) => listConcat all (gallery::Painter::words (mine(opacity = share), showing (limit, mine, run.text, left + run.x), left + run.x, top + run.y, depth)) else all
 
-    picture (theme, arts, node : Grown, look, area : gallery::Area, limit, depth) = match mapGet arts "${node.piece.art}"
+    picture (theme, arts, turn, node : Grown, look, area : gallery::Area, limit, depth) = match mapGet arts "${node.piece.art}"
         Error _ => []
-        Success art => if shows (limit, area.left + area.wide / 2.0, area.top + area.tall / 2.0) => Arts::drawn (theme, Arts::turned (art, node.dress.lay.turn), look, area, depth) else []
+        Success art => if shows (limit, area.left + area.wide / 2.0, area.top + area.tall / 2.0) => Arts::drawn (theme, Arts::turned (art, turn), look, area, depth) else []
 
     // A text field's words use its inline direction and the padding on that side.
     entered (node : Grown, look : design::BoxStyle, area : gallery::Area, depth) = if
@@ -149,16 +149,31 @@ module Panes
                 kept = cut (area, clip.area)
                 Some(value = Clip(area = kept, corners = trimmed (corners, kept, clip)))
 
+    // How far through its round of `period` milliseconds the clock is, from 0 to 1.
+    round (touch : Touch, period) = touch.clock / period - floor (touch.clock / period)
+
+    // How far a spinner has turned: once round each second.
+    turned (touch : Touch, lay : Lay) = if lay.motion == Spinning => lay.turn + 360.0 * round (touch, 1000.0) else lay.turn
+
+    // How much of a skeleton shows: all, half after a second, and all again after two, on the curve of `animate-pulse`.
+    showingNow (touch : Touch, lay : Lay) =
+        at = 2.0 * round (touch, 2000.0)
+        eased = \x => gallery::Movement::eased ([0.4, 0.0, 0.6, 1.0], x)
+        if
+            lay.motion != Pulsing => 1.0
+            at < 1.0 => 1.0 - 0.5 * eased at
+            else => 0.5 + 0.5 * eased (at - 1.0)
+
     pane (theme, arts, touch : Touch, box : Boxed, left : float, top : float, share : float, above : Option<design::BoxStyle>, limit : Option<Clip>, depth) =
         node = box.node
         edits = live (touch, node)
         look = worn (node, edits, above)
-        all = share * look.opacity
+        all = share * look.opacity * showingNow (touch, node.dress.lay)
         seen = look(opacity = all)
         area = gallery::Area(left = left, top = top, wide = box.wide, tall = box.tall)
         below = if isEmpty edits && above == None => None else Some(value = look)
         inner = within (box, look, area, limit)
-        own = listConcat (clipped (seen, node.dress.lay, area, limit, depth)) (listConcat (picture (theme, arts, node, seen, area, limit, depth)) (entered (node, seen, area, depth)))
+        own = listConcat (clipped (seen, node.dress.lay, area, limit, depth)) (listConcat (picture (theme, arts, turned (touch, node.dress.lay), node, seen, area, limit, depth)) (entered (node, seen, area, depth)))
         said = foldList (box.runs, own, words (seen, node.piece.number, all, below != None, left, top, inner, depth))
         foldList (ordered box.spots, said, \(sofar, spot : Spot) => if spot.box.node.dress.lay.hidden => sofar else listConcat sofar (pane (theme, arts, touch, spot.box, left + spot.x, top + spot.y, all, below, inner, depth)))
 

@@ -41,13 +41,12 @@ module Oracle
     (** The setting upstream was recorded in. *)
     export setting (theme, mirrored) = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 1280.0, mirrored = mirrored)
 
-    standing (setting, one) =
-        wardrobe = Dressing::wardrobe (setting, one)
+    standing (setting, one, known) =
+        wardrobe = Dressing::wardrobe (setting, one, known)
         grown (wardrobe, Dressing::piece (setting, one, wardrobe))
 
-    (** `one` laid out `wide` points wide. *)
-    export stage (setting : shadcn_ui::Setting, one, wide) =
-        shadcn_ui::Arranging::stage (standing (setting, shadcn_ui::Living::page (shadcn_ui::Living::shown (Map (), shadcn_ui::Living::numbered (one, 0)))), wide, None)
+    // The page as it is shown, 638 points wide.
+    stage (setting : shadcn_ui::Setting, one) = shadcn_ui::Arranging::stage (standing (setting, shadcn_ui::Living::page one, []), 638.0, None)
 
     grown (wardrobe, piece) = shadcn_ui::Growing::grown (wardrobe, muted, look (), piece)
 
@@ -68,8 +67,11 @@ module Oracle
         places = mapList (recorded ("rects", name), \line => mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
         filterList (paired (rows, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !unseen one.part)
 
-    // Base UI keeps a hidden input beside a control for a form to read: nobody sees it or uses it.
-    unseen (part : Part) = part.box.node.piece.kind == shadcn_ui::Entry && shadcn_ui::Growing::points part.box.node.dress.lay.margin.top == -1.0
+    // Base UI keeps a hidden input beside a control for a form to read, and an empty box that catches the Tab key: nobody sees or uses them.
+    unseen (part : Part) =
+        piece = part.box.node.piece
+        lay = part.box.node.dress.lay
+        if piece.kind == shadcn_ui::Entry => shadcn_ui::Growing::points lay.margin.top == -1.0 else piece.role == shadcn_ui::NoRole && isEmpty piece.kids && lay.standing == shadcn_ui::Lifted && part.box.tall == 0.0
 
     paired (rows, places : List<List<float>>, parts : List<Part>, spare, done) = match rows
         [] => listReverse done
@@ -120,12 +122,76 @@ module Oracle
             [] => done
             [other, ...others] => compared (rest, others, listConcat done (faults (one, other)))
 
+    tallied (title, mine, theirs) = if listLength mine == listLength theirs => [] else ["${title} has ${listLength mine} parts, upstream ${listLength theirs}"]
+
+    // Where upstream's window was around the preview when it was recorded.
+    window = shadcn_ui::Area(left = -321.0, top = -200.0, wide = 1280.0, tall = 900.0)
+
+    resting (theme, name) = setting (theme, (listGet (frame name) 2 ?: "") == "rtl")
+
+    mineIn (theme, name, one) = flat (stage (resting (theme, name), one), 0.0, 0.0, 0)
+
     (** Everything in which `one` differs from the recorded preview `name`. *)
     export differences (theme, name, one) =
-        mine = flat (stage (setting (theme, (listGet (frame name) 2 ?: "") == "rtl"), one, 638.0), 0.0, 0.0, 0)
+        mine = mineIn (theme, name, shadcn_ui::Living::shown (Map (), one))
         theirs = measured (name, flat (captured (theme, name), 0.0, 0.0, 0))
-        count = if listLength mine == listLength theirs => [] else ["${name} has ${listLength mine} parts, upstream ${listLength theirs}"]
-        listConcat count (compared (mine, theirs, []))
+        listConcat (tallied (name, mine, theirs)) (compared (mine, theirs, []))
+
+    // A recorded part among others of a popup, where the engine puts it.
+    loosely (parts : List<Part>) = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))
+
+    areaOf (parts : List<Part>, number) = match filterList (parts, \(part : Part) => part.box.node.piece.number == number)
+        [part, ..._] => shadcn_ui::Area(left = part.left, top = part.top, wide = part.box.wide, tall = part.box.tall)
+        [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
+
+    popup (setting, page) = \(one : shadcn_ui::Afloat) =>
+        anchor = areaOf (page, one.anchor)
+        spot = shadcn_ui::Popups::placed (one.place, standing (setting, one.element, shadcn_ui::Popups::variables (anchor, window)), anchor, window)
+        flat (spot.box, spot.x, spot.y, 0)
+
+    layered (theme, source) = \(one : preview::Layer) =>
+        node = grown (preview::Shelf::wardrobe (theme, false, source), one.piece)
+        loosely (flat (shadcn_ui::Arranging::stage (node, one.place.wide, preview::Exhibits::viewport one), one.place.left, one.place.top, 0))
+
+    // Upstream wraps a popup in boxes that place it: what matters starts where as many parts are left as ours has.
+    core (mine, theirs : List<Measured>) = listDrop theirs (max 0 (satSub (listLength theirs) (listLength mine)))
+
+    popups (title, mine : List<List<Part>>, theirs : List<List<Measured>>) =
+        ours = foldList (mine, [], \(all, one) => listConcat all one)
+        want = core (ours, foldList (theirs, [], \(all, one) => listConcat all one))
+        listConcat (tallied ("${title}'s popup", ours, want)) (compared (ours, want, []))
+
+    // What using a recorded control changes, on the page and over it.
+    turned (theme, name, one, source : preview::Source) = \(change : preview::Change) =>
+        way = match change.way
+            preview::Press => shadcn_ui::Press
+            preview::Over => shadcn_ui::Over
+            preview::Menu => shadcn_ui::Menu
+        before = mineIn (theme, name, shadcn_ui::Living::shown (Map (), one))
+        recordedBefore = filterList (flat (captured (theme, name), 0.0, 0.0, 0), \part => !unseen part)
+        title = "${name}, after control ${change.control}"
+        match matching (before, recordedBefore, change.control)
+            None => ["${title}: there is no such control"]
+            Some number =>
+                after = shadcn_ui::Living::shown (shadcn_ui::Living::used (Map (), one, number, way), one)
+                page = mineIn (theme, name, after)
+                exhibit = preview::Exhibits::used (preview::Exhibits::begun (source, 0.0, 0.0), change.control, change.way)
+                node = grown (preview::Shelf::wardrobe (theme, false, source), preview::Exhibits::current exhibit)
+                want = loosely (flat (shadcn_ui::Arranging::stage (node, 638.0, None), 0.0, 0.0, 0))
+                over = popups (title, mapList (shadcn_ui::Living::afloat after, popup (resting (theme, name), page)), mapList (change.layers, layered (theme, source)))
+                mapList (listConcat (listConcat (tallied (title, page, want)) (compared (page, want, []))) over, \line => "${title}: ${line}")
+
+    // The number of our part that stands where the recorded control does in reading order.
+    matching (mine : List<Part>, theirs : List<Part>, control) = match mine
+        [] => None
+        [one, ...rest] => match theirs
+            [] => None
+            [other, ...others] => if other.box.node.piece.number == control => Some(value = one.box.node.piece.number) else matching (rest, others, control)
+
+    (** Everything in which using each control of `one` differs from what it did on upstream's page. *)
+    export reactions (theme, name, one) =
+        source = preview::Sources::read (name, join (recorded ("trees", name)) "\n")
+        foldList (mapList (source.changes, turned (theme, name, one, source)), [], \(all, found) => listConcat all found)
 
     aligned text = match text
         "start" => "items-start"
@@ -140,4 +206,4 @@ module Oracle
     (** `one` in the frame upstream shows the preview `name` in. *)
     export framed (name, one) =
         fields = frame name
-        Elements::box ("relative flex h-72 w-full justify-center p-10 ${aligned (listGet fields 1 ?: "")} ${listGet fields 3 ?: ""}", [one])
+        shadcn_ui::Living::numbered (Elements::box ("relative flex h-72 w-full justify-center p-10 ${aligned (listGet fields 1 ?: "")} ${listGet fields 3 ?: ""}", [one]), 0)

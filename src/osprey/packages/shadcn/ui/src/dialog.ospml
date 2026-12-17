@@ -1,0 +1,37 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/dialog.tsx`.
+namespace shadcn_ui
+
+(** A window over the page, which keeps a person's place until it is closed. *)
+module Dialog
+    keeper () = Nearest(part = ComponentDialog)
+
+    (** `<Dialog>`. *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<DialogTrigger render={one}>`. *)
+    export trigger one = Elements::opening (Elements::also (one, SlotDialogTrigger), Press, keeper ())
+
+    (** `<DialogClose render={one}>`. *)
+    export close one = Elements::pressing (one, keeper (), Clear, On)
+
+    cross () = close (Elements::called (Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconX, "")]), SlotDialogClose), "Close"))
+
+    (** `<DialogContent showCloseButton={false} className>`. *)
+    export bare (classes, kids) =
+        window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotDialogContent, [], kids), SlotDialogTitle), classes)
+        Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotDialogOverlay, [], []), window]), keeper (), Covering)
+
+    (** `<DialogContent className>`, with a cross to close it. *)
+    export content (classes, kids) = bare (classes, listAppend kids (cross ()))
+
+    (** `<DialogHeader>`. *)
+    export header kids = Elements::part (TagDiv, SlotDialogHeader, [], kids)
+
+    (** `<DialogFooter>`. *)
+    export footer kids = Elements::part (TagDiv, SlotDialogFooter, [], kids)
+
+    (** `<DialogTitle>`. *)
+    export title kids = Elements::named (Elements::part (TagHeading, SlotDialogTitle, [], kids), OtherRole, "")
+
+    (** `<DialogDescription>`. *)
+    export description kids = Elements::part (TagParagraph, SlotDialogDescription, [], kids)

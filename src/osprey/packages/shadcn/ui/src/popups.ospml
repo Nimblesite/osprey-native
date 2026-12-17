@@ -1,0 +1,66 @@
+// [SHADCN-COMPONENTS] Where an open popup goes: beside its anchor, on the other side when there is no room, and always inside the window.
+namespace shadcn_ui
+
+(** Sizes and places what is drawn over the page. *)
+module Popups
+    margin = 5.0
+
+    right (area : Area) = area.left + area.wide
+
+    bottom (area : Area) = area.top + area.tall
+
+    // The side opposite, for a popup that does not fit.
+    facing side = match side
+        Above => Below
+        Below => Above
+        Before => Beyond
+        Beyond => Before
+
+    // The room between the anchor and the window's edge on one side.
+    room (side, anchor : Area, window : Area) = match side
+        Above => anchor.top - window.top
+        Below => bottom window - bottom anchor
+        Before => anchor.left - window.left
+        Beyond => right window - right anchor
+
+    upright side = side == Above || side == Below
+
+    settled (side, gap, anchor, window, wide, tall) =
+        needs = gap + margin + (if upright side => tall else wide)
+        if room (side, anchor, window) >= needs || room (facing side, anchor, window) < needs => side else facing side
+
+    along (lined, start, length, own, shift) = match lined
+        AtStart => start + shift
+        InMiddle => start + (length - own) / 2.0 + shift
+        AtEnd => start + length - own - shift
+
+    within (start, own, least, most) = max (least + margin) (min start (most - margin - own))
+
+    beside (place, anchor : Area, window : Area, wide, tall) = match place
+        Covering => window
+        Beside wanted lined gap shift =>
+            side = settled (wanted, gap, anchor, window, wide, tall)
+            across = within (along (lined, anchor.left, anchor.wide, wide, shift), wide, window.left, right window)
+            down = within (along (lined, anchor.top, anchor.tall, tall, shift), tall, window.top, bottom window)
+            match side
+                Above => Area(left = across, top = anchor.top - gap - tall, wide = wide, tall = tall)
+                Below => Area(left = across, top = bottom anchor + gap, wide = wide, tall = tall)
+                Before => Area(left = anchor.left - gap - wide, top = down, wide = wide, tall = tall)
+                Beyond => Area(left = right anchor + gap, top = down, wide = wide, tall = tall)
+
+    (** What upstream's classes know of a popup's anchor and the window around it. *)
+    export variables (anchor : Area, window : Area) = [
+        Attribute(key = "--anchor-width", value = "${anchor.wide}px"),
+        Attribute(key = "--anchor-height", value = "${anchor.tall}px"),
+        Attribute(key = "--available-width", value = "${window.wide - margin * 2.0}px"),
+        Attribute(key = "--available-height", value = "${max (room (Above, anchor, window)) (room (Below, anchor, window)) - margin}px")
+    ]
+
+    (** The popup `node` laid out where it belongs in `window`. *)
+    export placed (place, node : Grown, anchor, window : Area) = match place
+        Covering => Spot(x = window.left, y = window.top, box = Arranging::stage (node, window.wide, Some(value = window.tall)))
+        _ =>
+            box = Arranging::arrange (node, Arranging::fitted (node, window.wide - margin * 2.0), None, Some(value = window.tall))
+            // Upstream stands a popup on whole points.
+            at = beside (place, anchor, window, box.wide, box.tall)
+            Spot(x = floor (at.left + 0.5), y = floor (at.top + 0.5), box = box)

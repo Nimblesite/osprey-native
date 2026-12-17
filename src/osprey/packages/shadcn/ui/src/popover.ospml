@@ -1,0 +1,29 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/popover.tsx`.
+namespace shadcn_ui
+
+(** A small window beside the control that opens it. *)
+module Popover
+    keeper () = Nearest(part = ComponentPopover)
+
+    (** `<Popover>`. *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<PopoverTrigger render={one}>`. *)
+    export trigger one = Elements::opening (Elements::also (one, SlotPopoverTrigger), Press, keeper ())
+
+    (** `<PopoverContent side align sideOffset alignOffset className>`. *)
+    export beside (side, lined, gap, shift, classes, kids) =
+        window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotPopoverContent, [], kids), SlotPopoverTitle), classes)
+        Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+
+    (** `<PopoverContent className>`: below the control, in its middle. *)
+    export content (classes, kids) = beside (Below, InMiddle, 4.0, 0.0, classes, kids)
+
+    (** `<PopoverHeader>`. *)
+    export header kids = Elements::part (TagDiv, SlotPopoverHeader, [], kids)
+
+    (** `<PopoverTitle>`. *)
+    export title kids = Elements::named (Elements::part (TagHeading, SlotPopoverTitle, [], kids), OtherRole, "")
+
+    (** `<PopoverDescription>`. *)
+    export description kids = Elements::part (TagParagraph, SlotPopoverDescription, [], kids)

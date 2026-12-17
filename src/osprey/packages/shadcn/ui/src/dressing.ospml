@@ -31,6 +31,7 @@ module Dressing
         TagTableCell => "td"
         TagCaption => "caption"
         TagNav => "nav"
+        TagSelect => "select"
         TagLabel => "label"
         TagFieldset => "fieldset"
         TagLegend => "legend"
@@ -121,6 +122,7 @@ module Dressing
     natural (lay : Lay, tag) = match tag
         "span" | "a" | "kbd" | "code" | "label" => lay(shape = Inline, atom = true)
         "button" | "input" | "textarea" => lay(atom = true, single = false)
+        "select" => lay(atom = true, single = true, kept = true)
         "table" => lay(shape = Tabled)
         "thead" | "tbody" | "tfoot" => lay(shape = Rows)
         "tr" => lay(shape = TableRow)
@@ -191,11 +193,11 @@ module Dressing
     (** The component `one` as pieces to lay out, with the lines and shades its classes add before and after its parts. *)
     export piece (setting : Setting, one : Element, wardrobe) = flanked (wardrobe, (cast (setting.preset, one)).piece)
 
-    (** What every piece of `one` wears, by its number. *)
-    export wardrobe (setting : Setting, one : Element) =
+    (** What every piece of `one` wears, by its number. `known` are the CSS variables around it, such as `--anchor-width`. *)
+    export wardrobe (setting : Setting, one : Element, known) =
         plain = Dresses::plain ()
         seen = (cast (setting.preset, one)).seen
-        worn (setting, Matching::root seen, Passed(reachers = [], variables = [], lay = plain(mirrored = setting.mirrored)), Map ())
+        worn (setting, Matching::root seen, Passed(reachers = [], variables = known, lay = plain(mirrored = setting.mirrored)), Map ())
 
     drawn (one : Element, all) =
         own = match one.picture

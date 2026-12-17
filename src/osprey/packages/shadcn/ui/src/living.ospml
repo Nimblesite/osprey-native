@@ -43,10 +43,28 @@ module Living
     (** `one` in the state `memory` has it in, without what is hidden. *)
     export shown (memory, one : Element) = settled (memory, [], one)
 
+    homeOf (states, keeper) = match nearest (states, keeper)
+        Some kept => kept.number
+        None => -1
+
+    hung (states, floats) = match floats
+        Some one => Some(value = one(home = homeOf (states, one.keeper)))
+        None => None
+
+    housed (states, one : Element) = one(homes = mapList (one.anchors, \keeper => homeOf (states, keeper)), floats = hung (states, one.floats))
+
+    // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
+    standing (memory, states) = \(all, kid : Element) => if
+        hidden (around (memory, kid, states), kid) => all
+        kid.tag == TagNothing =>
+            inside = settled (memory, states, kid)
+            listConcat all inside.kids
+        else => listAppend all (settled (memory, states, kid))
+
     settled (memory, above, one : Element) =
         states = around (memory, one, above)
-        told = foldList (one.marks, one, marked states)
-        told(kids = foldList (one.kids, [], \(all, kid : Element) => if hidden (around (memory, kid, states), kid) => all else listAppend all (settled (memory, states, kid))))
+        told = housed (states, foldList (one.marks, one, marked states))
+        told(kids = foldList (one.kids, [], standing (memory, states)))
 
     changed (kept : Kept, deed : Deed) =
         has = holding (kept.values, deed.value)
@@ -74,19 +92,17 @@ module Living
     (** What of a shown tree stands on the page: all but its popups. *)
     export page one = grounded one
 
-    anchored (one : Element, keeper) = foldList (one.kids, if !isEmpty (filterList (one.anchors, \other => same (other, keeper))) => one.number else -1, \(found, kid) => if found >= 0 => found else anchored (kid, keeper))
-
-    // `home` is the nearest element around that keeps the popup's state: its trigger is in there too.
-    risen (one : Element, homes : List<Element>) =
-        within = if isEmpty one.keeps => homes else listPrepend homes one
-        own = match one.floats
-            Some floats => [Afloat(element = grounded one, place = floats.place, anchor = beside (within, floats.keeper))]
-            None => []
-        foldList (one.kids, own, \(all, kid) => listConcat all (risen (kid, within)))
-
-    beside (homes : List<Element>, keeper) = match filterList (homes, \(home : Element) => !isEmpty (filterList (home.keeps, \(keeps : Keeps) => same (keeps.keeper, keeper))))
-        [home, ..._] => anchored (home, keeper)
+    firstOf found = match filterList (found, \number => number >= 0)
+        [number, ..._] => number
         [] => -1
 
+    anchor (one : Element, home) = if listContains one.homes home => one.number else firstOf (mapList (one.kids, \kid => anchor (kid, home)))
+
+    risen (whole : Element, one : Element) =
+        own = match one.floats
+            Some floats => [Afloat(element = grounded one, place = floats.place, anchor = anchor (whole, floats.home))]
+            None => []
+        foldList (one.kids, own, \(all, kid) => listConcat all (risen (whole, kid)))
+
     (** The popups open in a shown tree, the lowest first. *)
-    export afloat one = risen (one, [])
+    export afloat one = risen (one, one)

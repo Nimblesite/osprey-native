@@ -10,6 +10,9 @@ One module per upstream file: `base/ui/dialog.tsx` is `packages/shadcn/ui/src/di
 - A part takes `kids`, or `(props, kids)` when it has typed props. Each prop value is a function: `Button::outline ()`.
 - The classes come from `Slot` and `BaseProp`. Never copy a class list from a `cn-*` style into a module.
 - `render={<Button />}` is `Elements::also (button, SlotDialogTrigger)`.
+- A part with no element of its own upstream, such as `<Dialog>`, is `Elements::group`.
+- A popup's content is `Elements::floating`, with `Beside(side, lined, gap, shift)` from upstream's defaults, or `Covering` for a window over the page. `popover.ospml` and `dialog.ospml` are the patterns; `tabs.ospml` is the one for a choice.
+- `Elements::titled` names a window by its title.
 - State is data: `Elements::keeping` holds it, `pressing` changes it, `marked` and `opened` show it, `floating` draws a popup while it is on.
 
 ## Write an example

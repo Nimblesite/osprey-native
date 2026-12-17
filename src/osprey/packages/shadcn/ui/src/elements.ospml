@@ -94,13 +94,14 @@ module Elements
     (** `one`, which does `move` with `value` to the nearest state `keeper` when a person presses it. *)
     export pressing (one : Element, keeper, move, value) = one(deeds = listAppend one.deeds (Deed(way = Press, keeper = keeper, move = move, value = value)))
 
+    expanded keeper = Telling(keeper = keeper, value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], only = false)
+
     (** `one` as a control that opens the popup of `keeper`, which then stands beside it. *)
     export opening (one : Element, way, keeper) =
         facts = one.facts
-        one(facts = facts(popup = true), anchors = listAppend one.anchors keeper, deeds = listAppend one.deeds (Deed(way = way, keeper = keeper, move = Flip, value = On)), marks = listAppend one.marks (openMark (keeper, On, false)))
+        one(facts = facts(popup = way != Over), anchors = listAppend one.anchors keeper, deeds = listAppend one.deeds (Deed(way = way, keeper = keeper, move = Flip, value = On)), marks = listAppend one.marks (expanded keeper))
 
-    openMark (keeper, value, only) =
-        Telling(keeper = keeper, value = value, meaning = Opened, on = [Trait(name = TraitDataOpen, value = ValPresent)], off = [Trait(name = TraitDataClosed, value = ValPresent)], only = only)
+    openMark (keeper, value, only) = Telling(keeper = keeper, value = value, meaning = Opened, on = [Trait(name = TraitDataOpen, value = ValPresent)], off = [Trait(name = TraitDataClosed, value = ValPresent)], only = only)
 
     (** `one`, marked open while the state `keeper` holds `value`, and there at all only then when `only`. *)
     export opened (one : Element, keeper, value, only) = one(marks = listAppend one.marks (openMark (keeper, value, only)))
@@ -113,5 +114,10 @@ module Elements
 
     (** `one` drawn over the page while the state `keeper` is on. *)
     export floating (one : Element, keeper, place) =
-        shown = opened (one, keeper, On, true)
-        shown(floats = Some(value = Floats(keeper = keeper, place = place, home = -1)))
+        shown = openMark (keeper, On, true)
+        one(marks = listAppend one.marks (shown(meaning = Unspoken)), floats = Some(value = Floats(keeper = keeper, place = place, home = -1)))
+
+    titles (one : Element, slot) = if listContains one.slots slot => heard one else foldList (one.kids, "", \(found, kid : Element) => if found != "" => found else titles (kid, slot))
+
+    (** `one` named by the title in it, which fills `slot`, as upstream's windows are. *)
+    export titled (one : Element, slot) = one(role = OtherRole, label = titles (one, slot))

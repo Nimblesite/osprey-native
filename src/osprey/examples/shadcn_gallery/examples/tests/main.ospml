@@ -10,12 +10,14 @@ chosen () =
     only = env "ONLY" ?: ""
     filterList (shadcn_examples::Examples::names (), \name => only == "" || startsWith (name, only))
 
-compared (theme, name) = match shadcn_examples::Examples::find name
+compared check = \(theme, name) => match shadcn_examples::Examples::find name
     None => expect ("${name} is missing", "")
-    Some one => expect (join (Oracle::differences (theme, name, Oracle::framed (name, one))) "\n", "")
+    Some one => expect (join (check (theme, name, Oracle::framed (name, one))) "\n", "")
 
-held () = match Oracle::theme false
+each check = match Oracle::theme false
     Error message => expect (message, "")
-    Success theme => forEachList (chosen ()) (\name => compared (theme, name))
+    Success theme => forEachList (chosen ()) (\name => (compared check) (theme, name))
 
-test ("an example stands, reads and looks as upstream's does", \() => ui::Runtime::checked held)
+test ("an example stands, reads and looks as upstream's does", \() => ui::Runtime::checked (\() => each Oracle::differences))
+
+test ("using a control does what it does on upstream's page", \() => ui::Runtime::checked (\() => each Oracle::reactions))

@@ -27,20 +27,16 @@ module Names
     (** The extensions the media chooser offers. *)
     export mediaTypes () = ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "mp4", "webm", "mov", "mp3", "wav", "ogg", "m4a", "flac"]
 
-    safeByte byte = match contains "abcdefghijklmnopqrstuvwxyz0123456789._-" byte
-        true => byte
-        false => "-"
+    safeByte byte = if contains "abcdefghijklmnopqrstuvwxyz0123456789._-" byte => byte else "-"
 
-    cleaned (name, index) = match index >= length name
-        true => ""
-        false => safeByte (substring name index (satAdd index 1) ?: "-") + cleaned (name, satAdd index 1)
+    cleaned (name, index) = if
+        index >= length name => ""
+        else => safeByte (substring name index (satAdd index 1) ?: "-") + cleaned (name, satAdd index 1)
 
     (** A chosen file's name made safe for [CMS-PATH-SAFE]: lowercase, with anything else as `-`. *)
     export safeName name =
         made = cleaned (toLowerCase (trim name), 0)
-        match startsWith made "." || made == ""
-            true => "upload${made}"
-            false => made
+        if startsWith made "." || made == "" => "upload${made}" else made
 
     (** The last segment of `path`. *)
     export base path = listGet (listReverse (split path "/" ?: [])) 0 ?: path

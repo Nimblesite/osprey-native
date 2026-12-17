@@ -26,9 +26,9 @@ module Syntax
     plain b = word b == false && b != 34 && b != 39 && b != 96 && b != 35 && b != 47
 
     // The offset of the first byte from `at` that fails `test`.
-    span (text, at, test) = match at < length text && test (byte (text, at))
-        true => span (text, satAdd at 1, test)
-        false => at
+    span (text, at, test) = if
+        at < length text && test (byte (text, at)) => span (text, satAdd at 1, test)
+        else => at
 
     // A quoted string runs to the next matching quote, or to the end when it never closes.
     closing (text, quote) = match indexOf (drop text 1) quote ?: -1
@@ -36,32 +36,30 @@ module Syntax
         found => satAdd found 2
 
     // Capitalised names are types; other names keep the body ink.
-    nameInk name = match byte (name, 0) >= 65 && byte (name, 0) <= 90
-        true => "synType"
-        false => "ink"
+    nameInk name = if byte (name, 0) >= 65 && byte (name, 0) <= 90 => "synType" else "ink"
 
-    keywordInk name = match length (filterList (keywords (), \key => key == name)) > 0
-        true => "synKeyword"
-        false => nameInk name
+    keywordInk name = if
+        length (filterList (keywords (), \key => key == name)) > 0 => "synKeyword"
+        else => nameInk name
 
     named name = Token(tokenSize = length name, tokenInk = keywordInk name)
 
-    worded text = match word (byte (text, 0))
-        true => named (take text (span (text, 0, word)))
-        false => Token(tokenSize = max 1 (span (text, 0, plain)), tokenInk = "synPunct")
+    worded text = if
+        word (byte (text, 0)) => named (take text (span (text, 0, word)))
+        else => Token(tokenSize = max 1 (span (text, 0, plain)), tokenInk = "synPunct")
 
-    numeric text = match digit (byte (text, 0))
-        true => Token(tokenSize = span (text, 0, \b => word b || b == 46), tokenInk = "synNumber")
-        false => worded text
+    numeric text = if
+        digit (byte (text, 0)) => Token(tokenSize = span (text, 0, \b => word b || b == 46), tokenInk = "synNumber")
+        else => worded text
 
-    quoted text = match startsWith text "\"" || startsWith text "'" || startsWith text "`"
-        true => Token(tokenSize = closing (text, take text 1), tokenInk = "synString")
-        false => numeric text
+    quoted text = if
+        startsWith text "\"" || startsWith text "'" || startsWith text "`" => Token(tokenSize = closing (text, take text 1), tokenInk = "synString")
+        else => numeric text
 
     // The token `text` starts with.
-    token text = match startsWith text "//" || startsWith text "#"
-        true => Token(tokenSize = max 1 (indexOf text "\n" ?: length text), tokenInk = "synComment")
-        false => quoted text
+    token text = if
+        startsWith text "//" || startsWith text "#" => Token(tokenSize = max 1 (indexOf text "\n" ?: length text), tokenInk = "synComment")
+        else => quoted text
 
     (** `code` as monospaced runs, each in its syntax colour. *)
     export runs code = match code

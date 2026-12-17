@@ -50,13 +50,9 @@ module App
 
     dialogs store = listConcat (listConcat (when (store.creating, \() => Ui::framed (Kit::surface ("", "", 0, 80), dialog store))) (when (store.leaving != "", \() => leavingDialog store))) (when (store.confirming, \() => deleteDialog store))
 
-    when (shown, node) = match shown
-        true => [node ()]
-        false => []
+    when (shown, node) = if shown => [node ()] else []
 
-    drawers store = match store.showingHistory
-        true => [history store]
-        false => []
+    drawers store = if store.showingHistory => [history store] else []
 
     notices store = match store.notice.noticeHeading
         "" => []

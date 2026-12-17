@@ -131,9 +131,12 @@ module Rulings
 
     free text = if contains (text, ":not(:has(") || !contains (text, "&") => satMul (counted text) 10 else weighed text
 
+    // In CSS nesting, a branch without `&` inside a nested selector list (`&>a,b`) is still scoped under `&`.
+    nested (before : Chain) = \(one : Chain) => if owns one.steps => settled before one else Chain(steps = listAppend one.steps (Step(tests = [Either(chains = [before])], join = Inside)))
+
     arbitrary (one : Ruling, text) =
         chains = Selecting::chains text
-        read = if inChains chains => settled one.chain else \(chain : Chain) => chain
+        read = if inChains chains => nested one.chain else \(chain : Chain) => chain
         made = mapList (chains, read)
         weight = satAdd one.weight (free text)
         if !inChains chains => asking (one, Either(chains = chains), free text, 90) else match made

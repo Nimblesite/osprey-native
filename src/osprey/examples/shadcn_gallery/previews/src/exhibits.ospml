@@ -214,6 +214,19 @@ module Exhibits
         None => exhibit
         Some one => if one.facts.disabled => exhibit else touched (exhibit, one, way)
 
+    // Whether resting the pointer on `control` opens a layer, as a tooltip's or a hover card's trigger does.
+    beckons (source : Source, control) = match changeIn (source, control, Over)
+        Some change => !isEmpty change.layers
+        None => false
+
+    (** The exhibit while the pointer rests on the controls `over`, or on a layer they opened when `kept`: their tooltip or card is open, and shuts once the pointer leaves both. *)
+    export rested (exhibit : Exhibit, over : List<int>, kept) =
+        source = exhibit.source
+        calls = filterList (over, \one => beckons (source, one))
+        fresh = filterList (calls, \one => !listContains exhibit.used one)
+        left = filterList (exhibit.used, \one => !beckons (source, one) || listContains calls one)
+        if kept => exhibit else exhibit(used = listConcat left fresh)
+
     // A portal layer captured from the viewport has height 0 in its header; its fixed/absolute children are in 1280x900 viewport coordinates.
     portal (layer : Layer) = layer.place.tall <= 0.0 && layer.place.wide > 0.0
 

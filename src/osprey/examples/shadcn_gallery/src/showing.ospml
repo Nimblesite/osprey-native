@@ -9,6 +9,9 @@ module Showing
     // Inside upstream's `rounded-2xl` line.
     turn = 17.0
 
+    // What is over the page is over its words too.
+    lifted = 4
+
     still () = preview::Touch(over = [], held = 0 - 1)
 
     isolated (theme) =
@@ -62,7 +65,7 @@ module Showing
         exhibit = show.exhibit
         arts = preview::Shelf::arts exhibit.source
         shapes = preview::Panes::framed (theme, arts, show.touch, exhibit.box, show.place.left, show.place.top, turn)
-        above = foldList (exhibit.over, [], \(all, spot : preview::Spot) => listConcat all (drawn (theme, arts, show.touch, spot.box, spot.x, spot.y, 0)))
+        above = foldList (exhibit.over, [], \(all, spot : preview::Spot) => listConcat all (drawn (theme, arts, show.touch, spot.box, spot.x, spot.y, lifted)))
         reached = listConcat (preview::Reaches::all (exhibit.box, show.place.left, show.place.top)) (spotted exhibit.over)
         Success(value = show(shapes = shapes, above = above, held = preview::Reaches::labelled (exhibit.source.name, reached)))
 
@@ -126,7 +129,8 @@ module Showing
         next = preview::Touch(over = overAt (show, x, y), held = held)
         letGo = wasDown && !down
         control = if letGo && here == show.touch.held => here else 0 - 1
-        changed = if letGo => released (show.exhibit, control, !(covered (show, x, y))) else show.exhibit
+        pressed = if letGo => released (show.exhibit, control, !(covered (show, x, y))) else show.exhibit
+        changed = preview::Exhibits::rested (pressed, next.over, covered (show, x, y))
         if
             !(structuralEquals (changed.used, show.exhibit.used)) => settled (theme, dark, show(exhibit = changed, touch = next))
             !(structuralEquals (next, show.touch)) => painted (theme, show(touch = next))

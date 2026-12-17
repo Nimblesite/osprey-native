@@ -153,18 +153,43 @@ module Dressing
         rest = foldList (worn, start, \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
         Dress(lay = blocked (lay, above), rest = rest, lively = if isEmpty (waiting held) => [] else worn)
 
-    whole (held : List<Held>) = filterList (held, \(one : Held) => one.ruling.layer == Whole)
+    of (held : List<Held>, layer) = filterList (held, \(one : Held) => one.ruling.layer == layer)
+
+    beforeAll = 1000000
+
+    afterAll = 2000000
+
+    unseen (dress : Dress) =
+        look = design::Styles::styled (design::Styles::plain (design::Colours::clear ()), dress.rest)
+        look.opacity <= 0.0 && isEmpty dress.lively
+
+    // What `::before` or `::after` wears, when an element has one that shows.
+    added (setting, seen : Seen, held, above, known, shift) = \wardrobe => if isEmpty held => wardrobe else
+        dress = dressed (setting, seen(tag = "span"), held, above, foldList (held, known, variable))
+        if unseen dress => wardrobe else mapSet wardrobe "${satAdd seen.number shift}" dress
 
     worn (setting, place : Place, passed : Passed, wardrobe) =
         own = written place.seen
-        held = whole (holding (setting, place, listConcat passed.reachers own))
+        all = holding (setting, place, listConcat passed.reachers own)
+        held = of (all, Whole)
         known = foldList (held, passed.variables, variable)
         dress = dressed (setting, place.seen, held, passed.lay, known)
         next = Passed(reachers = listConcat passed.reachers (filterList (own, outward)), variables = known, lay = dress.lay)
-        foldList (Matching::inside place, mapSet wardrobe "${place.seen.number}" dress, \(all, kid) => worn (setting, kid, next, all))
+        before = (added (setting, place.seen, of (all, BeforeIt), dress.lay, known, beforeAll)) (mapSet wardrobe "${place.seen.number}" dress)
+        after = (added (setting, place.seen, of (all, AfterIt), dress.lay, known, afterAll)) before
+        foldList (Matching::inside place, after, \(sofar, kid) => worn (setting, kid, next, sofar))
 
-    (** The component `one` as pieces to lay out. *)
-    export piece (setting : Setting, one : Element) = (cast (setting.preset, one)).piece
+    extra (wardrobe, piece : Piece, shift) =
+        number = satAdd piece.number shift
+        facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
+        if piece.kind == Said || !mapContains wardrobe "${number}" => [] else [piece(number = number, style = number, kind = Holder, role = NoRole, facts = facts, label = "", text = "", art = -1, href = "", kids = [])]
+
+    flanked (wardrobe, piece : Piece) =
+        kids = mapList (piece.kids, \kid => flanked (wardrobe, kid))
+        piece(kids = listConcat (listConcat (extra (wardrobe, piece, beforeAll)) kids) (extra (wardrobe, piece, afterAll)))
+
+    (** The component `one` as pieces to lay out, with the lines and shades its classes add before and after its parts. *)
+    export piece (setting : Setting, one : Element, wardrobe) = flanked (wardrobe, (cast (setting.preset, one)).piece)
 
     (** What every piece of `one` wears, by its number. *)
     export wardrobe (setting : Setting, one : Element) =

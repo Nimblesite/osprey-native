@@ -30,6 +30,11 @@ module Elements
         bare = blank (Picture, TagIcon)
         bare(picture = Some(value = picture), classes = classes)
 
+    (** A photo at `address`, which `alt` describes. *)
+    export photo (address, alt, classes) =
+        bare = blank (Picture, TagPhoto)
+        bare(href = address, label = alt, classes = classes)
+
     given (props : List<BaseProp>, name) = !isEmpty (filterList (props, \one => StyleTables::propTraitName one == name))
 
     (** `props`, and each of `usual` that they leave out. *)
@@ -82,6 +87,9 @@ module Elements
 
     (** `one`, with the traits `on` while the state `keeper` holds `value`, and `off` while it does not. *)
     export marked (one : Element, keeper, value, meaning, on, off) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = meaning, on = on, off = off, only = false)))
+
+    (** `one`, there only while the state `keeper` holds `value`. *)
+    export shownWhile (one : Element, keeper, value) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], only = true)))
 
     (** `one` drawn over the page while the state `keeper` is on. *)
     export floating (one : Element, keeper, place) =

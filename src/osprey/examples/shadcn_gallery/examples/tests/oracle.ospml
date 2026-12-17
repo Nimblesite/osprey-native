@@ -11,6 +11,11 @@ type Part =
     left : float
     top : float
 
+(** A recorded part, and where upstream's own page had it. *)
+type Measured =
+    part : Part
+    place : List<float>
+
 (** The rectangles recorded from upstream, and those a built component gets. *)
 module Oracle
     frames = "src/osprey/examples/shadcn_gallery/examples/tests/upstream/frames.txt"
@@ -36,7 +41,9 @@ module Oracle
     (** The setting upstream was recorded in. *)
     export setting (theme, mirrored) = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 1280.0, mirrored = mirrored)
 
-    standing (setting, one) = grown (Dressing::wardrobe (setting, one), Dressing::piece (setting, one))
+    standing (setting, one) =
+        wardrobe = Dressing::wardrobe (setting, one)
+        grown (wardrobe, Dressing::piece (setting, one, wardrobe))
 
     (** `one` laid out `wide` points wide. *)
     export stage (setting : shadcn_ui::Setting, one, wide) =
@@ -55,21 +62,29 @@ module Oracle
 
     near (one, other) = abs (one - other) < 0.06
 
-    // Where upstream's own page had each part that is not words.
-    places name =
+    // The recorded parts, each with where upstream's own page had it. Lines and shades that CSS adds were not measured, and have no place.
+    measured (name, parts) =
         rows = recorded ("trees", name)
-        numbered = mapList (recorded ("rects", name), \line => mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
-        filterList (paired (rows, numbered, []), \row => !isEmpty row)
+        places = mapList (recorded ("rects", name), \line => mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
+        filterList (paired (rows, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !unseen one.part)
 
-    paired (rows, places : List<List<float>>, done) = match rows
+    // Base UI keeps a hidden input beside a control for a form to read: nobody sees it or uses it.
+    unseen (part : Part) = part.box.node.piece.kind == shadcn_ui::Entry && shadcn_ui::Growing::points part.box.node.dress.lay.margin.top == -1.0
+
+    paired (rows, places : List<List<float>>, parts : List<Part>, spare, done) = match rows
         [] => listReverse done
-        [row, ...rest] => match places
-            [place, ...others] => paired (rest, others, listPrepend done (if (listGet (split row "\t" ?: []) 1 ?: "") == "#" => [] else place))
-            [] => listReverse done
+        [row, ...rest] =>
+            place = listGet places 0 ?: []
+            match parts
+                [] => listReverse done
+                [part, ...others] => if
+                    (listGet (split row "\t" ?: []) 1 ?: "") == "#" => paired (rest, listDrop places 1, parts, spare, done)
+                    spare > 0 && isEmpty part.box.node.piece.kids && !stands (part, place) => paired (rest, places, others, satSub spare 1, listPrepend done (Measured(part = part, place = [])))
+                    else => paired (rest, listDrop places 1, others, spare, listPrepend done (Measured(part = part, place = place)))
 
     at (place : List<float>, index) = listGet place index ?: -1.0
 
-    stands (part : Part, place) = near (part.left, at (place, 0)) && near (part.top, at (place, 1)) && near (part.box.wide, at (place, 2)) && near (part.box.tall, at (place, 3))
+    stands (part : Part, place) = isEmpty place || near (part.left, at (place, 0)) && near (part.top, at (place, 1)) && near (part.box.wide, at (place, 2)) && near (part.box.tall, at (place, 3))
 
     said (piece : shadcn_ui::Piece) = "${piece.kind} ${piece.role} '${piece.label}' ${piece.facts} ${piece.href}"
 
@@ -88,7 +103,9 @@ module Oracle
             unlike (rest, listDrop theirs 1, if one == other => done else listPrepend done "${one}, upstream ${other}")
 
     // What is wrong with one part: where it stands, what it says, and how it looks.
-    faults (mine : Part, theirs : Part, place) =
+    faults (mine : Part, measure : Measured) =
+        theirs = measure.part
+        place = measure.place
         own = mine.box.node
         want = theirs.box.node
         title = "${mine.deep} ${own.piece.kind} '${shadcn_ui::Reaches::words own.piece}'"
@@ -97,18 +114,18 @@ module Oracle
         looked = mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")
         listConcat stood (listConcat spoke looked)
 
-    compared (mine : List<Part>, theirs : List<Part>, places, done) = match mine
+    compared (mine : List<Part>, theirs : List<Measured>, done) = match mine
         [] => done
         [one, ...rest] => match theirs
             [] => done
-            [other, ...others] => compared (rest, others, listDrop places 1, listConcat done (faults (one, other, listGet places 0 ?: [])))
+            [other, ...others] => compared (rest, others, listConcat done (faults (one, other)))
 
     (** Everything in which `one` differs from the recorded preview `name`. *)
     export differences (theme, name, one) =
         mine = flat (stage (setting (theme, (listGet (frame name) 2 ?: "") == "rtl"), one, 638.0), 0.0, 0.0, 0)
-        theirs = flat (captured (theme, name), 0.0, 0.0, 0)
+        theirs = measured (name, flat (captured (theme, name), 0.0, 0.0, 0))
         count = if listLength mine == listLength theirs => [] else ["${name} has ${listLength mine} parts, upstream ${listLength theirs}"]
-        listConcat count (compared (mine, theirs, places name, []))
+        listConcat count (compared (mine, theirs, []))
 
     aligned text = match text
         "start" => "items-start"

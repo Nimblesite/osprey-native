@@ -28,4 +28,18 @@ theorem grid_contains_month (before days : Nat) (leading : before ≤ 6)
     7 * ((before + days + 6) / 7) ≤ 42 := by
   omega
 
+def weekIndex (day first : Int) : Int := (day - first) / 7 + 1
+
+theorem week_index_range (day first next weeks : Int)
+    (startsAligned : next - first = 7 * weeks) (longestYear : next - first ≤ 372)
+    (inYear : first ≤ day ∧ day < next) :
+    1 ≤ weekIndex day first ∧ weekIndex day first ≤ 53 := by
+  unfold weekIndex
+  omega
+
+theorem days_in_row_share_week (first row offset : Int) (inRow : 0 ≤ offset ∧ offset < 7) :
+    weekIndex (first + 7 * row + offset) first = row + 1 := by
+  unfold weekIndex
+  omega
+
 end Shadcn.CalendarDates

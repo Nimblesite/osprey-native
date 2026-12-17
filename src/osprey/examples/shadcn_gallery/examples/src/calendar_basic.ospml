@@ -1,0 +1,20 @@
+// Upstream's examples/base/calendar-basic.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::Elements
+
+(** A single-date calendar. *)
+module CalendarBasic
+    (** The date used when upstream's gallery examples were recorded. *)
+    export recordedDay () = shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17)
+
+    (** The recorded month with no date selected. *)
+    export example () =
+        today = recordedDay ()
+        shadcn_ui::CalendarMonth(year = today.year, month = today.month, first = shadcn_ui::CalendarSunday, today = Some(value = today), selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
+
+    (** What the example shows. *)
+    export view () = match Calendar::paged (example (), "rounded-lg border")
+        Success calendar => calendar
+        Error message => Elements::said message

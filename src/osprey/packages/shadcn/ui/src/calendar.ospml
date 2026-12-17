@@ -30,9 +30,11 @@ module Calendar
         label = words kind
         Elements::called (Elements::plain (TagTableHeading, "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none", [Elements::said label.short]), label.long)
 
-    weekHead first =
-        headings = mapList (starting (first, weekdays (), []), weekday)
-        Elements::plain (TagTableHead, "", [Elements::plain (TagTableRow, "flex", headings)])
+    weekHead (spec : CalendarMonth) =
+        headings = mapList (starting (spec.first, weekdays (), []), weekday)
+        marker = Elements::plain (TagTableHeading, "w-(--cell-size) select-none", [])
+        row = if spec.weekNumbers => listPrepend headings marker else headings
+        Elements::plain (TagTableHead, "", [Elements::plain (TagTableRow, "flex", row)])
 
     (** The typed selection value for a date.
     # Examples
@@ -109,10 +111,18 @@ module Calendar
         use cell <- andThen ((dayCell (home, month)) date)
         Success(value = listAppend done cell)
 
+    weekNumber (month : CalendarMonth, first : CalendarCell, days) = if !month.weekNumbers => Success(value = days) else
+        use number <- andThen (CalendarDates::week (first.date, month.first))
+        text = if number < 10 => "0${number}" else "${number}"
+        label = Elements::box ("flex size-(--cell-size) items-center justify-center text-center", [Elements::said text])
+        marker = Elements::named (Elements::plain (TagTableHeading, "text-[0.8rem] text-muted-foreground select-none", [label]), OtherRole, "Week ${number}")
+        Success(value = listPrepend days marker)
+
     weeks (home, month, remaining, all) = match remaining
         [] => Success(value = all)
         [first, second, third, fourth, fifth, sixth, seventh, ...rest] =>
-            use row <- andThen (foldList ([first, second, third, fourth, fifth, sixth, seventh], Success(value = []), cells (home, month)))
+            use days <- andThen (foldList ([first, second, third, fourth, fifth, sixth, seventh], Success(value = []), cells (home, month)))
+            use row <- andThen (weekNumber (month, first, days))
             weeks (home, month, rest, listAppend all (Elements::plain (TagTableRow, "mt-2 flex w-full", row)))
         _ => Error(message = "calendar grid ends during a week")
 
@@ -123,7 +133,7 @@ module Calendar
     (** A month with a caption and day selection. The caller can supply its month navigation controls.
     # Examples
     ```osprey
-    month = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+    month = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
     match Calendar::month (month, "", [])
         Error message => print message
         Success calendar => print (listContains calendar.slots SlotCalendar)
@@ -139,7 +149,7 @@ module Calendar
     (** A month whose selected dates are kept by the surrounding view.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
     match Calendar::bound (spec, Own(index = 0), "", [])
         Error message => print message
         Success calendar => print (length calendar.keeps)
@@ -154,7 +164,7 @@ module Calendar
         use rows <- andThen (weeks (home, spec, days, []))
         title = "${name} ${spec.year}"
         body = Elements::plain (TagTableBody, "", rows)
-        table = Elements::named (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec.first, body]), OtherRole, title)
+        table = Elements::named (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec, body]), OtherRole, title)
         month = Elements::box ("flex w-full flex-col gap-4", [caption title, table])
         nav = Elements::plain (TagNav, "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1", navigation)
         panes = if isEmpty navigation => [month] else [nav, month]
@@ -192,7 +202,7 @@ module Calendar
     (** A calendar that visits successive months and keeps the selected dates between them.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
     match Calendar::paged (spec, "rounded-lg border")
         Error message => print message
         Success calendar => print (length calendar.keeps)

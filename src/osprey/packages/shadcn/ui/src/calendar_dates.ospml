@@ -126,6 +126,31 @@ module CalendarDates
 
     offset (day, first) = remainder (satAdd (satSub (column day) (column first)) 7, 7)
 
+    firstWeek (year, first) =
+        january = starts year
+        satSub january (offset (weekdayAt january, first))
+
+    weekIndex (date : CalendarDate, first) =
+        use number <- andThen (ordinal date)
+        upcoming = firstWeek (satAdd date.year 1, first)
+        if number >= upcoming => Success(value = 1) else
+            starts = firstWeek (date.year, first)
+            Success(value = satAdd (intDiv (satSub number starts) 7) 1)
+
+    (** The week that contains `date`, with week one containing January 1 and weeks starting on `first`.
+    # Examples
+    ```osprey
+    start = CalendarDate(year = 2025, month = 12, day = 28)
+    print (CalendarDates::week (start, CalendarSunday) ?: 0)
+    print (CalendarDates::week (start, CalendarMonday) ?: 0)
+    ```
+    ```output
+    1
+    52
+    ```
+    *)
+    export week (date, first) = arithmetic (\() => weekIndex (date, first))
+
     cell (month, count) = andThen (resolved count, \one => Success(value = CalendarCell(date = one, outside = one.month != month)))
 
     (** A month in reading order, with adjacent dates filling out each week.

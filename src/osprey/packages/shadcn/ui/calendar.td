@@ -39,5 +39,6 @@ type CalendarMonth {
     selected: List<CalendarDate>
     unavailable: List<CalendarDate>
     fixedWeeks: Bool
+    weekNumbers: Bool
     multiple: Bool
 }

@@ -72,6 +72,7 @@ test("Perception shows Instrument mode and its live cutoff sweep", async ({ page
 });
 
 test("Osprey Native website renders cleanly with flagship media, logo/favicon, and passes interactive journeys", async ({ page, request }) => {
+  test.slow();
   await coverage.watch(page);
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));

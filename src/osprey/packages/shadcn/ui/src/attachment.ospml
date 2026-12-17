@@ -59,9 +59,7 @@ module Attachment
     export trigger label = Elements::named (Elements::part (TagButton, SlotAttachmentTrigger, [], []), ButtonRole, label)
 
     (** `<AttachmentTrigger render={<a href aria-label />}>`: a link over the whole card. *)
-    export link (href, label) =
-        over = trigger label
-        Elements::named (over(tag = TagLink, href = href), LinkRole, label)
+    export link (href, label) = Elements::asLink (trigger label, href)
 
     (** `<AttachmentGroup>`: attachments side by side that scroll sideways. *)
     export group kids = Elements::part (TagDiv, SlotAttachmentGroup, [], kids)

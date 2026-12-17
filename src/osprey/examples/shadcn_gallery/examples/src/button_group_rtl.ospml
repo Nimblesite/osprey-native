@@ -36,15 +36,17 @@ module ButtonGroupRtl
     (** The back button, whose arrow turns round in a page that reads right to left. *)
     back () = Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconArrowLeft, "rtl:rotate-180")]), "Go Back")
 
-    (** What the example shows. *)
-    export view () = ButtonGroup::root ([], [
-    Elements::styled (ButtonGroup::root ([], [back ()]), "hidden sm:flex"),
-    ButtonGroup::root ([], [
-        Button::root ([Button::outline ()], [Elements::said "أرشفة"]),
-        Button::root ([Button::outline ()], [Elements::said "تقرير"])
-    ]),
-    ButtonGroup::root ([], [
-        Button::root ([Button::outline ()], [Elements::said "تأجيل"]),
-        DropdownMenu::root [DropdownMenu::trigger (tool ("More Options", shadcn_ui::IconEllipsis)), menu ()]
-    ])
+    (** What the example shows, in a page that reads right to left. *)
+    export view () = Elements::box ("relative", [
+        ButtonGroup::root ([], [
+            Elements::styled (ButtonGroup::root ([], [back ()]), "hidden sm:flex"),
+            ButtonGroup::root ([], [
+                Button::root ([Button::outline ()], [Elements::said "أرشفة"]),
+                Button::root ([Button::outline ()], [Elements::said "تقرير"])
+            ]),
+            ButtonGroup::root ([], [
+                Button::root ([Button::outline ()], [Elements::said "تأجيل"]),
+                DropdownMenu::root [DropdownMenu::trigger (tool ("More Options", shadcn_ui::IconEllipsis)), menu ()]
+            ])
+        ])
     ])

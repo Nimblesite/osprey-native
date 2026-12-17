@@ -42,8 +42,9 @@ module Arranging
     # Examples
     ```osprey
     blank lay = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
-    named = blank ((Dresses::plain ())(wide = Exact(share = 0.0, points = 120.0)))
-    capped = blank ((Dresses::plain ())(wide = Exact(share = 0.5, points = 0.0), mostWide = Exact(share = 0.0, points = 96.0)))
+    plain = Dresses::plain ()
+    named = blank (plain(wide = Exact(share = 0.0, points = 120.0)))
+    capped = blank (plain(wide = Exact(share = 0.5, points = 0.0), mostWide = Exact(share = 0.0, points = 96.0)))
     shown attempt = match attempt
         Success [fixed, limited] => "${fixed} ${limited}"
         Error fault => "arithmetic fault ${toString fault.kind}"
@@ -480,8 +481,9 @@ module Arranging
     # Examples
     ```osprey
     grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
-    cell = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
-    column = grown ((Dresses::plain ())(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0), [cell, cell])
+    plain = Dresses::plain ()
+    cell = grown (plain(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
+    column = grown (plain(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0), [cell, cell])
     second spots = match spots
         [_, one, ..._] => one.y
         _ => 0.0
@@ -521,8 +523,9 @@ module Arranging
     # Examples
     ```osprey
     grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
-    cell = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
-    column = grown ((Dresses::plain ())(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0, tall = Exact(share = 1.0, points = 0.0)), [cell, cell])
+    plain = Dresses::plain ()
+    cell = grown (plain(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
+    column = grown (plain(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0, tall = Exact(share = 1.0, points = 0.0)), [cell, cell])
     shown attempt = match attempt
         Success box => "${box.wide} ${box.tall} ${length box.spots}"
         Error fault => "arithmetic fault ${toString fault.kind}"

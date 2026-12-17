@@ -1,0 +1,27 @@
+// Upstream's examples/base/bubble-popover.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Popover
+
+(** Upstream's `bubble-popover`. *)
+module BubblePopover
+    (** The button that shows why the command failed. *)
+    details () = Popover::trigger (Elements::styled (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconInfo, "")]), "Show error details"), "aria-expanded:text-destructive"))
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-4 py-12", [
+    Bubble::alignEnd ([], [Bubble::content [Elements::said "Run the build script."]]),
+    Bubble::root ([Bubble::destructive ()], [
+        Bubble::content [Elements::said "Failed to run the command."],
+        Bubble::reactions ([], [Popover::root [
+            details (),
+            Popover::content ("", [Popover::header [
+                Elements::styled (Popover::title [Elements::said "Command failed with exit code 1"], "text-sm"),
+                Elements::styled (Popover::description [Elements::said "ENOENT: no such file or directory, open pnpm-lock.yaml"], "text-sm")
+            ]])
+        ]])
+    ])
+    ])

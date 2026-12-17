@@ -1,0 +1,20 @@
+// Upstream's examples/base/marker-status.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Marker
+import shadcn_ui::Spinner
+
+(** Upstream's `marker-status`. *)
+module MarkerStatus
+    (** A status line with a spinner before its words. *)
+    working (props, words) = Elements::named (Marker::root (props, [
+    Marker::icon [Spinner::root ()],
+    Marker::content [Elements::said words]
+    ]), shadcn_ui::OtherRole, "")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
+    working ([], "Compacting conversation"),
+    working ([Marker::separator ()], "Running tests")
+    ])

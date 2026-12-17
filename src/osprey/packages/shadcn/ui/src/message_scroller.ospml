@@ -1,0 +1,32 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/message-scroller.tsx`.
+namespace shadcn_ui
+
+(** A conversation that keeps its newest turn in view, with a button that takes the reader back to it. *)
+module MessageScroller
+    (** `<MessageScrollerProvider>`: nothing of its own around what it provides for. *)
+    export provider kids = Elements::group kids
+
+    (** `<MessageScroller>`: the viewport over the transcript, and the button beside it. *)
+    export root kids = Elements::part (TagDiv, SlotMessageScroller, [], kids)
+
+    (** `<MessageScrollerViewport>`: the window over the transcript, a region a screen reader calls Messages. *)
+    export viewport kids = Elements::called (Elements::named (Elements::part (TagDiv, SlotMessageScrollerViewport, [], kids), OtherRole, ""), "Messages")
+
+    (** `<MessageScrollerContent>`: the transcript, a log a screen reader hears grow. *)
+    export content kids = Elements::named (Elements::part (TagDiv, SlotMessageScrollerContent, [], kids), OtherRole, "")
+
+    (** `<MessageScrollerItem messageId scrollAnchor>`: one turn of the transcript. *)
+    export item kids = Elements::part (TagDiv, SlotMessageScrollerItem, [], kids)
+
+    (** `direction="start"` on the button. *)
+    export start () = PropMessageScrollerDirection(_0 = MessageScrollerDirectionStart)
+
+    (** `<MessageScrollerButton direction variant="secondary" size="icon-sm" data-active>`: a button that scrolls to the newest turn while `active`, named for a screen reader. *)
+    export scrollButton active = scrolling (MessageScrollerDirectionEnd, "Scroll to end", active)
+
+    (** `<MessageScrollerButton direction="start" data-active>`: one that scrolls to the first turn. *)
+    export scrollButtonStart active = scrolling (MessageScrollerDirectionStart, "Scroll to start", active)
+
+    scrolling (direction, name, active) =
+        one = Elements::also (Button::root ([PropMessageScrollerDirection(_0 = direction), Button::secondary (), Button::iconSm ()], [Elements::icon (IconArrowDown, "")]), SlotMessageScrollerButton)
+        Elements::so (Elements::called (one, name), TraitDataActive, if active => ValTrue else ValFalse)

@@ -36,25 +36,29 @@ module Combobox
     (** `<Combobox items defaultValue multiple>`: any number of choices. *)
     export multiple (start, kids) = Elements::keeping (Elements::keeping (Elements::group (mapList (kids, retuned)), keeper (), []), choices (), start)
 
-    (** `<ComboboxValue>`: the chosen value's words, or the chips chosen. *)
-    export value kids = Elements::part (TagSpan, SlotComboboxValue, [], kids)
+    (** `<ComboboxValue>`: the chosen value's words, or the chips chosen, with no element of their own. *)
+    export value kids = Elements::group kids
 
     (** The chevron at the end of a trigger. *)
     chevron () = Elements::dressed (Elements::icon (IconChevronDown, "pointer-events-none"), [CnComboboxTriggerIcon])
 
-    (** `<ComboboxTrigger render={one}>`: `one`, which opens the list when pressed, with a chevron after its words. *)
-    export trigger (one, kids) =
-        full = Elements::also (one, SlotComboboxTrigger)
-        Elements::opening (full(kids = listConcat kids [chevron ()]), Press, keeper ())
+    (** A trigger's `kids` and chevron, opening the list when pressed. *)
+    opening (one, kids) = Elements::opening (one(kids = listConcat kids [chevron ()]), Press, keeper ())
+
+    (** `<ComboboxTrigger render={one}>`: `one` as a combobox, opening the list when pressed, with a chevron after its words. *)
+    export trigger (one, kids) = Elements::named (opening (Elements::also (one, SlotComboboxTrigger), kids), ComboRole, "")
 
     (** `<ComboboxClear>`: a cross that empties the choice. *)
     export clear () = Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [Elements::icon (IconX, "pointer-events-none")]), SlotComboboxClear), choices (), Clear, On)
 
-    (** The search box: an input named by its `placeholder`. *)
-    box placeholder = Elements::also (Elements::entry (TagInput, SlotInput, [], ComboRole, placeholder, placeholder, true), SlotInputGroupControl)
+    (** The search box: an input named by its `placeholder`, which opens the list and anchors it. *)
+    box placeholder = Elements::opening (Elements::also (Elements::entry (TagInput, SlotInput, [], ComboRole, placeholder, placeholder, true), SlotInputGroupControl), Press, keeper ())
 
-    (** The small trigger button at the end of the input. *)
-    toggle () = Elements::styled (trigger (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], []), []), "group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent")
+    (** The small trigger button at the end of the input, plain while the list is open. *)
+    toggle () =
+        button = Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], []), SlotComboboxTrigger)
+        one = Elements::opening (button(kids = [chevron ()]), Press, keeper ())
+        Elements::wearing (Elements::styled (one, "group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"), keeper (), On, "text-foreground bg-transparent")
 
     (** `<ComboboxInput placeholder disabled showTrigger showClear>{extras}</ComboboxInput>`. *)
     field (off, withCross, shown, placeholder, extras) =
@@ -80,8 +84,11 @@ module Combobox
     (** `<ComboboxInput placeholder>{addon}</ComboboxInput>`: with `addon` after the box, as a leading icon. *)
     export inputWith (addon, placeholder) = field (false, false, true, placeholder, [addon])
 
+    (** `kids` without their empty parts once there is an item, as the primitive shows none then. *)
+    emptied kids = if isEmpty (filterList (kids, \kid => itemsIn kid > 0)) => kids else filterList (kids, \kid => !listContains kid.slots SlotComboboxEmpty)
+
     (** `<ComboboxContent side align sideOffset alignOffset className>`. *)
-    export beside (side, lined, gap, shift, classes, kids) = Elements::floating (Elements::styled (Elements::part (TagDiv, SlotComboboxContent, [], kids), classes), keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+    export beside (side, lined, gap, shift, classes, kids) = Elements::floating (Elements::named (Elements::styled (Elements::part (TagDiv, SlotComboboxContent, [], emptied kids), classes), OtherRole, ""), keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 
     (** `<ComboboxContent className>`: below the control, at its start. *)
     export content (classes, kids) = beside (Below, AtStart, 6.0, 0.0, classes, kids)
@@ -90,7 +97,7 @@ module Combobox
     export chipsContent (classes, kids) = Elements::so (content (classes, kids), TraitDataChips, ValTrue)
 
     (** `<ComboboxList>`. *)
-    export list kids = Elements::named (Elements::part (TagDiv, SlotComboboxList, [], kids), OtherRole, "")
+    export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotComboboxList, [], kids), [CnComboboxList]), "max-h-[min(calc(var(--spacing)*72---spacing(9)),calc(var(--available-height)---spacing(9)))] scroll-py-1 p-1"), OtherRole, "")
 
     (** `<ComboboxEmpty>`. *)
     export empty kids = Elements::part (TagDiv, SlotComboboxEmpty, [], kids)

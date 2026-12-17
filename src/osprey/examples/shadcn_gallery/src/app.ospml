@@ -4,7 +4,7 @@ namespace gallery
 (** The gallery every Osprey Native host runs. *)
 module App
     // Upstream's own Button example fills the sample at the site's root.
-    demo (store, theme) = Showing::centred (theme, store.dark, "button-demo", store.wide, store.tall)
+    demo (store, theme) = Showing::centred (Showing::setting (theme, store.dark, store.wide, store.tall), "button-demo")
 
     page (store, ground) = Laying::grounded (store.wide, ground, store.tall)
 
@@ -43,8 +43,7 @@ module App
     sampleView store =
         use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
-        use shows <- andThen (Showing::pointed (theme, store.dark, demo (store, theme), visibleWindow store, store.x, store.y, false, store.down))
-        drawn = Showing::seen shows
+        drawn = Showing::seen (Showing::pointed (demo (store, theme), visibleWindow store, store.x, store.y, false, store.down))
         Success(value = canvas (store, listConcat (page (store, ground)) drawn.shapes, drawn.controls))
 
     sample store = match sampleView store
@@ -155,9 +154,7 @@ module App
     // The examples that keep moving, at the store's own moment.
     stirred store =
         page = store.page
-        match shadcn::Shadcn::theme (Laying::appearance store) |> andThen (\theme => Showing::played (theme, page.shows, store.window, store.clock))
-            Success shows => store(page = page(shows = shows))
-            Error _ => store
+        store(page = page(shows = Showing::played (page.shows, store.window, store.clock)))
 
     // Frames are asked for one at a time, and only while something moves.
     ticked (store, result) = match shadcn_ui::Movement::told result
@@ -179,12 +176,8 @@ module App
 
     refitted step =
         next = step.stepStore
-        open = !isEmpty (filterList (next.page.shows, \(s : Show) => !isEmpty s.exhibit.over))
-        if !open => step else match shadcn::Shadcn::theme (Laying::appearance next) |> andThen (\theme => Showing::reframed (theme, next.dark, next.page.shows, visibleWindow next))
-            Success shows =>
-                page = next.page
-                step(stepStore = next(page = page(shows = shows)))
-            Error _ => step
+        page = next.page
+        if Showing::risen page.shows => step(stepStore = next(page = page(shows = Showing::reframed (page.shows, visibleWindow next)))) else step
 
     completed (store, ticket, result) = if
         ticket == shadcn_ui::Movement::ticket => ticked (store, result)
@@ -206,9 +199,7 @@ module App
 
     reshown (store, moved) =
         page = store.page
-        match shadcn::Shadcn::theme (Laying::appearance store) |> andThen (\theme => Showing::pointed (theme, store.dark, page.shows, visibleWindow store, moved.x, moved.y, store.down, moved.down))
-            Success shows => moved(page = page(shows = shows))
-            Error _ => moved
+        moved(page = page(shows = Showing::pointed (page.shows, visibleWindow store, moved.x, moved.y, store.down, moved.down)))
 
     codePointer (store, panel : CodePanel, x, y, down) =
         target = CodePress(name = panel.name)

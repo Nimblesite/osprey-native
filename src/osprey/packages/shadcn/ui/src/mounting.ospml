@@ -37,15 +37,18 @@ module Mounting
         node = grown (one.setting, popup.element, Popups::variables (anchor, window))
         listAppend all (Risen(popup = popup, spot = Popups::placed (popup.place, node, anchor, window)))
 
+    floated (one : Mounted, shown, window) = one(over = foldList (Living::afloat shown, [], raised (one, window)))
+
     (** `one` with what it has open placed again in `window`. *)
-    export reframed (one : Mounted, window) = one(over = foldList (Living::afloat (Living::shown (one.memory, one.root)), [], raised (one, window)))
+    export reframed (one : Mounted, window) = floated (one, Living::shown (one.memory, one.root), window)
 
     // `one` laid out as its state has it.
     settled (one : Mounted, window) =
-        node = grown (one.setting, Living::page (Living::shown (one.memory, one.root)), [])
+        shown = Living::shown (one.memory, one.root)
+        node = grown (one.setting, Living::page shown, [])
         box = Arranging::stage (node, one.place.wide, None)
         place = one.place
-        reframed (one(box = box, place = place(tall = box.tall), lively = moving node), window)
+        floated (one(box = box, place = place(tall = box.tall), arts = Dressing::arts shown, lively = moving node), shown, window)
 
     moving (node : Grown) = node.dress.lay.motion != Resting || !isEmpty (filterList (node.kids, moving))
 
@@ -54,7 +57,7 @@ module Mounting
         place = Area(left = left, top = top, wide = wide, tall = 0.0)
         bare = grown (setting, Elements::group [], [])
         empty = Boxed(node = bare, wide = 0.0, tall = 0.0, spots = [], runs = [])
-        settled (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], touch = still (), lively = false), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall))
+        settled (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), lively = false), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall))
 
     covered (one : Mounted, x, y) = !isEmpty (filterList (one.over, \(risen : Risen) => Reaches::covers (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
 
@@ -100,12 +103,11 @@ module Mounting
         one(touch = touch(clock = clock))
 
     (** What `one` draws on the page, inside a frame whose corners turn by `corner`. *)
-    export drawn (one : Mounted, corner) = Panes::framed (one.setting.theme, Dressing::arts one.root, one.touch, one.box, one.place.left, one.place.top, corner)
+    export drawn (one : Mounted, corner) = Panes::framed (one.setting.theme, one.arts, one.touch, one.box, one.place.left, one.place.top, corner)
 
     (** What `one` draws over the page, `depth` above it. *)
     export above (one : Mounted, depth) =
-        arts = Dressing::arts one.root
-        foldList (one.over, [], \(all, risen : Risen) => listConcat all (Panes::drawn (one.setting.theme, arts, one.touch, risen.spot.box, risen.spot.x, risen.spot.y, depth)))
+        foldList (one.over, [], \(all, risen : Risen) => listConcat all (Panes::drawn (one.setting.theme, one.arts, one.touch, risen.spot.box, risen.spot.x, risen.spot.y, depth)))
 
     (** Every control of `one` that is there to use, by name, where it stands. *)
     export controls (one : Mounted) =

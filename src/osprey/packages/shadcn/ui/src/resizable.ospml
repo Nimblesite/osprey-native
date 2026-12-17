@@ -17,8 +17,11 @@ module Resizable
     (** `<ResizablePanelGroup orientation="vertical" className>`: one above the other. *)
     export vertical (classes, kids) = set (false, classes, kids)
 
+    (** The library's own wrapper inside a panel, which fills it and holds what the app wrote. *)
+    filled kids = Elements::named (Elements::box ("h-full", kids), OtherRole, "")
+
     (** `<ResizablePanel defaultSize="{size}%">`: the library gives it `flex: {size} 1 0%` and hides overflow, written as Tailwind's `grow-*`. *)
-    export panel (size, kids) = Elements::styled (Elements::part (TagDiv, SlotResizablePanel, [], kids), "basis-0 grow-${size} shrink overflow-hidden")
+    export panel (size, kids) = Elements::styled (Elements::part (TagDiv, SlotResizablePanel, [], [filled kids]), "basis-0 grow-${size} shrink overflow-hidden")
 
     (** `<ResizableHandle>`. *)
     export divider () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], []), OtherRole, "")

@@ -49,12 +49,12 @@ module CustomInteractive
         opened = Bench::tapIn (Bench::scrolled (d, 120.0, 1400.0), demo, openBtn)
         match listGet (Bench::overOf (opened, demo)) 0
             Success spot =>
-                expect (spot.y, 120.0)
-                match listGet spot.box.spots 1
+                expect (spot.spot.y, 120.0)
+                match listGet spot.spot.box.spots 1
                     Success scrim => expect (scrim.box.wide == 1440.0 && scrim.box.tall == 1400.0, true)
                     Error _ => expect (true, false)
-                match listGet spot.box.spots 2
-                    Success card => expect (abs (spot.y + card.y + card.box.tall / 2.0 - 820.0) < 1.0, true)
+                match listGet spot.spot.box.spots 2
+                    Success card => expect (abs (spot.spot.y + card.y + card.box.tall / 2.0 - 820.0) < 1.0, true)
                     Error _ => expect (true, false)
             Error _ => expect (true, false)
 
@@ -103,7 +103,7 @@ module CustomInteractive
 
     (** Runs Accordion, Combobox, Dialog and Select journeys across all three families. *)
     export run () = forEachList (Bench::families ()) (\family =>
-        accordion family
-        combobox family
-        dialog family
-        selectPage family)
+        Bench::journey (family, ["accordion"], accordion)
+        Bench::journey (family, ["combobox"], combobox)
+        Bench::journey (family, ["dialog"], dialog)
+        Bench::journey (family, ["select"], selectPage))

@@ -12,10 +12,13 @@ module CarouselApi
         Elements::plain (shadcn_ui::TagSpan, "text-4xl font-semibold", [Elements::said number])
     ], "flex aspect-square items-center justify-center p-6")]), "m-px")
 
+    (** A slide in its card. *)
+    padded number = Carousel::item ("", [slide number])
+
     (** What the example shows: the first of five slides. *)
     export view () = Elements::box ("mx-auto max-w-[10rem] sm:max-w-xs", [
     Carousel::root ("w-full max-w-xs", [
-        Carousel::content ("", mapList (["1", "2", "3", "4", "5"], \number => Carousel::item ("", [slide number]))),
+        Carousel::content ("", mapList (["1", "2", "3", "4", "5"], padded)),
         Carousel::previous "",
         Carousel::next ""
     ]),

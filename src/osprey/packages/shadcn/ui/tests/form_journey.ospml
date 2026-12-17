@@ -8,7 +8,7 @@ import shadcn_ui::Questionnaire
 import shadcn_ui::QuestionnaireFlow
 
 module FormJourney
-    find (one : shadcn_ui::Element, label) = if
+    find (one, label) = if
         one.role != shadcn_ui::NoRole && Elements::heard one == label => Some(value = one)
         else => within (one.kids, label)
 
@@ -36,20 +36,22 @@ module FormJourney
         Elements::marked (pressable, keeper, shadcn_ui::On, shadcn_ui::Selected, [], [])
 
     siblingState () =
+        sortLabel = "Sort by date"
+        filterLabel = "Show active only"
         sort = shadcn_ui::Own(index = 0)
         filter = shadcn_ui::Own(index = 1)
-        pair = Elements::group [independent (sort, "Sort by date"), independent (filter, "Show active only")]
+        pair = Elements::group [independent (sort, sortLabel), independent (filter, filterLabel)]
         held = Elements::keeping (Elements::keeping (pair, sort, []), filter, [])
         root = Living::numbered (held, 0)
-        sorted = press (root, [], "Sort by date")
-        expect (chosen (root, sorted, "Sort by date"), true)
-        expect (chosen (root, sorted, "Show active only"), false)
-        both = press (root, sorted, "Show active only")
-        expect (chosen (root, both, "Sort by date"), true)
-        expect (chosen (root, both, "Show active only"), true)
-        unsorted = press (root, both, "Sort by date")
-        expect (chosen (root, unsorted, "Sort by date"), false)
-        expect (chosen (root, unsorted, "Show active only"), true)
+        sorted = press (root, [], sortLabel)
+        expect (chosen (root, sorted, sortLabel), true)
+        expect (chosen (root, sorted, filterLabel), false)
+        both = press (root, sorted, filterLabel)
+        expect (chosen (root, both, sortLabel), true)
+        expect (chosen (root, both, filterLabel), true)
+        unsorted = press (root, both, sortLabel)
+        expect (chosen (root, unsorted, sortLabel), false)
+        expect (chosen (root, unsorted, filterLabel), true)
 
     option (keeper, many, value, label) =
         words = [Elements::said label]
@@ -90,18 +92,19 @@ module FormJourney
         expect (length (Living::afloat (Living::shown (closed, root))), 0)
 
     dateField calendar =
+        selectedDate = "December 18th, 2026"
         root = Living::numbered (calendar, 0)
         opened = press (root, [], "Pick a date")
         expect (length (Living::afloat (Living::shown (opened, root))), 1)
         selected = press (root, opened, "Friday, December 18th, 2026")
         shown = Living::shown (selected, root)
         expect (length (Living::afloat shown), 1)
-        _ = match find (shown, "December 18th, 2026")
+        _ = match find (shown, selectedDate)
             Some trigger => expect (trigger.role, shadcn_ui::ButtonRole)
             None => expect ("missing", "selected date announced on the trigger")
-        closed = press (root, selected, "December 18th, 2026")
+        closed = press (root, selected, selectedDate)
         expect (length (Living::afloat (Living::shown (closed, root))), 0)
-        reopened = press (root, closed, "December 18th, 2026")
+        reopened = press (root, closed, selectedDate)
         expect (chosen (root, reopened, "Friday, December 18th, 2026"), true)
 
     datePicker () =

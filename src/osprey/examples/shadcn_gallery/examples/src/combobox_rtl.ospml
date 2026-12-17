@@ -1,0 +1,33 @@
+// Upstream's examples/base/combobox-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Combobox
+import shadcn_ui::Elements
+import shadcn_ui::Field
+
+(** Upstream's `combobox-rtl`. *)
+module ComboboxRtl
+
+    (** The categories to choose from. *)
+    categories () = ["technology", "design", "business", "marketing", "education", "health"]
+
+    (** The Arabic name of the category `value`. *)
+    name value = if value == "technology" => "التكنولوجيا" else if value == "design" => "التصميم" else if value == "business" => "الأعمال" else if value == "marketing" => "التسويق" else if value == "education" => "التعليم" else "الصحة"
+
+    (** `<ComboboxItem value>{label}</ComboboxItem>` for one category. *)
+    category value = Combobox::item (value, [Elements::said (name value)])
+
+    (** `<ComboboxChip>{label}</ComboboxChip>`, there while that category is chosen. *)
+    categoryChip value = Combobox::chip (value, [Elements::said (name value)])
+
+    (** What the example shows, in Arabic, right to left: the first category chosen, as a chip. *)
+    export view () = Elements::styled (Field::root ([], [
+        Field::label [Elements::said "الفئات"],
+        Combobox::autoHighlight (Combobox::multiple ([shadcn_ui::Named(name = "technology")], [
+            Combobox::chips ("", [Combobox::value (listConcat (mapList (categories (), categoryChip)) [Combobox::chipsInput "أضف فئات"])]),
+            Combobox::chipsContent ("", [
+                Combobox::empty [Elements::said "لم يتم العثور على فئات."],
+                Combobox::list (mapList (categories (), category))
+            ])
+        ]))
+    ]), "mx-auto w-full max-w-xs")

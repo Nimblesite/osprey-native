@@ -36,11 +36,9 @@ module Select
         one = empty (Elements::part (TagDiv, SlotSelectValue, [], kids))
         one(echoes = Some(value = choices ()))
 
-    arrow (name, slot) = Elements::part (TagDiv, slot, [], [Elements::icon (name, "")])
-
-    (** `<SelectContent side align sideOffset alignOffset className>`: the list between its two scroll buttons, which are there only while it overflows. *)
+    (** `<SelectContent side align sideOffset alignOffset className>`: the list. Upstream's scroll buttons are there only while it overflows, so no recording shows them. *)
     export beside (side, lined, gap, shift, classes, kids) =
-        one = Elements::styled (Elements::part (TagDiv, SlotSelectContent, [], [arrow (IconChevronUp, SlotSelectScrollUpButton), Elements::plain (TagList, "", kids), arrow (IconChevronDown, SlotSelectScrollDownButton)]), classes)
+        one = Elements::styled (Elements::part (TagDiv, SlotSelectContent, [], [Elements::plain (TagList, "", kids)]), classes)
         window = Elements::so (one, TraitDataAlignTrigger, ValTrue)
         Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 

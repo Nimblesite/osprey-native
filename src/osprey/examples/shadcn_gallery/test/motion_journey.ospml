@@ -18,7 +18,7 @@ module MotionJourney
         moving = frame (visible, 200.0, false)
         expect ((Drive::holding moving).clock, 200.0)
         expect ((Drive::holding moving).ticking, true)
-        expect (filterList ((Drive::holding moving).page.shows, \one => one.touch.clock == 200.0) |> listLength > 0, true)
+        expect (filterList ((Drive::holding moving).page.shows, \(one : gallery::Show) => one.mounted.touch.clock == 200.0) |> listLength > 0, true)
         calm = frame (moving, 400.0, true)
         expect ((Drive::holding calm).calm, true)
         expect ((Drive::holding calm).ticking, false)

@@ -20,16 +20,17 @@ module InputOtp
         [] => []
         [kid, ...rest] => listPrepend (filled (value, satAdd count (slotsIn kid), rest)) (filling (value, count, kid))
 
-    (** `<InputOTP defaultValue maxLength id>`: an entry called `label` holding `value`, over slots that show its characters. *)
-    export labeled (label, value, kids) =
-        one = Elements::named (Elements::part (TagDiv, SlotInputOtp, [], filled (value, 0, kids)), EntryRole, label)
-        one(text = value)
+    (** The input a form sends, as the library lays it over the boxes: invisible words in a layer of their own. *)
+    hidden (label, value) = Elements::plain (TagDiv, "absolute inset-0", [Elements::styled (Elements::entry (TagInput, SlotInputOtp, [], EntryRole, label, value, false), "text-transparent")])
+
+    (** `<InputOTP defaultValue maxLength id>`: the boxes over slots that show `value`'s characters, called `label` by the hidden input that holds it. *)
+    export labeled (label, value, kids) = Elements::dressed (Elements::styled (Elements::plain (TagDiv, "", listConcat (filled (value, 0, kids)) [hidden (label, value)]), "flex items-center gap-2 has-disabled:opacity-50"), [CnInputOtp])
 
     (** `<InputOTP defaultValue maxLength>`: a one-time password input, so called when nothing else names it. *)
     export root (value, kids) = labeled ("One-time password", value, kids)
 
-    (** `<InputOTP disabled value>`: cannot be used. *)
-    export disabled (value, kids) = Elements::disabled (root (value, kids), true)
+    (** `<InputOTP disabled value>`: cannot be used, and half transparent as `has-disabled:opacity-50` makes it. *)
+    export disabled (value, kids) = Elements::styled (Elements::disabled (root (value, kids), true), "opacity-50")
 
     (** `<InputOTPGroup className>`. *)
     export group (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotInputOtpGroup, [], kids), classes)

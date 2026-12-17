@@ -137,10 +137,14 @@ module Tabling
     # Examples
     ```osprey
     grown (lay, side, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = side, most = side, kids = kids)
-    cell side = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = side), tall = Exact(share = 0.0, points = 20.0)), side, [])
-    row cells = grown ((Dresses::plain ())(shape = TableRow), 0.0, cells)
-    body = grown ((Dresses::plain ())(shape = Rows), 0.0, [row [cell (100.0), cell (50.0)], row [cell (30.0), cell (200.0)]])
-    print (join (mapList (Tabling::columns [body], \(one : Column) => "${one.least} ${one.most} ${one.given}")) " ")
+    plain = Dresses::plain ()
+    cell side = grown (plain(wide = Exact(share = 0.0, points = side), tall = Exact(share = 0.0, points = 20.0)), side, [])
+    row cells = grown (plain(shape = TableRow), 0.0, cells)
+    body = grown (plain(shape = Rows), 0.0, [row ([cell (100.0), cell (50.0)]), row ([cell (30.0), cell (200.0)])])
+    shown attempt = match attempt
+        Success found => "${join (mapList (found, \(one : Column) => "${one.least} ${one.most} ${one.given}")) " "}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try (Tabling::columns ([body]))))
     ```
     ```output
     100.0 100.0 100.0 200.0 200.0 200.0
@@ -154,9 +158,10 @@ module Tabling
     # Examples
     ```osprey
     grown (lay, side, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = side, most = side, kids = kids)
-    cell side = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = side), tall = Exact(share = 0.0, points = 20.0)), side, [])
-    row cells = grown ((Dresses::plain ())(shape = TableRow), 0.0, cells)
-    body = grown ((Dresses::plain ())(shape = Rows), 0.0, [row [cell (100.0), cell (50.0)], row [cell (30.0), cell (200.0)]])
+    plain = Dresses::plain ()
+    cell side = grown (plain(wide = Exact(share = 0.0, points = side), tall = Exact(share = 0.0, points = 20.0)), side, [])
+    row cells = grown (plain(shape = TableRow), 0.0, cells)
+    body = grown (plain(shape = Rows), 0.0, [row ([cell (100.0), cell (50.0)]), row ([cell (30.0), cell (200.0)])])
     bodyOf laid = match laid.spots
         [one, ..._] => one.box
         [] => Boxed(node = body, wide = 0.0, tall = 0.0, spots = [], runs = [])

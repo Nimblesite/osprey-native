@@ -1,7 +1,9 @@
-// [SHADCN-GALLERY-WHOLE] Upstream's examples in the page's frames: laid out once, drawn again only when the pointer or a press changes them.
+// [SHADCN-GALLERY-WHOLE] The examples in the page's frames: each is a tree of `@osprey/shadcn` components, laid out once and drawn again only when a person changes it.
 namespace gallery
 
-(** Puts the previews on a page and lets a person use them. *)
+import shadcn_ui::Mounting
+
+(** Puts the examples on a page and lets a person use them. *)
 module Showing
     // The frame's own line, one point wide.
     rim = 1.0
@@ -12,165 +14,54 @@ module Showing
     // What is over the page is over its words too.
     lifted = 4
 
-    still () = shadcn_ui::Touch(over = [], held = 0 - 1, clock = 0.0)
+    (** How a page in a window `wide` by `tall` dresses its components. *)
+    export setting (theme, dark, wide, tall) = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = dark, wide = wide, tall = tall, mirrored = false)
 
-    isolated (theme) =
-        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
-        use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
-        Success(value = [ink, quiet])
+    painted (one : shadcn_ui::Mounted) = Show(mounted = one, shapes = Mounting::drawn (one, turn), above = Mounting::above (one, lifted), held = Mounting::controls one)
 
-    grown (theme, dark, source : preview::Source, piece) =
-        use inks <- andThen (isolated theme)
-        black = design::Colours::solid (0, 0, 0)
-        look = Document::textStyle (listGet inks 0 ?: black, 16.0, 24.0, 400, 0.0)
-        Success(value = shadcn_ui::Growing::grown (preview::Shelf::wardrobe (theme, dark, source), listGet inks 1 ?: black, look, piece))
-
-    boxed (theme, dark, source : preview::Source, piece, wide, tall) =
-        use node <- andThen (grown (theme, dark, source, piece))
-        Success(value = shadcn_ui::Arranging::stage (node, wide, tall))
-
-    areaOf (reached : List<shadcn_ui::Reached>, control) = match filterList (reached, \(one : shadcn_ui::Reached) => one.piece.number == control)
-        [one, ..._] => one.area
-        [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
-
-    // The control whose use opened what is over the page now.
-    opener (exhibit : preview::Exhibit) = match listReverse exhibit.used
-        [control, ..._] => control
-        [] => 0 - 1
-
-    raised (theme, dark, show : Show, reached, window : shadcn_ui::Area) = \(given, layer : preview::Layer) =>
-        use all <- andThen given
-        exhibit = show.exhibit
-        trigger = areaOf (reached, opener exhibit)
-        use node <- andThen (grown (theme, dark, exhibit.source, layer.piece))
-        if preview::Exhibits::modal (layer, node) =>
-            view = preview::Exhibits::modalWindow (window, trigger, show.place)
-            box = shadcn_ui::Arranging::stage (node, view.wide, Some(value = view.tall))
-            Success(value = listAppend all (shadcn_ui::Spot(x = view.left, y = view.top, box = box)))
-        else
-            box = shadcn_ui::Arranging::stage (node, layer.place.wide, preview::Exhibits::viewport layer)
-            at = preview::Exhibits::placed (layer, trigger, exhibit, show.place, box.wide, box.tall)
-            Success(value = listAppend all (shadcn_ui::Spot(x = at.left, y = at.top, box = box)))
-
-    // Finish a laid-out example with its current overlay positions.
-    placed (theme, dark, show : Show, box, window : shadcn_ui::Area) =
-        exhibit = show.exhibit
-        place = show.place
-        reached = shadcn_ui::Reaches::all (box, place.left, place.top)
-        use over <- andThen (foldList (preview::Exhibits::layers exhibit, Success(value = []), raised (theme, dark, show, reached, window)))
-        painted (theme, show(exhibit = exhibit(box = box, over = over), place = place(tall = box.tall)))
-
-    // The example laid out again as its presses have left it.
-    settled (theme, dark, show : Show, window : shadcn_ui::Area) =
-        exhibit = show.exhibit
-        use box <- andThen (boxed (theme, dark, exhibit.source, preview::Exhibits::current exhibit, show.place.wide, None))
-        placed (theme, dark, show, box, window)
-
-    drawn (theme, arts, touch, box, left, top, depth) = shadcn_ui::Panes::drawn (theme, arts, touch, box, left, top, depth)
-
-    spotted (spots : List<shadcn_ui::Spot>) = foldList (spots, [], \(all, spot : shadcn_ui::Spot) => listConcat all (shadcn_ui::Reaches::all (spot.box, spot.x, spot.y)))
-
-    // What the example draws, and its controls by name. What is over the page is drawn after everything else.
-    painted (theme, show : Show) =
-        exhibit = show.exhibit
-        arts = preview::Shelf::arts exhibit.source
-        shapes = shadcn_ui::Panes::framed (theme, arts, show.touch, exhibit.box, show.place.left, show.place.top, turn)
-        above = foldList (exhibit.over, [], \(all, spot : shadcn_ui::Spot) => listConcat all (drawn (theme, arts, show.touch, spot.box, spot.x, spot.y, lifted)))
-        reached = listConcat (shadcn_ui::Reaches::all (exhibit.box, show.place.left, show.place.top)) (spotted exhibit.over)
-        Success(value = show(shapes = shapes, above = above, held = shadcn_ui::Reaches::labelled (exhibit.source.name, reached)))
-
-    laid (theme, dark, name, left, wide, topOf) =
-        use source <- andThen (preview::Shelf::find name)
-        inner = wide - rim * 2.0
-        use box <- andThen (boxed (theme, dark, source, source.piece, inner, None))
-        place = shadcn_ui::Area(left = left + rim, top = topOf box.tall, wide = inner, tall = box.tall)
-        show = Show(exhibit = preview::Exhibits::begun (source, place.left, place.top), place = place, touch = still (), shapes = [], above = [], held = [], lively = preview::Shelf::lively source)
-        placed (theme, dark, show, box, shadcn_ui::Area(left = 0.0, top = 0.0, wide = max 1280.0 wide, tall = 900.0))
-
-    // Accordion examples are mounted directly with the package component.
+    // Accordion examples are mounted on their own, because they move.
     moving name = !isEmpty (filterList (AccordionExamples::all (), \(one : shadcn::DisclosureGroup) => one.name == name))
 
-    found (theme, dark, name, left, wide, topOf) = if moving name => [] else match laid (theme, dark, name, left, wide, topOf)
-        Success show => [show]
-        Error _ => []
+    // The example in the preset and direction upstream shows it in (typed for Nimblesite/osprey#661).
+    exhibited (setting : shadcn_ui::Setting, name, one : shadcn_examples::Exhibited, left, top, wide) = Mounting::begun (setting(preset = one.preset, mirrored = one.mirrored), name, one.view, left + rim, top, wide - rim * 2.0)
+
+    mounted (setting, name, left, top, wide) = if moving name => [] else match shadcn_examples::Shown::find name
+        Some one => [exhibited (setting, name, one, left, top, wide)]
+        None => []
 
     (** The example `name` in a frame whose corner is at `left`, `top`, or none when this gallery does not have it. *)
-    export begun (theme, dark, name, left, top, wide) = found (theme, dark, name, left, wide, \_ => top + rim)
+    export begun (setting, name, left, top, wide) = mapList (mounted (setting, name, left, top + rim, wide), painted)
 
-    (** The example `name` positioned in the middle of a window that is `tall` points high. *)
-    export centred (theme, dark, name, wide, tall) = found (theme, dark, name, 0.0 - rim, wide + rim * 2.0, \height => (tall - height) / 2.0)
+    (** The example `name` in the middle of its window. *)
+    export centred (setting : shadcn_ui::Setting, name) = mapList (mounted (setting, name, 0.0 - rim, 0.0, setting.wide + rim * 2.0), \(one : shadcn_ui::Mounted) =>
+        place = one.place
+        painted (one(place = place(top = (setting.tall - place.tall) / 2.0))))
 
-    // The topmost thing under the pointer: what is over the page first.
-    under (show : Show, x, y) = foldList (show.exhibit.over, None, \(found, spot : shadcn_ui::Spot) => firstOf (shadcn_ui::Reaches::at (spot.box, spot.x, spot.y, x, y), found))
-
-    firstOf (one, other) = match one
-        Some _ => one
-        None => other
-
-    covered (show : Show, x, y) = !isEmpty (filterList (show.exhibit.over, \(spot : shadcn_ui::Spot) => shadcn_ui::Reaches::covers (spot.box, spot.x, spot.y, x, y)))
-
-    reachedAt (show : Show, x, y) = if covered (show, x, y) => under (show, x, y) else shadcn_ui::Reaches::at (show.exhibit.box, show.place.left, show.place.top, x, y)
-
-    numberAt (show, x, y) = match reachedAt (show, x, y)
-        Some one => if shadcn_ui::Reaches::disabled one => 0 - 1 else one.piece.number
-        None => 0 - 1
-
-    overAt (show : Show, x, y) = if
-        covered (show, x, y) => foldList (show.exhibit.over, [], \(all, spot : shadcn_ui::Spot) => listConcat all (shadcn_ui::Reaches::over (spot.box, spot.x, spot.y, x, y)))
-        shadcn_ui::Areas::contains (show.place, x, y) => shadcn_ui::Reaches::over (show.exhibit.box, show.place.left, show.place.top, x, y)
-        else => []
-
-    labelAt (x, y) = \(found, show : Show) => match reachedAt (show, x, y)
+    labelAt (x, y) = \(found, show : Show) => match Mounting::reachedAt (show.mounted, x, y)
         Some one => one.piece.label
         None => found
 
     (** The name of the control at `x`, `y`, or none. *)
     export named (shows : List<Show>, x, y) = foldList (shows, "", labelAt (x, y))
 
-    // What letting go does: use the control it went down on, or close what is open when that was outside it.
-    released (exhibit : preview::Exhibit, control, outside) = if
-        control >= 0 => preview::Exhibits::used (exhibit, control, preview::Press)
-        outside && !isEmpty exhibit.over => preview::Exhibits::dismissed exhibit
-        else => exhibit
-
-    touched (theme, dark, show : Show, window : shadcn_ui::Area, x, y, wasDown, down) =
-        here = numberAt (show, x, y)
-        held = if !down => 0 - 1 else if wasDown => show.touch.held else here
-        next = shadcn_ui::Touch(over = overAt (show, x, y), held = held, clock = show.touch.clock)
-        letGo = wasDown && !down
-        control = if letGo && here == show.touch.held => here else 0 - 1
-        pressed = if letGo => released (show.exhibit, control, !(covered (show, x, y))) else show.exhibit
-        changed = preview::Exhibits::rested (pressed, next.over, covered (show, x, y))
-        if
-            !(structuralEquals (changed.used, show.exhibit.used)) => settled (theme, dark, show(exhibit = changed, touch = next), window)
-            !(structuralEquals (next, show.touch)) => painted (theme, show(touch = next))
-            else => Success(value = show)
-
     (** The page's examples once the pointer is at `x`, `y`: only those it changes are drawn again. *)
-    export pointed (theme, dark, shows : List<Show>, window : shadcn_ui::Area, x, y, wasDown, down) = foldList (shows, Success(value = []), \(given, show) =>
-        use all <- andThen given
-        use next <- andThen (touched (theme, dark, show, window, x, y, wasDown, down))
-        Success(value = listAppend all next))
+    export pointed (shows : List<Show>, window : shadcn_ui::Area, x, y, wasDown, down) = mapList (shows, \show =>
+        next = Mounting::pointed (show.mounted, window, x, y, wasDown, down)
+        if structuralEquals (next.touch, show.mounted.touch) && structuralEquals (next.memory, show.mounted.memory) => show else painted next)
 
-    (** Repositions any open overlays to fit the current visible window. *)
-    export reframed (theme, dark, shows : List<Show>, window : shadcn_ui::Area) = foldList (shows, Success(value = []), \(given, show : Show) =>
-        use all <- andThen given
-        use next <- andThen (if isEmpty show.exhibit.over => Success(value = show) else placed (theme, dark, show, show.exhibit.box, window))
-        Success(value = listAppend all next))
+    (** Whether an example has something open over the page. *)
+    export risen (shows : List<Show>) = !isEmpty (filterList (shows, \show => !isEmpty show.mounted.over))
 
-    near (window, show : Show) = show.lively && Scrolling::near (window, show.place.top, show.place.tall)
+    (** Repositions what is open over the page to fit the current visible window. *)
+    export reframed (shows : List<Show>, window : shadcn_ui::Area) = mapList (shows, \show => if isEmpty show.mounted.over => show else painted (Mounting::reframed (show.mounted, window)))
+
+    near (window, one : shadcn_ui::Mounted) = one.lively && Scrolling::near (window, one.place.top, one.place.tall)
 
     (** Whether anything near the screen keeps moving. *)
-    export stirring (shows : List<Show>, window) = !isEmpty (filterList (shows, \show => near (window, show)))
-
-    stirred (theme, window, clock) = \(given, show : Show) =>
-        use all <- andThen given
-        touch = show.touch
-        use next <- andThen (if near (window, show) => painted (theme, show(touch = touch(clock = clock))) else Success(value = show))
-        Success(value = listAppend all next)
+    export stirring (shows : List<Show>, window) = !isEmpty (filterList (shows, \show => near (window, show.mounted)))
 
     (** The examples at the moment `clock`, in milliseconds: those that keep moving near the screen are drawn again. *)
-    export played (theme, shows : List<Show>, window, clock) = foldList (shows, Success(value = []), stirred (theme, window, clock))
+    export played (shows : List<Show>, window, clock) = mapList (shows, \show => if near (window, show.mounted) => painted (Mounting::ticked (show.mounted, clock)) else show)
 
     // `button-size-demo` on its page is "size demo".
     title name = join (listDrop (split name "-" ?: []) 1) " "
@@ -185,7 +76,7 @@ module Showing
         label = if !taken (used, one.accessLabel) => one.accessLabel else if !taken (used, placed) => placed else numbered (used, placed, 2)
         listAppend used (one(accessLabel = label))
 
-    names (shows : List<Show>, other) = foldList (shows, other, \(all, show : Show) => foldList (show.held, all, apart show.exhibit.source.name))
+    names (shows : List<Show>, other) = foldList (shows, other, \(all, show : Show) => foldList (show.held, all, apart show.mounted.title))
 
     (** What the examples draw and their controls, named alongside controls drawn elsewhere on the page. *)
     export seenAlongside (shows : List<Show>, controls) =

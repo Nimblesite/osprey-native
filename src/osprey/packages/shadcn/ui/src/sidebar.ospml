@@ -67,7 +67,7 @@ module Sidebar
 
     (** `<SidebarTrigger className>`: the ghost button that flips the sidebar open or collapsed. *)
     export trigger classes =
-        one = Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconPanelLeft, "rtl:rotate-180"), Elements::plain (TagSpan, "sr-only", [Elements::said "Toggle Sidebar"])]), SlotSidebarTrigger)
+        one = Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconPanelLeft, "cn-rtl-flip"), Elements::plain (TagSpan, "sr-only", [Elements::said "Toggle Sidebar"])]), SlotSidebarTrigger)
         Elements::pressing (Elements::styled (one, classes), keeper (), Flip, On)
 
     (** `<SidebarRail>`: the strip on the sidebar's edge that flips it open or collapsed. *)
@@ -122,12 +122,10 @@ module Sidebar
     export activeButton (props, kids) = buildButton (props, ValTrue, kids)
 
     (** `<SidebarMenuButton render={<a href>}>`: the row is a link to `href`. *)
-    export link (props, href, kids) =
-        one = menuButton (props, kids)
-        Elements::named (one(tag = TagLink, href = href), LinkRole, "")
+    export link (props, href, kids) = Elements::asLink (menuButton (props, kids), href)
 
-    (** `<SidebarMenuButton tooltip>`: the button in a tooltip that names it while the sidebar shows only icons. *)
-    export tippedButton (props, tip, kids) = Tooltip::root [Tooltip::trigger (menuButton (props, kids)), Tooltip::content ("", [Elements::said tip])]
+    (** `<SidebarMenuButton tooltip>`: the button in a tooltip at the sidebar's side, naming it while the sidebar shows only icons. *)
+    export tippedButton (props, tip, kids) = Tooltip::root [Tooltip::trigger (menuButton (props, kids)), Tooltip::sided (Beyond, "", [Elements::said tip])]
 
     (** `<SidebarMenuAction>`: a button at the row's end, named by its words. *)
     export menuAction kids = Elements::named (Elements::part (TagButton, SlotSidebarMenuAction, [], kids), ButtonRole, "")
@@ -145,8 +143,8 @@ module Sidebar
     export subItem kids = Elements::part (TagRow, SlotSidebarMenuSubItem, [], kids)
 
     buildSub (href, active, kids) =
-        one = Elements::named (Elements::part (TagLink, SlotSidebarMenuSubButton, [], kids), LinkRole, "")
-        Elements::so (one(href = href), TraitDataActive, active)
+        one = Elements::asLink (Elements::named (Elements::part (TagDiv, SlotSidebarMenuSubButton, [], kids), LinkRole, ""), href)
+        Elements::so (one, TraitDataActive, active)
 
     (** `<SidebarMenuSubButton render={<a href>}>`: a link to a page under the row. *)
     export subButton (href, kids) = buildSub (href, ValFalse, kids)

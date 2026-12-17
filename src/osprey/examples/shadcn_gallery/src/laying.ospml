@@ -12,7 +12,7 @@ module Laying
         shadcn_ui::Painter::fill (ground, shadcn_ui::Area(left = 0.0, top = 0.0, wide = wide, tall = tall), 0.0, 0)
 
     (** No page yet. *)
-    export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], codes = [], examples = [], shows = [], tiles = [])
+    export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], codes = [], examples = [], shows = [], waiting = [], tiles = [])
 
     tiled (wide, ground, tall, shapes) = mapList (range (0, Tiles::count tall) |> toList, \n =>
         height = Tiles::height (tall, n)
@@ -23,10 +23,11 @@ module Laying
         None => all
 
     laid (store, key, theme, body : Flow, shapes, examples) =
+        waiting = mapList (filterList (body.frames, \frame => !drawn (examples, frame)), \(frame : Frame) => frame.name)
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
         shows = foldList (body.frames, [], \(all, frame : Frame) => listConcat all frame.shows)
         codes = foldList (body.frames, [], withCode)
-        Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, codes = codes, examples = examples, shows = shows, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
+        Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, codes = codes, examples = examples, shows = shows, waiting = waiting, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
 
     within (frame : shadcn_ui::Area, area : shadcn_ui::Area) = shadcn_ui::Areas::contains (frame, area.left, area.top)
 
@@ -47,7 +48,7 @@ module Laying
     article (store, location, family, slug, key, theme) =
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme, family, slug))
-        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark, store.openCode))
+        use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, Showing::setting (theme, store.dark, store.wide, store.tall), store.openCode))
         use body <- andThen (Chrome::article (store.wide, location, family, slug, body, theme))
         use examples <- andThen (AccordionExamples::laid (theme, floatToInt store.wide ?: 1280, body.frames))
         use waiting <- andThen (awaited (theme, body.frames, examples))

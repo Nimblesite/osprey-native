@@ -11,8 +11,10 @@ module Tooltip
     (** `<Tooltip>`. *)
     export root kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<TooltipTrigger render={one}>`: shows the tooltip while `one` is hovered or focused. *)
-    export trigger one = Elements::opening (Elements::also (one, SlotTooltipTrigger), Over, keeper ())
+    (** `<TooltipTrigger render={one}>`: shows the tooltip while `one` is hovered or focused, and says nothing about being open, as upstream's does not. *)
+    export trigger one =
+        slated = Elements::also (one, SlotTooltipTrigger)
+        slated(anchors = listAppend slated.anchors (keeper ()), deeds = listAppend slated.deeds (Deed(way = Over, keeper = keeper (), move = Flip, value = On)))
 
     sideOf side = match side
         Above => ValTop
@@ -20,7 +22,10 @@ module Tooltip
         Before => ValLeft
         Beyond => ValRight
 
-    arrow side = Elements::so (Elements::dressed (Elements::plain (TagDiv, "z-50 bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5", []), [CnTooltipArrow, CnTooltipArrowLogical]), TraitDataSide, sideOf side)
+    // The library stands the arrow on the content's edge, centred along it: over or under, from the middle; beside, from the top edge to the middle.
+    resting side = if side == Above || side == Below => "absolute left-1/2 -translate-x-1/2" else "absolute"
+
+    arrow side = Elements::so (Elements::dressed (Elements::plain (TagDiv, "${resting side} z-50 bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5", []), [CnTooltipArrow, CnTooltipArrowLogical]), TraitDataSide, sideOf side)
 
     (** `<TooltipContent side align sideOffset alignOffset className>`, with its arrow. *)
     export beside (side, lined, gap, shift, classes, kids) =

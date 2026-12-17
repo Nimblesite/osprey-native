@@ -1,0 +1,94 @@
+// Upstream's examples/base/message-scroller-scrollable.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Message
+import shadcn_ui::MessageScroller
+
+(** Upstream's `message-scroller-scrollable`. *)
+module MessageScrollerScrollable
+    (** A paragraph of a message, its line breaks kept. *)
+    para text = Elements::styled (Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said text]), "whitespace-pre-wrap")
+
+    (** One turn: the person's words at the end of the row in a muted bubble, the assistant's at the start in a ghost one. *)
+    turn (mine, words) =
+        bubble = if mine => Bubble::root ([Bubble::muted ()], [Elements::styled (Bubble::content words, "space-y-2")]) else Bubble::root ([Bubble::ghost ()], [Elements::styled (Bubble::content words, "space-y-2")])
+        MessageScroller::item [
+            Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
+        ]
+
+    (** The transcript of twelve turns, each person's turn an anchor, opened at its start. *)
+    transcript () = MessageScroller::provider [
+        MessageScroller::root [
+            MessageScroller::viewport [
+                Elements::styled (MessageScroller::content [
+                    turn (true, [
+                        para "Review scroll checkpoint 1."
+                    ]),
+                    turn (false, [
+                        para "Checkpoint 2 is synced. The scrollable hook updates as the viewport moves.",
+                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+                        para "At the latest message, the footer should switch again and only point them back up."
+                    ]),
+                    turn (true, [
+                        para "Review scroll checkpoint 3."
+                    ]),
+                    turn (false, [
+                        para "Checkpoint 4 is synced. The scrollable hook updates as the viewport moves.",
+                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+                        para "At the latest message, the footer should switch again and only point them back up."
+                    ]),
+                    turn (true, [
+                        para "Review scroll checkpoint 5."
+                    ]),
+                    turn (false, [
+                        para "Checkpoint 6 is synced. The scrollable hook updates as the viewport moves.",
+                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+                        para "At the latest message, the footer should switch again and only point them back up."
+                    ]),
+                    turn (true, [
+                        para "Review scroll checkpoint 7."
+                    ]),
+                    turn (false, [
+                        para "Checkpoint 8 is synced. The scrollable hook updates as the viewport moves.",
+                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+                        para "At the latest message, the footer should switch again and only point them back up."
+                    ]),
+                    turn (true, [
+                        para "Review scroll checkpoint 9."
+                    ]),
+                    turn (false, [
+                        para "Checkpoint 10 is synced. The scrollable hook updates as the viewport moves.",
+                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+                        para "At the latest message, the footer should switch again and only point them back up."
+                    ]),
+                    turn (true, [
+                        para "Review scroll checkpoint 11."
+                    ]),
+                    turn (false, [
+                        para "Checkpoint 12 is synced. The scrollable hook updates as the viewport moves.",
+                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+                        para "At the latest message, the footer should switch again and only point them back up."
+                    ])
+                ], "gap-4 p-(--card-spacing)")
+            ],
+            MessageScroller::scrollButton true
+        ]
+    ]
+
+    (** What the example shows: a footer that says which way the reader can scroll. *)
+    export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-4", [
+        Elements::styled (Card::root ([], [
+            Elements::styled (Card::header [
+                Card::title [Elements::said "Scroll Status"],
+                Card::description [Elements::said "Where the reader can go scroll to based on current scroll position."]
+            ], "gap-1 border-b"),
+            Elements::styled (Card::content [transcript ()], "flex-1 overflow-hidden p-0"),
+            Elements::styled (Card::footer [Elements::said "You can scroll both ways."], "justify-center border-t text-center text-sm text-muted-foreground")
+        ]), "h-140 w-full gap-0 overflow-hidden"),
+        Elements::box ("px-0.5 text-center text-xs text-muted-foreground", [
+            Elements::said "Scroll the transcript to see the footer update."
+        ])
+    ])

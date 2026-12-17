@@ -1,0 +1,95 @@
+// Upstream's examples/base/message-scroller-visibility.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::HoverCard
+import shadcn_ui::Message
+import shadcn_ui::MessageScroller
+
+(** Upstream's `message-scroller-visibility`. *)
+module MessageScrollerVisibility
+    (** A paragraph of a message, its line breaks kept. *)
+    para text = Elements::styled (Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said text]), "whitespace-pre-wrap")
+
+    (** One turn: the person's words at the end of the row in a muted bubble, the assistant's at the start in a ghost one. *)
+    turn (mine, words) =
+        bubble = if mine => Bubble::root ([Bubble::muted ()], [Elements::styled (Bubble::content words, "space-y-2")]) else Bubble::root ([Bubble::ghost ()], [Elements::styled (Bubble::content words, "space-y-2")])
+        MessageScroller::item [
+            Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
+        ]
+
+    (** The questions asked so far, each cut short. *)
+    questions () = ["Review the incident handoff and tell me...", "What was the customer impact?", "What actions are open?", "Give me the follow-up checklist."]
+
+    (** A line of the outline button, one per question, dark for the turn the reader is on. *)
+    line () = Elements::plain (shadcn_ui::TagSpan, "h-0.5 w-4 rounded-full bg-muted-foreground/40 data-[current=true]:bg-foreground", [])
+
+    (** The button that opens the outline: a line for each question. *)
+    opener () = Elements::called (Elements::styled (Elements::named (Elements::plain (shadcn_ui::TagButton, "", [line (), line (), line (), line ()]), shadcn_ui::ButtonRole, ""), "flex h-9 w-9 flex-col items-center justify-center gap-1 rounded-md transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50"), "Open transcript outline")
+
+    (** A question in the outline, cut short, which jumps the transcript to its turn. *)
+    jump words = Elements::called (Elements::styled (Elements::named (Elements::plain (shadcn_ui::TagButton, "", [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said words]), "line-clamp-1 min-w-0")]), shadcn_ui::ButtonRole, ""), "flex min-h-7 items-center rounded-xl px-2 py-1.5 text-left text-sm transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground aria-current:bg-accent aria-current:text-accent-foreground"), words)
+
+    (** The outline beside the transcript, opening to the left of its button. *)
+    outline () = HoverCard::root [
+        HoverCard::trigger (opener ()),
+        HoverCard::beside (shadcn_ui::Before, shadcn_ui::InMiddle, -28.0, 0.0, "flex w-64 flex-col gap-1 rounded-2xl p-1", mapList (questions (), jump))
+    ]
+
+    (** What the example shows: a transcript with an outline of its turns beside it. *)
+    export view () = MessageScroller::provider [
+        Elements::box ("relative flex flex-col gap-4", [
+            Elements::box ("relative mx-auto w-full max-w-sm", [
+                Elements::styled (Card::root ([], [
+                    Elements::styled (Card::header [
+                        Card::title [Elements::said "Transcript Outline"],
+                        Card::description [Elements::said "Track the current anchored turn."]
+                    ], "gap-1 border-b"),
+                    Elements::styled (Card::content [
+                        MessageScroller::root [
+                            MessageScroller::viewport [
+                                Elements::styled (MessageScroller::content [
+                                    turn (true, [
+                                        para "Review the incident handoff and tell me what to read first."
+                                    ]),
+                                    turn (false, [
+                                        para "Start with the summary and the impact section. The regression affected the upload queue, but the recovery path completed for every queued job."
+                                    ]),
+                                    turn (true, [
+                                        para "What was the customer impact?"
+                                    ]),
+                                    turn (false, [
+                                        para "Impact was limited to delayed processing.",
+                                        para "No records were dropped, and the reconciliation worker confirmed each retry batch. Support saw confusion from two customers, but there were no checkout or billing errors."
+                                    ]),
+                                    turn (true, [
+                                        para "What actions are open?"
+                                    ]),
+                                    turn (false, [
+                                        para "Keep the retry window enabled until the next deploy, then add a queue-depth alert as the long-term fix.",
+                                        para "The alert should fire on sustained queue growth, not a single short spike."
+                                    ]),
+                                    turn (true, [
+                                        para "Give me the follow-up checklist."
+                                    ]),
+                                    turn (false, [
+                                        para "After that, compare the queue recovery graph with the deploy timeline so the handoff shows exactly when processing returned to baseline. That makes it easier for support and engineering to answer the same customer questions without re-reading the whole incident thread.",
+                                        para "I would also add a short owner note beside each follow-up item. The checklist is small, but ownership keeps the retry-window decision, alert tuning, and support macro from drifting into separate follow-up conversations.",
+                                        para "Keep the retry window enabled until the next deploy, then add a queue-depth alert as the long-term fix.",
+                                        para "The alert should fire on sustained queue growth, not a single short spike."
+                                    ])
+                                ], "p-(--card-spacing)")
+                            ],
+                            MessageScroller::scrollButton true
+                        ]
+                    ], "flex-1 overflow-hidden p-0")
+                ]), "h-140 w-full gap-0"),
+                Elements::box ("absolute top-1/2 -right-12 -translate-y-1/2", [outline ()])
+            ]),
+            Elements::box ("mx-auto max-w-sm px-0.5 text-center text-xs text-muted-foreground", [
+                Elements::said "Open the outline to jump between anchored turns as you read."
+            ])
+        ])
+    ]

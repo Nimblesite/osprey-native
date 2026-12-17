@@ -10,7 +10,7 @@ module ChartJourney
         margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
         shadcn_ui::ChartPlot(series = series, data = points, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 200.0, ticks = [0.0, 100.0, 200.0])
 
-    render (theme : shadcn::Theme, model, width, legend) =
+    render (theme, model, width, legend) =
         figure = shadcn_ui::Living::numbered (shadcn_ui::Chart::figure (model, legend, "Visits in May and June", "w-full h-[200px] aspect-auto"), 0)
         setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = width, tall = 900.0, mirrored = false)
         wardrobe = shadcn_ui::Dressing::wardrobe (setting, figure, [])
@@ -39,7 +39,7 @@ module ChartJourney
             Error message => expect (message, expected)
             Success _ => expect ("accepted", expected)
 
-    invalidCases (model : shadcn_ui::ChartPlot) =
+    invalidCases model =
         rejected (model(least = 10.0), "the domain from 10.0 to 200.0 leaves out zero, where a bar begins")
         rejected (model(most = 0.0), "the domain from 0.0 to 0.0 is empty")
         rejected (model(ticks = [201.0]), "the tick 201.0 lies outside the domain")

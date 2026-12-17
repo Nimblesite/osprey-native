@@ -50,20 +50,21 @@ module CodeBlockShowMore
         CodeBlock::line [token "}"]
     ]
 
-    (** The button that shows the rest of the code, expanded while it shows it. *)
+    (** The button that shows the rest of the code: the page's state becomes "open", and the button is expanded while it is. *)
     moreButton () =
         one = Button::root ([Button::ghost (), Button::xs ()], [Elements::icon (shadcn_ui::IconChevronDown, "transition-transform in-aria-expanded:rotate-180"), Elements::said "Show more"])
-        pressed = Elements::pressing (one, shadcn_ui::Own(index = 0), shadcn_ui::Flip, shadcn_ui::On)
-        Elements::marked (pressed, shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Unspoken, [shadcn_ui::Trait(name = shadcn_ui::TraitAriaExpanded, value = shadcn_ui::ValTrue)], [shadcn_ui::Trait(name = shadcn_ui::TraitAriaExpanded, value = shadcn_ui::ValFalse)])
+        pressed = Elements::pressing (one, shadcn_ui::Own(index = 0), shadcn_ui::Choose, shadcn_ui::Named(name = "open"))
+        Elements::popping (Elements::marked (pressed, shadcn_ui::Own(index = 0), shadcn_ui::Named(name = "open"), shadcn_ui::Opened, [shadcn_ui::Trait(name = shadcn_ui::TraitAriaExpanded, value = shadcn_ui::ValTrue)], [shadcn_ui::Trait(name = shadcn_ui::TraitAriaExpanded, value = shadcn_ui::ValFalse)]))
 
-    (** What the example shows: the code cut to a few lines until the button is pressed. *)
+    (** What the example shows: the code cut to a few lines while the state is "closed", whole once the button makes it "open". *)
     export view () =
         block = CodeBlock::root ([], [
             CodeBlock::header [
                 CodeBlock::title [Elements::said "components/chat.tsx"],
                 CodeBlock::actions [CodeBlock::copyButton (code ())]
             ],
-            Elements::styled (CodeBlock::numbered (lines ()), "max-h-64 scroll-fade-y overflow-y-hidden"),
+            // The code is cut while the state is "closed", whole once "open", as upstream's class name says.
+            Elements::wearing (CodeBlock::numbered (lines ()), shadcn_ui::Own(index = 0), shadcn_ui::Named(name = "closed"), "max-h-64 scroll-fade-y overflow-y-hidden"),
             Elements::styled (CodeBlock::footer [moreButton ()], "justify-center")
         ])
-        Elements::keeping (Elements::box ("w-full max-w-md", [block]), shadcn_ui::Own(index = 0), [])
+        Elements::keeping (Elements::box ("w-full max-w-md", [block]), shadcn_ui::Own(index = 0), [shadcn_ui::Named(name = "closed")])

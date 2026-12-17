@@ -19,7 +19,7 @@ everything place = foldList (Matching::inside place, [place], \(all, one) => lis
 
 asked (wants : List<shadcn_ui::Want>) = join (mapList (wants, \(one : shadcn_ui::Want) => "${one.play}@${one.number}")) ","
 
-answer (chain, owner, place : shadcn_ui::Place) = match Matching::asked (chain, place, owner)
+answer (chain, owner, place) = match Matching::asked (chain, place, owner)
     None => ""
     Some wants => if isEmpty wants => "${place.seen.number}" else "${place.seen.number}:${asked wants}"
 

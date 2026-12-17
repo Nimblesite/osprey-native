@@ -4,7 +4,7 @@ namespace previewjourneys
 (** Drives Aspect Ratio, Attachment, Button, Carousel and Field pages with geometry checks. *)
 module CustomLayout
     checkTiles (d, showName) =
-        box = (Bench::showNamed (d, showName)).exhibit.box
+        box = (Bench::showNamed (d, showName)).mounted.box
         match listGet box.spots 0
             Success col => match listGet col.box.spots 0
                 Success row => forEachList row.box.spots (\(tile : shadcn_ui::Spot) =>
@@ -21,7 +21,7 @@ module CustomLayout
         ex = ["aspect-ratio-demo", "aspect-ratio-square", "aspect-ratio-portrait", "aspect-ratio-rtl"]
         Bench::checkExamples (d0, ex)
         forEachList ex (\name => Bench::checkBox (d0, name))
-        expect ((Bench::showNamed (d0, "aspect-ratio-portrait")).exhibit.box.tall > (Bench::showNamed (d0, "aspect-ratio-demo")).exhibit.box.tall, true)
+        expect ((Bench::showNamed (d0, "aspect-ratio-portrait")).mounted.box.tall > (Bench::showNamed (d0, "aspect-ratio-demo")).mounted.box.tall, true)
         expect (Bench::showWords (d0, "aspect-ratio-rtl") != "", true)
         Bench::finish (d0, Bench::tabs ())
 
@@ -64,7 +64,7 @@ module CustomLayout
         nextDemo = "Next slide"
         Bench::checkExamples (d0, [demo, "carousel-size", "carousel-spacing", "carousel-orientation", "carousel-api", "carousel-plugin", "carousel-rtl"])
         Bench::checkButtons (d0, carouselControls ())
-        frame = (Bench::showNamed (d0, demo)).place
+        frame = (Bench::showNamed (d0, demo)).mounted.place
         prev = Bench::at (d0, prevDis)
         next = Bench::at (d0, nextDemo)
         expect (abs (prev.accessTop - next.accessTop) < 1.0 && prev.accessTop > frame.top + 100.0, true)
@@ -82,7 +82,7 @@ module CustomLayout
         Bench::checkButtons (d0, fieldButtons ())
         forEachList [month, "Year", "Choose department▼"] (\label => Bench::checkControl (d0, label, "popup"))
         Bench::checkControl (d0, "slider in field-slider", "slider")
-        demoBox = (Bench::showNamed (d0, demo)).exhibit.box
+        demoBox = (Bench::showNamed (d0, demo)).mounted.box
         expect (maxRight (demoBox, 0.0) <= demoBox.wide + 0.5, true)
         _ = Bench::checkLayer (d0, demo, month, "")
         _ = Bench::checkLayer (d0, "field-select", "Choose department▼", "")
@@ -97,7 +97,7 @@ module CustomLayout
 
     rtlBidi family =
         dDir = Bench::openPage (family, "direction")
-        cardBox = (Bench::showNamed (dDir, "card-rtl")).exhibit.box
+        cardBox = (Bench::showNamed (dDir, "card-rtl")).mounted.box
         match findBox (cardBox, "تسجيل الدخول باستخدام Google")
             [btn, ..._] =>
                 xGoogle = runX (btn, 0.0, "Google")
@@ -107,7 +107,7 @@ module CustomLayout
                 expect (xGoogle >= 0.0 && xGoogle < xUsing && xUsing < xLogin && xLogin < xSign, true)
             [] => expect (true, false)
         dCol = Bench::tapIn (Bench::openPage (family, "collapsible"), "collapsible-rtl", "Toggle details")
-        colBox = (Bench::showNamed (dCol, "collapsible-rtl")).exhibit.box
+        colBox = (Bench::showNamed (dCol, "collapsible-rtl")).mounted.box
         x100 = runX (colBox, 0.0, "100")
         xMkt = runX (colBox, 0.0, "Market")
         xSf = runX (colBox, 0.0, "Francisco")
@@ -115,9 +115,9 @@ module CustomLayout
 
     (** Runs all layout/geometry and RTL bidi journeys across Base UI, React Aria and Radix UI. *)
     export run () = forEachList (Bench::families ()) (\family =>
-        aspectRatio family
-        attachment family
-        button family
-        carousel family
-        field family
-        rtlBidi family)
+        Bench::journey (family, ["aspect-ratio"], aspectRatio)
+        Bench::journey (family, ["attachment"], attachment)
+        Bench::journey (family, ["button"], button)
+        Bench::journey (family, ["carousel"], carousel)
+        Bench::journey (family, ["field"], field)
+        Bench::journey (family, ["card", "collapsible"], rtlBidi))

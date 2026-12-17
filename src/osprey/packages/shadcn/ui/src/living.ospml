@@ -8,9 +8,7 @@ module Living
 
     counted (kids : List<Element>, next, done) = match kids
         [] => done
-        [kid, ...rest] => counted (rest, satAdd next (size kid), listPrepend done (numbered (kid, next)))
-
-    size (one : Element) = foldList (one.kids, 1, \(all, kid) => satAdd all (size kid))
+        [kid, ...rest] => counted (rest, satAdd next (Elements::count kid), listPrepend done (numbered (kid, next)))
 
     same (one, other) = structuralEquals (one, other)
 
@@ -57,6 +55,19 @@ module Living
 
     hidden (states, one : Element) = !isEmpty (filterList (one.marks, away states))
 
+    monthAt (memory, one : Element, spec : CalendarMonth, home, classes) =
+        key = StateKey(number = one.number, keeper = Calendar::pageKeeper ())
+        match values (memory, key, [])
+            [CalendarPage first] => if first.year == spec.year && first.month == spec.month => one.kids else
+                match Calendar::display (spec(year = first.year, month = first.month), home, classes)
+                    Success view => [numbered (view, satAdd one.number 1)]
+                    Error _ => one.kids
+            _ => one.kids
+
+    children (memory, one : Element) = match one.content
+        Some (MonthContent spec home classes _) => monthAt (memory, one, spec, home, classes)
+        _ => one.kids
+
     (** `one` in the state `memory` has it in, without what is hidden. *)
     export shown (memory, one : Element) = settled (memory, [], one)
 
@@ -95,6 +106,14 @@ module Living
                 one(kids = [told(number = satAdd one.number 1)])
         None => one
 
+    dating (states, one : Element) = match one.content
+        Some (DateContent home) => match held (states, home)
+            [SelectedDate date] => match Calendar::dateLabel date
+                Success words => one(text = words)
+                Error _ => one
+            _ => one
+        _ => one
+
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
     standing (memory, states) = \(all, kid : Element) => if
         hidden (around (memory, kid, states), kid) => all
@@ -105,8 +124,8 @@ module Living
 
     settled (memory, above, one : Element) =
         states = around (memory, one, above)
-        told = echoing (states, housed (states, foldList (one.marks, one, marked states)))
-        told(kids = foldList (told.kids, [], standing (memory, states)))
+        told = dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states))))
+        told(kids = foldList (children (memory, told), [], standing (memory, states)))
 
     changed (kept : Kept, deed : Deed) =
         has = holding (kept.values, deed.value)
@@ -123,13 +142,15 @@ module Living
     (** `memory` once a person uses the element `number` of `one` in this `way`. What is disabled does nothing. *)
     export used (memory, one : Element, number, way) = reached (memory, [], one, number, way)
 
+    hasNumber (one : Element, number) = number >= one.number && number < satAdd one.number (Elements::count one)
+
     reached (memory, above, one : Element, number, way) =
         states = around (memory, one, above)
         if
             one.number == number => if one.facts.disabled => memory else foldList (one.deeds, memory, done (states, way))
-            else => foldList (one.kids, memory, \(sofar, kid : Element) => if number < kid.number || number >= satAdd kid.number (size kid) => sofar else reached (sofar, states, kid, number, way))
+            else => foldList (children (memory, one), memory, \(sofar, kid) => if hasNumber (kid, number) => reached (sofar, states, kid, number, way) else sofar)
 
-    numberedIn (one : Element, number) = if one.number == number => Some(value = one) else foldList (one.kids, None, \(found, kid : Element) => if found != None || number < kid.number => found else numberedIn (kid, number))
+    numberedIn (memory, one : Element, number) = if one.number == number => Some(value = one) else foldList (children (memory, one), None, \(found, kid) => if found == None && hasNumber (kid, number) => numberedIn (memory, kid, number) else found)
 
     // How a press uses `one`: in its own way, or else the only way it has, so that touch, keys and agents reach what a pointer rests on.
     wayOf (one : Element) = match one.deeds
@@ -137,7 +158,7 @@ module Living
         [] => Press
 
     (** `memory` once a person presses the element `number` of `one`. Choosing from a menu closes it. *)
-    export pressed (memory, one : Element, number) = match numberedIn (one, number)
+    export pressed (memory, one : Element, number) = match numberedIn (memory, one, number)
         None => memory
         Some it =>
             next = used (memory, one, number, wayOf it)

@@ -94,8 +94,9 @@ module Painter
     area = Area(left = 0.0, top = 0.0, wide = 40.0, tall = 24.0)
     painted = design::Styles::styled (bare, [design::SetPaint(_0 = design::Solid(_0 = design::Colours::solid (255, 0, 0))), design::SetBorder(_0 = design::Side(edge = design::Top, distance = 1.0)), design::SetBorderInk(_0 = ink)])
     match try ([Painter::box (bare, area, 0), Painter::box (painted, area, 2)])
-        Success [[], [ui::Path steps _ _ _ _ depth, ui::Path _ (ui::Line width _ _) _ _ _ _ layer]] => print "0 ${length steps} ${depth} ${width} ${layer}"
-        Success _ => print "other"
+        Success [plain, drawn] => match drawn
+            [ui::Path steps _ _ _ _ depth, ui::Path _ (ui::Line width _ _) _ _ _ _ layer] => print "${length plain} ${length steps} ${depth} ${width} ${layer}"
+            _ => print "other"
         Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
     ```output
@@ -113,7 +114,9 @@ module Painter
     ```osprey
     area = Area(left = 0.0, top = 0.0, wide = 40.0, tall = 24.0)
     match try (Painter::fill (design::Colours::solid (255, 0, 0), area, 6.0, 1))
-        Success [ui::Path [ui::MoveTo x1 y1, ui::LineTo x2 y2, ..._] _ _ _ _ depth] => print "${x1} ${y1} ${x2} ${y2} ${depth}"
+        Success [ui::Path steps _ _ _ _ depth] => match steps
+            [ui::MoveTo x1 y1, ui::LineTo x2 y2, ..._] => print "${x1} ${y1} ${x2} ${y2} ${depth}"
+            _ => print "other"
         Success _ => print "other"
         Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
@@ -146,7 +149,9 @@ module Painter
     ```osprey
     style = design::Styles::styled (design::Styles::plain (design::Colours::solid (0, 0, 0)), [design::SetLineHeight(_0 = 20.8)])
     match try (Painter::underline (style, "!", 10.0, 0.0, 1))
-        Success [ui::Path [ui::MoveTo x y, ..._] ui::Fill _ _ _ _ depth] => print "${x} ${y} ${depth}"
+        Success [ui::Path steps _ _ _ _ depth] => match steps
+            [ui::MoveTo x y, ..._] => print "${x} ${y} ${depth}"
+            _ => print "other"
         Success _ => print "other"
         Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
@@ -188,7 +193,7 @@ module Painter
     ```osprey
     style = design::Styles::styled (design::Styles::plain (design::Colours::solid (0, 0, 0)), [design::SetLineHeight(_0 = 20.8)])
     match try (Painter::code (style, "let x = 1", 4.0, 0.0, 0))
-        Success [ui::Path _ ui::Fill _ x y _ depth] => print "${x} ${y} ${depth}"
+        Success [ui::Path _ _ _ x y _ depth] => print "${x} ${y} ${depth}"
         Success _ => print "other"
         Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
@@ -255,7 +260,7 @@ module Painter
     ```osprey
     style = design::Styles::plain (design::Colours::solid (0, 0, 0))
     match try ([Painter::wrap (style, 0.0, "one two three"), Painter::wrap (style, 100000.0, "one two three")])
-        Success [narrow, wide] => print "${length narrow} ${length wide}"
+        Success [tight, loose] => print "${length tight} ${length loose}"
         Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
     ```output

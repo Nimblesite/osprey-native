@@ -6,6 +6,7 @@ import shadcn_ui::Collapsible
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 import shadcn_ui::Sidebar
+import shadcn_ui::Tooltip
 
 type DemoTeam =
     name : string
@@ -81,13 +82,14 @@ module SidebarDemo
 
     page one = Sidebar::subItem [Sidebar::subButton (one.address, [Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.title])])]
 
-    (** A page of the site: a row that folds out its pages, open by default when it is the one shown. *)
+    (** A page of the site: a row that folds out its pages, open by default when it is the one shown, in a tooltip at the sidebar's side. *)
     navItem one =
-        trigger = Collapsible::trigger (Sidebar::tippedButton ([], one.title, [
+        button = Collapsible::trigger (Sidebar::menuButton ([], [
             Elements::icon (one.icon, ""),
             Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.title]),
             Elements::icon (shadcn_ui::IconChevronRight, "ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90")
         ]))
+        trigger = Tooltip::root [Tooltip::trigger button, Tooltip::sided (shadcn_ui::Beyond, "", [Elements::said one.title])]
         folded = [trigger, Collapsible::content ("", [Sidebar::subMenu (mapList (one.pages, page))])]
         if one.active => Collapsible::open ("group/collapsible", folded) else Collapsible::root ("group/collapsible", folded)
 

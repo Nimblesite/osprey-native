@@ -6,24 +6,47 @@ module Command
     keeper () = Nearest(part = ComponentDialog)
 
     (** `<Command className>`. *)
-    export root (classes, kids) = Elements::named (Elements::styled (Elements::part (TagDiv, SlotCommand, [], kids), classes), OtherRole, "")
+    export root (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotCommand, [], kids), classes)
 
     (** The search icon in its addon, after the search box. *)
     search () = InputGroup::addon ([], [Elements::dressed (Elements::icon (IconSearch, ""), [CnCommandInputIcon])])
 
-    (** `<CommandInput placeholder>`: the search box, named by its placeholder. *)
-    export input placeholder = Elements::part (TagDiv, SlotCommandInputWrapper, [], [
-        Elements::dressed (InputGroup::root [Elements::entry (TagInput, SlotCommandInput, [], EntryRole, placeholder, placeholder, true), search ()], [CnCommandInputGroup])
-    ])
+    (** The search box: named by its placeholder, and always telling it opens a list, as the primitive's does. *)
+    box placeholder =
+        one = Elements::entry (TagInput, SlotCommandInput, [], ComboRole, placeholder, placeholder, true)
+        facts = one.facts
+        told = one(facts = facts(open = true, popup = true))
+        Elements::styled (Elements::dressed (told, [CnCommandInput]), "w-full pl-1.5 text-sm")
 
-    (** `<CommandList>`. *)
-    export list kids = Elements::part (TagDiv, SlotCommandList, [], kids)
+    (** `<CommandInput placeholder>`: the wrapper over the input group the search box and its icon sit in. *)
+    export input placeholder = Elements::dressed (Elements::styled (Elements::part (TagDiv, SlotCommandInputWrapper, [], [
+        Elements::dressed (InputGroup::root [box placeholder, search ()], [CnCommandInputGroup])
+    ]), "p-1 pb-0"), [CnCommandInputWrapper])
+
+    (** Whether any item is in `one`. *)
+    itemsIn (one : Element) = listContains one.slots SlotCommandItem || !isEmpty (filterList (one.kids, itemsIn))
+
+    (** `kids` without their empty parts once there is an item, as the primitive shows none then. *)
+    emptied kids = if isEmpty (filterList (kids, itemsIn)) => kids else filterList (kids, \kid => !listContains kid.slots SlotCommandEmpty)
+
+    (** The heading of the first group in `kids`, which names the list. *)
+    heading kids = match filterList (kids, \kid => listContains kid.slots SlotCommandGroup)
+        [group, ..._] => match group.kids
+            [first, ..._] => Elements::heard first
+            [] => ""
+        [] => ""
+
+    (** `<CommandList>`: named by its first group's heading, without an empty part once there is an item. *)
+    export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandList, [], emptied kids), [CnCommandList]), "max-h-72 scroll-py-1"), OtherRole, heading kids)
 
     (** `<CommandEmpty>`. *)
-    export empty kids = Elements::part (TagDiv, SlotCommandEmpty, [], kids)
+    export empty kids = Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandEmpty, [], kids), [CnCommandEmpty]), "py-6 text-center text-sm")
 
-    (** `<CommandGroup heading>`: its heading first, as the primitive draws it. *)
-    export group (heading, kids) = Elements::part (TagDiv, SlotCommandGroup, [], listPrepend kids (Elements::plain (TagDiv, "", [Elements::said heading])))
+    (** The heading of a group, as the primitive's own style gives it. *)
+    titled word = Elements::plain (TagDiv, "px-2 py-1.5 text-xs font-medium text-muted-foreground", [Elements::said word])
+
+    (** `<CommandGroup heading>`: its heading, then a group of its items, as the primitive draws it. *)
+    export group (word, kids) = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandGroup, [], [titled word, Elements::named (Elements::plain (TagDiv, "", kids), OtherRole, "")]), [CnCommandGroup]), "overflow-hidden p-1 text-foreground"), OtherRole, "")
 
     (** `<CommandSeparator>`. *)
     export separator () = Elements::named (Elements::part (TagDiv, SlotCommandSeparator, [], []), OtherRole, "")
@@ -35,13 +58,13 @@ module Command
     export item kids = Elements::named (Elements::part (TagDiv, SlotCommandItem, [], listAppend kids (tick ())), OptionRole, "")
 
     (** `<CommandShortcut>`. *)
-    export shortcut kids = Elements::part (TagSpan, SlotCommandShortcut, [], kids)
+    export shortcut kids = Elements::styled (Elements::dressed (Elements::part (TagSpan, SlotCommandShortcut, [], kids), [CnCommandShortcut]), "ml-auto text-xs tracking-widest text-muted-foreground")
 
-    (** The hidden header that names a command dialog. *)
-    hidden () = Elements::styled (Dialog::header [Dialog::title [Elements::said "Command Palette"], Dialog::description [Elements::said "Search for a command to run..."]], "sr-only")
+    (** `one` with its window called "Command Palette", as the hidden title upstream keeps names it. *)
+    named one = if listContains one.slots SlotDialogContent => one(label = "Command Palette") else one(kids = mapList (one.kids, named))
 
     (** `<CommandDialog className showCloseButton={false}>` without its `<Dialog>`, for an opener written beside it. *)
-    export window (classes, kids) = Elements::dressed (Dialog::bare ("top-1/3 translate-y-0 overflow-hidden p-0 ${classes}", listPrepend kids (hidden ())), [CnCommandDialog])
+    export window (classes, kids) = named (Elements::dressed (Dialog::bare ("top-1/3 translate-y-0 overflow-hidden p-0 ${classes}", kids), [CnCommandDialog]))
 
     (** `<CommandDialog className>`: a window over the page that keeps its own open state. *)
     export dialog (classes, kids) = Dialog::root [window (classes, kids)]

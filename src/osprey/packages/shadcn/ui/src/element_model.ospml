@@ -57,6 +57,10 @@ type Value =
         amount : float
     Typed
         text : string
+    SelectedDate
+        date : shadcn_ui::CalendarDate
+    CalendarPage
+        first : shadcn_ui::CalendarDate
 
 type Keeps =
     keeper : Keeper
@@ -130,6 +134,15 @@ type Floats =
     place : Floating
     home : Option<StateKey>
 
+type SceneContent =
+    MonthContent
+        month : shadcn_ui::CalendarMonth
+        home : Keeper
+        classes : string
+        capacity : int
+    DateContent
+        home : Keeper
+
 type Element =
     kind : shadcn_ui::PieceKind
     tag : Tag
@@ -152,6 +165,7 @@ type Element =
     anchors : List<Keeper>
     homes : List<StateKey>
     floats : Option<Floats>
+    content : Option<SceneContent>
     kids : List<Element>
 
 type Setting =
@@ -198,6 +212,10 @@ type Risen =
     popup : Afloat
     spot : shadcn_ui::Spot
 
+type NumberedArt =
+    number : int
+    art : shadcn_ui::Art
+
 type Mounted =
     title : string
     setting : Setting
@@ -206,5 +224,6 @@ type Mounted =
     place : shadcn_ui::Area
     box : shadcn_ui::Boxed
     over : List<Risen>
+    arts : List<NumberedArt>
     touch : shadcn_ui::Touch
     lively : bool

@@ -1,0 +1,24 @@
+// Upstream's examples/base/bubble-tooltip.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Tooltip
+
+(** Upstream's `bubble-tooltip`. *)
+module BubbleTooltip
+    (** The tick that, while it is hovered or focused, says when the message was read. *)
+    read () = Tooltip::root [
+        Tooltip::trigger (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconCheck, "")])),
+        Tooltip::content ("", [Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Read on Jan 5, 2026 at 4:32 PM"])])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-4 py-12", [
+    Bubble::root ([Bubble::secondary ()], [Bubble::content [Elements::said "Did you remove the stale route?"]]),
+    Bubble::alignEnd ([], [
+        Bubble::content [Elements::said "Yes, removed it from the registry."],
+        Bubble::reactions ([], [read ()])
+    ])
+    ])

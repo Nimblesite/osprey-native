@@ -1,0 +1,101 @@
+// [SHADCN-GALLERY-SAME] Compare the authored chart drawing with the pinned upstream vector artwork.
+namespace exampletests
+
+(** The data the actual chart paints, compared with the browser's SVG coordinates. *)
+module ChartJourney
+    capture (name, theme) =
+        sample = preview::Sources::read (name, join (Oracle::recorded ("trees", name)) "\n")
+        arts = preview::Shelf::arts sample
+        match mapKeys arts
+            [key] => mapGet arts key
+            _ => Error(message = "expected one drawing in ${name}")
+
+    drawing (element : shadcn_ui::Element) = match element.kids
+        [surface] => match surface.picture
+            Some art => match art.marks
+                [shadcn_ui::ChartDrawing plot false] => Success(value = plot)
+                _ => Error(message = "expected one chart in the drawing")
+            None => Error(message = "expected a drawing on the surface")
+        _ => Error(message = "expected one chart surface")
+
+    corner (old : shadcn_ui::Area, points) = match points
+        [x, y, ...rest] => corner (shadcn_ui::Area(left = min old.left x, top = min old.top y, wide = max old.wide x, tall = max old.tall y), rest)
+        [] => Success(value = shadcn_ui::Area(left = old.left, top = old.top, wide = old.wide - old.left, tall = old.tall - old.top))
+        _ => Error(message = "the bar outline ends without a y coordinate")
+
+    extent points = match points
+        [x, y, ...rest] => corner (shadcn_ui::Area(left = x, top = y, wide = x, tall = y), rest)
+        _ => Error(message = "the bar outline is empty")
+
+    filled (mark : shadcn_ui::Mark) = match mark
+        shadcn_ui::Outline fill _ _ _ => startsWith (fill, "#")
+        _ => false
+
+    compare (mine, theirs) = if mine < theirs => -1 else if mine > theirs => 1 else 0
+
+    near (mine, theirs) = expect (if abs (mine - theirs) < 0.02 => theirs else mine, theirs)
+
+    boxes (one : shadcn_ui::ChartBar, other : shadcn_ui::Area, fill) =
+        own = one.area
+        near (own.left, other.left)
+        near (own.top, other.top)
+        near (own.wide, other.wide)
+        near (own.tall, other.tall)
+        match one.colour
+            shadcn_ui::ChartSolid colour => expect (toLowerCase (design::Colours::hex colour), toLowerCase fill)
+            _ => expect ("a colour literal", fill)
+
+    compareBars (mine, theirs) = match mine
+        [] => expect (length theirs, 0)
+        [one, ...rest] => match theirs
+            [shadcn_ui::Outline fill _ _ points, ...more] =>
+                _ = match extent points
+                    Error message => expect (message, "")
+                    Success area => boxes (one, area, fill)
+                compareBars (rest, more)
+            _ => expect (length mine, length theirs)
+
+    plottedLeft mark = match mark
+        shadcn_ui::Outline _ _ _ [left, ..._] => left
+        _ => 0.0
+
+    gridLine (all, mark : shadcn_ui::Mark) = match mark
+        shadcn_ui::Outline "" "border/50" width [left, y, right, _] => if width == 1.0 => listAppend all [left, y, right] else all
+        _ => all
+
+    label (all, mark : shadcn_ui::Mark) = match mark
+        shadcn_ui::Lettered _ _ _ _ _ name => listAppend all name
+        _ => all
+
+    checkLine (geometry : shadcn_ui::ChartGeometry) = \line =>
+        match line
+            [left, y, right] =>
+                near (left, geometry.plot.left)
+                near (right, geometry.plot.left + geometry.plot.wide)
+                expect (!isEmpty (filterList (geometry.ticks, \(tick : shadcn_ui::ChartTick) => abs (tick.y - y) < 0.02)), true)
+            _ => expect (length line, 3)
+
+    checkGrid (plot : shadcn_ui::ChartPlot, geometry : shadcn_ui::ChartGeometry, art : shadcn_ui::Art) =
+        grid = foldList (art.marks, [], gridLine)
+        expect (length grid, if plot.grid => length geometry.ticks else 0)
+        forEachList grid (checkLine geometry)
+
+    check (art : shadcn_ui::Art, plot : shadcn_ui::ChartPlot, g : shadcn_ui::ChartGeometry) =
+        leftBar = \(a : shadcn_ui::ChartBar, b : shadcn_ui::ChartBar) => compare (a.area.left, b.area.left)
+        leftOutline = \(a, b) => compare (plottedLeft a, plottedLeft b)
+        expected = filterList (art.marks, filled)
+        compareBars (listSortBy g.bars leftBar, listSortBy expected leftOutline)
+        checkGrid (plot, g, art)
+        expect (foldList (art.marks, [], label), if plot.axis.labels => mapList (g.bands, \(one : shadcn_ui::ChartBand) => one.label) else [])
+
+    measured (name, element) =
+        use theme <- andThen (Oracle::theme false)
+        use art <- andThen (capture (name, theme))
+        use plot <- andThen (drawing element)
+        use g <- andThen (shadcn_ui::Chart::laid (plot, art.view))
+        Success(value = check (art, plot, g))
+
+    (** Each bar's left edge, top, size and fill, plus the grid and labels, come from the authored drawing. *)
+    export agrees (name, element) = match measured (name, element)
+        Error message => expect (message, "")
+        Success done => done

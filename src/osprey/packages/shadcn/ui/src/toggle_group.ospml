@@ -40,17 +40,17 @@ module ToggleGroup
         marker = if vertical => TraitDataVertical else TraitDataHorizontal
         Elements::so (Elements::so (one, TraitDataOrientation, orient), marker, ValPresent)
 
-    group (props, home, move, vertical, kids) =
+    group (props, home, move, vertical, gap, kids) =
         items = mapList (kids, \kid => filled (props, home, move, kid))
         one = Elements::named (Elements::part (TagDiv, SlotToggleGroup, [], items), OtherRole, "")
-        styled = Elements::styled (facing (one, vertical), "[--gap:2]")
+        styled = Elements::styled (facing (one, vertical), "[--gap:${gap}]")
         foldList (props, styled, attributed)
 
-    set (props, start, move, vertical, kids) =
-        Elements::keeping (group (props, keeper (), move, vertical, kids), keeper (), start)
+    set (props, start, move, vertical, gap, kids) =
+        Elements::keeping (group (props, keeper (), move, vertical, gap, kids), keeper (), start)
 
-    (** `<ToggleGroup variant size defaultValue>`: one choice at a time, starting with `start`. *)
-    export root (props, start, kids) = set (props, start, Choose, false, kids)
+    (** `<ToggleGroup variant size defaultValue>`: one choice at a time, which pressing again takes away, starting with `start`. *)
+    export root (props, start, kids) = set (props, start, Flip, false, 2, kids)
 
     (** A single-choice group whose surrounding view keeps the chosen value.
     # Examples
@@ -64,20 +64,20 @@ module ToggleGroup
     0 1
     ```
     *)
-    export controlled (props, home, kids) = group (props, home, Choose, false, kids)
+    export controlled (props, home, kids) = group (props, home, Flip, false, 2, kids)
 
     (** `<ToggleGroup variant size defaultValue multiple>`: any number pressed at once. *)
-    export multiple (props, start, kids) = set (props, start, Alternate, false, kids)
+    export multiple (props, start, kids) = set (props, start, Alternate, false, 2, kids)
 
-    (** `<ToggleGroup variant size defaultValue orientation="vertical">`. *)
-    export vertical (props, start, kids) = set (props, start, Choose, true, kids)
+    (** `<ToggleGroup variant size defaultValue spacing orientation="vertical">`: `gap` is upstream's `spacing`, the room between the items. *)
+    export vertical (props, start, gap, kids) = set (props, start, Flip, true, gap, kids)
 
-    (** `<ToggleGroup variant size defaultValue multiple orientation="vertical">`. *)
-    export multipleVertical (props, start, kids) = set (props, start, Alternate, true, kids)
+    (** `<ToggleGroup variant size defaultValue multiple spacing orientation="vertical">`. *)
+    export multipleVertical (props, start, gap, kids) = set (props, start, Alternate, true, gap, kids)
 
     (** `<ToggleGroup disabled>`: neither the group nor an item in it can be used. *)
     export disabled (props, start, kids) =
-        group = set (props, start, Choose, false, kids)
+        group = set (props, start, Flip, false, 2, kids)
         Elements::disabled (group(kids = mapList (group.kids, \kid => unusable kid)), true)
 
     (** `<ToggleGroupItem value variant size>`: pressed while the group's state holds `value`. *)

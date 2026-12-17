@@ -1,0 +1,16 @@
+// Upstream's examples/base/marker-shimmer.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Marker
+
+(** Upstream's `marker-shimmer`. *)
+module MarkerShimmer
+    (** A status line whose words shimmer. *)
+    shimmer (props, words) = Elements::named (Marker::root (props, [Elements::styled (Marker::content [Elements::said words], "shimmer")]), shadcn_ui::OtherRole, "")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
+    shimmer ([], "Thinking..."),
+    shimmer ([Marker::separator ()], "Reading 4 files")
+    ])

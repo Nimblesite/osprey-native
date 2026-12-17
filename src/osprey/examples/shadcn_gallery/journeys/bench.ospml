@@ -44,6 +44,21 @@ module Bench
         expect ((store d2).page.problem, "")
         d2
 
+    // The page's frames that say Coming Soon: their examples do not match upstream's yet.
+    waiting d = (store d).page.waiting
+
+    // A page whose examples do not all match upstream's yet: those it shows do, and the rest say Coming Soon.
+    pending (family, slug) =
+        d = openPage (family, slug)
+        forEachList (waiting d) (\name => expect (shadcn_examples::Shown::find name == None, true))
+        forEachList (showNames d) (\name => expect (listContains (waiting d) name, false))
+
+    // Whether every example on the page matches upstream's.
+    whole (family, slug) = isEmpty (waiting (openPage (family, slug)))
+
+    (** Drives `work` on the pages `slugs` of `family` once every example on them matches upstream's; until then checks that the rest say Coming Soon. *)
+    export journey (family, slugs, work) = if isEmpty (filterList (slugs, \slug => !whole (family, slug))) => work family else forEachList slugs (\slug => pending (family, slug))
+
     (** The current gallery store. *)
     export store d = Drive::holding d
 
@@ -72,23 +87,22 @@ module Bench
     export shows d = (store d).page.shows
 
     (** Names of all captured previews mounted on the page, in order. *)
-    export showNames d = mapList (shows d, \(one : gallery::Show) => one.exhibit.source.name)
+    export showNames d = mapList (shows d, \(one : gallery::Show) => one.mounted.title)
 
-    emptyShow name =
-        bare = preview::Sources::read (name, "0\tb\t-1")
-        zero = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
-        gallery::Show(exhibit = preview::Exhibits::begun (bare, 0.0, 0.0), place = zero, touch = shadcn_ui::Touch(over = [], held = 0 - 1, clock = 0.0), shapes = [], above = [], held = [], lively = false)
+    emptyShow name = match shadcn::Shadcn::theme design::Light
+        Success theme => gallery::Show(mounted = shadcn_ui::Mounting::begun (gallery::Showing::setting (theme, false, 0.0, 0.0), name, shadcn_ui::Elements::group [], 0.0, 0.0, 0.0), shapes = [], above = [], held = [])
+        Error reason => emptyShow reason
 
     (** The mounted preview named `name`, or an empty fallback if absent. *)
-    export showNamed (d, name) = match filterList (shows d, \(one : gallery::Show) => one.exhibit.source.name == name)
+    export showNamed (d, name) = match filterList (shows d, \(one : gallery::Show) => one.mounted.title == name)
         [one, ..._] => one
         [] => emptyShow name
 
-    (** The control numbers toggled in preview `name`. *)
-    export usedOf (d, name) = (showNamed (d, name)).exhibit.used
+    (** What a person has changed in preview `name`. *)
+    export usedOf (d, name) = (showNamed (d, name)).mounted.memory
 
     (** The overlay layers currently open in preview `name`. *)
-    export overOf (d, name) = (showNamed (d, name)).exhibit.over
+    export overOf (d, name) = (showNamed (d, name)).mounted.over
 
     boxWords (box : shadcn_ui::Boxed) =
         own = mapList (box.runs, \(run : shadcn_ui::Run) => run.text)
@@ -99,8 +113,8 @@ module Bench
     (** All rendered words in preview `name`, including any open overlay layers. *)
     export showWords (d, name) =
         one = showNamed (d, name)
-        base = boxWords one.exhibit.box
-        over = foldList (one.exhibit.over, [], \(all, spot : shadcn_ui::Spot) => listConcat all (boxWords spot.box))
+        base = boxWords one.mounted.box
+        over = foldList (one.mounted.over, [], \(all, risen : shadcn_ui::Risen) => listConcat all (boxWords risen.spot.box))
         join (listConcat base over) " "
 
     sheeted one = match one
@@ -228,7 +242,7 @@ module Bench
 
     (** Asserts `showName` rendered positive width and height. *)
     export checkBox (d, name) =
-        box = (showNamed (d, name)).exhibit.box
+        box = (showNamed (d, name)).mounted.box
         expect (box.wide > 0.0 && box.tall > 0.0, true)
 
     (** Asserts `trigger` button opens and closes an overlay in `name`, checking `snippet` if non-empty. *)

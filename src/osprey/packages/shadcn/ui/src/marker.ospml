@@ -14,6 +14,14 @@ module Marker
     (** `<Marker variant>`: an icon and words on one line. *)
     export root (props, kids) = Elements::part (TagDiv, SlotMarker, Elements::orElse (props, usual ()), kids)
 
+    (** `<Marker render={<a href />}>`: the marker is a link. *)
+    export link (address, kids) = Elements::asLink (root ([], kids), address)
+
+    (** `<Marker render={<button />}>`: the marker is a button. *)
+    export button kids =
+        body = root ([], kids)
+        Elements::named (body(tag = TagButton), ButtonRole, "")
+
     (** `<MarkerIcon>`: hidden from a screen reader, as the words beside it say it. *)
     export icon kids = Elements::so (Elements::part (TagSpan, SlotMarkerIcon, [], kids), TraitAriaHidden, ValTrue)
 

@@ -1,0 +1,92 @@
+// Upstream's examples/base/message-scroller-commands.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Message
+import shadcn_ui::MessageScroller
+
+(** Upstream's `message-scroller-commands`. *)
+module MessageScrollerCommands
+    (** A paragraph of a message, its line breaks kept. *)
+    para text = Elements::styled (Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said text]), "whitespace-pre-wrap")
+
+    (** One turn: the person's words at the end of the row in a muted bubble, the assistant's at the start in a ghost one. *)
+    turn (mine, words) =
+        bubble = if mine => Bubble::root ([Bubble::muted ()], [Elements::styled (Bubble::content words, "space-y-2")]) else Bubble::root ([Bubble::ghost ()], [Elements::styled (Bubble::content words, "space-y-2")])
+        MessageScroller::item [
+            Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
+        ]
+
+    (** A menu of the person's messages, each cut short, that jumps the transcript to one of them. *)
+    menu () = DropdownMenu::root [
+        DropdownMenu::trigger (Button::root ([Button::secondary ()], [Elements::said "Jump to..."])),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-64", [
+            DropdownMenu::group [
+                DropdownMenu::label [Elements::said "Conversations"],
+                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "We're seeing activation dip after works..."]), "line-clamp-1 min-w-0")]),
+                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "What should I compare before we change ..."]), "line-clamp-1 min-w-0")]),
+                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "Can you turn that into an experiment?"]), "line-clamp-1 min-w-0")]),
+                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "What's the risk if we delay the invite ..."]), "line-clamp-1 min-w-0")])
+            ]
+        ])
+    ]
+
+    (** The whole conversation, opened at its end, so the button back to it is not showing. *)
+    scroller () = MessageScroller::root [
+        MessageScroller::viewport [
+            Elements::styled (MessageScroller::content [
+                    turn (true, [
+                        para "We're seeing activation dip after workspace creation. Can you help me find the likely step?"
+                    ]),
+                    turn (false, [
+                        para "The sharpest drop is between creating the workspace and inviting the first teammate.",
+                        para "Workspace creation is still healthy, but the invite step is where users pause. That suggests the product is asking for collaboration before the user has enough confidence in the workspace."
+                    ]),
+                    turn (true, [
+                        para "What should I compare before we change the onboarding flow?"
+                    ]),
+                    turn (false, [
+                        para "Compare three cohorts:",
+                        para "1. Users who choose a template before inviting teammates.\n2. Users who start from a blank workspace.\n3. Users who skip invites and return within 24 hours.",
+                        para "If template users invite faster, the fix is probably better first-run guidance rather than a louder invite prompt."
+                    ]),
+                    turn (true, [
+                        para "Can you turn that into an experiment?"
+                    ]),
+                    turn (false, [
+                        para "Yes. Create a variant that shows a short checklist after workspace creation:",
+                        para "- Pick a template.\n- Add one project detail.\n- Invite a teammate when the workspace has context.",
+                        para "Measure first invite completion, 24-hour return rate, and whether teams create a second project."
+                    ]),
+                    turn (true, [
+                        para "What's the risk if we delay the invite prompt?"
+                    ]),
+                    turn (false, [
+                        para "The main risk is reducing team creation for accounts that already know who they want to invite.",
+                        para "To protect that path, keep the invite action visible in the header and only change the primary empty-state guidance. That gives confident teams a direct route without forcing uncertain users through the invite step too early."
+                    ])
+            ], "p-(--card-spacing)")
+        ],
+        MessageScroller::scrollButton false
+    ]
+
+    (** What the example shows: the transcript driven from a menu outside it. *)
+    export view () = MessageScroller::provider [
+        Elements::box ("relative flex flex-col gap-4", [
+            Elements::styled (Card::root ([], [
+                Elements::styled (Card::header [
+                    Card::title [Elements::said "Commands"],
+                    Card::description [Elements::said "Drive the transcript from outside."],
+                    Card::action [menu ()]
+                ], "gap-1 border-b"),
+                Elements::styled (Card::content [scroller ()], "flex-1 overflow-hidden p-0")
+            ]), "mx-auto h-140 w-full max-w-sm gap-0"),
+            Elements::box ("mx-auto max-w-sm px-0.5 text-center text-xs text-balance text-muted-foreground", [
+                Elements::said "Use the controls to jump to any message in the conversation."
+            ])
+        ])
+    ]

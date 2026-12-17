@@ -32,7 +32,8 @@ module CodeBlockTabs
             Tabs::trigger ("chat", [Elements::said "chat.tsx"]),
             Tabs::trigger ("env", [Elements::said ".env.local"])
         ]),
-        Tabs::content ("route", [file ("app/api/chat/route.ts", route (), [
+        // The panel is named by its tab, as upstream's aria-labelledby does.
+        Elements::called (Tabs::content ("route", [file ("app/api/chat/route.ts", route (), [
             CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
             CodeBlock::line [Elements::said "\n"],
             CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
@@ -41,8 +42,8 @@ module CodeBlockTabs
             CodeBlock::line [Elements::said "\n"],
             CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
             CodeBlock::line [token "}"]
-        ])]),
-        Tabs::content ("chat", [file ("components/chat.tsx", chat (), [
+        ])]), "route.ts"),
+        Elements::called (Tabs::content ("chat", [file ("components/chat.tsx", chat (), [
             CodeBlock::line [Elements::said "\"use client\""],
             CodeBlock::line [Elements::said ""],
             CodeBlock::line [Elements::said "import { useChat } from \"@ai-sdk/react\""],
@@ -52,8 +53,8 @@ module CodeBlockTabs
             CodeBlock::line [Elements::said ""],
             CodeBlock::line [Elements::said "  return <MessageList messages={messages} />"],
             CodeBlock::line [Elements::said "}"]
-        ])]),
-        Tabs::content ("env", [file (".env.local", env, [
+        ])]), "chat.tsx"),
+        Elements::called (Tabs::content ("env", [file (".env.local", env, [
             CodeBlock::line [Elements::said env]
-        ])])
+        ])]), ".env.local")
     ]), "w-full max-w-md")

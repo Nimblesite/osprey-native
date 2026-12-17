@@ -1,0 +1,28 @@
+// Upstream's examples/base/chart-example.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Chart
+
+(** Monthly visits on desktop and mobile, as two series of bars. *)
+module ChartExample
+    month (label, desktop, mobile) = shadcn_ui::ChartDatum(label = label, values = [desktop, mobile])
+
+    visits () = [
+    month ("Jan", 186.0, 80.0), month ("Feb", 305.0, 200.0), month ("Mar", 237.0, 120.0),
+    month ("Apr", 73.0, 190.0), month ("May", 209.0, 130.0), month ("Jun", 214.0, 140.0)
+    ]
+
+    series () = [
+    shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartSolid(colour = design::Colours::solid (37, 99, 235))),
+    shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartSolid(colour = design::Colours::solid (96, 165, 250)))
+    ]
+
+    (** The same data with optional grid lines, axis labels and a legend. *)
+    export bars (labels, grid, legend) =
+        axis = shadcn_ui::ChartAxis(labels = labels, tall = 30.0, tickMargin = 10.0)
+        margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
+        model = shadcn_ui::ChartPlot(series = series (), data = visits (), margins = margins, axis = axis, grid = grid, radius = 4.0, mirrored = false, least = 0.0, most = 320.0, ticks = [0.0, 80.0, 160.0, 240.0, 320.0])
+        Chart::figure (model, legend, "Desktop and mobile visits from January to June", "min-h-[200px] w-full")
+
+    (** What the example shows. *)
+    export view () = bars (false, false, false)

@@ -1,0 +1,25 @@
+// Upstream's examples/base/accordion-card.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Accordion
+import shadcn_ui::Card
+import shadcn_ui::Elements
+
+(** Upstream's `accordion-card`. *)
+module AccordionCard
+    entry (value, asked, answered) = Accordion::item (value, [Accordion::question [Elements::said asked], Accordion::answer [Elements::said answered]])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Card::root ([], [
+        Card::header [
+            Card::title [Elements::said "Subscription & Billing"],
+            Card::description [Elements::said "Common questions about your account, plans, payments and cancellations."]
+        ],
+        Card::content [
+            Accordion::root (["plans"], "", [
+                entry ("plans", "What subscription plans do you offer?", "We offer three subscription tiers: Starter ($9/month), Professional ($29/month), and Enterprise ($99/month). Each plan includes increasing storage limits, API access, priority support, and team collaboration features."),
+                entry ("billing", "How does billing work?", "Billing occurs automatically at the start of each billing cycle. We accept all major credit cards, PayPal, and ACH transfers for enterprise customers. You'll receive an invoice via email after each payment."),
+                entry ("cancel", "How do I cancel my subscription?", "You can cancel your subscription anytime from your account settings. There are no cancellation fees or penalties. Your access will continue until the end of your current billing period.")
+            ])
+        ]
+    ]), "w-full max-w-sm")

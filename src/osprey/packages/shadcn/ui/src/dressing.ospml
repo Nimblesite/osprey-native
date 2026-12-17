@@ -241,8 +241,8 @@ module Dressing
         look = design::Styles::styled (design::Styles::plain (design::Colours::clear ()), dress.rest)
         look.opacity <= 0.0 && isEmpty dress.lively
 
-    // What `::before` or `::after` wears, when an element has one that shows.
-    added (setting, seen : Seen, held, next : Passed, shift) = \wardrobe => if isEmpty held => wardrobe else
+    // What `::before` or `::after` wears, when an element has one that shows. A browser makes the box only once a rule for it holds, so one that waits for focus, a pointer or a press is not there at rest.
+    added (setting, seen : Seen, held, next : Passed, shift) = \wardrobe => if isEmpty (resting held) => wardrobe else
         dress = dressed (setting, seen(tag = "span"), held, next(variables = foldList (held, next.variables, variable)))
         if unseen dress => wardrobe else mapSet wardrobe "${satAdd seen.number shift}" dress
 
@@ -277,9 +277,9 @@ module Dressing
 
     drawn (one : Element, all) =
         own = match one.picture
-            Some art => mapSet all "${one.number}" art
+            Some art => listPrepend all (NumberedArt(number = one.number, art = art))
             None => all
         foldList (one.kids, own, \(sofar, kid) => drawn (kid, sofar))
 
     (** The pictures `one` shows, by their numbers. *)
-    export arts one = drawn (one, Map ())
+    export arts one = drawn (one, [])

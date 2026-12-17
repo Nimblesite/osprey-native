@@ -39,6 +39,9 @@ module Reaches
 
     reached (spot : Spot) = Reached(piece = spot.box.node.piece, area = page (spot.x, spot.y, spot.box))
 
+    (** Every box in a laid-out preview at (`left`, `top`), in reading order, each where it stands on the page. *)
+    export everything (box : Boxed, left, top) = mapList (listReverse (walk (box, left, top, None, [])), reached)
+
     (** Every control in a laid-out preview at (`left`, `top`), in reading order, each where it stands on the page. *)
     export all (box : Boxed, left, top) = mapList (controls (box, left, top), \(spot : Spot) => reached spot)
 

@@ -17,12 +17,10 @@ module Exhibits
         [one, ..._] => Some(value = one)
         [] => None
 
-    // `tree` with the piece numbered `swap.at` replaced by `swap.piece`, wherever it lies; the rest keep their numbers.
-    swapped (tree : shadcn_ui::Piece, swap : Swap) =
-        if tree.number == swap.at => swap.piece else tree(kids = mapList (tree.kids, \(kid : shadcn_ui::Piece) => swapped (kid, swap)))
-
-    // `tree` with every one of `change`'s swaps, in turn.
-    applied (tree : shadcn_ui::Piece, change : Change) = foldList (change.swaps, tree, swapped)
+    // `tree` with each piece that `change` swaps replaced, wherever it lies. A swapped piece is whole: what is inside it is not swapped again.
+    applied (tree : shadcn_ui::Piece, change : Change) = match filterList (change.swaps, \(swap : Swap) => swap.at == tree.number)
+        [swap, ..._] => swap.piece
+        [] => tree(kids = mapList (tree.kids, \(kid : shadcn_ui::Piece) => applied (kid, change)))
 
     // Every change recorded for `control`.
     changesOf (source : Source, control) = filterList (source.changes, \(one : Change) => one.control == control)

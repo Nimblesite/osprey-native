@@ -39,14 +39,14 @@ module Calendar
     ```osprey
     key = Calendar::dateKey (CalendarDate(year = 2026, month = 12, day = 17))
     match key
-        Amount value => print value
+        SelectedDate date => print "${date.year}-${date.month}-${date.day}"
         _ => print "not a date"
     ```
     ```output
-    20261217.0
+    2026-12-17
     ```
     *)
-    export dateKey (one : CalendarDate) = Amount(amount = toFloat (satAdd (satAdd (satMul one.year 10000) (satMul one.month 100)) one.day))
+    export dateKey (one : CalendarDate) = SelectedDate(date = one)
 
     containsDate (dates : List<CalendarDate>, date) = !isEmpty (filterList (dates, \one => structuralEquals (one, date)))
 
@@ -161,3 +161,46 @@ module Calendar
         months = Elements::box ("relative flex flex-col gap-4 md:flex-row", panes)
         one = Elements::part (TagDiv, SlotCalendar, [], [months])
         Success(value = Elements::dressed (Elements::styled (one, "w-fit bg-background group/calendar ${classes}"), [CnCalendar]))
+
+    (** The state holding the first date of the displayed month. *)
+    export pageKeeper () = Own(index = 1)
+
+    firstOf (spec : CalendarMonth) = CalendarDate(year = spec.year, month = spec.month, day = 1)
+
+    turn (month, count, icon, name) =
+        mark = Elements::icon (icon, "cn-rtl-flip size-4")
+        button = Elements::called (Elements::styled (Button::root ([Button::ghost ()], [mark]), "size-(--cell-size) p-0 select-none aria-disabled:opacity-50"), name)
+        match CalendarDates::months (month, count)
+            Success first => Elements::pressing (button, pageKeeper (), Choose, CalendarPage(first = first))
+            Error _ => Elements::disabled (button, true)
+
+    (** The numbered calendar view for `spec`, with the previous and next month controls. *)
+    export display (spec : CalendarMonth, home, classes) =
+        month = firstOf spec
+        previous = turn (month, -1, IconChevronLeft, "Go to the Previous Month")
+        upcoming = turn (month, 1, IconChevronRight, "Go to the Next Month")
+        bound (spec, home, classes, [previous, upcoming])
+
+    (** A navigable month with date selection kept by the surrounding component. *)
+    export pagedBound (spec : CalendarMonth, home, classes) =
+        use initial <- andThen (display (spec, home, classes))
+        use longest <- andThen (display (spec(fixedWeeks = true), home, classes))
+        group = Elements::group [initial]
+        view = group(content = Some(value = MonthContent(month = spec, home = home, classes = classes, capacity = Elements::count longest)))
+        Success(value = Elements::keeping (view, pageKeeper (), [CalendarPage(first = firstOf spec)]))
+
+    (** A calendar that visits successive months and keeps the selected dates between them.
+    # Examples
+    ```osprey
+    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+    match Calendar::paged (spec, "rounded-lg border")
+        Error message => print message
+        Success calendar => print (length calendar.keeps)
+    ```
+    ```output
+    2
+    ```
+    *)
+    export paged (spec : CalendarMonth, classes) =
+        use view <- andThen (pagedBound (spec, keeper (), classes))
+        Success(value = Elements::keeping (view, keeper (), mapList (spec.selected, dateKey)))

@@ -1,0 +1,23 @@
+// Upstream's examples/base/combobox-clear.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Combobox
+import shadcn_ui::Elements
+
+(** Upstream's `combobox-clear`. *)
+module ComboboxClear
+
+    (** `<ComboboxItem value>{item}</ComboboxItem>` for one framework. *)
+    framework item = Combobox::item (item, [Elements::said item])
+
+    (** The frameworks to choose from. *)
+    frameworks () = ["Next.js", "SvelteKit", "Nuxt.js", "Remix", "Astro"]
+
+    (** The list under the box: nothing found, or every framework. *)
+    listing () = Combobox::content ("", [
+        Combobox::empty [Elements::said "No items found."],
+        Combobox::list (mapList (frameworks (), framework))
+    ])
+
+    (** What the example shows: the first framework chosen, with a cross to empty it. *)
+    export view () = Combobox::root ([shadcn_ui::Named(name = "Next.js")], [Combobox::clearable "Select a framework", listing ()])

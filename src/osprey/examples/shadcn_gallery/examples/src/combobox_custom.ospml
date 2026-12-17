@@ -1,0 +1,48 @@
+// Upstream's examples/base/combobox-custom.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Combobox
+import shadcn_ui::Elements
+import shadcn_ui::Item
+
+(** Upstream's `combobox-custom`. *)
+module ComboboxCustom
+
+    (** `<ComboboxItem value={country}>` around an `Item`: the country over its continent and code. *)
+    country (name, continent, code) = Combobox::item (name, [
+        Elements::styled (Item::root ([Item::xs ()], [
+            Item::content [
+                Elements::styled (Item::title [Elements::said name], "whitespace-nowrap"),
+                Item::description [Elements::said "${continent} (${code})"]
+            ]
+        ]), "p-0")
+    ])
+
+    (** Every country, without the "Select country" one upstream leaves out. *)
+    countries () = [
+        country ("Argentina", "South America", "ar"),
+        country ("Australia", "Oceania", "au"),
+        country ("Brazil", "South America", "br"),
+        country ("Canada", "North America", "ca"),
+        country ("China", "Asia", "cn"),
+        country ("Colombia", "South America", "co"),
+        country ("Egypt", "Africa", "eg"),
+        country ("France", "Europe", "fr"),
+        country ("Germany", "Europe", "de"),
+        country ("Italy", "Europe", "it"),
+        country ("Japan", "Asia", "jp"),
+        country ("Kenya", "Africa", "ke"),
+        country ("Mexico", "North America", "mx"),
+        country ("New Zealand", "Oceania", "nz"),
+        country ("Nigeria", "Africa", "ng"),
+        country ("South Africa", "Africa", "za"),
+        country ("South Korea", "Asia", "kr"),
+        country ("United Kingdom", "Europe", "gb"),
+        country ("United States", "North America", "us")
+    ]
+
+    (** What the example shows. *)
+    export view () = Combobox::root ([], [
+        Combobox::input "Search countries...",
+        Combobox::content ("", [Combobox::empty [Elements::said "No countries found."], Combobox::list (countries ())])
+    ])

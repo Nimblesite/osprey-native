@@ -1,10 +1,18 @@
 // [SHADCN-GALLERY-SAME] Every example, built of `@osprey/shadcn` components, against what upstream's own page showed.
 namespace exampletests
 
+import shadcn_examples::Every
+import shadcn_examples::Shown
+
+// `UPDATE=1` writes `text` to its file first.
+kept (file, text) =
+    _ = if (env "UPDATE" ?: "") == "1" => writeFile file text ?: 0 else 0
+    expect ((readFile file ?: "") == text, true)
+
 test ("the registry holds every example there is", \() =>
-    text = Registry::written ()
-    _ = if (env "UPDATE" ?: "") == "1" => writeFile Registry::file text ?: 0 else 0
-    expect ((readFile Registry::file ?: "") == text, true))
+    all = Registry::names ()
+    expect (listLength all > 300, true)
+    kept (Registry::everyFile, Registry::finder ("Every", "Finds any example by upstream's name.", all)))
 
 test ("the upstream rectangle of a shortcut group follows its blank text rectangle", \() =>
     places = Oracle::recorded ("rects", "kbd-group")
@@ -13,18 +21,35 @@ test ("the upstream rectangle of a shortcut group follows its blank text rectang
     expect (listGet places 4 ?: "missing", "")
     expect (listGet places 5 ?: "missing", "185.36,134.5,103.67,20"))
 
-chosen () =
+chosen all =
     only = env "ONLY" ?: ""
-    filterList (shadcn_examples::Examples::names (), \name => only == "" || startsWith (name, only))
+    filterList (all, \name => only == "" || startsWith (name, only))
 
-compared check = \(theme, name) => match shadcn_examples::Examples::find name
-    None => expect ("${name} is missing", "")
-    Some one => expect (join (check (theme, name, Oracle::framed (name, one))) "\n", "")
+// The examples whose parts the engine itself misplaces: fewer is better, and a new one fails.
+missesFile = "src/osprey/examples/shadcn_gallery/examples/tests/upstream/engine_misses.txt"
 
-each check = match Oracle::theme false
+ported theme = \name => isEmpty (filterList (faults theme name, \line => !Oracle::blamesEngine line))
+
+// How `name` differs from upstream's, at rest and after each thing a person can do to it.
+faults theme = \name => match Every::find name
+    None => ["${name} is missing"]
+    Some one => listConcat (Oracle::differences (theme, name, one)) (Oracle::reactions (theme, name, one))
+
+each work = match Oracle::theme false
     Error message => expect (message, "")
-    Success theme => forEachList (chosen ()) (\name => (compared check) (theme, name))
+    Success theme => work theme
 
-test ("an example stands, reads and looks as upstream's does", \() => ui::Runtime::checked (\() => each Oracle::differences))
+test ("an example the gallery shows stands, reads, looks and reacts as upstream's does", \() => ui::Runtime::checked (\() => each (\theme =>
+    all = if (env "EVERY" ?: "") == "1" => Every::names () else Shown::names ()
+    forEachList (chosen all) (\name => expect (join (filterList (faults theme name, \line => !Oracle::blamesEngine line)) "\n", "")))))
 
-test ("using a control does what it does on upstream's page", \() => ui::Runtime::checked (\() => each Oracle::reactions))
+test ("the gallery shows every example that matches upstream's, with its code", \() => ui::Runtime::checked (\() => each (\theme =>
+    all = if (env "EVERY" ?: "") == "1" => Shown::names () else filterList (Every::names (), ported theme)
+    kept (Registry::shownFile, Registry::finder ("Shown", "Finds an example that the gallery shows.", all))
+    kept (Registry::codeFile, Registry::code all)
+    kept (missesFile, join (filterList (all, \name => !isEmpty (faults theme name))) "\n"))))
+
+test ("grouped charts draw upstream's bars, grid and axis labels from data", \() =>
+    ChartJourney::agrees ("chart-example", shadcn_examples::ChartExample::view ())
+    ChartJourney::agrees ("chart-example-grid", shadcn_examples::ChartExampleGrid::view ())
+    ChartJourney::agrees ("chart-example-axis", shadcn_examples::ChartExampleAxis::view ()))

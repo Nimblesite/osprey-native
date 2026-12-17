@@ -29,8 +29,8 @@ module Item
     (** `<Item render={<a href>}>`: the whole row is a link. *)
     export link (props, href, kids) = Elements::asLink (root (props, kids), href)
 
-    (** `<ItemGroup>`. *)
-    export group kids = Elements::part (TagDiv, SlotItemGroup, [], kids)
+    (** `<ItemGroup>`: a list. *)
+    export group kids = Elements::named (Elements::part (TagDiv, SlotItemGroup, [], kids), OtherRole, "")
 
     (** `<ItemMedia variant>`. *)
     export media (props, kids) = Elements::part (TagDiv, SlotItemMedia, Elements::orElse (props, [PropItemMediaVariant(_0 = ItemMediaVariantDefault)]), kids)

@@ -5,19 +5,13 @@ namespace shadcn_ui
 module DatePicker
     home () = Own(index = 0)
 
-    dayLabel (all, date : CalendarDate) =
-        use labels <- andThen all
-        use text <- andThen (Calendar::dateLabel date)
-        Success(value = listAppend labels (Elements::shownWhile (Elements::said text, home (), Calendar::dateKey date)))
-
-    noDate (one, date) = Elements::shownUntil (one, home (), Calendar::dateKey date)
-
-    trigger (prompt, labels, dates, classes, trailing) =
-        hint = foldList (dates, Elements::plain (TagSpan, "", [Elements::said prompt]), noDate)
-        button = Button::root ([Button::outline ()], listConcat (listPrepend labels hint) trailing)
+    trigger (prompt, classes, trailing) =
+        hint = Elements::said prompt
+        text = Elements::plain (TagSpan, "", [hint(content = Some(value = DateContent(home = home ())))])
+        button = Button::root ([Button::outline ()], listPrepend trailing text)
         Popover::trigger (Elements::styled (button, "font-normal ${classes}"))
 
-    (** A date field whose popup displays `spec`, using the caller's month navigation controls.
+    (** A date field whose popup starts in `spec`. Pass controls to customize how the month is shown.
     # Examples
     ```osprey
     spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
@@ -43,24 +37,20 @@ module DatePicker
         Success picker => print (length picker.keeps)
     ```
     ```output
-    1
+    2
     ```
     *)
     export popup (spec : CalendarMonth, prompt, classes, trailing, navigation) =
         use picker <- andThen (parts (spec, prompt, classes, trailing, navigation))
-        Success(value = remembered (spec, Elements::group [picker]))
+        Success(value = remembered (spec, picker))
 
     remembered (spec : CalendarMonth, one) = Elements::keeping (one, home (), mapList (listTakeOne spec.selected, Calendar::dateKey))
 
     parts (spec : CalendarMonth, prompt, classes, trailing, navigation) =
-        use cells <- andThen (CalendarDates::grid (spec.year, spec.month, spec.first, spec.fixedWeeks))
-        dates = mapList (cells, \(one : CalendarCell) => one.date)
-        selected = listTakeOne spec.selected
-        displayed = listConcat selected (filterList (dates, \date => !structuralEquals (selected, [date])))
-        use labels <- andThen (foldList (displayed, Success(value = []), dayLabel))
-        use calendar <- andThen (Calendar::bound (spec(multiple = false), home (), "", navigation))
+        single = spec(multiple = false)
+        use calendar <- andThen (if isEmpty navigation => Calendar::pagedBound (single, home (), "") else Calendar::bound (single, home (), "", navigation))
         popup = Popover::aligned (AtStart, "w-auto p-0", [calendar])
-        Success(value = Popover::root [trigger (prompt, labels, displayed, classes, trailing), popup])
+        Success(value = Popover::root [trigger (prompt, classes, trailing), popup])
 
     listTakeOne dates = match dates
         [first, ..._] => [first]

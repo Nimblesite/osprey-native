@@ -1,4 +1,4 @@
-// [SHADCN-GALLERY-CODE] The compiled example and its disclosure and clipboard controls.
+// [SHADCN-GALLERY-CODE] The code of an example and its disclosure and clipboard controls.
 namespace gallery
 
 (** Draws and operates the source below a preview. *)
@@ -15,25 +15,16 @@ module CodePanels
         rows = join (mapList (example.items, item)) ",\n"
         split ("source () =\n    shadcn::DisclosureGroup(\n${first}\n        items = [\n${rows}\n        ])") "\n" ?: []
 
-    captured (name, text, open) =
-        first = ["import preview::Sources", "source () =", "    Sources::read (${quoted name}, join ["]
-        if open => listConcat first (captureRows text) else first
-
-    captureRows text =
-        rows = mapList (split text "\n" ?: [], \row => "        ${quoted row}")
-        encoded = join rows ",\n"
-        split ("${encoded}\n    ] \"\\n\")") "\n" ?: []
-
-    source (name, open) = match filterList (AccordionExamples::all (), \one => one.name == name)
+    source name = match filterList (AccordionExamples::all (), \one => one.name == name)
         [example, ..._] => accordion example
-        [] => match shadcn_previews::PreviewTrees::find name
+        [] => match shadcn_examples::Code::find name
             "" => []
-            text => captured (name, text, open)
+            text => split text "\n" ?: []
 
     (** Prepares a panel unless the pinned preview hides its code. *)
     export panel (name, frame : shadcn_ui::Area, hidden, opened) =
         open = listContains opened name
-        if hidden => None else match source (name, open)
+        if hidden => None else match source name
             [] => None
             rows =>
                 top = frame.top + frame.tall - 1.0

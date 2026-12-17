@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import preview::Exhibit shadcn_ui::Touch shadcn_ui::Area shadcn_ui::LaidAccordion shadcn::DisclosureMove shadcn::DisclosureKey shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
+# osprey import shadcn_ui::Mounted shadcn_ui::Setting shadcn_ui::Area shadcn_ui::LaidAccordion shadcn::DisclosureMove shadcn::DisclosureKey shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action, from the canvas numbered `tile` down the page.
 union Act {
@@ -55,15 +55,12 @@ type Anchor {
     place: Area
 }
 
-# An example on the page: where it is laid out, what the pointer does to it, and what that draws. `held` is its controls by name.
+# An example on the page, and what it draws there and over everything else. `held` is its controls by name.
 type Show {
-    exhibit: Exhibit
-    place: Area
-    touch: Touch
+    mounted: Mounted
     shapes: List<Primitive>
     above: List<Primitive>
     held: List<Accessible>
-    lively: Bool
 }
 
 # A preview's frame and the name upstream gives the example in it, with the example once it is laid out.
@@ -99,8 +96,7 @@ type Inks {
     rule: Rgba
     muted: Rgba
     code: Rgba
-    theme: Theme
-    dark: Bool
+    setting: Setting
     openCode: List<String>
 }
 
@@ -111,7 +107,7 @@ type Tile {
     shapes: List<Primitive>
 }
 
-# A page laid out for one address, width and theme, which its key names, or the problem that stopped it.
+# A page laid out for one address, width and theme, which its key names, or the problem that stopped it. `waiting` names the frames that say Coming Soon.
 type Laid {
     key: String
     problem: String
@@ -120,6 +116,7 @@ type Laid {
     codes: List<CodePanel>
     examples: List<LaidAccordion>
     shows: List<Show>
+    waiting: List<String>
     tiles: List<Tile>
 }
 

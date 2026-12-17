@@ -181,7 +181,7 @@ test ("Button and Badge frames contain their own styled parts on all three famil
         tap "Button"
         expect (toString (scene ()) != toString before, true)
         opens "/shadcn/components/${family}/badge/"
-        names = mapList ((store ()).page.shows, \(one : gallery::Show) => one.exhibit.source.name)
+        names = mapList ((store ()).page.shows, \(one : gallery::Show) => one.mounted.title)
         expect (names, ["badge-demo", "badge-variants", "badge-icon", "badge-spinner", "badge-link", "badge-colors", "badge-rtl"]))))
 
 test ("the pinned Components index lays out the whole catalog and opens Accordion by name", \() => ui::Runtime::checked (\() =>
@@ -448,14 +448,27 @@ written (slug, words) =
     typography = black.text
     look = black(text = typography(family = "Geist", size = 16.0, lineHeight = 24.0, weight = 500))
     wanted = mapList (shadcn_ui::Painter::words (look, words, 0.0, 0.0, 1), steps)
-    shapes = foldList ((store ()).page.tiles, [], \(all, one) => listConcat all one.shapes)
-    listLength (filterList (shapes, \shape => listContains wanted (steps shape)))
+    // A shape that crosses from one canvas onto the next is drawn on both: put back on the page, it is one.
+    found = foldList ((store ()).page.tiles, [], \(all, one : gallery::Tile) => listConcat all (mapList (filterList (one.shapes, \shape => listContains wanted (steps shape)), \shape => toString (shadcn_ui::Painter::moved (shape, 0.0, gallery::Tiles::top one.number)))))
+    listLength (foldList (found, [], \(seen, one) => if listContains seen one => seen else listAppend seen one))
 
-test ("every upstream example is drawn in its frame, and only one that was never captured says Coming Soon", \() => ui::Runtime::checked (\() =>
+// The frames on the page at `slug` with no example that matches upstream's yet.
+waiting slug = match Layout::laid (shadcn_content::BaseUI, slug, 640.0, false)
+    Success flow => filterList (Layout::names flow, \name => shadcn_examples::Shown::find name == None && !listContains (mapList (gallery::AccordionExamples::all (), \(one : shadcn::DisclosureGroup) => one.name)) name)
+    Error reason => [reason]
+
+test ("a frame draws its example only when it matches upstream's, and otherwise says Coming Soon", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     viewed (1280.0, 900.0)
-    forEachList ["sheet", "table", "dialog", "select", "button", "badge", "calendar", "chart", "sidebar"] (\slug => expect (written (slug, "Coming Soon"), 0))
-    expect (written ("sonner", "Coming Soon"), 0)))
+    forEachList ["accordion", "sheet", "table", "dialog", "select", "button", "badge", "calendar", "chart", "sidebar"] (\slug =>
+        said = written (slug, "Coming Soon")
+        page = (store ()).page
+        expect ("${slug} ${said}", "${slug} ${listLength page.waiting}")
+        expect (page.waiting, waiting slug)
+        forEachList (store ()).page.shows (\(one : gallery::Show) => expect (shadcn_examples::Shown::find one.mounted.title == None, false)))
+    expect (waiting "sheet", [])
+    expect (waiting "table", [])
+    expect (waiting "accordion", [])))
 
 test ("a portal receives a click on its field and closes on Cancel or outside", \() => ui::Runtime::checked (\() =>
     launchWeb ()

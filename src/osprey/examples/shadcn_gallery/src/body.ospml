@@ -15,12 +15,13 @@ module Body
         dark => design::Colours::oklch (0.2, 0.0, 0.0, 1.0)
         else => design::Colours::oklch (0.98, 0.0, 0.0, 1.0)
 
-    inks (theme, dark, opened) =
+    inks (setting : shadcn_ui::Setting, opened) =
+        theme = setting.theme
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
         use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         use rule <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
         use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMuted))
-        Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface dark, theme = theme, dark = dark, openCode = opened))
+        Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface setting.dark, setting = setting, openCode = opened))
 
     look (ink, size, height, weight) = Document::textStyle (ink, size, height, weight, 0.0)
 
@@ -90,8 +91,8 @@ module Body
         lined (inks, area, shadcn_ui::Painter::wide (style, " "), style.text.lineHeight, read.words, 0.0, area.top, [])
 
     (** The index's closing paragraph uses the same inline typesetting as component pages. *)
-    export paragraph (theme, dark, area, spans) =
-        use found <- andThen (inks (theme, dark, []))
+    export paragraph (setting, area, spans) =
+        use found <- andThen (inks (setting, []))
         Success(value = sentence (found, area, prose found, spans))
 
     joined (all : Flow, made : Flow) =
@@ -193,12 +194,12 @@ module Body
 
     // A frame is as tall as the example in it, as upstream's is.
     framed (shows : List<Show>, unless) = match shows
-        [show, ..._] => show.place.tall
+        [show, ..._] => show.mounted.place.tall
         [] => unless
 
     codeButton (inks, panel : CodePanel) =
         bare = look (inks.ink, 14.0, 20.0, 500)
-        colour = if inks.dark => design::Colours::solid (10, 10, 10) else design::Colours::solid (255, 255, 255)
+        colour = if inks.setting.dark => design::Colours::solid (10, 10, 10) else design::Colours::solid (255, 255, 255)
         style = bare(paint = design::Solid(_0 = colour), border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule), corners = design::Styles::rounded 8.0)
         label = if panel.open => "Copy" else "View Code"
         button = panel.button
@@ -239,7 +240,7 @@ module Body
     preview (inks, area, all, attributes) =
         below (all, 16.0, \top =>
             name = shadcn_content::Tags::attributeOf (attributes, "name")
-            shows = Showing::begun (inks.theme, inks.dark, name, area.left, top, area.wide)
+            shows = Showing::begun (inks.setting, name, area.left, top, area.wide)
             classes = shadcn_content::Tags::attributeOf (attributes, "previewClassName")
             frame = shadcn_ui::Area(left = area.left, top = top, wide = area.wide, tall = framed (shows, height classes) + 2.0)
             code = CodePanels::panel (name, frame, hidesCode attributes, inks.openCode)
@@ -353,8 +354,8 @@ module Body
     available slug = filterList (shadcn_content::Paths::families (), \one => listContains (shadcn_content::Pages::entries one) slug)
 
     (** The family tabs, then every block of `page`, from `top` down `area`'s column: its shapes, the places that lead elsewhere, its frames for the examples, and where it ends. *)
-    export laid (page : shadcn_content::Page, location, family, slug, area, top, theme, dark, opened) =
-        use found <- andThen (inks (theme, dark, opened))
+    export laid (page : shadcn_content::Page, location, family, slug, area, top, setting, opened) =
+        use found <- andThen (inks (setting, opened))
         families = available slug
         bar = strip (found, area.left, top, mapList (families, title), title family, 24.0)
         Success(value = blocks (found, area, Flow(bottom = top + switcher, headed = false, after = 0.0, shapes = bar, anchors = links (found, location, slug, families, area.left, top), frames = []), page.blocks))

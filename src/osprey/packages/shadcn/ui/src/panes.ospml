@@ -126,9 +126,15 @@ module Panes
         middle = top + run.y + mine.text.lineHeight / 2.0
         if shows (limit, left + run.x + 1.0, middle) => listConcat all (Painter::words (mine(opacity = share), showing (limit, mine, run.text, left + run.x), left + run.x, top + run.y, depth)) else all
 
-    picture (theme, arts, turn, node : Grown, look, area : Area, limit, depth) = match mapGet arts "${node.piece.art}"
-        Error _ => []
-        Success art => if shows (limit, area.left + area.wide / 2.0, area.top + area.tall / 2.0) => Arts::drawn (theme, Arts::turned (art, turn), look, area, depth) else []
+    artwork (arts : List<NumberedArt>, number) = match arts
+        [] => None
+        [one, ...rest] => if one.number == number => Some(value = one.art) else artwork (rest, number)
+
+    picture (theme, arts, turn, node : Grown, look, area : Area, limit, depth) =
+        if node.piece.art < 0 || !shows (limit, area.left + area.wide / 2.0, area.top + area.tall / 2.0) => [] else
+            match artwork (arts, node.piece.art)
+                None => []
+                Some art => Arts::drawn (theme, Arts::turned (art, turn), look, area, depth)
 
     // A text field's words use its inline direction and the padding on that side.
     entered (node : Grown, look : design::BoxStyle, area : Area, depth) = if

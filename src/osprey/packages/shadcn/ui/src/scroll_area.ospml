@@ -6,9 +6,10 @@ module ScrollArea
     (** The thumb of a scrollbar. *)
     thumb () = Elements::part (TagDiv, SlotScrollAreaThumb, [], [])
 
-    (** A scrollbar told which way it runs. *)
+    (** A scrollbar told which way it runs: the library stands it over the content on the viewport's right or bottom edge. *)
     facing value =
-        one = Elements::named (Elements::part (TagDiv, SlotScrollAreaScrollbar, [], [thumb ()]), OtherRole, "")
+        edge = if value == ValVertical => "absolute top-0 right-0" else "absolute bottom-0 left-0"
+        one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotScrollAreaScrollbar, [], [thumb ()]), edge), OtherRole, "")
         way = Elements::so (Elements::so (one, TraitDataOrientation, value), if value == ValVertical => TraitDataVertical else TraitDataHorizontal, ValPresent)
         Elements::so (way, TraitAriaOrientation, value)
 
@@ -20,3 +21,6 @@ module ScrollArea
 
     (** `<ScrollArea className>`: its kids in the viewport, with a scrollbar beside them. *)
     export root (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotScrollArea, [], [Elements::part (TagDiv, SlotScrollAreaViewport, [], kids), bar ()]), classes)
+
+    (** `<ScrollArea className>` with a scrollbar under the content instead, as upstream's horizontal example adds one and leaves the upright one out. *)
+    export sideways (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotScrollArea, [], [Elements::part (TagDiv, SlotScrollAreaViewport, [], kids), horizontalBar ()]), classes)

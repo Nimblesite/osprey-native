@@ -8,33 +8,36 @@ import shadcn_ui::Trace
 
 (** Upstream's `trace-open`. *)
 module TraceOpen
+    (** The state the page keeps: whether the second output is shown. *)
+    kept () = shadcn_ui::Nearest(part = shadcn_ui::ComponentCollapsible)
+
     (** A small block around `text`, wrapped and cut to a few lines. *)
     small (props, text) = CodeBlock::small (props, [Elements::styled (CodeBlock::wrapped [Elements::said text], "max-h-64")])
 
-    (** The button that shows or hides the second output, which follows the state the page keeps. *)
-    toggle () = Elements::pressing (Button::root ([Button::outline (), Button::sm ()], [Elements::said "Show the pnpm output"]), shadcn_ui::Nearest(part = shadcn_ui::ComponentCollapsible), shadcn_ui::Flip, shadcn_ui::On)
+    (** The line of a step: a terminal icon and what it ran. *)
+    ran (word) = Trace::line [
+        Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
+        Trace::title [Elements::said word]
+    ]
+
+    (** The button that shows or hides the second output, which follows the state the page keeps: "Show" until it is on, then "Hide". *)
+    toggle () = Elements::pressing (Button::root ([Button::outline (), Button::sm ()], [
+        Elements::shownUntil (Elements::said "Show", kept (), shadcn_ui::On),
+        Elements::shownWhile (Elements::said "Hide", kept (), shadcn_ui::On),
+        Elements::said " the pnpm output"
+    ]), kept (), shadcn_ui::Flip, shadcn_ui::On)
 
     (** What the example shows: a step open from the start, and one the button opens. *)
     export view () =
         page = Elements::box ("flex w-full max-w-sm flex-col items-start gap-4", [
             Trace::openCollapsible [
-                Trace::trigger [
-                    Trace::line [
-                Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
-                Trace::title [Elements::said "Ran node --version"]
-            ]
-                ],
+                Trace::trigger [ran "Ran node --version"],
                 Trace::content ("", [small ([], "$ node --version\nv24.18.0")])
             ],
             Trace::lifted [
-                Trace::trigger [
-                    Trace::line [
-                Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
-                Trace::title [Elements::said "Ran pnpm --version"]
-            ]
-                ],
+                Trace::trigger [ran "Ran pnpm --version"],
                 Trace::content ("", [small ([], "$ pnpm --version\n10.33.4")])
             ],
             toggle ()
         ])
-        Elements::keeping (page, shadcn_ui::Nearest(part = shadcn_ui::ComponentCollapsible), [])
+        Elements::keeping (page, kept (), [])

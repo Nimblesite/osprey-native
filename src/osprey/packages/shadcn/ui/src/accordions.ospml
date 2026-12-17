@@ -47,11 +47,10 @@ module Accordions
     disclosure = shadcn::Disclosure(id = "shipping", question = "Shipping", answer = "Allow five days.", disabled = false)
     group = shadcn::DisclosureGroup(name = "orders", multiple = false, boxed = false, items = [disclosure])
     frame = Area(left = 0.0, top = 0.0, wide = 450.0, tall = 120.0)
-    ui::Runtime::checked (\() =>
-        result = shadcn::Shadcn::theme design::Light |> andThen (\theme => Accordions::laid (theme, 1024, group, frame))
-        match result
-            Success measured => print (length measured.items)
-            Error message => print message)
+    result = try (shadcn::Shadcn::theme design::Light |> andThen (\theme => Accordions::laid (theme, 1024, group, frame))) ?: Error(message = "Invalid accordion frame")
+    match result
+        Success measured => print (length measured.items)
+        Error message => print message
     ```
     ```output
     1
@@ -169,11 +168,10 @@ module Accordions
     ```osprey
     background = design::Colours::solid (255, 255, 255)
     pointer = AccordionView(x = 0.0, y = 0.0, expanded = [], ground = background)
-    ui::Runtime::checked (\() =>
-        result = shadcn::Shadcn::theme design::Light |> andThen (\theme => Accordions::draw (theme, 1024, pointer, []))
-        match result
-            Success shapes => print (length shapes)
-            Error message => print message)
+    result = try (shadcn::Shadcn::theme design::Light |> andThen (\theme => Accordions::draw (theme, 1024, pointer, []))) ?: Error(message = "Invalid accordion frame")
+    match result
+        Success shapes => print (length shapes)
+        Error message => print message
     ```
     ```output
     0

@@ -1,0 +1,34 @@
+// End-to-end journey through every Combobox example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Combobox component page end to end, including option pick carry-through. *)
+module ComboboxJourney
+    demo () = "combobox-demo"
+    framework () = "Select a framework"
+
+    examples family =
+        head = [demo (), "combobox-basic", "combobox-multiple", "combobox-clear", "combobox-groups", "combobox-custom", "combobox-invalid", "combobox-disabled"]
+        tail = if family == "aria" => ["combobox-input-group", "combobox-rtl"] else ["combobox-auto-highlight", "combobox-popup", "combobox-input-group", "combobox-rtl"]
+        listConcat head tail
+
+    popups () = [framework (), "Select a framework, basic", "combo box in combobox-multiple", "Select a framework, clear", "Select a timezone"]
+
+    pickFramework d =
+        opened = Bench::tapIn (d, demo (), framework ())
+        expect (!isEmpty (Bench::overOf (opened, demo ())), true)
+        expect (Bench::offered (opened, "SvelteKit"), true)
+        picked = Bench::tapIn (opened, demo (), "SvelteKit")
+        expect (isEmpty (Bench::overOf (picked, demo ())), true)
+        Bench::checkWord (picked, demo (), "SvelteKit")
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "combobox")
+        Bench::checkExamples (d0, examples family)
+        forEachList (popups ()) (\label => Bench::checkControl (d0, label, "popup"))
+        pickFramework d0
+        _ = Bench::checkLayer (d0, "combobox-basic", "Select a framework, basic", "")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, [framework (), "Select a timezone"])
+
+    (** Runs the Combobox journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

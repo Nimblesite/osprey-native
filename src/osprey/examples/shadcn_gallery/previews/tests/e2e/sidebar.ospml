@@ -1,0 +1,28 @@
+// End-to-end journey through every Sidebar example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Sidebar component page end to end. *)
+module SidebarJourney
+    demo () = "sidebar-demo"
+    toggle () = "Toggle Sidebar"
+    acme () = "Acme IncEnterprise"
+    profile () = "CNshadcnm@example.com"
+
+    controls () = [toggle (), acme (), "Playground", "History", "Starred", "Settings", "Models", "Documentation", "Settings 2", profile (), "Toggle Sidebar 2"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "sidebar")
+        Bench::checkExamples (d0, [demo ()])
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkWord (d0, demo (), "Playground")
+        Bench::checkWord (d0, demo (), "Models")
+        _ = Bench::checkLayer (d0, demo (), acme (), "")
+        _ = Bench::checkLayer (d0, demo (), profile (), "")
+        _ = Bench::checkToggle (d0, demo (), "Playground")
+        _ = Bench::checkToggle (d0, demo (), toggle ())
+        _ = Bench::checkToggle (d0, demo (), "Toggle Sidebar 2")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, [toggle (), acme (), "Playground"])
+
+    (** Runs the Sidebar journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

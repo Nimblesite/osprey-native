@@ -325,7 +325,7 @@ module Arranging
             ColumnWise => columned (lay, kids, wide, tall)
             Gridded => Gridding::filled (lay, kids, wide, tall, arrange, across)
             Tabled => Tabling::filled (kids, wide, arrange)
-            _ => if Growing::wordy kids => written (node(kids = kids), wide, tall) else stack (kids, wide, tall, 0.0, 0.0, 0.0, [])
+            _ => if node.piece.kind == Entry && isEmpty kids => Filling(tall = node.look.text.lineHeight, spots = [], runs = []) else if Growing::wordy kids => written (node(kids = kids), wide, tall) else stack (kids, wide, tall, 0.0, 0.0, 0.0, [])
 
     moved (spot : Spot, x, y) = spot(x = spot.x + x, y = spot.y + y)
 

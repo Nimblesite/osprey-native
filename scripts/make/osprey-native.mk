@@ -323,6 +323,10 @@ DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/s
 DESIGN_MODELS += packages/shadcn/disclosures.td:packages/shadcn/src/disclosure_model.ospml:shadcn
 DESIGN_MODELS += packages/shadcn/ui/accordion.td:packages/shadcn/ui/src/accordion_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/icons.td:packages/shadcn/ui/src/icons_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/presets.td:packages/shadcn/ui/src/presets_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/base_slots.td:packages/shadcn/ui/src/base_slots_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/base_props.td:packages/shadcn/ui/src/base_props_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/traits.td:packages/shadcn/ui/src/traits_model.ospml:shadcn_ui
 design-models:
 	mkdir -p target/typediagram
 	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null

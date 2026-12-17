@@ -60,6 +60,9 @@ module TrueType
     (** A big-endian unsigned word in an OpenType table. *)
     export word (font : Font, at) = u16 (font.bytes, at)
 
+    (** The number of glyphs named by the font's maximum-profile table. *)
+    export glyphCount (font : Font) = u16 (font.bytes, satAdd (table (font.bytes, "maxp")) 4)
+
     (** Whether the OpenType tag at `at` is `name`. *)
     export tagged (font : Font, at, name) = u32 (font.bytes, at) == tag name
 

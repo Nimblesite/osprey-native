@@ -227,3 +227,86 @@ rtlMatchesFont () =
 
 test ("Arabic joining and Hebrew ordering use the same glyphs for measurement and drawing", \() => ui::Runtime::checked (\() =>
     if (env "UPDATE_RTL" ?: "") == "1" => expect (RtlFonts::generated (), Success(value = true)) else rtlMatchesFont ()))
+
+// [SHADCN-GALLERY-OSPREY] Read every compiled font row and compare the glyphs with their font data.
+whole (label, file, index, glyph : Glyph) =
+    check "${label} advance" (toFloat (TrueType::advance (file, index))) glyph.advance
+    check "${label} outline" (TrueType::outline (file, index)) glyph.outline
+
+latinRows (weight, face, direct, substitute) =
+    file = font weight
+    inter = opened "Inter-Symbols"
+    forEachList (held file) (\code => whole ("${weight} U+${code}", file, TrueType::glyphOf (file, code), direct code))
+    forEachList symbols (\code => whole ("Inter U+${code}", inter, TrueType::glyphOf (inter, code), direct code))
+    forEachList (shapedCodes file) (\code => whole ("${weight} shaping code ${code}", file, encodedGlyph (file, code), substitute code))
+    forEachList (combinations file) (\rule =>
+        text = join (mapList (listDrop rule 1, \code => fromCodePoint code ?: "")) ""
+        code = listGet rule 0 ?: 0
+        expect (listLength (outlined (text, face)) > 0, true)
+        expect (Letters::width (text, 1000.0, face, 0.0), (substitute code).advance))
+
+spacingRows (weight, actual) =
+    glyphs = spacingCodes ()
+    forEachList (spaceRows (weight, glyphs)) (\row =>
+        forEachList row.codes (\code => check "${weight} spacing after ${code}" row.row (actual (parseInt code ?: -1))))
+    expect (actual 0, "")
+
+arabicOutline index = if index < 750 => ArabicGlyphsLower::glyph index else ArabicGlyphsUpper::glyph index
+
+joiningCodes () = range (1536, 1792) |> toList
+
+adjustments (font, owner, row) = match row
+    [] => 0
+    [after, advance, ...rest] =>
+        expect (after > 0 && after < TrueType::glyphCount font && advance != 0, true)
+        satAdd 1 (adjustments (font, owner, rest))
+    _ =>
+        check "unpaired kerning row for glyph ${owner}" 0 (listLength row)
+        0
+
+markRow (file, index) = \entry => match entry
+    [code, glyph, _, _] =>
+        expect (code >= 1611 && code <= 1618, true)
+        expect ((arabicOutline glyph).advance, toFloat (TrueType::advance (file, glyph)))
+        expect ((arabicOutline glyph).outline != "", true)
+    _ => check "invalid mark for glyph ${index}" 4 (listLength entry)
+
+kernRows (file, after) =
+    ids = range (1, TrueType::glyphCount file) |> toList
+    total = foldList (ids, 0, \(all, index) => satAdd all (adjustments (file, index, after index)))
+    expect (total > 0, true)
+
+arabicRows file =
+    codes = foldList (joiningCodes (), [], \(all, code) => listConcat all (listConcat (ArabicForms::forms code) (ArabicForms::lamAlef code)))
+    count = TrueType::glyphCount file
+    expect (listLength codes > 900, true)
+    forEachList (range (1, count) |> toList) (\index =>
+        found = arabicOutline index
+        specified = listContains codes index || found.outline != "" || found.advance != 0.0
+        if specified => whole ("Noto Arabic glyph ${index}", file, index, found) else expect (found.advance, 0.0)
+        forEachList (ArabicMarks::offsets index) (markRow (file, index)))
+    kernRows (file, ArabicKerning::after)
+
+hebrewRows file =
+    forEachList (range (1424, 1536) |> toList) (\code =>
+        index = TrueType::glyphOf (file, code)
+        expect (HebrewGlyphs::index code, index)
+        if index > 0 => whole ("Noto Hebrew U+${code}", file, index, HebrewGlyphs::glyph code) else expect ((HebrewGlyphs::glyph code).outline, ""))
+    expect (HebrewGlyphs::glyph 0, Glyph(advance = 0.0, outline = ""))
+    kernRows (file, HebrewKerning::after)
+
+test ("every shipped glyph, substitution, mark and kerning row answers from its pinned font", \() => ui::Runtime::checked (\() =>
+    latinRows ("Regular", GeistRegular, Outlines::regular, Ligatures::regularOutline)
+    latinRows ("Medium", GeistMedium, Outlines::medium, Ligatures::mediumOutline)
+    latinRows ("SemiBold", GeistSemiBold, Outlines::semibold, Ligatures::semiboldOutline)
+    latinRows ("Mono", GeistMono, Outlines::mono, Ligatures::monoOutline)
+    spacingRows ("Regular", Spacings::regular)
+    spacingRows ("Medium", Spacings::medium)
+    spacingRows ("SemiBold", Spacings::semibold)
+    codes = spacingCodes ()
+    expect (mapList (codes, Spacings::slot), range (0, listLength codes) |> toList)
+    arabicRows (opened "NotoSansArabic-Regular")
+    hebrewRows (opened "NotoSansHebrew-Regular")
+    forEachList ["مرحبا ۱۲۳", "עִבְרִית", "بّلا", "أب [אב] (x) {مرحبا} < > ٤٥٦ A A", "some (ع 2) text", "َّن${fromCodePoint 8204 ?: ""}ج", "بـلا", "(שלום)!"] (\line =>
+        expect (listLength (steps line) > 0, true)
+        expect (wide (line, "Geist", 400) > 0.0, true))))

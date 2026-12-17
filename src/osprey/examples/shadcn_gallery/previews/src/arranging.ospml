@@ -53,17 +53,28 @@ module Arranging
             [spot, ..._] => spot.y + stands spot.box
             [] => box.tall
 
+    // An empty block's top and bottom margins join the adjoining margins on both sides.
+    through (box : Boxed, lay : Lay) =
+        box.tall == 0.0 && isEmpty box.spots && isEmpty box.runs && lay.shape == Stacked && !lay.clips
+
     // Blocks, one under another, their margins overlapping.
-    stack (kids : List<Grown>, wide, tall, y, after, done) = match kids
-        [] => Filling(tall = y + after, spots = listReverse done, runs = [])
+    stack (kids : List<Grown>, wide, tall, y, positive, negative, done) = match kids
+        [] => Filling(tall = y + positive + negative, spots = listReverse done, runs = [])
         [node, ...rest] =>
             lay = node.dress.lay
             free = wide - Growing::sideways lay
             own = if lay.shape == Tabled && lay.wide == Unset || lay.atom => fitted (node, wide) else across (node, wide, free)
             box = arrange (node, own, None, tall)
-            top = y + (if isEmpty done => points lay.margin.top else max after (points lay.margin.top) + min 0.0 (points lay.margin.top))
+            margin = points lay.margin.top
+            above = max positive margin
+            below = min negative margin
+            top = y + above + below
             left = beside (lay.margin, wide - own)
-            stack (rest, wide, tall, top + box.tall, points lay.margin.bottom, listPrepend done (Spot(x = left, y = top, box = box)))
+            stops = !through (box, lay)
+            bottom = points lay.margin.bottom
+            nextPositive = max (if stops => 0.0 else above) bottom
+            nextNegative = min (if stops => 0.0 else below) bottom
+            stack (rest, wide, tall, if stops => top + box.tall else y, nextPositive, nextNegative, listPrepend done (Spot(x = left, y = top, box = box)))
 
     // Where a box starts in what is left of its line: after its margin, or with the rest shared by its `auto` ones.
     beside (margin : Sides, left) = if
@@ -289,7 +300,7 @@ module Arranging
             ColumnWise => columned (lay, kids, wide, tall)
             Gridded => Gridding::filled (lay, kids, wide, tall, arrange, across)
             Tabled => Tabling::filled (kids, wide, arrange)
-            _ => if Growing::wordy kids => written (node(kids = kids), wide, tall) else stack (kids, wide, tall, 0.0, 0.0, [])
+            _ => if Growing::wordy kids => written (node(kids = kids), wide, tall) else stack (kids, wide, tall, 0.0, 0.0, 0.0, [])
 
     moved (spot : Spot, x, y) = spot(x = spot.x + x, y = spot.y + y)
 

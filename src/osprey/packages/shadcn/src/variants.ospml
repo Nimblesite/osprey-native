@@ -48,7 +48,7 @@ module Variants
 
     holdsReading (comp, prop, value, order) = match PropValues::forComponent (comp, prop, value)
         Success pv => asks (Holds(_0 = pv), order)
-        Error _ => skip ()
+        Error _ => asks (Attr(_0 = "${prop}=${value}"), order)
 
     between (text, start, stop) = match split text start ?: []
         [_, after, ..._] => match split after stop ?: []
@@ -57,8 +57,8 @@ module Variants
         _ => ""
 
     stateNeeds value = match value
-        "open" => [Opened]
-        "closed" => [Closed]
+        "open" | "delayed-open" => [Opened]
+        "closed" | "hidden" | "collapsed" => [Closed]
         "unchecked" => [Unselected]
         _ => [Selected]
 
@@ -69,57 +69,121 @@ module Variants
     dataReading (comp, inner, order) = match split inner "=" ?: []
         ["state", value] => needing (stateNeeds value, order)
         ["disabled", ..._] => asks (Disabled, order)
+        ["invalid", "true"] => asks (Invalid, order)
+        ["active", "true"] => asks (Selected, order)
+        ["selected"] => asks (Selected, order)
+        ["placement", value] => holdsReading (comp, "side", value, order)
         ["slot", name] => holdsReading (comp, lastWord name, "true", order)
         [prop, value] => holdsReading (comp, prop, value, order)
         _ => holdsReading (comp, inner, "true", order)
 
     data (comp, text, order) = dataReading (comp, between (text, "[", "]"), order)
 
+    arbitrarySelector text = if
+        !(startsWith (text, "[") && endsWith (text, "]")) => skip ()
+        startsWith (text, "[&:not(:has(") => asks (NotAttr(_0 = text), 32768)
+        contains (text, "~&") || contains (text, "+&") || contains (text, ">&") => asks (Attr(_0 = text), 32768)
+        else => reaches (ReachChild(_0 = text), LacksNone)
+
     child text = match text
-        "*" => reaches (ReachAny, LacksNone)
-        "[svg]" => reaches (ReachSvg, LacksNone)
-        "[&_svg]" => reaches (ReachSvg, LacksNone)
-        "[&>svg]" => reaches (ReachSvg, LacksNone)
-        "[&_tr]" => reaches (ReachTr, LacksNone)
-        "[&>tr]" => reaches (ReachTr, LacksNone)
+        "*" | "**" | "data-slot" => reaches (ReachAny, LacksNone)
+        "[svg]" | "[&_svg]" | "[&>svg]" => reaches (ReachSvg, LacksNone)
+        "[&_tr]" | "[&>tr]" => reaches (ReachTr, LacksNone)
         "[span]" => reaches (ReachSpan, LacksNone)
-        "[.border-b]" => asks (Holds(_0 = BorderIs(_0 = true)), 32768)
-        "[.border-t]" => asks (Holds(_0 = BorderIs(_0 = true)), 32768)
+        "[.border-b]" | "[.border-t]" => asks (Holds(_0 = BorderIs(_0 = true)), 32768)
         "[&_p]" => reaches (ReachParagraph, LacksNone)
+        "[&_p:not(:last-child)]" => childNeeding (ReachParagraph, Holds(_0 = LastIs(_0 = false)))
         "[&>[role=checkbox]]" => reaches (ReachCheckbox, LacksNone)
-        "[svg:not([class*='size-'])]" => reaches (ReachSvg, LacksSize)
-        "[&_svg:not([class*='size-'])]" => reaches (ReachSvg, LacksSize)
+        "[svg:not([class*='size-'])]" | "[&_svg:not([class*='size-'])]" | "[&>svg:not([class*='size-'])]" => reaches (ReachSvg, LacksSize)
         "[&_svg:not([class*='text-'])]" => reaches (ReachSvg, LacksText)
         "[&[data-state=open]>svg]" => childNeeding (ReachSvg, Opened)
         "[&_tr:last-child]" => childNeeding (ReachTr, Holds(_0 = LastIs(_0 = true)))
-        "[&:has([role=checkbox])]" => asks (Holds(_0 = CheckboxIs(_0 = true)), 32768)
+        "[&:has([role=checkbox])]" | "[&:has([data-slot=checkbox])]" => asks (Holds(_0 = CheckboxIs(_0 = true)), 32768)
         "[a&]" => asks (Holds(_0 = AsChildIs(_0 = true)), 32768)
+        "[&_img]" | "[img:first-child]" | "[img:last-child]" => reaches (ReachChild(_0 = "img"), LacksNone)
+        "[a]" => reaches (ReachChild(_0 = "a"), LacksNone)
+        "[button]" => reaches (ReachChild(_0 = "button"), LacksNone)
+        "[button,a]" => reaches (ReachChild(_0 = "button,a"), LacksNone)
+        "[&>input]" => reaches (ReachChild(_0 = "input"), LacksNone)
+        "[&>kbd]" => reaches (ReachChild(_0 = "kbd"), LacksNone)
+        "[&>[data-slot=bubble-content]:is(button,a):hover]" => childNeeding (ReachChild(_0 = "slot:bubble-content"), Hovered)
+        "before" => pseudo ReachBefore
         "after" => pseudo ReachAfter
         "placeholder" => pseudo ReachPlaceholder
         "selection" => pseudo ReachSelection
         "file" => pseudo ReachFile
-        _ => skip ()
+        _ => arbitrarySelector text
 
-    family (comp, text) = match startsWith (text, "data-[") || startsWith (text, "has-data-[")
-        true => data (comp, text, 1024)
-        false => match startsWith (text, "group-data-[") || startsWith (text, "group-has-data-[")
-            true => data (comp, text, 2)
-            false => child text
+    beforeSlash text = match split text "/" ?: []
+        [head, ..._] => head
+        [] => text
+
+    namedGroup (comp, base) = match base
+        "group-focus" | "group-data-focused" | "group-data-highlighted" => asks (Focused, 2)
+        "group-hover" => asks (Hovered, 2)
+        "group-data-open" | "group-data-popup-open" => asks (Opened, 2)
+        "group-data-closed" => asks (Closed, 2)
+        "group-data-checked" | "group-data-selected" => asks (Selected, 2)
+        "group-data-unchecked" => asks (Unselected, 2)
+        "group-data-empty" => asks (Attr(_0 = "empty=true"), 2)
+        "group-data-horizontal" => holdsReading (comp, "orientation", "horizontal", 2)
+        "group-data-vertical" => holdsReading (comp, "orientation", "vertical", 2)
+        "group-has-disabled" => asks (Disabled, 2)
+        "group-has-[:focus-visible]" => asks (FocusShown, 2)
+        "group-has-[>svg]" => asks (Holds(_0 = IconIs(_0 = true)), 2)
+        "group-has-[>input]" => asks (Attr(_0 = "has-input"), 2)
+        "peer-hover" => asks (Hovered, 4)
+        "peer-data-active" => asks (Selected, 4)
+        _ => if
+            startsWith (base, "group-data-[") || startsWith (base, "group-has-data-[") => data (comp, base, 2)
+            startsWith (base, "peer-data-[") => data (comp, base, 4)
+            else => skip ()
+
+    hasVariant text = if
+        contains (text, ":focus-visible") => asks (FocusShown, 256)
+        contains (text, "aria-invalid=true") => asks (Invalid, 256)
+        else => asks (Attr(_0 = "has:${between (text, "[", "]")}"), 256)
+
+    prefixed text = if
+        startsWith (text, "not-data-[") => asks (NotAttr(_0 = between (text, "[", "]")), 1024)
+        startsWith (text, "not-aria-[") => asks (NotAttr(_0 = "aria-${between (text, "[", "]")}"), 1024)
+        startsWith (text, "not-has-[") => asks (NotAttr(_0 = between (text, "[", "]")), 1024)
+        startsWith (text, "in-data-[") => asks (Attr(_0 = "in:${between (text, "[", "]")}"), 512)
+        startsWith (text, "in-data-") => asks (Attr(_0 = "in:${drop (text, 8)}"), 512)
+        startsWith (text, "has-[") => hasVariant text
+        else => child text
+
+    family (comp, text) = if
+        startsWith (text, "data-[") || startsWith (text, "has-data-[") => data (comp, text, 1024)
+        startsWith (text, "group-") || startsWith (text, "peer-") => namedGroup (comp, beforeSlash text)
+        else => prefixed text
 
     // Orders follow Tailwind's own: a later variant wins, and stacking adds.
     one (comp, appearance) = \text => match text
         "dark" => match appearance
             design::Dark => needing ([], 16384)
             design::Light => skip ()
-        "peer-disabled" => asks (Disabled, 4)
+        "supports-backdrop-filter" => needing ([], 0)
+        "peer-disabled" | "peer-data-disabled" => asks (Disabled, 4)
         "last" => asks (Holds(_0 = LastIs(_0 = true)), 8)
+        "not-last" => asks (Holds(_0 = LastIs(_0 = false)), 8)
+        "first" => asks (Attr(_0 = "first"), 8)
         "hover" => asks (Hovered, 16)
-        "focus" => asks (Focused, 32)
-        "focus-visible" => asks (FocusShown, 64)
-        "disabled" => asks (Disabled, 128)
+        "active" => asks (Pressed, 24)
+        "focus" | "focus-within" | "has-focus" | "data-focused" | "data-highlighted" => asks (Focused, 32)
+        "focus-visible" | "data-focus-visible" | "has-[:focus-visible]" => asks (FocusShown, 64)
+        "disabled" | "data-disabled" | "has-disabled" => asks (Disabled, 128)
         "has-[>svg]" => asks (Holds(_0 = IconIs(_0 = true)), 256)
-        "has-aria-expanded" => asks (Opened, 256)
-        "aria-invalid" => asks (Invalid, 512)
+        "has-aria-expanded" | "aria-expanded" | "data-open" | "data-popup-open" | "data-entering" => asks (Opened, 256)
+        "data-closed" | "data-exiting" | "data-starting-style" | "data-ending-style" => asks (Closed, 256)
+        "aria-invalid" | "data-invalid" | "has-aria-invalid" => asks (Invalid, 512)
+        "data-checked" | "aria-checked" | "data-selected" | "data-active" | "aria-pressed" | "has-data-checked" | "has-data-selected" => asks (Selected, 1024)
+        "data-unchecked" | "not-data-checked" | "not-data-selected" => asks (Unselected, 1024)
+        "data-horizontal" => holdsReading (comp, "orientation", "horizontal", 1024)
+        "data-vertical" => holdsReading (comp, "orientation", "vertical", 1024)
+        "data-inset" => holdsReading (comp, "inset", "true", 1024)
+        "data-placeholder" => holdsReading (comp, "placeholder", "true", 1024)
+        "data-empty" => asks (Attr(_0 = "empty=true"), 1024)
         "sm" => asks (Wider(_0 = 640), 4096)
         "md" => asks (Wider(_0 = 768), 8192)
         _ => family (comp, text)
@@ -149,17 +213,26 @@ module Variants
     slotReach text = match between (text, "data-[slot=", "]")
         "select-value" => ReachSelectValue
         "alert-description" => ReachAlertDescription
-        _ => ReachSelf
+        "accordion-trigger-icon" | "spinner" => ReachSvg
+        "" => ReachSelf
+        slot => ReachChild(_0 = "slot:${slot}")
 
-    // After `*`, `data-[slot=x]` is the child named x.
-    added (comp, appearance) = \(total, text) => match total.reach == ReachAny && startsWith (text, "data-[slot=")
-        true => match slotReach text
+    isAny reach = match reach
+        ReachAny => true
+        _ => false
+
+    isSpan reach = match reach
+        ReachSpan => true
+        _ => false
+
+    // After `*` or `**`, `data-[slot=x]` or `data-[slot$=x]` targets that descendant slot.
+    added (comp, appearance) = \(total, text) => if
+        isAny total.reach && startsWith (text, "data-[slot=") => match slotReach text
             ReachSelf => skip ()
             found => total(reach = found)
-        false => match total.reach == ReachSpan && text == "last"
-            // `*:[span]:last` is the item's text, always its last span.
-            true => total
-            false => stacked (total, one (comp, appearance) text)
+        isAny total.reach && startsWith (text, "data-[slot$=") => total(reach = ReachChild(_0 = "slot$:${between (text, "data-[slot$=", "]")}"))
+        isSpan total.reach && text == "last" => total
+        else => stacked (total, one (comp, appearance) text)
 
     (** What a class's variants ask for `comp` in a light or dark appearance. A `dark:` class is skipped in light mode.
     # Examples

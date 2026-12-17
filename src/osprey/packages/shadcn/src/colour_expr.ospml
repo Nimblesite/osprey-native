@@ -1,0 +1,122 @@
+// CSS Color 4 and hex colour parsing for Tailwind utilities [SHADCN-TAILWIND]: `#rgb`, `#rrggbb`, `color-mix(in oklch, ...)`, and relative `oklch(from ...)`.
+namespace shadcn
+
+import design::ColourMath
+import design::Colours
+
+(** Evaluates hex colours, `color-mix(in oklch, ...)`, and relative `oklch(from var(--token) ...)` against a theme. *)
+module ColourExpr
+    cbrt v = if v <= 0.0 => 0.0 else pow (v, 1.0 / 3.0)
+
+    wrapDeg deg = if
+        deg < 0.0 => deg + 360.0
+        deg >= 360.0 => deg - 360.0
+        else => deg
+
+    // Björn Ottosson's inverse sRGB-to-OKLab matrix, https://bottosson.github.io/posts/oklab/.
+    toOklch (c : design::Rgba) =
+        r = ColourMath::linear (toFloat c.red / 255.0)
+        g = ColourMath::linear (toFloat c.green / 255.0)
+        b = ColourMath::linear (toFloat c.blue / 255.0)
+        l = cbrt (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        m = cbrt (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        s = cbrt (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        light = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+        a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+        bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+        [light, sqrt (a * a + bb * bb), wrapDeg (atan2 (bb, a) * 180.0 / 3.141592653589793), c.alpha]
+
+    at (xs, i) = listGet xs i ?: 0.0
+
+    shorterDelta diff = if
+        diff > 180.0 => diff - 360.0
+        diff < -180.0 => diff + 360.0
+        else => diff
+
+    // Shorter-arc hue interpolation per CSS Color 4, carrying hue across achromatic colours.
+    mixHue (c1, h1, c2, h2, t) = if
+        c1 < 0.00001 => h2
+        c2 < 0.00001 => h1
+        else => wrapDeg (h1 + shorterDelta (h2 - h1) * t)
+
+    mix (first, second, share) =
+        a = toOklch first
+        b = toOklch second
+        t = ColourMath::unit share
+        w1 = 1.0 - t
+        l = at (a, 0) * w1 + at (b, 0) * t
+        c = at (a, 1) * w1 + at (b, 1) * t
+        h = mixHue (at (a, 1), at (a, 2), at (b, 1), at (b, 2), t)
+        Colours::oklch (l, c, h, at (a, 3) * w1 + at (b, 3) * t)
+
+    then (found, next) = match found
+        Success v => next v
+        Error e => Error(message = e)
+
+    tokenFrom (theme, raw) = if startsWith (raw, "var(--") && endsWith (raw, ")") => then (Names::colourToken (substring (raw, 6, satSub (length raw, 1)) ?: ""), \tok => Themes::colour (theme, tok)) else Error(message = "unknown colour `${raw}`")
+
+    percentOf raw = if endsWith (raw, "%") => then (parseFloat (replace raw "%" "" ?: raw), \v => Success(value = v / 100.0)) else Error(message = "`${raw}` is not a percentage")
+
+    parseMix (theme, body) = match split body "," ?: []
+        ["in_oklch", firstRaw, rest] => match split rest "_" ?: []
+            [secondRaw, pctRaw] => then (tokenFrom (theme, firstRaw), \c1 => then (tokenFrom (theme, secondRaw), \c2 => then (percentOf pctRaw, \share => Success(value = mix (c1, c2, share)))))
+            _ => Error(message = "invalid color-mix `${body}`")
+        _ => Error(message = "invalid color-mix `${body}`")
+
+    chromaScale raw = if startsWith (raw, "calc(c*") && endsWith (raw, ")") => parseFloat (substring (raw, 7, satSub (length raw, 1)) ?: "") else parseFloat raw
+
+    relativeChroma (chromaRaw, okChroma, scale) = if startsWith (chromaRaw, "calc(c*") => okChroma * scale else scale
+
+    parseRelative (theme, body) = match split body "_" ?: []
+        ["from", varRaw, lightRaw, chromaRaw, "h"] =>
+            then (tokenFrom (theme, varRaw), \base => then (parseFloat lightRaw, \light => then (chromaScale chromaRaw, \scale =>
+                ok = toOklch base
+                Success(value = Colours::oklch (light, relativeChroma (chromaRaw, at (ok, 1), scale), at (ok, 2), at (ok, 3))))))
+        _ => Error(message = "invalid oklch `${body}`")
+
+    nibble ch = match indexOf ("0123456789abcdef0123456789ABCDEF", ch)
+        Success pos => Success(value = pos % 16)
+        Error _ => Error(message = "`${ch}` is not a hex digit")
+
+    charAt (text, i) = substring (text, i, satAdd i 1) ?: ""
+
+    hexPair (text, i) = then (nibble (charAt (text, i)), \hi => then (nibble (charAt (text, satAdd i 1)), \lo => Success(value = satAdd (satMul hi 16) lo)))
+
+    hexShort (text, i) = then (nibble (charAt (text, i)), \d => Success(value = satMul d 17))
+
+    (** Parses a CSS `#rgb`, `#rrggbb` or `#rrggbbaa` hex colour.
+    # Examples
+    ```osprey
+    shown text = match ColourExpr::hex text
+        Success c => design::Colours::hex c
+        Error e => e
+    print "${shown "#fff"} ${shown "#1a2b3c"} ${shown "#1a2b3c80"}"
+    ```
+    ```output
+    #FFFFFF #1A2B3C #1A2B3C80
+    ```
+    *)
+    export hex text = if !startsWith (text, "#") => Error(message = "`${text}` is not a hex colour") else match length text
+        4 => then (hexShort (text, 1), \r => then (hexShort (text, 2), \g => then (hexShort (text, 3), \b => Success(value = Colours::solid (r, g, b)))))
+        7 => then (hexPair (text, 1), \r => then (hexPair (text, 3), \g => then (hexPair (text, 5), \b => Success(value = Colours::solid (r, g, b)))))
+        9 => then (hexPair (text, 1), \r => then (hexPair (text, 3), \g => then (hexPair (text, 5), \b => then (hexPair (text, 7), \a => Success(value = design::Rgba(red = r, green = g, blue = b, alpha = toFloat a / 255.0))))))
+        _ => Error(message = "`${text}` is not a hex colour")
+
+    (** Parses a bracketed Tailwind v4 colour expression (`[color-mix(in_oklch,...)]` or `[oklch(from_var(--...))]`) in `theme`.
+    # Examples
+    ```osprey
+    shown expr = match Themes::standard design::Light
+        Error e => e
+        Success theme => match ColourExpr::read (theme, expr)
+            Error e => e
+            Success c => design::Colours::hex c
+    print "${shown "[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"} ${shown "[oklch(from_var(--primary)_0.93_calc(c*0.4)_h)]"}"
+    ```
+    ```output
+    #E7E7E7 #E8E8E8
+    ```
+    *)
+    export read (theme, text) = if
+        startsWith (text, "[color-mix(") && endsWith (text, ")]") => parseMix (theme, substring (text, 11, satSub (length text, 2)) ?: "")
+        startsWith (text, "[oklch(") && endsWith (text, ")]") => parseRelative (theme, substring (text, 7, satSub (length text, 2)) ?: "")
+        else => Error(message = "unknown colour `${text}`")

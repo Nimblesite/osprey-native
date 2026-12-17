@@ -33,11 +33,13 @@ union Reach {
     ReachParagraph
     ReachCheckbox
     ReachAfter
+    ReachBefore
     ReachPlaceholder
     ReachSelection
     ReachFile
     ReachSelectValue
     ReachAlertDescription
+    ReachChild(String)
 }
 
 # What class prefix a child must lack for a parent's `:not([class*='...'])` selector.
@@ -73,6 +75,7 @@ type Sheet {
 # A Tailwind variant such as `hover:` or `sm:`, as the question it asks.
 union Need {
     Hovered
+    Pressed
     Focused
     FocusShown
     Selected
@@ -83,6 +86,8 @@ union Need {
     Disabled
     Wider(Int)
     Holds(PropValue)
+    Attr(String)
+    NotAttr(String)
 }
 
 # A class's variants, read: its questions, its place in the cascade, the part it reaches, the class prefix that part must lack.

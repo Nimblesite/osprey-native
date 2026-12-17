@@ -81,6 +81,12 @@ module Styles
         Bottom => edges(bottom = side.distance)
         Left => edges(left = side.distance)
 
+    cornered (corners : Corners, one : CornerRadius) = match one.corner
+        TopLeft => corners(topLeft = one.radius)
+        TopRight => corners(topRight = one.radius)
+        BottomRight => corners(bottomRight = one.radius)
+        BottomLeft => corners(bottomLeft = one.radius)
+
     pinsOf placement = match placement
         Flowing => Pins(top = Natural, right = Natural, bottom = Natural, left = Natural)
         Pinned pins => pins
@@ -185,6 +191,7 @@ module Styles
         SetTextAlign v => text(align = v)
         SetLeading v => text(lineHeight = text.size * v)
         SetTracking v => text(tracking = text.size * v)
+        SetLetterSpacing v => text(tracking = v)
         _ => text
 
     ruled (border : Border, edit) = match edit
@@ -211,6 +218,7 @@ module Styles
         SetOverlay v => style(overlay = v)
         SetInk v => style(ink = v)
         SetCorners v => style(corners = v)
+        SetCorner v => style(corners = cornered (style.corners, v))
         SetShadows v => style(shadows = v.layers)
         SetTurn v => style(turn = v)
         SetClip v => style(clip = v)

@@ -5,9 +5,7 @@ namespace design
 module Conformance
     joined lists = foldList (lists, [], \(all, some) => listConcat all some)
 
-    fault (wrong, message) = match wrong
-        true => [message]
-        false => []
+    fault (wrong, message) = if wrong => [message] else []
 
     unheld (names, required) = filterList (required, \name => !(listContains names name))
 
@@ -23,9 +21,7 @@ module Conformance
 
     propFaults (component : Component) = \(prop : Prop) => fault (!(listContains prop.values prop.initial), "prop: ${component.name}.${prop.name} starts as `${prop.initial}`, which is not one of its values")
 
-    stateFaults component = match operated component
-        false => []
-        true => mapList (unheld (component.states, [Hover, FocusVisible]), \flag => "state: ${component.name} has a control but no ${States::name flag} style")
+    stateFaults component = if operated component => mapList (unheld (component.states, [Hover, FocusVisible]), \flag => "state: ${component.name} has a control but no ${States::name flag} style") else []
 
     described component = joined [
     fault (isEmpty component.parts, "parts: ${component.name} has none"),
@@ -86,17 +82,13 @@ module Conformance
         ratio = try Colours::contrast (Colours::fade (one.box.ink, one.shown), one.paper) ?: 1.0
         fault (Roles::worded one.part.role && ratio < 4.5, "contrast: ${one.part.name}: text is ${said ratio}, below 4.5")
 
-    marked (width, colour, one : Drawn) = match width > 0.0
-        true => try Colours::contrast (Colours::fade (colour, one.shown), one.behind) ?: 1.0
-        false => 1.0
+    marked (width, colour, one : Drawn) = if width > 0.0 => try Colours::contrast (Colours::fade (colour, one.shown), one.behind) ?: 1.0 else 1.0
 
     // How plainly focus shows: the best of its ring, its outline, its new fill, and its border when that is recoloured or thicker.
     evident (rest : Drawn, focus) =
         fill = try Colours::contrast (focus.paper, rest.paper) ?: 1.0
         edge = try Colours::contrast (faded (focus.box.border.colour, focus.shown, focus.behind), faded (rest.box.border.colour, rest.shown, rest.behind)) ?: 1.0
-        line = match focus.box.border.widths.bottom > 0.0
-            true => max (edge, marked (focus.box.border.widths.bottom - rest.box.border.widths.bottom, focus.box.border.colour, focus))
-            false => 1.0
+        line = if focus.box.border.widths.bottom > 0.0 => max (edge, marked (focus.box.border.widths.bottom - rest.box.border.widths.bottom, focus.box.border.colour, focus)) else 1.0
         max (max (marked (focus.box.ring.width, focus.box.ring.colour, focus), marked (focus.box.outline.width, focus.box.outline.colour, focus)), max (fill, line))
 
     plainLink (one : Drawn, ratio) = match one.part.role

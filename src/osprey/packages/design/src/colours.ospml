@@ -34,11 +34,10 @@ module Colours
         ofCones (l, m, s, alpha)
 
     // `45%` is 0.45; anything else is its own number.
-    amount text = match endsWith (text, "%")
-        true => match parseFloat (replace text "%" "" ?: text)
-            Success value => Success(value = value / 100.0)
-            Error message => Error(message = message)
-        false => parseFloat text
+    amount text = if endsWith (text, "%") => match parseFloat (replace text "%" "" ?: text)
+        Success value => Success(value = value / 100.0)
+        Error message => Error(message = message)
+    else parseFloat text
 
     // Every number, or the first one that is not.
     gathered (found, text) = match found
@@ -63,13 +62,11 @@ module Colours
     *)
     export css text =
         inner = replace (replace (replace text "oklch(" "" ?: text) ")" "" ?: text) "/" " " ?: text
-        match startsWith (text, "oklch(") && endsWith (text, ")")
-            false => Error(message = "`${text}` is not an oklch() colour")
-            true => match amounts (words inner)
-                Error message => Error(message = message)
-                Success [lightness, chroma, hue] => Success(value = oklch (lightness, chroma, hue, 1.0))
-                Success [lightness, chroma, hue, alpha] => Success(value = oklch (lightness, chroma, hue, alpha))
-                Success _ => Error(message = "`${text}` is not an oklch() colour")
+        if !(startsWith (text, "oklch(") && endsWith (text, ")")) => Error(message = "`${text}` is not an oklch() colour") else match amounts (words inner)
+            Error message => Error(message = message)
+            Success [lightness, chroma, hue] => Success(value = oklch (lightness, chroma, hue, 1.0))
+            Success [lightness, chroma, hue, alpha] => Success(value = oklch (lightness, chroma, hue, alpha))
+            Success _ => Error(message = "`${text}` is not an oklch() colour")
 
     (** An opaque colour from its channels, 0 to 255. One outside that takes the nearer end, as `oklch` does.
     # Examples
@@ -150,7 +147,5 @@ module Colours
     ```
     *)
     export hex (colour : Rgba) =
-        tail = match colour.alpha >= 1.0
-            true => ""
-            false => pair (channel colour.alpha)
+        tail = if colour.alpha >= 1.0 => "" else pair (channel colour.alpha)
         "#${pair colour.red}${pair colour.green}${pair colour.blue}${tail}"

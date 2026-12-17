@@ -161,9 +161,7 @@ module States
     (** Every style a host needs while the app's own states stay as they are in `now`, so a hover never asks the app. `resolve` gives one state's style; a pressed part is always hovered.
     # Examples
     ```osprey
-    dimmed now = match now.hover
-        true => [design::SetOpacity(_0 = 0.9)]
-        false => []
+    dimmed now = if now.hover => [design::SetOpacity(_0 = 0.9)] else []
     resolve now = Styles::styled (Styles::plain (Colours::clear ()), dimmed now)
     six = States::across (resolve, States::rest ())
     print "${six.rest.opacity} ${six.hovered.opacity} ${six.pressed.opacity} ${six.focused.opacity}"

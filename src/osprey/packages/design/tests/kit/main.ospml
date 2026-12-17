@@ -68,9 +68,7 @@ test ("fading multiplies opacity, layering blends in sRGB and contrast is WCAG's
     expect (mapList ([Colours::contrast (black (), white ()), Colours::contrast (white (), black ()), Colours::contrast (grey (), grey ()), Colours::contrast (Colours::solid (10, 10, 10), black ()), Colours::contrast (grey (), Colours::solid (245, 245, 245))], thousandths), [21000, 21000, 1000, 1061, 4349])
     expect (thousandths (Colours::contrast (Colours::fade (black (), 0.5), white ())), thousandths (Colours::contrast (Colours::solid (128, 128, 128), white ()))))
 
-bit (on, letter) = match on
-    true => letter
-    false => "-"
+bit (on, letter) = if on => letter else "-"
 
 written (current : design::State) = join [bit (current.hover, "h"), bit (current.pressed, "p"), bit (current.focusVisible, "f"), bit (current.selected, "s"), bit (current.open, "o"), bit (current.invalid, "i"), bit (current.disabled, "d")] ""
 

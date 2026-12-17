@@ -100,9 +100,7 @@ module Styles
             Left => pins(left = pin.at)
 
     // As in CSS, a duration on its own moves every property, eased by the browser's default curve.
-    lasting (transition : Transition, duration) = match isEmpty transition.properties
-        true => Transition(duration = duration, easing = ease (), properties = ["all"])
-        false => transition(duration = duration)
+    lasting (transition : Transition, duration) = if isEmpty transition.properties => Transition(duration = duration, easing = ease (), properties = ["all"]) else transition(duration = duration)
 
     (** CSS's default easing, `ease`.
     # Examples

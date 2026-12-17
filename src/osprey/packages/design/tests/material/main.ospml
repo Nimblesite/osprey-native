@@ -90,9 +90,7 @@ black () = Colours::solid (0, 0, 0)
 inked colour = design::Styles::plain colour
 
 // A key that passes: black words, and a black ring while focused.
-ringed (_, _, _, now, _) = match now.focusVisible
-    true => Success(value = design::Styles::styled (inked (black ()), [design::SetRingWidth(_0 = 2.0), design::SetRingInk(_0 = black ())]))
-    false => Success(value = inked (black ()))
+ringed (_, _, _, now, _) = if now.focusVisible => Success(value = design::Styles::styled (inked (black ()), [design::SetRingWidth(_0 = 2.0), design::SetRingInk(_0 = black ())])) else Success(value = inked (black ()))
 
 failures (component, resolve) = (Conformance::run ("bad", [component], \_ => white (), resolve)).failures
 
@@ -118,9 +116,7 @@ testConformanceNegativeFixtures () =
     expect (firstFault (key(explained = false, states = listConcat (pressStates ()) [design::Invalid]), ringed), "message: key can be invalid but does not ask for words that say why")
     expect (firstFault (key, \(_, part, _, _, _) => Error(message = "no `${part}` here")), "resolve: key: no `key` here (key   light)")
 
-dimmed (one, two, three, now, dark) = match now.disabled
-    true => edited [design::SetOpacity(_0 = 0.1)] (one, two, three, now, dark)
-    false => ringed (one, two, three, now, dark)
+dimmed (one, two, three, now, dark) = if now.disabled => edited [design::SetOpacity(_0 = 0.1)] (one, two, three, now, dark) else ringed (one, two, three, now, dark)
 
 // What a pressable part with `edits` is refused for, or that it is not.
 faulted (edits, want) = expect (firstFault (pressable (), edited edits), want)
@@ -142,9 +138,7 @@ testConformanceStyles () =
     faulted ([design::SetTextSize(_0 = -1.0)], "style: key has a colour or a length out of range (key   light)")
     grad = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = white ()), design::Stop(at = 1.0, colour = black ())]))
     sound [design::SetPaint(_0 = grad)]
-    focusOnly = \(one, two, three, now : design::State, dark) => match now.focusVisible
-        true => ringed (one, two, three, now, dark)
-        false => Error(message = "no rest")
+    focusOnly = \(one, two, three, now : design::State, dark) => if now.focusVisible => ringed (one, two, three, now, dark) else Error(message = "no rest")
     expect (contains (firstFault (key, focusOnly), "resolve: key: no rest"), true)
     disabled = key(states = listConcat (pressStates ()) [design::Disabled])
     expect (failures (disabled, dimmed), [])

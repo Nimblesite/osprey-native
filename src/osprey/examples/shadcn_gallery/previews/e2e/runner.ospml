@@ -1,0 +1,80 @@
+// Declarative catalog runner for shadcn gallery component journeys ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+type Chunk =
+    slug : string
+    families : List<string>
+    ops : List<string>
+
+(** Parses and runs compact tab-delimited journey specs across upstream families. *)
+module Runner
+    parts line = split line "\t" ?: []
+
+    arg (items, i) = listGet items i ?: ""
+
+    appendOp (chunks : List<Chunk>, line) = match listReverse chunks
+        [last, ...prev] => listReverse (listConcat [last(ops = listAppend last.ops line)] prev)
+        [] => []
+
+    addLine (chunks : List<Chunk>, line) =
+        fields = parts line
+        if arg (fields, 0) == "@" =>
+            fams = if listLength fields > 2 => listDrop fields 2 else Bench::families ()
+            listAppend chunks (Chunk(slug = arg (fields, 1), families = fams, ops = []))
+        else
+            appendOp (chunks, line)
+
+    ignoreLayer _ = expect (true, true)
+
+    checkStatic (d, line) =
+        fields = parts line
+        rest = listDrop fields 1
+        a = arg (rest, 0)
+        b = arg (rest, 1)
+        c = arg (rest, 2)
+        match arg (fields, 0)
+            "E" => Bench::checkExamples (d, rest)
+            "H" => forEachList rest (\name => expect (listContains (Bench::showNames d) name, true))
+            "B" => forEachList rest (\label => Bench::checkControl (d, label, "button"))
+            "C" => forEachList (listDrop rest 1) (\label => Bench::checkControl (d, label, a))
+            "W" => Bench::checkWord (d, a, b)
+            "N" => forEachList rest (\name => expect (Bench::showWords (d, name) != "", true))
+            "X" => forEachList rest (\name => Bench::checkBox (d, name))
+            "T" => Bench::checkTrigger (d, a, b, c)
+            "L" => ignoreLayer (Bench::checkLayer (d, a, b, c))
+            _ => expect (true, true)
+
+    stepInteract (d, line) =
+        fields = parts line
+        a = arg (fields, 1)
+        b = arg (fields, 2)
+        match arg (fields, 0)
+            "G" => Bench::checkToggle (d, a, b)
+            "D" => Bench::checkDisabled (d, a, b)
+            "V" => Bench::hoverIn (d, a, b)
+            "P" => Bench::tapIn (d, a, b)
+            "F" => Bench::dragOffIn (d, a, b)
+            "O" => Bench::pressOutside d
+            "A" =>
+                expect (Bench::offered (d, a), true)
+                d
+            _ => d
+
+    resizeLabels ops =
+        found = foldList (ops, [], \(acc, line) =>
+            fields = parts line
+            if arg (fields, 0) == "R" => listDrop fields 1 else acc)
+        if isEmpty found => Bench::tabs () else found
+
+    driveChunk (chunk : Chunk, family) =
+        d0 = Bench::openPage (family, chunk.slug)
+        forEachList chunk.ops (\line => checkStatic (d0, line))
+        _ = foldList (chunk.ops, d0, stepInteract)
+        Bench::finish (d0, resizeLabels chunk.ops)
+
+    (** Runs every `@`-delimited component journey in newline-separated `text`. *)
+    export runText text = run (filterList (split text "\n" ?: [], \line => line != ""))
+
+    (** Runs every `@`-delimited component journey in `lines`. *)
+    export run lines = forEachList (foldList (lines, [], addLine)) (\chunk =>
+        forEachList chunk.families (\family => driveChunk (chunk, family)))

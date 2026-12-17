@@ -18,6 +18,9 @@ module Bench
     (** The three upstream component families. *)
     export families () = ["base", "aria", "radix"]
 
+    (** Default family-tab labels asserted across viewport resizes. *)
+    export tabs () = ["Base UI", "React Aria", "Radix UI"]
+
     (** A freshly launched web gallery session. *)
     export launchWeb () = ui::Views::quiet (\() => Drive::launched (Drive::idle (App::program (), App::start ()), "web", []))
 
@@ -145,18 +148,15 @@ module Bench
                 found = at (d, label)
                 [toFloat (canvasOf (d, label)), found.accessLeft + found.accessWidth / 2.0, found.accessTop + found.accessHeight / 2.0]
 
-    (** Clicks the center of `label` inside preview `showName`. *)
-    export tapIn (d, showName, label) =
+    atPoint (d, showName, label, down) =
         pt = tilePointOf (d, showName, label)
-        tile = floatToInt (listGet pt 0 ?: 0.0) ?: 0
-        x = listGet pt 1 ?: 0.0
-        y = listGet pt 2 ?: 0.0
-        pointerOn (pointerOn (d, tile, x, y, true), tile, x, y, false)
+        pointerOn (d, floatToInt (listGet pt 0 ?: 0.0) ?: 0, listGet pt 1 ?: 0.0, listGet pt 2 ?: 0.0, down)
+
+    (** Clicks the center of `label` inside preview `showName`. *)
+    export tapIn (d, showName, label) = atPoint (atPoint (d, showName, label, true), showName, label, false)
 
     (** Moves the pointer over `label` inside preview `showName`. *)
-    export hoverIn (d, showName, label) =
-        pt = tilePointOf (d, showName, label)
-        pointerOn (d, floatToInt (listGet pt 0 ?: 0.0) ?: 0, listGet pt 1 ?: 0.0, listGet pt 2 ?: 0.0, false)
+    export hoverIn (d, showName, label) = atPoint (d, showName, label, false)
 
     (** Presses down on `label` inside `showName` and releases far away. *)
     export dragOffIn (d, showName, label) =
@@ -179,6 +179,9 @@ module Bench
         one = at (d, label)
         expect (roleOf (d, label), role)
         expect (one.accessWidth > 0.0 && one.accessHeight > 0.0, true)
+
+    (** Asserts every label in `labels` is announced as a button with positive bounds. *)
+    export checkButtons (d, items) = forEachList items (\label => checkControl (d, label, "button"))
 
     (** Asserts `trigger` opens an overlay in `name` (with `snippet` if non-empty), ignores drag-off, and closes on outside click. *)
     export checkLayer (d, name, trigger, snippet) =
@@ -204,17 +207,17 @@ module Bench
         expect (usedOf (next, name), before)
         next
 
+    setAppearance (d, on, expected) =
+        next = viewed (darkened (d, on), 1440.0, 900.0)
+        expect ((store next).dark, on)
+        expect (labels next, expected)
+        next
+
     (** Asserts light -> dark -> light keeps every accessible label intact. *)
     export checkDarkAndLight d =
         base = viewed (d, 1440.0, 900.0)
         lightLabels = labels base
-        dark = viewed (darkened (base, true), 1440.0, 900.0)
-        expect ((store dark).dark, true)
-        expect (labels dark, lightLabels)
-        back = viewed (darkened (dark, false), 1440.0, 900.0)
-        expect ((store back).dark, false)
-        expect (labels back, lightLabels)
-        back
+        setAppearance (setAppearance (base, true, lightLabels), false, lightLabels)
 
     (** Asserts desktop, tablet and mobile viewports keep `required` labels offered with no errors. *)
     export checkResizes (d, required) =
@@ -222,3 +225,17 @@ module Bench
             sized = viewed (d, listGet size 0 ?: 1440.0, listGet size 1 ?: 900.0)
             expect ((store sized).page.problem, "")
             forEachList required (\label => expect (offered (sized, label), true)))
+
+    (** Asserts `showName` rendered positive width and height. *)
+    export checkBox (d, name) =
+        box = (showNamed (d, name)).exhibit.box
+        expect (box.wide > 0.0 && box.tall > 0.0, true)
+
+    (** Asserts `trigger` button opens and closes an overlay in `name`, checking `snippet` if non-empty. *)
+    export checkTrigger (d, name, trigger, snippet) =
+        checkControl (d, trigger, "button")
+        closed = checkLayer (d, name, trigger, snippet)
+        expect (isEmpty (overOf (closed, name)), true)
+
+    (** Verifies dark/light round-trip and all three viewport sizes for `required` labels. *)
+    export finish (d, required) = checkResizes (checkDarkAndLight d, required)

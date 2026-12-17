@@ -36,7 +36,7 @@ signs () =
     inter = opened "Inter-Symbols"
     "(** The signs of a keyboard's keys, which Geist lacks. *)\nmodule Signs\n    (** The sign `code`, or a space `wide` across. *)\n    export drawn (code, wide) = match code\n${join (mapList (symbols, glyph inter)) "\n"}\n        _ => Glyph(advance = wide, outline = \"\")\n\n"
 
-written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n" + signs () + "(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
 
 generated = "${root}/src/outlines.ospml"
 

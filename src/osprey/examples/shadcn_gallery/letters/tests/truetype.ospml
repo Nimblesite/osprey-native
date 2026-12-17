@@ -137,40 +137,66 @@ module TrueType
         [] => ""
         [last, ...more] => contour (mapList (range (from, satAdd last 1) |> toList, \n => listGet dots n ?: Dot(on = true, x = 0, y = 0))) + contours (dots, more, satAdd last 1)
 
-    simple (font, at, count, dx, dy) =
+    point (on, x, y, transform) = match transform
+        [a, b, c, d, dx, dy] =>
+            across = floatToInt (round (a * toFloat x + c * toFloat y + dx)) ?: 0
+            down = floatToInt (round (b * toFloat x + d * toFloat y + dy)) ?: 0
+            Dot(on = on, x = across, y = satSub 0 down)
+        _ => Dot(on = on, x = x, y = satSub 0 y)
+
+    simple (font, at, count, transform) =
         ends = mapList (range (0, count) |> toList, \n => u16 (font.bytes, satAdd at (satAdd 10 (satMul n 2))))
         points = satAdd (listGet ends (satSub count 1) ?: 0) 1
         hints = satAdd at (satAdd 10 (satMul count 2))
         marks = flags (font, points, Run(read = [], at = satAdd hints (satAdd 2 (u16 (font.bytes, hints)))))
         across = axis (font, marks.read, 2, 16, Run(read = [], at = marks.at), 0)
         down = axis (font, marks.read, 4, 32, Run(read = [], at = across.at), 0)
-        dots = mapList (range (0, points) |> toList, \n => Dot(on = has (listGet marks.read n ?: 0, 1), x = satAdd (listGet across.read n ?: 0) dx, y = satSub 0 (satAdd (listGet down.read n ?: 0) dy)))
+        dots = mapList (range (0, points) |> toList, \n => point (has (listGet marks.read n ?: 0, 1), listGet across.read n ?: 0, listGet down.read n ?: 0, transform))
         contours (dots, ends, 0)
 
-    // A compound outline places other outlines. Geist moves them only: a scaled one is refused by name.
-    parts (font, at, dx, dy) =
+    scaled (font, at) = toFloat (i16 (font.bytes, at)) / 16384.0
+
+    matrix (font, marks, at) = if
+        has (marks, 8) => [scaled (font, at), 0.0, 0.0, scaled (font, at)]
+        has (marks, 64) => [scaled (font, at), 0.0, 0.0, scaled (font, satAdd at 2)]
+        has (marks, 128) => mapList ([0, 2, 4, 6], \by => scaled (font, satAdd at by))
+        else => [1.0, 0.0, 0.0, 1.0]
+
+    composed (parent, component, right, up, scaleOffset) = match parent
+        [a, b, c, d, dx, dy] => match component
+            [e, f, g, h] =>
+                x = if scaleOffset => e * right + g * up else right
+                y = if scaleOffset => f * right + h * up else up
+                [a * e + c * f, b * e + d * f, a * g + c * h, b * g + d * h, a * x + c * y + dx, b * x + d * y + dy]
+            _ => parent
+        _ => parent
+
+    // Compose the component's affine transform with that of its parent outline.
+    parts (font, at, transform) =
         marks = u16 (font.bytes, at)
         glyph = u16 (font.bytes, satAdd at 2)
         wide = has (marks, 1)
         right = if wide => i16 (font.bytes, satAdd at 4) else i8 (font.bytes, satAdd at 4)
         up = if wide => i16 (font.bytes, satAdd at 6) else i8 (font.bytes, satAdd at 5)
-        next = if wide => satAdd at 8 else satAdd at 6
-        here = if has (marks, 200) => "a scaled part" else outlined (font, glyph, satAdd dx right, satAdd dy up)
-        if has (marks, 32) => here + parts (font, next, dx, dy) else here
+        coordinates = if wide => satAdd at 8 else satAdd at 6
+        bytes = if has (marks, 8) => 2 else if has (marks, 64) => 4 else if has (marks, 128) => 8 else 0
+        placed = composed (transform, matrix (font, marks, coordinates), toFloat right, toFloat up, has (marks, 2048))
+        here = if has (marks, 2) => outlined (font, glyph, placed) else "an unsupported part"
+        if has (marks, 32) => here + parts (font, satAdd coordinates bytes, transform) else here
 
     offset (font : Font, glyph) = if
         font.longOffsets => u32 (font.bytes, satAdd font.loca (satMul glyph 4))
         else => satMul (u16 (font.bytes, satAdd font.loca (satMul glyph 2))) 2
 
-    outlined (font, glyph, dx, dy) =
+    outlined (font, glyph, transform) =
         from = offset (font, glyph)
         to = offset (font, satAdd glyph 1)
         at = satAdd font.glyf from
         if
             from == to => ""
             else => if
-                i16 (font.bytes, at) < 0 => parts (font, satAdd at 10, dx, dy)
-                else => simple (font, at, i16 (font.bytes, at), dx, dy)
+                i16 (font.bytes, at) < 0 => parts (font, satAdd at 10, transform)
+                else => simple (font, at, i16 (font.bytes, at), transform)
 
     (** The outline numbered `glyph` as drawing commands: `M` to start, `L` a line, `Q` a curve and `Z` to close. *)
-    export outline (font, glyph) = outlined (font, glyph, 0, 0)
+    export outline (font, glyph) = outlined (font, glyph, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0])

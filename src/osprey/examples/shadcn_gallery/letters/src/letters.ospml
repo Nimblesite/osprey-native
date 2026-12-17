@@ -75,8 +75,28 @@ module Letters
             spread (face, text, size, tracking, following, sum + moved (face, code, glyph (face, code), following) * size / 1000.0 + tracking)
         _ => sum
 
+    visualLatin (face, text, tracking, here, done) = match here
+        [code, next] =>
+            following = read (face, text, next, tracking)
+            one = if RightToLeft::fallback code => RightToLeft::standalone code else glyph (face, code)
+            advanced = one(advance = moved (face, code, one, following))
+            visualLatin (face, text, tracking, following, listPrepend done (RightToLeft::placed advanced))
+        _ => listReverse done
+
+    visualRun (face, tracking) = \(run : DirectionRun) =>
+        if run.right => RightToLeft::glyphs (run.points, \code => glyph (face, code)) else
+            text = join (mapList (run.points, \code => fromCodePoint code ?: "")) ""
+            visualLatin (face, text, tracking, read (face, text, 0, tracking), [])
+
+    visual (face, text, tracking) =
+        foldList (RightToLeft::visual text, [], \(all, run) => listConcat all (visualRun (face, tracking) run))
+
+    visualAdvance (one : PositionedGlyph, scale, tracking) = if one.glyph.advance == 0.0 => 0.0 else one.glyph.advance * scale + tracking
+
     (** How wide `text` is at `size` points. *)
-    export width (text, size, face, tracking) = spread (face, text, size, tracking, read (face, text, 0, tracking), 0.0)
+    export width (text, size, face, tracking) = if
+        RightToLeft::needed text => foldList (visual (face, text, tracking), 0.0, \(all, one) => all + visualAdvance (one, size / 1000.0, tracking))
+        else => spread (face, text, size, tracking, read (face, text, 0, tracking), 0.0)
 
     (** How far below the top of a line `height` points tall its letters stand, as CSS centres them. *)
     export baseline (size, height) = (height - (ascent + descent) * size / 1000.0) / 2.0 + ascent * size / 1000.0
@@ -96,31 +116,37 @@ module Letters
         _ => digits (outline, at, 0)
 
     // An outline's commands, each a letter and its numbers, sized by `scale`, moved `dx` along and added to `steps`.
-    traced (steps, outline, at, dx, scale) = match byteAt outline at ?: 0
+    traced (steps, outline, at, dx, dy, scale) = match byteAt outline at ?: 0
         77 =>
             x = number (outline, satAdd at 1)
             y = number (outline, x.next)
-            traced (listAppend steps (ui::MoveTo(toX = x.value * scale + dx, toY = y.value * scale)), outline, y.next, dx, scale)
+            traced (listAppend steps (ui::MoveTo(toX = x.value * scale + dx, toY = y.value * scale + dy)), outline, y.next, dx, dy, scale)
         76 =>
             x = number (outline, satAdd at 1)
             y = number (outline, x.next)
-            traced (listAppend steps (ui::LineTo(toX = x.value * scale + dx, toY = y.value * scale)), outline, y.next, dx, scale)
+            traced (listAppend steps (ui::LineTo(toX = x.value * scale + dx, toY = y.value * scale + dy)), outline, y.next, dx, dy, scale)
         81 =>
             across = number (outline, satAdd at 1)
             down = number (outline, across.next)
             x = number (outline, down.next)
             y = number (outline, x.next)
-            traced (listAppend steps (ui::CurveTo(toX = x.value * scale + dx, toY = y.value * scale, ctrlX = across.value * scale + dx, ctrlY = down.value * scale)), outline, y.next, dx, scale)
-        90 => traced (listAppend steps ui::Close, outline, satAdd at 1, dx, scale)
+            traced (listAppend steps (ui::CurveTo(toX = x.value * scale + dx, toY = y.value * scale + dy, ctrlX = across.value * scale + dx, ctrlY = down.value * scale + dy)), outline, y.next, dx, dy, scale)
+        90 => traced (listAppend steps ui::Close, outline, satAdd at 1, dx, dy, scale)
         _ => steps
 
     set (face, text, here, dx, tracking, scale, steps) = match here
         [code, next] =>
             one = glyph (face, code)
             following = read (face, text, next, tracking)
-            set (face, text, following, dx + moved (face, code, one, following) * scale + tracking, tracking, scale, traced (steps, one.outline, 0, dx, scale))
+            set (face, text, following, dx + moved (face, code, one, following) * scale + tracking, tracking, scale, traced (steps, one.outline, 0, dx, 0.0, scale))
         _ => steps
+
+    setVisual (letters, dx, scale, tracking, steps) = match letters
+        [one, ...rest] => setVisual (rest, dx + visualAdvance (one, scale, tracking), scale, tracking, traced (steps, one.glyph.outline, 0, dx + one.x * scale, one.y * scale, scale))
+        [] => steps
 
     (** `text` drawn with its left edge at `x` and its letters standing on `y`. Its steps are in points already: hosts disagree on a path that is both moved and scaled. *)
     export drawn (text, x, y, size, face, tracking, paint, depth) =
-        ui::Scenes::moved (set (face, text, read (face, text, 0, tracking), 0.0, tracking, size / 1000.0, []), ui::Fill, paint, x, y, 1.0, depth)
+        scale = size / 1000.0
+        steps = if RightToLeft::needed text => setVisual (visual (face, text, tracking), 0.0, scale, tracking, []) else set (face, text, read (face, text, 0, tracking), 0.0, tracking, scale, [])
+        ui::Scenes::moved (steps, ui::Fill, paint, x, y, 1.0, depth)

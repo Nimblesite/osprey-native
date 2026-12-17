@@ -213,3 +213,17 @@ test ("letters at a size and a place are already in points, so every host draws 
     ink = ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0))
     sized = [ui::MoveTo(toX = 0.0 - 0.05, toY = 0.0 - 2.68), ui::LineTo(toX = 0.0 - 0.05, toY = 0.0 - 3.52), ui::LineTo(toX = 6.05, toY = 0.0 - 3.52), ui::LineTo(toX = 6.05, toY = 0.0 - 2.68), ui::Close]
     expect (Letters::drawn ("─", 424.0, 96.0, 10.0, GeistMono, 0.0, ink, 3), ui::Path(steps = sized, outline = ui::Fill, paint = ink, moveX = 424.0, moveY = 96.0, scale = 1.0, depth = 3))))
+
+rtlMatchesFont () =
+    widths = mapList (["مرحبا", "مرحبًا", "كيف", "بلا", "هُو", "שלום"], \text => Letters::width (text, 1000.0, GeistRegular, 0.0))
+    expect (widths, [2104.0, 2104.0, 1883.0, 868.0, 1046.0, 2125.0])
+    order = RightToLeft::visual "אב 12"
+    expect (order, [DirectionRun(right = false, points = [49, 50]), DirectionRun(right = true, points = [1488, 1489, 32])])
+    glyphs = RightToLeft::glyphs ([1607, 1615, 1608], \_ => Glyph(advance = 0.0, outline = ""))
+    offsets = mapList (glyphs, \one => "${one.x} ${one.y} ${one.glyph.advance}")
+    expect (offsets, ["0.0 0.0 472.0", "63.0 1.0 0.0", "0.0 0.0 574.0"])
+    expect (listLength (steps "مرحبا") > 50, true)
+    expect (listLength (steps "שלום") > 50, true)
+
+test ("Arabic joining and Hebrew ordering use the same glyphs for measurement and drawing", \() => ui::Runtime::checked (\() =>
+    if (env "UPDATE_RTL" ?: "") == "1" => expect (RtlFonts::generated (), Success(value = true)) else rtlMatchesFont ()))

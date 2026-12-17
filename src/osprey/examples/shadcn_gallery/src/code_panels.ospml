@@ -8,12 +8,12 @@ module CodePanels
         Error reason => "\"\n// ${reason}\n\""
 
     item (row : Disclosure) =
-        "    Disclosure(id = ${quoted row.id}, question = ${quoted row.question},\n        answer = ${quoted row.answer}, disabled = ${row.disabled})"
+        "        gallery::Disclosure(id = ${quoted row.id},\n            question = ${quoted row.question}, answer = ${quoted row.answer},\n            disabled = ${row.disabled})"
 
     accordion (example : DisclosureExample) =
-        first = "    DisclosureExample(name = ${quoted example.name}, multiple = ${example.multiple}, boxed = ${example.boxed}, items = ["
+        first = "        name = ${quoted example.name}, multiple = ${example.multiple}, boxed = ${example.boxed},"
         rows = join (mapList (example.items, item)) ",\n"
-        split ("import gallery::Disclosure\nimport gallery::DisclosureExample\nsource () =\n${first}\n${rows}\n    ])") "\n" ?: []
+        split ("source () =\n    gallery::DisclosureExample(\n${first}\n        items = [\n${rows}\n        ])") "\n" ?: []
 
     captured (name, text, open) =
         first = ["import preview::Sources", "source () =", "    Sources::read (${quoted name}, join ["]

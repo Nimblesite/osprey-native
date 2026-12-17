@@ -1,0 +1,25 @@
+// End-to-end journey through every Carousel example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Carousel component page end to end. *)
+module CarouselJourney
+    demo () = "carousel-demo"
+    prevDis () = "Previous slide, disabled"
+    nextDemo () = "Next slide"
+    nextRtl () = "Next slide, rtl"
+
+    examples () = [demo (), "carousel-size", "carousel-spacing", "carousel-orientation", "carousel-api", "carousel-plugin", "carousel-rtl"]
+
+    controls () = [prevDis (), nextDemo (), "Previous slide, disabled, size", "Next slide, size", "Previous slide, disabled, spacing", "Next slide, spacing", "Previous slide, disabled, orientation", "Next slide, orientation", "Previous slide, disabled, api", "Next slide, api", "Previous slide, disabled, plugin", "Next slide, plugin", "Previous slide, disabled, rtl", nextRtl ()]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "carousel")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        d1 = Bench::checkDisabled (d0, demo (), prevDis ())
+        _ = Bench::checkToggle (Bench::checkToggle (Bench::checkToggle (d1, demo (), nextDemo ()), "carousel-api", "Next slide, api"), "carousel-rtl", nextRtl ())
+        d2 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d2, [nextDemo (), "Next slide, size", nextRtl ()])
+
+    (** Runs the Carousel journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

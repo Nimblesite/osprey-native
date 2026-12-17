@@ -1,0 +1,22 @@
+// End-to-end journey through every Message example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Message component page end to end. *)
+module MessageJourney
+    actions () = "message-actions"
+
+    examples () = ["message-demo", "message-avatar", "message-group", "message-header-footer", actions (), "message-attachment"]
+
+    controls () = ["Copy", "Like", "Dislike", "Retry", "Download"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "message")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        forEachList (examples ()) (\name => expect (Bench::showWords (d0, name) != "", true))
+        d1 = Bench::tapIn (Bench::hoverIn (d0, actions (), "Copy"), actions (), "Like")
+        d2 = Bench::checkDarkAndLight d1
+        Bench::checkResizes (d2, controls ())
+
+    (** Runs the Message journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

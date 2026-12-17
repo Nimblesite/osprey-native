@@ -1,0 +1,31 @@
+// Upstream's examples/base/context-menu-sides.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::ContextMenu
+import shadcn_ui::Elements
+
+(** Upstream's `context-menu-sides`. *)
+module ContextMenuSides
+    target side = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click (${side})"]),
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press (${side})"])
+    ])
+
+    one (side, word) = ContextMenu::root [
+        target word,
+        ContextMenu::beside (side, shadcn_ui::AtStart, 0.0, 4.0, "", [
+            ContextMenu::group [
+                ContextMenu::item ([], [Elements::said "Back"]),
+                ContextMenu::item ([], [Elements::said "Forward"]),
+                ContextMenu::item ([], [Elements::said "Reload"])
+            ]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-sm grid-cols-2 gap-4", [
+        one (shadcn_ui::Above, "top"),
+        one (shadcn_ui::Beyond, "right"),
+        one (shadcn_ui::Below, "bottom"),
+        one (shadcn_ui::Before, "left")
+    ])

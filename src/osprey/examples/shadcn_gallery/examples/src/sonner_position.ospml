@@ -1,0 +1,23 @@
+// Upstream's examples/base/sonner-position.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Sonner
+
+(** Upstream's `sonner-position`. *)
+module SonnerPosition
+    item (id, label) = Sonner::showing (Button::root ([Button::outline ()], [Elements::said label]), id)
+    note id = Sonner::notice (id, [], "Event has been created", [])
+
+    (** What the example shows. *)
+    export view () = Sonner::toaster (mapList (["tl", "tc", "tr", "bl", "bc", "br"], note), [
+        Elements::box ("flex flex-wrap justify-center gap-2", [
+            item ("tl", "Top Left"),
+            item ("tc", "Top Center"),
+            item ("tr", "Top Right"),
+            item ("bl", "Bottom Left"),
+            item ("bc", "Bottom Center"),
+            item ("br", "Bottom Right")
+        ])
+    ])

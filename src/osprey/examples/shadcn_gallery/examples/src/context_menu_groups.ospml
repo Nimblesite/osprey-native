@@ -1,0 +1,44 @@
+// Upstream's examples/base/context-menu-groups.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::ContextMenu
+import shadcn_ui::Elements
+
+(** Upstream's `context-menu-groups`. *)
+module ContextMenuGroups
+    (** The dashed box the menu is asked for with the pointer. *)
+    target () = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click here"]),
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press here"])
+    ])
+
+    withShortcut (words, keys) = ContextMenu::item ([], [Elements::said words, ContextMenu::shortcut [Elements::said keys]])
+
+    (** What the example shows. *)
+    export view () = ContextMenu::root [
+        target (),
+        ContextMenu::content ("", [
+            ContextMenu::group [
+                ContextMenu::label [Elements::said "File"],
+                withShortcut ("New File", "⌘N"),
+                withShortcut ("Open File", "⌘O"),
+                withShortcut ("Save", "⌘S")
+            ],
+            ContextMenu::separator (),
+            ContextMenu::group [
+                ContextMenu::label [Elements::said "Edit"],
+                withShortcut ("Undo", "⌘Z"),
+                withShortcut ("Redo", "⇧⌘Z")
+            ],
+            ContextMenu::separator (),
+            ContextMenu::group [
+                withShortcut ("Cut", "⌘X"),
+                withShortcut ("Copy", "⌘C"),
+                withShortcut ("Paste", "⌘V")
+            ],
+            ContextMenu::separator (),
+            ContextMenu::group [
+                ContextMenu::item ([ContextMenu::destructive ()], [Elements::said "Delete", ContextMenu::shortcut [Elements::said "⌫"]])
+            ]
+        ])
+    ]

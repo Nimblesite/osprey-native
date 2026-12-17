@@ -1,0 +1,35 @@
+// Upstream's examples/base/button-group-popover.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Popover
+import shadcn_ui::Textarea
+
+(** Upstream's `button-group-popover`. *)
+module ButtonGroupPopover
+    (** What the example shows. *)
+    export view () = ButtonGroup::root ([], [
+        Button::root ([Button::outline ()], [
+            Elements::icon (shadcn_ui::IconBot, ""),
+            Elements::said " Copilot"
+        ]),
+        Popover::root [
+            Popover::trigger (Elements::called (Button::root ([Button::outline (), Button::icon ()], [
+                Elements::icon (shadcn_ui::IconChevronDown, "")
+            ]), "Open Popover")),
+            Popover::aligned (shadcn_ui::AtEnd, "rounded-xl text-sm", [
+                Popover::header [
+                    Popover::title [Elements::said "Start a new task with Copilot"],
+                    Popover::description [Elements::said "Describe your task in natural language."]
+                ],
+                Field::root ([], [
+                    Elements::styled (Field::label [Elements::said "Task Description"], "sr-only"),
+                    Elements::styled (Textarea::root ("Task Description", "I need to..."), "resize-none"),
+                    Field::description [Elements::said "Copilot will open a pull request for review."]
+                ])
+            ])
+        ]
+    ])

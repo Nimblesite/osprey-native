@@ -1,0 +1,23 @@
+// Upstream's examples/base/carousel-plugin.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Carousel
+import shadcn_ui::Elements
+
+(** Upstream's `carousel-plugin`. *)
+module CarouselPlugin
+    slide number = Card::root ([], [
+        Elements::styled (Card::content [
+            Elements::plain (shadcn_ui::TagSpan, "text-4xl font-semibold", [Elements::said number])
+        ], "flex aspect-square items-center justify-center p-6")
+    ])
+
+    padded number = Carousel::item ("", [Elements::box ("p-1", [slide number])])
+
+    (** What the example shows. *)
+    export view () = Carousel::root ("w-full max-w-[10rem] sm:max-w-xs", [
+        Carousel::content ("", mapList (["1", "2", "3", "4", "5"], padded)),
+        Carousel::previous "",
+        Carousel::next ""
+    ])

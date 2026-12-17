@@ -17,6 +17,20 @@ module ContextMenu
     (** `<ContextMenuContent className>`: at the spot that was pressed. *)
     export content (classes, kids) = Menus::window (SlotContextMenuContent, keeper (), Aimed(gap = 0.0, shift = 4.0), classes, kids)
 
+    (** `<ContextMenuContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::ContextMenu::beside (shadcn_ui::Above, shadcn_ui::AtStart, 0.0, 4.0, "", [])).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export beside (side, lined, gap, shift, classes, kids) = Menus::window (SlotContextMenuContent, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift), classes, kids)
+
     (** `<ContextMenuGroup>`. *)
     export group kids = Elements::titled (Elements::part (TagDiv, SlotContextMenuGroup, [], kids), SlotContextMenuLabel)
 

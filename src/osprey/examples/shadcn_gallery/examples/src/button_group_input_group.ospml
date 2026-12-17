@@ -1,0 +1,28 @@
+// Upstream's examples/base/button-group-input-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Tooltip
+
+(** Upstream's `button-group-input-group`. *)
+module ButtonGroupInputGroup
+    (** The add button. *)
+    add () = Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconPlus, "")])
+
+    (** The button that turns voice mode on, tipped while it is hovered or focused; off, as it starts. *)
+    voice () = Tooltip::root [
+        Tooltip::trigger (Elements::styled (Elements::so (Elements::so (InputGroup::button ([InputGroup::iconXs ()], [Elements::icon (shadcn_ui::IconAudioLines, "")]), shadcn_ui::TraitDataActive, shadcn_ui::ValFalse), shadcn_ui::TraitAriaPressed, shadcn_ui::ValFalse), "data-[active=true]:bg-orange-100 data-[active=true]:text-orange-700 dark:data-[active=true]:bg-orange-800 dark:data-[active=true]:text-orange-100")),
+        Tooltip::content ("", [Elements::said "Voice Mode"])
+    ]
+
+    (** What the example shows, with voice mode off. *)
+    export view () = Elements::styled (ButtonGroup::root ([], [
+    ButtonGroup::root ([], [add ()]),
+    ButtonGroup::root ([], [InputGroup::root [
+        InputGroup::input ("Send a message...", "Send a message..."),
+        InputGroup::addon ([InputGroup::inlineEnd ()], [voice ()])
+    ]])
+    ]), "[--radius:9999rem]")

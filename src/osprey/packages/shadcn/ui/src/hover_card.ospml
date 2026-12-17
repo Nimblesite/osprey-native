@@ -1,0 +1,80 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/hover-card.tsx`.
+namespace shadcn_ui
+
+(** A card that opens beside a control while it is hovered or focused. *)
+module HoverCard
+    keeper () = Nearest(part = ComponentHoverCard)
+
+    (** `<HoverCard>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::HoverCard::root []).tag
+    ```
+
+    ```output
+    TagNothing
+    ```
+    *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<HoverCardTrigger render={one}>`: opens the card while `one` is hovered.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::HoverCard::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Hover"]))).role
+    ```
+
+    ```output
+    ButtonRole
+    ```
+    *)
+    export trigger one =
+        slated = Elements::also (one, SlotHoverCardTrigger)
+        slated(anchors = listAppend slated.anchors (keeper ()), deeds = listAppend slated.deeds (Deed(way = Over, keeper = keeper (), move = Flip, value = On)))
+
+    (** `<HoverCardContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::HoverCard::beside (shadcn_ui::Below, shadcn_ui::InMiddle, 4.0, 4.0, "", [])).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export beside (side, lined, gap, shift, classes, kids) =
+        window = Elements::styled (Elements::part (TagDiv, SlotHoverCardContent, [], kids), classes)
+        Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+
+    (** `<HoverCardContent className>`: below the control, in its middle.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::HoverCard::content ("w-64", [])).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export content (classes, kids) = beside (Below, InMiddle, 4.0, 4.0, classes, kids)
+
+    (** `<HoverCardContent side className>`: on `side` of the control, in its middle.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::HoverCard::sided (shadcn_ui::Above, "", [])).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export sided (side, classes, kids) = beside (side, InMiddle, 4.0, 4.0, classes, kids)

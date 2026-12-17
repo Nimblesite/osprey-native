@@ -30,9 +30,7 @@ written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist 
 generated = "${root}/src/outlines.ospml"
 
 test ("the outlines are Geist's own", \() =>
-    _wrote = match (env "UPDATE" ?: "") == "1"
-        true => writeFile (generated, written ()) ?: 0
-        false => 0
+    _wrote = if (env "UPDATE" ?: "") == "1" => writeFile (generated, written ()) ?: 0 else 0
     expect ((readFile generated ?: "missing") == written (), true))
 
 test ("a character is read with its width, its curves and its holes; an accent is placed on its letter; one the font lacks is 0", \() =>

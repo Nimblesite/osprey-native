@@ -20,18 +20,18 @@ module Paths
 
     selected (tab, slug) =
         use found <- andThen (family tab)
-        match listContains (Pages::entries found) slug
-            true => Success(value = ComponentPage(family = found, slug = slug))
-            false => Error(message = "Unknown ${tab} component")
+        if
+            listContains (Pages::entries found) slug => Success(value = ComponentPage(family = found, slug = slug))
+            else => Error(message = "Unknown ${tab} component")
 
     routed tail = match tail
         "" => Success(value = Index)
         _ =>
             path = Text::withoutEnd (tail, "/")
             part = Text::cut (path, "/")
-            match part.after != "" && !(contains (part.after, "/"))
-                true => selected (part.before, part.after)
-                false => Error(message = "Invalid component path")
+            if
+                part.after != "" && !(contains (part.after, "/")) => selected (part.before, part.after)
+                else => Error(message = "Invalid component path")
 
     located (prefix, tail) =
         use route <- andThen (routed tail)
@@ -39,16 +39,16 @@ module Paths
 
     fromPath path = match indexOf path "${root}/"
         Success at => located (take path at, drop path (satAdd at (length "${root}/")))
-        Error _ => match endsWith (path, root)
-            true => located (Text::withoutEnd (path, root), "")
-            false => Error(message = "Address is outside the component gallery")
+        Error _ => if
+            endsWith (path, root) => located (Text::withoutEnd (path, root), "")
+            else => Error(message = "Address is outside the component gallery")
 
     (** Read the component route in a browser address, allowing query and fragment text. *)
     export read address =
         path = (Text::cut ((Text::cut (address, "#")).before, "?")).before
-        match startsWith (path, "/") && !(startsWith (path, "//"))
-            true => fromPath path
-            false => Error(message = "Expected a site-relative gallery address")
+        if
+            startsWith (path, "/") && !(startsWith (path, "//")) => fromPath path
+            else => Error(message = "Expected a site-relative gallery address")
 
     (** The canonical browser path for the selected page. *)
     export href location = match location.route

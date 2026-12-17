@@ -27,36 +27,32 @@ module TrueType
     u16 (bytes, at) = satAdd (satMul (u8 (bytes, at)) 256) (u8 (bytes, satAdd at 1))
     u32 (bytes, at) = satAdd (satMul (u16 (bytes, at)) 65536) (u16 (bytes, satAdd at 2))
 
-    i16 (bytes, at) = match u16 (bytes, at) >= 32768
-        true => satSub (u16 (bytes, at)) 65536
-        false => u16 (bytes, at)
+    i16 (bytes, at) = if u16 (bytes, at) >= 32768 => satSub (u16 (bytes, at)) 65536 else u16 (bytes, at)
 
-    i8 (bytes, at) = match u8 (bytes, at) >= 128
-        true => satSub (u8 (bytes, at)) 256
-        false => u8 (bytes, at)
+    i8 (bytes, at) = if u8 (bytes, at) >= 128 => satSub (u8 (bytes, at)) 256 else u8 (bytes, at)
 
     has (flags, bit) = bitAnd flags bit != 0
 
     // The directory names each table in four letters, then its checksum, start and length.
-    table (bytes, name, entry) = match u32 (bytes, entry) == name
-        true => u32 (bytes, satAdd entry 8)
-        false => table (bytes, name, satAdd entry 16)
+    table (bytes, name, entry) = if
+        u32 (bytes, entry) == name => u32 (bytes, satAdd entry 8)
+        else => table (bytes, name, satAdd entry 16)
 
     tag name = foldList ([0, 1, 2, 3], 0, \(sum, at) => satAdd (satMul sum 256) (byteAt name at ?: 0))
 
     // The character map's subtable for Unicode's first plane, format 4.
-    unicode (bytes, start, entry) = match u16 (bytes, satAdd start (u32 (bytes, satAdd entry 4))) == 4
-        true => satAdd start (u32 (bytes, satAdd entry 4))
-        false => unicode (bytes, start, satAdd entry 8)
+    unicode (bytes, start, entry) = if
+        u16 (bytes, satAdd start (u32 (bytes, satAdd entry 4))) == 4 => satAdd start (u32 (bytes, satAdd entry 4))
+        else => unicode (bytes, start, satAdd entry 8)
 
     (** The tables of the font file `bytes`. *)
     export opened bytes =
         start = table (bytes, tag "cmap", 12)
         Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, tag "glyf", 12), loca = table (bytes, tag "loca", 12), hmtx = table (bytes, tag "hmtx", 12), metrics = u16 (bytes, satAdd (table (bytes, tag "hhea", 12)) 34))
 
-    segment (font, code, at) = match u16 (font.bytes, satAdd font.cmap (satAdd 14 (satMul at 2))) >= code
-        true => at
-        false => segment (font, code, satAdd at 1)
+    segment (font, code, at) = if
+        u16 (font.bytes, satAdd font.cmap (satAdd 14 (satMul at 2))) >= code => at
+        else => segment (font, code, satAdd at 1)
 
     (** The outline number of the character `code`, or 0 when the font has none. *)
     export glyphOf (font, code) =
@@ -67,29 +63,23 @@ module TrueType
         delta = u16 (font.bytes, satAdd startAt wide)
         offsetAt = satAdd startAt (satMul wide 2)
         offset = u16 (font.bytes, offsetAt)
-        match first > code
-            true => 0
-            false => match offset == 0
-                true => bitAnd (satAdd code delta) 65535
-                false => u16 (font.bytes, satAdd (satAdd offsetAt offset) (satMul (satSub code first) 2))
+        if
+            first > code => 0
+            else => if
+                offset == 0 => bitAnd (satAdd code delta) 65535
+                else => u16 (font.bytes, satAdd (satAdd offsetAt offset) (satMul (satSub code first) 2))
 
     (** How far the outline `glyph` moves the next one along. *)
     export advance (font, glyph) =
-        row = match glyph < font.metrics
-            true => glyph
-            false => satSub font.metrics 1
+        row = if glyph < font.metrics => glyph else satSub font.metrics 1
         u16 (font.bytes, satAdd font.hmtx (satMul row 4))
 
-    flags (font, count, run) = match listLength run.read >= count
-        true => run
-        false =>
+    flags (font, count, run) = if
+        listLength run.read >= count => run
+        else =>
             flag = u8 (font.bytes, run.at)
-            again = match has (flag, 8)
-                true => u8 (font.bytes, satAdd run.at 1)
-                false => 0
-            width = match has (flag, 8)
-                true => 2
-                false => 1
+            again = if has (flag, 8) => u8 (font.bytes, satAdd run.at 1) else 0
+            width = if has (flag, 8) => 2 else 1
             flags (font, count, Run(read = foldList (range (0, satAdd again 1) |> toList, run.read, \(sofar, _) => listAppend sofar flag), at = satAdd run.at width))
 
     // One axis: a short distance takes one byte and a flag for its sign; a same one takes none.
@@ -98,18 +88,12 @@ module TrueType
         [flag, ...more] =>
             narrow = has (flag, short)
             kept = has (flag, same)
-            step = match narrow
-                true => match kept
-                    true => u8 (font.bytes, run.at)
-                    false => satSub 0 (u8 (font.bytes, run.at))
-                false => match kept
-                    true => 0
-                    false => i16 (font.bytes, run.at)
-            width = match narrow
-                true => 1
-                false => match kept
-                    true => 0
-                    false => 2
+            step = if
+                narrow => if kept => u8 (font.bytes, run.at) else satSub 0 (u8 (font.bytes, run.at))
+                else => if kept => 0 else i16 (font.bytes, run.at)
+            width = if
+                narrow => 1
+                else => if kept => 0 else 2
             value = satAdd last step
             axis (font, more, short, same, Run(read = listAppend run.read value, at = satAdd run.at width), value)
 
@@ -119,22 +103,20 @@ module TrueType
 
     // Two points off the line in a row have one on it halfway between them.
     drawn (dots, held, start, sofar) = match dots
-        [] => match held.on
-            true => "${sofar}Z"
-            false => "${sofar}Q${place held} ${place start}Z"
-        [dot, ...more] => match held.on
-            true => match dot.on
-                true => drawn (more, dot, start, "${sofar}L${place dot}")
-                false => drawn (more, dot, start, sofar)
-            false => match dot.on
-                true => drawn (more, dot, start, "${sofar}Q${place held} ${place dot}")
-                false => drawn (more, dot, start, "${sofar}Q${place held} ${place (between (held, dot))}")
+        [] => if held.on => "${sofar}Z" else "${sofar}Q${place held} ${place start}Z"
+        [dot, ...more] => if
+            held.on => if
+                dot.on => drawn (more, dot, start, "${sofar}L${place dot}")
+                else => drawn (more, dot, start, sofar)
+            else => if
+                dot.on => drawn (more, dot, start, "${sofar}Q${place held} ${place dot}")
+                else => drawn (more, dot, start, "${sofar}Q${place held} ${place (between (held, dot))}")
 
     contour dots = match dots
         [] => ""
-        [first, ...more] => match first.on
-            true => drawn (more, first, first, "M${place first}")
-            false => 
+        [first, ...more] => if
+            first.on => drawn (more, first, first, "M${place first}")
+            else =>
                 start = between (first, listGet more (satSub (listLength more) 1) ?: first)
                 drawn (dots, start, start, "M${place start}")
 
@@ -157,31 +139,21 @@ module TrueType
         marks = u16 (font.bytes, at)
         glyph = u16 (font.bytes, satAdd at 2)
         wide = has (marks, 1)
-        right = match wide
-            true => i16 (font.bytes, satAdd at 4)
-            false => i8 (font.bytes, satAdd at 4)
-        up = match wide
-            true => i16 (font.bytes, satAdd at 6)
-            false => i8 (font.bytes, satAdd at 5)
-        next = match wide
-            true => satAdd at 8
-            false => satAdd at 6
-        here = match has (marks, 200)
-            true => "a scaled part"
-            false => outlined (font, glyph, satAdd dx right, satAdd dy up)
-        match has (marks, 32)
-            true => here + parts (font, next, dx, dy)
-            false => here
+        right = if wide => i16 (font.bytes, satAdd at 4) else i8 (font.bytes, satAdd at 4)
+        up = if wide => i16 (font.bytes, satAdd at 6) else i8 (font.bytes, satAdd at 5)
+        next = if wide => satAdd at 8 else satAdd at 6
+        here = if has (marks, 200) => "a scaled part" else outlined (font, glyph, satAdd dx right, satAdd dy up)
+        if has (marks, 32) => here + parts (font, next, dx, dy) else here
 
     outlined (font, glyph, dx, dy) =
         from = satMul (u16 (font.bytes, satAdd font.loca (satMul glyph 2))) 2
         to = satMul (u16 (font.bytes, satAdd font.loca (satMul (satAdd glyph 1) 2))) 2
         at = satAdd font.glyf from
-        match from == to
-            true => ""
-            false => match i16 (font.bytes, at) < 0
-                true => parts (font, satAdd at 10, dx, dy)
-                false => simple (font, at, i16 (font.bytes, at), dx, dy)
+        if
+            from == to => ""
+            else => if
+                i16 (font.bytes, at) < 0 => parts (font, satAdd at 10, dx, dy)
+                else => simple (font, at, i16 (font.bytes, at), dx, dy)
 
     (** The outline numbered `glyph` as drawing commands: `M` to start, `L` a line, `Q` a curve and `Z` to close. *)
     export outline (font, glyph) = outlined (font, glyph, 0, 0)

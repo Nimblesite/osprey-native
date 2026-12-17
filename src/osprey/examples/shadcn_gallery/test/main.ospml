@@ -55,9 +55,9 @@ sheets () = match scene ()
 holds (one : Sheet, label) = Semantics::offered (one.access, label)
 
 // Which canvas holds `label`, as a host finds it: the pointer belongs to the canvas it is over.
-passed label = \(all : Passed, one : Sheet) => match all.found || holds (one, label)
-    true => all(found = true)
-    false => all(before = listAppend all.before one.tall)
+passed label = \(all : Passed, one : Sheet) => if
+    all.found || holds (one, label) => all(found = true)
+    else => all(before = listAppend all.before one.tall)
 
 canvasOf label =
     above = foldList (sheets (), Passed(before = [], found = false), passed label)

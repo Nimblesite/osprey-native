@@ -21,13 +21,11 @@ module Letters
     descent = 295.0
 
     (** The face that a style's typeface and weight name. *)
-    export face (family, weight) = match contains (family, "Mono")
-        true => GeistMono
-        false => match weight >= 600
-            true => GeistSemiBold
-            false => match weight >= 500
-                true => GeistMedium
-                false => GeistRegular
+    export face (family, weight) = if
+        contains (family, "Mono") => GeistMono
+        else => if
+            weight >= 600 => GeistSemiBold
+            else => if weight >= 500 => GeistMedium else GeistRegular
 
     glyph (face, code) = match face
         GeistRegular => Outlines::regular code
@@ -47,9 +45,9 @@ module Letters
 
     // One whole number of an outline and where it ends: `-12` is read from `at`, past the space before it.
     digits (outline, at, sum) = match byteAt outline at
-        Success byte => match byte >= 48 && byte <= 57
-            true => digits (outline, satAdd at 1, satAdd (satMul sum 10) (satSub byte 48))
-            false => Count(value = toFloat sum, next = at)
+        Success byte => if
+            byte >= 48 && byte <= 57 => digits (outline, satAdd at 1, satAdd (satMul sum 10) (satSub byte 48))
+            else => Count(value = toFloat sum, next = at)
         Error _ => Count(value = toFloat sum, next = at)
 
     number (outline, at) = match byteAt outline at ?: 0

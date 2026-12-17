@@ -24,9 +24,9 @@ module Upstream
             status = runStatus job
             said = runStdout job + runStderr job
             _freed = runFree job
-            match status == 0
-                true => Success(value = clone ())
-                false => Error(message = "${program} stopped with ${toString status}: ${said}")
+            if
+                status == 0 => Success(value = clone ())
+                else => Error(message = "${program} stopped with ${toString status}: ${said}")
 
     git arguments = run ("git", arguments)
 

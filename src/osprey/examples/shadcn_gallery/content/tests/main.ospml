@@ -6,9 +6,9 @@ namespace shadcn_content
 updating () = (env "UPDATE" ?: "") == "1"
 
 // What went wrong with one copy, after an update when one is asked for.
-held copy = match updating ()
-    false => Upstream::differing copy
-    true => match Upstream::brought copy
+held copy = if
+    !(updating ()) => Upstream::differing copy
+    else => match Upstream::brought copy
         Error why => why
         Success _ => Upstream::differing copy
 
@@ -73,15 +73,15 @@ test ("Copy Page uses the pinned MDX on every component and expands the index li
 
 bodied name = (Text::cut (source name, "\n---\n")).after
 
-lost (name, page) = match Spoken::bare (Spoken::blocks page.blocks) == Spoken::bare (bodied name)
-    true => ""
-    false => "${name} lost words"
+lost (name, page) = if
+    Spoken::bare (Spoken::blocks page.blocks) == Spoken::bare (bodied name) => ""
+    else => "${name} lost words"
 
 faults name = match Reader::page (source name)
     Error why => "${name}: ${why}"
-    Success page => match page.title == "" || page.description == ""
-        true => "${name} has no title or description"
-        false => lost (name, page)
+    Success page => if
+        page.title == "" || page.description == "" => "${name} has no title or description"
+        else => lost (name, page)
 
 previews name = match Reader::page (source name)
     Error _ => []

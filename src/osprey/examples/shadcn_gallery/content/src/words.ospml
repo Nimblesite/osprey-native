@@ -19,19 +19,19 @@ module Words
 
     marked text = match text
         "" => []
-        _ => match startsWith (text, "`")
-            true =>
+        _ => if
+            startsWith (text, "`") =>
                 code = Text::cut (drop text 1, "`")
                 listPrepend (read code.after) (Code(code = code.before))
-            false => match startsWith (text, "**")
-                true =>
+            else => if
+                startsWith (text, "**") =>
                     bold = Text::cut (drop text 2, "**")
                     listPrepend (read bold.after) (Strong(strong = read bold.before))
-                false => match startsWith (text, "<Kbd>")
-                    true =>
+                else => if
+                    startsWith (text, "<Kbd>") =>
                         key = Text::cut (drop text 5, "</Kbd>")
                         listPrepend (read key.after) (Key(key = key.before))
-                    false => linked (drop text 1)
+                    else => linked (drop text 1)
 
     (** The runs of words in `text`. *)
     export read text =

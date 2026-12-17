@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: path.join(root, "tests"),
   timeout: 30_000,
   retries: 0,
+  // A Linux runner has no GPU, so each canvas page is painted by the processor: two at once starve each other past their budgets.
+  ...(process.platform === "linux" ? { workers: 1 } : {}),
   reporter: "list",
   use: {
     browserName: "chromium",

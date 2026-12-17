@@ -19,8 +19,25 @@ union CalendarWeekday {
     CalendarSaturday
 }
 
+type CalendarWeekdayText {
+    short: String
+    long: String
+}
+
 # One date in a month's grid, including dates in adjacent months.
 type CalendarCell {
     date: CalendarDate
     outside: Bool
+}
+
+# A displayed Gregorian month and which of its dates can be selected.
+type CalendarMonth {
+    year: Int
+    month: Int
+    first: CalendarWeekday
+    today: Option<CalendarDate>
+    selected: List<CalendarDate>
+    unavailable: List<CalendarDate>
+    fixedWeeks: Bool
+    multiple: Bool
 }

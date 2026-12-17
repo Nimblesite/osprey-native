@@ -324,6 +324,7 @@ DESIGN_MODELS += packages/shadcn/disclosures.td:packages/shadcn/src/disclosure_m
 DESIGN_MODELS += packages/shadcn/ui/accordion.td:packages/shadcn/ui/src/accordion_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/chart.td:packages/shadcn/ui/src/chart_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/calendar.td:packages/shadcn/ui/src/calendar_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/questionnaire.td:packages/shadcn/ui/src/questionnaire_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/icons.td:packages/shadcn/ui/src/icons_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/presets.td:packages/shadcn/ui/src/presets_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/base_slots.td:packages/shadcn/ui/src/base_slots_model.ospml:shadcn_ui

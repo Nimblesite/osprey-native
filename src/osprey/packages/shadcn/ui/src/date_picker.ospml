@@ -1,0 +1,45 @@
+// [SHADCN-COMPONENTS] A labelled date field and its calendar popup.
+namespace shadcn_ui
+
+(** A date picker showing one month at a time. *)
+module DatePicker
+    home () = Own(index = 0)
+
+    dayLabel (all, date : CalendarDate) =
+        use labels <- andThen all
+        use text <- andThen (Calendar::dateLabel date)
+        Success(value = listAppend labels (Elements::shownWhile (Elements::said text, home (), Calendar::dateKey date)))
+
+    noDate (one, date) = Elements::shownUntil (one, home (), Calendar::dateKey date)
+
+    trigger (prompt, labels, dates) =
+        hint = foldList (dates, Elements::said prompt, noDate)
+        button = Button::root ([Button::outline ()], listPrepend labels hint)
+        Popover::trigger (Elements::styled (button, "justify-start font-normal"))
+
+    (** A date field whose popup displays `spec`, using the caller's month navigation controls.
+    # Examples
+    ```osprey
+    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+    match DatePicker::month (spec, "Date", "Pick a date", [])
+        Error message => print message
+        Success field => print (listContains field.slots SlotField)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export month (spec : CalendarMonth, label, prompt, navigation) =
+        use cells <- andThen (CalendarDates::grid (spec.year, spec.month, spec.first, spec.fixedWeeks))
+        dates = mapList (cells, \(one : CalendarCell) => one.date)
+        selected = listTakeOne spec.selected
+        displayed = listConcat selected (filterList (dates, \date => !structuralEquals (selected, [date])))
+        use labels <- andThen (foldList (displayed, Success(value = []), dayLabel))
+        use calendar <- andThen (Calendar::bound (spec(multiple = false), home (), "", navigation))
+        popup = Popover::aligned (AtStart, "w-auto p-0", [calendar])
+        field = Field::root ([], [Field::label [Elements::said label], Popover::root [trigger (prompt, labels, displayed), popup]])
+        Success(value = Elements::keeping (field, home (), mapList (selected, Calendar::dateKey)))
+
+    listTakeOne dates = match dates
+        [first, ..._] => [first]
+        [] => []

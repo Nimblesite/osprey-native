@@ -1,0 +1,38 @@
+namespace shadcn_ui
+
+// Generated from typeDiagram [CONV-OSPREY].
+type QuestionnaireCondition =
+    question : int
+    choice : int
+
+type QuestionnaireQuestion =
+    key : int
+    required : bool
+    multiple : bool
+    freeText : bool
+    choices : List<int>
+    condition : Option<QuestionnaireCondition>
+
+type QuestionnaireResponse =
+    QuestionnaireSelected
+        choices : List<int>
+    QuestionnaireWritten
+        text : string
+    QuestionnaireSkipped
+
+type QuestionnaireAnswer =
+    question : int
+    response : QuestionnaireResponse
+
+type QuestionnaireState =
+    active : int
+    answers : List<QuestionnaireAnswer>
+
+type QuestionnaireAction =
+    QuestionnairePick
+        choice : int
+    QuestionnaireEnter
+        text : string
+    QuestionnaireNextStep
+    QuestionnairePreviousStep
+    QuestionnaireSkipStep

@@ -1,0 +1,347 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/questionnaire.tsx`.
+namespace shadcn_ui
+
+(** The form, answers and navigation controls for a questionnaire. *)
+module Questionnaire
+    (** `<Questionnaire>`: the form the items and the actions are in. `items`, `shortcuts` and the current item are the caller's.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::root []).slots
+    ```
+
+    ```output
+    [SlotQuestionnaire]
+    ```
+    *)
+    export root kids = Elements::part (TagForm, SlotQuestionnaire, [], kids)
+
+    (** `<QuestionnaireProgress>`: "Question `current` of `total`", a progress bar called "Questionnaire progress".
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::progress (1, 3)
+    words = listGet one.kids 0 ?: shadcn_ui::Elements::said ""
+    print "${one.role} ${shadcn_ui::Elements::heard one} ${words.text}"
+    ```
+
+    ```output
+    OtherRole Questionnaire progress Question 1 of 3
+    ```
+    *)
+    export progress (current, total) =
+        words = Elements::said "Question ${current} of ${total}"
+        Elements::named (Elements::part (TagDiv, SlotQuestionnaireProgress, [], [words]), OtherRole, "Questionnaire progress")
+
+    (** `<QuestionnaireItem>`: one question, with its title, description, choices and error. `required` is the caller's.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::item []).slots
+    ```
+
+    ```output
+    [SlotQuestionnaireItem]
+    ```
+    *)
+    export item kids = Elements::part (TagDiv, SlotQuestionnaireItem, [], kids)
+
+    (** `<QuestionnaireTitle>`: a heading.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::title [shadcn_ui::Elements::said "Scope"]).tag
+    ```
+
+    ```output
+    TagHeading
+    ```
+    *)
+    export title kids = Elements::part (TagHeading, SlotQuestionnaireTitle, [], kids)
+
+    (** `<QuestionnaireDescription>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::description [shadcn_ui::Elements::said "Choose one."]).tag
+    ```
+
+    ```output
+    TagParagraph
+    ```
+    *)
+    export description kids = Elements::part (TagParagraph, SlotQuestionnaireDescription, [], kids)
+
+    (** `<QuestionnaireChoices>`: the choices, and any free text answer among them.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::choices []).slots
+    ```
+
+    ```output
+    [SlotQuestionnaireChoices]
+    ```
+    *)
+    export choices kids = Elements::part (TagDiv, SlotQuestionnaireChoices, [], kids)
+
+    // The hidden input a press lands on, over the whole choice.
+    choiceInput () = Elements::part (TagInput, SlotQuestionnaireChoiceInput, [], [])
+
+    // The mark that fills when the choice is chosen: a dot for a radio, a tick for a checkbox, and nothing to a screen reader.
+    indicator () =
+        tick = Elements::icon (IconCheck, "")
+        box = Elements::part (TagSpan, SlotQuestionnaireChoiceIndicator, [], [Elements::part (TagSpan, SlotQuestionnaireChoiceIndicatorDot, [], []), tick(slots = [SlotQuestionnaireChoiceIndicatorCheck])])
+        Elements::so (box, TraitAriaHidden, ValTrue)
+
+    // The shortcut key at the end of a choice, which is there only when the choice has one.
+    letter shortcut =
+        shown = match shortcut
+            Some key => [Elements::said key]
+            None => []
+        Elements::part (TagSpan, SlotQuestionnaireChoiceShortcut, [], shown)
+
+    // A choice: a radio, or a checkbox when `many`. `data-type` says which, and `data-shortcut` that it has a key to type.
+    build (many, shortcut, kids) =
+        role = if many => CheckRole else RadioRole
+        sort = if many => ValCheckbox else ValRadio
+        label = Elements::part (TagSpan, SlotQuestionnaireChoiceLabel, [], kids)
+        one = Elements::named (Elements::part (TagLabel, SlotQuestionnaireChoice, [], [choiceInput (), indicator (), label, letter shortcut]), role, Elements::heard label)
+        typed = Elements::so (one, TraitDataType, sort)
+        match shortcut
+            Some _ => Elements::so (typed, TraitDataShortcut, ValPresent)
+            None => typed
+
+    (** `<QuestionnaireChoice>` of an item answered once: a radio with an optional shortcut.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::choice (None, [shadcn_ui::Elements::said "Small patch"])
+    print "${one.role} ${shadcn_ui::Elements::heard one} ${length (one.traits)}"
+    ```
+
+    ```output
+    RadioRole Small patch 1
+    ```
+    *)
+    export choice (shortcut, kids) = build (false, shortcut, kids)
+
+    (** `<QuestionnaireChoice>` of a `multiple` item: a checkbox.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::multiple (Some(value = "B"), [shadcn_ui::Elements::said "Existing tests"])
+    print "${one.role} ${shadcn_ui::Elements::heard one} ${length (one.traits)}"
+    ```
+
+    ```output
+    CheckRole Existing tests 2
+    ```
+    *)
+    export multiple (shortcut, kids) = build (true, shortcut, kids)
+
+    (** Binds a choice to its question's answer state.
+    # Examples
+    ```osprey
+    option = Questionnaire::choice (None, [Elements::said "Small patch"])
+    answer = Questionnaire::answer (option, Own(index = 0), Named(name = "small"))
+    print "${length answer.deeds} ${length answer.marks}"
+    ```
+    ```output
+    1 1
+    ```
+    *)
+    export answer (one : Element, keeper, value) =
+        many = one.role == CheckRole
+        move = if many => Alternate else Choose
+        checked = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
+        unchecked = [Trait(name = TraitAriaChecked, value = ValFalse)]
+        Elements::marked (Elements::pressing (one, keeper, move, value), keeper, value, Selected, checked, unchecked)
+
+    (** `<QuestionnaireChoiceDescription>`: a choice's second line.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::choiceDescription [shadcn_ui::Elements::said "Show what ran."]).slots
+    ```
+
+    ```output
+    [SlotQuestionnaireChoiceDescription]
+    ```
+    *)
+    export choiceDescription kids = Elements::part (TagSpan, SlotQuestionnaireChoiceDescription, [], kids)
+
+    // A free text answer in its wrapper: a hint while `text` is a placeholder, an answer once it was written.
+    wrapped (label, text, hint) = Elements::part (TagDiv, SlotQuestionnaireInputWrapper, [], [Elements::entry (TagInput, SlotQuestionnaireInput, [], EntryRole, label, text, hint)])
+
+    (** `<QuestionnaireInput placeholder>`: a free text answer showing a hint.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::input ("Another feature", "Describe another feature…")
+    field = listGet one.kids 0 ?: shadcn_ui::Elements::said ""
+    print "${one.slots} ${field.role} ${field.label} ${field.text}"
+    ```
+
+    ```output
+    [SlotQuestionnaireInputWrapper] EntryRole Another feature Describe another feature…
+    ```
+    *)
+    export input (label, placeholder) = wrapped (label, placeholder, true)
+
+    (** `<QuestionnaireInput defaultValue>`: a free text answer showing what was written.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::filled ("Note", "Keep the public API stable.")
+    field = listGet one.kids 0 ?: shadcn_ui::Elements::said ""
+    print "${field.role} ${field.facts.hint}"
+    ```
+
+    ```output
+    EntryRole false
+    ```
+    *)
+    export filled (label, value) = wrapped (label, value, false)
+
+    (** `<QuestionnaireError>`: an alert saying `kids`, or upstream's "Choose an answer to continue." when there are none.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::error []
+    print "${one.role} ${shadcn_ui::Elements::heard one}"
+    ```
+
+    ```output
+    OtherRole Choose an answer to continue.
+    ```
+    *)
+    export error kids =
+        said = if isEmpty kids => [Elements::said "Choose an answer to continue."] else kids
+        Elements::named (Elements::part (TagDiv, SlotQuestionnaireError, [], said), OtherRole, "")
+
+    (** `<QuestionnaireActions>`: the grid the previous, skip, next and submit buttons stand in.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::actions []).slots
+    ```
+
+    ```output
+    [SlotQuestionnaireActions]
+    ```
+    *)
+    export actions kids = Elements::part (TagDiv, SlotQuestionnaireActions, [], kids)
+
+    // The `data-size` and `data-variant` upstream writes on these buttons, which `Button` itself writes only as classes.
+    told (props : List<BaseProp>) = mapList (props, \one => Trait(name = StyleTables::propTraitName one, value = StyleTables::propTraitValue one))
+
+    // A button of the actions row, a `Button` in `variant` and the default size, saying `words` when `kids` are empty.
+    step (slot, variant, words, props : List<BaseProp>, kids) =
+        mine = Elements::orElse (props, [PropButtonVariant(_0 = variant), PropButtonSize(_0 = ButtonSizeDefault)])
+        one = Elements::also (Button::root (mine, if isEmpty kids => [Elements::said words] else kids), slot)
+        one(traits = listConcat one.traits (told mine))
+
+    (** `<QuestionnairePrevious size variant>`: an outline button saying "Previous" unless `kids` say otherwise.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::previous ([], [])
+    print "${one.tag} ${one.role} ${shadcn_ui::Elements::heard one} ${one.slots}"
+    ```
+
+    ```output
+    TagButton ButtonRole Previous [SlotButton, SlotQuestionnairePrevious]
+    ```
+    *)
+    export previous (props, kids) = step (SlotQuestionnairePrevious, ButtonVariantOutline, "Previous", props, kids)
+
+    (** `<QuestionnaireSkip size variant>`: an outline button saying "Skip" unless `kids` say otherwise.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::skip ([], [])
+    print "${one.role} ${shadcn_ui::Elements::heard one}"
+    ```
+
+    ```output
+    ButtonRole Skip
+    ```
+    *)
+    export skip (props, kids) = step (SlotQuestionnaireSkip, ButtonVariantOutline, "Skip", props, kids)
+
+    (** `<QuestionnaireNext size variant>`: a button saying "Next" unless `kids` say otherwise.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::next ([shadcn_ui::Button::sm ()], [])
+    size = listGet one.traits 1 ?: Trait(name = TraitDataSlot, value = ValPresent)
+    print "${shadcn_ui::Elements::heard one} ${shadcn_ui::StyleTables::traitValue size.value}"
+    ```
+
+    ```output
+    Next sm
+    ```
+    *)
+    export next (props, kids) = step (SlotQuestionnaireNext, ButtonVariantDefault, "Next", props, kids)
+
+    (** `<QuestionnaireSubmit size variant>`: a button saying "Submit" unless `kids` say otherwise.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::submit ([], [shadcn_ui::Elements::said "Save plan"])
+    print "${one.role} ${shadcn_ui::Elements::heard one}"
+    ```
+
+    ```output
+    ButtonRole Save plan
+    ```
+    *)
+    export submit (props, kids) = step (SlotQuestionnaireSubmit, ButtonVariantDefault, "Submit", props, kids)
+
+    (** A button or choice that cannot be used: `data-disabled` and the disabled state.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::disabled (shadcn_ui::Questionnaire::next ([], []))).facts.disabled
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export disabled (one : Element) = Elements::disabled (one, true)
+
+    (** An item or choice whose answer is wrong: `data-invalid`, as a required question left unanswered is once submitted.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Questionnaire::invalid (shadcn_ui::Questionnaire::choice (None, []))
+    mark = listGet one.traits 1 ?: Trait(name = TraitDataSlot, value = ValPresent)
+    print "${shadcn_ui::StyleTables::traitName mark.name} ${shadcn_ui::StyleTables::traitValue mark.value}"
+    ```
+
+    ```output
+    data-invalid true
+    ```
+    *)
+    export invalid (one : Element) = Elements::so (one, TraitDataInvalid, ValTrue)

@@ -1,0 +1,160 @@
+// [SHADCN-CALENDAR-DATES] The month grid in upstream's base/ui/calendar.tsx.
+namespace shadcn_ui
+
+(** A Gregorian month with selectable days. *)
+module Calendar
+    keeper () = Nearest(part = ComponentCalendar)
+
+    monthNames () = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+    monthName month = match listGet (monthNames ()) (satSub month 1)
+        Success name => Success(value = name)
+        Error _ => Error(message = "there is no Gregorian month ${month}")
+
+    weekdays () = [CalendarSunday, CalendarMonday, CalendarTuesday, CalendarWednesday, CalendarThursday, CalendarFriday, CalendarSaturday]
+
+    words kind = match kind
+        CalendarSunday => CalendarWeekdayText(short = "Su", long = "Sunday")
+        CalendarMonday => CalendarWeekdayText(short = "Mo", long = "Monday")
+        CalendarTuesday => CalendarWeekdayText(short = "Tu", long = "Tuesday")
+        CalendarWednesday => CalendarWeekdayText(short = "We", long = "Wednesday")
+        CalendarThursday => CalendarWeekdayText(short = "Th", long = "Thursday")
+        CalendarFriday => CalendarWeekdayText(short = "Fr", long = "Friday")
+        CalendarSaturday => CalendarWeekdayText(short = "Sa", long = "Saturday")
+
+    starting (first, days, before) = match days
+        [] => listReverse before
+        [day, ...rest] => if day == first => listConcat days (listReverse before) else starting (first, rest, listPrepend before day)
+
+    weekday kind =
+        label = words kind
+        Elements::called (Elements::plain (TagTableHeading, "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none", [Elements::said label.short]), label.long)
+
+    weekHead first =
+        headings = mapList (starting (first, weekdays (), []), weekday)
+        Elements::plain (TagTableHead, "", [Elements::plain (TagTableRow, "flex", headings)])
+
+    (** The typed selection value for a date.
+    # Examples
+    ```osprey
+    key = Calendar::dateKey (CalendarDate(year = 2026, month = 12, day = 17))
+    match key
+        Amount value => print value
+        _ => print "not a date"
+    ```
+    ```output
+    20261217.0
+    ```
+    *)
+    export dateKey (one : CalendarDate) = Amount(amount = toFloat (satAdd (satAdd (satMul one.year 10000) (satMul one.month 100)) one.day))
+
+    containsDate (dates : List<CalendarDate>, date) = !isEmpty (filterList (dates, \one => structuralEquals (one, date)))
+
+    today (month : CalendarMonth, date) = match month.today
+        Some one => structuralEquals (one, date)
+        None => false
+
+    suffix day = match day
+        1 | 21 | 31 => "st"
+        2 | 22 => "nd"
+        3 | 23 => "rd"
+        _ => "th"
+
+    (** An English label for a selected date.
+    # Examples
+    ```osprey
+    print (Calendar::dateLabel (CalendarDate(year = 2026, month = 12, day = 17)) ?: "invalid")
+    ```
+    ```output
+    December 17th, 2026
+    ```
+    *)
+    export dateLabel (date : CalendarDate) =
+        use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        use name <- andThen (monthName verified.month)
+        Success(value = "${name} ${verified.day}${suffix verified.day}, ${verified.year}")
+
+    // A long name identifies the whole date when a month includes dates from neighbouring months.
+    dayName (month, cell : CalendarCell) =
+        date = cell.date
+        use kind <- andThen (CalendarDates::weekday date)
+        use name <- andThen (dateLabel date)
+        label = words kind
+        when = if today (month, date) => "Today, " else ""
+        Success(value = "${when}${label.long}, ${name}")
+
+    selected () = [Trait(name = TraitDataSelectedSingle, value = ValTrue)]
+
+    dayButton (home, month : CalendarMonth, date : CalendarDate, name) =
+        base = Button::root ([Button::ghost (), Button::icon ()], [Elements::said "${date.day}"])
+        named = Elements::called (base, name)
+        style = "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground"
+        button = Elements::disabled (Elements::styled (named, style), containsDate (month.unavailable, date))
+        move = if month.multiple => Alternate else Flip
+        key = dateKey date
+        chosen = Elements::pressing (button, home, move, key)
+        Elements::marked (chosen, home, key, Selected, selected (), [])
+
+    dayCell (home, month) = \(cell : CalendarCell) =>
+        use name <- andThen (dayName (month, cell))
+        standard = "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none"
+        withToday = if today (month, cell.date) => "${standard} bg-muted text-foreground data-[selected=true]:rounded-none" else standard
+        classes = if cell.outside => "${withToday} text-muted-foreground" else withToday
+        item = Elements::plain (TagTableCell, classes, [dayButton (home, month, cell.date, name)])
+        props = [Trait(name = TraitAriaSelected, value = ValTrue), Trait(name = TraitDataSelected, value = ValTrue)]
+        Success(value = Elements::marked (item, home, dateKey cell.date, Unspoken, props, []))
+
+    cells (home, month) = \(all, date) =>
+        use done <- andThen all
+        use cell <- andThen ((dayCell (home, month)) date)
+        Success(value = listAppend done cell)
+
+    weeks (home, month, remaining, all) = match remaining
+        [] => Success(value = all)
+        [first, second, third, fourth, fifth, sixth, seventh, ...rest] =>
+            use row <- andThen (foldList ([first, second, third, fourth, fifth, sixth, seventh], Success(value = []), cells (home, month)))
+            weeks (home, month, rest, listAppend all (Elements::plain (TagTableRow, "mt-2 flex w-full", row)))
+        _ => Error(message = "calendar grid ends during a week")
+
+    caption title =
+        label = Elements::plain (TagSpan, "font-medium select-none text-sm", [Elements::said title])
+        Elements::box ("flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)", [label])
+
+    (** A month with a caption and day selection. The caller can supply its month navigation controls.
+    # Examples
+    ```osprey
+    month = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+    match Calendar::month (month, "", [])
+        Error message => print message
+        Success calendar => print (listContains calendar.slots SlotCalendar)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export month (spec : CalendarMonth, classes, navigation) =
+        use grid <- andThen (bound (spec, keeper (), classes, navigation))
+        Success(value = Elements::keeping (grid, keeper (), mapList (spec.selected, dateKey)))
+
+    (** A month whose selected dates are kept by the surrounding view.
+    # Examples
+    ```osprey
+    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+    match Calendar::bound (spec, Own(index = 0), "", [])
+        Error message => print message
+        Success calendar => print (length calendar.keeps)
+    ```
+    ```output
+    0
+    ```
+    *)
+    export bound (spec : CalendarMonth, home, classes, navigation) =
+        use days <- andThen (CalendarDates::grid (spec.year, spec.month, spec.first, spec.fixedWeeks))
+        use name <- andThen (monthName spec.month)
+        use rows <- andThen (weeks (home, spec, days, []))
+        title = "${name} ${spec.year}"
+        body = Elements::plain (TagTableBody, "", rows)
+        table = Elements::called (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec.first, body]), title)
+        sheet = Elements::box ("relative flex w-full flex-col gap-4", listConcat navigation [caption title, table])
+        one = Elements::part (TagDiv, SlotCalendar, [], [sheet])
+        Success(value = Elements::dressed (Elements::styled (one, "w-fit bg-background group/calendar ${classes}"), [CnCalendar]))

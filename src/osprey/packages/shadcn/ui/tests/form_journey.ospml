@@ -166,6 +166,45 @@ module FormJourney
                     [shadcn_ui::QuestionnaireAnswer 3 (shadcn_ui::QuestionnaireWritten words), ..._] => expect (words, "Keep the public API stable.")
                     _ => expect ("no saved constraint", "a saved free-text answer")
 
+    guidance (label, step, choice, forward, action) =
+        stepChoice = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said label]), step, choice)
+        previous = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
+        buttons = Questionnaire::actions [previous, Questionnaire::control (forward, action)]
+        Questionnaire::panel (Questionnaire::item [Questionnaire::choices [stepChoice], Questionnaire::validation (), buttons], step)
+
+    visible (root, memory, label) = find (Living::shown (memory, root), label) != None
+
+    guidedTour (form, runtime, platform) =
+        root = Living::numbered (form, 0)
+        warning = "Choose an answer to continue."
+        next = "Next"
+        warned = press (root, [], next)
+        expect (visible (root, warned, warning), true)
+        answered = press (root, warned, runtime)
+        expect (visible (root, answered, warning), false)
+        moved = press (root, answered, next)
+        expect (visible (root, moved, runtime), false)
+        expect (visible (root, moved, platform), true)
+        chosenPlatform = press (root, moved, platform)
+        back = press (root, chosenPlatform, "Previous")
+        expect (chosen (root, back, runtime), true)
+        forward = press (root, back, next)
+        expect (chosen (root, forward, platform), true)
+        done = press (root, forward, "Submit")
+        expect (visible (root, done, "Your plan was submitted"), true)
+        expect (visible (root, done, platform), false)
+
+    guided () =
+        runtime = "Native application"
+        platform = "Desktop and web"
+        plan = [question (1, true, false, false, [10], None), question (2, true, false, false, [20], None)]
+        first = guidance (runtime, 1, 10, Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
+        second = guidance (platform, 2, 20, Questionnaire::submit ([], []), shadcn_ui::QuestionnaireSubmitStep)
+        message = Elements::named (Elements::box ("", [Elements::said "Your plan was submitted"]), shadcn_ui::OtherRole, "")
+        match Questionnaire::guided (plan, 1, [], [first, second, Questionnaire::completion message])
+            Error message => expect (message, "a mounted questionnaire")
+            Success form => guidedTour (form, runtime, platform)
+
     export run () =
         siblingState ()
         answers false
@@ -175,3 +214,4 @@ module FormJourney
         datePicker ()
         submitted false
         submitted true
+        guided ()

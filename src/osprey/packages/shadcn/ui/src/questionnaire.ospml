@@ -148,6 +148,13 @@ module Questionnaire
     *)
     export multiple (shortcut, kids) = build (true, shortcut, kids)
 
+    checks on = if on => [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)] else [Trait(name = TraitAriaChecked, value = ValFalse)]
+
+    (** Reflects whether this choice is selected in the mounted questionnaire. *)
+    export checked (one : Element, on) =
+        facts = one.facts
+        one(traits = listConcat one.traits (checks on), facts = facts(selected = on))
+
     (** Binds a choice to its question's answer state.
     # Examples
     ```osprey
@@ -162,9 +169,34 @@ module Questionnaire
     export answer (one : Element, keeper, value) =
         many = one.role == CheckRole
         move = if many => Alternate else Choose
-        checked = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
-        unchecked = [Trait(name = TraitAriaChecked, value = ValFalse)]
-        Elements::marked (Elements::pressing (one, keeper, move, value), keeper, value, Selected, checked, unchecked)
+        Elements::marked (Elements::pressing (one, keeper, move, value), keeper, value, Selected, checks true, checks false)
+
+    sessionKeeper () = Nearest(part = ComponentQuestionnaire)
+
+    projected (one : Element, part) = one(content = Some(value = QuestionnaireContent(home = sessionKeeper (), projection = part)))
+
+    (** With `kids` as the presentation, opens the authored questions at `first` with optional saved `answers`. *)
+    export guided (questions, first, answers, kids) =
+        use current <- andThen (QuestionnaireFlow::begin (questions, first, answers))
+        session = QuestionnaireSession(questions = questions, current = current, issue = None, submission = None)
+        Success(value = Elements::keeping (root kids, sessionKeeper (), [QuestionnaireStateValue(session = session)]))
+
+    (** `one` shown while its question is active. *)
+    export panel (one, question) = projected (one, QuestionPanel(question = question))
+
+    (** Runs an authored question action when `one` is pressed. *)
+    export control (one, action) = Elements::pressing (one, sessionKeeper (), ApplyQuestionnaire, QuestionnaireActionValue(action = action))
+
+    (** An authored choice. Its checked state follows the answers, including after a navigation or resume. *)
+    export bindChoice (one, question, choice) = projected (control (one, QuestionnairePick(choice = choice)), QuestionChoice(question = question, choice = choice))
+
+    (** A validation message, visible when the action fails. *)
+    export validation () =
+        text = projected (Elements::said "", QuestionIssue)
+        projected (error [text], QuestionIssue)
+
+    (** `one` shown after a successful submission. *)
+    export completion one = projected (one, QuestionSubmission)
 
     (** `<QuestionnaireChoiceDescription>`: a choice's second line.
 

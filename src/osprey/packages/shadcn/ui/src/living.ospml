@@ -53,7 +53,23 @@ module Living
             WhileHeld => !on
             UntilHeld => on
 
-    hidden (states, one : Element) = !isEmpty (filterList (one.marks, away states))
+    session (states, home) = match held (states, home)
+        [QuestionnaireStateValue current] => Some(value = current)
+        _ => None
+
+    visibleQuestion (current : QuestionnaireSession, part) = match part
+        QuestionPanel question => current.submission == None && current.current.active == question
+        QuestionIssue => current.issue != None
+        QuestionSubmission => current.submission != None
+        QuestionChoice _ _ => true
+
+    hidden (states, one : Element) =
+        unseen = match one.content
+            Some (QuestionnaireContent home part) => match session (states, home)
+                Some current => !visibleQuestion (current, part)
+                None => false
+            _ => false
+        unseen || !isEmpty (filterList (one.marks, away states))
 
     monthAt (memory, one : Element, spec : CalendarMonth, home, classes) =
         key = StateKey(number = one.number, keeper = Calendar::pageKeeper ())
@@ -114,6 +130,19 @@ module Living
             _ => one
         _ => one
 
+    questionPart (one : Element, current : QuestionnaireSession, part) = match part
+        QuestionChoice question choice => Questionnaire::checked (one, QuestionnaireFlow::picked (current.current, question, choice))
+        QuestionIssue => if one.kind != Said => one else match current.issue
+            Some message => one(text = message)
+            None => one
+        _ => one
+
+    questioned (states, one : Element) = match one.content
+        Some (QuestionnaireContent home part) => match session (states, home)
+            Some current => questionPart (one, current, part)
+            None => one
+        _ => one
+
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
     standing (memory, states) = \(all, kid : Element) => if
         hidden (around (memory, kid, states), kid) => all
@@ -124,8 +153,14 @@ module Living
 
     settled (memory, above, one : Element) =
         states = around (memory, one, above)
-        told = dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states))))
+        told = questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states)))))
         told(kids = foldList (children (memory, told), [], standing (memory, states)))
+
+    answered (kept : Kept, choice) = match kept.values
+        [QuestionnaireStateValue current] => match choice
+            QuestionnaireActionValue action => [QuestionnaireStateValue(session = QuestionnaireFlow::acted (current, action))]
+            _ => kept.values
+        _ => kept.values
 
     changed (kept : Kept, deed : Deed) =
         has = holding (kept.values, deed.value)
@@ -134,6 +169,7 @@ module Living
             Choose => [deed.value]
             Flip => if has => [] else [deed.value]
             Clear => []
+            ApplyQuestionnaire => answered (kept, deed.value)
 
     done (states, way) = \(memory, deed : Deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
         Some kept => told (memory, kept.key, changed (kept(values = values (memory, kept.key, kept.values)), deed))

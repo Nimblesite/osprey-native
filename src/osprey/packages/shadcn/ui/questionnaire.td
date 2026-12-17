@@ -39,4 +39,20 @@ union QuestionnaireAction {
     QuestionnaireNextStep
     QuestionnairePreviousStep
     QuestionnaireSkipStep
+    QuestionnaireSubmitStep
+}
+
+# The current screen of an authored questionnaire and the result of its last action.
+type QuestionnaireSession {
+    questions: List<QuestionnaireQuestion>
+    current: QuestionnaireState
+    issue: Option<String>
+    submission: Option<List<QuestionnaireAnswer>>
+}
+
+union QuestionnaireProjection {
+    QuestionPanel { question: Int }
+    QuestionChoice { question: Int, choice: Int }
+    QuestionIssue
+    QuestionSubmission
 }

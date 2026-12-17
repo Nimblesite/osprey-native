@@ -131,6 +131,7 @@ module QuestionnaireFlow
         QuestionnaireNextStep => forward (questions, currentState)
         QuestionnairePreviousStep => back (questions, currentState)
         QuestionnaireSkipStep => skip (questions, currentState)
+        QuestionnaireSubmitStep => andThen (submit (questions, currentState), \_ => Success(value = currentState))
 
     (** Returns the available questions' recorded answers after validating submission.
     # Examples
@@ -154,3 +155,17 @@ module QuestionnaireFlow
             else =>
                 keys = mapList (allowed, \(one : QuestionnaireQuestion) => one.key)
                 Success(value = filterList (currentState.answers, \answer => listContains keys answer.question))
+
+    (** Whether `choice` is one of the saved choices for `question`. *)
+    export picked (current : QuestionnaireState, question, choice) = match response (current.answers, question)
+        Some (QuestionnaireSelected choices) => listContains choices choice
+        _ => false
+
+    (** The next mounted session after using a control. A validation error preserves the current question and answers. *)
+    export acted (session : QuestionnaireSession, action) = match action
+        QuestionnaireSubmitStep => match submit (session.questions, session.current)
+            Success submission => session(issue = None, submission = Some(value = submission))
+            Error message => session(issue = Some(value = message))
+        _ => match apply (session.questions, session.current, action)
+            Success current => session(current = current, issue = None, submission = None)
+            Error message => session(issue = Some(value = message))

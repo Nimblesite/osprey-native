@@ -89,9 +89,15 @@ module BaseGen
 
     parseStyleCss text = foldList (Upstream::afterPrefix (cleanLines text, ".cn-"), Map (), addRule)
 
+    // Upstream's solid menu surface wins over the translucent backdrop; keep its item/separator/trigger focus rules.
+    solidMenu classes = join (filterList (words classes, \w => w != "relative" && w != "bg-popover/70" && !(startsWith (w, "before:")))) (space ())
+
     buildCnRules (novaMap, rheaMap) =
         keys = listSortBy (Upstream::dedup (listConcat (mapKeys novaMap) (mapKeys rheaMap)), compareText)
-        mapList (keys, \k => if k == "cn-menu-translucent" || k == "cn-menu-translucent-aria" => CnRule(name = k, ctor = CatalogGen::pascal k, nova = emptyStr (), rhea = emptyStr ()) else CnRule(name = k, ctor = CatalogGen::pascal k, nova = mapGet novaMap k ?: emptyStr (), rhea = mapGet rheaMap k ?: emptyStr ()))
+        mapList (keys, \k => if
+            k == "cn-menu-translucent" => CnRule(name = k, ctor = CatalogGen::pascal k, nova = solidMenu (mapGet novaMap k ?: emptyStr ()), rhea = solidMenu (mapGet rheaMap k ?: emptyStr ()))
+            k == "cn-menu-translucent-aria" => CnRule(name = k, ctor = CatalogGen::pascal k, nova = emptyStr (), rhea = emptyStr ())
+            else => CnRule(name = k, ctor = CatalogGen::pascal k, nova = mapGet novaMap k ?: emptyStr (), rhea = mapGet rheaMap k ?: emptyStr ()))
 
     unquote text = replace (trim text) (quoteMark ()) (emptyStr ()) ?: trim text
 

@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import preview::Exhibit shadcn_ui::Touch shadcn_ui::Area shadcn_ui::Move shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
+# osprey import preview::Exhibit shadcn_ui::Touch shadcn_ui::Area shadcn_ui::LaidAccordion shadcn::DisclosureMove shadcn::DisclosureKey shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action, from the canvas numbered `tile` down the page.
 union Act {
@@ -26,59 +26,6 @@ union Navigation {
 type Introduction {
     shapes: List<Primitive>
     preview: Area
-}
-
-# One item of an Accordion example, from upstream's own file.
-type Disclosure {
-    id: String
-    question: String
-    answer: String
-    disabled: Bool
-}
-
-# An Accordion example: whether several items open at once, and whether it has a border around it.
-type DisclosureExample {
-    name: String
-    multiple: Bool
-    boxed: Bool
-    items: List<Disclosure>
-}
-
-# An item traced once at the page's corner: its question, its wrapped answer, and how tall the open panel is.
-type Lettering {
-    key: String
-    item: Disclosure
-    question: List<Primitive>
-    answer: List<Primitive>
-    full: Float
-    last: Bool
-}
-
-# A trigger and its panel where they stand at this moment. The key is its example's name and its own.
-type DisclosureRow {
-    lettering: Lettering
-    trigger: Area
-    height: Float
-}
-
-# An example in its frame, as the page laid it out.
-type LaidExample {
-    example: DisclosureExample
-    frame: Area
-    items: List<Lettering>
-}
-
-# An example with its rows as they stand at this moment.
-type PlacedExample {
-    laid: LaidExample
-    rows: List<DisclosureRow>
-}
-
-# What an Accordion is drawn with.
-type AccordionInks {
-    ground: Rgba
-    divider: Rgba
-    icon: BoxStyle
 }
 
 # What the examples on a page draw, and their controls.
@@ -171,7 +118,7 @@ type Laid {
     ground: Rgba
     anchors: List<Anchor>
     codes: List<CodePanel>
-    examples: List<LaidExample>
+    examples: List<LaidAccordion>
     shows: List<Show>
     tiles: List<Tile>
 }
@@ -180,6 +127,14 @@ type Laid {
 type Window {
     top: Float
     tall: Float
+}
+
+# A typed article control held down by the pointer.
+union PressTarget {
+    AccordionPress { key: DisclosureKey }
+    LinkPress { address: String }
+    CodePress { name: String }
+    CopyPagePress
 }
 
 # Gallery state shared by the desktop and browser hosts.
@@ -192,12 +147,12 @@ type Store {
     down: Bool
     last: String
     navigation: Navigation
-    expanded: List<String>
+    expanded: List<DisclosureKey>
     openCode: List<String>
     copiedPage: Bool
-    armed: String
+    armed: Option<PressTarget>
     page: Laid
-    moving: List<Move>
+    moving: List<DisclosureMove>
     clock: Float
     ticking: Bool
     calm: Bool

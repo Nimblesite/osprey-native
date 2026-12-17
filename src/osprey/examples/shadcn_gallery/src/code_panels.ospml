@@ -7,13 +7,13 @@ module CodePanels
         Success literal => literal
         Error reason => "\"\n// ${reason}\n\""
 
-    item (row : Disclosure) =
-        "        gallery::Disclosure(id = ${quoted row.id},\n            question = ${quoted row.question}, answer = ${quoted row.answer},\n            disabled = ${row.disabled})"
+    item (row : shadcn::Disclosure) =
+        "        shadcn::Disclosure(id = ${quoted row.id},\n            question = ${quoted row.question}, answer = ${quoted row.answer},\n            disabled = ${row.disabled})"
 
-    accordion (example : DisclosureExample) =
+    accordion (example : shadcn::DisclosureGroup) =
         first = "        name = ${quoted example.name}, multiple = ${example.multiple}, boxed = ${example.boxed},"
         rows = join (mapList (example.items, item)) ",\n"
-        split ("source () =\n    gallery::DisclosureExample(\n${first}\n        items = [\n${rows}\n        ])") "\n" ?: []
+        split ("source () =\n    shadcn::DisclosureGroup(\n${first}\n        items = [\n${rows}\n        ])") "\n" ?: []
 
     captured (name, text, open) =
         first = ["import preview::Sources", "source () =", "    Sources::read (${quoted name}, join ["]

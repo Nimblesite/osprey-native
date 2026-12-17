@@ -11,16 +11,6 @@ type Area {
     tall: Float
 }
 
-# A panel on its way: how much of it showed at the start, how much will, and when it began. The first display frame begins it.
-type Move {
-    key: String
-    from: Float
-    toward: Float
-    began: Option<Float>
-    duration: Float
-    easing: List<Float>
-}
-
 # One display frame the browser told.
 type Told {
     now: Float

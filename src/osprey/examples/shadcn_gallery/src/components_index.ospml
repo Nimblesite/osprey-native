@@ -28,7 +28,7 @@ module ComponentsIndex
         shadcn_ui::Painter::fill (ink, shadcn_ui::Area(left = end + 8.0, top = bounds.top + (bounds.tall - 8.0) / 2.0, wide = 8.0, tall = 8.0), 4.0, 1)
 
     inked (style : design::BoxStyle, lines, marked, bounds) =
-        words = Document::placed (style, bounds.left, bounds.top, lines)
+        words = shadcn_ui::Painter::placed (style, bounds.left, bounds.top, lines)
         if !(marked) => words else listConcat words (dot (bounds, bounds.left + widest (style, lines)))
 
     widest (style, lines) = foldList (lines, 0.0, \(maxWidth, text) => max maxWidth (shadcn_ui::Painter::wide (style, text)))
@@ -38,7 +38,7 @@ module ComponentsIndex
         title = shadcn_content::Reader::title raw
         marked = showNew && shadcn_content::Catalog::recent slug
         extra = if marked => 16.0 else 0.0
-        lines = Document::wrap (style, area.wide - extra, title)
+        lines = shadcn_ui::Painter::wrap (style, area.wide - extra, title)
         bounds = area(wide = min area.wide (widest (style, lines) + extra), tall = toFloat (listLength lines) * style.text.lineHeight)
         Success(value = all(bottom = max all.bottom (bounds.top + bounds.tall),
         shapes = listConcat (inked (style, lines, marked, bounds)) all.shapes,
@@ -90,7 +90,7 @@ module ComponentsIndex
         title = if
             endsWith (anchor.label, " New") => take anchor.label (satSub (length anchor.label) 4)
             else => anchor.label
-        underlines (link, anchor.place.left, anchor.place.top, Document::wrap (link, anchor.place.wide, title))
+        underlines (link, anchor.place.left, anchor.place.top, shadcn_ui::Painter::wrap (link, anchor.place.wide, title))
 
     (** The underline of the link under the pointer. *)
     export hovered store =

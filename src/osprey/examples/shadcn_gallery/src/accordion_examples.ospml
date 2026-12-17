@@ -4,33 +4,33 @@ namespace gallery
 
 (** What each Accordion example asks and answers. *)
 module AccordionExamples
-    item (id, question, answer) = Disclosure(id = id, question = question, answer = answer, disabled = false)
+    item (id, question, answer) = shadcn::Disclosure(id = id, question = question, answer = answer, disabled = false)
 
     locked (id, question, answer) =
         row = item (id, question, answer)
         row(disabled = true)
 
-    demo () = DisclosureExample(name = "accordion-demo", multiple = false, boxed = false, items = [
+    demo () = shadcn::DisclosureGroup(name = "accordion-demo", multiple = false, boxed = false, items = [
     item ("shipping", "What are your shipping options?", "We offer standard (5-7 days), express (2-3 days), and overnight shipping. Free shipping on international orders."),
     item ("returns", "What is your return policy?", "Returns accepted within 30 days. Items must be unused and in original packaging. Refunds processed within 5-7 business days."),
     item ("support", "How can I contact customer support?", "Reach us via email, live chat, or phone. We respond within 24 hours during business days.")])
 
-    basic () = DisclosureExample(name = "accordion-basic", multiple = false, boxed = false, items = [
+    basic () = shadcn::DisclosureGroup(name = "accordion-basic", multiple = false, boxed = false, items = [
     item ("item-1", "How do I reset my password?", "Click on 'Forgot Password' on the login page, enter your email address, and we'll send you a link to reset your password. The link will expire in 24 hours."),
     item ("item-2", "Can I change my subscription plan?", "Yes, you can upgrade or downgrade your plan at any time from your account settings. Changes will be reflected in your next billing cycle."),
     item ("item-3", "What payment methods do you accept?", "We accept all major credit cards, PayPal, and bank transfers. All payments are processed securely through our payment partners.")])
 
-    multiple () = DisclosureExample(name = "accordion-multiple", multiple = true, boxed = false, items = [
+    multiple () = shadcn::DisclosureGroup(name = "accordion-multiple", multiple = true, boxed = false, items = [
     item ("notifications", "Notification Settings", "Manage how you receive notifications. You can enable email alerts for updates or push notifications for mobile devices."),
     item ("privacy", "Privacy & Security", "Control your privacy settings and security preferences. Enable two-factor authentication, manage connected devices, review active sessions, and configure data sharing preferences. You can also download your data or delete your account."),
     item ("billing", "Billing & Subscription", "View your current plan, payment history, and upcoming invoices. Update your payment method, change your subscription tier, or cancel your subscription.")])
 
-    disabled () = DisclosureExample(name = "accordion-disabled", multiple = false, boxed = false, items = [
+    disabled () = shadcn::DisclosureGroup(name = "accordion-disabled", multiple = false, boxed = false, items = [
     item ("item-1", "Can I access my account history?", "Yes, you can view your complete account history including all transactions, plan changes, and support tickets in the Account History section of your dashboard."),
     locked ("item-2", "Premium feature information", "This section contains information about premium features. Upgrade your plan to access this content."),
     item ("item-3", "How do I update my email address?", "You can update your email address in your account settings. You'll receive a verification email at your new address to confirm the change.")])
 
-    borders () = DisclosureExample(name = "accordion-borders", multiple = false, boxed = true, items = [
+    borders () = shadcn::DisclosureGroup(name = "accordion-borders", multiple = false, boxed = true, items = [
     item ("billing", "How does billing work?", "We offer monthly and annual subscription plans. Billing is charged at the beginning of each cycle, and you can cancel anytime. All plans include automatic backups, 24/7 support, and unlimited team members."),
     item ("security", "Is my data secure?", "Yes. We use end-to-end encryption, SOC 2 Type II compliance, and regular third-party security audits. All data is encrypted at rest and in transit using industry-standard protocols."),
     item ("integration", "What integrations do you support?", "We integrate with 500+ popular tools including Slack, Zapier, Salesforce, HubSpot, and more. You can also build custom integrations using our REST API and webhooks.")])
@@ -38,5 +38,19 @@ module AccordionExamples
     (** The examples drawn so far, in the page's order. Card waits for shadcn's `nova` style, and RTL for Arabic letters. *)
     export all () = [demo (), basic (), multiple (), disabled (), borders ()]
 
+    key (group : shadcn::DisclosureGroup, id) = shadcn::DisclosureKey(group = group.name, item = id)
+
     (** What upstream opens first, each as its example and its item. *)
-    export opened () = ["accordion-demo/shipping", "accordion-basic/item-1", "accordion-multiple/notifications", "accordion-borders/billing"]
+    export opened () = [key (demo (), "shipping"), key (basic (), "item-1"), key (multiple (), "notifications"), key (borders (), "billing")]
+
+    append (theme, viewport, group : shadcn::DisclosureGroup) = \(given, frame : Frame) =>
+        use soFar <- andThen given
+        use accordion <- andThen (shadcn_ui::Accordions::laid (theme, viewport, group, frame.place))
+        Success(value = listAppend soFar accordion)
+
+    framed (theme, viewport, frames : List<Frame>) = \(given, group : shadcn::DisclosureGroup) =>
+        matches = filterList (frames, \frame => frame.name == group.name)
+        foldList (matches, given, append (theme, viewport, group))
+
+    (** Mount the documentation examples whose frames are on this page. *)
+    export laid (theme, viewport, frames) = foldList (all (), Success(value = []), framed (theme, viewport, frames))

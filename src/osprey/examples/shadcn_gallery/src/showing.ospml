@@ -87,8 +87,8 @@ module Showing
         show = Show(exhibit = preview::Exhibits::begun (source, place.left, place.top), place = place, touch = still (), shapes = [], above = [], held = [], lively = preview::Shelf::lively source)
         placed (theme, dark, show, box, shadcn_ui::Area(left = 0.0, top = 0.0, wide = max 1280.0 wide, tall = 900.0))
 
-    // The Accordion page's own examples move, so `Accordion` draws them.
-    moving name = !isEmpty (filterList (AccordionExamples::all (), \(one : DisclosureExample) => one.name == name))
+    // Accordion examples are mounted directly with the package component.
+    moving name = !isEmpty (filterList (AccordionExamples::all (), \(one : shadcn::DisclosureGroup) => one.name == name))
 
     found (theme, dark, name, left, wide, topOf) = if moving name => [] else match laid (theme, dark, name, left, wide, topOf)
         Success show => [show]

@@ -23,45 +23,6 @@ type Introduction =
     shapes : List<ui::Primitive>
     preview : shadcn_ui::Area
 
-type Disclosure =
-    id : string
-    question : string
-    answer : string
-    disabled : bool
-
-type DisclosureExample =
-    name : string
-    multiple : bool
-    boxed : bool
-    items : List<Disclosure>
-
-type Lettering =
-    key : string
-    item : Disclosure
-    question : List<ui::Primitive>
-    answer : List<ui::Primitive>
-    full : float
-    last : bool
-
-type DisclosureRow =
-    lettering : Lettering
-    trigger : shadcn_ui::Area
-    height : float
-
-type LaidExample =
-    example : DisclosureExample
-    frame : shadcn_ui::Area
-    items : List<Lettering>
-
-type PlacedExample =
-    laid : LaidExample
-    rows : List<DisclosureRow>
-
-type AccordionInks =
-    ground : design::Rgba
-    divider : design::Rgba
-    icon : design::BoxStyle
-
 type Drawn =
     shapes : List<ui::Primitive>
     controls : List<ui::Accessible>
@@ -131,13 +92,22 @@ type Laid =
     ground : design::Rgba
     anchors : List<Anchor>
     codes : List<CodePanel>
-    examples : List<LaidExample>
+    examples : List<shadcn_ui::LaidAccordion>
     shows : List<Show>
     tiles : List<Tile>
 
 type Window =
     top : float
     tall : float
+
+type PressTarget =
+    AccordionPress
+        key : shadcn::DisclosureKey
+    LinkPress
+        address : string
+    CodePress
+        name : string
+    CopyPagePress
 
 type Store =
     dark : bool
@@ -148,12 +118,12 @@ type Store =
     down : bool
     last : string
     navigation : Navigation
-    expanded : List<string>
+    expanded : List<shadcn::DisclosureKey>
     openCode : List<string>
     copiedPage : bool
-    armed : string
+    armed : Option<PressTarget>
     page : Laid
-    moving : List<shadcn_ui::Move>
+    moving : List<shadcn::DisclosureMove>
     clock : float
     ticking : bool
     calm : bool

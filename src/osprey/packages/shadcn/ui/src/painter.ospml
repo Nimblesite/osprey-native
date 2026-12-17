@@ -107,3 +107,37 @@ module Painter
     mapIndexed (stroke, x, y, scale) = match stroke
         [across, down, ...more] => listConcat [x + across * scale, y + down * scale] (mapIndexed (more, x, y, scale))
         _ => []
+
+    joined (line, word) = match line
+        "" => word
+        _ => "${line} ${word}"
+
+    continued (style, room, rest, line, done) = match rest
+        [] => match line
+            "" => listReverse done
+            _ => listReverse (listPrepend done line)
+        [word, ...more] =>
+            next = joined (line, word)
+            if
+                line == "" || wide (style, next) <= room => continued (style, room, more, next, done)
+                else => continued (style, room, more, word, listPrepend done line)
+
+    (** Wrap at the same places on both hosts by measuring the actual outlines. *)
+    export wrap (style, room, text) =
+        tokens = filterList (split (trim text) " " ?: [text], \word => word != "")
+        continued (style, room, tokens, "", [])
+
+    (** Draws the wrapped lines using the same line height as measurement. *)
+    export placed (style : design::BoxStyle, left, top, lines) = match lines
+        [] => []
+        [line, ...rest] => listConcat (words (style, line, left, top, 1)) (placed (style, left, top + style.text.lineHeight, rest))
+
+    stripped (points, x, y) = match points
+        [across, down, ...more] => listConcat [across + x, down + y] (stripped (more, x, y))
+        _ => []
+
+    (** `shape` moved `x` along and `y` down. Its letters are not traced again. *)
+    export moved (shape, x, y) = match shape
+        ui::Path steps outline paint moveX moveY scale depth => ui::Path(steps = steps, outline = outline, paint = paint, moveX = moveX + x, moveY = moveY + y, scale = scale, depth = depth)
+        ui::Strip points colour stroke depth => ui::Strip(points = stripped (points, x, y), color = colour, stroke = stroke, depth = depth)
+        other => other

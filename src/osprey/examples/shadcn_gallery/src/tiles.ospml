@@ -39,16 +39,6 @@ module Tiles
             span (found.top - stroke, found.bottom + stroke)
         _ => span (0.0 - 1000000000.0, 1000000000.0)
 
-    stripped (points, x, y) = match points
-        [across, down, ...more] => listConcat [across + x, down + y] (stripped (more, x, y))
-        _ => []
-
-    (** `shape` moved `x` along and `y` down. Its letters are not traced again. *)
-    export moved (shape, x, y) = match shape
-        ui::Path steps outline paint moveX moveY scale depth => ui::Path(steps = steps, outline = outline, paint = paint, moveX = moveX + x, moveY = moveY + y, scale = scale, depth = depth)
-        ui::Strip points colour stroke depth => ui::Strip(points = stripped (points, x, y), color = colour, stroke = stroke, depth = depth)
-        other => other
-
     (** Where the canvas numbered `tile`, from 0, starts down the page. *)
     export top tile = Tiling::top (toFloat tile)
 
@@ -65,7 +55,7 @@ module Tiles
     export shapes (all, tile) =
         mapList (filterList (all, \shape =>
             reach = extent shape
-            Tiling::crosses (reach.top, reach.bottom, toFloat tile)), \shape => moved (shape, 0.0, 0.0 - top tile))
+            Tiling::crosses (reach.top, reach.bottom, toFloat tile)), \shape => shadcn_ui::Painter::moved (shape, 0.0, 0.0 - top tile))
 
     // Keep the authors' order within a row, including rows read from right to left.
     vertically (one, other : ui::Accessible) = if

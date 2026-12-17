@@ -20,7 +20,7 @@ module Corpus
 
     quoted text =
         slashed = swapped (swapped (text, "\\", "\\\\"), "\"", "\\\"")
-        "\"${swapped (swapped (swapped (slashed, "$", "\\$"), "\n", "\\n"), "\t", "\\t")}\""
+        "\"${swapped (swapped (slashed, "\n", "\\n"), "\t", "\\t")}\""
 
     (** The captured blocks, each after a line `= name`. *)
     export blocks text = mapList (listDrop (split "\n${text}" "\n= " ?: []) 1, \one =>

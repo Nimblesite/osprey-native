@@ -106,18 +106,14 @@ module App
         Error _ => ui::Runtime::step store
         Success theme => samplePressed (store, theme, x, y, down)
 
-    toggled (store, hit, down) = match !down && store.down && hit != "" && hit == store.armed
-        false => store.expanded
-        true => Accordion::toggled (store.expanded, hit)
+    toggled (store, hit, down) = if !down && store.down && hit != "" && hit == store.armed => Accordion::toggled (store.expanded, hit) else store.expanded
 
     // Only the browser tells an app its frames and whether the person wants less motion (Nimblesite/osprey#629), so elsewhere panels open at once.
     played (store, expanded) = match store.navigation
         Viewing _ _ =>
             moving = Movement::begun (store.moving, store.clock, store.expanded, expanded, Accordion::motion store)
             running = store.ticking || !isEmpty moving
-            asked = match running && !store.ticking
-                true => [Movement::next ()]
-                false => []
+            asked = if running && !store.ticking => [Movement::next ()] else []
             ui::Runtime::asking (store(expanded = expanded, moving = moving, ticking = running), asked)
         _ => ui::Runtime::step (store(expanded = expanded))
 
@@ -170,20 +166,11 @@ module App
         else => BrowserRoute::received (store, ticket, result)
 
     linkPointer (store, anchor, x, y, down) =
-        next = store(x = x, y = y, down = down)
-        match down
-            true =>
-                armed = match store.down
-                    true => store.armed
-                    false => anchor.address
-                ui::Runtime::step (next(armed = armed))
-            false =>
-                released = next(armed = "")
-                match store.down && store.armed == anchor.address
-                    false => ui::Runtime::step released
-                    true => match shadcn_content::Paths::read anchor.address
-                        Success location => BrowserRoute::choose (released, location.route)
-                        Error _ => ui::Runtime::step released
+        armed = if !down => "" else if store.down => store.armed else anchor.address
+        next = store(x = x, y = y, down = down, armed = armed)
+        if down || !store.down || store.armed != anchor.address => ui::Runtime::step next else match shadcn_content::Paths::read anchor.address
+            Success location => BrowserRoute::choose (next, location.route)
+            Error _ => ui::Runtime::step next
 
     // Only the examples under the pointer, or just left by it, are drawn again.
     unlinked (store, x, y, down) =

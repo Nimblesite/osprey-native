@@ -5,9 +5,7 @@ namespace gallery
 (** Lays out the page a store shows. *)
 module Laying
     (** The theme a store is shown in. *)
-    export appearance store = match store.dark
-        true => design::Dark
-        false => design::Light
+    export appearance store = if store.dark => design::Dark else design::Light
 
     (** The box of `ground` that a canvas `tall` points tall starts with. *)
     export grounded (wide, ground, tall) =
@@ -68,13 +66,11 @@ module Laying
     located (store, location) =
         opened = join store.openCode " "
         key = "${shadcn_content::Paths::href location} ${store.wide} ${store.dark} ${opened}"
-        match store.page.key == key
-            true => store
-            false => match made (store, location, key)
-                Success page => store(page = page)
-                Error problem =>
-                    blank = nothing ()
-                    store(page = blank(key = key, problem = problem))
+        if store.page.key == key => store else match made (store, location, key)
+            Success page => store(page = page)
+            Error problem =>
+                blank = nothing ()
+                store(page = blank(key = key, problem = problem))
 
     (** `store` with its page laid out. The site's own address shows the sample, which has no page. *)
     export settled store = match store.navigation

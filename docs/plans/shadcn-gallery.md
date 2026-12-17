@@ -152,6 +152,7 @@ Done:
 - [x] View Code, Copy, the family tabs, previous and next
 - [x] Copy Page on the Components index and component articles at 640 points and wider, with browser pointer and keyboard journeys
 - [x] Copy Page goldens on the Base UI Popover header before and after a successful copy, light and dark
+- [x] Base UI Popover goldens before opening, after keyboard activation and after pointer dismissal, light and dark
 - [x] Goldens in CI on macOS 26, light and dark: the Accordion in all three families, Select, Direction and the source panel
 - [x] A moving preview asks for frames only while it is near the screen
 

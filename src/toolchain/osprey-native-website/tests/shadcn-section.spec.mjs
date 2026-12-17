@@ -531,6 +531,39 @@ for (const colorScheme of goldenThemes) {
     matchGalleryGoldens(shots, `select/macos-26/${colorScheme}`);
   });
 
+  test(`FerroUI WASM Popover goldens in ${colorScheme} [SHADCN-GALLERY-PORT]`, async ({ page }, testInfo) => {
+    await openGoldenPage(page, "shadcn/components/base/popover/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const trigger = gallery.getByRole("button", { name: "Open popover", exact: true });
+    const width = gallery.getByLabel("Width", { exact: true });
+    const canvas = gallery.locator("canvas").first();
+    await expect(trigger).toBeVisible();
+    await expect(width).toHaveCount(0);
+    const button = await trigger.boundingBox();
+    expect(button).not.toBeNull();
+    const shots = testInfo.outputPath("shots");
+    const scroll = await page.evaluate(() => window.scrollY);
+    const capture = async (state) => {
+      await page.mouse.move(300, 200);
+      await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
+      await expect.poll(async () => (await trigger.boundingBox())?.y).toBeCloseTo(button.y, 0);
+      const surface = await canvas.boundingBox();
+      expect(surface).not.toBeNull();
+      await page.screenshot({ path: path.join(shots, `${state}.png`), scale: "css",
+        clip: { x: 428, y: Math.ceil(surface.y) + 180, width: 584, height: 430 } });
+    };
+    await capture("closed");
+    await pressGalleryButton(page, gallery, trigger);
+    await expect(width).toBeVisible();
+    await expect(gallery.getByLabel("Height", { exact: true })).toBeVisible();
+    await capture("open");
+    await page.mouse.click(button.x - 195, button.y + 12);
+    await expect(width).toHaveCount(0);
+    await capture("dismissed");
+    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    matchGalleryGoldens(shots, `popover/macos-26/${colorScheme}`);
+  });
+
   test(`FerroUI WASM Direction goldens in ${colorScheme} [SHADCN-GALLERY-SAME]`, async ({ page }, testInfo) => {
     await openGoldenPage(page, "shadcn/components/base/direction/", colorScheme);
     const gallery = page.getByRole("region", { name: "Component gallery" });

@@ -388,7 +388,7 @@ jobs:
   # [DESIGN-CORE-VERIFY] The goldens are macOS's, whose fonts differ from Linux's, so they are held on a Mac alone.
   shadcn-oracle:
     name: shadcn golden pictures (macos-26)
-    needs: build
+    needs: [build, ferroui-page-build]
     # The system that drew the goldens, never -latest [NATIVE-GOLDENS-ENV-PLATFORM].
     runs-on: macos-26
     timeout-minutes: 20
@@ -401,6 +401,15 @@ jobs:
           node-version: "24"
       - name: Every component drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its golden
         run: make -f scripts/make/osprey-native.mk shadcn-oracle OSPREY_PREBUILT=1
+      - name: Download the built gallery bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website-gallery-bundle
+          path: src/toolchain/hosts/web/build/shadcn
+      - name: Accordion states on the embedded FerroUI canvas match their browser goldens
+        run: |
+          export SHADCN_GALLERY_BUNDLE="$PWD/src/toolchain/hosts/web/build/shadcn"
+          make -f scripts/make/osprey-native.mk website-gallery-goldens
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -408,6 +417,7 @@ jobs:
           path: |
             target/shadcn-oracle/ours/*.png
             target/shadcn-oracle/theirs/*.png
+            src/toolchain/osprey-native-website/test-results/**/shots/*.png
           if-no-files-found: ignore
 
   swift-host:

@@ -160,7 +160,7 @@ async function canvasCorner(page, canvas) {
   }, pixel.toString("base64"));
 }
 
-async function pressGalleryButton(page, gallery, button) {
+async function focusGalleryButton(page, gallery, button) {
   const application = gallery.getByRole("application");
   const id = await button.getAttribute("id");
   await application.focus();
@@ -171,6 +171,10 @@ async function pressGalleryButton(page, gallery, button) {
     await expect.poll(() => application.getAttribute("aria-activedescendant")).not.toBe(active);
   }
   await expect(application).toHaveAttribute("aria-activedescendant", id);
+}
+
+async function pressGalleryButton(page, gallery, button) {
+  await focusGalleryButton(page, gallery, button);
   await page.keyboard.press("Enter");
 }
 
@@ -410,6 +414,53 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   expect(errors).toEqual([]);
   await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion.png") });
 });
+
+const accordionGoldenThemes = process.env.SHADCN_GALLERY_GOLDENS === "1" ? ["light", "dark"] : [];
+for (const colorScheme of accordionGoldenThemes) {
+  for (const family of ["base", "aria", "radix"]) {
+    test(`FerroUI WASM Accordion goldens in ${family} ${colorScheme} [SHADCN-ACCORDION-ROOM]`, async ({ page }, testInfo) => {
+      const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+      expect(deployedSite ?? process.env.SHADCN_GALLERY_BUNDLE).toBeTruthy();
+      const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.goto(new URL(`shadcn/components/${family}/accordion/`, site).href);
+      const gallery = page.getByRole("region", { name: "Component gallery" });
+      const canvas = gallery.locator("canvas");
+      const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
+      const returns = gallery.getByRole("button", { name: "What is your return policy?", exact: true });
+      await expect(shipping).toBeEnabled();
+      const gap = async () => {
+        const [first, second] = await Promise.all([shipping.boundingBox(), returns.boundingBox()]);
+        return second.y - first.y - first.height;
+      };
+      await expect.poll(gap).toBeGreaterThan(20);
+      const bounds = await canvas.boundingBox();
+      const shots = testInfo.outputPath("shots");
+      const capture = async (state) => {
+        // Browser focus can scroll the document. Keep the crop anchored to the same part of the canvas.
+        const surface = await canvas.boundingBox();
+        const clip = { x: surface.x + 390, y: Math.ceil(surface.y) + 218, width: 660, height: 320 };
+        await page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+      };
+      await capture("expanded");
+
+      const trigger = await shipping.boundingBox();
+      await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
+      await page.mouse.move(bounds.x + 300, bounds.y + 140);
+      await expect.poll(gap).toBeLessThanOrEqual(5);
+      await capture("closed");
+
+      await focusGalleryButton(page, gallery, shipping);
+      await capture("keyboard-focus");
+      expect(await page.locator("#osprey-diagnostics").textContent()).toBe("");
+
+      const goldens = fileURLToPath(new URL(`./goldens/accordion/macos-26/${colorScheme}/${family}/`, import.meta.url));
+      const args = ["goldens", shots, goldens, "--allow", "0", "--shade", "0"];
+      if (process.env.OSPREY_UPDATE_GOLDENS === "1") args.push("--update");
+      execFileSync(process.env.OSPREY_NATIVE ?? "osprey-native", args, { stdio: "inherit" });
+    });
+  }
+}
 
 test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A11Y]", async ({ page }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;

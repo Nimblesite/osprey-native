@@ -217,7 +217,40 @@ module Dresses
         Success line => Dress(lay = lay, rest = [design::SetBorderInk(_0 = line)], lively = [])
         Error _ => Dress(lay = lay, rest = [], lively = [])
 
+    lineHeight edit = match edit
+        design::SetLineHeight _ | design::SetLeading _ => true
+        _ => false
+
+    // A bare text-size utility gets its line height from Tailwind's leading variable when it is set.
+    explicitLeading theme = \(all, class) =>
+        declares = startsWith (class, "leading-") || startsWith (class, "[line-height:") || startsWith (class, "text-") && contains (class, "/")
+        heights = if declares => filterList (edits (theme, class), lineHeight) else []
+        if isEmpty heights => all else if startsWith (class, "leading-") => heights else []
+
+    (** The explicit Tailwind leading to apply after the element's text size has been resolved.
+    # Examples
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Error message => print message
+        Success theme =>
+            edits = Dresses::leading (theme, ["leading-snug", "text-sm"])
+            look = design::Styles::styled (design::Styles::plain (design::Colours::clear ()), listPrepend edits (design::SetTextSize(_0 = 14.0)))
+            print look.text.lineHeight
+    ```
+    ```output
+    19.25
+    ```
+    *)
+    export leading (theme, classes) = foldList (classes, [], explicitLeading theme)
+
+    recordedClasses dark = \(all, class) => if
+        startsWith (class, "dark:") => if dark => listAppend all (drop (class, 5)) else all
+        else => listAppend all class
+
     (** The style `text` as `theme` colours it. *)
     export read (theme, dark, text) = match split text "@" ?: []
-        [layout_, classes] => foldList (filterList (split classes " " ?: [], \class => class != ""), bordered (theme, layout layout_), added (theme, dark))
+        [layout_, classes] =>
+            actual = filterList (split classes " " ?: [], \class => class != "")
+            dress = foldList (actual, bordered (theme, layout layout_), added (theme, dark))
+            dress(rest = listConcat dress.rest (leading (theme, foldList (actual, [], recordedClasses dark))))
         _ => bordered (theme, layout text)

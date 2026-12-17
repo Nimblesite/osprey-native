@@ -211,8 +211,9 @@ module Dressing
         worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (setting.theme, filled (known, one.ruling.class))))
         rest = foldList (worn, begun (setting.theme, seen.tag), \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
         size = ownSize rest ?: passed.size
-        lay = foldList (resting held, natural (inherited passed.lay, seen.tag), \(lay, one : Held) => shaped (lay, windowed (setting, emmed (size, filled (known, one.ruling.class)))))
-        Dress(lay = blocked (lay, passed.lay), rest = rest, lively = if isEmpty (waiting held) => [] else worn)
+        active = mapList (resting held, \(one : Held) => filled (known, one.ruling.class))
+        lay = foldList (active, natural (inherited passed.lay, seen.tag), \(lay, class) => shaped (lay, windowed (setting, emmed (size, class))))
+        Dress(lay = blocked (lay, passed.lay), rest = listConcat rest (Dresses::leading (setting.theme, active)), lively = if isEmpty (waiting held) => [] else worn)
 
     // The size `rest` gives an element's words, if it gives one.
     ownSize edits = match listReverse (filterList (edits, sizing))

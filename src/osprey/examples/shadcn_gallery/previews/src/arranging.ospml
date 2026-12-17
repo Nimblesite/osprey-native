@@ -86,7 +86,8 @@ module Arranging
 
     // Words.
 
-    inset (look : design::BoxStyle, left) = match look.text.align
+    (** The inline offset of a line within its available space. *)
+    export textInset (look : design::BoxStyle, left) = match look.text.align
         design::Center => left / 2.0
         design::End => left
         _ => 0.0
@@ -116,7 +117,7 @@ module Arranging
         strut = shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
         high = foldList (stood, strut, \(most : float, one : Stood) => max most (above one))
         low = foldList (stood, look.text.lineHeight - strut, \(most : float, one : Stood) => max most (under one))
-        laid = foldList (stood, all, put (inset (look, max 0.0 (wide - line.wide)), all.tall, high))
+        laid = foldList (stood, all, put (textInset (look, max 0.0 (wide - line.wide)), all.tall, high))
         Filling(tall = all.tall + high + low, spots = laid.spots, runs = laid.runs)
 
     upTo (lines, count) = listReverse (listDrop (listReverse lines) (satSub (listLength lines) count))

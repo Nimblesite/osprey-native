@@ -500,6 +500,21 @@ for (const colorScheme of goldenThemes) {
     await expect(page.locator("#osprey-diagnostics")).toHaveText("");
     matchGalleryGoldens(shots, `select/macos-26/${colorScheme}`);
   });
+
+  test(`FerroUI WASM Direction goldens in ${colorScheme} [SHADCN-GALLERY-SAME]`, async ({ page }, testInfo) => {
+    await openGoldenPage(page, "shadcn/components/base/direction/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const email = gallery.getByLabel("البريد الإلكتروني", { exact: true }).first();
+    await expect(email).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "تسجيل الدخول", exact: true }).first()).toBeVisible();
+    const field = await email.boundingBox();
+    expect(field).not.toBeNull();
+    const clip = { x: Math.floor(field.x) - 24, y: Math.floor(field.y) - 133, width: 400, height: 278 };
+    const shots = testInfo.outputPath("shots");
+    await page.screenshot({ path: path.join(shots, "arabic-form.png"), clip, scale: "css" });
+    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    matchGalleryGoldens(shots, `direction/macos-26/${colorScheme}`);
+  });
 }
 
 test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected value [SHADCN-GALLERY-FERROUI]", async ({ page }) => {

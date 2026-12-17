@@ -121,11 +121,18 @@ module Panes
         Error _ => []
         Success art => if shows (limit, area.left + area.wide / 2.0, area.top + area.tall / 2.0) => Arts::drawn (theme, Arts::turned (art, node.dress.lay.turn), look, area, depth) else []
 
-    // A text field's words, in the middle of it.
-    entered (node : Grown, look : design::BoxStyle, area : gallery::Area, depth) =
-        lay = node.dress.lay
-        high = if lay.kept => area.top + lay.edge.top + lay.pad.top else area.top + (area.tall - look.text.lineHeight) / 2.0
-        if node.piece.kind == Entry => gallery::Painter::words (look, node.piece.text, area.left + lay.edge.left + lay.pad.left, high, depth) else []
+    // A text field's words use its inline direction and the padding on that side.
+    entered (node : Grown, look : design::BoxStyle, area : gallery::Area, depth) = if
+        node.piece.kind != Entry => []
+        else =>
+            lay = node.dress.lay
+            high = if lay.kept => area.top + lay.edge.top + lay.pad.top else area.top + (area.tall - look.text.lineHeight) / 2.0
+            left = area.left + lay.edge.left + lay.pad.left
+            right = area.left + area.wide - lay.edge.right - lay.pad.right
+            wide = gallery::Painter::wide (look, node.piece.text)
+            inset = Arranging::textInset (look, max 0.0 (right - left - wide))
+            x = if lay.mirrored => right - wide - inset else left + inset
+            gallery::Painter::words (look, node.piece.text, x, high, depth)
 
     place (spot : Spot) =
         lay = spot.box.node.dress.lay

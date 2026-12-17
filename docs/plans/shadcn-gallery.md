@@ -52,9 +52,10 @@ Accordion, Dropdown Menu, Dialog, and Select, including the selected value after
 Accordion goldens across three families, two themes and three states, plus six Select goldens. The native app suite
 checks all seven Accordion examples, the first example's animation and the frames a long article sends to the browser.
 
-Full parity still requires shaped Arabic and Hebrew text, shortcut symbols, emoji, accessible page text and comparison of
-each preview and animation. [Text measurement](https://github.com/Nimblesite/osprey/issues/646) · [Accessible roles](https://github.com/Nimblesite/osprey/issues/627) ·
-[Accordion focus ring](https://github.com/wieslawsoltes/FerroUI/issues/2384)
+The font suite checks Arabic joining, mark placement, advances and Hebrew word order against pinned OpenType data.
+Direction's Arabic form has light and dark browser goldens. Full parity requires accessible page text and comparison of
+each preview and animation. [Accessible roles](https://github.com/Nimblesite/osprey/issues/627) · [Text measurement](https://github.com/Nimblesite/osprey/issues/646) ·
+[Accordion focus ring](https://github.com/wieslawsoltes/FerroUI/issues/2384) · [Embedded browser focus](https://github.com/wieslawsoltes/FerroUI/pull/2386)
 
 ## What is ported
 
@@ -183,6 +184,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] Goldens for every preview on both hosts, in CI, movement included
   - [x] The live FerroUI WASM Accordion demo compares closed, expanded and keyboard-focused pictures in both themes and all three families (376257a0). The macOS 26 CI job uses the shared golden comparer.
   - [x] The live FerroUI WASM Select demo compares the closed picker, the open menu and the picker after choosing Blueberry, in both themes.
+  - [x] The live FerroUI WASM Direction demo holds the right-to-left Arabic labels and fields to pictures in both themes.
 - [x] The native gallery and font suites run in CI with a 95.3% line coverage gate for the gallery app (d539fffb).
 
 ## Who does what

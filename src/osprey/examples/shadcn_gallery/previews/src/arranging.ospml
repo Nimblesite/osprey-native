@@ -296,8 +296,28 @@ module Arranging
     filled (node : Grown, wide, tall) = if node.dress.lay.mirrored => flipped (poured (node, mapList (node.kids, swapped), wide, tall), wide) else poured (node, node.kids, wide, tall)
 
     poured (node : Grown, all : List<Grown>, wide, tall) =
-        lay = node.dress.lay
         kids = filterList (all, \(one : Grown) => one.dress.lay.standing != Lifted && !one.dress.lay.hidden)
+        match filterList (kids, \(one : Grown) => one.dress.lay.legend)
+            [legend, ..._] => fieldset (node, legend, filterList (kids, \one => one.piece.number != legend.piece.number), wide, tall)
+            [] => flowed (node, kids, wide, tall)
+
+    // The rendered legend precedes the fieldset's content box and does not take a flex or grid gap.
+    fieldset (node, legend : Grown, kids, wide, tall) =
+        margin = legend.dress.lay.margin
+        head = arrange (legend, fitted (legend, wide), None, tall)
+        top = points margin.top
+        inset = top + head.tall + points margin.bottom
+        remaining = match tall
+            Some high => Some(value = max 0.0 (high - inset))
+            None => None
+        body = flowed (node, kids, wide, remaining)
+        first = Spot(x = beside (margin, wide - head.wide), y = top, box = head)
+        spots = listPrepend (mapList (body.spots, \spot => moved (spot, 0.0, inset))) first
+        runs = mapList (body.runs, \(run : Run) => run(y = run.y + inset))
+        Filling(tall = inset + body.tall, spots = spots, runs = runs)
+
+    flowed (node : Grown, kids, wide, tall) =
+        lay = node.dress.lay
         match lay.shape
             RowWise => rowed (lay, kids, wide, tall)
             ColumnWise => columned (lay, kids, wide, tall)
@@ -306,6 +326,11 @@ module Arranging
             _ => if Growing::wordy kids => written (node(kids = kids), wide, tall) else stack (kids, wide, tall, 0.0, 0.0, 0.0, [])
 
     moved (spot : Spot, x, y) = spot(x = spot.x + x, y = spot.y + y)
+
+    scrolled (box : Boxed, lay : Lay) = if lay.scrollLeft == 0.0 && lay.scrollTop == 0.0 => box else
+        spots = mapList (box.spots, \spot => moved (spot, 0.0 - lay.scrollLeft, 0.0 - lay.scrollTop))
+        runs = mapList (box.runs, \(run : Run) => run(x = run.x - lay.scrollLeft, y = run.y - lay.scrollTop))
+        box(spots = spots, runs = runs)
 
     // A box's own move: how far it is nudged, and a share of its own size.
     nudged (spot : Spot, wide, tall) =
@@ -376,4 +401,4 @@ module Arranging
         runs = mapList (settled.runs, \(run : Run) => run(x = run.x + lay.edge.left + lay.pad.left, y = run.y + lay.edge.top + lay.pad.top))
         box = Boxed(node = node, wide = wide, tall = high, spots = shifted, runs = runs)
         hung = if lay.standing == InFlow => [] else hanging (box, 0.0, 0.0)
-        box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge))))
+        scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge)))), lay)

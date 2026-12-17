@@ -157,6 +157,9 @@ type Lay {
     turn: Float
     level: Int
     ratio: Float
+    scrollLeft: Float
+    scrollTop: Float
+    legend: Bool
     clips: Bool
     ellipsis: Bool
     clamp: Int

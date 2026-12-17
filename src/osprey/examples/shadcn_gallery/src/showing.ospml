@@ -122,7 +122,22 @@ module Showing
         use next <- andThen (touched (theme, dark, show, x, y, wasDown, down))
         Success(value = listAppend all next))
 
+    // `button-size-demo` on its page is "size demo".
+    title name = join (listDrop (split name "-" ?: []) 1) " "
+
+    taken (used : List<ui::Accessible>, label) = !isEmpty (filterList (used, \one => one.accessLabel == label))
+
+    numbered (used, label, n) = if taken (used, "${label} ${n}") => numbered (used, label, satAdd n 1) else "${label} ${n}"
+
+    // A name is heard once on a page: one used before says which example it is in.
+    apart (name) = \(used, one : ui::Accessible) =>
+        placed = "${one.accessLabel}, ${title name}"
+        label = if !taken (used, one.accessLabel) => one.accessLabel else if !taken (used, placed) => placed else numbered (used, placed, 2)
+        listAppend used (one(accessLabel = label))
+
+    names (shows : List<Show>) = foldList (shows, [], \(all, show : Show) => foldList (show.held, all, apart show.exhibit.source.name))
+
     (** What the examples draw, with everything that is over the page last, and their controls. *)
     export seen (shows : List<Show>) =
         base = foldList (shows, [], \(all, show : Show) => listConcat all show.shapes)
-        Drawn(shapes = foldList (shows, base, \(all, show : Show) => listConcat all show.above), controls = foldList (shows, [], \(all, show : Show) => listConcat all show.held))
+        Drawn(shapes = foldList (shows, base, \(all, show : Show) => listConcat all show.above), controls = names shows)

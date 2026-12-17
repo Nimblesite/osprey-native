@@ -51,7 +51,7 @@ A full review of `main` HEAD against the last tag. Each confirmed regression is 
 
 Offload bounded legwork. **You own every line.**
 
-- **Models:** `zai/glm-5.4` and `kimi-coding/k3.1-pro` only. Run `pi auth check --model <id>` first; on a 429, switch models.
+- **Model:** `zai/glm-5.4` only, with `--thinking max`. ❌ Kimi. Run `pi auth check --model zai/glm-5.4` first.
 - **Leash:** one file-scoped task per pi, run under `timeout`, and read its log. ❌ commits, pushes, stash/reset/checkout, threshold or gate edits, suppressions, deleting or weakening tests.
 - **Pis edit, you test:** ❌ pis running tests, builds or workspaces. Their prompt is the edit task alone; you run every check afterwards. For deduplication, follow [code-dedup → Pis](../code-dedup/SKILL.md).
 - **TMC:** it registers as `OspreyNativePi<N>` (repo, harness, number), locks before editing and posts its status. A silent pi, or one editing unlocked files: kill it, revert its work, relaunch narrower.

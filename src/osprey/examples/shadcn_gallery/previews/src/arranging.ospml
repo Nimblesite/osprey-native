@@ -34,7 +34,8 @@ module Arranging
     export across (node : Grown, room, natural) =
         lay = node.dress.lay
         wide = given (lay.wide, node, room, natural)
-        max (given (lay.leastWide, node, room, 0.0)) (min (given (lay.mostWide, node, room, 1000000.0)) wide)
+        least = max (Growing::edging lay) (given (lay.leastWide, node, room, 0.0))
+        max least (min (given (lay.mostWide, node, room, 1000000.0)) wide)
 
     fitted (node : Grown, room) = across (node, room, min node.most (max node.least (room - Growing::sideways node.dress.lay)))
 
@@ -147,7 +148,7 @@ module Arranging
             Exact _ _ => max (Growing::edging lay) (solved (lay.basis, wide))
             _ => given (lay.wide, node, wide, node.most)
         least = if lay.clips => 0.0 else min node.least (given (lay.wide, node, wide, node.least))
-        floor = if lay.leastWide == Unset => least else given (lay.leastWide, node, wide, 0.0)
+        floor = max (Growing::edging lay) (if lay.leastWide == Unset => least else given (lay.leastWide, node, wide, 0.0))
         Member(node = node, base = base, floor = floor, cap = given (lay.mostWide, node, wide, 1000000.0), size = base, frozen = false, margins = Growing::sideways lay)
 
     // The items of each line: as many as fit, when the row wraps.

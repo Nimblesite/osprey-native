@@ -4,14 +4,15 @@ namespace shadcnuitests
 module ChartJourney
     sample () =
         points = [shadcn_ui::ChartDatum(label = "May", values = [120.0, 60.0]), shadcn_ui::ChartDatum(label = "June", values = [90.0, 150.0])]
-        series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2))]
+        accent = shadcn_ui::ChartAppearance(light = design::Colours::solid (37, 99, 235), dark = design::Colours::solid (96, 165, 250))
+        series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1)), shadcn_ui::ChartSeries(label = "Mobile", colour = accent)]
         axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
         margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
         shadcn_ui::ChartPlot(series = series, data = points, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 200.0, ticks = [0.0, 100.0, 200.0])
 
-    render (theme, model, width) =
-        figure = shadcn_ui::Living::numbered (shadcn_ui::Chart::figure (model, false, "Visits in May and June", "w-full h-[200px] aspect-auto"), 0)
-        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = width, tall = 900.0, mirrored = false)
+    render (theme : shadcn::Theme, model, width, legend) =
+        figure = shadcn_ui::Living::numbered (shadcn_ui::Chart::figure (model, legend, "Visits in May and June", "w-full h-[200px] aspect-auto"), 0)
+        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = width, tall = 900.0, mirrored = false)
         wardrobe = shadcn_ui::Dressing::wardrobe (setting, figure, [])
         piece = shadcn_ui::Dressing::piece (setting, figure, wardrobe)
         ink = design::Colours::clear ()
@@ -32,10 +33,29 @@ module ChartJourney
                 expect (structuralEquals (shadcn_ui::Chart::band (place, width - 6.0, 6.0), Some(value = 1)), true)
                 expect (length place.bars, 4)
 
-    export run () = match shadcn::Themes::standard design::Light
+    rejected (model, expected) =
+        frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 310.0, tall = 146.0)
+        match shadcn_ui::Chart::laid (model, frame)
+            Error message => expect (message, expected)
+            Success _ => expect ("accepted", expected)
+
+    invalidCases (model : shadcn_ui::ChartPlot) =
+        rejected (model(least = 10.0), "the domain from 10.0 to 200.0 leaves out zero, where a bar begins")
+        rejected (model(most = 0.0), "the domain from 0.0 to 0.0 is empty")
+        rejected (model(ticks = [201.0]), "the tick 201.0 lies outside the domain")
+        rejected (model(data = [shadcn_ui::ChartDatum(label = "May", values = [1.0])]), "the row `May` has 1 values for 2 series")
+        rejected (model(data = [shadcn_ui::ChartDatum(label = "May", values = [1.0, 2.0, 3.0])]), "the row `May` has 3 values for 2 series")
+        rejected (model(series = []), "the chart has rows but no series")
+
+    themed (model, appearance) = match shadcn::Themes::standard appearance
         Error message => expect (message, "a light theme")
         Success theme =>
-            model = sample ()
             forEachList [240.0, 480.0] (\width =>
                 geometry (model, width)
-                expect (length (render (theme, model, width)), 9))
+                expect (length (render (theme, model, width, false)), 9)
+                expect (length (render (theme, model, width, true)), 13))
+
+    export run () =
+        model = sample ()
+        invalidCases model
+        forEachList [design::Light, design::Dark] (\appearance => themed (model, appearance))

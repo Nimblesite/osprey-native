@@ -1,0 +1,21 @@
+// End-to-end journey through every Slider example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Slider component page end to end. *)
+module SliderJourney
+    demoSlider () = "slider in slider-demo"
+
+    examples () = ["slider-demo", "slider-range", "slider-multiple", "slider-vertical", "slider-controlled", "slider-disabled", "slider-rtl"]
+
+    controls () = [demoSlider (), "slider in slider-range", "slider in slider-range 2", "slider in slider-multiple", "slider in slider-multiple 2", "slider in slider-multiple 3", "slider in slider-vertical", "slider in slider-vertical 2", "slider in slider-controlled", "slider in slider-controlled 2", "slider in slider-disabled, disabled", "slider in slider-rtl"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "slider")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "slider"))
+        d1 = Bench::pressOutside (Bench::tapIn (d0, "slider-demo", demoSlider ()))
+        d2 = Bench::checkDarkAndLight d1
+        Bench::checkResizes (d2, [demoSlider (), "slider in slider-disabled, disabled", "slider in slider-rtl"])
+
+    (** Runs the Slider journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

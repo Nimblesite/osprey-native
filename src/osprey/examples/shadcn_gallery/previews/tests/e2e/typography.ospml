@@ -1,0 +1,19 @@
+// End-to-end journey through every Typography example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Typography component page end to end. *)
+module TypographyJourney
+    examples () = ["typography-demo", "typography-h1", "typography-h2", "typography-h3", "typography-h4", "typography-p", "typography-blockquote", "typography-table", "typography-list", "typography-inline-code", "typography-lead", "typography-large", "typography-small", "typography-muted", "typography-rtl"]
+
+    snippets () = [["typography-demo", "Taxing Laughter"], ["typography-h1", "Taxing Laughter"], ["typography-h2", "The People of the Kingdom"], ["typography-h3", "The Joke Tax"], ["typography-h4", "People stopped telling jokes"], ["typography-p", "The king"], ["typography-blockquote", "After all"], ["typography-table", "King's Treasury"], ["typography-list", "1st level"], ["typography-inline-code", "@radix-ui/react-alert-dialog"], ["typography-lead", "A modal dialog"], ["typography-large", "Are you absolutely sure?"], ["typography-small", "Email address"], ["typography-muted", "Enter your email address."]]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "typography")
+        Bench::checkExamples (d0, examples ())
+        forEachList (snippets ()) (\pair => Bench::checkWord (d0, listGet pair 0 ?: "", listGet pair 1 ?: ""))
+        expect (Bench::showWords (d0, "typography-rtl") != "", true)
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Base UI", "React Aria", "Radix UI"])
+
+    (** Runs the Typography journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

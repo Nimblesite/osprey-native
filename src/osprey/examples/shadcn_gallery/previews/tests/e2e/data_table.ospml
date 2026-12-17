@@ -1,0 +1,32 @@
+// End-to-end journey through every Data Table example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Data Table component page end to end. *)
+module DataTableJourney
+    demo () = "data-table-demo"
+
+    examples () = [demo (), "data-table-rtl"]
+
+    controls () = ["Filter emails...", "Columns", "Select all", "Email", "Select row", "Open menu", "Select row 2", "Open menu 2", "Select row 3", "Open menu 3", "Select row 4", "Open menu 4", "Select row 5", "Open menu 5", "Previous, disabled", "Next, disabled", "تصفية البريد الإلكتروني...", "الأعمدة", "تحديد الكل", "البريد الإلكتروني", "تحديد الصف", "فتح القائمة", "السابق, disabled", "التالي, disabled"]
+
+    checkTable (d, showName, cols, menu, selAll, sortBtn, selRow, disabledBtn) =
+        _ = Bench::checkLayer (d, showName, cols, "")
+        _ = Bench::checkLayer (d, showName, menu, "")
+        d1 = Bench::checkToggle (d, showName, selAll)
+        d2 = Bench::tapIn (Bench::tapIn (d1, showName, sortBtn), showName, selRow)
+        d3 = Bench::checkDisabled (d2, showName, disabledBtn)
+        expect (!isEmpty (Bench::usedOf (d3, showName)), true)
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "data-table")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkWord (d0, demo (), "ken99@example.com")
+        Bench::checkWord (d0, demo (), "$316.00")
+        checkTable (d0, demo (), "Columns", "Open menu", "Select all", "Email", "Select row", "Previous, disabled")
+        checkTable (d0, "data-table-rtl", "الأعمدة", "فتح القائمة", "تحديد الكل", "البريد الإلكتروني", "تحديد الصف", "السابق, disabled")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Columns", "Select all", "Email", "الأعمدة"])
+
+    (** Runs the Data Table journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

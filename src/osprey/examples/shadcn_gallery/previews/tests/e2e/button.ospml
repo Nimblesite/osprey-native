@@ -1,0 +1,34 @@
+// End-to-end journey through every Button example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Button component page end to end. *)
+module ButtonJourney
+    group () = "button-group-demo"
+    spinner () = "button-spinner"
+    more () = "More Options"
+
+    examples family =
+        base = ["button-demo", "button-size", "button-default", "button-outline", "button-secondary", "button-ghost", "button-destructive", "button-link", "button-icon", "button-with-icon", "button-rounded", spinner (), group ()]
+        extra = if family == "radix" => "button-aschild" else "button-render"
+        listConcat base [extra, "button-rtl"]
+
+    controls () = ["Button", "Submit", "Extra Small", "Submit, size", "Small", "Default", "Large", "Button, default", "Outline", "Secondary", "Ghost", "Destructive", "Link", "button in button-icon", "New Branch", "Fork", "Get Started", "button in button-rounded", "Generating, disabled", "Downloading, disabled", "Go Back", "Archive", "Report", "Snooze", more (), "Login", "زر", "حذف", "إرسال", "Add", "جاري التحميل, disabled"]
+
+    checkLayout d =
+        first = Bench::at (d, "Button")
+        icon = Bench::at (d, "Submit")
+        expect (first.accessHeight, icon.accessHeight)
+        expect (round ((icon.accessLeft - first.accessLeft - first.accessWidth) * 10.0), 80.0)
+        expect ((Bench::at (d, "Extra Small")).accessHeight < (Bench::at (d, "Large")).accessHeight, true)
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "button")
+        Bench::checkExamples (d0, examples family)
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        checkLayout d0
+        d1 = Bench::checkDisabled (Bench::checkLayer (d0, group (), more (), ""), spinner (), "Generating, disabled")
+        d2 = Bench::checkDarkAndLight d1
+        Bench::checkResizes (d2, ["Button", more (), "زر"])
+
+    (** Runs the Button journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

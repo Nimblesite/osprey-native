@@ -34,6 +34,23 @@ module Laying
             use next <- andThen (build (theme, width, frame))
             Success(value = listConcat all next))
 
+    within (frame : Area, area : Area) = Areas::contains (frame, area.left, area.top)
+
+    // Whether a frame holds an example that this gallery draws.
+    drawn (examples, inlinePreviews, frame : Frame) =
+        !isEmpty (filterList (examples, \one => within (frame.place, one.frame))) || !isEmpty (filterList (inlinePreviews, \one => within (frame.place, one.area)))
+
+    soon = "Coming Soon"
+
+    // A frame with nothing to draw yet says so in its middle.
+    awaited (theme, frames, examples, inlinePreviews) =
+        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
+        look = Document::textStyle (ink, 16.0, 24.0, 500, 0.0)
+        empty = filterList (frames, \frame => !drawn (examples, inlinePreviews, frame))
+        Success(value = foldList (empty, [], \(all, frame) =>
+            place = frame.place
+            listConcat all (Painter::words (look, soon, place.left + (place.wide - Painter::wide (look, soon)) / 2.0, place.top + (place.tall - 24.0) / 2.0, 1))))
+
     article (store, location, family, slug, key, theme) =
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme))
@@ -41,7 +58,8 @@ module Laying
         use body <- andThen (Chrome::article (store.wide, location, family, slug, body, theme))
         use examples <- andThen (Accordion::laid (theme, body.frames))
         use inlinePreviews <- andThen (inlineExamples (theme, store.wide, slug, body.frames))
-        laid (store, key, theme, body, listConcat intro.shapes body.shapes, examples, inlinePreviews)
+        use waiting <- andThen (awaited (theme, body.frames, examples, inlinePreviews))
+        laid (store, key, theme, body, listConcat intro.shapes (listConcat body.shapes waiting), examples, inlinePreviews)
 
     index (store, location, key, theme) =
         use body <- andThen (ComponentsIndex::laid (store, location, theme))

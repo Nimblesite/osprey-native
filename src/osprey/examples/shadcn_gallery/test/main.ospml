@@ -299,19 +299,19 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     launchWeb ()
     opens accordionPage
     viewed (1280.0, 900.0)
-    // At rest: a 42 point trigger, two lines of 20 and 10 under them, and the line between items.
-    stands (["930", "430"], false)
+    // At rest: a 42 point trigger, 4 points, two lines of 20 and 10 under them, and the line between items.
+    stands (["970", "430"], false)
     tap returns
     hostRequested ()
     expect (opened (), ["Base UI", returns, resetQuestion, noticesTitle, billingQuestion])
-    expect (apart (shipping, returns), "930")
+    expect (apart (shipping, returns), "970")
     // The share of the way at each quarter, from a browser's cubic-bezier(0, 0, 0.58, 1): 0, 0.3781, 0.6846, 0.9065, 1.
-    // One panel of 50 points closes while one of 70 opens.
-    forEachList [["5000", "930", "430"], ["5050", "741", "695"], ["5100", "588", "909"], ["5150", "477", "1065"]] (\row =>
+    // One panel of 54 points closes while one of 74 opens.
+    forEachList [["5000", "970", "430"], ["5050", "766", "710"], ["5100", "600", "937"], ["5150", "480", "1101"]] (\row =>
         displayed (toFloat (parseInt (listGet row 0 ?: "") ?: 0), false)
         stands (listDrop row 1, true))
-    reaches (5200.0, ["430", "1130"], false)
-    halfway = ["430", "651"]
+    reaches (5200.0, ["430", "1170"], false)
+    halfway = ["430", "663"]
     // Turned back halfway, it carries on from there, with no jump, and asks for one frame at a time.
     tap returns
     displayed (6000.0, false)
@@ -319,19 +319,19 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     tap returns
     stands (halfway, false)
     reaches (6108.0, halfway, true)
-    reaches (6308.0, ["430", "1130"], false)
+    reaches (6308.0, ["430", "1170"], false)
     // Less motion: the first frame ends it.
     tap shipping
     hostRequested ()
     displayed (7000.0, true)
-    stands (["930", "430"], false)
+    stands (["970", "430"], false)
     // A host that cannot tell frames, or tells one badly, leaves the panels open or closed.
     tap returns
     step (\d => Drive::completed (d, frameTicket, false, "no frames here"))
-    expect (apart (returns, support), "1130")
+    expect (apart (returns, support), "1170")
     tap shipping
     step (\d => Drive::completed (d, frameTicket, true, "{\"now\":\"soon\"}"))
-    expect (apart (shipping, returns), "930")))
+    expect (apart (shipping, returns), "970")))
 
 opened () = mapList (filterList (tree (), \one => one.accessSelected), \one => one.accessLabel)
 
@@ -429,6 +429,30 @@ scrolls (family, slug) =
     expect (held, tree ())
     forEachList pages (\one => forEachList one.access (\control => expect (control.accessTop > 0.0 - control.accessHeight && control.accessTop < one.tall, true)))
     listLength pages
+
+steps shape = match shape
+    ui::Path drawn _ _ _ _ _ _ => toString drawn
+    _ => ""
+
+// How many times the page at `slug` writes `words`, in the gallery's 16 point medium type.
+written (slug, words) =
+    opens "/shadcn/components/base/${slug}/"
+    black = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    typography = black.text
+    look = black(text = typography(family = "Geist", size = 16.0, lineHeight = 24.0, weight = 500))
+    wanted = mapList (gallery::Painter::words (look, words, 0.0, 0.0, 1), steps)
+    shapes = foldList ((store ()).page.tiles, [], \(all, one) => listConcat all one.shapes)
+    listLength (filterList (shapes, \shape => listContains wanted (steps shape)))
+
+framesOf slug = match laid (shadcn_content::BaseUI, slug, 640.0, false)
+    Error _ => 0 - 1
+    Success flow => listLength flow.frames
+
+test ("a preview this gallery does not draw yet says Coming Soon, and one that it draws does not", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    viewed (1280.0, 900.0)
+    forEachList ["sheet", "table", "dialog", "select"] (\slug => expect (written (slug, "Coming Soon"), framesOf slug))
+    forEachList ["button", "badge"] (\slug => expect (written (slug, "Coming Soon") < framesOf slug, true))))
 
 test ("a page scrolls as canvases no taller than a browser allows, and each control is on one of them", \() => ui::Runtime::checked (\() =>
     launchWeb ()

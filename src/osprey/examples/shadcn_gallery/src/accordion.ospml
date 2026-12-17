@@ -9,6 +9,10 @@ module Accordion
     (** The page that has these examples in each family. *)
     export selected slug = slug == "accordion"
 
+    // [SHADCN-ACCORDION-ROOM] The space over an answer, and what a trigger reaches past its words at each side for its focus ring.
+    room = 4.0
+    reach = 8.0
+
     style (theme, part, states) =
         use element <- andThen (shadcn::Shadcn::part (theme, 1280, shadcn::Accordion(part = part, last = false)))
         Success(value = shadcn::Cascade::paint (element, states))
@@ -35,7 +39,7 @@ module Accordion
     lettered (example : DisclosureExample, trigger, body : design::BoxStyle, width, item : Disclosure, last) =
         lines = Document::wrap (body, width, item.answer)
         Lettering(key = "${example.name}/${item.id}", item = item, question = Painter::words (trigger, item.question, 0.0, 0.0, 1),
-        answer = Document::placed (body, 0.0, 0.0, lines), full = body.text.lineHeight * toFloat (listLength lines) + 10.0, last = last)
+        answer = Document::placed (body, 0.0, 0.0, lines), full = body.text.lineHeight * toFloat (listLength lines) + 10.0 + room, last = last)
 
     items (example : DisclosureExample, theme, body, width, rest) = match rest
         [] => Success(value = [])
@@ -64,7 +68,7 @@ module Accordion
     everyRow (placed : List<PlacedExample>) = foldList (placed, [], \(all, one) => listConcat all one.rows)
 
     (** The trigger under the pointer, unless it is disabled: its example and item. *)
-    export target (placed, x, y) = match filterList (everyRow placed, \row => !row.lettering.item.disabled && Areas::contains (row.trigger, x, y))
+    export target (placed, x, y) = match filterList (everyRow placed, \row => !row.lettering.item.disabled && Areas::contains (reaching row.trigger, x, y))
         [row, ..._] => row.lettering.key
         [] => ""
 
@@ -124,7 +128,7 @@ module Accordion
             false => words
 
     answered (row : DisclosureRow) = match row.height > row.trigger.tall
-        true => mapList (row.lettering.answer, \shape => Tiles::moved (shape, row.trigger.left, row.trigger.top + row.trigger.tall))
+        true => mapList (row.lettering.answer, \shape => Tiles::moved (shape, row.trigger.left, row.trigger.top + row.trigger.tall + room))
         false => []
 
     rowShapes (theme, store, boxed, row : DisclosureRow, inks : AccordionInks) =
@@ -163,10 +167,12 @@ module Accordion
         use icon <- andThen (style (theme, shadcn::AccordionTriggerIcon, design::States::rest ()))
         foldList (placed, Success(value = []), appendExample (theme, store, AccordionInks(ground = store.page.ground, divider = divider, icon = icon)))
 
+    reaching (area : Area) = area(left = area.left - reach, wide = area.wide + reach * 2.0)
+
     // A canvas control cannot say that it is disabled, so its name does.
     label item = match item.disabled
         true => "${item.question}, disabled"
         false => item.question
 
     (** The same triggers by their readable names and open states. *)
-    export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.lettering.item, row.trigger, listContains expanded row.lettering.key))
+    export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.lettering.item, reaching row.trigger, listContains expanded row.lettering.key))

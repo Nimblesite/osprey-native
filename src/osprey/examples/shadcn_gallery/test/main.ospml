@@ -458,7 +458,7 @@ sentRows () = match scene ()
     ui::Framed _ (ui::Stack _ tiles) => mapList (tiles, sentBy)
     _ => []
 
-scrolledTo (top, tall) = step (\d => Drive::completed (d, "gallery-scrolled", true, "{\"top\":${top},\"tall\":${tall}}"))
+scrolledTo (top, tall) = step (\d => Drive::completed (d, gallery::Scrolling::ticket, true, "{\"top\":${top},\"tall\":${tall}}"))
 
 // Rows of 88 bytes whose storage doubles as it grows: two frames past this many overflow a browser's 64 MB bridge.
 mostRows = 190650
@@ -469,7 +469,7 @@ test ("however long a page is, it sends only what is near the screen, and draws 
         opens "/shadcn/components/base/${slug}/"
         count = listLength (sheets ())
         check "${slug} has a long article" true (count > 8)
-        step (\d => Drive::completed (d, "gallery-scrolled", false, "no scrolling here"))
+        step (\d => Drive::completed (d, gallery::Scrolling::ticket, false, "no scrolling here"))
         full = sentRows ()
         expect (driven.drivenSeen.renderedRequests, [])
         forEachList (range (0, count) |> toList) (\n =>
@@ -489,5 +489,5 @@ test ("however long a page is, it sends only what is near the screen, and draws 
     scrolledTo (0.0, 900.0)
     expect (length (tree ()), offered)
     // A host that cannot say where the page is leaves every canvas drawn, and asks no more.
-    step (\d => Drive::completed (d, "gallery-scrolled", false, "no scrolling here"))
+    step (\d => Drive::completed (d, gallery::Scrolling::ticket, false, "no scrolling here"))
     expect (driven.drivenSeen.renderedRequests, [])))

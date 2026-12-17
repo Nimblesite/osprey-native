@@ -1,0 +1,34 @@
+// Upstream's examples/base/drawer-nested.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Drawer
+import shadcn_ui::Elements
+
+(** Upstream's `drawer-nested`. *)
+module DrawerNested
+    nested () = Drawer::root [
+        Drawer::trigger (Button::root ([Button::outline ()], [Elements::said "Open Nested Drawer"])),
+        Drawer::panel (shadcn_ui::Beyond, true, false, "", [
+            Drawer::header [
+                Drawer::title [Elements::said "Nested Drawer"],
+                Drawer::description [Elements::said "This drawer is nested inside another drawer."]
+            ],
+            Elements::box ("flex-1 p-4", [Elements::box ("size-full rounded-2xl bg-muted", [])]),
+            Drawer::footer [Drawer::close (Button::root ([Button::outline ()], [Elements::said "Close"]))]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () =
+        trigger = Drawer::trigger (Button::root ([Button::secondary ()], [Elements::said "Open Drawer"]))
+        header = Drawer::header [
+            Drawer::title [Elements::said "Drawer"],
+            Drawer::description [Elements::said "Open another drawer from the same direction."]
+        ]
+        body = Elements::box ("flex-1 p-4", [Elements::box ("size-full bg-muted", [])])
+        footer = Drawer::footer [
+            nested (),
+            Drawer::close (Button::root ([Button::outline ()], [Elements::said "Close"]))
+        ]
+        Drawer::root [trigger, Drawer::panel (shadcn_ui::Beyond, true, false, "", [header, body, footer])]

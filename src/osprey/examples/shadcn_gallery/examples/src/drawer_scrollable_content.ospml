@@ -1,0 +1,26 @@
+// Upstream's examples/base/drawer-scrollable-content.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Drawer
+import shadcn_ui::Elements
+
+(** Upstream's `drawer-scrollable-content`. *)
+module DrawerScrollableContent
+    paragraph _ = Elements::plain (shadcn_ui::TagParagraph, "mb-4 leading-normal", [
+        Elements::said "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+    ])
+
+    (** What the example shows. *)
+    export view () =
+        trigger = Drawer::trigger (Button::root ([Button::outline ()], [Elements::said "Scrollable Content"]))
+        header = Drawer::header [
+            Drawer::title [Elements::said "Move Goal"],
+            Drawer::description [Elements::said "Set your daily activity goal."]
+        ]
+        body = Elements::box ("no-scrollbar overflow-y-auto px-4", mapList ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], paragraph))
+        footer = Drawer::footer [
+            Button::root ([], [Elements::said "Submit"]),
+            Drawer::close (Button::root ([Button::outline ()], [Elements::said "Cancel"]))
+        ]
+        Drawer::root [trigger, Drawer::panel (shadcn_ui::Beyond, true, false, "", [header, body, footer])]

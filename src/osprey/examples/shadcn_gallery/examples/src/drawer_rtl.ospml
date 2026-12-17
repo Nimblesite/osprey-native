@@ -1,0 +1,46 @@
+// Upstream's examples/base/drawer-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Chart
+import shadcn_ui::Drawer
+import shadcn_ui::Elements
+
+(** Upstream's `drawer-rtl`. *)
+module DrawerRtl
+    datum value = shadcn_ui::ChartDatum(label = "", values = [value])
+
+    goals () = mapList ([400.0, 300.0, 200.0, 300.0, 200.0, 278.0, 189.0, 239.0, 300.0, 200.0, 278.0, 189.0, 349.0], datum)
+
+    bars () =
+        series = [shadcn_ui::ChartSeries(label = "Goal", colour = shadcn_ui::ChartToken(token = shadcn::TokenForeground))]
+        axis = shadcn_ui::ChartAxis(labels = false, tall = 0.0, tickMargin = 0.0)
+        margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
+        model = shadcn_ui::ChartPlot(series = series, data = goals (), margins = margins, axis = axis, grid = false, radius = 2.0, mirrored = true, least = 0.0, most = 400.0, ticks = [])
+        Chart::figure (model, false, "هدف النشاط اليومي", "h-[120px] w-full")
+
+    roundButton (icon, label) = Elements::called (Elements::styled (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (icon, "")]), "h-8 w-8 shrink-0 rounded-full"), label)
+
+    (** What the example shows. *)
+    export view () =
+        trigger = Drawer::trigger (Button::root ([Button::outline ()], [Elements::said "فتح الدرج"]))
+        header = Drawer::header [
+            Drawer::title [Elements::said "نقل الهدف"],
+            Drawer::description [Elements::said "حدد هدف نشاطك اليومي."]
+        ]
+        body = Elements::box ("p-4 pb-0", [
+            Elements::box ("flex items-center justify-center space-x-2", [
+                roundButton (shadcn_ui::IconMinus, "تقليل"),
+                Elements::box ("flex-1 text-center", [
+                    Elements::box ("text-7xl font-bold tracking-tighter", [Elements::said "٣٥٠"]),
+                    Elements::box ("text-[0.70rem] text-muted-foreground uppercase", [Elements::said "سعرات حرارية/يوم"])
+                ]),
+                roundButton (shadcn_ui::IconPlus, "زيادة")
+            ]),
+            Elements::box ("mt-3 h-[120px]", [bars ()])
+        ])
+        footer = Drawer::footer [
+            Button::root ([], [Elements::said "إرسال"]),
+            Drawer::close (Button::root ([Button::outline ()], [Elements::said "إلغاء"]))
+        ]
+        Drawer::root [trigger, Drawer::panel (shadcn_ui::Below, true, true, "", [Elements::box ("mx-auto w-full max-w-sm", [header, body, footer])])]

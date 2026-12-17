@@ -4,10 +4,10 @@ namespace preview
 (** A preview on the page, reacting to the controls a person uses. *)
 module Exhibits
     // The first piece in `tree` numbered `at`, in reading order.
-    found (tree : Piece, at) =
-        if tree.number == at => Some(value = tree) else firstSome (mapList (tree.kids, \(kid : Piece) => found (kid, at)))
+    found (tree : shadcn_ui::Piece, at) =
+        if tree.number == at => Some(value = tree) else firstSome (mapList (tree.kids, \(kid : shadcn_ui::Piece) => found (kid, at)))
 
-    firstSome (found : List<Option<Piece>>) = match found
+    firstSome (found : List<Option<shadcn_ui::Piece>>) = match found
         [] => None
         [one, ...rest] => match one
             Some piece => Some(value = piece)
@@ -18,11 +18,11 @@ module Exhibits
         [] => None
 
     // `tree` with the piece numbered `swap.at` replaced by `swap.piece`, wherever it lies; the rest keep their numbers.
-    swapped (tree : Piece, swap : Swap) =
-        if tree.number == swap.at => swap.piece else tree(kids = mapList (tree.kids, \(kid : Piece) => swapped (kid, swap)))
+    swapped (tree : shadcn_ui::Piece, swap : Swap) =
+        if tree.number == swap.at => swap.piece else tree(kids = mapList (tree.kids, \(kid : shadcn_ui::Piece) => swapped (kid, swap)))
 
     // `tree` with every one of `change`'s swaps, in turn.
-    applied (tree : Piece, change : Change) = foldList (change.swaps, tree, swapped)
+    applied (tree : shadcn_ui::Piece, change : Change) = foldList (change.swaps, tree, swapped)
 
     // Every change recorded for `control`.
     changesOf (source : Source, control) = filterList (source.changes, \(one : Change) => one.control == control)
@@ -34,7 +34,7 @@ module Exhibits
         Some change => Some(value = change)
         None => firstOf (changesOf (source, control))
 
-    withChange (source : Source, tree : Piece, control) = match showing (source, control)
+    withChange (source : Source, tree : shadcn_ui::Piece, control) = match showing (source, control)
         Some change => applied (tree, change)
         None => tree
 
@@ -45,15 +45,15 @@ module Exhibits
     without (used : List<int>, numbers : List<int>) = filterList (used, \one => !listContains numbers one)
 
     // The piece whose own kids hold the piece numbered `control`, where it lies in `tree`.
-    parentOf (tree : Piece, control) =
-        numbers = mapList (tree.kids, \(kid : Piece) => kid.number)
-        if listContains numbers control => Some(value = tree) else firstSome (mapList (tree.kids, \(kid : Piece) => parentOf (kid, control)))
+    parentOf (tree : shadcn_ui::Piece, control) =
+        numbers = mapList (tree.kids, \(kid : shadcn_ui::Piece) => kid.number)
+        if listContains numbers control => Some(value = tree) else firstSome (mapList (tree.kids, \(kid : shadcn_ui::Piece) => parentOf (kid, control)))
 
     // The roles that stay on when used again: one of a group, like tabs, radios and options.
-    grouped (one : Piece) = listContains [TabRole, RadioRole, OptionRole] one.role
+    grouped (one : shadcn_ui::Piece) = listContains [shadcn_ui::TabRole, shadcn_ui::RadioRole, shadcn_ui::OptionRole] one.role
 
     // Whether `one` lies in a layer open over the page, rather than on the page.
-    inside (one : Piece) = one.number >= 100000
+    inside (one : shadcn_ui::Piece) = one.number >= 100000
 
     pickStride = 1000000
 
@@ -72,36 +72,36 @@ module Exhibits
         layersOf = foldList (changesOf (source, opener), [], \(so : List<Layer>, one : Change) => listConcat so one.layers)
         match firstSome (mapList (layersOf, \(one : Layer) => found (one.piece, option)))
             Some piece =>
-                said = Reaches::words piece
+                said = shadcn_ui::Reaches::words piece
                 if said != "" => said else trim piece.label
             None => ""
 
-    firstSaid (piece : Piece) = if piece.kind == Said && piece.text != "" => piece.text else match filterList (mapList (piece.kids, firstSaid), \s => s != "")
+    firstSaid (piece : shadcn_ui::Piece) = if piece.kind == shadcn_ui::Said && piece.text != "" => piece.text else match filterList (mapList (piece.kids, firstSaid), \s => s != "")
         [text, ..._] => text
         [] => ""
 
-    replaceKids (kids : List<Piece>, chosen, done, changed) = match kids
+    replaceKids (kids : List<shadcn_ui::Piece>, chosen, done, changed) = match kids
         [] => listReverse done
         [kid, ...rest] => if changed => replaceKids (rest, chosen, listPrepend done kid, true) else
             next = replaceSaid (kid, chosen)
             replaceKids (rest, chosen, listPrepend done next, !(structuralEquals (next, kid)))
 
-    replaceSaid (piece : Piece, chosen) = if
-        piece.kind == Said && piece.text != "" => piece(text = chosen)
+    replaceSaid (piece : shadcn_ui::Piece, chosen) = if
+        piece.kind == shadcn_ui::Said && piece.text != "" => piece(text = chosen)
         else => piece(kids = replaceKids (piece.kids, chosen, [], false))
 
-    renamed (piece : Piece, chosen) =
+    renamed (piece : shadcn_ui::Piece, chosen) =
         old = firstSaid piece
         label = if piece.label == "" || (old != "" && contains (piece.label, old)) => chosen else piece.label
         updated = replaceSaid (piece, chosen)
-        if piece.kind == Entry => piece(text = chosen, label = chosen) else updated(label = label)
+        if piece.kind == shadcn_ui::Entry => piece(text = chosen, label = chosen) else updated(label = label)
 
-    appliedPick (tree : Piece, opener, chosen) = if
+    appliedPick (tree : shadcn_ui::Piece, opener, chosen) = if
         chosen == "" => tree
         tree.number == opener => renamed (tree, chosen)
-        else => tree(kids = mapList (tree.kids, \(kid : Piece) => appliedPick (kid, opener, chosen)))
+        else => tree(kids = mapList (tree.kids, \(kid : shadcn_ui::Piece) => appliedPick (kid, opener, chosen)))
 
-    withPick (source : Source, tree : Piece, control) =
+    withPick (source : Source, tree : shadcn_ui::Piece, control) =
         opener = pickOpener control
         appliedPick (tree, opener, optionText (source, opener, pickOption control))
 
@@ -115,15 +115,15 @@ module Exhibits
     bare () = design::Styles::plain (design::Colours::clear ())
 
     // A page box nobody has laid out yet.
-    nothing (piece : Piece) = Boxed(node = Grown(piece = piece, dress = Dress(lay = Dresses::plain (), rest = [], hovered = [], pressed = []), look = bare (), least = 0.0, most = 0.0, kids = []), wide = 0.0, tall = 0.0, spots = [], runs = [])
+    nothing (piece : shadcn_ui::Piece) = shadcn_ui::Boxed(node = shadcn_ui::Grown(piece = piece, dress = shadcn_ui::Dress(lay = shadcn_ui::Dresses::plain (), rest = [], hovered = [], pressed = []), look = bare (), least = 0.0, most = 0.0, kids = []), wide = 0.0, tall = 0.0, spots = [], runs = [])
 
     (** The preview `source` set on the page at `left` and `top`, before anyone touches it. *)
     export begun (source : Source, left, top) = Exhibit(source = source, used = [], left = left, top = top, box = nothing source.piece, over = [])
 
     (** The preview's tree as it stands: every used control's swaps, then any picked option values. *)
     export current (exhibit : Exhibit) =
-        swappedTree = foldList (filterList (exhibit.used, \c => c >= 0), exhibit.source.piece, \(tree : Piece, control) => withChange (exhibit.source, tree, control))
-        foldList (filterList (exhibit.used, \c => c < 0), swappedTree, \(tree : Piece, control) => withPick (exhibit.source, tree, control))
+        swappedTree = foldList (filterList (exhibit.used, \c => c >= 0), exhibit.source.piece, \(tree : shadcn_ui::Piece, control) => withChange (exhibit.source, tree, control))
+        foldList (filterList (exhibit.used, \c => c < 0), swappedTree, \(tree : shadcn_ui::Piece, control) => withPick (exhibit.source, tree, control))
 
     (** What using `control` in `way` changes, if the preview recorded it. *)
     export changeOf (exhibit : Exhibit, control, way : Way) = changeIn (exhibit.source, control, way)
@@ -142,13 +142,13 @@ module Exhibits
     // `used` with `control` turned on, or off when it was on.
     toggled (used : List<int>, control) = if listContains used control => without (used, [control]) else listAppend used control
 
-    shuts (before : Piece, after : Piece) =
+    shuts (before : shadcn_ui::Piece, after : shadcn_ui::Piece) =
         if !before.facts.open => false else match found (after, before.number)
             Some changed => !changed.facts.open
             None => false
 
     // Find initially open disclosures that the captured replacement closes.
-    closedIn (before : Piece, after : Piece) =
+    closedIn (before : shadcn_ui::Piece, after : shadcn_ui::Piece) =
         own = if shuts (before, after) => [before.number] else []
         foldList (before.kids, own, \(all, kid) => listConcat all (closedIn (kid, after)))
 
@@ -162,7 +162,7 @@ module Exhibits
         Some change => foldList (change.swaps, [], shutdowns source.piece)
 
     // Changes that close the same initial disclosure came from alternatives in one group.
-    discloses (source : Source, rest, one : Piece) =
+    discloses (source : Source, rest, one : shadcn_ui::Piece) =
         closed = closes (source, one.number)
         peers = if isEmpty closed => [] else filterList (rest, \control =>
             !isEmpty (filterList (closes (source, control), \initial => listContains closed initial)))
@@ -174,35 +174,35 @@ module Exhibits
             else => listAppend other one.number
 
     // The exhibit once `one` on the page is used: any other layer closes; a tab, radio or option stays on and turns off its group; anything else turns on, or off.
-    onPage (exhibit : Exhibit, one : Piece) =
+    onPage (exhibit : Exhibit, one : shadcn_ui::Piece) =
         rest = filterList (exhibit.used, \control => control == one.number || !opens (exhibit.source, control))
         turned = if grouped one => listAppend (without (rest, siblings (exhibit, one))) one.number else discloses (exhibit.source, rest, one)
         exhibit(used = turned)
 
     // The roles that, used inside a layer, close it: a menu item, an option, or a button that finishes it. Anything else is left alone.
-    closing (one : Piece) = grouped one || one.role == ButtonRole || one.role == MenuRole || one.role == MenuCheckRole || one.role == MenuRadioRole
+    closing (one : shadcn_ui::Piece) = grouped one || one.role == shadcn_ui::ButtonRole || one.role == shadcn_ui::MenuRole || one.role == shadcn_ui::MenuCheckRole || one.role == shadcn_ui::MenuRadioRole
 
     // The exhibit once `one` inside an open layer is used.
-    inLayer (exhibit : Exhibit, one : Piece) =
+    inLayer (exhibit : Exhibit, one : shadcn_ui::Piece) =
         opener = activeOpener exhibit
         if
-            one.role == OptionRole && opener >= 0 =>
+            one.role == shadcn_ui::OptionRole && opener >= 0 =>
                 kept = filterList (shut exhibit, \control => control >= 0 || pickOpener control != opener)
                 exhibit(used = listAppend kept (encodedPick (opener, one.number)))
             closing one => dismissed exhibit
             else => exhibit
 
-    siblings (exhibit : Exhibit, one : Piece) = match parentOf (current exhibit, one.number)
-        Some above => mapList (above.kids, \(kid : Piece) => kid.number)
+    siblings (exhibit : Exhibit, one : shadcn_ui::Piece) = match parentOf (current exhibit, one.number)
+        Some above => mapList (above.kids, \(kid : shadcn_ui::Piece) => kid.number)
         None => []
 
     // The one that was on at first is on again once the others of its group are off.
-    back (exhibit : Exhibit, one : Piece) = exhibit(used = without (shut exhibit, siblings (exhibit, one)))
+    back (exhibit : Exhibit, one : shadcn_ui::Piece) = exhibit(used = without (shut exhibit, siblings (exhibit, one)))
 
     // Whether the preview recorded nothing for using `one` in `way`.
-    unrecorded (source : Source, one : Piece, way : Way) = isEmpty (filterList (changesOf (source, one.number), \(change : Change) => change.way == way))
+    unrecorded (source : Source, one : shadcn_ui::Piece, way : Way) = isEmpty (filterList (changesOf (source, one.number), \(change : Change) => change.way == way))
 
-    touched (exhibit : Exhibit, one : Piece, way : Way) =
+    touched (exhibit : Exhibit, one : shadcn_ui::Piece, way : Way) =
         if
             inside one => inLayer (exhibit, one)
             unrecorded (exhibit.source, one, way) && grouped one => back (exhibit, one)
@@ -231,45 +231,45 @@ module Exhibits
     portal (layer : Layer) = layer.place.tall <= 0.0 && layer.place.wide > 0.0
 
     zeroReach reach = match reach
-        Exact share points => share == 0.0 && points == 0.0
+        shadcn_ui::Exact share points => share == 0.0 && points == 0.0
         _ => false
 
-    pinnedAll (lay : Lay) =
+    pinnedAll (lay : shadcn_ui::Lay) =
         pins = lay.pins
-        lay.standing == Lifted && zeroReach pins.top && zeroReach pins.right && zeroReach pins.bottom && zeroReach pins.left
+        lay.standing == shadcn_ui::Lifted && zeroReach pins.top && zeroReach pins.right && zeroReach pins.bottom && zeroReach pins.left
 
     (** Whether a grown portal root holds a full-viewport backdrop scrim (dialog, alert dialog, sheet, drawer, command). *)
-    export modal (layer : Layer, node : Grown) = portal layer && !isEmpty (filterList (node.kids, \(kid : Grown) => pinnedAll kid.dress.lay && kid.look.paint != design::NoPaint))
+    export modal (layer : Layer, node : shadcn_ui::Grown) = portal layer && !isEmpty (filterList (node.kids, \(kid : shadcn_ui::Grown) => pinnedAll kid.dress.lay && kid.look.paint != design::NoPaint))
 
     (** The visible window area a modal covers: the real window when the trigger is on screen, else centred over the preview frame. *)
-    export modalWindow (window : gallery::Area, trigger : gallery::Area, frame : gallery::Area) =
+    export modalWindow (window : shadcn_ui::Area, trigger : shadcn_ui::Area, frame : shadcn_ui::Area) =
         wide = max 1.0 window.wide
         tall = max 1.0 window.tall
         onScreen = trigger.wide > 0.0 && trigger.top + trigger.tall > window.top && trigger.top < window.top + tall
         top = if onScreen => window.top else max 0.0 (frame.top + frame.tall / 2.0 - tall / 2.0)
-        gallery::Area(left = window.left, top = top, wide = wide, tall = tall)
+        shadcn_ui::Area(left = window.left, top = top, wide = wide, tall = tall)
 
     (** The viewport height a layer's lifted children lay out against, or none when the layer sizes to its own content. *)
     export viewport (layer : Layer) = if portal layer => Some(value = 900.0) else None
 
-    portalAt (layer : Layer, trigger : gallery::Area, frame : gallery::Area, wide, tall) =
+    portalAt (layer : Layer, trigger : shadcn_ui::Area, frame : shadcn_ui::Area, wide, tall) =
         left = if trigger.wide > 0.0 && layer.beside.wide > 0.0 => trigger.left - layer.beside.left + layer.place.left else frame.left + layer.place.left
         top = if trigger.wide > 0.0 && layer.beside.wide > 0.0 => trigger.top - layer.beside.top + layer.place.top else frame.top + layer.place.top
-        gallery::Area(left = left, top = top, wide = wide, tall = tall)
+        shadcn_ui::Area(left = left, top = top, wide = wide, tall = tall)
 
     // How far upstream had the layer beside its trigger. Its page-wide overlay strip, with no height of its own, says nothing: the layer then opens at the trigger's side.
     across (layer : Layer) = if layer.place.tall > 0.0 => layer.place.left - layer.beside.left else 0.0
 
-    down (layer : Layer, trigger : gallery::Area) = if layer.place.tall > 0.0 => layer.place.top - layer.beside.top else trigger.tall
+    down (layer : Layer, trigger : shadcn_ui::Area) = if layer.place.tall > 0.0 => layer.place.top - layer.beside.top else trigger.tall
 
     // `left` kept inside the frame's two sides.
-    within (frame : gallery::Area, left, wide) = max frame.left (min left (frame.left + max 0.0 (frame.wide - wide)))
+    within (frame : shadcn_ui::Area, left, wide) = max frame.left (min left (frame.left + max 0.0 (frame.wide - wide)))
 
-    centred (frame : gallery::Area, wide) = frame.left + max 0.0 (frame.wide - wide) / 2.0
+    centred (frame : shadcn_ui::Area, wide) = frame.left + max 0.0 (frame.wide - wide) / 2.0
 
     (** Where a layer `wide` by `tall` is drawn: a portal aligns the captured trigger with the live trigger; a popup keeps its distance from `trigger` within the frame's sides; a dialog, sheet or drawer is centred over the frame. *)
-    export placed (layer : Layer, trigger : gallery::Area, _exhibit : Exhibit, frame : gallery::Area, wide, tall) =
+    export placed (layer : Layer, trigger : shadcn_ui::Area, _exhibit : Exhibit, frame : shadcn_ui::Area, wide, tall) =
         if
             portal layer => portalAt (layer, trigger, frame, wide, tall)
-            layer.beside.wide > 0.0 => gallery::Area(left = within (frame, trigger.left + across layer, wide), top = trigger.top + down (layer, trigger), wide = wide, tall = tall)
-            else => gallery::Area(left = centred (frame, wide), top = frame.top + max 0.0 (frame.tall - tall) / 2.0, wide = wide, tall = tall)
+            layer.beside.wide > 0.0 => shadcn_ui::Area(left = within (frame, trigger.left + across layer, wide), top = trigger.top + down (layer, trigger), wide = wide, tall = tall)
+            else => shadcn_ui::Area(left = centred (frame, wide), top = frame.top + max 0.0 (frame.tall - tall) / 2.0, wide = wide, tall = tall)

@@ -250,7 +250,7 @@ app-suites:
 	$(BIN) src/osprey/examples/mobile/inbox/test --run
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/test --coverage-json $(COVERAGE_OUT)/shadcn-gallery.json
-	$(BIN) test src/osprey/examples/shadcn_gallery/letters/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-letters.json
+	$(BIN) test src/osprey/packages/shadcn/letters/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-letters.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/previews/data/tests
 	$(BIN) test src/osprey/examples/shadcn_gallery/previews/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-previews.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/previews/e2e --coverage-json $(COVERAGE_OUT)/shadcn-gallery-journeys.json
@@ -318,7 +318,8 @@ TYPEDIAGRAM_VERSION := 0.14.0
 TYPEDIAGRAM_SHA256 := 70b9c89a39a1b32cbfca03cb4f7e35850ab190f5b3f75d8c41476f42990ee257
 DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/shadcn/parts.td:packages/shadcn/src/parts_model.ospml:shadcn packages/shadcn/catalog.td:packages/shadcn/src/catalog.ospml:shadcn packages/shadcn/shadcn.td:packages/shadcn/src:shadcn packages/shadcn/tests/oracle/oracle.td:packages/shadcn/tests/oracle:shadcn_oracle packages/uitest/uitest.td:packages/uitest/src:uitest examples/shadcn_gallery/content/content.td:examples/shadcn_gallery/content/src:shadcn_content \
 	examples/shadcn_gallery/gallery.td:examples/shadcn_gallery/src:gallery examples/shadcn_gallery/previews/previews.td:examples/shadcn_gallery/previews/src:preview \
-	examples/shadcn_gallery/letters/letters.td:examples/shadcn_gallery/letters/src:shadcn_letters
+	packages/shadcn/letters/letters.td:packages/shadcn/letters/src:shadcn_letters packages/shadcn/ui/ui.td:packages/shadcn/ui/src:shadcn_ui
+DESIGN_MODELS += packages/shadcn/disclosures.td:packages/shadcn/src/disclosure_model.ospml:shadcn
 design-models:
 	mkdir -p target/typediagram
 	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null

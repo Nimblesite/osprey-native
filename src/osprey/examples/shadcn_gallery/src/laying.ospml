@@ -9,7 +9,7 @@ module Laying
 
     (** The box of `ground` that a canvas `tall` points tall starts with. *)
     export grounded (wide, ground, tall) =
-        Painter::fill (ground, Area(left = 0.0, top = 0.0, wide = wide, tall = tall), 0.0, 0)
+        shadcn_ui::Painter::fill (ground, shadcn_ui::Area(left = 0.0, top = 0.0, wide = wide, tall = tall), 0.0, 0)
 
     (** No page yet. *)
     export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], codes = [], examples = [], shows = [], tiles = [])
@@ -28,7 +28,7 @@ module Laying
         codes = foldList (body.frames, [], withCode)
         Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, codes = codes, examples = examples, shows = shows, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
 
-    within (frame : Area, area : Area) = Areas::contains (frame, area.left, area.top)
+    within (frame : shadcn_ui::Area, area : shadcn_ui::Area) = shadcn_ui::Areas::contains (frame, area.left, area.top)
 
     // Whether a frame holds an example that this gallery draws.
     drawn (examples, frame : Frame) = !isEmpty frame.shows || !isEmpty (filterList (examples, \one => within (frame.place, one.frame)))
@@ -42,7 +42,7 @@ module Laying
         empty = filterList (frames, \frame => !drawn (examples, frame))
         Success(value = foldList (empty, [], \(all, frame) =>
             place = frame.place
-            listConcat all (Painter::words (look, soon, place.left + (place.wide - Painter::wide (look, soon)) / 2.0, place.top + (place.tall - 24.0) / 2.0, 1))))
+            listConcat all (shadcn_ui::Painter::words (look, soon, place.left + (place.wide - shadcn_ui::Painter::wide (look, soon)) / 2.0, place.top + (place.tall - 24.0) / 2.0, 1))))
 
     article (store, location, family, slug, key, theme) =
         use component <- andThen (shadcn_content::Pages::find (family, slug))

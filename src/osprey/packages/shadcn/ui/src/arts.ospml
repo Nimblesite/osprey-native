@@ -1,5 +1,5 @@
 // [SHADCN-GALLERY-OSPREY] The previews' pictures: each read from one line of text, turned about its middle, and drawn to fit a frame.
-namespace preview
+namespace shadcn_ui
 
 (** Reads and paints the previews' pictures. *)
 module Arts
@@ -49,7 +49,7 @@ module Arts
     // The view of a picture: `0 0 24 24`.
     seen text =
         parts = fields (text, " ")
-        gallery::Area(left = number (listGet parts 0 ?: "0"), top = number (listGet parts 1 ?: "0"), wide = number (listGet parts 2 ?: "0"), tall = number (listGet parts 3 ?: "0"))
+        Area(left = number (listGet parts 0 ?: "0"), top = number (listGet parts 1 ?: "0"), wide = number (listGet parts 2 ?: "0"), tall = number (listGet parts 3 ?: "0"))
 
     // The numbers of a mark's points: every x then every y.
     numbers text = mapList (fields (text, " "), number)
@@ -66,7 +66,7 @@ module Arts
 
     pictured parts = match parts
         [view, ...rest] => Art(view = seen view, marks = mapList (filterList (rest, \one => trim one != ""), mark))
-        [] => Art(view = gallery::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0), marks = [])
+        [] => Art(view = Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0), marks = [])
 
     (** The picture on one line of the pictures' text: its view, then its marks from the back. *)
     export read text = pictured (split text "^" ?: [])
@@ -95,10 +95,10 @@ module Arts
         _ => []
 
     // How much the view grows to fill `area` without losing its shape.
-    fit (view : gallery::Area, area : gallery::Area) = if view.wide <= 0.0 || view.tall <= 0.0 => 1.0 else min (area.wide / view.wide) (area.tall / view.tall)
+    fit (view : Area, area : Area) = if view.wide <= 0.0 || view.tall <= 0.0 => 1.0 else min (area.wide / view.wide) (area.tall / view.tall)
 
     // Where a point of the view stands in `area`: centred, as an SVG's `xMidYMid meet` places it.
-    spot (view : gallery::Area, area : gallery::Area, scale) = \(point : List<float>) =>
+    spot (view : Area, area : Area, scale) = \(point : List<float>) =>
         left = area.left + (area.wide - view.wide * scale) / 2.0
         top = area.top + (area.tall - view.tall * scale) / 2.0
         [left + ((listGet point 0 ?: 0.0) - view.left) * scale, top + ((listGet point 1 ?: 0.0) - view.top) * scale]
@@ -127,6 +127,6 @@ module Arts
         Lettered fill size weight x y text => worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text)
 
     (** `art` drawn to fit `area` as an SVG's `xMidYMid meet` would: scaled evenly and centred, its lines `width` thick, its words on their baselines, all in `look`'s ink where they say `current` and at `look`'s opacity. *)
-    export drawn (theme, art : Art, look : design::BoxStyle, area : gallery::Area, depth) =
+    export drawn (theme, art : Art, look : design::BoxStyle, area : Area, depth) =
         view = art.view
         gathered (mapList (art.marks, drawnMark (theme, look, view, area, fit (view, area), depth)))

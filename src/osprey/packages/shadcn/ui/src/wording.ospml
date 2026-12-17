@@ -1,5 +1,5 @@
 // [SHADCN-GALLERY-OSPREY] Words, and the small boxes among them, broken into lines as a browser breaks them.
-namespace preview
+namespace shadcn_ui
 
 (** Measures and breaks the words of a box. *)
 module Wording
@@ -47,17 +47,17 @@ module Wording
 
     (** How wide a token is on its line. *)
     export wide token = match token
-        Word _ text look _ => gallery::Painter::wide (look, text)
+        Word _ text look _ => Painter::wide (look, text)
         Atom node _ => node.most + Growing::sideways node.dress.lay
         Break => 0.0
 
     lead token = match token
-        Word _ _ look spaced => if spaced => gallery::Painter::wide (look, " ") else 0.0
+        Word _ _ look spaced => if spaced => Painter::wide (look, " ") else 0.0
         Atom _ spaced => if spaced => 4.0 else 0.0
         Break => 0.0
 
     inkWidth token = match token
-        Word _ text look false => if endsWith (text, " ") => gallery::Painter::wide (look, trim text) else wide token
+        Word _ text look false => if endsWith (text, " ") => Painter::wide (look, trim text) else wide token
         _ => wide token
 
     narrow token = match token
@@ -100,7 +100,7 @@ module Wording
                 !single && (space > 0.0 || keptSpace line) && ink > room + 0.05 => lines (rest, room, single, [stood (one, 0.0, width)], width, ended (line, across, done))
                 else => lines (rest, room, single, listPrepend line (stood (one, across + space, width)), next, done)
 
-    cut (look, text, room) = if gallery::Painter::wide (look, "${text}…") <= room || text == "" => "${text}…" else cut (look, substring (text, 0, satSub (length text) 1) ?: "", room)
+    cut (look, text, room) = if Painter::wide (look, "${text}…") <= room || text == "" => "${text}…" else cut (look, substring (text, 0, satSub (length text) 1) ?: "", room)
 
     (** A line shortened to `room` points, its end told by three dots. *)
     export shortened (line : TextLine, room) =

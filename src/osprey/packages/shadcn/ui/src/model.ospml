@@ -1,0 +1,306 @@
+namespace shadcn_ui
+
+// Generated from typeDiagram [CONV-OSPREY].
+type Area =
+    left : float
+    top : float
+    wide : float
+    tall : float
+
+type Move =
+    key : string
+    from : float
+    toward : float
+    began : Option<float>
+    duration : float
+    easing : List<float>
+
+type Told =
+    now : float
+    reduced : bool
+
+type PieceKind =
+    Holder
+    Said
+    Picture
+    Entry
+
+type PieceRole =
+    NoRole
+    ButtonRole
+    LinkRole
+    CheckRole
+    SwitchRole
+    RadioRole
+    TabRole
+    OptionRole
+    MenuRole
+    MenuCheckRole
+    MenuRadioRole
+    ComboRole
+    SliderRole
+    EntryRole
+    OtherRole
+
+type Facts =
+    disabled : bool
+    selected : bool
+    open : bool
+    popup : bool
+    hint : bool
+
+type Piece =
+    number : int
+    kind : PieceKind
+    style : int
+    role : PieceRole
+    facts : Facts
+    label : string
+    text : string
+    art : int
+    href : string
+    kids : List<Piece>
+
+type Reach =
+    Unset
+    Exact
+        share : float
+        points : float
+    Least
+    Most
+    Fitted
+
+type Sides =
+    top : Reach
+    right : Reach
+    bottom : Reach
+    left : Reach
+
+type Shape =
+    Stacked
+    Inline
+    RowWise
+    ColumnWise
+    Gridded
+    Tabled
+    Rows
+    TableRow
+    TableCell
+
+type Hold =
+    Normal
+    Front
+    Middle
+    Back
+    Fill
+    Apart
+    Around
+    Evenly
+    OnBaseline
+
+type Track =
+    Points
+        points : float
+    Portion
+        portion : float
+    Fraction
+        fraction : float
+    Content
+
+type Cover =
+    start : int
+    span : int
+
+type Standing =
+    InFlow
+    Nudged
+    Lifted
+
+type Motion =
+    Resting
+    Spinning
+    Pulsing
+
+type Lay =
+    shape : Shape
+    atom : bool
+    reverse : bool
+    wraps : bool
+    wide : Reach
+    tall : Reach
+    leastWide : Reach
+    leastTall : Reach
+    mostWide : Reach
+    mostTall : Reach
+    pad : design::Edges
+    margin : Sides
+    edge : design::Edges
+    dashed : bool
+    rowGap : float
+    columnGap : float
+    items : Hold
+    self : Hold
+    along : Hold
+    selfAlong : Hold
+    itemsAlong : Hold
+    grow : float
+    shrink : float
+    basis : Reach
+    columns : List<Track>
+    rows : List<Track>
+    downward : bool
+    columnAt : Cover
+    rowAt : Cover
+    order : int
+    standing : Standing
+    pins : Sides
+    shiftX : Reach
+    shiftY : Reach
+    moveX : float
+    moveY : float
+    zoom : float
+    turn : float
+    level : int
+    ratio : float
+    scrollLeft : float
+    scrollTop : float
+    legend : bool
+    clips : bool
+    ellipsis : bool
+    clamp : int
+    kept : bool
+    single : bool
+    breaks : bool
+    hidden : bool
+    mirrored : bool
+    motion : Motion
+
+type Dress =
+    lay : Lay
+    rest : List<design::Edit>
+    hovered : List<design::Edit>
+    pressed : List<design::Edit>
+
+type Grown =
+    piece : Piece
+    dress : Dress
+    look : design::BoxStyle
+    least : float
+    most : float
+    kids : List<Grown>
+
+type Run =
+    owner : int
+    text : string
+    look : design::BoxStyle
+    x : float
+    y : float
+    wide : float
+
+type Boxed =
+    node : Grown
+    wide : float
+    tall : float
+    spots : List<Spot>
+    runs : List<Run>
+
+type Spot =
+    x : float
+    y : float
+    box : Boxed
+
+type Filling =
+    tall : float
+    spots : List<Spot>
+    runs : List<Run>
+
+type Token =
+    Word
+        owner : int
+        text : string
+        look : design::BoxStyle
+        spaced : bool
+    Atom
+        node : Grown
+        spaced : bool
+    Break
+
+type Reading =
+    tokens : List<Token>
+    spaced : bool
+
+type Stood =
+    token : Token
+    x : float
+    wide : float
+    boxes : List<Boxed>
+
+type TextLine =
+    stood : List<Stood>
+    wide : float
+
+type Member =
+    node : Grown
+    base : float
+    floor : float
+    cap : float
+    size : float
+    frozen : bool
+    margins : float
+
+type ColumnMember =
+    member : Member
+    box : Boxed
+
+type Hung =
+    node : Grown
+    x : float
+    y : float
+
+type Column =
+    least : float
+    most : float
+    given : float
+
+type Tenant =
+    node : Grown
+    column : int
+    row : int
+    columns : int
+    rows : int
+
+type Seat =
+    tenant : Tenant
+    cell : float
+    box : Boxed
+
+type Mark =
+    Outline
+        fill : string
+        stroke : string
+        width : float
+        points : List<float>
+    Lettered
+        fill : string
+        size : float
+        weight : int
+        x : float
+        y : float
+        text : string
+
+type Art =
+    view : Area
+    marks : List<Mark>
+
+type Touch =
+    over : List<int>
+    held : int
+    clock : float
+
+type Reached =
+    piece : Piece
+    area : Area
+
+type Clip =
+    area : Area
+    corners : design::Corners

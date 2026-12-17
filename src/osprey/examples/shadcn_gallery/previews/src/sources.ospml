@@ -4,35 +4,35 @@ namespace preview
 (** Reads one preview: its pieces as it rests, and what each control changes. *)
 module Sources
     role text = match text
-        "" => NoRole
-        "button" => ButtonRole
-        "link" => LinkRole
-        "checkbox" => CheckRole
-        "switch" => SwitchRole
-        "radio" => RadioRole
-        "tab" => TabRole
-        "option" | "gridcell" => OptionRole
-        "menuitem" => MenuRole
-        "menuitemcheckbox" => MenuCheckRole
-        "menuitemradio" => MenuRadioRole
-        "combobox" => ComboRole
-        "slider" => SliderRole
-        "textbox" | "searchbox" => EntryRole
-        _ => OtherRole
+        "" => shadcn_ui::NoRole
+        "button" => shadcn_ui::ButtonRole
+        "link" => shadcn_ui::LinkRole
+        "checkbox" => shadcn_ui::CheckRole
+        "switch" => shadcn_ui::SwitchRole
+        "radio" => shadcn_ui::RadioRole
+        "tab" => shadcn_ui::TabRole
+        "option" | "gridcell" => shadcn_ui::OptionRole
+        "menuitem" => shadcn_ui::MenuRole
+        "menuitemcheckbox" => shadcn_ui::MenuCheckRole
+        "menuitemradio" => shadcn_ui::MenuRadioRole
+        "combobox" => shadcn_ui::ComboRole
+        "slider" => shadcn_ui::SliderRole
+        "textbox" | "searchbox" => shadcn_ui::EntryRole
+        _ => shadcn_ui::OtherRole
 
-    facts text = Facts(disabled = contains (text, "d"), selected = contains (text, "s"), open = contains (text, "o"), popup = contains (text, "p"), hint = contains (text, "h"))
+    facts text = shadcn_ui::Facts(disabled = contains (text, "d"), selected = contains (text, "s"), open = contains (text, "o"), popup = contains (text, "p"), hint = contains (text, "h"))
 
     kind text = match text
-        "#" => Said
-        "i" => Picture
-        "e" => Entry
-        _ => Holder
+        "#" => shadcn_ui::Said
+        "i" => shadcn_ui::Picture
+        "e" => shadcn_ui::Entry
+        _ => shadcn_ui::Holder
 
     field (fields, at) = listGet fields at ?: ""
 
     art text = if startsWith (text, "a") => parseInt (drop (text, 1)) ?: (0 - 1) else 0 - 1
 
-    piece (fields, number, kids) = Piece(number = number, kind = kind (field (fields, 1)), style = parseInt (field (fields, 2)) ?: (0 - 1), role = role (field (fields, 3)), facts = facts (field (fields, 4)), label = field (fields, 5), text = field (fields, 6), art = art (field (fields, 7)), href = field (fields, 8), kids = kids)
+    piece (fields, number, kids) = shadcn_ui::Piece(number = number, kind = kind (field (fields, 1)), style = parseInt (field (fields, 2)) ?: (0 - 1), role = role (field (fields, 3)), facts = facts (field (fields, 4)), label = field (fields, 5), text = field (fields, 6), art = art (field (fields, 7)), href = field (fields, 8), kids = kids)
 
     row line =
         fields = split line "\t" ?: []
@@ -72,8 +72,8 @@ module Sources
     numbers text = mapList (split text "," ?: [], \one => parseFloat one ?: 0.0)
 
     area text = match numbers text
-        [left, top, wide, tall] => gallery::Area(left = left, top = top, wide = wide, tall = tall)
-        _ => gallery::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
+        [left, top, wide, tall] => shadcn_ui::Area(left = left, top = top, wide = wide, tall = tall)
+        _ => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
 
     layer (head, body) = match split head " " ?: []
         [place, beside] => Layer(place = area place, beside = area beside, piece = tree (body, 100000))

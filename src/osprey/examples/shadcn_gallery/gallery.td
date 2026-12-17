@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import preview::Exhibit preview::Touch shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
+# osprey import preview::Exhibit shadcn_ui::Touch shadcn_ui::Area shadcn_ui::Move shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action, from the canvas numbered `tile` down the page.
 union Act {
@@ -12,14 +12,6 @@ union Act {
 type Span {
     top: Float
     bottom: Float
-}
-
-# Where something is drawn, in points.
-type Area {
-    left: Float
-    top: Float
-    wide: Float
-    tall: Float
 }
 
 # What the browser reported about its current page.
@@ -182,22 +174,6 @@ type Laid {
     examples: List<LaidExample>
     shows: List<Show>
     tiles: List<Tile>
-}
-
-# A panel on its way: how much of it showed at the start, how much will, and when it began. The first display frame begins it.
-type Move {
-    key: String
-    from: Float
-    toward: Float
-    began: Option<Float>
-    duration: Float
-    easing: List<Float>
-}
-
-# One display frame the browser told.
-type Told {
-    now: Float
-    reduced: Bool
 }
 
 # The part of a page a browser shows, once it has said: where it starts, and how tall it is.

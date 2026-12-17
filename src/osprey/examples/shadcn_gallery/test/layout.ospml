@@ -7,7 +7,7 @@ module Layout
         use page <- andThen (shadcn_content::Pages::find (family, slug))
         use theme <- andThen (shadcn::Shadcn::theme design::Light)
         location = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = family, slug = slug))
-        gallery::Body::laid (page, location, family, slug, gallery::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, theme, dark, [])
+        gallery::Body::laid (page, location, family, slug, shadcn_ui::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, theme, dark, [])
 
     names (flow : gallery::Flow) = mapList (flow.frames, \one => one.name)
 
@@ -42,7 +42,7 @@ module Layout
         shadcnsAccordion wide
         shadcnsAccordion narrow
         // Upstream's first preview asks for 300 points and has a border; it starts 16 under the tabs.
-        expect (firstPlace wide, [gallery::Area(left = 20.0, top = 162.0, wide = 640.0, tall = 302.0)])
+        expect (firstPlace wide, [shadcn_ui::Area(left = 20.0, top = 162.0, wide = 640.0, tall = 302.0)])
         expect (bottom narrow > bottom wide, true)
 
     // Whether the page has no preview; one that cannot be laid out counts as none, so it fails the list below.
@@ -60,7 +60,7 @@ module Layout
 
     (** The published Select example supplies its real captured input to the source panel. *)
     export source () =
-        area = gallery::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 300.0)
+        area = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 300.0)
         name = "select-demo"
         expect (gallery::CodePanels::panel (name, area, true, []), None)
         expect (gallery::CodePanels::panel ("no-such-preview", area, false, []), None)

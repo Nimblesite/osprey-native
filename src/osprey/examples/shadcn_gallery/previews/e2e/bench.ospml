@@ -76,8 +76,8 @@ module Bench
 
     emptyShow name =
         bare = preview::Sources::read (name, "0\tb\t-1")
-        zero = gallery::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
-        gallery::Show(exhibit = preview::Exhibits::begun (bare, 0.0, 0.0), place = zero, touch = preview::Touch(over = [], held = 0 - 1, clock = 0.0), shapes = [], above = [], held = [], lively = false)
+        zero = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
+        gallery::Show(exhibit = preview::Exhibits::begun (bare, 0.0, 0.0), place = zero, touch = shadcn_ui::Touch(over = [], held = 0 - 1, clock = 0.0), shapes = [], above = [], held = [], lively = false)
 
     (** The mounted preview named `name`, or an empty fallback if absent. *)
     export showNamed (d, name) = match filterList (shows d, \(one : gallery::Show) => one.exhibit.source.name == name)
@@ -90,17 +90,17 @@ module Bench
     (** The overlay layers currently open in preview `name`. *)
     export overOf (d, name) = (showNamed (d, name)).exhibit.over
 
-    boxWords (box : preview::Boxed) =
-        own = mapList (box.runs, \(run : preview::Run) => run.text)
-        source = if (box.node.piece.kind == preview::Entry || !isEmpty box.runs) && box.node.piece.text != "" => [box.node.piece.text] else []
-        kids = foldList (box.spots, [], \(all, spot : preview::Spot) => listConcat all (boxWords spot.box))
+    boxWords (box : shadcn_ui::Boxed) =
+        own = mapList (box.runs, \(run : shadcn_ui::Run) => run.text)
+        source = if (box.node.piece.kind == shadcn_ui::Entry || !isEmpty box.runs) && box.node.piece.text != "" => [box.node.piece.text] else []
+        kids = foldList (box.spots, [], \(all, spot : shadcn_ui::Spot) => listConcat all (boxWords spot.box))
         listConcat (listConcat own source) kids
 
     (** All rendered words in preview `name`, including any open overlay layers. *)
     export showWords (d, name) =
         one = showNamed (d, name)
         base = boxWords one.exhibit.box
-        over = foldList (one.exhibit.over, [], \(all, spot : preview::Spot) => listConcat all (boxWords spot.box))
+        over = foldList (one.exhibit.over, [], \(all, spot : shadcn_ui::Spot) => listConcat all (boxWords spot.box))
         join (listConcat base over) " "
 
     sheeted one = match one

@@ -16,19 +16,19 @@ module PageActions
         beside = match route
             shadcn_content::Index => 0.0
             shadcn_content::ComponentPage family slug => Chrome::topRoom (wide, family, slug)
-        Some(value = Area(left = article.left + article.wide - beside - room, top = article.top, wide = room - 8.0, tall = height))
+        Some(value = shadcn_ui::Area(left = article.left + article.wide - beside - room, top = article.top, wide = room - 8.0, tall = height))
 
     label store = if store.copiedPage => "Page copied" else "Copy Page"
 
-    drawn (store, bounds : Area) =
+    drawn (store, bounds : shadcn_ui::Area) =
         use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
         use style <- andThen (Chrome::button (theme, shadcn::ButtonSizeSm, false))
         size = if store.wide >= 768.0 => 12.8 else 14.0
         text = Document::textStyle (style.ink, size, 20.0, 500, 0.0)
-        outline = Painter::box (style, bounds, 0)
-        icon = Painter::icon (style, (if store.copiedPage => check else copyIcon), bounds.left + 10.0, bounds.top + (bounds.tall - 16.0) / 2.0, 16.0, 1)
-        words = Painter::words (text, "Copy Page", bounds.left + 32.0, bounds.top + (bounds.tall - 20.0) / 2.0, 1)
-        Success(value = Drawn(shapes = listConcat outline (listConcat icon words), controls = [Areas::pressable (label store, bounds, false)]))
+        outline = shadcn_ui::Painter::box (style, bounds, 0)
+        icon = shadcn_ui::Painter::icon (style, (if store.copiedPage => check else copyIcon), bounds.left + 10.0, bounds.top + (bounds.tall - 16.0) / 2.0, 16.0, 1)
+        words = shadcn_ui::Painter::words (text, "Copy Page", bounds.left + 32.0, bounds.top + (bounds.tall - 20.0) / 2.0, 1)
+        Success(value = Drawn(shapes = listConcat outline (listConcat icon words), controls = [shadcn_ui::Areas::pressable (label store, bounds, false)]))
 
     (** The clipboard control and its ink, sharing bounds with pointer input. *)
     export paint (store, route) = match place (store.wide, route)

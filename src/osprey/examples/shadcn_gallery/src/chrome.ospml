@@ -29,11 +29,11 @@ module Chrome
     joined (all : Flow, paint, anchor) =
         all(shapes = listConcat all.shapes paint, anchors = listAppend all.anchors anchor)
 
-    topLink (location : shadcn_content::Location, style, edge : Area, previous, size : float, all, route) =
+    topLink (location : shadcn_content::Location, style, edge : shadcn_ui::Area, previous, size : float, all, route) =
         use title <- andThen (heading route)
-        bounds = Area(left = edge.left - size, top = edge.top, wide = size, tall = size)
-        paint = Painter::box (style, bounds, 0)
-        icon = Painter::icon (style, arrow previous, bounds.left + (size - 16.0) / 2.0, bounds.top + (size - 16.0) / 2.0, 16.0, 1)
+        bounds = shadcn_ui::Area(left = edge.left - size, top = edge.top, wide = size, tall = size)
+        paint = shadcn_ui::Painter::box (style, bounds, 0)
+        icon = shadcn_ui::Painter::icon (style, arrow previous, bounds.left + (size - 16.0) / 2.0, bounds.top + (size - 16.0) / 2.0, 16.0, 1)
         address = shadcn_content::Paths::href (location(route = route))
         Success(value = joined (all, listConcat paint icon, Anchor(label = label (previous, title), address = address, place = bounds)))
 
@@ -49,7 +49,7 @@ module Chrome
         next = adjacent (shadcn_content::Pages::entries family, slug, family, [])
         (size wide + 8.0) * (1.0 + toFloat (listLength next))
 
-    top (location, theme, wide, area : Area, body : Flow, previous, next) =
+    top (location, theme, wide, area : shadcn_ui::Area, body : Flow, previous, next) =
         use style <- andThen (button (theme, shadcn::ButtonSizeIcon, true))
         size = size wide
         edge = area(left = area.left + area.wide)
@@ -58,20 +58,20 @@ module Chrome
         use newer <- andThen (links (next, older, \(all, route) => topLink (location, style, edge, false, size, all, route)))
         Success(value = newer(anchors = listConcat newer.anchors body.anchors))
 
-    bottomLink (location : shadcn_content::Location, style, area : Area, previous, all : Flow, route) =
+    bottomLink (location : shadcn_content::Location, style, area : shadcn_ui::Area, previous, all : Flow, route) =
         use title <- andThen (heading route)
-        wide = Painter::wide (style, title) + 44.0
+        wide = shadcn_ui::Painter::wide (style, title) + 44.0
         left = if previous => area.left else area.left + area.wide - wide
         iconLeft = if previous => left + 10.0 else left + wide - 26.0
         wordsLeft = if previous => left + 32.0 else left + 12.0
         bounds = area(left = left, wide = wide, tall = 32.0)
-        paint = Painter::box (style, bounds, 0)
-        icon = Painter::icon (style, arrow previous, iconLeft, bounds.top + 8.0, 16.0, 1)
-        words = Painter::words (style, title, wordsLeft, bounds.top + (bounds.tall - style.text.lineHeight) / 2.0, 1)
+        paint = shadcn_ui::Painter::box (style, bounds, 0)
+        icon = shadcn_ui::Painter::icon (style, arrow previous, iconLeft, bounds.top + 8.0, 16.0, 1)
+        words = shadcn_ui::Painter::words (style, title, wordsLeft, bounds.top + (bounds.tall - style.text.lineHeight) / 2.0, 1)
         address = shadcn_content::Paths::href (location(route = route))
         Success(value = joined (all, listConcat (listConcat paint icon) words, Anchor(label = "${label (previous, title)}, end of article", address = address, place = bounds)))
 
-    bottom (location, theme, wide, area : Area, body : Flow, previous, next) = if
+    bottom (location, theme, wide, area : shadcn_ui::Area, body : Flow, previous, next) = if
         wide < 640.0 => Success(value = body)
         else =>
             use style <- andThen (button (theme, shadcn::ButtonSizeSm, true))

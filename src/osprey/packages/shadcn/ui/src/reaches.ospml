@@ -1,26 +1,26 @@
 // [SHADCN-GALLERY-OSPREY] The controls of a laid-out preview: where each stands on the page, which one a point is on, and what each is called.
-namespace preview
+namespace shadcn_ui
 
 (** Finds and names a preview's controls. *)
 module Reaches
     // A box at its place on the page.
-    page (left, top, box : Boxed) = gallery::Area(left = left, top = top, wide = box.wide, tall = box.tall)
+    page (left, top, box : Boxed) = Area(left = left, top = top, wide = box.wide, tall = box.tall)
 
     // Whether two areas share any point.
-    meets (a : gallery::Area, b : gallery::Area) = a.left < b.left + b.wide && b.left < a.left + a.wide && a.top < b.top + b.tall && b.top < a.top + a.tall
+    meets (a : Area, b : Area) = a.left < b.left + b.wide && b.left < a.left + a.wide && a.top < b.top + b.tall && b.top < a.top + a.tall
 
     // Whether `area` has any point left inside what a clipping ancestor shows.
-    shows (clip : Option<gallery::Area>, area : gallery::Area) = match clip
+    shows (clip : Option<Area>, area : Area) = match clip
         None => true
         Some shown => meets (shown, area)
 
     // What a clipping box leaves: its own area, cut to what its ancestors show.
-    room (clip : Option<gallery::Area>, area : gallery::Area) = match clip
+    room (clip : Option<Area>, area : Area) = match clip
         None => Some(value = area)
         Some shown =>
             left = max shown.left area.left
             top = max shown.top area.top
-            Some(value = gallery::Area(left = left, top = top, wide = max 0.0 (min (shown.left + shown.wide) (area.left + area.wide) - left), tall = max 0.0 (min (shown.top + shown.tall) (area.top + area.tall) - top)))
+            Some(value = Area(left = left, top = top, wide = max 0.0 (min (shown.left + shown.wide) (area.left + area.wide) - left), tall = max 0.0 (min (shown.top + shown.tall) (area.top + area.tall) - top)))
 
     // Whether a piece is a control somebody uses.
     live (piece : Piece) = piece.role != NoRole && piece.role != OtherRole
@@ -44,7 +44,7 @@ module Reaches
 
     // Whether `spot` beats the control held so far: it must be under the point, and not lower; the later in reading order wins a tie.
     better (best : Option<Spot>, spot : Spot, x, y) =
-        here = gallery::Areas::contains (page (spot.x, spot.y, spot.box), x, y)
+        here = Areas::contains (page (spot.x, spot.y, spot.box), x, y)
         match best
             None => if here => Some(value = spot) else None
             Some held => if here && spot.box.node.dress.lay.level >= held.box.node.dress.lay.level => Some(value = spot) else best
@@ -59,7 +59,7 @@ module Reaches
         None => None
 
     // Whether a point is on a line of words, which stand a line tall from where they start.
-    onWords (run : Run, left, top, x, y) = gallery::Areas::contains (gallery::Area(left = left + run.x, top = top + run.y, wide = run.wide, tall = run.look.text.lineHeight), x, y)
+    onWords (run : Run, left, top, x, y) = Areas::contains (Area(left = left + run.x, top = top + run.y, wide = run.wide, tall = run.look.text.lineHeight), x, y)
 
     // The numbers of the pieces under a point, outermost first; the words count where they are drawn.
     under (box : Boxed, left, top, clip, x, y, done) =
@@ -69,7 +69,7 @@ module Reaches
     hovered (box : Boxed, left, top, area, clip, x, y, done) =
         shown = if box.node.dress.lay.clips => room (clip, area) else clip
         piece = box.node.piece
-        mine = if piece.style >= 0 && gallery::Areas::contains (area, x, y) && !(listContains done piece.number) => listPrepend done piece.number else done
+        mine = if piece.style >= 0 && Areas::contains (area, x, y) && !(listContains done piece.number) => listPrepend done piece.number else done
         lined = foldList (box.runs, mine, \(all, run) =>
             if onWords (run, left, top, x, y) && !(listContains all run.owner) => listPrepend all run.owner else all)
         foldList (box.spots, lined, \(all, spot) => under (spot.box, left + spot.x, top + spot.y, shown, x, y, all))
@@ -89,7 +89,7 @@ module Reaches
         area = page (left, top, box)
         if box.node.dress.lay.hidden || !(shows (clip, area)) => false else
             shown = if box.node.dress.lay.clips => room (clip, area) else clip
-            here = surface box && gallery::Areas::contains (area, x, y)
+            here = surface box && Areas::contains (area, x, y)
             here || !isEmpty (filterList (box.spots, \(spot : Spot) => hitSurface (spot.box, left + spot.x, top + spot.y, shown, x, y)))
 
     (** Whether a point lies on visible content or a control inside `box`, ignoring empty portal wrappers and leaf backdrops. *)
@@ -154,7 +154,7 @@ module Reaches
     // The host's target for a control: its real role where the model has one.
     spoken (label, reached : Reached) =
         piece = reached.piece
-        bare = gallery::Areas::pressable (label, reached.area, piece.facts.selected || piece.facts.open)
+        bare = Areas::pressable (label, reached.area, piece.facts.selected || piece.facts.open)
         match piece.role
             SliderRole => bare(accessRole = ui::Slidable, accessMin = 0.0, accessMax = 100.0)
             ComboRole => bare(accessRole = ui::Popup)

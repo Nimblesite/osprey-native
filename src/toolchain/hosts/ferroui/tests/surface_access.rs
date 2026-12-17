@@ -86,13 +86,15 @@ fn typed(window: FerroHandle, host: &std::rc::Rc<Host>, text: &str) -> Vec<Touch
     host.listen()
 }
 
-/// Clicks the window at (`x`, `y`).
-fn click(window: FerroHandle, x: f64, y: f64) {
+/// Clicks the window at (`x`, `y`) and returns what the application was sent.
+fn click(window: FerroHandle, host: &std::rc::Rc<Host>, x: f64, y: f64) -> Vec<Touch> {
+    let _ = host.listen();
     for action in [1, 3] {
         // SAFETY: a live headless window on its UI thread.
         assert_eq!(unsafe { ferro_headless_pointer(window, action, x, y, 1, 0) }, FERRO_OK, "{}", cabi::last_error());
     }
     cabi::run_jobs().expect("run what the pointer posted");
+    host.listen()
 }
 
 fn focused(handles: &[FerroHandle]) -> Option<String> {
@@ -171,10 +173,9 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
 
         // A click gives the focus to what it is on, so typing and Tab go on from there (WCAG 2.4.3); a label takes it from the last control.
         for (y, name) in [(100.0, "Copy"), (20.0, "Is it accessible?"), (60.0, "Volume"), (140.0, "")] {
-            click(window, 120.0, y);
+            assert_eq!(click(window, &host, 120.0, y), clicked(60.0, y / 2.0), "a click is heard once");
             assert_eq!(focused(&handles).as_deref(), Some(name), "clicked at {y}");
         }
-        click(window, 120.0, 100.0);
 
         // A screen reader, a voice or an agent reads every range/selection property and invokes actions through the peer.
         let slider_access = &described(5.5, true).access[1];

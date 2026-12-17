@@ -105,13 +105,13 @@ module Board
         design::Solid colour => [Scenes::path (around (s, 0.0), ui::Fill, tint (colour, s.box.opacity), 2)]
         _ => []
 
-    edged s = match s.box.border.widths.top > 0.0
-        true => [Scenes::path (around (s, 0.0 - s.box.border.widths.top * 0.5), stroke s.box.border.widths.top, tint (s.box.border.colour, s.box.opacity), 3)]
-        false => []
+    edged s = if
+        s.box.border.widths.top > 0.0 => [Scenes::path (around (s, 0.0 - s.box.border.widths.top * 0.5), stroke s.box.border.widths.top, tint (s.box.border.colour, s.box.opacity), 3)]
+        else => []
 
-    ringed s = match s.box.ring.width > 0.0
-        true => [Scenes::path (around (s, s.box.ring.width * 0.5 + s.box.ring.offset), stroke s.box.ring.width, tint (s.box.ring.colour, s.box.opacity), 1)]
-        false => []
+    ringed s = if
+        s.box.ring.width > 0.0 => [Scenes::path (around (s, s.box.ring.width * 0.5 + s.box.ring.offset), stroke s.box.ring.width, tint (s.box.ring.colour, s.box.opacity), 1)]
+        else => []
 
     packed (c : design::Rgba, share) = Scenes::rgba (c.red, c.green, c.blue, floatToInt (round (c.alpha * share * 255.0)) ?: 255)
 
@@ -129,17 +129,17 @@ module Board
     lettered s =
         size = s.box.text.size
         pad = max 12.0 s.box.padding.left
-        top = match topAligned s
-            true => s.sample.top + max 8.0 s.box.padding.top
-            false => s.sample.top + (s.tall - size * 1.25) * 0.5
-        match centred s
-            true => [Scenes::lettering (s.sample.words, s.sample.left + s.sample.wide * 0.5, top, size, packed (s.box.ink, s.box.opacity), 1, toFloat s.box.text.weight, 4)]
-            false => [Scenes::lettering (s.sample.words, s.sample.left + pad, top, size, packed (s.box.ink, s.box.opacity), 0, toFloat s.box.text.weight, 4)]
+        top = if
+            topAligned s => s.sample.top + max 8.0 s.box.padding.top
+            else => s.sample.top + (s.tall - size * 1.25) * 0.5
+        if
+            centred s => [Scenes::lettering (s.sample.words, s.sample.left + s.sample.wide * 0.5, top, size, packed (s.box.ink, s.box.opacity), 1, toFloat s.box.text.weight, 4)]
+            else => [Scenes::lettering (s.sample.words, s.sample.left + pad, top, size, packed (s.box.ink, s.box.opacity), 0, toFloat s.box.text.weight, 4)]
 
     // A dashed frame, so what is picked never rests on colour alone.
-    picked (s, name, ink) = match s.sample.label == name
-        true => [Scenes::path (around (s, 7.0), ui::Line(width = 1.5, dashes = [4.0, 3.0], bevel = false), tint (ink, 1.0), 5)]
-        false => []
+    picked (s, name, ink) = if
+        s.sample.label == name => [Scenes::path (around (s, 7.0), ui::Line(width = 1.5, dashes = [4.0, 3.0], bevel = false), tint (ink, 1.0), 5)]
+        else => []
 
     (** Every shape of `s`; the sample called `name` is framed in `ink`. *)
     export drawn (s, name, ink) = listConcat (listConcat (ringed s) (filled s)) (listConcat (edged s) (listConcat (lettered s) (picked (s, name, ink))))
@@ -158,9 +158,7 @@ module Board
 
     (** How well `s` can be read on `page`. WCAG AA asks 4.5 to 1 of words this size, and nothing of a disabled control. *)
     export verdict (s, page, disabled) =
-        needed = match disabled
-            true => 1.0
-            false => 4.5
+        needed = if disabled => 1.0 else 4.5
         Verdict(ratio = Colours::contrast (s.box.ink, behind (s.box, page)), needed = needed)
 
     (** Whether a verdict passes. *)

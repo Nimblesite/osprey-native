@@ -46,9 +46,7 @@ names = ["Default button", "Secondary button", "Outline button", "Ghost button",
 // WCAG 2.2's relative luminance, from its definition.
 channel n =
     c = toFloat n / 255.0
-    match c <= 0.04045
-        true => c / 12.92
-        false => pow ((c + 0.055) / 1.055) 2.4
+    if c <= 0.04045 => c / 12.92 else pow ((c + 0.055) / 1.055) 2.4
 
 luminance (c : design::Rgba) = 0.2126 * channel c.red + 0.7152 * channel c.green + 0.0722 * channel c.blue
 
@@ -62,9 +60,7 @@ made (hue, chroma, lightness, dark) =
     r(hue = hue, chroma = chroma, lightness = lightness, dark = dark)
 
 own (name, dark) = match filterList ((View::theme ()).tokens, \t => t.tokenName == name)
-    [t, ..._] => match dark
-        true => t.tokenDark
-        false => t.tokenLight
+    [t, ..._] => if dark => t.tokenDark else t.tokenLight
     [] => ""
 
 legible (ink, paper, dark) = check "${ink} on ${paper}, dark ${toString dark}" "true" (toString (ui::Contrast::ratio (own (ink, dark), own (paper, dark)) >= 4.5))
@@ -124,9 +120,9 @@ test ("mending works for every hue, strength and lightness offered, and leaves a
         name = "hue ${toString before.hue}, strength ${toString chroma}, lightness ${toString lightness}"
         check "${name} can be read" "true" (toString (Recipes::legible after >= 4.5))
         check "${name} keeps its hue" "true" (toString (after.hue == before.hue && after.chroma == before.chroma))
-        match Recipes::legible before >= 4.5
-            true => check "${name} is left alone" (toString lightness) (toString after.lightness)
-            false => check "${name} moves" "true" (toString (after.lightness != lightness)))))))
+        if
+            Recipes::legible before >= 4.5 => check "${name} is left alone" (toString lightness) (toString after.lightness)
+            else => check "${name} moves" "true" (toString (after.lightness != lightness)))))))
 
 test ("each verdict agrees with WCAG's formula, light and dark, in every state", \() => ui::Runtime::checked (\() =>
     forEachList [false, true] (\dark => forEachList moods (\mood =>

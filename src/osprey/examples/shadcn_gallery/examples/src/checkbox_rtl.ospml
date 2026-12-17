@@ -8,29 +8,33 @@ import shadcn_ui::Label
 
 (** Upstream's `checkbox-rtl`. *)
 module CheckboxRtl
+    terms () = "قبول الشروط والأحكام"
+
+    notify () = "تفعيل الإشعارات"
+
     first () = Field::root ([Field::horizontal ()], [
-        Checkbox::root "قبول الشروط والأحكام",
-        Label::root [Elements::said "قبول الشروط والأحكام"]
+        Checkbox::root (terms ()),
+        Label::root [Elements::said (terms ())]
     ])
 
     second () = Field::root ([Field::horizontal ()], [
-        Checkbox::checked "قبول الشروط والأحكام",
+        Checkbox::checked (terms ()),
         Field::content [
-            Field::label [Elements::said "قبول الشروط والأحكام"],
+            Field::label [Elements::said (terms ())],
             Field::description [Elements::said "بالنقر على هذا المربع، فإنك توافق على الشروط."]
         ]
     ])
 
     third () = Field::disabled (Field::root ([Field::horizontal ()], [
-        Elements::disabled (Checkbox::root "تفعيل الإشعارات", true),
-        Field::label [Elements::said "تفعيل الإشعارات"]
+        Elements::disabled (Checkbox::root (notify ()), true),
+        Field::label [Elements::said (notify ())]
     ]))
 
     fourth () = Field::label [
         Field::root ([Field::horizontal ()], [
             Checkbox::root "تفعيل الإشعاراتيمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت.",
             Field::content [
-                Field::title [Elements::said "تفعيل الإشعارات"],
+                Field::title [Elements::said (notify ())],
                 Field::description [Elements::said "يمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت."]
             ]
         ])

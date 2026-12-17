@@ -7,6 +7,8 @@ import shadcn_ui::Field
 
 (** Upstream's `field-group`. *)
 module FieldGroup
+    pushLabel () = "Push notifications"
+
     row (label, check) = Field::root ([Field::horizontal ()], [
         check,
         Elements::styled (Field::label [Elements::said label], "font-normal")
@@ -18,7 +20,7 @@ module FieldGroup
             Field::label [Elements::said "Responses"],
             Field::description [Elements::said "Get notified when ChatGPT responds to requests that take time, like research or image generation."],
             Field::checkboxGroup [
-                row ("Push notifications", Elements::disabled (Checkbox::checked "Push notifications", true))
+                row (pushLabel (), Elements::disabled (Checkbox::checked (pushLabel ()), true))
             ]
         ],
         Field::separator [],
@@ -29,7 +31,7 @@ module FieldGroup
                 Elements::asLink (Elements::plain (shadcn_ui::TagLink, "", [Elements::said "Manage tasks"]), "#")
             ],
             Field::checkboxGroup [
-                row ("Push notifications", Checkbox::root "Push notifications"),
+                row (pushLabel (), Checkbox::root (pushLabel ())),
                 row ("Email notifications", Checkbox::root "Email notifications")
             ]
         ]

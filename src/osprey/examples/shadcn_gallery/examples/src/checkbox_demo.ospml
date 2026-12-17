@@ -8,29 +8,33 @@ import shadcn_ui::Label
 
 (** Upstream's `checkbox-demo`. *)
 module CheckboxDemo
+    terms () = "Accept terms and conditions"
+
+    notify () = "Enable notifications"
+
     first () = Field::root ([Field::horizontal ()], [
-        Checkbox::root "Accept terms and conditions",
-        Label::root [Elements::said "Accept terms and conditions"]
+        Checkbox::root (terms ()),
+        Label::root [Elements::said (terms ())]
     ])
 
     second () = Field::root ([Field::horizontal ()], [
-        Checkbox::checked "Accept terms and conditions",
+        Checkbox::checked (terms ()),
         Field::content [
-            Field::label [Elements::said "Accept terms and conditions"],
+            Field::label [Elements::said (terms ())],
             Field::description [Elements::said "By clicking this checkbox, you agree to the terms."]
         ]
     ])
 
     third () = Field::disabled (Field::root ([Field::horizontal ()], [
-        Elements::disabled (Checkbox::root "Enable notifications", true),
-        Field::label [Elements::said "Enable notifications"]
+        Elements::disabled (Checkbox::root (notify ()), true),
+        Field::label [Elements::said (notify ())]
     ]))
 
     fourth () = Field::label [
         Field::root ([Field::horizontal ()], [
             Checkbox::root "Enable notificationsYou can enable or disable notifications at any time.",
             Field::content [
-                Field::title [Elements::said "Enable notifications"],
+                Field::title [Elements::said (notify ())],
                 Field::description [Elements::said "You can enable or disable notifications at any time."]
             ]
         ])

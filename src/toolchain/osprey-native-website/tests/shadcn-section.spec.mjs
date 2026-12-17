@@ -287,7 +287,8 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
 });
 
 test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GALLERY-FERROUI]", async ({ page }, testInfo) => {
-  if (!process.env.SHADCN_GALLERY_BUNDLE) return;
+  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+  if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
   await page.addInitScript(() => {
     const contexts = new WeakMap();
     const glDraws = new WeakMap();
@@ -332,15 +333,25 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
     }
   });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await page.goto(`${serverHandle.url}/shadcn/components/base/accordion/`);
+  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+  const response = await page.goto(new URL("shadcn/components/base/accordion/", site).href);
+  expect(response?.status()).toBe(200);
+  const hostScript = page.locator('script[type="module"][src$="/host.js"]');
+  await expect(hostScript).toHaveCount(1);
   const gallery = page.getByRole("region", { name: "Component gallery" });
   const canvas = gallery.locator("canvas");
   await expect(canvas.first()).toBeVisible();
   await expect(canvas).toHaveCount(1);
-  const host = await page.locator('script[type="module"][src$="/host.js"]').getAttribute("src");
+  const host = await hostScript.getAttribute("src");
   const assets = new URL(".", new URL(host, page.url())).pathname;
-  expect(modules.get(`${assets}app.wasm`)).toEqual({ status: 200, contentType: "application/wasm", contentEncoding: undefined });
-  expect(modules.get(`${assets}ferroui_osprey_page.wasm.br`)).toEqual({ status: 200, contentType: "application/octet-stream", contentEncoding: undefined });
+  const app = modules.get(`${assets}app.wasm`);
+  const ferro = modules.get(`${assets}ferroui_osprey_page.wasm.br`);
+  expect(app).toMatchObject({ status: 200, contentType: "application/wasm" });
+  expect(ferro).toMatchObject({ status: 200, contentType: "application/octet-stream" });
+  if (!deployedSite) {
+    expect(app.contentEncoding).toBeUndefined();
+    expect(ferro.contentEncoding).toBeUndefined();
+  }
   const renderer = () => canvas.evaluate((surface) => window.galleryRenderer(surface));
   await expect.poll(async () => (await renderer()).kind).toBe("webgl2");
   await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(0);

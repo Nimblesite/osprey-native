@@ -89,10 +89,35 @@ module CustomLayout
         _ = Bench::checkDisabled (Bench::checkToggle (Bench::checkToggle (d0, "field-switch", "Multi-factor authentication"), "field-radio", "Yearly ($99.99/year)"), "field-group", "Push notifications, disabled")
         Bench::finish (d0, ["Name on Card", month, "الاسم على البطاقة"])
 
-    (** Runs all 5 layout/geometry journeys across Base UI, React Aria and Radix UI. *)
+    findBox (box : preview::Boxed, label) = if box.node.piece.label == label => [box] else foldList (box.spots, [], \(all, spot : preview::Spot) => listConcat all (findBox (spot.box, label)))
+
+    runX (box : preview::Boxed, x, word) =
+        own = foldList (box.runs, 0.0 - 1.0, \(found, r : preview::Run) => if found < 0.0 && r.text == word => x + r.x else found)
+        if own >= 0.0 => own else foldList (box.spots, 0.0 - 1.0, \(found, s : preview::Spot) => if found < 0.0 => runX (s.box, x + s.x, word) else found)
+
+    rtlBidi family =
+        dDir = Bench::openPage (family, "direction")
+        cardBox = (Bench::showNamed (dDir, "card-rtl")).exhibit.box
+        match findBox (cardBox, "تسجيل الدخول باستخدام Google")
+            [btn, ..._] =>
+                xGoogle = runX (btn, 0.0, "Google")
+                xUsing = runX (btn, 0.0, "باستخدام")
+                xLogin = runX (btn, 0.0, "الدخول")
+                xSign = runX (btn, 0.0, "تسجيل")
+                expect (xGoogle >= 0.0 && xGoogle < xUsing && xUsing < xLogin && xLogin < xSign, true)
+            [] => expect (true, false)
+        dCol = Bench::tapIn (Bench::openPage (family, "collapsible"), "collapsible-rtl", "Toggle details")
+        colBox = (Bench::showNamed (dCol, "collapsible-rtl")).exhibit.box
+        x100 = runX (colBox, 0.0, "100")
+        xMkt = runX (colBox, 0.0, "Market")
+        xSf = runX (colBox, 0.0, "Francisco")
+        expect (x100 >= 0.0 && x100 < xMkt && xMkt < xSf, true)
+
+    (** Runs all layout/geometry and RTL bidi journeys across Base UI, React Aria and Radix UI. *)
     export run () = forEachList (Bench::families ()) (\family =>
         aspectRatio family
         attachment family
         button family
         carousel family
-        field family)
+        field family
+        rtlBidi family)

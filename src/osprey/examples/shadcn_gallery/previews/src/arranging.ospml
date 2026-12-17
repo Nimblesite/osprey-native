@@ -112,8 +112,30 @@ module Arranging
         Word owner text look _ => all(runs = listAppend all.runs (Run(owner = owner, text = text, look = look, x = x + one.x, y = y + high - above one, wide = one.wide)))
         _ => foldList (one.boxes, all, \(sofar : Filling, box : Boxed) => sofar(spots = listAppend sofar.spots (Spot(x = x + one.x + points box.node.dress.lay.margin.left, y = y + high - stands box, box = box))))
 
-    lined (look : design::BoxStyle, wide, tall) = \(all : Filling, line : TextLine) =>
-        stood = mapList (line.stood, stoodWith tall)
+    latinAt (text, at) = match codePointAt text at
+        Error _ => false
+        Success code => if (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 192 && code <= 687) => true else latinAt (text, satAdd at (codePointWidth code ?: 1))
+
+    embedded (mirrored, one : Stood) = match one.token
+        Word _ text _ _ => if mirrored => !shadcn_letters::RightToLeft::needed text && latinAt (text, 0) else shadcn_letters::RightToLeft::needed text
+        _ => false
+
+    reversedSpan group = match group
+        [first, ..._] => match listReverse group
+            [last, ..._] =>
+                edge = first.x + last.x + last.wide
+                mapList (listReverse group, \(one : Stood) => one(x = edge - one.x - one.wide))
+            [] => group
+        [] => []
+
+    reordered (mirrored, items : List<Stood>, run : List<Stood>, done : List<Stood>) = match items
+        [] => listConcat done (reversedSpan (listReverse run))
+        [one, ...rest] => if
+            embedded (mirrored, one) => reordered (mirrored, rest, listPrepend run one, done)
+            else => reordered (mirrored, rest, [], listAppend (listConcat done (reversedSpan (listReverse run))) one)
+
+    lined (look : design::BoxStyle, mirrored, wide, tall) = \(all : Filling, line : TextLine) =>
+        stood = reordered (mirrored, mapList (line.stood, stoodWith tall), [], [])
         strut = shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
         high = foldList (stood, strut, \(most : float, one : Stood) => max most (above one))
         low = foldList (stood, look.text.lineHeight - strut, \(most : float, one : Stood) => max most (under one))
@@ -135,7 +157,7 @@ module Arranging
         lay = node.dress.lay
         single = lay.single || !node.look.text.wrap
         lines = Wording::lines (Wording::tokens (node.kids, node.piece.number, lay.kept, !single), wide, single, [], 0.0, [])
-        foldList (cut (lay, lines, wide), empty (), lined (node.look, wide, tall))
+        foldList (cut (lay, lines, wide), empty (), lined (node.look, lay.mirrored, wide, tall))
 
     // Rows and columns.
 

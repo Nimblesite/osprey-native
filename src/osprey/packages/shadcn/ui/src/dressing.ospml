@@ -1,0 +1,182 @@
+// [SHADCN-TAILWIND] [SHADCN-COMPONENTS] Dresses a tree of components: every class of every part, asked of the whole tree as a browser asks it,
+// in one style, theme and width.
+namespace shadcn_ui
+
+(** Turns components into pieces with their styles on. *)
+module Dressing
+    tagName tag = match tag
+        TagDiv => "div"
+        TagSpan => "span"
+        TagButton => "button"
+        TagLink => "a"
+        TagParagraph => "p"
+        TagHeading => "h2"
+        TagList => "ul"
+        TagOrdered => "ol"
+        TagRow => "li"
+        TagKey => "kbd"
+        TagInput => "input"
+        TagArea => "textarea"
+        TagIcon => "svg"
+        TagPhoto => "img"
+        TagTable => "table"
+        _ => lesser tag
+
+    lesser tag = match tag
+        TagTableHead => "thead"
+        TagTableBody => "tbody"
+        TagTableFoot => "tfoot"
+        TagTableRow => "tr"
+        TagTableHeading => "th"
+        TagTableCell => "td"
+        TagCaption => "caption"
+        TagNav => "nav"
+        TagLabel => "label"
+        TagFieldset => "fieldset"
+        TagLegend => "legend"
+        TagCode => "code"
+        TagPre => "pre"
+        TagQuote => "blockquote"
+        _ => "hr"
+
+    slotted (one : Element) = match listReverse one.slots
+        [slot, ..._] => [Attribute(key = "data-slot", value = StyleTables::slotName slot)]
+        [] => []
+
+    asked prop = Attribute(key = StyleTables::traitName (StyleTables::propTraitName prop), value = StyleTables::traitValue (StyleTables::propTraitValue prop))
+
+    told (trait : Trait) = Attribute(key = StyleTables::traitName trait.name, value = StyleTables::traitValue trait.value)
+
+    attributes (one : Element) =
+        off = if one.facts.disabled => [Attribute(key = "disabled", value = "")] else []
+        listConcat (listConcat (slotted one) (mapList (one.props, asked))) (listConcat (mapList (one.traits, told)) off)
+
+    // The classes of every part it fills in this style, then the app's.
+    classes (preset, one : Element) =
+        filled = mapList (one.slots, \slot => StyleTables::resolved (preset, slot, one.props))
+        words "${join filled " "} ${one.classes}"
+
+    heard (casts : List<Cast>) = mapList (filterList (casts, \(one : Cast) => one.piece.kind != Said), \(one : Cast) => one.seen)
+
+    // `one` and all in it, as `Living` numbered them.
+    cast (preset, one : Element) =
+        kids = mapList (one.kids, \kid => cast (preset, kid))
+        name = if one.role == NoRole => one.label else Elements::heard one
+        piece = Piece(number = one.number, kind = one.kind, style = if one.kind == Said => -1 else one.number, role = one.role, facts = one.facts, label = name, text = one.text, art = if one.picture == None => -1 else one.number, href = one.href, kids = mapList (kids, \(kid : Cast) => kid.piece))
+        Cast(piece = piece, seen = Seen(number = one.number, tag = tagName one.tag, classes = classes (preset, one), attributes = attributes one, kids = heard kids))
+
+    // `space-y-2` is a margin on every child but the last.
+    spread class = if
+        startsWith (class, "space-x-") => "[&>:not(:last-child)]:mr-${drop (class, 8)}"
+        startsWith (class, "space-y-") => "[&>:not(:last-child)]:mb-${drop (class, 8)}"
+        startsWith (class, "-space-x-") => "[&>:not(:last-child)]:-mr-${drop (class, 9)}"
+        else => class
+
+    // Whether a class may draw something inside the element it is written on.
+    outward (one : Reacher) = match one.ruling.chain.steps
+        [step, ..._] => isEmpty (filterList (step.tests, \test => structuralEquals (test, Owner)))
+        [] => false
+
+    written (seen : Seen) = mapList (seen.classes, \class => Reacher(ruling = Rulings::read (spread class), owner = seen.number))
+
+    roomy (setting : Setting) = \screen => match screen
+        WiderThan points => setting.wide >= points
+        InDark => setting.dark
+        Mirrored => setting.mirrored
+        Roomier _ points => setting.wide >= points
+        Nowhere => false
+
+    fits (setting, one : Ruling) = isEmpty (filterList (one.screens, \screen => !(roomy setting screen)))
+
+    asking (setting, place) = \(all : List<Held>, one : Reacher) => if !fits (setting, one.ruling) => all else match Matching::asked (one.ruling.chain, place, one.owner)
+        None => all
+        Some wants => listAppend all (Held(ruling = one.ruling, wants = wants))
+
+    later (one : Held, other : Held) =
+        heavier = satSub one.ruling.weight other.ruling.weight
+        if heavier != 0 => heavier else satSub one.ruling.rank other.ruling.rank
+
+    // The classes that hold of `place`, in the cascade's order.
+    holding (setting, place, reachers) = listSortBy (foldList (reachers, [], asking (setting, place))) later
+
+    variable (known : List<Attribute>, one : Held) =
+        class = one.ruling.class
+        at = indexOf class ":" ?: 0
+        if !startsWith (class, "[--") || !isEmpty one.wants => known else listPrepend known (Attribute(key = substring (class, 1, at) ?: "", value = substring (class, satAdd at 1, satSub (length class) 1) ?: ""))
+
+    // `p-(--card-spacing)` with the space the card was given.
+    filled (known : List<Attribute>, class) = if !contains (class, "(--") => class else foldList (known, class, \(text, one : Attribute) =>
+        plain = replace text "var(${one.key})" one.value ?: text
+        replace plain "(${one.key})" "[${one.value}]" ?: plain)
+
+    shaped (lay : Lay, class) = match Layouts::worn (lay, class)
+        Some done => done
+        None => lay
+
+    inherited (above : Lay) =
+        lay = Dresses::plain ()
+        lay(single = above.single, kept = above.kept, breaks = above.breaks, mirrored = above.mirrored)
+
+    // What a browser's own stylesheet lays out before any class.
+    natural (lay : Lay, tag) = match tag
+        "span" | "a" | "kbd" | "code" | "label" => lay(shape = Inline, atom = true)
+        "button" | "input" | "textarea" => lay(atom = true, single = false)
+        "table" => lay(shape = Tabled)
+        "thead" | "tbody" | "tfoot" => lay(shape = Rows)
+        "tr" => lay(shape = TableRow)
+        "td" | "th" => lay(shape = TableCell)
+        "pre" => lay(kept = true, single = true)
+        "legend" => lay(legend = true)
+        _ => lay
+
+    lined shape = shape == RowWise || shape == ColumnWise || shape == Gridded
+
+    // A child of a row, column or grid, and a box out of the flow, is a block whatever it was.
+    blocked (lay : Lay, above : Lay) = if !lined above.shape && lay.standing != Lifted => lay else lay(atom = false, shape = if lay.shape == Inline => Stacked else lay.shape)
+
+    edits (theme, class) = shadcn::Utilities::read (theme, class) ?: []
+
+    begun (theme, tag) =
+        line = match shadcn::Themes::colour (theme, shadcn::TokenBorder)
+            Success colour => [design::SetBorderInk(_0 = colour)]
+            Error _ => []
+        if tag == "button" => listAppend line (design::SetTextAlign(_0 = design::Center)) else line
+
+    waiting (held : List<Held>) = filterList (held, \(one : Held) => !isEmpty one.wants)
+
+    resting (held : List<Held>) = filterList (held, \(one : Held) => isEmpty one.wants)
+
+    dressed (setting : Setting, seen : Seen, held : List<Held>, above : Lay, known) =
+        lay = foldList (resting held, natural (inherited above, seen.tag), \(lay, one : Held) => shaped (lay, filled (known, one.ruling.class)))
+        start = begun (setting.theme, seen.tag)
+        worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (setting.theme, filled (known, one.ruling.class))))
+        rest = foldList (worn, start, \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
+        Dress(lay = blocked (lay, above), rest = rest, lively = if isEmpty (waiting held) => [] else worn)
+
+    whole (held : List<Held>) = filterList (held, \(one : Held) => one.ruling.layer == Whole)
+
+    worn (setting, place : Place, passed : Passed, wardrobe) =
+        own = written place.seen
+        held = whole (holding (setting, place, listConcat passed.reachers own))
+        known = foldList (held, passed.variables, variable)
+        dress = dressed (setting, place.seen, held, passed.lay, known)
+        next = Passed(reachers = listConcat passed.reachers (filterList (own, outward)), variables = known, lay = dress.lay)
+        foldList (Matching::inside place, mapSet wardrobe "${place.seen.number}" dress, \(all, kid) => worn (setting, kid, next, all))
+
+    (** The component `one` as pieces to lay out. *)
+    export piece (setting : Setting, one : Element) = (cast (setting.preset, one)).piece
+
+    (** What every piece of `one` wears, by its number. *)
+    export wardrobe (setting : Setting, one : Element) =
+        plain = Dresses::plain ()
+        seen = (cast (setting.preset, one)).seen
+        worn (setting, Matching::root seen, Passed(reachers = [], variables = [], lay = plain(mirrored = setting.mirrored)), Map ())
+
+    drawn (one : Element, all) =
+        own = match one.picture
+            Some art => mapSet all "${one.number}" art
+            None => all
+        foldList (one.kids, own, \(sofar, kid) => drawn (kid, sofar))
+
+    (** The pictures `one` shows, by their numbers. *)
+    export arts one = drawn (one, Map ())

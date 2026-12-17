@@ -1,0 +1,92 @@
+// [SHADCN-COMPONENTS] State: each element that keeps one is known by its number in reading order, and shows and changes the nearest of its kind.
+namespace shadcn_ui
+
+(** Numbers a tree, shows it in the state it is in, and tells what using a control does. *)
+module Living
+    (** `one` and all in it, numbered from `first` in reading order. What is hidden now is numbered too, so a number never moves. *)
+    export numbered (one : Element, first) = one(number = first, kids = listReverse (counted (one.kids, satAdd first 1, [])))
+
+    counted (kids : List<Element>, next, done) = match kids
+        [] => done
+        [kid, ...rest] => counted (rest, satAdd next (size kid), listPrepend done (numbered (kid, next)))
+
+    size (one : Element) = foldList (one.kids, 1, \(all, kid) => satAdd all (size kid))
+
+    values (memory, number, start) = mapGet memory "${number}" ?: start
+
+    same (one, other) = structuralEquals (one, other)
+
+    holding (all : List<Value>, value) = !isEmpty (filterList (all, \one => same (one, value)))
+
+    // The states `one` can reach, the nearest first.
+    around (memory, one : Element, above) = foldList (one.keeps, above, \(all, keeps : Keeps) => listPrepend all (Kept(keeper = keeps.keeper, number = one.number, values = values (memory, one.number, keeps.start))))
+
+    nearest (all : List<Kept>, keeper) = match filterList (all, \(one : Kept) => same (one.keeper, keeper))
+        [one, ..._] => Some(value = one)
+        [] => None
+
+    held (all, keeper) = match nearest (all, keeper)
+        Some kept => kept.values
+        None => []
+
+    meant (facts : Facts, meaning, on) = match meaning
+        Unspoken => facts
+        Selected => facts(selected = on)
+        Opened => facts(open = on)
+
+    marked states = \(one : Element, mark : Telling) =>
+        on = holding (held (states, mark.keeper), mark.value)
+        one(traits = listConcat one.traits (if on => mark.on else mark.off), facts = meant (one.facts, mark.meaning, on))
+
+    hidden (states, one : Element) = !isEmpty (filterList (one.marks, \(mark : Telling) => mark.only && !holding (held (states, mark.keeper), mark.value)))
+
+    (** `one` in the state `memory` has it in, without what is hidden. *)
+    export shown (memory, one : Element) = settled (memory, [], one)
+
+    settled (memory, above, one : Element) =
+        states = around (memory, one, above)
+        told = foldList (one.marks, one, marked states)
+        told(kids = foldList (one.kids, [], \(all, kid : Element) => if hidden (around (memory, kid, states), kid) => all else listAppend all (settled (memory, states, kid))))
+
+    changed (kept : Kept, deed : Deed) =
+        has = holding (kept.values, deed.value)
+        match deed.move
+            Switch => if has => filterList (kept.values, \one => !same (one, deed.value)) else listAppend kept.values deed.value
+            Choose => [deed.value]
+            Flip => if has => [] else [deed.value]
+            Clear => []
+
+    done (states, way) = \(memory, deed : Deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
+        Some kept => mapSet memory "${kept.number}" (changed (kept(values = values (memory, kept.number, kept.values)), deed))
+        None => memory
+
+    (** `memory` once a person uses the element `number` of `one` in this `way`. What is disabled does nothing. *)
+    export used (memory, one : Element, number, way) = reached (memory, [], one, number, way)
+
+    reached (memory, above, one : Element, number, way) =
+        states = around (memory, one, above)
+        if
+            one.number == number => if one.facts.disabled => memory else foldList (one.deeds, memory, done (states, way))
+            else => foldList (one.kids, memory, \(sofar, kid : Element) => if number < kid.number || number >= satAdd kid.number (size kid) => sofar else reached (sofar, states, kid, number, way))
+
+    grounded (one : Element) = one(kids = mapList (filterList (one.kids, \(kid : Element) => kid.floats == None), grounded))
+
+    (** What of a shown tree stands on the page: all but its popups. *)
+    export page one = grounded one
+
+    anchored (one : Element, keeper) = foldList (one.kids, if !isEmpty (filterList (one.anchors, \other => same (other, keeper))) => one.number else -1, \(found, kid) => if found >= 0 => found else anchored (kid, keeper))
+
+    // `home` is the nearest element around that keeps the popup's state: its trigger is in there too.
+    risen (one : Element, homes : List<Element>) =
+        within = if isEmpty one.keeps => homes else listPrepend homes one
+        own = match one.floats
+            Some floats => [Afloat(element = grounded one, place = floats.place, anchor = beside (within, floats.keeper))]
+            None => []
+        foldList (one.kids, own, \(all, kid) => listConcat all (risen (kid, within)))
+
+    beside (homes : List<Element>, keeper) = match filterList (homes, \(home : Element) => !isEmpty (filterList (home.keeps, \(keeps : Keeps) => same (keeps.keeper, keeper))))
+        [home, ..._] => anchored (home, keeper)
+        [] => -1
+
+    (** The popups open in a shown tree, the lowest first. *)
+    export afloat one = risen (one, [])

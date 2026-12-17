@@ -1,0 +1,126 @@
+// [SHADCN-GALLERY-SAME] Holds a built component to where upstream's own page put every part of it.
+namespace exampletests
+
+import shadcn_ui::Dressing
+import shadcn_ui::Elements
+
+(** A box where it stands, and how deep in the tree. *)
+type Part =
+    deep : int
+    box : shadcn_ui::Boxed
+    left : float
+    top : float
+
+(** The rectangles recorded from upstream, and those a built component gets. *)
+module Oracle
+    frames = "src/osprey/examples/shadcn_gallery/examples/tests/upstream/frames.txt"
+
+    root = "src/osprey/examples/shadcn_gallery/previews/data/tests/upstream"
+
+    (** The lines recorded for the preview `name`. *)
+    export recorded (file, name) =
+        text = "\n${readFile "${root}/${file}.txt" ?: ""}"
+        after = listGet (split text "\n= ${name}\n" ?: []) 1 ?: ""
+        filterList (split (listGet (split after "\n= " ?: []) 0 ?: "") "\n" ?: [], \line => line != "")
+
+    (** The theme upstream was recorded in. *)
+    export theme dark = shadcn::Themes::standard (if dark => design::Dark else design::Light)
+
+    muted = design::Rgba(red = 115, green = 115, blue = 115, alpha = 1.0)
+
+    look () =
+        bare = design::Styles::plain (design::Colours::solid (0, 0, 0))
+        words = bare.text
+        bare(text = words(size = 16.0, lineHeight = 24.0, weight = 400))
+
+    (** The setting upstream was recorded in. *)
+    export setting (theme, mirrored) = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 1280.0, mirrored = mirrored)
+
+    standing (setting, one) = grown (Dressing::wardrobe (setting, one), Dressing::piece (setting, one))
+
+    (** `one` laid out `wide` points wide. *)
+    export stage (setting : shadcn_ui::Setting, one, wide) =
+        shadcn_ui::Arranging::stage (standing (setting, shadcn_ui::Living::page (shadcn_ui::Living::shown (Map (), shadcn_ui::Living::numbered (one, 0)))), wide, None)
+
+    grown (wardrobe, piece) = shadcn_ui::Growing::grown (wardrobe, muted, look (), piece)
+
+    // The preview `name` as it was recorded, through the same engine: what each part should look like.
+    captured (theme, name) =
+        source = preview::Sources::read (name, join (recorded ("trees", name)) "\n")
+        shadcn_ui::Arranging::stage (grown (preview::Shelf::wardrobe (theme, false, source), source.piece), 638.0, None)
+
+    flat (box : shadcn_ui::Boxed, left, top, deep) =
+        own = if box.node.piece.style < 0 => [] else [Part(deep = deep, box = box, left = left, top = top)]
+        foldList (box.spots, own, \(all, spot : shadcn_ui::Spot) => listConcat all (flat (spot.box, left + spot.x, top + spot.y, satAdd deep 1)))
+
+    near (one, other) = abs (one - other) < 0.06
+
+    // Where upstream's own page had each part that is not words.
+    places name =
+        rows = recorded ("trees", name)
+        numbered = mapList (recorded ("rects", name), \line => mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
+        filterList (paired (rows, numbered, []), \row => !isEmpty row)
+
+    paired (rows, places : List<List<float>>, done) = match rows
+        [] => listReverse done
+        [row, ...rest] => match places
+            [place, ...others] => paired (rest, others, listPrepend done (if (listGet (split row "\t" ?: []) 1 ?: "") == "#" => [] else place))
+            [] => listReverse done
+
+    at (place : List<float>, index) = listGet place index ?: -1.0
+
+    stands (part : Part, place) = near (part.left, at (place, 0)) && near (part.top, at (place, 1)) && near (part.box.wide, at (place, 2)) && near (part.box.tall, at (place, 3))
+
+    said (piece : shadcn_ui::Piece) = "${piece.kind} ${piece.role} '${piece.label}' ${piece.facts} ${piece.href}"
+
+    // What of a look is painted: a layout's share of it is already held by where the box stands.
+    traits (node : shadcn_ui::Grown) =
+        look = node.look
+        edge = node.dress.lay.edge
+        letters = look.text
+        lined = edge.top + edge.right + edge.bottom + edge.left > 0.0
+        ["paint ${look.paint}", "overlay ${look.overlay}", "ink ${look.ink}", "border ${if lined => "${look.border.colour}" else ""}", "corners ${look.corners}", "outline ${look.outline}", "ring ${look.ring}", "shadows ${look.shadows}", "text ${letters(wrap = true)}", "opacity ${look.opacity}"]
+
+    unlike (mine, theirs, done) = match mine
+        [] => listReverse done
+        [one, ...rest] =>
+            other = listGet theirs 0 ?: ""
+            unlike (rest, listDrop theirs 1, if one == other => done else listPrepend done "${one}, upstream ${other}")
+
+    // What is wrong with one part: where it stands, what it says, and how it looks.
+    faults (mine : Part, theirs : Part, place) =
+        own = mine.box.node
+        want = theirs.box.node
+        title = "${mine.deep} ${own.piece.kind} '${shadcn_ui::Reaches::words own.piece}'"
+        stood = if stands (mine, place) => [] else ["${title} stands at ${mine.left},${mine.top} ${mine.box.wide}x${mine.box.tall}, upstream ${place}${if stands (theirs, place) => "" else " (the engine misses the recording too)"}"]
+        spoke = if said own.piece == said want.piece => [] else ["${title} says ${said own.piece}, upstream ${said want.piece}"]
+        looked = mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")
+        listConcat stood (listConcat spoke looked)
+
+    compared (mine : List<Part>, theirs : List<Part>, places, done) = match mine
+        [] => done
+        [one, ...rest] => match theirs
+            [] => done
+            [other, ...others] => compared (rest, others, listDrop places 1, listConcat done (faults (one, other, listGet places 0 ?: [])))
+
+    (** Everything in which `one` differs from the recorded preview `name`. *)
+    export differences (theme, name, one) =
+        mine = flat (stage (setting (theme, (listGet (frame name) 2 ?: "") == "rtl"), one, 638.0), 0.0, 0.0, 0)
+        theirs = flat (captured (theme, name), 0.0, 0.0, 0)
+        count = if listLength mine == listLength theirs => [] else ["${name} has ${listLength mine} parts, upstream ${listLength theirs}"]
+        listConcat count (compared (mine, theirs, places name, []))
+
+    aligned text = match text
+        "start" => "items-start"
+        "end" => "items-end"
+        _ => "items-center"
+
+    // A preview's line in the table of frames: its name, how it is aligned, which way it reads and its classes.
+    frame name =
+        rows = split (readFile "${frames}" ?: "") "\n" ?: []
+        split (listGet (filterList (rows, \row => startsWith (row, "${name}\t"))) 0 ?: "") "\t" ?: []
+
+    (** `one` in the frame upstream shows the preview `name` in. *)
+    export framed (name, one) =
+        fields = frame name
+        Elements::box ("relative flex h-72 w-full justify-center p-10 ${aligned (listGet fields 1 ?: "")} ${listGet fields 3 ?: ""}", [one])

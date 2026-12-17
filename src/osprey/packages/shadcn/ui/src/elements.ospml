@@ -1,0 +1,89 @@
+// [SHADCN-COMPONENTS] Builds elements: the one place a component's defaults are written.
+namespace shadcn_ui
+
+(** Makes the elements components are built from. *)
+module Elements
+    calm () = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
+
+    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], floats = None, kids = [])
+
+    (** A plain element, as upstream's examples write `<div className="flex gap-2">`. *)
+    export plain (tag, classes, kids) =
+        bare = blank (Holder, tag)
+        bare(classes = classes, kids = kids)
+
+    (** A box with `classes`. *)
+    export box (classes, kids) = plain (TagDiv, classes, kids)
+
+    (** Words. *)
+    export said text =
+        bare = blank (Said, TagSpan)
+        bare(text = text)
+
+    (** The part `slot` of a component, with its `props`. *)
+    export part (tag, slot, props, kids) =
+        bare = blank (Holder, tag)
+        bare(slots = [slot], props = props, kids = kids)
+
+    (** A picture in an app's own lines. *)
+    export drawing (picture, classes) =
+        bare = blank (Picture, TagIcon)
+        bare(picture = Some(value = picture), classes = classes)
+
+    given (props : List<BaseProp>, name) = !isEmpty (filterList (props, \one => StyleTables::propTraitName one == name))
+
+    (** `props`, and each of `usual` that they leave out. *)
+    export orElse (props : List<BaseProp>, usual : List<BaseProp>) = listConcat (filterList (usual, \one => !given (props, StyleTables::propTraitName one))) props
+
+    (** `one` filling the part `slot` as well, as upstream's `<DialogTrigger render={<Button />}>` does. *)
+    export also (one : Element, slot) = one(slots = listAppend one.slots slot)
+
+    (** A Lucide icon, as upstream's examples write `<ArrowUpIcon className="size-4" />`. *)
+    export icon (name, classes) = drawing (Icons::art name, classes)
+
+    (** `one` with an app's own classes after the component's. *)
+    export styled (one : Element, classes) = one(classes = if one.classes == "" => classes else "${one.classes} ${classes}")
+
+    (** `one` as a control: what it is, and the name a screen reader, a voice or an agent uses. *)
+    export named (one : Element, role, label) = one(role = role, label = label)
+
+    (** `one` with a name of its own for a screen reader, a voice or an agent, as `aria-label` gives. *)
+    export called (one : Element, label) = one(label = label)
+
+    (** `one` in the state `name` is in. *)
+    export so (one : Element, name, value) = one(traits = listAppend one.traits (Trait(name = name, value = value)))
+
+    (** `one`, which cannot be used while `off`. *)
+    export disabled (one : Element, off) = if !off => one else
+        facts = one.facts
+        one(facts = facts(disabled = true), traits = listAppend one.traits (Trait(name = TraitDataDisabled, value = ValPresent)))
+
+    words (one : Element) = if one.kind == Said => one.text else foldList (one.kids, "", \(all, kid : Element) => "${all}${words kid}")
+
+    (** The words in `one`, which name a control that has no other name. *)
+    export heard (one : Element) = if one.label != "" => one.label else trim (words one)
+
+    (** `one`, which keeps a state that starts as `start`. *)
+    export keeping (one : Element, keeper, start) = one(keeps = listAppend one.keeps (Keeps(keeper = keeper, start = start)))
+
+    (** `one`, which does `move` with `value` to the nearest state `keeper` when a person presses it. *)
+    export pressing (one : Element, keeper, move, value) = one(deeds = listAppend one.deeds (Deed(way = Press, keeper = keeper, move = move, value = value)))
+
+    (** `one` as a control that opens the popup of `keeper`, which then stands beside it. *)
+    export opening (one : Element, way, keeper) =
+        facts = one.facts
+        one(facts = facts(popup = true), anchors = listAppend one.anchors keeper, deeds = listAppend one.deeds (Deed(way = way, keeper = keeper, move = Flip, value = On)), marks = listAppend one.marks (openMark (keeper, On, false)))
+
+    openMark (keeper, value, only) =
+        Telling(keeper = keeper, value = value, meaning = Opened, on = [Trait(name = TraitDataOpen, value = ValPresent)], off = [Trait(name = TraitDataClosed, value = ValPresent)], only = only)
+
+    (** `one`, marked open while the state `keeper` holds `value`, and there at all only then when `only`. *)
+    export opened (one : Element, keeper, value, only) = one(marks = listAppend one.marks (openMark (keeper, value, only)))
+
+    (** `one`, with the traits `on` while the state `keeper` holds `value`, and `off` while it does not. *)
+    export marked (one : Element, keeper, value, meaning, on, off) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = meaning, on = on, off = off, only = false)))
+
+    (** `one` drawn over the page while the state `keeper` is on. *)
+    export floating (one : Element, keeper, place) =
+        shown = opened (one, keeper, On, true)
+        shown(floats = Some(value = Floats(keeper = keeper, place = place)))

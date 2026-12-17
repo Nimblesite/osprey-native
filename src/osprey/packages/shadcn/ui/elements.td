@@ -1,0 +1,200 @@
+typeDiagram
+
+# osprey namespace shadcn_ui
+# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent
+# [SHADCN-COMPONENTS] What a component is made of: typed parts with their props and state, and no look of their own. `Dressing` gives them
+# upstream's classes in one style, theme and width.
+
+union Tag {
+    TagDiv
+    TagSpan
+    TagButton
+    TagLink
+    TagParagraph
+    TagHeading
+    TagList
+    TagOrdered
+    TagRow
+    TagKey
+    TagInput
+    TagArea
+    TagIcon
+    TagPhoto
+    TagTable
+    TagTableHead
+    TagTableBody
+    TagTableFoot
+    TagTableRow
+    TagTableHeading
+    TagTableCell
+    TagCaption
+    TagNav
+    TagLabel
+    TagFieldset
+    TagLegend
+    TagCode
+    TagPre
+    TagQuote
+    TagRule
+}
+
+# State or a setting that upstream's classes ask about, such as `data-state="open"`.
+type Trait {
+    name: TraitName
+    value: TraitValue
+}
+
+# Who keeps a state: the nearest part of one component around a control, as a React provider is, or an example's own `useState`.
+union Keeper {
+    Nearest { part: BaseComponent }
+    Own { index: Int }
+}
+
+# One value a state can hold. `Named` is an app's own data, such as a tab's `value`.
+union Value {
+    On
+    Named { name: String }
+    Amount { amount: Float }
+    Typed { text: String }
+}
+
+# A state that starts as `start` and is kept for as long as the page shows its element.
+type Keeps {
+    keeper: Keeper
+    start: List<Value>
+}
+
+union Way {
+    Press
+    Over
+    Menu
+}
+
+# What a control does to a state: adds or takes away a value, makes it the only one, makes it the only one or none, or empties it.
+union Move {
+    Switch
+    Choose
+    Flip
+    Clear
+}
+
+type Deed {
+    way: Way
+    keeper: Keeper
+    move: Move
+    value: Value
+}
+
+union Meaning {
+    Unspoken
+    Selected
+    Opened
+}
+
+# How an element shows a state: the traits it has while the state holds `value` and while it does not, what that means to a person who
+# cannot see it, and whether the element is there at all without it.
+type Telling {
+    keeper: Keeper
+    value: Value
+    meaning: Meaning
+    on: List<Trait>
+    off: List<Trait>
+    only: Bool
+}
+
+union Side {
+    Above
+    Below
+    Before
+    Beyond
+}
+
+union Lined {
+    AtStart
+    InMiddle
+    AtEnd
+}
+
+# Where an element drawn over the page goes: beside its anchor, or over the whole window.
+union Floating {
+    Beside { side: Side, lined: Lined, gap: Float, shift: Float }
+    Covering
+}
+
+# A popup's way to its anchor and back: which state opens it.
+type Floats {
+    keeper: Keeper
+    place: Floating
+}
+
+# One element of a component. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `classes` are the ones an app adds itself, after the component's own.
+type Element {
+    kind: PieceKind
+    tag: Tag
+    slots: List<Slot>
+    props: List<BaseProp>
+    traits: List<Trait>
+    classes: String
+    role: PieceRole
+    facts: Facts
+    label: String
+    text: String
+    picture: Option<Art>
+    href: String
+    number: Int
+    keeps: List<Keeps>
+    deeds: List<Deed>
+    marks: List<Telling>
+    echoes: Option<Keeper>
+    anchors: List<Keeper>
+    floats: Option<Floats>
+    kids: List<Element>
+}
+
+# What a tree is dressed for.
+type Setting {
+    preset: Preset
+    theme: Theme
+    dark: Bool
+    wide: Float
+    mirrored: Bool
+}
+
+# A piece, and the element CSS sees for it.
+type Cast {
+    piece: Piece
+    seen: Seen
+}
+
+# A class that may reach further than the element it is written on, and that element's number.
+type Reacher {
+    ruling: Ruling
+    owner: Int
+}
+
+# A class that holds of an element, and what a person must be doing for it to.
+type Held {
+    ruling: Ruling
+    wants: List<Want>
+}
+
+# What an element hands down to those inside it.
+type Passed {
+    reachers: List<Reacher>
+    variables: List<Attribute>
+    lay: Lay
+}
+
+# A state around an element: who keeps it, the keeping element's number, and what it holds now.
+type Kept {
+    keeper: Keeper
+    number: Int
+    values: List<Value>
+}
+
+# A popup that is open now, and the number of the element it stands beside, or -1.
+type Afloat {
+    element: Element
+    place: Floating
+    anchor: Int
+}

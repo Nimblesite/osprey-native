@@ -1,0 +1,21 @@
+// [SHADCN-GALLERY-SAME] Every example, built of `@osprey/shadcn` components, against what upstream's own page showed.
+namespace exampletests
+
+test ("the registry holds every example there is", \() =>
+    text = Registry::written ()
+    _ = if (env "UPDATE" ?: "") == "1" => writeFile Registry::file text ?: 0 else 0
+    expect ((readFile Registry::file ?: "") == text, true))
+
+chosen () =
+    only = env "ONLY" ?: ""
+    filterList (shadcn_examples::Examples::names (), \name => only == "" || startsWith (name, only))
+
+compared (theme, name) = match shadcn_examples::Examples::find name
+    None => expect ("${name} is missing", "")
+    Some one => expect (join (Oracle::differences (theme, name, Oracle::framed (name, one))) "\n", "")
+
+held () = match Oracle::theme false
+    Error message => expect (message, "")
+    Success theme => forEachList (chosen ()) (\name => compared (theme, name))
+
+test ("an example stands, reads and looks as upstream's does", \() => ui::Runtime::checked held)

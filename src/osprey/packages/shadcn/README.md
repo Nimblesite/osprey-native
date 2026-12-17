@@ -1,6 +1,6 @@
 # @osprey/shadcn
 
-[shadcn/ui](https://ui.shadcn.com) for Osprey: 25 components of the `new-york-v4` style at `shadcn@4.24.1`, with upstream's names for every part, prop, variant and size. It draws nothing. It answers what each part looks like in each state, as plain values any renderer can use.
+[shadcn/ui](https://ui.shadcn.com) for Osprey includes typed style queries and scene components. The style API resolves parts, props, variants and sizes from the pinned `shadcn@4.24.1` release as values any renderer can use.
 
 ```osprey
 import design::Colours
@@ -14,6 +14,10 @@ match Shadcn::style (el, States::hover, design::Light, 1024)
 ```
 
 Components, parts, variants, sizes, states and appearance (`design::Light | design::Dark`) are closed types, so an invalid name fails to compile. `Shadcn::part` with `States::across` gives a host all six hover, press and focus styles at once, so it never asks the app.
+
+## Scene components
+
+Use `shadcn_ui::Accordions` with a `shadcn::DisclosureGroup` to measure a group, position its rows, and draw the scene primitives and accessible controls for the current frame. `shadcn::Disclosures` activates items by `DisclosureKey`, and `shadcn::DisclosureMotion` advances transitions on the host's clock. The component gallery uses this API on the FerroUI WASM canvas.
 
 ## Legible themes
 

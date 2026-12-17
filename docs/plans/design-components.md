@@ -2,9 +2,12 @@
 
 Contracts: [Shadcn](../specs/design/Shadcn.md), [DesignNative](../specs/design/DesignNative.md). Starts after [design-native-styled](design-native-styled.md). Questions: [review](../reports/design-system-review.md). Index: [plans](README.md).
 
-**Not started (16 December 2026).** It waits for [design-native-styled](design-native-styled.md), which waits for the [gallery](shadcn-gallery.md).
+The component gallery drives the first scene components in `@osprey/shadcn`. The [styled native node work](design-native-styled.md) carries the same component contract to individual hosts.
 
-The styles already exist in `@osprey/shadcn`; this plan draws them and makes them work.
+## Gallery migration [SHADCN-GALLERY-ONLY]
+
+- [x] Move Accordion measurement, drawing, accessible controls, and interruptible panel motion into the package. The gallery supplies example data and the display clock. Check: an independent app opens a caller-defined Accordion from the package payload, and all 18 FerroUI WASM goldens match with zero changed pixels across Base UI, React Aria and Radix UI.
+- [ ] Migrate the other gallery examples to package components. Check: every example compiles against the package and draws with FerroUI WASM. Keep each demo's keyboard, pointer and accessibility journeys green as it moves.
 
 ## 1. Static and form components
 

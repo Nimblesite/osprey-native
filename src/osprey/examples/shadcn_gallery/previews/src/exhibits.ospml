@@ -90,10 +90,41 @@ module Exhibits
     // `used` with `control` turned on, or off when it was on.
     toggled (used : List<int>, control) = if listContains used control => without (used, [control]) else listAppend used control
 
+    shuts (before : Piece, after : Piece) =
+        if !before.facts.open => false else match found (after, before.number)
+            Some changed => !changed.facts.open
+            None => false
+
+    // Find initially open disclosures that the captured replacement closes.
+    closedIn (before : Piece, after : Piece) =
+        own = if shuts (before, after) => [before.number] else []
+        foldList (before.kids, own, \(all, kid) => listConcat all (closedIn (kid, after)))
+
+    shutdowns source = \(all, swap : Swap) =>
+        match found (source, swap.at)
+            Some before => listConcat all (closedIn (before, swap.piece))
+            None => all
+
+    closes (source : Source, control) = match showing (source, control)
+        None => []
+        Some change => foldList (change.swaps, [], shutdowns source.piece)
+
+    // Changes that close the same initial disclosure came from alternatives in one group.
+    discloses (source : Source, rest, one : Piece) =
+        closed = closes (source, one.number)
+        peers = if isEmpty closed => [] else filterList (rest, \control =>
+            !isEmpty (filterList (closes (source, control), \initial => listContains closed initial)))
+        other = without (rest, peers)
+        if
+            isEmpty closed => toggled (rest, one.number)
+            !one.facts.open && listContains closed one.number => other
+            one.facts.open && listContains rest one.number => listConcat other closed
+            else => listAppend other one.number
+
     // The exhibit once `one` on the page is used: any other layer closes; a tab, radio or option stays on and turns off its group; anything else turns on, or off.
     onPage (exhibit : Exhibit, one : Piece) =
         rest = filterList (exhibit.used, \control => control == one.number || !opens (exhibit.source, control))
-        turned = if grouped one => listAppend (without (rest, siblings (exhibit, one))) one.number else toggled (rest, one.number)
+        turned = if grouped one => listAppend (without (rest, siblings (exhibit, one))) one.number else discloses (exhibit.source, rest, one)
         exhibit(used = turned)
 
     // The roles that, used inside a layer, close it: a menu item, an option, or a button that finishes it. Anything else is left alone.
@@ -124,6 +155,17 @@ module Exhibits
         None => exhibit
         Some one => if one.facts.disabled => exhibit else touched (exhibit, one, way)
 
+    // A portal layer captured from the viewport has height 0 in its header; its fixed/absolute children are in 1280x900 viewport coordinates.
+    portal (layer : Layer) = layer.place.tall <= 0.0 && layer.place.wide > 0.0
+
+    (** The viewport height a layer's lifted children lay out against, or none when the layer sizes to its own content. *)
+    export viewport (layer : Layer) = if portal layer => Some(value = 900.0) else None
+
+    portalAt (layer : Layer, trigger : gallery::Area, frame : gallery::Area, wide, tall) =
+        left = if trigger.wide > 0.0 && layer.beside.wide > 0.0 => trigger.left - layer.beside.left + layer.place.left else frame.left + layer.place.left
+        top = if trigger.wide > 0.0 && layer.beside.wide > 0.0 => trigger.top - layer.beside.top + layer.place.top else frame.top + layer.place.top
+        gallery::Area(left = left, top = top, wide = wide, tall = tall)
+
     // How far upstream had the layer beside its trigger. Its page-wide overlay strip, with no height of its own, says nothing: the layer then opens at the trigger's side.
     across (layer : Layer) = if layer.place.tall > 0.0 => layer.place.left - layer.beside.left else 0.0
 
@@ -134,8 +176,9 @@ module Exhibits
 
     centred (frame : gallery::Area, wide) = frame.left + max 0.0 (frame.wide - wide) / 2.0
 
-    (** Where a layer `wide` by `tall` is drawn: a popup keeps its distance from `trigger` within the frame's sides; a dialog, sheet or drawer is centred over the frame. *)
-    export placed (layer : Layer, trigger : gallery::Area, exhibit : Exhibit, frame : gallery::Area, wide, tall) =
+    (** Where a layer `wide` by `tall` is drawn: a portal aligns the captured trigger with the live trigger; a popup keeps its distance from `trigger` within the frame's sides; a dialog, sheet or drawer is centred over the frame. *)
+    export placed (layer : Layer, trigger : gallery::Area, _exhibit : Exhibit, frame : gallery::Area, wide, tall) =
         if
+            portal layer => portalAt (layer, trigger, frame, wide, tall)
             layer.beside.wide > 0.0 => gallery::Area(left = within (frame, trigger.left + across layer, wide), top = trigger.top + down (layer, trigger), wide = wide, tall = tall)
             else => gallery::Area(left = centred (frame, wide), top = frame.top + max 0.0 (frame.tall - tall) / 2.0, wide = wide, tall = tall)

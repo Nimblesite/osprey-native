@@ -70,15 +70,24 @@ module Panes
 
     near (one, other) = abs (one - other) < 1.5
 
-    fills (area : gallery::Area, limit : gallery::Area) = near (area.left, limit.left) && near (area.top, limit.top) && near (area.wide, limit.wide) && near (area.tall, limit.tall)
+    // A square corner lying on a round corner of what shows it is round as well.
+    rounded (own, other, across, down) = if own < other && across && down => other else own
 
-    // A canvas cannot clip (Nimblesite/osprey#628): a box is cut to what shows it, and one that fills it takes its corners.
+    trimmed (corners : design::Corners, area : gallery::Area, clip : Clip) =
+        limit = clip.area
+        left = near (area.left, limit.left)
+        top = near (area.top, limit.top)
+        right = near (area.left + area.wide, limit.left + limit.wide)
+        bottom = near (area.top + area.tall, limit.top + limit.tall)
+        round = clip.corners
+        design::Corners(topLeft = rounded (corners.topLeft, round.topLeft, left, top), topRight = rounded (corners.topRight, round.topRight, right, top), bottomRight = rounded (corners.bottomRight, round.bottomRight, right, bottom), bottomLeft = rounded (corners.bottomLeft, round.bottomLeft, left, bottom))
+
+    // A canvas cannot clip (Nimblesite/osprey#628): a box is cut to what shows it, and takes the round corners it reaches.
     clipped (look : design::BoxStyle, lay, area, limit, depth) = match limit
         None => skin (look, lay, area, depth)
         Some clip =>
             kept = cut (area, clip.area)
-            shaped = if fills (area, clip.area) && alike look.corners && look.corners.topLeft == 0.0 => look(corners = clip.corners) else look
-            if kept.wide <= 0.0 || kept.tall <= 0.0 => [] else skin (shaped, lay, kept, depth)
+            if kept.wide <= 0.0 || kept.tall <= 0.0 => [] else skin (look(corners = trimmed (look.corners, kept, clip)), lay, kept, depth)
 
     shows (limit : Option<Clip>, x, y) = match limit
         None => true
@@ -120,7 +129,9 @@ module Panes
         corners = look.corners
         if !box.node.dress.lay.clips => limit else match limit
             None => Some(value = Clip(area = area, corners = corners))
-            Some clip => Some(value = Clip(area = cut (area, clip.area), corners = corners))
+            Some clip =>
+                kept = cut (area, clip.area)
+                Some(value = Clip(area = kept, corners = trimmed (corners, kept, clip)))
 
     pane (theme, arts, touch : Touch, box : Boxed, left : float, top : float, share : float, above : Option<design::BoxStyle>, limit : Option<Clip>, depth) =
         node = box.node
@@ -137,3 +148,8 @@ module Panes
 
     (** What draws `box` and everything in it, its corner at `left`, `top`. `arts` holds the pictures by their numbers. *)
     export drawn (theme, arts, touch, box, left, top, depth) = pane (theme, arts, touch, box, left, top, 1.0, None, None, depth)
+
+    (** The same, cut to its own box, whose corners turn by `corner`: what a page's frame shows. *)
+    export framed (theme, arts, touch, box : Boxed, left, top, corner) =
+        area = gallery::Area(left = left, top = top, wide = box.wide, tall = box.tall)
+        pane (theme, arts, touch, box, left, top, 1.0, None, Some(value = Clip(area = area, corners = design::Styles::rounded corner)), 0)

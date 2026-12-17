@@ -4,7 +4,7 @@ namespace gallery
 (** The gallery every Osprey Native host runs. *)
 module App
     // Upstream's own Button example fills the sample at the site's root.
-    demo (store, theme) = Showing::begun (theme, store.dark, "button-demo", 0.0 - 1.0, (store.tall - 226.0) / 2.0, store.wide + 2.0)
+    demo (store, theme) = Showing::centred (theme, store.dark, "button-demo", store.wide, store.tall)
 
     page (store, ground) = Laying::grounded (store.wide, ground, store.tall)
 
@@ -56,8 +56,8 @@ module App
             use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
             placed = Accordion::placed store
             use shapes <- andThen (Accordion::draw (theme, store, placed))
-            still = Showing::seen store.page.shows
-            Success(value = still(shapes = listConcat still.shapes shapes, controls = listConcat still.controls (Accordion::controls (placed, store.expanded))))
+            still = Showing::seenAlongside (store.page.shows, Accordion::controls (placed, store.expanded))
+            Success(value = still(shapes = listConcat still.shapes shapes))
 
     // The index's link under the pointer is underlined, as upstream's is.
     live (store, location : shadcn_content::Location) = match location.route

@@ -70,9 +70,15 @@ module Tiles
     export shapes (all, tile) =
         mapList (filterList (all, \shape => crosses (top tile, top tile + limit, extent shape)), \shape => moved (shape, 0.0, 0.0 - top tile))
 
-    (** The controls the canvas numbered `tile` holds: each is on the canvas with its middle, so it is named once. *)
+    // Keep the authors' order within a row, including rows read from right to left.
+    vertically (one, other : ui::Accessible) = if
+        one.accessTop < other.accessTop => 0 - 1
+        one.accessTop > other.accessTop => 1
+        else => 0
+
+    (** The controls of canvas `tile` in reading order, each on the canvas with its middle so it is named once. *)
     export controls (all, tile) =
         held = filterList (all, \one =>
             middle = one.accessTop + one.accessHeight / 2.0
             middle >= top tile && middle < top tile + limit)
-        mapList (held, \one => one(accessTop = one.accessTop - top tile))
+        mapList (listSortBy (held, vertically), \one => one(accessTop = one.accessTop - top tile))

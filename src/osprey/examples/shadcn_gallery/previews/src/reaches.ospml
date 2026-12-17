@@ -77,6 +77,24 @@ module Reaches
     (** The numbers of every piece under a point on the page, outermost first. *)
     export over (box : Boxed, left, top, x, y) = listReverse (under (box, left, top, None, x, y, []))
 
+    // Whether `box` is a visible surface (text, entry, art, control, or a painted/bordered container), not a full-viewport backdrop or empty portal wrapper.
+    surface (box : Boxed) =
+        lay = box.node.dress.lay
+        look = box.node.look
+        edged = lay.edge.top > 0.0 || lay.edge.right > 0.0 || lay.edge.bottom > 0.0 || lay.edge.left > 0.0
+        styled = look.paint != design::NoPaint || look.ring.width > 0.0 || edged
+        !isEmpty box.runs || box.node.piece.kind == Entry || box.node.piece.kind == Art || live box.node.piece || (!isEmpty box.spots && styled)
+
+    hitSurface (box : Boxed, left, top, clip, x, y) =
+        area = page (left, top, box)
+        if box.node.dress.lay.hidden || !(shows (clip, area)) => false else
+            shown = if box.node.dress.lay.clips => room (clip, area) else clip
+            here = surface box && gallery::Areas::contains (area, x, y)
+            here || !isEmpty (filterList (box.spots, \(spot : Spot) => hitSurface (spot.box, left + spot.x, top + spot.y, shown, x, y)))
+
+    (** Whether a point lies on visible content or a control inside `box`, ignoring empty portal wrappers and leaf backdrops. *)
+    export covers (box : Boxed, left, top, x, y) = hitSurface (box, left, top, None, x, y)
+
     (** Whether a control cannot be used. *)
     export disabled (reached : Reached) = reached.piece.facts.disabled
 

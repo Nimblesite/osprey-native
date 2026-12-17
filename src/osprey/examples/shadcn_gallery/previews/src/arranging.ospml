@@ -402,3 +402,12 @@ module Arranging
         box = Boxed(node = node, wide = wide, tall = high, spots = shifted, runs = runs)
         hung = if lay.standing == InFlow => [] else hanging (box, 0.0, 0.0)
         scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge)))), lay)
+
+    (** `node` laid out as a root over a viewport `wide` by `tall`: uncollected lifted boxes hang from the viewport. *)
+    export stage (node : Grown, wide, tall) =
+        box = arrange (node, wide, None, tall)
+        lay = node.dress.lay
+        if lay.standing != InFlow => box else
+            high = known (tall, box.tall)
+            hung = hanging (box, 0.0, 0.0)
+            if isEmpty hung => box else scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge)))), lay)

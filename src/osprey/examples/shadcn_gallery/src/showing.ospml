@@ -6,6 +6,9 @@ module Showing
     // The frame's own line, one point wide.
     rim = 1.0
 
+    // Inside upstream's `rounded-2xl` line.
+    turn = 17.0
+
     still () = preview::Touch(over = [], held = 0 - 1)
 
     isolated (theme) =
@@ -36,13 +39,19 @@ module Showing
         at = preview::Exhibits::placed (layer, areaOf (reached, opener exhibit), exhibit, show.place, box.wide, box.tall)
         Success(value = listAppend all (preview::Spot(x = at.left, y = at.top, box = box)))
 
+    // Finish a laid-out example with its current overlay positions.
+    placed (theme, dark, show : Show, box) =
+        exhibit = show.exhibit
+        place = show.place
+        reached = preview::Reaches::all (box, place.left, place.top)
+        use over <- andThen (foldList (preview::Exhibits::layers exhibit, Success(value = []), raised (theme, dark, show, reached)))
+        painted (theme, show(exhibit = exhibit(box = box, over = over), place = place(tall = box.tall)))
+
     // The example laid out again as its presses have left it.
     settled (theme, dark, show : Show) =
         exhibit = show.exhibit
         use box <- andThen (boxed (theme, dark, exhibit.source, preview::Exhibits::current exhibit, show.place.wide))
-        reached = preview::Reaches::all (box, show.place.left, show.place.top)
-        use over <- andThen (foldList (preview::Exhibits::layers exhibit, Success(value = []), raised (theme, dark, show, reached)))
-        painted (theme, show(exhibit = exhibit(box = box, over = over), place = Area(left = show.place.left, top = show.place.top, wide = show.place.wide, tall = box.tall)))
+        placed (theme, dark, show, box)
 
     drawn (theme, arts, touch, box, left, top, depth) = preview::Panes::drawn (theme, arts, touch, box, left, top, depth)
 
@@ -52,24 +61,31 @@ module Showing
     painted (theme, show : Show) =
         exhibit = show.exhibit
         arts = preview::Shelf::arts exhibit.source
-        shapes = drawn (theme, arts, show.touch, exhibit.box, show.place.left, show.place.top, 0)
+        shapes = preview::Panes::framed (theme, arts, show.touch, exhibit.box, show.place.left, show.place.top, turn)
         above = foldList (exhibit.over, [], \(all, spot : preview::Spot) => listConcat all (drawn (theme, arts, show.touch, spot.box, spot.x, spot.y, 0)))
         reached = listConcat (preview::Reaches::all (exhibit.box, show.place.left, show.place.top)) (spotted exhibit.over)
         Success(value = show(shapes = shapes, above = above, held = preview::Reaches::labelled (exhibit.source.name, reached)))
 
-    laid (theme, dark, name, left, top, wide) =
+    laid (theme, dark, name, left, wide, topOf) =
         use source <- andThen (preview::Shelf::find name)
-        place = Area(left = left + rim, top = top + rim, wide = wide - rim * 2.0, tall = 0.0)
+        inner = wide - rim * 2.0
+        use box <- andThen (boxed (theme, dark, source, source.piece, inner))
+        place = Area(left = left + rim, top = topOf box.tall, wide = inner, tall = box.tall)
         show = Show(exhibit = preview::Exhibits::begun (source, place.left, place.top), place = place, touch = still (), shapes = [], above = [], held = [])
-        settled (theme, dark, show)
+        placed (theme, dark, show, box)
 
     // The Accordion page's own examples move, so `Accordion` draws them.
     moving name = !isEmpty (filterList (AccordionExamples::all (), \(one : DisclosureExample) => one.name == name))
 
-    (** The example `name` in a frame whose corner is at `left`, `top`, or none when this gallery does not have it. *)
-    export begun (theme, dark, name, left, top, wide) = if moving name => [] else match laid (theme, dark, name, left, top, wide)
+    found (theme, dark, name, left, wide, topOf) = if moving name => [] else match laid (theme, dark, name, left, wide, topOf)
         Success show => [show]
         Error _ => []
+
+    (** The example `name` in a frame whose corner is at `left`, `top`, or none when this gallery does not have it. *)
+    export begun (theme, dark, name, left, top, wide) = found (theme, dark, name, left, wide, \_ => top + rim)
+
+    (** The example `name` positioned in the middle of a window that is `tall` points high. *)
+    export centred (theme, dark, name, wide, tall) = found (theme, dark, name, 0.0 - rim, wide + rim * 2.0, \height => (tall - height) / 2.0)
 
     // The topmost thing under the pointer: what is over the page first.
     under (show : Show, x, y) = foldList (show.exhibit.over, None, \(found, spot : preview::Spot) => firstOf (preview::Reaches::at (spot.box, spot.x, spot.y, x, y), found))
@@ -135,9 +151,12 @@ module Showing
         label = if !taken (used, one.accessLabel) => one.accessLabel else if !taken (used, placed) => placed else numbered (used, placed, 2)
         listAppend used (one(accessLabel = label))
 
-    names (shows : List<Show>) = foldList (shows, [], \(all, show : Show) => foldList (show.held, all, apart show.exhibit.source.name))
+    names (shows : List<Show>, other) = foldList (shows, other, \(all, show : Show) => foldList (show.held, all, apart show.exhibit.source.name))
+
+    (** What the examples draw and their controls, named alongside controls drawn elsewhere on the page. *)
+    export seenAlongside (shows : List<Show>, controls) =
+        base = foldList (shows, [], \(all, show : Show) => listConcat all show.shapes)
+        Drawn(shapes = foldList (shows, base, \(all, show : Show) => listConcat all show.above), controls = names (shows, controls))
 
     (** What the examples draw, with everything that is over the page last, and their controls. *)
-    export seen (shows : List<Show>) =
-        base = foldList (shows, [], \(all, show : Show) => listConcat all show.shapes)
-        Drawn(shapes = foldList (shows, base, \(all, show : Show) => listConcat all show.above), controls = names shows)
+    export seen shows = seenAlongside (shows, [])

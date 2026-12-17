@@ -136,6 +136,9 @@ module Body
 
     numbered info = contains (info, "showLineNumbers")
 
+    // A line longer than its box stops at the edge, as upstream's does before it is scrolled.
+    fitting held = \text => if length text <= held => text else substring (text, 0, held) ?: text
+
     codeLines (inks, left, top, height, rest, number, counted, shapes) = match rest
         [] => shapes
         [line, ...more] =>
@@ -146,7 +149,7 @@ module Body
                 else => []
             codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (Painter::words (style, line, left, top, 1))))
 
-    fence (inks, area, all, info, source) = below (all, 24.0, \top =>
+    fence (inks, area : Area, all, info, source) = below (all, 24.0, \top =>
         rows = lines source
         // Box-drawing lines must touch, so upstream packs a composition tree tighter.
         height = if startsWith (info, "text") => 13.3 else 24.5
@@ -154,7 +157,7 @@ module Body
         left = if counted => area.left + 64.0 else area.left + 16.0
         tall = height * toFloat (listLength rows) + 28.0
         back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), corner, 0)
-        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, rows, 1, counted, [])), anchors = [], frames = []))
+        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, mapList (rows, fitting (satSub (floatToInt ((area.wide + area.left + 4.0 - left) / 8.4) ?: 0) 1)), 1, counted, [])), anchors = [], frames = []))
 
     line (colour, left, top, wide) = Painter::fill (colour, Area(left = left, top = top, wide = wide, tall = 1.0), 0.0, 0)
 

@@ -1,0 +1,103 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/card.tsx`.
+namespace shadcn_ui
+
+(** A bordered surface with a header, content and footer. *)
+module Card
+    (** `size="sm"`.
+    # Examples
+    ```osprey
+    prop = Card::sm ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-size=sm
+    ```
+    *)
+    export sm () = PropCardSize(_0 = CardSizeSm)
+
+    usual () = [PropCardSize(_0 = CardSizeDefault)]
+
+    (** `<Card size>`.
+    # Examples
+    ```osprey
+    card = Card::root ([], [Card::title [Elements::said "Login to your account"]])
+    size = listGet card.props 0 ?: PropCardSize(_0 = CardSizeSm)
+    print "${card.tag} ${card.slots} ${card.role} ${StyleTables::traitValue (StyleTables::propTraitValue size)} ${Elements::heard card}"
+    ```
+    ```output
+    TagDiv [SlotCard] NoRole default Login to your account
+    ```
+    *)
+    export root (props, kids) = Elements::part (TagDiv, SlotCard, Elements::orElse (props, usual ()), kids)
+
+    (** `<CardHeader>`.
+    # Examples
+    ```osprey
+    header = Card::header [Card::title [Elements::said "Login to your account"]]
+    print "${header.tag} ${header.slots} ${header.role} ${Elements::heard header}"
+    ```
+    ```output
+    TagDiv [SlotCardHeader] NoRole Login to your account
+    ```
+    *)
+    export header kids = Elements::part (TagDiv, SlotCardHeader, [], kids)
+
+    (** `<CardTitle>`.
+    # Examples
+    ```osprey
+    title = Card::title [Elements::said "Login to your account"]
+    print "${title.tag} ${title.slots} ${title.role} ${Elements::heard title}"
+    ```
+    ```output
+    TagDiv [SlotCardTitle] NoRole Login to your account
+    ```
+    *)
+    export title kids = Elements::part (TagDiv, SlotCardTitle, [], kids)
+
+    (** `<CardDescription>`.
+    # Examples
+    ```osprey
+    description = Card::description [Elements::said "Enter your email below to login to your account"]
+    print "${description.tag} ${description.slots} ${description.role} ${Elements::heard description}"
+    ```
+    ```output
+    TagDiv [SlotCardDescription] NoRole Enter your email below to login to your account
+    ```
+    *)
+    export description kids = Elements::part (TagDiv, SlotCardDescription, [], kids)
+
+    (** `<CardAction>`.
+    # Examples
+    ```osprey
+    action = Card::action [Elements::said "Sign Up"]
+    print "${action.tag} ${action.slots} ${action.role} ${Elements::heard action}"
+    ```
+    ```output
+    TagDiv [SlotCardAction] NoRole Sign Up
+    ```
+    *)
+    export action kids = Elements::part (TagDiv, SlotCardAction, [], kids)
+
+    (** `<CardContent>`.
+    # Examples
+    ```osprey
+    content = Card::content [Elements::said "Email"]
+    print "${content.tag} ${content.slots} ${content.role} ${Elements::heard content}"
+    ```
+    ```output
+    TagDiv [SlotCardContent] NoRole Email
+    ```
+    *)
+    export content kids = Elements::part (TagDiv, SlotCardContent, [], kids)
+
+    (** `<CardFooter>`.
+    # Examples
+    ```osprey
+    footer = Card::footer [Elements::said "Login"]
+    print "${footer.tag} ${footer.slots} ${footer.role} ${Elements::heard footer}"
+    ```
+    ```output
+    TagDiv [SlotCardFooter] NoRole Login
+    ```
+    *)
+    export footer kids = Elements::part (TagDiv, SlotCardFooter, [], kids)

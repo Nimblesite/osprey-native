@@ -1,0 +1,30 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/spinner.tsx`.
+namespace shadcn_ui
+
+(** A turning sign that work is still going on. *)
+module Spinner
+    (** `<Spinner>`: upstream's `Loader2Icon` (Lucide's `LoaderCircle`) in an `<svg role="status">` a screen reader calls "Loading".
+    # Examples
+    ```osprey
+    spin = Spinner::root ()
+    match spin.slots
+        [slot] => print "${spin.tag} ${StyleTables::slotName slot} ${spin.role} ${Elements::heard spin}"
+        _ => print "no slot"
+    ```
+    ```output
+    TagIcon spinner OtherRole Loading
+    ```
+    *)
+    export root () = Elements::also (custom (IconLoaderCircle, ""), SlotSpinner)
+
+    (** A caller-chosen loading icon with the supplied classes.
+    # Examples
+    ```osprey
+    spin = Spinner::custom (IconLoader, "size-4 animate-spin")
+    print "${Elements::heard spin} ${spin.classes}"
+    ```
+    ```output
+    Loading size-4 animate-spin
+    ```
+    *)
+    export custom (icon, classes) = Elements::named (Elements::icon (icon, classes), OtherRole, "Loading")

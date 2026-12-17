@@ -1,0 +1,89 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/empty.tsx`.
+namespace shadcn_ui
+
+(** A message for when there is nothing to show. *)
+module Empty
+    (** `variant="icon"`.
+    # Examples
+    ```osprey
+    prop = Empty::iconMedia ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-variant=icon
+    ```
+    *)
+    export iconMedia () = PropEmptyMediaVariant(_0 = EmptyMediaVariantIcon)
+
+    (** `<Empty>`.
+    # Examples
+    ```osprey
+    empty = Empty::root [Empty::title [Elements::said "No Projects Yet"]]
+    print "${empty.tag} ${empty.slots} ${empty.role} ${Elements::heard empty}"
+    ```
+    ```output
+    TagDiv [SlotEmpty] NoRole No Projects Yet
+    ```
+    *)
+    export root kids = Elements::part (TagDiv, SlotEmpty, [], kids)
+
+    (** `<EmptyHeader>`.
+    # Examples
+    ```osprey
+    header = Empty::header [Empty::title [Elements::said "No Projects Yet"]]
+    print "${header.tag} ${header.slots} ${header.role} ${Elements::heard header}"
+    ```
+    ```output
+    TagDiv [SlotEmptyHeader] NoRole No Projects Yet
+    ```
+    *)
+    export header kids = Elements::part (TagDiv, SlotEmptyHeader, [], kids)
+
+    (** `<EmptyMedia variant>`: upstream's `data-slot="empty-icon"`.
+    # Examples
+    ```osprey
+    media = Empty::media ([Empty::iconMedia ()], [Elements::icon (IconFolder, "size-4")])
+    variant = listGet media.props 0 ?: PropEmptyMediaVariant(_0 = EmptyMediaVariantDefault)
+    print "${media.tag} ${media.slots} ${media.role} ${StyleTables::traitValue (StyleTables::propTraitValue variant)} ${length (media.kids)}"
+    ```
+    ```output
+    TagDiv [SlotEmptyIcon] NoRole icon 1
+    ```
+    *)
+    export media (props, kids) = Elements::part (TagDiv, SlotEmptyIcon, Elements::orElse (props, [PropEmptyMediaVariant(_0 = EmptyMediaVariantDefault)]), kids)
+
+    (** `<EmptyTitle>`.
+    # Examples
+    ```osprey
+    title = Empty::title [Elements::said "No Projects Yet"]
+    print "${title.tag} ${title.slots} ${title.role} ${Elements::heard title}"
+    ```
+    ```output
+    TagDiv [SlotEmptyTitle] NoRole No Projects Yet
+    ```
+    *)
+    export title kids = Elements::part (TagDiv, SlotEmptyTitle, [], kids)
+
+    (** `<EmptyDescription>`: upstream types it as a `p` but renders a `div`.
+    # Examples
+    ```osprey
+    description = Empty::description [Elements::said "You haven't created any projects yet."]
+    print "${description.tag} ${description.slots} ${description.role} ${Elements::heard description}"
+    ```
+    ```output
+    TagDiv [SlotEmptyDescription] NoRole You haven't created any projects yet.
+    ```
+    *)
+    export description kids = Elements::part (TagDiv, SlotEmptyDescription, [], kids)
+
+    (** `<EmptyContent>`.
+    # Examples
+    ```osprey
+    content = Empty::content [Elements::said "Create Project"]
+    print "${content.tag} ${content.slots} ${content.role} ${Elements::heard content}"
+    ```
+    ```output
+    TagDiv [SlotEmptyContent] NoRole Create Project
+    ```
+    *)
+    export content kids = Elements::part (TagDiv, SlotEmptyContent, [], kids)

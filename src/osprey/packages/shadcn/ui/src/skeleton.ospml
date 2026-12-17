@@ -1,0 +1,30 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/skeleton.tsx`.
+namespace shadcn_ui
+
+(** A placeholder for what has not loaded yet. *)
+module Skeleton
+    (** `<Skeleton>`: an empty `<div>`.
+    # Examples
+    ```osprey
+    bone = Skeleton::root []
+    match bone.slots
+        [slot] => print "${bone.tag} ${StyleTables::slotName slot} ${bone.role}"
+        _ => print "no slot"
+    ```
+    ```output
+    TagDiv skeleton NoRole
+    ```
+    *)
+    export root kids = Elements::part (TagDiv, SlotSkeleton, [], kids)
+
+    (** An empty placeholder with the dimensions supplied by the caller.
+    # Examples
+    ```osprey
+    placeholder = Skeleton::styled "h-4 w-24"
+    print placeholder.classes
+    ```
+    ```output
+    h-4 w-24
+    ```
+    *)
+    export styled classes = Elements::styled (root [], classes)

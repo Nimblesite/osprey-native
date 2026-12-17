@@ -250,7 +250,10 @@ app-suites:
 	$(BIN) src/osprey/examples/mobile/inbox/test --run
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/test --coverage-json $(COVERAGE_OUT)/shadcn-gallery.json
-	$(BIN) test src/osprey/examples/shadcn_gallery/letters/tests
+	$(BIN) test src/osprey/examples/shadcn_gallery/letters/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-letters.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/previews/data/tests
+	$(BIN) test src/osprey/examples/shadcn_gallery/previews/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-previews.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/previews/e2e --coverage-json $(COVERAGE_OUT)/shadcn-gallery-journeys.json
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
 # The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.

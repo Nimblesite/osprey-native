@@ -1,0 +1,36 @@
+// End-to-end journey through every Field example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Field component page end to end, including frame containment. *)
+module FieldJourney
+    demo () = "field-demo"
+    fieldSelect () = "field-select"
+    fieldSwitch () = "field-switch"
+    fieldRtl () = "field-rtl"
+    mfa () = "Multi-factor authentication"
+    pushDis () = "Push notifications, disabled"
+
+    examples () = [demo (), "field-input", "field-textarea", fieldSelect (), "field-slider", "field-fieldset", "field-checkbox", "field-radio", fieldSwitch (), "field-choice-card", "field-group", fieldRtl (), "field-responsive"]
+
+    buttons () = ["Name on Card", "Card Number", "CVV", "Same as shipping address", "Comments", "Submit", "Cancel", "Username", "Password", "Feedback", "Street Address", "Hard disks", "Monthly ($9.99/month), selected", "Yearly ($99.99/year)", mfa (), pushDis (), "الاسم على البطاقة"]
+
+    maxRight (box : preview::Boxed, x) = foldList (box.spots, x + box.wide, \(m, s : preview::Spot) => max m (maxRight (s.box, x + s.x)))
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "field")
+        Bench::checkExamples (d0, examples ())
+        forEachList (buttons ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkControl (d0, "Month", "popup")
+        Bench::checkControl (d0, "Year", "popup")
+        Bench::checkControl (d0, "Choose department▼", "popup")
+        Bench::checkControl (d0, "slider in field-slider", "slider")
+        demoBox = (Bench::showNamed (d0, demo ())).exhibit.box
+        expect (maxRight (demoBox, 0.0) <= demoBox.wide + 0.5, true)
+        _ = Bench::checkLayer (d0, demo (), "Month", "")
+        _ = Bench::checkLayer (d0, fieldSelect (), "Choose department▼", "")
+        _ = Bench::checkDisabled (Bench::checkToggle (Bench::checkToggle (d0, fieldSwitch (), mfa ()), "field-radio", "Yearly ($99.99/year)"), "field-group", pushDis ())
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Name on Card", "Month", "الاسم على البطاقة"])
+
+    (** Runs the Field journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

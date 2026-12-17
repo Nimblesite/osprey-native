@@ -1,0 +1,25 @@
+// End-to-end journey through every Checkbox example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Checkbox component page end to end. *)
+module CheckboxJourney
+    demo () = "checkbox-demo"
+    terms () = "Accept terms and conditions"
+    disabledBox () = "Enable notifications, disabled"
+    tableBox () = "checkbox in checkbox-table"
+
+    examples () = [demo (), "checkbox-invalid", "checkbox-basic", "checkbox-description", "checkbox-disabled", "checkbox-group", "checkbox-table", "checkbox-rtl"]
+
+    controls () = [terms (), "Accept terms and conditions 2", disabledBox (), "Accept terms and conditions, invalid", "Accept terms and conditions, basic", "Accept terms and conditions, description", "Enable notifications, disabled, disabled", "Hard disks", "External disks", "CDs, DVDs, and iPods", "Connected servers", tableBox ()]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "checkbox")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        d1 = Bench::checkToggle (Bench::checkToggle (Bench::checkToggle (d0, demo (), terms ()), "checkbox-group", "Hard disks"), "checkbox-table", tableBox ())
+        _ = Bench::checkDisabled (d1, demo (), disabledBox ())
+        d2 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d2, [terms (), "Hard disks", tableBox ()])
+
+    (** Runs the Checkbox journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

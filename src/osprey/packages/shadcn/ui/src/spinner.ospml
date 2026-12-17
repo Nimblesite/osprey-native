@@ -17,6 +17,30 @@ module Spinner
     *)
     export root () = Elements::also (custom (IconLoaderCircle, ""), SlotSpinner)
 
+    (** A spinner before the surrounding control's text.
+    # Examples
+    ```osprey
+    one = Spinner::leading ()
+    print (structuralEquals (one.traits, [Trait(name = TraitDataIcon, value = ValInlineStart)]))
+    ```
+    ```output
+    true
+    ```
+    *)
+    export leading () = Elements::so (root (), TraitDataIcon, ValInlineStart)
+
+    (** A spinner after the surrounding control's text.
+    # Examples
+    ```osprey
+    one = Spinner::trailing ()
+    print (structuralEquals (one.traits, [Trait(name = TraitDataIcon, value = ValInlineEnd)]))
+    ```
+    ```output
+    true
+    ```
+    *)
+    export trailing () = Elements::so (root (), TraitDataIcon, ValInlineEnd)
+
     (** A caller-chosen loading icon with the supplied classes.
     # Examples
     ```osprey

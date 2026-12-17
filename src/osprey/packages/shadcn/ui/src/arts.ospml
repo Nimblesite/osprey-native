@@ -159,12 +159,13 @@ module Arts
     (** `art` drawn to fit `area` as an SVG's `xMidYMid meet` would: scaled evenly and centred, its lines `width` thick, its words on their baselines, all in `look`'s ink where they say `current` and at `look`'s opacity.
     # Examples
     ```osprey
-    theme = shadcn::Themes::standard design::Light
     art = Arts::read "0 0 24 24^none~current~2~4 4 20 20^T~current~16~400~0~12~Hi"
-    match try (Arts::drawn (theme, art, design::Styles::plain (design::Colours::solid (0, 0, 0)), Area(left = 0.0, top = 0.0, wide = 48.0, tall = 48.0), 1))
-        Success [ui::Strip points colour stroke depth, ui::Path _ _ _ x y _ layer] => print "${length points} ${listGet points 0 ?: 0.0} ${listGet points 1 ?: 0.0} ${listGet points 2 ?: 0.0} ${listGet points 3 ?: 0.0} ${colour} ${stroke} ${depth} ${x} ${y} ${layer}"
-        Success _ => print "other"
-        Error fault => print "arithmetic fault ${toString fault.kind}"
+    match shadcn::Themes::standard design::Light
+        Error message => print message
+        Success theme => match try (Arts::drawn (theme, art, design::Styles::plain (design::Colours::solid (0, 0, 0)), Area(left = 0.0, top = 0.0, wide = 48.0, tall = 48.0), 1))
+            Success [ui::Strip points colour stroke depth, ui::Path _ _ _ x y _ layer] => print "${length points} ${listGet points 0 ?: 0.0} ${listGet points 1 ?: 0.0} ${listGet points 2 ?: 0.0} ${listGet points 3 ?: 0.0} ${colour} ${stroke} ${depth} ${x} ${y} ${layer}"
+            Success _ => print "other"
+            Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
     ```output
     4 8.0 8.0 40.0 40.0 255 4.0 1 0.0 24.0 1

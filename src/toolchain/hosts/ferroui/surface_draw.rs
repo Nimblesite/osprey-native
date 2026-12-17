@@ -214,9 +214,10 @@ fn draw_path(ctx: i64, steps: &Arc<Vec<Step>>, outline: &Outline, paint: &Paint,
     }
 }
 
-/// Draws the outline `steps`: a rounded box as one, which the GPU draws at any size, and anything else as a geometry.
+/// WebGL draws rounded boxes directly. On native renderers, preserve the outline's corner antialiasing.
 fn draw_outline(ctx: i64, steps: &Arc<Vec<Step>>, moved: Moved, brush: i64, pen: i64) {
-    let Some(RoundedBox { corner, size, radius }) = rounded_box(steps) else {
+    let shape = if cfg!(target_arch = "wasm32") { rounded_box(steps) } else { None };
+    let Some(RoundedBox { corner, size, radius }) = shape else {
         draw_geometry(ctx, outlined(steps, moved), brush, pen);
         return;
     };

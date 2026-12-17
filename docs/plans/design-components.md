@@ -7,6 +7,7 @@ The component gallery drives the first scene components in `@osprey/shadcn`. The
 ## Gallery migration [SHADCN-GALLERY-ONLY]
 
 - [x] Move Accordion measurement, drawing, accessible controls, and interruptible panel motion into the package. The gallery supplies example data and the display clock. Check: an independent app opens a caller-defined Accordion from the package payload, and all 18 FerroUI WASM goldens match with zero changed pixels across Base UI, React Aria and Radix UI.
+- [x] Move the shared text, layout, and scene drawing into the package. Check: the package UI suite exercises responsive layout, inline spacing and image baselines, and draws all 174 pinned Lucide and Tabler icons through the scene renderer.
 - [ ] Migrate the other gallery examples to package components. Check: every example compiles against the package and draws with FerroUI WASM. Keep each demo's keyboard, pointer and accessibility journeys green as it moves.
 
 ## 1. Static and form components

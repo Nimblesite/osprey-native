@@ -46,7 +46,7 @@ module Growing
     widest (lay : Lay, nodes, of, wrapped) = match lay.shape
         RowWise | TableRow => if wrapped && lay.wraps => largest (nodes, of) else sum (nodes, of) + gaps (lay, nodes)
         Gridded => columned (lay, nodes, of)
-        _ => if wordy nodes => Wording::spread (nodes, wrapped && !lay.single) else largest (nodes, of)
+        _ => if wordy nodes => Wording::spread (nodes, wrapped && !lay.single, lay.kept) else largest (nodes, of)
 
     (** Whether a box holds words, or boxes that stand among words. *)
     export wordy nodes = match nodes
@@ -60,7 +60,7 @@ module Growing
 
     bounded (lay : Lay, wide) = max (held (lay.leastWide, 0.0)) (min (held (lay.mostWide, wide)) wide)
 
-    measured (piece : Piece, dress : Dress, look, kids, wrapped, of) =
+    measured (piece : Piece, dress : Dress, kids, wrapped, of) =
         lay = dress.lay
         content = if piece.kind == Entry => 154.0 else widest (lay, flowing kids, of, wrapped)
         bounded (lay, held (lay.wide, content + edging lay))
@@ -69,31 +69,32 @@ module Growing
 
     hintInk (piece : Piece, look : design::BoxStyle, quiet) = if piece.facts.hint => look(ink = quiet) else look
 
-    anonymous (number, look, kids) =
+    anonymous (number, look, lay : Lay, kids) =
         words = Piece(number = number, kind = Holder, style = 0 - 1, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0 - 1, href = "", kids = [])
-        dress = Dress(lay = Dresses::plain (), rest = [], hovered = [], pressed = [])
-        Grown(piece = words, dress = dress, look = design::Styles::inside look, least = Wording::spread (kids, true), most = Wording::spread (kids, false), kids = kids)
+        plain = Dresses::plain ()
+        dress = Dress(lay = plain(kept = lay.kept, single = lay.single), rest = [], hovered = [], pressed = [])
+        Grown(piece = words, dress = dress, look = design::Styles::inside look, least = Wording::spread (kids, !lay.single, lay.kept), most = Wording::spread (kids, false, lay.kept), kids = kids)
 
-    closed (run, look, done) = match run
+    closed (run, look, lay, done) = match run
         [] => done
         [first, ..._] =>
             kids = listReverse run
-            if blank kids => done else listPrepend done (anonymous (first.piece.number, look, kids))
+            if !lay.kept && blank kids => done else listPrepend done (anonymous (first.piece.number, look, lay, kids))
 
     blank kids = isEmpty (filterList (kids, \(one : Grown) => one.piece.kind != Said || trim one.piece.text != ""))
 
     loose (one : Grown) = one.dress.lay.standing != Lifted && (one.piece.kind == Said || one.dress.lay.atom)
 
     // Words beside boxes get a box of their own, as in CSS.
-    wrapped (kids : List<Grown>, look, words, run, done) = match kids
-        [] => listReverse (closed (run, look, done))
-        [one, ...rest] => if words one => wrapped (rest, look, words, listPrepend run one, done) else wrapped (rest, look, words, [], listPrepend (closed (run, look, done)) one)
+    wrapped (kids : List<Grown>, look, lay, words, run, done) = match kids
+        [] => listReverse (closed (run, look, lay, done))
+        [one, ...rest] => if words one => wrapped (rest, look, lay, words, listPrepend run one, done) else wrapped (rest, look, lay, words, [], listPrepend (closed (run, look, lay, done)) one)
 
     said (one : Grown) = one.piece.kind == Said
 
     boxed (lay : Lay, kids, look) = match lay.shape
-        Stacked | TableCell | Inline => if isEmpty (filterList (kids, \one => !loose one)) => kids else wrapped (kids, look, loose, [], [])
-        _ => wrapped (kids, look, said, [], [])
+        Stacked | TableCell | Inline => if isEmpty (filterList (kids, \one => !loose one)) => kids else wrapped (kids, look, lay, loose, [], [])
+        _ => wrapped (kids, look, lay, said, [], [])
 
     (** `piece` and all in it, inside words that look like `above`. `wardrobe` holds the styles by their numbers. *)
     export grown (wardrobe, quiet, above, piece : Piece) =
@@ -101,6 +102,6 @@ module Growing
         look = if piece.kind == Said => above else hintInk (piece, worn (dress, above), quiet)
         kids = boxed (dress.lay, mapList (piece.kids, \kid => grown (wardrobe, quiet, look, kid)), look)
         words = piece.kind == Said
-        least = if words => 0.0 else measured (piece, dress, look, kids, true, outerLeast)
-        most = if words => 0.0 else measured (piece, dress, look, kids, false, outerMost)
+        least = if words => 0.0 else measured (piece, dress, kids, true, outerLeast)
+        most = if words => 0.0 else measured (piece, dress, kids, false, outerMost)
         Grown(piece = piece, dress = dress, look = look, least = least, most = max least most, kids = kids)

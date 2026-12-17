@@ -52,8 +52,8 @@ module Wording
         [one, ...rest] => if one == Break => longest (rest, 0.0, max across most) else longest (rest, across + wide one + (if across > 0.0 => lead one else 0.0), most)
 
     (** How wide the words of `nodes` are: the longest one when they may `wrap`, or the longest line. *)
-    export spread (nodes, wrap) =
-        read = tokens (nodes, 0 - 1, false)
+    export spread (nodes, wrap, kept) =
+        read = tokens (nodes, 0 - 1, kept)
         if wrap => foldList (read, 0.0, \(all, one) => max all (narrow one)) else longest (read, 0.0, 0.0)
 
     stood (token, x) = Stood(token = token, x = x, wide = wide token, boxes = [])

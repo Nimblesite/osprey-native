@@ -129,9 +129,8 @@ module Arranging
         if lay.reverse => listReverse sorted else sorted
 
     // An item's size before it grows or shrinks, and how far each may go.
-    member (wide, tall) = \(node : Grown) =>
+    member wide = \(node : Grown) =>
         lay = node.dress.lay
-        natural = fitted (node, 1000000.0)
         base = match lay.basis
             Exact _ _ => max (Growing::edging lay) (solved (lay.basis, wide))
             _ => given (lay.wide, node, wide, node.most)
@@ -206,7 +205,7 @@ module Arranging
         other => other
 
     rowed (lay : Lay, kids, wide, tall) =
-        members = mapList (ordered (lay, kids), member (wide, tall))
+        members = mapList (ordered (lay, kids), member wide)
         lines = if lay.wraps => broken (members, lay.columnGap, wide, [], 0.0, []) else [members]
         foldList (lines, empty (), rowLine (lay, wide, tall, listLength lines == 1))
 
@@ -301,10 +300,21 @@ module Arranging
         y = if lay.standing == Nudged && !(auto lay.pins.top) => solved (lay.pins.top, tall) else if lay.standing == Nudged => 0.0 - solved (lay.pins.bottom, tall) else 0.0
         moved (spot, x + solved (lay.shiftX, spot.box.wide) + lay.moveX, y + solved (lay.shiftY, spot.box.tall) + lay.moveY)
 
+    // A stacked box with automatic vertical insets would have started after the preceding in-flow block.
+    hangingTop (box : Boxed, number, first) = match box.node.dress.lay.shape
+        Stacked | TableCell =>
+            previous = filterList (box.spots, \(spot : Spot) => spot.box.node.piece.number < number)
+            match listReverse previous
+                [spot, ..._] => spot.y + spot.box.tall + points spot.box.node.dress.lay.margin.bottom
+                [] => first
+        _ => first
+
     // The boxes inside `box`, however deep, that are lifted out of the flow and hang from it, with where each would have stood.
     hanging (box : Boxed, x, y) =
         lay = box.node.dress.lay
-        own = mapList (filterList (box.node.kids, \(one : Grown) => one.dress.lay.standing == Lifted && !one.dress.lay.hidden), \node => Hung(node = node, x = x + lay.edge.left + lay.pad.left, y = y + lay.edge.top + lay.pad.top))
+        own = mapList (filterList (box.node.kids, \(one : Grown) => one.dress.lay.standing == Lifted && !one.dress.lay.hidden), \node =>
+            top = hangingTop (box, node.piece.number, lay.edge.top + lay.pad.top)
+            Hung(node = node, x = x + lay.edge.left + lay.pad.left, y = y + top))
         foldList (box.spots, own, \(all, spot) => if spot.box.node.dress.lay.standing == InFlow => listConcat all (hanging (spot.box, x + spot.x, y + spot.y)) else all)
 
     lifted (wide, tall, edge : design::Edges) = \(hung : Hung) =>

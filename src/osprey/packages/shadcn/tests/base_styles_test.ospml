@@ -90,9 +90,15 @@ module BaseStylesTest
     checkStyleClasses () = match Themes::standard design::Light
         Error msg => expect (msg, "")
         Success theme =>
-            bad = Upstream::flat (mapList (StyleTables::presets (), \preset =>
+            badCn = Upstream::flat (mapList (StyleTables::presets (), \preset =>
                 Upstream::flat (mapList (StyleTables::allCn (), \cn => Cascade::unknown (theme, StyleTables::classes (preset, cn))))))
-            expect (Upstream::dedup bad, [])
+            expect (Upstream::dedup badCn, [])
+            extras = "stroke-border/50 stroke-transparent invisible truncate line-clamp-2 flex-row-reverse whitespace-pre-wrap duration-[0.35s] group peer/menu-button list-none touch-none scrollbar-none overscroll-contain snap-x"
+            expect (Cascade::unknown (theme, extras), [])
+            expect (length (shadcn::Utilities::read (theme, "duration-[0.35s]") ?: []), 1)
+            expect (length (shadcn::Utilities::read (theme, "stroke-border/50") ?: []), 1)
+            expect (length (shadcn::Utilities::read (theme, "truncate") ?: []), 2)
+            expect (length (shadcn::Utilities::read (theme, "invisible") ?: []), 1)
 
     (** Runs all Nova/Rhea and base/ui typed table checks. *)
     export run () =

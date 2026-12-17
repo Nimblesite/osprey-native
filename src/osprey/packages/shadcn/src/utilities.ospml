@@ -277,6 +277,7 @@ module Utilities
         "justify-items-start" => one (design::SetJustify(_0 = design::Start))
         "flex-col" => turning design::Column
         "flex-row" => turning design::Row
+        "flex-row-reverse" => turning design::RowReverse
         "flex-col-reverse" => turning design::ColumnReverse
         "flex-1" => one (design::SetGrow(_0 = true))
         "flex-none" => one (design::SetGrow(_0 = false))
@@ -285,12 +286,15 @@ module Utilities
         "place-content-center" | "place-items-center" => placed (design::Center, design::Center)
         "place-items-start" => placed (design::Start, design::Start)
         "ml-auto" | "justify-self-end" | "self-end" => trailing ()
-        "overflow-hidden" | "overflow-x-hidden" | "overflow-x-auto" | "line-clamp-1" => clipped ()
+        "overflow-hidden" | "overflow-x-hidden" | "overflow-x-auto" | "line-clamp-1" | "line-clamp-2" => clipped ()
+        "truncate" => Success(value = [design::SetClip(_0 = true), design::SetWrap(_0 = false)])
+        "invisible" => one (design::SetOpacity(_0 = 0.0))
         "border" => Success(value = Styles::bordered (Styles::edges (), 1.0))
         "shadow" => shadow (theme, "sm")
         "fade-in" => percent ("0", \v => design::SetEnterOpacity(_0 = v))
         "underline" => one (design::SetUnderline(_0 = true))
         "whitespace-nowrap" => one (design::SetWrap(_0 = false))
+        "whitespace-pre-wrap" => one (design::SetWrap(_0 = true))
         "font-sans" => one (design::SetFamily(_0 = "sans"))
         "font-mono" => one (design::SetFamily(_0 = "Geist Mono"))
         "font-light" => weighing 300
@@ -380,11 +384,18 @@ module Utilities
         [found, ..._] => replace found "${value}=" "" ?: value
         [] => bare value
 
+    durationMs value = if startsWith (value, "[") && endsWith (value, "s]") =>
+        raw = substring (value, 1, satSub (length value, 2)) ?: ""
+        match parseFloat raw
+            Success secs => one (design::SetDuration(_0 = floatToInt (floor (secs * 1000.0 + 0.5)) ?: 0))
+            Error _ => unread "duration-${value}"
+    else counted (value, \v => design::SetDuration(_0 = v))
+
     valued (key, value) = match key
         "opacity" => percent (value, \v => design::SetOpacity(_0 = v))
         "fade-in" => percent (value, \v => design::SetEnterOpacity(_0 = v))
         "zoom-in" | "scale" => percent (value, \v => design::SetEnterScale(_0 = v))
-        "duration" => counted (value, \v => design::SetDuration(_0 = v))
+        "duration" => durationMs value
         "rotate" => counted (value, \v => design::SetTurn(_0 = toFloat v))
         "col-start" => counted (value, \v => design::SetColumn(_0 = v))
         "row-start" => counted (value, \v => design::SetRow(_0 = v))
@@ -406,7 +417,7 @@ module Utilities
     themed (theme, key, value) = match key
         "bg" => inked (theme, value, filled)
         "text" => text (theme, value)
-        "fill" => inked (theme, value, \v => design::SetInk(_0 = v))
+        "fill" | "stroke" => inked (theme, value, \v => design::SetInk(_0 = v))
         "border" => bordered (theme, value)
         "ring" => ringed (theme, value)
         "outline" => outlined (theme, value)
@@ -415,9 +426,9 @@ module Utilities
         _ => Error(message = key)
 
     // Classes about layers, cursors, selection, scrolling or leaving, which a host decides for itself.
-    silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "block", "self-start", "overflow-y-auto", "hidden", "no-scrollbar", "bg-clip-padding", "object-cover", "appearance-none", "tabular-nums", "isolate", "fade-out", "flex-wrap", "mx-auto", "resize-none"]
+    silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "group", "block", "self-start", "overflow-y-auto", "hidden", "no-scrollbar", "bg-clip-padding", "object-cover", "appearance-none", "tabular-nums", "isolate", "fade-out", "flex-wrap", "mx-auto", "resize-none", "list-none", "contain-content", "will-change-transform", "wrap-break-word", "shimmer", "shimmer-none"]
 
-    silentStarts () = ["z-", "-z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "caption-", "align-", "scroll-", "fade-out-", "zoom-out-", "slide-out-", "backdrop-", "[--", "content-[", "group/", "@container/", "aspect-"]
+    silentStarts () = ["z-", "-z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "caption-", "align-", "scroll-", "scrollbar-", "overscroll-", "snap-", "touch-", "mix-blend-", "bg-blend-", "fade-out-", "zoom-out-", "slide-out-", "backdrop-", "[--", "content-[", "group/", "peer/", "@container/", "aspect-"]
 
     silent class = listContains (silentWords ()) class || contains (class, "--radix") || !(isEmpty (filterList (silentStarts (), \start => startsWith (class, start))))
 

@@ -13,13 +13,13 @@ module Upstream
     run (program, arguments, folder) = match runArgv (program, arguments, folder)
         Error why => Error(message = "${program}: ${why}")
         Success job =>
-            status = runStatus job
+            ended = runStatus job
             out = runStdout job
-            err = runStderr job
+            err = runStderr job ?: "its error output could not be read"
             _freed = runFree job
-            match status == 0
-                true => Success(value = out)
-                false => Error(message = "${program} stopped with ${toString status}: ${err}")
+            match ended
+                Error lost => Error(message = "${program}: ${lost}")
+                Success status => if status == 0 => out else Error(message = "${program} stopped with ${toString status}: ${err}")
 
     then (result, next) = match result
         Error why => Error(message = why)

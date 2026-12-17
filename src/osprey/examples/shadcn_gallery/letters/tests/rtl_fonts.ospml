@@ -27,10 +27,12 @@ module RtlFonts
         job = runArgv ("hb-shape", args, "")
         use _ <- andThen (removeFile input)
         use done <- andThen job
-        out = runStdout done
-        status = runStatus done
-        why = runStderr done
+        read = runStdout done
+        ended = runStatus done
+        why = runStderr done ?: "its error output could not be read"
         _closed = runFree done
+        use status <- andThen ended
+        use out <- andThen read
         if status == 0 => Success(value = filterList (split (trim out) "\n" ?: [], \line => line != "")) else Error(message = why)
 
     form text =

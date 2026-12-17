@@ -21,12 +21,13 @@ module Upstream
     run (program, arguments) = match runArgv (program, arguments, clone ())
         Error why => Error(message = "${program}: ${why}")
         Success job =>
-            status = runStatus job
-            said = runStdout job + runStderr job
+            ended = runStatus job
+            unread = "output could not be read"
+            said = "${runStdout job ?: unread}${runStderr job ?: unread}"
             _freed = runFree job
-            if
-                status == 0 => Success(value = clone ())
-                else => Error(message = "${program} stopped with ${toString status}: ${said}")
+            match ended
+                Error lost => Error(message = "${program}: ${lost}")
+                Success status => if status == 0 => Success(value = clone ()) else Error(message = "${program} stopped with ${toString status}: ${said}")
 
     git arguments = run ("git", arguments)
 

@@ -1,0 +1,27 @@
+// Upstream's examples/base/select-invalid.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Select
+
+(** Upstream's `select-invalid`. *)
+module SelectInvalid
+    option (value, label) = Select::item (value, [Elements::said label])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::invalid (Field::root ([], [
+        Field::label [Elements::said "Fruit"],
+        Select::root [
+            Elements::so (Select::trigger ([], "w-full", [Select::value [Elements::said "Select a fruit"]]), shadcn_ui::TraitAriaInvalid, shadcn_ui::ValTrue),
+            Select::content ("", [
+                Select::group [
+                    option ("", "Select a fruit"),
+                    option ("apple", "Apple"),
+                    option ("banana", "Banana"),
+                    option ("blueberry", "Blueberry")
+                ]
+            ])
+        ],
+        Field::error [Elements::said "Please select a fruit."]
+    ])), "max-w-48")

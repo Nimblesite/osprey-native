@@ -1,0 +1,37 @@
+// Upstream's examples/base/select-align-item.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Select
+import shadcn_ui::Switches
+
+(** Upstream's `select-align-item`. *)
+module SelectAlignItem
+    option (value, label) = Select::item (value, [Elements::said label])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::group [
+        Field::root ([Field::horizontal ()], [
+            Field::content [
+                Field::label [Elements::said "Align Item"],
+                Field::description [Elements::said "Toggle to align the item with the trigger."]
+            ],
+            Switches::checked ([], "Align Item")
+        ]),
+        Field::root ([], [
+            Select::chosen ("banana", [
+                Select::trigger ([], "w-full", [Select::value [Elements::said "Banana"]]),
+                Select::content ("", [
+                    Select::group [
+                        option ("", "Select a fruit"),
+                        option ("apple", "Apple"),
+                        option ("banana", "Banana"),
+                        option ("blueberry", "Blueberry"),
+                        option ("grapes", "Grapes"),
+                        option ("pineapple", "Pineapple")
+                    ]
+                ])
+            ])
+        ])
+    ], "max-w-xs")

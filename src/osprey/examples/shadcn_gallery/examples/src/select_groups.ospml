@@ -1,0 +1,29 @@
+// Upstream's examples/base/select-groups.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Select
+
+(** Upstream's `select-groups`. *)
+module SelectGroups
+    option (value, label) = Select::item (value, [Elements::said label])
+
+    (** What the example shows. *)
+    export view () = Select::root [
+        Select::trigger ([], "w-full max-w-48", [Select::value [Elements::said "Select a fruit"]]),
+        Select::content ("", [
+            Select::group [
+                Select::label [Elements::said "Fruits"],
+                option ("apple", "Apple"),
+                option ("banana", "Banana"),
+                option ("blueberry", "Blueberry")
+            ],
+            Select::separator (),
+            Select::group [
+                Select::label [Elements::said "Vegetables"],
+                option ("carrot", "Carrot"),
+                option ("broccoli", "Broccoli"),
+                option ("spinach", "Spinach")
+            ]
+        ])
+    ]

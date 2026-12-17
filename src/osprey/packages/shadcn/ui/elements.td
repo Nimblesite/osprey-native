@@ -6,6 +6,7 @@ typeDiagram
 # upstream's classes in one style, theme and width.
 
 union Tag {
+    TagNothing
     TagDiv
     TagSpan
     TagButton
@@ -18,6 +19,7 @@ union Tag {
     TagKey
     TagInput
     TagArea
+    TagSelect
     TagIcon
     TagPhoto
     TagTable
@@ -121,13 +123,14 @@ union Floating {
     Covering
 }
 
-# A popup's way to its anchor and back: which state opens it.
+# A popup: the state that opens it, and the number of the element that keeps that state once it is known.
 type Floats {
     keeper: Keeper
     place: Floating
+    home: Int
 }
 
-# One element of a component. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `classes` are the ones an app adds itself, after the component's own.
+# One element of a component. `TagNothing` is no element of its own: what is in it stands in its place. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `classes` are the ones an app adds itself, after the component's own.
 type Element {
     kind: PieceKind
     tag: Tag
@@ -147,6 +150,7 @@ type Element {
     marks: List<Telling>
     echoes: Option<Keeper>
     anchors: List<Keeper>
+    homes: List<Int>
     floats: Option<Floats>
     kids: List<Element>
 }

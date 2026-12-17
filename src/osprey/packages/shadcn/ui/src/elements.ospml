@@ -5,7 +5,7 @@ namespace shadcn_ui
 module Elements
     calm () = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
 
-    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], floats = None, kids = [])
+    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], homes = [], floats = None, kids = [])
 
     (** A plain element, as upstream's examples write `<div className="flex gap-2">`. *)
     export plain (tag, classes, kids) =
@@ -14,6 +14,9 @@ module Elements
 
     (** A box with `classes`. *)
     export box (classes, kids) = plain (TagDiv, classes, kids)
+
+    (** `kids` with nothing of their own around them, as a React provider or `<>` has. *)
+    export group kids = plain (TagNothing, "", kids)
 
     (** Words. *)
     export said text =
@@ -24,6 +27,23 @@ module Elements
     export part (tag, slot, props, kids) =
         bare = blank (Holder, tag)
         bare(slots = [slot], props = props, kids = kids)
+
+    (** An entry part `slot` with its `props`, `role`, `label`, shown `text`, and whether `text` is a hint.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::entry (shadcn_ui::TagInput, shadcn_ui::SlotInput, [], shadcn_ui::EntryRole, "Email", "you@example.com", true)).kind
+    ```
+
+    ```output
+    Entry
+    ```
+    *)
+    export entry (tag, slot, props, role, label, text, hint) =
+        bare = blank (Entry, tag)
+        facts = bare.facts
+        bare(slots = [slot], props = props, role = role, label = label, text = text, facts = facts(hint = hint))
 
     (** A picture in an app's own lines. *)
     export drawing (picture, classes) =
@@ -94,4 +114,4 @@ module Elements
     (** `one` drawn over the page while the state `keeper` is on. *)
     export floating (one : Element, keeper, place) =
         shown = opened (one, keeper, On, true)
-        shown(floats = Some(value = Floats(keeper = keeper, place = place)))
+        shown(floats = Some(value = Floats(keeper = keeper, place = place, home = -1)))

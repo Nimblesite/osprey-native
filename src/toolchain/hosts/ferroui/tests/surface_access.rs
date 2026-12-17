@@ -16,6 +16,7 @@ use crate::surface_access::{automation, queried};
 
 extern "C" {
     fn ferro_headless_key(window: FerroHandle, action: i32, key: i64, physical: i64, modifiers: i64, device: i64) -> FerroStatus;
+    fn ferro_headless_text(window: FerroHandle, text: *const std::ffi::c_char, length: i64) -> FerroStatus;
     fn ferro_get_bool_or(object: FerroHandle, property: i64, fallback: bool) -> bool;
 }
 
@@ -26,6 +27,7 @@ const ESCAPE: i64 = 13;
 const SPACE: i64 = 18;
 const LEFT: i64 = 23;
 const RIGHT: i64 = 25;
+const KEY_A: i64 = 44;
 const SCENE: i64 = 7;
 
 fn control(role: Role, label: &str, y: f64, value: f64) -> Access {
@@ -74,6 +76,15 @@ fn strike(window: FerroHandle, host: &std::rc::Rc<Host>, key: i64) -> Vec<Touch>
     host.listen()
 }
 
+/// Types `text` in `window`, as a keyboard layout or an input method commits it, and returns what the application was sent.
+fn typed(window: FerroHandle, host: &std::rc::Rc<Host>, text: &str) -> Vec<Touch> {
+    let _ = host.listen();
+    // SAFETY: a live headless window on its UI thread, and a string that outlives the call.
+    assert_eq!(unsafe { ferro_headless_text(window, text.as_ptr().cast(), text.len() as i64) }, FERRO_OK, "{}", cabi::last_error());
+    cabi::run_jobs().expect("run what the text posted");
+    host.listen()
+}
+
 fn focused(handles: &[FerroHandle]) -> Option<String> {
     let found = handles.iter().find(|handle| {
         // SAFETY: a live control of this UI thread.
@@ -119,6 +130,11 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         for key in [ENTER, SPACE] {
             assert_eq!(strike(window, &host, key), clicked(60.0, 10.0), "key {key} presses the button once");
         }
+        // Text reaches the scene whole and once, whatever made it; the key that made it is heard by itself.
+        for text in ["A", "!", "é", " ", "日本"] {
+            assert_eq!(typed(window, &host, text), [Touch::written(SCENE, text)], "{text} is typed into the focused control");
+        }
+        assert_eq!(strike(window, &host, KEY_A), [true, false].map(|down| Touch::key(SCENE, "a", down)));
         let heard = strike(window, &host, ESCAPE);
         assert_eq!(heard, [true, false].map(|down| Touch::key(SCENE, "escape", down)), "the application hears Escape");
         assert!(heard.iter().all(|touch| touch.kind == kind::KEY));
@@ -186,6 +202,7 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         for ordinal in [SCENE, 9] {
             let _ = strike(window, &host, TAB);
             assert_eq!(strike(window, &host, SPACE), [true, false].map(|down| Touch::key(ordinal, "space", down)));
+            assert_eq!(typed(window, &host, "Ñ"), [Touch::written(ordinal, "Ñ")]);
         }
         release_all(handles);
         cabi::frame_clear(window);

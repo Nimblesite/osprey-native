@@ -67,6 +67,16 @@ fn constructors_fill_every_field_of_the_typed_host_event() {
             "secondary",
         ),
         (
+            Touch::written(4, "É!"),
+            Touch {
+                kind: kind::WRITTEN,
+                ordinal: 4,
+                words: "É!".to_owned(),
+                ..Touch::default()
+            },
+            "written",
+        ),
+        (
             Touch::viewed(12, 1024., 768.25),
             Touch {
                 kind: kind::VIEWED,
@@ -148,6 +158,7 @@ fn constructors_fill_every_field_of_the_typed_host_event() {
     assert_eq!(kind::FRAME, 10);
     assert_eq!(kind::APPEARANCE, 11);
     assert_eq!(kind::SECONDARY, 12);
+    assert_eq!(kind::WRITTEN, 13);
 }
 
 /// URL escapes are decoded bytewise, malformed escapes stay literal, and invalid UTF-8 is lossy.

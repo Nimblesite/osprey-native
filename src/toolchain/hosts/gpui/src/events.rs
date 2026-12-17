@@ -27,6 +27,7 @@ pub mod kind {
     pub const FRAME: i64 = 10;
     pub const APPEARANCE: i64 = 11;
     pub const SECONDARY: i64 = 12;
+    pub const WRITTEN: i64 = 13;
 }
 
 impl Touch {
@@ -76,6 +77,15 @@ impl Touch {
             x,
             y,
             ..Self::of(kind::SECONDARY)
+        }
+    }
+
+    /// `text` typed over the scene numbered `ordinal`, as the keyboard layout or an input method made it.
+    pub fn written(ordinal: i64, text: &str) -> Self {
+        Self {
+            ordinal,
+            words: text.to_owned(),
+            ..Self::of(kind::WRITTEN)
         }
     }
 

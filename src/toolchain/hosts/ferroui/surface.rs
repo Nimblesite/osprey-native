@@ -96,6 +96,7 @@ pub fn ensure_registered() -> Result<(), String> {
         Some(on_key),
         Some(on_detached),
     )?;
+    cabi::class_on_input(class_id, Some(on_input))?;
     surface_access::register()?;
     REGISTERED.with(|flag| flag.set(true));
     Ok(())
@@ -368,8 +369,12 @@ fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
         return cabi::FERRO_OK;
     };
     host.send(Touch::key(ordinal, &name, kind == cabi::FERRO_KEY_DOWN));
-    // WCAG 2.1.2: the application hears Tab, and the focus still moves on.
-    i32::from(name != "tab")
+    // WCAG 2.1.2: the application hears Tab, and the focus still moves on. A character's text is still to come.
+    i32::from(name != "tab" && !crate::keys::types(&name))
+}
+
+extern "C" fn on_input(_data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus {
+    entry_for(object).map_or(cabi::FERRO_OK, |(_, ordinal, host)| surface_access::written(kind, &host, ordinal))
 }
 
 #[cfg(all(test, not(app_dll)))]

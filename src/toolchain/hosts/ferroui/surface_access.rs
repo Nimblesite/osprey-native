@@ -72,6 +72,7 @@ fn registered<const KIND: usize>() -> Result<(), String> {
     let _ = cabi::property_register(id, class.place, cabi::FERRO_SIGNAL_I64, -1.0, 0)?;
     cabi::class_set_callbacks(id, Some(created::<KIND>), None, None, None, Some(key::<KIND>), Some(detached))?;
     cabi::class_on_attached(id, Some(attached::<KIND>))?;
+    cabi::class_on_input(id, Some(typed::<KIND>))?;
     peer::describe_class(id, class.control, class.patterns, automation::<KIND>)
 }
 
@@ -192,6 +193,19 @@ pub(crate) extern "C" fn automation<const KIND: usize>(_data: *mut c_void, objec
     }
 }
 
+/// Text typed into the control is the scene's.
+extern "C" fn typed<const KIND: usize>(_data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus {
+    placed_at(object, KIND).map_or(cabi::FERRO_OK, |found| written(kind, &found.host, found.ordinal))
+}
+
+/// Sends the text of an input event of `kind` to the scene numbered `ordinal`; every other kind is let go.
+pub fn written(kind: i32, host: &Weak<Host>, ordinal: i64) -> FerroStatus {
+    host.upgrade().filter(|_| kind == cabi::FERRO_INPUT_TEXT).map_or(cabi::FERRO_OK, |host| {
+        host.send(Touch::written(ordinal, &cabi::event_text()));
+        1
+    })
+}
+
 /// Enter and Space press the control, the arrows step a slider, Tab moves on, and the scene hears every other key.
 extern "C" fn key<const KIND: usize>(_data: *mut c_void, object: FerroHandle, kind: i32, _code: i64, _modifiers: i64) -> FerroStatus {
     let (Some(found), Some(name)) = (placed_at(object, KIND), crate::keys::named(&cabi::event_key())) else {
@@ -202,17 +216,18 @@ extern "C" fn key<const KIND: usize>(_data: *mut c_void, object: FerroHandle, ki
     }
     let down = kind == cabi::FERRO_KEY_DOWN;
     match meant(&found.access, &name) {
-        Some(at) if down => handled(press(&found, at)),
+        Some(at) if down => handled(press(&found, at), &name),
         Some(_) => 1,
         None => found.host.upgrade().map_or(cabi::FERRO_OK, |host| {
             host.send(Touch::key(found.ordinal, &name, down));
-            1
+            handled(cabi::FERRO_OK, &name)
         }),
     }
 }
 
-fn handled(status: FerroStatus) -> FerroStatus {
-    if status == cabi::FERRO_OK { 1 } else { status }
+/// A key the scene took is handled, unless its text is still to come.
+fn handled(status: FerroStatus, name: &str) -> FerroStatus {
+    if status == cabi::FERRO_OK { i32::from(!crate::keys::types(name)) } else { status }
 }
 
 /// Where the key `name` presses `access`, when the key is one its role answers.

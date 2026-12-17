@@ -72,6 +72,11 @@ pub type KeyFn = extern "C" fn(
     modifiers: i64,
 ) -> FerroStatus;
 
+pub type InputFn = extern "C" fn(data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus;
+
+/// [`InputFn`]: text was typed, or committed by an input method.
+pub const FERRO_INPUT_TEXT: i32 = 2;
+
 extern "C" {
     fn ferro_abi_version() -> i32;
     fn ferro_last_error() -> *const c_char;
@@ -129,6 +134,7 @@ extern "C" {
     fn ferro_raise(object: FerroHandle, event: i64) -> FerroStatus;
     fn ferro_event_button() -> i64;
     fn ferro_event_key() -> *const c_char;
+    fn ferro_event_text() -> *const c_char;
 
     fn ferro_frame_begin() -> FerroStatus;
     fn ferro_frame_open(type_id: i64, key: i64) -> FerroStatus;
@@ -151,6 +157,7 @@ extern "C" {
     fn ferro_class_on_render(class_id: i64, callback: Option<RenderFn>) -> FerroStatus;
     fn ferro_class_on_pointer(class_id: i64, callback: Option<PointerFn>) -> FerroStatus;
     fn ferro_class_on_key(class_id: i64, callback: Option<KeyFn>) -> FerroStatus;
+    fn ferro_class_on_input(class_id: i64, callback: Option<InputFn>) -> FerroStatus;
     fn ferro_class_on_attached(class_id: i64, callback: Option<NotifyFn>) -> FerroStatus;
     fn ferro_class_on_detached(class_id: i64, callback: Option<NotifyFn>) -> FerroStatus;
     fn ferro_property_register(
@@ -589,6 +596,12 @@ pub fn event_key() -> String {
     cstr_to_string(unsafe { ferro_event_key() })
 }
 
+/// The text of the current input event, or empty outside one.
+pub fn event_text() -> String {
+    // SAFETY: reads the text of the current input event, or NULL outside one.
+    cstr_to_string(unsafe { ferro_event_text() })
+}
+
 pub fn frame_dispatcher(function: Option<EventFn>) -> Result<(), String> {
     // SAFETY: sets the process-wide frame event dispatcher callback.
     check(unsafe { ferro_frame_dispatcher(function) })
@@ -730,6 +743,11 @@ pub fn class_set_callbacks(
         check(ferro_class_on_detached(class_id, on_detached))?;
     }
     Ok(())
+}
+
+pub fn class_on_input(class_id: i64, on_input: Option<InputFn>) -> Result<(), String> {
+    // SAFETY: installs the input callback for `class_id` on the UI thread.
+    check(unsafe { ferro_class_on_input(class_id, on_input) })
 }
 
 pub fn class_on_attached(class_id: i64, on_attached: Option<NotifyFn>) -> Result<(), String> {

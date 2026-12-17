@@ -505,6 +505,7 @@ test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PA
     await expect(button).toBeEnabled();
     await expect(submit).toBeVisible();
     const [first, second] = await Promise.all([button.boundingBox(), submit.boundingBox()]);
+    expect(second.y).toBeCloseTo(first.y, 0);
     expect(second.x - first.x - first.width).toBeCloseTo(8, 0);
     await button.dispatchEvent("click");
     await expect(gallery.getByRole("button", { name: "Destructive", exact: true })).toBeVisible();

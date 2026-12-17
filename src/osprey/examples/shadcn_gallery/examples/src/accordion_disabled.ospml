@@ -1,0 +1,24 @@
+// Upstream's examples/base/accordion-disabled.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Accordion
+import shadcn_ui::Elements
+
+(** Upstream's `accordion-disabled`. *)
+module AccordionDisabled
+    entry (value, asked, answered) = Accordion::item (value, [
+        Accordion::question [Elements::said asked],
+        Accordion::answer [Elements::said answered]
+    ])
+
+    off (value, asked, answered) = Accordion::disabled (value, [
+        Accordion::question [Elements::said asked],
+        Accordion::answer [Elements::said answered]
+    ])
+
+    (** What the example shows. *)
+    export view () = Accordion::root ([], "max-w-sm", [
+        entry ("item-1", "Can I access my account history?", "Yes, you can view your complete account history including all transactions, plan changes, and support tickets in the Account History section of your dashboard."),
+        off ("item-2", "Premium feature information", "This section contains information about premium features. Upgrade your plan to access this content."),
+        entry ("item-3", "How do I update my email address?", "You can update your email address in your account settings. You'll receive a verification email at your new address to confirm the change.")
+    ])

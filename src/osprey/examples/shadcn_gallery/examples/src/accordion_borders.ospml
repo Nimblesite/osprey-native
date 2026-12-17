@@ -1,0 +1,19 @@
+// Upstream's examples/base/accordion-borders.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Accordion
+import shadcn_ui::Elements
+
+(** Upstream's `accordion-borders`. *)
+module AccordionBorders
+    entry (value, asked, answered) = Elements::styled (Accordion::item (value, [
+        Accordion::question [Elements::said asked],
+        Accordion::answer [Elements::said answered]
+    ]), "border-b px-4 last:border-b-0")
+
+    (** What the example shows. *)
+    export view () = Accordion::root (["billing"], "max-w-sm rounded-lg border", [
+        entry ("billing", "How does billing work?", "We offer monthly and annual subscription plans. Billing is charged at the beginning of each cycle, and you can cancel anytime. All plans include automatic backups, 24/7 support, and unlimited team members."),
+        entry ("security", "Is my data secure?", "Yes. We use end-to-end encryption, SOC 2 Type II compliance, and regular third-party security audits. All data is encrypted at rest and in transit using industry-standard protocols."),
+        entry ("integration", "What integrations do you support?", "We integrate with 500+ popular tools including Slack, Zapier, Salesforce, HubSpot, and more. You can also build custom integrations using our REST API and webhooks.")
+    ])

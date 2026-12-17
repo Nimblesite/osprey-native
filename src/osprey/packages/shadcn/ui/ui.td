@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import design::BoxStyle design::Edit design::Edges design::Corners
+# osprey import design::BoxStyle design::Edit design::Edges design::Corners shadcn_ui::Want
 
 # Where something is drawn, in points.
 type Area {
@@ -192,12 +192,17 @@ type Lay {
     motion: Motion
 }
 
-# One class list of the previews, read for one theme.
+# What changes while a person is doing every one of `wants`; with none, it always holds.
+type Lively {
+    wants: List<Want>
+    edits: List<Edit>
+}
+
+# What an element wears at rest. `lively` is its whole cascade, in order, when some of it waits for a person, and empty otherwise.
 type Dress {
     lay: Lay
     rest: List<Edit>
-    hovered: List<Edit>
-    pressed: List<Edit>
+    lively: List<Lively>
 }
 
 # A piece with its style, and the least and most its content can be wide.

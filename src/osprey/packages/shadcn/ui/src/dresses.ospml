@@ -203,17 +203,19 @@ module Dresses
     // A class this theme has no use for makes no edits, as in a browser.
     edits (theme, class) = shadcn::Utilities::read (theme, class) ?: []
 
+    waiting (dress : Dress, play, edits) = dress(lively = listAppend dress.lively (Lively(wants = [Want(play = play, number = -1)], edits = edits)))
+
     // Which of a style's lists a class belongs in once its variants hold, or none.
     added (theme : shadcn::Theme, dark) = \(dress : Dress, class) => if
         startsWith (class, "dark:") => if dark => (added (theme, dark)) (dress, drop (class, 5)) else dress
-        startsWith (class, "hover:") => dress(hovered = listConcat dress.hovered (edits (theme, drop (class, 6))))
-        startsWith (class, "active:") => dress(pressed = listConcat dress.pressed (edits (theme, drop (class, 7))))
+        startsWith (class, "hover:") => waiting (dress, Hovered, edits (theme, drop (class, 6)))
+        startsWith (class, "active:") => waiting (dress, Pressed, edits (theme, drop (class, 7)))
         startsWith (class, "focus") => dress
         else => dress(rest = listConcat dress.rest (edits (theme, class)))
 
     bordered (theme, lay) = match shadcn::Themes::colour (theme, shadcn::TokenBorder)
-        Success line => Dress(lay = lay, rest = [design::SetBorderInk(_0 = line)], hovered = [], pressed = [])
-        Error _ => Dress(lay = lay, rest = [], hovered = [], pressed = [])
+        Success line => Dress(lay = lay, rest = [design::SetBorderInk(_0 = line)], lively = [])
+        Error _ => Dress(lay = lay, rest = [], lively = [])
 
     (** The style `text` as `theme` colours it. *)
     export read (theme, dark, text) = match split text "@" ?: []

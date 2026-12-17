@@ -93,10 +93,19 @@ module Panes
         None => true
         Some clip => Areas::contains (clip.area, x, y)
 
-    live (touch : Touch, node : Grown) = if
-        touch.held == node.piece.number => listConcat node.dress.hovered node.dress.pressed
-        listContains touch.over node.piece.number => node.dress.hovered
-        else => []
+    // The element a class waits for: the one wearing it when it names none.
+    waited (node : Grown, one : Want) = if one.number < 0 => node.piece.number else one.number
+
+    doing (touch : Touch, node) = \(one : Want) => match one.play
+        Hovered => listContains touch.over (waited (node, one)) || touch.held == waited (node, one)
+        Pressed => touch.held == waited (node, one)
+        _ => false
+
+    met (touch, node, wants) = isEmpty (filterList (wants, \one => !((doing (touch, node)) one)))
+
+    live (touch : Touch, node : Grown) =
+        lively = filterList (node.dress.lively, \(one : Lively) => met (touch, node, one.wants))
+        if isEmpty (filterList (lively, \(one : Lively) => !isEmpty one.wants)) => [] else foldList (lively, [], \(all, one : Lively) => listConcat all one.edits)
 
     // Edits above change the words below, so every look under them is made again.
     worn (node : Grown, edits, above : Option<design::BoxStyle>) = match above

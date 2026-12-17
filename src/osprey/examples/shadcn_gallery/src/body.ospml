@@ -182,9 +182,7 @@ module Body
             started = (row (inks, area, look (inks.ink, 14.0, 20.0, 500), head)) (all(bottom = all.bottom + flow, headed = false), 0)
             foldList (rest, started, \(sofar, one) => (row (inks, area, look (inks.ink, 14.0, 20.0, 400), one)) (sofar, 0))
 
-    attribute (attributes, name) = match filterList (attributes, \(one : shadcn_content::Attribute) => one.name == name)
-        [one, ..._] => one.value
-        [] => ""
+    hidesCode attributes = !isEmpty (filterList (attributes, \(one : shadcn_content::Attribute) => one.name == "hideCode" && one.value != "false"))
 
     // `h-[300px]` among a preview's classes; 288 unless it says. Its border adds one above and below.
     height classes = match split classes "h-[" ?: []
@@ -210,7 +208,7 @@ module Body
         colour = inks.code
         bare = design::Styles::plain colour
         stops = [design::Stop(at = 0.0, colour = colour(alpha = 0.0)), design::Stop(at = 1.0, colour = colour)]
-        shade = design::Linear(_0 = design::Gradient(angle = 180.0, stops = stops))
+        shade = design::Linear(_0 = design::Gradient(angle = 90.0, stops = stops))
         Painter::box (bare(paint = shade, corners = design::Styles::rounded corner), box, 2)
 
     visible (panel : CodePanel) = if panel.open => panel.source else match panel.source
@@ -240,10 +238,11 @@ module Body
     // The example and its source share the same frame.
     preview (inks, area, all, attributes) =
         below (all, 16.0, \top =>
-            name = attribute (attributes, "name")
+            name = shadcn_content::Tags::attributeOf (attributes, "name")
             shows = Showing::begun (inks.theme, inks.dark, name, area.left, top, area.wide)
-            frame = Area(left = area.left, top = top, wide = area.wide, tall = framed (shows, height (attribute (attributes, "previewClassName"))) + 2.0)
-            code = CodePanels::panel (name, frame, attribute (attributes, "hideCode") == "true", inks.openCode)
+            classes = shadcn_content::Tags::attributeOf (attributes, "previewClassName")
+            frame = Area(left = area.left, top = top, wide = area.wide, tall = framed (shows, height classes) + 2.0)
+            code = CodePanels::panel (name, frame, hidesCode attributes, inks.openCode)
             bottom = match code
                 Some panel =>
                     box = codeFrame (frame, panel)

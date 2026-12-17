@@ -562,6 +562,10 @@ test("Osprey WASM reveals and copies the source of the running Accordion and Sel
     expect(source).not.toContain('Success("');
     await testInfo.attach(`${slug}.ospml`, { body: source, contentType: "text/plain" });
   }
+  await open(page, "/shadcn/components/base/data-table/");
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  await expect(gallery.getByRole("button", { name: "Base UI", exact: true })).toBeEnabled();
+  await expect(gallery.getByRole("button", { name: "View Code, data-table-demo", exact: true })).toHaveCount(0);
 });
 
 test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected value [SHADCN-GALLERY-FERROUI]", async ({ page }) => {

@@ -1,0 +1,106 @@
+// [SHADCN-GALLERY-OSPREY] Pieces with their styles on: each inherits its words' look, and knows the least and most its content can be wide.
+namespace preview
+
+(** Dresses a preview's tree and measures its words. *)
+module Growing
+    (** What a box's padding and borders take from side to side. *)
+    export edging (lay : Lay) = lay.pad.left + lay.pad.right + lay.edge.left + lay.edge.right
+
+    (** What a box's padding and borders take from top to bottom. *)
+    export down (lay : Lay) = lay.pad.top + lay.pad.bottom + lay.edge.top + lay.edge.bottom
+
+    (** The points of a margin that names them, and none of one that is `auto`. *)
+    export points reach = match reach
+        Exact _ points => points
+        _ => 0.0
+
+    (** A box's side margins together. *)
+    export sideways (lay : Lay) = points lay.margin.left + points lay.margin.right
+
+    sum (nodes, of) = foldList (nodes, 0.0, \(all, one) => all + of one)
+
+    largest (nodes, of) = foldList (nodes, 0.0, \(all, one) => max all (of one))
+
+    flowing nodes = filterList (nodes, \(one : Grown) => one.dress.lay.standing != Lifted)
+
+    gaps (lay : Lay, nodes) = lay.columnGap * toFloat (satSub (listLength nodes) 1)
+
+    outerMost (one : Grown) = one.most + sideways one.dress.lay
+
+    outerLeast (one : Grown) = one.least + sideways one.dress.lay
+
+    // A grid's columns share its content out evenly enough to guess from: as many of the widest as it has columns.
+    columned (lay : Lay, nodes, of) =
+        count = if lay.downward => listLength nodes else max 1 (listLength lay.columns)
+        fixed = foldList (lay.columns, 0.0, \(all, track) => all + pinned track)
+        free = filterList (lay.columns, \track => pinned track == 0.0)
+        if
+            lay.downward => sum (nodes, of) + gaps (lay, nodes)
+            isEmpty lay.columns => largest (nodes, of)
+            else => fixed + toFloat (listLength free) * largest (nodes, of) + lay.columnGap * toFloat (satSub count 1)
+
+    pinned track = match track
+        Points points => points
+        _ => 0.0
+
+    widest (lay : Lay, nodes, of, wrapped) = match lay.shape
+        RowWise | TableRow => if wrapped && lay.wraps => largest (nodes, of) else sum (nodes, of) + gaps (lay, nodes)
+        Gridded => columned (lay, nodes, of)
+        _ => if wordy nodes => Wording::spread (nodes, wrapped && !lay.single) else largest (nodes, of)
+
+    (** Whether a box holds words, or boxes that stand among words. *)
+    export wordy nodes = match nodes
+        [] => false
+        [one, ..._] => one.piece.kind == Said || one.dress.lay.atom
+
+    // A size that names its points is both the least and the most.
+    held (reach, natural) = match reach
+        Exact share points => if share == 0.0 => points else natural
+        _ => natural
+
+    bounded (lay : Lay, wide) = max (held (lay.leastWide, 0.0)) (min (held (lay.mostWide, wide)) wide)
+
+    measured (piece : Piece, dress : Dress, look, kids, wrapped, of) =
+        lay = dress.lay
+        content = if piece.kind == Entry => 154.0 else widest (lay, flowing kids, of, wrapped)
+        bounded (lay, held (lay.wide, content + edging lay))
+
+    worn (dress : Dress, above) = design::Styles::styled (design::Styles::inside above, dress.rest)
+
+    hintInk (piece : Piece, look : design::BoxStyle, quiet) = if piece.facts.hint => look(ink = quiet) else look
+
+    anonymous (number, look, kids) =
+        words = Piece(number = number, kind = Holder, style = 0 - 1, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0 - 1, href = "", kids = [])
+        dress = Dress(lay = Dresses::plain (), rest = [], hovered = [], pressed = [])
+        Grown(piece = words, dress = dress, look = design::Styles::inside look, least = Wording::spread (kids, true), most = Wording::spread (kids, false), kids = kids)
+
+    closed (run, look, done) = match run
+        [] => done
+        [first, ..._] =>
+            kids = listReverse run
+            if blank kids => done else listPrepend done (anonymous (first.piece.number, look, kids))
+
+    blank kids = isEmpty (filterList (kids, \(one : Grown) => one.piece.kind != Said || trim one.piece.text != ""))
+
+    loose (one : Grown) = one.dress.lay.standing != Lifted && (one.piece.kind == Said || one.dress.lay.atom)
+
+    // Words beside boxes get a box of their own, as in CSS.
+    wrapped (kids : List<Grown>, look, words, run, done) = match kids
+        [] => listReverse (closed (run, look, done))
+        [one, ...rest] => if words one => wrapped (rest, look, words, listPrepend run one, done) else wrapped (rest, look, words, [], listPrepend (closed (run, look, done)) one)
+
+    said (one : Grown) = one.piece.kind == Said
+
+    boxed (lay : Lay, kids, look) = match lay.shape
+        Stacked | TableCell | Inline => if isEmpty (filterList (kids, \one => !loose one)) => kids else wrapped (kids, look, loose, [], [])
+        _ => wrapped (kids, look, said, [], [])
+
+    (** `piece` and all in it, inside words that look like `above`. `wardrobe` holds the styles by their numbers. *)
+    export grown (wardrobe, quiet, above, piece : Piece) =
+        dress = mapGet wardrobe "${piece.style}" ?: Dress(lay = Dresses::plain (), rest = [], hovered = [], pressed = [])
+        look = if piece.kind == Said => above else hintInk (piece, worn (dress, above), quiet)
+        kids = boxed (dress.lay, mapList (piece.kids, \kid => grown (wardrobe, quiet, look, kid)), look)
+        words = piece.kind == Said
+        least = if words => 0.0 else measured (piece, dress, look, kids, true, outerLeast)
+        most = if words => 0.0 else measured (piece, dress, look, kids, false, outerMost)
+        Grown(piece = piece, dress = dress, look = look, least = least, most = max least most, kids = kids)

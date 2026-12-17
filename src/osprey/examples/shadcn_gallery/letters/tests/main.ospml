@@ -29,6 +29,41 @@ written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist 
 
 generated = "${root}/src/outlines.ospml"
 
+// A row's numbers two letters each, 40 to the first and 800 added, so every one is a plain character.
+packed value =
+    whole = satAdd value 800
+    "${fromCodePoint (satAdd 48 (intDiv whole 40)) ?: ""}${fromCodePoint (satAdd 48 (satSub whole (satMul (intDiv whole 40) 40))) ?: ""}"
+
+none () = join (mapList (codes (), \_ => packed 0)) ""
+
+type Spaced =
+    row : string
+    codes : List<string>
+
+grouped (all : List<Spaced>, row, code) = match filterList (all, \one => one.row == row)
+    [] => listAppend all (Spaced(row = row, codes = [code]))
+    _ => mapList (all, \one => if one.row == row => one(codes = listAppend one.codes code) else one)
+
+spaced (name, weight) =
+    file = font weight
+    glyphs = mapList (codes (), \code => TrueType::glyphOf (file, code))
+    lookups = Pairs::tables (file, file.gpos)
+    rows = foldList (held file, [], \(all, code) =>
+        own = Pairs::rows (file, lookups, TrueType::glyphOf (file, code))
+        row = join (mapList (glyphs, \right => packed (Pairs::between (file, own, right)))) ""
+        if row == none () => all else grouped (all, row, "${code}"))
+    "    (** What follows Geist ${weight}'s character `code`, or nothing when every letter keeps its own width. *)\n    export ${name} code = match code\n${join (mapList (rows, \one => "        ${join one.codes " | "} => \"${one.row}\"")) "\n"}\n        _ => \"\"\n"
+
+slots () = join (mapList (listDrop (codes ()) 95, \code => "        ${code} => ${satAdd 95 (listLength (filterList (listDrop (codes ()) 95, \one => one < code)))}")) "\n"
+
+writtenPairs () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: how much closer Geist sets two letters, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Each letter's row: for every letter that may follow, two characters in base 40 from `0`, 800 thousandths too many. *)\nmodule Spacings\n    (** Where a row holds the character `code`, or -1. *)\n    export slot code = match code\n${slots ()}\n        _ => if code >= 32 && code < 127 => satSub code 32 else -1\n\n" + join [spaced ("regular", "Regular"), spaced ("medium", "Medium"), spaced ("semibold", "SemiBold")] "\n"
+
+pairsFile = "${root}/src/spacings.ospml"
+
+test ("two letters stand as close together as Geist sets them", \() =>
+    _wrote = if (env "UPDATE" ?: "") == "1" => writeFile (pairsFile, writtenPairs ()) ?: 0 else 0
+    expect ((readFile pairsFile ?: "missing") == writtenPairs (), true))
+
 test ("the outlines are Geist's own", \() =>
     _wrote = if (env "UPDATE" ?: "") == "1" => writeFile (generated, written ()) ?: 0 else 0
     expect ((readFile generated ?: "missing") == written (), true))

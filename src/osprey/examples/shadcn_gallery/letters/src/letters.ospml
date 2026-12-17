@@ -33,8 +33,30 @@ module Letters
         GeistSemiBold => Outlines::semibold code
         GeistMono => Outlines::mono code
 
+    // What follows a letter, as `Spacings` writes it.
+    row (face, code) = match face
+        GeistRegular => Spacings::regular code
+        GeistMedium => Spacings::medium code
+        GeistSemiBold => Spacings::semibold code
+        GeistMono => ""
+
+    place (text, at) = satSub (byteAt text at ?: 48) 48
+
+    (** How much further along than its width the character `next` stands after `code`, in thousandths: less than 0 is closer. *)
+    export between (face, code, next) =
+        spacing = row (face, code)
+        slot = if spacing == "" => -1 else Spacings::slot next
+        if slot < 0 => 0.0 else toFloat (satSub (satAdd (satMul (place (spacing, satMul slot 2)) 40) (place (spacing, satAdd (satMul slot 2) 1))) 800)
+
+    // A letter's width, and how the one after it at `next` is drawn to it.
+    moved (face, text, code, next) = match codePointAt text next
+        Success after => (glyph (face, code)).advance + between (face, code, after)
+        Error _ => (glyph (face, code)).advance
+
     spread (face, text, size, tracking, at, sum) = match codePointAt text at
-        Success code => spread (face, text, size, tracking, satAdd at (codePointWidth code ?: 1), sum + (glyph (face, code)).advance * size / 1000.0 + tracking)
+        Success code =>
+            next = satAdd at (codePointWidth code ?: 1)
+            spread (face, text, size, tracking, next, sum + moved (face, text, code, next) * size / 1000.0 + tracking)
         Error _ => sum
 
     (** How wide `text` is at `size` points. *)
@@ -80,7 +102,8 @@ module Letters
         Error _ => steps
         Success code =>
             one = glyph (face, code)
-            set (face, text, satAdd at (codePointWidth code ?: 1), dx + one.advance * scale + tracking, tracking, scale, traced (steps, one.outline, 0, dx, scale))
+            next = satAdd at (codePointWidth code ?: 1)
+            set (face, text, next, dx + moved (face, text, code, next) * scale + tracking, tracking, scale, traced (steps, one.outline, 0, dx, scale))
 
     (** `text` drawn with its left edge at `x` and its letters standing on `y`. Its steps are in points already: hosts disagree on a path that is both moved and scaled. *)
     export drawn (text, x, y, size, face, tracking, paint, depth) =

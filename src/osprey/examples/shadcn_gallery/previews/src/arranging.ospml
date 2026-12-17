@@ -1,0 +1,349 @@
+// [SHADCN-GALLERY-OSPREY] The places of everything in a preview: blocks, rows, columns, grids, tables and words, as a browser places them.
+namespace preview
+
+(** Lays out a dressed tree. *)
+module Arranging
+    solved (reach, room) = match reach
+        Exact share points => share * room + points
+        _ => 0.0
+
+    // A share of a height nobody has set is no height at all.
+    set (reach, room : Option<Float>) = match reach
+        Exact share points => if share == 0.0 => Some(value = points) else match room
+            Some tall => Some(value = share * tall + points)
+            None => None
+        _ => None
+
+    (** A height somebody set, or `other`. *)
+    export known (tall, other) = match tall
+        Some high => high
+        None => other
+
+    told tall = match tall
+        Some _ => true
+        None => false
+
+    given (reach, node : Grown, room, unset) = match reach
+        Unset => unset
+        Least => node.least
+        Most => node.most
+        Fitted => min node.most (max node.least room)
+        _ => solved (reach, room)
+
+    (** A box's width in `room` points, when its own content would make it `natural`. *)
+    export across (node : Grown, room, natural) =
+        lay = node.dress.lay
+        wide = given (lay.wide, node, room, natural)
+        max (given (lay.leastWide, node, room, 0.0)) (min (given (lay.mostWide, node, room, 1000000.0)) wide)
+
+    fitted (node : Grown, room) = across (node, room, min node.most (max node.least (room - Growing::sideways node.dress.lay)))
+
+    heldTall (lay : Lay, room, tall) = max (known (set (lay.leastTall, room), 0.0)) (min (known (set (lay.mostTall, room), 1000000.0)) tall)
+
+    empty () = Filling(tall = 0.0, spots = [], runs = [])
+
+    points reach = Growing::points reach
+
+    auto reach = reach == Unset
+
+    (** Where a box's first line of words stands, from its top; a box with none stands on its bottom. *)
+    export stands (box : Boxed) = match box.runs
+        [run, ..._] => run.y + shadcn_letters::Letters::baseline (run.look.text.size, run.look.text.lineHeight)
+        [] => match box.spots
+            [spot, ..._] => spot.y + stands spot.box
+            [] => box.tall
+
+    // Blocks, one under another, their margins overlapping.
+    stack (kids : List<Grown>, wide, tall, y, after, done) = match kids
+        [] => Filling(tall = y + after, spots = listReverse done, runs = [])
+        [node, ...rest] =>
+            lay = node.dress.lay
+            free = wide - Growing::sideways lay
+            own = if lay.shape == Tabled && lay.wide == Unset || lay.atom => fitted (node, wide) else across (node, wide, free)
+            box = arrange (node, own, None, tall)
+            top = y + (if isEmpty done => points lay.margin.top else max after (points lay.margin.top) + min 0.0 (points lay.margin.top))
+            left = beside (lay.margin, wide - own)
+            stack (rest, wide, tall, top + box.tall, points lay.margin.bottom, listPrepend done (Spot(x = left, y = top, box = box)))
+
+    // Where a box starts in what is left of its line: after its margin, or with the rest shared by its `auto` ones.
+    beside (margin : Sides, left) = if
+        auto margin.left && auto margin.right => max 0.0 (left / 2.0)
+        auto margin.left => left - points margin.right
+        else => points margin.left
+
+    // Words.
+
+    inset (look : design::BoxStyle, left) = match look.text.align
+        design::Center => left / 2.0
+        design::End => left
+        _ => 0.0
+
+    stoodWith tall = \(one : Stood) => match one.token
+        Atom node _ => one(boxes = [arrange (node, across (node, one.wide, node.most), None, tall)])
+        _ => one
+
+    above (one : Stood) = match one.boxes
+        [box, ..._] => stands box + points box.node.dress.lay.margin.top
+        [] => match one.token
+            Word _ _ look _ => shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
+            _ => 0.0
+
+    under (one : Stood) = match one.boxes
+        [box, ..._] => box.tall - stands box + points box.node.dress.lay.margin.bottom
+        [] => match one.token
+            Word _ _ look _ => look.text.lineHeight - shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
+            _ => 0.0
+
+    put (x : float, y : float, high : float) = \(all : Filling, one : Stood) => match one.token
+        Word owner text look _ => all(runs = listAppend all.runs (Run(owner = owner, text = text, look = look, x = x + one.x, y = y + high - above one, wide = one.wide)))
+        _ => foldList (one.boxes, all, \(sofar : Filling, box : Boxed) => sofar(spots = listAppend sofar.spots (Spot(x = x + one.x + points box.node.dress.lay.margin.left, y = y + high - stands box, box = box))))
+
+    lined (look : design::BoxStyle, wide, tall) = \(all : Filling, line : TextLine) =>
+        stood = mapList (line.stood, stoodWith tall)
+        strut = shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
+        high = foldList (stood, strut, \(most : float, one : Stood) => max most (above one))
+        low = foldList (stood, look.text.lineHeight - strut, \(most : float, one : Stood) => max most (under one))
+        laid = foldList (stood, all, put (inset (look, max 0.0 (wide - line.wide)), all.tall, high))
+        Filling(tall = all.tall + high + low, spots = laid.spots, runs = laid.runs)
+
+    upTo (lines, count) = listReverse (listDrop (listReverse lines) (satSub (listLength lines) count))
+
+    last (lines, wide) = match listReverse lines
+        [line, ...before] => listReverse (listPrepend before (Wording::shortened (line, wide)))
+        [] => []
+
+    cut (lay : Lay, lines : List<TextLine>, wide) = if
+        lay.clamp > 0 && listLength lines > lay.clamp => last (upTo (lines, lay.clamp), wide)
+        lay.ellipsis => mapList (lines, \(line : TextLine) => if line.wide > wide + 0.05 => Wording::shortened (line, wide) else line)
+        else => lines
+
+    written (node : Grown, wide, tall) =
+        lay = node.dress.lay
+        lines = Wording::lines (Wording::tokens (node.kids, node.piece.number, lay.kept), wide, lay.single || !node.look.text.wrap, [], 0.0, [])
+        foldList (cut (lay, lines, wide), empty (), lined (node.look, wide, tall))
+
+    // Rows and columns.
+
+    ordered (lay : Lay, kids) =
+        sorted = if isEmpty (filterList (kids, \(one : Grown) => one.dress.lay.order != 0)) => kids else listSortBy kids (\(one : Grown, other : Grown) => satSub one.dress.lay.order other.dress.lay.order)
+        if lay.reverse => listReverse sorted else sorted
+
+    // An item's size before it grows or shrinks, and how far each may go.
+    member (wide, tall) = \(node : Grown) =>
+        lay = node.dress.lay
+        natural = fitted (node, 1000000.0)
+        base = match lay.basis
+            Exact _ _ => max (Growing::edging lay) (solved (lay.basis, wide))
+            _ => given (lay.wide, node, wide, node.most)
+        least = if lay.clips => 0.0 else min node.least (given (lay.wide, node, wide, node.least))
+        floor = if lay.leastWide == Unset => least else given (lay.leastWide, node, wide, 0.0)
+        Member(node = node, base = base, floor = floor, cap = given (lay.mostWide, node, wide, 1000000.0), size = base, frozen = false, margins = Growing::sideways lay)
+
+    // The items of each line: as many as fit, when the row wraps.
+    broken (members : List<Member>, gap, room, line, taken, done) = match members
+        [] => listReverse (if isEmpty line => done else listPrepend done (listReverse line))
+        [one, ...rest] =>
+            size = max one.floor (min one.cap one.base) + one.margins
+            next = taken + size + (if isEmpty line => 0.0 else gap)
+            if !isEmpty line && next > room + 0.01 => broken (rest, gap, room, [one], size, listPrepend done (listReverse line)) else broken (rest, gap, room, listPrepend line one, next, done)
+
+    itemHold (lay : Lay, one : Lay) = if one.self == Normal => lay.items else one.self
+
+    stretches (lay, one : Lay) = (itemHold (lay, one) == Normal || itemHold (lay, one) == Fill) && one.tall == Unset && one.ratio == 0.0 && !(auto one.margin.top) && !(auto one.margin.bottom)
+
+    vertical (lay : Lay) = points lay.margin.top + points lay.margin.bottom
+
+    // A row's item at its width, as tall as the line when it stretches.
+    risen (lay, high) = \(box : Boxed) =>
+        own = box.node.dress.lay
+        tall = heldTall (own, Some(value = high), high - vertical own)
+        if stretches (lay, own) && abs (tall - box.tall) > 0.005 => arrange (box.node, box.wide, Some(value = tall), Some(value = high)) else box
+
+    dropped (hold, left, box, deepest) = match hold
+        Middle => left / 2.0
+        Back => left
+        OnBaseline => deepest - stands box
+        _ => 0.0
+
+    downFrom (hold, margin : Sides, left, box, deepest) = if
+        auto margin.top && auto margin.bottom => max 0.0 (left / 2.0)
+        auto margin.top => left - points margin.bottom
+        else => points margin.top + dropped (hold, left, box, deepest)
+
+    autos (boxes : List<Boxed>) = foldList (boxes, 0, \(count, box) => satAdd count (satAdd (if auto box.node.dress.lay.margin.left => 1 else 0) (if auto box.node.dress.lay.margin.right => 1 else 0)))
+
+    walk (lay : Lay, boxes : List<Boxed>, x, y, high, gap, pushed, deepest, done) = match boxes
+        [] => listReverse done
+        [box, ...rest] =>
+            own = box.node.dress.lay
+            left = x + points own.margin.left + (if auto own.margin.left => pushed else 0.0)
+            top = y + downFrom (itemHold (lay, own), own.margin, high - box.tall - vertical own, box, deepest)
+            next = left + box.wide + points own.margin.right + (if auto own.margin.right => pushed else 0.0) + gap
+            walk (lay, rest, next, y, high, gap, pushed, deepest, listPrepend done (Spot(x = left, y = top, box = box)))
+
+    deepestOf (boxes) = foldList (boxes, 0.0, \(most, box) => max most (stands box))
+
+    rowLine (lay : Lay, wide, tall, only) = \(all : Filling, members) =>
+        sized = Flexing::shared (members, lay.columnGap, wide)
+        loose = mapList (sized, \(one : Member) => arrange (one.node, one.size, None, tall))
+        tallest = foldList (loose, 0.0, \(most, box) => max most (box.tall + vertical box.node.dress.lay))
+        high = if only => known (tall, tallest) else tallest
+        boxes = mapList (loose, risen (lay, high))
+        free = wide - Flexing::taken (sized, lay.columnGap)
+        pushing = autos boxes
+        pushed = if pushing > 0 => max 0.0 free / toFloat pushing else 0.0
+        held = if pushing > 0 && free > 0.0 => [0.0, 0.0] else Flexing::placed (turned (lay, lay.along), free, listLength boxes)
+        top = if isEmpty all.spots => all.tall else all.tall + lay.rowGap
+        spots = walk (lay, boxes, listGet held 0 ?: 0.0, top, high, lay.columnGap + (listGet held 1 ?: 0.0), pushed, deepestOf boxes, [])
+        all(tall = top + high, spots = listConcat all.spots spots)
+
+    // A reversed line starts at its other end.
+    turned (lay : Lay, hold) = if lay.reverse => opposite hold else hold
+
+    opposite hold = match hold
+        Normal | Front => Back
+        Back => Front
+        other => other
+
+    rowed (lay : Lay, kids, wide, tall) =
+        members = mapList (ordered (lay, kids), member (wide, tall))
+        lines = if lay.wraps => broken (members, lay.columnGap, wide, [], 0.0, []) else [members]
+        foldList (lines, empty (), rowLine (lay, wide, tall, listLength lines == 1))
+
+    columnWide (lay : Lay, node : Grown, wide) =
+        own = node.dress.lay
+        hold = itemHold (lay, own)
+        if (hold == Normal || hold == Fill) && !(auto own.margin.left) && !(auto own.margin.right) && own.ratio == 0.0 => across (node, wide, wide - Growing::sideways own) else fitted (node, wide)
+
+    columnMember (lay, wide, tall) = \(node : Grown) =>
+        own = node.dress.lay
+        natural = arrange (node, columnWide (lay, node, wide), None, tall)
+        base = match own.basis
+            Exact _ _ => known (set (own.basis, tall), natural.tall)
+            _ => natural.tall
+        least = if own.clips => 0.0 else natural.tall
+        floor = if own.leastTall == Unset => least else known (set (own.leastTall, tall), 0.0)
+        ColumnMember(member = Member(node = node, base = base, floor = floor, cap = known (set (own.mostTall, tall), 1000000.0), size = base, frozen = false, margins = vertical own), box = natural)
+
+    sideOf (hold, own : Lay, free) = match hold
+        Middle => points own.margin.left + (free - Growing::sideways own) / 2.0
+        Back => free - points own.margin.right
+        _ => points own.margin.left
+
+    descend (lay : Lay, wide, tall, boxes : List<Boxed>, y, gap, pushed, done) = match boxes
+        [] => listReverse done
+        [box, ...rest] =>
+            own = box.node.dress.lay
+            top = y + points own.margin.top + (if auto own.margin.top => pushed else 0.0)
+            free = wide - box.wide
+            left = if auto own.margin.left || auto own.margin.right => beside (own.margin, free) else sideOf (itemHold (lay, own), own, free)
+            next = top + box.tall + points own.margin.bottom + (if auto own.margin.bottom => pushed else 0.0) + gap
+            descend (lay, wide, tall, rest, next, gap, pushed, listPrepend done (Spot(x = left, y = top, box = box)))
+
+    resized tall = \(one : ColumnMember) => if abs (one.member.size - one.box.tall) > 0.005 => arrange (one.box.node, one.box.wide, Some(value = one.member.size), tall) else one.box
+
+    autosDown (boxes : List<Boxed>) = foldList (boxes, 0, \(count, box) => satAdd count (satAdd (if auto box.node.dress.lay.margin.top => 1 else 0) (if auto box.node.dress.lay.margin.bottom => 1 else 0)))
+
+    paired (members : List<Member>, all : List<ColumnMember>, done) = match members
+        [] => listReverse done
+        [one, ...rest] => match all
+            [first, ...more] => paired (rest, more, listPrepend done (first(member = one)))
+            [] => listReverse done
+
+    columned (lay : Lay, kids, wide, tall) =
+        found = mapList (ordered (lay, kids), columnMember (lay, wide, tall))
+        members = mapList (found, \(one : ColumnMember) => one.member)
+        natural = Flexing::taken (members, lay.rowGap)
+        room = known (tall, natural)
+        sized = if !told tall => members else Flexing::shared (members, lay.rowGap, room)
+        boxes = mapList (paired (sized, found, []), resized tall)
+        free = room - Flexing::taken (sized, lay.rowGap)
+        pushing = autosDown boxes
+        pushed = if pushing > 0 => max 0.0 free / toFloat pushing else 0.0
+        held = if pushing > 0 && free > 0.0 => [0.0, 0.0] else Flexing::placed (turned (lay, lay.along), free, listLength boxes)
+        Filling(tall = room, spots = descend (lay, wide, tall, boxes, listGet held 0 ?: 0.0, lay.rowGap + (listGet held 1 ?: 0.0), pushed, []), runs = [])
+
+    // Everything.
+
+    swapped (node : Grown) =
+        dress = node.dress
+        lay = dress.lay
+        margin = lay.margin
+        node(dress = dress(lay = lay(margin = margin(left = margin.right, right = margin.left))))
+
+    unswapped (spot : Spot) =
+        box = spot.box
+        spot(box = box(node = swapped box.node))
+
+    flipped (done : Filling, wide) = Filling(tall = done.tall, spots = mapList (done.spots, \(spot : Spot) =>
+        back = unswapped spot
+        back(x = wide - spot.x - spot.box.wide)), runs = mapList (done.runs, \(run : Run) => run(x = wide - run.x - run.wide)))
+
+    // A page read from right to left is laid out as its mirror image.
+    filled (node : Grown, wide, tall) = if node.dress.lay.mirrored => flipped (poured (node, mapList (node.kids, swapped), wide, tall), wide) else poured (node, node.kids, wide, tall)
+
+    poured (node : Grown, all : List<Grown>, wide, tall) =
+        lay = node.dress.lay
+        kids = filterList (all, \(one : Grown) => one.dress.lay.standing != Lifted && !one.dress.lay.hidden)
+        match lay.shape
+            RowWise => rowed (lay, kids, wide, tall)
+            ColumnWise => columned (lay, kids, wide, tall)
+            Gridded => Gridding::filled (lay, kids, wide, tall, arrange, across)
+            Tabled => Tabling::filled (kids, wide, arrange)
+            _ => if Growing::wordy kids => written (node(kids = kids), wide, tall) else stack (kids, wide, tall, 0.0, 0.0, [])
+
+    moved (spot : Spot, x, y) = spot(x = spot.x + x, y = spot.y + y)
+
+    // A box's own move: how far it is nudged, and a share of its own size.
+    nudged (spot : Spot, wide, tall) =
+        lay = spot.box.node.dress.lay
+        x = if lay.standing == Nudged && !(auto lay.pins.left) => solved (lay.pins.left, wide) else if lay.standing == Nudged => 0.0 - solved (lay.pins.right, wide) else 0.0
+        y = if lay.standing == Nudged && !(auto lay.pins.top) => solved (lay.pins.top, tall) else if lay.standing == Nudged => 0.0 - solved (lay.pins.bottom, tall) else 0.0
+        moved (spot, x + solved (lay.shiftX, spot.box.wide) + lay.moveX, y + solved (lay.shiftY, spot.box.tall) + lay.moveY)
+
+    // The boxes inside `box`, however deep, that are lifted out of the flow and hang from it, with where each would have stood.
+    hanging (box : Boxed, x, y) =
+        lay = box.node.dress.lay
+        own = mapList (filterList (box.node.kids, \(one : Grown) => one.dress.lay.standing == Lifted && !one.dress.lay.hidden), \node => Hung(node = node, x = x + lay.edge.left + lay.pad.left, y = y + lay.edge.top + lay.pad.top))
+        foldList (box.spots, own, \(all, spot) => if spot.box.node.dress.lay.standing == InFlow => listConcat all (hanging (spot.box, x + spot.x, y + spot.y)) else all)
+
+    lifted (wide, tall, edge : design::Edges) = \(hung : Hung) =>
+        node = hung.node
+        lay = node.dress.lay
+        pins = lay.pins
+        roomX = wide - edge.left - edge.right
+        roomY = tall - edge.top - edge.bottom
+        left = solved (pins.left, roomX)
+        right = solved (pins.right, roomX)
+        stretchedX = !(auto pins.left) && !(auto pins.right) && lay.wide == Unset
+        own = if stretchedX => across (node, roomX, roomX - left - right - Growing::sideways lay) else fitted (node, if auto pins.left => roomX - right else roomX - left)
+        stretchedY = !(auto pins.top) && !(auto pins.bottom) && lay.tall == Unset && lay.ratio == 0.0
+        high = if stretchedY => Some(value = roomY - solved (pins.top, roomY) - solved (pins.bottom, roomY) - vertical lay) else None
+        box = arrange (node, own, high, Some(value = roomY))
+        x = if !(auto pins.left) => edge.left + left + beside (lay.margin, roomX - left - right - own) else if !(auto pins.right) => wide - edge.right - right - own - points lay.margin.right else hung.x + points lay.margin.left
+        y = if !(auto pins.top) => edge.top + solved (pins.top, roomY) + points lay.margin.top else if !(auto pins.bottom) => tall - edge.bottom - solved (pins.bottom, roomY) - box.tall - points lay.margin.bottom else hung.y + points lay.margin.top
+        nudged (Spot(x = x, y = y, box = box), roomX, roomY)
+
+    (** `node` laid out `wide` points wide, and `tall` when that is settled, in a room whose height may be. *)
+    export arrange (node : Grown, wide, tall, room) =
+        lay = node.dress.lay
+        edging = Growing::edging lay
+        inner = max 0.0 (wide - edging)
+        around = Growing::down lay
+        said = match tall
+            Some _ => tall
+            None => match set (lay.tall, room)
+                Some high => Some(value = heldTall (lay, room, high))
+                None => if lay.ratio > 0.0 => Some(value = wide / lay.ratio) else None
+        content = match said
+            Some high => filled (node, inner, Some(value = max 0.0 (high - around)))
+            None => filled (node, inner, None)
+        natural = heldTall (lay, room, content.tall + around)
+        least = natural > content.tall + around + 0.005 || natural < content.tall + around - 0.005
+        settled = if !(told said) && least => filled (node, inner, Some(value = max 0.0 (natural - around))) else content
+        high = max around (known (said, natural))
+        shifted = mapList (settled.spots, \spot => nudged (moved (spot, lay.edge.left + lay.pad.left, lay.edge.top + lay.pad.top), inner, high - around))
+        runs = mapList (settled.runs, \(run : Run) => run(x = run.x + lay.edge.left + lay.pad.left, y = run.y + lay.edge.top + lay.pad.top))
+        box = Boxed(node = node, wide = wide, tall = high, spots = shifted, runs = runs)
+        hung = if lay.standing == InFlow => [] else hanging (box, 0.0, 0.0)
+        box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge))))

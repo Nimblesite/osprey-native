@@ -9,6 +9,7 @@ type Font =
     loca : int
     hmtx : int
     metrics : int
+    gpos : int
 
 (** One point of an outline. *)
 type Dot =
@@ -48,7 +49,7 @@ module TrueType
     (** The tables of the font file `bytes`. *)
     export opened bytes =
         start = table (bytes, tag "cmap", 12)
-        Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, tag "glyf", 12), loca = table (bytes, tag "loca", 12), hmtx = table (bytes, tag "hmtx", 12), metrics = u16 (bytes, satAdd (table (bytes, tag "hhea", 12)) 34))
+        Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, tag "glyf", 12), loca = table (bytes, tag "loca", 12), hmtx = table (bytes, tag "hmtx", 12), metrics = u16 (bytes, satAdd (table (bytes, tag "hhea", 12)) 34), gpos = table (bytes, tag "GPOS", 12))
 
     segment (font, code, at) = if
         u16 (font.bytes, satAdd font.cmap (satAdd 14 (satMul at 2))) >= code => at

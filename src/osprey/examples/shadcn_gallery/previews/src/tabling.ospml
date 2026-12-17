@@ -1,0 +1,85 @@
+// [SHADCN-GALLERY-OSPREY] Tables: every row shares one set of columns, as wide as their content asks and then in proportion.
+namespace preview
+
+(** Lays out a table. *)
+module Tabling
+    isRows (node : Grown) = node.dress.lay.shape == Rows
+
+    span (node : Grown) = max 1 node.dress.lay.columnAt.span
+
+    none () = Column(least = 0.0, most = 0.0, given = 0.0)
+
+    widened (column : Column, node : Grown) =
+        given = match node.dress.lay.wide
+            Exact share points => if share == 0.0 => points else 0.0
+            _ => 0.0
+        Column(least = max column.least node.least, most = max column.most (max node.least node.most), given = max column.given given)
+
+    // One row read into the columns so far; a cell over several columns asks nothing of any one.
+    read (columns : List<Column>, cells : List<Grown>, done) = match cells
+        [] => listConcat (listReverse done) columns
+        [cell, ...rest] =>
+            wide = span cell
+            if
+                wide > 1 => read (listDrop columns wide, rest, foldList (range (0, wide) |> toList, done, \(all, at) => listPrepend all (listGet columns at ?: none ())))
+                else => read (listDrop columns 1, rest, listPrepend done (widened (listGet columns 0 ?: none (), cell)))
+
+    total (columns, of) = foldList (columns, 0.0, \(all, one) => all + of one)
+
+    // A column with a width keeps it; the others take what they ask, and share what is left by how much that is.
+    shared (columns : List<Column>, wide) =
+        open = filterList (columns, \one => one.given == 0.0)
+        room = wide - total (columns, \one => if one.given > 0.0 => max one.least one.given else 0.0)
+        most = total (open, \one => one.most)
+        least = total (open, \one => one.least)
+        mapList (columns, \one => if
+            one.given > 0.0 => max one.least one.given
+            room >= most => if most > 0.0 => one.most * room / most else 0.0
+            most > least => one.least + (one.most - one.least) * max 0.0 (room - least) / (most - least)
+            else => one.least)
+
+    upTo (sizes, count) = listReverse (listDrop (listReverse sizes) (satSub (listLength sizes) count))
+
+    sum sizes = foldList (sizes, 0.0, \(all, one) => all + one)
+
+    cellsOf (cells : List<Grown>, sizes, x, arrange, done) = match cells
+        [] => listReverse done
+        [cell, ...rest] =>
+            wide = sum (upTo (sizes, span cell))
+            cellsOf (rest, listDrop sizes (span cell), x + wide, arrange, listPrepend done (Spot(x = x, y = 0.0, box = arrange (cell, wide, None, None))))
+
+    // A cell is as tall as its row, with its content in the middle.
+    centred (high) = \(spot : Spot) =>
+        box = spot.box
+        down = (high - box.tall) / 2.0
+        spots = mapList (box.spots, \(one : Spot) => one(y = one.y + down))
+        runs = mapList (box.runs, \(one : Run) => one(y = one.y + down))
+        spot(box = box(tall = high, spots = spots, runs = runs))
+
+    line (sizes, arrange) = \(all : Filling, row : Grown) =>
+        lay = row.dress.lay
+        spots = cellsOf (row.kids, sizes, 0.0, arrange, [])
+        high = foldList (spots, 0.0, \(most, spot : Spot) => max most spot.box.tall)
+        tall = high + lay.edge.top + lay.edge.bottom
+        box = Boxed(node = row, wide = sum sizes, tall = tall, spots = mapList (mapList (spots, centred high), \spot => spot(y = lay.edge.top)), runs = [])
+        Filling(tall = all.tall + tall, spots = listAppend all.spots (Spot(x = 0.0, y = all.tall, box = box)), runs = [])
+
+    group (sizes, arrange) = \(all : Filling, body : Grown) =>
+        rows = foldList (body.kids, Filling(tall = 0.0, spots = [], runs = []), line (sizes, arrange))
+        box = Boxed(node = body, wide = sum sizes, tall = rows.tall, spots = rows.spots, runs = [])
+        Filling(tall = all.tall + rows.tall, spots = listAppend all.spots (Spot(x = 0.0, y = all.tall, box = box)), runs = [])
+
+    caption (wide, arrange) = \(all : Filling, node : Grown) =>
+        lay = node.dress.lay
+        top = all.tall + Growing::points lay.margin.top
+        box = arrange (node, wide, None, None)
+        Filling(tall = top + box.tall + Growing::points lay.margin.bottom, spots = listAppend all.spots (Spot(x = 0.0, y = top, box = box)), runs = [])
+
+    (** A table's columns, read from all its rows. *)
+    export columns (kids : List<Grown>) = foldList (filterList (kids, isRows), [], \(all, body) => foldList (body.kids, all, \(sofar, row) => read (sofar, row.kids, [])))
+
+    (** A table's rows under one another, then its caption. *)
+    export filled (kids, wide, arrange) =
+        sizes = shared (columns kids, wide)
+        rows = foldList (filterList (kids, isRows), Filling(tall = 0.0, spots = [], runs = []), group (sizes, arrange))
+        foldList (filterList (kids, \one => !isRows one), rows, caption (wide, arrange))

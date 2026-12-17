@@ -54,6 +54,20 @@ module Stage
         light = tokens (themes, "light")
         "${block (":root", mapList (light, \line => "--${line}"))}${block (".dark", mapList (tokens (themes, "dark"), \line => "--${line}"))}${block ("@theme inline", coloured light)}"
 
+    // [SHADCN-ACCORDION-ROOM] The one place ours parts from upstream: the Accordion's focus ring gets room. Upstream's file is given the same
+    // classes, so its pixels still hold every other class to account, and a class that is no longer there stops the build.
+    roomed (text, from, to) = if contains (text, from) => replace text from to else Error(message = "upstream's Accordion no longer has `${from}`")
+
+    excepted work =
+        file = "${ui work}/accordion.tsx"
+        use text <- Steps::after (readFile file)
+        if
+            contains (text, "-mx-2 px-2") => Success(value = 0)
+            else =>
+                use asked <- Steps::after (roomed (text, "rounded-md py-4", "rounded-md -mx-2 px-2 py-4"))
+                use answered <- Steps::after (roomed (asked, "pt-0 pb-4", "pt-1 pb-4"))
+                writeFile (file, answered)
+
     everyComponent () = join (mapList (Shadcn::components (), \c => "export * from \"./${c.name}\"")) "\n"
 
     written work = Steps::after (readFile "${work}/ui/${registry ()}/themes.ts", \themes => Steps::after (writeFile ("${work}/tokens.css", stylesheet themes), \_ => writeFile ("${ui work}/all.tsx", everyComponent ())))
@@ -71,6 +85,7 @@ module Stage
         use _ <- Steps::after (pinned work)
         use _ <- Steps::after (installed work)
         use _ <- Steps::after (written work)
+        use _ <- Steps::after (excepted work)
         use _ <- Steps::after (scripted work)
         use _ <- Steps::after (themed work)
         Success(value = work)

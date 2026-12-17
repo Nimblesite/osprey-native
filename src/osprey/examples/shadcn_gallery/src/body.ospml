@@ -136,8 +136,12 @@ module Body
 
     numbered info = contains (info, "showLineNumbers")
 
+    endOfCells (text, at, left) = if left <= 0 => at else match codePointAt text at
+        Error _ => at
+        Success code => endOfCells (text, satAdd at (codePointWidth code ?: 1), satSub left 1)
+
     // A line longer than its box stops at the edge, as upstream's does before it is scrolled.
-    fitting held = \text => if length text <= held => text else substring (text, 0, held) ?: text
+    fitting held = \text => if length text <= held => text else substring (text, 0, endOfCells (text, 0, held)) ?: text
 
     codeLines (inks, left, top, height, rest, number, counted, shapes) = match rest
         [] => shapes
@@ -147,7 +151,7 @@ module Body
             counter = if
                 counted => Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - Painter::wide (style, count) + 16.0, top, 1)
                 else => []
-            codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (Painter::words (style, line, left, top, 1))))
+            codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (Painter::code (style, line, left, top, 1))))
 
     fence (inks, area : Area, all, info, source) = below (all, 24.0, \top =>
         rows = lines source

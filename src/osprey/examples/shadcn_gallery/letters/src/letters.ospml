@@ -2,12 +2,13 @@
 // draws the same on every host.
 namespace shadcn_letters
 
-(** The typefaces the gallery is set in. *)
+(** The gallery's typefaces and its monospaced source-code style. *)
 type Face =
     GeistRegular
     GeistMedium
     GeistSemiBold
     GeistMono
+    GeistCode
 
 (** A number of an outline, and where the next one starts. *)
 type Count =
@@ -32,13 +33,14 @@ module Letters
         GeistMedium => if code >= Ligatures::first => Ligatures::mediumOutline code else Outlines::medium code
         GeistSemiBold => if code >= Ligatures::first => Ligatures::semiboldOutline code else Outlines::semibold code
         GeistMono => if code >= Ligatures::first => Ligatures::monoOutline code else Outlines::mono code
+        GeistCode => Outlines::mono code
 
     // What follows a letter, as `Spacings` writes it.
     row (face, code) = match face
         GeistRegular => Spacings::regular code
         GeistMedium => Spacings::medium code
         GeistSemiBold => Spacings::semibold code
-        GeistMono => ""
+        GeistMono | GeistCode => ""
 
     place (text, at) = satSub (byteAt text at ?: 48) 48
 
@@ -50,6 +52,7 @@ module Letters
 
     substituted (face, text, at, code) = match face
         GeistMono => Ligatures::mono (text, at, code)
+        GeistCode => []
         _ => Ligatures::proportional (text, at, code)
 
     // A shaping code followed by the next byte offset. Explicit letter spacing disables optional ligatures.

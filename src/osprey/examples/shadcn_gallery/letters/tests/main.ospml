@@ -167,9 +167,11 @@ test ("a character is read with its width, its curves and its holes; an accent i
     expect (TrueType::glyphOf (file, 57344), 0))
 
 wide (text, family, weight) = Letters::width (text, 10.0, Letters::face (family, weight), 0.0)
-steps text = match Letters::drawn (text, 0.0, 0.0, 1000.0, GeistMono, 0.0, ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0)), 0)
+outlined (text, face) = match Letters::drawn (text, 0.0, 0.0, 1000.0, face, 0.0, ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0)), 0)
     ui::Path found _ _ _ _ _ _ => found
     _ => []
+
+steps text = outlined (text, GeistMono)
 
 test ("each weight and Geist Mono measure at their own widths, and an outline is read back to its exact commands", \() => ui::Runtime::checked (\() =>
     expect (mapList ([400, 500, 600], \weight => wide ("!", "Geist", weight)), [2.13, 2.28, 2.43])
@@ -187,6 +189,13 @@ test ("standard ligatures are measured and drawn as one outline and letter spaci
     expect (Letters::width ("a -> b", 1000.0, GeistMono, 1.0), 3606.0)
     expect (Letters::width ("─tt", 1000.0, GeistMedium, 0.0), Letters::width ("─", 1000.0, GeistMedium, 0.0) + 732.0)
     expect (listLength (steps "->") < listLength (steps "- >"), true)))
+
+test ("code figures keep the cells around and inside operators", \() => ui::Runtime::checked (\() =>
+    forEachList ["init --pointer", "(item) => (", "a ---> b", "x === y"] (\text =>
+        expect (Letters::width (text, 1000.0, GeistCode, 0.0), toFloat (length text) * 600.0))
+    expect (Letters::width ("──", 1000.0, GeistCode, 0.0), 1200.0)
+    expect (listLength (outlined ("--", GeistCode)), 2 * listLength (steps "-"))
+    expect (listLength (outlined ("=>", GeistCode)), listLength (steps "=") + listLength (steps ">"))))
 
 // A host may scale a path's move or not (Nimblesite/osprey#634), so a placed letter has nothing left to scale.
 test ("letters at a size and a place are already in points, so every host draws them in the same place", \() => ui::Runtime::checked (\() =>

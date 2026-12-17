@@ -81,12 +81,17 @@ module Painter
         line = Area(left = x, top = stands + style.text.underlineOffset, wide = wide (style, text), tall = 1.0)
         [ui::Scenes::path (rounded (line, 0.0), ui::Fill, faded (style.ink, style.opacity), depth)]
 
-    (** One line of `text` in `style`'s type, starting at `x`, in a line whose top is `y`. *)
-    export words (style : design::BoxStyle, text, x, y, depth) =
+    written (typeface, style : design::BoxStyle, text, x, y, depth) =
         stands = y + shadcn_letters::Letters::baseline (style.text.size, style.text.lineHeight)
         paint = faded (style.ink, style.opacity)
-        letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, face style, style.text.tracking, paint, depth)
+        letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, typeface, style.text.tracking, paint, depth)
         if !(style.text.underline) => [letters] else listPrepend (underline (style, text, x, y, depth)) letters
+
+    (** One line of `text` in `style`'s type, starting at `x`, in a line whose top is `y`. *)
+    export words (style : design::BoxStyle, text, x, y, depth) = written (face style, style, text, x, y, depth)
+
+    (** One line of source code. Upstream's code figures disable ligatures. *)
+    export code (style, text, x, y, depth) = written (shadcn_letters::GeistCode, style, text, x, y, depth)
 
     (** How wide `text` is in `style`'s type. *)
     export wide (style : design::BoxStyle, text) = shadcn_letters::Letters::width (text, style.text.size, face style, style.text.tracking)

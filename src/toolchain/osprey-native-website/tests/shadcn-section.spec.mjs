@@ -517,6 +517,21 @@ for (const colorScheme of goldenThemes) {
   });
 }
 
+test("Osprey WASM reveals and copies the source of the running Accordion and Select [SHADCN-GALLERY-CODE]", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  for (const [slug, marker] of [["accordion", "DisclosureExample"], ["select", "Sources::read"]]) {
+    await open(page, `/shadcn/components/base/${slug}/`);
+    const view = page.getByRole("button", { name: `View Code, ${slug}-demo`, exact: true });
+    const copy = page.getByRole("button", { name: `Copy code, ${slug}-demo`, exact: true });
+    await expect(copy).toHaveCount(0);
+    await view.press("Enter");
+    await expect(view).toHaveCount(0);
+    await copy.click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(marker);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${slug}-demo`);
+  }
+});
+
 test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected value [SHADCN-GALLERY-FERROUI]", async ({ page }) => {
   const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
   if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;

@@ -1,0 +1,49 @@
+// [SHADCN-GALLERY-CODE] The compiled example and its disclosure and clipboard controls.
+namespace gallery
+
+(** Draws and operates the source below a preview. *)
+module CodePanels
+    quoted text = jsonQuote text
+
+    item (row : Disclosure) =
+        "    Disclosure(id = ${quoted row.id}, question = ${quoted row.question},\n        answer = ${quoted row.answer}, disabled = ${row.disabled})"
+
+    accordion (example : DisclosureExample) =
+        first = "    DisclosureExample(name = ${quoted example.name}, multiple = ${example.multiple}, boxed = ${example.boxed}, items = ["
+        rows = join (mapList (example.items, item)) ",\n"
+        split ("import gallery::Disclosure\nimport gallery::DisclosureExample\nsource () =\n${first}\n${rows}\n    ])") "\n" ?: []
+
+    captured (name, text) =
+        rows = mapList (split text "\n" ?: [], \row => "        ${quoted row}")
+        encoded = join rows ",\n"
+        split ("import preview::Sources\nsource () =\n    Sources::read (${quoted name}, join ([\n${encoded}\n    ], \"\\n\"))") "\n" ?: []
+
+    source name = match filterList (AccordionExamples::all (), \one => one.name == name)
+        [example, ..._] => accordion example
+        [] => match shadcn_previews::PreviewTrees::find name
+            "" => []
+            text => captured (name, text)
+
+    (** Prepares a panel unless the pinned preview hides its code. *)
+    export panel (name, frame : Area, hidden, opened) =
+        if hidden => None else match source name
+            [] => None
+            rows =>
+                open = listContains opened name
+                top = frame.top + frame.tall - 1.0
+                button = if
+                    open => Area(left = frame.left + frame.wide - 76.0, top = top + 8.0, wide = 60.0, tall = 32.0)
+                    else => Area(left = frame.left + (frame.wide - 90.0) / 2.0, top = top + 34.0, wide = 90.0, tall = 32.0)
+                Some(value = CodePanel(name = name, source = rows, button = button, open = open))
+
+    (** The source panel's distinct accessible name. *)
+    export label (panel : CodePanel) = if panel.open => "Copy code, ${panel.name}" else "View Code, ${panel.name}"
+
+    (** The semantic control, over the same button the gallery paints. *)
+    export control panel = Areas::pressable (label panel, panel.button, false)
+
+    (** The panel source as it will be copied. *)
+    export copied (panel : CodePanel) =
+        text = join panel.source "\n"
+        ui::Requests::ask ("gallery-code-copied", ui::HostCall(hostNamespace = "browser", hostOperation = "clipboard",
+            hostArguments = [ui::Header(headerName = text, headerValue = "")], hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))

@@ -8,6 +8,9 @@ import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
 
 const contractProject = fileURLToPath(new URL("./shadcn_contract/", import.meta.url));
+// A Linux runner has no GPU, so WebGL2 is drawn by the processor. Only these canvas pages ask for it: it slows every other page.
+test.use({ launchOptions: { args: process.platform === "linux"
+  ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage"] : [] } });
 const PAGES = ["/shadcn/", "/shadcn/components/", "/shadcn/start/"];
 
 let checkedContract;

@@ -71,15 +71,26 @@ test("Perception shows Instrument mode and its live cutoff sweep", async ({ page
   expect(Math.min(before, open)).toBeGreaterThan(1.5 * closed);
 });
 
-test("Osprey Native website renders cleanly with flagship media, logo/favicon, and passes interactive journeys", async ({ page, request }) => {
+// Opens the home page, watched for coverage, and answers every script error and failed request from then on.
+async function opensHome(page) {
   await coverage.watch(page);
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   page.on("response", (res) => {
     if (res.status() >= 400) errors.push(`HTTP ${res.status()} for ${res.url()}`);
   });
-
   await page.goto(serverHandle.url, { waitUntil: "networkidle" });
+  return errors;
+}
+
+// The journey broke nothing, and its coverage is kept.
+async function endsClean(page, errors) {
+  expect(errors).toEqual([]);
+  await coverage.collect(page);
+}
+
+test("Osprey Native website renders cleanly with flagship media, logo/favicon, and passes interactive journeys", async ({ page, request }) => {
+  const errors = await opensHome(page);
   expect(await page.evaluate(() => window.scrollY), "page opens at top of hero").toBe(0);
   const stageBox = await page.locator(".device-stage").boundingBox();
   expect(stageBox.y + stageBox.height, "entire hero device stage fits above the 900px fold").toBeLessThanOrEqual(900);
@@ -248,8 +259,12 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   const theadDisplay = await page.locator(".compare-table thead").evaluate((el) => getComputedStyle(el).display);
   expect(theadDisplay).toBe("none");
 
-  // 9. Internal /docs/ section (desktop sidebar + mobile hamburger & docs submenu)
+  await endsClean(page, errors);
+});
+
+test("The docs open from the phone menu and the sidebar, play the bridge film and lead from install to a host", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
+  const errors = await opensHome(page);
   // The collapsed `toggle` opens `panel`, whose `link` leads to `url` headed `heading`.
   const opensMenu = async (toggle, panel, link, url, heading) => {
     await expect(page.locator(toggle)).toBeVisible();
@@ -329,9 +344,11 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator("article h1")).toHaveText("Views: Every Control");
   await expect(page.locator('article a[href="/docs/host-kits/"]').first()).toBeVisible();
 
-  // 10. Blog grid on homepage, dedicated /blog/ index, new apps showcase post, and side-by-side Win+macOS post
-  await coverage.checkpoint(page);
-  await page.goto(serverHandle.url, { waitUntil: "networkidle" });
+  await endsClean(page, errors);
+});
+
+test("The blog leads from the home page to its posts, and every docs page matches the host coverage matrix", async ({ page }) => {
+  const errors = await opensHome(page);
   await expect(page.locator("#blog .blog-grid .blog-card")).toHaveCount(4);
 
   await coverage.checkpoint(page);
@@ -388,8 +405,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
   await expect(page.locator("article")).toContainText("35 of the 39 Osprey Native node kinds");
   await expect(page.locator("article")).toContainText("refused visibly with a diagnostic");
 
-  expect(errors).toEqual([]);
-  await coverage.collect(page);
+  await endsClean(page, errors);
 });
 
 test("Find-in-page reveals its tab, the theme follows other tabs and survives blocked storage, and menus close", async ({ browser }) => {

@@ -88,9 +88,7 @@ module Simulation
 
     hawk i = Hawk(hawkX = toFloat (satMul i 50) + 35.0, hawkY = 4.0)
 
-    hawkCount round = match round >= 6
-        true => 6
-        false => round
+    hawkCount round = if round >= 6 => 6 else round
 
     emptyHeld () = Held(heldLeft = false, heldRight = false, heldUp = false, heldDown = false)
 
@@ -116,21 +114,19 @@ module Simulation
     magnitude (x, y) = sqrt (Steering::squared (x, y))
 
     bounded (x, y, high) =
-        match Steering::squared (x, y) > high * high
-            true => Vector(vectorX = (try (x * high / magnitude (x, y))) ?: x * high, vectorY = (try (y * high / magnitude (x, y))) ?: y * high)
-            false => Vector(vectorX = x, vectorY = y)
+        if
+            Steering::squared (x, y) > high * high => Vector(vectorX = (try (x * high / magnitude (x, y))) ?: x * high, vectorY = (try (y * high / magnitude (x, y))) ?: y * high)
+            else => Vector(vectorX = x, vectorY = y)
 
     // Speed clamps divide under `try`; zero velocity gains a small forward drift.
     speed (x, y) =
-        match Steering::squared (x, y) == 0.0
-            true => Vector(vectorX = 0.5, vectorY = 0.0)
-            false =>
+        if
+            Steering::squared (x, y) == 0.0 => Vector(vectorX = 0.5, vectorY = 0.0)
+            else =>
                 pace = magnitude (x, y)
-                wanted = match pace < 0.5
-                    true => 0.5
-                    false => match pace > 1.4
-                        true => 1.4
-                        false => pace
+                wanted = if
+                    pace < 0.5 => 0.5
+                    else => if pace > 1.4 => 1.4 else pace
                 Vector(vectorX = (try (x * wanted / pace)) ?: x * wanted, vectorY = (try (y * wanted / pace)) ?: y * wanted)
 
     // Sixteen-unit cells. The field is 21 by 13 cells; with a one-cell border they number 23 by 15.
@@ -174,9 +170,7 @@ module Simulation
 
     closer (hawk, found, b) =
         distance = Steering::squared (hawk.hawkX - b.birdX, hawk.hawkY - b.birdY)
-        match distance < found.nearestDistance
-            true => Nearest(nearestBird = b, nearestDistance = distance)
-            false => found
+        if distance < found.nearestDistance => Nearest(nearestBird = b, nearestDistance = distance) else found
 
     // Hawks pursue the nearest bird using squared distances, avoiding square roots.
     movedHawk (hawk, birds, elapsed) =
@@ -190,54 +184,48 @@ module Simulation
 
     clamp (value, low, high) = min (max value low) high
 
-    heldDirection (negative, positive) = match negative == positive
-        true => 0.0
-        false => match positive
-            true => 1.5
-            false => 0.0 - 1.5
+    heldDirection (negative, positive) = if
+        negative == positive => 0.0
+        else => if positive => 1.5 else 0.0 - 1.5
 
     // Held keys take priority; otherwise a pressed pointer supplies a target.
     movedPlayer (world, elapsed) =
         keyX = heldDirection (world.held.heldLeft, world.held.heldRight)
         keyY = heldDirection (world.held.heldUp, world.held.heldDown)
-        point = match keyX == 0.0 && keyY == 0.0 && world.targetActive
-            true => bounded (world.targetX - world.player.playerX, world.targetY - world.player.playerY, 1.5)
-            false => bounded (keyX, keyY, 1.5)
+        point = if
+            keyX == 0.0 && keyY == 0.0 && world.targetActive => bounded (world.targetX - world.player.playerX, world.targetY - world.player.playerY, 1.5)
+            else => bounded (keyX, keyY, 1.5)
         Player(playerX = clamp (world.player.playerX + point.vectorX * elapsed * 60.0, 0.0, 320.0), playerY = clamp (world.player.playerY + point.vectorY * elapsed * 60.0, 0.0, 200.0))
 
     clocked (world, elapsed) =
         frames = satAdd world.frameCount 1
         total = world.elapsedTotal + elapsed
-        match frames >= 30
-            true => world(fps = floatToInt (round ((try (30.0 / total)) ?: 30.0)) ?: 0, elapsedTotal = 0.0, frameCount = 0)
-            false => world(fps = world.fps, elapsedTotal = total, frameCount = frames)
+        if
+            frames >= 30 => world(fps = floatToInt (round ((try (30.0 / total)) ?: 30.0)) ?: 0, elapsedTotal = 0.0, frameCount = 0)
+            else => world(fps = world.fps, elapsedTotal = total, frameCount = frames)
 
     scoresJson values = Doc::write (JsonArray (mapList (values, \value => JsonInt value)))
 
-    rankedItem (out, value) = match out.rankedIndex < 5
-        true => Ranked(rankedBest = listAppend out.rankedBest value, rankedIndex = satAdd out.rankedIndex 1)
-        false => out
+    rankedItem (out, value) = if
+        out.rankedIndex < 5 => Ranked(rankedBest = listAppend out.rankedBest value, rankedIndex = satAdd out.rankedIndex 1)
+        else => out
 
     ranked values = (foldList (Lists::sortBy (values, \(a, b) => a > b), Ranked(rankedBest = [], rankedIndex = 0), rankedItem)).rankedBest
 
-    nextSize count = match satAdd count 500 > 20000
-        true => 20000
-        false => satAdd count 500
+    nextSize count = if satAdd count 500 > 20000 => 20000 else satAdd count 500
 
-    writeRequests changed = match changed
-        true => [Requests::ask ("scores:write", ui::StoreWrite(writeName = "flock-scores.json", writeSlice = "scores"))]
-        false => []
+    writeRequests changed = if
+        changed => [Requests::ask ("scores:write", ui::StoreWrite(writeName = "flock-scores.json", writeSlice = "scores"))]
+        else => []
 
-    writeSlices changed text = match changed
-        true => [Requests::write ("scores", text)]
-        false => []
+    writeSlices changed text = if changed => [Requests::write ("scores", text)] else []
 
     // A round transition retains the score and records only a changed top-five table.
     finishRound (store, world) =
         // A round where the hawks took every bird scores nothing and is not a best round.
-        best = match world.scoreValue > 0
-            true => ranked (listAppend store.scores.best world.scoreValue)
-            false => store.scores.best
+        best = if
+            world.scoreValue > 0 => ranked (listAppend store.scores.best world.scoreValue)
+            else => store.scores.best
         text = scoresJson best
         changed = text != scoresJson store.scores.best
         settings = store.settings
@@ -250,9 +238,9 @@ module Simulation
     flyOne (flock, hawkXs, hawkYs, player, scale, frame, i) =
         x = listGet flock.sortedX i ?: 0.0
         y = listGet flock.sortedY i ?: 0.0
-        found = match looks (x, y, frame)
-            true => Steering::mates (flock, i)
-            false => Mates(mateCount = 0.0, mateSepX = 0.0, mateSepY = 0.0, mateAlignX = 0.0, mateAlignY = 0.0, mateCohereX = 0.0, mateCohereY = 0.0)
+        found = if
+            looks (x, y, frame) => Steering::mates (flock, i)
+            else => Mates(mateCount = 0.0, mateSepX = 0.0, mateSepY = 0.0, mateAlignX = 0.0, mateAlignY = 0.0, mateCohereX = 0.0, mateCohereY = 0.0)
         rawX = Steering::axis (x, y, listGet flock.sortedVx i ?: 0.0, found.mateCount, found.mateSepX, found.mateAlignX, found.mateCohereX, player.playerX, player.playerY, hawkXs, hawkYs, 70.0, 0.0015, 320.0)
         rawY = Steering::axis (y, x, listGet flock.sortedVy i ?: 0.0, found.mateCount, found.mateSepY, found.mateAlignY, found.mateCohereY, player.playerY, player.playerX, hawkYs, hawkXs, 100.0, 0.0008, 200.0)
         velocity = speed (rawX, rawY)
@@ -274,14 +262,14 @@ module Simulation
         hawks = mapList (world.hawks, \hawk => movedHawk (hawk, remaining, elapsed))
         survivors = filterList (remaining, \b => taken (b, hawks) == false)
         scored = world(player = player, birds = survivors, hawks = hawks, scoreValue = satAdd world.scoreValue (length rescued))
-        match length survivors == 0
-            true => finishRound (store, scored)
-            false => ui::Step(stepStore = store(world = clocked (scored, elapsed)), requests = [], writes = [])
+        if
+            length survivors == 0 => finishRound (store, scored)
+            else => ui::Step(stepStore = store(world = clocked (scored, elapsed)), requests = [], writes = [])
 
     (** Advances one unpaused display frame, including rescue, predation and rounds. *)
-    export frame (store, elapsed) = match store.settings.paused
-        true => Runtime::step store
-        false => physics (store, elapsed)
+    export frame (store, elapsed) = if
+        store.settings.paused => Runtime::step store
+        else => physics (store, elapsed)
 
     (** Toggles pause and requests exactly one matching frame-clock change. *)
     export togglePause store =
@@ -311,9 +299,9 @@ module Simulation
         Runtime::step (store(world = world(held = heldKey (world.held, name, down))))
 
     (** Handles the host's exact scene key names ([GPUI-HOST-SCENE]). *)
-    export key (store, name, down) = match (name == "p" || name == "escape") && down
-        true => togglePause store
-        false => movedKeys (store, name, down)
+    export key (store, name, down) = if
+        (name == "p" || name == "escape") && down => togglePause store
+        else => movedKeys (store, name, down)
 
     (** Tracks a pointer target only while the pointer is pressed. *)
     export pointer (store, x, y, down) =

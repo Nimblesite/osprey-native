@@ -28,9 +28,9 @@ module View
     arc (radius, toX, toY) = ui::ArcTo(radiusX = radius, radiusY = radius, rotation = 0.0, large = false, sweep = false, toX = toX, toY = toY)
 
     // A path's steps through `points`, x and y alternating: a move to the first, then a line to each next.
-    lineStep (points, i) = match i == 0
-        true => ui::MoveTo(toX = listGet points 0 ?: 0.0, toY = listGet points 1 ?: 0.0)
-        false => ui::LineTo(toX = listGet points (satMul i 2) ?: 0.0, toY = listGet points (satAdd (satMul i 2) 1) ?: 0.0)
+    lineStep (points, i) = if
+        i == 0 => ui::MoveTo(toX = listGet points 0 ?: 0.0, toY = listGet points 1 ?: 0.0)
+        else => ui::LineTo(toX = listGet points (satMul i 2) ?: 0.0, toY = listGet points (satAdd (satMul i 2) 1) ?: 0.0)
 
     lineSteps points = range (0, intDiv (length points) 2) |> fold [] (\(out, i) => listAppend out (lineStep (points, i)))
 
@@ -67,23 +67,19 @@ module View
     // The fixed drawing, in the original's paint order: quads, then every path.
     demo () = listConcat (quads ()) (listConcat [square (50.0, 16711680), square (150.0, 255), square (250.0, 65280), square (350.0, 0), circle 530.0, circle 570.0, logo (), bolt (), star (), banner ()] (listConcat (pie ()) [wave ()]))
 
-    dashes dashed = match dashed
-        true => [4.0, 2.0]
-        false => []
+    dashes dashed = if dashed => [4.0, 2.0] else []
 
     // A line of fewer than two points draws nothing, as in the original.
-    freehand (points, dashed) = match length points < 4
-        true => []
-        false => [Scenes::path (lineSteps points, ui::Line(width = 1.0, dashes = dashes dashed, bevel = false), solid (black ()), 2)]
+    freehand (points, dashed) = if
+        length points < 4 => []
+        else => [Scenes::path (lineSteps points, ui::Line(width = 1.0, dashes = dashes dashed, bevel = false), solid (black ()), 2)]
 
     drawn (sketch, style) = foldList (sketch.lines, [], \(out, points) => listConcat out (freehand (points, style.dashed)))
 
     (** The canvas: the fixed drawing and every freehand line, in window pixels. *)
     export canvas () = Ui::canvas (listConcat (demo ()) (drawn (sketchSlice (), styleSlice ())), Draw)
 
-    dashLabel dashed = match dashed
-        true => "Solid"
-        false => "Dashed"
+    dashLabel dashed = if dashed => "Solid" else "Dashed"
 
     (** The instruction and the two buttons. *)
     export header () = Ui::row [Ui::text "Mouse down any point and drag to draw lines (Hold on shift key to draw straight lines)", ui::Spacer, Ui::button (dashLabel (styleSlice ()).dashed, (ui::Symbols::name ui::NoSymbol), ToggleDash), Ui::button ("Clear", (ui::Symbols::name ui::NoSymbol), Clear)]

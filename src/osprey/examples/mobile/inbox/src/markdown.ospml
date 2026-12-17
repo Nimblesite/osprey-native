@@ -31,31 +31,27 @@ module Markdown
 
     span style content url = Json::obj (field "text" content + "," + field "style" style + "," + field "url" url)
 
-    plain content = match length content == 0
-        true => ""
-        false => span "plain" content ""
+    plain content = if length content == 0 => "" else span "plain" content ""
 
     // Inline spans: `**bold**`, `*italic*`, `_italic_`, `` `code` `` and
     // `[text](https://…)`. An unmatched marker stays literal text, so the
     // parser is total.
     (** The inline spans of `text`, comma-joined as a JSON array of styled spans, an unmatched marker left as plain text. *)
-    export spans text = match length text == 0
-        true => ""
-        false =>
+    export spans text = if
+        length text == 0 => ""
+        else =>
             first = min (min (position text "**") (position text "*")) (min (min (position text "`") (position text "[")) (underscore text 0))
-            match first >= length text
-                true => plain text
-                false => Json::append (plain (take text first)) (marker (drop text first))
+            if
+                first >= length text => plain text
+                else => Json::append (plain (take text first)) (marker (drop text first))
 
-    marker rest = match startsWith rest "**"
-        true => wrapped rest "**" "bold" false
-        false => match startsWith rest "*"
-            true => wrapped rest "*" "italic" false
-            false => match startsWith rest "`"
-                true => wrapped rest "`" "code" false
-                false => match startsWith rest "_"
-                    true => wrapped rest "_" "italic" true
-                    false => linked rest
+    marker rest = if
+        startsWith rest "**" => wrapped rest "**" "bold" false
+        else => if
+            startsWith rest "*" => wrapped rest "*" "italic" false
+            else => if
+                startsWith rest "`" => wrapped rest "`" "code" false
+                else => if startsWith rest "_" => wrapped rest "_" "italic" true else linked rest
 
     isWordByte code = Text::letterOrDigit code || code == 95
     isBreak code = code == 32 || code == 10 || code == 9 || code == 40
@@ -64,11 +60,11 @@ module Markdown
     // placeholder is emphasis, while `snake_case` identifiers stay literal.
     underscore text offset =
         found = satAdd offset (position (drop text offset) "_")
-        match found >= length text
-            true => length text
-            false => match found == 0 || isBreak (byteAt text ((satSub found 1) ) ?: 0)
-                true => found
-                false => underscore text (satAdd found 1)
+        if
+            found >= length text => length text
+            else => if
+                found == 0 || isBreak (byteAt text ((satSub found 1) ) ?: 0) => found
+                else => underscore text (satAdd found 1)
 
     // `rest` begins with `mark`; a later closing mark yields one styled span.
     // A word-boundary mark must also close at a word boundary.
@@ -76,9 +72,9 @@ module Markdown
         inner = drop rest (length mark)
         close = position inner mark
         after = byteAt inner ((satAdd close 1) ) ?: 32
-        match close >= length inner || close == 0 || (wordBoundary && isWordByte after)
-            true => Json::append (plain mark) (spans inner)
-            false => Json::append (span style (take inner close) "") (spans (drop inner (satAdd close (length mark))))
+        if
+            close >= length inner || close == 0 || (wordBoundary && isWordByte after) => Json::append (plain mark) (spans inner)
+            else => Json::append (span style (take inner close) "") (spans (drop inner (satAdd close (length mark))))
 
     // `rest` begins with `[`; only `[text](https://…)` becomes a link.
     linked rest =
@@ -88,24 +84,22 @@ module Markdown
         end = position after ")"
         url = take after end
         linkable = close < length inner && end < length after && close > 0 && startsWith url "https://"
-        match linkable
-            true => Json::append (span "link" (take inner close) url) (spans (drop after (satAdd end 1)))
-            false => Json::append (plain "[") (spans inner)
+        if
+            linkable => Json::append (span "link" (take inner close) url) (spans (drop after (satAdd end 1)))
+            else => Json::append (plain "[") (spans inner)
 
     line s = match indexOf s "\n"
         Success i => Cut(head = take s i, tail = drop s (satAdd i 1))
         Error _ => Cut(head = s, tail = "")
 
-    flushParagraph doc = match length doc.paragraph == 0
-        true => doc
-        false => Doc(nodes = Json::append doc.nodes (richNode "body" doc.paragraph), paragraph = "", code = doc.code, mode = doc.mode)
+    flushParagraph doc = if
+        length doc.paragraph == 0 => doc
+        else => Doc(nodes = Json::append doc.nodes (richNode "body" doc.paragraph), paragraph = "", code = doc.code, mode = doc.mode)
 
     // Code lines are kept with their newline so a blank first line survives.
     flushCode doc =
         content = take doc.code ((satSub (length doc.code) 1) )
-        nodes = match length doc.code == 0
-            true => doc.nodes
-            false => Json::append doc.nodes (textNode "code" content)
+        nodes = if length doc.code == 0 => doc.nodes else Json::append doc.nodes (textNode "code" content)
         Doc(nodes = nodes, paragraph = doc.paragraph, code = "", mode = "text")
 
     withNode doc content =
@@ -114,14 +108,12 @@ module Markdown
 
     // GitHub renders a single newline inside an issue paragraph as a line break.
     withParagraph doc text =
-        joined = match length doc.paragraph == 0
-            true => text
-            false => doc.paragraph + "\n" + text
+        joined = if length doc.paragraph == 0 => text else doc.paragraph + "\n" + text
         Doc(nodes = doc.nodes, paragraph = joined, code = doc.code, mode = doc.mode)
 
-    codeMode doc text = match startsWith (trimStart text) "```"
-        true => flushCode doc
-        false => Doc(nodes = doc.nodes, paragraph = doc.paragraph, code = doc.code + text + "\n", mode = "code")
+    codeMode doc text = if
+        startsWith (trimStart text) "```" => flushCode doc
+        else => Doc(nodes = doc.nodes, paragraph = doc.paragraph, code = doc.code + text + "\n", mode = "code")
 
     openFence doc =
         flushed = flushParagraph doc
@@ -131,76 +123,66 @@ module Markdown
     isRule text = onlyOf text "-" || onlyOf text "*" || onlyOf text "_"
 
     // How many bytes `text` starts with whose remainder passes `test`.
-    leading (text, at, test) = match at < length text && test (drop text at)
-        true => leading (text, satAdd at 1, test)
-        false => at
+    leading (text, at, test) = if
+        at < length text && test (drop text at) => leading (text, satAdd at 1, test)
+        else => at
 
     // `#`…`######` followed by a space (or nothing) is a heading; `#tag` is text.
     headingLevel body =
         level = leading (body, 0, \rest => startsWith rest "#")
         rest = drop body level
-        match level >= 1 && level <= 6 && (length rest == 0 || startsWith rest " ")
-            true => level
-            false => 0
+        if level >= 1 && level <= 6 && (length rest == 0 || startsWith rest " ") => level else 0
 
-    headingNode body level = match level <= 2
-        true => richNode "heading" (trim (drop body level))
-        false => richNode "subheading" (trim (drop body level))
+    headingNode body level = if
+        level <= 2 => richNode "heading" (trim (drop body level))
+        else => richNode "subheading" (trim (drop body level))
 
     isDigit code = code >= 48 && code <= 57
 
     // `1. item` keeps its own number; `- item`, `* item`, `+ item` get a bullet.
     orderedWidth body =
         width = leading (body, 0, \rest => isDigit (byteAt rest 0 ?: 0))
-        match width > 0 && startsWith (drop body width) ". "
-            true => width
-            false => 0
+        if width > 0 && startsWith (drop body width) ". " => width else 0
 
     isBullet body = startsWith body "- " || startsWith body "* " || startsWith body "+ "
 
     listItem doc body =
         width = orderedWidth body
-        match startsWith body "- [ ] "
-            true => withNode doc (itemNode "☐" (drop body 6))
-            false => match startsWith body "- [x] " || startsWith body "- [X] "
-                true => withNode doc (itemNode "☑" (drop body 6))
-                false => match width > 0
-                    true => withNode doc (itemNode (take body width + ".") (drop body (satAdd width 2)))
-                    false => withNode doc (itemNode "•" (drop body 2))
+        if
+            startsWith body "- [ ] " => withNode doc (itemNode "☐" (drop body 6))
+            else => if
+                startsWith body "- [x] " || startsWith body "- [X] " => withNode doc (itemNode "☑" (drop body 6))
+                else => if
+                    width > 0 => withNode doc (itemNode (take body width + ".") (drop body (satAdd width 2)))
+                    else => withNode doc (itemNode "•" (drop body 2))
 
     isItem body = isBullet body || orderedWidth body > 0
 
     textMode doc text =
         body = trimStart text
         level = headingLevel body
-        match startsWith body "```"
-            true => openFence doc
-            false => match length (trim body) == 0
-                true => flushParagraph doc
-                false => match isRule (trim body)
-                    true => withNode doc (rule ())
-                    false => match level > 0
-                        true => withNode doc (headingNode body level)
-                        false => match startsWith body "> " || body == ">"
-                            true => withNode doc (quoteNode (drop body 2))
-                            false => match isItem body
-                                true => listItem doc body
-                                false => withParagraph doc (trim body)
+        if
+            startsWith body "```" => openFence doc
+            else => if
+                length (trim body) == 0 => flushParagraph doc
+                else => if
+                    isRule (trim body) => withNode doc (rule ())
+                    else => if
+                        level > 0 => withNode doc (headingNode body level)
+                        else => if
+                            startsWith body "> " || body == ">" => withNode doc (quoteNode (drop body 2))
+                            else => if isItem body => listItem doc body else withParagraph doc (trim body)
 
-    step doc text = match doc.mode == "code"
-        true => codeMode doc text
-        false => textMode doc text
+    step doc text = if doc.mode == "code" => codeMode doc text else textMode doc text
 
-    walk doc source = match length source == 0
-        true => doc
-        false =>
+    walk doc source = if
+        length source == 0 => doc
+        else =>
             cut = line source
             walk (step doc cut.head) cut.tail
 
     // An unclosed fence still renders as code rather than vanishing.
-    finish doc = match doc.mode == "code"
-        true => flushCode doc
-        false => flushParagraph doc
+    finish doc = if doc.mode == "code" => flushCode doc else flushParagraph doc
 
     (** Comma-joined UI nodes for `source`; empty when nothing renders. *)
     export render source =

@@ -7,9 +7,9 @@ import mobile::Storage
 import mobile::View
 import mobile::Annotations
 
-controlRoundTrip code = match code >= 32
-    true => true
-    false =>
+controlRoundTrip code = if
+    code >= 32 => true
+    else =>
         character = fromCodePoint code ?: ""
         source = "é🦉" + character + "\"\\"
         encoded = Json::obj (Json::strField "value" source)

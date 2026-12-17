@@ -70,6 +70,6 @@ module Storage
         items = Json::getOr snapshot "items" "INVALID"
         version = Json::getOr snapshot "version" ""
         annotations = Json::getOr snapshot "annotations" "[]"
-        match version == "1" && Github::validRepository repo && validArray items && Annotations::valid annotations
-            false => CacheResult(model = model, valid = false, error = "The SQLite cache is invalid or uses an unsupported version. Refresh to replace it.")
-            true => CacheResult(model = Model::set (Model::set (Model::set (Model::set model "repo" repo) "items" items) "saved" (Json::getOr snapshot "saved" "|")) "annotations" annotations, valid = true, error = "")
+        if
+            !(version == "1" && Github::validRepository repo && validArray items && Annotations::valid annotations) => CacheResult(model = model, valid = false, error = "The SQLite cache is invalid or uses an unsupported version. Refresh to replace it.")
+            else => CacheResult(model = Model::set (Model::set (Model::set (Model::set model "repo" repo) "items" items) "saved" (Json::getOr snapshot "saved" "|")) "annotations" annotations, valid = true, error = "")

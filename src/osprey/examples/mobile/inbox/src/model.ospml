@@ -34,9 +34,7 @@ module Model
     (** `m` as a JSON object with every field a string, as the host and the view read it. *)
     export encode m = Json::obj (Json::members [Json::strField "selected" m.selected, Json::strField "annotations" m.annotations, Json::strField "repo" m.repo, Json::strField "search" m.search, Json::strField "filter" m.filter, Json::strField "status" m.status, Json::strField "error" m.error, Json::strField storageErrorKey m.storageError, Json::strField "loading" m.loading, Json::strField "items" m.items, Json::strField "saved" m.saved, Json::strField "seq" m.seq, Json::strField "pending" m.pending, Json::strField "write" m.write, Json::strField "stage" m.stage, Json::strField "dbReady" m.dbReady])
 
-    choose changed target value old = match changed == target
-        true => value
-        false => old
+    choose changed target value old = if changed == target => value else old
 
     (** `m` with its field named `changed` set to `value` and every other field kept. *)
     export set m changed value = InboxModel(selected = choose changed "selected" value m.selected, annotations = choose changed "annotations" value m.annotations, repo = choose changed "repo" value m.repo, search = choose changed "search" value m.search, filter = choose changed "filter" value m.filter, status = choose changed "status" value m.status, error = choose changed "error" value m.error, storageError = choose changed storageErrorKey value m.storageError, loading = choose changed "loading" value m.loading, items = choose changed "items" value m.items, saved = choose changed "saved" value m.saved, seq = choose changed "seq" value m.seq, pending = choose changed "pending" value m.pending, write = choose changed "write" value m.write, stage = choose changed "stage" value m.stage, dbReady = choose changed "dbReady" value m.dbReady)

@@ -10,33 +10,33 @@ type LocalNote =
 module Annotations
     field doc index key fallback = jsonGet doc "[${index}].${key}" ?: fallback
 
-    find doc id index count = match index >= count
-        true => LocalNote(note = "", priority = "normal")
-        false => match field doc index "id" "" == id
-            true => LocalNote(note = field doc index "note" "", priority = field doc index "priority" "normal")
-            false => find doc id ((satAdd index 1) ) count
+    find doc id index count = if
+        index >= count => LocalNote(note = "", priority = "normal")
+        else => if
+            field doc index "id" "" == id => LocalNote(note = field doc index "note" "", priority = field doc index "priority" "normal")
+            else => find doc id ((satAdd index 1) ) count
 
     (** The note and priority saved for issue `id` in `source`, or an empty note with normal priority when it has none. *)
     export get source id = JsonDoc::scanned source (\doc => find doc id 0 (jsonLength doc ""))
 
     row id note priority = Json::obj (Json::strField "id" id + "," + Json::strField "note" note + "," + Json::strField "priority" priority)
 
-    retain doc id index count = match index >= count
-        true => ""
-        false =>
+    retain doc id index count = if
+        index >= count => ""
+        else =>
             rest = retain doc id ((satAdd index 1) ) count
             current = field doc index "id" ""
-            match current == id
-                true => rest
-                false => "," + row current (field doc index "note" "") (field doc index "priority" "normal") + rest
+            if
+                current == id => rest
+                else => "," + row current (field doc index "note" "") (field doc index "priority" "normal") + rest
 
     (** `source` with issue `id`'s row set to `note` and `priority`, or removed when the note is empty and the priority normal. *)
     export set source id note priority =
         JsonDoc::scanned source (\doc =>
             rest = retain doc id 0 (jsonLength doc "")
-            match note == "" && priority == "normal"
-                true => Json::arr (drop rest 1)
-                false => Json::arr (row id note priority + rest))
+            if
+                note == "" && priority == "normal" => Json::arr (drop rest 1)
+                else => Json::arr (row id note priority + rest))
 
     validRow doc index =
         id = parseInt (field doc index "id" "") ?: 0

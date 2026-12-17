@@ -21,13 +21,9 @@ module Ui
     input id content placeholder action submit = members [field "kind" "input", field "id" id, field "value" content, field "placeholder" placeholder, Json::rawField "event" action, Json::rawField "submit" (toString submit)]
 
     // `busy` while the issues load, else `idle`.
-    loading doc busy idle = match value doc "loading" "false" == "true"
-        true => busy
-        false => idle
+    loading doc busy idle = if value doc "loading" "false" == "true" => busy else idle
 
-    filterStyle selected expected = match selected == expected
-        true => "primary"
-        false => "secondary"
+    filterStyle selected expected = if selected == expected => "primary" else "secondary"
 
     heading doc =
         total = value doc "total" "0"
@@ -48,9 +44,7 @@ module Ui
     notice doc =
         status = text "caption" (value doc "status" "")
         error = value doc "error" ""
-        match length error == 0
-            true => status
-            false => group "column" "error" (status + "," + text "error" error)
+        if length error == 0 => status else group "column" "error" (status + "," + text "error" error)
 
     metadata doc prefix =
         number = value doc (prefix + "number") ""
@@ -60,18 +54,14 @@ module Ui
 
     bookmark doc prefix =
         saved = value doc (prefix + "bookmarked") "false" == "true"
-        caption = match saved
-            true => "★ Saved"
-            false => "☆ Save"
+        caption = if saved => "★ Saved" else "☆ Save"
         button (filterStyle (toString saved) "true") caption (targeted "bookmark" (value doc (prefix + "id") ""))
 
     itemStatus doc prefix =
-        priority = match value doc (prefix + "priority") "normal" == "high"
-            true => "HIGH PRIORITY"
-            false => "Normal priority"
-        note = match length (value doc (prefix + "note") "") > 0
-            true => " · Local note saved"
-            false => ""
+        priority = if
+            value doc (prefix + "priority") "normal" == "high" => "HIGH PRIORITY"
+            else => "Normal priority"
+        note = if length (value doc (prefix + "note") "") > 0 => " · Local note saved" else ""
         text "caption" (priority + note)
 
     issue doc index =
@@ -81,39 +71,33 @@ module Ui
         actions = group "row" "toolbar" (bookmark doc prefix + "," + details)
         group "column" "card" (metadata doc prefix + "," + title + "," + itemStatus doc prefix + "," + actions)
 
-    issues doc index count = match index >= count
-        true => ""
-        false =>
+    issues doc index count = if
+        index >= count => ""
+        else =>
             next = (satAdd index 1)
             rest = issues doc next count
-            separator = match length rest == 0
-                true => ""
-                false => ","
+            separator = if length rest == 0 => "" else ","
             issue doc index + separator + rest
 
     content doc =
         count = jsonLength doc "items"
-        match count == 0
-            true =>
+        if
+            count == 0 =>
                 message = loading doc "Fetching the latest issues…" "No matching issues. Try another search, switch filters, or refresh."
                 group "column" "card" (text "title" "Your inbox" + "," + text "body" message)
-            false => group "column" "list" (issues doc 0 count)
+            else => group "column" "list" (issues doc 0 count)
 
     detailSummary doc =
         title = text "title" (value doc "detail.title" "")
         labels = value doc "detail.labels" ""
-        labelText = match length labels > 0
-            true => labels
-            false => "No labels"
+        labelText = if length labels > 0 => labels else "No labels"
         actions = group "row" "toolbar" (bookmark doc "detail." + "," + link "View on GitHub ↗" (value doc "detail.url" ""))
         group "column" "card" (metadata doc "detail." + "," + title + "," + text "accent" labelText + "," + actions)
 
     // The description is Markdown; Osprey renders it to nodes [MOBILE-MARKDOWN].
     detailBody doc =
         rendered = Markdown::render (value doc "detail.body" "")
-        body = match length rendered > 0
-            true => rendered
-            false => text "body" "The author has not added a description."
+        body = if length rendered > 0 => rendered else text "body" "The author has not added a description."
         group "column" "card" (text "accent" "DESCRIPTION" + "," + body)
 
     detailTriage doc =
@@ -129,14 +113,14 @@ module Ui
     detailScreen doc =
         navigation = group "row" "toolbar" (button "secondary" "← Inbox" (event "back") + "," + text "caption" (value doc "repo" ""))
         heading = text "accent" "ISSUE DETAILS"
-        content = match length (value doc "detail.id" "") > 0
-            true => detailSummary doc + "," + detailTriage doc + "," + detailBody doc
-            false => group "column" "card" (text "title" "Issue unavailable" + "," + text "body" "Return to the inbox and refresh to choose another issue.")
+        content = if
+            length (value doc "detail.id" "") > 0 => detailSummary doc + "," + detailTriage doc + "," + detailBody doc
+            else => group "column" "card" (text "title" "Issue unavailable" + "," + text "body" "Return to the inbox and refresh to choose another issue.")
         navigation + "," + heading + "," + notice doc + "," + content
 
-    screen doc = match length (value doc "selected" "") > 0
-        true => detailScreen doc
-        false => heading doc + "," + controls doc + "," + notice doc + "," + content doc
+    screen doc = if
+        length (value doc "selected" "") > 0 => detailScreen doc
+        else => heading doc + "," + controls doc + "," + notice doc + "," + content doc
 
     (** The UI tree for the view `view`, or a screen saying the view could not be read when it is not JSON. *)
     export render view = match jsonParse view

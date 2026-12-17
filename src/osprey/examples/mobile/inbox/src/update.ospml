@@ -33,9 +33,9 @@ module Update
             pending = Model::set (Model::set prepared "pending" "fetch:${sequence}:${model.repo}") "status" "Refreshing ${model.repo}…"
             result pending (perform Storage::Requests.http (Storage::fetch pending))
 
-    persist model = match model.dbReady == "true"
-        false => unchanged (Model::set model storageErrorKey "SQLite is unavailable; these changes are only in memory.")
-        true => match checkedAdd (nextSequence model) 1
+    persist model = if
+        !(model.dbReady == "true") => unchanged (Model::set model storageErrorKey "SQLite is unavailable; these changes are only in memory.")
+        else => match checkedAdd (nextSequence model) 1
             Error _ => unchanged (Model::set model storageErrorKey "Request counter exhausted; changes were not saved. Close and reopen the app.")
             Success sequence =>
                 pending = Model::set (Model::set model "seq" (toString sequence)) "write" "save:${sequence}"
@@ -47,17 +47,17 @@ module Update
 
     storageFailure model event = unchanged (storageError (ready model) event)
 
-    sqlOk (model, event, onOk) = match eventValue event "ok" == "true"
-        false => storageFailure model event
-        true => onOk ()
+    sqlOk (model, event, onOk) = if
+        !(eventValue event "ok" == "true") => storageFailure model event
+        else => onOk ()
 
     schema model event = sqlOk (model, event, \() => result (Model::set (Model::set (Model::set model "stage" "load") "dbReady" "true") "status" "Reading the SQLite cache…") (perform Storage::Requests.sql (Storage::load ())))
 
     restore model source =
         cached = Storage::restore (ready model) source
-        match cached.valid
-            false => failure (Model::set (ready model) "status" "Cache needs a refresh") cached.error
-            true => unchanged (Model::set cached.model "status" "Loaded from SQLite · refresh when ready")
+        if
+            !(cached.valid) => failure (Model::set (ready model) "status" "Cache needs a refresh") cached.error
+            else => unchanged (Model::set cached.model "status" "Loaded from SQLite · refresh when ready")
 
     loadedOk model event =
         count = JsonDoc::scanned event (\doc => jsonLength doc "rows")
@@ -68,81 +68,81 @@ module Update
 
     loaded model event = sqlOk (model, event, \() => loadedOk model event)
 
-    savedResult model event = match eventValue event "ok" == "true"
-        false => unchanged (storageError (Model::set model "write" "") event)
-        true => unchanged (Model::set (Model::set model "write" "") storageErrorKey "")
+    savedResult model event = if
+        !(eventValue event "ok" == "true") => unchanged (storageError (Model::set model "write" "") event)
+        else => unchanged (Model::set (Model::set model "write" "") storageErrorKey "")
 
     sql model event =
         id = eventValue event "id"
-        match id == "schema" && model.stage == "schema"
-            true => schema model event
-            false => match id == "load" && model.stage == "load"
-                true => loaded model event
-                false => match length model.write > 0 && id == model.write
-                    true => savedResult model event
-                    false => unchanged model
+        if
+            id == "schema" && model.stage == "schema" => schema model event
+            else => if
+                id == "load" && model.stage == "load" => loaded model event
+                else => if
+                    length model.write > 0 && id == model.write => savedResult model event
+                    else => unchanged model
 
-    validSelection model = match length model.selected == 0 || View::exists model model.selected
-        true => model
-        false => Model::set model "selected" ""
+    validSelection model = if
+        length model.selected == 0 || View::exists model model.selected => model
+        else => Model::set model "selected" ""
 
     httpSuccess model event = match Github::parse (eventValue event "body")
         Error why => failure (Model::set model "status" "Refresh failed · cached issues retained") why
         Success items => persist (validSelection (Model::set (Model::set (Model::set model "items" items) "error" "") "status" "Open issues · synced with GitHub"))
 
-    http model event = match length model.pending > 0 && eventValue event "id" == model.pending
-        false => unchanged model
-        true =>
+    http model event = if
+        !(length model.pending > 0 && eventValue event "id" == model.pending) => unchanged model
+        else =>
             cleared = Model::set (Model::set model "pending" "") "loading" "false"
             status = parseInt (Json::getOr event "status" "0") ?: 0
-            match status >= 200 && status < 300 && eventValue event "error" == ""
-                true => httpSuccess cleared event
-                false => failure (Model::set cleared "status" "Refresh failed · cached issues retained") (Github::responseError event)
+            if
+                status >= 200 && status < 300 && eventValue event "error" == "" => httpSuccess cleared event
+                else => failure (Model::set cleared "status" "Refresh failed · cached issues retained") (Github::responseError event)
 
     repository model raw =
         repo = trim raw
-        match Github::validRepository repo
-            false => failure model "Use owner/repository with letters, numbers, hyphens, underscores or dots."
-            true => match repo == model.repo
-                true => fetch model
-                false => fetch (Model::set (Model::set (Model::set (Model::set model "repo" repo) "items" "[]") "pending" "") "selected" "")
+        if
+            !(Github::validRepository repo) => failure model "Use owner/repository with letters, numbers, hyphens, underscores or dots."
+            else => if
+                repo == model.repo => fetch model
+                else => fetch (Model::set (Model::set (Model::set (Model::set model "repo" repo) "items" "[]") "pending" "") "selected" "")
 
-    bookmark model id = match View::exists model id
-        false => failure model "That issue is no longer in the current inbox. Refresh and try again."
-        true =>
-            marks = match View::saved model id
-                true => replace model.saved ("|" + id + "|") "|" ?: model.saved
-                false => model.saved + id + "|"
+    bookmark model id = if
+        !(View::exists model id) => failure model "That issue is no longer in the current inbox. Refresh and try again."
+        else =>
+            marks = if
+                View::saved model id => replace model.saved ("|" + id + "|") "|" ?: model.saved
+                else => model.saved + id + "|"
             persist (Model::set model "saved" marks)
 
-    filter model value = match value == "all" || value == "saved"
-        true => unchanged (Model::set model "filter" value)
-        false => failure model "Unknown inbox filter. Choose All or Saved."
+    filter model value = if
+        value == "all" || value == "saved" => unchanged (Model::set model "filter" value)
+        else => failure model "Unknown inbox filter. Choose All or Saved."
 
-    annotate model id note priority = match View::exists model id && Annotations::capacity model.annotations id
-        false => failure model "Cannot annotate this issue: it is missing or the 200-issue local note limit is reached."
-        true => persist (Model::set model "annotations" (Annotations::set model.annotations id note priority))
+    annotate model id note priority = if
+        !(View::exists model id && Annotations::capacity model.annotations id) => failure model "Cannot annotate this issue: it is missing or the 200-issue local note limit is reached."
+        else => persist (Model::set model "annotations" (Annotations::set model.annotations id note priority))
 
     withAnnotation (model, event, apply) =
         id = eventValue event "id"
         value = eventValue event "value"
         apply (id, value, Annotations::get model.annotations id)
 
-    applyNote (model, id, value, current) = match !Text::within value 2000
-        true => failure model "Keep local notes within 2000 characters."
-        false => annotate model id value current.priority
+    applyNote (model, id, value, current) = if
+        !Text::within value 2000 => failure model "Keep local notes within 2000 characters."
+        else => annotate model id value current.priority
 
-    applyPriority (model, id, value, current) = match value == "normal" || value == "high"
-        true => annotate model id current.note value
-        false => failure model "Choose Normal or High priority."
+    applyPriority (model, id, value, current) = if
+        value == "normal" || value == "high" => annotate model id current.note value
+        else => failure model "Choose Normal or High priority."
 
     note model event = withAnnotation (model, event, \(id, value, current) => applyNote (model, id, value, current))
 
     priority model event = withAnnotation (model, event, \(id, value, current) => applyPriority (model, id, value, current))
 
-    openIssue model id = match View::exists model id
-        true => unchanged (Model::set model "selected" id)
-        false => failure model "This issue is no longer in the inbox. Refresh to find current issues."
+    openIssue model id = if
+        View::exists model id => unchanged (Model::set model "selected" id)
+        else => failure model "This issue is no longer in the inbox. Refresh to find current issues."
 
     detailEvent model event = match eventValue event "type"
         "open" => openIssue model (eventValue event "id")
@@ -163,6 +163,4 @@ module Update
     export dispatch model event = match eventValue event "type"
         "sql" => sql model event
         "http" => http model event
-        _ => match model.stage == "ready"
-            true => interaction model event
-            false => unchanged model
+        _ => if model.stage == "ready" => interaction model event else unchanged model

@@ -296,6 +296,8 @@ union Slot {
     SlotMenubarSub
     SlotMenubarSubTrigger
     SlotMenubarSubContent
+    SlotMenubarCheckboxItemIndicator
+    SlotMenubarRadioItemIndicator
     SlotMessageScroller
     SlotMessageScrollerViewport
     SlotMessageScrollerContent

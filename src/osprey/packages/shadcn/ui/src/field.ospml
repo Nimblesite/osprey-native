@@ -189,3 +189,33 @@ module Field
     ```
     *)
     export error kids = Elements::named (Elements::part (TagDiv, SlotFieldError, [], kids), OtherRole, "")
+
+    (** Marks a `Field` disabled (`data-disabled="true"` and disabled accessibility state).
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::disabled (shadcn_ui::Field::root ([], []))).facts.disabled
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export disabled (one : Element) =
+        facts = one.facts
+        Elements::so (one(facts = facts(disabled = true)), TraitDataDisabled, ValTrue)
+
+    (** Marks a `Field` invalid (`data-invalid="true"`).
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::invalid (shadcn_ui::Field::root ([], []))).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export invalid (one : Element) = Elements::so (one, TraitDataInvalid, ValTrue)

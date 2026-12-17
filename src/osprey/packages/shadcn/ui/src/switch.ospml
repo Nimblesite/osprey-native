@@ -29,13 +29,13 @@ module Switches
 
     offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
 
-    thumb () = Elements::marked (Elements::part (TagSpan, SlotSwitchThumb, [], []), keeper (), On, Unspoken, checkedTrait (), uncheckedTrait ())
+    thumb off = Elements::disabled (Elements::marked (Elements::part (TagSpan, SlotSwitchThumb, [], []), keeper (), On, Unspoken, checkedTrait (), uncheckedTrait ()), off)
 
-    build (props, label, start) =
-        base = Elements::named (Elements::part (TagSpan, SlotSwitch, Elements::orElse (props, usual ()), [thumb ()]), SwitchRole, label)
+    build (props, label, start, off) =
+        base = Elements::named (Elements::part (TagSpan, SlotSwitch, Elements::orElse (props, usual ()), [thumb off]), SwitchRole, label)
         kept = Elements::keeping (base, keeper (), start)
         clickable = Elements::pressing (kept, keeper (), Flip, On)
-        Elements::marked (clickable, keeper (), On, Selected, onTraits (), offTraits ())
+        Elements::disabled (Elements::marked (clickable, keeper (), On, Selected, onTraits (), offTraits ()), off)
 
     (** `<Switch size>`: starts off and flips when pressed.
 
@@ -49,7 +49,7 @@ module Switches
     SwitchRole
     ```
     *)
-    export root (props, label) = build (props, label, [])
+    export root (props, label) = build (props, label, [], false)
 
     (** `<Switch defaultChecked size>`: starts on and flips when pressed.
 
@@ -63,4 +63,18 @@ module Switches
     SwitchRole
     ```
     *)
-    export checked (props, label) = build (props, label, [On])
+    export checked (props, label) = build (props, label, [On], false)
+
+    (** `<Switch disabled size>`: a disabled switch whose thumb is disabled too.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switches::disabled ([], "Disabled")).facts.disabled
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export disabled (props, label) = build (props, label, [], true)

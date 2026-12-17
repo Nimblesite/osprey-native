@@ -91,7 +91,7 @@ module BaseGen
 
     buildCnRules (novaMap, rheaMap) =
         keys = listSortBy (Upstream::dedup (listConcat (mapKeys novaMap) (mapKeys rheaMap)), compareText)
-        mapList (keys, \k => CnRule(name = k, ctor = CatalogGen::pascal k, nova = mapGet novaMap k ?: emptyStr (), rhea = mapGet rheaMap k ?: emptyStr ()))
+        mapList (keys, \k => if k == "cn-menu-translucent" || k == "cn-menu-translucent-aria" => CnRule(name = k, ctor = CatalogGen::pascal k, nova = emptyStr (), rhea = emptyStr ()) else CnRule(name = k, ctor = CatalogGen::pascal k, nova = mapGet novaMap k ?: emptyStr (), rhea = mapGet rheaMap k ?: emptyStr ()))
 
     unquote text = replace (trim text) (quoteMark ()) (emptyStr ()) ?: trim text
 
@@ -255,6 +255,10 @@ module BaseGen
             txt = slotByCn (cvas, src, "cn-input-group-text", "SlotInputGroupText", emptyStr (), comp, compCtor)
             ta = slotByCn (cvas, src, "cn-input-group-textarea", "SlotInputGroupTextarea", "input-group-control", comp, compCtor)
             listConcat (listConcat btn txt) ta
+        "menubar" =>
+            cb = slotByCn (cvas, src, "cn-menubar-checkbox-item-indicator", "SlotMenubarCheckboxItemIndicator", emptyStr (), comp, compCtor)
+            rd = slotByCn (cvas, src, "cn-menubar-radio-item-indicator", "SlotMenubarRadioItemIndicator", emptyStr (), comp, compCtor)
+            listConcat cb rd
         "radio-group" => slotByCn (cvas, src, "cn-radio-group-indicator-icon", "SlotRadioGroupIndicatorIcon", emptyStr (), comp, compCtor)
         "slider" => slotByCn (cvas, src, "cn-slider ", "SlotSliderControl", emptyStr (), comp, compCtor)
         _ => []

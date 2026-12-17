@@ -1,0 +1,281 @@
+// [SHADCN-TYPED] [SHADCN-GALLERY-OSPREY] Emits typeDiagram schemas and typed Osprey modules in `shadcn/ui`
+// (`namespace shadcn_ui`) from `BaseSpec` (`e6e247e8` `base/ui` + `style-nova.css` + `style-rhea.css`).
+namespace shadcntests
+
+type Arm =
+    pat : string
+    val : string
+
+(** Code generators for `shadcn/ui` schemas and `nova`/`rhea` + `base/ui` typed tables. *)
+module EmitBase
+    emptyStr () = ""
+    space () = " "
+    nl () = "\n"
+    sep () = "\n\n"
+    pinTag () = "e6e247e8"
+    accItemOut () = "not-last:border-b"
+
+    unionLines (name, variants) = "union ${name} {\n${join (mapList (variants, \v => "    ${v}")) (nl ())}\n}"
+
+    dl () = "$"
+
+    doc (summary, code, out) = "    (** ${summary}\n    # Examples\n    ```osprey\n    ${code}\n    ```\n    ```output\n    ${out}\n    ```\n    *)"
+
+    escapeStr text =
+        s1 = replace text "\\" "\\\\" ?: text
+        s2 = replace s1 "\"" "\\\"" ?: s1
+        replace s2 "${dl ()}{" "\\${dl ()}{" ?: s2
+
+    quoted text = "\"${escapeStr text}\""
+
+    // Counts occurrences of non-empty values so any string appearing >= 3 times is hoisted to a zero-arg helper.
+    countValues arms = foldList (arms, Map (), \(acc, arm : Arm) =>
+        if arm.val == emptyStr () => acc else mapSet acc arm.val (satAdd (mapGet acc arm.val ?: 0) 1))
+
+    hoistedList arms =
+        counts = countValues arms
+        Upstream::dedup (filterList (mapList (arms, \a => a.val), \v => (mapGet counts v ?: 0) >= 3))
+
+    indexOfVal (xs, target, i) = match xs
+        [] => 0 - 1
+        [head, ...rest] => if head == target => i else indexOfVal (rest, target, satAdd i 1)
+
+    hoistedDefs hoisted = mapList (range (0, listLength hoisted) |> toList, \i =>
+        "    lit${i} () = ${quoted (listGet hoisted i ?: emptyStr ())}")
+
+    valExpr (hoisted, text) =
+        idx = indexOfVal (hoisted, text, 0)
+        if idx >= 0 => "lit${idx} ()" else quoted text
+
+    renderArms (hoisted, arms, fallback) =
+        lines = mapList (arms, \(a : Arm) => "        ${a.pat} => ${valExpr (hoisted, a.val)}")
+        join (listAppend lines "        _ => ${fallback}") (nl ())
+
+    genHeader (fileNote, modDoc, modName) = join [
+        "// Generated from pinned shadcn ${pinTag ()} by tests/emit_base.ospml [SHADCN-TYPED]. Do not edit by hand.",
+        "// ${fileNote}",
+        "namespace shadcn_ui",
+        emptyStr (),
+        "(** ${modDoc} *)",
+        "module ${modName}"] (nl ())
+
+    // ---- presets.td ----
+    (** Generates `src/osprey/packages/shadcn/ui/presets.td`. *)
+    export emitPresetsTd (spec : BaseSpec) =
+        header = "typeDiagram\n\n# osprey namespace shadcn_ui\n# Generated from pinned shadcn ${pinTag ()} by tests/emit_base.ospml [SHADCN-TYPED]. Do not edit by hand.\n"
+        presetU = unionLines ("Preset", ["Nova", "Rhea"])
+        cnU = unionLines ("Cn", mapList (spec.cns, \r => r.ctor))
+        "${header}\n${presetU}\n\n${cnU}\n"
+
+    // ---- base_slots.td ----
+    (** Generates `src/osprey/packages/shadcn/ui/base_slots.td`. *)
+    export emitBaseSlotsTd (spec : BaseSpec) =
+        header = "typeDiagram\n\n# osprey namespace shadcn_ui\n# Generated from pinned shadcn ${pinTag ()} by tests/emit_base.ospml [SHADCN-TYPED]. Do not edit by hand.\n"
+        compU = unionLines ("BaseComponent", mapList (spec.components, \c => "Component${CatalogGen::pascal c}"))
+        slotU = unionLines ("Slot", mapList (spec.slots, \s => s.ctor))
+        "${header}\n${compU}\n\n${slotU}\n"
+
+    // ---- base_props.td ----
+    propUnion (g : BasePropGroup) = unionLines (g.typeName, mapList (g.values, \v => v.ctor))
+
+    (** Generates `src/osprey/packages/shadcn/ui/base_props.td`. *)
+    export emitBasePropsTd (spec : BaseSpec) =
+        header = "typeDiagram\n\n# osprey namespace shadcn_ui\n# Generated from pinned shadcn ${pinTag ()} by tests/emit_base.ospml [SHADCN-TYPED]. Do not edit by hand.\n"
+        unions = mapList (spec.props, propUnion)
+        propU = unionLines ("BaseProp", mapList (spec.props, \g => "Prop${g.typeName}(${g.typeName})"))
+        "${header}\n${join unions (sep ())}\n\n${propU}\n"
+
+    // ---- cn_shared.ospml / cn_nova.ospml / cn_rhea.ospml ----
+    emitCnTable (modName, fileNote, docText, exampleDoc, arms, fallback, extra) =
+        hoisted = hoistedList arms
+        defs = hoistedDefs hoisted
+        defBlock = if isEmpty defs => emptyStr () else "${join defs (nl ())}\n\n"
+        body = "${exampleDoc}\n    export classes cn = match cn\n${renderArms (hoisted, arms, fallback)}"
+        suffix = if extra == emptyStr () => emptyStr () else "\n\n${extra}"
+        "${genHeader (fileNote, docText, modName)}\n${defBlock}${body}${suffix}\n"
+
+    (** Generates `src/osprey/packages/shadcn/ui/src/cn_shared.ospml`. *)
+    export emitCnSharedOspml (spec : BaseSpec) =
+        shared = filterList (spec.cns, \r => r.nova == r.rhea && r.nova != emptyStr ())
+        arms = mapList (shared, \r => Arm(pat = r.ctor, val = r.nova))
+        dCls = doc ("Shared Tailwind classes identical in Nova and Rhea.", "print (CnShared::classes CnAccordionItem)", accItemOut ())
+        allItems = listLines (mapList (spec.cns, \r => r.ctor), 12)
+        dAll = doc ("Every `Cn` token defined in Nova or Rhea.", "print \"${dl ()}{length (CnShared::all ())}\"", "${length spec.cns}")
+        extra = "${dAll}\n    export all () = [\n${allItems}\n    ]"
+        emitCnTable ("CnShared", "cn-* rules identical across style-nova.css and style-rhea.css.", "Shared Tailwind classes identical in Nova and Rhea.", dCls, arms, "\"\"", extra)
+
+    (** Generates `src/osprey/packages/shadcn/ui/src/cn_nova.ospml`. *)
+    export emitCnNovaOspml (spec : BaseSpec) =
+        diff = filterList (spec.cns, \r => r.nova != r.rhea && r.nova != emptyStr ())
+        arms = mapList (diff, \r => Arm(pat = r.ctor, val = r.nova))
+        dCls = doc ("Nova-specific Tailwind classes, delegating shared rules to `CnShared`.", "print (CnNova::classes CnAccordionItem)", accItemOut ())
+        emitCnTable ("CnNova", "cn-* rules specific to style-nova.css.", "Nova-specific Tailwind classes, delegating shared rules to CnShared.", dCls, arms, "CnShared::classes cn", emptyStr ())
+
+    (** Generates `src/osprey/packages/shadcn/ui/src/cn_rhea.ospml`. *)
+    export emitCnRheaOspml (spec : BaseSpec) =
+        diff = filterList (spec.cns, \r => r.nova != r.rhea && r.rhea != emptyStr ())
+        arms = mapList (diff, \r => Arm(pat = r.ctor, val = r.rhea))
+        dCls = doc ("Rhea-specific Tailwind classes, delegating shared rules to `CnShared`.", "print (CnRhea::classes CnAccordionItem)", accItemOut ())
+        emitCnTable ("CnRhea", "cn-* rules specific to style-rhea.css.", "Rhea-specific Tailwind classes, delegating shared rules to CnShared.", dCls, arms, "CnShared::classes cn", emptyStr ())
+
+    // ---- cn_names.ospml ----
+    chunkList (xs, size) = if isEmpty xs => [] else listPrepend (chunkList (listDrop xs size, size)) (Upstream::take (xs, size))
+
+    listLines (xs, size) = join (mapList (chunkList (xs, size), \row => "    ${join row ", "}")) ",\n"
+
+    (** Generates `src/osprey/packages/shadcn/ui/src/cn_names.ospml`. *)
+    export emitCnNamesOspml (spec : BaseSpec) =
+        arms = mapList (spec.cns, \r => "        ${r.ctor} => ${quoted r.name}")
+        h = genHeader ("Upstream cn-* class spellings for all Cn tokens.", "Upstream CSS names for all Cn tokens.", "CnNames")
+        dName = doc ("Upstream CSS class name for `cn`.", "print (CnNames::name CnButtonVariantGhost)", "cn-button-variant-ghost")
+        "${h}\n${dName}\n    export name cn = match cn\n${join arms (nl ())}\n"
+
+    // ---- base_slot_names.ospml ----
+    (** Generates `src/osprey/packages/shadcn/ui/src/base_slot_names.ospml`. *)
+    export emitBaseSlotNamesOspml (spec : BaseSpec) =
+        sArms = mapList (spec.slots, \s => "        ${s.ctor} => ${quoted s.name}")
+        cArms = mapList (spec.components, \c => "        Component${CatalogGen::pascal c} => ${quoted c}")
+        h = genHeader ("Upstream data-slot and base/ui component file names.", "Upstream spellings for BaseComponent and Slot.", "BaseSlotNames")
+        dSlot = doc ("Upstream `data-slot` spelling of `slot`.", "print (BaseSlotNames::name SlotItemContent)", "item-content")
+        dComp = doc ("Upstream `base/ui` component name of `comp`.", "print (BaseSlotNames::componentName ComponentButton)", "button")
+        "${h}\n${dSlot}\n    export name slot = match slot\n${join sArms (nl ())}\n\n${dComp}\n    export componentName comp = match comp\n${join cArms (nl ())}\n"
+
+    // ---- base_slot_owners.ospml ----
+    (** Generates `src/osprey/packages/shadcn/ui/src/base_slot_owners.ospml`. *)
+    export emitBaseSlotOwnersOspml (spec : BaseSpec) =
+        sArms = mapList (spec.slots, \s => "        ${s.ctor} => ${s.compCtor}")
+        comps = listLines (mapList (spec.components, \c => "Component${CatalogGen::pascal c}"), 10)
+        slots = listLines (mapList (spec.slots, \s => s.ctor), 12)
+        h = genHeader ("Slot ownership and complete lists of base/ui components and slots.", "Maps every Slot to its owning BaseComponent.", "BaseSlotOwners")
+        dOwner = doc ("The `BaseComponent` that defines `slot`.", "print (BaseSlotNames::componentName (BaseSlotOwners::component SlotItemContent))", "item")
+        dComps = doc ("All 64 upstream `base/ui` components.", "print \"${dl ()}{length (BaseSlotOwners::allComponents ())}\"", "${length spec.components}")
+        dSlots = doc ("All upstream `base/ui` slots.", "print \"${dl ()}{length (BaseSlotOwners::allSlots ())}\"", "${length spec.slots}")
+        "${h}\n${dOwner}\n    export component slot = match slot\n${join sArms (nl ())}\n\n${dComps}\n    export allComponents () = [\n${comps}\n    ]\n\n${dSlots}\n    export allSlots () = [\n${slots}\n    ]\n"
+
+    // ---- Compiling raw class strings containing `cn-*` into typed `StyleTables::classes (preset, Cn...)` expressions ----
+    cnLookupMap (spec : BaseSpec) = foldList (spec.cns, Map (), \(acc, r) => mapSet acc r.name r.ctor)
+
+    // Splits `raw` into ordered pieces: `cn:<Ctor>` for known Cn tokens, or raw Tailwind class chunks.
+    flushRaw (acc, buf) = if isEmpty buf => acc else listAppend acc (join buf (space ()))
+
+    splitPiecesStep (cnMap, tokens, buf, acc) = match tokens
+        [] => flushRaw (acc, buf)
+        [tok, ...rest] => if startsWith (tok, "cn-") => match mapGet cnMap tok
+            Success ctor => splitPiecesStep (cnMap, rest, [], listAppend (flushRaw (acc, buf)) "CN:${ctor}")
+            Error _ => splitPiecesStep (cnMap, rest, buf, acc)
+        else splitPiecesStep (cnMap, rest, listAppend buf tok, acc)
+
+    pieceExpr (hoisted, piece) = if startsWith (piece, "CN:") =>
+        ctor = drop (piece, 3)
+        "StyleTables::classes (preset, ${ctor})"
+    else valExpr (hoisted, piece)
+
+    rawPartsOf (cnMap, raw) = splitPiecesStep (cnMap, words raw, [], [])
+
+    compileExpr (hoisted, parts) = match parts
+        [] => emptyStr ()
+        [one] => pieceExpr (hoisted, one)
+        many => "joinClasses [${join (mapList (many, \p => pieceExpr (hoisted, p))) ", "}]"
+
+    collectRawChunks partsLists =
+        raws = filterList (Upstream::flat partsLists, \p => !(startsWith (p, "CN:")))
+        counts = foldList (raws, Map (), \(acc, s) => mapSet acc s (satAdd (mapGet acc s ?: 0) 1))
+        Upstream::dedup (filterList (raws, \s => (mapGet counts s ?: 0) >= 3))
+
+    joinHelper () = "    joinClasses parts = join (filterList (parts, \\s => s != \"\")) \" \""
+
+    // ---- base_slot_classes.ospml ----
+    (** Generates `src/osprey/packages/shadcn/ui/src/base_slot_classes.ospml`. *)
+    export emitBaseSlotClassesOspml (spec : BaseSpec) =
+        cnMap = cnLookupMap spec
+        partsList = mapList (spec.slots, \s => rawPartsOf (cnMap, s.rawClasses))
+        hoisted = collectRawChunks partsList
+        defs = hoistedDefs hoisted
+        arms = foldList (spec.slots, [], \(acc, s) =>
+            parts = rawPartsOf (cnMap, s.rawClasses)
+            if isEmpty parts => acc else listAppend acc "        ${s.ctor} => ${compileExpr (hoisted, parts)}")
+        h = genHeader ("Typed base/ui slot classes with compile-time Cn expansion for Nova and Rhea.", "Resolves any Slot's base + cn-* Tailwind classes for a Preset.", "BaseSlotClasses")
+        dCls = doc ("Base structural and `cn-*` Tailwind classes for `slot` in `preset`.", "print (BaseSlotClasses::classes (Nova, SlotAccordionItem))", accItemOut ())
+        defBlock = if isEmpty defs => emptyStr () else "\n${join defs (nl ())}\n"
+        "${h}\n${joinHelper ()}\n${defBlock}\n${dCls}\n    export classes (preset, slot) = match slot\n${join arms (nl ())}\n        _ => \"\"\n"
+
+    // ---- traits.td & traits.ospml ----
+    (** Generates `src/osprey/packages/shadcn/ui/traits.td`. *)
+    export emitTraitsTd (spec : BaseSpec) =
+        header = "typeDiagram\n\n# osprey namespace shadcn_ui\n# Generated from pinned shadcn ${pinTag ()} by tests/emit_base.ospml [SHADCN-TYPED]. Do not edit by hand.\n"
+        nameU = unionLines ("TraitName", mapList (spec.traitNames, \t => t.ctor))
+        valU = unionLines ("TraitValue", listPrepend (mapList (spec.traitValues, \t => t.ctor)) "ValPresent")
+        "${header}\n${nameU}\n\n${valU}\n"
+
+    (** Generates `src/osprey/packages/shadcn/ui/src/traits.ospml`. *)
+    export emitTraitsOspml (spec : BaseSpec) =
+        nArms = mapList (spec.traitNames, \t => "        ${t.ctor} => ${quoted t.spelling}")
+        vArms = listPrepend (mapList (spec.traitValues, \t => "        ${t.ctor} => ${quoted t.spelling}")) "        ValPresent => \"\""
+        allN = listLines (mapList (spec.traitNames, \t => t.ctor), 8)
+        allV = listLines (listPrepend (mapList (spec.traitValues, \t => t.ctor)) "ValPresent", 8)
+        h = genHeader ("Upstream data-*/aria-* trait names and values, with reverse lookups.", "Typed upstream data-*/aria-* trait names and values.", "Traits")
+        dName = doc ("Upstream attribute spelling of `trait`.", "print (Traits::name TraitDataSize)", "data-size")
+        dVal = doc ("Upstream attribute value spelling of `val` (`\"\"` for `ValPresent`).", "print (Traits::value ValOutline)", "outline")
+        dAllN = doc ("Every `TraitName` upstream uses.", "print \"${dl ()}{length (Traits::allNames ())}\"", "${length spec.traitNames}")
+        dAllV = doc ("Every `TraitValue` upstream uses.", "print \"${dl ()}{length (Traits::allValues ())}\"", "${satAdd (length spec.traitValues) 1}")
+        dFromN = doc ("Reads an upstream `data-*`/`aria-*` name string once into a `TraitName`.", "print \"${dl ()}{Traits::fromName \"data-size\"}\"", "Some(value = TraitDataSize)")
+        dFromV = doc ("Reads an upstream attribute value string once into a `TraitValue`.", "print \"${dl ()}{Traits::fromValue \"sm\"}\"", "Some(value = ValSm)")
+        join [
+            h,
+            "${dName}\n    export name trait = match trait\n${join nArms (nl ())}",
+            "${dVal}\n    export value val = match val\n${join vArms (nl ())}",
+            "${dAllN}\n    export allNames () = [\n${allN}\n    ]",
+            "${dAllV}\n    export allValues () = [\n${allV}\n    ]",
+            "${dFromN}\n    export fromName text = match filterList (allNames (), \\t => name t == text)\n        [found, ..._] => Some(value = found)\n        [] => None",
+            "${dFromV}\n    export fromValue text = match filterList (allValues (), \\v => value v == text)\n        [found, ..._] => Some(value = found)\n        [] => None"] (sep ()) + nl ()
+
+    // ---- base_props.ospml ----
+    propClassArms (cnMap, hoisted, spec : BaseSpec) = foldList (spec.props, [], \(acc, g) =>
+        foldList (g.values, acc, \(inner, v) =>
+            parts = rawPartsOf (cnMap, v.rawClasses)
+            if isEmpty parts => inner else listAppend inner "        Prop${g.typeName} ${v.ctor} => ${compileExpr (hoisted, parts)}"))
+
+    allPropRawParts (cnMap, spec : BaseSpec) = Upstream::flat (mapList (spec.props, \g =>
+        mapList (g.values, \v => rawPartsOf (cnMap, v.rawClasses))))
+
+    propTraitNameArms (spec : BaseSpec) = mapList (spec.props, \g =>
+        "        Prop${g.typeName} _ => Trait${CatalogGen::pascal "data-${g.prop}"}")
+
+    traitValCtor text = if
+        text == "0" => "ValZero"
+        startsWith (text, "-") => "ValSuffix${CatalogGen::pascal (drop (text, 1))}"
+        else => "Val${CatalogGen::pascal text}"
+
+    propTraitValArms (spec : BaseSpec) = Upstream::flat (mapList (spec.props, \g =>
+        mapList (g.values, \v => "        Prop${g.typeName} ${v.ctor} => ${traitValCtor v.val}")))
+
+    allPropItems (spec : BaseSpec) = Upstream::flat (mapList (spec.props, \g =>
+        mapList (g.values, \v => "Prop${g.typeName}(_0 = ${v.ctor})")))
+
+    (** Generates `src/osprey/packages/shadcn/ui/src/base_props.ospml`. *)
+    export emitBasePropsOspml (spec : BaseSpec) =
+        cnMap = cnLookupMap spec
+        classParts = allPropRawParts (cnMap, spec)
+        rawStrs = filterList (Upstream::flat classParts, \p => !(startsWith (p, "CN:")))
+        counts = foldList (rawStrs, Map (), \(acc, s) => mapSet acc s (satAdd (mapGet acc s ?: 0) 1))
+        hoisted = Upstream::dedup (filterList (rawStrs, \s => (mapGet counts s ?: 0) >= 3))
+        defs = hoistedDefs hoisted
+        cArms = propClassArms (cnMap, hoisted, spec)
+        tNameLines = propTraitNameArms spec
+        tValLines = propTraitValArms spec
+        allItems = allPropItems spec
+        allList = listLines (allItems, 4)
+        h = genHeader ("Typed base/ui CVA and data-* prop classes and TraitName/TraitValue projections.", "Resolves typed BaseProp variants to Tailwind classes and typed traits.", "BaseProps")
+        defBlock = if isEmpty defs => emptyStr () else "\n${join defs (nl ())}\n"
+        dCls = doc ("Variant Tailwind classes for `prop` in `preset`, or empty for pure data-attribute props.", "print \"${dl ()}{BaseProps::classes (Nova, PropButtonVariant(_0 = ButtonVariantLink)) != \"\"}\"", "true")
+        dTN = doc ("Typed `TraitName` for `prop`.", "print (Traits::name (BaseProps::traitName (PropItemSize(_0 = ItemSizeSm))))", "data-size")
+        dTV = doc ("Typed `TraitValue` for `prop`.", "print (Traits::value (BaseProps::traitValue (PropItemSize(_0 = ItemSizeSm))))", "sm")
+        dAll = doc ("Every typed `BaseProp` value across all 64 `base/ui` components.", "print \"${dl ()}{length (BaseProps::all ())}\"", "${length allItems}")
+        join [
+            h,
+            joinHelper (),
+            defBlock,
+            "${dCls}\n    export classes (preset, prop) = match prop\n${join cArms (nl ())}\n        _ => \"\"",
+            "${dTN}\n    export traitName prop = match prop\n${join tNameLines (nl ())}",
+            "${dTV}\n    export traitValue prop = match prop\n${join tValLines (nl ())}",
+            "${dAll}\n    export all () = [\n${allList}\n    ]"] (sep ()) + nl ()

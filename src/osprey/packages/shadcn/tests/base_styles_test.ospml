@@ -1,0 +1,102 @@
+// [SHADCN-TYPED] [SHADCN-GALLERY-OSPREY] Exhaustive tests for generated Nova/Rhea cn-* tables,
+// all 64 base/ui components, all 386 typed slots, all typed props and all TraitName/TraitValue spellings.
+namespace shadcntests
+
+import shadcn::Cascade
+import shadcn::Themes
+import shadcn_ui::StyleTables
+import shadcn_ui::Traits
+
+(** Verifies Nova + Rhea style tables, 64 base/ui components, slots, props and traits. *)
+module BaseStylesTest
+    isSome opt = match opt
+        Some _ => true
+        None => false
+
+    checkPreset preset =
+        name = StyleTables::presetName preset
+        expect (name == "nova" || name == "rhea", true)
+        nonEmptyCn = filterList (StyleTables::allCn (), \cn => StyleTables::classes (preset, cn) != "")
+        expect (length nonEmptyCn >= 440, true)
+        nonEmptySlots = filterList (StyleTables::allSlots (), \s => StyleTables::slotClasses (preset, s) != "")
+        expect (length nonEmptySlots >= 330, true)
+
+    checkButtonAndItem () =
+        novaBtn = StyleTables::resolved (shadcn_ui::Nova, shadcn_ui::SlotButton, [
+            shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline),
+            shadcn_ui::PropButtonSize(_0 = shadcn_ui::ButtonSizeSm)])
+        rheaBtn = StyleTables::resolved (shadcn_ui::Rhea, shadcn_ui::SlotButton, [
+            shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline),
+            shadcn_ui::PropButtonSize(_0 = shadcn_ui::ButtonSizeSm)])
+        expect (contains (novaBtn, "inline-flex"), true)
+        expect (contains (novaBtn, "border-border"), true)
+        expect (contains (rheaBtn, "inline-flex"), true)
+        expect (novaBtn != rheaBtn, true)
+        expect (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnButtonVariantGhost) != "", true)
+        expect (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnAccordion), "")
+        expect (StyleTables::classes (shadcn_ui::Rhea, shadcn_ui::CnAccordion) != "", true)
+        itemClasses = StyleTables::resolved (shadcn_ui::Nova, shadcn_ui::SlotItem, [
+            shadcn_ui::PropItemVariant(_0 = shadcn_ui::ItemVariantOutline),
+            shadcn_ui::PropItemSize(_0 = shadcn_ui::ItemSizeSm)])
+        expect (contains (itemClasses, "border-border"), true)
+        expect (contains (StyleTables::slotClasses (shadcn_ui::Nova, shadcn_ui::SlotItemContent), "flex-1"), true)
+        expect (StyleTables::slotName shadcn_ui::SlotItemContent, "item-content")
+        expect (StyleTables::componentName (StyleTables::slotComponent shadcn_ui::SlotItemContent), "item")
+        expect (length (StyleTables::componentSlots shadcn_ui::ComponentItem), 10)
+        expect (length (StyleTables::componentSlots shadcn_ui::ComponentButton), 1)
+        expect (StyleTables::cnName shadcn_ui::CnButtonVariantGhost, "cn-button-variant-ghost")
+
+    checkAllTraitsAndProps () =
+        names = Traits::allNames ()
+        vals = Traits::allValues ()
+        expect (length names >= 80, true)
+        expect (length vals >= 120, true)
+        forEachList (names, \t =>
+            spelling = StyleTables::traitName t
+            expect (spelling != "", true)
+            expect (Traits::fromName spelling, Some(value = t)))
+        expect (Traits::fromName "data-nonexistent-trait", None)
+        forEachList (vals, \v =>
+            spelling = StyleTables::traitValue v
+            expect (Traits::fromValue spelling, Some(value = v)))
+        expect (Traits::fromValue "nonexistent-trait-value", None)
+        props = StyleTables::allProps ()
+        expect (length props >= 100, true)
+        forEachList (props, \p =>
+            tn = StyleTables::propTraitName p
+            tv = StyleTables::propTraitValue p
+            expect (isSome (Traits::fromName (StyleTables::traitName tn)), true)
+            expect (isSome (Traits::fromValue (StyleTables::traitValue tv)), true)
+            _n = StyleTables::propClasses (shadcn_ui::Nova, p)
+            _r = StyleTables::propClasses (shadcn_ui::Rhea, p)
+            expect (StyleTables::traitValue tv != "", true))
+        expect (StyleTables::propTraitName (shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline)), shadcn_ui::TraitDataVariant)
+        expect (StyleTables::propTraitValue (shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline)), shadcn_ui::ValOutline)
+        expect (StyleTables::propTraitName (shadcn_ui::PropItemSize(_0 = shadcn_ui::ItemSizeSm)), shadcn_ui::TraitDataSize)
+        expect (StyleTables::propTraitValue (shadcn_ui::PropItemSize(_0 = shadcn_ui::ItemSizeSm)), shadcn_ui::ValSm)
+
+    checkCoverage () =
+        comps = StyleTables::allComponents ()
+        slots = StyleTables::allSlots ()
+        cns = StyleTables::allCn ()
+        expect (length comps, 64)
+        expect (length slots, 386)
+        expect (length cns, 447)
+        expect (length (Upstream::dedup (mapList (comps, StyleTables::componentName))), 64)
+        expect (length (Upstream::dedup (mapList (slots, StyleTables::slotName))), 386)
+        expect (length (Upstream::dedup (mapList (cns, StyleTables::cnName))), 447)
+        forEachList (StyleTables::presets (), checkPreset)
+
+    checkStyleClasses () = match Themes::standard design::Light
+        Error msg => expect (msg, "")
+        Success theme =>
+            bad = Upstream::flat (mapList (StyleTables::presets (), \preset =>
+                Upstream::flat (mapList (StyleTables::allCn (), \cn => Cascade::unknown (theme, StyleTables::classes (preset, cn))))))
+            expect (Upstream::dedup bad, [])
+
+    (** Runs all Nova/Rhea and base/ui typed table checks. *)
+    export run () =
+        checkCoverage ()
+        checkButtonAndItem ()
+        checkAllTraitsAndProps ()
+        checkStyleClasses ()

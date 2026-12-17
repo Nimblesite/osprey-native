@@ -23,14 +23,10 @@ module SyncGen
             Error _ => Success(value = 0)
 
     checkOne (file : GeneratedFile) =
-        _written = match updating ()
-            true => writeTarget (file.relPath, file.content)
-            false => Success(value = 0)
+        _written = if updating () => writeTarget (file.relPath, file.content) else Success(value = 0)
         match readFile file.relPath
             Error why => "${file.relPath}: ${why}"
-            Success current => match current == file.content
-                true => ""
-                false => "${file.relPath} is out of date with pinned shadcn@4.24.1: run UPDATE=1 osprey test src/osprey/packages/shadcn/tests"
+            Success current => if current == file.content => "" else "${file.relPath} is out of date with pinned upstream: run UPDATE=1 osprey test src/osprey/packages/shadcn/tests"
 
     outputs spec = [
     GeneratedFile(relPath = "src/osprey/packages/shadcn/parts.td", content = CatalogGen::emitPartsTd spec),
@@ -42,9 +38,31 @@ module SyncGen
     GeneratedFile(relPath = "src/osprey/packages/shadcn/capi/src/parse.ospml", content = EmitCode::emitParseOspml spec)
     ]
 
-    (** Returns `""` when every generated file matches pinned shadcn@4.24.1 byte for byte, or every mismatch. *)
+    baseOutputs spec = [
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/presets.td", content = EmitBase::emitPresetsTd spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/base_slots.td", content = EmitBase::emitBaseSlotsTd spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/base_props.td", content = EmitBase::emitBasePropsTd spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/traits.td", content = EmitBase::emitTraitsTd spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/cn_shared.ospml", content = EmitBase::emitCnSharedOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/cn_nova.ospml", content = EmitBase::emitCnNovaOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/cn_rhea.ospml", content = EmitBase::emitCnRheaOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/cn_names.ospml", content = EmitBase::emitCnNamesOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/base_slot_names.ospml", content = EmitBase::emitBaseSlotNamesOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/base_slot_owners.ospml", content = EmitBase::emitBaseSlotOwnersOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/base_slot_classes.ospml", content = EmitBase::emitBaseSlotClassesOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/base_props.ospml", content = EmitBase::emitBasePropsOspml spec),
+    GeneratedFile(relPath = "src/osprey/packages/shadcn/ui/src/traits.ospml", content = EmitBase::emitTraitsOspml spec)
+    ]
+
+    verifyFiles files = filterList (mapList (files, checkOne), \e => e != "")
+
+    (** Returns `""` when every generated file matches pinned shadcn@4.24.1 and `e6e247e8` byte for byte, or every mismatch. *)
     export verify () = match Upstream::ready ()
         Error why => why
         Success dir => match CatalogGen::extract dir
             Error why => why
-            Success spec => join (filterList (mapList (outputs spec, checkOne), \e => e != "")) "\n"
+            Success spec => match Upstream::baseReady ()
+                Error why => why
+                Success baseDir => match BaseGen::extract baseDir
+                    Error why => why
+                    Success baseSpec => join (listConcat (verifyFiles (outputs spec)) (verifyFiles (baseOutputs baseSpec))) "\n"

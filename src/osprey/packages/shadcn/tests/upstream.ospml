@@ -1,14 +1,18 @@
-// [SHADCN-TYPED] [SHADCN-PIN] Reads the pinned shadcn@4.24.1 source (`a3ba5d44947e53034ac124f728e20b3b5b20e53f`)
-// so every token, component, part, prop and value type is generated straight from upstream, never typed by hand.
+// [SHADCN-TYPED] [SHADCN-PIN] Reads pinned shadcn@4.24.1 (`a3ba5d44...`) and base/ui + nova/rhea (`e6e247e8...`)
+// so every token, component, slot, prop, value and cn-* table is generated straight from upstream, never typed by hand.
 namespace shadcntests
 
-(** Fetches and reads upstream shadcn@4.24.1 files from a cached sparse git checkout. *)
+(** Fetches and reads pinned upstream shadcn files from cached sparse git checkouts. *)
 module Upstream
     pin () = "a3ba5d44947e53034ac124f728e20b3b5b20e53f"
+    basePin () = "e6e247e855b0a72d056db5645541a39399ddf6da"
     root () = env "PWD" ?: "."
     cacheDir () = "${root ()}/target/shadcn-pin/${pin ()}"
+    baseCacheDir () = "${root ()}/target/shadcn-pin/${basePin ()}"
     themesRel () = "apps/v4/registry/themes.ts"
     uiRel () = "apps/v4/registry/new-york-v4/ui"
+    baseUiRel () = "apps/v4/registry/bases/base/ui"
+    stylesRel () = "apps/v4/registry/styles"
 
     run (program, arguments, folder) = match runArgv (program, arguments, folder)
         Error why => Error(message = "${program}: ${why}")
@@ -25,48 +29,84 @@ module Upstream
         Error why => Error(message = why)
         Success value => next value
 
-    fetched dir =
+    fetchedAt (dir, rev, paths) =
         _made = mapList (["${root ()}/target", "${root ()}/target/shadcn-pin", dir], makeDir)
         use _ <- then (run ("git", ["init", "--quiet"], dir))
-        use _ <- then (run ("git", ["sparse-checkout", "set", "--no-cone", "/${themesRel ()}", "/${uiRel ()}/"], dir))
-        use _ <- then (run ("git", ["fetch", "--quiet", "--depth=1", "--filter=blob:none", "https://github.com/shadcn-ui/ui.git", pin ()], dir))
-        use _ <- then (run ("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", pin ()], dir))
+        use _ <- then (run ("git", listConcat ["sparse-checkout", "set", "--no-cone"] paths, dir))
+        use _ <- then (run ("git", ["fetch", "--quiet", "--depth=1", "--filter=blob:none", "https://github.com/shadcn-ui/ui.git", rev], dir))
+        use _ <- then (run ("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", rev], dir))
         Success(value = dir)
 
-    verified dir = match run ("git", ["rev-parse", "HEAD"], dir)
+    verifiedAt (dir, rev) = match run ("git", ["rev-parse", "HEAD"], dir)
         Error why => Error(message = why)
-        Success head => match trim head == pin ()
-            true => Success(value = dir)
-            false => Error(message = "shadcn pin mismatch: ${trim head} != ${pin ()}")
+        Success head => if trim head == rev => Success(value = dir) else Error(message = "shadcn pin mismatch: ${trim head} != ${rev}")
 
-    existing dir = match fileSize "${dir}/${themesRel ()}"
-        Success _ => verified dir
-        Error _ => fetched dir
+    existing (dir, rev, sentinel, paths) = match fileSize "${dir}/${sentinel}"
+        Success _ => verifiedAt (dir, rev)
+        Error _ => fetchedAt (dir, rev, paths)
+
+    sharedUpstream () =
+        home = env "HOME" ?: (env "USERPROFILE" ?: "")
+        if home == "" => "" else "${home}/.cache/osprey-native/shadcn-upstream"
+
+    basePaths () = ["/${baseUiRel ()}/", "/${stylesRel ()}/style-nova.css", "/${stylesRel ()}/style-rhea.css"]
+
+    baseSentinel () = "${stylesRel ()}/style-nova.css"
+
+    existingBase () =
+        shared = sharedUpstream ()
+        hasShared = if shared == "" => false else match fileSize "${shared}/${baseSentinel ()}"
+            Success _ => match verifiedAt (shared, basePin ())
+                Success _ => true
+                Error _ => false
+            Error _ => false
+        if hasShared => Success(value = shared) else existing (baseCacheDir (), basePin (), baseSentinel (), basePaths ())
 
     (** Returns the checkout folder holding pinned shadcn@4.24.1. *)
     export ready () = match env "SHADCN_PIN_DIR"
-        Success override => match override != ""
-            true => verified override
-            false => existing (cacheDir ())
-        Error _ => existing (cacheDir ())
+        Success override => if override != "" => verifiedAt (override, pin ()) else existing (cacheDir (), pin (), themesRel (), ["/${themesRel ()}", "/${uiRel ()}/"])
+        Error _ => existing (cacheDir (), pin (), themesRel (), ["/${themesRel ()}", "/${uiRel ()}/"])
+
+    (** Returns the checkout folder holding pinned `e6e247e8` (`base/ui` + `style-nova.css` + `style-rhea.css`). *)
+    export baseReady () = match env "SHADCN_UPSTREAM_DIR"
+        Success override => if override != "" => verifiedAt (override, basePin ()) else existingBase ()
+        Error _ => existingBase ()
+
+    (** Sorted list of all component names (without `.tsx`) in `apps/v4/registry/bases/base/ui/`. *)
+    export baseComponents dir =
+        use listing <- then (run ("git", ["ls-files", "${baseUiRel ()}/*.tsx"], dir))
+        prefix = "${baseUiRel ()}/"
+        names = mapList (filterList (split listing "\n" ?: [], \line => endsWith (line, ".tsx")), \line =>
+            stripped = replace line prefix "" ?: line
+            replace stripped ".tsx" "" ?: stripped)
+        Success(value = names)
+
+    (** Reads one upstream `base/ui` component file (`<name>.tsx`). *)
+    export baseTsx (dir, name) = readFile "${dir}/${baseUiRel ()}/${name}.tsx"
+
+    (** Reads `apps/v4/registry/styles/style-<name>.css` (`nova` or `rhea`). *)
+    export styleCss (dir, name) = readFile "${dir}/${stylesRel ()}/style-${name}.css"
 
     unquote text = replace (trim text) "\"" "" ?: trim text
 
     tokenKey line = match split line ":" ?: []
         [raw, ..._] =>
             key = unquote raw
-            match key == "" || key == "radius" || startsWith (key, "//")
-                true => []
-                false => [key]
+            if key == "" || key == "radius" || startsWith (key, "//") => [] else [key]
         _ => []
 
-    flat lists = foldList (lists, [], \(all, some) => listConcat all some)
+    (** Flattens a list of lists into one list. *)
+    export flat lists = foldList (lists, [], \(all, some) => listConcat all some)
 
-    addUnique (seen, x) = match listContains seen x
-        true => seen
-        false => listAppend seen x
+    addUnique (seen, x) = if listContains seen x => seen else listAppend seen x
 
-    dedup xs = foldList (xs, [], addUnique)
+    (** Keeps the first `n` items of `xs`. *)
+    export take (xs, n) = if n <= 0 => [] else match xs
+        [] => []
+        [head, ...rest] => listPrepend (take (rest, satSub n 1)) head
+
+    (** Keeps the first occurrence of each item, preserving order. *)
+    export dedup xs = foldList (xs, [], addUnique)
 
     (** Reads all 31 neutral theme colour token names from upstream `themes.ts` in upstream order. *)
     export tokens dir = match readFile "${dir}/${themesRel ()}"
@@ -76,46 +116,42 @@ module Upstream
             afterLight = listGet (split afterNeutral "light: {" ?: []) 1 ?: ""
             body = listGet (split afterLight "}" ?: []) 0 ?: ""
             found = dedup (flat (mapList (split body "\n" ?: [], tokenKey)))
-            match length found == 31
-                true => Success(value = found)
-                false => Error(message = "expected 31 neutral tokens in themes.ts, found ${length found}")
+            if length found == 31 => Success(value = found) else Error(message = "expected 31 neutral tokens in themes.ts, found ${length found}")
 
     (** Reads one upstream component source file (`<name>.tsx`). *)
     export tsx (dir, name) = readFile "${dir}/${uiRel ()}/${name}.tsx"
 
-    afterPrefix (text, prefix) = listDrop (split text prefix ?: []) 1
+    (** Every slice of `text` immediately after `prefix`. *)
+    export afterPrefix (text, prefix) = listDrop (split text prefix ?: []) 1
 
-    beforeDelim (text, delim) = listGet (split text delim ?: []) 0 ?: ""
+    (** The prefix of `text` before the first `delim`. *)
+    export beforeDelim (text, delim) = listGet (split text delim ?: []) 0 ?: ""
 
     (** Every `data-slot="..."` value declared in `source`, in upstream order. *)
     export slots source = dedup (filterList (mapList (afterPrefix (source, "data-slot=\""), \piece => beforeDelim (piece, "\"")), \s => s != ""))
 
-    // Finds the balanced `{ ... }` body immediately after `marker`.
-    braceStep (text, at, depth) = match at >= length text
-        true => at
-        false =>
-            ch = substring (text, at, satAdd at 1) ?: ""
-            next = match ch
-                "{" => satAdd depth 1
-                "}" => satSub depth 1
-                _ => depth
-            match next == 0
-                true => at
-                false => braceStep (text, satAdd at 1, next)
+    // Finds the index where an initially-opened delimiter pair (`open`/`close`) returns to depth 0.
+    balStep (text, open, close, at, depth) = if at >= length text => at else
+        ch = substring (text, at, satAdd at 1) ?: ""
+        next = if
+            ch == open => satAdd depth 1
+            ch == close => satSub depth 1
+            else => depth
+        if next == 0 => at else balStep (text, open, close, satAdd at 1, next)
+
+    (** The balanced substring immediately after `open` up to its matching `close`. *)
+    export balanced (text, open, close) = substring (text, 0, balStep (text, open, close, 0, 1)) ?: ""
 
     blockAfter (text, marker) = match split text marker ?: []
-        [_, rest, ..._] => substring (rest, 0, braceStep (rest, 0, 1)) ?: ""
+        [_, rest, ..._] => balanced (rest, "{", "}")
         _ => ""
 
     cvaKey line =
         t = trim line
-        match contains (t, ":") && !(startsWith (t, "\"") && !(contains (t, "\":")))
-            true =>
-                k = unquote (beforeDelim (t, ":"))
-                match k == "" || contains (k, " ") || contains (k, "[") || contains (k, "(")
-                    true => []
-                    false => [k]
-            false => []
+        if contains (t, ":") && !(startsWith (t, "\"") && !(contains (t, "\":"))) =>
+            k = unquote (beforeDelim (t, ":"))
+            if k == "" || contains (k, " ") || contains (k, "[") || contains (k, "(") => [] else [k]
+        else []
 
     (** Extracts the keys of a `cva` variant map (`variants: { <prop>: { ... } }`) in upstream order. *)
     export cvaKeys (source, prop) =

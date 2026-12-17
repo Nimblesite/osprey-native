@@ -1,0 +1,223 @@
+// [SHADCN-TYPED] [SHADCN-GALLERY-OSPREY] Typed entry point for Nova and Rhea `cn-*`, slot and prop class tables.
+namespace shadcn_ui
+
+(** Resolves typed `Preset`, `Cn`, `Slot` and `BaseProp` values to upstream Tailwind class lists. *)
+module StyleTables
+    joinNonEmpty parts = join (filterList (parts, \s => s != "")) " "
+
+    (** Upstream Tailwind classes for `cn` in `preset` (`Nova` or `Rhea`).
+    # Examples
+    ```osprey
+    print (StyleTables::classes (Nova, CnAccordionItem))
+    ```
+    ```output
+    not-last:border-b
+    ```
+    *)
+    export classes (preset : Preset, cn : Cn) = match preset
+        Nova => CnNova::classes cn
+        Rhea => CnRhea::classes cn
+
+    (** Upstream style name of `preset` (`"nova"` or `"rhea"`).
+    # Examples
+    ```osprey
+    print "${StyleTables::presetName Nova} ${StyleTables::presetName Rhea}"
+    ```
+    ```output
+    nova rhea
+    ```
+    *)
+    export presetName (preset : Preset) = match preset
+        Nova => "nova"
+        Rhea => "rhea"
+
+    (** Both supported style presets.
+    # Examples
+    ```osprey
+    print "${length (StyleTables::presets ())}"
+    ```
+    ```output
+    2
+    ```
+    *)
+    export presets () = [Nova, Rhea]
+
+    (** Upstream CSS class spelling of `cn`.
+    # Examples
+    ```osprey
+    print (StyleTables::cnName CnButtonVariantGhost)
+    ```
+    ```output
+    cn-button-variant-ghost
+    ```
+    *)
+    export cnName (cn : Cn) = CnNames::name cn
+
+    (** Every `Cn` token defined in Nova or Rhea.
+    # Examples
+    ```osprey
+    print "${length (StyleTables::allCn ())}"
+    ```
+    ```output
+    447
+    ```
+    *)
+    export allCn () = CnShared::all ()
+
+    (** Upstream `data-slot` spelling of `slot`.
+    # Examples
+    ```osprey
+    print (StyleTables::slotName SlotItemContent)
+    ```
+    ```output
+    item-content
+    ```
+    *)
+    export slotName (slot : Slot) = BaseSlotNames::name slot
+
+    (** Owning `BaseComponent` of `slot`.
+    # Examples
+    ```osprey
+    print (StyleTables::componentName (StyleTables::slotComponent SlotItemContent))
+    ```
+    ```output
+    item
+    ```
+    *)
+    export slotComponent (slot : Slot) = BaseSlotOwners::component slot
+
+    (** Upstream `base/ui` component name of `comp`.
+    # Examples
+    ```osprey
+    print (StyleTables::componentName ComponentButton)
+    ```
+    ```output
+    button
+    ```
+    *)
+    export componentName (comp : BaseComponent) = BaseSlotNames::componentName comp
+
+    (** Every `Slot` belonging to `comp`, in upstream order.
+    # Examples
+    ```osprey
+    print "${length (StyleTables::componentSlots ComponentItem)}"
+    ```
+    ```output
+    10
+    ```
+    *)
+    export componentSlots (comp : BaseComponent) = filterList (BaseSlotOwners::allSlots (), \s => BaseSlotOwners::component s == comp)
+
+    (** All 64 upstream `base/ui` components.
+    # Examples
+    ```osprey
+    print "${length (StyleTables::allComponents ())}"
+    ```
+    ```output
+    64
+    ```
+    *)
+    export allComponents () = BaseSlotOwners::allComponents ()
+
+    (** Every `Slot` across all 64 `base/ui` components.
+    # Examples
+    ```osprey
+    print "${length (StyleTables::allSlots ())}"
+    ```
+    ```output
+    386
+    ```
+    *)
+    export allSlots () = BaseSlotOwners::allSlots ()
+
+    (** Base structural and expanded `cn-*` Tailwind classes for `slot` in `preset`.
+    # Examples
+    ```osprey
+    print (StyleTables::slotClasses (Nova, SlotAccordionItem))
+    ```
+    ```output
+    not-last:border-b
+    ```
+    *)
+    export slotClasses (preset : Preset, slot : Slot) = BaseSlotClasses::classes (preset, slot)
+
+    (** Expanded variant Tailwind classes for `prop` in `preset`.
+    # Examples
+    ```osprey
+    print "${StyleTables::propClasses (Nova, PropButtonVariant(_0 = ButtonVariantLink)) != ""}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export propClasses (preset : Preset, prop : BaseProp) = BaseProps::classes (preset, prop)
+
+    (** Typed `TraitName` for `prop`.
+    # Examples
+    ```osprey
+    print (StyleTables::traitName (StyleTables::propTraitName (PropItemSize(_0 = ItemSizeSm))))
+    ```
+    ```output
+    data-size
+    ```
+    *)
+    export propTraitName (prop : BaseProp) = BaseProps::traitName prop
+
+    (** Typed `TraitValue` for `prop`.
+    # Examples
+    ```osprey
+    print (StyleTables::traitValue (StyleTables::propTraitValue (PropItemSize(_0 = ItemSizeSm))))
+    ```
+    ```output
+    sm
+    ```
+    *)
+    export propTraitValue (prop : BaseProp) = BaseProps::traitValue prop
+
+    (** Upstream attribute spelling of `trait`.
+    # Examples
+    ```osprey
+    print (StyleTables::traitName TraitDataSize)
+    ```
+    ```output
+    data-size
+    ```
+    *)
+    export traitName (trait : TraitName) = Traits::name trait
+
+    (** Upstream value spelling of `val`.
+    # Examples
+    ```osprey
+    print (StyleTables::traitValue ValOutline)
+    ```
+    ```output
+    outline
+    ```
+    *)
+    export traitValue (val : TraitValue) = Traits::value val
+
+    (** Every typed `BaseProp` value across all 64 `base/ui` components.
+    # Examples
+    ```osprey
+    print "${length (StyleTables::allProps ())}"
+    ```
+    ```output
+    130
+    ```
+    *)
+    export allProps () = BaseProps::all ()
+
+    (** Complete cascade-ordered Tailwind class string for `slot` with `props` in `preset`.
+    # Examples
+    ```osprey
+    cls = StyleTables::resolved (Nova, SlotButton, [PropButtonVariant(_0 = ButtonVariantOutline), PropButtonSize(_0 = ButtonSizeSm)])
+    print "${contains (cls, "inline-flex")} ${contains (cls, "border-border")}"
+    ```
+    ```output
+    true true
+    ```
+    *)
+    export resolved (preset : Preset, slot : Slot, props : List<BaseProp>) =
+        base = BaseSlotClasses::classes (preset, slot)
+        extras = mapList (props, \p => BaseProps::classes (preset, p))
+        joinNonEmpty (listPrepend extras base)

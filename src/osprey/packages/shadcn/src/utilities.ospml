@@ -87,7 +87,10 @@ module Utilities
         "accordion-down" => animated (design::Expand, 200, bezier "out")
         _ => none ()
 
-    shadowColour (theme, raw) = if startsWith (raw, "var(--") && endsWith (raw, ")") => colour (theme, substring (raw, 6, satSub (length raw, 1)) ?: "") else colour (theme, raw)
+    shadowColour (theme, raw) = if
+        startsWith (raw, "hsl(var(--") && endsWith (raw, "))") => colour (theme, substring (raw, 10, satSub (length raw, 2)) ?: "")
+        startsWith (raw, "var(--") && endsWith (raw, ")") => colour (theme, substring (raw, 6, satSub (length raw, 1)) ?: "")
+        else => colour (theme, raw)
 
     pxVal text = match Lengths::read "[${text}]"
         Success found => Success(value = found.points)
@@ -105,7 +108,10 @@ module Utilities
         "xl" => cast [layer (20.0, 25.0, -5.0, 0.1), layer (8.0, 10.0, -6.0, 0.1)]
         "toast" => cast [layer (4.0, 12.0, 0.0, 0.1)]
         "none" => cast []
-        _ => if startsWith (name, "[") && endsWith (name, "]") => customShadow (theme, name) else unread "shadow-${name}"
+        _ => if
+            startsWith (name, "[") && endsWith (name, "]") => customShadow (theme, name)
+            startsWith (name, "(--") && endsWith (name, ")") => none ()
+            else => unread "shadow-${name}"
 
     radiusVar (theme : Theme, text) = match text
         "var(--radius)" => Success(value = theme.radius)
@@ -113,6 +119,9 @@ module Utilities
         "var(--radius-md)" => Success(value = Themes::radius (theme, RadiusMd))
         "var(--radius-lg)" => Success(value = Themes::radius (theme, RadiusLg))
         "var(--radius-xl)" => Success(value = Themes::radius (theme, RadiusXl))
+        "var(--radius-2xl)" => Success(value = theme.radius * 1.8)
+        "var(--radius-3xl)" => Success(value = theme.radius * 2.2)
+        "var(--radius-4xl)" => Success(value = theme.radius * 2.6)
         _ => pxVal text
 
     radiusExpr (theme : Theme, name) = if
@@ -238,6 +247,7 @@ module Utilities
 
     bordered (theme, name) = match name
         "0" | "none" => Success(value = Styles::bordered (Styles::edges (), 0.0))
+        "2" => Success(value = Styles::bordered (Styles::edges (), 2.0))
         "t" => ruled (design::Top, 1.0)
         "r" => ruled (design::Right, 1.0)
         "b" => ruled (design::Bottom, 1.0)
@@ -405,7 +415,7 @@ module Utilities
         _ => Error(message = key)
 
     // Classes about layers, cursors, selection, scrolling or leaving, which a host decides for itself.
-    silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "block", "self-start", "overflow-y-auto", "hidden", "no-scrollbar", "bg-clip-padding", "object-cover", "appearance-none", "tabular-nums", "isolate", "fade-out", "flex-wrap", "mx-auto"]
+    silentWords () = ["shrink-0", "relative", "absolute", "fixed", "peer", "block", "self-start", "overflow-y-auto", "hidden", "no-scrollbar", "bg-clip-padding", "object-cover", "appearance-none", "tabular-nums", "isolate", "fade-out", "flex-wrap", "mx-auto", "resize-none"]
 
     silentStarts () = ["z-", "-z-", "cursor-", "pointer-events-", "select-", "origin-", "field-sizing-", "auto-rows-", "caption-", "align-", "scroll-", "fade-out-", "zoom-out-", "slide-out-", "backdrop-", "[--", "content-[", "group/", "@container/", "aspect-"]
 

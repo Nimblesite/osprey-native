@@ -40,7 +40,7 @@ module Popups
     middle (area : Area) = Area(left = area.left + area.wide / 2.0, top = area.top + area.tall / 2.0, wide = 0.0, tall = 0.0)
 
     beside (place, anchor : Area, window : Area, wide, tall) = match place
-        Covering => window
+        Covering | Insistent => window
         Aimed gap shift => beside (Beside(side = Beyond, lined = AtStart, gap = gap, shift = shift), middle anchor, window, wide, tall)
         Beside wanted lined gap shift =>
             side = settled (wanted, gap, anchor, window, wide, tall)
@@ -62,7 +62,7 @@ module Popups
 
     (** The popup `node` laid out where it belongs in `window`. *)
     export placed (place, node : Grown, anchor, window : Area) = match place
-        Covering => Spot(x = window.left, y = window.top, box = Arranging::stage (node, window.wide, Some(value = window.tall)))
+        Covering | Insistent => Spot(x = window.left, y = window.top, box = Arranging::stage (node, window.wide, Some(value = window.tall)))
         _ =>
             box = Arranging::arrange (node, Arranging::fitted (node, window.wide - margin * 2.0), None, Some(value = window.tall))
             // Upstream stands a popup on whole points.

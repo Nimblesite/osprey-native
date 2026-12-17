@@ -27,7 +27,7 @@ module NavigationMenu
     export trigger (value, kids) =
         one = Elements::named (Elements::part (TagButton, SlotNavigationMenuTrigger, [], listAppend kids (Elements::dressed (Elements::icon (IconChevronDown, ""), [CnNavigationMenuTriggerIcon]))), ButtonRole, "")
         chosen = Named(name = value)
-        Elements::marked (Elements::pressing (one, keeper (), Choose, chosen), keeper (), chosen, Opened, openTraits (), closedTraits ())
+        Elements::popping (Elements::marked (Elements::pressing (one, keeper (), Choose, chosen), keeper (), chosen, Opened, openTraits (), closedTraits ()))
 
     (** `<NavigationMenuContent className>` of the item `value`: below the row, at its start, only while that item is open. *)
     export content (value, classes, kids) = placed (value, AtStart, classes, kids)
@@ -36,7 +36,7 @@ module NavigationMenu
     export placed (value, lined, classes, kids) =
         chosen = Named(name = value)
         panel = Elements::shownWhile (Elements::styled (Elements::part (TagDiv, SlotNavigationMenuContent, [], kids), classes), keeper (), chosen)
-        panel(floats = Some(value = Floats(keeper = keeper (), place = Beside(side = Below, lined = lined, gap = 8.0, shift = 0.0), home = -1)))
+        panel(floats = Some(value = Floats(keeper = keeper (), place = Beside(side = Below, lined = lined, gap = 8.0, shift = 0.0), home = None)))
 
     (** `<NavigationMenuLink render={<a href>} className>`. *)
     export link (href, classes, kids) =

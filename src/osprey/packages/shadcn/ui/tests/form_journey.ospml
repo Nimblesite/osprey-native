@@ -1,0 +1,173 @@
+// [SHADCN-COMPONENTS] Exercise choices and drawer dismissal through the same typed tree the scene mounts.
+namespace shadcnuitests
+
+import shadcn_ui::Drawer
+import shadcn_ui::Elements
+import shadcn_ui::Living
+import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireFlow
+
+module FormJourney
+    find (one : shadcn_ui::Element, label) = if
+        one.role != shadcn_ui::NoRole && Elements::heard one == label => Some(value = one)
+        else => within (one.kids, label)
+
+    within (kids, label) = match kids
+        [] => None
+        [one, ...rest] => match find (one, label)
+            Some found => Some(value = found)
+            None => within (rest, label)
+
+    press (root, memory, label) = match find (Living::shown (memory, root), label)
+        Some one => Living::used (memory, root, one.number, shadcn_ui::Press)
+        None =>
+            expect (label, "an accessible control")
+            memory
+
+    chosen (root, memory, label) = match find (Living::shown (memory, root), label)
+        Some one => one.facts.selected
+        None =>
+            expect (label, "an accessible answer")
+            false
+
+    independent (keeper, name) =
+        button = shadcn_ui::Button::root ([], [Elements::said name])
+        pressable = Elements::pressing (button, keeper, shadcn_ui::Flip, shadcn_ui::On)
+        Elements::marked (pressable, keeper, shadcn_ui::On, shadcn_ui::Selected, [], [])
+
+    siblingState () =
+        sort = shadcn_ui::Own(index = 0)
+        filter = shadcn_ui::Own(index = 1)
+        pair = Elements::group [independent (sort, "Sort by date"), independent (filter, "Show active only")]
+        held = Elements::keeping (Elements::keeping (pair, sort, []), filter, [])
+        root = Living::numbered (held, 0)
+        sorted = press (root, [], "Sort by date")
+        expect (chosen (root, sorted, "Sort by date"), true)
+        expect (chosen (root, sorted, "Show active only"), false)
+        both = press (root, sorted, "Show active only")
+        expect (chosen (root, both, "Sort by date"), true)
+        expect (chosen (root, both, "Show active only"), true)
+        unsorted = press (root, both, "Sort by date")
+        expect (chosen (root, unsorted, "Sort by date"), false)
+        expect (chosen (root, unsorted, "Show active only"), true)
+
+    option (keeper, many, value, label) =
+        words = [Elements::said label]
+        choice = if many => Questionnaire::multiple (None, words) else Questionnaire::choice (None, words)
+        Questionnaire::answer (choice, keeper, shadcn_ui::Named(name = value))
+
+    answers many =
+        keeper = shadcn_ui::Own(index = 0)
+        source = "Source files"
+        tests = "Existing tests"
+        choices = Questionnaire::choices [option (keeper, many, "source", source), option (keeper, many, "tests", tests)]
+        form = Questionnaire::root [Questionnaire::item [Questionnaire::title [Elements::said "What should the agent inspect?"], choices]]
+        root = Living::numbered (Elements::keeping (form, keeper, []), 0)
+        first = press (root, [], source)
+        both = press (root, first, tests)
+        expect (chosen (root, first, source), true)
+        expect (chosen (root, both, source), many)
+        expect (chosen (root, both, tests), true)
+        last = press (root, both, tests)
+        expect (chosen (root, last, tests), !many)
+
+    drawer (side, modal) =
+        trigger = Drawer::trigger (shadcn_ui::Button::root ([], [Elements::said "Show filters"]))
+        close = Drawer::close (shadcn_ui::Button::root ([], [Elements::said "Done"]))
+        content = [Drawer::header [Drawer::title [Elements::said "Filters"]], Drawer::footer [close]]
+        panel = if modal => Drawer::panel (side, true, false, "", content) else Drawer::persistent (side, false, false, "", content)
+        Living::numbered (Drawer::root [trigger, panel], 0)
+
+    dismissal (side, modal) =
+        root = drawer (side, modal)
+        memory = press (root, [], "Show filters")
+        shown = Living::shown (memory, root)
+        expect (length (Living::afloat shown), 1)
+        expect (Living::dismissable shown, modal)
+        outside = Living::dismissed (memory, shown)
+        expect (length (Living::afloat (Living::shown (outside, root))), if modal => 0 else 1)
+        closed = press (root, memory, "Done")
+        expect (length (Living::afloat (Living::shown (closed, root))), 0)
+
+    dateField calendar =
+        root = Living::numbered (calendar, 0)
+        opened = press (root, [], "Pick a date")
+        expect (length (Living::afloat (Living::shown (opened, root))), 1)
+        selected = press (root, opened, "Friday, December 18th, 2026")
+        shown = Living::shown (selected, root)
+        expect (length (Living::afloat shown), 1)
+        _ = match find (shown, "December 18th, 2026")
+            Some trigger => expect (trigger.role, shadcn_ui::ButtonRole)
+            None => expect ("missing", "selected date announced on the trigger")
+        closed = press (root, selected, "December 18th, 2026")
+        expect (length (Living::afloat (Living::shown (closed, root))), 0)
+        reopened = press (root, closed, "December 18th, 2026")
+        expect (chosen (root, reopened, "Friday, December 18th, 2026"), true)
+
+    datePicker () =
+        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)
+        _ = match shadcn_ui::DatePicker::month (month, "Date", "Pick a date", [])
+            Error message => expect (message, "a date picker")
+            Success calendar => dateField calendar
+        match shadcn_ui::DatePicker::popup (month, "Pick a date", "w-[212px]", [Elements::icon (shadcn_ui::IconChevronDown, "size-4")], [])
+            Error message => expect (message, "a date popup")
+            Success picker => dateField picker
+
+    question (key, required, multiple, freeText, choices, condition) =
+        shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = multiple, freeText = freeText, choices = choices, condition = condition)
+
+    questions () = [
+        question (1, true, false, false, [10, 20], None),
+        question (2, true, false, false, [30, 40], Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))),
+        question (3, false, false, true, [], None),
+        question (4, true, true, false, [50, 60], None)
+    ]
+
+    rejects (answer, message) = match answer
+        Error actual => expect (actual, message)
+        Success _ => expect ("accepted", message)
+
+    flow (plan, runtime, cloud) =
+        use first <- andThen (QuestionnaireFlow::begin (plan, 1, []))
+        rejects (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnaireNextStep), "Choose an answer to continue.")
+        rejects (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnaireSkipStep), "This question cannot be skipped.")
+        rejects (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnairePick(choice = 99)), "That choice does not exist on this question.")
+        use picked <- andThen (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnairePick(choice = runtime)))
+        use second <- andThen (QuestionnaireFlow::apply (plan, picked, shadcn_ui::QuestionnaireNextStep))
+        expect (second.active, if cloud => 2 else 3)
+        use constraints <- andThen (environment (plan, second, cloud))
+        use review <- andThen (QuestionnaireFlow::apply (plan, constraints, shadcn_ui::QuestionnaireSkipStep))
+        expect (review.active, 4)
+        rejects (QuestionnaireFlow::submit (plan, review), "Choose an answer to continue.")
+        use left <- andThen (QuestionnaireFlow::apply (plan, review, shadcn_ui::QuestionnairePick(choice = 50)))
+        use both <- andThen (QuestionnaireFlow::apply (plan, left, shadcn_ui::QuestionnairePick(choice = 60)))
+        use back <- andThen (QuestionnaireFlow::apply (plan, both, shadcn_ui::QuestionnairePreviousStep))
+        use written <- andThen (QuestionnaireFlow::apply (plan, back, shadcn_ui::QuestionnaireEnter(text = "Keep the public API stable.")))
+        use ready <- andThen (QuestionnaireFlow::apply (plan, written, shadcn_ui::QuestionnaireNextStep))
+        QuestionnaireFlow::submit (plan, ready)
+
+    environment (plan, currentState, cloud) = if
+        cloud =>
+            use picked <- andThen (QuestionnaireFlow::apply (plan, currentState, shadcn_ui::QuestionnairePick(choice = 30)))
+            QuestionnaireFlow::apply (plan, picked, shadcn_ui::QuestionnaireNextStep)
+        else => Success(value = currentState)
+
+    submitted cloud =
+        plan = questions ()
+        match flow (plan, if cloud => 20 else 10, cloud)
+            Error message => expect (message, "submitted questionnaire")
+            Success answers =>
+                expect (length answers, if cloud => 4 else 3)
+                match listReverse answers
+                    [shadcn_ui::QuestionnaireAnswer 3 (shadcn_ui::QuestionnaireWritten words), ..._] => expect (words, "Keep the public API stable.")
+                    _ => expect ("no saved constraint", "a saved free-text answer")
+
+    export run () =
+        siblingState ()
+        answers false
+        answers true
+        dismissal (shadcn_ui::Before, true)
+        dismissal (shadcn_ui::Beyond, false)
+        datePicker ()
+        submitted false
+        submitted true

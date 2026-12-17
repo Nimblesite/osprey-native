@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn
+# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch
 # [SHADCN-COMPONENTS] What a component is made of: typed parts with their props and state, and no look of their own. `Dressing` gives them
 # upstream's classes in one style, theme and width.
 
@@ -70,6 +70,12 @@ type Keeps {
     start: List<Value>
 }
 
+# A particular state on a numbered element. One element can keep several independent states.
+type StateKey {
+    number: Int
+    keeper: Keeper
+}
+
 union Way {
     Press
     Over
@@ -129,18 +135,19 @@ union Lined {
     AtEnd
 }
 
-# Where an element drawn over the page goes: beside its anchor, at the spot a person pressed, or over the whole window.
+# Where an element drawn over the page goes: beside its anchor, at the spot a person pressed, or over the whole window. A press outside closes it, except while it is `Insistent`.
 union Floating {
     Beside { side: Side, lined: Lined, gap: Float, shift: Float }
     Aimed { gap: Float, shift: Float }
     Covering
+    Insistent
 }
 
 # A popup: the state that opens it, and the number of the element that keeps that state once it is known.
 type Floats {
     keeper: Keeper
     place: Floating
-    home: Int
+    home: Option<StateKey>
 }
 
 # One element of a component. `TagNothing` is no element of its own: what is in it stands in its place. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `styles` are upstream's own styles on a part that fills no slot. `classes` are the ones an app adds itself, after the component's own.
@@ -164,7 +171,7 @@ type Element {
     marks: List<Telling>
     echoes: Option<Keeper>
     anchors: List<Keeper>
-    homes: List<Int>
+    homes: List<StateKey>
     floats: Option<Floats>
     kids: List<Element>
 }
@@ -207,8 +214,7 @@ type Passed {
 
 # A state around an element: who keeps it, the keeping element's number, and what it holds now.
 type Kept {
-    keeper: Keeper
-    number: Int
+    key: StateKey
     values: List<Value>
     holder: Element
 }
@@ -218,4 +224,29 @@ type Afloat {
     element: Element
     place: Floating
     anchor: Int
+}
+
+# A state a person has changed: the number of the element that keeps it, and what it holds now.
+type Remembered {
+    key: StateKey
+    values: List<Value>
+}
+
+# A popup where it stands in the window.
+type Risen {
+    popup: Afloat
+    spot: Spot
+}
+
+# A tree of components on a page: how it is dressed, what a person has changed, where it stands, and what it has open over the page.
+type Mounted {
+    title: String
+    setting: Setting
+    root: Element
+    memory: List<Remembered>
+    place: Area
+    box: Boxed
+    over: List<Risen>
+    touch: Touch
+    lively: Bool
 }

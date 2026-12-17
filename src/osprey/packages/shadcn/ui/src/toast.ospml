@@ -55,7 +55,7 @@ module Toast
     (** `<ToastViewport>`: drawn over the page, at the bottom. *)
     export viewport kids =
         frame = Elements::part (TagOrdered, SlotToastViewport, [], kids)
-        frame(floats = Some(value = Floats(keeper = keeper (), place = Covering, home = -1)))
+        frame(floats = Some(value = Floats(keeper = keeper (), place = Insistent, home = None)))
 
     (** `<Toaster>`: keeps which toasts show; `notices` stand in its viewport, `kids` in the page. *)
     export toaster (notices, kids) = Elements::keeping (Elements::group (listConcat kids [portal [viewport notices]]), keeper (), [])

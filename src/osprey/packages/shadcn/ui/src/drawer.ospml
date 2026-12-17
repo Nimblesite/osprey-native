@@ -1,0 +1,151 @@
+// [SHADCN-COMPONENTS] Upstream's base/ui/drawer.tsx, laid out over the window.
+namespace shadcn_ui
+
+(** A panel which opens from a window edge. *)
+module Drawer
+    keeper () = Nearest(part = ComponentDrawer)
+
+    (** A drawer and the controls which open or close it.
+    # Examples
+    ```osprey
+    print (length (Drawer::root []).keeps)
+    ```
+    ```output
+    1
+    ```
+    *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** Opens the drawer from its trigger.
+    # Examples
+    ```osprey
+    open = Drawer::trigger (Button::root ([], [Elements::said "Filters"]))
+    print "${Elements::heard open} ${open.facts.popup}"
+    ```
+    ```output
+    Filters true
+    ```
+    *)
+    export trigger one = Elements::opening (Elements::also (one, SlotDrawerTrigger), Press, keeper ())
+
+    (** Closes the drawer from within it.
+    # Examples
+    ```osprey
+    close = Drawer::close (Button::root ([], [Elements::said "Done"]))
+    print "${Elements::heard close} ${length close.deeds}"
+    ```
+    ```output
+    Done 1
+    ```
+    *)
+    export close one = Elements::pressing (Elements::also (one, SlotDrawerClose), keeper (), Clear, On)
+
+    vertical side = side == Above || side == Below
+
+    direction side = match side
+        Above => ValUp
+        Below => ValDown
+        Before => ValLeft
+        Beyond => ValRight
+
+    edge side = match side
+        Above => "inset-x-0 top-0 max-h-[calc(100dvh-6rem)]"
+        Below => "inset-x-0 bottom-0 max-h-[calc(100dvh-6rem)]"
+        Before => "inset-y-0 left-0 w-3/4 sm:w-96"
+        Beyond => "inset-y-0 right-0 w-3/4 sm:w-96"
+
+    popup (side, classes, kids) =
+        layout = if vertical side => "flex flex-col" else "flex flex-row"
+        named = Elements::titled (Elements::part (TagDiv, SlotDrawerPopup, [], kids), SlotDrawerTitle)
+        frame = Elements::styled (named, "fixed group/drawer-popup min-h-0 m-(--drawer-inset) ${layout} ${edge side} ${classes}")
+        painted = Elements::dressed (frame, [CnDrawerPopup])
+        axis = Elements::so (painted, TraitDataSwipeAxis, if vertical side => ValY else ValX)
+        Elements::so (axis, TraitDataSwipeDirection, direction side)
+
+    inside kids = Elements::part (TagDiv, SlotDrawerContent, [], kids)
+
+    viewport (modal, panel) =
+        base = Elements::part (TagDiv, SlotDrawerViewport, [], [panel])
+        Elements::so (base, TraitDataModal, if modal => ValTrue else ValFalse)
+
+    backdrop () = Elements::part (TagDiv, SlotDrawerOverlay, [], [])
+
+    surface (place, side, modal, showGrip, classes, kids) =
+        grip = if showGrip => [Elements::part (TagDiv, SlotDrawerSwipeHandle, [], [])] else []
+        placed = viewport (modal, popup (side, classes, listAppend grip (inside kids)))
+        layers = if modal => [backdrop (), placed] else [placed]
+        portal = Elements::part (TagDiv, SlotDrawerPortal, [], layers)
+        Elements::floating (portal, keeper (), place)
+
+    (** Shows the drawer's panel at `side`, with a backdrop when `modal`.
+    # Examples
+    ```osprey
+    one = Drawer::panel (Below, true, true, "", [Drawer::title [Elements::said "Filters"]])
+    print "${length one.kids} ${listContains one.slots SlotDrawerPortal}"
+    ```
+    ```output
+    2 true
+    ```
+    *)
+    export panel (side, modal, showGrip, classes, kids) = surface (Covering, side, modal, showGrip, classes, kids)
+
+    (** A drawer whose controls stay open when a person presses outside it.
+    # Examples
+    ```osprey
+    one = Drawer::persistent (Beyond, false, false, "", [Drawer::title [Elements::said "Tools"]])
+    persistent = match one.floats
+        Some above => above.place == Insistent
+        None => false
+    print persistent
+    ```
+    ```output
+    true
+    ```
+    *)
+    export persistent (side, modal, showGrip, classes, kids) = surface (Insistent, side, modal, showGrip, classes, kids)
+
+    (** The drawer's heading and introduction.
+    # Examples
+    ```osprey
+    one = Drawer::header [Drawer::title [Elements::said "Settings"]]
+    print (listContains one.slots SlotDrawerHeader)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export header kids = Elements::part (TagDiv, SlotDrawerHeader, [], kids)
+
+    (** The drawer's actions.
+    # Examples
+    ```osprey
+    one = Drawer::footer [Drawer::close (Button::root ([], [Elements::said "Save"]))]
+    print (listContains one.slots SlotDrawerFooter)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export footer kids = Elements::part (TagDiv, SlotDrawerFooter, [], kids)
+
+    (** The title that names the drawer.
+    # Examples
+    ```osprey
+    print (Elements::heard (Drawer::title [Elements::said "Preferences"]))
+    ```
+    ```output
+    Preferences
+    ```
+    *)
+    export title kids = Elements::named (Elements::part (TagHeading, SlotDrawerTitle, [], kids), OtherRole, "")
+
+    (** A description under the title.
+    # Examples
+    ```osprey
+    print (Drawer::description [Elements::said "Update your preferences"]).tag
+    ```
+    ```output
+    TagParagraph
+    ```
+    *)
+    export description kids = Elements::part (TagParagraph, SlotDrawerDescription, [], kids)

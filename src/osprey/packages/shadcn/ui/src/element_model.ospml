@@ -62,6 +62,10 @@ type Keeps =
     keeper : Keeper
     start : List<Value>
 
+type StateKey =
+    number : int
+    keeper : Keeper
+
 type Way =
     Press
     Over
@@ -119,11 +123,12 @@ type Floating =
         gap : float
         shift : float
     Covering
+    Insistent
 
 type Floats =
     keeper : Keeper
     place : Floating
-    home : int
+    home : Option<StateKey>
 
 type Element =
     kind : shadcn_ui::PieceKind
@@ -145,7 +150,7 @@ type Element =
     marks : List<Telling>
     echoes : Option<Keeper>
     anchors : List<Keeper>
-    homes : List<int>
+    homes : List<StateKey>
     floats : Option<Floats>
     kids : List<Element>
 
@@ -176,8 +181,7 @@ type Passed =
     size : float
 
 type Kept =
-    keeper : Keeper
-    number : int
+    key : StateKey
     values : List<Value>
     holder : Element
 
@@ -185,3 +189,22 @@ type Afloat =
     element : Element
     place : Floating
     anchor : int
+
+type Remembered =
+    key : StateKey
+    values : List<Value>
+
+type Risen =
+    popup : Afloat
+    spot : shadcn_ui::Spot
+
+type Mounted =
+    title : string
+    setting : Setting
+    root : Element
+    memory : List<Remembered>
+    place : shadcn_ui::Area
+    box : shadcn_ui::Boxed
+    over : List<Risen>
+    touch : shadcn_ui::Touch
+    lively : bool

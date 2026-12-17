@@ -415,15 +415,27 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion.png") });
 });
 
-const accordionGoldenThemes = process.env.SHADCN_GALLERY_GOLDENS === "1" ? ["light", "dark"] : [];
-for (const colorScheme of accordionGoldenThemes) {
+async function openGoldenPage(page, route, colorScheme) {
+  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+  expect(deployedSite ?? process.env.SHADCN_GALLERY_BUNDLE).toBeTruthy();
+  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+  await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+  const response = await page.goto(new URL(route, site).href);
+  expect(response?.status()).toBe(200);
+}
+
+function matchGalleryGoldens(shots, fixture) {
+  const goldens = fileURLToPath(new URL(`./goldens/${fixture}/`, import.meta.url));
+  const args = ["goldens", shots, goldens, "--allow", "0", "--shade", "0"];
+  if (process.env.OSPREY_UPDATE_GOLDENS === "1") args.push("--update");
+  execFileSync(process.env.OSPREY_NATIVE ?? "osprey-native", args, { stdio: "inherit" });
+}
+
+const goldenThemes = process.env.SHADCN_GALLERY_GOLDENS === "1" ? ["light", "dark"] : [];
+for (const colorScheme of goldenThemes) {
   for (const family of ["base", "aria", "radix"]) {
     test(`FerroUI WASM Accordion goldens in ${family} ${colorScheme} [SHADCN-ACCORDION-ROOM]`, async ({ page }, testInfo) => {
-      const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
-      expect(deployedSite ?? process.env.SHADCN_GALLERY_BUNDLE).toBeTruthy();
-      const site = new URL(deployedSite ?? `${serverHandle.url}/`);
-      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-      await page.goto(new URL(`shadcn/components/${family}/accordion/`, site).href);
+      await openGoldenPage(page, `shadcn/components/${family}/accordion/`, colorScheme);
       const gallery = page.getByRole("region", { name: "Component gallery" });
       const canvas = gallery.locator("canvas");
       const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
@@ -454,12 +466,40 @@ for (const colorScheme of accordionGoldenThemes) {
       await capture("keyboard-focus");
       expect(await page.locator("#osprey-diagnostics").textContent()).toBe("");
 
-      const goldens = fileURLToPath(new URL(`./goldens/accordion/macos-26/${colorScheme}/${family}/`, import.meta.url));
-      const args = ["goldens", shots, goldens, "--allow", "0", "--shade", "0"];
-      if (process.env.OSPREY_UPDATE_GOLDENS === "1") args.push("--update");
-      execFileSync(process.env.OSPREY_NATIVE ?? "osprey-native", args, { stdio: "inherit" });
+      matchGalleryGoldens(shots, `accordion/macos-26/${colorScheme}/${family}`);
     });
   }
+
+  test(`FerroUI WASM Select goldens in ${colorScheme} [SHADCN-GALLERY-FERROUI]`, async ({ page }, testInfo) => {
+    await openGoldenPage(page, "shadcn/components/base/select/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const select = gallery.getByRole("button", { name: /^Select a fruit/ }).first();
+    await select.scrollIntoViewIfNeeded();
+    const trigger = await select.boundingBox();
+    expect(trigger).not.toBeNull();
+    const clip = { x: Math.floor(trigger.x) - 34, y: Math.floor(trigger.y) - 140, width: 260, height: 315 };
+    const shots = testInfo.outputPath("shots");
+    const capture = (state) => page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+    const choice = gallery.getByLabel("Blueberry", { exact: true }).first();
+    const last = gallery.getByLabel("Pineapple", { exact: true }).first();
+
+    await expect(last).toHaveCount(0);
+    await capture("closed");
+    await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
+    await expect(choice).toBeVisible();
+    await expect(last).toBeVisible();
+    const option = await choice.boundingBox();
+    expect(option).not.toBeNull();
+    await page.mouse.move(clip.x - 10, trigger.y);
+    await capture("open");
+    await page.mouse.click(option.x + option.width / 2, option.y + option.height / 2);
+    await expect(last).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: /^Blueberry/ }).first()).toBeVisible();
+    await page.mouse.move(clip.x - 10, trigger.y);
+    await capture("selected");
+    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    matchGalleryGoldens(shots, `select/macos-26/${colorScheme}`);
+  });
 }
 
 test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected value [SHADCN-GALLERY-FERROUI]", async ({ page }) => {

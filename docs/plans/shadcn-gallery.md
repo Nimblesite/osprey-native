@@ -49,8 +49,8 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
 
 The local website embeds FerroUI WASM at the index and all 198 component addresses. The Chromium suite checks the live
 Accordion, Dropdown Menu, Dialog, and Select, including the selected value after the popup closes. It compares 18 exact
-Accordion goldens across three families, two themes and three states. The native app suite checks all seven Accordion
-examples, the first example's animation and the size of the frames a long article sends to the browser.
+Accordion goldens across three families, two themes and three states, plus six Select goldens. The native app suite
+checks all seven Accordion examples, the first example's animation and the frames a long article sends to the browser.
 
 Full parity still requires shaped Arabic and Hebrew text, shortcut symbols, emoji, accessible page text and comparison of
 each preview and animation. [Text measurement](https://github.com/Nimblesite/osprey/issues/646) · [Accessible roles](https://github.com/Nimblesite/osprey/issues/627) ·
@@ -182,6 +182,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] Every preview's animations, ticked only with the component they belong to
 - [ ] Goldens for every preview on both hosts, in CI, movement included
   - [x] The live FerroUI WASM Accordion demo compares closed, expanded and keyboard-focused pictures in both themes and all three families (376257a0). The macOS 26 CI job uses the shared golden comparer.
+  - [x] The live FerroUI WASM Select demo compares the closed picker, the open menu and the picker after choosing Blueberry, in both themes.
 - [x] The native gallery and font suites run in CI with a 95.3% line coverage gate for the gallery app (d539fffb).
 
 ## Who does what

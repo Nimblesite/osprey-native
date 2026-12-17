@@ -418,7 +418,7 @@ native-website-gallery: shadcn-gallery-website
 .PHONY: website-gallery-goldens
 website-gallery-goldens: native-website goldens-launcher
 	cd src/toolchain/osprey-native-website && npx playwright install chromium
-	cd src/toolchain/osprey-native-website && OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" SHADCN_GALLERY_GOLDENS=1 npx playwright test tests/shadcn-section.spec.mjs --grep 'Accordion goldens'
+	cd src/toolchain/osprey-native-website && OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" SHADCN_GALLERY_GOLDENS=1 npx playwright test tests/shadcn-section.spec.mjs --grep '(Accordion|Select) goldens'
 
 ## website-test: The Osprey Native website's browser journeys against its built site, writing the
 ##               line coverage of its script to $(NATIVE_COVERAGE_DIR)/website.lcov.

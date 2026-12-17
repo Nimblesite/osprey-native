@@ -8,8 +8,9 @@ module Resizable
 
     (** `<ResizablePanelGroup orientation className>`. *)
     set (horizontal, classes, kids) =
+        side = if horizontal => ValHorizontal else ValVertical
         one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotResizablePanelGroup, [], mapList (kids, \kid => crossing (horizontal, kid))), classes), OtherRole, "")
-        Elements::so (one, TraitDataOrientation, if horizontal => ValHorizontal else ValVertical)
+        Elements::so (Elements::so (one, TraitDataOrientation, side), TraitAriaOrientation, side)
 
     (** `<ResizablePanelGroup className>`: side by side. *)
     export group (classes, kids) = set (true, classes, kids)

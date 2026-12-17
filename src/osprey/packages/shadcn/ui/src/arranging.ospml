@@ -542,3 +542,25 @@ module Arranging
             high = known (tall, box.tall)
             hung = hanging (box, 0.0, 0.0)
             if isEmpty hung => box else scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge)))), lay)
+
+    (** `node` laid out as a floating popup inside `room`: uncollected lifted boxes (such as a tooltip arrow) hang from the popup's own box.
+    # Examples
+    ```osprey
+    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
+    plain = Dresses::plain ()
+    arrow = grown (plain(standing = Lifted, wide = Exact(share = 0.0, points = 10.0), tall = Exact(share = 0.0, points = 10.0)), [])
+    tip = grown (plain(tall = Exact(share = 0.0, points = 28.0)), [arrow])
+    match try (Arranging::popup (tip, 80.0, Some(value = 900.0)))
+        Success box => print "${box.wide} ${box.tall} ${length box.spots}"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    80.0 28.0 1
+    ```
+    *)
+    export popup (node : Grown, wide, room) =
+        box = arrange (node, wide, None, room)
+        lay = node.dress.lay
+        if lay.standing != InFlow => box else
+            hung = hanging (box, 0.0, 0.0)
+            if isEmpty hung => box else scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, box.tall, lay.edge)))), lay)

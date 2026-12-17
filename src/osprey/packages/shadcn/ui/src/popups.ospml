@@ -64,7 +64,7 @@ module Popups
     export placed (place, node : Grown, anchor, window : Area) = match place
         Covering | Insistent => Spot(x = window.left, y = window.top, box = Arranging::stage (node, window.wide, Some(value = window.tall)))
         _ =>
-            box = Arranging::arrange (node, Arranging::fitted (node, window.wide - margin * 2.0), None, Some(value = window.tall))
+            box = Arranging::popup (node, Arranging::fitted (node, window.wide - margin * 2.0), Some(value = window.tall))
             // Upstream stands a popup on whole points.
             at = beside (place, anchor, window, box.wide, box.tall)
             Spot(x = floor (at.left + 0.5), y = floor (at.top + 0.5), box = box)

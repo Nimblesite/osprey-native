@@ -15,7 +15,7 @@ module Checkbox
         box(marks = [mark])
 
     wired (held, value, label) =
-        base = Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (held, value)]), CheckRole, label)
+        base = Elements::styled (Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (held, value)]), CheckRole, label), "data-disabled:opacity-50")
         clickable = Elements::pressing (base, held, Flip, value)
         Elements::marked (clickable, held, value, Selected, onTraits (), offTraits ())
 
@@ -76,7 +76,7 @@ module Checkbox
     ```
     *)
     export indeterminate (checkedHeld, shownHeld, label) =
-        base = Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (shownHeld, On)]), CheckRole, label)
+        base = Elements::styled (Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (shownHeld, On)]), CheckRole, label), "data-disabled:opacity-50")
         p1 = Elements::pressing (base, checkedHeld, Flip, On)
         p2 = Elements::pressing (p1, shownHeld, Flip, On)
         m1 = Elements::marked (p2, checkedHeld, On, Unspoken, onTraits (), offTraits ())

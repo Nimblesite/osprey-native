@@ -36,7 +36,7 @@ module Wording
             before = keptLine (all, owner, look, line, wraps)
             keptLines (Reading(tokens = listPrepend before.tokens Break, before = 0.0), owner, look, rest, wraps)
 
-    say (all : Reading, owner, look, text, kept, wraps) = if kept => keptLines (all, owner, look, split text "⏎" ?: [text], wraps) else sentence (all, owner, look, text)
+    say (all : Reading, owner, look, text, kept, wraps) = if kept => keptLines (all, owner, look, split (replace text "\n" "⏎" ?: text) "⏎" ?: [text], wraps) else sentence (all, owner, look, text)
 
     token (owner, kept, wraps) = \(all : Reading, one : Grown) => if
         one.piece.kind == Said => say (all, owner, one.look, one.piece.text, kept, wraps)

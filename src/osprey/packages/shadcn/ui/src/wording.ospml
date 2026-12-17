@@ -8,13 +8,17 @@ module Wording
         lay = one.dress.lay
         one.piece.kind != Said && (lay.shape != Inline || one.piece.kind == Picture || lay.pad.left + lay.pad.right + lay.edge.left > 0.0 || one.look.paint != design::NoPaint)
 
-    word (owner, look) = \(all : Reading, text) => if text == "" => all(spaced = true) else Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, spaced = all.spaced)), spaced = true)
+    word (owner, look, space) = \(all : Reading, text) => if
+        text != "" => Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, before = all.before)), before = space)
+        all.before == 0.0 => all(before = space)
+        else => all
 
-    sentence (all : Reading, owner, look, text) =
-        done = foldList (split text " " ?: [text], all, word (owner, look))
-        done(spaced = endsWith (text, " "))
+    sentence (all : Reading, owner, look, text) = if text == "" => all else
+        space = Painter::wide (look, " ")
+        done = foldList (split text " " ?: [text], all, word (owner, look, space))
+        if endsWith (text, " ") => done else done(before = 0.0)
 
-    verbatim (all : Reading, owner, look, text) = if text == "" => all else Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, spaced = false)), spaced = false)
+    verbatim (all : Reading, owner, look, text) = if text == "" => all else Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, before = 0.0)), before = 0.0)
 
     brokenWords (all, owner, look, words) = match words
         [] => all
@@ -30,19 +34,19 @@ module Wording
         [line] => keptLine (all, owner, look, line, wraps)
         [line, ...rest] =>
             before = keptLine (all, owner, look, line, wraps)
-            keptLines (Reading(tokens = listPrepend before.tokens Break, spaced = false), owner, look, rest, wraps)
+            keptLines (Reading(tokens = listPrepend before.tokens Break, before = 0.0), owner, look, rest, wraps)
 
     say (all : Reading, owner, look, text, kept, wraps) = if kept => keptLines (all, owner, look, split text "⏎" ?: [text], wraps) else sentence (all, owner, look, text)
 
     token (owner, kept, wraps) = \(all : Reading, one : Grown) => if
         one.piece.kind == Said => say (all, owner, one.look, one.piece.text, kept, wraps)
-        one.dress.lay.breaks => Reading(tokens = listPrepend all.tokens Break, spaced = false)
-        solid one => Reading(tokens = listPrepend all.tokens (Atom(node = one, spaced = all.spaced)), spaced = false)
+        one.dress.lay.breaks => Reading(tokens = listPrepend all.tokens Break, before = 0.0)
+        solid one => Reading(tokens = listPrepend all.tokens (Atom(node = one, before = all.before)), before = 0.0)
         else => foldList (one.kids, all, token (one.piece.number, kept, wraps))
 
     (** The words and small boxes of `nodes`, in order. *)
     export tokens (nodes, owner, kept, wraps) =
-        read = foldList (nodes, Reading(tokens = [], spaced = false), token (owner, kept, wraps))
+        read = foldList (nodes, Reading(tokens = [], before = 0.0), token (owner, kept, wraps))
         listReverse read.tokens
 
     (** How wide a token is on its line. *)
@@ -52,12 +56,11 @@ module Wording
         Break => 0.0
 
     lead token = match token
-        Word _ _ look spaced => if spaced => Painter::wide (look, " ") else 0.0
-        Atom _ spaced => if spaced => 4.0 else 0.0
+        Word _ _ _ before | Atom _ before => before
         Break => 0.0
 
     inkWidth token = match token
-        Word _ text look false => if endsWith (text, " ") => Painter::wide (look, trim text) else wide token
+        Word _ text look _ => if endsWith (text, " ") => Painter::wide (look, trim text) else wide token
         _ => wide token
 
     narrow token = match token
@@ -79,7 +82,7 @@ module Wording
 
     keptSpace line = match line
         [last, ..._] => match last.token
-            Word _ text _ false => endsWith (text, " ")
+            Word _ text _ _ => endsWith (text, " ")
             _ => false
         [] => false
 
@@ -107,8 +110,8 @@ module Wording
         kept = filterList (line.stood, \(one : Stood) => one.x < room)
         match listReverse kept
             [last, ...before] => match last.token
-                Word owner text look spaced =>
-                    trimmed = Word(owner = owner, text = cut (look, text, room - last.x), look = look, spaced = spaced)
+                Word owner text look space =>
+                    trimmed = Word(owner = owner, text = cut (look, text, room - last.x), look = look, before = space)
                     TextLine(stood = listReverse (listPrepend before (last(token = trimmed))), wide = room)
                 _ => line
             [] => line

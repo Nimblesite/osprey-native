@@ -96,21 +96,24 @@ module Arranging
         Atom node _ => one(boxes = [arrange (node, one.wide - Growing::sideways node.dress.lay, None, tall)])
         _ => one
 
+    // A replaced inline box stands on the bottom of its margin box.
+    inlineBase (box : Boxed) = if box.node.piece.kind == Picture => box.tall + points box.node.dress.lay.margin.bottom else stands box
+
     above (one : Stood) = match one.boxes
-        [box, ..._] => stands box + points box.node.dress.lay.margin.top
+        [box, ..._] => inlineBase box + points box.node.dress.lay.margin.top
         [] => match one.token
             Word _ _ look _ => shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
             _ => 0.0
 
     under (one : Stood) = match one.boxes
-        [box, ..._] => box.tall - stands box + points box.node.dress.lay.margin.bottom
+        [box, ..._] => box.tall - inlineBase box + points box.node.dress.lay.margin.bottom
         [] => match one.token
             Word _ _ look _ => look.text.lineHeight - shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
             _ => 0.0
 
     put (x : float, y : float, high : float) = \(all : Filling, one : Stood) => match one.token
         Word owner text look _ => all(runs = listAppend all.runs (Run(owner = owner, text = text, look = look, x = x + one.x, y = y + high - above one, wide = one.wide)))
-        _ => foldList (one.boxes, all, \(sofar : Filling, box : Boxed) => sofar(spots = listAppend sofar.spots (Spot(x = x + one.x + points box.node.dress.lay.margin.left, y = y + high - stands box, box = box))))
+        _ => foldList (one.boxes, all, \(sofar : Filling, box : Boxed) => sofar(spots = listAppend sofar.spots (Spot(x = x + one.x + points box.node.dress.lay.margin.left, y = y + high - inlineBase box, box = box))))
 
     latinAt (text, at) = match codePointAt text at
         Error _ => false

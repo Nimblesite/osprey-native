@@ -250,15 +250,15 @@ type Filling {
 
 # A word, a box or a line break among words.
 union Token {
-    Word { owner: Int, text: String, look: BoxStyle, spaced: Bool }
-    Atom { node: Grown, spaced: Bool }
+    Word { owner: Int, text: String, look: BoxStyle, before: Float }
+    Atom { node: Grown, before: Float }
     Break
 }
 
 # The tokens read so far, and whether a space came last.
 type Reading {
     tokens: List<Token>
-    spaced: Bool
+    before: Float
 }
 
 # A token where it stands on its line.

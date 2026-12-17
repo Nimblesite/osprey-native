@@ -1,0 +1,66 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/switch.tsx`.
+namespace shadcn_ui
+
+(** A toggle switch with a sliding thumb. *)
+module Switch
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switch::sm ())
+    ```
+
+    ```output
+    PropSwitchSize(_0 = SwitchSizeSm)
+    ```
+    *)
+    export sm () = PropSwitchSize(_0 = SwitchSizeSm)
+
+    usual () = [PropSwitchSize(_0 = SwitchSizeDefault)]
+
+    keeper () = Nearest(part = ComponentSwitch)
+
+    checkedTrait () = [Trait(name = TraitDataChecked, value = ValPresent)]
+
+    uncheckedTrait () = [Trait(name = TraitDataUnchecked, value = ValPresent)]
+
+    onTraits () = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
+
+    thumb () = Elements::marked (Elements::part (TagSpan, SlotSwitchThumb, [], []), keeper (), On, Unspoken, checkedTrait (), uncheckedTrait ())
+
+    build (props, label, start) =
+        base = Elements::named (Elements::part (TagSpan, SlotSwitch, Elements::orElse (props, usual ()), [thumb ()]), SwitchRole, label)
+        kept = Elements::keeping (base, keeper (), start)
+        clickable = Elements::pressing (kept, keeper (), Flip, On)
+        Elements::marked (clickable, keeper (), On, Selected, onTraits (), offTraits ())
+
+    (** `<Switch size>`: starts off and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switch::root ([], "Airplane Mode")).role
+    ```
+
+    ```output
+    SwitchRole
+    ```
+    *)
+    export root (props, label) = build (props, label, [])
+
+    (** `<Switch defaultChecked size>`: starts on and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switch::checked ([shadcn_ui::Switch::sm ()], "Airplane Mode")).role
+    ```
+
+    ```output
+    SwitchRole
+    ```
+    *)
+    export checked (props, label) = build (props, label, [On])

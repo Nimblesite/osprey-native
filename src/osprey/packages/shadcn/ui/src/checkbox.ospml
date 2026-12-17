@@ -1,0 +1,49 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/checkbox.tsx`.
+namespace shadcn_ui
+
+(** A control that toggles between checked and unchecked. *)
+module Checkbox
+    keeper () = Nearest(part = ComponentCheckbox)
+
+    onTraits () = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
+
+    indicator () =
+        mark = Telling(keeper = keeper (), value = On, meaning = Unspoken, on = [Trait(name = TraitDataChecked, value = ValPresent)], off = [Trait(name = TraitDataUnchecked, value = ValPresent)], only = true)
+        box = Elements::part (TagSpan, SlotCheckboxIndicator, [], [Elements::icon (IconCheck, "")])
+        box(marks = [mark])
+
+    build (label, start) =
+        base = Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator ()]), CheckRole, label)
+        kept = Elements::keeping (base, keeper (), start)
+        clickable = Elements::pressing (kept, keeper (), Flip, On)
+        Elements::marked (clickable, keeper (), On, Selected, onTraits (), offTraits ())
+
+    (** `<Checkbox>`: starts unchecked and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::root "Accept terms").role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export root label = build (label, [])
+
+    (** `<Checkbox defaultChecked>`: starts checked and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::checked "Accept terms").role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export checked label = build (label, [On])

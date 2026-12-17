@@ -1,0 +1,71 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/native-select.tsx`.
+namespace shadcn_ui
+
+(** A styled native select dropdown. *)
+module NativeSelect
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::NativeSelect::sm ())
+    ```
+
+    ```output
+    PropNativeSelectSize(_0 = NativeSelectSizeSm)
+    ```
+    *)
+    export sm () = PropNativeSelectSize(_0 = NativeSelectSizeSm)
+
+    usual () = [PropNativeSelectSize(_0 = NativeSelectSizeDefault)]
+
+    chevron () = Elements::so (Elements::also (Elements::icon (IconChevronDown, ""), SlotNativeSelectIcon), TraitAriaHidden, ValTrue)
+
+    build (props, label, chosen, off, invalid) =
+        resolved = Elements::orElse (props, usual ())
+        raw = Elements::entry (TagSelect, SlotNativeSelect, resolved, ComboRole, label, chosen, false)
+        flagged = if invalid => Elements::so (raw, TraitAriaInvalid, ValTrue) else raw
+        sel = Elements::disabled (flagged, off)
+        Elements::part (TagDiv, SlotNativeSelectWrapper, resolved, [sel, chevron ()])
+
+    (** `<NativeSelect size>`: a wrapper with the native `<select>` and chevron icon.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::NativeSelect::root ([], "Status", "Todo")).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export root (props, label, chosen) = build (props, label, chosen, false, false)
+
+    (** `<NativeSelect disabled size>`: a disabled native select.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::NativeSelect::disabled ([], "Status", "Disabled")).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export disabled (props, label, chosen) = build (props, label, chosen, true, false)
+
+    (** `<NativeSelect aria-invalid="true" size>`: an invalid native select.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::NativeSelect::invalid ([], "Status", "Error")).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export invalid (props, label, chosen) = build (props, label, chosen, false, true)

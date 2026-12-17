@@ -1,0 +1,79 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/slider.tsx`.
+namespace shadcn_ui
+
+(** A control for choosing one or more values along a range. *)
+module Slider
+    orientTraits vertical = if vertical => [
+        Trait(name = TraitDataVertical, value = ValPresent),
+        Trait(name = TraitDataOrientation, value = ValVertical)] else [
+        Trait(name = TraitDataHorizontal, value = ValPresent),
+        Trait(name = TraitDataOrientation, value = ValHorizontal)]
+
+    withOrient (one : Element, vertical) = foldList (orientTraits vertical, one, \(el, t : Trait) => Elements::so (el, t.name, t.value))
+
+    clamp (v, lo, hi) = if
+        v < lo => lo
+        v > hi => hi
+        else => v
+
+    pct (v, lo, hi) = if hi <= lo => 0.0 else (clamp (v, lo, hi) - lo) * 100.0 / (hi - lo)
+
+    minVal (xs : List<float>, cur) = match xs
+        [] => cur
+        [h, ...t] => minVal (t, if h < cur => h else cur)
+
+    maxVal (xs : List<float>, cur) = match xs
+        [] => cur
+        [h, ...t] => maxVal (t, if h > cur => h else cur)
+
+    bounds (values : List<float>, lo, hi) = match values
+        [] => [0.0, 0.0]
+        [v] => [0.0, pct (v, lo, hi)]
+        [h, ...t] => [pct (minVal (t, h), lo, hi), pct (maxVal (t, h), lo, hi)]
+
+    rangeBox (values, lo, hi, vertical) =
+        pair = bounds (values, lo, hi)
+        start = listGet pair 0 ?: 0.0
+        stop = listGet pair 1 ?: 0.0
+        span = stop - start
+        pos = if vertical => "absolute inset-x-0 bottom-[${start}%] h-[${span}%]" else "relative left-[${start}%] w-[${span}%]"
+        withOrient (Elements::styled (Elements::part (TagDiv, SlotSliderRange, [], []), pos), vertical)
+
+    thumbAt (v, lo, hi, vertical) =
+        p = pct (v, lo, hi)
+        pos = if vertical => "absolute left-1/2 bottom-[${p}%] -translate-x-1/2 translate-y-1/2" else "absolute top-1/2 left-[${p}%] -translate-x-1/2 -translate-y-1/2"
+        withOrient (Elements::styled (Elements::part (TagSpan, SlotSliderThumb, [], []), pos), vertical)
+
+    build (values, lo, hi, vertical) =
+        track = withOrient (Elements::part (TagDiv, SlotSliderTrack, [], [rangeBox (values, lo, hi, vertical)]), vertical)
+        thumbs = mapList (values, \v => thumbAt (v, lo, hi, vertical))
+        control = withOrient (Elements::part (TagDiv, SlotSliderControl, [], listPrepend thumbs track), vertical)
+        withOrient (Elements::named (Elements::part (TagDiv, SlotSlider, [], [control]), OtherRole, ""), vertical)
+
+    (** Horizontal `<Slider defaultValue min max>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slider::root ([75.0], 0.0, 100.0)).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export root (values, lo, hi) = build (values, lo, hi, false)
+
+    (** Vertical `<Slider orientation="vertical" defaultValue min max>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slider::vertical ([50.0], 0.0, 100.0)).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export vertical (values, lo, hi) = build (values, lo, hi, true)

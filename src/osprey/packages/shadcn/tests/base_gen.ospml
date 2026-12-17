@@ -232,22 +232,38 @@ module BaseGen
             make (before, after))
 
     mergeSlot (acc, one : BaseSlot) =
-        existing = filterList (acc, \s => s.name == one.name)
+        existing = filterList (acc, \s => s.ctor == one.ctor)
         if
-            one.name == emptyStr () => acc
+            one.ctor == emptyStr () => acc
             isEmpty existing => listAppend acc one
-            else => mapList (acc, \s => if s.name == one.name && s.rawClasses == emptyStr () && one.rawClasses != emptyStr () => s(rawClasses = one.rawClasses) else s)
+            else => mapList (acc, \s => if s.ctor == one.ctor && s.rawClasses == emptyStr () && one.rawClasses != emptyStr () => s(rawClasses = one.rawClasses) else s)
 
-    extraInputGroupSlot (comp, cvas) = if comp != "input-group" => [] else
-        match filterList (cvas, \(c : CvaDef) => c.name == "inputGroupButtonVariants")
-            [def, ..._] => [BaseSlot(name = "input-group-button", ctor = "SlotInputGroupButton", comp = comp, compCtor = "ComponentInputGroup", rawClasses = def.baseClasses)]
-            [] => []
+    slotByCn (cvas, src, cnToken, ctor, slotName, comp, compCtor) = match split src cnToken ?: []
+        [before, after, ..._] =>
+            tagStart = lastStart (before, "<")
+            head = substring (before, tagStart, length before) ?: emptyStr ()
+            tail = substring (after, 0, tagEnd (after, 0, 0)) ?: emptyStr ()
+            [BaseSlot(name = slotName, ctor = ctor, comp = comp, compCtor = compCtor, rawClasses = classesInChunk (cvas, "${head}${cnToken}${tail}"))]
+        _ => []
+
+    extraSlots (comp, src, cvas, compCtor) = match comp
+        "field" => slotByCn (cvas, src, "cn-field-title", "SlotFieldTitle", "field-label", comp, compCtor)
+        "input-group" =>
+            btn = match filterList (cvas, \(c : CvaDef) => c.name == "inputGroupButtonVariants")
+                [def, ..._] => [BaseSlot(name = "input-group-button", ctor = "SlotInputGroupButton", comp = comp, compCtor = compCtor, rawClasses = def.baseClasses)]
+                [] => []
+            txt = slotByCn (cvas, src, "cn-input-group-text", "SlotInputGroupText", emptyStr (), comp, compCtor)
+            ta = slotByCn (cvas, src, "cn-input-group-textarea", "SlotInputGroupTextarea", "input-group-control", comp, compCtor)
+            listConcat (listConcat btn txt) ta
+        "radio-group" => slotByCn (cvas, src, "cn-radio-group-indicator-icon", "SlotRadioGroupIndicatorIcon", emptyStr (), comp, compCtor)
+        "slider" => slotByCn (cvas, src, "cn-slider ", "SlotSliderControl", emptyStr (), comp, compCtor)
+        _ => []
 
     slotsOfFile (comp, src, cvas) =
         compCtor = "Component${CatalogGen::pascal comp}"
         jsx = scanMarkers (src, "data-slot=\"", \(b, a) => slotFromJsx (cvas, b, a))
         rendered = scanMarkers (src, "slot: \"", \(b, a) => slotFromRender (cvas, b, a))
-        raw = listConcat (listConcat jsx rendered) (extraInputGroupSlot (comp, cvas))
+        raw = listConcat (listConcat jsx rendered) (extraSlots (comp, src, cvas, compCtor))
         owned = filterList (raw, \(s : BaseSlot) => !(comp == "combobox" && s.name == "input-group-button"))
         merged = foldList (owned, [], mergeSlot)
         mapList (merged, \s => s(comp = comp, compCtor = compCtor))

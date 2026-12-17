@@ -80,10 +80,11 @@ module BaseStylesTest
         slots = StyleTables::allSlots ()
         cns = StyleTables::allCn ()
         expect (length comps, 64)
-        expect (length slots, 386)
+        expect (length slots, 391)
         expect (length cns, 447)
         expect (length (Upstream::dedup (mapList (comps, StyleTables::componentName))), 64)
-        expect (length (Upstream::dedup (mapList (slots, StyleTables::slotName))), 386)
+        namedSlots = filterList (mapList (slots, StyleTables::slotName), \n => n != "")
+        expect (length (Upstream::dedup namedSlots), 386)
         expect (length (Upstream::dedup (mapList (cns, StyleTables::cnName))), 447)
         forEachList (StyleTables::presets (), checkPreset)
 

@@ -248,6 +248,7 @@ union Slot {
     SlotFieldSeparator
     SlotFieldSeparatorContent
     SlotFieldError
+    SlotFieldTitle
     SlotHoverCard
     SlotHoverCardTrigger
     SlotHoverCardPortal
@@ -256,6 +257,8 @@ union Slot {
     SlotInputGroupAddon
     SlotInputGroupControl
     SlotInputGroupButton
+    SlotInputGroupText
+    SlotInputGroupTextarea
     SlotInputOtp
     SlotInputOtpGroup
     SlotInputOtpSlot
@@ -357,6 +360,7 @@ union Slot {
     SlotRadioGroup
     SlotRadioGroupItem
     SlotRadioGroupIndicator
+    SlotRadioGroupIndicatorIcon
     SlotResizablePanelGroup
     SlotResizablePanel
     SlotResizableHandle
@@ -415,6 +419,7 @@ union Slot {
     SlotSliderTrack
     SlotSliderRange
     SlotSliderThumb
+    SlotSliderControl
     SlotSpinner
     SlotSwitch
     SlotSwitchThumb

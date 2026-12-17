@@ -3,7 +3,16 @@ namespace shadcn_letters
 
 (** The signs of a keyboard's keys, which Geist lacks. *)
 module Signs
-    (** The sign `code`, or a space `wide` across. *)
+    (** The sign `code`, or a space `wide` across.
+    # Examples
+    ```osprey
+    one = Signs::drawn (8629, 250.0)
+    print "${one.advance} ${startsWith (one.outline, \"M322 -97L99 -318\")} ${Signs::drawn (65, 250.0)}"
+    ```
+    ```output
+    996.0 true { advance: 250.0, outline: "" }
+    ```
+    *)
     export drawn (code, wide) = match code
         8629 => Glyph(advance = 996.0, outline = "M322 -97L99 -318L322 -540ZM252 -272L252 -364L894 -364L894 -272ZM804 -272L804 -728L896 -728L896 -272Z")
         8679 => Glyph(advance = 1054.0, outline = "M87 -344L527 -784L967 -344L744 -344L744 0L310 0L310 -344ZM273 -417L398 -417L398 -73L656 -73L656 -417L780 -417L527 -670Z")
@@ -19,7 +28,15 @@ module Signs
 
 (** Geist's outlines. *)
 module Outlines
-    (** Geist Regular's character `code`, a key's sign, or a space. *)
+    (** Geist Regular's character `code`, a key's sign, or a space.
+    # Examples
+    ```osprey
+    print "${(Outlines::regular 33).advance} ${(Outlines::regular 32).advance} ${(Outlines::regular 8629).advance}"
+    ```
+    ```output
+    213.0 250.0 996.0
+    ```
+    *)
     export regular code = match code
         32 => Glyph(advance = 250.0, outline = "")
         33 => Glyph(advance = 213.0, outline = "M83 -205Q80 -240 76 -289Q73 -338 70 -389Q67 -440 67 -480L67 -710L153 -710L153 -480Q153 -440 150 -389Q148 -338 144 -289Q141 -240 138 -205ZM50 0L50 -113L163 -113L163 0Z")
@@ -136,7 +153,15 @@ module Outlines
         8722 => Glyph(advance = 520.0, outline = "M40 -256L40 -334L480 -334L480 -256Z")
         _ => Signs::drawn (code, 250.0)
 
-    (** Geist Medium's character `code`, a key's sign, or a space. *)
+    (** Geist Medium's character `code`, a key's sign, or a space.
+    # Examples
+    ```osprey
+    print "${(Outlines::medium 65).advance} ${(Outlines::medium 32).advance} ${(Outlines::medium 8629).advance}"
+    ```
+    ```output
+    689.0 243.0 996.0
+    ```
+    *)
     export medium code = match code
         32 => Glyph(advance = 243.0, outline = "")
         33 => Glyph(advance = 228.0, outline = "M82 -212Q78 -247 74 -296Q70 -344 66 -395Q63 -445 63 -485L63 -710L171 -710L171 -485Q171 -445 168 -395Q165 -344 160 -296Q156 -247 153 -212ZM49 0L49 -126L179 -126L179 0Z")
@@ -253,7 +278,15 @@ module Outlines
         8722 => Glyph(advance = 528.0, outline = "M40 -246L40 -338L488 -338L488 -246Z")
         _ => Signs::drawn (code, 243.0)
 
-    (** Geist SemiBold's character `code`, a key's sign, or a space. *)
+    (** Geist SemiBold's character `code`, a key's sign, or a space.
+    # Examples
+    ```osprey
+    print "${(Outlines::semibold 65).advance} ${(Outlines::semibold 32).advance} ${(Outlines::semibold 8629).advance}"
+    ```
+    ```output
+    709.0 236.0 996.0
+    ```
+    *)
     export semibold code = match code
         32 => Glyph(advance = 236.0, outline = "")
         33 => Glyph(advance = 243.0, outline = "M81 -220Q77 -254 72 -302Q67 -350 63 -401Q59 -451 59 -491L59 -710L189 -710L189 -491Q189 -451 185 -401Q182 -350 177 -302Q172 -254 168 -220ZM48 0L48 -140L194 -140L194 0Z")
@@ -370,7 +403,15 @@ module Outlines
         8722 => Glyph(advance = 536.0, outline = "M40 -236L40 -343L496 -343L496 -236Z")
         _ => Signs::drawn (code, 236.0)
 
-    (** Geist Mono's character `code`, a key's sign, or a space. *)
+    (** Geist Mono's character `code`, a key's sign, or a space.
+    # Examples
+    ```osprey
+    print "${(Outlines::mono 65).advance} ${(Outlines::mono 32).advance} ${(Outlines::mono 8629).advance}"
+    ```
+    ```output
+    600.0 600.0 996.0
+    ```
+    *)
     export mono code = match code
         32 => Glyph(advance = 600.0, outline = "")
         33 => Glyph(advance = 600.0, outline = "M273 -209Q270 -244 266 -292Q262 -340 259 -390Q257 -440 257 -480L257 -710L343 -710L343 -480Q343 -440 340 -390Q338 -340 334 -292Q331 -244 328 -209ZM238 0L238 -122L362 -122L362 0Z")

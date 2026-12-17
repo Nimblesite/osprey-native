@@ -3,6 +3,15 @@ namespace shadcn_letters
 
 (** The gallery's ArabicForms font data. *)
 module ArabicForms
+    (** The Noto Arabic glyph of each of `code`'s four joining forms: isolated, final, initial and medial, or none for a character that is not a joining letter.
+    # Examples
+    ```osprey
+    print "${ArabicForms::forms 1575} ${ArabicForms::forms 1576} ${ArabicForms::forms 1600} ${ArabicForms::forms 0}"
+    ```
+    ```output
+    [45, 45, 46, 46] [99, 101, 100, 103] [602, 602, 602, 602] []
+    ```
+    *)
     export forms code = match code
         1545 => [937, 937, 937, 937]
         1546 => [936, 936, 936, 936]
@@ -250,6 +259,15 @@ module ArabicForms
         1790 => [1203, 1203, 1203, 1203]
         1791 => [491, 493, 492, 494]
         _ => []
+    (** The lam-alef ligature `code` forms with a lam: its plain glyph and the one that joins what follows it, or none for any other alef.
+    # Examples
+    ```osprey
+    print "${ArabicForms::lamAlef 1570} ${ArabicForms::lamAlef 1575} ${ArabicForms::lamAlef 1576}"
+    ```
+    ```output
+    [708, 709] [699, 700] []
+    ```
+    *)
     export lamAlef code = match code
         1570 => [708, 709]
         1571 => [702, 703]

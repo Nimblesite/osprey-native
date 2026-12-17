@@ -3,14 +3,30 @@ namespace shadcn_letters
 
 (** Geist's standard substitutions and their outlines. *)
 module Ligatures
-    (** The first shaping code, above the Unicode range. *)
+    (** The first shaping code, above the Unicode range.
+    # Examples
+    ```osprey
+    print "${Ligatures::first} ${Ligatures::first > 1114111}"
+    ```
+    ```output
+    1114112 true
+    ```
+    *)
     export first = 1114112
 
     startsAt (text, at, wanted, letter) = match byteAt wanted letter
         Error _ => true
         Success code => (byteAt text (satAdd at letter) ?: -1) == code && startsAt (text, at, wanted, satAdd letter 1)
 
-    (** The substituted outline and bytes it uses, or none, in Geist Regular. *)
+    (** The substituted outline and bytes it uses, or none, in Geist Regular.
+    # Examples
+    ```osprey
+    print "${Ligatures::proportional (\"a -> b\", 2, 45)} ${Ligatures::proportional (\"fi\", 0, 102)} ${Ligatures::proportional (\"ab\", 0, 97)}"
+    ```
+    ```output
+    [1114855, 2] [1114600, 2] []
+    ```
+    *)
     export proportional (text, at, code) = match code
         45 => if
             startsAt (text, at, "--->", 0) => [1114853, 4]
@@ -33,7 +49,15 @@ module Ligatures
             else => []
         _ => []
 
-    (** The substituted outline and bytes it uses, or none, in Geist Mono. *)
+    (** The substituted outline and bytes it uses, or none, in Geist Mono.
+    # Examples
+    ```osprey
+    print "${Ligatures::mono (\"a -> b\", 2, 45)} ${Ligatures::mono (\"!==\", 0, 33)} ${Ligatures::mono (\"ab\", 0, 97)}"
+    ```
+    ```output
+    [1114818, 2] [1114830, 3] []
+    ```
+    *)
     export mono (text, at, code) = match code
         33 => if
             startsAt (text, at, "!==", 0) => [1114830, 3]
@@ -134,7 +158,16 @@ module Ligatures
             else => []
         _ => []
 
-    (** A substituted Geist Regular outline, by its shaping code. *)
+    (** A substituted Geist Regular outline, by its shaping code.
+    # Examples
+    ```osprey
+    one = Ligatures::regularOutline 1114855
+    print "${one.advance} ${startsWith (one.outline, \"M62 -316L62 -394\")} ${(Ligatures::regularOutline 1114818).advance}"
+    ```
+    ```output
+    1200.0 true 0.0
+    ```
+    *)
     export regularOutline code = match code
         1114599 => Glyph(advance = 683.0, outline = "M132 0L132 -456L60 -456L60 -530L132 -530L132 -578Q132 -637 166 -674Q200 -710 272 -710L356 -710L356 -636L278 -636Q247 -636 231 -619Q216 -602 216 -572L216 -530L349 -530L349 -456L216 -456L216 0ZM420 0L420 -456L348 -456L348 -530L420 -530L420 -578Q420 -637 454 -674Q488 -710 560 -710L644 -710L644 -636L566 -636Q535 -636 519 -619Q504 -602 504 -572L504 -530L637 -530L637 -456L504 -456L504 0Z")
         1114600 => Glyph(advance = 599.0, outline = "M132 0L132 -456L60 -456L60 -530L132 -530L132 -578Q132 -637 166 -674Q200 -710 272 -710L356 -710L356 -636L278 -636Q247 -636 231 -619Q216 -602 216 -572L216 -530L349 -530L349 -456L216 -456L216 0ZM435 0L435 -530L519 -530L519 0ZM433 -613L433 -711L521 -711L521 -613Z")
@@ -149,7 +182,15 @@ module Ligatures
         1114922 => Glyph(advance = 1200.0, outline = "M484 -44L373 -44L62 -355L372 -666L483 -666L211 -394L1138 -394L1138 -316L213 -316Z")
         _ => Glyph(advance = 0.0, outline = "")
 
-    (** A substituted Geist Medium outline, by its shaping code. *)
+    (** A substituted Geist Medium outline, by its shaping code.
+    # Examples
+    ```osprey
+    print "${(Ligatures::mediumOutline 1114599).advance} ${(Ligatures::mediumOutline 1114855).advance} ${isEmpty ((Ligatures::mediumOutline 0).outline)}"
+    ```
+    ```output
+    720.0 1200.0 true
+    ```
+    *)
     export mediumOutline code = match code
         1114599 => Glyph(advance = 720.0, outline = "M129 0L129 -445L55 -445L55 -532L129 -532L129 -566Q129 -632 166 -671Q203 -710 281 -710L376 -710L376 -623L296 -623Q235 -623 235 -560L235 -532L368 -532L368 -445L235 -445L235 0ZM437 0L437 -445L363 -445L363 -532L437 -532L437 -566Q437 -632 474 -671Q511 -710 589 -710L684 -710L684 -623L604 -623Q543 -623 543 -560L543 -532L676 -532L676 -445L543 -445L543 0Z")
         1114600 => Glyph(advance = 633.0, outline = "M129 0L129 -445L55 -445L55 -532L129 -532L129 -566Q129 -632 166 -671Q203 -710 281 -710L376 -710L376 -623L296 -623Q235 -623 235 -560L235 -532L368 -532L368 -445L235 -445L235 0ZM452 0L452 -532L558 -532L558 0ZM450 -609L450 -715L560 -715L560 -609Z")
@@ -164,7 +205,15 @@ module Ligatures
         1114922 => Glyph(advance = 1200.0, outline = "M498 -44L373 -44L62 -355L372 -666L497 -666L235 -404L1138 -404L1138 -305L237 -305Z")
         _ => Glyph(advance = 0.0, outline = "")
 
-    (** A substituted Geist SemiBold outline, by its shaping code. *)
+    (** A substituted Geist SemiBold outline, by its shaping code.
+    # Examples
+    ```osprey
+    print "${(Ligatures::semiboldOutline 1114599).advance} ${(Ligatures::semiboldOutline 1114855).advance} ${(Ligatures::semiboldOutline 0).advance}"
+    ```
+    ```output
+    757.0 1200.0 0.0
+    ```
+    *)
     export semiboldOutline code = match code
         1114599 => Glyph(advance = 757.0, outline = "M127 0L127 -435L51 -435L51 -534L127 -534L127 -555Q127 -627 167 -669Q207 -710 291 -710L395 -710L395 -611L315 -611Q255 -611 255 -548L255 -534L388 -534L388 -435L255 -435L255 0ZM455 0L455 -435L379 -435L379 -534L455 -534L455 -555Q455 -627 495 -669Q535 -710 619 -710L723 -710L723 -611L643 -611Q583 -611 583 -548L583 -534L716 -534L716 -435L583 -435L583 0Z")
         1114600 => Glyph(advance = 668.0, outline = "M127 0L127 -435L51 -435L51 -534L127 -534L127 -555Q127 -627 167 -669Q207 -710 291 -710L395 -710L395 -611L315 -611Q255 -611 255 -548L255 -534L388 -534L388 -435L255 -435L255 0ZM469 0L469 -534L597 -534L597 0ZM467 -605L467 -719L600 -719L600 -605Z")
@@ -179,7 +228,15 @@ module Ligatures
         1114922 => Glyph(advance = 1200.0, outline = "M512 -43L373 -43L62 -354L372 -665L511 -665L259 -414L1138 -414L1138 -295L261 -295Z")
         _ => Glyph(advance = 0.0, outline = "")
 
-    (** A substituted Geist Mono outline, by its shaping code. *)
+    (** A substituted Geist Mono outline, by its shaping code.
+    # Examples
+    ```osprey
+    print "${(Ligatures::monoOutline 1114830).advance} ${(Ligatures::monoOutline 1114818).advance} ${(Ligatures::monoOutline 0).advance}"
+    ```
+    ```output
+    600.0 600.0 0.0
+    ```
+    *)
     export monoOutline code = match code
         1114825 => Glyph(advance = 600.0, outline = "M-123 -364L-123 -442L317 -442L317 -364ZM-945 -206L-945 -365L-783 -365L-783 -206ZM-544 -206L-544 -365L-382 -365L-382 -206ZM-123 -157L-123 -235L317 -235L317 -157Z")
         1114824 => Glyph(advance = 600.0, outline = "M-807 0L-807 -122L-683 -122L-683 0ZM-362 0L-362 -122L-238 -122L-238 0ZM82 0L82 -122L206 -122L206 0Z")

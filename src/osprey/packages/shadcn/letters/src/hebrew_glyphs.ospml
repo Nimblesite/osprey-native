@@ -3,7 +3,16 @@ namespace shadcn_letters
 
 (** The gallery's HebrewGlyphs font data. *)
 module HebrewGlyphs
-    (** The glyph's outline and advance. *)
+    (** The glyph's outline and advance.
+    # Examples
+    ```osprey
+    one = HebrewGlyphs::glyph 1488
+    print "${one.advance} ${startsWith (one.outline, \"M450 0L193 -382\")} ${HebrewGlyphs::glyph 65}"
+    ```
+    ```output
+    606.0 true { advance: 0.0, outline: "" }
+    ```
+    *)
     export glyph code = match code
         1425 => Glyph(advance = 0.0, outline = "M50 237L50 214Q50 173 66 152Q82 132 113 127L113 84L161 84L161 127Q194 132 209 152Q225 173 225 214L225 237L178 237L178 215Q178 190 169 179Q160 169 138 169Q115 169 105 179Q96 190 96 215L96 237Z")
         1426 => Glyph(advance = 0.0, outline = "M144 -767Q129 -767 119 -776Q110 -785 110 -804Q110 -824 119 -833Q129 -842 144 -842Q159 -842 168 -833Q178 -824 178 -804Q178 -785 168 -776Q159 -767 144 -767ZM83 -660Q68 -660 59 -669Q50 -678 50 -697Q50 -717 59 -726Q68 -735 83 -735Q98 -735 107 -726Q117 -717 117 -697Q117 -678 107 -669Q98 -660 83 -660ZM205 -660Q190 -660 181 -669Q172 -678 172 -697Q172 -717 181 -726Q190 -735 205 -735Q220 -735 229 -726Q239 -717 239 -697Q239 -678 229 -669Q220 -660 205 -660Z")
@@ -87,7 +96,15 @@ module HebrewGlyphs
         1524 => Glyph(advance = 367.0, outline = "M195 -347Q205 -385 214 -429Q224 -472 232 -515Q241 -557 246 -592L340 -592L347 -581Q338 -546 324 -505Q310 -464 293 -424Q277 -383 261 -347ZM12 -347Q19 -375 26 -407Q33 -439 39 -472Q46 -504 51 -535Q57 -566 61 -592L155 -592L162 -581Q153 -546 139 -505Q125 -464 108 -424Q92 -383 76 -347Z")
         _ => Glyph(advance = 0.0, outline = "")
 
-    (** The OpenType glyph index of this character. *)
+    (** The OpenType glyph index of this character.
+    # Examples
+    ```osprey
+    print "${HebrewGlyphs::index 1488} ${HebrewGlyphs::index 1500} ${HebrewGlyphs::index 65}"
+    ```
+    ```output
+    342 396 0
+    ```
+    *)
     export index code = match code
         1425 => 359
         1426 => 434

@@ -3,7 +3,15 @@ namespace shadcn_letters
 
 (** Each letter's row: for every letter that may follow, two characters in base 40 from `0`, 800 thousandths too many. *)
 module Spacings
-    (** Where a row holds the character `code`, or -1. *)
+    (** Where a row holds the character `code`, or -1.
+    # Examples
+    ```osprey
+    print "${Spacings::slot 32} ${Spacings::slot 65} ${Spacings::slot 126} ${Spacings::slot 160} ${Spacings::slot 31} ${Spacings::slot 127}"
+    ```
+    ```output
+    0 33 94 95 -1 -1
+    ```
+    *)
     export slot code = match code
         160 => 95
         169 => 96
@@ -48,7 +56,15 @@ module Spacings
     row4 () = "D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0DDD0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0DDD0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0DND0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0"
     row5 () = "D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D8D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0"
 
-    (** What follows Geist Regular's character `code`, or nothing when every letter keeps its own width. *)
+    (** What follows Geist Regular's character `code`, or nothing when every letter keeps its own width.
+    # Examples
+    ```osprey
+    print "${Letters::between (GeistRegular, 38, 47)} ${Letters::between (GeistRegular, 65, 33)} ${Spacings::regular 34 == Spacings::regular 39} ${isEmpty (Spacings::regular 0)}"
+    ```
+    ```output
+    0.0 -10.0 true true
+    ```
+    *)
     export regular code = match code
         34 | 39 => row0 ()
         38 => "D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0B<D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0B<D0BPBPD0D0D0D0BPD0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0"
@@ -100,7 +116,15 @@ module Spacings
         8217 | 8221 => row5 ()
         _ => ""
 
-    (** What follows Geist Medium's character `code`, or nothing when every letter keeps its own width. *)
+    (** What follows Geist Medium's character `code`, or nothing when every letter keeps its own width.
+    # Examples
+    ```osprey
+    print "${Letters::between (GeistMedium, 38, 47)} ${Letters::between (GeistMedium, 65, 34)} ${isEmpty (Spacings::medium 0)}"
+    ```
+    ```output
+    0.0 -50.0 true
+    ```
+    *)
     export medium code = match code
         34 | 39 => row0 ()
         38 => "D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0BFD0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0BFD0BWBWD0D0D0D0BWD0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0"
@@ -153,7 +177,15 @@ module Spacings
         8217 | 8221 => row5 ()
         _ => ""
 
-    (** What follows Geist SemiBold's character `code`, or nothing when every letter keeps its own width. *)
+    (** What follows Geist SemiBold's character `code`, or nothing when every letter keeps its own width.
+    # Examples
+    ```osprey
+    print "${Letters::between (GeistSemiBold, 38, 47)} ${Letters::between (GeistSemiBold, 65, 34)} ${isEmpty (Spacings::semibold 0)}"
+    ```
+    ```output
+    0.0 -50.0 true
+    ```
+    *)
     export semibold code = match code
         34 | 39 => row0 ()
         38 => "D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0BPD0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0BPD0C6C6D0D0D0D0C6D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0"

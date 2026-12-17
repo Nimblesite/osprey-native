@@ -29,10 +29,26 @@ module RightToLeft
         Error _ => false
         Success code => if hebrew code || arabic code => true else scanning (text, satAdd at (codePointWidth code ?: 1))
 
-    (** Whether the text needs the right-to-left font layout. *)
+    (** Whether the text needs the right-to-left font layout.
+    # Examples
+    ```osprey
+    print "${RightToLeft::needed \"שלום\"} ${RightToLeft::needed \"مرحبا\"} ${RightToLeft::needed \"hello\"} ${RightToLeft::needed \"\"}"
+    ```
+    ```output
+    true true false false
+    ```
+    *)
     export needed text = scanning (text, 0)
 
-    (** Whether the character belongs to one of the right-to-left fallback fonts. *)
+    (** Whether the character belongs to one of the right-to-left fallback fonts.
+    # Examples
+    ```osprey
+    print "${RightToLeft::fallback 1488} ${RightToLeft::fallback 1608} ${RightToLeft::fallback 65} ${RightToLeft::fallback 8205}"
+    ```
+    ```output
+    true true false false
+    ```
+    *)
     export fallback code = hebrew code || arabic code
 
     neighboring (before, after, base) = if before != 0 && before == after => before else base
@@ -54,7 +70,15 @@ module RightToLeft
                 isEmpty here || way == taken => runs (rest, base, previous, way, listPrepend here code, done)
                 else => runs (rest, base, previous, way, [code], until (taken, here, done))
 
-    (** Runs in visual order. Each contains its direction followed by its logical code points. *)
+    (** Runs in visual order. Each contains its direction followed by its logical code points.
+    # Examples
+    ```osprey
+    print "${join (mapList (RightToLeft::visual \"אב 12\", \run => \"${run.right} ${run.points}\")) \" | \"}"
+    ```
+    ```output
+    false [49, 50] | true [1488, 1489, 32]
+    ```
+    *)
     export visual text =
         points = codePoints (text, 0, [])
         base = if nextStrong points < 0 => 0 - 1 else 1
@@ -87,11 +111,27 @@ module RightToLeft
         125 => 123
         _ => code
 
-    (** The standalone fallback for a Hebrew or Arabic code point, including Arabic digits. *)
+    (** The standalone fallback for a Hebrew or Arabic code point, including Arabic digits.
+    # Examples
+    ```osprey
+    print "${(RightToLeft::standalone 1488).advance} ${(RightToLeft::standalone 1608).advance} ${RightToLeft::standalone 65}"
+    ```
+    ```output
+    606.0 447.0 { advance: 0.0, outline: "" }
+    ```
+    *)
     export standalone code =
         if arabic code => arabicGlyph (at (code, 0)) else HebrewGlyphs::glyph code
 
-    (** One glyph at the current pen without an additional offset. *)
+    (** One glyph at the current pen without an additional offset.
+    # Examples
+    ```osprey
+    print "${RightToLeft::placed (Glyph(advance = 472.0, outline = \"\"))}"
+    ```
+    ```output
+    { glyph: { advance: 472.0, outline: "" }, x: 0.0, y: 0.0, fontGlyph: 0, hebrew: false }
+    ```
+    *)
     export placed glyph = PositionedGlyph(glyph = glyph, x = 0.0, y = 0.0, fontGlyph = 0, hebrew = false)
 
     pairChange (pairs, glyph) = match pairs
@@ -152,5 +192,14 @@ module RightToLeft
             hebrew code => shaped (rest, code, latin, listPrepend drawn (kerned (standalone code, HebrewGlyphs::index code, true, drawn)))
             else => shaped (rest, code, latin, listPrepend drawn (placed (latin (mirrored code))))
 
-    (** Shape a logical right-to-left run as outlines ordered from left to right. *)
+    (** Shape a logical right-to-left run as outlines ordered from left to right.
+    # Examples
+    ```osprey
+    shaped = RightToLeft::glyphs ([1607, 1615, 1608], \_ => Glyph(advance = 0.0, outline = ""))
+    print "${join (mapList (shaped, \one => \"${one.x} ${one.y} ${one.glyph.advance}\")) \" | \"}"
+    ```
+    ```output
+    0.0 0.0 472.0 | 63.0 1.0 0.0 | 0.0 0.0 574.0
+    ```
+    *)
     export glyphs (codes, latin) = shaped (codes, 0, latin, [])

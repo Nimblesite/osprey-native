@@ -21,7 +21,15 @@ module Letters
     ascent = 1005.0
     descent = 295.0
 
-    (** The face that a style's typeface and weight name. *)
+    (** The face that a style's typeface and weight name.
+    # Examples
+    ```osprey
+    print "${Letters::face (\"Geist\", 400)} ${Letters::face (\"Geist\", 500)} ${Letters::face (\"Geist\", 600)} ${Letters::face (\"Geist Mono\", 400)}"
+    ```
+    ```output
+    GeistRegular GeistMedium GeistSemiBold GeistMono
+    ```
+    *)
     export face (family, weight) = if
         contains (family, "Mono") => GeistMono
         else => if
@@ -44,7 +52,15 @@ module Letters
 
     place (text, at) = satSub (byteAt text at ?: 48) 48
 
-    (** How much further along than its width the character `next` stands after `code`, in thousandths: less than 0 is closer. *)
+    (** How much further along than its width the character `next` stands after `code`, in thousandths: less than 0 is closer.
+    # Examples
+    ```osprey
+    print "${Letters::between (GeistRegular, 65, 32)} ${Letters::between (GeistRegular, 65, 33)} ${Letters::between (GeistRegular, 65, 34)} ${Letters::between (GeistMono, 65, 34)}"
+    ```
+    ```output
+    0.0 -10.0 -50.0 0.0
+    ```
+    *)
     export between (face, code, next) =
         spacing = row (face, code)
         slot = if spacing == "" => -1 else Spacings::slot next
@@ -93,12 +109,28 @@ module Letters
 
     visualAdvance (one : PositionedGlyph, scale, tracking) = if one.glyph.advance == 0.0 => 0.0 else one.glyph.advance * scale + tracking
 
-    (** How wide `text` is at `size` points. *)
+    (** How wide `text` is at `size` points.
+    # Examples
+    ```osprey
+    print "${Letters::width (\"!\", 10.0, GeistRegular, 0.0)} ${Letters::width (\"a -> b\", 1000.0, GeistMono, 0.0)} ${Letters::width (\"Button\", 1000.0, GeistMedium, 1.0)} ${Letters::width (\"\", 10.0, GeistRegular, 0.0)}"
+    ```
+    ```output
+    2.13 3000.0 3181.0 0.0
+    ```
+    *)
     export width (text, size, face, tracking) = if
         RightToLeft::needed text => foldList (visual (face, text, tracking), 0.0, \(all, one) => all + visualAdvance (one, size / 1000.0, tracking))
         else => spread (face, text, size, tracking, read (face, text, 0, tracking), 0.0)
 
-    (** How far below the top of a line `height` points tall its letters stand, as CSS centres them. *)
+    (** How far below the top of a line `height` points tall its letters stand, as CSS centres them.
+    # Examples
+    ```osprey
+    print "${Letters::baseline (1000.0, 1300.0)} ${Letters::baseline (10.0, 13.0)} ${Letters::baseline (500.0, 650.0)}"
+    ```
+    ```output
+    1005.0 10.05 502.5
+    ```
+    *)
     export baseline (size, height) = (height - (ascent + descent) * size / 1000.0) / 2.0 + ascent * size / 1000.0
 
     // One whole number of an outline and where it ends: `-12` is read from `at`, past the space before it.
@@ -145,7 +177,16 @@ module Letters
         [one, ...rest] => setVisual (rest, dx + visualAdvance (one, scale, tracking), scale, tracking, traced (steps, one.glyph.outline, 0, dx + one.x * scale, one.y * scale, scale))
         [] => steps
 
-    (** `text` drawn with its left edge at `x` and its letters standing on `y`. Its steps are in points already: hosts disagree on a path that is both moved and scaled. *)
+    (** `text` drawn with its left edge at `x` and its letters standing on `y`. Its steps are in points already: hosts disagree on a path that is both moved and scaled.
+    # Examples
+    ```osprey
+    ink = ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0))
+    print "${Letters::drawn (\"─\", 424.0, 96.0, 10.0, GeistMono, 0.0, ink, 3)}"
+    ```
+    ```output
+    Path { steps: [MoveTo { toX: -0.05, toY: -2.68 }, LineTo { toX: -0.05, toY: -3.52 }, LineTo { toX: 6.05, toY: -3.52 }, LineTo { toX: 6.05, toY: -2.68 }, Close], outline: Fill, paint: Solid { tint: Rgb { red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0 } }, moveX: 424.0, moveY: 96.0, scale: 1.0, depth: 3 }
+    ```
+    *)
     export drawn (text, x, y, size, face, tracking, paint, depth) =
         scale = size / 1000.0
         steps = if RightToLeft::needed text => setVisual (visual (face, text, tracking), 0.0, scale, tracking, []) else set (face, text, read (face, text, 0, tracking), 0.0, tracking, scale, [])

@@ -206,14 +206,21 @@ module Dressing
 
     resting (held : List<Held>) = filterList (held, \(one : Held) => isEmpty one.wants)
 
+    roundedTheme (theme : shadcn::Theme, variables) = match filterList (variables, \(one : Attribute) => one.key == "--radius")
+        [one, ..._] => match shadcn::Lengths::read "[${one.value}]"
+            Success radius => if radius.share == 0.0 && radius.points >= 0.0 => theme(radius = radius.points) else theme
+            Error _ => theme
+        [] => theme
+
     dressed (setting : Setting, seen : Seen, held : List<Held>, passed : Passed) =
         known = passed.variables
-        worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (setting.theme, filled (known, one.ruling.class))))
-        rest = foldList (worn, begun (setting.theme, seen.tag), \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
+        theme = roundedTheme (setting.theme, known)
+        worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (theme, filled (known, one.ruling.class))))
+        rest = foldList (worn, begun (theme, seen.tag), \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
         size = ownSize rest ?: passed.size
         active = mapList (resting held, \(one : Held) => filled (known, one.ruling.class))
         lay = foldList (active, natural (inherited passed.lay, seen.tag), \(lay, class) => shaped (lay, windowed (setting, emmed (size, class))))
-        Dress(lay = blocked (lay, passed.lay), rest = listConcat rest (Dresses::leading (setting.theme, active)), lively = if isEmpty (waiting held) => [] else worn)
+        Dress(lay = blocked (lay, passed.lay), rest = listConcat rest (Dresses::leading (theme, active)), lively = if isEmpty (waiting held) => [] else worn)
 
     // The size `rest` gives an element's words, if it gives one.
     ownSize edits = match listReverse (filterList (edits, sizing))

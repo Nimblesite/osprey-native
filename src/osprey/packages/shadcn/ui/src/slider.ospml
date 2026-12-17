@@ -63,7 +63,8 @@ module Slider
     build (values, lo, hi, vertical, off) =
         track = decorate (Elements::part (TagDiv, SlotSliderTrack, [], [rangeBox (values, lo, hi, vertical, off)]), vertical, off)
         thumbs = mapList (values, \v => thumbAt (v, lo, hi, vertical, off))
-        control = decorate (Elements::part (TagDiv, SlotSliderControl, [], listPrepend thumbs track), vertical, off)
+        // Upstream writes the track before the thumbs, and the tree is read in that order.
+        control = decorate (Elements::part (TagDiv, SlotSliderControl, [], listConcat [track] thumbs), vertical, off)
         decorate (Elements::named (Elements::part (TagDiv, SlotSlider, [], [control]), OtherRole, ""), vertical, off)
 
     (** Horizontal `<Slider defaultValue min max>`.

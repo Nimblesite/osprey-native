@@ -9,16 +9,17 @@ module Checkbox
 
     offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
 
-    indicator () =
-        mark = Telling(keeper = keeper (), value = On, meaning = Unspoken, on = [Trait(name = TraitDataChecked, value = ValPresent)], off = [Trait(name = TraitDataUnchecked, value = ValPresent)], wears = "", stays = WhileHeld)
+    indicator (held, value) =
+        mark = Telling(keeper = held, value = value, meaning = Unspoken, on = [Trait(name = TraitDataChecked, value = ValPresent)], off = [Trait(name = TraitDataUnchecked, value = ValPresent)], wears = "", stays = WhileHeld)
         box = Elements::part (TagSpan, SlotCheckboxIndicator, [], [Elements::icon (IconCheck, "")])
         box(marks = [mark])
 
-    build (label, start) =
-        base = Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator ()]), CheckRole, label)
-        kept = Elements::keeping (base, keeper (), start)
-        clickable = Elements::pressing (kept, keeper (), Flip, On)
-        Elements::marked (clickable, keeper (), On, Selected, onTraits (), offTraits ())
+    wired (held, value, label) =
+        base = Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (held, value)]), CheckRole, label)
+        clickable = Elements::pressing (base, held, Flip, value)
+        Elements::marked (clickable, held, value, Selected, onTraits (), offTraits ())
+
+    build (label, start) = Elements::keeping (wired (keeper (), On, label), keeper (), start)
 
     (** `<Checkbox>`: starts unchecked and flips when pressed.
 
@@ -47,3 +48,17 @@ module Checkbox
     ```
     *)
     export checked label = build (label, [On])
+
+    (** `<Checkbox checked onCheckedChange>`: a checkbox driven by an outer state `held` and `value`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::driven (shadcn_ui::Own(index = 1), shadcn_ui::On, "Select row")).role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export driven (held, value, label) = wired (held, value, label)

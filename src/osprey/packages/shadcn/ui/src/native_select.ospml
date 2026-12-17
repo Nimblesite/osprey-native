@@ -21,51 +21,106 @@ module NativeSelect
 
     chevron () = Elements::so (Elements::also (Elements::icon (IconChevronDown, ""), SlotNativeSelectIcon), TraitAriaHidden, ValTrue)
 
-    build (props, label, chosen, off, invalid) =
-        resolved = Elements::orElse (props, usual ())
-        raw = Elements::entry (TagSelect, SlotNativeSelect, resolved, ComboRole, label, chosen, false)
-        flagged = if invalid => Elements::so (raw, TraitAriaInvalid, ValTrue) else raw
-        sel = Elements::disabled (flagged, off)
-        Elements::part (TagDiv, SlotNativeSelectWrapper, resolved, [sel, chevron ()])
-
-    (** `<NativeSelect size>`: a wrapper with the native `<select>` and chevron icon.
+    (** `<NativeSelectOption value>`: one selectable option inside a `NativeSelect` or `NativeSelectOptGroup`.
 
     # Examples
 
     ```osprey
-    print (shadcn_ui::NativeSelect::root ([], "Status", "Todo")).tag
+    print (shadcn_ui::NativeSelect::option ("todo", "Todo")).label
+    ```
+
+    ```output
+    todo
+    ```
+    *)
+    export option (value, text) = Elements::named (Elements::part (TagSpan, SlotNativeSelectOption, [], [Elements::said text]), OptionRole, value)
+
+    (** `<NativeSelectOptGroup label>`: a labelled group of options inside a `NativeSelect`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::NativeSelect::optGroup ("Engineering", [shadcn_ui::NativeSelect::option ("fe", "Frontend")])).label
+    ```
+
+    ```output
+    Engineering
+    ```
+    *)
+    export optGroup (label, kids) = Elements::named (Elements::part (TagDiv, SlotNativeSelectOptgroup, [], kids), OtherRole, label)
+
+    optionText (one : Element) = join (mapList (one.kids, \(kid : Element) => kid.text)) ""
+
+    flatOptions kids = foldList (kids, [], \(acc, kid : Element) => if kid.role == OtherRole => listConcat acc (flatOptions kid.kids) else listAppend acc kid)
+
+    chosenText (selected, options : List<Element>) = match filterList (options, \(o : Element) => o.label == selected)
+        [found, ..._] => optionText found
+        [] => match options
+            [first, ..._] => optionText first
+            [] => ""
+
+    build (props, selected, kids, off, invalid) =
+        options = flatOptions kids
+        label = join (mapList (options, optionText)) ""
+        selectedText = chosenText (selected, options)
+        resolved = Elements::orElse (props, usual ())
+        raw = Elements::entry (TagSelect, SlotNativeSelect, resolved, ComboRole, label, selectedText, false)
+        flagged = if invalid => Elements::so (raw, TraitAriaInvalid, ValTrue) else raw
+        sel = Elements::disabled (flagged, off)
+        Elements::part (TagDiv, SlotNativeSelectWrapper, resolved, [sel, chevron ()])
+
+    (** `<NativeSelect size>`: a wrapper with the native `<select>`, its typed options and chevron icon.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::NativeSelect::root ([], [shadcn_ui::NativeSelect::option ("", "Select status"), shadcn_ui::NativeSelect::option ("todo", "Todo")])).tag
     ```
 
     ```output
     TagDiv
     ```
     *)
-    export root (props, label, chosen) = build (props, label, chosen, false, false)
+    export root (props, kids) = build (props, "", kids, false, false)
+
+    (** `<NativeSelect defaultValue size>`: a native select starting on the option matching `value`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::NativeSelect::chosen ([], "todo", [shadcn_ui::NativeSelect::option ("", "Select status"), shadcn_ui::NativeSelect::option ("todo", "Todo")])).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export chosen (props, value, kids) = build (props, value, kids, false, false)
 
     (** `<NativeSelect disabled size>`: a disabled native select.
 
     # Examples
 
     ```osprey
-    print (shadcn_ui::NativeSelect::disabled ([], "Status", "Disabled")).tag
+    print (shadcn_ui::NativeSelect::disabled ([], [shadcn_ui::NativeSelect::option ("", "Disabled")])).tag
     ```
 
     ```output
     TagDiv
     ```
     *)
-    export disabled (props, label, chosen) = build (props, label, chosen, true, false)
+    export disabled (props, kids) = build (props, "", kids, true, false)
 
     (** `<NativeSelect aria-invalid="true" size>`: an invalid native select.
 
     # Examples
 
     ```osprey
-    print (shadcn_ui::NativeSelect::invalid ([], "Status", "Error")).tag
+    print (shadcn_ui::NativeSelect::invalid ([], [shadcn_ui::NativeSelect::option ("", "Error state")])).tag
     ```
 
     ```output
     TagDiv
     ```
     *)
-    export invalid (props, label, chosen) = build (props, label, chosen, false, true)
+    export invalid (props, kids) = build (props, "", kids, false, true)

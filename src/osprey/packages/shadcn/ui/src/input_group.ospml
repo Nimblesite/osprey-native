@@ -133,7 +133,10 @@ module InputGroup
         btn = Button::root (Elements::orElse (variants, [Button::ghost ()]), kids)
         sized = Elements::orElse (sizes, [PropInputGroupButtonSize(_0 = InputGroupButtonSizeXs)])
         merged = btn(props = listConcat btn.props sized)
-        Elements::also (merged, SlotInputGroupButton)
+        slotted = Elements::also (merged, SlotInputGroupButton)
+        match sized
+            [PropInputGroupButtonSize(_0 = InputGroupButtonSizeSm)] => Elements::styled (slotted, "gap-2")
+            _ => slotted
 
     (** `<InputGroupText>`.
 

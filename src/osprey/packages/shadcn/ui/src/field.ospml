@@ -87,6 +87,22 @@ module Field
     *)
     export group kids = Elements::part (TagDiv, SlotFieldGroup, [], kids)
 
+    (** `<FieldGroup data-slot="checkbox-group">`: a compact group of checkboxes.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::checkboxGroup []).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export checkboxGroup kids =
+        raw = Elements::styled (Elements::plain (TagDiv, "group/field-group @container/field-group flex w-full flex-col", kids), "")
+        Elements::so (raw(styles = [CnFieldGroup]), TraitDataSlot, ValCheckboxGroup)
+
     (** `<Field orientation>`.
 
     # Examples

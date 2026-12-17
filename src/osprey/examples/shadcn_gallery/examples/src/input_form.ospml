@@ -9,19 +9,19 @@ import shadcn_ui::Select
 
 (** Upstream's `input-form`. *)
 module InputForm
-    country () = Select::root [
+    country () = Select::chosen ("us", [
         Elements::called (Select::trigger ([], "", [Select::value [Elements::said "United States"]]), "Country"),
         Select::content ("", [
             Select::group [
-                Select::item ("", [Elements::said "United States"]),
+                Select::item ("us", [Elements::said "United States"]),
                 Select::item ("uk", [Elements::said "United Kingdom"]),
                 Select::item ("ca", [Elements::said "Canada"])
             ]
         ])
-    ]
+    ])
 
     (** What the example shows. *)
-    export view () = Elements::box ("w-full max-w-sm", [
+    export view () = Elements::plain (shadcn_ui::TagForm, "w-full max-w-sm", [
         Field::group [
             Field::root ([], [
                 Field::label [Elements::said "Name"],

@@ -356,6 +356,7 @@ shadcn-oracle: goldens-launcher
 	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
 	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle && \
 	CHROMIUM="$$chromium" LUCIDE_REACT_DIR="$(CURDIR)/target/shadcn-oracle/node_modules/lucide-react" \
+	  TABLER_REACT_DIR="$(CURDIR)/target/shadcn-oracle/node_modules/@tabler/icons-react" \
 	  SHADCN_ROOT="$(CURDIR)/src/osprey/packages/shadcn" SHADCN_ICON_HTML="$(CURDIR)/target/shadcn-oracle/icons.html" \
 	  "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/icons
 

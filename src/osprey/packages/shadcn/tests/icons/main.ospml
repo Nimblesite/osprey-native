@@ -8,17 +8,17 @@ setting name = match env name
     Success found => if found != "" => Success(value = found) else Error(message = "${name} is empty")
     Error _ => Error(message = "${name} is required")
 
-esm dir = "${dir}/dist/esm/icons"
+lucideVersion () = "0.474.0"
 
-version () = "0.474.0"
+tablerVersion () = "3.34.1"
 
-lucideRoot () =
-    use dir <- andThen (setting "LUCIDE_REACT_DIR")
+pinned (variable, version) =
+    use dir <- andThen (setting variable)
     use text <- andThen (readFile "${dir}/package.json")
     use package <- andThen (jsonDecode text)
     use field <- andThen (jsonField package "version")
     use installed <- andThen (jsonText field)
-    if installed == version () => Success(value = dir) else Error(message = "expected Lucide React ${version ()}, got ${installed}")
+    if installed == version => Success(value = dir) else Error(message = "${variable} expects version ${version}, got ${installed}")
 
 nodeList (file, source) = match split source "const __iconNode = " ?: []
     [_, tail, ..._] => match split tail "];" ?: []
@@ -26,17 +26,16 @@ nodeList (file, source) = match split source "const __iconNode = " ?: []
         _ => Error(message = "unterminated Lucide node list in ${file}")
     _ => Error(message = "no Lucide node list in ${file}")
 
-payload (dir, asset) = match asset
-    [name, slug] =>
-        file = "${esm dir}/${slug}.js"
+payload asset = match asset
+    [name, file] =>
         use source <- andThen (readFile file)
         use nodes <- andThen (nodeList (file, source))
         Success(value = "[\"${name}\",${nodes}]]")
-    _ => Error(message = "expected an icon constructor and a Lucide file")
+    _ => Error(message = "expected an icon constructor and its source file")
 
-table (dir, assets) = foldList (assets, Success(value = []), \(soFar, asset) =>
+table assets = foldList (assets, Success(value = []), \(soFar, asset) =>
     use done <- andThen soFar
-    use row <- andThen (payload (dir, asset))
+    use row <- andThen (payload asset)
     Success(value = listAppend done row))
 
 measured (browserFile, script, nodes) =
@@ -58,14 +57,14 @@ names assets = mapList (assets, \asset => listGet asset 0 ?: "")
 
 schema names =
     cases = join (mapList (names, \name => "    ${name}")) "\n"
-    "typeDiagram\n\n# osprey namespace shadcn_ui\n\n# [SHADCN-ICONS] Lucide icons used by the pinned shadcn sources.\nunion Icon {\n${cases}\n}\n"
+    "typeDiagram\n\n# osprey namespace shadcn_ui\n\n# [SHADCN-ICONS] Icons used by the pinned shadcn sources.\nunion Icon {\n${cases}\n}\n"
 
 arm one = match one
     [name, ink] => "        ${name} => \"${ink}\""
     _ => ""
 
 moduleText rows =
-    header = "// Generated from Lucide React ${version ()} (ISC). See NOTICE.md. [SHADCN-ICONS]\nnamespace shadcn_ui\n\n(** Pinned Lucide artwork for shadcn scenes. *)\nmodule Icons\n"
+    header = "// Generated from Lucide React ${lucideVersion ()} (ISC) and Tabler Icons ${tablerVersion ()} (MIT). See NOTICE.md. [SHADCN-ICONS]\nnamespace shadcn_ui\n\n(** Pinned icon artwork for shadcn scenes. *)\nmodule Icons\n"
     doc = "    (** The 24-point drawing for a Lucide icon.\n    # Examples\n    ```osprey\n    art = Icons::art IconArrowUpRight\n    print (length art.marks)\n    ```\n    ```output\n    2\n    ```\n    *)\n"
     arms = join (mapList (rows, arm)) "\n"
     "${header}${catalogue rows}\n    ${trim doc}\n    export art icon = Arts::read (serialized icon)\n\n    serialized icon = match icon\n${arms}\n"
@@ -97,13 +96,16 @@ emit (root, assets, geometry) =
 generate () =
     use root <- andThen (setting "SHADCN_ROOT")
     use upstream <- andThen (Upstream::baseReady ())
-    use lucide <- andThen (lucideRoot ())
+    use lucide <- andThen (pinned ("LUCIDE_REACT_DIR", lucideVersion ()))
+    use tabler <- andThen (pinned ("TABLER_REACT_DIR", tablerVersion ()))
     use browserFile <- andThen (setting "SHADCN_ICON_HTML")
-    use assets <- andThen (IconFiles::inventory (upstream, lucide))
-    use nodes <- andThen (table (lucide, assets))
+    use lucideAssets <- andThen (IconFiles::inventory (upstream, lucide))
+    use tablerAssets <- andThen (IconFiles::tabler (upstream, tabler))
+    assets = listConcat lucideAssets tablerAssets
+    use nodes <- andThen (table assets)
     use script <- andThen (readFile "${root}/tests/icons/geometry.js")
     use geometry <- andThen (measured (browserFile, script, nodes))
     emit (root, assets, geometry)
 
-test ("every Lucide icon used by the pinned shadcn sources has the same typed geometry", \() =>
+test ("every icon used by the pinned shadcn sources has the same typed geometry", \() =>
     expect (generate (), Success(value = true)))

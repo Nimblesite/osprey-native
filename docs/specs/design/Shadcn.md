@@ -162,7 +162,7 @@ Button variants are `default`, `destructive`, `outline`, `secondary`, `ghost` an
 
 ## Icons [SHADCN-ICONS]
 
-`shadcn_ui::Icon` is the closed union of Lucide artwork referenced by shadcn's pinned Base UI components and gallery examples. The generation test resolves named imports and icon placeholders through the pinned Lucide release, including aliases that share a drawing. It uses Chromium to measure the SVG geometry. `Icons::art` returns artwork for the scene renderer to colour and scale.
+`shadcn_ui::Icon` is the closed union of Lucide and Tabler artwork referenced by shadcn's pinned Base UI components and gallery examples. The generation test resolves named imports and icon placeholders through the pinned icon releases, including aliases that share a drawing. It uses Chromium to measure the SVG geometry. `Icons::art` returns artwork for the scene renderer to colour and scale.
 
 ## Components [SHADCN-COMPONENTS]
 

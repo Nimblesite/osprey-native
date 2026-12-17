@@ -2,7 +2,7 @@ typeDiagram
 
 # osprey namespace shadcn_ui
 
-# [SHADCN-ICONS] Lucide icons used by the pinned shadcn sources.
+# [SHADCN-ICONS] Icons used by the pinned shadcn sources.
 union Icon {
     IconAppWindow
     IconArchive
@@ -150,4 +150,32 @@ union Icon {
     IconX
     IconZoomIn
     IconZoomOut
+    TablerAlertOctagon
+    TablerAlertTriangle
+    TablerArrowDown
+    TablerBell
+    TablerBrandJavascript
+    TablerCheck
+    TablerChevronDown
+    TablerChevronLeft
+    TablerChevronRight
+    TablerChevronUp
+    TablerCircleCheck
+    TablerCloud
+    TablerCopy
+    TablerCornerDownLeft
+    TablerDots
+    TablerFolderCode
+    TablerGitBranch
+    TablerGitFork
+    TablerInfoCircle
+    TablerLayoutSidebar
+    TablerLoader
+    TablerMinus
+    TablerPlus
+    TablerRefresh
+    TablerSearch
+    TablerSelector
+    TablerStar
+    TablerX
 }

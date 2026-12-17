@@ -2,6 +2,7 @@
 namespace icon_gen
 
 import shadcn_oracle::Chromium
+import shadcntests::Upstream
 
 (** Finds the Lucide drawings shadcn imports at its pinned revision. *)
 module IconFiles
@@ -35,16 +36,13 @@ module IconFiles
                 Success fields => foldList (split (before (fields, "}")) "," ?: [], [], \(all, raw) => listConcat all (imported raw))
         _ => []
 
-    fromReact () = "from \"lucide-react\""
-
-    placeholder () = "lucide=\""
-
     // Each matching closing quote identifies the end of a named import clause.
-    inSource text =
-        normalized = replace text "from 'lucide-react'" (fromReact ()) ?: text
-        chunks = listReverse (listDrop (listReverse (split normalized (fromReact ()) ?: []), 1))
+    inSource (text, library, marker) =
+        from = "from \"${library}\""
+        normalized = replace text "from '${library}'" from ?: text
+        chunks = listReverse (listDrop (listReverse (split normalized from ?: []), 1))
         imports = foldList (chunks, [], \(all, chunk) => listConcat all (listed chunk))
-        placeholders = listDrop (split text (placeholder ()) ?: [], 1)
+        placeholders = listDrop (split text marker ?: [], 1)
         listConcat imports (mapList (placeholders, \value => before (value, "\"")))
 
     sourceAt (dir, ref) = match after (ref, "HEAD:")
@@ -53,14 +51,15 @@ module IconFiles
             // The grep searches HEAD, so a non-sparse worktree is not required.
             Chromium::ran ("git", ["show", "HEAD:${file}"], dir)
 
-    searched dir =
+    searched (dir, library, placeholder) =
+        marker = "${placeholder}=\""
         folders = ["apps/v4/registry/bases/base/ui/", "apps/v4/examples/base/", "apps/v4/examples/aria/", "apps/v4/examples/radix/"]
-        command = ["grep", "-l", "-e", fromReact (), "-e", "from 'lucide-react'", "-e", placeholder (), "HEAD", "--"]
+        command = ["grep", "-l", "-e", "from \"${library}\"", "-e", "from '${library}'", "-e", marker, "HEAD", "--"]
         use found <- andThen (Chromium::ran ("git", listConcat command folders, dir))
         foldList (lines found, Success(value = []), \(given, ref) =>
             use all <- andThen given
             use source <- andThen (sourceAt (dir, ref))
-            Success(value = listConcat all (inSource source)))
+            Success(value = listConcat all (inSource (source, library, marker))))
 
     slugged (aliases, names) = foldList (listSort names, Success(value = []), \(given, name) =>
         use all <- andThen given
@@ -69,18 +68,31 @@ module IconFiles
             Success slug => Success(value = if listContains all slug => all else listAppend all slug))
 
     canonical (dir, slug) =
-        use source <- andThen (readFile "${esm dir}/icons/${slug}.js")
+        path = "${esm dir}/icons/${slug}.js"
+        use source <- andThen (readFile path)
         use call <- andThen (after (source, "createLucideIcon(\""))
         name = before (call, "\"")
-        if name == "" => Error(message = "missing canonical Lucide name for ${slug}") else Success(value = ["Icon${name}", slug])
+        if name == "" => Error(message = "missing canonical Lucide name for ${slug}") else Success(value = ["Icon${name}", path])
 
     (** The canonical constructor and Lucide file name for each imported drawing. *)
     export inventory (upstream, lucide) =
         use index <- andThen (readFile "${esm lucide}/lucide-react.js")
         aliases = foldList (lines index, Map (), resolveLine)
-        use imports <- andThen (searched upstream)
+        use imports <- andThen (searched (upstream, "lucide-react", "lucide"))
         use slugs <- andThen (slugged (aliases, imports))
         foldList (listSort slugs, Success(value = []), \(given, slug) =>
             use all <- andThen given
             use asset <- andThen (canonical (lucide, slug))
             Success(value = listAppend all asset))
+
+    tablerAsset (dir, name) =
+        if !startsWith (name, "Icon") => Error(message = "unexpected Tabler icon name ${name}") else
+            Success(value = ["Tabler${drop (name, 4)}", "${esm dir}/icons/${name}.mjs"])
+
+    (** The Tabler constructors and files for pinned imports and placeholders. *)
+    export tabler (upstream, dir) =
+        use imports <- andThen (searched (upstream, "@tabler/icons-react", "tabler"))
+        foldList (listSort (Upstream::dedup imports), Success(value = []), \(given, name) =>
+            use all <- andThen given
+            use icon <- andThen (tablerAsset (dir, name))
+            Success(value = listAppend all icon))

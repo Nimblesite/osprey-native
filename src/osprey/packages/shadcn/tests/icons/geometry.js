@@ -7,29 +7,35 @@ const pointsAt = (shape, length) => {
   return [coordinate(x), coordinate(y)];
 };
 
-function absoluteStart(segment, end) {
-  if (!segment.startsWith("m")) return segment;
+function movePoint(segment) {
   const x = number.exec(segment.slice(1));
   const y = x && number.exec(segment.slice(1 + x[0].length));
   if (!x || !y) throw Error(`Invalid move: ${segment}`);
-  const tail = segment.slice(1 + x[0].length + y[0].length);
-  return `M${end[0] + Number(x[1])} ${end[1] + Number(y[1])}${number.test(tail) ? "l" : ""}${tail}`;
+  return { x: Number(x[1]), y: Number(y[1]), tail: segment.slice(1 + x[0].length + y[0].length) };
+}
+
+function absoluteStart(segment, end) {
+  if (!segment.startsWith("m")) return segment;
+  const { x, y, tail } = movePoint(segment);
+  return `M${end[0] + x} ${end[1] + y}${number.test(tail) ? "l" : ""}${tail}`;
 }
 
 function sample(shape) {
   const length = shape.getTotalLength();
   const steps = Math.max(1, Math.ceil(length / 0.75));
-  if (!Number.isFinite(length) || length <= 0) throw Error(`Invalid Lucide length: ${shape.outerHTML}`);
+  if (!Number.isFinite(length) || length < 0) throw Error(`Invalid icon length: ${shape.outerHTML}`);
+  if (length === 0) return [];
   const points = Array.from({ length: steps + 1 }, (_, i) => pointsAt(shape, length * i / steps)).flat();
-  return `none~current~2~${points.join(" ")}`;
+  return [`none~current~2~${points.join(" ")}`];
 }
 
 function paths(shape, d) {
   let end = [0, 0];
-  return [...d.matchAll(/[Mm][^Mm]*/g)].map(([segment]) => {
-    shape.setAttribute("d", absoluteStart(segment, end));
+  return [...d.matchAll(/[Mm][^Mm]*/g)].flatMap(([segment]) => {
+    const outline = absoluteStart(segment, end);
+    shape.setAttribute("d", outline);
     const mark = sample(shape);
-    const last = shape.getPointAtLength(shape.getTotalLength());
+    const last = mark.length ? shape.getPointAtLength(shape.getTotalLength()) : movePoint(outline);
     end = [last.x, last.y];
     return mark;
   });
@@ -41,7 +47,7 @@ function marks(svg, [tag, attributes]) {
     if (name !== "key") shape.setAttribute(name, value);
   }
   svg.append(shape);
-  const result = tag === "path" ? paths(shape, attributes.d) : [sample(shape)];
+  const result = tag === "path" ? paths(shape, attributes.d) : sample(shape);
   shape.remove();
   return result;
 }

@@ -1,0 +1,32 @@
+// Upstream's examples/base/field-responsive.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+
+(** Upstream's `field-responsive`. *)
+module FieldResponsive
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-lg", [
+        Elements::box ("", [
+            Field::set [
+                Field::legend ([], [Elements::said "Profile"]),
+                Field::description [Elements::said "Fill in your profile information."],
+                Field::group [
+                    Field::root ([Field::responsive ()], [
+                        Field::content [
+                            Field::label [Elements::said "Name"],
+                            Field::description [Elements::said "Provide your full name for identification"]
+                        ],
+                        Input::root ("Name", "Evil Rabbit")
+                    ]),
+                    Field::root ([Field::responsive ()], [
+                        Button::root ([], [Elements::said "Submit"]),
+                        Button::root ([Button::outline ()], [Elements::said "Cancel"])
+                    ])
+                ]
+            ]
+        ])
+    ])

@@ -1,0 +1,31 @@
+// Upstream's examples/base/switch-choice-card.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Switches
+
+(** Upstream's `switch-choice-card`. *)
+module SwitchChoiceCard
+    share () = Field::label [
+        Field::root ([Field::horizontal ()], [
+            Field::content [
+                Field::title [Elements::said "Share across devices"],
+                Field::description [Elements::said "Focus is shared across devices, and turns off when you leave the app."]
+            ],
+            Switches::root ([], "Share across devicesFocus is shared across devices, and turns off when you leave the app.")
+        ])
+    ]
+
+    notify () = Field::label [
+        Field::root ([Field::horizontal ()], [
+            Field::content [
+                Field::title [Elements::said "Enable notifications"],
+                Field::description [Elements::said "Receive notifications when focus mode is enabled or disabled."]
+            ],
+            Switches::checked ([], "Enable notificationsReceive notifications when focus mode is enabled or disabled.")
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::group [share (), notify ()], "w-full max-w-sm")

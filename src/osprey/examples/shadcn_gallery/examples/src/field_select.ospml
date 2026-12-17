@@ -1,0 +1,32 @@
+// Upstream's examples/base/field-select.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Select
+
+(** Upstream's `field-select`. *)
+module FieldSelect
+    option (value, label) = Select::item (value, [Elements::said label])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::root ([], [
+        Field::label [Elements::said "Department"],
+        Select::root [
+            Select::trigger ([], "", [Select::value [Elements::said "Choose department"]]),
+            Select::content ("", [
+                Select::group [
+                    option ("", "Choose department"),
+                    option ("engineering", "Engineering"),
+                    option ("design", "Design"),
+                    option ("marketing", "Marketing"),
+                    option ("sales", "Sales"),
+                    option ("support", "Customer Support"),
+                    option ("hr", "Human Resources"),
+                    option ("finance", "Finance"),
+                    option ("operations", "Operations")
+                ]
+            ])
+        ],
+        Field::description [Elements::said "Select your department or area of work."]
+    ]), "w-full max-w-xs")

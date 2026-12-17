@@ -1,0 +1,35 @@
+// Upstream's examples/base/field-checkbox.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Checkbox
+import shadcn_ui::Elements
+import shadcn_ui::Field
+
+(** Upstream's `field-checkbox`. *)
+module FieldCheckbox
+    row label = Field::root ([Field::horizontal ()], [
+        Checkbox::root label,
+        Elements::styled (Field::label [Elements::said label], "font-normal")
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::group [
+        Field::set [
+            Field::legend ([Field::labelLegend ()], [Elements::said "Show these items on the desktop"]),
+            Field::description [Elements::said "Select the items you want to show on the desktop."],
+            Elements::styled (Field::group [
+                row "Hard disks",
+                row "External disks",
+                row "CDs, DVDs, and iPods",
+                row "Connected servers"
+            ], "gap-3")
+        ],
+        Field::separator [],
+        Field::root ([Field::horizontal ()], [
+            Checkbox::checked "Sync Desktop & Documents folders",
+            Field::content [
+                Field::label [Elements::said "Sync Desktop & Documents folders"],
+                Field::description [Elements::said "Your Desktop & Documents folders are being synced with iCloud Drive. You can access them from other devices."]
+            ]
+        ])
+    ], "w-full max-w-xs")

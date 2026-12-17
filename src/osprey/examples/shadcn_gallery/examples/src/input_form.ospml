@@ -1,0 +1,54 @@
+// Upstream's examples/base/input-form.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+import shadcn_ui::Select
+
+(** Upstream's `input-form`. *)
+module InputForm
+    country () = Select::root [
+        Elements::called (Select::trigger ([], "", [Select::value [Elements::said "United States"]]), "Country"),
+        Select::content ("", [
+            Select::group [
+                Select::item ("", [Elements::said "United States"]),
+                Select::item ("uk", [Elements::said "United Kingdom"]),
+                Select::item ("ca", [Elements::said "Canada"])
+            ]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-sm", [
+        Field::group [
+            Field::root ([], [
+                Field::label [Elements::said "Name"],
+                Input::root ("Name", "Evil Rabbit")
+            ]),
+            Field::root ([], [
+                Field::label [Elements::said "Email"],
+                Input::root ("Email", "john@example.com"),
+                Field::description [Elements::said "We'll never share your email with anyone."]
+            ]),
+            Elements::box ("grid grid-cols-2 gap-4", [
+                Field::root ([], [
+                    Field::label [Elements::said "Phone"],
+                    Input::root ("Phone", "+1 (555) 123-4567")
+                ]),
+                Field::root ([], [
+                    Field::label [Elements::said "Country"],
+                    country ()
+                ])
+            ]),
+            Field::root ([], [
+                Field::label [Elements::said "Address"],
+                Input::root ("Address", "123 Main St")
+            ]),
+            Field::root ([Field::horizontal ()], [
+                Button::root ([Button::outline ()], [Elements::said "Cancel"]),
+                Button::root ([], [Elements::said "Submit"])
+            ])
+        ]
+    ])

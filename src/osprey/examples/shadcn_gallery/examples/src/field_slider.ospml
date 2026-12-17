@@ -1,0 +1,21 @@
+// Upstream's examples/base/field-slider.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Slider
+
+(** Upstream's `field-slider`. *)
+module FieldSlider
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::root ([], [
+        Field::title [Elements::said "Price Range"],
+        Field::description [
+            Elements::said "Set your budget range ($",
+            Elements::plain (shadcn_ui::TagSpan, "font-medium tabular-nums", [Elements::said "200"]),
+            Elements::said " - ",
+            Elements::plain (shadcn_ui::TagSpan, "font-medium tabular-nums", [Elements::said "800"]),
+            Elements::said ")."
+        ],
+        Elements::called (Elements::styled (Slider::root ([200.0, 800.0], 0.0, 1000.0), "mt-2 w-full"), "Price Range")
+    ]), "w-full max-w-xs")

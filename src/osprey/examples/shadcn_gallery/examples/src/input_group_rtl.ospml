@@ -1,0 +1,42 @@
+// Upstream's examples/base/input-group-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::InputGroup
+import shadcn_ui::Spinner
+
+(** Upstream's `input-group-rtl`. *)
+module InputGroupRtl
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-sm gap-6", [
+        Elements::styled (InputGroup::root [
+            InputGroup::input ("بحث...", "بحث..."),
+            InputGroup::addon ([], [Elements::icon (shadcn_ui::IconSearch, "")]),
+            InputGroup::addon ([InputGroup::inlineEnd ()], [Elements::said "١٢ نتيجة"])
+        ], "max-w-xs"),
+        InputGroup::root [
+            InputGroup::input ("جاري البحث...", "جاري البحث..."),
+            InputGroup::addon ([InputGroup::inlineEnd ()], [Spinner::root ()])
+        ],
+        InputGroup::root [
+            InputGroup::input ("جاري حفظ التغييرات...", "جاري حفظ التغييرات..."),
+            InputGroup::addon ([InputGroup::inlineEnd ()], [
+                InputGroup::text [Elements::said "جاري الحفظ..."],
+                Spinner::root ()
+            ])
+        ],
+        Elements::styled (Field::group [
+            Field::root ([], [
+                Field::label [Elements::said "منطقة النص"],
+                InputGroup::root [
+                    InputGroup::textarea ("منطقة النص", "اكتب تعليقًا..."),
+                    InputGroup::addon ([InputGroup::blockEnd ()], [
+                        InputGroup::text [Elements::said "٠/٢٨٠"],
+                        Elements::styled (InputGroup::button ([shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantDefault), InputGroup::sm ()], [Elements::said "نشر"]), "ms-auto")
+                    ])
+                ],
+                Field::description [Elements::said "تذييل موضع أسفل منطقة النص."]
+            ])
+        ], "max-w-sm")
+    ])

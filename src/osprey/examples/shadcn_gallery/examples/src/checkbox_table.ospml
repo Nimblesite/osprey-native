@@ -1,0 +1,38 @@
+// Upstream's examples/base/checkbox-table.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Checkbox
+import shadcn_ui::Elements
+import shadcn_ui::Table
+
+(** Upstream's `checkbox-table`. *)
+module CheckboxTable
+    row (idx, on, name, email, role) =
+        held = shadcn_ui::Own(index = idx)
+        check = Elements::pressing (if on => Checkbox::checked "" else Checkbox::root "", held, shadcn_ui::Flip, shadcn_ui::On)
+        base = Table::row [
+            Table::cell [check],
+            Elements::styled (Table::cell [Elements::said name], "font-medium"),
+            Table::cell [Elements::said email],
+            Table::cell [Elements::said role]
+        ]
+        sel = [shadcn_ui::Trait(name = shadcn_ui::TraitDataState, value = shadcn_ui::ValSelected)]
+        Elements::keeping (Elements::marked (base, held, shadcn_ui::On, shadcn_ui::Unspoken, sel, []), held, if on => [shadcn_ui::On] else [])
+
+    (** What the example shows. *)
+    export view () = Table::root [
+        Table::header [
+            Table::row [
+                Elements::styled (Table::head [Checkbox::root ""], "w-8"),
+                Table::head [Elements::said "Name"],
+                Table::head [Elements::said "Email"],
+                Table::head [Elements::said "Role"]
+            ]
+        ],
+        Table::body [
+            row (1, true, "Sarah Chen", "sarah.chen@example.com", "Admin"),
+            row (2, false, "Marcus Rodriguez", "marcus.rodriguez@example.com", "User"),
+            row (3, false, "Priya Patel", "priya.patel@example.com", "User"),
+            row (4, false, "David Kim", "david.kim@example.com", "Editor")
+        ]
+    ]

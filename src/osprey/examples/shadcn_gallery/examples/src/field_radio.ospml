@@ -1,0 +1,24 @@
+// Upstream's examples/base/field-radio.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::RadioGroup
+
+(** Upstream's `field-radio`. *)
+module FieldRadio
+    row (value, label) = Field::root ([Field::horizontal ()], [
+        RadioGroup::item (value, label),
+        Elements::styled (Field::label [Elements::said label], "font-normal")
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::set [
+        Field::legend ([Field::labelLegend ()], [Elements::said "Subscription Plan"]),
+        Field::description [Elements::said "Yearly and lifetime plans offer significant savings."],
+        RadioGroup::root ("monthly", [
+            row ("monthly", "Monthly ($9.99/month)"),
+            row ("yearly", "Yearly ($99.99/year)"),
+            row ("lifetime", "Lifetime ($299.99)")
+        ])
+    ], "w-full max-w-xs")

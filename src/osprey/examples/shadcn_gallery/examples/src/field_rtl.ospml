@@ -1,0 +1,85 @@
+// Upstream's examples/base/field-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Checkbox
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+import shadcn_ui::Select
+import shadcn_ui::Textarea
+
+(** Upstream's `field-rtl`. *)
+module FieldRtl
+    picker (label, placeholder, vals) = Select::root [
+        Elements::called (Select::trigger ([], "", [Select::value [Elements::said placeholder]]), label),
+        Select::content ("", [
+            Select::group (listPrepend (mapList (vals, \v => Select::item (v, [Elements::said v]))) (Select::item ("", [Elements::said placeholder])))
+        ])
+    ]
+
+    payment () = Field::set [
+        Field::legend ([], [Elements::said "طريقة الدفع"]),
+        Field::description [Elements::said "جميع المعاملات آمنة ومشفرة"],
+        Field::group [
+            Field::root ([], [
+                Field::label [Elements::said "الاسم على البطاقة"],
+                Input::root ("الاسم على البطاقة", "Evil Rabbit")
+            ]),
+            Field::root ([], [
+                Field::label [Elements::said "رقم البطاقة"],
+                Input::root ("رقم البطاقة", "1234 5678 9012 3456"),
+                Field::description [Elements::said "أدخل رقم البطاقة المكون من 16 رقمًا"]
+            ]),
+            Elements::box ("grid grid-cols-3 gap-4", [
+                Field::root ([], [
+                    Field::label [Elements::said "الشهر"],
+                    picker ("الشهر", "ش.ش", ["٠١", "٠٢", "٠٣", "٠٤", "٠٥", "٠٦", "٠٧", "٠٨", "٠٩", "١٠", "١١", "١٢"])
+                ]),
+                Field::root ([], [
+                    Field::label [Elements::said "السنة"],
+                    picker ("السنة", "YYYY", ["2024", "2025", "2026", "2027", "2028", "2029"])
+                ]),
+                Field::root ([], [
+                    Field::label [Elements::said "CVV"],
+                    Input::root ("CVV", "123")
+                ])
+            ])
+        ]
+    ]
+
+    billing () = Field::set [
+        Field::legend ([], [Elements::said "عنوان الفوترة"]),
+        Field::description [Elements::said "عنوان الفوترة المرتبط بطريقة الدفع الخاصة بك"],
+        Field::group [
+            Field::root ([Field::horizontal ()], [
+                Checkbox::checked "نفس عنوان الشحن",
+                Elements::styled (Field::label [Elements::said "نفس عنوان الشحن"], "font-normal")
+            ])
+        ]
+    ]
+
+    comments () = Field::set [
+        Field::group [
+            Field::root ([], [
+                Field::label [Elements::said "تعليقات"],
+                Elements::styled (Textarea::root ("تعليقات", "أضف أي تعليقات إضافية"), "resize-none")
+            ])
+        ]
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-md", [
+        Elements::box ("", [
+            Field::group [
+                payment (),
+                Field::separator [],
+                billing (),
+                comments (),
+                Field::root ([Field::horizontal ()], [
+                    Button::root ([], [Elements::said "إرسال"]),
+                    Button::root ([Button::outline ()], [Elements::said "إلغاء"])
+                ])
+            ]
+        ])
+    ])

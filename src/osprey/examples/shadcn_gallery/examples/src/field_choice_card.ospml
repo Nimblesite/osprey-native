@@ -1,0 +1,30 @@
+// Upstream's examples/base/field-choice-card.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::RadioGroup
+
+(** Upstream's `field-choice-card`. *)
+module FieldChoiceCard
+    card (value, title, desc) = Field::label [
+        Field::root ([Field::horizontal ()], [
+            Field::content [
+                Field::title [Elements::said title],
+                Field::description [Elements::said desc]
+            ],
+            RadioGroup::item (value, "${title}${desc}")
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::group [
+        Field::set [
+            Field::legend ([Field::labelLegend ()], [Elements::said "Compute Environment"]),
+            Field::description [Elements::said "Select the compute environment for your cluster."],
+            RadioGroup::root ("kubernetes", [
+                card ("kubernetes", "Kubernetes", "Run GPU workloads on a K8s cluster."),
+                card ("vm", "Virtual Machine", "Access a cluster to run GPU workloads.")
+            ])
+        ]
+    ], "w-full max-w-xs")

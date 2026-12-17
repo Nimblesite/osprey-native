@@ -1,0 +1,31 @@
+// Upstream's examples/base/input-group-block-end.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::InputGroup
+
+(** Upstream's `input-group-block-end`. *)
+module InputGroupBlockEnd
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::group [
+        Field::root ([], [
+            Field::label [Elements::said "Input"],
+            Elements::styled (InputGroup::root [
+                InputGroup::input ("Input", "Enter amount"),
+                InputGroup::addon ([InputGroup::blockEnd ()], [InputGroup::text [Elements::said "USD"]])
+            ], "h-auto"),
+            Field::description [Elements::said "Footer positioned below the input."]
+        ]),
+        Field::root ([], [
+            Field::label [Elements::said "Textarea"],
+            InputGroup::root [
+                InputGroup::textarea ("Textarea", "Write a comment..."),
+                InputGroup::addon ([InputGroup::blockEnd ()], [
+                    InputGroup::text [Elements::said "0/280"],
+                    Elements::styled (InputGroup::button ([shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantDefault), InputGroup::sm ()], [Elements::said "Post"]), "ml-auto")
+                ])
+            ],
+            Field::description [Elements::said "Footer positioned below the textarea."]
+        ])
+    ], "max-w-sm")

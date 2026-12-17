@@ -1,0 +1,23 @@
+// Upstream's examples/base/radio-group-description.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::RadioGroup
+
+(** Upstream's `radio-group-description`. *)
+module RadioGroupDescription
+    row (value, label, desc) = Field::root ([Field::horizontal ()], [
+        RadioGroup::item (value, label),
+        Field::content [
+            Field::label [Elements::said label],
+            Field::description [Elements::said desc]
+        ]
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (RadioGroup::root ("comfortable", [
+        row ("default", "Default", "Standard spacing for most use cases."),
+        row ("comfortable", "Comfortable", "More space between elements."),
+        row ("compact", "Compact", "Minimal spacing for dense layouts.")
+    ]), "w-fit")

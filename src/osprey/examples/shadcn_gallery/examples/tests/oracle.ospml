@@ -149,6 +149,10 @@ module Oracle
     selectedDay (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
         own.role == shadcn_ui::ButtonRole && want.role == shadcn_ui::ButtonRole && own.label != "" && want.label == "${own.label}, selected"
 
+    // The recording reads a native select as all its options run together; a browser names it by the option it shows, which leads them.
+    shownOption (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        own.role == shadcn_ui::ComboRole && want.role == shadcn_ui::ComboRole && own.label != "" && startsWith (want.label, own.label)
+
     (** Whether `line` blames the engine, and not the component. *)
     export blamesEngine line = contains (line, engineMiss)
 
@@ -166,6 +170,7 @@ module Oracle
         told = if selectedDay (own.piece, expected) =>
             facts = expected.facts
             said (expected(facts = facts(selected = true)), own.piece.label)
+        else if shownOption (own.piece, expected) => said (expected, own.piece.label)
         else said (expected, expected.label)
         spoke = if speaks == told || aimed (own.piece, want.piece) => [] else ["${title} says ${speaks}, upstream ${told}"]
         looked = if measure.lit => [] else mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")

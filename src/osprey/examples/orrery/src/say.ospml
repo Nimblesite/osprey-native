@@ -27,13 +27,11 @@ module Say
             _ => "${toString hours} h ${toString minutes} min"
 
     (** Where to look for a planet `away` degrees from the Sun and `east` degrees east of it. *)
-    export look (away, east) = match away < 12.0
-        true => "Lost in the Sun's glare"
-        false => match away > 150.0
-            true => "Up all night"
-            false => match east > 0.0
-                true => "In the evening, after sunset"
-                false => "In the morning, before sunrise"
+    export look (away, east) = if
+        away < 12.0 => "Lost in the Sun's glare"
+        else => if
+            away > 150.0 => "Up all night"
+            else => if east > 0.0 => "In the evening, after sunset" else "In the morning, before sunrise"
 
     (** The whole story of `p` on the day `at`, as one spoken answer. *)
     export story (p, at) =

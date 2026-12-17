@@ -93,9 +93,7 @@ module Planets
         now = anomaly (p.orbit, t)
         mapList (toList (range (0, satAdd count 1)), \i => on (p.orbit, t, now - sweep * over (toFloat i, toFloat count, 0.0)))
 
-    sought (name, found, p) = match p.name == name
-        true => p
-        false => found
+    sought (name, found, p) = if p.name == name => p else found
 
     (** The planet called `name`, or Earth for a name the Solar System does not have. *)
     export named name = foldList (all (), earth (), \(found, p) => sought (name, found, p))

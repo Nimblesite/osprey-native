@@ -57,9 +57,9 @@ module View
 
     paired (out, s) = listConcat out [s.sx, s.sy]
 
-    path (p, at, chosen) = match chosen
-        true => Scenes::strip (line (Planets::behind (p, at, 6.283185307179586, 120)), ink (p, 120), 1.2, 2)
-        false => Scenes::strip (line (Planets::behind (p, at, 6.283185307179586, 120)), Scenes::rgba (150, 170, 214, 42), 0.8, 2)
+    path (p, at, chosen) = if
+        chosen => Scenes::strip (line (Planets::behind (p, at, 6.283185307179586, 120)), ink (p, 120), 1.2, 2)
+        else => Scenes::strip (line (Planets::behind (p, at, 6.283185307179586, 120)), Scenes::rgba (150, 170, 214, 42), 0.8, 2)
 
     joined (places, out, i) = match listGet places i
         Success p => paired (out, spot p)
@@ -103,9 +103,9 @@ module View
         "Saturn" => 30.0
         _ => p.size + 7.0
 
-    marked (p, s, chosen) = match chosen
-        true => [halo (s, reach p), Scenes::lettering (p.name, s.sx + reach p + 5.0, s.sy - 9.0, 15.0, Scenes::rgb (255, 255, 255), 0, 700.0, 9)]
-        false => [Scenes::lettering (p.name, s.sx + p.size * 1.4 + 5.0, s.sy - 7.0, 12.0, Scenes::rgb (190, 202, 228), 0, 500.0, 9)]
+    marked (p, s, chosen) = if
+        chosen => [halo (s, reach p), Scenes::lettering (p.name, s.sx + reach p + 5.0, s.sy - 9.0, 15.0, Scenes::rgb (255, 255, 255), 0, 700.0, 9)]
+        else => [Scenes::lettering (p.name, s.sx + p.size * 1.4 + 5.0, s.sy - 7.0, 12.0, Scenes::rgb (190, 202, 228), 0, 500.0, 9)]
 
     planet (p, sky) =
         s = drawn (p, sky.at)
@@ -121,9 +121,7 @@ module View
         side = grasp p
         ui::Accessible(accessRole = ui::Pressable, accessLabel = p.name, accessLeft = s.sx - side * 0.5, accessTop = s.sy - side * 0.5, accessWidth = side, accessHeight = side, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessMovable = false, accessSelected = p.name == sky.chosen)
 
-    nearer (sky, x, y, best, p) = match away (p, sky, x, y) < away (best, sky, x, y)
-        true => p
-        false => best
+    nearer (sky, x, y, best, p) = if away (p, sky, x, y) < away (best, sky, x, y) => p else best
 
     away (p, sky, x, y) =
         s = drawn (p, sky.at)
@@ -132,9 +130,7 @@ module View
     (** The planet a press at (x, y) means: the nearest one within its target, or the one already followed. *)
     export pressed (sky, x, y) =
         near = foldList (Planets::all (), Planets::named "Mercury", \(best, p) => nearer (sky, x, y, best, p))
-        match away (near, sky, x, y) <= grasp near * 0.71
-            true => near.name
-            false => sky.chosen
+        if away (near, sky, x, y) <= grasp near * 0.71 => near.name else sky.chosen
 
     (** The Solar System on the day shown. *)
     export sky () =
@@ -163,9 +159,9 @@ module View
         ]
 
     // ---- the controls ----
-    running deck = match deck.playing
-        true => Ui::button ("Pause", (Symbols::name ui::Pause), PlayPause)
-        false => Ui::button ("Play", (Symbols::name ui::Play), PlayPause)
+    running deck = if
+        deck.playing => Ui::button ("Pause", (Symbols::name ui::Pause), PlayPause)
+        else => Ui::button ("Play", (Symbols::name ui::Play), PlayPause)
 
     replied deck = match deck.reply
         "" => Ui::caption Talk::hint

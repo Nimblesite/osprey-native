@@ -98,7 +98,7 @@ module EmitBase
     export emitCnSharedOspml (spec : BaseSpec) =
         shared = filterList (spec.cns, \r => r.nova == r.rhea && r.nova != emptyStr ())
         arms = mapList (shared, \r => Arm(pat = r.ctor, val = r.nova))
-        dCls = doc ("Shared Tailwind classes identical in Nova and Rhea.", "print (CnShared::classes CnAccordionItem)", accItemOut ())
+        dCls = doc ("Shared Tailwind classes identical in Nova and Rhea.", "print (CnShared::classes CnSliderRange)", "bg-primary")
         allItems = listLines (mapList (spec.cns, \r => r.ctor), 12)
         dAll = doc ("Every `Cn` token defined in Nova or Rhea.", "print \"${dl ()}{length (CnShared::all ())}\"", "${length spec.cns}")
         extra = "${dAll}\n    export all () = [\n${allItems}\n    ]"
@@ -115,7 +115,7 @@ module EmitBase
     export emitCnRheaOspml (spec : BaseSpec) =
         diff = filterList (spec.cns, \r => r.nova != r.rhea && r.rhea != emptyStr ())
         arms = mapList (diff, \r => Arm(pat = r.ctor, val = r.rhea))
-        dCls = doc ("Rhea-specific Tailwind classes, delegating shared rules to `CnShared`.", "print (CnRhea::classes CnAccordionItem)", accItemOut ())
+        dCls = doc ("Rhea-specific Tailwind classes, delegating shared rules to `CnShared`.", "print (CnRhea::classes CnAccordionItem)", "data-open:bg-muted/50 not-last:border-b")
         emitCnTable ("CnRhea", "cn-* rules specific to style-rhea.css.", "Rhea-specific Tailwind classes, delegating shared rules to CnShared.", dCls, arms, "CnShared::classes cn", emptyStr ())
 
     // ---- cn_names.ospml ----

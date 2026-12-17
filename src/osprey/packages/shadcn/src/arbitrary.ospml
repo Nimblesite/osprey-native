@@ -24,7 +24,9 @@ module Arbitrary
         "transparent" => Success(value = Colours::clear ())
         "sonner-description" => Success(value = Themes::sonnerDescription theme.appearance)
         "sonner-cancel" => Success(value = Themes::sonnerCancel theme.appearance)
-        _ => if startsWith (name, "#") => ColourExpr::hex name else then (Names::colourToken name, \tok => Themes::colour (theme, tok))
+        _ => if startsWith (name, "#") => ColourExpr::hex name else match Palette::colour name
+            Success found => Success(value = found)
+            Error _ => then (Names::colourToken name, \tok => Themes::colour (theme, tok))
 
     (** Resolves a colour token, `#hex`, or `name/percent` opacity fade in `theme`.
     # Examples

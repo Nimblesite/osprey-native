@@ -100,6 +100,12 @@ module BaseStylesTest
             expect (length (shadcn::Utilities::read (theme, "stroke-border/50") ?: []), 1)
             expect (length (shadcn::Utilities::read (theme, "truncate") ?: []), 2)
             expect (length (shadcn::Utilities::read (theme, "invisible") ?: []), 1)
+            expect (length (shadcn::Palette::names ()), 286)
+            forEachList (shadcn::Palette::names (), \stop =>
+                expect (length (shadcn::Utilities::read (theme, "bg-${stop}") ?: []), 1))
+            expect (length (shadcn::Utilities::read (theme, "border-amber-200/50") ?: []), 1)
+            expect (length (shadcn::Utilities::read (theme, "text-blue-700") ?: []), 1)
+            expect (shadcn::Palette::colour "not-a-colour", Error(message = "unknown palette colour `not-a-colour`"))
 
     (** Runs all Nova/Rhea and base/ui typed table checks. *)
     export run () =

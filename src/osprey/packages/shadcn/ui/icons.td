@@ -6,6 +6,7 @@ typeDiagram
 union Icon {
     IconAppWindow
     IconArchive
+    IconArrowDown
     IconArrowLeft
     IconArrowRight
     IconArrowUp
@@ -102,7 +103,9 @@ union Icon {
     IconMinus
     IconMonitor
     IconMoon
+    IconOctagonX
     IconPalette
+    IconPanelLeft
     IconPanelLeftClose
     IconPanelLeftOpen
     IconPanelsTopLeft

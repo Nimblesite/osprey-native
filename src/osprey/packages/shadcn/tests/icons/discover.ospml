@@ -37,11 +37,15 @@ module IconFiles
 
     fromReact () = "from \"lucide-react\""
 
+    placeholder () = "lucide=\""
+
     // Each matching closing quote identifies the end of a named import clause.
     inSource text =
         normalized = replace text "from 'lucide-react'" (fromReact ()) ?: text
         chunks = listReverse (listDrop (listReverse (split normalized (fromReact ()) ?: []), 1))
-        foldList (chunks, [], \(all, chunk) => listConcat all (listed chunk))
+        imports = foldList (chunks, [], \(all, chunk) => listConcat all (listed chunk))
+        placeholders = listDrop (split text (placeholder ()) ?: [], 1)
+        listConcat imports (mapList (placeholders, \value => before (value, "\"")))
 
     sourceAt (dir, ref) = match after (ref, "HEAD:")
         Error _ => Error(message = "expected a pinned git source, got ${ref}")
@@ -51,7 +55,7 @@ module IconFiles
 
     searched dir =
         folders = ["apps/v4/registry/bases/base/ui/", "apps/v4/examples/base/", "apps/v4/examples/aria/", "apps/v4/examples/radix/"]
-        command = ["grep", "-l", "-e", fromReact (), "-e", "from 'lucide-react'", "HEAD", "--"]
+        command = ["grep", "-l", "-e", fromReact (), "-e", "from 'lucide-react'", "-e", placeholder (), "HEAD", "--"]
         use found <- andThen (Chromium::ran ("git", listConcat command folders, dir))
         foldList (lines found, Success(value = []), \(given, ref) =>
             use all <- andThen given

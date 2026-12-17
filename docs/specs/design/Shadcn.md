@@ -160,6 +160,10 @@ shadcn uses Tailwind's shadow scale. All layers are black with the opacity shown
 
 Button variants are `default`, `destructive`, `outline`, `secondary`, `ghost` and `link`. Sizes are `default`, `xs`, `sm`, `lg`, `icon`, `icon-xs`, `icon-sm` and `icon-lg` ([Q-BUTTON-SIZES](../../reports/design-system-review.md#q-button-sizes)). Pressed falls back to hover where upstream defines no distinct active style.
 
+## Icons [SHADCN-ICONS]
+
+`shadcn_ui::Icon` is the closed union of Lucide artwork referenced by shadcn's pinned Base UI components and gallery examples. The generation test resolves named imports and icon placeholders through the pinned Lucide release, including aliases that share a drawing. It uses Chromium to measure the SVG geometry. `Icons::art` returns artwork for the scene renderer to colour and scale.
+
 ## Components [SHADCN-COMPONENTS]
 
 Version 1 covers 25 components. On Osprey Native all of them use `Styled` ([DesignNative](DesignNative.md#styled-node-design-native-styled)); the table shows what else each needs.

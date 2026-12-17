@@ -29,11 +29,11 @@ module Tiles
 
     // Where a shape starts and ends down the page, its line's width included.
     extent shape = match shape
-        ui::Path steps _ _ _ moveY scale _ => match scale == 1.0
-            true =>
+        ui::Path steps _ _ _ moveY scale _ => if
+            scale == 1.0 =>
                 found = foldList (steps, nowhere (), reached)
                 span (found.top + moveY - 2.0, found.bottom + moveY + 2.0)
-            false => span (moveY - letters * scale, moveY + letters * scale)
+            else => span (moveY - letters * scale, moveY + letters * scale)
         ui::Strip points _ stroke _ =>
             found = downs (nowhere (), points)
             span (found.top - stroke, found.bottom + stroke)
@@ -58,9 +58,7 @@ module Tiles
     export tall bottom =
         page = bottom + 64.0
         over = page - top (count page - 1)
-        match over < 320.0 && count page > 1
-            true => page + 320.0 - over
-            false => max page 1200.0
+        if over < 320.0 && count page > 1 => page + 320.0 - over else max page 1200.0
 
     (** How many canvases a page `tall` points long needs. *)
     export count tall = max 1 (floatToInt (ceil (tall / limit)) ?: 1)

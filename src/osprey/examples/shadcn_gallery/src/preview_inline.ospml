@@ -15,9 +15,7 @@ module PreviewInline
         design::Natural => natural
 
     width (style : design::BoxStyle, word, icon, iconSize) =
-        gap = match isEmpty icon || word == ""
-            true => 0.0
-            false => style.gap.column
+        gap = if isEmpty icon || word == "" => 0.0 else style.gap.column
         Painter::wide (style, word) + iconSize + gap
 
     measured (theme, view, content : InlinePart) =
@@ -47,18 +45,14 @@ module PreviewInline
             across = row.wide + 8.0 + item.wide
             match row.parts
                 [] => lines (remaining, rest, next, past)
-                _ => match across <= remaining
-                    true => lines (remaining, rest, row(parts = listPrepend row.parts item, wide = across, tall = max row.tall item.tall), past)
-                    false => lines (remaining, rest, next, filled (row, past))
+                _ => if
+                    across <= remaining => lines (remaining, rest, row(parts = listPrepend row.parts item, wide = across, tall = max row.tall item.tall), past)
+                    else => lines (remaining, rest, next, filled (row, past))
 
     decorated (look : design::BoxStyle, area : Area, word, icon, iconTrail, iconSize, inkWidth) =
         left = area.left + (area.wide - inkWidth) / 2.0
-        mark = match iconTrail
-            true => left + inkWidth - iconSize
-            false => left
-        start = match iconTrail
-            true => left
-            false => left + inkWidth - Painter::wide (look, word)
+        mark = if iconTrail => left + inkWidth - iconSize else left
+        start = if iconTrail => left else left + inkWidth - Painter::wide (look, word)
         letters = Painter::words (look, word, start, area.top + (area.tall - look.text.lineHeight) / 2.0, 2)
         listConcat letters (Painter::icon (look, icon, mark, area.top + (area.tall - iconSize) / 2.0, iconSize, 2))
 
@@ -69,12 +63,10 @@ module PreviewInline
         over = content.name != "" && !content.disabled && Areas::contains (area, store.x, store.y)
         rest = design::States::rest ()
         painted = shadcn::Cascade::paint (item.drawing, rest(hover = over, pressed = over && store.down, disabled = content.disabled))
-        look = match content.rounded
-            true => painted(corners = design::Styles::rounded (area.tall / 2.0))
-            false => painted
-        controls = match content.name != "" && !content.disabled
-            true => [Areas::pressable (content.name, area, false)]
-            false => []
+        look = if content.rounded => painted(corners = design::Styles::rounded (area.tall / 2.0)) else painted
+        controls = if
+            content.name != "" && !content.disabled => [Areas::pressable (content.name, area, false)]
+            else => []
         ink = decorated (look, area, content.text, content.icon, content.trailing, content.iconSize, item.inkWidth)
         Drawn(shapes = listConcat (Painter::box (look, area, 0)) ink, controls = controls)
 

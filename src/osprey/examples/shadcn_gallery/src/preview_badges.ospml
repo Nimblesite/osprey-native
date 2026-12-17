@@ -5,9 +5,7 @@ namespace gallery
 module PreviewBadges
     badge (variant, text, icon, trailing) =
         element = shadcn::Badge(part = shadcn::BadgeRoot, variant = variant, asChild = false)
-        size = match isEmpty icon
-            true => 0.0
-            false => 12.0
+        size = if isEmpty icon => 0.0 else 12.0
         InlinePart(element = element, name = "", text = text, icon = icon, trailing = trailing, iconSize = size, rounded = false, disabled = false)
 
     text (variant, words) = badge (variant, words, [], false)

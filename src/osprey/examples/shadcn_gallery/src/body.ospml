@@ -11,9 +11,9 @@ module Body
     corner = 18.0
 
     // Upstream's `--code`, which shadcn's own theme does not have.
-    surface dark = match dark
-        true => design::Colours::oklch (0.2, 0.0, 0.0, 1.0)
-        false => design::Colours::oklch (0.98, 0.0, 0.0, 1.0)
+    surface dark = if
+        dark => design::Colours::oklch (0.2, 0.0, 0.0, 1.0)
+        else => design::Colours::oklch (0.98, 0.0, 0.0, 1.0)
 
     inks (theme, dark) =
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
@@ -61,9 +61,9 @@ module Body
 
     runs (read, style, spans) = foldList (spans, read, run style)
 
-    span word = match word.coded
-        true => Painter::wide (word.look, word.text) + word.look.text.size * 0.6
-        false => Painter::wide (word.look, word.text)
+    span word = if
+        word.coded => Painter::wide (word.look, word.text) + word.look.text.size * 0.6
+        else => Painter::wide (word.look, word.text)
 
     chip (inks, word, left, top) =
         size = word.look.text.size
@@ -71,21 +71,19 @@ module Body
         area = Area(left = left, top = top + (word.look.text.lineHeight - height) / 2.0, wide = span word, tall = height)
         listConcat (Painter::fill (inks.muted, area, size * 0.35, 0)) (Painter::words (word.look, word.text, left + size * 0.3, top, 1))
 
-    written (inks, word, left, top) = match word.coded
-        true => chip (inks, word, left, top)
-        false => Painter::words (word.look, word.text, left, top, 1)
+    written (inks, word, left, top) = if
+        word.coded => chip (inks, word, left, top)
+        else => Painter::words (word.look, word.text, left, top, 1)
 
     // Greedy lines, as a browser breaks them: a word that does not fit starts the next one.
     lined (inks, area, gap, height, rest, x, top, shapes) = match rest
         [] => Flow(bottom = top + height, headed = false, after = 0.0, shapes = shapes, anchors = [], frames = [])
         [word, ...more] =>
             wide = span word
-            lead = match word.spaced && x > 0.0
-                true => gap
-                false => 0.0
-            match word.spaced && x > 0.0 && x + lead + wide > area.wide
-                true => lined (inks, area, gap, height, more, wide, top + height, listConcat shapes (written (inks, word, area.left, top + height)))
-                false => lined (inks, area, gap, height, more, x + lead + wide, top, listConcat shapes (written (inks, word, area.left + x + lead, top)))
+            lead = if word.spaced && x > 0.0 => gap else 0.0
+            if
+                word.spaced && x > 0.0 && x + lead + wide > area.wide => lined (inks, area, gap, height, more, wide, top + height, listConcat shapes (written (inks, word, area.left, top + height)))
+                else => lined (inks, area, gap, height, more, x + lead + wide, top, listConcat shapes (written (inks, word, area.left + x + lead, top)))
 
     sentence (inks, area, style : design::BoxStyle, spans) =
         read = runs (Read(words = [], spaced = false), style, spans)
@@ -101,10 +99,10 @@ module Body
 
     // `next` under `all`, after a space that a heading above always sets to one em.
     below (all : Flow, space, next) =
-        gap = match all.headed
-            true => em
+        gap = if
+            all.headed => em
             // Margins collapse, as in CSS: the larger of the two is the space.
-            false => max space all.after
+            else => max space all.after
         joined (all, next (all.bottom + gap))
 
     at (area : Area, top) = area(top = top)
@@ -143,21 +141,17 @@ module Body
         [line, ...more] =>
             style = mono (inks.ink, 14.0, height)
             count = "${number}"
-            counter = match counted
-                true => Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - Painter::wide (style, count) + 16.0, top, 1)
-                false => []
+            counter = if
+                counted => Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - Painter::wide (style, count) + 16.0, top, 1)
+                else => []
             codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (Painter::words (style, line, left, top, 1))))
 
     fence (inks, area, all, info, source) = below (all, 24.0, \top =>
         rows = lines source
         // Box-drawing lines must touch, so upstream packs a composition tree tighter.
-        height = match startsWith (info, "text")
-            true => 13.3
-            false => 24.5
+        height = if startsWith (info, "text") => 13.3 else 24.5
         counted = numbered info
-        left = match counted
-            true => area.left + 64.0
-            false => area.left + 16.0
+        left = if counted => area.left + 64.0 else area.left + 16.0
         tall = height * toFloat (listLength rows) + 28.0
         back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), corner, 0)
         Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, rows, 1, counted, [])), anchors = [], frames = []))
@@ -226,14 +220,12 @@ module Body
     strip (inks, left, top, names, chosen, gap) = match names
         [] => []
         [name, ...rest] =>
-            ink = match name == chosen
-                true => inks.ink
-                false => inks.quiet
+            ink = if name == chosen => inks.ink else inks.quiet
             style = look (ink, 16.0, 24.0, 500)
             wide = Painter::wide (style, name)
-            under = match name == chosen
-                true => Painter::fill (inks.ink, Area(left = left, top = top + 32.0, wide = wide, tall = 2.0), 0.0, 0)
-                false => []
+            under = if
+                name == chosen => Painter::fill (inks.ink, Area(left = left, top = top + 32.0, wide = wide, tall = 2.0), 0.0, 0)
+                else => []
             listConcat (listConcat (Painter::words (style, name, left, top + 4.0, 1)) under) (strip (inks, left + wide + gap, top, rest, chosen, gap))
 
     // What the chosen tab, the first, holds.

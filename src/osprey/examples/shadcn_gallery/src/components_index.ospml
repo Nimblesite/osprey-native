@@ -4,31 +4,23 @@ namespace gallery
 (** The Components index displayed on the same canvas as the documentation. *)
 module ComponentsIndex
     // The responsive columns and gaps in upstream's ComponentsList.
-    columns wide = match wide >= 768.0
-        true => 3.0
-        false => 2.0
+    columns wide = if wide >= 768.0 => 3.0 else 2.0
 
-    across wide = match wide >= 1280.0
-        true => 80.0
-        false => match wide >= 1024.0
-            true => 64.0
-            false => match wide >= 768.0
-                true => 32.0
-                false => 16.0
+    across wide = if
+        wide >= 1280.0 => 80.0
+        else => if
+            wide >= 1024.0 => 64.0
+            else => if wide >= 768.0 => 32.0 else 16.0
 
-    down wide = match wide >= 1024.0
-        true => 24.0
-        false => 16.0
+    down wide = if wide >= 1024.0 => 24.0 else 16.0
 
-    itemStyle (ink, wide) = match wide >= 768.0
-        true => Document::textStyle (ink, 16.0, 24.0, 500, 0.0)
-        false => Document::textStyle (ink, 18.0, 28.0, 500, 0.0)
+    itemStyle (ink, wide) = if
+        wide >= 768.0 => Document::textStyle (ink, 16.0, 24.0, 500, 0.0)
+        else => Document::textStyle (ink, 18.0, 28.0, 500, 0.0)
 
     item (location : shadcn_content::Location, slug, marked, title, bounds) =
         route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = slug)
-        label = match marked
-            true => "${title} New"
-            false => title
+        label = if marked => "${title} New" else title
         Anchor(label = label, address = shadcn_content::Paths::href (location(route = route)), place = bounds)
 
     dot (bounds : Area, end) =
@@ -37,9 +29,7 @@ module ComponentsIndex
 
     inked (style : design::BoxStyle, lines, marked, bounds) =
         words = Document::placed (style, bounds.left, bounds.top, lines)
-        match marked
-            false => words
-            true => listConcat words (dot (bounds, bounds.left + widest (style, lines)))
+        if !(marked) => words else listConcat words (dot (bounds, bounds.left + widest (style, lines)))
 
     widest (style, lines) = foldList (lines, 0.0, \(maxWidth, text) => max maxWidth (Painter::wide (style, text)))
 
@@ -47,9 +37,7 @@ module ComponentsIndex
         use raw <- andThen (shadcn_content::Pages::source (shadcn_content::BaseUI, slug))
         title = shadcn_content::Reader::title raw
         marked = showNew && shadcn_content::Catalog::recent slug
-        extra = match marked
-            true => 16.0
-            false => 0.0
+        extra = if marked => 16.0 else 0.0
         lines = Document::wrap (style, area.wide - extra, title)
         bounds = area(wide = min area.wide (widest (style, lines) + extra), tall = toFloat (listLength lines) * style.text.lineHeight)
         Success(value = all(bottom = max all.bottom (bounds.top + bounds.tall),
@@ -62,9 +50,9 @@ module ComponentsIndex
             gap = across store.wide
             bounds = area(left = area.left + column * (area.wide + gap))
             use next <- andThen (placed (location, style, bounds, showNew, slug, all))
-            match column + 1.0 == columns store.wide
-                true => rows (store, location, style, area(top = next.bottom + down store.wide), showNew, rest, 0.0, next)
-                false => rows (store, location, style, area, showNew, rest, column + 1.0, next)
+            if
+                column + 1.0 == columns store.wide => rows (store, location, style, area(top = next.bottom + down store.wide), showNew, rest, 0.0, next)
+                else => rows (store, location, style, area, showNew, rest, column + 1.0, next)
 
     section (store, location, ink, area, title, marked, pages) =
         heading = Document::textStyle (ink, 18.75, 26.25, 600, 0.0)
@@ -99,9 +87,9 @@ module ComponentsIndex
     lined (style : design::BoxStyle, anchor) =
         font = style.text
         link = style(text = font(underlineOffset = 4.0))
-        title = match endsWith (anchor.label, " New")
-            true => take anchor.label (satSub (length anchor.label) 4)
-            false => anchor.label
+        title = if
+            endsWith (anchor.label, " New") => take anchor.label (satSub (length anchor.label) 4)
+            else => anchor.label
         underlines (link, anchor.place.left, anchor.place.top, Document::wrap (link, anchor.place.wide, title))
 
     (** The underline of the link under the pointer. *)

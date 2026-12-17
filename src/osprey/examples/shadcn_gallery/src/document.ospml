@@ -7,20 +7,12 @@ module Document
     export column wide =
         limited = min wide 1568.0
         margin = (wide - limited) / 2.0
-        left = match limited >= 1024.0
-            true => 296.0
-            false => 8.0
-        right = match limited >= 1280.0
-            true => 296.0
-            false => 8.0
-        inset = match wide < 768.0
-            true => 16.0
-            false => 0.0
+        left = if limited >= 1024.0 => 296.0 else 8.0
+        right = if limited >= 1280.0 => 296.0 else 8.0
+        inset = if wide < 768.0 => 16.0 else 0.0
         available = max 0.0 (limited - left - right)
         article = min 640.0 available
-        top = match wide >= 1024.0
-            true => 48.0
-            false => 24.0
+        top = if wide >= 1024.0 => 48.0 else 24.0
         Area(left = margin + left + (available - article) / 2.0 + inset, top = top, wide = max 0.0 (article - inset * 2.0), tall = 0.0)
 
     (** Applies the document's typography to the resolved theme's foreground. *)
@@ -39,9 +31,9 @@ module Document
             _ => listReverse (listPrepend done line)
         [word, ...more] =>
             next = joined (line, word)
-            match line == "" || Painter::wide (style, next) <= room
-                true => continued (style, room, more, next, done)
-                false => continued (style, room, more, word, listPrepend done line)
+            if
+                line == "" || Painter::wide (style, next) <= room => continued (style, room, more, next, done)
+                else => continued (style, room, more, word, listPrepend done line)
 
     (** Wrap at the same places on both hosts by measuring the actual outlines. *)
     export wrap (style, room, text) =
@@ -54,13 +46,11 @@ module Document
         [line, ...rest] => listConcat (Painter::words (style, line, left, top, 1)) (placed (style, left, top + style.text.lineHeight, rest))
 
     titleStyle ink = textStyle (ink, 30.0, 36.0, 600, 0.0 - 0.75)
-    descriptionStyle (ink, wide) = match wide < 640.0
-        true => textStyle (ink, 16.8, 25.2, 400, 0.0)
-        false => textStyle (ink, 16.0, 24.0, 400, 0.0)
+    descriptionStyle (ink, wide) = if
+        wide < 640.0 => textStyle (ink, 16.8, 25.2, 400, 0.0)
+        else => textStyle (ink, 16.0, 24.0, 400, 0.0)
 
-    descriptionWidth (area : Area, wide) = match wide >= 768.0
-        true => area.wide * 0.8
-        false => area.wide
+    descriptionWidth (area : Area, wide) = if wide >= 768.0 => area.wide * 0.8 else area.wide
 
     headed (heading, summary, wide, theme, tools) =
         area = column wide

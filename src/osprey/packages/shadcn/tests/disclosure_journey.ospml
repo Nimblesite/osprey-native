@@ -1,0 +1,54 @@
+// [SHADCN-COMPONENTS] [SHADCN-GALLERY-MOTION] Use Accordion state with the same actions as the gallery.
+namespace shadcntests
+
+import shadcn::Disclosures
+import shadcn::DisclosureMotion
+
+disclosure (id, disabled) = shadcn::Disclosure(id = id, question = id, answer = "Details", disabled = disabled)
+module DisclosureJourney
+
+    group (name, multiple) = shadcn::DisclosureGroup(name = name, multiple = multiple, boxed = false, items = [disclosure ("first", false), disclosure ("second", false), disclosure ("locked", true)])
+
+    key (name, id) = shadcn::DisclosureKey(group = name, item = id)
+
+    animation duration = design::Animation(movement = design::Still, duration = duration, easing = [], opacity = 1.0, scale = 1.0, slide = 0.0)
+
+    export run () =
+        groups = [group ("one", false), group ("many", true)]
+        first = key ("one", "first")
+        second = key ("one", "second")
+        multi = key ("many", "first")
+        extra = key ("many", "second")
+        opened = Disclosures::toggled (groups, [], first)
+        separate = Disclosures::toggled (groups, opened, multi)
+        together = Disclosures::toggled (groups, separate, extra)
+        expect (together, [first, multi, extra])
+        changed = Disclosures::toggled (groups, together, second)
+        expect (changed, [multi, extra, second])
+        expect (Disclosures::toggled (groups, changed, key ("one", "locked")), changed)
+        expect (Disclosures::toggled (groups, changed, key ("one", "missing")), changed)
+        expect (Disclosures::toggled (groups, changed, key ("unknown", "first")), changed)
+        closed = Disclosures::toggled (groups, changed, multi)
+        expect (closed, [extra, second])
+        inFlight = DisclosureMotion::begun ([], 10.0, together, changed, animation 100)
+        expect (length inFlight, 2)
+        began = DisclosureMotion::ticked (inFlight, 15.0)
+        expect (DisclosureMotion::share (began, 40.0, first, false), 0.75)
+        expect (DisclosureMotion::share (began, 40.0, second, true), 0.25)
+        expect (DisclosureMotion::share (began, 40.0, extra, true), 1.0)
+        turned = DisclosureMotion::begun (began, 40.0, changed, together, animation 100)
+        expect (DisclosureMotion::share (turned, 40.0, first, true), 0.75)
+        expect (DisclosureMotion::share (turned, 40.0, second, false), 0.25)
+        resumed = DisclosureMotion::ticked (turned, 51.0)
+        expect (DisclosureMotion::share (resumed, 101.0, first, true), 0.875)
+        expect (DisclosureMotion::share (resumed, 101.0, second, false), 0.125)
+        other = DisclosureMotion::begun (resumed, 101.0, together, [first, multi], animation 0)
+        expect (length other, 3)
+        settled = DisclosureMotion::ticked (other, 151.0)
+        expect (settled, [])
+        expect (DisclosureMotion::share (settled, 151.0, first, true), 1.0)
+        expect (DisclosureMotion::share (settled, 151.0, extra, false), 0.0)
+        curve = [0.42, 0.0, 0.58, 1.0]
+        expect (DisclosureMotion::eased (curve, 0.0), 0.0)
+        expect (DisclosureMotion::eased (curve, 1.2), 1.0)
+        expect (abs (DisclosureMotion::eased (curve, 0.5) - 0.5) < 0.000002, true)

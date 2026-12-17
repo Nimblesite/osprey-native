@@ -1,0 +1,39 @@
+// [SHADCN-COMPONENTS] Accordion expansion and motion, independent of the frame renderer.
+namespace shadcn
+
+(** Handles expansion and animation for Accordion groups. *)
+module Disclosures
+    (** Whether a panel is open.
+    # Examples
+    ```osprey
+    key = DisclosureKey(group = "settings", item = "security")
+    print (if Disclosures::open ([key], key) => "open" else "closed")
+    ```
+    ```output
+    open
+    ```
+    *)
+    export open (expanded : List<DisclosureKey>, key : DisclosureKey) =
+        !isEmpty (filterList (expanded, \one => structuralEquals (one, key)))
+
+    available (group : DisclosureGroup, key : DisclosureKey) =
+        group.name == key.group && !isEmpty (filterList (group.items, \item => !item.disabled && item.id == key.item))
+
+    (** Activates one enabled item, clearing its peers in a single-open group.
+    # Examples
+    ```osprey
+    item = Disclosure(id = "security", question = "Security", answer = "Use two-factor authentication.", disabled = false)
+    group = DisclosureGroup(name = "settings", multiple = false, boxed = false, items = [item])
+    key = DisclosureKey(group = "settings", item = "security")
+    print (length (Disclosures::toggled ([group], [], key)))
+    ```
+    ```output
+    1
+    ```
+    *)
+    export toggled (groups, expanded, key) = match filterList (groups, \group => available (group, key))
+        [] => expanded
+        [group, ..._] => if
+            open (expanded, key) => filterList (expanded, \one => !structuralEquals (one, key))
+            group.multiple => listAppend expanded key
+            else => listAppend (filterList (expanded, \one => one.group != key.group)) key

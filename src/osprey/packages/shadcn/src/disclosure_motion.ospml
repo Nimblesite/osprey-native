@@ -1,0 +1,92 @@
+// [SHADCN-GALLERY-MOTION] Advance Accordion panels on the renderer's clock.
+namespace shadcn
+
+(** Evaluates a disclosure's animation at caller-supplied display times. *)
+module DisclosureMotion
+    curve (a, b, t) =
+        left = 1.0 - t
+        3.0 * left * left * t * a + 3.0 * left * t * t * b + t * t * t
+
+    solved (a, b, x, low, high, steps) =
+        middle = (low + high) / 2.0
+        if
+            steps == 0 => middle
+            curve (a, b, middle) < x => solved (a, b, x, middle, high, satSub steps 1)
+            else => solved (a, b, x, low, middle, satSub steps 1)
+
+    (** Evaluates CSS cubic Bézier easing; any list other than four coefficients is linear.
+    # Examples
+    ```osprey
+    print (DisclosureMotion::eased ([], 0.5))
+    ```
+    ```output
+    0.5
+    ```
+    *)
+    export eased (easing, x) = if
+        x <= 0.0 => 0.0
+        x >= 1.0 => 1.0
+        else => match easing
+            [ax, ay, bx, by] => curve (ay, by, solved (ax, bx, x, 0.0, 1.0, 20))
+            _ => x
+
+    progress (move : DisclosureMove, clock) = match move.began
+        None => 0.0
+        Some began => if move.duration > 0.0 => try ((clock - began) / move.duration) ?: 1.0 else 1.0
+
+    at (move : DisclosureMove, clock) = move.from + (move.toward - move.from) * eased (move.easing, progress (move, clock))
+
+    resting expanded = if expanded => 1.0 else 0.0
+
+    (** The visible fraction of a panel.
+    # Examples
+    ```osprey
+    key = DisclosureKey(group = "settings", item = "security")
+    print (DisclosureMotion::share ([], 0.0, key, true))
+    ```
+    ```output
+    1.0
+    ```
+    *)
+    export share (moving : List<DisclosureMove>, clock, key, expanded) = match filterList (moving, \move => structuralEquals (move.key, key))
+        [move, ..._] => at (move, clock)
+        [] => resting expanded
+
+    without (keys, others) = filterList (keys, \key => !Disclosures::open (others, key))
+
+    preparing (moving, clock, before, animation : design::Animation) = \key =>
+        was = Disclosures::open (before, key)
+        DisclosureMove(key = key, from = share (moving, clock, key, was), toward = resting (!was), began = None, duration = toFloat animation.duration, easing = animation.easing)
+
+    (** Reverses interrupted panels from where they are and keeps untouched transitions.
+    # Examples
+    ```osprey
+    key = DisclosureKey(group = "settings", item = "security")
+    animation = design::Animation(movement = design::Still, duration = 200, easing = [], opacity = 1.0, scale = 1.0, slide = 0.0)
+    print (length (DisclosureMotion::begun ([], 0.0, [], [key], animation)))
+    ```
+    ```output
+    1
+    ```
+    *)
+    export begun (moving : List<DisclosureMove>, clock, before, after, animation) =
+        changed = listConcat (without (before, after)) (without (after, before))
+        kept = filterList (moving, \move => !Disclosures::open (changed, move.key))
+        listConcat kept (mapList (changed, preparing (moving, clock, before, animation)))
+
+    setOff (move : DisclosureMove, now) = match move.began
+        None => move(began = Some(value = now))
+        Some _ => move
+
+    (** Starts queued moves and drops finished ones at the given display time.
+    # Examples
+    ```osprey
+    print (length (DisclosureMotion::ticked ([], 8.0)))
+    ```
+    ```output
+    0
+    ```
+    *)
+    export ticked (moving, now) =
+        started = mapList (moving, \move => setOff (move, now))
+        filterList (started, \move => progress (move, now) < 1.0)

@@ -242,13 +242,15 @@ web-host:
 	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov
 
 ## app-suites: The suites of the apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT]:
-##             Storage, the shared mobile Inbox domain and Talon Bank's app, with line coverage to $(NATIVE_COVERAGE_DIR),
+##             Storage, the mobile Inbox domain, Talon Bank and the shadcn gallery, with line coverage to $(NATIVE_COVERAGE_DIR),
 ##             then ui-suites.
 app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
 	$(BIN) src/osprey/examples/mobile/inbox/test --run
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/test --coverage-json $(COVERAGE_OUT)/shadcn-gallery.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/letters/tests
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
 # The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.

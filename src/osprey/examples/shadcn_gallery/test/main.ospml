@@ -413,6 +413,23 @@ test ("every upstream example is drawn in its frame, and only one that was never
     forEachList ["sheet", "table", "dialog", "select", "button", "badge", "calendar", "chart", "sidebar"] (\slug => expect (written (slug, "Coming Soon"), 0))
     expect (written ("sonner", "Coming Soon"), 0)))
 
+test ("a portal receives a click on its field and closes on Cancel or outside", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    viewed (1280.0, 900.0)
+    opens "/shadcn/components/base/dialog/"
+    trigger = "Open Dialog"
+    tap trigger
+    expect (Semantics::offered (tree (), "Cancel"), true)
+    tap "Name"
+    expect (Semantics::offered (tree (), "Save changes"), true)
+    tap "Cancel"
+    expect (Semantics::offered (tree (), "Save changes"), false)
+    tap trigger
+    expect (Semantics::offered (tree (), "Cancel"), true)
+    pointer (10.0, 100.0, true)
+    pointer (10.0, 100.0, false)
+    expect (Semantics::offered (tree (), "Cancel"), false)))
+
 test ("a page scrolls as canvases no taller than a browser allows, and each control is on one of them", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     viewed (1280.0, 900.0)

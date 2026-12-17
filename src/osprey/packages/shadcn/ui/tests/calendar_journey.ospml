@@ -1,0 +1,46 @@
+// [SHADCN-CALENDAR-DATES] Exercise dates as a month view and picker use them.
+namespace shadcnuitests
+
+import shadcn_ui::CalendarDates
+
+module CalendarJourney
+    civil (year, month, day) = shadcn_ui::CalendarDate(year = year, month = month, day = day)
+
+    isDate (answer, wanted) = match answer
+        Success actual => expect (structuralEquals (actual, wanted), true)
+        Error message => expect (message, "a civil date")
+
+    failed answer = match answer
+        Success _ => expect ("accepted", "a date error")
+        Error _ => expect (true, true)
+
+    checked (year, last) =
+        february = civil (year, 2, last)
+        march = civil (year, 3, 1)
+        isDate (CalendarDates::after (february, 1), march)
+        isDate (CalendarDates::after (march, -1), february)
+        isDate (CalendarDates::months (civil (year, 1, 31), 1), february)
+        failed (CalendarDates::date (year, 2, satAdd last 1))
+
+    monthGrid (first, fixedWeeks, cells, start, last) = match CalendarDates::grid (2026, 12, first, fixedWeeks)
+        Error message => expect (message, "December's date grid")
+        Success dates => match (listGet dates 0)
+            Error _ => expect (length dates, cells)
+            Success begin =>
+                expect (length dates, cells)
+                expect (begin.outside, true)
+                expect (structuralEquals (begin.date, start), true)
+                match listGet dates (satSub cells 1)
+                    Error _ => expect ("no last cell", "last day of the final week")
+                    Success end => expect (structuralEquals (end.date, last), true)
+
+    export run () =
+        forEachList [1900, 2100, 2200] (\year => checked (year, 28))
+        forEachList [2000, 2024, 2400] (\year => checked (year, 29))
+        isDate (CalendarDates::after (civil (2026, 1, 12), 30), civil (2026, 2, 11))
+        isDate (CalendarDates::months (civil (2026, 12, 31), 1), civil (2027, 1, 31))
+        failed (CalendarDates::after (civil (1, 1, 1), -1))
+        failed (CalendarDates::after (civil (9999, 12, 31), 1))
+        failed (CalendarDates::date (2026, 13, 1))
+        monthGrid (shadcn_ui::CalendarSunday, true, 42, civil (2026, 11, 29), civil (2027, 1, 9))
+        monthGrid (shadcn_ui::CalendarMonday, false, 35, civil (2026, 11, 30), civil (2027, 1, 3))

@@ -322,6 +322,8 @@ DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/s
 	packages/shadcn/letters/letters.td:packages/shadcn/letters/src:shadcn_letters packages/shadcn/ui/ui.td:packages/shadcn/ui/src:shadcn_ui packages/shadcn/ui/selecting.td:packages/shadcn/ui/src/selecting_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/disclosures.td:packages/shadcn/src/disclosure_model.ospml:shadcn
 DESIGN_MODELS += packages/shadcn/ui/accordion.td:packages/shadcn/ui/src/accordion_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/chart.td:packages/shadcn/ui/src/chart_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/calendar.td:packages/shadcn/ui/src/calendar_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/icons.td:packages/shadcn/ui/src/icons_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/presets.td:packages/shadcn/ui/src/presets_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/base_slots.td:packages/shadcn/ui/src/base_slots_model.ospml:shadcn_ui
@@ -366,6 +368,7 @@ shadcn-oracle: goldens-launcher
 design-proofs:
 	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
 	$(call CHECK_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
+	$(call CHECK_PROOFS,src/osprey/packages/shadcn/ui/tests/proofs)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.

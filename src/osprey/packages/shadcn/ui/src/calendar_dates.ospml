@@ -1,0 +1,158 @@
+// [SHADCN-CALENDAR-DATES] Civil Gregorian dates, independent of the clock and time zone.
+namespace shadcn_ui
+
+(** The date arithmetic shared by Calendar and date pickers. *)
+module CalendarDates
+    arithmetic action = match try (action ())
+        Success answer => answer
+        Error fault => Error(message = "calendar arithmetic: ${toString fault.kind}")
+
+    remainder (value, divisor) = satSub value (satMul (intDiv value divisor) divisor)
+
+    leap year = remainder (year, 4) == 0 && (remainder (year, 100) != 0 || remainder (year, 400) == 0)
+
+    starts year =
+        before = satSub year 1
+        leapDays = satSub (satAdd (intDiv before 4) (intDiv before 400)) (intDiv before 100)
+        satAdd (satMul before 365) leapDays
+
+    ahead (year, month) =
+        days = intDiv (satSub (satMul 367 month) 362) 12
+        if month <= 2 => days else satSub days (if leap year => 1 else 2)
+
+    monthDays (year, month) = if month == 12 => 31 else satSub (ahead (year, satAdd month 1)) (ahead (year, month))
+
+    valid (date : CalendarDate) =
+        date.year >= 1 && date.year <= 9999 && date.month >= 1 && date.month <= 12 && date.day >= 1 && date.day <= monthDays (date.year, date.month)
+
+    (** Validates years 1 through 9999 and the month's actual last day.
+    # Examples
+    ```osprey
+    good result = match result
+        Success _ => true
+        Error _ => false
+    print "${good (CalendarDates::date (2000, 2, 29))} ${good (CalendarDates::date (1900, 2, 29))} ${good (CalendarDates::date (2026, 4, 31))}"
+    ```
+    ```output
+    true false false
+    ```
+    *)
+    export date (year, month, day) = arithmetic (\() => validated (year, month, day))
+
+    validated (year, month, day) =
+        one = CalendarDate(year = year, month = month, day = day)
+        if valid one => Success(value = one) else Error(message = "invalid Gregorian date ${year}-${month}-${day}")
+
+    dayOf (one : CalendarDate) = satAdd (starts one.year) (satAdd (ahead (one.year, one.month)) (satSub one.day 1))
+
+    yearFor (number, low, high) = if satSub high low <= 1 => low else
+        middle = intDiv (satAdd low high) 2
+        if starts middle > number => yearFor (number, low, middle) else yearFor (number, middle, high)
+
+    monthFor (year, remaining, month) =
+        size = monthDays (year, month)
+        if remaining < size => CalendarDate(year = year, month = month, day = satAdd remaining 1) else monthFor (year, satSub remaining size, satAdd month 1)
+
+    resolved number = if number < 0 || number >= starts 10000 => Error(message = "date falls outside Gregorian years 1 to 9999") else
+        year = yearFor (number, 1, 10000)
+        Success(value = monthFor (year, satSub number (starts year), 1))
+
+    ordinal (one : CalendarDate) = if valid one => Success(value = dayOf one) else Error(message = "invalid Gregorian date ${one.year}-${one.month}-${one.day}")
+
+    (** A date the supplied number of days before or after `one`.
+    # Examples
+    ```osprey
+    match CalendarDates::after (CalendarDate(year = 2024, month = 2, day = 28), 2)
+        Success one => print "${one.year}-${one.month}-${one.day}"
+        Error message => print message
+    ```
+    ```output
+    2024-3-1
+    ```
+    *)
+    export after (one, days) = arithmetic (\() => andThen (ordinal one, \number => resolved (satAdd number days)))
+
+    (** The same day in another month, clamped to its last day when necessary.
+    # Examples
+    ```osprey
+    match CalendarDates::months (CalendarDate(year = 2024, month = 3, day = 31), -1)
+        Success one => print "${one.year}-${one.month}-${one.day}"
+        Error message => print message
+    ```
+    ```output
+    2024-2-29
+    ```
+    *)
+    export months (one, count) = arithmetic (\() => shifted (one, count))
+
+    shifted (one : CalendarDate, count) =
+        use _ <- andThen (ordinal one)
+        index = satAdd (satAdd (satMul (satSub one.year 1) 12) (satSub one.month 1)) count
+        if index < 0 || index >= 119988 => Error(message = "month falls outside Gregorian years 1 to 9999") else
+            year = satAdd (intDiv index 12) 1
+            month = satAdd (remainder (index, 12)) 1
+            validated (year, month, min one.day (monthDays (year, month)))
+
+    column weekday = match weekday
+        CalendarSunday => 0
+        CalendarMonday => 1
+        CalendarTuesday => 2
+        CalendarWednesday => 3
+        CalendarThursday => 4
+        CalendarFriday => 5
+        CalendarSaturday => 6
+
+    weekdayAt number = match remainder (satAdd number 1, 7)
+        0 => CalendarSunday
+        1 => CalendarMonday
+        2 => CalendarTuesday
+        3 => CalendarWednesday
+        4 => CalendarThursday
+        5 => CalendarFriday
+        _ => CalendarSaturday
+
+    (** The weekday of a valid civil date.
+    # Examples
+    ```osprey
+    match CalendarDates::weekday (CalendarDate(year = 2026, month = 12, day = 17))
+        Success one => print one
+        Error message => print message
+    ```
+    ```output
+    CalendarThursday
+    ```
+    *)
+    export weekday one = arithmetic (\() => andThen (ordinal one, \number => Success(value = weekdayAt number)))
+
+    offset (day, first) = remainder (satAdd (satSub (column day) (column first)) 7, 7)
+
+    cell (month, count) = andThen (resolved count, \one => Success(value = CalendarCell(date = one, outside = one.month != month)))
+
+    (** A month in reading order, with adjacent dates filling out each week.
+    # Examples
+    ```osprey
+    match CalendarDates::grid (2026, 12, CalendarSunday, true)
+        Success [first, ...rest] => print "${first.date.month}/${first.date.day} ${first.outside} ${1 + length rest}"
+        Success [] => print "empty grid"
+        Error message => print message
+    ```
+    ```output
+    11/29 true 42
+    ```
+    *)
+    export grid (year, month, first, fixedWeeks) = arithmetic (\() => gathered (year, month, first, fixedWeeks))
+
+    gathered (year, month, first, fixedWeeks) =
+        use start <- andThen (validated (year, month, 1))
+        number = dayOf start
+        before = offset (weekdayAt number, first)
+        begins = satSub number before
+        needed = satAdd before (monthDays (year, month))
+        cells = if fixedWeeks => 42 else satMul (intDiv (satAdd needed 6) 7) 7
+        use reverse <- andThen (foldList (range (begins, satAdd begins cells) |> toList, Success(value = []), collect month))
+        Success(value = listReverse reverse)
+
+    collect month = \(all, count) =>
+        use known <- andThen all
+        use one <- andThen (cell (month, count))
+        Success(value = listPrepend known one)

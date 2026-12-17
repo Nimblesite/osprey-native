@@ -251,6 +251,7 @@ app-suites:
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/test --coverage-json $(COVERAGE_OUT)/shadcn-gallery.json
 	$(BIN) test src/osprey/packages/shadcn/letters/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-letters.json
+	$(BIN) test src/osprey/packages/shadcn/ui/tests --coverage-json $(COVERAGE_OUT)/shadcn-ui.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/previews/data/tests
 	$(BIN) test src/osprey/examples/shadcn_gallery/previews/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-previews.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/previews/e2e --coverage-json $(COVERAGE_OUT)/shadcn-gallery-journeys.json
@@ -321,6 +322,7 @@ DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/s
 	packages/shadcn/letters/letters.td:packages/shadcn/letters/src:shadcn_letters packages/shadcn/ui/ui.td:packages/shadcn/ui/src:shadcn_ui packages/shadcn/ui/selecting.td:packages/shadcn/ui/src/selecting_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/disclosures.td:packages/shadcn/src/disclosure_model.ospml:shadcn
 DESIGN_MODELS += packages/shadcn/ui/accordion.td:packages/shadcn/ui/src/accordion_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/icons.td:packages/shadcn/ui/src/icons_model.ospml:shadcn_ui
 design-models:
 	mkdir -p target/typediagram
 	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null
@@ -348,7 +350,10 @@ ORACLE_SYSTEM = $(if $(MAC),macos-$(firstword $(subst ., ,$(shell sw_vers -produ
 shadcn-oracle: goldens-launcher
 	npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell
 	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
-	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle
+	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle && \
+	CHROMIUM="$$chromium" LUCIDE_REACT_DIR="$(CURDIR)/target/shadcn-oracle/node_modules/lucide-react" \
+	  SHADCN_ROOT="$(CURDIR)/src/osprey/packages/shadcn" SHADCN_ICON_HTML="$(CURDIR)/target/shadcn-oracle/icons.html" \
+	  "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/icons
 
 ## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath and gallery Tiling ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
 design-proofs:

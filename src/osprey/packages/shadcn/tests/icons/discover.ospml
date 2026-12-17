@@ -1,0 +1,82 @@
+// [SHADCN-ICONS] Read upstream's named imports and follow Lucide's aliases to their canonical drawings.
+namespace icon_gen
+
+import shadcn_oracle::Chromium
+
+(** Finds the Lucide drawings shadcn imports at its pinned revision. *)
+module IconFiles
+    esm dir = "${dir}/dist/esm"
+
+    after (text, delimiter) = match split text delimiter ?: []
+        [_, found, ..._] => Success(value = found)
+        _ => Error(message = "missing delimiter ${delimiter}")
+
+    before (text, delimiter) = listGet (split text delimiter ?: []) 0 ?: text
+
+    lines text = filterList (split text "\n" ?: [], \line => line != "")
+
+    resolveLine (aliases, line) = match split line " from './icons/" ?: []
+        [names, file] =>
+            slug = before (file, ".js';")
+            bindings = before (names, " }")
+            named = listDrop (split bindings "default as " ?: [], 1)
+            foldList (named, aliases, \(all, alias) => mapSet all (trim (before (alias, ","))) slug)
+        _ => aliases
+
+    imported raw =
+        name = trim raw
+        if name == "" || startsWith (name, "type ") => [] else [before (name, " as ")]
+
+    listed chunk = match listReverse (split chunk "import " ?: [])
+        [last, _, ..._] =>
+            clause = trim last
+            if startsWith (clause, "type ") => [] else match after (clause, "{")
+                Error _ => []
+                Success fields => foldList (split (before (fields, "}")) "," ?: [], [], \(all, raw) => listConcat all (imported raw))
+        _ => []
+
+    fromReact () = "from \"lucide-react\""
+
+    // Each matching closing quote identifies the end of a named import clause.
+    inSource text =
+        normalized = replace text "from 'lucide-react'" (fromReact ()) ?: text
+        chunks = listReverse (listDrop (listReverse (split normalized (fromReact ()) ?: []), 1))
+        foldList (chunks, [], \(all, chunk) => listConcat all (listed chunk))
+
+    sourceAt (dir, ref) = match after (ref, "HEAD:")
+        Error _ => Error(message = "expected a pinned git source, got ${ref}")
+        Success file =>
+            // The grep searches HEAD, so a non-sparse worktree is not required.
+            Chromium::ran ("git", ["show", "HEAD:${file}"], dir)
+
+    searched dir =
+        folders = ["apps/v4/registry/bases/base/ui/", "apps/v4/examples/base/", "apps/v4/examples/aria/", "apps/v4/examples/radix/"]
+        command = ["grep", "-l", "-e", fromReact (), "-e", "from 'lucide-react'", "HEAD", "--"]
+        use found <- andThen (Chromium::ran ("git", listConcat command folders, dir))
+        foldList (lines found, Success(value = []), \(given, ref) =>
+            use all <- andThen given
+            use source <- andThen (sourceAt (dir, ref))
+            Success(value = listConcat all (inSource source)))
+
+    slugged (aliases, names) = foldList (listSort names, Success(value = []), \(given, name) =>
+        use all <- andThen given
+        match mapGet aliases name
+            Error _ => Error(message = "Lucide has no named export ${name}")
+            Success slug => Success(value = if listContains all slug => all else listAppend all slug))
+
+    canonical (dir, slug) =
+        use source <- andThen (readFile "${esm dir}/icons/${slug}.js")
+        use call <- andThen (after (source, "createLucideIcon(\""))
+        name = before (call, "\"")
+        if name == "" => Error(message = "missing canonical Lucide name for ${slug}") else Success(value = ["Icon${name}", slug])
+
+    (** The canonical constructor and Lucide file name for each imported drawing. *)
+    export inventory (upstream, lucide) =
+        use index <- andThen (readFile "${esm lucide}/lucide-react.js")
+        aliases = foldList (lines index, Map (), resolveLine)
+        use imports <- andThen (searched upstream)
+        use slugs <- andThen (slugged (aliases, imports))
+        foldList (listSort slugs, Success(value = []), \(given, slug) =>
+            use all <- andThen given
+            use asset <- andThen (canonical (lucide, slug))
+            Success(value = listAppend all asset))

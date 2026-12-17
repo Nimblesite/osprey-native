@@ -41,25 +41,69 @@ module Accordions
             use others <- andThen (items (example, theme, viewport, body, width, more))
             Success(value = listPrepend others (lettered (example, trigger, body, width, item, isEmpty more)))
 
-    (** Measures the group inside the supplied frame. *)
+    (** Measures the group inside the supplied frame.
+    # Examples
+    ```osprey
+    disclosure = shadcn::Disclosure(id = "shipping", question = "Shipping", answer = "Allow five days.", disabled = false)
+    group = shadcn::DisclosureGroup(name = "orders", multiple = false, boxed = false, items = [disclosure])
+    frame = Area(left = 0.0, top = 0.0, wide = 450.0, tall = 120.0)
+    ui::Runtime::checked (\() =>
+        result = shadcn::Shadcn::theme design::Light |> andThen (\theme => Accordions::laid (theme, 1024, group, frame))
+        match result
+            Success measured => print (length measured.items)
+            Error message => print message)
+    ```
+    ```output
+    1
+    ```
+    *)
     export laid (theme, viewport, group : shadcn::DisclosureGroup, frame) =
         use body <- andThen (style (theme, viewport, shadcn::AccordionContent, design::States::rest ()))
         width = (first (group, frame)).wide
         use letters <- andThen (items (group, theme, viewport, body, width, group.items))
         Success(value = LaidAccordion(group = group, frame = frame, items = letters))
 
-    (** Positions the measured accordions at the current animation time. *)
+    (** Positions the measured accordions at the current animation time.
+    # Examples
+    ```osprey
+    print (length (Accordions::placed ([], [], [], 40.0)))
+    ```
+    ```output
+    0
+    ```
+    *)
     export placed (laid : List<LaidAccordion>, expanded, moving, clock) =
         mapList (laid, \one => PlacedAccordion(laid = one, rows = rowsAt (moving, clock, expanded, one.items, first (one.group, one.frame), [])))
 
     everyRow (placed : List<PlacedAccordion>) = foldList (placed, [], \(all, one) => listConcat all one.rows)
 
-    (** The key of the enabled trigger under the pointer. *)
+    (** The key of the enabled trigger under the pointer.
+    # Examples
+    ```osprey
+    match Accordions::target ([], 35.0, 40.0)
+        None => print "No trigger"
+        Some key => print key.item
+    ```
+    ```output
+    No trigger
+    ```
+    *)
     export target (placed, x, y) = match filterList (everyRow placed, \row => !row.lettering.item.disabled && Areas::contains (reaching row.trigger, x, y))
         [row, ..._] => Some(value = row.lettering.key)
         [] => None
 
-    (** The open panel's animation, as resolved by the current theme. *)
+    (** The open panel's animation, as resolved by the current theme.
+    # Examples
+    ```osprey
+    result = shadcn::Shadcn::theme design::Light |> andThen (\theme => Accordions::motion (theme, 1024))
+    match result
+        Success timing => print timing.duration
+        Error message => print message
+    ```
+    ```output
+    200
+    ```
+    *)
     export motion (theme, viewport) =
         use look <- andThen (style (theme, viewport, shadcn::AccordionContent, design::States::open))
         Success(value = look.motion.animation)
@@ -120,7 +164,21 @@ module Accordions
         use rows <- andThen (foldList (one.rows, Success(value = all), appendRow (theme, viewport, view, one.laid.group.boxed, inks)))
         Success(value = listConcat rows (around (one, inks.divider)))
 
-    (** The examples inside their frames, using the package's typed styles. *)
+    (** Draws the accordions in their frames with the package's styles.
+    # Examples
+    ```osprey
+    background = design::Colours::solid (255, 255, 255)
+    pointer = AccordionView(x = 0.0, y = 0.0, expanded = [], ground = background)
+    ui::Runtime::checked (\() =>
+        result = shadcn::Shadcn::theme design::Light |> andThen (\theme => Accordions::draw (theme, 1024, pointer, []))
+        match result
+            Success shapes => print (length shapes)
+            Error message => print message)
+    ```
+    ```output
+    0
+    ```
+    *)
     export draw (theme, viewport, view : AccordionView, placed) =
         use divider <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
         use icon <- andThen (style (theme, viewport, shadcn::AccordionTriggerIcon, design::States::rest ()))
@@ -131,5 +189,13 @@ module Accordions
     // A canvas control cannot say that it is disabled, so its name does.
     label item = if item.disabled => "${item.question}, disabled" else item.question
 
-    (** The same triggers by their readable names and open states. *)
+    (** Exposes the triggers' readable names, positions and open states.
+    # Examples
+    ```osprey
+    print (length (Accordions::controls ([], [])))
+    ```
+    ```output
+    0
+    ```
+    *)
     export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.lettering.item, reaching row.trigger, shadcn::Disclosures::open (expanded, row.lettering.key)))

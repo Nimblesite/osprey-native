@@ -1,0 +1,23 @@
+// Upstream's examples/base/alert-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Alert
+import shadcn_ui::Elements
+
+(** Upstream's `alert-demo`. *)
+module AlertDemo
+    (** An icon, heading and message in their upstream order. *)
+    export notice (props, icon, title, message) = Alert::root (props, [
+    Elements::icon (icon, ""), Alert::title [Elements::said title], Alert::description [Elements::said message]
+    ])
+
+    (** The two notices shown on the default and RTL pages. *)
+    export pair (payment, receipt, feature, details) = Elements::box ("grid w-full max-w-md items-start gap-4", [
+    notice ([], shadcn_ui::IconCircleCheck, payment, receipt),
+    notice ([], shadcn_ui::IconInfo, feature, details)
+    ])
+
+    (** What the example shows. *)
+    export view () = pair (
+    "Payment successful", "Your payment of $29.99 has been processed. A receipt has been sent to your email address.",
+    "New feature available", "We've added dark mode support. You can enable it in your account settings.")

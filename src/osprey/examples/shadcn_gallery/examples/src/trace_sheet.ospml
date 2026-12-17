@@ -1,0 +1,35 @@
+// Upstream's examples/base/trace-sheet.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Sheet
+import shadcn_ui::Trace
+
+(** Upstream's `trace-sheet`. *)
+module TraceSheet
+    (** A bare button that opens a window through `open`, holding `step`. *)
+    opener (open, step) = open (Elements::named (Elements::plain (shadcn_ui::TagButton, "", [step]), shadcn_ui::ButtonRole, ""))
+
+    (** What the example shows: a step that opens a sheet listing the files it read. *)
+    export view () = Elements::styled (Trace::root [
+        Sheet::root [
+            opener (Sheet::trigger, Trace::line [
+                Trace::icon [Elements::icon (shadcn_ui::IconFolderSearch, "")],
+                Trace::title [Elements::said "Explored 4 files"],
+                Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
+            ]),
+            Sheet::content ("", [
+                Sheet::header [
+                    Sheet::title [Elements::said "Explored 4 files"],
+                    Sheet::description [Elements::said "Files read while preparing the response."]
+                ],
+                // Each item of the list is a box: the model has no tag for a list item.
+                Elements::plain (shadcn_ui::TagList, "flex flex-col gap-2 px-6 font-mono text-xs", [
+                    Elements::box ("", [Elements::said "apps/v4/lib/docs.ts"]),
+                    Elements::box ("", [Elements::said "apps/v4/lib/components.ts"]),
+                    Elements::box ("", [Elements::said "apps/v4/next.config.mjs"]),
+                    Elements::box ("", [Elements::said "apps/v4/package.json"])
+                ])
+            ])
+        ]
+    ], "max-w-sm")

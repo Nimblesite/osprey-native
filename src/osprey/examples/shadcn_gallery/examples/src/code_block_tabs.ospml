@@ -1,0 +1,59 @@
+// Upstream's examples/base/code-block-tabs.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Tabs
+
+(** Upstream's `code-block-tabs`. *)
+module CodeBlockTabs
+    route () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "  const result = streamText({ model: \"anthropic/claude-sonnet-4.5\", messages })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
+
+    chat () = join ["\"use client\"", "", "import { useChat } from \"@ai-sdk/react\"", "", "export function Chat() {", "  const { messages } = useChat()", "", "  return <MessageList messages={messages} />", "}"] "\n"
+
+    env = "AI_GATEWAY_API_KEY=your-api-key"
+
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** One file's code, line by line, under its title. *)
+    file (title, code, lines) = CodeBlock::root ([], [
+        CodeBlock::header [
+            CodeBlock::title [Elements::said title],
+            CodeBlock::actions [CodeBlock::copyButton code]
+        ],
+        CodeBlock::numbered lines
+    ])
+
+    (** What the example shows: one file at a time, picked by its tab. *)
+    export view () = Elements::styled (Tabs::root ("route", [
+        Tabs::list ([], [
+            Tabs::trigger ("route", [Elements::said "route.ts"]),
+            Tabs::trigger ("chat", [Elements::said "chat.tsx"]),
+            Tabs::trigger ("env", [Elements::said ".env.local"])
+        ]),
+        Tabs::content ("route", [file ("app/api/chat/route.ts", route (), [
+            CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+            CodeBlock::line [Elements::said "\n"],
+            CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
+            CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+            CodeBlock::line [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({ model: ", token "\"anthropic/claude-sonnet-4.5\"", token ", messages })"],
+            CodeBlock::line [Elements::said "\n"],
+            CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
+            CodeBlock::line [token "}"]
+        ])]),
+        Tabs::content ("chat", [file ("components/chat.tsx", chat (), [
+            CodeBlock::line [Elements::said "\"use client\""],
+            CodeBlock::line [Elements::said ""],
+            CodeBlock::line [Elements::said "import { useChat } from \"@ai-sdk/react\""],
+            CodeBlock::line [Elements::said ""],
+            CodeBlock::line [Elements::said "export function Chat() {"],
+            CodeBlock::line [Elements::said "  const { messages } = useChat()"],
+            CodeBlock::line [Elements::said ""],
+            CodeBlock::line [Elements::said "  return <MessageList messages={messages} />"],
+            CodeBlock::line [Elements::said "}"]
+        ])]),
+        Tabs::content ("env", [file (".env.local", env, [
+            CodeBlock::line [Elements::said env]
+        ])])
+    ]), "w-full max-w-md")

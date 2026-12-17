@@ -31,6 +31,7 @@ module Dressing
         TagTableCell => "td"
         TagCaption => "caption"
         TagNav => "nav"
+        TagForm => "form"
         TagSelect => "select"
         TagLabel => "label"
         TagFieldset => "fieldset"
@@ -38,6 +39,9 @@ module Dressing
         TagCode => "code"
         TagPre => "pre"
         TagQuote => "blockquote"
+        TagDefinitionList => "dl"
+        TagTerm => "dt"
+        TagDefinition => "dd"
         _ => "hr"
 
     slotted (one : Element) = match listReverse one.slots
@@ -46,11 +50,25 @@ module Dressing
 
     asked prop = Attribute(key = StyleTables::traitName (StyleTables::propTraitName prop), value = StyleTables::traitValue (StyleTables::propTraitValue prop))
 
+    // Upstream writes these only as classes, so no selector can ask for them.
+    spoken prop = match prop
+        PropAlertVariant _ | PropButtonVariant _ | PropButtonSize _ | PropToggleVariant _ | PropToggleSize _ | PropSidebarMenuButtonVariant _ => false
+        _ => true
+
     told (trait : Trait) = Attribute(key = StyleTables::traitName trait.name, value = StyleTables::traitValue trait.value)
+
+    // The role Base UI writes on an element that is no such control of its own.
+    roleName role = match role
+        CheckRole => "checkbox"
+        RadioRole => "radio"
+        SwitchRole => "switch"
+        _ => ""
+
+    ruled (one : Element) = if roleName one.role == "" => [] else [Attribute(key = "role", value = roleName one.role)]
 
     attributes (one : Element) =
         off = if one.facts.disabled => [Attribute(key = "disabled", value = "")] else []
-        listConcat (listConcat (slotted one) (mapList (one.props, asked))) (listConcat (mapList (one.traits, told)) off)
+        listConcat (listConcat (listConcat (slotted one) (ruled one)) (mapList (filterList (one.props, spoken), asked))) (listConcat (mapList (one.traits, told)) off)
 
     // The classes of every part it fills in this style, then the app's.
     classes (preset, one : Element) =
@@ -69,15 +87,16 @@ module Dressing
     // `one` and all in it, as `Living` numbered them.
     cast (preset, one : Element) =
         kids = mapList (one.kids, \kid => cast (preset, kid))
-        name = if one.role == NoRole => one.label else Elements::heard one
-        piece = Piece(number = one.number, kind = one.kind, style = if one.kind == Said => -1 else one.number, role = one.role, facts = one.facts, label = name, text = one.text, art = if one.picture == None => -1 else one.number, href = one.href, kids = mapList (kids, \(kid : Cast) => kid.piece))
+        role = if one.role == NoRole && one.tag == TagHeading => OtherRole else one.role
+        name = if role == NoRole => one.label else Elements::heard one
+        piece = Piece(number = one.number, kind = one.kind, style = if one.kind == Said => -1 else one.number, role = role, facts = one.facts, label = name, text = one.text, art = if one.picture == None => -1 else one.number, href = one.href, kids = mapList (kids, \(kid : Cast) => kid.piece))
         Cast(piece = piece, seen = Seen(number = one.number, tag = tagName one.tag, classes = classes (preset, one), attributes = attributes one, kids = heard kids))
 
     // `space-y-2` is a margin on every child but the last.
     spread class = if
-        startsWith (class, "space-x-") => "[&>:not(:last-child)]:mr-${drop (class, 8)}"
+        startsWith (class, "space-x-") => "[&>:not(:last-child)]:me-${drop (class, 8)}"
         startsWith (class, "space-y-") => "[&>:not(:last-child)]:mb-${drop (class, 8)}"
-        startsWith (class, "-space-x-") => "[&>:not(:last-child)]:-mr-${drop (class, 9)}"
+        startsWith (class, "-space-x-") => "[&>:not(:last-child)]:-me-${drop (class, 9)}"
         else => class
 
     // Whether a class may draw something inside the element it is written on.
@@ -117,6 +136,21 @@ module Dressing
         plain = replace text "var(${one.key})" one.value ?: text
         replace plain "(${one.key})" "[${one.value}]" ?: plain)
 
+    // `1.2em` is a share of the size of the words around it.
+    emmed (size, class) = shared ("em]", size, class)
+
+    // `class` with a length in `unit`, each `size` points, in points.
+    shared (unit, size, class) = match split class unit ?: []
+        [head, ""] => match listReverse (split head "[" ?: [])
+            [share, ..._] => match parseFloat share
+                Success value => "${substring (head, 0, satSub (length head) (length share)) ?: ""}${value * size}px]"
+                Error _ => class
+            [] => class
+        _ => class
+
+    // `50vh` is a share of the window.
+    windowed (setting : Setting, class) = shared ("vw]", setting.wide / 100.0, foldList (["svh]", "dvh]", "vh]"], class, \(all, unit) => shared (unit, setting.tall / 100.0, all)))
+
     shaped (lay : Lay, class) = match Layouts::worn (lay, class)
         Some done => done
         None => lay
@@ -155,12 +189,22 @@ module Dressing
 
     resting (held : List<Held>) = filterList (held, \(one : Held) => isEmpty one.wants)
 
-    dressed (setting : Setting, seen : Seen, held : List<Held>, above : Lay, known) =
-        lay = foldList (resting held, natural (inherited above, seen.tag), \(lay, one : Held) => shaped (lay, filled (known, one.ruling.class)))
-        start = begun (setting.theme, seen.tag)
+    dressed (setting : Setting, seen : Seen, held : List<Held>, passed : Passed) =
+        known = passed.variables
         worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (setting.theme, filled (known, one.ruling.class))))
-        rest = foldList (worn, start, \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
-        Dress(lay = blocked (lay, above), rest = rest, lively = if isEmpty (waiting held) => [] else worn)
+        rest = foldList (worn, begun (setting.theme, seen.tag), \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
+        size = ownSize rest ?: passed.size
+        lay = foldList (resting held, natural (inherited passed.lay, seen.tag), \(lay, one : Held) => shaped (lay, windowed (setting, emmed (size, filled (known, one.ruling.class)))))
+        Dress(lay = blocked (lay, passed.lay), rest = rest, lively = if isEmpty (waiting held) => [] else worn)
+
+    // The size `rest` gives an element's words, if it gives one.
+    ownSize edits = match listReverse (filterList (edits, sizing))
+        [design::SetTextSize size, ..._] => Success(value = size)
+        _ => Error(message = "no size")
+
+    sizing edit = match edit
+        design::SetTextSize _ => true
+        _ => false
 
     of (held : List<Held>, layer) = filterList (held, \(one : Held) => one.ruling.layer == layer)
 
@@ -173,8 +217,8 @@ module Dressing
         look.opacity <= 0.0 && isEmpty dress.lively
 
     // What `::before` or `::after` wears, when an element has one that shows.
-    added (setting, seen : Seen, held, above, known, shift) = \wardrobe => if isEmpty held => wardrobe else
-        dress = dressed (setting, seen(tag = "span"), held, above, foldList (held, known, variable))
+    added (setting, seen : Seen, held, next : Passed, shift) = \wardrobe => if isEmpty held => wardrobe else
+        dress = dressed (setting, seen(tag = "span"), held, next(variables = foldList (held, next.variables, variable)))
         if unseen dress => wardrobe else mapSet wardrobe "${satAdd seen.number shift}" dress
 
     worn (setting, place : Place, passed : Passed, wardrobe) =
@@ -182,10 +226,10 @@ module Dressing
         all = holding (setting, place, listConcat passed.reachers own)
         held = of (all, Whole)
         known = foldList (held, passed.variables, variable)
-        dress = dressed (setting, place.seen, held, passed.lay, known)
-        next = Passed(reachers = listConcat passed.reachers (filterList (own, outward)), variables = known, lay = dress.lay)
-        before = (added (setting, place.seen, of (all, BeforeIt), dress.lay, known, beforeAll)) (mapSet wardrobe "${place.seen.number}" dress)
-        after = (added (setting, place.seen, of (all, AfterIt), dress.lay, known, afterAll)) before
+        dress = dressed (setting, place.seen, held, passed(variables = known))
+        next = Passed(reachers = listConcat passed.reachers (filterList (own, outward)), variables = known, lay = dress.lay, size = ownSize dress.rest ?: passed.size)
+        before = (added (setting, place.seen, of (all, BeforeIt), next, beforeAll)) (mapSet wardrobe "${place.seen.number}" dress)
+        after = (added (setting, place.seen, of (all, AfterIt), next, afterAll)) before
         foldList (Matching::inside place, after, \(sofar, kid) => worn (setting, kid, next, sofar))
 
     extra (wardrobe, piece : Piece, shift) =
@@ -204,7 +248,7 @@ module Dressing
     export wardrobe (setting : Setting, one : Element, known) =
         plain = Dresses::plain ()
         seen = (cast (setting.preset, one)).seen
-        worn (setting, Matching::root seen, Passed(reachers = [], variables = known, lay = plain(mirrored = setting.mirrored)), Map ())
+        worn (setting, Matching::root seen, Passed(reachers = [], variables = known, lay = plain(mirrored = setting.mirrored), size = 16.0), Map ())
 
     drawn (one : Element, all) =
         own = match one.picture

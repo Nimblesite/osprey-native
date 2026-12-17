@@ -1,0 +1,17 @@
+// Upstream's examples/base/kbd-input-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Kbd
+
+(** An input group with the shortcut for search. *)
+module KbdInputGroup
+    (** What the example shows. *)
+    export view () =
+        search = InputGroup::root [
+        InputGroup::input ("Search", "Search..."),
+        InputGroup::addon ([], [Elements::icon (shadcn_ui::IconSearch, "")]),
+        InputGroup::addon ([InputGroup::inlineEnd ()], [Kbd::root [Elements::said "⌘"], Kbd::root [Elements::said "K"]])
+        ]
+        Elements::box ("flex w-full max-w-xs flex-col gap-6", [search])

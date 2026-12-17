@@ -1,0 +1,42 @@
+// Upstream's examples/base/table-actions.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Table
+
+(** Upstream's `table-actions`. *)
+module TableActions
+    (** The menu of a row's actions. *)
+    menu () = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [
+            Elements::icon (shadcn_ui::IconEllipsis, ""),
+            Elements::plain (shadcn_ui::TagSpan, "sr-only", [Elements::said "Open menu"])
+        ]), "size-8")),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "", [
+            DropdownMenu::item ([], [Elements::said "Edit"]),
+            DropdownMenu::item ([], [Elements::said "Duplicate"]),
+            DropdownMenu::separator (),
+            DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::said "Delete"])
+        ])
+    ]
+
+    (** One product as a row with its menu. *)
+    line (product, price) = Table::row [
+        Elements::styled (Table::cell [Elements::said product], "font-medium"),
+        Table::cell [Elements::said price],
+        Elements::styled (Table::cell [menu ()], "text-right")
+    ]
+
+    (** What the example shows. *)
+    export view () = Table::root [
+        Table::header [
+            Table::row [
+                Table::head [Elements::said "Product"],
+                Table::head [Elements::said "Price"],
+                Elements::styled (Table::head [Elements::said "Actions"], "text-right")
+            ]
+        ],
+        Table::body [line ("Wireless Mouse", "$29.99"), line ("Mechanical Keyboard", "$129.99"), line ("USB-C Hub", "$49.99")]
+    ]

@@ -1,0 +1,40 @@
+// Upstream's examples/base/item-image.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Item
+
+(** One song upstream lists. *)
+type Song =
+    title : String
+    artist : String
+    album : String
+    duration : String
+
+(** Upstream's `item-image`. *)
+module ItemImage
+    (** Upstream's songs. *)
+    songs () = [
+        Song(title = "Midnight City Lights", artist = "Neon Dreams", album = "Electric Nights", duration = "3:45"),
+        Song(title = "Coffee Shop Conversations", artist = "The Morning Brew", album = "Urban Stories", duration = "4:05"),
+        Song(title = "Digital Rain", artist = "Cyber Symphony", album = "Binary Beats", duration = "3:30")
+    ]
+
+    (** One song as a list item one can follow. *)
+    one (song : Song) = Elements::named (Item::link ([Item::outline ()], "#", [
+        Item::media ([Item::imageMedia ()], [Elements::photo ("https://avatar.vercel.sh/${song.title}", song.title, "object-cover grayscale")]),
+        Item::content [
+            Elements::styled (Item::title [
+                Elements::said "${song.title} - ",
+                Elements::plain (shadcn_ui::TagSpan, "text-muted-foreground", [Elements::said song.album])
+            ], "line-clamp-1"),
+            Item::description [Elements::said song.artist]
+        ],
+        Elements::styled (Item::content [Item::description [Elements::said song.duration]], "flex-none text-center")
+    ]), shadcn_ui::OtherRole, "")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-6", [
+        Elements::styled (Item::group (mapList (songs (), one)), "gap-4")
+    ])

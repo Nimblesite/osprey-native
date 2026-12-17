@@ -1,0 +1,25 @@
+// Upstream's examples/base/button-group-nested.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Tooltip
+
+(** Upstream's `button-group-nested`. *)
+module ButtonGroupNested
+    (** The add button. *)
+    add () = Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconPlus, "")])
+
+    (** The addon at the end of the input, which tips `Voice Mode`. *)
+    voice () = Tooltip::root [
+        Tooltip::trigger (InputGroup::addon ([InputGroup::inlineEnd ()], [Elements::icon (shadcn_ui::IconAudioLines, "")])),
+        Tooltip::content ("", [Elements::said "Voice Mode"])
+    ]
+
+    (** What the example shows. *)
+    export view () = ButtonGroup::root ([], [
+    ButtonGroup::root ([], [add ()]),
+    ButtonGroup::root ([], [InputGroup::root [InputGroup::input ("Send a message...", "Send a message..."), voice ()]])
+    ])

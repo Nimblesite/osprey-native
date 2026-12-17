@@ -1,0 +1,105 @@
+// Upstream's examples/base/code-block-streaming.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-streaming`. *)
+module CodeBlockStreaming
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** The first block of the stream: a hook, numbered. *)
+    hook () =
+        code = join ["export function useDebounce<T>(value: T, delay = 300) {", "  const [debounced, setDebounced] = React.useState(value)", "", "  React.useEffect(() => {", "    const timeout = setTimeout(() => setDebounced(value), delay)", "    return () => clearTimeout(timeout)", "  }, [value, delay])", "", "  return debounced", "}"] "\n"
+        CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::said "hooks/use-debounce.ts"],
+                CodeBlock::actions [CodeBlock::copyButton code]
+            ],
+            CodeBlock::numbered [
+                CodeBlock::line [token "export", token " ", token "function", token " ", token "useDebounce", token "<", token "T", token ">(", token "value", token ":", token " ", token "T", token ", ", token "delay", token " ", token "=", token " ", token "300", token ") {"],
+                CodeBlock::line [token "  ", token "const", token " [", token "debounced", token ", ", token "setDebounced", token "] ", token "=", token " React.", token "useState", token "(value)"],
+                CodeBlock::line [Elements::said "\n"],
+                CodeBlock::line [token "  React.", token "useEffect", token "(() ", token "=>", token " {"],
+                CodeBlock::line [token "    ", token "const", token " ", token "timeout", token " ", token "=", token " ", token "setTimeout", token "(() ", token "=>", token " ", token "setDebounced", token "(value), delay)"],
+                CodeBlock::line [token "    ", token "return", token " () ", token "=>", token " ", token "clearTimeout", token "(timeout)"],
+                CodeBlock::line [token "  }, [value, delay])"],
+                CodeBlock::line [Elements::said "\n"],
+                CodeBlock::line [token "  ", token "return", token " debounced"],
+                CodeBlock::line [token "}"]
+            ]
+        ])
+
+    (** The second block: a command, as it was written. *)
+    command () = CodeBlock::root ([], [CodeBlock::content [
+        CodeBlock::line [token "pnpm", token " ", token "dlx", token " ", token "shadcn@latest", token " ", token "add", token " ", token "code-block"]
+    ]])
+
+    (** The third block: a patch, each row marked added or removed by its first character. *)
+    patch () =
+        source = join ["export function Search() {", "  const [query, setQuery] = React.useState(\"\")", "  const results = useSearch(query)", "  const debounced = useDebounce(query, 300)", "  const results = useSearch(debounced)", "", "  return <SearchResults results={results} />", "}"] "\n"
+        CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::said "components/search.tsx"],
+                CodeBlock::actions [CodeBlock::copyButton source]
+            ],
+            CodeBlock::numbered [
+                CodeBlock::line [token "export", token " ", token "function", token " ", token "Search", token "() {"],
+                CodeBlock::line [token "  ", token "const", token " [", token "query", token ", ", token "setQuery", token "] ", token "=", token " React.", token "useState", token "(", token "\"\"", token ")"],
+                CodeBlock::removed [token "  ", token "const", token " ", token "results", token " ", token "=", token " ", token "useSearch", token "(query)"],
+                CodeBlock::added [token "  ", token "const", token " ", token "debounced", token " ", token "=", token " ", token "useDebounce", token "(query, ", token "300", token ")"],
+                CodeBlock::added [token "  ", token "const", token " ", token "results", token " ", token "=", token " ", token "useSearch", token "(debounced)"],
+                CodeBlock::line [Elements::said "\n"],
+                CodeBlock::line [token "  ", token "return", token " <", token "SearchResults", token " ", token "results", token "=", token "{results} />"],
+                CodeBlock::line [token "}"]
+            ]
+        ])
+
+    (** The fourth block: a route, rows 5 to 8 highlighted. *)
+    route () =
+        code = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
+        CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::said "app/api/chat/route.ts"],
+                CodeBlock::actions [CodeBlock::copyButton code]
+            ],
+            CodeBlock::numbered [
+                CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+                CodeBlock::line [Elements::said "\n"],
+                CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
+                CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+                CodeBlock::line [Elements::said "\n"],
+                CodeBlock::highlighted [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({"],
+                CodeBlock::highlighted [token "    model: ", token "\"anthropic/claude-sonnet-4.5\"", token ","],
+                CodeBlock::highlighted [token "    messages,"],
+                CodeBlock::highlighted [token "  })"],
+                CodeBlock::line [Elements::said "\n"],
+                CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
+                CodeBlock::line [token "}"]
+            ]
+        ])
+
+    (** The fifth block: a setting, as it was written. *)
+    setting () =
+        code = "AI_GATEWAY_API_KEY=your-api-key"
+        CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::said ".env.local"],
+                CodeBlock::actions [CodeBlock::copyButton code]
+            ],
+            CodeBlock::content [
+            CodeBlock::line [token "AI_GATEWAY_API_KEY", token "=", token "your-api-key"]
+            ]
+        ])
+
+    (** What the example shows: the whole stream, and the button that plays it again. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-4", [
+        hook (),
+        command (),
+        patch (),
+        route (),
+        setting (),
+        Elements::styled (Button::root ([Button::outline (), Button::sm ()], [Elements::icon (shadcn_ui::IconRotateCcw, ""), Elements::said "Replay"]), "self-start")
+    ])

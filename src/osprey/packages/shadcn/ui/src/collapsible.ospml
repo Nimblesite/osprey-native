@@ -1,0 +1,25 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/collapsible.tsx`.
+namespace shadcn_ui
+
+(** A part of a page that a control shows and hides. *)
+module Collapsible
+    keeper () = Nearest(part = ComponentCollapsible)
+
+    (** `<Collapsible className>`: marked `data-open` while it is open and `data-closed` while it is not. *)
+    export root (classes, kids) = starting ([], classes, kids)
+
+    (** `<Collapsible defaultOpen className>`: open from the start. *)
+    export open (classes, kids) = starting ([On], classes, kids)
+
+    starting (start, classes, kids) =
+        one = Elements::opened (Elements::part (TagDiv, SlotCollapsible, [], kids), keeper (), On, false)
+        Elements::keeping (Elements::styled (one, classes), keeper (), start)
+
+    (** `<CollapsibleTrigger render={one}>`: shows the content when pressed and hides it when pressed again. *)
+    export trigger one = Elements::opening (Elements::also (one, SlotCollapsibleTrigger), Press, keeper ())
+
+    (** `<CollapsibleContent className>`: there only while the collapsible is open. *)
+    export content (classes, kids) = Elements::shownWhile (Elements::styled (Elements::part (TagDiv, SlotCollapsibleContent, [], kids), classes), keeper (), On)
+
+    (** `one`, there only while the collapsible is open, as `{isOpen && ...}` writes. *)
+    export whenOpen one = Elements::shownWhile (one, keeper (), On)

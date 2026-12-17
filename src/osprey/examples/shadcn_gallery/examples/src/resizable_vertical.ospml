@@ -1,0 +1,18 @@
+// Upstream's examples/base/resizable-vertical.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Resizable
+
+(** Upstream's `resizable-vertical`. *)
+module ResizableVertical
+
+    (** `<div className><span className="font-semibold">word</span></div>`. *)
+    label (classes, word) = Elements::box (classes, [Elements::plain (shadcn_ui::TagSpan, "font-semibold", [Elements::said word])])
+
+    (** What the example shows. *)
+    export view () = Resizable::vertical ("min-h-[200px] max-w-sm rounded-lg border", [
+        Resizable::panel (25, [label ("flex h-full items-center justify-center p-6", "Header")]),
+        Resizable::divider (),
+        Resizable::panel (75, [label ("flex h-full items-center justify-center p-6", "Content")])
+    ])

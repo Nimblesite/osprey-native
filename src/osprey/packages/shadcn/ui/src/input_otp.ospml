@@ -1,0 +1,44 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/input-otp.tsx`.
+namespace shadcn_ui
+
+(** A one-time password input: boxes, one character each, that take the code a person types. *)
+module InputOtp
+    (** The character of `value` at `count`, or nothing. *)
+    letter (value, count) = if count < length value => substring (value, count, satAdd count 1) ?: "" else ""
+
+    (** How many slots are in `one`. *)
+    slotsIn (one : Element) = foldList (one.kids, if listContains one.slots SlotInputOtpSlot => 1 else 0, \(all, kid) => satAdd all (slotsIn kid))
+
+    (** `one` with each slot in it, in reading order, showing the next character of `value` from `count`. *)
+    filling (value, count, one : Element) =
+        mine = listContains one.slots SlotInputOtpSlot
+        inner = if !mine => one.kids else if letter (value, count) == "" => [] else [Elements::said (letter (value, count))]
+        one(kids = filled (value, if mine => satAdd count 1 else count, inner))
+
+    (** `kids` with their slots filled from `count` on. *)
+    filled (value, count, kids) = match kids
+        [] => []
+        [kid, ...rest] => listPrepend (filled (value, satAdd count (slotsIn kid), rest)) (filling (value, count, kid))
+
+    (** `<InputOTP defaultValue maxLength id>`: an entry called `label` holding `value`, over slots that show its characters. *)
+    export labeled (label, value, kids) =
+        one = Elements::named (Elements::part (TagDiv, SlotInputOtp, [], filled (value, 0, kids)), EntryRole, label)
+        one(text = value)
+
+    (** `<InputOTP defaultValue maxLength>`: a one-time password input, so called when nothing else names it. *)
+    export root (value, kids) = labeled ("One-time password", value, kids)
+
+    (** `<InputOTP disabled value>`: cannot be used. *)
+    export disabled (value, kids) = Elements::disabled (root (value, kids), true)
+
+    (** `<InputOTPGroup className>`. *)
+    export group (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotInputOtpGroup, [], kids), classes)
+
+    (** `<InputOTPSlot index>`, showing the `index` character of the value. *)
+    export slot index = Elements::part (TagDiv, SlotInputOtpSlot, [], [])
+
+    (** `<InputOTPSlot index aria-invalid>`. *)
+    export invalidSlot index = Elements::so (slot index, TraitAriaInvalid, ValTrue)
+
+    (** `<InputOTPSeparator className>`: a dash between groups. *)
+    export separator classes = Elements::named (Elements::styled (Elements::part (TagDiv, SlotInputOtpSeparator, [], [Elements::icon (IconMinus, "")]), classes), OtherRole, "")

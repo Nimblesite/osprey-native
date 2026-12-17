@@ -1,0 +1,28 @@
+// Upstream's examples/base/sheet-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Label
+import shadcn_ui::Sheet
+
+(** Upstream's `sheet-demo`. *)
+module SheetDemo
+    field (word, value) = Elements::box ("grid gap-3", [Label::root [Elements::said word], Input::filled (word, value)])
+
+    (** What the example shows. *)
+    export view () = Sheet::root [
+        Sheet::trigger (Button::root ([Button::outline ()], [Elements::said "Open"])),
+        Sheet::content ("", [
+            Sheet::header [
+                Sheet::title [Elements::said "Edit profile"],
+                Sheet::description [Elements::said "Make changes to your profile here. Click save when you're done."]
+            ],
+            Elements::box ("grid flex-1 auto-rows-min gap-6 px-4", [field ("Name", "Pedro Duarte"), field ("Username", "@peduarte")]),
+            Sheet::footer [
+                Button::root ([], [Elements::said "Save changes"]),
+                Sheet::close (Button::root ([Button::outline ()], [Elements::said "Close"]))
+            ]
+        ])
+    ]

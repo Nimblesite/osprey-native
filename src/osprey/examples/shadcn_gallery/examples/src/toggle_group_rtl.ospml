@@ -1,0 +1,17 @@
+// Upstream's examples/base/toggle-group-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::ToggleGroup
+
+(** Upstream's `toggle-group-rtl`. *)
+module ToggleGroupRtl
+    (** `<ToggleGroupItem value aria-label>` around one Arabic word. *)
+    choice (value, word) = Elements::called (ToggleGroup::item (value, [], [Elements::said word]), word)
+
+    (** What the example shows, right to left. *)
+    export view () = ToggleGroup::root ([ToggleGroup::outline ()], [shadcn_ui::Named(name = "list")], [
+        choice ("list", "قائمة"),
+        choice ("grid", "شبكة"),
+        choice ("cards", "بطاقات")
+    ])

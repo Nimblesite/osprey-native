@@ -1,0 +1,81 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/toggle-group.tsx`.
+namespace shadcn_ui
+
+(** A row of toggles with one look, of which one or any number is pressed. *)
+module ToggleGroup
+    (** `variant="outline"`. *)
+    export outline () = PropToggleVariant(_0 = ToggleVariantOutline)
+
+    (** `size="sm"`. *)
+    export sm () = PropToggleSize(_0 = ToggleSizeSm)
+
+    (** `size="lg"`. *)
+    export lg () = PropToggleSize(_0 = ToggleSizeLg)
+
+    usual () = [PropToggleVariant(_0 = ToggleVariantDefault), PropToggleSize(_0 = ToggleSizeDefault)]
+
+    keeper () = Nearest(part = ComponentToggleGroup)
+
+    onTraits () = [Trait(name = TraitDataPressed, value = ValPresent), Trait(name = TraitAriaPressed, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitAriaPressed, value = ValFalse)]
+
+    moved (home, move, deed : Deed) = if structuralEquals (deed.keeper, keeper ()) => deed(keeper = home, move = move) else deed
+
+    told (home, mark : Telling) = if structuralEquals (mark.keeper, keeper ()) => mark(keeper = home) else mark
+
+    (** `kid`, an item taking the group's `props` over its own, then the usual ones, and `move` when pressed. *)
+    filled (props, home, move, kid) = if !listContains kid.slots SlotToggleGroupItem => kid else
+        given = Elements::orElse (Elements::orElse (props, kid.props), usual ())
+        kid(props = given, deeds = mapList (kid.deeds, \deed => moved (home, move, deed)), marks = mapList (kid.marks, \mark => told (home, mark)))
+
+    (** `kid`, an item that cannot be used. *)
+    unusable kid = if listContains kid.slots SlotToggleGroupItem => Elements::disabled (kid, true) else kid
+
+    (** `one` as a group standing in a column. *)
+    upright one = Elements::so (Elements::so (one, TraitDataOrientation, ValVertical), TraitDataVertical, ValPresent)
+
+    group (props, home, move, vertical, kids) =
+        items = mapList (kids, \kid => filled (props, home, move, kid))
+        one = Elements::named (Elements::part (TagDiv, SlotToggleGroup, props, items), OtherRole, "")
+        if vertical => upright one else one
+
+    set (props, start, move, vertical, kids) =
+        Elements::keeping (group (props, keeper (), move, vertical, kids), keeper (), start)
+
+    (** `<ToggleGroup variant size defaultValue>`: one choice at a time, starting with `start`. *)
+    export root (props, start, kids) = set (props, start, Choose, false, kids)
+
+    (** A single-choice group whose surrounding view keeps the chosen value.
+    # Examples
+    ```osprey
+    home = Own(index = 0)
+    item = ToggleGroup::item ("20", [], [Elements::said "20px"])
+    group = ToggleGroup::controlled ([ToggleGroup::outline ()], home, [item])
+    print "${length group.keeps} ${length group.kids}"
+    ```
+    ```output
+    0 1
+    ```
+    *)
+    export controlled (props, home, kids) = group (props, home, Choose, false, kids)
+
+    (** `<ToggleGroup variant size defaultValue multiple>`: any number pressed at once. *)
+    export multiple (props, start, kids) = set (props, start, Alternate, false, kids)
+
+    (** `<ToggleGroup variant size defaultValue orientation="vertical">`. *)
+    export vertical (props, start, kids) = set (props, start, Choose, true, kids)
+
+    (** `<ToggleGroup variant size defaultValue multiple orientation="vertical">`. *)
+    export multipleVertical (props, start, kids) = set (props, start, Alternate, true, kids)
+
+    (** `<ToggleGroup disabled>`: neither the group nor an item in it can be used. *)
+    export disabled (props, start, kids) =
+        group = set (props, start, Choose, false, kids)
+        Elements::disabled (group(kids = mapList (group.kids, \kid => unusable kid)), true)
+
+    (** `<ToggleGroupItem value variant size>`: pressed while the group's state holds `value`. *)
+    export item (value, props, kids) =
+        one = Elements::named (Elements::part (TagButton, SlotToggleGroupItem, props, kids), ButtonRole, "")
+        clickable = Elements::pressing (one, keeper (), Alternate, Named(name = value))
+        Elements::marked (clickable, keeper (), Named(name = value), Selected, onTraits (), offTraits ())

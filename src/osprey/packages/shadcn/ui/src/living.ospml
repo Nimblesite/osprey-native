@@ -19,7 +19,7 @@ module Living
     holding (all : List<Value>, value) = !isEmpty (filterList (all, \one => same (one, value)))
 
     // The states `one` can reach, the nearest first.
-    around (memory, one : Element, above) = foldList (one.keeps, above, \(all, keeps : Keeps) => listPrepend all (Kept(keeper = keeps.keeper, number = one.number, values = values (memory, one.number, keeps.start))))
+    around (memory, one : Element, above) = foldList (one.keeps, above, \(all, keeps : Keeps) => listPrepend all (Kept(keeper = keeps.keeper, number = one.number, values = values (memory, one.number, keeps.start), holder = one)))
 
     nearest (all : List<Kept>, keeper) = match filterList (all, \(one : Kept) => same (one.keeper, keeper))
         [one, ..._] => Some(value = one)
@@ -36,9 +36,17 @@ module Living
 
     marked states = \(one : Element, mark : Telling) =>
         on = holding (held (states, mark.keeper), mark.value)
-        one(traits = listConcat one.traits (if on => mark.on else mark.off), facts = meant (one.facts, mark.meaning, on))
+        classes = if on && mark.wears != "" => "${one.classes} ${mark.wears}" else one.classes
+        one(classes = classes, traits = listConcat one.traits (if on => mark.on else mark.off), facts = meant (one.facts, mark.meaning, on))
 
-    hidden (states, one : Element) = !isEmpty (filterList (one.marks, \(mark : Telling) => mark.only && !holding (held (states, mark.keeper), mark.value)))
+    away states = \(mark : Telling) =>
+        on = holding (held (states, mark.keeper), mark.value)
+        match mark.stays
+            Always => false
+            WhileHeld => !on
+            UntilHeld => on
+
+    hidden (states, one : Element) = !isEmpty (filterList (one.marks, away states))
 
     (** `one` in the state `memory` has it in, without what is hidden. *)
     export shown (memory, one : Element) = settled (memory, [], one)
@@ -53,6 +61,26 @@ module Living
 
     housed (states, one : Element) = one(homes = mapList (one.anchors, \keeper => homeOf (states, keeper)), floats = hung (states, one.floats))
 
+    picks (one : Element, keeper, value) = !isEmpty (filterList (one.marks, \(mark : Telling) => mark.meaning == Selected && same (mark.keeper, keeper) && same (mark.value, value)))
+
+    // The words of the choice in `one` that stands for `value`.
+    worded (one : Element, keeper, value) = if picks (one, keeper, value) => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else worded (kid, keeper, value))
+
+    chosen (states, keeper) = match nearest (states, keeper)
+        Some kept => match kept.values
+            [value, ..._] => worded (kept.holder, keeper, value)
+            [] => ""
+        None => ""
+
+    // What shows the choice made elsewhere says the words of that choice.
+    echoing (states, one : Element) = match one.echoes
+        Some keeper => match chosen (states, keeper)
+            "" => one
+            words =>
+                told = Elements::said words
+                one(kids = [told(number = satAdd one.number 1)])
+        None => one
+
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
     standing (memory, states) = \(all, kid : Element) => if
         hidden (around (memory, kid, states), kid) => all
@@ -63,8 +91,8 @@ module Living
 
     settled (memory, above, one : Element) =
         states = around (memory, one, above)
-        told = housed (states, foldList (one.marks, one, marked states))
-        told(kids = foldList (one.kids, [], standing (memory, states)))
+        told = echoing (states, housed (states, foldList (one.marks, one, marked states)))
+        told(kids = foldList (told.kids, [], standing (memory, states)))
 
     changed (kept : Kept, deed : Deed) =
         has = holding (kept.values, deed.value)
@@ -87,6 +115,15 @@ module Living
             one.number == number => if one.facts.disabled => memory else foldList (one.deeds, memory, done (states, way))
             else => foldList (one.kids, memory, \(sofar, kid : Element) => if number < kid.number || number >= satAdd kid.number (size kid) => sofar else reached (sofar, states, kid, number, way))
 
+    (** `memory` with every state `keeper` in `one` holding `values`, as when all photos have loaded. *)
+    export keeping (memory, one : Element, keeper, values) =
+        own = if isEmpty (filterList (one.keeps, \(keeps : Keeps) => same (keeps.keeper, keeper))) => memory else mapSet memory "${one.number}" values
+        foldList (one.kids, own, \(all, kid) => keeping (all, kid, keeper, values))
+
+    listing one = !isEmpty (filterList ([MenuRole, MenuCheckRole, MenuRadioRole, OptionRole], \role => holds (one, role)))
+
+    holds (one : Element, role) = one.role == role || !isEmpty (filterList (one.kids, \kid => holds (kid, role)))
+
     grounded (one : Element) = one(kids = mapList (filterList (one.kids, \(kid : Element) => kid.floats == None), grounded))
 
     (** What of a shown tree stands on the page: all but its popups. *)
@@ -98,9 +135,16 @@ module Living
 
     anchor (one : Element, home) = if listContains one.homes home => one.number else firstOf (mapList (one.kids, \kid => anchor (kid, home)))
 
+    nameOf (one : Element, number) = if one.number == number => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else nameOf (kid, number))
+
+    // A menu or a list has no title: the control that opened it names it.
+    introduced (one : Element, whole, number) = if one.role == OtherRole && one.label == "" && listing one => one(label = nameOf (whole, number)) else one
+
     risen (whole : Element, one : Element) =
         own = match one.floats
-            Some floats => [Afloat(element = grounded one, place = floats.place, anchor = anchor (whole, floats.home))]
+            Some floats =>
+                beside = anchor (whole, floats.home)
+                [Afloat(element = grounded (introduced (one, whole, beside)), place = floats.place, anchor = beside)]
             None => []
         foldList (one.kids, own, \(all, kid) => listConcat all (risen (whole, kid)))
 

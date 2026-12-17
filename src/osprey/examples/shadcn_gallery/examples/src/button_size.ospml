@@ -1,0 +1,21 @@
+// Upstream's examples/base/button-size.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+
+(** Upstream's `button-size`. *)
+module ButtonSize
+    (** A size as its button and its icon button, both outline. *)
+    pair (text, sizes, iconSizes) = Elements::box ("flex items-start gap-2", [
+        Button::root (listConcat sizes [Button::outline ()], [Elements::said text]),
+        Elements::called (Button::root (listConcat iconSizes [Button::outline ()], [Elements::icon (shadcn_ui::IconArrowUpRight, "")]), "Submit")
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex flex-col items-start gap-8 sm:flex-row", [
+        pair ("Extra Small", [Button::xs ()], [Button::iconXs ()]),
+        pair ("Small", [Button::sm ()], [Button::iconSm ()]),
+        pair ("Default", [], [Button::icon ()]),
+        pair ("Large", [Button::lg ()], [Button::iconLg ()])
+    ])

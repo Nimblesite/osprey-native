@@ -1,0 +1,35 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/sonner.tsx`.
+namespace shadcn_ui
+
+(** Sonner's toaster: toasts with the `cn-toast` look and Lucide's icons. *)
+module Sonner
+    keeper () = Nearest(part = ComponentSonner)
+
+    (** `toast.success`: Lucide's `CircleCheckIcon`. *)
+    export success () = Elements::icon (IconCircleCheck, "size-4")
+
+    (** `toast.info`: Lucide's `InfoIcon`. *)
+    export info () = Elements::icon (IconInfo, "size-4")
+
+    (** `toast.warning`: Lucide's `TriangleAlertIcon`. *)
+    export warning () = Elements::icon (IconTriangleAlert, "size-4")
+
+    (** `toast.error`: Lucide's `OctagonXIcon`. *)
+    export error () = Elements::icon (IconOctagonX, "size-4")
+
+    (** `toast.loading`: Lucide's `Loader2Icon`, turning. *)
+    export loading () = Elements::icon (IconLoaderCircle, "size-4 animate-spin")
+
+    (** One toast, `cn-toast`, there while the toaster holds its `id`: its `icons`, its `words`, then `extras`. *)
+    export notice (id, icons, words, extras) =
+        one = Elements::named (Elements::plain (TagRow, "cn-toast", listConcat icons (listAppend [Elements::said words] extras)), OtherRole, words)
+        Elements::shownWhile (one, keeper (), Named(name = id))
+
+    (** `toast()` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows. *)
+    export showing (one, id) = Elements::pressing (one, keeper (), Alternate, Named(name = id))
+
+    (** `<Toaster className="toaster group">`: keeps which toasts show; `notices` are its list, drawn over the page, and `kids` the page. *)
+    export toaster (notices, kids) =
+        frame = Elements::styled (Elements::part (TagOrdered, SlotSonner, [], notices), "toaster group")
+        list = frame(floats = Some(value = Floats(keeper = keeper (), place = Covering, home = -1)))
+        Elements::keeping (Elements::group (listConcat kids [list]), keeper (), [])

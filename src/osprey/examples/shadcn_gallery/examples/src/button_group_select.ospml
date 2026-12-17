@@ -1,0 +1,40 @@
+// Upstream's examples/base/button-group-select.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Select
+
+type Currency =
+    label : string
+    value : string
+
+(** Upstream's `button-group-select`. *)
+module ButtonGroupSelect
+    currencies () = [
+        Currency(label = "US Dollar", value = "$"),
+        Currency(label = "Euro", value = "€"),
+        Currency(label = "British Pound", value = "£")
+    ]
+
+    (** A currency's sign, a space, and its name in muted words. *)
+    choice one = Select::item (one.value, [
+        Elements::said "${one.value} ",
+        Elements::plain (shadcn_ui::TagSpan, "text-muted-foreground", [Elements::said one.label])
+    ])
+
+    (** What the example shows. *)
+    export view () = ButtonGroup::root ([], [
+    ButtonGroup::root ([], [
+        Select::chosen ("$", [
+            Select::trigger ([], "font-mono", [Elements::said "$"]),
+            Select::content ("", [Select::group (mapList (currencies (), choice))])
+        ]),
+        Input::root ("10.00", "10.00")
+    ]),
+    ButtonGroup::root ([], [
+        Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconArrowRight, "")]), "Send")
+    ])
+    ])

@@ -1,0 +1,25 @@
+// Upstream's examples/base/message-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Bubble
+import shadcn_ui::Elements
+import shadcn_ui::Message
+
+(** Upstream's `message-group`. *)
+module MessageGroup
+    uttered (props, words) = Bubble::root (props, [Bubble::content [Elements::said words]])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-6 py-12", [
+    Message::group [
+        Message::root ([], [
+            Message::avatar [],
+            Message::content [uttered ([Bubble::muted ()], "I checked the registry addresses.")]
+        ]),
+        Message::root ([], [
+            Message::avatar [Avatar::root ([], [Avatar::image ("/avatars/02.png", "@avatar", ""), Avatar::fallback [Elements::said "CN"]])],
+            Message::content [uttered ([Bubble::muted ()], "The component and example JSON now live under the UI registry.")]
+        ])
+    ]
+    ])

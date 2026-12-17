@@ -1,0 +1,32 @@
+// Upstream's examples/base/message-avatar.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Bubble
+import shadcn_ui::Elements
+import shadcn_ui::Message
+
+(** Upstream's `message-avatar`. *)
+module MessageAvatar
+    face (address, letters) = Avatar::root ([], [Avatar::image (address, "@avatar", ""), Avatar::fallback [Elements::said letters]])
+
+    build () = face ("/avatars/03.png", "R")
+
+    me () = face ("/avatars/10.png", "R")
+
+    uttered (props, words) = Bubble::root (props, [Bubble::content [Elements::said words]])
+
+    logs () = Bubble::group [
+        uttered ([Bubble::muted ()], "Here's the error from the logs"),
+        uttered ([Bubble::muted ()], "Something went wrong with the build. The libraries are not installed correctly. Try running the build again.")
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-6 py-12", [
+    Message::root ([], [
+        Message::avatar [build ()],
+        Message::content [uttered ([Bubble::muted ()], "The build failed during dependency installation.")]
+    ]),
+    Message::root ([Message::end ()], [Message::avatar [me ()], Message::content [uttered ([], "Can you share the exact error?")]]),
+    Message::root ([], [Message::avatar [build ()], Message::content [logs ()]])
+    ])

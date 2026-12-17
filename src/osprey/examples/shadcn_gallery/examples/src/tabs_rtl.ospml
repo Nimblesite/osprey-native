@@ -1,0 +1,33 @@
+// Upstream's examples/base/tabs-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Tabs
+
+(** Upstream's `tabs-rtl`. *)
+module TabsRtl
+    (** A tab's card. *)
+    panel (value, title, description, words) = Tabs::content (value, [
+        Card::root ([], [
+            Card::header [
+                Card::title [Elements::said title],
+                Card::description [Elements::said description]
+            ],
+            Elements::styled (Card::content [Elements::said words], "text-sm text-muted-foreground")
+        ])
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Tabs::root ("overview", [
+        Tabs::list ([], [
+            Tabs::trigger ("overview", [Elements::said "نظرة عامة"]),
+            Tabs::trigger ("analytics", [Elements::said "التحليلات"]),
+            Tabs::trigger ("reports", [Elements::said "التقارير"]),
+            Tabs::trigger ("settings", [Elements::said "الإعدادات"])
+        ]),
+        panel ("overview", "نظرة عامة", "عرض مقاييسك الرئيسية وأنشطة المشروع الأخيرة. تتبع التقدم عبر جميع مشاريعك النشطة.", "لديك ١٢ مشروعًا نشطًا و٣ مهام معلقة."),
+        panel ("analytics", "التحليلات", "تتبع مقاييس الأداء ومشاركة المستخدمين. راقب الاتجاهات وحدد فرص النمو.", "زادت مشاهدات الصفحة بنسبة ٢٥٪ مقارنة بالشهر الماضي."),
+        panel ("reports", "التقارير", "إنشاء وتنزيل تقاريرك التفصيلية. تصدير البيانات بتنسيقات متعددة للتحليل.", "لديك ٥ تقارير جاهزة ومتاحة للتصدير."),
+        panel ("settings", "الإعدادات", "إدارة تفضيلات حسابك وخياراته. تخصيص تجربتك لتناسب احتياجاتك.", "تكوين الإشعارات والأمان والسمات.")
+    ]), "w-full max-w-sm")

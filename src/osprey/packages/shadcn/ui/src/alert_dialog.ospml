@@ -1,0 +1,46 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/alert-dialog.tsx`.
+namespace shadcn_ui
+
+(** A window over the page that asks a question and waits for an answer. *)
+module AlertDialog
+    keeper () = Nearest(part = ComponentAlertDialog)
+
+    (** `size="sm"`. *)
+    export sm () = PropAlertDialogSize(_0 = AlertDialogSizeSm)
+
+    (** `<AlertDialog>`. *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<AlertDialogTrigger render={one}>`. *)
+    export trigger one = Elements::opening (Elements::also (one, SlotAlertDialogTrigger), Press, keeper ())
+
+    (** `<AlertDialogContent size className>`. *)
+    export sized (props, classes, kids) =
+        window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotAlertDialogContent, Elements::orElse (props, [PropAlertDialogSize(_0 = AlertDialogSizeDefault)]), kids), SlotAlertDialogTitle), classes)
+        Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotAlertDialogOverlay, [], []), window]), keeper (), Covering)
+
+    (** `<AlertDialogContent className>`: the usual size. *)
+    export content (classes, kids) = sized ([], classes, kids)
+
+    (** `<AlertDialogHeader>`. *)
+    export header kids = Elements::part (TagDiv, SlotAlertDialogHeader, [], kids)
+
+    (** `<AlertDialogFooter>`. *)
+    export footer kids = Elements::part (TagDiv, SlotAlertDialogFooter, [], kids)
+
+    (** `<AlertDialogMedia>`. *)
+    export media kids = Elements::part (TagDiv, SlotAlertDialogMedia, [], kids)
+
+    (** `<AlertDialogTitle>`. *)
+    export title kids = Elements::named (Elements::part (TagHeading, SlotAlertDialogTitle, [], kids), OtherRole, "")
+
+    (** `<AlertDialogDescription>`. *)
+    export description kids = Elements::part (TagParagraph, SlotAlertDialogDescription, [], kids)
+
+    (** `<AlertDialogAction variant>`: a button for the answer. *)
+    export action (props, kids) = Elements::also (Button::root (props, kids), SlotAlertDialogAction)
+
+    (** `<AlertDialogCancel variant size>`: a button that closes it without an answer. *)
+    export cancel (props, kids) =
+        usual = Elements::orElse (props, [PropButtonVariant(_0 = ButtonVariantOutline), PropButtonSize(_0 = ButtonSizeDefault)])
+        Elements::pressing (Elements::also (Button::root (usual, kids), SlotAlertDialogCancel), keeper (), Clear, On)

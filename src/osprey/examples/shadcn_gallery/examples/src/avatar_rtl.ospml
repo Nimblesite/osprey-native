@@ -1,0 +1,28 @@
+// Upstream's examples/base/avatar-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Elements
+
+(** Upstream's `avatar-rtl`. *)
+module AvatarRtl
+    (** One avatar: the photo, or its initials. *)
+    one (address, alt, initials) = Avatar::root ([], [Avatar::image (address, alt, ""), Avatar::fallback [Elements::said initials]])
+    (** What the example shows. *)
+    export view () = Elements::box ("flex flex-row flex-wrap items-center gap-6 md:gap-12", [
+        Avatar::root ([], [
+            Avatar::image ("https://github.com/shadcn.png", "@shadcn", "grayscale"),
+            Avatar::fallback [Elements::said "CN"]
+        ]),
+        Avatar::root ([], [
+            Avatar::image ("https://github.com/evilrabbit.png", "@evilrabbit", ""),
+            Avatar::fallback [Elements::said "ER"],
+            Elements::styled (Avatar::badge [], "bg-green-600 dark:bg-green-800")
+        ]),
+        Elements::styled (Avatar::group [
+            one ("https://github.com/shadcn.png", "@shadcn", "CN"),
+            one ("https://github.com/maxleiter.png", "@maxleiter", "LR"),
+            one ("https://github.com/evilrabbit.png", "@evilrabbit", "ER"),
+            Avatar::groupCount [Elements::said "+٣"]
+        ], "grayscale")
+    ])

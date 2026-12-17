@@ -1,0 +1,52 @@
+// Upstream's examples/base/code-block-chat.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Message
+
+(** Upstream's `code-block-chat`. *)
+module CodeBlockChat
+    code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
+
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** The code, line by line as the highlighter paints it. *)
+    lines () = [
+        CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
+        CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({"],
+        CodeBlock::line [token "    model: ", token "\"anthropic/claude-sonnet-4.5\"", token ","],
+        CodeBlock::line [token "    messages,"],
+        CodeBlock::line [token "  })"],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
+        CodeBlock::line [token "}"]
+    ]
+
+    (** What the example shows: a question, and an answer with a block of code in it. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-4 text-sm", [
+        Message::root ([Message::end ()], [
+            Message::content [
+                Bubble::root ([Bubble::muted ()], [Bubble::content [Elements::said "How do I stream a response?"]])
+            ]
+        ]),
+        Message::root ([], [
+            Elements::styled (Message::content [
+                Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Create a route handler that returns the stream:"]),
+                CodeBlock::root ([], [
+                    CodeBlock::header [
+                        CodeBlock::title [Elements::said "app/api/chat/route.ts"],
+                        CodeBlock::actions [CodeBlock::copyButton (code ())]
+                    ],
+                    CodeBlock::content (lines ())
+                ]),
+                Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "The client reads it with useChat."])
+            ], "gap-3")
+        ])
+    ])

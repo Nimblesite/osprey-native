@@ -1,0 +1,32 @@
+// Upstream's examples/base/typography-table.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+
+(** Upstream's `typography-table`. *)
+module TypographyTable
+    headCls () = "border px-4 py-2 text-left font-bold [&[align=center]]:text-center [&[align=right]]:text-right"
+    cellCls () = "border px-4 py-2 text-left [&[align=center]]:text-center [&[align=right]]:text-right"
+    rowCls () = "m-0 border-t p-0 even:bg-muted"
+
+    row (a, b) = Elements::plain (shadcn_ui::TagTableRow, rowCls (), [
+        Elements::plain (shadcn_ui::TagTableCell, cellCls (), [Elements::said a]),
+        Elements::plain (shadcn_ui::TagTableCell, cellCls (), [Elements::said b])
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("my-6 w-full overflow-y-auto", [
+        Elements::plain (shadcn_ui::TagTable, "w-full", [
+            Elements::plain (shadcn_ui::TagTableHead, "", [
+                Elements::plain (shadcn_ui::TagTableRow, rowCls (), [
+                    Elements::plain (shadcn_ui::TagTableHeading, headCls (), [Elements::said "King's Treasury"]),
+                    Elements::plain (shadcn_ui::TagTableHeading, headCls (), [Elements::said "People's happiness"])
+                ])
+            ]),
+            Elements::plain (shadcn_ui::TagTableBody, "", [
+                row ("Empty", "Overflowing"),
+                row ("Modest", "Satisfied"),
+                row ("Full", "Ecstatic")
+            ])
+        ])
+    ])

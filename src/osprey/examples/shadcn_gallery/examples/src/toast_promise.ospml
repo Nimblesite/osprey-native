@@ -1,0 +1,16 @@
+// Upstream's examples/base/toast-promise.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Toast
+
+(** Upstream's `toast-promise`. *)
+module ToastPromise
+    (** `toast.promise(...)`: its `loading` toast, which the press shows at once; the `success` one comes two seconds later. *)
+    creating () = Toast::notice ("creating", [Toast::loading ()], "Creating event…", "", [])
+
+    (** What the example shows. *)
+    export view () = Toast::toaster ([creating ()], [
+        Toast::showing (Button::root ([Button::outline ()], [Elements::said "Create Event"]), "creating")
+    ])

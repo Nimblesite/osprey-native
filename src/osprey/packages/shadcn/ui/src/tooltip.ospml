@@ -1,0 +1,28 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/tooltip.tsx`.
+namespace shadcn_ui
+
+(** A few words shown over a control while it is hovered or focused. *)
+module Tooltip
+    keeper () = Nearest(part = ComponentTooltip)
+
+    (** `<TooltipProvider>`: the tooltips of a page, with nothing of its own around them. *)
+    export provider kids = Elements::group kids
+
+    (** `<Tooltip>`. *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<TooltipTrigger render={one}>`: shows the tooltip while `one` is hovered or focused. *)
+    export trigger one = Elements::opening (Elements::also (one, SlotTooltipTrigger), Over, keeper ())
+
+    arrow () = Elements::plain (TagIcon, "cn-tooltip-arrow cn-tooltip-arrow-logical z-50 bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5", [])
+
+    (** `<TooltipContent side align sideOffset alignOffset className>`, with its arrow. *)
+    export beside (side, lined, gap, shift, classes, kids) =
+        window = Elements::styled (Elements::named (Elements::part (TagDiv, SlotTooltipContent, [], listAppend kids (arrow ())), OtherRole, ""), classes)
+        Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+
+    (** `<TooltipContent className>`: over the control, in its middle. *)
+    export content (classes, kids) = beside (Above, InMiddle, 4.0, 0.0, classes, kids)
+
+    (** `<TooltipContent side className>`: on that side of the control, in its middle. *)
+    export sided (side, classes, kids) = beside (side, InMiddle, 4.0, 0.0, classes, kids)

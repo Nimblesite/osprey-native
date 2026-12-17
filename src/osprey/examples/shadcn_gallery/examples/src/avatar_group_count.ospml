@@ -1,0 +1,17 @@
+// Upstream's examples/base/avatar-group-count.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Elements
+
+(** Upstream's `avatar-group-count`. *)
+module AvatarGroupCount
+    (** One avatar: the photo, or its initials. *)
+    one (address, alt, initials) = Avatar::root ([], [Avatar::image (address, alt, ""), Avatar::fallback [Elements::said initials]])
+    (** What the example shows. *)
+    export view () = Elements::styled (Avatar::group [
+        one ("https://github.com/shadcn.png", "@shadcn", "CN"),
+        one ("https://github.com/maxleiter.png", "@maxleiter", "LR"),
+        one ("https://github.com/evilrabbit.png", "@evilrabbit", "ER"),
+        Avatar::groupCount [Elements::said "+3"]
+    ], "grayscale")

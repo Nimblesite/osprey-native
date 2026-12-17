@@ -1,0 +1,102 @@
+// Upstream's examples/base/trace-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Message
+import shadcn_ui::Trace
+
+(** Upstream's `trace-demo`. *)
+module TraceDemo
+    (** A small block around `text`, wrapped and cut to a few lines. *)
+    small (props, text) = CodeBlock::small (props, [Elements::styled (CodeBlock::wrapped [Elements::said text], "max-h-64")])
+
+    (** A step that is a link to `href`, which a screen reader calls `label` when it has one. *)
+    linked (href, label, step) =
+        one = Elements::plain (shadcn_ui::TagLink, "", [step])
+        Elements::named (one(href = href), shadcn_ui::LinkRole, label)
+
+    reasoning = "CI installs with a frozen lockfile, so the install stops when package.json and pnpm-lock.yaml disagree. I should check what the last commit changed, then reproduce the install."
+
+    (** A step that was only a thought, opening onto it. *)
+    thought () = Trace::collapsible [
+        Trace::trigger [
+            Trace::line [
+                Trace::icon [Elements::icon (shadcn_ui::IconCircleCheck, "")],
+                Trace::title [Elements::said "Thought for 5s"]
+            ]
+        ],
+        Trace::content ("whitespace-pre-wrap", [Elements::said reasoning])
+    ]
+
+    (** A command that ran, open from the start when `open`, with what it printed. *)
+    ran (open, command, output) =
+        step = [
+            Trace::trigger [
+                Trace::line [
+                    Trace::icon [Elements::icon (shadcn_ui::IconCircleCheck, "")],
+                    Trace::title [Elements::said "Ran ${command}"]
+                ]
+            ],
+            Trace::content ("", [small ([], output)])
+        ]
+        if open => Trace::openCollapsible step else Trace::collapsible step
+
+    (** A command that failed, with what it said. *)
+    failed (command, error) = Trace::collapsible [
+        Trace::trigger [
+            Trace::failed [
+                Trace::icon [Elements::icon (shadcn_ui::IconCircleAlert, "")],
+                Trace::title [Elements::said "Failed to run ${command}"]
+            ]
+        ],
+        Trace::content ("", [small ([CodeBlock::destructive ()], error)])
+    ]
+
+    (** The sources the answer used, each a link in a new tab. *)
+    sources () = Trace::collapsible [
+        Trace::trigger [
+            Trace::line [
+                Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
+                Trace::title [Elements::said "Used 2 sources"]
+            ]
+        ],
+        Trace::content ("", [
+            Trace::root [
+                linked ("https://pnpm.io/cli/install#--frozen-lockfile", "pnpm install | pnpm.io (opens in a new tab)", Trace::line [
+                    Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
+                    Trace::title [Elements::said "pnpm install | pnpm.io"],
+                    Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
+                ]),
+                linked ("https://pnpm.io/continuous-integration", "Continuous Integration | pnpm.io (opens in a new tab)", Trace::line [
+                    Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
+                    Trace::title [Elements::said "Continuous Integration | pnpm.io"],
+                    Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
+                ])
+            ]
+        ])
+    ]
+
+    (** What the example shows: a question, and an answer that thought, ran commands, used sources, then spoke. *)
+    export view () = Elements::box ("flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm", [
+        Message::root ([Message::end ()], [
+            Message::content [
+                Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said "Why does pnpm install fail in CI?"]])
+            ]
+        ]),
+        Message::root ([], [
+            Elements::styled (Message::content [
+                Trace::root [
+                    thought (),
+                    ran (false, "pnpm --version", "10.18.0"),
+                    ran (true, "git diff --stat HEAD~1 -- package.json pnpm-lock.yaml", join [" package.json | 2 +-", " 1 file changed, 1 insertion(+), 1 deletion(-)"] "\n"),
+                    failed ("pnpm install --frozen-lockfile", "ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with \"frozen-lockfile\" because pnpm-lock.yaml is not up to date with package.json"),
+                    sources ()
+                ],
+                Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "The last commit bumped a version in package.json without updating pnpm-lock.yaml, so the frozen install fails. Run pnpm install locally and commit the lockfile."])
+            ], "gap-4")
+        ]),
+        Elements::styled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "Replay"]), "mt-auto self-start")
+    ])

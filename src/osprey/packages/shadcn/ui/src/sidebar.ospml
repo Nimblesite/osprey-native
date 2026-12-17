@@ -1,0 +1,155 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/sidebar.tsx`.
+namespace shadcn_ui
+
+(** A column beside the page: a header, groups of menu rows and a footer, which can collapse to its icons. *)
+module Sidebar
+    keeper () = Nearest(part = ComponentSidebar)
+
+    (** `side="right"`. *)
+    export right () = PropSidebarSide(_0 = SidebarSideRight)
+
+    (** `variant="floating"`. *)
+    export floating () = PropSidebarVariant(_0 = SidebarVariantFloating)
+
+    (** `variant="inset"`. *)
+    export insetVariant () = PropSidebarVariant(_0 = SidebarVariantInset)
+
+    (** `collapsible="icon"`: collapses to a column of icons. *)
+    export icon () = PropSidebarCollapsible(_0 = SidebarCollapsibleIcon)
+
+    (** `collapsible="offcanvas"`: collapses out of the page. *)
+    export offcanvas () = PropSidebarCollapsible(_0 = SidebarCollapsibleOffcanvas)
+
+    (** `collapsible="none"`: never collapses. *)
+    export none () = PropSidebarCollapsible(_0 = SidebarCollapsibleNone)
+
+    (** `variant="outline"` on a menu button. *)
+    export menuOutline () = PropSidebarMenuButtonVariant(_0 = SidebarMenuButtonVariantOutline)
+
+    (** `size="sm"` on a menu button. *)
+    export menuSm () = PropSidebarMenuButtonSize(_0 = SidebarMenuButtonSizeSm)
+
+    (** `size="lg"` on a menu button. *)
+    export menuLg () = PropSidebarMenuButtonSize(_0 = SidebarMenuButtonSizeLg)
+
+    usual () = [PropSidebarSide(_0 = SidebarSideLeft), PropSidebarVariant(_0 = SidebarVariantSidebar)]
+
+    asked (props : List<BaseProp>, name) = filterList (props, \one => StyleTables::propTraitName one == name)
+
+    (** The value of the first of `props` that sets the trait `name`, else `fallback`. *)
+    choice (props : List<BaseProp>, name, fallback) = foldList (asked (props, name), fallback, \(found, one : BaseProp) => StyleTables::propTraitValue one)
+
+    (** `props` without their collapsible kind, which the root tells only while it is collapsed. *)
+    plain (props : List<BaseProp>) = filterList (props, \one => StyleTables::propTraitName one != TraitDataCollapsible)
+
+    (** `one`, told how it stands: expanded while the state is on; collapsed, the `way` it collapses, while it is off. *)
+    standing (one, way) = Elements::marked (one, keeper (), On, Opened, [Trait(name = TraitDataState, value = ValExpanded)], [Trait(name = TraitDataState, value = ValCollapsed), Trait(name = TraitDataCollapsible, value = way)])
+
+    (** The container fixed to the page's edge, holding the parts in its inner column. *)
+    container (props, kids) =
+        box = Elements::part (TagDiv, SlotSidebarContainer, [], [Elements::part (TagDiv, SlotSidebarInner, [], kids)])
+        Elements::so (box, TraitDataSide, choice (props, TraitDataSide, ValLeft))
+
+    (** The sidebar that collapses: a gap in the page's flow beside the fixed container. *)
+    unfolding (props, kids) =
+        way = choice (props, TraitDataCollapsible, ValOffcanvas)
+        gap = Elements::part (TagDiv, SlotSidebarGap, [], [])
+        standing (Elements::part (TagDiv, SlotSidebar, Elements::orElse (plain props, usual ()), [gap, container (props, kids)]), way)
+
+    (** `<Sidebar side variant collapsible>`: open while the provider's state is on, collapsed while it is off. *)
+    export root (props, kids) = if choice (props, TraitDataCollapsible, ValOffcanvas) == ValNone => Elements::part (TagDiv, SlotSidebar, plain props, kids) else unfolding (props, kids)
+
+    (** `<SidebarProvider>`: the page's wrapper, which keeps the sidebar open until a control collapses it. *)
+    export provider kids = Elements::keeping (Elements::part (TagDiv, SlotSidebarWrapper, [], kids), keeper (), [On])
+
+    (** `<SidebarProvider defaultOpen={false}>`: the sidebar starts collapsed. *)
+    export collapsed kids = Elements::keeping (Elements::part (TagDiv, SlotSidebarWrapper, [], kids), keeper (), [])
+
+    (** `<SidebarTrigger className>`: the ghost button that flips the sidebar open or collapsed. *)
+    export trigger classes =
+        one = Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconPanelLeft, "cn-rtl-flip"), Elements::plain (TagSpan, "sr-only", [Elements::said "Toggle Sidebar"])]), SlotSidebarTrigger)
+        Elements::pressing (Elements::styled (one, classes), keeper (), Flip, On)
+
+    (** `<SidebarRail>`: the strip on the sidebar's edge that flips it open or collapsed. *)
+    export rail () = Elements::pressing (Elements::named (Elements::part (TagButton, SlotSidebarRail, [], []), ButtonRole, "Toggle Sidebar"), keeper (), Flip, On)
+
+    (** `<SidebarInset>`: the page beside the sidebar. *)
+    export inset kids = Elements::part (TagDiv, SlotSidebarInset, [], kids)
+
+    (** `<SidebarInput placeholder>`: an input in the sidebar. *)
+    export input (label, placeholder) = Elements::also (Input::root (label, placeholder), SlotSidebarInput)
+
+    (** `<SidebarHeader>`. *)
+    export header kids = Elements::part (TagDiv, SlotSidebarHeader, [], kids)
+
+    (** `<SidebarFooter>`. *)
+    export footer kids = Elements::part (TagDiv, SlotSidebarFooter, [], kids)
+
+    (** `<SidebarSeparator>`. *)
+    export separator () = Elements::also (Separator::root (), SlotSidebarSeparator)
+
+    (** `<SidebarContent>`: the groups that scroll. *)
+    export content kids = Elements::part (TagDiv, SlotSidebarContent, [], kids)
+
+    (** `<SidebarGroup>`. *)
+    export group kids = Elements::part (TagDiv, SlotSidebarGroup, [], kids)
+
+    (** `<SidebarGroupLabel>`. *)
+    export groupLabel kids = Elements::part (TagDiv, SlotSidebarGroupLabel, [], kids)
+
+    (** `<SidebarGroupAction>`: a button at the group's end, named by its words. *)
+    export groupAction kids = Elements::named (Elements::part (TagButton, SlotSidebarGroupAction, [], kids), ButtonRole, "")
+
+    (** `<SidebarGroupContent>`. *)
+    export groupContent kids = Elements::part (TagDiv, SlotSidebarGroupContent, [], kids)
+
+    (** `<SidebarMenu>`: the rows of a group. *)
+    export menu kids = Elements::part (TagList, SlotSidebarMenu, [], kids)
+
+    (** `<SidebarMenuItem>`: one row. *)
+    export menuItem kids = Elements::part (TagRow, SlotSidebarMenuItem, [], kids)
+
+    usualButton () = [PropSidebarMenuButtonVariant(_0 = SidebarMenuButtonVariantDefault), PropSidebarMenuButtonSize(_0 = SidebarMenuButtonSizeDefault)]
+
+    buildButton (props, active, kids) =
+        one = Elements::named (Elements::part (TagButton, SlotSidebarMenuButton, Elements::orElse (props, usualButton ()), kids), ButtonRole, "")
+        Elements::so (one, TraitDataActive, active)
+
+    (** `<SidebarMenuButton variant size>`: the row's button, not the page the person is on. Its words name it. *)
+    export menuButton (props, kids) = buildButton (props, ValFalse, kids)
+
+    (** `<SidebarMenuButton isActive>`: the row of the page the person is on. *)
+    export activeButton (props, kids) = buildButton (props, ValTrue, kids)
+
+    (** `<SidebarMenuButton render={<a href>}>`: the row is a link to `href`. *)
+    export link (props, href, kids) =
+        one = menuButton (props, kids)
+        Elements::named (one(tag = TagLink, href = href), LinkRole, "")
+
+    (** `<SidebarMenuButton tooltip>`: the button in a tooltip that names it while the sidebar shows only icons. *)
+    export tippedButton (props, tip, kids) = Tooltip::root [Tooltip::trigger (menuButton (props, kids)), Tooltip::content ("", [Elements::said tip])]
+
+    (** `<SidebarMenuAction>`: a button at the row's end, named by its words. *)
+    export menuAction kids = Elements::named (Elements::part (TagButton, SlotSidebarMenuAction, [], kids), ButtonRole, "")
+
+    (** `<SidebarMenuAction showOnHover>`: shown while the row has the pointer or the focus. *)
+    export hoverAction kids = Elements::styled (menuAction kids, "group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 peer-data-active/menu-button:text-sidebar-accent-foreground aria-expanded:opacity-100 md:opacity-0")
+
+    (** `<SidebarMenuBadge>`: a count at the row's end. *)
+    export badge kids = Elements::part (TagDiv, SlotSidebarMenuBadge, [], kids)
+
+    (** `<SidebarMenuSub>`: the pages under a row. *)
+    export subMenu kids = Elements::part (TagList, SlotSidebarMenuSub, [], kids)
+
+    (** `<SidebarMenuSubItem>`: one of them. *)
+    export subItem kids = Elements::part (TagRow, SlotSidebarMenuSubItem, [], kids)
+
+    buildSub (href, active, kids) =
+        one = Elements::named (Elements::part (TagLink, SlotSidebarMenuSubButton, [], kids), LinkRole, "")
+        Elements::so (one(href = href), TraitDataActive, active)
+
+    (** `<SidebarMenuSubButton render={<a href>}>`: a link to a page under the row. *)
+    export subButton (href, kids) = buildSub (href, ValFalse, kids)
+
+    (** `<SidebarMenuSubButton isActive render={<a href>}>`: the page under the row the person is on. *)
+    export activeSubButton (href, kids) = buildSub (href, ValTrue, kids)

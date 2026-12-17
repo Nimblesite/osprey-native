@@ -1,0 +1,22 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/scroll-area.tsx`.
+namespace shadcn_ui
+
+(** A box that scrolls its content, with a scrollbar of its own. *)
+module ScrollArea
+    (** The thumb of a scrollbar. *)
+    thumb () = Elements::part (TagDiv, SlotScrollAreaThumb, [], [])
+
+    (** A scrollbar told which way it runs. *)
+    facing value =
+        one = Elements::named (Elements::part (TagDiv, SlotScrollAreaScrollbar, [], [thumb ()]), OtherRole, "")
+        way = Elements::so (Elements::so (one, TraitDataOrientation, value), if value == ValVertical => TraitDataVertical else TraitDataHorizontal, ValPresent)
+        Elements::so (way, TraitAriaOrientation, value)
+
+    (** `<ScrollBar>`: upright, upstream's default. *)
+    export bar () = facing ValVertical
+
+    (** `<ScrollBar orientation="horizontal">`. *)
+    export horizontalBar () = facing ValHorizontal
+
+    (** `<ScrollArea className>`: its kids in the viewport, with a scrollbar beside them. *)
+    export root (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotScrollArea, [], [Elements::part (TagDiv, SlotScrollAreaViewport, [], kids), bar ()]), classes)

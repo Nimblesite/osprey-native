@@ -1,0 +1,35 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/avatar.tsx`.
+namespace shadcn_ui
+
+(** A round picture of someone, with initials underneath and a badge at the corner. *)
+module Avatar
+    (** `size="sm"`. *)
+    export sm () = PropAvatarSize(_0 = AvatarSizeSm)
+
+    (** `size="lg"`. *)
+    export lg () = PropAvatarSize(_0 = AvatarSizeLg)
+
+    usual () = [PropAvatarSize(_0 = AvatarSizeDefault)]
+
+    // On once the photo has loaded.
+    keeper () = Nearest(part = ComponentAvatar)
+
+    (** `<Avatar size>`: the photo, the initials that stand in until it has loaded, and its badge. *)
+    export root (props, kids) = Elements::keeping (Elements::part (TagSpan, SlotAvatar, Elements::orElse (props, usual ()), kids), keeper (), [])
+
+    (** `<AvatarImage src alt>`: the photo at `address`, which `alt` describes. *)
+    export image (address, alt, classes) =
+        photo = Elements::photo (address, alt, classes)
+        Elements::shownWhile (Elements::also (photo, SlotAvatarImage), keeper (), On)
+
+    (** `<AvatarFallback>`: the words that stand in for the photo. *)
+    export fallback kids = Elements::shownUntil (Elements::part (TagSpan, SlotAvatarFallback, [], kids), keeper (), On)
+
+    (** `<AvatarBadge>`: a small mark over the corner. *)
+    export badge kids = Elements::part (TagSpan, SlotAvatarBadge, [], kids)
+
+    (** `<AvatarGroup>`: avatars side by side, each over the one before. *)
+    export group kids = Elements::part (TagDiv, SlotAvatarGroup, [], kids)
+
+    (** `<AvatarGroupCount>`: how many more there are. *)
+    export groupCount kids = Elements::part (TagDiv, SlotAvatarGroupCount, [], kids)

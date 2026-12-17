@@ -1,0 +1,19 @@
+// Upstream's examples/base/badge-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Badge
+import shadcn_ui::Elements
+
+(** Upstream's `badge-rtl`. *)
+module BadgeRtl
+    icon (name, position) = Elements::so (Elements::icon (name, ""), shadcn_ui::TraitDataIcon, position)
+
+    (** What the Arabic example shows. *)
+    export view () = Elements::box ("flex w-full flex-wrap justify-center gap-2", [
+    Badge::root ([], [Elements::said "شارة"]),
+    Badge::root ([Badge::secondary ()], [Elements::said "ثانوي"]),
+    Badge::root ([Badge::destructive ()], [Elements::said "مدمر"]),
+    Badge::root ([Badge::outline ()], [Elements::said "مخطط"]),
+    Badge::root ([Badge::secondary ()], [icon (shadcn_ui::IconBadgeCheck, shadcn_ui::ValInlineStart), Elements::said "متحقق"]),
+    Badge::root ([Badge::outline ()], [Elements::said "إشارة مرجعية", icon (shadcn_ui::IconBookmark, shadcn_ui::ValInlineEnd)])
+    ])

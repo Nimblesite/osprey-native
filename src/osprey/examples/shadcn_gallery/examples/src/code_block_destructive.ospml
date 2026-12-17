@@ -1,0 +1,20 @@
+// Upstream's examples/base/code-block-destructive.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-destructive`. *)
+module CodeBlockDestructive
+    error () = join ["TypeError: Cannot read properties of undefined (reading 'map')", "    at MessageList (components/message-list.tsx:18:22)", "    at renderWithHooks (react-dom.development.js:16305:18)"] "\n"
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-md", [
+        CodeBlock::root ([CodeBlock::destructive ()], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::said "Error"],
+                CodeBlock::actions [CodeBlock::copyButton (error ())]
+            ],
+            CodeBlock::wrapped [Elements::said (error ())]
+        ])
+    ])

@@ -1,0 +1,29 @@
+// Upstream's examples/base/spinner-input-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Spinner
+
+(** A spinner next to a field and in the footer of a textarea. *)
+module SpinnerInputGroup
+    message = "Send a message..."
+
+    sending () =
+        button = InputGroup::button ([shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantDefault)], [
+        Elements::icon (shadcn_ui::IconArrowUp, ""),
+        Elements::plain (shadcn_ui::TagSpan, "sr-only", [Elements::said "Send"])
+        ])
+        Elements::styled (button, "ml-auto")
+
+    (** What the example shows. *)
+    export view () =
+        input = InputGroup::root [
+        Elements::disabled (InputGroup::input ("Message", message), true),
+        InputGroup::addon ([InputGroup::inlineEnd ()], [Spinner::root ()])
+        ]
+        area = InputGroup::root [
+        Elements::disabled (InputGroup::textarea ("Message", message), true),
+        InputGroup::addon ([InputGroup::blockEnd ()], [Spinner::root (), Elements::said " Validating...", sending ()])
+        ]
+        Elements::box ("flex w-full max-w-md flex-col gap-4", [input, area])

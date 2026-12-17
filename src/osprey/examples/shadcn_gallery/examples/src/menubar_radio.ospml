@@ -1,0 +1,35 @@
+// Upstream's examples/base/menubar-radio.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Menubar
+
+(** Upstream's `menubar-radio`. *)
+module MenubarRadio
+    (** The Profiles menu. *)
+    profilesMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "Profiles"],
+        Menubar::content ("", [
+            Menubar::radioGroup ("benoit", [
+                Menubar::radioItem ("andy", [Elements::said "Andy"]),
+                Menubar::radioItem ("benoit", [Elements::said "Benoit"]),
+                Menubar::radioItem ("luis", [Elements::said "Luis"])
+            ]),
+            Menubar::separator (),
+            Menubar::inset (Menubar::item ([], [Elements::said "Edit..."])),
+            Menubar::inset (Menubar::item ([], [Elements::said "Add Profile..."]))
+        ])
+    ]
+
+    (** The Theme menu. *)
+    themeMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "Theme"],
+        Menubar::content ("", [Menubar::radioGroup ("system", [
+            Menubar::radioItem ("light", [Elements::said "Light"]),
+            Menubar::radioItem ("dark", [Elements::said "Dark"]),
+            Menubar::radioItem ("system", [Elements::said "System"])
+        ])])
+    ]
+
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [profilesMenu (), themeMenu ()])

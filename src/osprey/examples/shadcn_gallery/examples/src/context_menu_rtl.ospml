@@ -1,0 +1,59 @@
+// Upstream's examples/base/context-menu-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::ContextMenu
+import shadcn_ui::Elements
+
+(** Upstream's `context-menu-rtl`. *)
+module ContextMenuRtl
+    (** The dashed box the menu is asked for with the pointer. *)
+    target () = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "انقر بزر الماوس الأيمن هنا"]),
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "اضغط مطولاً هنا"])
+    ])
+
+    navigation () = ContextMenu::group [
+        ContextMenu::sub [
+            ContextMenu::subTrigger [Elements::said "التنقل"],
+            ContextMenu::subContent ("w-44", [ContextMenu::group [
+                ContextMenu::item ([], [Elements::icon (shadcn_ui::IconArrowLeft, ""), Elements::said "رجوع", ContextMenu::shortcut [Elements::said "⌘["]]),
+                Elements::disabled (ContextMenu::item ([], [Elements::icon (shadcn_ui::IconArrowRight, ""), Elements::said "تقدم", ContextMenu::shortcut [Elements::said "⌘]"]]), true),
+                ContextMenu::item ([], [Elements::icon (shadcn_ui::IconRotateCw, ""), Elements::said "إعادة تحميل", ContextMenu::shortcut [Elements::said "⌘R"]])
+            ]])
+        ],
+        ContextMenu::sub [
+            ContextMenu::subTrigger [Elements::said "المزيد من الأدوات"],
+            ContextMenu::subContent ("w-44", [
+                ContextMenu::group [
+                    ContextMenu::item ([], [Elements::said "حفظ الصفحة..."]),
+                    ContextMenu::item ([], [Elements::said "إنشاء اختصار..."]),
+                    ContextMenu::item ([], [Elements::said "تسمية النافذة..."])
+                ],
+                ContextMenu::separator (),
+                ContextMenu::group [ContextMenu::item ([], [Elements::said "أدوات المطور"])],
+                ContextMenu::separator (),
+                ContextMenu::group [ContextMenu::item ([ContextMenu::destructive ()], [Elements::said "حذف"])]
+            ])
+        ]
+    ]
+
+    (** What the example shows. *)
+    export view () = ContextMenu::root [
+        target (),
+        ContextMenu::content ("w-48", [
+            navigation (),
+            ContextMenu::separator (),
+            ContextMenu::group [
+                ContextMenu::checkedItem [Elements::said "إظهار الإشارات المرجعية"],
+                ContextMenu::checkboxItem [Elements::said "إظهار عناوين URL الكاملة"]
+            ],
+            ContextMenu::separator (),
+            ContextMenu::group [
+                ContextMenu::radioGroup ("pedro", [
+                    ContextMenu::label [Elements::said "الأشخاص"],
+                    ContextMenu::radioItem ("pedro", [Elements::said "Pedro Duarte"]),
+                    ContextMenu::radioItem ("colm", [Elements::said "Colm Tuite"])
+                ])
+            ]
+        ])
+    ]

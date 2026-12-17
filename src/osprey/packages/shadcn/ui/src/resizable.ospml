@@ -1,0 +1,27 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/resizable.tsx`.
+namespace shadcn_ui
+
+(** Panels side by side or one above the other, with handles a person drags to resize them. *)
+module Resizable
+    (** `kid`, a handle told it runs across the group. *)
+    crossing (horizontal, kid) = if listContains kid.slots SlotResizableHandle => Elements::so (kid, TraitAriaOrientation, if horizontal => ValVertical else ValHorizontal) else kid
+
+    (** `<ResizablePanelGroup orientation className>`. *)
+    set (horizontal, classes, kids) =
+        one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotResizablePanelGroup, [], mapList (kids, \kid => crossing (horizontal, kid))), classes), OtherRole, "")
+        Elements::so (one, TraitDataOrientation, if horizontal => ValHorizontal else ValVertical)
+
+    (** `<ResizablePanelGroup className>`: side by side. *)
+    export group (classes, kids) = set (true, classes, kids)
+
+    (** `<ResizablePanelGroup orientation="vertical" className>`: one above the other. *)
+    export vertical (classes, kids) = set (false, classes, kids)
+
+    (** `<ResizablePanel defaultSize="{size}%">`: the library gives it `flex: {size} 1 0%` and hides overflow, written as Tailwind's `grow-*`. *)
+    export panel (size, kids) = Elements::styled (Elements::part (TagDiv, SlotResizablePanel, [], kids), "basis-0 grow-${size} shrink overflow-hidden")
+
+    (** `<ResizableHandle>`. *)
+    export divider () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], []), OtherRole, "")
+
+    (** `<ResizableHandle withHandle>`: with a grip in its middle. *)
+    export dividerWithGrip () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], [Elements::plain (TagDiv, "cn-resizable-handle-icon z-10 flex shrink-0", [])]), OtherRole, "")

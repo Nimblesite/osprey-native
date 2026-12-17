@@ -1,0 +1,30 @@
+// Upstream's examples/base/tooltip-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Tooltip
+
+(** A side a tooltip opens on, and its Arabic word. *)
+type TooltipRtlPlaced =
+    side : shadcn_ui::Side
+    word : String
+
+(** Upstream's `tooltip-rtl`, in Arabic. *)
+module TooltipRtl
+    (** Upstream's `physicalSides`: left, top, bottom and right. *)
+    physical () = [TooltipRtlPlaced(side = shadcn_ui::Before, word = "يسار"), TooltipRtlPlaced(side = shadcn_ui::Above, word = "أعلى"), TooltipRtlPlaced(side = shadcn_ui::Below, word = "أسفل"), TooltipRtlPlaced(side = shadcn_ui::Beyond, word = "يمين")]
+
+    (** Upstream's `logicalSides`: inline-start and inline-end. *)
+    logical () = [TooltipRtlPlaced(side = shadcn_ui::Before, word = "بداية السطر"), TooltipRtlPlaced(side = shadcn_ui::Beyond, word = "نهاية السطر")]
+
+    one (placed : TooltipRtlPlaced) = Tooltip::root [
+        Tooltip::trigger (Button::root ([Button::outline ()], [Elements::said placed.word])),
+        Tooltip::sided (placed.side, "", [Elements::said "إضافة إلى المكتبة"])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("grid gap-4", [
+        Elements::box ("flex flex-wrap justify-center gap-2", mapList (physical (), one)),
+        Elements::box ("flex flex-wrap justify-center gap-2", mapList (logical (), one))
+    ])

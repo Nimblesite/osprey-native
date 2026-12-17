@@ -1,0 +1,46 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/direction.tsx`.
+namespace shadcn_ui
+
+(** Sets reading direction for a subtree without adding a wrapper box. *)
+module Direction
+    (** `<DirectionProvider dir>`: groups `kids` under the requested reading direction.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Direction::provider (true, [])).tag
+    ```
+
+    ```output
+    TagNothing
+    ```
+    *)
+    export provider (rtl, kids) = Elements::so (Elements::group kids, TraitDataDirection, if rtl => ValFromEnd else ValFromStart)
+
+    (** `<DirectionProvider dir="ltr">`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Direction::ltr []).tag
+    ```
+
+    ```output
+    TagNothing
+    ```
+    *)
+    export ltr kids = provider (false, kids)
+
+    (** `<DirectionProvider dir="rtl">`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Direction::rtl []).tag
+    ```
+
+    ```output
+    TagNothing
+    ```
+    *)
+    export rtl kids = provider (true, kids)

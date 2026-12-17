@@ -1,0 +1,30 @@
+// Upstream's examples/base/toggle-group-font-weight-selector.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::ToggleGroup
+
+(** Upstream's `toggle-group-font-weight-selector`. *)
+module ToggleGroupFontWeightSelector
+    (** `<ToggleGroupItem value aria-label className>`: a big `Aa` over the name of its weight. *)
+    weight (value, weight, name) = Elements::styled (Elements::called (ToggleGroup::item (value, [], [
+        Elements::plain (shadcn_ui::TagSpan, "text-2xl leading-none ${weight}", [Elements::said "Aa"]),
+        Elements::plain (shadcn_ui::TagSpan, "text-xs text-muted-foreground", [Elements::said name])
+    ]), name), "flex size-16 flex-col items-center justify-center rounded-xl")
+
+    (** What the example shows: the weight chosen starts as `normal`. *)
+    export view () = Field::root ([], [
+        Field::label [Elements::said "Font Weight"],
+        ToggleGroup::root ([ToggleGroup::outline (), ToggleGroup::lg ()], [shadcn_ui::Named(name = "normal")], [
+            weight ("light", "font-light", "Light"),
+            weight ("normal", "font-normal", "Normal"),
+            weight ("medium", "font-medium", "Medium"),
+            weight ("bold", "font-bold", "Bold")
+        ]),
+        Field::description [
+            Elements::said "Use ",
+            Elements::plain (shadcn_ui::TagCode, "rounded-md bg-muted px-1 py-0.5 font-mono", [Elements::said "font-normal"]),
+            Elements::said " to set the font weight."
+        ]
+    ])

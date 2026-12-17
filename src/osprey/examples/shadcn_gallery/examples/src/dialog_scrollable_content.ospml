@@ -1,0 +1,22 @@
+// Upstream's examples/base/dialog-scrollable-content.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+
+(** Upstream's `dialog-scrollable-content`. *)
+module DialogScrollableContent
+    lorem () = Elements::plain (shadcn_ui::TagParagraph, "mb-4 leading-normal", [Elements::said "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."])
+
+    (** What the example shows. *)
+    export view () = Dialog::root [
+        Dialog::trigger (Button::root ([Button::outline ()], [Elements::said "Scrollable Content"])),
+        Dialog::content ("", [
+            Dialog::header [
+                Dialog::title [Elements::said "Scrollable Content"],
+                Dialog::description [Elements::said "This is a dialog with scrollable content."]
+            ],
+            Elements::box ("-mx-4 no-scrollbar max-h-[50vh] overflow-y-auto px-4", mapList (range (0, 10) |> toList, \_ => lorem ()))
+        ])
+    ]

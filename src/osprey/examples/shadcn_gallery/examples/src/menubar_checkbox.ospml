@@ -1,0 +1,34 @@
+// Upstream's examples/base/menubar-checkbox.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Menubar
+
+(** Upstream's `menubar-checkbox`. *)
+module MenubarCheckbox
+    withShortcut (words, keys) = Menubar::item ([], [Elements::said words, Menubar::shortcut [Elements::said keys]])
+
+    (** The View menu. *)
+    viewMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "View"],
+        Menubar::content ("w-64", [
+            Menubar::checkboxItem [Elements::said "Always Show Bookmarks Bar"],
+            Menubar::checkedItem [Elements::said "Always Show Full URLs"],
+            Menubar::separator (),
+            Menubar::inset (withShortcut ("Reload", "⌘R")),
+            Elements::disabled (Menubar::inset (withShortcut ("Force Reload", "⇧⌘R")), true)
+        ])
+    ]
+
+    (** The Format menu. *)
+    formatMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "Format"],
+        Menubar::content ("", [
+            Menubar::checkedItem [Elements::said "Strikethrough"],
+            Menubar::checkboxItem [Elements::said "Code"],
+            Menubar::checkboxItem [Elements::said "Superscript"]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [viewMenu (), formatMenu ()])

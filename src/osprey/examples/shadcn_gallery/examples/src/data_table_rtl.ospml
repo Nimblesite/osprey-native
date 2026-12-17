@@ -1,0 +1,85 @@
+// Upstream's examples/base/data-table-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Checkbox
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Table
+
+(** Upstream's `data-table-rtl`. *)
+module DataTableRtl
+    columnsMenu () = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::styled (Button::root ([Button::outline ()], [
+            Elements::said "الأعمدة",
+            Elements::icon (shadcn_ui::IconChevronDown, "")
+        ]), "ms-auto")),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-44", [
+            DropdownMenu::group [
+                Elements::styled (DropdownMenu::checkedItem [Elements::said "الحالة"], "capitalize"),
+                Elements::styled (DropdownMenu::checkedItem [Elements::said "البريد الإلكتروني"], "capitalize"),
+                Elements::styled (DropdownMenu::checkedItem [Elements::said "المبلغ"], "capitalize")
+            ]
+        ])
+    ]
+
+    actionsMenu () = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [
+            Elements::icon (shadcn_ui::IconEllipsis, "")
+        ]), "فتح القائمة")),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-44", [
+            DropdownMenu::group [
+                DropdownMenu::label [Elements::said "الإجراءات"],
+                DropdownMenu::item ([], [Elements::said "نسخ معرف الدفع"])
+            ],
+            DropdownMenu::separator (),
+            DropdownMenu::group [
+                DropdownMenu::item ([], [Elements::said "عرض العميل"]),
+                DropdownMenu::item ([], [Elements::said "عرض تفاصيل الدفع"])
+            ]
+        ])
+    ]
+
+    row (status, email, amount) = Table::row [
+        Table::cell [Checkbox::root "تحديد الصف"],
+        Table::cell [Elements::box ("capitalize", [Elements::said status])],
+        Table::cell [Elements::box ("lowercase", [Elements::said email])],
+        Table::cell [Elements::box ("text-end font-medium", [Elements::said amount])],
+        Table::cell [actionsMenu ()]
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full", [
+        Elements::box ("flex items-center py-4", [
+            Elements::styled (Input::root ("تصفية البريد الإلكتروني...", "تصفية البريد الإلكتروني..."), "max-w-sm"),
+            columnsMenu ()
+        ]),
+        Elements::box ("overflow-hidden rounded-md border", [
+            Table::root [
+                Table::header [
+                    Table::row [
+                        Table::head [Checkbox::root "تحديد الكل"],
+                        Table::head [Elements::said "الحالة"],
+                        Table::head [Button::root ([Button::ghost ()], [Elements::said "البريد الإلكتروني", Elements::icon (shadcn_ui::IconArrowUpDown, "")])],
+                        Table::head [Elements::box ("text-end", [Elements::said "المبلغ"])],
+                        Table::head []
+                    ]
+                ],
+                Table::body [
+                    row ("ناجح", "ken99@example.com", "‏٣١٦٫٠٠ US$"),
+                    row ("ناجح", "Abe45@example.com", "‏٢٤٢٫٠٠ US$"),
+                    row ("قيد المعالجة", "Monserrat44@example.com", "‏٨٣٧٫٠٠ US$"),
+                    row ("ناجح", "Silas22@example.com", "‏٨٧٤٫٠٠ US$"),
+                    row ("فشل", "carmella@example.com", "‏٧٢١٫٠٠ US$")
+                ]
+            ]
+        ]),
+        Elements::box ("flex items-center justify-end gap-2 py-4", [
+            Elements::box ("flex-1 text-sm text-muted-foreground", [Elements::said "0 من 5 صف(وف) محدد."]),
+            Elements::box ("flex gap-2", [
+                Elements::disabled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "السابق"]), true),
+                Elements::disabled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "التالي"]), true)
+            ])
+        ])
+    ])

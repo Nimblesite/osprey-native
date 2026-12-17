@@ -1,0 +1,47 @@
+// Upstream's examples/base/attachment-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Attachment
+import shadcn_ui::Elements
+import shadcn_ui::Spinner
+
+type DemoImage =
+    name : string
+    meta : string
+    address : string
+    alt : string
+
+(** Upstream's `attachment-demo`. *)
+module AttachmentDemo
+    images () = [
+        DemoImage(name = "workspace.png", meta = "PNG · 820 KB", address = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900&auto=format&fit=crop&q=80", alt = "Workspace"),
+        DemoImage(name = "desk-reference.jpg", meta = "JPG · 1.1 MB", address = "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=900&auto=format&fit=crop&q=80", alt = "Desk"),
+        DemoImage(name = "office-reference.jpg", meta = "JPG · 940 KB", address = "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900&auto=format&fit=crop&q=80", alt = "Office")
+    ]
+
+    (** An upright card with the picture above its name. *)
+    pictured image = Attachment::root ([Attachment::vertical ()], [
+        Attachment::media ([Attachment::imageMedia ()], [Elements::photo (image.address, image.alt, "")]),
+        Attachment::content [Attachment::title [Elements::said image.name], Attachment::description [Elements::said image.meta]]
+    ])
+
+    remove name = Attachment::action ("Remove ${name}", [], [Elements::icon (shadcn_ui::IconX, "")])
+
+    uploading () = Elements::styled (Attachment::root ([Attachment::uploading ()], [
+        Attachment::media ([], [Spinner::root ()]),
+        Attachment::content [Attachment::title [Elements::said "sales-dashboard.pdf"], Attachment::description [Elements::said "Uploading · 64%"]],
+        Attachment::actions [Attachment::action ("Cancel upload", [], [Elements::icon (shadcn_ui::IconX, "")])]
+    ]), "w-full")
+
+    renderer () = Elements::styled (Attachment::root ([], [
+        Attachment::media ([], [Elements::icon (shadcn_ui::IconFileCode, "")]),
+        Attachment::content [Attachment::title [Elements::said "message-renderer.tsx"], Attachment::description [Elements::said "TypeScript · 12 KB"]],
+        Attachment::actions [remove "message-renderer.tsx"]
+    ]), "w-full")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-3 py-12", [
+    Attachment::group (mapList (images (), pictured)),
+    uploading (),
+    renderer ()
+    ])

@@ -1,0 +1,102 @@
+// Upstream's examples/base/menubar-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Menubar
+
+(** Upstream's `menubar-demo`. *)
+module MenubarDemo
+    withShortcut (words, keys) = Menubar::item ([], [Elements::said words, Menubar::shortcut [Elements::said keys]])
+
+    (** The File menu. *)
+    fileMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "File"],
+        Menubar::content ("", [
+            Menubar::group [
+                withShortcut ("New Tab", "⌘T"),
+                withShortcut ("New Window", "⌘N"),
+                Elements::disabled (Menubar::item ([], [Elements::said "New Incognito Window"]), true)
+            ],
+            Menubar::separator (),
+            Menubar::group [Menubar::sub [
+                Menubar::subTrigger [Elements::said "Share"],
+                Menubar::subContent ("", [Menubar::group [
+                    Menubar::item ([], [Elements::said "Email link"]),
+                    Menubar::item ([], [Elements::said "Messages"]),
+                    Menubar::item ([], [Elements::said "Notes"])
+                ]])
+            ]],
+            Menubar::separator (),
+            Menubar::group [withShortcut ("Print...", "⌘P")]
+        ])
+    ]
+
+    (** The Edit menu. *)
+    editMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "Edit"],
+        Menubar::content ("", [
+            Menubar::group [withShortcut ("Undo", "⌘Z"), withShortcut ("Redo", "⇧⌘Z")],
+            Menubar::separator (),
+            Menubar::group [Menubar::sub [
+                Menubar::subTrigger [Elements::said "Find"],
+                Menubar::subContent ("", [
+                    Menubar::group [Menubar::item ([], [Elements::said "Search the web"])],
+                    Menubar::separator (),
+                    Menubar::group [
+                        Menubar::item ([], [Elements::said "Find..."]),
+                        Menubar::item ([], [Elements::said "Find Next"]),
+                        Menubar::item ([], [Elements::said "Find Previous"])
+                    ]
+                ])
+            ]],
+            Menubar::separator (),
+            Menubar::group [
+                Menubar::item ([], [Elements::said "Cut"]),
+                Menubar::item ([], [Elements::said "Copy"]),
+                Menubar::item ([], [Elements::said "Paste"])
+            ]
+        ])
+    ]
+
+    inset words = Menubar::inset (Menubar::item ([], [Elements::said words]))
+
+    insetWithShortcut (words, keys) = Menubar::inset (withShortcut (words, keys))
+
+    (** The View menu. *)
+    viewMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "View"],
+        Menubar::content ("w-44", [
+            Menubar::group [
+                Menubar::checkboxItem [Elements::said "Bookmarks Bar"],
+                Menubar::checkedItem [Elements::said "Full URLs"]
+            ],
+            Menubar::separator (),
+            Menubar::group [
+                insetWithShortcut ("Reload", "⌘R"),
+                Elements::disabled (insetWithShortcut ("Force Reload", "⇧⌘R"), true)
+            ],
+            Menubar::separator (),
+            Menubar::group [inset "Toggle Fullscreen"],
+            Menubar::separator (),
+            Menubar::group [inset "Hide Sidebar"]
+        ])
+    ]
+
+    (** The Profiles menu. *)
+    profilesMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "Profiles"],
+        Menubar::content ("", [
+            Menubar::radioGroup ("benoit", [
+                Menubar::radioItem ("andy", [Elements::said "Andy"]),
+                Menubar::radioItem ("benoit", [Elements::said "Benoit"]),
+                Menubar::radioItem ("Luis", [Elements::said "Luis"])
+            ]),
+            Menubar::separator (),
+            Menubar::group [inset "Edit..."],
+            Menubar::separator (),
+            Menubar::group [inset "Add Profile..."]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [fileMenu (), editMenu (), viewMenu (), profilesMenu ()])

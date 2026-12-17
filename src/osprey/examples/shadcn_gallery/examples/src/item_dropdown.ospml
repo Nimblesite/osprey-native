@@ -1,0 +1,46 @@
+// Upstream's examples/base/item-dropdown.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Item
+
+(** Someone to pick. *)
+type Candidate =
+    username : String
+    avatar : String
+    email : String
+
+(** Upstream's `item-dropdown`. *)
+module ItemDropdown
+    (** Upstream's people. *)
+    people () = [
+        Candidate(username = "shadcn", avatar = "https://github.com/shadcn.png", email = "shadcn@vercel.com"),
+        Candidate(username = "maxleiter", avatar = "https://github.com/maxleiter.png", email = "maxleiter@vercel.com"),
+        Candidate(username = "evilrabbit", avatar = "https://github.com/evilrabbit.png", email = "evilrabbit@vercel.com")
+    ]
+
+    (** One person as a menu item. *)
+    one (person : Candidate) = DropdownMenu::item ([], [
+        Elements::styled (Item::root ([Item::xs ()], [
+            Item::media ([], [Elements::styled (Avatar::root ([], [
+                Avatar::image (person.avatar, "", "grayscale"),
+                Avatar::fallback [Elements::said (substring (person.username, 0, 1) ?: "")]
+            ]), "size-[--spacing(6.5)]")]),
+            Elements::styled (Item::content [
+                Item::title [Elements::said person.username],
+                Elements::styled (Item::description [Elements::said person.email], "leading-none")
+            ], "gap-0")
+        ]), "w-full p-2")
+    ])
+
+    (** What the example shows. *)
+    export view () = DropdownMenu::root [
+        DropdownMenu::trigger (Button::root ([Button::outline ()], [
+            Elements::said "Select",
+            Elements::icon (shadcn_ui::IconChevronDown, "")
+        ])),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-48", [DropdownMenu::group (mapList (people (), one))])
+    ]

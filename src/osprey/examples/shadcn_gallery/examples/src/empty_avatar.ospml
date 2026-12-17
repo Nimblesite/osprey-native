@@ -1,0 +1,22 @@
+// Upstream's examples/base/empty-avatar.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Empty
+
+(** An offline person, with an action to leave a message. *)
+module EmptyAvatar
+    portrait () =
+        user = Avatar::root ([], [Avatar::image ("https://github.com/shadcn.png", "", "grayscale"), Avatar::fallback [Elements::said "LR"]])
+        Elements::styled (user, "size-12")
+
+    (** What the example shows. *)
+    export view () =
+        header = Empty::header [
+        Empty::media ([], [portrait ()]),
+        Empty::title [Elements::said "User Offline"],
+        Empty::description [Elements::said "This user is currently offline. You can leave a message to notify them or try again later."]
+        ]
+        Empty::root [header, Empty::content [Button::root ([Button::sm ()], [Elements::said "Leave Message"])]]

@@ -1,0 +1,21 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/marker.tsx`.
+namespace shadcn_ui
+
+(** A line between messages that marks an event: a branch, a search, a compaction. *)
+module Marker
+    (** `variant="separator"`: words between two rules. *)
+    export separator () = PropMarkerVariant(_0 = MarkerVariantSeparator)
+
+    (** `variant="border"`: words above a rule. *)
+    export border () = PropMarkerVariant(_0 = MarkerVariantBorder)
+
+    usual () = [PropMarkerVariant(_0 = MarkerVariantDefault)]
+
+    (** `<Marker variant>`: an icon and words on one line. *)
+    export root (props, kids) = Elements::part (TagDiv, SlotMarker, Elements::orElse (props, usual ()), kids)
+
+    (** `<MarkerIcon>`: hidden from a screen reader, as the words beside it say it. *)
+    export icon kids = Elements::so (Elements::part (TagSpan, SlotMarkerIcon, [], kids), TraitAriaHidden, ValTrue)
+
+    (** `<MarkerContent>`: the marker's words. *)
+    export content kids = Elements::part (TagSpan, SlotMarkerContent, [], kids)

@@ -1,0 +1,85 @@
+// Upstream's examples/base/dropdown-menu-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `dropdown-menu-rtl`. *)
+module DropdownMenuRtl
+    open () = DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "افتح القائمة"]))
+
+    withIcon (name, words) = DropdownMenu::item ([], [Elements::icon (name, ""), Elements::said words])
+
+    (** The menu inside the account. *)
+    account () = DropdownMenu::sub [
+        DropdownMenu::subTrigger [Elements::said "الحساب"],
+        DropdownMenu::portal [DropdownMenu::subContent ("", [DropdownMenu::group [
+            withIcon (shadcn_ui::IconUser, "الملف الشخصي"),
+            withIcon (shadcn_ui::IconCreditCard, "الفوترة"),
+            withIcon (shadcn_ui::IconSettings, "الإعدادات")
+        ]])]
+    ]
+
+    (** The menu inside "more". *)
+    more () = DropdownMenu::sub [
+        DropdownMenu::subTrigger [Elements::said "المزيد"],
+        DropdownMenu::portal [DropdownMenu::subContent ("", [
+            DropdownMenu::item ([], [Elements::said "تقويم"]),
+            DropdownMenu::item ([], [Elements::said "دردشة"]),
+            DropdownMenu::separator (),
+            DropdownMenu::item ([], [Elements::said "خطاف ويب"])
+        ])]
+    ]
+
+    (** The menu inside the invitation. *)
+    inviting () = DropdownMenu::sub [
+        DropdownMenu::subTrigger [Elements::said "دعوة المستخدمين"],
+        DropdownMenu::portal [DropdownMenu::subContent ("", [
+            DropdownMenu::item ([], [Elements::said "البريد الإلكتروني"]),
+            DropdownMenu::item ([], [Elements::said "رسالة"]),
+            more (),
+            DropdownMenu::separator (),
+            DropdownMenu::item ([], [Elements::said "متقدم..."])
+        ])]
+    ]
+
+    team () = DropdownMenu::group [
+        DropdownMenu::label [Elements::said "الفريق"],
+        DropdownMenu::item ([], [Elements::said "الفريق"]),
+        inviting (),
+        DropdownMenu::item ([], [Elements::said "فريق جديد", DropdownMenu::shortcut [Elements::said "⌘+T"]])
+    ]
+
+    looking () = DropdownMenu::group [
+        DropdownMenu::label [Elements::said "عرض"],
+        DropdownMenu::checkedItem [Elements::said "شريط الحالة"],
+        DropdownMenu::checkboxItem [Elements::said "شريط النشاط"],
+        DropdownMenu::checkboxItem [Elements::said "اللوحة"]
+    ]
+
+    position () = DropdownMenu::group [
+        DropdownMenu::label [Elements::said "الموضع"],
+        DropdownMenu::radioGroup ("bottom", [
+            DropdownMenu::radioItem ("top", [Elements::said "أعلى"]),
+            DropdownMenu::radioItem ("bottom", [Elements::said "أسفل"]),
+            DropdownMenu::radioItem ("right", [Elements::said "يمين"]),
+            DropdownMenu::radioItem ("left", [Elements::said "يسار"])
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = DropdownMenu::root [
+        open (),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-36", [
+            DropdownMenu::group [account ()],
+            DropdownMenu::separator (),
+            team (),
+            DropdownMenu::separator (),
+            looking (),
+            DropdownMenu::separator (),
+            position (),
+            DropdownMenu::separator (),
+            DropdownMenu::group [DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::said "تسجيل الخروج"])]
+        ])
+    ]

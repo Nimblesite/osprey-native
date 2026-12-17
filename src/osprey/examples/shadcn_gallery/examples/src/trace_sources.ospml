@@ -1,0 +1,38 @@
+// Upstream's examples/base/trace-sources.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Trace
+
+(** Upstream's `trace-sources`. *)
+module TraceSources
+    (** A step that is a link to `href`, which a screen reader calls `label` when it has one. *)
+    linked (href, label, step) =
+        one = Elements::plain (shadcn_ui::TagLink, "", [step])
+        Elements::named (one(href = href), shadcn_ui::LinkRole, label)
+
+    (** A source the answer used: a link in a new tab. *)
+    source (href, name) = linked (href, "${name} (opens in a new tab)", Trace::line [
+        Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
+        Trace::title [Elements::said name],
+        Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
+    ])
+
+    (** What the example shows: a step opening onto the three sources it used. *)
+    export view () = Elements::box ("w-full max-w-sm", [
+        Trace::openCollapsible [
+            Trace::trigger [
+                Trace::line [
+                    Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
+                    Trace::title [Elements::said "Used 3 sources"]
+                ]
+            ],
+            Trace::content ("", [
+                Trace::root [
+                    source ("https://docs.astro.build/en/install-and-setup/", "Install Astro | docs.astro.build"),
+                    source ("https://www.npmjs.com/package/create-astro", "create-astro | npmjs.com"),
+                    source ("https://pnpm.io/settings#minimumreleaseage", "Settings: minimumReleaseAge | pnpm.io")
+                ]
+            ])
+        ]
+    ])

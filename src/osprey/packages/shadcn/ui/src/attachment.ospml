@@ -1,0 +1,67 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/attachment.tsx`.
+namespace shadcn_ui
+
+(** A file attached to a message: media, a name, a description and actions. *)
+module Attachment
+    (** `size="sm"`. *)
+    export sm () = PropAttachmentSize(_0 = AttachmentSizeSm)
+
+    (** `size="xs"`. *)
+    export xs () = PropAttachmentSize(_0 = AttachmentSizeXs)
+
+    (** `orientation="vertical"`: the media above the name. *)
+    export vertical () = PropAttachmentOrientation(_0 = AttachmentOrientationVertical)
+
+    (** `variant="image"` on the media. *)
+    export imageMedia () = PropAttachmentMediaVariant(_0 = AttachmentMediaVariantImage)
+
+    (** `state="idle"`: chosen, not yet uploading. *)
+    export idle () = PropAttachmentState(_0 = AttachmentStateIdle)
+
+    (** `state="uploading"`. *)
+    export uploading () = PropAttachmentState(_0 = AttachmentStateUploading)
+
+    (** `state="processing"`. *)
+    export processing () = PropAttachmentState(_0 = AttachmentStateProcessing)
+
+    (** `state="error"`. *)
+    export error () = PropAttachmentState(_0 = AttachmentStateError)
+
+    (** `state="done"`. *)
+    export done () = PropAttachmentState(_0 = AttachmentStateDone)
+
+    usual () = [PropAttachmentState(_0 = AttachmentStateDone), PropAttachmentSize(_0 = AttachmentSizeDefault), PropAttachmentOrientation(_0 = AttachmentOrientationHorizontal)]
+
+    (** `<Attachment state size orientation>`. *)
+    export root (props, kids) = Elements::part (TagDiv, SlotAttachment, Elements::orElse (props, usual ()), kids)
+
+    (** `<AttachmentMedia variant>`: the picture or the icon. *)
+    export media (props, kids) = Elements::part (TagDiv, SlotAttachmentMedia, Elements::orElse (props, [PropAttachmentMediaVariant(_0 = AttachmentMediaVariantIcon)]), kids)
+
+    (** `<AttachmentContent>`: the name and the description. *)
+    export content kids = Elements::part (TagDiv, SlotAttachmentContent, [], kids)
+
+    (** `<AttachmentTitle>`: the file's name. *)
+    export title kids = Elements::part (TagSpan, SlotAttachmentTitle, [], kids)
+
+    (** `<AttachmentDescription>`: the file's kind and size, or how its upload stands. *)
+    export description kids = Elements::part (TagSpan, SlotAttachmentDescription, [], kids)
+
+    (** `<AttachmentActions>`: the buttons at the end. *)
+    export actions kids = Elements::part (TagDiv, SlotAttachmentActions, [], kids)
+
+    (** `<AttachmentAction aria-label variant size>`: a ghost icon button, named for a screen reader. *)
+    export action (label, props, kids) =
+        button = Button::root (Elements::orElse (props, [Button::ghost (), Button::iconXs ()]), kids)
+        Elements::called (Elements::also (button, SlotAttachmentAction), label)
+
+    (** `<AttachmentTrigger aria-label>`: a button over the whole card that opens it. *)
+    export trigger label = Elements::named (Elements::part (TagButton, SlotAttachmentTrigger, [], []), ButtonRole, label)
+
+    (** `<AttachmentTrigger render={<a href aria-label />}>`: a link over the whole card. *)
+    export link (href, label) =
+        over = trigger label
+        Elements::named (over(tag = TagLink, href = href), LinkRole, label)
+
+    (** `<AttachmentGroup>`: attachments side by side that scroll sideways. *)
+    export group kids = Elements::part (TagDiv, SlotAttachmentGroup, [], kids)

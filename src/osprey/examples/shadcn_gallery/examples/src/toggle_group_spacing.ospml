@@ -1,0 +1,19 @@
+// Upstream's examples/base/toggle-group-spacing.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::ToggleGroup
+
+(** Upstream's `toggle-group-spacing`. *)
+module ToggleGroupSpacing
+
+    (** `<ToggleGroupItem value aria-label>` around one word. *)
+    choice (value, name, word) = Elements::called (ToggleGroup::item (value, [], [Elements::said word]), name)
+
+    (** What the example shows. *)
+    export view () = ToggleGroup::root ([ToggleGroup::outline (), ToggleGroup::sm ()], [shadcn_ui::Named(name = "top")], [
+        choice ("top", "Toggle top", "Top"),
+        choice ("bottom", "Toggle bottom", "Bottom"),
+        choice ("left", "Toggle left", "Left"),
+        choice ("right", "Toggle right", "Right")
+    ])

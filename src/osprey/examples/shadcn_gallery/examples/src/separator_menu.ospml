@@ -1,0 +1,21 @@
+// Upstream's examples/base/separator-menu.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Separator
+
+(** Upstream's `separator-menu`. *)
+module SeparatorMenu
+    section (classes, heading, text) = Elements::box (classes, [
+    Elements::plain (shadcn_ui::TagSpan, "font-medium", [Elements::said heading]),
+    Elements::plain (shadcn_ui::TagSpan, "text-xs text-muted-foreground", [Elements::said text])
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex items-center gap-2 text-sm md:gap-4", [
+    section ("flex flex-col gap-1", "Settings", "Manage preferences"),
+    Separator::vertical (),
+    section ("flex flex-col gap-1", "Account", "Profile & security"),
+    Elements::styled (Separator::vertical (), "hidden md:block"),
+    section ("hidden flex-col gap-1 md:flex", "Help", "Support & docs")
+    ])

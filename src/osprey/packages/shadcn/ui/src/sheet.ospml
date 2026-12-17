@@ -1,0 +1,51 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/sheet.tsx`.
+namespace shadcn_ui
+
+(** A window that slides in over one edge of the page. *)
+module Sheet
+    keeper () = Nearest(part = ComponentSheet)
+
+    (** `side="top"`. *)
+    export top () = PropSheetSide(_0 = SheetSideTop)
+
+    (** `side="left"`. *)
+    export left () = PropSheetSide(_0 = SheetSideLeft)
+
+    (** `side="bottom"`. *)
+    export bottom () = PropSheetSide(_0 = SheetSideBottom)
+
+    usual () = [PropSheetSide(_0 = SheetSideRight)]
+
+    (** `<Sheet>`. *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<SheetTrigger render={one}>`. *)
+    export trigger one = Elements::opening (Elements::also (one, SlotSheetTrigger), Press, keeper ())
+
+    (** `<SheetClose render={one}>`. *)
+    export close one = Elements::pressing (one, keeper (), Clear, On)
+
+    cross () = close (Elements::called (Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconX, "")]), SlotSheetClose), "Close"))
+
+    (** `<SheetContent side showCloseButton={false} className>`. *)
+    export bare (props, classes, kids) =
+        window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotSheetContent, Elements::orElse (props, usual ()), kids), SlotSheetTitle), classes)
+        Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotSheetOverlay, [], []), window]), keeper (), Covering)
+
+    (** `<SheetContent side className>`, with a cross to close it. *)
+    export sided (props, classes, kids) = bare (props, classes, listAppend kids (cross ()))
+
+    (** `<SheetContent className>`: over the right edge, with a cross to close it. *)
+    export content (classes, kids) = sided ([], classes, kids)
+
+    (** `<SheetHeader>`. *)
+    export header kids = Elements::part (TagDiv, SlotSheetHeader, [], kids)
+
+    (** `<SheetFooter>`. *)
+    export footer kids = Elements::part (TagDiv, SlotSheetFooter, [], kids)
+
+    (** `<SheetTitle>`. *)
+    export title kids = Elements::named (Elements::part (TagHeading, SlotSheetTitle, [], kids), OtherRole, "")
+
+    (** `<SheetDescription>`. *)
+    export description kids = Elements::part (TagParagraph, SlotSheetDescription, [], kids)

@@ -36,8 +36,12 @@ module Popups
 
     within (start, own, least, most) = max (least + margin) (min start (most - margin - own))
 
+    // Where a menu opens that was asked for from the keyboard or by an agent: a pointer's own spot is its middle already.
+    middle (area : Area) = Area(left = area.left + area.wide / 2.0, top = area.top + area.tall / 2.0, wide = 0.0, tall = 0.0)
+
     beside (place, anchor : Area, window : Area, wide, tall) = match place
         Covering => window
+        Aimed gap shift => beside (Beside(side = Beyond, lined = AtStart, gap = gap, shift = shift), middle anchor, window, wide, tall)
         Beside wanted lined gap shift =>
             side = settled (wanted, gap, anchor, window, wide, tall)
             across = within (along (lined, anchor.left, anchor.wide, wide, shift), wide, window.left, right window)

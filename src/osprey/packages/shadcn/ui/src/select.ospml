@@ -1,0 +1,65 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/select.tsx`.
+namespace shadcn_ui
+
+(** A control that shows the one chosen item of a list that opens below it. *)
+module Select
+    keeper () = Nearest(part = ComponentSelect)
+
+    (** `size="sm"` of the trigger. *)
+    export sm () = PropSelectTriggerSize(_0 = SelectTriggerSizeSm)
+
+    usual () = [PropSelectTriggerSize(_0 = SelectTriggerSizeDefault)]
+
+    (** `<Select>`: keeps the chosen item, at first the one whose value is "", which stands for nothing chosen. *)
+    export root kids = chosen ("", kids)
+
+    (** `<Select defaultValue>`: a list whose item `value` is chosen from the start. *)
+    export chosen (value, kids) = Elements::keeping (Elements::keeping (Elements::group kids, keeper (), []), choices (), [Named(name = value)])
+
+    // The choice made, apart from whether the list is open.
+    choices () = Nearest(part = ComponentRadioGroup)
+
+    chevron () =
+        arrow = Elements::icon (IconChevronDown, "pointer-events-none")
+        arrow(slots = [SlotSelectTriggerIcon])
+
+    (** `<SelectTrigger size className>`, which opens the list. *)
+    export trigger (props, classes, kids) =
+        one = Elements::styled (Elements::part (TagButton, SlotSelectTrigger, Elements::orElse (props, usual ()), listAppend kids (chevron ())), classes)
+        Elements::opening (Elements::named (one, ComboRole, ""), Press, keeper ())
+
+    (** `<SelectValue>`: the words of the chosen item, which its own words are until another is chosen. *)
+    export value kids =
+        one = Elements::part (TagDiv, SlotSelectValue, [], kids)
+        one(echoes = Some(value = choices ()))
+
+    arrow (name, slot) = Elements::part (TagDiv, slot, [], [Elements::icon (name, "")])
+
+    (** `<SelectContent side align sideOffset alignOffset className>`: the list between its two scroll buttons, which are there only while it overflows. *)
+    export beside (side, lined, gap, shift, classes, kids) =
+        one = Elements::styled (Elements::part (TagDiv, SlotSelectContent, [], [arrow (IconChevronUp, SlotSelectScrollUpButton), Elements::plain (TagList, "", kids), arrow (IconChevronDown, SlotSelectScrollDownButton)]), classes)
+        window = Elements::so (one, TraitDataAlignTrigger, ValTrue)
+        Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+
+    (** `<SelectContent className>`: below the trigger, in its middle. *)
+    export content (classes, kids) = beside (Below, InMiddle, 4.0, 0.0, classes, kids)
+
+    (** `<SelectGroup>`. *)
+    export group kids = Elements::part (TagDiv, SlotSelectGroup, [], kids)
+
+    (** `<SelectLabel>`. *)
+    export label kids = Elements::part (TagDiv, SlotSelectLabel, [], kids)
+
+    tick value =
+        check = Elements::icon (IconCheck, "pointer-events-none")
+        ticked = Elements::part (TagSpan, SlotSelectItemIndicator, [], [check(slots = [SlotSelectItemIndicatorIcon])])
+        Elements::shownWhile (ticked, choices (), Named(name = value))
+
+    (** `<SelectItem value>`: pressing it makes `value` the one chosen item. *)
+    export item (value, kids) =
+        one = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], [Elements::part (TagDiv, SlotSelectItemText, [], kids), tick (value)]), OptionRole, "")
+        clickable = Elements::pressing (Elements::pressing (one, choices (), Choose, Named(name = value)), keeper (), Clear, On)
+        Elements::marked (clickable, choices (), Named(name = value), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
+
+    (** `<SelectSeparator>`. *)
+    export separator () = Elements::part (TagDiv, SlotSelectSeparator, [], [])

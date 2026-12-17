@@ -1,0 +1,22 @@
+// Upstream's examples/base/dropdown-menu-icons.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `dropdown-menu-icons`. *)
+module DropdownMenuIcons
+    withIcon (name, words) = DropdownMenu::item ([], [Elements::icon (name, ""), Elements::said words])
+
+    (** What the example shows. *)
+    export view () = DropdownMenu::root [
+        DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "Open"])),
+        DropdownMenu::content ("", [
+            withIcon (shadcn_ui::IconUser, "Profile"),
+            withIcon (shadcn_ui::IconCreditCard, "Billing"),
+            withIcon (shadcn_ui::IconSettings, "Settings"),
+            DropdownMenu::separator (),
+            DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::icon (shadcn_ui::IconLogOut, ""), Elements::said "Log out"])
+        ])
+    ]

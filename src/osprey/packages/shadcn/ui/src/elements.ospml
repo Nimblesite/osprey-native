@@ -50,6 +50,11 @@ module Elements
         bare = blank (Picture, TagIcon)
         bare(picture = Some(value = picture), classes = classes)
 
+    (** An emoji among words, as tall as they are. *)
+    export emoji one =
+        face = drawing (Emojis::art one, "inline-block shrink-0 w-[1.28572em] h-[1.28572em] mb-[-0.28572em]")
+        face(label = Emojis::text one)
+
     (** A photo at `address`, which `alt` describes. *)
     export photo (address, alt, classes) =
         bare = blank (Picture, TagPhoto)
@@ -75,6 +80,18 @@ module Elements
     (** `one` with a name of its own for a screen reader, a voice or an agent, as `aria-label` gives. *)
     export called (one : Element, label) = one(label = label)
 
+    (** Renders a component as a link while retaining its parts and accessible name.
+    # Examples
+    ```osprey
+    link = Elements::asLink (Elements::called (Elements::said "Help", "Read the guide"), "/guide/")
+    print "${link.href} ${Elements::heard link}"
+    ```
+    ```output
+    /guide/ Read the guide
+    ```
+    *)
+    export asLink (one : Element, address) = one(tag = TagLink, role = LinkRole, href = address)
+
     (** `one` in the state `name` is in. *)
     export so (one : Element, name, value) = one(traits = listAppend one.traits (Trait(name = name, value = value)))
 
@@ -94,23 +111,34 @@ module Elements
     (** `one`, which does `move` with `value` to the nearest state `keeper` when a person presses it. *)
     export pressing (one : Element, keeper, move, value) = one(deeds = listAppend one.deeds (Deed(way = Press, keeper = keeper, move = move, value = value)))
 
-    expanded keeper = Telling(keeper = keeper, value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], only = false)
+    expanded keeper = Telling(keeper = keeper, value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], wears = "", stays = Always)
 
     (** `one` as a control that opens the popup of `keeper`, which then stands beside it. *)
     export opening (one : Element, way, keeper) =
         facts = one.facts
         one(facts = facts(popup = way != Over), anchors = listAppend one.anchors keeper, deeds = listAppend one.deeds (Deed(way = way, keeper = keeper, move = Flip, value = On)), marks = listAppend one.marks (expanded keeper))
 
-    openMark (keeper, value, only) = Telling(keeper = keeper, value = value, meaning = Opened, on = [Trait(name = TraitDataOpen, value = ValPresent)], off = [Trait(name = TraitDataClosed, value = ValPresent)], only = only)
+    (** `one`, which opens something, said aloud even when it opens under the pointer, as a menu in a menu does. *)
+    export popping (one : Element) =
+        facts = one.facts
+        one(facts = facts(popup = true))
+
+    openMark (keeper, value, only) = Telling(keeper = keeper, value = value, meaning = Opened, on = [Trait(name = TraitDataOpen, value = ValPresent)], off = [Trait(name = TraitDataClosed, value = ValPresent)], wears = "", stays = if only => WhileHeld else Always)
 
     (** `one`, marked open while the state `keeper` holds `value`, and there at all only then when `only`. *)
     export opened (one : Element, keeper, value, only) = one(marks = listAppend one.marks (openMark (keeper, value, only)))
 
     (** `one`, with the traits `on` while the state `keeper` holds `value`, and `off` while it does not. *)
-    export marked (one : Element, keeper, value, meaning, on, off) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = meaning, on = on, off = off, only = false)))
+    export marked (one : Element, keeper, value, meaning, on, off) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = meaning, on = on, off = off, wears = "", stays = Always)))
+
+    (** `one`, with `classes` of an app's own while the state `keeper` holds `value`. *)
+    export wearing (one : Element, keeper, value, classes) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], wears = classes, stays = Always)))
 
     (** `one`, there only while the state `keeper` holds `value`. *)
-    export shownWhile (one : Element, keeper, value) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], only = true)))
+    export shownWhile (one : Element, keeper, value) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], wears = "", stays = WhileHeld)))
+
+    (** `one`, there until the state `keeper` holds `value`, as initials are until a photo has loaded. *)
+    export shownUntil (one : Element, keeper, value) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], wears = "", stays = UntilHeld)))
 
     (** `one` drawn over the page while the state `keeper` is on. *)
     export floating (one : Element, keeper, place) =

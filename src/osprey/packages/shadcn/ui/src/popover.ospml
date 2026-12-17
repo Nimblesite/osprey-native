@@ -16,8 +16,11 @@ module Popover
         window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotPopoverContent, [], kids), SlotPopoverTitle), classes)
         Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 
-    (** `<PopoverContent className>`: below the control, in its middle. *)
+    (** `<PopoverContent align className>`: below the control, in its middle. *)
     export content (classes, kids) = beside (Below, InMiddle, 4.0, 0.0, classes, kids)
+
+    (** `<PopoverContent align className>`: below the control, lined up as `lined`. *)
+    export aligned (lined, classes, kids) = beside (Below, lined, 4.0, 0.0, classes, kids)
 
     (** `<PopoverHeader>`. *)
     export header kids = Elements::part (TagDiv, SlotPopoverHeader, [], kids)

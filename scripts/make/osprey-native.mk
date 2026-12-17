@@ -327,6 +327,8 @@ DESIGN_MODELS += packages/shadcn/ui/presets.td:packages/shadcn/ui/src/presets_mo
 DESIGN_MODELS += packages/shadcn/ui/base_slots.td:packages/shadcn/ui/src/base_slots_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/base_props.td:packages/shadcn/ui/src/base_props_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/traits.td:packages/shadcn/ui/src/traits_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/elements.td:packages/shadcn/ui/src/element_model.ospml:shadcn_ui
+DESIGN_MODELS += packages/shadcn/ui/emojis.td:packages/shadcn/ui/src/emojis_model.ospml:shadcn_ui
 design-models:
 	mkdir -p target/typediagram
 	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null

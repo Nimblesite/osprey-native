@@ -1,0 +1,23 @@
+// Upstream's examples/base/attachment-sizes.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Attachment
+import shadcn_ui::Elements
+
+(** Upstream's `attachment-sizes`. *)
+module AttachmentSizes
+    (** A full-width PDF card in `props` size, holding `content`. *)
+    card (props, content) = Elements::styled (Attachment::root (props, [
+        Attachment::media ([], [Elements::icon (shadcn_ui::IconFileText, "")]),
+        Attachment::content content
+    ]), "w-full")
+
+    (** A title and its description. *)
+    titled (title, description) = [Attachment::title [Elements::said title], Attachment::description [Elements::said description]]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-3 py-12", [
+    card ([], titled ("Default attachment", "PDF · 2.4 MB")),
+    card ([Attachment::sm ()], titled ("Small attachment", "PDF · 2.4 MB")),
+    card ([Attachment::xs ()], [Attachment::title [Elements::said "Extra small attachment"]])
+    ])

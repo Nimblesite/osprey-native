@@ -1,0 +1,33 @@
+// Upstream's examples/base/command-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Command
+import shadcn_ui::Elements
+
+(** Upstream's `command-rtl`. *)
+module CommandRtl
+
+    (** `<CommandItem>` with an icon before its word. *)
+    withIcon (art, word) = Command::item [Elements::icon (art, ""), Elements::said word]
+
+    (** `<CommandItem>` with an icon, its word and a shortcut. *)
+    withShortcut (art, word, keys) = Command::item [Elements::icon (art, ""), Elements::said word, Command::shortcut [Elements::said keys]]
+
+    (** What the example shows, in Arabic, right to left. *)
+    export view () = Command::root ("max-w-sm rounded-lg border", [
+        Command::input "اكتب أمرًا أو ابحث...",
+        Command::list [
+            Command::empty [Elements::said "لم يتم العثور على نتائج."],
+            Command::group ("اقتراحات", [
+                withIcon (shadcn_ui::IconCalendar, "التقويم"),
+                withIcon (shadcn_ui::IconSmile, "البحث عن الرموز التعبيرية"),
+                Elements::disabled (withIcon (shadcn_ui::IconCalculator, "الآلة الحاسبة"), true)
+            ]),
+            Command::separator (),
+            Command::group ("الإعدادات", [
+                withShortcut (shadcn_ui::IconUser, "الملف الشخصي", "⌘P"),
+                withShortcut (shadcn_ui::IconCreditCard, "الفوترة", "⌘B"),
+                withShortcut (shadcn_ui::IconSettings, "الإعدادات", "⌘S")
+            ])
+        ]
+    ])

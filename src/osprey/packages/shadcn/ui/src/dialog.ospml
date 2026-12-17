@@ -30,6 +30,9 @@ module Dialog
     (** `<DialogFooter>`. *)
     export footer kids = Elements::part (TagDiv, SlotDialogFooter, [], kids)
 
+    (** `<DialogFooter showCloseButton>`, with an outline button that closes it. *)
+    export footerWithClose kids = footer (listAppend kids (close (Elements::also (Button::root ([Button::outline ()], [Elements::said "Close"]), SlotDialogClose))))
+
     (** `<DialogTitle>`. *)
     export title kids = Elements::named (Elements::part (TagHeading, SlotDialogTitle, [], kids), OtherRole, "")
 

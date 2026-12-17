@@ -1,0 +1,36 @@
+// Upstream's examples/base/menubar-icons.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Menubar
+
+(** Upstream's `menubar-icons`. *)
+module MenubarIcons
+    withIcon (name, words) = Menubar::item ([], [Elements::icon (name, ""), Elements::said words])
+
+    withIconAndShortcut (name, words, keys) = Menubar::item ([], [Elements::icon (name, ""), Elements::said words, Menubar::shortcut [Elements::said keys]])
+
+    (** The File menu. *)
+    fileMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "File"],
+        Menubar::content ("", [
+            withIconAndShortcut (shadcn_ui::IconFile, "New File", "⌘N"),
+            withIcon (shadcn_ui::IconFolder, "Open Folder"),
+            Menubar::separator (),
+            withIconAndShortcut (shadcn_ui::IconSave, "Save", "⌘S")
+        ])
+    ]
+
+    (** The More menu. *)
+    moreMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "More"],
+        Menubar::content ("", [Menubar::group [
+            withIcon (shadcn_ui::IconSettings, "Settings"),
+            withIcon (shadcn_ui::IconCircleHelp, "Help"),
+            Menubar::separator (),
+            Menubar::item ([Menubar::destructive ()], [Elements::icon (shadcn_ui::IconTrash, ""), Elements::said "Delete"])
+        ]])
+    ]
+
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [fileMenu (), moreMenu ()])

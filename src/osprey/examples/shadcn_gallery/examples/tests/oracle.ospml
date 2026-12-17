@@ -11,10 +11,11 @@ type Part =
     left : float
     top : float
 
-(** A recorded part, and where upstream's own page had it. *)
+(** A recorded part, where upstream's own page had it, and whether the keyboard had lit it up. *)
 type Measured =
     part : Part
     place : List<float>
+    lit : bool
 
 (** The rectangles recorded from upstream, and those a built component gets. *)
 module Oracle
@@ -39,7 +40,7 @@ module Oracle
         bare(text = words(size = 16.0, lineHeight = 24.0, weight = 400))
 
     (** The setting upstream was recorded in. *)
-    export setting (theme, mirrored) = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 1280.0, mirrored = mirrored)
+    export setting (theme, preset, mirrored) = shadcn_ui::Setting(preset = preset, theme = theme, dark = false, wide = 1280.0, tall = 900.0, mirrored = mirrored)
 
     standing (setting, one, known) =
         wardrobe = Dressing::wardrobe (setting, one, known)
@@ -50,14 +51,29 @@ module Oracle
 
     grown (wardrobe, piece) = shadcn_ui::Growing::grown (wardrobe, muted, look (), piece)
 
+    // An element with the role `presentation` says nothing.
+    plainly line = match split line "\t" ?: []
+        [deep, kind, style, "presentation"] => join [deep, kind, style] "\t"
+        [deep, kind, style, "presentation", facts, _, ...rest] => join (listConcat [deep, kind, style, "", facts, ""] rest) "\t"
+        _ => line
+
+    saidOf name = join (mapList (recorded ("trees", name), plainly)) "\n"
+
     // The preview `name` as it was recorded, through the same engine: what each part should look like.
     captured (theme, name) =
-        source = preview::Sources::read (name, join (recorded ("trees", name)) "\n")
+        source = preview::Sources::read (name, saidOf name)
         shadcn_ui::Arranging::stage (grown (preview::Shelf::wardrobe (theme, false, source), source.piece), 638.0, None)
+
+    // Where a piece comes in reading order: what CSS adds before an element is first in it, and what it adds after is last.
+    turn (spot : shadcn_ui::Spot) =
+        number = spot.box.node.piece.number
+        if number >= 1000000 && number < 2000000 => -1 else number
+
+    inOrder (one, other) = satSub (turn one) (turn other)
 
     flat (box : shadcn_ui::Boxed, left, top, deep) =
         own = if box.node.piece.style < 0 => [] else [Part(deep = deep, box = box, left = left, top = top)]
-        foldList (box.spots, own, \(all, spot : shadcn_ui::Spot) => listConcat all (flat (spot.box, left + spot.x, top + spot.y, satAdd deep 1)))
+        foldList (listSortBy box.spots inOrder, own, \(all, spot : shadcn_ui::Spot) => listConcat all (flat (spot.box, left + spot.x, top + spot.y, satAdd deep 1)))
 
     near (one, other) = abs (one - other) < 0.06
 
@@ -65,13 +81,18 @@ module Oracle
     measured (name, parts) =
         rows = recorded ("trees", name)
         places = mapList (recorded ("rects", name), \line => mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
-        filterList (paired (rows, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !unseen one.part)
+        filterList (paired (rows, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !(unseen one.part || offstage one.place))
 
-    // Base UI keeps a hidden input beside a control for a form to read, and an empty box that catches the Tab key: nobody sees or uses them.
+    // Base UI keeps a hidden input beside a control for a form to read, and bare boxes that catch the Tab key and presses: nobody sees them. The recording left out what is there only to be heard.
     unseen (part : Part) =
-        piece = part.box.node.piece
-        lay = part.box.node.dress.lay
-        if piece.kind == shadcn_ui::Entry => shadcn_ui::Growing::points lay.margin.top == -1.0 else piece.role == shadcn_ui::NoRole && isEmpty piece.kids && lay.standing == shadcn_ui::Lifted && part.box.tall == 0.0
+        node = part.box.node
+        piece = node.piece
+        hushed = node.dress.lay.standing == shadcn_ui::Lifted && part.box.wide <= 1.0 && part.box.tall <= 1.0
+        bare = piece.kind == shadcn_ui::Holder && piece.role == shadcn_ui::NoRole && isEmpty piece.kids && node.look.paint == design::NoPaint
+        if piece.kind == shadcn_ui::Entry => shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0 else hushed || bare && node.dress.lay.standing == shadcn_ui::Lifted
+
+    // The browser keeps what it does not show above and before the page.
+    offstage place = !isEmpty place && at (place, 0) <= -321.0 && at (place, 2) <= 1.0
 
     paired (rows, places : List<List<float>>, parts : List<Part>, spare, done) = match rows
         [] => listReverse done
@@ -81,15 +102,21 @@ module Oracle
                 [] => listReverse done
                 [part, ...others] => if
                     (listGet (split row "\t" ?: []) 1 ?: "") == "#" => paired (rest, listDrop places 1, parts, spare, done)
-                    spare > 0 && isEmpty part.box.node.piece.kids && !stands (part, place) => paired (rest, places, others, satSub spare 1, listPrepend done (Measured(part = part, place = [])))
-                    else => paired (rest, listDrop places 1, others, spare, listPrepend done (Measured(part = part, place = place)))
+                    spare > 0 && isEmpty part.box.node.piece.kids && !stands (part, place) => paired (rest, places, others, satSub spare 1, listPrepend done (Measured(lit = false, part = part, place = [])))
+                    else => paired (rest, listDrop places 1, others, spare, listPrepend done (Measured(lit = false, part = part, place = place)))
 
     at (place : List<float>, index) = listGet place index ?: -1.0
 
     stands (part : Part, place) = isEmpty place || near (part.left, at (place, 0)) && near (part.top, at (place, 1)) && near (part.box.wide, at (place, 2)) && near (part.box.tall, at (place, 3))
 
-    // The recording cut a long name short at 120 letters.
-    said (piece : shadcn_ui::Piece) = "${piece.kind} ${piece.role} '${substring (piece.label, 0, 120) ?: piece.label}' ${piece.facts} ${piece.href}"
+    said (piece : shadcn_ui::Piece, label) = "${piece.kind} ${piece.role} '${label}' ${piece.facts} ${piece.href}"
+
+    spaceless text = replace text " " "" ?: text
+
+    // The recording cut a long name short at 120 letters, and wrote all the words of an element whose name it did not find.
+    named (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        unfound = want.label != "" && startsWith (spaceless (shadcn_ui::Reaches::words want), spaceless want.label)
+        if unfound || startsWith (own.label, want.label) && length want.label >= 120 => want.label else own.label
 
     // What of a look is painted: a layout's share of it is already held by where the box stands.
     traits (node : shadcn_ui::Grown) =
@@ -105,6 +132,10 @@ module Oracle
             other = listGet theirs 0 ?: ""
             unlike (rest, listDrop theirs 1, if one == other => done else listPrepend done "${one}, upstream ${other}")
 
+    // Upstream says nothing of a place that opens a menu where it is pressed: ours is a control that anyone can find.
+    // Nor does it say what a part is that it gave a name without a role.
+    aimed (own : shadcn_ui::Piece, want : shadcn_ui::Piece) = want.role == shadcn_ui::NoRole && want.label == "" && (own.role == shadcn_ui::ButtonRole && own.facts.popup || own.role == shadcn_ui::OtherRole || own.role == shadcn_ui::NoRole)
+
     // What is wrong with one part: where it stands, what it says, and how it looks.
     faults (mine : Part, measure : Measured) =
         theirs = measure.part
@@ -113,8 +144,10 @@ module Oracle
         want = theirs.box.node
         title = "${mine.deep} ${own.piece.kind} '${shadcn_ui::Reaches::words own.piece}'"
         stood = if stands (mine, place) => [] else ["${title} stands at ${mine.left},${mine.top} ${mine.box.wide}x${mine.box.tall}, upstream ${place}${if stands (theirs, place) => "" else " (the engine misses the recording too)"}"]
-        spoke = if said own.piece == said want.piece => [] else ["${title} says ${said own.piece}, upstream ${said want.piece}"]
-        looked = mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")
+        speaks = said (own.piece, named (own.piece, want.piece))
+        told = said (want.piece, want.piece.label)
+        spoke = if speaks == told || aimed (own.piece, want.piece) => [] else ["${title} says ${speaks}, upstream ${told}"]
+        looked = if measure.lit => [] else mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")
         listConcat stood (listConcat spoke looked)
 
     compared (mine : List<Part>, theirs : List<Measured>, done) = match mine
@@ -128,18 +161,23 @@ module Oracle
     // Where upstream's window was around the preview when it was recorded.
     window = shadcn_ui::Area(left = -321.0, top = -200.0, wide = 1280.0, tall = 900.0)
 
-    resting (theme, name) = setting (theme, (listGet (frame name) 2 ?: "") == "rtl")
+    resting (theme, name) =
+        fields = frame name
+        setting (theme, if (listGet fields 4 ?: "") == "rhea" => shadcn_ui::Rhea else shadcn_ui::Nova, (listGet fields 2 ?: "") == "rtl")
 
-    mineIn (theme, name, one) = flat (stage (resting (theme, name), one), 0.0, 0.0, 0)
+    mineIn (theme, name, one) = filterList (flat (stage (resting (theme, name), one), 0.0, 0.0, 0), \part => !unseen part)
+
+    // Whether a photo had come through when the preview was recorded: some had, and the rest showed initials.
+    start (name, one) = if contains (join (recorded ("trees", name)) "\n", "\timg\t") => shadcn_ui::Living::keeping (Map (), one, shadcn_ui::Nearest(part = shadcn_ui::ComponentAvatar), [shadcn_ui::On]) else Map ()
 
     (** Everything in which `one` differs from the recorded preview `name`. *)
     export differences (theme, name, one) =
-        mine = mineIn (theme, name, shadcn_ui::Living::shown (Map (), one))
+        mine = mineIn (theme, name, shadcn_ui::Living::shown (start (name, one), one))
         theirs = measured (name, flat (captured (theme, name), 0.0, 0.0, 0))
         listConcat (tallied (name, mine, theirs)) (mapList (compared (mine, theirs, []), \line => "${name}: ${line}"))
 
     // A recorded part among others of a popup, where the engine puts it.
-    loosely (parts : List<Part>) = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))
+    loosely (parts : List<Part>) = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(lit = false, part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))
 
     areaOf (parts : List<Part>, number) = match filterList (parts, \(part : Part) => part.box.node.piece.number == number)
         [part, ..._] => shadcn_ui::Area(left = part.left, top = part.top, wide = part.box.wide, tall = part.box.tall)
@@ -157,9 +195,18 @@ module Oracle
     // Upstream wraps a popup in boxes that place it: what matters starts where as many parts are left as ours has.
     core (mine, theirs : List<Measured>) = listDrop theirs (max 0 (satSub (listLength theirs) (listLength mine)))
 
+    chosen (one : Measured) = listContains [shadcn_ui::MenuRole, shadcn_ui::MenuCheckRole, shadcn_ui::MenuRadioRole, shadcn_ui::OptionRole] one.part.box.node.piece.role
+
+    // Upstream's page was driven from the keyboard, which lights up a menu's first item: ours opens under a pointer, which does not.
+    unlit (theirs : List<Measured>) = match filterList (theirs, chosen)
+        [] => theirs
+        [first, ..._] => mapList (theirs, \(one : Measured) => if within (first.part.box.node.piece, one.part.box.node.piece.number) => one(lit = true) else one)
+
+    within (piece : shadcn_ui::Piece, number) = piece.number == number || !isEmpty (filterList (piece.kids, \kid => within (kid, number)))
+
     popups (title, mine : List<List<Part>>, theirs : List<List<Measured>>) =
         ours = foldList (mine, [], \(all, one) => listConcat all one)
-        want = core (ours, foldList (theirs, [], \(all, one) => listConcat all one))
+        want = unlit (core (ours, foldList (theirs, [], \(all, one) => listConcat all one)))
         listConcat (tallied ("${title}'s popup", ours, want)) (compared (ours, want, []))
 
     // What using a recorded control changes, on the page and over it.
@@ -168,18 +215,19 @@ module Oracle
             preview::Press => shadcn_ui::Press
             preview::Over => shadcn_ui::Over
             preview::Menu => shadcn_ui::Menu
-        before = mineIn (theme, name, shadcn_ui::Living::shown (Map (), one))
-        recordedBefore = filterList (flat (captured (theme, name), 0.0, 0.0, 0), \part => !unseen part)
+        before = mineIn (theme, name, shadcn_ui::Living::shown (start (name, one), one))
+        recordedBefore = mapList (measured (name, flat (captured (theme, name), 0.0, 0.0, 0)), \(one : Measured) => one.part)
         title = "${name}, after control ${change.control}"
         match matching (before, recordedBefore, change.control)
             None => ["${title}: there is no such control"]
             Some number =>
-                after = shadcn_ui::Living::shown (shadcn_ui::Living::used (Map (), one, number, way), one)
+                memory = start (name, one)
+                after = shadcn_ui::Living::shown (shadcn_ui::Living::used (memory, one, number, way), one)
                 page = mineIn (theme, name, after)
                 exhibit = preview::Exhibits::used (preview::Exhibits::begun (source, 0.0, 0.0), change.control, change.way)
                 node = grown (preview::Shelf::wardrobe (theme, false, source), preview::Exhibits::current exhibit)
                 want = loosely (flat (shadcn_ui::Arranging::stage (node, 638.0, None), 0.0, 0.0, 0))
-                over = popups (title, mapList (shadcn_ui::Living::afloat after, popup (resting (theme, name), page)), mapList (change.layers, layered (theme, source)))
+                over = popups (title, mapList (mapList (shadcn_ui::Living::afloat after, popup (resting (theme, name), page)), \parts => filterList (parts, \part => !unseen part)), mapList (change.layers, layered (theme, source)))
                 mapList (listConcat (listConcat (tallied (title, page, want)) (compared (page, want, []))) over, \line => "${title}: ${line}")
 
     // The number of our part that stands where the recorded control does in reading order.
@@ -191,7 +239,7 @@ module Oracle
 
     (** Everything in which using each control of `one` differs from what it did on upstream's page. *)
     export reactions (theme, name, one) =
-        source = preview::Sources::read (name, join (recorded ("trees", name)) "\n")
+        source = preview::Sources::read (name, saidOf name)
         foldList (mapList (source.changes, turned (theme, name, one, source)), [], \(all, found) => listConcat all found)
 
     aligned text = match text
@@ -207,4 +255,4 @@ module Oracle
     (** `one` in the frame upstream shows the preview `name` in. *)
     export framed (name, one) =
         fields = frame name
-        shadcn_ui::Living::numbered (Elements::box ("relative flex h-72 w-full justify-center p-10 ${aligned (listGet fields 1 ?: "")} ${listGet fields 3 ?: ""}", [one]), 0)
+        shadcn_ui::Living::numbered (Elements::box ("relative flex h-72 w-full justify-center p-10 ${aligned (listGet fields 1 ?: "")} ${replace (listGet fields 3 ?: "") "bg-surface" "[background-color:#f8f8f8]" ?: ""}", [one]), 0)

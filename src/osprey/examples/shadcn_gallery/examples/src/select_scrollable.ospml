@@ -1,0 +1,71 @@
+// Upstream's examples/base/select-scrollable.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Select
+
+(** A time zone in the list, by its name. *)
+type Zone =
+    label : string
+    value : string
+
+(** Upstream's `select-scrollable`. *)
+module SelectScrollable
+    zone (label, value) = Zone(label = label, value = value)
+
+    northAmerica () = [
+        zone ("Eastern Standard Time", "est"),
+        zone ("Central Standard Time", "cst"),
+        zone ("Mountain Standard Time", "mst"),
+        zone ("Pacific Standard Time", "pst"),
+        zone ("Alaska Standard Time", "akst"),
+        zone ("Hawaii Standard Time", "hst")
+    ]
+
+    europeAfrica () = [
+        zone ("Greenwich Mean Time", "gmt"),
+        zone ("Central European Time", "cet"),
+        zone ("Eastern European Time", "eet"),
+        zone ("Western European Summer Time", "west"),
+        zone ("Central Africa Time", "cat"),
+        zone ("East Africa Time", "eat")
+    ]
+
+    asia () = [
+        zone ("Moscow Time", "msk"),
+        zone ("India Standard Time", "ist"),
+        zone ("China Standard Time", "cst_china"),
+        zone ("Japan Standard Time", "jst"),
+        zone ("Korea Standard Time", "kst"),
+        zone ("Indonesia Central Standard Time", "ist_indonesia")
+    ]
+
+    australiaPacific () = [
+        zone ("Australian Western Standard Time", "awst"),
+        zone ("Australian Central Standard Time", "acst"),
+        zone ("Australian Eastern Standard Time", "aest"),
+        zone ("New Zealand Standard Time", "nzst"),
+        zone ("Fiji Time", "fjt")
+    ]
+
+    southAmerica () = [
+        zone ("Argentina Time", "art"),
+        zone ("Bolivia Time", "bot"),
+        zone ("Brasilia Time", "brt"),
+        zone ("Chile Standard Time", "clt")
+    ]
+
+    (** A named group of zones. *)
+    region (name, zones) = Select::group (listConcat [Select::label [Elements::said name]] (mapList (zones, \one => Select::item (one.value, [Elements::said one.label]))))
+
+    (** What the example shows. *)
+    export view () = Select::root [
+        Select::trigger ([], "w-full max-w-64", [Select::value [Elements::said "Select a timezone"]]),
+        Select::content ("", [
+            region ("North America", northAmerica ()),
+            region ("Europe & Africa", europeAfrica ()),
+            region ("Asia", asia ()),
+            region ("Australia & Pacific", australiaPacific ()),
+            region ("South America", southAmerica ())
+        ])
+    ]

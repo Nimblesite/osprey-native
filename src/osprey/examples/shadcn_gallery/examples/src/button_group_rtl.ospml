@@ -1,0 +1,50 @@
+// Upstream's examples/base/button-group-rtl.tsx [SHADCN-GALLERY-SAME], in Arabic: the page's direction is set for it.
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `button-group-rtl`. *)
+module ButtonGroupRtl
+    (** An outline icon button named `label`. *)
+    tool (label, icon) = Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (icon, "")]), label)
+
+    (** A menu item with an icon and words. *)
+    act (icon, words) = DropdownMenu::item ([], [Elements::icon (icon, ""), Elements::said words])
+
+    (** The submenu that labels the conversation: one of three. *)
+    labels () = DropdownMenu::sub [
+        DropdownMenu::subTrigger [Elements::icon (shadcn_ui::IconTag, ""), Elements::said "تصنيف كـ..."],
+        DropdownMenu::subContent ("", [DropdownMenu::radioGroup ("personal", [
+            DropdownMenu::radioItem ("personal", [Elements::said "شخصي"]),
+            DropdownMenu::radioItem ("work", [Elements::said "عمل"]),
+            DropdownMenu::radioItem ("other", [Elements::said "آخر"])
+        ])])
+    ]
+
+    (** The menu behind the more button, at the start of its trigger as the page reads right to left. *)
+    menu () = DropdownMenu::aligned (shadcn_ui::AtStart, "w-40", [
+        DropdownMenu::group [act (shadcn_ui::IconMailCheck, "وضع علامة كمقروء"), act (shadcn_ui::IconArchive, "أرشفة")],
+        DropdownMenu::separator (),
+        DropdownMenu::group [act (shadcn_ui::IconClock, "تأجيل"), act (shadcn_ui::IconCalendarPlus, "إضافة إلى التقويم"), act (shadcn_ui::IconListFilter, "إضافة إلى القائمة"), labels ()],
+        DropdownMenu::separator (),
+        DropdownMenu::group [DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::icon (shadcn_ui::IconTrash2, ""), Elements::said "سلة المهملات"])]
+    ])
+
+    (** The back button, whose arrow turns round in a page that reads right to left. *)
+    back () = Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconArrowLeft, "rtl:rotate-180")]), "Go Back")
+
+    (** What the example shows. *)
+    export view () = ButtonGroup::root ([], [
+    Elements::styled (ButtonGroup::root ([], [back ()]), "hidden sm:flex"),
+    ButtonGroup::root ([], [
+        Button::root ([Button::outline ()], [Elements::said "أرشفة"]),
+        Button::root ([Button::outline ()], [Elements::said "تقرير"])
+    ]),
+    ButtonGroup::root ([], [
+        Button::root ([Button::outline ()], [Elements::said "تأجيل"]),
+        DropdownMenu::root [DropdownMenu::trigger (tool ("More Options", shadcn_ui::IconEllipsis)), menu ()]
+    ])
+    ])

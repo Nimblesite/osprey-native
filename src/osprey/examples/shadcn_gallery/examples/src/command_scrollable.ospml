@@ -1,0 +1,85 @@
+// Upstream's examples/base/command-scrollable.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Command
+import shadcn_ui::Button
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+
+(** Upstream's `command-scrollable`. *)
+module CommandScrollable
+
+    (** `<CommandItem>` with an icon before its word. *)
+    withIcon (art, word) = Command::item [Elements::icon (art, ""), Elements::said word]
+
+    (** `<CommandItem>` with an icon, its word and a shortcut. *)
+    withShortcut (art, word, keys) = Command::item [Elements::icon (art, ""), Elements::said word, Command::shortcut [Elements::said keys]]
+    (** `<Button onClick={() => setOpen(true)} variant="outline" className="w-fit">`. *)
+    opener () = Command::opening (Elements::styled (Button::root ([Button::outline ()], [Elements::said "Open Menu"]), "w-fit"))
+
+    (** The `Navigation` group. *)
+    navigation () = Command::group ("Navigation", [
+        withShortcut (shadcn_ui::IconHouse, "Home", "⌘H"),
+        withShortcut (shadcn_ui::IconInbox, "Inbox", "⌘I"),
+        withShortcut (shadcn_ui::IconFileText, "Documents", "⌘D"),
+        withShortcut (shadcn_ui::IconFolder, "Folders", "⌘F")
+    ])
+
+    (** The `Actions` group. *)
+    actions () = Command::group ("Actions", [
+        withShortcut (shadcn_ui::IconPlus, "New File", "⌘N"),
+        withShortcut (shadcn_ui::IconFolderPlus, "New Folder", "⇧⌘N"),
+        withShortcut (shadcn_ui::IconCopy, "Copy", "⌘C"),
+        withShortcut (shadcn_ui::IconScissors, "Cut", "⌘X"),
+        withShortcut (shadcn_ui::IconClipboardPaste, "Paste", "⌘V"),
+        withShortcut (shadcn_ui::IconTrash, "Delete", "⌫")
+    ])
+
+    (** The `View` group. *)
+    seeing () = Command::group ("View", [
+        withIcon (shadcn_ui::IconLayoutGrid, "Grid View"),
+        withIcon (shadcn_ui::IconList, "List View"),
+        withShortcut (shadcn_ui::IconZoomIn, "Zoom In", "⌘+"),
+        withShortcut (shadcn_ui::IconZoomOut, "Zoom Out", "⌘-")
+    ])
+
+    (** The `Account` group. *)
+    account () = Command::group ("Account", [
+        withShortcut (shadcn_ui::IconUser, "Profile", "⌘P"),
+        withShortcut (shadcn_ui::IconCreditCard, "Billing", "⌘B"),
+        withShortcut (shadcn_ui::IconSettings, "Settings", "⌘S"),
+        withIcon (shadcn_ui::IconBell, "Notifications"),
+        withIcon (shadcn_ui::IconCircleHelp, "Help & Support")
+    ])
+
+    (** The `Tools` group. *)
+    tools () = Command::group ("Tools", [
+        withIcon (shadcn_ui::IconCalculator, "Calculator"),
+        withIcon (shadcn_ui::IconCalendar, "Calendar"),
+        withIcon (shadcn_ui::IconImage, "Image Editor"),
+        withIcon (shadcn_ui::IconCode, "Code Editor")
+    ])
+
+    (** What the example shows. *)
+    export view () = Dialog::root [
+        Elements::box ("flex flex-col gap-4", [
+            opener (),
+            Command::window ("", [
+                Command::root ("", [
+                    Command::input "Type a command or search...",
+                    Command::list [
+                        Command::empty [Elements::said "No results found."],
+                        navigation (),
+                        Command::separator (),
+                        actions (),
+                        Command::separator (),
+                        seeing (),
+                        Command::separator (),
+                        account (),
+                        Command::separator (),
+                        tools ()
+                    ]
+                ])
+            ])
+        ])
+    ]

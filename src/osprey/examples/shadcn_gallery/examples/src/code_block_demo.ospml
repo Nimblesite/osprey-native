@@ -1,0 +1,50 @@
+// Upstream's examples/base/code-block-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-demo`. *)
+module CodeBlockDemo
+    code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    system: \"You are a helpful assistant. Answer in one short paragraph.\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
+
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** The toggle that wraps the lines, pressed while they wrap. *)
+    wrapButton () =
+        one = Elements::styled (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconWrapText, "")]), "Wrap lines"), "aria-pressed:text-foreground")
+        pressed = Elements::pressing (one, shadcn_ui::Own(index = 0), shadcn_ui::Flip, shadcn_ui::On)
+        Elements::marked (pressed, shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Unspoken, [shadcn_ui::Trait(name = shadcn_ui::TraitAriaPressed, value = shadcn_ui::ValTrue)], [shadcn_ui::Trait(name = shadcn_ui::TraitAriaPressed, value = shadcn_ui::ValFalse)])
+
+    (** The button that downloads the code as a file. *)
+    downloadButton () = Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconDownload, "")]), "Download")
+
+    (** The code, line by line as the highlighter paints it, rows 5 to 9 highlighted. *)
+    lines () = [
+            CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+            CodeBlock::line [Elements::said "\n"],
+            CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
+            CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+            CodeBlock::line [Elements::said "\n"],
+            CodeBlock::highlighted [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({"],
+            CodeBlock::highlighted [token "    model: ", token "\"anthropic/claude-sonnet-4.5\"", token ","],
+            CodeBlock::highlighted [token "    system: ", token "\"You are a helpful assistant. Answer in one short paragraph.\"", token ","],
+            CodeBlock::highlighted [token "    messages,"],
+            CodeBlock::highlighted [token "  })"],
+            CodeBlock::line [Elements::said "\n"],
+            CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
+            CodeBlock::line [token "}"]
+    ]
+
+    (** What the example shows. *)
+    export view () =
+        block = CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::icon (shadcn_ui::IconFileCode, ""), Elements::said "app/api/chat/route.ts"],
+                CodeBlock::actions [wrapButton (), downloadButton (), CodeBlock::copyButton (code ())]
+            ],
+            Elements::marked (CodeBlock::numbered (lines ()), shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Unspoken, [shadcn_ui::Trait(name = shadcn_ui::TraitDataWrap, value = shadcn_ui::ValPresent)], [])
+        ])
+        Elements::keeping (Elements::box ("w-full max-w-lg", [block]), shadcn_ui::Own(index = 0), [])

@@ -1,0 +1,45 @@
+// Upstream's examples/base/item-avatar.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Item
+
+(** Upstream's `item-avatar`. *)
+module ItemAvatar
+    (** Someone's picture, or their initials. *)
+    face (address, alt, initials, classes) = Elements::styled (Avatar::root ([], [
+        Avatar::image (address, alt, ""),
+        Avatar::fallback [Elements::said initials]
+    ]), classes)
+
+    (** The person last seen long ago, with a button to invite. *)
+    seen () = Item::root ([Item::outline ()], [
+        Item::media ([], [face ("https://github.com/evilrabbit.png", "", "ER", "size-10")]),
+        Item::content [
+            Item::title [Elements::said "Evil Rabbit"],
+            Item::description [Elements::said "Last seen 5 months ago"]
+        ],
+        Item::actions [Elements::called (Elements::styled (Button::root ([Button::iconSm (), Button::outline ()], [Elements::icon (shadcn_ui::IconPlus, "")]), "rounded-full"), "Invite")]
+    ])
+
+    (** Three people, the first two only on a wide page. *)
+    stack () = Elements::styled (Elements::box ("flex -space-x-2", [
+        face ("https://github.com/shadcn.png", "@shadcn", "CN", "hidden sm:flex"),
+        face ("https://github.com/maxleiter.png", "@maxleiter", "LR", "hidden sm:flex"),
+        face ("https://github.com/evilrabbit.png", "@evilrabbit", "ER", "")
+    ]), "*:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background *:data-[slot=avatar]:grayscale")
+
+    (** The team nobody has joined, with a button to invite. *)
+    joined () = Item::root ([Item::outline ()], [
+        Item::media ([], [stack ()]),
+        Item::content [
+            Item::title [Elements::said "No Team Members"],
+            Item::description [Elements::said "Invite your team to collaborate on this project."]
+        ],
+        Item::actions [Button::root ([Button::sm (), Button::outline ()], [Elements::said "Invite"])]
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-lg flex-col gap-6", [seen (), joined ()])

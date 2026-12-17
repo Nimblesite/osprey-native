@@ -1,0 +1,52 @@
+// Upstream's examples/base/message-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Bubble
+import shadcn_ui::Elements
+import shadcn_ui::Marker
+import shadcn_ui::Message
+
+(** Upstream's `message-demo`. *)
+module MessageDemo
+    face (address, alt, letters) = Avatar::root ([], [Avatar::image (address, alt, ""), Avatar::fallback [Elements::said letters]])
+
+    me () = face ("/avatars/10.png", "@me", "ME")
+
+    rabbit () = face ("/avatars/02.png", "@rabbit", "R")
+
+    uttered (props, words) = Bubble::root (props, [Bubble::content [Elements::said words]])
+
+    (** The muted bubble that ends in a crying face. *)
+    weeping () = Bubble::root ([Bubble::muted ()], [Bubble::content [
+        Elements::said "It's always a one-line change ",
+        Elements::emoji shadcn_ui::EmojiCrying,
+        Elements::said "."
+    ]])
+
+    look () = Bubble::group [
+        weeping (),
+        Bubble::root ([Bubble::muted ()], [
+            Bubble::content [Elements::said "Alright, let me take a look."],
+            Elements::called (Bubble::reactions ([], [Elements::emoji shadcn_ui::EmojiThumbsUp]), "Reactions: thumbs up")
+        ])
+    ]
+
+    typing () = Elements::named (Marker::root ([], [
+        Elements::styled (Marker::content [
+            Elements::plain (shadcn_ui::TagSpan, "font-medium", [Elements::said "Oliver"]),
+            Elements::said " is typing..."
+        ], "shimmer")
+    ]), shadcn_ui::OtherRole, "")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-6 py-12", [
+    Message::root ([Message::end ()], [Message::avatar [me ()], Message::content [uttered ([], "Deploying to prod real quick.")]]),
+    Message::root ([], [Message::avatar [rabbit ()], Message::content [uttered ([Bubble::muted ()], "It's 4:55 PM. On a Friday.")]]),
+    Message::root ([Message::end ()], [
+        Message::avatar [me ()],
+        Message::content [uttered ([], "It's a one-line change."), Message::footer [Elements::said "Delivered"]]
+    ]),
+    Message::root ([], [Message::avatar [rabbit ()], Message::content [look ()]]),
+    typing ()
+    ])

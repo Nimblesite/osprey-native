@@ -1,0 +1,34 @@
+// Upstream's examples/base/code-block-languages.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-languages`. *)
+module CodeBlockLanguages
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** One sample: its title over its code, line by line as the highlighter paints it. *)
+    sample (title, lines) = CodeBlock::root ([], [
+        CodeBlock::header [CodeBlock::title [Elements::said title]],
+        CodeBlock::content lines
+    ])
+
+    (** What the example shows: three languages, the last of which the highlighter does not know. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-4", [
+        sample ("app/globals.css", [
+            CodeBlock::line [token "@import", token " ", token "\"tailwindcss\"", token ";"],
+            CodeBlock::line [Elements::said "\n"],
+            CodeBlock::line [token ":root", token " {"],
+            CodeBlock::line [token "  ", token "--radius", token ": ", token "0.625", token "rem", token ";"],
+            CodeBlock::line [token "}"]
+        ]),
+        sample ("main.py", [
+            CodeBlock::line [token "def", token " ", token "greet", token "(name: ", token "str", token ") -> ", token "str", token ":"],
+            CodeBlock::line [token "    ", token "return", token " ", token "f", token "\"Hello, ", token "{", token "name", token "}", token "!\""]
+        ]),
+        sample ("notes.txt", [
+            CodeBlock::line [Elements::said "A language that is not in the list renders as plain text."]
+        ])
+    ])

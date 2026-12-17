@@ -27,9 +27,7 @@ module Item
     export root (props, kids) = Elements::part (TagDiv, SlotItem, Elements::orElse (props, usual ()), kids)
 
     (** `<Item render={<a href>}>`: the whole row is a link. *)
-    export link (props, href, kids) =
-        row = root (props, kids)
-        Elements::named (row(tag = TagLink, href = href), LinkRole, "")
+    export link (props, href, kids) = Elements::asLink (root (props, kids), href)
 
     (** `<ItemGroup>`. *)
     export group kids = Elements::part (TagDiv, SlotItemGroup, [], kids)

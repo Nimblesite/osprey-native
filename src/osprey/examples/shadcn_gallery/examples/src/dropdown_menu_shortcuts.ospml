@@ -1,0 +1,29 @@
+// Upstream's examples/base/dropdown-menu-shortcuts.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `dropdown-menu-shortcuts`. *)
+module DropdownMenuShortcuts
+    open () = DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "Open"]))
+
+    withShortcut (words, keys) = DropdownMenu::item ([], [Elements::said words, DropdownMenu::shortcut [Elements::said keys]])
+
+    account () = DropdownMenu::group [
+        DropdownMenu::label [Elements::said "My Account"],
+        withShortcut ("Profile", "⇧⌘P"),
+        withShortcut ("Billing", "⌘B"),
+        withShortcut ("Settings", "⌘S")
+    ]
+
+    (** What the example shows. *)
+    export view () = DropdownMenu::root [
+        open (),
+        DropdownMenu::content ("", [
+            account (),
+            DropdownMenu::separator (),
+            withShortcut ("Log out", "⇧⌘Q")
+        ])
+    ]

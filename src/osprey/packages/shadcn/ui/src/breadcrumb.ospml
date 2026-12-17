@@ -1,0 +1,29 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/breadcrumb.tsx`.
+namespace shadcn_ui
+
+(** The way back up through the pages. *)
+module Breadcrumb
+    (** `<Breadcrumb>`: the list of the way, called "breadcrumb". *)
+    export root kids = Elements::called (Elements::part (TagNav, SlotBreadcrumb, [], kids), "breadcrumb")
+
+    (** `<BreadcrumbList>`: the way, step by step. *)
+    export list kids = Elements::part (TagOrdered, SlotBreadcrumbList, [], kids)
+
+    (** `<BreadcrumbItem>`: one step. *)
+    export item kids = Elements::part (TagRow, SlotBreadcrumbItem, [], kids)
+
+    (** `<BreadcrumbLink href>`: a step one can go back to. *)
+    export link (href, kids) =
+        one = Elements::part (TagLink, SlotBreadcrumbLink, [], kids)
+        Elements::named (one(href = href), LinkRole, "")
+
+    (** `<BreadcrumbPage>`: the step one stands on, which cannot be followed. *)
+    export page kids =
+        one = Elements::named (Elements::part (TagSpan, SlotBreadcrumbPage, [], kids), LinkRole, "")
+        Elements::so (Elements::disabled (one, true), TraitAriaDisabled, ValTrue)
+
+    (** `<BreadcrumbSeparator>`: the mark between steps, a chevron right unless it holds one. *)
+    export separator kids = Elements::so (Elements::named (Elements::part (TagRow, SlotBreadcrumbSeparator, [], if isEmpty kids => [Elements::icon (IconChevronRight, "cn-rtl-flip")] else kids), OtherRole, ""), TraitAriaHidden, ValTrue)
+
+    (** `<BreadcrumbEllipsis>`: steps left out, "More" to a screen reader. *)
+    export ellipsis () = Elements::so (Elements::named (Elements::part (TagSpan, SlotBreadcrumbEllipsis, [], [Elements::icon (IconEllipsis, ""), Elements::plain (TagSpan, "sr-only", [Elements::said "More"])]), OtherRole, ""), TraitAriaHidden, ValTrue)

@@ -1,0 +1,39 @@
+// Upstream's examples/base/code-block-trace.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Trace
+
+(** Upstream's `code-block-trace`. *)
+module CodeBlockTrace
+    output () = join ["$ node --version", "v24.18.0"] "\n"
+
+    error () = join ["$ pnpm dev", "Error: listen EADDRINUSE: address already in use :::3000", "    at Server.setupListenHandle [as _listen2] (node:net:1908:16)"] "\n"
+
+    (** A small block around `text`, wrapped and cut to a few lines. *)
+    block (props, text) = CodeBlock::small (props, [Elements::styled (CodeBlock::wrapped [Elements::said text], "max-h-64")])
+
+    (** What the example shows: two steps of a run, each opening onto what it printed. *)
+    export view () = Elements::box ("w-full max-w-md", [
+        Trace::root [
+            Trace::openCollapsible [
+                Trace::trigger [
+                    Trace::line [
+                        Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
+                        Trace::title [Elements::said "Ran node --version"]
+                    ]
+                ],
+                Trace::content ("", [block ([], output ())])
+            ],
+            Trace::openCollapsible [
+                Trace::trigger [
+                    Trace::failed [
+                        Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
+                        Trace::title [Elements::said "Failed to run pnpm dev"]
+                    ]
+                ],
+                Trace::content ("", [block ([CodeBlock::destructive ()], error ())])
+            ]
+        ]
+    ])

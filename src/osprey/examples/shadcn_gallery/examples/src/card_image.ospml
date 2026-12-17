@@ -1,0 +1,24 @@
+// Upstream's examples/base/card-image.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Badge
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Elements
+
+(** An event card with a cover image and a featured badge. *)
+module CardImage
+    cover () = Elements::photo ("https://avatar.vercel.sh/shadcn1", "Event cover", "relative z-20 aspect-video w-full object-cover brightness-60 grayscale dark:brightness-40")
+
+    heading () = Card::header [
+    Card::action [Badge::root ([Badge::secondary ()], [Elements::said "Featured"])],
+    Card::title [Elements::said "Design systems meetup"],
+    Card::description [Elements::said "A practical talk on component APIs, accessibility, and shipping faster."]
+    ]
+
+    (** What the example shows. *)
+    export view () =
+        shade = Elements::box ("absolute inset-0 z-30 aspect-video bg-black/35", [])
+        action = Elements::styled (Button::root ([], [Elements::said "View Event"]), "w-full")
+        card = Card::root ([], [shade, cover (), heading (), Card::footer [action]])
+        Elements::styled (card, "relative mx-auto w-full max-w-sm pt-0")

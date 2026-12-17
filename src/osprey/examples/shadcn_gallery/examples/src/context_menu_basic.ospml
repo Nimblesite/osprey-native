@@ -1,0 +1,25 @@
+// Upstream's examples/base/context-menu-basic.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::ContextMenu
+import shadcn_ui::Elements
+
+(** Upstream's `context-menu-basic`. *)
+module ContextMenuBasic
+    (** The dashed box the menu is asked for with the pointer. *)
+    target () = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click here"]),
+        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press here"])
+    ])
+
+    withWords words = ContextMenu::item ([], [Elements::said words])
+
+    (** What the example shows. *)
+    export view () = ContextMenu::root [
+        target (),
+        ContextMenu::content ("", [ContextMenu::group [
+            withWords "Back",
+            Elements::disabled (withWords "Forward", true),
+            withWords "Reload"
+        ]])
+    ]

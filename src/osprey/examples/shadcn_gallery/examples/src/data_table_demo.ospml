@@ -1,0 +1,85 @@
+// Upstream's examples/base/data-table-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Checkbox
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Table
+
+(** Upstream's `data-table-demo`. *)
+module DataTableDemo
+    columnsMenu () = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::styled (Button::root ([Button::outline ()], [
+            Elements::said "Columns ",
+            Elements::icon (shadcn_ui::IconChevronDown, "")
+        ]), "ml-auto")),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-44", [
+            DropdownMenu::group [
+                Elements::styled (DropdownMenu::checkedItem [Elements::said "status"], "capitalize"),
+                Elements::styled (DropdownMenu::checkedItem [Elements::said "email"], "capitalize"),
+                Elements::styled (DropdownMenu::checkedItem [Elements::said "amount"], "capitalize")
+            ]
+        ])
+    ]
+
+    actionsMenu () = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [
+            Elements::icon (shadcn_ui::IconEllipsis, "")
+        ]), "Open menu")),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-44", [
+            DropdownMenu::group [
+                DropdownMenu::label [Elements::said "Actions"],
+                DropdownMenu::item ([], [Elements::said "Copy payment ID"])
+            ],
+            DropdownMenu::separator (),
+            DropdownMenu::group [
+                DropdownMenu::item ([], [Elements::said "View customer"]),
+                DropdownMenu::item ([], [Elements::said "View payment details"])
+            ]
+        ])
+    ]
+
+    row (status, email, amount) = Table::row [
+        Table::cell [Checkbox::root "Select row"],
+        Table::cell [Elements::box ("capitalize", [Elements::said status])],
+        Table::cell [Elements::box ("lowercase", [Elements::said email])],
+        Table::cell [Elements::box ("text-right font-medium", [Elements::said amount])],
+        Table::cell [actionsMenu ()]
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full", [
+        Elements::box ("flex items-center py-4", [
+            Elements::styled (Input::root ("Filter emails...", "Filter emails..."), "max-w-sm"),
+            columnsMenu ()
+        ]),
+        Elements::box ("overflow-hidden rounded-md border", [
+            Table::root [
+                Table::header [
+                    Table::row [
+                        Table::head [Checkbox::root "Select all"],
+                        Table::head [Elements::said "Status"],
+                        Table::head [Button::root ([Button::ghost ()], [Elements::said "Email", Elements::icon (shadcn_ui::IconArrowUpDown, "")])],
+                        Table::head [Elements::box ("text-right", [Elements::said "Amount"])],
+                        Table::head []
+                    ]
+                ],
+                Table::body [
+                    row ("Success", "ken99@example.com", "$316.00"),
+                    row ("Success", "Abe45@example.com", "$242.00"),
+                    row ("Processing", "Monserrat44@example.com", "$837.00"),
+                    row ("Success", "Silas22@example.com", "$874.00"),
+                    row ("Failed", "carmella@example.com", "$721.00")
+                ]
+            ]
+        ]),
+        Elements::box ("flex items-center justify-end space-x-2 py-4", [
+            Elements::box ("flex-1 text-sm text-muted-foreground", [Elements::said "0 of 5 row(s) selected."]),
+            Elements::box ("space-x-2", [
+                Elements::disabled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "Previous"]), true),
+                Elements::disabled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "Next"]), true)
+            ])
+        ])
+    ])

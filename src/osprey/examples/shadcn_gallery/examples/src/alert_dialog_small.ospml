@@ -1,0 +1,23 @@
+// Upstream's examples/base/alert-dialog-small.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::AlertDialog
+import shadcn_ui::Button
+import shadcn_ui::Elements
+
+(** Upstream's `alert-dialog-small`. *)
+module AlertDialogSmall
+    (** What the example shows. *)
+    export view () = AlertDialog::root [
+        AlertDialog::trigger (Button::root ([Button::outline ()], [Elements::said "Show Dialog"])),
+        AlertDialog::sized ([AlertDialog::sm ()], "", [
+            AlertDialog::header [
+                AlertDialog::title [Elements::said "Allow accessory to connect?"],
+                AlertDialog::description [Elements::said "Do you want to allow the USB accessory to connect to this device?"]
+            ],
+            AlertDialog::footer [
+                AlertDialog::cancel ([], [Elements::said "Don't allow"]),
+                AlertDialog::action ([], [Elements::said "Allow"])
+            ]
+        ])
+    ]

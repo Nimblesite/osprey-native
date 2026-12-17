@@ -1,0 +1,22 @@
+// Upstream's examples/base/popover-alignments.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Popover
+
+(** Upstream's `popover-alignments`. *)
+module PopoverAlignments
+    one (lined, word, text) = Popover::root [
+        Popover::trigger (Button::root ([Button::outline (), Button::sm ()], [Elements::said word])),
+        Popover::aligned (lined, "w-40", [Elements::said text])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::group [
+        Elements::box ("flex gap-6", [
+            one (shadcn_ui::AtStart, "Start", "Aligned to start"),
+            one (shadcn_ui::InMiddle, "Center", "Aligned to center"),
+            one (shadcn_ui::AtEnd, "End", "Aligned to end")
+        ])
+    ]

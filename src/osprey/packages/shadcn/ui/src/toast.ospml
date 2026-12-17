@@ -1,0 +1,61 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/toast.tsx`.
+namespace shadcn_ui
+
+(** A notice at the bottom of the page for a while, with room for an action and a cross. *)
+module Toast
+    keeper () = Nearest(part = ComponentToast)
+
+    (** `<Toast>`: one notice, there while the toaster holds its `id`, and named by its title. *)
+    export root (id, kids) = Elements::titled (Elements::shownWhile (Elements::part (TagRow, SlotToast, [], kids), keeper (), Named(name = id)), SlotToastTitle)
+
+    (** `<ToastContent>`. *)
+    export content kids = Elements::part (TagDiv, SlotToastContent, [], kids)
+
+    (** `<ToastTitle>`. *)
+    export title kids = Elements::named (Elements::part (TagHeading, SlotToastTitle, [], kids), OtherRole, "")
+
+    (** `<ToastDescription>`. *)
+    export description kids = Elements::part (TagParagraph, SlotToastDescription, [], kids)
+
+    (** `<ToastAction render={<Button variant size>}>`. *)
+    export action (props, kids) = Elements::also (Button::root (Elements::orElse (props, [Button::outline (), Button::sm ()]), kids), SlotToastAction)
+
+    (** `<ToastClose render={<Button variant="ghost" size="icon-sm">}>`: a cross called "Close toast". *)
+    export close () = Elements::called (Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconX, "")]), SlotToastClose), "Close toast")
+
+    icon (art, classes) = Elements::styled (Elements::part (TagSpan, SlotToastIcon, [], [Elements::icon (art, "")]), classes)
+
+    (** `<ToastIcon type="success">`. *)
+    export success () = icon (IconCircleCheck, "")
+
+    (** `<ToastIcon type="info">`. *)
+    export info () = icon (IconInfo, "")
+
+    (** `<ToastIcon type="warning">`. *)
+    export warning () = icon (IconTriangleAlert, "")
+
+    (** `<ToastIcon type="error">`. *)
+    export error () = icon (IconOctagonX, "text-destructive")
+
+    (** `<ToastIcon type="loading">`. *)
+    export loading () = icon (IconLoaderCircle, "animate-spin")
+
+    (** One toast as `ToastList` draws it: its `icons` (none for the default type), a `head`, a `text`, then `extras` such as an action, and a cross. *)
+    export notice (id, icons, head, text, extras) =
+        words = Elements::box ("flex min-w-0 flex-1 flex-col gap-1", [title [Elements::said head], description [Elements::said text]])
+        one = root (id, [content (listConcat icons (listConcat (listConcat [words] extras) [close ()]))])
+        one(label = if head != "" => head else text)
+
+    (** `toast.add()` or `toast.close(id)` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows. *)
+    export showing (one, id) = Elements::pressing (one, keeper (), Alternate, Named(name = id))
+
+    (** `<ToastPortal>`: nothing of its own. *)
+    export portal kids = Elements::group kids
+
+    (** `<ToastViewport>`: drawn over the page, at the bottom. *)
+    export viewport kids =
+        frame = Elements::part (TagOrdered, SlotToastViewport, [], kids)
+        frame(floats = Some(value = Floats(keeper = keeper (), place = Covering, home = -1)))
+
+    (** `<Toaster>`: keeps which toasts show; `notices` stand in its viewport, `kids` in the page. *)
+    export toaster (notices, kids) = Elements::keeping (Elements::group (listConcat kids [portal [viewport notices]]), keeper (), [])

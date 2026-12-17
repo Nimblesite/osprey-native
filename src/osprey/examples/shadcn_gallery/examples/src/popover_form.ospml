@@ -1,0 +1,29 @@
+// Upstream's examples/base/popover-form.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+import shadcn_ui::Popover
+
+(** Upstream's `popover-form`. *)
+module PopoverForm
+    field (word, value) = Field::root ([Field::horizontal ()], [
+        Elements::styled (Field::label [Elements::said word], "w-1/2"),
+        Input::filled (word, value)
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::group [
+        Popover::root [
+            Popover::trigger (Button::root ([Button::outline ()], [Elements::said "Open Popover"])),
+            Popover::aligned (shadcn_ui::AtStart, "w-64", [
+                Popover::header [
+                    Popover::title [Elements::said "Dimensions"],
+                    Popover::description [Elements::said "Set the dimensions for the layer."]
+                ],
+                Elements::styled (Field::group [field ("Width", "100%"), field ("Height", "25px")], "gap-4")
+            ])
+        ]
+    ]

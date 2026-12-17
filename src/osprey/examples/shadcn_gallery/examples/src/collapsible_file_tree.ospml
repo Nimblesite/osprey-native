@@ -1,0 +1,68 @@
+// Upstream's examples/base/collapsible-file-tree.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Collapsible
+import shadcn_ui::Elements
+import shadcn_ui::Tabs
+
+(** A file, or a folder of files and folders. *)
+type Tree =
+    File
+        name : String
+    Folder
+        name : String
+        items : List<Tree>
+
+(** Upstream's `collapsible-file-tree`. *)
+module CollapsibleFileTree
+    files (names : List<String>) = mapList (names, \name => File(name = name))
+
+    components () = Folder(name = "components", items = listConcat [Folder(name = "ui", items = files ["button.tsx", "card.tsx", "dialog.tsx", "input.tsx", "select.tsx", "table.tsx"])] (files ["login-form.tsx", "register-form.tsx"]))
+
+    (** Upstream's `fileTree`. *)
+    tree () = [
+        components (),
+        Folder(name = "lib", items = files ["utils.ts", "cn.ts", "api.ts"]),
+        Folder(name = "hooks", items = files ["use-media-query.ts", "use-debounce.ts", "use-local-storage.ts"]),
+        Folder(name = "types", items = files ["index.d.ts", "api.d.ts"]),
+        Folder(name = "public", items = files ["favicon.ico", "logo.svg", "images"]),
+        File(name = "app.tsx"),
+        File(name = "layout.tsx"),
+        File(name = "globals.css"),
+        File(name = "package.json"),
+        File(name = "tsconfig.json"),
+        File(name = "README.md"),
+        File(name = ".gitignore")
+    ]
+
+    file name = Elements::styled (Button::root ([Button::linked (), Button::sm ()], [
+        Elements::icon (shadcn_ui::IconFile, ""),
+        Elements::plain (shadcn_ui::TagSpan, "", [Elements::said name])
+    ]), "w-full justify-start gap-2 text-foreground")
+
+    folder (name, items : List<Tree>) = Collapsible::root ("", [
+        Collapsible::trigger (Elements::styled (Button::root ([Button::ghost (), Button::sm ()], [
+            Elements::icon (shadcn_ui::IconChevronRight, "transition-transform group-data-[state=open]:rotate-90"),
+            Elements::icon (shadcn_ui::IconFolder, ""),
+            Elements::said name
+        ]), "group w-full justify-start transition-none hover:bg-accent hover:text-accent-foreground")),
+        Collapsible::content ("mt-1 ml-5 style-lyra:ml-4", [Elements::box ("flex flex-col gap-1", mapList (items, drawn))])
+    ])
+
+    (** Upstream's `renderItem`. *)
+    drawn (one : Tree) = match one
+        File name => file name
+        Folder name items => folder (name, items)
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Card::root ([Card::sm ()], [
+        Card::header [Tabs::root ("explorer", [
+            Elements::styled (Tabs::list ([], [
+                Tabs::trigger ("explorer", [Elements::said "Explorer"]),
+                Tabs::trigger ("settings", [Elements::said "Outline"])
+            ]), "w-full")
+        ])],
+        Card::content [Elements::box ("flex flex-col gap-1", mapList (tree (), drawn))]
+    ]), "mx-auto w-full max-w-[16rem] gap-2")

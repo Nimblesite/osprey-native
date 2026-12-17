@@ -1,0 +1,55 @@
+// Upstream's examples/base/table-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Table
+
+(** One invoice upstream lists. *)
+type TableRtlInvoice =
+    invoice : String
+    status : String
+    amount : String
+    method : String
+
+(** Upstream's `table-rtl`, in Arabic. *)
+module TableRtl
+    (** Upstream's invoices, in Arabic. *)
+    invoices () = [
+        TableRtlInvoice(invoice = "INV001", status = "مدفوع", amount = "$250.00", method = "بطاقة ائتمانية"),
+        TableRtlInvoice(invoice = "INV002", status = "قيد الانتظار", amount = "$150.00", method = "PayPal"),
+        TableRtlInvoice(invoice = "INV003", status = "غير مدفوع", amount = "$350.00", method = "تحويل بنكي"),
+        TableRtlInvoice(invoice = "INV004", status = "مدفوع", amount = "$450.00", method = "بطاقة ائتمانية"),
+        TableRtlInvoice(invoice = "INV005", status = "مدفوع", amount = "$550.00", method = "PayPal"),
+        TableRtlInvoice(invoice = "INV006", status = "قيد الانتظار", amount = "$200.00", method = "تحويل بنكي"),
+        TableRtlInvoice(invoice = "INV007", status = "غير مدفوع", amount = "$300.00", method = "بطاقة ائتمانية")
+    ]
+
+    (** The row of headings. *)
+    heading () = Table::row [
+        Elements::styled (Table::head [Elements::said "الفاتورة"], "w-[100px]"),
+        Table::head [Elements::said "الحالة"],
+        Table::head [Elements::said "الطريقة"],
+        Elements::styled (Table::head [Elements::said "المبلغ"], "text-right")
+    ]
+
+    (** One invoice as a row. *)
+    line (one : TableRtlInvoice) = Table::row [
+        Elements::styled (Table::cell [Elements::said one.invoice], "font-medium"),
+        Table::cell [Elements::said one.status],
+        Table::cell [Elements::said one.method],
+        Elements::styled (Table::cell [Elements::said one.amount], "text-right")
+    ]
+
+    (** The row of totals. *)
+    total () = Table::row [
+        Table::cell [Elements::said "المجموع"],
+        Elements::styled (Table::cell [Elements::said "$2,500.00"], "text-right")
+    ]
+
+    (** What the example shows. *)
+    export view () = Table::root [
+        Table::caption [Elements::said "قائمة بفواتيرك الأخيرة."],
+        Table::header [heading ()],
+        Table::body (mapList (invoices (), line)),
+        Table::footer [total ()]
+    ]

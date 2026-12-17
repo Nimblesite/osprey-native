@@ -1,0 +1,26 @@
+// Upstream's examples/base/trace-link.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Trace
+
+(** Upstream's `trace-link`. *)
+module TraceLink
+    (** A step that is a link to `href`, which a screen reader calls `label` when it has one. *)
+    linked (href, label, step) =
+        one = Elements::plain (shadcn_ui::TagLink, "", [step])
+        Elements::named (one(href = href), shadcn_ui::LinkRole, label)
+
+    (** What the example shows: steps that open a page, within the site or in a new tab. *)
+    export view () = Elements::styled (Trace::root [
+        linked ("#link", "", Trace::line [
+            Trace::icon [Elements::icon (shadcn_ui::IconFileText, "")],
+            Trace::title [Elements::said "Read apps/v4/lib/docs.ts"],
+            Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
+        ]),
+        linked ("https://docs.astro.build/en/install-and-setup/", "Install Astro | docs.astro.build (opens in a new tab)", Trace::line [
+            Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
+            Trace::title [Elements::said "Install Astro | docs.astro.build"],
+            Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
+        ])
+    ], "max-w-sm")

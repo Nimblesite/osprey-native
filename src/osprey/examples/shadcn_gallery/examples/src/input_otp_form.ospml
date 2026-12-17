@@ -1,0 +1,50 @@
+// Upstream's examples/base/input-otp-form.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::InputOtp
+(** Upstream's `input-otp-form`. *)
+module InputOtpForm
+    (** `<a href="#">` with upstream's classes. *)
+    link (classes, word) =
+        one = Elements::plain (shadcn_ui::TagLink, classes, [Elements::said word])
+        Elements::named (one(href = "#"), shadcn_ui::LinkRole, "")
+
+    (** `<InputOTPGroup className="*:data-[slot=input-otp-slot]:h-12 ...">` over `indexes`. *)
+    large indexes = InputOtp::group ("*:data-[slot=input-otp-slot]:h-12 *:data-[slot=input-otp-slot]:w-11 *:data-[slot=input-otp-slot]:text-xl", mapList (indexes, InputOtp::slot))
+
+    (** The `Field` in the card's content: the code, with a way to resend it. *)
+    code () = Field::root ([], [
+        Elements::box ("flex items-center justify-between", [
+            Field::label [Elements::said "Verification code"],
+            Button::root ([Button::outline (), Button::xs ()], [Elements::icon (shadcn_ui::IconRefreshCw, ""), Elements::said "Resend Code"])
+        ]),
+        InputOtp::labeled ("Verification code", "", [large ([0, 1, 2]), InputOtp::separator "mx-2", large ([3, 4, 5])]),
+        Field::description [link ("", "I no longer have access to this email address.")]
+    ])
+
+    (** The `Field` in the card's footer: the button that verifies, and a way out. *)
+    verify () = Field::root ([], [
+        Elements::styled (Button::root ([], [Elements::said "Verify"]), "w-full"),
+        Elements::box ("text-sm text-muted-foreground", [
+            Elements::said "Having trouble signing in? ",
+            link ("underline underline-offset-4 transition-colors hover:text-primary", "Contact support")
+        ])
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Card::root ([], [
+        Card::header [
+            Card::title [Elements::said "Verify your login"],
+            Card::description [
+                Elements::said "Enter the verification code we sent to your email address: ",
+                Elements::plain (shadcn_ui::TagSpan, "font-medium", [Elements::said "m@example.com"]),
+                Elements::said "."
+            ]
+        ],
+        Card::content [code ()],
+        Card::footer [verify ()]
+    ]), "mx-auto max-w-md")

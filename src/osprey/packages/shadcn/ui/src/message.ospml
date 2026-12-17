@@ -1,0 +1,27 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/message.tsx`.
+namespace shadcn_ui
+
+(** One message in a conversation: an avatar, its bubbles, a header and a footer. *)
+module Message
+    (** `align="end"`: the message stands at the end of its row, as a person's own do. *)
+    export end () = PropMessageAlign(_0 = MessageAlignEnd)
+
+    usual () = [PropMessageAlign(_0 = MessageAlignStart)]
+
+    (** `<Message align>`: an avatar beside the content. *)
+    export root (props, kids) = Elements::part (TagDiv, SlotMessage, Elements::orElse (props, usual ()), kids)
+
+    (** `<MessageGroup>`: messages that follow one another. *)
+    export group kids = Elements::part (TagDiv, SlotMessageGroup, [], kids)
+
+    (** `<MessageAvatar>`: the avatar at the end of the message's row. *)
+    export avatar kids = Elements::part (TagDiv, SlotMessageAvatar, [], kids)
+
+    (** `<MessageContent>`: the bubbles and attachments of a message. *)
+    export content kids = Elements::part (TagDiv, SlotMessageContent, [], kids)
+
+    (** `<MessageHeader>`: who wrote it and when, above the content. *)
+    export header kids = Elements::part (TagDiv, SlotMessageHeader, [], kids)
+
+    (** `<MessageFooter>`: what became of it, below the content. *)
+    export footer kids = Elements::part (TagDiv, SlotMessageFooter, [], kids)

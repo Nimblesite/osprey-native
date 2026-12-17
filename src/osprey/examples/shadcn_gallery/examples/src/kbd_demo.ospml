@@ -1,0 +1,15 @@
+// Upstream's examples/base/kbd-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Kbd
+
+(** Upstream's `kbd-demo`. *)
+module KbdDemo
+    key value = Kbd::root [Elements::said value]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex flex-col items-center gap-4", [
+    Kbd::group (mapList (["⌘", "⇧", "⌥", "⌃"], key)),
+    Kbd::group [key "Ctrl", Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "+"]), key "B"]
+    ])

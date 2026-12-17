@@ -1,0 +1,52 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/bubble.tsx`.
+namespace shadcn_ui
+
+(** A chat bubble: one utterance, with room for reactions on a corner. *)
+module Bubble
+    (** `variant="secondary"`. *)
+    export secondary () = PropBubbleVariant(_0 = BubbleVariantSecondary)
+
+    (** `variant="muted"`. *)
+    export muted () = PropBubbleVariant(_0 = BubbleVariantMuted)
+
+    (** `variant="tinted"`. *)
+    export tinted () = PropBubbleVariant(_0 = BubbleVariantTinted)
+
+    (** `variant="outline"`. *)
+    export outline () = PropBubbleVariant(_0 = BubbleVariantOutline)
+
+    (** `variant="ghost"`. *)
+    export ghost () = PropBubbleVariant(_0 = BubbleVariantGhost)
+
+    (** `variant="destructive"`. *)
+    export destructive () = PropBubbleVariant(_0 = BubbleVariantDestructive)
+
+    (** `side="top"` on the reactions. *)
+    export top () = PropBubbleReactionsSide(_0 = BubbleReactionsSideTop)
+
+    (** `align="start"` on the reactions. *)
+    export start () = PropBubbleReactionsAlign(_0 = BubbleReactionsAlignStart)
+
+    usual () = [PropBubbleVariant(_0 = BubbleVariantDefault)]
+
+    usualReactions () = [PropBubbleReactionsSide(_0 = BubbleReactionsSideBottom), PropBubbleReactionsAlign(_0 = BubbleReactionsAlignEnd)]
+
+    (** `<Bubble variant>`: a bubble at the start of its row. *)
+    export root (props, kids) = Elements::part (TagDiv, SlotBubble, Elements::orElse (props, usual ()), kids)
+
+    (** `<Bubble variant align="end">`: a bubble at the end of its row. *)
+    export alignEnd (props, kids) = Elements::so (root (props, kids), TraitDataAlign, ValEnd)
+
+    (** `<BubbleGroup>`: bubbles that follow one another. *)
+    export group kids = Elements::part (TagDiv, SlotBubbleGroup, [], kids)
+
+    (** `<BubbleContent>`: the bubble's words. *)
+    export content kids = Elements::part (TagDiv, SlotBubbleContent, [], kids)
+
+    (** `<BubbleContent render={<button />}>`: the words are a button. *)
+    export button kids =
+        body = content kids
+        Elements::named (body(tag = TagButton), ButtonRole, "")
+
+    (** `<BubbleReactions side align aria-label>`: reactions pinned to a corner of the bubble. *)
+    export reactions (props, kids) = Elements::part (TagDiv, SlotBubbleReactions, Elements::orElse (props, usualReactions ()), kids)

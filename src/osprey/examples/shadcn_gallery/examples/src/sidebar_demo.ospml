@@ -1,0 +1,149 @@
+// Upstream's examples/base/sidebar-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Collapsible
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Sidebar
+
+type DemoTeam =
+    name : string
+    icon : shadcn_ui::Icon
+    plan : string
+    mark : string
+
+type DemoPage =
+    title : string
+    address : string
+
+type DemoNav =
+    title : string
+    icon : shadcn_ui::Icon
+    active : bool
+    pages : List<DemoPage>
+
+type DemoProject =
+    name : string
+    icon : shadcn_ui::Icon
+
+(** Upstream's `sidebar-demo`. *)
+module SidebarDemo
+    (** A menu button that lights up while its menu is open. *)
+    lit (props, kids) = Elements::styled (Sidebar::menuButton (props, kids), "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground")
+
+    hidden words = Elements::plain (shadcn_ui::TagSpan, "sr-only", [Elements::said words])
+
+    act (icon, words) = DropdownMenu::item ([], [Elements::icon (icon, ""), Elements::said words])
+
+    mutedAct (icon, words) = DropdownMenu::item ([], [Elements::icon (icon, "text-muted-foreground"), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said words])])
+
+    (** The team's mark in a small bordered square, as the switcher's menu shows it. *)
+    smallMark icon = Elements::box ("flex size-6 items-center justify-center rounded-md border", [Elements::icon (icon, "size-3.5 shrink-0")])
+
+    (** The team's mark in the header's primary square. *)
+    bigMark icon = Elements::box ("flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground", [Elements::icon (icon, "size-4")])
+
+    (** A name over its plan. *)
+    planBox (name, plan) = Elements::box ("grid flex-1 text-left text-sm leading-tight", [
+        Elements::plain (shadcn_ui::TagSpan, "truncate font-medium", [Elements::said name]),
+        Elements::plain (shadcn_ui::TagSpan, "truncate text-xs", [Elements::said plan])
+    ])
+
+    acme () = DemoTeam(name = "Acme Inc", icon = shadcn_ui::IconGalleryVerticalEnd, plan = "Enterprise", mark = "⌘1")
+
+    teams () = [acme (), DemoTeam(name = "Acme Corp.", icon = shadcn_ui::IconAudioWaveform, plan = "Startup", mark = "⌘2"), DemoTeam(name = "Evil Corp.", icon = shadcn_ui::IconCommand, plan = "Free", mark = "⌘3")]
+
+    teamItem one = Elements::styled (DropdownMenu::item ([], [smallMark one.icon, Elements::said one.name, DropdownMenu::shortcut [Elements::said one.mark]]), "gap-2 p-2")
+
+    (** The menu that adds a team. *)
+    addTeam () = Elements::styled (DropdownMenu::item ([], [
+        Elements::box ("flex size-6 items-center justify-center rounded-md border bg-transparent", [Elements::icon (shadcn_ui::IconPlus, "size-4")]),
+        Elements::box ("font-medium text-muted-foreground", [Elements::said "Add team"])
+    ]), "gap-2 p-2")
+
+    (** The header's team switcher. *)
+    teamSwitcher () = Sidebar::menu [Sidebar::menuItem [DropdownMenu::root [
+        DropdownMenu::trigger (lit ([Sidebar::menuLg ()], [bigMark shadcn_ui::IconGalleryVerticalEnd, planBox ("Acme Inc", "Enterprise"), Elements::icon (shadcn_ui::IconChevronsUpDown, "ml-auto")])),
+        DropdownMenu::beside (shadcn_ui::Beyond, shadcn_ui::AtStart, 4.0, 0.0, "w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg", [
+            DropdownMenu::group (listConcat [Elements::styled (DropdownMenu::label [Elements::said "Teams"], "text-xs text-muted-foreground")] (mapList (teams (), teamItem))),
+            DropdownMenu::separator (),
+            DropdownMenu::group [addTeam ()]
+        ])
+    ]]]
+
+    nav () = [
+        DemoNav(title = "Playground", icon = shadcn_ui::IconSquareTerminal, active = true, pages = [DemoPage(title = "History", address = "#"), DemoPage(title = "Starred", address = "#"), DemoPage(title = "Settings", address = "#")]),
+        DemoNav(title = "Models", icon = shadcn_ui::IconBot, active = false, pages = [DemoPage(title = "Genesis", address = "#"), DemoPage(title = "Explorer", address = "#"), DemoPage(title = "Quantum", address = "#")]),
+        DemoNav(title = "Documentation", icon = shadcn_ui::IconBookOpen, active = false, pages = [DemoPage(title = "Introduction", address = "#"), DemoPage(title = "Get Started", address = "#"), DemoPage(title = "Tutorials", address = "#"), DemoPage(title = "Changelog", address = "#")]),
+        DemoNav(title = "Settings", icon = shadcn_ui::IconSettings2, active = false, pages = [DemoPage(title = "General", address = "#"), DemoPage(title = "Team", address = "#"), DemoPage(title = "Billing", address = "#"), DemoPage(title = "Limits", address = "#")])
+    ]
+
+    page one = Sidebar::subItem [Sidebar::subButton (one.address, [Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.title])])]
+
+    (** A page of the site: a row that folds out its pages, open by default when it is the one shown. *)
+    navItem one =
+        trigger = Collapsible::trigger (Sidebar::tippedButton ([], one.title, [
+            Elements::icon (one.icon, ""),
+            Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.title]),
+            Elements::icon (shadcn_ui::IconChevronRight, "ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90")
+        ]))
+        folded = [trigger, Collapsible::content ("", [Sidebar::subMenu (mapList (one.pages, page))])]
+        if one.active => Collapsible::open ("group/collapsible", folded) else Collapsible::root ("group/collapsible", folded)
+
+    navMain () = Sidebar::group [Sidebar::groupLabel [Elements::said "Platform"], Sidebar::menu (mapList (nav (), navItem))]
+
+    projects () = [DemoProject(name = "Design Engineering", icon = shadcn_ui::IconFrame), DemoProject(name = "Sales & Marketing", icon = shadcn_ui::IconChartPie), DemoProject(name = "Travel", icon = shadcn_ui::IconMap)]
+
+    (** A project's row with a menu of things to do to it. *)
+    projectItem one = Sidebar::menuItem [
+        Sidebar::link ([], "#", [Elements::icon (one.icon, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.name])]),
+        DropdownMenu::root [
+            DropdownMenu::trigger (Sidebar::hoverAction [Elements::icon (shadcn_ui::IconEllipsis, ""), hidden "More"]),
+            DropdownMenu::beside (shadcn_ui::Beyond, shadcn_ui::AtStart, 4.0, 0.0, "w-48 rounded-lg", [
+                DropdownMenu::group [mutedAct (shadcn_ui::IconFolder, "View Project"), mutedAct (shadcn_ui::IconForward, "Share Project")],
+                DropdownMenu::separator (),
+                DropdownMenu::group [mutedAct (shadcn_ui::IconTrash2, "Delete Project")]
+            ])
+        ]
+    ]
+
+    (** The more row, in the sidebar's dimmer words. *)
+    moreRow () = Sidebar::menuItem [Elements::styled (Sidebar::menuButton ([], [Elements::icon (shadcn_ui::IconEllipsis, "text-sidebar-foreground/70"), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "More"])]), "text-sidebar-foreground/70")]
+
+    navProjects () = Elements::styled (Sidebar::group [
+        Sidebar::groupLabel [Elements::said "Projects"],
+        Sidebar::menu (listConcat (mapList (projects (), projectItem)) [moreRow ()])
+    ], "group-data-[collapsible=icon]:hidden")
+
+    (** The user's avatar: a rounded square in the footer and in the menu's label. *)
+    face () = Elements::styled (Avatar::root ([], [Avatar::image ("/avatars/shadcn.jpg", "shadcn", ""), Elements::styled (Avatar::fallback [Elements::said "CN"], "rounded-lg")]), "h-8 w-8 rounded-lg")
+
+    (** The footer's account menu. *)
+    navUser () = Sidebar::menu [Sidebar::menuItem [DropdownMenu::root [
+        DropdownMenu::trigger (lit ([Sidebar::menuLg ()], [face (), planBox ("shadcn", "m@example.com"), Elements::icon (shadcn_ui::IconChevronsUpDown, "ml-auto size-4")])),
+        DropdownMenu::beside (shadcn_ui::Beyond, shadcn_ui::AtEnd, 4.0, 0.0, "w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg", [
+            DropdownMenu::group [Elements::styled (DropdownMenu::label [
+                Elements::box ("flex items-center gap-2 px-1 py-1.5 text-left text-sm", [face (), planBox ("shadcn", "m@example.com")])
+            ], "p-0 font-normal")],
+            DropdownMenu::separator (),
+            DropdownMenu::group [act (shadcn_ui::IconSparkles, "Upgrade to Pro")],
+            DropdownMenu::separator (),
+            DropdownMenu::group [act (shadcn_ui::IconBadgeCheck, "Account"), act (shadcn_ui::IconCreditCard, "Billing"), act (shadcn_ui::IconBell, "Notifications")],
+            DropdownMenu::separator (),
+            DropdownMenu::group [act (shadcn_ui::IconLogOut, "Log out")]
+        ])
+    ]]]
+
+    (** What the example shows. *)
+    export view () = Sidebar::provider [
+    Sidebar::root ([Sidebar::icon ()], [
+        Sidebar::header [teamSwitcher ()],
+        Sidebar::content [navMain (), navProjects ()],
+        Sidebar::footer [navUser ()],
+        Sidebar::rail ()
+    ]),
+    Sidebar::inset [Elements::box ("flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12", [
+        Elements::box ("flex items-center gap-2 px-4", [Sidebar::trigger "-ml-1"])
+    ])]
+    ]

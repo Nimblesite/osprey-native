@@ -1,0 +1,67 @@
+// Upstream's examples/base/code-block-markdown.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Message
+
+(** Upstream's `code-block-markdown`. *)
+module CodeBlockMarkdown
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** A few words in code among the prose, as the markdown writer styles them. *)
+    snippet text = Elements::styled (Elements::plain (shadcn_ui::TagCode, "", [Elements::said text]), "rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]")
+
+    (** The code of the answer. *)
+    code () = join ["export function useDebounce<T>(value: T, delay = 300) {", "  const [debounced, setDebounced] = React.useState(value)", "", "  React.useEffect(() => {", "    const timeout = setTimeout(() => setDebounced(value), delay)", "    return () => clearTimeout(timeout)", "  }, [value, delay])", "", "  return debounced", "}"] "\n"
+
+    (** The code, line by line as the highlighter paints it. *)
+    lines () = [
+        CodeBlock::line [token "export", token " ", token "function", token " ", token "useDebounce", token "<", token "T", token ">(", token "value", token ":", token " ", token "T", token ", ", token "delay", token " ", token "=", token " ", token "300", token ") {"],
+        CodeBlock::line [token "  ", token "const", token " [", token "debounced", token ", ", token "setDebounced", token "] ", token "=", token " React.", token "useState", token "(value)"],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "  React.", token "useEffect", token "(() ", token "=>", token " {"],
+        CodeBlock::line [token "    ", token "const", token " ", token "timeout", token " ", token "=", token " ", token "setTimeout", token "(() ", token "=>", token " ", token "setDebounced", token "(value), delay)"],
+        CodeBlock::line [token "    ", token "return", token " () ", token "=>", token " ", token "clearTimeout", token "(timeout)"],
+        CodeBlock::line [token "  }, [value, delay])"],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "  ", token "return", token " debounced"],
+        CodeBlock::line [token "}"]
+    ]
+
+    (** A block of the answer the markdown writer sets a little apart from what follows it. *)
+    apart one = Elements::styled (one, "mb-4")
+
+    (** What the example shows: a question, and the answer with a block of code in it. *)
+    export view () = Elements::box ("flex min-h-112 w-full max-w-md flex-col gap-4 py-6 text-sm", [
+        Message::root ([Message::end ()], [
+            Message::content [
+                Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said "How do I debounce a search input in React?"]])
+            ]
+        ]),
+        Message::root ([], [
+            Message::content [
+                Elements::box ("", [
+                    apart (Elements::plain (shadcn_ui::TagParagraph, "", [
+                        Elements::said "Wrap the value in a ",
+                        snippet "useDebounce",
+                        Elements::said " hook. It returns the latest value once it stops changing for ",
+                        snippet "delay",
+                        Elements::said " milliseconds."
+                    ])),
+                    apart (CodeBlock::root ([], [
+                        CodeBlock::header [
+                            CodeBlock::title [Elements::said "tsx"],
+                            CodeBlock::actions [CodeBlock::copyButtonOff (code (), false)]
+                        ],
+                        CodeBlock::content (lines ())
+                    ])),
+                    Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Pass the debounced value to your fetch instead of the raw input."])
+                ])
+            ]
+        ]),
+        Elements::styled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "Replay"]), "mt-auto self-start")
+    ])

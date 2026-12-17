@@ -1,0 +1,33 @@
+// Upstream's examples/base/dropdown-menu-avatar.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `dropdown-menu-avatar`. *)
+module DropdownMenuAvatar
+    face () = Avatar::root ([], [
+        Avatar::image ("https://github.com/shadcn.png", "shadcn", ""),
+        Avatar::fallback [Elements::said "LR"]
+    ])
+
+    (** The avatar, which opens the menu when pressed. *)
+    open () = Elements::called (Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [face ()]), "rounded-full"), "shadcn")
+
+    withIcon (name, words) = DropdownMenu::item ([], [Elements::icon (name, ""), Elements::said words])
+
+    (** What the example shows. *)
+    export view () = DropdownMenu::root [
+        DropdownMenu::trigger (open ()),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "", [
+            DropdownMenu::group [
+                withIcon (shadcn_ui::IconBadgeCheck, "Account"),
+                withIcon (shadcn_ui::IconCreditCard, "Billing"),
+                withIcon (shadcn_ui::IconBell, "Notifications")
+            ],
+            DropdownMenu::separator (),
+            withIcon (shadcn_ui::IconLogOut, "Sign Out")
+        ])
+    ]

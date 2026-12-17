@@ -1,0 +1,42 @@
+// Upstream's examples/base/message-attachment.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Attachment
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Message
+
+(** Upstream's `message-attachment`. *)
+module MessageAttachment
+    cover () = Attachment::root ([Attachment::vertical ()], [
+        Attachment::media ([Attachment::imageMedia ()], [
+            Elements::photo ("https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900&auto=format&fit=crop&q=80", "Workspace", "")
+        ])
+    ])
+
+    download () = Attachment::action ("Download", [Button::secondary (), Button::iconSm ()], [Elements::icon (shadcn_ui::IconDownload, "")])
+
+    pdf () = Attachment::root ([], [
+        Attachment::media ([], [Elements::icon (shadcn_ui::IconFileText, "")]),
+        Attachment::content [
+            Attachment::title [Elements::said "sales-dashboard.pdf"],
+            Attachment::description [Elements::said "PDF · 2.4 MB"]
+        ],
+        Attachment::actions [download ()]
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
+    Message::root ([Message::end ()], [Message::content [
+        cover (),
+        Bubble::root ([], [Bubble::content [Elements::said "Here's the image. Can you add it to the PDF? Use it for the cover page."]])
+    ]]),
+    Message::root ([], [Message::content [
+        Bubble::root ([Bubble::muted ()], [Bubble::content [Elements::said "Done. Here's the PDF with the image added as the cover page."]]),
+        pdf ()
+    ]]),
+    Message::root ([Message::end ()], [Message::content [
+        Bubble::root ([], [Bubble::content [Elements::said "Thanks. Looks good."]])
+    ]])
+    ])

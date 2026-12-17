@@ -1,0 +1,30 @@
+// Upstream's examples/base/code-block-actions.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-actions`. *)
+module CodeBlockActions
+    output () = join ["$ pnpm lint", "apps/web/components/message-list.tsx", "  18:22  error  'messages' is possibly 'undefined'. Add a guard before calling map  @typescript-eslint/no-unsafe-call", "  42:7   warning  React Hook React.useEffect has a missing dependency: 'scrollToBottom'  react-hooks/exhaustive-deps", "", "✖ 2 problems (1 error, 1 warning)"] "\n"
+
+    (** The toggle that wraps the lines, pressed while they wrap. *)
+    wrapButton () =
+        one = Elements::styled (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconWrapText, "")]), "Wrap lines"), "aria-pressed:text-foreground")
+        pressed = Elements::pressing (one, shadcn_ui::Own(index = 0), shadcn_ui::Flip, shadcn_ui::On)
+        Elements::marked (pressed, shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Unspoken, [shadcn_ui::Trait(name = shadcn_ui::TraitAriaPressed, value = shadcn_ui::ValTrue)], [shadcn_ui::Trait(name = shadcn_ui::TraitAriaPressed, value = shadcn_ui::ValFalse)])
+
+    (** The button that downloads the output as a file. *)
+    downloadButton () = Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconDownload, "")]), "Download")
+
+    (** What the example shows: the lines wrap until the toggle is pressed. *)
+    export view () =
+        block = CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::icon (shadcn_ui::IconTerminal, ""), Elements::said "Terminal"],
+                CodeBlock::actions [wrapButton (), downloadButton (), CodeBlock::copyButton (output ())]
+            ],
+            Elements::marked (CodeBlock::content [Elements::said (output ())], shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Unspoken, [shadcn_ui::Trait(name = shadcn_ui::TraitDataWrap, value = shadcn_ui::ValPresent)], [])
+        ])
+        Elements::keeping (Elements::box ("w-full max-w-md", [block]), shadcn_ui::Own(index = 0), [shadcn_ui::On])

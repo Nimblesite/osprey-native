@@ -1,0 +1,38 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/pagination.tsx`.
+namespace shadcn_ui
+
+(** The pages of a long list, and the way to each. *)
+module Pagination
+    (** `<Pagination>`: the pages, called "pagination". *)
+    export root kids = Elements::named (Elements::called (Elements::part (TagNav, SlotPagination, [], kids), "pagination"), OtherRole, "")
+
+    (** `<PaginationContent>`: the pages in a row. *)
+    export content kids = Elements::part (TagList, SlotPaginationContent, [], kids)
+
+    (** `<PaginationItem>`: one page or control. *)
+    export item kids = Elements::part (TagRow, SlotPaginationItem, [], kids)
+
+    (** `<PaginationLink href isActive className>`: a page to go to, outlined while it is the page shown. *)
+    export link (href, active, classes, kids) =
+        one = Button::root ([if active => Button::outline () else Button::ghost (), Button::icon ()], kids)
+        page = Elements::styled (Elements::also (one(tag = TagLink, href = href), SlotPaginationLink), classes)
+        if active => Elements::so (page, TraitDataActive, ValTrue) else page
+
+    // A link of the default size, called `label`: the previous and next controls.
+    step (href, label, classes, kids) =
+        one = Button::root ([Button::ghost ()], kids)
+        page = Elements::also (one(tag = TagLink, href = href), SlotPaginationLink)
+        Elements::called (Elements::styled (page, classes), label)
+
+    (** `<PaginationPrevious href text>`: the way to the page before. *)
+    export previous (href, text) =
+        arrow = Elements::so (Elements::icon (IconChevronLeft, "cn-rtl-flip"), TraitDataIcon, ValInlineStart)
+        step (href, "Go to previous page", "cn-pagination-previous", [arrow, Elements::plain (TagSpan, "cn-pagination-previous-text hidden sm:block", [Elements::said text])])
+
+    (** `<PaginationNext href text>`: the way to the page after. *)
+    export next (href, text) =
+        arrow = Elements::so (Elements::icon (IconChevronRight, "cn-rtl-flip"), TraitDataIcon, ValInlineEnd)
+        step (href, "Go to next page", "cn-pagination-next", [Elements::plain (TagSpan, "cn-pagination-next-text hidden sm:block", [Elements::said text]), arrow])
+
+    (** `<PaginationEllipsis>`: pages left out, "More pages" to a screen reader. *)
+    export ellipsis () = Elements::so (Elements::part (TagSpan, SlotPaginationEllipsis, [], [Elements::icon (IconEllipsis, ""), Elements::plain (TagSpan, "sr-only", [Elements::said "More pages"])]), TraitAriaHidden, ValTrue)

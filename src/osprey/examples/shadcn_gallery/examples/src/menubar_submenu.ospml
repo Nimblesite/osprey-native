@@ -1,0 +1,51 @@
+// Upstream's examples/base/menubar-submenu.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Menubar
+
+(** Upstream's `menubar-submenu`. *)
+module MenubarSubmenu
+    withShortcut (words, keys) = Menubar::item ([], [Elements::said words, Menubar::shortcut [Elements::said keys]])
+
+    (** The File menu. *)
+    fileMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "File"],
+        Menubar::content ("", [
+            Menubar::sub [
+                Menubar::subTrigger [Elements::said "Share"],
+                Menubar::subContent ("", [
+                    Menubar::item ([], [Elements::said "Email link"]),
+                    Menubar::item ([], [Elements::said "Messages"]),
+                    Menubar::item ([], [Elements::said "Notes"])
+                ])
+            ],
+            Menubar::separator (),
+            withShortcut ("Print...", "⌘P")
+        ])
+    ]
+
+    (** The Edit menu. *)
+    editMenu () = Menubar::menu [
+        Menubar::trigger [Elements::said "Edit"],
+        Menubar::content ("", [
+            withShortcut ("Undo", "⌘Z"),
+            withShortcut ("Redo", "⇧⌘Z"),
+            Menubar::separator (),
+            Menubar::sub [
+                Menubar::subTrigger [Elements::said "Find"],
+                Menubar::subContent ("", [
+                    Menubar::item ([], [Elements::said "Find..."]),
+                    Menubar::item ([], [Elements::said "Find Next"]),
+                    Menubar::item ([], [Elements::said "Find Previous"])
+                ])
+            ],
+            Menubar::separator (),
+            Menubar::item ([], [Elements::said "Cut"]),
+            Menubar::item ([], [Elements::said "Copy"]),
+            Menubar::item ([], [Elements::said "Paste"])
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [fileMenu (), editMenu ()])

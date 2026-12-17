@@ -1,0 +1,23 @@
+// Upstream's examples/base/button-group-size.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::Elements
+
+(** Upstream's `button-group-size`. *)
+module ButtonGroupSize
+    (** Three outline buttons in `props` size, then an icon button in `icon` size. *)
+    row (props, icon, first) = ButtonGroup::root ([], [
+        Button::root (props, [Elements::said first]),
+        Button::root (props, [Elements::said "Button"]),
+        Button::root (props, [Elements::said "Group"]),
+        Button::root ([Button::outline (), icon], [Elements::icon (shadcn_ui::IconPlus, "")])
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex flex-col items-start gap-8", [
+    row ([Button::outline (), Button::sm ()], Button::iconSm (), "Small"),
+    row ([Button::outline ()], Button::icon (), "Default"),
+    row ([Button::outline (), Button::lg ()], Button::iconLg (), "Large")
+    ])

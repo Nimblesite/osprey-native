@@ -31,12 +31,16 @@ union Tag {
     TagTableCell
     TagCaption
     TagNav
+    TagForm
     TagLabel
     TagFieldset
     TagLegend
     TagCode
     TagPre
     TagQuote
+    TagDefinitionList
+    TagTerm
+    TagDefinition
     TagRule
 }
 
@@ -93,15 +97,23 @@ union Meaning {
     Opened
 }
 
+# When an element is there: always, or only while a state holds a value, or only while it does not.
+union Staying {
+    Always
+    WhileHeld
+    UntilHeld
+}
+
 # How an element shows a state: the traits it has while the state holds `value` and while it does not, what that means to a person who
-# cannot see it, and whether the element is there at all without it.
+# cannot see it, the classes it wears only then, and when the element is there at all.
 type Telling {
     keeper: Keeper
     value: Value
     meaning: Meaning
     on: List<Trait>
     off: List<Trait>
-    only: Bool
+    wears: String
+    stays: Staying
 }
 
 union Side {
@@ -117,9 +129,10 @@ union Lined {
     AtEnd
 }
 
-# Where an element drawn over the page goes: beside its anchor, or over the whole window.
+# Where an element drawn over the page goes: beside its anchor, at the spot a person pressed, or over the whole window.
 union Floating {
     Beside { side: Side, lined: Lined, gap: Float, shift: Float }
+    Aimed { gap: Float, shift: Float }
     Covering
 }
 
@@ -161,6 +174,7 @@ type Setting {
     theme: Theme
     dark: Bool
     wide: Float
+    tall: Float
     mirrored: Bool
 }
 
@@ -187,6 +201,7 @@ type Passed {
     reachers: List<Reacher>
     variables: List<Attribute>
     lay: Lay
+    size: Float
 }
 
 # A state around an element: who keeps it, the keeping element's number, and what it holds now.
@@ -194,6 +209,7 @@ type Kept {
     keeper: Keeper
     number: Int
     values: List<Value>
+    holder: Element
 }
 
 # A popup that is open now, and the number of the element it stands beside, or -1.

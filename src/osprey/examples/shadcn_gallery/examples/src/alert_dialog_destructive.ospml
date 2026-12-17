@@ -1,0 +1,33 @@
+// Upstream's examples/base/alert-dialog-destructive.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::AlertDialog
+import shadcn_ui::Button
+import shadcn_ui::Elements
+
+(** Upstream's `alert-dialog-destructive`. *)
+module AlertDialogDestructive
+    link () =
+        one = Elements::named (Elements::plain (shadcn_ui::TagLink, "", [Elements::said "Settings"]), shadcn_ui::LinkRole, "")
+        one(href = "#")
+
+    (** What the example shows. *)
+    export view () = AlertDialog::root [
+        AlertDialog::trigger (Button::root ([Button::destructive ()], [Elements::said "Delete Chat"])),
+        AlertDialog::sized ([AlertDialog::sm ()], "", [
+            AlertDialog::header [
+                Elements::styled (AlertDialog::media [Elements::icon (shadcn_ui::IconTrash2, "")], "bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive"),
+                AlertDialog::title [Elements::said "Delete chat?"],
+                AlertDialog::description [
+                    Elements::said "This will permanently delete this chat conversation. View",
+                    Elements::said " ",
+                    link (),
+                    Elements::said " delete any memories saved during this chat."
+                ]
+            ],
+            AlertDialog::footer [
+                AlertDialog::cancel ([Button::outline ()], [Elements::said "Cancel"]),
+                AlertDialog::action ([Button::destructive ()], [Elements::said "Delete"])
+            ]
+        ])
+    ]

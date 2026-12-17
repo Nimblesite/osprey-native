@@ -1,0 +1,37 @@
+// Upstream's examples/base/breadcrumb-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Breadcrumb
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `breadcrumb-rtl`. *)
+module BreadcrumbRtl
+    (** A step, then a dot. *)
+    dot () = Breadcrumb::separator [Elements::icon (shadcn_ui::IconDot, "")]
+
+    (** The step whose menu lists the pages under it. *)
+    under () = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::named (Elements::plain (shadcn_ui::TagButton, "flex items-center gap-1", [
+            Elements::said "المكونات",
+            Elements::so (Elements::icon (shadcn_ui::IconChevronDown, "size-3.5"), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)
+        ]), shadcn_ui::ButtonRole, "")),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "", [
+            DropdownMenu::group [
+                DropdownMenu::item ([], [Elements::said "التوثيق"]),
+                DropdownMenu::item ([], [Elements::said "السمات"]),
+                DropdownMenu::item ([], [Elements::said "جيت هاب"])
+            ]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Breadcrumb::root [
+        Breadcrumb::list [
+            Breadcrumb::item [Breadcrumb::link ("/", [Elements::said "الرئيسية"])],
+            dot (),
+            Breadcrumb::item [under ()],
+            dot (),
+            Breadcrumb::item [Breadcrumb::page [Elements::said "مسار التنقل"]]
+        ]
+    ]

@@ -1,0 +1,27 @@
+// Upstream's examples/base/dropdown-menu-basic.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `dropdown-menu-basic`. *)
+module DropdownMenuBasic
+    withWords words = DropdownMenu::item ([], [Elements::said words])
+
+    (** What the example shows. *)
+    export view () = DropdownMenu::root [
+        DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "Open"])),
+        DropdownMenu::content ("", [
+            DropdownMenu::group [
+                DropdownMenu::label [Elements::said "My Account"],
+                withWords "Profile",
+                withWords "Billing",
+                withWords "Settings"
+            ],
+            DropdownMenu::separator (),
+            withWords "GitHub",
+            withWords "Support",
+            Elements::disabled (withWords "API", true)
+        ])
+    ]

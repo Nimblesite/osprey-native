@@ -1,0 +1,33 @@
+// Upstream's examples/base/attachment-trigger.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Attachment
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+
+(** Upstream's `attachment-trigger`. *)
+module AttachmentTrigger
+    (** The card, with a trigger over all of it that opens the dialog. *)
+    summary () = Elements::styled (Attachment::root ([], [
+        Attachment::media ([], [Elements::icon (shadcn_ui::IconFileSearch, "")]),
+        Attachment::content [
+            Attachment::title [Elements::said "research-summary.pdf"],
+            Attachment::description [Elements::said "Open preview dialog"]
+        ],
+        Attachment::actions [
+            Attachment::action ("Copy link", [], [Elements::icon (shadcn_ui::IconCopy, "")]),
+            Attachment::action ("Remove research-summary.pdf", [], [Elements::icon (shadcn_ui::IconX, "")])
+        ],
+        Dialog::trigger (Attachment::trigger "Preview research-summary.pdf")
+    ]), "w-full")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("mx-auto w-full max-w-sm py-12", [
+    Dialog::root [
+        summary (),
+        Dialog::content ("sm:max-w-md", [Dialog::header [
+            Dialog::title [Elements::said "research-summary.pdf"],
+            Dialog::description [Elements::said "The attachment trigger fills the card and opens the dialog, while the actions stay independently clickable above it."]
+        ]])
+    ]
+    ])

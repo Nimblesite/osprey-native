@@ -1,0 +1,52 @@
+// Upstream's examples/base/code-block-typeset.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-typeset`. *)
+module CodeBlockTypeset
+    code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "  const result = streamText({ model: \"anthropic/claude-sonnet-4.5\", messages })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
+
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** A heading, as a screen reader knows it. *)
+    heading text = Elements::named (Elements::plain (shadcn_ui::TagHeading, "", [Elements::said text]), shadcn_ui::OtherRole, "")
+
+    (** A few words in code among prose. *)
+    snippet text = Elements::plain (shadcn_ui::TagCode, "", [Elements::said text])
+
+    (** The code, line by line as the highlighter paints it. *)
+    lines () = [
+        CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
+        CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+        CodeBlock::line [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({ model: ", token "\"anthropic/claude-sonnet-4.5\"", token ", messages })"],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
+        CodeBlock::line [token "}"]
+    ]
+
+    (** What the example shows: prose set around a block of code. *)
+    export view () = Elements::box ("typeset w-full max-w-md", [
+        heading "Stream a response",
+        Elements::plain (shadcn_ui::TagParagraph, "", [
+            Elements::said "Create a route handler that calls ",
+            snippet "streamText",
+            Elements::said " and returns the stream to the client."
+        ]),
+        CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::icon (shadcn_ui::IconFileCode, ""), Elements::said "app/api/chat/route.ts"],
+                CodeBlock::actions [CodeBlock::copyButton (code ())]
+            ],
+            CodeBlock::numbered (lines ())
+        ]),
+        Elements::plain (shadcn_ui::TagParagraph, "", [
+            Elements::said "The ",
+            snippet "useChat",
+            Elements::said " hook reads the stream on the client and renders the answer while it is written."
+        ])
+    ])

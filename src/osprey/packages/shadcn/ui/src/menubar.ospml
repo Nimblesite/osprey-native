@@ -1,0 +1,70 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/menubar.tsx`.
+namespace shadcn_ui
+
+(** A row of menus, each opened by its own trigger. As upstream does, it is made of `DropdownMenu`'s parts, each filling a slot of the bar too. *)
+module Menubar
+    (** `<Menubar className>`. *)
+    export root (classes, kids) = Elements::styled (Elements::named (Elements::part (TagDiv, SlotMenubar, [], kids), OtherRole, ""), classes)
+
+    (** `<MenubarMenu>`: one menu of the bar, which keeps its own open state. *)
+    export menu kids = DropdownMenu::root kids
+
+    (** `<MenubarPortal>`. *)
+    export portal kids = DropdownMenu::portal kids
+
+    (** `<MenubarTrigger>`. *)
+    export trigger kids = Elements::also (DropdownMenu::trigger (Elements::named (Elements::plain (TagButton, "", kids), MenuRole, "")), SlotMenubarTrigger)
+
+    (** `<MenubarContent side align sideOffset alignOffset className>`. *)
+    export beside (side, lined, gap, shift, classes, kids) = Elements::also (DropdownMenu::beside (side, lined, gap, shift, classes, kids), SlotMenubarContent)
+
+    (** `<MenubarContent align className>`: below the trigger. *)
+    export aligned (lined, classes, kids) = beside (Below, lined, 8.0, -4.0, classes, kids)
+
+    (** `<MenubarContent className>`: below the trigger, at its start. *)
+    export content (classes, kids) = aligned (AtStart, classes, kids)
+
+    (** `<MenubarGroup>`. *)
+    export group kids = Elements::also (DropdownMenu::group kids, SlotMenubarGroup)
+
+    (** `<MenubarLabel>`. *)
+    export label kids = Elements::also (DropdownMenu::label kids, SlotMenubarLabel)
+
+    (** `variant="destructive"` of an item. *)
+    export destructive () = DropdownMenu::destructive ()
+
+    (** `inset`: an item that starts where the items with a mark do. *)
+    export inset one = DropdownMenu::inset one
+
+    (** `<MenubarItem variant>`. *)
+    export item (props, kids) = Elements::also (DropdownMenu::item (props, kids), SlotMenubarItem)
+
+    (** `<MenubarSub>`: a menu inside the menu, which keeps its own open state. *)
+    export sub kids = DropdownMenu::sub kids
+
+    (** `<MenubarSubTrigger>`, which opens its menu while the pointer is over it. *)
+    export subTrigger kids = Elements::also (DropdownMenu::subTrigger kids, SlotMenubarSubTrigger)
+
+    (** `<MenubarSubContent side align sideOffset alignOffset className>`. *)
+    export subBeside (side, lined, gap, shift, classes, kids) = Elements::also (DropdownMenu::subBeside (side, lined, gap, shift, classes, kids), SlotMenubarSubContent)
+
+    (** `<MenubarSubContent className>`: beyond the trigger, at its start. *)
+    export subContent (classes, kids) = subBeside (Beyond, AtStart, 0.0, -3.0, classes, kids)
+
+    (** `<MenubarSeparator>`. *)
+    export separator () = Elements::also (DropdownMenu::separator (), SlotMenubarSeparator)
+
+    (** `<MenubarShortcut>`. *)
+    export shortcut kids = Elements::also (DropdownMenu::shortcut kids, SlotMenubarShortcut)
+
+    (** `<MenubarCheckboxItem checked={false}>`: starts unchecked. *)
+    export checkboxItem kids = Menus::checkbox (SlotMenubarCheckboxItem, Elements::part (TagSpan, SlotMenubarCheckboxItemIndicator, [], []), [], kids)
+
+    (** `<MenubarCheckboxItem checked>`: starts checked. *)
+    export checkedItem kids = Menus::checkbox (SlotMenubarCheckboxItem, Elements::part (TagSpan, SlotMenubarCheckboxItemIndicator, [], []), [On], kids)
+
+    (** `<MenubarRadioGroup value>`: keeps `chosen` as its one choice. *)
+    export radioGroup (chosen, kids) = Elements::also (DropdownMenu::radioGroup (chosen, kids), SlotMenubarRadioGroup)
+
+    (** `<MenubarRadioItem value>`: makes `value` the group's one choice when pressed. *)
+    export radioItem (value, kids) = Menus::radio (SlotMenubarRadioItem, Elements::part (TagSpan, SlotMenubarRadioItemIndicator, [], []), value, kids)

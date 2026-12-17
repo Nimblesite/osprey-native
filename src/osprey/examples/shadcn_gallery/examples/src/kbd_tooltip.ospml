@@ -1,0 +1,21 @@
+// Upstream's examples/base/kbd-tooltip.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::Elements
+import shadcn_ui::Kbd
+import shadcn_ui::Tooltip
+
+(** Shortcuts displayed in tooltips over two adjacent buttons. *)
+module KbdTooltip
+    tip (button, text, shortcut) = Tooltip::root [
+    Tooltip::trigger (Button::root ([Button::outline ()], [Elements::said button])),
+    Tooltip::content ("", [Elements::said text, shortcut])
+    ]
+
+    (** What the example shows. *)
+    export view () =
+        printKeys = Kbd::group [Kbd::root [Elements::said "Ctrl"], Kbd::root [Elements::said "P"]]
+        actions = ButtonGroup::root ([], [tip ("Save", "Save Changes ", Kbd::root [Elements::said "S"]), tip ("Print", "Print Document ", printKeys)])
+        Elements::box ("flex flex-wrap gap-4", [actions])

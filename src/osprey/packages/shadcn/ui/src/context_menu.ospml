@@ -1,0 +1,65 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/context-menu.tsx`.
+namespace shadcn_ui
+
+(** A list of choices that opens beside what it is asked for with the pointer. *)
+module ContextMenu
+    keeper () = Nearest(part = ComponentContextMenu)
+
+    (** `<ContextMenu>`. *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<ContextMenuPortal>`. *)
+    export portal kids = Elements::group kids
+
+    (** `<ContextMenuTrigger className>`. *)
+    export trigger (classes, kids) = Elements::opening (Elements::named (Elements::styled (Elements::part (TagDiv, SlotContextMenuTrigger, [], kids), classes), ButtonRole, ""), Menu, keeper ())
+
+    (** `<ContextMenuContent className>`: at the spot that was pressed. *)
+    export content (classes, kids) = Menus::window (SlotContextMenuContent, keeper (), Aimed(gap = 0.0, shift = 4.0), classes, kids)
+
+    (** `<ContextMenuGroup>`. *)
+    export group kids = Elements::titled (Elements::part (TagDiv, SlotContextMenuGroup, [], kids), SlotContextMenuLabel)
+
+    (** `<ContextMenuLabel>`. *)
+    export label kids = Elements::part (TagDiv, SlotContextMenuLabel, [], kids)
+
+    (** `variant="destructive"` of an item. *)
+    export destructive () = PropContextMenuItemVariant(_0 = ContextMenuItemVariantDestructive)
+
+    usualItem () = [PropContextMenuItemVariant(_0 = ContextMenuItemVariantDefault)]
+
+    (** `inset`: an item that starts where the items with a mark do. *)
+    export inset (one : Element) = Elements::so (one, TraitDataInset, ValPresent)
+
+    (** `<ContextMenuItem variant>`. *)
+    export item (props, kids) = Elements::named (Elements::part (TagDiv, SlotContextMenuItem, Elements::orElse (props, usualItem ()), kids), MenuRole, "")
+
+    (** `<ContextMenuSub>`: a menu inside the menu, which keeps its own open state. *)
+    export sub kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<ContextMenuSubTrigger>`, which opens its menu while the pointer is over it. *)
+    export subTrigger kids = Menus::subTrigger (SlotContextMenuSubTrigger, keeper (), kids)
+
+    (** `<ContextMenuSubContent className>`: beyond the trigger, at its start. *)
+    export subContent (classes, kids) = Menus::window (SlotContextMenuSubContent, keeper (), Beside(side = Beyond, lined = AtStart, gap = 0.0, shift = 4.0), classes, kids)
+
+    (** `<ContextMenuSeparator>`. *)
+    export separator () = Menus::separator SlotContextMenuSeparator
+
+    (** `<ContextMenuShortcut>`. *)
+    export shortcut kids = Elements::part (TagSpan, SlotContextMenuShortcut, [], kids)
+
+    // Where an item shows its tick.
+    place () = Elements::plain (TagSpan, "absolute right-2 pointer-events-none", [])
+
+    (** `<ContextMenuCheckboxItem checked={false}>`: starts unchecked. *)
+    export checkboxItem kids = Menus::checkbox (SlotContextMenuCheckboxItem, place (), [], kids)
+
+    (** `<ContextMenuCheckboxItem checked>`: starts checked. *)
+    export checkedItem kids = Menus::checkbox (SlotContextMenuCheckboxItem, place (), [On], kids)
+
+    (** `<ContextMenuRadioGroup value>`: keeps `chosen` as its one choice. *)
+    export radioGroup (chosen, kids) = Menus::radioGroup (SlotContextMenuRadioGroup, chosen, kids)
+
+    (** `<ContextMenuRadioItem value>`: makes `value` the group's one choice when pressed. *)
+    export radioItem (value, kids) = Menus::radio (SlotContextMenuRadioItem, place (), value, kids)

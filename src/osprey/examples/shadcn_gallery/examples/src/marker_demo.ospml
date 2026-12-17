@@ -1,0 +1,24 @@
+// Upstream's examples/base/marker-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Marker
+import shadcn_ui::Spinner
+
+(** Upstream's `marker-demo`. *)
+module MarkerDemo
+    (** A marker with an icon and words. *)
+    noted (props, icon, words) = Marker::root (props, [Marker::icon [icon], Marker::content [Elements::said words]])
+
+    thinking () = Elements::named (Marker::root ([], [
+        Marker::icon [Spinner::root ()],
+        Elements::styled (Marker::content [Elements::said "Thinking..."], "shimmer")
+    ]), shadcn_ui::OtherRole, "")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
+    noted ([], Elements::icon (shadcn_ui::IconGitBranch, ""), "Switched to a new branch"),
+    thinking (),
+    Marker::root ([Marker::separator ()], [Marker::content [Elements::said "Conversation compacted"]]),
+    noted ([], Elements::icon (shadcn_ui::IconSearch, ""), "Explored 4 files")
+    ])

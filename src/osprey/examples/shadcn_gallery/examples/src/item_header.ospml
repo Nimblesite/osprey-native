@@ -1,0 +1,35 @@
+// Upstream's examples/base/item-header.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Item
+
+(** One model upstream shows. *)
+type Model =
+    name : String
+    description : String
+    image : String
+
+(** Upstream's `item-header`. *)
+module ItemHeader
+    (** Upstream's models. *)
+    models () = [
+        Model(name = "v0-1.5-sm", description = "Everyday tasks and UI generation.", image = "https://images.unsplash.com/photo-1650804068570-7fb2e3dbf888?q=80&w=640&auto=format&fit=crop"),
+        Model(name = "v0-1.5-lg", description = "Advanced thinking or reasoning.", image = "https://images.unsplash.com/photo-1610280777472-54133d004c8c?q=80&w=640&auto=format&fit=crop"),
+        Model(name = "v0-2.0-mini", description = "Open Source model for everyone.", image = "https://images.unsplash.com/photo-1602146057681-08560aee8cde?q=80&w=640&auto=format&fit=crop")
+    ]
+
+    (** One model as an item with its picture above. *)
+    one (model : Model) = Item::root ([Item::outline ()], [
+        Item::header [Elements::photo (model.image, model.name, "aspect-square w-full rounded-sm object-cover")],
+        Item::content [
+            Item::title [Elements::said model.name],
+            Item::description [Elements::said model.description]
+        ]
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-xl flex-col gap-6", [
+        Elements::styled (Item::group (mapList (models (), one)), "grid grid-cols-3 gap-4")
+    ])

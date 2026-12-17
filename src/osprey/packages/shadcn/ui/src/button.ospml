@@ -43,3 +43,17 @@ module Button
 
     (** `<Button variant size>`: its words name it, unless `Elements::named` does. *)
     export root (props, kids) = Elements::named (Elements::part (TagButton, SlotButton, Elements::orElse (props, usual ()), kids), ButtonRole, "")
+
+    (** A non-native button rendered as an anchor, with shadcn's button semantics.
+    # Examples
+    ```osprey
+    action = Button::anchor ([Button::linked ()], "#details", [Elements::said "Details"])
+    print "${action.role} ${action.href} ${Elements::heard action}"
+    ```
+    ```output
+    ButtonRole #details Details
+    ```
+    *)
+    export anchor (props, address, kids) =
+        link = Elements::asLink (root (props, kids), address)
+        link(role = ButtonRole)

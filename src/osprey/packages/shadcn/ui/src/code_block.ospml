@@ -1,0 +1,89 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/code-block.tsx`.
+namespace shadcn_ui
+
+(** A block of code with a header, actions, numbered lines and a footer. *)
+module CodeBlock
+    (** `variant="destructive"`. *)
+    export destructive () = PropCodeBlockVariant(_0 = CodeBlockVariantDestructive)
+
+    usual () = [PropCodeBlockVariant(_0 = CodeBlockVariantDefault)]
+
+    (** `<CodeBlock variant>`. *)
+    export root (props, kids) = Elements::part (TagDiv, SlotCodeBlock, Elements::orElse (props, usual ()), kids)
+
+    (** `<CodeBlock size="sm">`. *)
+    export small (props, kids) = Elements::so (root (props, kids), TraitDataSize, ValSm)
+
+    (** `<CodeBlockHeader>`. *)
+    export header kids = Elements::part (TagDiv, SlotCodeBlockHeader, [], kids)
+
+    (** `<CodeBlockTitle>`. *)
+    export title kids = Elements::part (TagDiv, SlotCodeBlockTitle, [], kids)
+
+    (** `<CodeBlockActions>`. *)
+    export actions kids = Elements::part (TagDiv, SlotCodeBlockActions, [], kids)
+
+    (** `<CodeBlockFooter>`. *)
+    export footer kids = Elements::part (TagDiv, SlotCodeBlockFooter, [], kids)
+
+    keeper () = Nearest(part = ComponentCodeBlock)
+
+    // A ghost icon button named Copy, whose state holds the text it has copied, empty until then.
+    copying (value, off) =
+        one = Elements::called (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], []), SlotCodeBlockCopyButton), "Copy")
+        kept = Elements::keeping (one, keeper (), [Typed(text = "")])
+        done = Elements::pressing (kept, keeper (), Choose, Typed(text = value))
+        told = Elements::marked (done, keeper (), Typed(text = value), Unspoken, [Trait(name = TraitDataCopied, value = ValPresent)], [])
+        idle = Elements::shownWhile (Elements::icon (IconCopy, ""), keeper (), Typed(text = ""))
+        tick = Elements::shownWhile (Elements::icon (IconCheck, ""), keeper (), Typed(text = value))
+        Elements::disabled (told(kids = [idle, tick]), off)
+
+    (** `<CodeBlockCopyButton value>`: copies `value`, and shows a tick once it has. *)
+    export copyButton value = copying (value, false)
+
+    (** `<CodeBlockCopyButton value disabled={off}>`. *)
+    export copyButtonOff (value, off) = copying (value, off)
+
+    (** `<CodeBlockLine variant>`: one line around its words; an empty line holds a newline, so copying keeps it. *)
+    export line kids = lined (CodeBlockLineVariantDefault, kids)
+
+    (** `<CodeBlockLine variant="added">`. *)
+    export added kids = lined (CodeBlockLineVariantAdded, kids)
+
+    (** `<CodeBlockLine variant="removed">`. *)
+    export removed kids = lined (CodeBlockLineVariantRemoved, kids)
+
+    (** `<CodeBlockLine variant="highlighted">`. *)
+    export highlighted kids = lined (CodeBlockLineVariantHighlighted, kids)
+
+    lined (variant, kids) =
+        words = if isEmpty kids || structuralEquals (kids, [Elements::said ""]) => [Elements::said "\n"] else kids
+        Elements::part (TagSpan, SlotCodeBlockLine, [PropCodeBlockLineVariant(_0 = variant)], [Elements::part (TagSpan, SlotCodeBlockLineContent, [], words)])
+
+    // The lines of one run of words, without the one trailing newline upstream takes off.
+    rows text =
+        all = split text "\n" ?: []
+        least = satSub (listLength all) 1
+        if least > 0 && ((listGet all least ?: "") == "") => listReverse (listDrop (listReverse all) 1) else all
+
+    // One run of words becomes a line each, as upstream numbers them; anything else stands as written.
+    numberedLines kids = match kids
+        [one] => if one.kind == Said => mapList (rows one.text, \text => line [Elements::said text]) else kids
+        _ => kids
+
+    // `<pre><code>` with upstream's `data-wrap` and `data-numbered`.
+    written (traits, kids) =
+        pre = Elements::part (TagPre, SlotCodeBlockContent, [], [Elements::part (TagCode, SlotCodeBlockCode, [], kids)])
+        pre(traits = traits)
+
+    (** `<CodeBlockContent>`: the code as it was written. *)
+    export content kids = written ([], kids)
+
+    (** `<CodeBlockContent wrap>`: long lines wrap. *)
+    export wrapped kids = written ([Trait(name = TraitDataWrap, value = ValPresent)], kids)
+
+    (** `<CodeBlockContent lineNumbers>`: one `CodeBlockLine` per line of a string, numbered. *)
+    export numbered kids = written ([Trait(name = TraitDataNumbered, value = ValPresent)], numberedLines kids)
+
+    (** `<CodeBlockContent lineNumbers startLine={first}>`: the numbering starts at `first`. *)
+    export numberedFrom (first, kids) = Elements::styled (numbered kids, "[counter-reset:line_${satSub first 1}]")

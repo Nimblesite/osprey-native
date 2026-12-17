@@ -1,0 +1,30 @@
+// Upstream's examples/base/select-disabled.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Select
+
+(** A fruit in the list, and whether it can be chosen; the one whose `value` is "" stands for nothing chosen. *)
+type SelectDisabledFruit =
+    label : string
+    value : string
+    off : bool
+
+(** Upstream's `select-disabled`. *)
+module SelectDisabled
+    fruits () = [
+        SelectDisabledFruit(label = "Select a fruit", value = "", off = false),
+        SelectDisabledFruit(label = "Apple", value = "apple", off = false),
+        SelectDisabledFruit(label = "Banana", value = "banana", off = false),
+        SelectDisabledFruit(label = "Blueberry", value = "blueberry", off = false),
+        SelectDisabledFruit(label = "Grapes", value = "grapes", off = true),
+        SelectDisabledFruit(label = "Pineapple", value = "pineapple", off = false)
+    ]
+
+    option (one : SelectDisabledFruit) = Elements::disabled (Select::item (one.value, [Elements::said one.label]), one.off)
+
+    (** What the example shows. *)
+    export view () = Select::root [
+        Elements::disabled (Select::trigger ([], "w-full max-w-48", [Select::value [Elements::said "Select a fruit"]]), true),
+        Select::content ("", [Select::group (mapList (fruits (), \one => option (one)))])
+    ]

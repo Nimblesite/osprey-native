@@ -1,0 +1,32 @@
+// Upstream's examples/base/attachment-image.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Attachment
+import shadcn_ui::Elements
+
+type PictureImage =
+    name : string
+    meta : string
+    address : string
+    alt : string
+
+(** Upstream's `attachment-image`. *)
+module AttachmentImage
+    images () = [
+        PictureImage(name = "workspace.png", meta = "PNG · 820 KB", address = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900&auto=format&fit=crop&q=80", alt = "Workspace"),
+        PictureImage(name = "desk-reference.jpg", meta = "JPG · 1.1 MB", address = "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=900&auto=format&fit=crop&q=80", alt = "Desk"),
+        PictureImage(name = "office-reference.jpg", meta = "JPG · 940 KB", address = "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900&auto=format&fit=crop&q=80", alt = "Office")
+    ]
+
+    (** An upright card with a remove button, and a link over the whole of it. *)
+    pictured image = Attachment::root ([Attachment::vertical ()], [
+        Attachment::media ([Attachment::imageMedia ()], [Elements::photo (image.address, image.alt, "")]),
+        Attachment::content [Attachment::title [Elements::said image.name], Attachment::description [Elements::said image.meta]],
+        Attachment::actions [Attachment::action ("Remove ${image.name}", [], [Elements::icon (shadcn_ui::IconX, "")])],
+        Attachment::link (image.address, "Open ${image.name}")
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("mx-auto w-full max-w-sm py-12", [
+    Elements::styled (Attachment::group (mapList (images (), pictured)), "w-full")
+    ])

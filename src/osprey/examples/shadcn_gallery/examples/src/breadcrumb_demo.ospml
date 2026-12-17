@@ -1,0 +1,37 @@
+// Upstream's examples/base/breadcrumb-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Breadcrumb
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+
+(** Upstream's `breadcrumb-demo`. *)
+module BreadcrumbDemo
+    (** The step that opens the first pages. *)
+    more () = DropdownMenu::root [
+        DropdownMenu::trigger (Button::root ([Button::iconSm (), Button::ghost ()], [
+            Breadcrumb::ellipsis (),
+            Elements::plain (shadcn_ui::TagSpan, "sr-only", [Elements::said "Toggle menu"])
+        ])),
+        DropdownMenu::aligned (shadcn_ui::AtStart, "", [
+            DropdownMenu::group [
+                DropdownMenu::item ([], [Elements::said "Documentation"]),
+                DropdownMenu::item ([], [Elements::said "Themes"]),
+                DropdownMenu::item ([], [Elements::said "GitHub"])
+            ]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Breadcrumb::root [
+        Breadcrumb::list [
+            Breadcrumb::item [Breadcrumb::link ("#", [Elements::said "Home"])],
+            Breadcrumb::separator [],
+            Breadcrumb::item [more ()],
+            Breadcrumb::separator [],
+            Breadcrumb::item [Breadcrumb::link ("#", [Elements::said "Components"])],
+            Breadcrumb::separator [],
+            Breadcrumb::item [Breadcrumb::page [Elements::said "Breadcrumb"]]
+        ]
+    ]

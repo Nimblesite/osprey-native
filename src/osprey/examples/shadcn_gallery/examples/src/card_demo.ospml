@@ -1,0 +1,50 @@
+// Upstream's examples/base/card-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Label
+
+(** The login card shared by the default, spacing and Arabic examples. *)
+module CardDemo
+    words (rtl, english, arabic) = if rtl => arabic else english
+
+    heading rtl =
+        signUp = Button::root ([Button::linked ()], [Elements::said (words (rtl, "Sign Up", "إنشاء حساب"))])
+        Card::header [
+        Card::title [Elements::said (words (rtl, "Login to your account", "تسجيل الدخول إلى حسابك"))],
+        Card::description [Elements::said (words (rtl, "Enter your email below to login to your account", "أدخل بريدك الإلكتروني أدناه لتسجيل الدخول إلى حسابك"))],
+        Card::action [signUp]
+        ]
+
+    email rtl =
+        label = words (rtl, "Email", "البريد الإلكتروني")
+        Elements::box ("grid gap-2", [Label::root [Elements::said label], Input::root (label, "m@example.com")])
+
+    password rtl =
+        label = words (rtl, "Password", "كلمة المرور")
+        classes = words (rtl, "ml-auto inline-block text-sm underline-offset-4 hover:underline", "ms-auto inline-block text-sm underline-offset-4 hover:underline")
+        help = Elements::plain (shadcn_ui::TagSpan, classes, [Elements::said (words (rtl, "Forgot your password?", "نسيت كلمة المرور؟"))])
+        row = Elements::box ("flex items-center", [Label::root [Elements::said label], Elements::asLink (help, "#")])
+        Elements::box ("grid gap-2", [row, Input::filled (label, "")])
+
+    form rtl =
+        fields = Elements::box ("flex flex-col gap-6", [email rtl, password rtl])
+        Card::content [Elements::plain (shadcn_ui::TagForm, "", [fields])]
+
+    action (props, text) = Elements::styled (Button::root (props, [Elements::said text]), "w-full")
+
+    footer rtl =
+        last = Card::footer [
+        action ([], words (rtl, "Login", "تسجيل الدخول")),
+        action ([Button::outline ()], words (rtl, "Login with Google", "تسجيل الدخول باستخدام Google"))
+        ]
+        Elements::styled (last, "flex-col gap-2")
+
+    (** The card itself, with its content in English or Arabic. *)
+    export login rtl = Card::root ([], [heading rtl, form rtl, footer rtl])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (login false, "w-full max-w-sm")

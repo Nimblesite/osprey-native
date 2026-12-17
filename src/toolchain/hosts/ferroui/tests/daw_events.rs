@@ -51,11 +51,80 @@ fn tap_adopt(regions: &mut Regions, canvas: i64, at: (f64, f64), reason: &str) -
     released
 }
 
-/// keysL's sends in `project`.
-fn sends(project: &mut serde_json::Value) -> &mut Vec<serde_json::Value> {
-    project["tracks"][5]["sends"]
-        .as_array_mut()
-        .expect("keysL sends")
+/// Channel routing cables in `project`.
+fn cables(project: &mut serde_json::Value) -> &mut Vec<serde_json::Value> {
+    project["cables"].as_array_mut().expect("project cables")
+}
+
+/// Replaces every outgoing cable of `(from_bus, source)` with a unity cable to `destination`.
+fn replace_cable(
+    project: &mut serde_json::Value,
+    from_bus: bool,
+    source: &str,
+    destination: &str,
+) {
+    cables(project).retain(|c| !(c["fromBus"] == from_bus && c["source"] == source));
+    cables(project).push(serde_json::json!({
+        "fromBus": from_bus,
+        "source": source,
+        "destination": destination,
+        "level": 1.0
+    }));
+}
+
+/// Formats linear gain the way `RoutingCanvas::decibels` displays it (`0.0 dB`, `+6.0 dB`, `−∞ dB`).
+fn decibels(gain: f64) -> String {
+    if gain <= 0.0001 {
+        return "−∞ dB".to_owned();
+    }
+    let db = 20.0 * gain.log10();
+    let tenths = (db.abs() * 10.0 + 0.5).floor() as i64;
+    if tenths == 0 {
+        "0.0 dB".to_owned()
+    } else {
+        let sign = if db > 0.0 { "+" } else { "−" };
+        format!("{sign}{}.{} dB", tenths / 10, tenths % 10)
+    }
+}
+
+/// Scrolls the Routing track list if needed and selects 1-based `track` in its card body.
+fn select_mix_track(regions: &mut Regions, mut mix: Shown, canvas: i64, track: usize) -> Shown {
+    let label = format!("Mix track {track}");
+    for _ in 0..16 {
+        if access(&mix, &label).is_some() {
+            break;
+        }
+        let first_visible = mix
+            .scenes
+            .values()
+            .flat_map(|s| &s.access)
+            .filter_map(|a| a.label.strip_prefix("Mix track ")?.parse::<usize>().ok())
+            .min();
+        let scroll = if first_visible.is_some_and(|first| first > track) {
+            "Scroll tracks up"
+        } else {
+            "Scroll tracks down"
+        };
+        let at = center(&mix, scroll);
+        mix = tap_adopt(regions, canvas, at, "scroll routing tracks");
+    }
+    let lane = access(&mix, &label).unwrap_or_else(|| panic!("missing {label}"));
+    tap_adopt(
+        regions,
+        canvas,
+        (lane.x + 60.0, lane.y + lane.h / 2.0),
+        "select mix track",
+    )
+}
+
+/// Opens 1-based `track`'s detached patch window via Bus Routing and its inspector button.
+fn open_track_patch(regions: &mut Regions, track: usize, name: &str) -> (i64, Shown) {
+    let mix = choose_menu(regions, "View", "Bus Routing");
+    let canvas = root_canvas(regions, "Bus Routing canvas");
+    let selected = select_mix_track(regions, mix, canvas, track);
+    let open = center(&selected, &format!("Open {name} patch"));
+    let patch = tap_adopt(regions, canvas, open, &format!("open {name}'s track patch"));
+    (scene(patch_region(regions)).expect("track patch canvas"), patch)
 }
 
 fn scene_event(node: &Tree, row: i64) -> Option<i64> {
@@ -256,16 +325,15 @@ fn open_song(regions: &mut Regions, path: &std::path::Path) -> Shown {
     .expect("open the chosen song")
 }
 
-/// Adds a send from keysL's first outlet to `bus` at `level` percent, muted or not.
-fn add_send(regions: &mut Regions, bus: &str, level: &str, muted: bool) {
-    choose_control(regions, "button", "Add send…", "");
-    choose_control(regions, "picker", "Source outlet", "3/0");
-    choose_control(regions, "picker", "Destination bus", bus);
-    choose_control(regions, "field", "Send level (%)", level);
-    if muted {
-        choose_control(regions, "button", "Mute send", "");
-    }
-    choose_control(regions, "button", "Connect send", "");
+/// Drags a routing cable from `source` jack to `dest` jack on `canvas` and returns the released frame.
+fn drag_cable(regions: &mut Regions, canvas: i64, frame: &Shown, source: &str, dest: &str) -> Shown {
+    let from = center(frame, source);
+    let to = center(frame, dest);
+    point(canvas, from, true);
+    point(canvas, to, true);
+    let dropped = point(canvas, to, false).0;
+    regions.adopt(&dropped).expect("adopt routing cable drop");
+    dropped
 }
 
 fn named_control<'a>(
@@ -323,11 +391,6 @@ fn choose_control(regions: &mut Regions, kind: &str, label: &str, text: &str) {
     regions.adopt(&changed).expect("updated workspace");
 }
 
-/// Opens the patch's send list, then the editor of send `id` of `bus`.
-fn open_send(regions: &mut Regions, id: i64, bus: &str) {
-    choose_control(regions, "button", "Patch sends…", "");
-    choose_control(regions, "button", &format!("Edit send {id} · {bus}…"), "");
-}
 
 /// [STUDIO-TIMELINE-GRAPH] Create a named group from the piano roll and share it with the adjacent track.
 fn create_group(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
@@ -382,6 +445,13 @@ fn create_group(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         .expect("buses")
         .push(group.clone());
     expected["tracks"][5]["bus"] = "Keys bus".into();
+    cables(&mut expected).push(serde_json::json!({
+        "fromBus": true,
+        "source": "Keys bus",
+        "destination": "",
+        "level": 1.0
+    }));
+    replace_cable(&mut expected, false, "keysL", "Keys bus");
     assert_eq!(
         saved, expected,
         "only the new group and the chosen dry output changed"
@@ -389,6 +459,7 @@ fn create_group(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
     open(regions, 6);
     pick(regions, 705.0);
     expected["tracks"][6]["bus"] = "Keys bus".into();
+    replace_cable(&mut expected, false, "keysR", "Keys bus");
     assert_eq!(
         read(),
         expected,
@@ -400,6 +471,7 @@ fn create_group(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
     open(regions, 6);
     press(canvas, &["up", "enter"], "commit the keyboard selection");
     expected["tracks"][6]["bus"] = "pads".into();
+    replace_cable(&mut expected, false, "keysR", "pads");
     unchanged(&read(), &expected, "Enter commits the adjacent destination");
 }
 
@@ -408,51 +480,28 @@ fn shows_label(shown: &Shown, label: &str) -> bool {
         matches!(shape, ferroui_osprey_native::scene::Shape::Lettering { text, .. } if text == label))
 }
 
-/// [DAW-MIX-BUS] Choose both destinations from the selected track's native menu.
+/// [DAW-MIX-BUS] [DAW-MIX-CABLES] Route tracks and buses with native menus and routing cables.
 fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::path::Path) {
     let read = || read_json(song);
-    let select = |label| {
-        let lane = access(mix, label).expect("mix track");
-        (lane.x + 0.71 * lane.w, lane.y + lane.h / 2.0)
-    };
-    let glow = select("Mix track 1");
-    let keys = select("Mix track 6");
-    tap_adopt(regions, canvas, glow, "select glow");
+    let glow_frame = select_mix_track(regions, mix.clone(), canvas, 1);
     let mut expected = read();
     assert_eq!(expected["tracks"][0]["bus"], "pads");
-    for at in [(900.0, 466.0), (1238.0, 356.0)] {
-        let (shown, _) = point(canvas, at, true);
-        for label in [
-            "Group bus",
-            "Detector   kick     ·     4.00× compression",
-            "Output     Master   ›",
-            "Stereo out",
-        ] {
-            assert!(
-                shows_label(&shown, label),
-                "glow's group route shows {label}"
-            );
-        }
-        for label in ["Space", "Shared reverb", "DECAY"] {
-            assert!(
-                !shows_label(&shown, label),
-                "the project has no global {label}"
-            );
-        }
-        point(canvas, at, false);
-        assert_eq!(
-            read(),
-            expected,
-            "inspecting the group and empty canvas preserves every project field"
+    for label in [
+        "Stereo bus",
+        "Key   kick  ·  4.00×",
+        "Output   Master",
+    ] {
+        assert!(
+            shows_label(&glow_frame, label),
+            "glow's group route shows {label}"
         );
     }
-    choose_control(regions, "button", "Add send…", "");
-    choose_control(regions, "button", "Cancel", "");
-    assert_eq!(
-        read(),
-        expected,
-        "cancelling a send keeps the project intact"
-    );
+    for label in ["Space", "Shared reverb", "DECAY"] {
+        assert!(
+            !shows_label(&glow_frame, label),
+            "the project has no global {label}"
+        );
+    }
     for (label, bus) in [("Master", ""), ("pads", "pads")] {
         let root = regions.get("root").expect("Mix workspace");
         let menus = window_menus(&root.node);
@@ -462,15 +511,8 @@ fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::p
             .expect("Mix has a Routing menu");
         assert_eq!(
             routing.commands.len(),
-            7,
-            "all track destinations, group creation, send list and bus outputs"
-        );
-        assert!(
-            routing
-                .commands
-                .iter()
-                .any(|item| item.label == "Patch sends…" && !item.enabled),
-            "an empty track has no sends to inspect"
+            4,
+            "Master, pads, Keys bus and New stereo bus"
         );
         assert_eq!(
             routing
@@ -478,7 +520,7 @@ fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::p
                 .iter()
                 .filter(|command| command.enabled)
                 .count(),
-            5
+            3
         );
         let destination = routing
             .commands
@@ -491,109 +533,87 @@ fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::p
             .adopt(&changed)
             .expect("redraw the routing diagram and menu");
         expected["tracks"][0]["bus"] = serde_json::Value::String(bus.to_owned());
+        replace_cable(&mut expected, false, "glow", bus);
         unchanged(&read(), &expected, "only glow's dry output changes");
     }
-    tap_adopt(regions, canvas, keys, "select keysL");
-    add_send(regions, "pads", "25", false);
-    expected["tracks"][5]["sends"] = serde_json::json!([
-        {"sendId":1,"source":3,"outlet":0,"bus":"pads","level":0.25,"enabled":true}
-    ]);
-    assert_eq!(
-        read(),
-        expected,
-        "keysL keeps its dry group, notes and patch cables"
+    let keys_frame = select_mix_track(regions, glow_frame, canvas, 6);
+    // Fan keysL out to pads in parallel via its channel cable, then Undo and Redo.
+    let wired = drag_cable(regions, canvas, &keys_frame, "Track keysL output", "Bus pads input");
+    assert!(
+        access(&wired, "Cable level").is_some(),
+        "dropping a new routing cable selects it in the inspector"
+    );
+    let keys_to_pads = serde_json::json!({
+        "fromBus": false,
+        "source": "keysL",
+        "destination": "pads",
+        "level": 1.0
+    });
+    let mut with_parallel = expected.clone();
+    cables(&mut with_parallel).push(keys_to_pads);
+    unchanged(
+        &read(),
+        &with_parallel,
+        "connecting a parallel cable preserves keysL's dry group, notes and patch cables",
     );
     choose_menu(regions, "Edit", "Undo");
-    let mut dry = expected.clone();
-    dry["tracks"][5]["sends"] = serde_json::json!([]);
-    assert!(read() == dry, "Undo removes only the new internal send");
-    choose_menu(regions, "Edit", "Redo");
-    unchanged(&read(), &expected, "Redo restores its outlet, destination, level and enabled state");
-    let (pads, _) = point(canvas, glow, true);
-    assert!(
-        shows_label(&pads, "4 tracks"),
-        "pads receives glow, tablepad, keysR and the new keysL outlet"
+    unchanged(&read(), &expected, "Undo removes only the new routing cable");
+    let redone = choose_menu(regions, "Edit", "Redo");
+    unchanged(&read(), &with_parallel, "Redo restores the parallel routing cable");
+    // Re-select the restored cable, then adjust its level via the docked Cable level slider.
+    let badge = center(&redone, "Cable keysL to pads");
+    let selected_cable = tap_adopt(regions, canvas, badge, "select keysL to pads cable");
+    let level_area = access(&selected_cable, "Cable level").expect("cable level slider");
+    let mid_y = level_area.y + level_area.h / 2.0;
+    let drag_x = level_area.x + level_area.w * 0.15;
+    point(canvas, (level_area.x + level_area.w * 0.5, mid_y), true);
+    point(canvas, (drag_x, mid_y), true);
+    unchanged(&read(), &with_parallel, "cable level drags are provisional");
+    let adjusted = point(canvas, (drag_x, mid_y), false).0;
+    regions.adopt(&adjusted).expect("commit cable level");
+    let mut levelled = with_parallel.clone();
+    cables(&mut levelled)
+        .last_mut()
+        .expect("keysL to pads cable")["level"] = serde_json::json!(0.6);
+    unchanged(
+        &read(),
+        &levelled,
+        "releasing cable level changes only that cable's level to 0.6",
     );
-    point(canvas, glow, false);
-    tap_adopt(regions, canvas, keys, "return to keysL");
-    add_send(regions, "Keys bus", "75", true);
-    let second = serde_json::json!({"sendId":2,"source":3,"outlet":0,"bus":"Keys bus","level":0.75,"enabled":false});
-    sends(&mut expected).push(second.clone());
-    assert_eq!(
-        read(),
-        expected,
-        "the same outlet feeds two independent groups"
+    // Unplug the parallel cable via the docked Unplug cable button.
+    let unplug = center(&adjusted, "Unplug cable");
+    let unplugged = tap_adopt(regions, canvas, unplug, "unplug parallel cable");
+    unchanged(
+        &read(),
+        &expected,
+        "unplugging the parallel cable restores the complete project",
     );
-    for id in [3, 4] {
-        add_send(regions, "pads", "40", false);
-        let tap = serde_json::json!({"sendId":id,"source":3,"outlet":0,"bus":"pads","level":0.4,"enabled":true});
-        sends(&mut expected).push(tap);
-    }
-    let press_all = |regions: &mut Regions, buttons: &[&str]| {
-        for label in buttons {
-            choose_control(regions, "button", label, "");
-        }
-    };
-    tap_adopt(regions, canvas, (836.0, 244.0), "inspect every tap from the graph");
-    press_all(regions, &["Next", "Previous", "Edit send 2 · Keys bus…"]);
-    choose_control(regions, "field", "Send level (%)", "42");
-    press_all(regions, &["Next", "Previous"]);
-    unchanged(&read(), &expected, "paging the outlet connections keeps the project unchanged");
-    choose_control(regions, "button", "Save send", "");
-    expected["tracks"][5]["sends"][1]["level"] = serde_json::json!(0.42);
-    unchanged(&read(), &expected, "the pending level survives both navigation directions");
-    open_send(regions, 2, "Keys bus");
-    choose_control(regions, "field", "Send level (%)", "75");
-    choose_control(regions, "button", "Save send", "");
-    expected["tracks"][5]["sends"][1] = second.clone();
-    unchanged(&read(), &expected, "restoring the level changes only this tap");
-    open_send(regions, 2, "Keys bus");
-    press_all(regions, &["Enable send", "Cancel"]);
-    unchanged(&read(), &expected, "browsing and cancelling preserves all four independent sends");
-    for id in [4, 3] {
-        choose_control(regions, "button", "Patch sends…", "");
-        if id == 4 {
-            choose_control(regions, "button", "Next", "");
-        }
-        press_all(regions, &[&format!("Edit send {id} · pads…"), "Remove send"]);
-        sends(&mut expected).pop();
-        unchanged(&read(), &expected, "removing a tap on either page preserves all siblings");
-    }
-    open_send(regions, 1, "pads");
-    choose_control(regions, "button", "Remove send", "");
-    expected["tracks"][5]["sends"] = serde_json::json!([second]);
-    unchanged(&read(), &expected, "removing the first send preserves the muted sibling and its identity");
-    press_all(regions, &["Patch sends…", "Edit send 2 · Keys bus…", "Enable send"]);
-    choose_control(regions, "field", "Send level (%)", "50");
-    choose_control(regions, "button", "Save send", "");
-    expected["tracks"][5]["sends"][0]["enabled"] = serde_json::json!(true);
-    expected["tracks"][5]["sends"][0]["level"] = serde_json::json!(0.5);
-    unchanged(&read(), &expected, "the surviving send responds to its own level and mute control");
-    open_send(regions, 2, "Keys bus");
-    choose_control(regions, "button", "Remove send", "");
-    expected["tracks"][5]["sends"] = serde_json::json!([]);
-    unchanged(&read(), &expected, "removing both sends restores the complete project");
-    choose_control(regions, "button", "Bus outputs…", "");
-    for (bus, output, saved, msg) in [
-        ("Keys bus", "pads", Some("pads"), "the group goes through pads, preserving track and send destinations"),
-        ("pads", "Keys bus", None, "a cycle retains the previous route and every audio setting"),
-        ("Keys bus", "Master", Some(""), "returning the group to Master restores its dry output"),
-    ] {
-        choose_control(regions, "picker", "Group bus", bus);
-        choose_control(regions, "picker", "Stereo output", output);
-        if let Some(next) = saved {
-            expected["buses"][1]["output"] = next.into();
-        }
-        if output == "Master" {
-            choose_control(regions, "button", "Close", "");
-        }
-        unchanged(&read(), &expected, msg);
-    }
-    tap_adopt(regions, canvas, (820.0, 875.0), "open group output from the inspector");
-    choose_control(regions, "picker", "Stereo output", "pads");
-    expected["buses"][1]["output"] = "pads".into();
-    unchanged(&read(), &expected, "the group inspector edits the same route as the menu");
-    choose_control(regions, "button", "Close", "");
+    // Bus-to-bus routing: connect Keys bus -> pads, then verify a pads -> Keys bus cycle is refused.
+    let nested = drag_cable(regions, canvas, &unplugged, "Bus Keys bus output", "Bus pads input");
+    let mut with_bus_cable = expected.clone();
+    cables(&mut with_bus_cable).push(serde_json::json!({
+        "fromBus": true,
+        "source": "Keys bus",
+        "destination": "pads",
+        "level": 1.0
+    }));
+    unchanged(
+        &read(),
+        &with_bus_cable,
+        "Keys bus routes into pads while preserving track and cable destinations",
+    );
+    let _refused = drag_cable(regions, canvas, &nested, "Bus pads output", "Bus Keys bus input");
+    unchanged(
+        &read(),
+        &with_bus_cable,
+        "a bus cycle is refused and retains the previous route and every audio setting",
+    );
+    choose_menu(regions, "Edit", "Undo");
+    unchanged(
+        &read(),
+        &expected,
+        "one Undo removes the bus cable without any refused cycle on the history stack",
+    );
 }
 
 // The selected key's scene text needs space for the system typeface below its em height.
@@ -684,8 +704,9 @@ fn drag_piano_note(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         assert!(read() == *want, "{msg}");
     }
     // A mixer gesture on another track must not reinterpret a selected note's index.
-    choose_menu(regions, "View", "Bus Routing");
-    let snare_gain = (225.0, 235.0 + 14.5 * 37.0);
+    let mix = choose_menu(regions, "View", "Bus Routing");
+    let snare_frame = select_mix_track(regions, mix, canvas, 15);
+    let snare_gain = center(&snare_frame, "Track gain");
     point(canvas, snare_gain, true);
     point(canvas, snare_gain, false);
     point(canvas, (330.0, 29.0), true);
@@ -710,7 +731,6 @@ fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
     std::fs::copy(repo("studio/tracks/silt-relay.json"), &copy).expect("copy the spectral project");
     let loaded = open_song(regions, &copy);
     regions.adopt(&loaded).expect("load timeline");
-    let mix = choose_menu(regions, "View", "Bus Routing");
     let read = || read_json(&copy);
     let project = read();
     let tracks = project["tracks"].as_array().expect("tracks");
@@ -718,12 +738,7 @@ fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
         .iter()
         .position(|t| t["name"] == "Throat / metal")
         .expect("spectral track");
-    let canvas = root_canvas(regions, "mix canvas");
-    let target = format!("Mix track {}", index + 1);
-    let lane = access(&mix, &target).expect("routed track");
-    let row = lane.y + lane.h / 2.0;
-    let patch = tap_adopt(regions, canvas, (80.0, row), "open spectral patch window");
-    let canvas = scene(patch_region(regions)).expect("spectral patch canvas");
+    let (canvas, patch) = open_track_patch(regions, index + 1, "Throat / metal");
     let card = access(&patch, "Canvas Spectral processor 2").expect("spectral card");
     let title = (card.x + 55.0, card.y + 28.0);
     point(canvas, title, true);
@@ -772,25 +787,12 @@ fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
     std::fs::remove_file(copy).expect("remove test project");
 }
 
-fn tablepad_patch(regions: &mut Regions, from_signal_flow: bool) -> (i64, Shown) {
-    let mix = choose_menu(regions, "View", "Bus Routing");
-    let canvas = root_canvas(regions, "Bus Routing canvas");
-    let lane = access(&mix, "Mix track 2").expect("tablepad lane");
-    let row_y = lane.y + lane.h / 2.0;
-    let open = if from_signal_flow {
-        let select = (lane.x + lane.w * 0.71, row_y);
-        let selected = tap_adopt(regions, canvas, select, "select tablepad");
-        center(&selected, "Open tablepad patch")
-    } else {
-        (80.0, row_y)
-    };
-    let patch = tap_adopt(regions, canvas, open, "open tablepad's track patch");
-    let patch_canvas = scene(patch_region(regions)).expect("track patch canvas");
-    (patch_canvas, patch)
+fn tablepad_patch(regions: &mut Regions) -> (i64, Shown) {
+    open_track_patch(regions, 2, "tablepad")
 }
 
-fn tablepad_card(regions: &mut Regions, from_signal_flow: bool) -> (i64, (f64, f64), (f64, f64)) {
-    let (patch_canvas, patch) = tablepad_patch(regions, from_signal_flow);
+fn tablepad_card(regions: &mut Regions) -> (i64, (f64, f64), (f64, f64)) {
+    let (patch_canvas, patch) = tablepad_patch(regions);
     patch
         .scenes
         .values()
@@ -837,7 +839,7 @@ fn modulation_sockets(regions: &mut Regions, song: &std::path::Path) {
     let open = |regions: &mut Regions| {
         let timeline = open_song(regions, &copy);
         regions.adopt(&timeline).expect("timeline");
-        tablepad_patch(regions, false)
+        tablepad_patch(regions)
     };
     let (canvas, patch) = open(regions);
     let source = center(&patch, "Canvas output 4:0");
@@ -851,7 +853,7 @@ fn modulation_sockets(regions: &mut Regions, song: &std::path::Path) {
     }
     choose_menu(regions, "File", "Save");
     let (canvas, wired) = open(regions);
-    let (_, (x, y), _) = tablepad_card(regions, false);
+    let (_, (x, y), _) = tablepad_card(regions);
     point(canvas, (x - 80.0, y - 50.0), true);
     point(canvas, (x - 60.0, y - 40.0), false);
     let (_, moved) = open(regions);
@@ -912,10 +914,7 @@ fn assert_position(position: &serde_json::Value, (x, y): (f64, f64)) {
 }
 
 fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
-    choose_menu(regions, "View", "Bus Routing");
-    let canvas = root_canvas(regions, "routing canvas");
-    let keys = (80.0, 235.0 + 5.5 * 37.0);
-    let patch = tap_adopt(regions, canvas, keys, "open keysL");
+    let (canvas, patch) = open_track_patch(regions, 6, "keysL");
     let card = |shown: &Shown, id| {
         let suffix = format!(" {id}");
         let cards: Vec<_> = shown
@@ -940,7 +939,6 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
             id - 1
         );
     }
-    let canvas = scene(patch_region(regions)).expect("patch canvas");
     let initial = std::fs::read(song).expect("saved project");
     let (original_x, original_y, _, _) = card(&patch, 5);
     let zoom = canvas_zoom(&patch);
@@ -1010,8 +1008,8 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
 
 // [STUDIO-ROUTING-LAYOUT] A card move survives reopening the project before another action can save it.
 fn position_on_release(regions: &mut Regions, song: &std::path::Path) {
-    let zoom = canvas_zoom(&tablepad_patch(regions, false).1);
-    let (canvas, (x, y), outlet) = tablepad_card(regions, false);
+    let zoom = canvas_zoom(&tablepad_patch(regions).1);
+    let (canvas, (x, y), outlet) = tablepad_card(regions);
     choose_menu(regions, "File", "Save");
     let read = || read_json(song);
     let original = read();
@@ -1063,7 +1061,7 @@ fn position_on_release(regions: &mut Regions, song: &std::path::Path) {
     std::fs::copy(song, &reopened).expect("separate path for a fresh load");
     let loaded = open_song(regions, &reopened);
     regions.adopt(&loaded).expect("fresh project");
-    let (_, (restored_x, restored_y), restored_outlet) = tablepad_card(regions, false);
+    let (_, (restored_x, restored_y), restored_outlet) = tablepad_card(regions);
     std::fs::remove_file(reopened).expect("remove the reopened project copy");
     assert!(
         (restored_x - (end.0 - off.0)).abs() < 0.001
@@ -1090,7 +1088,7 @@ fn face(shape: &Shape) -> Option<(f64, f64, f64)> {
 
 /// [DAW-CONTROLS-DIAL] A tap on a canvas dial opens a numeric field for that same parameter.
 fn type_into_canvas_dial(regions: &mut Regions, song: &std::path::Path) {
-    let (canvas, (x, y), _) = tablepad_card(regions, true);
+    let (canvas, (x, y), _) = tablepad_card(regions);
     let title = (x - 55.0, y - 45.0);
     point(canvas, title, true);
     let selected = point(canvas, title, false).0;
@@ -1279,10 +1277,9 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
         tap_timeline(at, false, &mut costs, &format!("ruler tap at bar step {bar}"));
     }
 
-    // The Mix tab, then every track's gain fader pressed, dragged and released (rows start at y 235,
-    // 37 units each).
+    // The Bus Routing page, then every track's gain slider pressed, dragged and released in the docked inspector.
     point(canvas, MIX_TAB, true);
-    let (mix, _) = point(canvas, MIX_TAB, false);
+    let (mut mix, _) = point(canvas, MIX_TAB, false);
     assert!(
         shapes(&mix) >= MIX_SHAPES,
         "the Mix page draws {} shapes",
@@ -1293,9 +1290,13 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
     let before_drag = read_mix();
     let mut drags = Vec::new();
     for track in 0..TRACKS {
-        let y = 235.0 + (track as f64 + 0.5) * 37.0;
+        mix = select_mix_track(&mut regions, mix, canvas, track + 1);
+        let slider = access(&mix, "Track gain").expect("track gain slider").clone();
+        let y = slider.y + slider.h / 2.0;
+        let step_x = |step: u8| slider.x + slider.w * (0.25 + f64::from(step) * 0.08);
         for step in 0..=6 {
-            let (moved, cost) = point(canvas, (216.0 + f64::from(step) * 8.0, y), true);
+            let x = step_x(step);
+            let (moved, cost) = point(canvas, (x, y), true);
             assert!(
                 shapes(&moved) >= MIX_SHAPES,
                 "dragging track {track}'s gain keeps the Mix drawn"
@@ -1304,24 +1305,27 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
                 moved.diagnostics().next().is_none(),
                 "the drag on track {track} is not refused"
             );
-            let gain = 4.0 * (1.0 + f64::from(step) * 8.0) / 55.0;
+            let gain = ((4.0 * ((x - slider.x) / slider.w).clamp(0.0, 1.0)) * 100.0 + 0.5).floor()
+                / 100.0;
             assert!(
-                shows_label(&moved, &format!("{gain:.2}×")),
-                "track {track} gain is drawn at this pointer position before release"
+                shows_label(&moved, &decibels(gain)),
+                "track {track} gain {} is drawn at this pointer position before release",
+                decibels(gain)
             );
             drags.push(cost);
         }
         if track == 0 {
             assert_eq!(read_mix(), before_drag, "pointer moves are provisional");
         }
-        let (released, cost) = point(canvas, (264.0, y), false);
+        let (released, cost) = point(canvas, (step_x(6), y), false);
         assert!(
             shapes(&released) >= MIX_SHAPES,
             "releasing track {track}'s gain keeps the Mix drawn"
         );
         drags.push(cost);
+        mix = released;
         if track == 0 {
-            regions.adopt(&released).expect("release updates Undo");
+            regions.adopt(&mix).expect("release updates Undo");
             let after_drag = read_mix();
             assert!(
                 after_drag["tracks"][0]["gain"]
@@ -1335,7 +1339,7 @@ fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
                 before_drag,
                 "one Undo restores the entire fader gesture"
             );
-            choose_menu(&mut regions, "Edit", "Redo");
+            mix = choose_menu(&mut regions, "Edit", "Redo");
             assert_eq!(read_mix(), after_drag);
         }
     }

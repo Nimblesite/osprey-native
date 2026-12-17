@@ -6,6 +6,13 @@ test ("the registry holds every example there is", \() =>
     _ = if (env "UPDATE" ?: "") == "1" => writeFile Registry::file text ?: 0 else 0
     expect ((readFile Registry::file ?: "") == text, true))
 
+test ("the upstream rectangle of a shortcut group follows its blank text rectangle", \() =>
+    places = Oracle::recorded ("rects", "kbd-group")
+    tree = Oracle::recorded ("trees", "kbd-group")
+    expect (listLength places, listLength tree)
+    expect (listGet places 4 ?: "missing", "")
+    expect (listGet places 5 ?: "missing", "185.36,134.5,103.67,20"))
+
 chosen () =
     only = env "ONLY" ?: ""
     filterList (shadcn_examples::Examples::names (), \name => only == "" || startsWith (name, only))

@@ -1,0 +1,17 @@
+// Upstream's examples/base/separator-list.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Separator
+
+(** Separators between name and value pairs. *)
+module SeparatorList
+    row number =
+        term = Elements::plain (shadcn_ui::TagTerm, "", [Elements::said "Item ${number}"])
+        description = Elements::plain (shadcn_ui::TagDefinition, "text-muted-foreground", [Elements::said "Value ${number}"])
+        Elements::plain (shadcn_ui::TagDefinitionList, "flex items-center justify-between", [term, description])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-2 text-sm", [
+    row 1, Separator::root (), row 2, Separator::root (), row 3
+    ])

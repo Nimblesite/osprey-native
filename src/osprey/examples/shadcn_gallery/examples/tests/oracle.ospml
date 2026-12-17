@@ -27,7 +27,9 @@ module Oracle
     export recorded (file, name) =
         text = "\n${readFile "${root}/${file}.txt" ?: ""}"
         after = listGet (split text "\n= ${name}\n" ?: []) 1 ?: ""
-        filterList (split (listGet (split after "\n= " ?: []) 0 ?: "") "\n" ?: [], \line => line != "")
+        lines = split (listGet (split after "\n= " ?: []) 0 ?: "") "\n" ?: []
+        // A blank text rectangle still occupies its node's position.
+        if file == "rects" => lines else filterList (lines, \line => line != "")
 
     (** The theme upstream was recorded in. *)
     export theme dark = shadcn::Themes::standard (if dark => design::Dark else design::Light)
@@ -81,7 +83,7 @@ module Oracle
     measured (name, parts) =
         rows = recorded ("trees", name)
         places = mapList (recorded ("rects", name), \line => mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
-        filterList (paired (rows, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !(unseen one.part || offstage one.place))
+        filterList (paired (rows, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !(unseen one.part))
 
     // Base UI keeps a hidden input beside a control for a form to read, and bare boxes that catch the Tab key and presses: nobody sees them. The recording left out what is there only to be heard.
     unseen (part : Part) =
@@ -102,6 +104,7 @@ module Oracle
                 [] => listReverse done
                 [part, ...others] => if
                     (listGet (split row "\t" ?: []) 1 ?: "") == "#" => paired (rest, listDrop places 1, parts, spare, done)
+                    offstage place => paired (rest, listDrop places 1, others, spare, done)
                     spare > 0 && isEmpty part.box.node.piece.kids && !stands (part, place) => paired (rest, places, others, satSub spare 1, listPrepend done (Measured(lit = false, part = part, place = [])))
                     else => paired (rest, listDrop places 1, others, spare, listPrepend done (Measured(lit = false, part = part, place = place)))
 
@@ -113,10 +116,11 @@ module Oracle
 
     spaceless text = replace text " " "" ?: text
 
+    // Upstream leaves some controls without a name, which ours never do, and writes a select's arrow into its own.
     // The recording cut a long name short at 120 letters, and wrote all the words of an element whose name it did not find.
     named (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
         unfound = want.label != "" && startsWith (spaceless (shadcn_ui::Reaches::words want), spaceless want.label)
-        if unfound || startsWith (own.label, want.label) && length want.label >= 120 => want.label else own.label
+        if want.label == "" && own.role == want.role || (replace want.label "▼" "" ?: "") == own.label || unfound || startsWith (own.label, want.label) && length want.label >= 120 => want.label else own.label
 
     // What of a look is painted: a layout's share of it is already held by where the box stands.
     traits (node : shadcn_ui::Grown) =
@@ -219,7 +223,7 @@ module Oracle
         recordedBefore = mapList (measured (name, flat (captured (theme, name), 0.0, 0.0, 0)), \(one : Measured) => one.part)
         title = "${name}, after control ${change.control}"
         match matching (before, recordedBefore, change.control)
-            None => ["${title}: there is no such control"]
+            None => if hiddenAway (flat (captured (theme, name), 0.0, 0.0, 0), recordedBefore, change.control) => [] else ["${title}: there is no such control"]
             Some number =>
                 memory = start (name, one)
                 after = shadcn_ui::Living::shown (shadcn_ui::Living::used (memory, one, number, way), one)
@@ -229,6 +233,11 @@ module Oracle
                 want = loosely (flat (shadcn_ui::Arranging::stage (node, 638.0, None), 0.0, 0.0, 0))
                 over = popups (title, mapList (mapList (shadcn_ui::Living::afloat after, popup (resting (theme, name), page)), \parts => filterList (parts, \part => !unseen part)), mapList (change.layers, layered (theme, source)))
                 mapList (listConcat (listConcat (tallied (title, page, want)) (compared (page, want, []))) over, \line => "${title}: ${line}")
+
+    // Whether the recording used a control that nobody sees.
+    hiddenAway (all : List<Part>, seen : List<Part>, control) =
+        isIt = \(part : Part) => part.box.node.piece.number == control
+        !isEmpty (filterList (all, isIt)) && isEmpty (filterList (seen, isIt))
 
     // The number of our part that stands where the recorded control does in reading order.
     matching (mine : List<Part>, theirs : List<Part>, control) = match mine

@@ -385,4 +385,5 @@ module Chart
     export figure (plot, hasLegend, label, classes) =
         paper = Art(view = Area(left = 0.0, top = 0.0, wide = 1.0, tall = 1.0), marks = [ChartDrawing(plot = plot, legend = hasLegend)])
         surface = Elements::named (Elements::drawing (paper, "size-full"), OtherRole, label)
-        Elements::styled (Elements::part (TagDiv, SlotChart, [], [surface]), classes)
+        chart = Elements::part (TagDiv, SlotChart, [], [surface])
+        Elements::styled (chart, "flex aspect-video justify-center text-xs ${classes}")

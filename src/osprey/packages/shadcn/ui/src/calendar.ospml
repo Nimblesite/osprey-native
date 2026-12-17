@@ -99,7 +99,7 @@ module Calendar
         use name <- andThen (dayName (month, cell))
         standard = "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none"
         withToday = if today (month, cell.date) => "${standard} bg-muted text-foreground data-[selected=true]:rounded-none" else standard
-        classes = if cell.outside => "${withToday} text-muted-foreground" else withToday
+        classes = if cell.outside => "${withToday} text-muted-foreground aria-selected:text-muted-foreground" else withToday
         item = Elements::plain (TagTableCell, classes, [dayButton (home, month, cell.date, name)])
         props = [Trait(name = TraitAriaSelected, value = ValTrue), Trait(name = TraitDataSelected, value = ValTrue)]
         Success(value = Elements::marked (item, home, dateKey cell.date, Unspoken, props, []))
@@ -117,7 +117,7 @@ module Calendar
         _ => Error(message = "calendar grid ends during a week")
 
     caption title =
-        label = Elements::plain (TagSpan, "font-medium select-none text-sm", [Elements::said title])
+        label = Elements::named (Elements::plain (TagSpan, "font-medium select-none text-sm", [Elements::said title]), OtherRole, title)
         Elements::box ("flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)", [label])
 
     (** A month with a caption and day selection. The caller can supply its month navigation controls.
@@ -154,7 +154,10 @@ module Calendar
         use rows <- andThen (weeks (home, spec, days, []))
         title = "${name} ${spec.year}"
         body = Elements::plain (TagTableBody, "", rows)
-        table = Elements::called (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec.first, body]), title)
-        sheet = Elements::box ("relative flex w-full flex-col gap-4", listConcat navigation [caption title, table])
-        one = Elements::part (TagDiv, SlotCalendar, [], [sheet])
+        table = Elements::named (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec.first, body]), OtherRole, title)
+        month = Elements::box ("flex w-full flex-col gap-4", [caption title, table])
+        nav = Elements::plain (TagNav, "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1", navigation)
+        panes = if isEmpty navigation => [month] else [nav, month]
+        months = Elements::box ("relative flex flex-col gap-4 md:flex-row", panes)
+        one = Elements::part (TagDiv, SlotCalendar, [], [months])
         Success(value = Elements::dressed (Elements::styled (one, "w-fit bg-background group/calendar ${classes}"), [CnCalendar]))

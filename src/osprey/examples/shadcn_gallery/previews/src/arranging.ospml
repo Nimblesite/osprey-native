@@ -345,6 +345,12 @@ module Arranging
         y = if !(auto pins.top) => edge.top + solved (pins.top, roomY) + points lay.margin.top else if !(auto pins.bottom) => tall - edge.bottom - solved (pins.bottom, roomY) - box.tall - points lay.margin.bottom else hung.y + points lay.margin.top
         nudged (Spot(x = x, y = y, box = box), roomX, roomY)
 
+    // An aspect ratio supplies a preferred height. Visible content can make the box taller.
+    aspect (node : Grown, wide, inner, edges, room) =
+        lay = node.dress.lay
+        minimum = if lay.clips => edges else (filled (node, inner, None)).tall + edges
+        heldTall (lay, room, max minimum (wide / lay.ratio))
+
     (** `node` laid out `wide` points wide, and `tall` when that is settled, in a room whose height may be. *)
     export arrange (node : Grown, wide, tall, room) =
         lay = node.dress.lay
@@ -355,7 +361,7 @@ module Arranging
             Some _ => tall
             None => match set (lay.tall, room)
                 Some high => Some(value = heldTall (lay, room, high))
-                None => if lay.ratio > 0.0 => Some(value = wide / lay.ratio) else None
+                None => if lay.ratio > 0.0 => Some(value = aspect (node, wide, inner, around, room)) else None
         content = match said
             Some high => filled (node, inner, Some(value = max 0.0 (high - around)))
             None => filled (node, inner, None)

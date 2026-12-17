@@ -42,7 +42,7 @@ module Body
     // A space at either end of a run belongs between its words and the next run's.
     pieced style = \(read : Read, piece) => match piece
         "" => read(spaced = true)
-        _ => Read(words = listAppend read.words (shadcn_ui::Word(text = piece, look = style, coded = false, spaced = read.spaced)), spaced = true)
+        _ => Read(words = listAppend read.words (gallery::Word(text = piece, look = style, coded = false, spaced = read.spaced)), spaced = true)
 
     plain (read : Read, style, text) =
         done = foldList (split text " " ?: [text], read, pieced style)
@@ -50,7 +50,7 @@ module Body
 
     coded (read : Read, style : design::BoxStyle, text) =
         small = mono (style.ink, style.text.size * 0.85, style.text.lineHeight)
-        Read(words = listAppend read.words (shadcn_ui::Word(text = text, look = small, coded = true, spaced = read.spaced)), spaced = false)
+        Read(words = listAppend read.words (gallery::Word(text = text, look = small, coded = true, spaced = read.spaced)), spaced = false)
 
     run style = \(all, one) => match one
         shadcn_content::Plain text => plain (all, style, text)

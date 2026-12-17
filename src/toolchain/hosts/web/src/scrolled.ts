@@ -1,5 +1,4 @@
-// Where a page drawn on FerroUI's canvas is scrolled ([SHADCN-GALLERY-PAGE]): the `browser` namespace's `scrolled` answers once
-// the page has moved far enough from where the application last knew it, so a long page sends only what is near the screen.
+// The position and height of the window over FerroUI's canvas ([SHADCN-GALLERY-PAGE]), so a long page only sends what is near it.
 
 import type { Completion } from "../../../vscode-extension/client/src/osprey-ui/asks";
 
@@ -12,25 +11,29 @@ function top(root: HTMLElement): number {
   return Number.isFinite(said) ? said : 0;
 }
 
-/** Answer when the page is `by` points or more from `known`, or at once when `known` is empty. */
-export function scrolled(known: string, by: string, signal: AbortSignal): Promise<Completion> {
+/** Answer on a change of height, a movement of `by` points, or an initial request with no known position. */
+export function scrolled(known: string, by: string, height: string, signal: AbortSignal): Promise<Completion> {
   if (signal.aborted) return Promise.reject(signal.reason);
   const root = document.getElementById(ROOT);
   if (root === null) return Promise.reject(new Error(`The page has no #${ROOT}`));
-  const [from, step] = [Number(known), Number(by)];
-  if (known !== "" && !(Number.isFinite(from) && step > 0)) return Promise.reject(new Error("scrolled needs a place and a distance"));
+  const [from, step, tall] = [Number(known), Number(by), Number(height)];
+  if (known !== "" && (![from, step, tall].every(Number.isFinite) || step <= 0 || tall <= 0)) {
+    return Promise.reject(new Error("scrolled needs a place, a distance and a viewport height"));
+  }
   const here = (): Completion => ({ detail: JSON.stringify({ top: top(root), tall: window.innerHeight }) });
-  const moved = (): boolean => known === "" || Math.abs(top(root) - from) >= step;
-  if (moved()) return Promise.resolve(here());
+  const changed = (): boolean => known === "" || window.innerHeight !== tall || Math.abs(top(root) - from) >= step;
+  if (changed()) return Promise.resolve(here());
   return new Promise((resolve, reject) => {
     const done = new AbortController();
-    const watch = new MutationObserver(() => {
-      if (!moved()) return;
-      watch.disconnect();
-      done.abort();
+    const check = (): void => {
+      if (!changed()) return;
+      stop();
       resolve(here());
-    });
+    };
+    const watch = new MutationObserver(check);
+    const stop = (): void => { watch.disconnect(); done.abort(); };
     watch.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-valuenow"] });
-    signal.addEventListener("abort", () => { watch.disconnect(); reject(signal.reason); }, { once: true, signal: done.signal });
+    window.addEventListener("resize", check, { signal: done.signal });
+    signal.addEventListener("abort", () => { stop(); reject(signal.reason); }, { once: true, signal: done.signal });
   });
 }

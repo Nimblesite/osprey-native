@@ -11,12 +11,14 @@ module Scrolling
     margin = 900.0
     stride = 300.0
 
-    asked (known, by) = ui::Requests::ask (ticket, ui::HostCall(hostNamespace = "browser", hostOperation = "scrolled", hostArguments = [ui::Header(headerName = known, headerValue = by)], hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))
+    asked (known, by, tall) =
+        arguments = [ui::Header(headerName = known, headerValue = by), ui::Header(headerName = "height", headerValue = tall)]
+        ui::Requests::ask (ticket, ui::HostCall(hostNamespace = "browser", hostOperation = "scrolled", hostArguments = arguments, hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))
 
     (** Asks where the page is now. *)
-    export first () = asked ("", "")
+    export first () = asked ("", "", "")
 
-    following (window : Window) = asked ("${window.top}", "${stride}")
+    following (window : Window) = asked ("${window.top}", "${stride}", "${window.tall}")
 
     told result =
         use detail <- andThen result

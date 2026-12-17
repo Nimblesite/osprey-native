@@ -144,9 +144,11 @@ Done:
   from Inter (`osprey test src/osprey/examples/shadcn_gallery/letters/tests`)
 - [x] All 198 pages laid out at upstream's sizes and spaces: headings, paragraphs, lists, tables, code, callouts, steps and tabs
 - [x] The three tabs brought over and checked against upstream: 66 pages with 503 previews, 65 with 493, 67 with 501
-- [x] Every one of those previews is drawn. Upstream's own examples, opened in Chromium at the pin, are kept as element trees with their
-  `nova` and `rhea` classes; `previews` lays them out and paints them in Osprey (`osprey test src/osprey/examples/shadcn_gallery/previews/tests`)
-- [x] 66 component journeys press, open, choose and close them (`previews/e2e`), in CI with 95% of the engine's lines covered
+- [x] Upstream's own examples, opened in Chromium at the pin, are kept as element trees with their `nova` and `rhea` classes. They are a
+  test oracle only (`examples/recording`, `osprey test src/osprey/examples/shadcn_gallery/examples/recording/tests`); the gallery never draws them
+- [ ] Every example is written with `@osprey/shadcn` components in `examples/src`. The gallery shows only those that stand, read, look and react
+  as upstream's (`osprey test src/osprey/examples/shadcn_gallery/examples/tests`, which writes the shown list); the rest say Coming Soon
+- [x] 66 component journeys press, open, choose and close them (`journeys`)
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward
 - [x] View Code, Copy, the family tabs, previous and next

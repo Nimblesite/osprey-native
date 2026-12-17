@@ -58,8 +58,8 @@ module Gridding
             if
                 shareOf track > 0.0 => max 0.0 (left * shareOf track / shares)
                 track != Content => own
-                left < 0.0 => own + left * (own - low) / max 0.01 (sum wanted - sum needed)
-                shares == 0.0 && lay.along == Normal => own + left / toFloat (max 1 autos)
+                left < 0.0 => max low (own + left * (own - low) / max 0.01 (sum wanted - sum needed))
+                shares == 0.0 && stretched lay.along => own + left / toFloat (max 1 autos)
                 else => own)
 
     upTo (sizes, count) = listReverse (listDrop (listReverse sizes) (satSub (listLength sizes) count))
@@ -72,11 +72,11 @@ module Gridding
 
     stretched hold = hold == Normal || hold == Fill
 
-    boxed (lay : Lay, columns, arrange, across) = \(one : Tenant) =>
+    boxed (lay : Lay, columns, gap, arrange, across) = \(one : Tenant) =>
         own = one.node.dress.lay
-        cell = over (columns, lay.columnGap, one.column, one.columns) - Growing::sideways own
+        cell = over (columns, gap, one.column, one.columns) - Growing::sideways own
         free = own.margin.left == Unset || own.margin.right == Unset
-        wide = if stretched (held (lay.itemsAlong, own.selfAlong)) && !free && own.ratio == 0.0 => across (one.node, cell, cell) else across (one.node, cell, min one.node.most (max one.node.least cell))
+        wide = if stretched (held (lay.itemsAlong, own.selfAlong)) && !free && (own.ratio == 0.0 || own.tall == Unset) => across (one.node, cell, cell) else across (one.node, cell, min one.node.most (max one.node.least cell))
         Seat(tenant = one, cell = cell, box = arrange (one.node, wide, None, None))
 
     vertical (lay : Lay) = Growing::points lay.margin.top + Growing::points lay.margin.bottom
@@ -86,7 +86,7 @@ module Gridding
         Back => free
         _ => 0.0
 
-    spot (lay : Lay, columns, rows, arrange) = \(seat : Seat) =>
+    spot (lay : Lay, columns, colGap, lead, rows, arrange) = \(seat : Seat) =>
         one = seat.tenant
         own = one.node.dress.lay
         high = (listGet rows one.row ?: 0.0) - vertical own
@@ -94,17 +94,21 @@ module Gridding
         box = if stretched down && own.tall == Unset && own.ratio == 0.0 && abs (high - seat.box.tall) > 0.005 => arrange (one.node, seat.box.wide, Some(value = high), Some(value = high)) else seat.box
         free = seat.cell - box.wide
         left = if own.margin.left == Unset && own.margin.right == Unset => free / 2.0 else if own.margin.left == Unset => free else Growing::points own.margin.left + share (held (lay.itemsAlong, own.selfAlong), free)
-        Spot(x = from (columns, lay.columnGap, one.column) + left, y = from (rows, lay.rowGap, one.row) + Growing::points own.margin.top + share (down, high - box.tall), box = box)
+        Spot(x = lead + from (columns, colGap, one.column) + left, y = from (rows, lay.rowGap, one.row) + Growing::points own.margin.top + share (down, high - box.tall), box = box)
 
     (** The items of a grid in their cells. *)
     export filled (lay : Lay, kids, wide, tall, arrange, across) =
         columns = count (lay, kids)
         tenants = seated (kids, columns, 0, 0, [])
         sizes = widths (lay, tenants, columns, wide)
-        seats = mapList (tenants, boxed (lay, sizes, arrange, across))
+        free = wide - sum sizes - lay.columnGap * toFloat (satSub columns 1)
+        placed = Flexing::placed (lay.along, free, columns)
+        lead = listGet placed 0 ?: 0.0
+        colGap = lay.columnGap + (listGet placed 1 ?: 0.0)
+        seats = mapList (tenants, boxed (lay, sizes, colGap, arrange, across))
         lines = foldList (tenants, 0, \(all, one) => max all (satAdd one.row 1))
         natural = mapList (range (0, lines) |> toList, \row => foldList (seats, 0.0, \(most, seat : Seat) => if seat.tenant.row == row => max most (seat.box.tall + vertical seat.tenant.node.dress.lay) else most))
         gaps = lay.rowGap * toFloat (satSub lines 1)
         spare = max 0.0 (Arranging::known (tall, 0.0) - sum natural - gaps)
         rows = mapList (natural, \one => one + spare / toFloat (max 1 lines))
-        Filling(tall = sum rows + gaps, spots = mapList (seats, spot (lay, sizes, rows, arrange)), runs = [])
+        Filling(tall = sum rows + gaps, spots = mapList (seats, spot (lay, sizes, colGap, lead, rows, arrange)), runs = [])

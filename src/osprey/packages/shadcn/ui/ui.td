@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import design::BoxStyle design::Edit design::Edges design::Corners shadcn_ui::Want ui::Axis
+# osprey import design::BoxStyle design::Edit design::Edges design::Corners shadcn_ui::Want shadcn_ui::ChartPlot ui::Axis
 
 # Where something is drawn, in points.
 type Area {
@@ -325,6 +325,7 @@ type Seat {
 union Mark {
     Outline { fill: String, stroke: String, width: Float, points: List<Float> }
     Lettered { fill: String, size: Float, weight: Int, x: Float, y: Float, text: String }
+    ChartDrawing { plot: ChartPlot, legend: Bool }
 }
 
 # A picture: the part of the plane it shows, and its marks from the back.

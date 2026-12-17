@@ -22,16 +22,16 @@ module Chart
     // Whether `v` is a room: finite and not below zero.
     roomy v = finite v && v >= 0.0
 
-    (** The room the axis takes under the plot: a label's height and its margin when labels are written, and nothing otherwise.
+    (** The room the axis takes under the plot when labels are written.
     # Examples
     ```osprey
-    print "${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = true, labelTall = 16.0, tickMargin = 10.0))} ${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = false, labelTall = 16.0, tickMargin = 10.0))}"
+    print "${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0))} ${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = false, tall = 26.0, tickMargin = 10.0))}"
     ```
     ```output
     26.0 0.0
     ```
     *)
-    export axisRoom (axis : ChartAxis) = if axis.labels => axis.labelTall + axis.tickMargin else 0.0
+    export axisRoom (axis : ChartAxis) = if axis.labels => axis.tall else 0.0
 
     // `text-xs` in `ink`: the chart's own words, as its container dresses them.
     small (theme, ink) = match shadcn::Utilities::read (theme, "text-xs")
@@ -73,7 +73,7 @@ module Chart
     spared (plot : ChartPlot) =
         m = plot.margins
         axis = plot.axis
-        roomy m.top && roomy m.right && roomy m.bottom && roomy m.left && roomy axis.labelTall && roomy axis.tickMargin && roomy plot.radius
+        roomy m.top && roomy m.right && roomy m.bottom && roomy m.left && roomy axis.tall && roomy axis.tickMargin && roomy plot.radius
 
     // The plot's room in `frame`, or why there is none.
     room (plot : ChartPlot, frame : Area) =
@@ -81,18 +81,19 @@ module Chart
         if
             !(placed frame) => Error(message = "the frame has no room, or its corner is not a number")
             !(spared plot) => Error(message = "a margin, the axis' room or the bars' radius is below zero or not a number")
-            inner.wide <= 0.0 || inner.tall <= 0.0 => Error(message = "the margins and the axis leave the frame no plot")
+            !placed inner => Error(message = "the margins and the axis leave the frame no plot")
             else => Success(value = inner)
 
     // Where a value crosses the plot: `most` at the top and `least` at the bottom, so a bar stands on zero. The domain spans zero, or nothing can.
     scaled (plot : ChartPlot, inner : Area) =
         least = plot.least
         most = plot.most
+        domain = most - least
         if
-            !(finite least) || !(finite most) => Error(message = "an end of the domain is not a number")
+            !(finite domain) => Error(message = "the domain has no finite span")
             least >= most => Error(message = "the domain from ${least} to ${most} is empty")
             least > 0.0 || most < 0.0 => Error(message = "the domain from ${least} to ${most} leaves out zero, where a bar begins")
-            else => Success(value = \value => inner.top + inner.tall * (most - value) / (most - least))
+            else => Success(value = \value => inner.top + inner.tall * ((most - value) / domain))
 
     // `value` ticked across the plot, or why it cannot be.
     ticked (plot : ChartPlot, rule, all : List<ChartTick>, value) = if
@@ -104,7 +105,7 @@ module Chart
     crossed (plot : ChartPlot, rule) = foldList (plot.ticks, Success(value = []), \(soFar, value) => andThen (soFar, \all => ticked (plot, rule, all, value)))
 
     // The width of one bar: what a band leaves after a tenth free on each side and the gaps between the series.
-    barWide (bandWide, count) = (bandWide - 2.0 * (bandWide / tenth) - toFloat (satSub count 1) * groupGap) / toFloat count
+    barWide (bandWide, count) = floor ((bandWide - 2.0 * (bandWide / tenth) - toFloat (satSub count 1) * groupGap) / toFloat count)
 
     // Where row `at`'s band starts: from the left, or from the right when the chart is mirrored, as upstream's `reversed` axis runs.
     bandLeft (plot : ChartPlot, inner : Area, bandWide, at) = if plot.mirrored => inner.left + inner.wide - (toFloat at + 1.0) * bandWide else inner.left + toFloat at * bandWide
@@ -114,12 +115,14 @@ module Chart
         foot = rule 0.0
         head = rule value
         area = Area(left = slice.left + slice.wide / tenth + toFloat at * (wide + groupGap), top = min foot head, wide = wide, tall = abs (head - foot))
-        ChartBar(row = row, series = at, value = value, area = area, token = one.token)
+        ChartBar(row = row, series = at, value = value, area = area, colour = one.colour)
 
     // One bar: series `at` of row `row`, in its band; or why it cannot be, by name.
+    wrongCount (plot : ChartPlot, datum : ChartDatum) = "the row `${datum.label}` has ${listLength datum.values} values for ${listLength plot.series} series"
+
     bar (plot : ChartPlot, datum : ChartDatum, slice : Area, wide, rule, row, at, one : ChartSeries) = match listGet datum.values at
-        None => Error(message = "the row `${datum.label}` has ${listLength datum.values} values for ${listLength plot.series} series")
-        Some value => if
+        Error _ => Error(message = wrongCount (plot, datum))
+        Success value => if
             !(finite value) => Error(message = "the `${one.label}` of the row `${datum.label}` is not a number")
             value < plot.least || value > plot.most => Error(message = "the `${one.label}` of the row `${datum.label}`, ${value}, lies outside the domain")
             else => Success(value = stood (slice, wide, rule, row, at, one, value))
@@ -132,7 +135,7 @@ module Chart
     // Every row's bars, or the first row with one that cannot be.
     rowed (plot : ChartPlot, inner : Area, bandWide, wide, rule, rest : List<ChartDatum>, at, done) = match rest
         [] => Success(value = foldList (listReverse done, [], \(all, mine) => listConcat all mine))
-        [datum, ...more] =>
+        [datum, ...more] => if listLength datum.values != listLength plot.series => Error(message = wrongCount (plot, datum)) else
             slice = Area(left = bandLeft (plot, inner, bandWide, at), top = inner.top, wide = bandWide, tall = inner.tall)
             andThen (barred (plot, datum, slice, wide, rule, at, plot.series, 0, []), \mine => rowed (plot, inner, bandWide, wide, rule, more, satAdd at 1, listPrepend done mine))
 
@@ -155,9 +158,9 @@ module Chart
     (** `plot` measured in `frame`: the room its bars have, every band, every bar and every tick. The first thing that cannot be measured is an error that names it: a frame without room, a margin or radius below zero, a domain that is empty or leaves out zero, a tick outside the domain, a row with another count of values than series, a value outside the domain, or a band too narrow for its gaps. Rows with no label write none; a row's value of zero draws no bar.
     # Examples
     ```osprey
-    series = [shadcn_ui::ChartSeries(label = "Desktop", token = shadcn::TokenChart2), shadcn_ui::ChartSeries(label = "Mobile", token = shadcn::TokenChart1)]
+    series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
     rows = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", values = [400.0, 50.0])]
-    axis = shadcn_ui::ChartAxis(labels = true, labelTall = 16.0, tickMargin = 10.0)
+    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
     margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
     plot = shadcn_ui::ChartPlot(series = series, data = rows, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 400.0, ticks = [0.0, 200.0, 400.0])
     frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 310.0, tall = 146.0)
@@ -166,22 +169,20 @@ module Chart
         Success g => match g.bars
             [] => "no bars"
             [one, ..._] => "${g.plot.left} ${g.plot.top} ${g.plot.wide} ${g.plot.tall} ${length g.bands} ${length g.bars} ${length g.ticks} ${one.row} ${one.series} ${one.value} ${one.area.left} ${one.area.top} ${one.area.wide} ${one.area.tall}"
-    print (shown (plot, frame))
-    print (shown (plot(mirrored = true), frame))
-    print (shown (plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0])]), frame))
-    print (shown (plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 500.0])]), frame))
-    print (shown (plot(least = 100.0), frame))
-    print (shown (plot(most = 0.0), frame))
-    print (shown (plot(series = []), frame))
-    print (shown (plot(ticks = [500.0]), frame))
-    print (shown (plot, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 10.0, tall = 10.0)))
-    print (shown (plot, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 16.0, tall = 146.0)))
-    print (shown (plot(data = []), frame))
+    variants = [plot, plot(mirrored = true),
+        plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0])]),
+        plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0, 10.0])]),
+        plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 500.0])]),
+        plot(least = 100.0), plot(most = 0.0), plot(series = []), plot(ticks = [500.0])]
+    fixed = mapList (variants, \one => shown (one, frame))
+    resized = [shown (plot, frame(wide = 10.0, tall = 10.0)), shown (plot, frame(wide = 16.0)), shown (plot(data = []), frame)]
+    print (join (listConcat fixed resized) "\n")
     ```
     ```output
     5.0 5.0 300.0 110.0 2 4 3 0 0 200.0 20.0 60.0 58.0 55.0
     5.0 5.0 300.0 110.0 2 4 3 0 0 200.0 170.0 60.0 58.0 55.0
     the row `Jan` has 1 values for 2 series
+    the row `Jan` has 3 values for 2 series
     the `Mobile` of the row `Jan`, 500.0, lies outside the domain
     the domain from 100.0 to 400.0 leaves out zero, where a bar begins
     the domain from 0.0 to 0.0 is empty
@@ -192,7 +193,11 @@ module Chart
     no bars
     ```
     *)
-    export laid (plot : ChartPlot, frame : Area) =
+    export laid (plot, frame) = match try (measured (plot, frame))
+        Success drawing => drawing
+        Error fault => Error(message = "chart geometry: ${toString fault.kind}")
+
+    measured (plot : ChartPlot, frame : Area) =
         use inner <- andThen (room (plot, frame))
         use rule <- andThen (scaled (plot, inner))
         use ticks <- andThen (crossed (plot, rule))
@@ -208,17 +213,20 @@ module Chart
     (** The row whose band the point `x`, `y` is on, as a tooltip asks for it: the point is inside the frame, and `x` inside that row's band; otherwise none.
     # Examples
     ```osprey
-    series = [shadcn_ui::ChartSeries(label = "Desktop", token = shadcn::TokenChart2), shadcn_ui::ChartSeries(label = "Mobile", token = shadcn::TokenChart1)]
+    series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
     rows = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", values = [400.0, 50.0])]
-    axis = shadcn_ui::ChartAxis(labels = true, labelTall = 16.0, tickMargin = 10.0)
+    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
     margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
     plot = shadcn_ui::ChartPlot(series = series, data = rows, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 400.0, ticks = [0.0, 200.0, 400.0])
+    found (g, x, y) = match shadcn_ui::Chart::band (g, x, y)
+        Some index => "${index}"
+        None => "none"
     match shadcn_ui::Chart::laid (plot, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 310.0, tall = 146.0))
         Error message => print message
-        Success g => print "${shadcn_ui::Chart::band (g, 100.0, 50.0)} ${shadcn_ui::Chart::band (g, 200.0, 140.0)} ${shadcn_ui::Chart::band (g, 320.0, 50.0)} ${shadcn_ui::Chart::band (g, 160.0, 146.0)} ${shadcn_ui::Chart::band (g, 2.0, 50.0)}"
+        Success g => print "${found (g, 100.0, 50.0)} ${found (g, 200.0, 140.0)} ${found (g, 320.0, 50.0)} ${found (g, 160.0, 146.0)} ${found (g, 2.0, 50.0)}"
     ```
     ```output
-    Some(value = 0) Some(value = 1) None None None
+    0 1 none none none
     ```
     *)
     export band (geometry : ChartGeometry, x, y) = if Areas::contains (geometry.frame, x, y) => holding (geometry.bands, x) else None
@@ -229,8 +237,13 @@ module Chart
     // The lines crossing the plot at every tick, one point wide, as upstream's `CartesianGrid`.
     lines (geometry : ChartGeometry, colour : design::Rgba, depth) = mapList (geometry.ticks, \(one : ChartTick) => ui::Scenes::strip ([geometry.plot.left, one.y, geometry.plot.left + geometry.plot.wide, one.y], packed colour, 1.0, depth))
 
+    seriesColour (theme : shadcn::Theme, colour) = match colour
+        ChartToken token => shadcn::Themes::colour (theme, token)
+        ChartSolid resolved => Success(value = resolved)
+        ChartAppearance light dark => Success(value = if theme.appearance == design::Dark => dark else light)
+
     // One bar in its series' colour, or nothing when it has no height; an error names the token `theme` lacks.
-    filled (theme, one : ChartBar, radius, depth) = match shadcn::Themes::colour (theme, one.token)
+    filled (theme, one : ChartBar, radius, depth) = match seriesColour (theme, one.colour)
         Error message => Error(message = message)
         Success colour => if one.area.tall <= 0.0 || one.area.wide <= 0.0 => Success(value = []) else Success(value = Painter::fill (colour, one.area, radius, depth))
 
@@ -249,20 +262,20 @@ module Chart
     (** `geometry` drawn in its frame from the back: the lines crossing the plot at every tick when `plot` has a grid, the bars in their series' tokens, then the axis labels `tickMargin` below the plot. An error names the first token or class `theme` lacks.
     # Examples
     ```osprey
-    series = [shadcn_ui::ChartSeries(label = "Desktop", token = shadcn::TokenChart2), shadcn_ui::ChartSeries(label = "Mobile", token = shadcn::TokenChart1)]
+    series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
     rows = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", values = [400.0, 50.0])]
-    axis = shadcn_ui::ChartAxis(labels = true, labelTall = 16.0, tickMargin = 10.0)
+    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
     margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
     plot = shadcn_ui::ChartPlot(series = series, data = rows, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 400.0, ticks = [0.0, 200.0, 400.0])
     frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 310.0, tall = 146.0)
-    shown (theme, p) = match shadcn_ui::Chart::laid (p, frame)
+    shown (theme, p, f) = match shadcn_ui::Chart::laid (p, f)
         Error message => message
         Success g => match shadcn_ui::Chart::drawn (theme, p, g, 0)
             Error message => message
             Success shapes => "${length shapes}"
     match shadcn::Themes::standard design::Light
         Error message => print message
-        Success theme => print "${shown (theme, plot)} ${shown (theme, plot(grid = false, axis = axis(labels = false)))} ${shown (theme, plot(data = []))}"
+        Success theme => print "${shown (theme, plot, frame)} ${shown (theme, plot(grid = false, axis = axis(labels = false)), frame)} ${shown (theme, plot(data = []), frame)}"
     ```
     ```output
     9 4 3
@@ -285,10 +298,10 @@ module Chart
     items (theme, look : design::BoxStyle, rest : List<ChartSeries>, x, top, depth) = match rest
         [] => Success(value = [])
         [one, ...more] =>
-            mine = match shadcn::Themes::colour (theme, one.token)
+            mine = match seriesColour (theme, one.colour)
                 Error message => Error(message = message)
                 Success colour => Success(value = item (look, colour, one, x, top, depth))
-            andThen (mine, \drawn => andThen (items (theme, look, more, x + chip + before + Painter::wide (look, one.label) + apart, top, depth), \others => Success(value = listConcat drawn others)))
+            andThen (mine, \painted => andThen (items (theme, look, more, x + chip + before + Painter::wide (look, one.label) + apart, top, depth), \others => Success(value = listConcat painted others)))
 
     (** How tall upstream's legend is in `theme`: `pt-3` over one line of the chart's `text-xs` words. An error names what `theme` lacks.
     # Examples
@@ -310,7 +323,7 @@ module Chart
     (** The legend of `series` in the box `area`, as upstream's `ChartLegendContent` dresses it at the bottom of a chart: the items in one row, centred across `area`, `12.0` below its top; the box is `legendTall` tall. The words wear `text-xs` in the foreground token, as the legend sets no colour of its own. An error names the first token or class `theme` lacks.
     # Examples
     ```osprey
-    series = [shadcn_ui::ChartSeries(label = "Desktop", token = shadcn::TokenChart2), shadcn_ui::ChartSeries(label = "Mobile", token = shadcn::TokenChart1)]
+    series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
     match shadcn::Themes::standard design::Light
         Error message => print message
         Success theme => match shadcn_ui::Chart::legend (theme, series, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 300.0, tall = 28.0), 0)
@@ -325,3 +338,51 @@ module Chart
         use look <- andThen (worded (theme, shadcn::TokenForeground))
         wide = foldList (series, 0.0, \(all, one : ChartSeries) => all + chip + before + Painter::wide (look, one.label)) + toFloat (satSub (listLength series) 1) * apart
         items (theme, look, series, area.left + (area.wide - wide) / 2.0, area.top + below, depth)
+
+    (** Draws a chart in its allocated scene area, with room below the plot for a legend when requested.
+    # Examples
+    ```osprey
+    row = ChartDatum(label = "May", values = [2.0])
+    series = ChartSeries(label = "Visits", colour = ChartToken(token = shadcn::TokenChart1))
+    axis = ChartAxis(labels = false, tall = 0.0, tickMargin = 0.0)
+    margins = ChartMargins(left = 5.0, right = 5.0, top = 5.0, bottom = 5.0)
+    plot = ChartPlot(series = [series], data = [row], axis = axis, margins = margins, grid = false, radius = 0.0, mirrored = false, least = 0.0, most = 4.0, ticks = [])
+    area = Area(left = 0.0, top = 0.0, wide = 200.0, tall = 160.0)
+    match shadcn::Themes::standard design::Light
+        Error message => print message
+        Success theme => match Chart::painted (theme, plot, true, area, 0)
+            Error message => print message
+            Success shapes => print (length shapes)
+    ```
+    ```output
+    3
+    ```
+    *)
+    export painted (theme, plot : ChartPlot, hasLegend, area : Area, depth) =
+        use reserved <- andThen (if hasLegend && !isEmpty plot.series => legendTall theme else Success(value = 0.0))
+        frame = area(tall = area.tall - reserved)
+        use geometry <- andThen (laid (plot, frame))
+        use shapes <- andThen (drawn (theme, plot, geometry, depth))
+        key = area(top = area.top + frame.tall, tall = reserved)
+        use labels <- andThen (if reserved > 0.0 => legend (theme, plot.series, key, depth) else Success(value = []))
+        Success(value = listConcat shapes labels)
+
+    (** A chart container which measures and draws its plot in its actual space on the scene.
+    # Examples
+    ```osprey
+    series = ChartSeries(label = "Visitors", colour = ChartToken(token = shadcn::TokenChart2))
+    row = ChartDatum(label = "June", values = [90.0])
+    axis = ChartAxis(labels = true, tall = 30.0, tickMargin = 10.0)
+    margins = ChartMargins(left = 5.0, right = 5.0, top = 5.0, bottom = 5.0)
+    plot = ChartPlot(series = [series], data = [row], axis = axis, margins = margins, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 100.0, ticks = [0.0, 50.0, 100.0])
+    chart = Chart::figure (plot, false, "June visitors", "w-full")
+    print "${contains chart.classes "w-full"} ${length chart.kids}"
+    ```
+    ```output
+    true 1
+    ```
+    *)
+    export figure (plot, hasLegend, label, classes) =
+        paper = Art(view = Area(left = 0.0, top = 0.0, wide = 1.0, tall = 1.0), marks = [ChartDrawing(plot = plot, legend = hasLegend)])
+        surface = Elements::named (Elements::drawing (paper, "size-full"), OtherRole, label)
+        Elements::styled (Elements::part (TagDiv, SlotChart, [], [surface]), classes)

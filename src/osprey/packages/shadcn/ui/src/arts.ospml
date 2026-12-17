@@ -92,6 +92,7 @@ module Arts
     turnedMark (middleX, middleY, angle) = \(one : Mark) => match one
         Outline fill stroke width points => Outline(fill = fill, stroke = stroke, width = width, points = gathered (mapList (pairs points, \(point : List<float>) => spun (listGet point 0 ?: 0.0, listGet point 1 ?: 0.0, middleX, middleY, angle))))
         Lettered fill size weight x y text => Lettered(fill = fill, size = size, weight = weight, x = listGet (spun (x, y, middleX, middleY, angle)) 0 ?: x, y = listGet (spun (x, y, middleX, middleY, angle)) 1 ?: y, text = text)
+        ChartDrawing _ _ => one
 
     (** `art` turned by `degrees` clockwise about the middle of its view.
     # Examples
@@ -151,6 +152,9 @@ module Arts
     drawnMark (theme, look, view, area, scale, depth) = \(one : Mark) => match one
         Outline fill stroke width points => listConcat (filled (theme, look, view, area, scale, depth, fill, points)) (stroked (theme, look, view, area, scale, depth, stroke, width, points))
         Lettered fill size weight x y text => worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text)
+        ChartDrawing plot legend => match Chart::painted (theme, plot, legend, area, depth)
+            Success shapes => shapes
+            Error message => Painter::placed (look, area.left, area.top, Painter::wrap (look, area.wide, message))
 
     (** `art` drawn to fit `area` as an SVG's `xMidYMid meet` would: scaled evenly and centred, its lines `width` thick, its words on their baselines, all in `look`'s ink where they say `current` and at `look`'s opacity.
     # Examples

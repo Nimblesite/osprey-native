@@ -1,0 +1,41 @@
+// [SHADCN-COMPONENTS] A package consumer lays out the same chart at two widths.
+namespace shadcnuitests
+
+module ChartJourney
+    sample () =
+        points = [shadcn_ui::ChartDatum(label = "May", values = [120.0, 60.0]), shadcn_ui::ChartDatum(label = "June", values = [90.0, 150.0])]
+        series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2))]
+        axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
+        margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
+        shadcn_ui::ChartPlot(series = series, data = points, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 200.0, ticks = [0.0, 100.0, 200.0])
+
+    render (theme, model, width) =
+        figure = shadcn_ui::Living::numbered (shadcn_ui::Chart::figure (model, false, "Visits in May and June", "w-full h-[200px] aspect-auto"), 0)
+        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = width, tall = 900.0, mirrored = false)
+        wardrobe = shadcn_ui::Dressing::wardrobe (setting, figure, [])
+        piece = shadcn_ui::Dressing::piece (setting, figure, wardrobe)
+        ink = design::Colours::clear ()
+        grown = shadcn_ui::Growing::grown (wardrobe, ink, design::Styles::plain ink, piece)
+        box = shadcn_ui::Arranging::stage (grown, width, None)
+        touch = shadcn_ui::Touch(over = [], held = -1, clock = 0.0)
+        expect (box.wide, width)
+        expect (box.tall, 200.0)
+        shadcn_ui::Panes::drawn (theme, shadcn_ui::Dressing::arts figure, touch, box, 0.0, 0.0, 0)
+
+    geometry (model, width) =
+        frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = width, tall = 200.0)
+        match shadcn_ui::Chart::laid (model, frame)
+            Error message => expect (message, "chart geometry at the supplied width")
+            Success place =>
+                expect (place.plot.wide, width - 10.0)
+                expect (structuralEquals (shadcn_ui::Chart::band (place, 6.0, 6.0), Some(value = 0)), true)
+                expect (structuralEquals (shadcn_ui::Chart::band (place, width - 6.0, 6.0), Some(value = 1)), true)
+                expect (length place.bars, 4)
+
+    export run () = match shadcn::Themes::standard design::Light
+        Error message => expect (message, "a light theme")
+        Success theme =>
+            model = sample ()
+            forEachList [240.0, 480.0] (\width =>
+                geometry (model, width)
+                expect (length (render (theme, model, width)), 9))

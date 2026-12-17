@@ -1,14 +1,20 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import shadcn::Token shadcn_ui::Area
+# osprey import design::Rgba shadcn::ColourToken shadcn_ui::Area
 # [SHADCN-COMPONENTS] What upstream's `base/ui/chart.tsx` examples draw, as typed data: a grouped bar chart. Nothing here stands in for a Recharts default:
 # the domain, its ticks, the margins and the axis' room are the caller's, measured and known. Text in fields is upstream's own vocabulary.
 
-# One series of bars: what a legend and a tooltip call it, and the theme token its bars are filled with, as upstream's `var(--chart-1)`.
+union ChartColour {
+    ChartToken { token: ColourToken }
+    ChartSolid { colour: Rgba }
+    ChartAppearance { light: Rgba, dark: Rgba }
+}
+
+# One series of bars: what a legend and a tooltip call it, and their fill.
 type ChartSeries {
     label: String
-    token: Token
+    colour: ChartColour
 }
 
 # One row of the data: its category's label, and one value per series in `series` order.
@@ -17,10 +23,10 @@ type ChartDatum {
     values: List<Float>
 }
 
-# The category axis under the plot: whether it writes its labels, how tall one label is, and how far below the plot labels stand (`tickMargin`).
+# The category axis under the plot: whether it writes labels, its total height, and the offset of its labels.
 type ChartAxis {
     labels: Bool
-    labelTall: Float
+    tall: Float
     tickMargin: Float
 }
 
@@ -54,13 +60,13 @@ type ChartBand {
     area: Area
 }
 
-# One bar: its row, its series, its value, where it stands, and the token it is filled with.
+# One bar: its row, series, value, rectangle and fill.
 type ChartBar {
     row: Int
     series: Int
     value: Float
     area: Area
-    token: Token
+    colour: ChartColour
 }
 
 # One value the plot measures: its number, and where it crosses the plot.

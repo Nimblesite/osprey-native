@@ -1,0 +1,25 @@
+// End-to-end journey through every Questionnaire example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Questionnaire component page end to end. *)
+module QuestionnaireJourney
+    openClarify () = "Open clarification"
+    cloud () = "Cloud workspace"
+    toolChoice () = "Tool call timelineShow what the agent ran and what came back.A"
+
+    examples () = ["questionnaire-demo", "questionnaire-multiple", "questionnaire-freeform", "questionnaire-skip", "questionnaire-shortcuts", "questionnaire-validation", "questionnaire-controlled", "questionnaire-resume", "questionnaire-conditional", "questionnaire-navigation-state", "questionnaire-progress", "questionnaire-animated", "questionnaire-card", "questionnaire-dialog"]
+
+    controls () = [toolChoice (), "Next", "Share context", "Use this approach", "Confirm action", "Local workspace, selected", cloud (), "Next, disabled", openClarify ()]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "questionnaire")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkControl (d0, "Shortcut style", "popup")
+        _ = Bench::checkLayer (d0, "questionnaire-dialog", openClarify (), "")
+        _ = Bench::checkDisabled (Bench::checkToggle (Bench::checkToggle (d0, "questionnaire-demo", toolChoice ()), "questionnaire-conditional", cloud ()), "questionnaire-navigation-state", "Next, disabled")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Next", cloud (), openClarify ()])
+
+    (** Runs the Questionnaire journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

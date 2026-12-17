@@ -1,0 +1,25 @@
+// End-to-end journey through every Table example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Table component page end to end. *)
+module TableJourney
+    actions () = "table-actions"
+    openMenu () = "Open menu"
+
+    examples () = ["table-demo", "table-footer", actions (), "table-rtl"]
+
+    controls () = [openMenu (), "Open menu 2", "Open menu 3"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "table")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkWord (d0, "table-demo", "INV001")
+        Bench::checkWord (d0, "table-footer", "$2,500.00")
+        _ = Bench::checkLayer (d0, actions (), openMenu (), "Edit")
+        _ = Bench::checkLayer (d0, actions (), "Open menu 2", "Duplicate")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, controls ())
+
+    (** Runs the Table journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

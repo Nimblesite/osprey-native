@@ -1,0 +1,20 @@
+// End-to-end journey through every Progress example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Progress component page end to end. *)
+module ProgressJourney
+    sliderOne () = "slider in progress-controlled"
+
+    examples () = ["progress-demo", "progress-label", "progress-controlled", "progress-rtl"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "progress")
+        Bench::checkExamples (d0, examples ())
+        Bench::checkControl (d0, sliderOne (), "slider")
+        Bench::checkControl (d0, "slider in progress-controlled 2", "slider")
+        Bench::checkWord (d0, "progress-label", "Upload progress")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, [sliderOne ()])
+
+    (** Runs the Progress journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

@@ -1,0 +1,22 @@
+// End-to-end journey through every Radio Group example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Radio Group component page end to end. *)
+module RadioGroupJourney
+    demo () = "radio-group-demo"
+    disabledOpt () = "Disabled, disabled"
+
+    examples () = [demo (), "radio-group-description", "radio-group-choice-card", "radio-group-fieldset", "radio-group-disabled", "radio-group-invalid", "radio-group-rtl"]
+
+    controls () = ["Default", "Comfortable, selected", "Compact", "Monthly ($9.99/month), selected", "Yearly ($99.99/year)", disabledOpt (), "Option 2, selected", "Option 3", "افتراضي", "مريح, selected", "مضغوط"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "radio-group")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        _ = Bench::checkDisabled (Bench::checkToggle (Bench::checkToggle (d0, demo (), "Compact"), "radio-group-rtl", "مضغوط"), "radio-group-disabled", disabledOpt ())
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Default", "Compact", "مضغوط"])
+
+    (** Runs the Radio Group journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

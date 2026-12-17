@@ -1,0 +1,21 @@
+// End-to-end journey through every Card example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Card component page end to end. *)
+module CardJourney
+    spacing () = "card-spacing"
+
+    examples () = ["card-demo", "card-small", spacing (), "card-edge-to-edge", "card-image", "card-rtl"]
+
+    controls () = ["Sign Up", "Email", "Forgot your password?", "Password", "Login", "Login with Google", "16px", "20px", "24px", "32px", "Decline", "Accept", "View Event", "إنشاء حساب", "تسجيل الدخول"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "card")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        _ = Bench::checkToggle (Bench::checkToggle (d0, spacing (), "20px"), spacing (), "32px")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Login", "20px", "تسجيل الدخول"])
+
+    (** Runs the Card journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

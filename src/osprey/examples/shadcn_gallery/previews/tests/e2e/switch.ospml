@@ -1,0 +1,23 @@
+// End-to-end journey through every Switch example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Switch component page end to end. *)
+module SwitchJourney
+    airplane () = "Airplane Mode"
+    disabledSw () = "Disabled, disabled"
+    rtlSw () = "المشاركة عبر الأجهزة"
+
+    examples () = ["switch-demo", "switch-description", "switch-choice-card", "switch-disabled", "switch-invalid", "switch-sizes", "switch-rtl"]
+
+    controls () = [airplane (), "Share across devices", disabledSw (), "Accept terms and conditions", "Small", "Default", rtlSw ()]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "switch")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        _ = Bench::checkDisabled (Bench::checkToggle (Bench::checkToggle (d0, "switch-demo", airplane ()), "switch-rtl", rtlSw ()), "switch-disabled", disabledSw ())
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, [airplane (), disabledSw (), rtlSw ()])
+
+    (** Runs the Switch journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

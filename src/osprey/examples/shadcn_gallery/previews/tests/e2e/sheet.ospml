@@ -1,0 +1,30 @@
+// End-to-end journey through every Sheet example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Sheet component page end to end. *)
+module SheetJourney
+    side () = "sheet-side"
+    openSheet () = "Open Sheet"
+    edit () = "Edit profile"
+
+    examples () = ["sheet-demo", side (), "sheet-no-close-button", "sheet-rtl"]
+
+    triggers () = [["sheet-demo", "Open", edit ()], [side (), "top", edit ()], [side (), "right", edit ()], [side (), "bottom", edit ()], [side (), "left", edit ()], ["sheet-no-close-button", openSheet (), ""], ["sheet-rtl", "فتح", ""]]
+
+    checkOne d = \spec =>
+        name = listGet spec 0 ?: ""
+        trigger = listGet spec 1 ?: ""
+        snippet = listGet spec 2 ?: ""
+        Bench::checkControl (d, trigger, "button")
+        closed = Bench::checkLayer (d, name, trigger, snippet)
+        expect (isEmpty (Bench::overOf (closed, name)), true)
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "sheet")
+        Bench::checkExamples (d0, examples ())
+        forEachList (triggers ()) (checkOne d0)
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Open", "right", openSheet (), "فتح"])
+
+    (** Runs the Sheet journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

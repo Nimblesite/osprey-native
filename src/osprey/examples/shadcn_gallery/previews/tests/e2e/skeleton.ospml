@@ -1,0 +1,18 @@
+// End-to-end journey through every Skeleton example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Skeleton component page end to end. *)
+module SkeletonJourney
+    examples () = ["skeleton-demo", "skeleton-avatar", "skeleton-card", "skeleton-text", "skeleton-form", "skeleton-table", "skeleton-rtl"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "skeleton")
+        Bench::checkExamples (d0, examples ())
+        forEachList (examples ()) (\name =>
+            box = (Bench::showNamed (d0, name)).exhibit.box
+            expect (box.wide > 0.0 && box.tall > 0.0, true))
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Base UI", "React Aria", "Radix UI"])
+
+    (** Runs the Skeleton journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

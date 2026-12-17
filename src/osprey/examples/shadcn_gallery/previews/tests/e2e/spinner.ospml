@@ -1,0 +1,21 @@
+// End-to-end journey through every Spinner example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Spinner component page end to end. *)
+module SpinnerJourney
+    loading () = "Loading..., disabled"
+
+    examples () = ["spinner-demo", "spinner-custom", "spinner-size", "spinner-button", "spinner-badge", "spinner-input-group", "spinner-empty", "spinner-rtl"]
+
+    controls () = [loading (), "Please wait, disabled", "Processing, disabled", "Send a message..., disabled", "Send", "Cancel"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "spinner")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        _ = Bench::checkDisabled (d0, "spinner-button", loading ())
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, [loading (), "Send", "Cancel"])
+
+    (** Runs the Spinner journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

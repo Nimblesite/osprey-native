@@ -1,0 +1,16 @@
+// End-to-end journey through the Direction page on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Direction component page end to end. *)
+module DirectionJourney
+    controls () = ["إنشاء حساب", "البريد الإلكتروني", "نسيت كلمة المرور؟", "كلمة المرور", "تسجيل الدخول", "تسجيل الدخول باستخدام Google"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "direction")
+        Bench::checkExamples (d0, ["card-rtl"])
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["إنشاء حساب", "تسجيل الدخول"])
+
+    (** Runs the Direction journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

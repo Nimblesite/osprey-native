@@ -1,0 +1,24 @@
+// End-to-end journey through every Message Scroller example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Message Scroller component page end to end. *)
+module MessageScrollerJourney
+    demo () = "message-scroller-demo"
+    addFiles () = "Add files"
+
+    examples () = [demo (), "message-scroller-anchoring", "message-scroller-group-chat", "message-scroller-previous-context", "message-scroller-streaming", "message-scroller-opening-position", "message-scroller-load-history", "message-scroller-animation", "message-scroller-commands", "message-scroller-visibility", "message-scroller-scrollable"]
+
+    controls () = ["Reset conversation", addFiles (), "Send", "Reset anchored turns, disabled", "Anchor user messages", "Anchor assistant messages", "Send Message", "Scroll to end", "Add Rocky", "Reset context example", "Reset stream, disabled", "start", "end", "last-anchor, selected"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "message-scroller")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkControl (d0, "slider in message-scroller-previous-context", "slider")
+        _ = Bench::checkLayer (d0, demo (), addFiles (), "")
+        _ = Bench::checkDisabled (Bench::checkToggle (d0, demo (), "Send"), "message-scroller-anchoring", "Reset anchored turns, disabled")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Reset conversation", addFiles (), "Send"])
+
+    (** Runs the Message Scroller journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

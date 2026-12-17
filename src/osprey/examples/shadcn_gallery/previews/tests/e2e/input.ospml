@@ -1,0 +1,21 @@
+// End-to-end journey through every Input example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Input component page end to end. *)
+module InputJourney
+    examples () = ["input-demo", "input-basic", "input-field", "input-fieldgroup", "input-disabled", "input-invalid", "input-file", "input-inline", "input-grid", "input-required", "input-badge", "input-input-group", "input-button-group", "input-form", "input-rtl"]
+
+    controls () = ["API Key", "Enter text", "Username", "Name", "Email", "Reset", "Submit", "Email, disabled", "Invalid Input", "Search...", "Search", "First Name", "Last Name", "Required Field *", "Webhook URL Beta", "Website URL", "Phone", "Address", "Cancel", "Submit, form", "مفتاح API"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "input")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkControl (d0, "Country", "popup")
+        _ = Bench::checkLayer (d0, "input-form", "Country", "")
+        _ = Bench::checkDisabled (d0, "input-disabled", "Email, disabled")
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["API Key", "Country", "مفتاح API"])
+
+    (** Runs the Input journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

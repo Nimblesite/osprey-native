@@ -68,7 +68,12 @@ moduleText rows =
     header = "// Generated from Lucide React ${version ()} (ISC). See NOTICE.md. [SHADCN-ICONS]\nnamespace shadcn_ui\n\n(** Pinned Lucide artwork for shadcn scenes. *)\nmodule Icons\n"
     doc = "    (** The 24-point drawing for a Lucide icon.\n    # Examples\n    ```osprey\n    art = Icons::art IconArrowUpRight\n    print (length art.marks)\n    ```\n    ```output\n    2\n    ```\n    *)\n"
     arms = join (mapList (rows, arm)) "\n"
-    "${header}${doc}    export art icon = Arts::read (serialized icon)\n\n    serialized icon = match icon\n${arms}\n"
+    "${header}${catalogue rows}\n    ${trim doc}\n    export art icon = Arts::read (serialized icon)\n\n    serialized icon = match icon\n${arms}\n"
+
+catalogue rows =
+    icons = join (mapList (names rows, \name => "    ${name}")) ",\n"
+    doc = "    (** Every icon in the pinned catalogue.\n    # Examples\n    ```osprey\n    print (length (Icons::all ()))\n    ```\n    ```output\n    ${length rows}\n    ```\n    *)"
+    "${doc}\n    export all () = [\n${icons}\n    ]\n"
 
 stored (file, wanted) =
     use _ <- andThen (writeFile (file, wanted))

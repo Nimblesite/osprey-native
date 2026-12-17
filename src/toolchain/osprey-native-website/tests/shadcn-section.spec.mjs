@@ -462,15 +462,16 @@ for (const colorScheme of accordionGoldenThemes) {
   }
 }
 
-test("FerroUI WASM paints popup controls and removes them after a click [SHADCN-GALLERY-FERROUI]", async ({ page }) => {
+test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected value [SHADCN-GALLERY-FERROUI]", async ({ page }) => {
   const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
   if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
   const site = new URL(deployedSite ?? `${serverHandle.url}/`);
   const gallery = page.getByRole("region", { name: "Component gallery" });
 
-  for (const [component, triggerName, actionName] of [
-    ["dropdown-menu", /^Open$/, /^Profile/],
-    ["dialog", /^Open Dialog$/, /^Cancel$/],
+  for (const [component, triggerName, actionName, hiddenName, afterName] of [
+    ["dropdown-menu", /^Open$/, /^Profile/, /^Profile/, /^Open$/],
+    ["dialog", /^Open Dialog$/, /^Cancel$/, /^Save changes$/, /^Open Dialog$/],
+    ["select", /^Select a fruit/, /^Blueberry$/, /^Pineapple$/, /^Blueberry/],
   ]) {
     const response = await page.goto(new URL(`shadcn/components/base/${component}/`, site).href);
     expect(response?.status()).toBe(200);
@@ -489,7 +490,8 @@ test("FerroUI WASM paints popup controls and removes them after a click [SHADCN-
     const target = await action.boundingBox();
     expect(target).not.toBeNull();
     await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
-    await expect(action).toHaveCount(0);
+    await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: afterName }).first()).toBeVisible();
     await expect(page.locator("#osprey-diagnostics")).toHaveText("");
   }
 });

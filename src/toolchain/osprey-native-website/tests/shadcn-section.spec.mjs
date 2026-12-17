@@ -434,6 +434,12 @@ function matchGalleryGoldens(shots, fixture) {
   execFileSync(process.env.OSPREY_NATIVE ?? "osprey-native", args, { stdio: "inherit" });
 }
 
+async function restoreGoldenScroll(page, button, scroll, y) {
+  await page.mouse.move(300, 200);
+  await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
+  await expect.poll(async () => (await button.boundingBox())?.y).toBeCloseTo(y, 0);
+}
+
 const goldenThemes = process.env.SHADCN_GALLERY_GOLDENS === "1" ? ["light", "dark"] : [];
 for (const colorScheme of goldenThemes) {
   test(`FerroUI WASM Copy Page goldens in ${colorScheme} [SHADCN-GALLERY-COPY-PAGE]`, async ({ page, context }, testInfo) => {
@@ -456,9 +462,7 @@ for (const colorScheme of goldenThemes) {
     const copied = gallery.getByRole("button", { name: "Page copied", exact: true });
     await expect(copied).toBeVisible();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("title: Popover");
-    await page.mouse.move(300, 200);
-    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
-    await expect.poll(async () => (await copied.boundingBox())?.y).toBeCloseTo(bounds.y, 0);
+    await restoreGoldenScroll(page, copied, scroll, bounds.y);
     await capture("copied", copied);
     matchGalleryGoldens(shots, `copy-page/macos-26/${colorScheme}`);
   });
@@ -544,9 +548,7 @@ for (const colorScheme of goldenThemes) {
     const shots = testInfo.outputPath("shots");
     const scroll = await page.evaluate(() => window.scrollY);
     const capture = async (state) => {
-      await page.mouse.move(300, 200);
-      await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
-      await expect.poll(async () => (await trigger.boundingBox())?.y).toBeCloseTo(button.y, 0);
+      await restoreGoldenScroll(page, trigger, scroll, button.y);
       const surface = await canvas.boundingBox();
       expect(surface).not.toBeNull();
       await page.screenshot({ path: path.join(shots, `${state}.png`), scale: "css",

@@ -171,10 +171,15 @@ module App
         startsWith (ticket, "gallery-page-copied ") => ui::Runtime::step (PageActions::received (store, ticket, result))
         else => BrowserRoute::received (store, ticket, result)
 
+    pressed (store, key, x, y, down) =
+        armed = if !down => "" else if store.down => store.armed else key
+        store(x = x, y = y, down = down, armed = armed)
+
+    released (store, key, down) = !down && store.down && store.armed == key
+
     linkPointer (store, anchor, x, y, down) =
-        armed = if !down => "" else if store.down => store.armed else anchor.address
-        next = store(x = x, y = y, down = down, armed = armed)
-        if down || !store.down || store.armed != anchor.address => ui::Runtime::step next else match shadcn_content::Paths::read anchor.address
+        next = pressed (store, anchor.address, x, y, down)
+        if !released (store, anchor.address, down) => ui::Runtime::step next else match shadcn_content::Paths::read anchor.address
             Success location => BrowserRoute::choose (next, location.route)
             Error _ => ui::Runtime::step next
 
@@ -191,10 +196,9 @@ module App
 
     codePointer (store, panel : CodePanel, x, y, down) =
         label = CodePanels::label panel
-        armed = if !down => "" else if store.down => store.armed else label
-        next = store(x = x, y = y, down = down, armed = armed)
+        next = pressed (store, label, x, y, down)
         if
-            down || !store.down || store.armed != label => ui::Runtime::step next
+            !released (store, label, down) => ui::Runtime::step next
             panel.open => ui::Runtime::asking (next, [CodePanels::copied panel])
             else => ui::Runtime::step (next(openCode = listAppend next.openCode panel.name))
 
@@ -210,9 +214,8 @@ module App
 
     copyPointer (store, location, x, y, down) =
         key = "copy-page"
-        armed = if !down => "" else if store.down => store.armed else key
-        next = store(x = x, y = y, down = down, armed = armed)
-        if !down && store.down && store.armed == key => PageActions::write (next, location) else ui::Runtime::step next
+        next = pressed (store, key, x, y, down)
+        if released (store, key, down) => PageActions::write (next, location) else ui::Runtime::step next
 
     articlePointer (store, location : shadcn_content::Location, x, y, down) = match PageActions::place (store.wide, location.route)
         Some bounds => if Areas::contains (bounds, x, y) => copyPointer (store, location, x, y, down) else located (store, location.route, x, y, down)

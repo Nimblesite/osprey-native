@@ -130,7 +130,8 @@ module Arranging
 
     written (node : Grown, wide, tall) =
         lay = node.dress.lay
-        lines = Wording::lines (Wording::tokens (node.kids, node.piece.number, lay.kept), wide, lay.single || !node.look.text.wrap, [], 0.0, [])
+        single = lay.single || !node.look.text.wrap
+        lines = Wording::lines (Wording::tokens (node.kids, node.piece.number, lay.kept, !single), wide, single, [], 0.0, [])
         foldList (cut (lay, lines, wide), empty (), lined (node.look, wide, tall))
 
     // Rows and columns.

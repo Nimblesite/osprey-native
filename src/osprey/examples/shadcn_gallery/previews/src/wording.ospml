@@ -16,25 +16,33 @@ module Wording
 
     verbatim (all : Reading, owner, look, text) = if text == "" => all else Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, spaced = false)), spaced = false)
 
-    // A preserved newline finishes a line. A final newline leaves no additional empty line.
-    keptLines (all, owner, look, lines) = match lines
+    brokenWords (all, owner, look, words) = match words
         [] => all
-        [line] => verbatim (all, owner, look, line)
+        [last] => verbatim (all, owner, look, last)
+        [one, ...rest] => brokenWords (verbatim (all, owner, look, "${one} "), owner, look, rest)
+
+    keptLine (all, owner, look, text, wraps) =
+        if wraps => brokenWords (all, owner, look, split text " " ?: [text]) else verbatim (all, owner, look, text)
+
+    // A preserved newline finishes a line. A final newline leaves no additional empty line.
+    keptLines (all, owner, look, lines, wraps) = match lines
+        [] => all
+        [line] => keptLine (all, owner, look, line, wraps)
         [line, ...rest] =>
-            before = verbatim (all, owner, look, line)
-            keptLines (Reading(tokens = listPrepend before.tokens Break, spaced = false), owner, look, rest)
+            before = keptLine (all, owner, look, line, wraps)
+            keptLines (Reading(tokens = listPrepend before.tokens Break, spaced = false), owner, look, rest, wraps)
 
-    say (all : Reading, owner, look, text, kept) = if kept => keptLines (all, owner, look, split text "⏎" ?: [text]) else sentence (all, owner, look, text)
+    say (all : Reading, owner, look, text, kept, wraps) = if kept => keptLines (all, owner, look, split text "⏎" ?: [text], wraps) else sentence (all, owner, look, text)
 
-    token (owner, kept) = \(all : Reading, one : Grown) => if
-        one.piece.kind == Said => say (all, owner, one.look, one.piece.text, kept)
+    token (owner, kept, wraps) = \(all : Reading, one : Grown) => if
+        one.piece.kind == Said => say (all, owner, one.look, one.piece.text, kept, wraps)
         one.dress.lay.breaks => Reading(tokens = listPrepend all.tokens Break, spaced = false)
         solid one => Reading(tokens = listPrepend all.tokens (Atom(node = one, spaced = all.spaced)), spaced = false)
-        else => foldList (one.kids, all, token (one.piece.number, kept))
+        else => foldList (one.kids, all, token (one.piece.number, kept, wraps))
 
     (** The words and small boxes of `nodes`, in order. *)
-    export tokens (nodes, owner, kept) =
-        read = foldList (nodes, Reading(tokens = [], spaced = false), token (owner, kept))
+    export tokens (nodes, owner, kept, wraps) =
+        read = foldList (nodes, Reading(tokens = [], spaced = false), token (owner, kept, wraps))
         listReverse read.tokens
 
     (** How wide a token is on its line. *)
@@ -48,9 +56,13 @@ module Wording
         Atom _ spaced => if spaced => 4.0 else 0.0
         Break => 0.0
 
+    inkWidth token = match token
+        Word _ text look false => if endsWith (text, " ") => gallery::Painter::wide (look, trim text) else wide token
+        _ => wide token
+
     narrow token = match token
         Atom node _ => node.least + Growing::sideways node.dress.lay
-        _ => wide token
+        _ => inkWidth token
 
     longest (tokens, across, most) = match tokens
         [] => max across most
@@ -58,12 +70,18 @@ module Wording
 
     (** How wide the words of `nodes` are: the longest one when they may `wrap`, or the longest line. *)
     export spread (nodes, wrap, kept) =
-        read = tokens (nodes, 0 - 1, kept)
+        read = tokens (nodes, 0 - 1, kept, wrap)
         if wrap => foldList (read, 0.0, \(all, one) => max all (narrow one)) else longest (read, 0.0, 0.0)
 
     stood (token, x) = Stood(token = token, x = x, wide = wide token, boxes = [])
 
     ended (line : List<Stood>, wide, done) = listPrepend done (TextLine(stood = listReverse line, wide = wide))
+
+    keptSpace line = match line
+        [last, ..._] => match last.token
+            Word _ text _ false => endsWith (text, " ")
+            _ => false
+        [] => false
 
     (** The lines of `tokens` in `room` points, or one line for each break when they never wrap. *)
     export lines (tokens, room, single, line, across, done) = match tokens
@@ -73,7 +91,7 @@ module Wording
             next = across + space + wide one
             if
                 one == Break => lines (rest, room, single, [], 0.0, ended (line, across, done))
-                !single && !isEmpty line && space > 0.0 && next > room + 0.05 => lines (rest, room, single, [stood (one, 0.0)], wide one, ended (line, across, done))
+                !single && (space > 0.0 || keptSpace line) && across + space + inkWidth one > room + 0.05 => lines (rest, room, single, [stood (one, 0.0)], wide one, ended (line, across, done))
                 else => lines (rest, room, single, listPrepend line (stood (one, across + space)), next, done)
 
     cut (look, text, room) = if gallery::Painter::wide (look, "${text}…") <= room || text == "" => "${text}…" else cut (look, substring (text, 0, satSub (length text) 1) ?: "", room)

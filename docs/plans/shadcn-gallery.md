@@ -14,7 +14,7 @@ and the [dashboard](shadcn-dashboard.md).
 
 User order, 17 Dec 2026: the gallery exists to show FerroUI rendering in the browser. This replaces every line below that lets the web host's canvas paint it.
 
-**Today:** two WebAssembly modules share the page. The Osprey app's draws nothing: each frame it tells goes to FerroUI's (`make _ferroui-page`), which paints it on one WebGL 2 canvas. No Canvas 2D is used.
+Two WebAssembly modules share the page. The Osprey app sends its scene and controls to the module built by `make _ferroui-page`. FerroUI paints the scene with WebGL 2 and sends events back to the app.
 
 - [x] `libferroui_capi` builds for `wasm32-unknown-emscripten` with its `browser` feature and the areas our host calls
 - [x] A page shows one shape painted by FerroUI through `ferro_view_create(id, FERRO_VIEW_BROWSER)`
@@ -39,35 +39,22 @@ every frame; the page no longer decodes scenes that only FerroUI reads; text mov
 [Issue #92](https://github.com/Nimblesite/osprey-native/issues/92). The website's components page was a hand-written HTML and CSS
 copy with invented text, and no Osprey in it. It was not a gallery, and it is deleted.
 
-- [x] Delete the copy. `/shadcn/components/` says the gallery is not here yet, and a test refuses any imitation. The `/shadcn/` landing
-  page is not the gallery and stays as it is
+- [x] Replace the HTML and CSS copy at `/shadcn/components/` with the embedded Osprey and FerroUI modules. The browser journey checks the WebAssembly responses and draw calls.
 - [ ] **Port the real gallery.** Done when upstream's page and ours, side by side at the same size, show the same thing for every
   page and tab, and every preview works. Popover is the second page to check after Accordion, because its preview opens over the
   page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
   button, the code fading out under View Code, then every section below it.
 
-## Where it stands (16 December 2026, 22:45)
+## Where it stands (17 December 2026)
 
-The local website embeds the Osprey WASM canvas at `/shadcn/components/` and at all 198 component addresses. The canvas lays out the pinned index's New Components and All Components grids and the component page bodies. Component navigation and family tabs work with the keyboard and browser history. Five of the Accordion page's seven previews open and close on all three tabs.
+The local website embeds FerroUI WASM at the index and all 198 component addresses. The Chromium suite checks the live
+Accordion, Dropdown Menu, Dialog, and Select, including the selected value after the popup closes. It compares 18 exact
+Accordion goldens across three families, two themes and three states. The native app suite checks all seven Accordion
+examples, the first example's animation and the size of the frames a long article sends to the browser.
 
-| Part | Done | Of |
-| --- | --- | --- |
-| Pages whose words are in the repository and held to upstream | 198 | 198 |
-| Page bodies laid out on the canvas | 198 | 198 (they scroll in a browser; complete interactive previews are pending) |
-| Previews the app draws in component articles | 51 (five Accordion, nine Button and three Badge previews on each of three tabs) | 1,497 |
-| Components in the `nova` and `rhea` styles the previews wear | 0 | 66 |
-| Components in the older `new-york-v4` style | 25 | 25 |
-| Groups of animations | 0 | 12 |
-| Released | nothing | |
-
-**What holds it up, in order:**
-
-1. The painter lays out the pinned articles and places five Accordion previews. Accordion's `card` preview waits for `nova`, and `rtl` for Arabic letters and right-to-left lines, which Geist's outlines do not have. The remaining controls are in progress.
-2. Geist has no ⌘ and no emoji, so the Menubar page's ⌘ and the Bubble page's 👍 and 🔥 are drawn as a space.
-3. The `nova` style has not been started.
-4. Clipping ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), accessible roles and focus ([osprey#627](https://github.com/Nimblesite/osprey/issues/627),
-   [#625](https://github.com/Nimblesite/osprey/issues/625), [#624](https://github.com/Nimblesite/osprey/issues/624)) and arcs ([#623](https://github.com/Nimblesite/osprey/issues/623))
-   need an ospreylang release after the one that is frozen now.
+Full parity still requires shaped Arabic and Hebrew text, shortcut symbols, emoji, accessible page text and comparison of
+each preview and animation. [Text measurement](https://github.com/Nimblesite/osprey/issues/646) · [Accessible roles](https://github.com/Nimblesite/osprey/issues/627) ·
+[Accordion focus ring](https://github.com/wieslawsoltes/FerroUI/issues/2384)
 
 ## What is ported
 
@@ -195,6 +182,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] Every preview's animations, ticked only with the component they belong to
 - [ ] Goldens for every preview on both hosts, in CI, movement included
   - [x] The live FerroUI WASM Accordion demo compares closed, expanded and keyboard-focused pictures in both themes and all three families (376257a0). The macOS 26 CI job uses the shared golden comparer.
+- [x] The native gallery and font suites run in CI with a 95.3% line coverage gate for the gallery app (d539fffb).
 
 ## Who does what
 

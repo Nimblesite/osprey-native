@@ -1,10 +1,11 @@
 // The `host-call` capability in the browser ([UI-EFFECTS]): the `browser` namespace answers
 // `open-url` (HTTPS only, with `noopener,noreferrer`) and `clipboard` (read/write via the Async
-// Clipboard API), the page's own address (address.ts) and the display's next frame (frame.ts). Every unknown namespace, unknown operation, or non-HTTPS URL is refused.
+// Clipboard API), the page's own address (address.ts), the display's next frame (frame.ts) and how far the page is scrolled (scrolled.ts). Every unknown namespace, unknown operation, or non-HTTPS URL is refused.
 
 import type { Ask, Completion } from "../../../vscode-extension/client/src/osprey-ui/asks";
 import { address, visit, visited } from "./address";
 import { frame } from "./frame";
+import { scrolled } from "./scrolled";
 
 interface ClipboardApi {
   readText(): Promise<string>;
@@ -52,5 +53,6 @@ export async function hostCalled(ask: Ask, signal: AbortSignal): Promise<Complet
   if (operation === "visit") return visit(target);
   if (operation === "visited") return visited(target, signal, destination?.value);
   if (operation === "frame") return frame(signal);
+  if (operation === "scrolled") return scrolled(target, destination?.value ?? "", signal);
   throw new Error(`This host answers no ${operation} host-call`);
 }

@@ -13,11 +13,16 @@ module App
         bare = ui::Frames::plain
         ui::Framed(frameStyle = bare(frameHeight = floatToInt (ceil tall) ?: 0), frameContent = scene)
 
+    // A canvas away from the screen: its ground alone, which comes first.
+    grounds (one : Tile) = match one.shapes
+        [ground, ..._] => [ground]
+        [] => []
+
     // A whole page: the window is a frame the host scrolls, and the page is the canvases inside it. Only what is live is drawn anew.
     scrolled (store, live : Drawn) =
         bare = ui::Frames::plain
         tiles = mapList (store.page.tiles, \one =>
-            shapes = listConcat one.shapes (Tiles::shapes (live.shapes, one.number))
+            shapes = if Scrolling::near (store.window, Tiles::top one.number, one.tall) => listConcat one.shapes (Tiles::shapes (live.shapes, one.number)) else grounds one
             standing (one.tall, tile (store, one.tall, shapes, Tiles::controls (live.controls, one.number), one.number)))
         ui::Framed(frameStyle = bare(frameName = "page", frameViewportHeightInset = 0, frameScrollY = true), frameContent = ui::Ui::column tiles)
 
@@ -74,13 +79,13 @@ module App
         AddressFailed reason => failure (store, reason)
 
     (** The gallery in shadcn's documentation width, until its window says its own size: a browser measures only a scene that has one. *)
-    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), armed = "", page = Laying::nothing (), moving = [], clock = 0.0, ticking = false)
+    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), armed = "", page = Laying::nothing (), moving = [], clock = 0.0, ticking = false, window = None)
 
     opened context =
         first = start ()
         store = first(dark = context.hostDark)
         match context.platform
-            "web" => ui::Runtime::asking (store(navigation = Opening), [BrowserRoute::address ()])
+            "web" => ui::Runtime::asking (store(navigation = Opening, window = Scrolling::opening ()), [BrowserRoute::address (), Scrolling::first ()])
             _ => ui::Runtime::step store
 
     under (controls : List<PlacedInline>, x : float, y : float) = match filterList (controls, \one => Areas::contains (one.area, x, y))
@@ -137,9 +142,10 @@ module App
                 [] => ui::Runtime::step next
                 _ => ui::Runtime::asking (next, [Movement::next ()])
 
-    completed (store, ticket, result) = match ticket == Movement::ticket
-        true => ticked (store, result)
-        false => BrowserRoute::received (store, ticket, result)
+    completed (store, ticket, result) = if
+        ticket == Movement::ticket => ticked (store, result)
+        ticket == Scrolling::ticket => Scrolling::received (store, result)
+        else => BrowserRoute::received (store, ticket, result)
 
     linkPointer (store, anchor, x, y, down) =
         next = store(x = x, y = y, down = down)
@@ -196,5 +202,6 @@ module App
 
     regions (_, store, frames, _) = [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => scene store)]
 
+    // No space between views: a page is its canvases, one directly under another.
     (** The gallery as its boundary runs it. *)
-    export program () = ui::Surfaces::themed (opened, update, regions, ui::Theme(tokens = [], spacing = [], feedback = 150, settle = 200))
+    export program () = ui::Surfaces::themed (opened, update, regions, ui::Theme(tokens = [], spacing = [0, 0], feedback = 150, settle = 200))

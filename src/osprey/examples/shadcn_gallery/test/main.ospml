@@ -217,7 +217,8 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect (driven.drivenSeen.renderedRequests, [])
     launchWeb ()
     expect ((store ()).navigation, gallery::Opening)
-    hostRequested ()
+    // Where the browser is, and how far down its page.
+    expect (driven.drivenSeen.renderedRequests, ["host-call", "host-call"])
     initial = "/osprey-native/shadcn/components/base/accordion/"
     opens initial
     expect ((store ()).navigation, viewing (shadcn_content::BaseUI, initial))
@@ -469,5 +470,47 @@ test ("a page scrolls as canvases no taller than a browser allows, and each cont
     viewed (1280.0, 2000.0)
     opens "/shadcn/components/"
     expect ((store ()).tall, 900.0)
-    expect (mapList (sheets (), \one => one.tall >= 1200.0 && one.tall <= gallery::Tiles::limit), [true])
+    expect (mapList (sheets (), \one => one.tall >= 320.0 && one.tall <= gallery::Tiles::limit), [true, true])
     expect (Semantics::offered (tree (), "Typography"), true)))
+
+// What one canvas of the page sends the host, or nothing but its ground when it is away from the screen.
+sentBy one = match one
+    ui::Framed _ inner => sentBy inner
+    ui::Scene _ _ _ _ shapes _ _ => foldList (shapes, 0, \(all, shape) => satAdd all (length (ui::Streams::etches shape)))
+    _ => 0
+
+sentRows () = match scene ()
+    ui::Framed _ (ui::Stack _ tiles) => mapList (tiles, sentBy)
+    _ => []
+
+scrolledTo (top, tall) = step (\d => Drive::completed (d, "gallery-scrolled", true, "{\"top\":${top},\"tall\":${tall}}"))
+
+// Rows of 88 bytes whose storage doubles as it grows: two frames past this many overflow a browser's 64 MB bridge.
+mostRows = 190650
+ground = 20
+test ("however long a page is, it sends only what is near the screen, and draws every canvas on the screen", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    viewed (1440.0, 900.0)
+    forEachList ["chart", "code-block", "data-table", "message-scroller", "sidebar"] (\slug =>
+        opens "/shadcn/components/base/${slug}/"
+        count = listLength (sheets ())
+        expect (count > 8, true)
+        forEachList (range (0, count) |> toList) (\n =>
+            top = toFloat n * gallery::Tiles::limit
+            scrolledTo (top, 900.0)
+            rows = sentRows ()
+            expect (foldList (rows, 0, \(all, one) => satAdd all one) < mostRows, true)
+            expect ((listGet rows n ?: 0) > ground, true)
+            expect (listLength (filterList (rows, \one => one <= ground)) >= satSub count 4, true)
+            hostRequested ()))
+    // Nothing stands between two canvases: a host without a spacing step puts 8 points there.
+    program = App::program ()
+    expect ((program.programTheme (store ())).spacing, [0, 0])
+    // Every control is still offered, however far away it is.
+    offered = length (tree ())
+    scrolledTo (0.0, 900.0)
+    expect (length (tree ()), offered)
+    // A host that cannot say where the page is leaves every canvas drawn, and asks no more.
+    step (\d => Drive::completed (d, "gallery-scrolled", false, "no scrolling here"))
+    expect (filterList (sentRows (), \one => one <= ground), [])
+    expect (driven.drivenSeen.renderedRequests, [])))

@@ -175,6 +175,12 @@ type Told {
     reduced: Bool
 }
 
+# The part of a page a browser shows, once it has said: where it starts, and how tall it is.
+type Window {
+    top: Float
+    tall: Float
+}
+
 # Gallery state shared by the desktop and browser hosts.
 type Store {
     dark: Bool
@@ -191,4 +197,5 @@ type Store {
     moving: List<Move>
     clock: Float
     ticking: Bool
+    window: Option<Window>
 }

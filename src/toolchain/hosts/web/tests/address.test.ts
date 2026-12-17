@@ -1,4 +1,4 @@
-// The browser host's page addresses and display frames (`browser`: `address`, `visit`, `visited`, `frame`) ([UI-EFFECTS]).
+// The browser host's page addresses and display frames (`browser`: `address`, `visit`, `visited`, `frame`, `scrolled`) ([UI-EFFECTS]).
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
@@ -171,4 +171,49 @@ test("each display frame is told once with its moment and the person's motion se
   assert.equal(due.size, 0);
   await assert.rejects(call("frame", undefined, asked.signal), /cancelled/);
   assert.equal(due.size, 0, "a question already cancelled asks for no frame");
+});
+
+test("a scrolled page is told once it has moved far enough, and a cancelled question never answers", async (t) => {
+  let now: string | null = null;
+  let watched: (() => void) | undefined;
+  const root = { querySelector: () => (now === null ? null : { getAttribute: () => now }) };
+  let found: unknown = root;
+  const doubles: Record<string, unknown> = {
+    document: { getElementById: (id: string) => (id === "osprey-root" ? found : null) },
+    window: { innerHeight: 900 },
+    MutationObserver: class {
+      constructor(tell: () => void) { watched = tell; }
+      observe(): void { /* The test moves the page itself. */ }
+      disconnect(): void { watched = undefined; }
+    },
+  };
+  const before = Object.fromEntries(Object.keys(doubles).map((name) => [name, globals[name]]));
+  for (const [name, value] of Object.entries(doubles)) globals[name] = value;
+  t.after(() => { for (const [name, value] of Object.entries(before)) globals[name] = value; });
+  const places = async (answer: Promise<{ detail: string }>): Promise<unknown> => JSON.parse((await answer).detail) as unknown;
+  const at = (top: number): void => { now = String(top); watched?.(); };
+
+  assert.deepEqual(await places(call("scrolled", "", undefined, "")), { top: 0, tall: 900 }, "no bar is the top");
+  now = "40";
+  assert.deepEqual(await places(call("scrolled", "", undefined, "")), { top: 40, tall: 900 });
+  assert.deepEqual(await places(call("scrolled", "1000", undefined, "300")), { top: 40, tall: 900 }, "already far away");
+  const waiting = places(call("scrolled", "40", undefined, "300"));
+  for (const top of [41, 200, 339]) { at(top); assert.notEqual(watched, undefined, `${top} is still near`); }
+  at(340);
+  assert.deepEqual(await waiting, { top: 340, tall: 900 });
+  assert.equal(watched, undefined, "it stops watching once it has answered");
+
+  const asked = new AbortController();
+  const cancelled = call("scrolled", "340", asked.signal, "300");
+  asked.abort(new Error("cancelled"));
+  await assert.rejects(cancelled, /cancelled/);
+  assert.equal(watched, undefined);
+  await assert.rejects(call("scrolled", "340", asked.signal, "300"), /cancelled/);
+  for (const [known, by] of [["here", "300"], ["1", "0"], ["1", "-5"], ["1", ""]] as const) {
+    await assert.rejects(call("scrolled", known, undefined, by), /a place and a distance/);
+  }
+  now = "nonsense";
+  assert.deepEqual(await places(call("scrolled", "", undefined, "")), { top: 0, tall: 900 });
+  found = null;
+  await assert.rejects(call("scrolled", "", undefined, ""), /no #osprey-root/);
 });

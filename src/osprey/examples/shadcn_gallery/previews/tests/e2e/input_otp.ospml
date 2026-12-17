@@ -1,0 +1,25 @@
+// End-to-end journey through every Input OTP example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Input OTP component page end to end. *)
+module InputOtpJourney
+    disabledShow () = "input-otp-disabled"
+    formShow () = "input-otp-form"
+    disabledField () = "text field in input-otp-disabled, disabled"
+
+    examples () = ["input-otp-demo", "input-otp-pattern", "input-otp-separator", disabledShow (), "input-otp-controlled", "input-otp-invalid", "input-otp-four-digits", "input-otp-alphanumeric", formShow (), "input-otp-rtl"]
+
+    controls () = ["text field in input-otp-demo", "Digits Only", "text field in input-otp-separator", disabledField (), "text field in input-otp-controlled", "text field in input-otp-invalid", "text field in input-otp-four-digits", "text field in input-otp-alphanumeric", "Resend Code", "Verification code", "Verify", "رمز التحقق"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "input-otp")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        Bench::checkWord (d0, "input-otp-pattern", "Digits Only")
+        Bench::checkWord (d0, formShow (), "Verify")
+        d1 = Bench::checkDisabled (Bench::tapIn (d0, formShow (), "Verify"), disabledShow (), disabledField ())
+        d2 = Bench::checkDarkAndLight d1
+        Bench::checkResizes (d2, ["Digits Only", "Verify", "رمز التحقق"])
+
+    (** Runs the Input OTP journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

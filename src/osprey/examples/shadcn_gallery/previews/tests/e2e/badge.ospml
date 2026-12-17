@@ -1,0 +1,23 @@
+// End-to-end journey through every Badge example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Badge component page end to end. *)
+module BadgeJourney
+    variants () = "badge-variants"
+    colors () = "badge-colors"
+
+    examples () = ["badge-demo", variants (), "badge-icon", "badge-spinner", "badge-link", colors (), "badge-rtl"]
+
+    snippets () = [["badge-demo", "Badge"], [variants (), "Secondary"], [variants (), "Destructive"], ["badge-icon", "Verified"], ["badge-spinner", "Generating"], ["badge-link", "Open Link"], [colors (), "Blue"], [colors (), "Green"]]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "badge")
+        Bench::checkExamples (d0, examples ())
+        forEachList (snippets ()) (\pair => Bench::checkWord (d0, listGet pair 0 ?: "", listGet pair 1 ?: ""))
+        Bench::checkControl (d0, "Open Link", "button")
+        d1 = Bench::tapIn (Bench::hoverIn (d0, "badge-link", "Open Link"), "badge-link", "Open Link")
+        d2 = Bench::checkDarkAndLight d1
+        Bench::checkResizes (d2, ["Open Link"])
+
+    (** Runs the Badge journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

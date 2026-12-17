@@ -1,0 +1,28 @@
+// End-to-end journey through every Date Picker example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Date Picker component page end to end. *)
+module DatePickerJourney
+    examples () = ["date-picker-demo", "date-picker-basic", "date-picker-range", "date-picker-dob", "date-picker-input", "date-picker-time", "date-picker-natural-language", "date-picker-rtl"]
+
+    triggers () = [["date-picker-demo", "Pick a date"], ["date-picker-basic", "Date"], ["date-picker-range", "Date Picker Range"], ["date-picker-dob", "Date of birth"], ["date-picker-input", "Select date"], ["date-picker-time", "Date, picker time"], ["date-picker-natural-language", "Select date, picker natural language"], ["date-picker-rtl", "اختر تاريخًا"]]
+
+    extras () = ["Subscription Date", "Time", "Schedule Date"]
+
+    checkPicker d = \pair =>
+        name = listGet pair 0 ?: ""
+        trigger = listGet pair 1 ?: ""
+        Bench::checkControl (d, trigger, "button")
+        closed = Bench::checkLayer (d, name, trigger, "")
+        expect (isEmpty (Bench::overOf (closed, name)), true)
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "date-picker")
+        Bench::checkExamples (d0, examples ())
+        forEachList (extras ()) (\label => Bench::checkControl (d0, label, "button"))
+        forEachList (triggers ()) (checkPicker d0)
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Pick a date", "Date Picker Range", "اختر تاريخًا"])
+
+    (** Runs the Date Picker journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

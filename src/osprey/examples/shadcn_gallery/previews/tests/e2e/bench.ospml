@@ -132,20 +132,22 @@ module Bench
         y = one.accessTop + one.accessHeight / 2.0
         pointerOn (pointerOn (d, tile, x, y, true), tile, x, y, false)
 
-    inShow (d, showName, label) =
-        one = showNamed (d, showName)
-        match filterList (one.held, \(c : ui::Accessible) => c.accessLabel == label)
-            [found, ..._] => found
-            [] => at (d, label)
-
     tilePoint (one : ui::Accessible) =
         middle = one.accessTop + one.accessHeight / 2.0
         tile = max 0 (floatToInt (floor (middle / gallery::Tiles::limit)) ?: 0)
         [toFloat tile, one.accessLeft + one.accessWidth / 2.0, middle - gallery::Tiles::top tile]
 
+    tilePointOf (d, showName, label) =
+        one = showNamed (d, showName)
+        match filterList (one.held, \(c : ui::Accessible) => c.accessLabel == label)
+            [found, ..._] => tilePoint found
+            [] =>
+                found = at (d, label)
+                [toFloat (canvasOf (d, label)), found.accessLeft + found.accessWidth / 2.0, found.accessTop + found.accessHeight / 2.0]
+
     (** Clicks the center of `label` inside preview `showName`. *)
     export tapIn (d, showName, label) =
-        pt = tilePoint (inShow (d, showName, label))
+        pt = tilePointOf (d, showName, label)
         tile = floatToInt (listGet pt 0 ?: 0.0) ?: 0
         x = listGet pt 1 ?: 0.0
         y = listGet pt 2 ?: 0.0
@@ -153,12 +155,12 @@ module Bench
 
     (** Moves the pointer over `label` inside preview `showName`. *)
     export hoverIn (d, showName, label) =
-        pt = tilePoint (inShow (d, showName, label))
+        pt = tilePointOf (d, showName, label)
         pointerOn (d, floatToInt (listGet pt 0 ?: 0.0) ?: 0, listGet pt 1 ?: 0.0, listGet pt 2 ?: 0.0, false)
 
     (** Presses down on `label` inside `showName` and releases far away. *)
     export dragOffIn (d, showName, label) =
-        pt = tilePoint (inShow (d, showName, label))
+        pt = tilePointOf (d, showName, label)
         tile = floatToInt (listGet pt 0 ?: 0.0) ?: 0
         pointerOn (pointerOn (d, tile, listGet pt 1 ?: 0.0, listGet pt 2 ?: 0.0, true), tile, 1.0, 1.0, false)
 

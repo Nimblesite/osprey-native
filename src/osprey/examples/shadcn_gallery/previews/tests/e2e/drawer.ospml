@@ -1,0 +1,32 @@
+// End-to-end journey through every Drawer example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Drawer component page end to end. *)
+module DrawerJourney
+    demo () = "drawer-demo"
+    sides () = "drawer-sides"
+    dialogShow () = "drawer-dialog"
+    openBtn () = "Open Drawer"
+    leftBtn () = "Open Left Drawer"
+    editBtn () = "Edit Profile"
+
+    examples family = if family == "radix" => [demo (), "drawer-scrollable-content", sides (), dialogShow (), "drawer-rtl"] else [demo (), sides (), "drawer-swipe-handle", "drawer-nested", "drawer-non-modal", "drawer-snap-points", dialogShow ()]
+
+    triggers family = if family == "radix" => [[demo (), openBtn ()], ["drawer-scrollable-content", "Scrollable Content"], [sides (), leftBtn ()], [dialogShow (), editBtn ()], ["drawer-rtl", "فتح الدرج"]] else [[demo (), openBtn ()], [sides (), leftBtn ()], ["drawer-swipe-handle", "Open Drawer, swipe handle"], ["drawer-nested", "Open Drawer, nested"], ["drawer-non-modal", "Non Modal"], ["drawer-snap-points", "Open Snap Drawer"], [dialogShow (), editBtn ()]]
+
+    checkDrawer d = \pair =>
+        name = listGet pair 0 ?: ""
+        trigger = listGet pair 1 ?: ""
+        Bench::checkControl (d, trigger, "button")
+        closed = Bench::checkLayer (d, name, trigger, "")
+        expect (isEmpty (Bench::overOf (closed, name)), true)
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "drawer")
+        Bench::checkExamples (d0, examples family)
+        forEachList (triggers family) (checkDrawer d0)
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, [openBtn (), leftBtn (), editBtn ()])
+
+    (** Runs the Drawer journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

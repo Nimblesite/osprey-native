@@ -1,0 +1,22 @@
+// End-to-end journey through every Toggle Group example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Toggle Group component page end to end. *)
+module ToggleGroupJourney
+    disabledBtn () = "Toggle bold, disabled"
+
+    examples () = ["toggle-group-demo", "toggle-group-outline", "toggle-group-sizes", "toggle-group-spacing", "toggle-group-vertical", "toggle-group-disabled", "toggle-group-font-weight-selector", "toggle-group-rtl"]
+
+    controls () = ["Toggle bold", "Toggle italic", "Toggle strikethrough", "Toggle all", "Toggle missed", "Toggle top", "Toggle bottom", "Toggle left", "Toggle right", "Toggle top 2", "Toggle bottom 2", "Toggle left 2", "Toggle right 2", "Toggle top, group spacing", "Toggle bottom, group spacing", "Toggle left, group spacing", "Toggle right, group spacing", "Toggle bold, group vertical", "Toggle italic, group vertical", "Toggle underline", disabledBtn (), "Toggle italic, disabled", "Toggle strikethrough, disabled", "Light", "Normal", "Medium", "Bold", "قائمة", "شبكة", "بطاقات"]
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "toggle-group")
+        Bench::checkExamples (d0, examples ())
+        forEachList (controls ()) (\label => Bench::checkControl (d0, label, "button"))
+        d1 = Bench::checkToggle (Bench::checkToggle (Bench::checkToggle (d0, "toggle-group-demo", "Toggle bold"), "toggle-group-outline", "Toggle all"), "toggle-group-sizes", "Toggle top")
+        d2 = Bench::checkDisabled (Bench::checkToggle (Bench::checkToggle (d1, "toggle-group-font-weight-selector", "Light"), "toggle-group-rtl", "قائمة"), "toggle-group-disabled", disabledBtn ())
+        d3 = Bench::checkDarkAndLight d2
+        Bench::checkResizes (d3, ["Toggle bold", "Light", "قائمة"])
+
+    (** Runs the Toggle Group journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

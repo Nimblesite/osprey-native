@@ -14,39 +14,29 @@ module Laying
         Painter::fill (ground, Area(left = 0.0, top = 0.0, wide = wide, tall = tall), 0.0, 0)
 
     (** No page yet. *)
-    export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], examples = [], inlinePreviews = [], tiles = [])
+    export nothing () = Laid(key = "", problem = "", ground = design::Colours::clear (), anchors = [], examples = [], shows = [], tiles = [])
 
     tiled (wide, ground, tall, shapes) = mapList (range (0, Tiles::count tall) |> toList, \n =>
         height = Tiles::height (tall, n)
         Tile(number = n, tall = height, shapes = listConcat (grounded (wide, ground, height)) (Tiles::shapes (shapes, n))))
 
-    laid (store, key, theme, body : Flow, shapes, examples, inlinePreviews) =
+    laid (store, key, theme, body : Flow, shapes, examples) =
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
-        Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, examples = examples, inlinePreviews = inlinePreviews, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
-
-    inlineExamples (theme, width, slug, frames) =
-        build = match slug
-            "button" => PreviewButtons::laid
-            "badge" => PreviewBadges::laid
-            _ => \(_, _, _) => Success(value = [])
-        foldList (frames, Success(value = []), \(placed, frame) =>
-            use all <- andThen placed
-            use next <- andThen (build (theme, width, frame))
-            Success(value = listConcat all next))
+        shows = foldList (body.frames, [], \(all, frame : Frame) => listConcat all frame.shows)
+        Success(value = Laid(key = key, problem = "", ground = ground, anchors = body.anchors, examples = examples, shows = shows, tiles = tiled (store.wide, ground, Tiles::tall body.bottom, shapes)))
 
     within (frame : Area, area : Area) = Areas::contains (frame, area.left, area.top)
 
     // Whether a frame holds an example that this gallery draws.
-    drawn (examples, inlinePreviews, frame : Frame) =
-        !isEmpty (filterList (examples, \one => within (frame.place, one.frame))) || !isEmpty (filterList (inlinePreviews, \one => within (frame.place, one.area)))
+    drawn (examples, frame : Frame) = !isEmpty frame.shows || !isEmpty (filterList (examples, \one => within (frame.place, one.frame)))
 
     soon = "Coming Soon"
 
     // A frame with nothing to draw yet says so in its middle.
-    awaited (theme, frames, examples, inlinePreviews) =
+    awaited (theme, frames, examples) =
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         look = Document::textStyle (ink, 16.0, 24.0, 500, 0.0)
-        empty = filterList (frames, \frame => !drawn (examples, inlinePreviews, frame))
+        empty = filterList (frames, \frame => !drawn (examples, frame))
         Success(value = foldList (empty, [], \(all, frame) =>
             place = frame.place
             listConcat all (Painter::words (look, soon, place.left + (place.wide - Painter::wide (look, soon)) / 2.0, place.top + (place.tall - 24.0) / 2.0, 1))))
@@ -57,13 +47,12 @@ module Laying
         use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
         use body <- andThen (Chrome::article (store.wide, location, family, slug, body, theme))
         use examples <- andThen (Accordion::laid (theme, body.frames))
-        use inlinePreviews <- andThen (inlineExamples (theme, store.wide, slug, body.frames))
-        use waiting <- andThen (awaited (theme, body.frames, examples, inlinePreviews))
-        laid (store, key, theme, body, listConcat intro.shapes (listConcat body.shapes waiting), examples, inlinePreviews)
+        use waiting <- andThen (awaited (theme, body.frames, examples))
+        laid (store, key, theme, body, listConcat intro.shapes (listConcat body.shapes waiting), examples)
 
     index (store, location, key, theme) =
         use body <- andThen (ComponentsIndex::laid (store, location, theme))
-        laid (store, key, theme, body, body.shapes, [], [])
+        laid (store, key, theme, body, body.shapes, [])
 
     made (store, location : shadcn_content::Location, key) =
         use theme <- andThen (shadcn::Shadcn::theme (appearance store))

@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace preview
-# osprey import design::BoxStyle design::Edit design::Edges gallery::Area
+# osprey import design::BoxStyle design::Edit design::Edges design::Corners gallery::Area
 
 # What one piece of an upstream preview is.
 union PieceKind {
@@ -363,4 +363,10 @@ type Touch {
 type Reached {
     piece: Piece
     area: Area
+}
+
+# What a box that hides its overflow shows: its own area, and how its corners cut.
+type Clip {
+    area: Area
+    corners: Corners
 }

@@ -155,10 +155,8 @@ test ("Button and Badge frames contain their own styled parts on all three famil
         tap "Button"
         expect (toString (scene ()) != toString before, true)
         opens "/shadcn/components/${family}/badge/"
-        parts = (store ()).page.inlinePreviews
-        expect (mapList (parts, \piece => piece.part.content.text),
-        ["Badge", "Secondary", "Destructive", "Outline", "Default", "Secondary", "Destructive", "Outline", "Ghost", "Verified", "Bookmark"])
-        expect (mapList (filterList (parts, \piece => !isEmpty piece.part.content.icon), \piece => piece.part.content.trailing), [false, true]))))
+        names = mapList ((store ()).page.shows, \(one : gallery::Show) => one.exhibit.source.name)
+        expect (names, ["badge-demo", "badge-variants", "badge-icon", "badge-spinner", "badge-link", "badge-colors", "badge-rtl"]))))
 
 test ("the pinned Components index lays out the whole catalog and opens Accordion by name", \() => ui::Runtime::checked (\() =>
     root = "/osprey-native/shadcn/components/"
@@ -449,11 +447,11 @@ framesOf slug = match laid (shadcn_content::BaseUI, slug, 640.0, false)
     Error _ => 0 - 1
     Success flow => listLength flow.frames
 
-test ("a preview this gallery does not draw yet says Coming Soon, and one that it draws does not", \() => ui::Runtime::checked (\() =>
+test ("every upstream example is drawn in its frame, and only one that was never captured says Coming Soon", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     viewed (1280.0, 900.0)
-    forEachList ["sheet", "table", "dialog", "select"] (\slug => expect (written (slug, "Coming Soon"), framesOf slug))
-    forEachList ["button", "badge"] (\slug => expect (written (slug, "Coming Soon") < framesOf slug, true))))
+    forEachList ["sheet", "table", "dialog", "select", "button", "badge", "calendar", "chart", "sidebar"] (\slug => expect (written (slug, "Coming Soon"), 0))
+    expect (written ("sonner", "Coming Soon"), 0)))
 
 test ("a page scrolls as canvases no taller than a browser allows, and each control is on one of them", \() => ui::Runtime::checked (\() =>
     launchWeb ()

@@ -1,0 +1,128 @@
+// [SHADCN-GALLERY-WHOLE] Upstream's examples in the page's frames: laid out once, drawn again only when the pointer or a press changes them.
+namespace gallery
+
+(** Puts the previews on a page and lets a person use them. *)
+module Showing
+    // The frame's own line, one point wide.
+    rim = 1.0
+
+    still () = preview::Touch(over = [], held = 0 - 1)
+
+    isolated (theme) =
+        use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
+        use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
+        Success(value = [ink, quiet])
+
+    boxed (theme, dark, source : preview::Source, piece, wide) =
+        use inks <- andThen (isolated theme)
+        black = design::Colours::solid (0, 0, 0)
+        look = Document::textStyle (listGet inks 0 ?: black, 16.0, 24.0, 400, 0.0)
+        node = preview::Growing::grown (preview::Shelf::wardrobe (theme, dark, source), listGet inks 1 ?: black, look, piece)
+        Success(value = preview::Arranging::arrange (node, wide, None, None))
+
+    areaOf (reached : List<preview::Reached>, control) = match filterList (reached, \(one : preview::Reached) => one.piece.number == control)
+        [one, ..._] => one.area
+        [] => Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
+
+    // The control whose use opened what is over the page now.
+    opener (exhibit : preview::Exhibit) = match listReverse exhibit.used
+        [control, ..._] => control
+        [] => 0 - 1
+
+    raised (theme, dark, show : Show, reached) = \(given, layer : preview::Layer) =>
+        use all <- andThen given
+        exhibit = show.exhibit
+        use box <- andThen (boxed (theme, dark, exhibit.source, layer.piece, layer.place.wide))
+        at = preview::Exhibits::placed (layer, areaOf (reached, opener exhibit), exhibit, show.place, box.wide, box.tall)
+        Success(value = listAppend all (preview::Spot(x = at.left, y = at.top, box = box)))
+
+    // The example laid out again as its presses have left it.
+    settled (theme, dark, show : Show) =
+        exhibit = show.exhibit
+        use box <- andThen (boxed (theme, dark, exhibit.source, preview::Exhibits::current exhibit, show.place.wide))
+        reached = preview::Reaches::all (box, show.place.left, show.place.top)
+        use over <- andThen (foldList (preview::Exhibits::layers exhibit, Success(value = []), raised (theme, dark, show, reached)))
+        painted (theme, show(exhibit = exhibit(box = box, over = over), place = Area(left = show.place.left, top = show.place.top, wide = show.place.wide, tall = box.tall)))
+
+    drawn (theme, arts, touch, box, left, top, depth) = preview::Panes::drawn (theme, arts, touch, box, left, top, depth)
+
+    spotted (spots : List<preview::Spot>) = foldList (spots, [], \(all, spot : preview::Spot) => listConcat all (preview::Reaches::all (spot.box, spot.x, spot.y)))
+
+    // What the example draws, and its controls by name. What is over the page is drawn after everything else.
+    painted (theme, show : Show) =
+        exhibit = show.exhibit
+        arts = preview::Shelf::arts exhibit.source
+        shapes = drawn (theme, arts, show.touch, exhibit.box, show.place.left, show.place.top, 0)
+        above = foldList (exhibit.over, [], \(all, spot : preview::Spot) => listConcat all (drawn (theme, arts, show.touch, spot.box, spot.x, spot.y, 0)))
+        reached = listConcat (preview::Reaches::all (exhibit.box, show.place.left, show.place.top)) (spotted exhibit.over)
+        Success(value = show(shapes = shapes, above = above, held = preview::Reaches::labelled (exhibit.source.name, reached)))
+
+    laid (theme, dark, name, left, top, wide) =
+        use source <- andThen (preview::Shelf::find name)
+        place = Area(left = left + rim, top = top + rim, wide = wide - rim * 2.0, tall = 0.0)
+        show = Show(exhibit = preview::Exhibits::begun (source, place.left, place.top), place = place, touch = still (), shapes = [], above = [], held = [])
+        settled (theme, dark, show)
+
+    // The Accordion page's own examples move, so `Accordion` draws them.
+    moving name = !isEmpty (filterList (AccordionExamples::all (), \(one : DisclosureExample) => one.name == name))
+
+    (** The example `name` in a frame whose corner is at `left`, `top`, or none when this gallery does not have it. *)
+    export begun (theme, dark, name, left, top, wide) = if moving name => [] else match laid (theme, dark, name, left, top, wide)
+        Success show => [show]
+        Error _ => []
+
+    // The topmost thing under the pointer: what is over the page first.
+    under (show : Show, x, y) = foldList (show.exhibit.over, None, \(found, spot : preview::Spot) => firstOf (preview::Reaches::at (spot.box, spot.x, spot.y, x, y), found))
+
+    firstOf (one, other) = match one
+        Some _ => one
+        None => other
+
+    covered (show : Show, x, y) = !isEmpty (filterList (show.exhibit.over, \(spot : preview::Spot) => Areas::contains (Area(left = spot.x, top = spot.y, wide = spot.box.wide, tall = spot.box.tall), x, y)))
+
+    reachedAt (show : Show, x, y) = if covered (show, x, y) => under (show, x, y) else preview::Reaches::at (show.exhibit.box, show.place.left, show.place.top, x, y)
+
+    numberAt (show, x, y) = match reachedAt (show, x, y)
+        Some one => if preview::Reaches::disabled one => 0 - 1 else one.piece.number
+        None => 0 - 1
+
+    overAt (show : Show, x, y) = if
+        covered (show, x, y) => foldList (show.exhibit.over, [], \(all, spot : preview::Spot) => listConcat all (preview::Reaches::over (spot.box, spot.x, spot.y, x, y)))
+        Areas::contains (show.place, x, y) => preview::Reaches::over (show.exhibit.box, show.place.left, show.place.top, x, y)
+        else => []
+
+    labelAt (x, y) = \(found, show : Show) => match reachedAt (show, x, y)
+        Some one => one.piece.label
+        None => found
+
+    (** The name of the control at `x`, `y`, or none. *)
+    export named (shows : List<Show>, x, y) = foldList (shows, "", labelAt (x, y))
+
+    // What letting go does: use the control it went down on, or close what is open when that was outside it.
+    released (exhibit : preview::Exhibit, show : Show, control, outside) = if
+        control >= 0 => preview::Exhibits::used (exhibit, control, preview::Press)
+        outside && !isEmpty exhibit.over => preview::Exhibits::dismissed exhibit
+        else => exhibit
+
+    touched (theme, dark, show : Show, x, y, wasDown, down) =
+        here = numberAt (show, x, y)
+        held = if !down => 0 - 1 else if wasDown => show.touch.held else here
+        next = preview::Touch(over = overAt (show, x, y), held = held)
+        letGo = wasDown && !down
+        control = if letGo && here == show.touch.held => here else 0 - 1
+        changed = if letGo => released (show.exhibit, show, control, !(covered (show, x, y))) else show.exhibit
+        if
+            !(structuralEquals (changed.used, show.exhibit.used)) => settled (theme, dark, show(exhibit = changed, touch = next))
+            !(structuralEquals (next, show.touch)) => painted (theme, show(touch = next))
+            else => Success(value = show)
+
+    (** The page's examples once the pointer is at `x`, `y`: only those it changes are drawn again. *)
+    export pointed (theme, dark, shows : List<Show>, x, y, wasDown, down) = foldList (shows, Success(value = []), \(given, show) =>
+        use all <- andThen given
+        use next <- andThen (touched (theme, dark, show, x, y, wasDown, down))
+        Success(value = listAppend all next))
+
+    (** What the examples draw, with everything that is over the page last, and their controls. *)
+    export seen (shows : List<Show>) =
+        base = foldList (shows, [], \(all, show : Show) => listConcat all show.shapes)
+        Drawn(shapes = foldList (shows, base, \(all, show : Show) => listConcat all show.above), controls = foldList (shows, [], \(all, show : Show) => listConcat all show.held))

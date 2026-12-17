@@ -1,0 +1,31 @@
+// [SHADCN-GALLERY-WHOLE] The captured previews, taken from the app's own text one at a time.
+namespace preview
+
+(** Finds a preview and what it is drawn with. *)
+module Shelf
+    lines text = split text "\n" ?: []
+
+    (** The preview `name`, or why there is none. *)
+    export find name = match PreviewTrees::find name
+        "" => Error(message = "no preview ${name}")
+        text => Success(value = Sources::read (name, text))
+
+    gathered of = \(all, piece : Piece) => foldList (piece.kids, listAppend all (of piece), gathered of)
+
+    // Every piece a preview can show: as it rests, and what each use swaps in or lays over it.
+    pieces (source : Source) =
+        layers = foldList (source.changes, source.layers, \(all, one : Change) => listConcat all one.layers)
+        swapped = foldList (source.changes, [source.piece], \(all, one : Change) => listConcat all (mapList (one.swaps, \(swap : Swap) => swap.piece)))
+        listConcat swapped (mapList (layers, \(one : Layer) => one.piece))
+
+    numbers (source, of) = foldList (pieces source, [], gathered of)
+
+    kept (text, read) = \(all, number) =>
+        key = "${number}"
+        if number < 0 || mapContains all key => all else mapSet all key (read (listGet text number ?: ""))
+
+    (** The styles `source` wears, by their numbers, as `theme` colours them. *)
+    export wardrobe (theme, dark, source) = foldList (numbers (source, \(one : Piece) => one.style), Map (), kept (lines (PreviewStyles::all ()), \text => Dresses::read (theme, dark, text)))
+
+    (** The pictures `source` shows, by their numbers. *)
+    export arts source = foldList (numbers (source, \(one : Piece) => one.art), Map (), kept (lines (PreviewArts::all ()), Arts::read))

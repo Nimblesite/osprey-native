@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import gallery::PlacedInline shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
+# osprey import preview::Exhibit preview::Touch shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action, from the canvas numbered `tile` down the page.
 union Act {
@@ -116,10 +116,21 @@ type Anchor {
     place: Area
 }
 
-# A preview's frame and the name upstream gives the example in it.
+# An example on the page: where it is laid out, what the pointer does to it, and what that draws. `held` is its controls by name.
+type Show {
+    exhibit: Exhibit
+    place: Area
+    touch: Touch
+    shapes: List<Primitive>
+    above: List<Primitive>
+    held: List<Accessible>
+}
+
+# A preview's frame and the name upstream gives the example in it, with the example once it is laid out.
 type Frame {
     name: String
     place: Area
+    shows: List<Show>
 }
 
 # What is laid out so far: where it ends, whether a heading came last, and the least space its last block wants after it.
@@ -139,6 +150,8 @@ type Inks {
     rule: Rgba
     muted: Rgba
     code: Rgba
+    theme: Theme
+    dark: Bool
 }
 
 # One canvas of a page: its number down the page, its height and what never changes on it.
@@ -155,7 +168,7 @@ type Laid {
     ground: Rgba
     anchors: List<Anchor>
     examples: List<LaidExample>
-    inlinePreviews: List<PlacedInline>
+    shows: List<Show>
     tiles: List<Tile>
 }
 

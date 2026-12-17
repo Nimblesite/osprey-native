@@ -1,0 +1,141 @@
+// [SHADCN-GALLERY-OSPREY] A preview that reacts: the controls a person uses, the tree they make of it, and the layers open over the page.
+namespace preview
+
+(** A preview on the page, reacting to the controls a person uses. *)
+module Exhibits
+    // The first piece in `tree` numbered `at`, in reading order.
+    found (tree : Piece, at) =
+        if tree.number == at => Some(value = tree) else firstSome (mapList (tree.kids, \(kid : Piece) => found (kid, at)))
+
+    firstSome (found : List<Option<Piece>>) = match found
+        [] => None
+        [one, ...rest] => match one
+            Some piece => Some(value = piece)
+            None => firstSome rest
+
+    firstOf (changes : List<Change>) = match changes
+        [one, ..._] => Some(value = one)
+        [] => None
+
+    // `tree` with the piece numbered `swap.at` replaced by `swap.piece`, wherever it lies; the rest keep their numbers.
+    swapped (tree : Piece, swap : Swap) =
+        if tree.number == swap.at => swap.piece else tree(kids = mapList (tree.kids, \(kid : Piece) => swapped (kid, swap)))
+
+    // `tree` with every one of `change`'s swaps, in turn.
+    applied (tree : Piece, change : Change) = foldList (change.swaps, tree, swapped)
+
+    // Every change recorded for `control`.
+    changesOf (source : Source, control) = filterList (source.changes, \(one : Change) => one.control == control)
+
+    changeIn (source : Source, control, way : Way) = firstOf (filterList (source.changes, \(one : Change) => one.control == control && one.way == way))
+
+    // The change of a used control that shows in the tree: how a press changes it, or else the only way it has.
+    showing (source : Source, control) = match changeIn (source, control, Press)
+        Some change => Some(value = change)
+        None => firstOf (changesOf (source, control))
+
+    withChange (source : Source, tree : Piece, control) = match showing (source, control)
+        Some change => applied (tree, change)
+        None => tree
+
+    // Whether using `control` lays anything over the page.
+    opens (source : Source, control) = !isEmpty (filterList (changesOf (source, control), \(one : Change) => !isEmpty one.layers))
+
+    // `used` without the controls among `numbers`.
+    without (used : List<int>, numbers : List<int>) = filterList (used, \one => !listContains numbers one)
+
+    // The piece whose own kids hold the piece numbered `control`, where it lies in `tree`.
+    parentOf (tree : Piece, control) =
+        numbers = mapList (tree.kids, \(kid : Piece) => kid.number)
+        if listContains numbers control => Some(value = tree) else firstSome (mapList (tree.kids, \(kid : Piece) => parentOf (kid, control)))
+
+    // The roles that stay on when used again: one of a group, like tabs, radios and options.
+    grouped (one : Piece) = listContains [TabRole, RadioRole, OptionRole] one.role
+
+    // Whether `one` lies in a layer open over the page, rather than on the page.
+    inside (one : Piece) = one.number >= 100000
+
+    // The piece numbered `control` in the page's tree, or else in a layer open over it.
+    controlIn (exhibit : Exhibit, control) =
+        onPage = found (current exhibit, control)
+        match onPage
+            Some one => Some(value = one)
+            None => firstSome (mapList (layers exhibit, \(one : Layer) => found (one.piece, control)))
+
+    bare () = design::Styles::plain (design::Colours::clear ())
+
+    // A page box nobody has laid out yet.
+    nothing (piece : Piece) = Boxed(node = Grown(piece = piece, dress = Dress(lay = Dresses::plain (), rest = [], hovered = [], pressed = []), look = bare (), least = 0.0, most = 0.0, kids = []), wide = 0.0, tall = 0.0, spots = [], runs = [])
+
+    (** The preview `source` set on the page at `left` and `top`, before anyone touches it. *)
+    export begun (source : Source, left, top) = Exhibit(source = source, used = [], left = left, top = top, box = nothing source.piece, over = [])
+
+    (** The preview's tree as it stands: every used control's swaps, in the order they were used. *)
+    export current (exhibit : Exhibit) = foldList (exhibit.used, exhibit.source.piece, \(tree : Piece, control) => withChange (exhibit.source, tree, control))
+
+    (** What using `control` in `way` changes, if the preview recorded it. *)
+    export changeOf (exhibit : Exhibit, control, way : Way) = changeIn (exhibit.source, control, way)
+
+    (** What is drawn over the page: the source's own layers and those of the used controls. *)
+    export layers (exhibit : Exhibit) =
+        opened = foldList (exhibit.used, [], \(all : List<Layer>, control) => listConcat all (foldList (changesOf (exhibit.source, control), [], \(so : List<Layer>, one : Change) => listConcat so one.layers)))
+        listConcat exhibit.source.layers opened
+
+    // The used controls that open no layer.
+    shut (exhibit : Exhibit) = filterList (exhibit.used, \control => !opens (exhibit.source, control))
+
+    (** The exhibit after a press outside its layers, or Escape: every layer closed. *)
+    export dismissed (exhibit : Exhibit) = exhibit(used = shut exhibit)
+
+    // `used` with `control` turned on, or off when it was on.
+    toggled (used : List<int>, control) = if listContains used control => without (used, [control]) else listAppend used control
+
+    // The exhibit once `one` on the page is used: any other layer closes; a tab, radio or option stays on and turns off its group; anything else turns on, or off.
+    onPage (exhibit : Exhibit, one : Piece) =
+        rest = filterList (exhibit.used, \control => control == one.number || !opens (exhibit.source, control))
+        turned = if grouped one => listAppend (without (rest, siblings (exhibit, one))) one.number else toggled (rest, one.number)
+        exhibit(used = turned)
+
+    // The roles that, used inside a layer, close it: a menu item, an option, or a button that finishes it. Anything else is left alone.
+    closing (one : Piece) = grouped one || one.role == ButtonRole || one.role == MenuRole || one.role == MenuCheckRole || one.role == MenuRadioRole
+
+    // The exhibit once `one` inside an open layer is used.
+    inLayer (exhibit : Exhibit, one : Piece) = if closing one => dismissed exhibit else exhibit
+
+    siblings (exhibit : Exhibit, one : Piece) = match parentOf (current exhibit, one.number)
+        Some above => mapList (above.kids, \(kid : Piece) => kid.number)
+        None => []
+
+    // The one that was on at first is on again once the others of its group are off.
+    back (exhibit : Exhibit, one : Piece) = exhibit(used = without (shut exhibit, siblings (exhibit, one)))
+
+    // Whether the preview recorded nothing for using `one` in `way`.
+    unrecorded (source : Source, one : Piece, way : Way) = isEmpty (filterList (changesOf (source, one.number), \(change : Change) => change.way == way))
+
+    touched (exhibit : Exhibit, one : Piece, way : Way) =
+        if
+            inside one => inLayer (exhibit, one)
+            unrecorded (exhibit.source, one, way) && grouped one => back (exhibit, one)
+            unrecorded (exhibit.source, one, way) => dismissed exhibit
+            else => onPage (exhibit, one)
+
+    (** The exhibit after a person uses `control` in `way`: what is disabled does nothing, and a control the preview recorded nothing for only closes the layers. *)
+    export used (exhibit : Exhibit, control : int, way : Way) = match controlIn (exhibit, control)
+        None => exhibit
+        Some one => if one.facts.disabled => exhibit else touched (exhibit, one, way)
+
+    // How far upstream had the layer beside its trigger. Its page-wide overlay strip, with no height of its own, says nothing: the layer then opens at the trigger's side.
+    across (layer : Layer) = if layer.place.tall > 0.0 => layer.place.left - layer.beside.left else 0.0
+
+    down (layer : Layer, trigger : gallery::Area) = if layer.place.tall > 0.0 => layer.place.top - layer.beside.top else trigger.tall
+
+    // `left` kept inside the frame's two sides.
+    within (frame : gallery::Area, left, wide) = max frame.left (min left (frame.left + max 0.0 (frame.wide - wide)))
+
+    centred (frame : gallery::Area, wide) = frame.left + max 0.0 (frame.wide - wide) / 2.0
+
+    (** Where a layer `wide` by `tall` is drawn: a popup keeps its distance from `trigger` within the frame's sides; a dialog, sheet or drawer is centred over the frame. *)
+    export placed (layer : Layer, trigger : gallery::Area, exhibit : Exhibit, frame : gallery::Area, wide, tall) =
+        if
+            layer.beside.wide > 0.0 => gallery::Area(left = within (frame, trigger.left + across layer, wide), top = trigger.top + down (layer, trigger), wide = wide, tall = tall)
+            else => gallery::Area(left = centred (frame, wide), top = frame.top + max 0.0 (frame.tall - tall) / 2.0, wide = wide, tall = tall)

@@ -87,9 +87,18 @@ type Anchor =
     address : string
     place : Area
 
+type Show =
+    exhibit : preview::Exhibit
+    place : Area
+    touch : preview::Touch
+    shapes : List<ui::Primitive>
+    above : List<ui::Primitive>
+    held : List<ui::Accessible>
+
 type Frame =
     name : string
     place : Area
+    shows : List<Show>
 
 type Flow =
     bottom : float
@@ -105,6 +114,8 @@ type Inks =
     rule : design::Rgba
     muted : design::Rgba
     code : design::Rgba
+    theme : shadcn::Theme
+    dark : bool
 
 type Tile =
     number : int
@@ -117,7 +128,7 @@ type Laid =
     ground : design::Rgba
     anchors : List<Anchor>
     examples : List<LaidExample>
-    inlinePreviews : List<gallery::PlacedInline>
+    shows : List<Show>
     tiles : List<Tile>
 
 type Move =

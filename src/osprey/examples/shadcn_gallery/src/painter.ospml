@@ -6,11 +6,13 @@ namespace gallery
 module Painter
     tint (colour : design::Rgba) = ui::Rgb(red = toFloat colour.red / 255.0, green = toFloat colour.green / 255.0, blue = toFloat colour.blue / 255.0, alpha = colour.alpha)
 
-    faded (colour : design::Rgba, share) = ui::Solid(tint = tint (colour(alpha = colour.alpha * share)))
+    (** `colour` at `share` of its strength. *)
+    export faded (colour : design::Rgba, share) = ui::Solid(tint = tint (colour(alpha = colour.alpha * share)))
 
     stop (stops : List<design::Stop>, at) = listGet stops at ?: design::Stop(at = 0.0, colour = design::Colours::clear ())
 
-    filled (paint, share) = match paint
+    (** What fills a shape with `paint`, or nothing. *)
+    export filled (paint, share) = match paint
         design::NoPaint => []
         design::Solid colour => [faded (colour, share)]
         design::Linear gradient =>

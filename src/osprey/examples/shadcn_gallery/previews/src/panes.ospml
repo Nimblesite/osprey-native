@@ -103,10 +103,19 @@ module Panes
         None => design::Styles::styled (node.look, edits)
         Some look => design::Styles::styled (design::Styles::styled (design::Styles::inside look, node.dress.rest), edits)
 
+    // As much of `text` as its box shows, since a canvas cannot cut a letter.
+    showing (limit : Option<Clip>, look : design::BoxStyle, text, left : float) = match limit
+        None => text
+        Some clip =>
+            room = clip.area.left + clip.area.wide - left
+            wide = gallery::Painter::wide (look, text)
+            count = floatToInt (toFloat (length text) * room / wide) ?: 0
+            if wide <= room + 1.0 => text else substring (text, 0, max 0 count) ?: text
+
     words (look : design::BoxStyle, number, share, changed, left, top, limit, depth) = \(all, run : Run) =>
         mine = if changed && run.owner == number => look else run.look
         middle = top + run.y + mine.text.lineHeight / 2.0
-        if shows (limit, left + run.x + 1.0, middle) => listConcat all (gallery::Painter::words (mine(opacity = share), run.text, left + run.x, top + run.y, depth)) else all
+        if shows (limit, left + run.x + 1.0, middle) => listConcat all (gallery::Painter::words (mine(opacity = share), showing (limit, mine, run.text, left + run.x), left + run.x, top + run.y, depth)) else all
 
     picture (theme, arts, node : Grown, look, area : gallery::Area, limit, depth) = match mapGet arts "${node.piece.art}"
         Error _ => []

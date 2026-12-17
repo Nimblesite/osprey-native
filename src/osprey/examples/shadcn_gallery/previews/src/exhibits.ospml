@@ -55,6 +55,56 @@ module Exhibits
     // Whether `one` lies in a layer open over the page, rather than on the page.
     inside (one : Piece) = one.number >= 100000
 
+    pickStride = 1000000
+
+    encodedPick (opener, option) = 0 - (opener * pickStride + (option - 100000) + 1)
+
+    pickOpener control = floatToInt (floor (toFloat (0 - control - 1) / 1000000.0)) ?: 0
+
+    pickOption control = (0 - control - 1) - pickOpener control * pickStride + 100000
+
+    // The latest control in `used` that currently opens a layer, or -1 if none.
+    activeOpener (exhibit : Exhibit) = match filterList (listReverse exhibit.used, \control => control >= 0 && opens (exhibit.source, control))
+        [control, ..._] => control
+        [] => 0 - 1
+
+    optionText (source : Source, opener, option) =
+        layersOf = foldList (changesOf (source, opener), [], \(so : List<Layer>, one : Change) => listConcat so one.layers)
+        match firstSome (mapList (layersOf, \(one : Layer) => found (one.piece, option)))
+            Some piece =>
+                said = Reaches::words piece
+                if said != "" => said else trim piece.label
+            None => ""
+
+    firstSaid (piece : Piece) = if piece.kind == Said && piece.text != "" => piece.text else match filterList (mapList (piece.kids, firstSaid), \s => s != "")
+        [text, ..._] => text
+        [] => ""
+
+    replaceKids (kids : List<Piece>, chosen, done, changed) = match kids
+        [] => listReverse done
+        [kid, ...rest] => if changed => replaceKids (rest, chosen, listPrepend done kid, true) else
+            next = replaceSaid (kid, chosen)
+            replaceKids (rest, chosen, listPrepend done next, !(structuralEquals (next, kid)))
+
+    replaceSaid (piece : Piece, chosen) = if
+        piece.kind == Said && piece.text != "" => piece(text = chosen)
+        else => piece(kids = replaceKids (piece.kids, chosen, [], false))
+
+    renamed (piece : Piece, chosen) =
+        old = firstSaid piece
+        label = if piece.label == "" || (old != "" && contains (piece.label, old)) => chosen else piece.label
+        updated = replaceSaid (piece, chosen)
+        if piece.kind == Entry => piece(text = chosen, label = chosen) else updated(label = label)
+
+    appliedPick (tree : Piece, opener, chosen) = if
+        chosen == "" => tree
+        tree.number == opener => renamed (tree, chosen)
+        else => tree(kids = mapList (tree.kids, \(kid : Piece) => appliedPick (kid, opener, chosen)))
+
+    withPick (source : Source, tree : Piece, control) =
+        opener = pickOpener control
+        appliedPick (tree, opener, optionText (source, opener, pickOption control))
+
     // The piece numbered `control` in the page's tree, or else in a layer open over it.
     controlIn (exhibit : Exhibit, control) =
         onPage = found (current exhibit, control)
@@ -70,8 +120,10 @@ module Exhibits
     (** The preview `source` set on the page at `left` and `top`, before anyone touches it. *)
     export begun (source : Source, left, top) = Exhibit(source = source, used = [], left = left, top = top, box = nothing source.piece, over = [])
 
-    (** The preview's tree as it stands: every used control's swaps, in the order they were used. *)
-    export current (exhibit : Exhibit) = foldList (exhibit.used, exhibit.source.piece, \(tree : Piece, control) => withChange (exhibit.source, tree, control))
+    (** The preview's tree as it stands: every used control's swaps, then any picked option values. *)
+    export current (exhibit : Exhibit) =
+        swappedTree = foldList (filterList (exhibit.used, \c => c >= 0), exhibit.source.piece, \(tree : Piece, control) => withChange (exhibit.source, tree, control))
+        foldList (filterList (exhibit.used, \c => c < 0), swappedTree, \(tree : Piece, control) => withPick (exhibit.source, tree, control))
 
     (** What using `control` in `way` changes, if the preview recorded it. *)
     export changeOf (exhibit : Exhibit, control, way : Way) = changeIn (exhibit.source, control, way)
@@ -131,7 +183,14 @@ module Exhibits
     closing (one : Piece) = grouped one || one.role == ButtonRole || one.role == MenuRole || one.role == MenuCheckRole || one.role == MenuRadioRole
 
     // The exhibit once `one` inside an open layer is used.
-    inLayer (exhibit : Exhibit, one : Piece) = if closing one => dismissed exhibit else exhibit
+    inLayer (exhibit : Exhibit, one : Piece) =
+        opener = activeOpener exhibit
+        if
+            one.role == OptionRole && opener >= 0 =>
+                kept = filterList (shut exhibit, \control => control >= 0 || pickOpener control != opener)
+                exhibit(used = listAppend kept (encodedPick (opener, one.number)))
+            closing one => dismissed exhibit
+            else => exhibit
 
     siblings (exhibit : Exhibit, one : Piece) = match parentOf (current exhibit, one.number)
         Some above => mapList (above.kids, \(kid : Piece) => kid.number)

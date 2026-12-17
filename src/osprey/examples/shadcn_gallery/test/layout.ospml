@@ -57,3 +57,15 @@ module Layout
         expect (without shadcn_content::ReactAria, ["toast"])
         expect (without shadcn_content::RadixUI, ["toast"])
         forEachList [shadcn_content::ReactAria, shadcn_content::RadixUI] (\family => expect (bottom (laid (family, "toast", 640.0, false)) > 146.0, true))
+
+    (** The published Select example supplies its real captured input to the source panel. *)
+    export source () =
+        area = gallery::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 300.0)
+        name = "select-demo"
+        expect (gallery::CodePanels::panel (name, area, true, []), None)
+        expect (gallery::CodePanels::panel ("no-such-preview", area, false, []), None)
+        match gallery::CodePanels::panel (name, area, false, [name])
+            Some shown =>
+                expect (shown.open, true)
+                expect (contains (join shown.source "\n", "Sources::read (\"select-demo\""), true)
+            None => expect (name, "")

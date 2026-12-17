@@ -53,7 +53,8 @@ Accordion goldens across three families, two themes and three states, plus six S
 checks all seven Accordion examples, the first example's animation and the frames a long article sends to the browser.
 
 The font suite checks Arabic joining, mark placement, advances and Hebrew word order against pinned OpenType data.
-Direction's Arabic form has light and dark browser goldens. Full parity requires accessible page text and comparison of
+Direction's Arabic form and the Accordion's collapsed and expanded source panel have light and dark browser goldens. Chromium
+also checks revealing and copying the Osprey sources for Accordion and Select. Full parity requires accessible page text and comparison of
 each preview and animation. [Accessible roles](https://github.com/Nimblesite/osprey/issues/627) · [Text measurement](https://github.com/Nimblesite/osprey/issues/646) ·
 [Accordion focus ring](https://github.com/wieslawsoltes/FerroUI/issues/2384) · [Embedded browser focus](https://github.com/wieslawsoltes/FerroUI/pull/2386)
 
@@ -157,6 +158,7 @@ Accordion first, finished to every rule above. No second component starts until 
 - [ ] A page in full from `Reader::page`: headings, paragraphs, lists, tables, code, callouts, steps and tabs, on all 198 pages
   - [x] All of them laid out at upstream's sizes and spaces, code in Geist Mono (0138002f, `osprey test src/osprey/examples/shadcn_gallery/test`)
   - [ ] Coloured code, Copy, View Code, the second code tab, links inside the text, Copy Page, previous and next, and the table of contents
+    - [x] Preview source painted by FerroUI with keyboard disclosure and browser clipboard access [SHADCN-GALLERY-CODE]
   - [ ] Held to upstream's own page side by side, in a test
 - [x] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, so text measures and draws the same on every host
   (2d211fb5, `osprey test src/osprey/examples/shadcn_gallery/letters/tests`)

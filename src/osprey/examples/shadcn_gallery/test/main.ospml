@@ -41,7 +41,6 @@ tree () = driven.drivenSeen.renderedAccess
 at label = Semantics::element (tree (), label)
 tenth x = "${floatToInt (round (x * 10.0)) ?: -1}"
 
-// One canvas of a page: its height and the controls on it.
 sheeted one = match one
     ui::Framed _ inner => sheeted inner
     ui::Scene _ tall _ _ _ _ access => [Sheet(tall = tall, access = access)]
@@ -83,7 +82,6 @@ preview () =
 
 test ("the buttons open with a size a browser can measure, then sit in the middle of any window", \() => ui::Runtime::checked (\() =>
     preview ()
-    // A browser tells an app its size only once the scene has one.
     check "a size before any window, in points" "12800 8000 -1.0" (sheet ())
     forEachList [[480.0, 320.0], [1440.0, 320.0], [320.0, 900.0]] (\size =>
         wide = listGet size 0 ?: 0.0
@@ -215,8 +213,8 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect (driven.drivenSeen.renderedRequests, [])
     launchWeb ()
     expect ((store ()).navigation, gallery::Opening)
-    // Where the browser is, and how far down its page.
     expect (driven.drivenSeen.renderedRequests, ["host-call", "host-call"])
+    pointer (12.0, 32.0, true)
     initial = "/osprey-native/shadcn/components/base/accordion/"
     opens initial
     expect ((store ()).navigation, viewing (shadcn_content::BaseUI, initial))
@@ -225,6 +223,8 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect (driven.drivenSeen.renderedRequests, [])
     tap "React Aria"
     hostRequested ()
+    step (\d => Drive::completed (d, "gallery-visit", true, ""))
+    expect ((store ()).navigation, viewing (shadcn_content::BaseUI, initial))
     aria = "/osprey-native/shadcn/components/aria/accordion/"
     arrive (historyTicket, aria)
     expect ((store ()).navigation, viewing (shadcn_content::ReactAria, aria))
@@ -422,6 +422,9 @@ test ("a portal receives a click on its field and closes on Cancel or outside", 
     trigger = "Open Dialog"
     tap trigger
     expect (Semantics::offered (tree (), "Cancel"), true)
+    original = (at "Cancel").accessTop
+    scrolledTo (324.0, 700.0)
+    expect ((at "Cancel").accessTop > original, true)
     tap "Name"
     expect (Semantics::offered (tree (), "Save changes"), true)
     tap "Cancel"
@@ -491,3 +494,6 @@ test ("however long a page is, it sends only what is near the screen, and draws 
     // A host that cannot say where the page is leaves every canvas drawn, and asks no more.
     step (\d => Drive::completed (d, gallery::Scrolling::ticket, false, "no scrolling here"))
     expect (driven.drivenSeen.renderedRequests, [])))
+
+test ("visible spinners advance until a browser requests reduced motion", \() => ui::Runtime::checked MotionJourney::run)
+test ("the Select source panel uses the compiled capture and respects hideCode", \() => ui::Runtime::checked Layout::source)

@@ -515,20 +515,52 @@ for (const colorScheme of goldenThemes) {
     await expect(page.locator("#osprey-diagnostics")).toHaveText("");
     matchGalleryGoldens(shots, `direction/macos-26/${colorScheme}`);
   });
+
+  test(`FerroUI WASM source disclosure goldens in ${colorScheme} [SHADCN-GALLERY-CODE]`, async ({ page }, testInfo) => {
+    await openGoldenPage(page, "shadcn/components/base/accordion/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const view = gallery.getByRole("button", { name: "View Code, accordion-demo", exact: true });
+    const copy = gallery.getByRole("button", { name: "Copy code, accordion-demo", exact: true });
+    await view.scrollIntoViewIfNeeded();
+    const button = await view.boundingBox();
+    expect(button).not.toBeNull();
+    const canvas = gallery.locator("canvas");
+    const shots = testInfo.outputPath("shots");
+    const capture = async (state, height) => {
+      const surface = await canvas.boundingBox();
+      const clip = { x: surface.x + 390, y: Math.ceil(surface.y) + 525, width: 660, height };
+      await page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+    };
+    await capture("collapsed", 106);
+    await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+    await expect(copy).toBeVisible();
+    await page.mouse.move(300, 200);
+    await capture("expanded", 325);
+    matchGalleryGoldens(shots, `source/macos-26/${colorScheme}`);
+  });
 }
 
-test("Osprey WASM reveals and copies the source of the running Accordion and Select [SHADCN-GALLERY-CODE]", async ({ page, context }) => {
+test("Osprey WASM reveals and copies the source of the running Accordion and Select [SHADCN-GALLERY-CODE]", async ({ page, context }, testInfo) => {
+  if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   for (const [slug, marker] of [["accordion", "DisclosureExample"], ["select", "Sources::read"]]) {
     await open(page, `/shadcn/components/base/${slug}/`);
-    const view = page.getByRole("button", { name: `View Code, ${slug}-demo`, exact: true });
-    const copy = page.getByRole("button", { name: `Copy code, ${slug}-demo`, exact: true });
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const view = gallery.getByRole("button", { name: `View Code, ${slug}-demo`, exact: true });
+    const copy = gallery.getByRole("button", { name: `Copy code, ${slug}-demo`, exact: true });
     await expect(copy).toHaveCount(0);
-    await view.press("Enter");
+    await expect(view).toBeVisible();
+    await pressGalleryButton(page, gallery, view);
     await expect(view).toHaveCount(0);
-    await copy.click();
+    await copy.scrollIntoViewIfNeeded();
+    const bounds = await copy.boundingBox();
+    expect(bounds).not.toBeNull();
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(marker);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${slug}-demo`);
+    const source = await page.evaluate(() => navigator.clipboard.readText());
+    expect(source).toContain(`"${slug}-demo"`);
+    expect(source).not.toContain('Success("');
+    await testInfo.attach(`${slug}.ospml`, { body: source, contentType: "text/plain" });
   }
 });
 

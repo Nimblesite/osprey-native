@@ -3,7 +3,9 @@ namespace gallery
 
 (** Draws and operates the source below a preview. *)
 module CodePanels
-    quoted text = jsonQuote text
+    quoted text = match jsonQuote text
+        Success literal => literal
+        Error reason => "\"\n// ${reason}\n\""
 
     item (row : Disclosure) =
         "    Disclosure(id = ${quoted row.id}, question = ${quoted row.question},\n        answer = ${quoted row.answer}, disabled = ${row.disabled})"
@@ -13,23 +15,27 @@ module CodePanels
         rows = join (mapList (example.items, item)) ",\n"
         split ("import gallery::Disclosure\nimport gallery::DisclosureExample\nsource () =\n${first}\n${rows}\n    ])") "\n" ?: []
 
-    captured (name, text) =
+    captured (name, text, open) =
+        first = ["import preview::Sources", "source () =", "    Sources::read (${quoted name}, join ["]
+        if open => listConcat first (captureRows text) else first
+
+    captureRows text =
         rows = mapList (split text "\n" ?: [], \row => "        ${quoted row}")
         encoded = join rows ",\n"
-        split ("import preview::Sources\nsource () =\n    Sources::read (${quoted name}, join ([\n${encoded}\n    ], \"\\n\"))") "\n" ?: []
+        split ("${encoded}\n    ] \"\\n\")") "\n" ?: []
 
-    source name = match filterList (AccordionExamples::all (), \one => one.name == name)
+    source (name, open) = match filterList (AccordionExamples::all (), \one => one.name == name)
         [example, ..._] => accordion example
         [] => match shadcn_previews::PreviewTrees::find name
             "" => []
-            text => captured (name, text)
+            text => captured (name, text, open)
 
     (** Prepares a panel unless the pinned preview hides its code. *)
     export panel (name, frame : Area, hidden, opened) =
-        if hidden => None else match source name
+        open = listContains opened name
+        if hidden => None else match source (name, open)
             [] => None
             rows =>
-                open = listContains opened name
                 top = frame.top + frame.tall - 1.0
                 button = if
                     open => Area(left = frame.left + frame.wide - 76.0, top = top + 8.0, wide = 60.0, tall = 32.0)

@@ -1,0 +1,77 @@
+// [SHADCN-TAILWIND] Upstream's selectors, asked of a small tree: an item with an icon, its words and a button, beside another.
+namespace shadcnuitests
+
+import shadcn_ui::Matching
+import shadcn_ui::Rulings
+
+attribute (key, value) = shadcn_ui::Attribute(key = key, value = value)
+
+seen (number, tag, slot, classes, more, kids) = shadcn_ui::Seen(number = number, tag = tag, classes = words classes, attributes = listPrepend more (attribute ("data-slot", slot)), kids = kids)
+
+icon (number, classes) = seen (number, "svg", "icon", classes, [], [])
+
+tree () =
+    first = seen (1, "div", "item", "group/item", [attribute ("data-size", "sm"), attribute ("data-state", "open")], [icon (2, ""), seen (3, "div", "item-content", "", [], []), seen (4, "button", "button", "", [attribute ("aria-expanded", "true")], [icon (5, "size-5")])])
+    second = seen (6, "div", "item", "", [attribute ("data-size", "default"), attribute ("data-checked", "")], [seen (7, "a", "link", "", [], [])])
+    seen (0, "div", "item-group", "", [attribute ("data-orientation", "vertical")], [first, second])
+
+everything place = foldList (Matching::inside place, [place], \(all, one) => listConcat all (everything one))
+
+asked (wants : List<shadcn_ui::Want>) = join (mapList (wants, \(one : shadcn_ui::Want) => "${one.play}@${one.number}")) ","
+
+answer (chain, owner, place : shadcn_ui::Place) = match Matching::asked (chain, place, owner)
+    None => ""
+    Some wants => if isEmpty wants => "${place.seen.number}" else "${place.seen.number}:${asked wants}"
+
+// The numbers of the elements a class written on `owner` draws, with what a person must be doing to which.
+drawn (owner, text) =
+    ruling = Rulings::read text
+    join (filterList (mapList (everything (Matching::root (tree ())), \place => answer (ruling.chain, owner, place)), \one => one != "")) " "
+
+cases = [
+    "0 p-4 = 0", "1 [&_svg]:size-4 = 2 5", "1 [&>svg]:size-4 = 2", "1 [&_svg:not([class*='size-'])]:size-4 = 2",
+    "0 *:data-slot:rounded-none = 1 6", "0 **:data-[slot=button]:p-0 = 4", "0 [&>[data-slot]~[data-slot]]:border-l-0 = 6",
+    "0 [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-lg! = 6", "1 has-[>svg]:p-0 = 1", "6 has-[>svg]:p-0 = ", "0 has-data-[size=sm]:gap-2 = 0",
+    "2 group-data-[size=sm]/item:size-8 = 2", "7 group-data-[size=sm]/item:size-8 = ", "5 in-data-[slot=button]:p-0 = 5", "1 data-open:p-0 = 1", "6 data-checked:p-0 = 6",
+    "0 data-vertical:flex-col = 0", "4 aria-expanded:bg-muted = 4", "6 not-data-[size=sm]:p-0 = 6", "1 hover:bg-muted = 1:Hovered@1", "2 group-hover/item:p-0 = 2:Hovered@1",
+    "7 [a]:hover:bg-muted = 7:Hovered@7", "4 [a]:p-0 = ", "6 last:p-0 = 6", "1 first:p-0 = 1", "1 [&>a:hover]:p-0 = ", "6 [&>a:hover]:p-0 = 7:Hovered@7", "3 [[data-slot=item]_&]:p-0 = 3"
+]
+
+test ("a class draws the elements a browser would, and says what a person must be doing", \() =>
+    forEachList cases (\one =>
+        halves = split one " = " ?: []
+        text = listGet halves 0 ?: ""
+        owner = parseInt (listGet (words text) 0 ?: "") ?: -1
+        class = listGet (words text) 1 ?: ""
+        expect ("${text} = ${drawn (owner, class)}", one)))
+
+weigh text =
+    one = Rulings::read text
+    one.weight
+
+test ("a class's weight follows the cascade", \() =>
+    expect (weigh "dark:hover:bg-input" > weigh "dark:bg-input", true)
+    expect (weigh "hover:bg-input" > weigh "bg-input", true)
+    expect (weigh "p-0!" > weigh "dark:hover:p-4", true)
+    expect (weigh "data-open:p-0", 0))
+
+dressed (lay, class) = match shadcn_ui::Layouts::worn (lay, class)
+    Some done => done
+    None =>
+        expect (class, "a layout class")
+        lay
+
+laid classes = foldList (words classes, shadcn_ui::Dresses::plain (), dressed)
+
+layouts = [
+    "flex w-full flex-col gap-4|d=c;w=100%;g=16,16", "inline-flex h-8 items-center justify-center gap-1.5 px-2.5 shrink-0 border|d=ir;h=32;p=0,10,0,10;b=1;g=6,6;ai=center;jc=center;fs=0",
+    "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50|ps=a;at=50%,a,a,50%;tx=-50%,-50%;z=50", "grid grid-cols-[1fr_auto] grid-rows-2|d=g;gc=1fr_auto;gr=repeat(2,_1fr)",
+    "max-w-sm min-w-0 flex-1|xw=384;nw=0;fg=1;fb=0", "-mx-2 ml-auto mt-px|m=1,-8,0,a", "aspect-square size-full|ar=1;w=100%;h=100%", "border-t-0 border-b|b=0,0,1,0",
+    "col-span-full row-start-2 order-last|cs=1/-1;rs=2/auto;or=9999", "truncate|ov=h;el=1;nb=1", "hidden md|vh=1", "w-[calc(100%-2rem)] h-fit|w=100%-32;h=f", "-mr-1 pe-2|m=0,-4,0,0;p=0,8,0,0"
+]
+
+test ("a layout class lays out as the browser's computed style says", \() =>
+    forEachList layouts (\one =>
+        halves = split one "|" ?: []
+        classes = replace (listGet halves 0 ?: "") " md" "" ?: ""
+        expect ("${laid classes}", "${shadcn_ui::Dresses::layout (listGet halves 1 ?: "")}")))

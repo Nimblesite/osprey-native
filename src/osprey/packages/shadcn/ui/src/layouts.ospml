@@ -1,0 +1,277 @@
+// [SHADCN-TAILWIND] What a Tailwind class does to a box's layout. Colours, type and corners are `shadcn::Utilities`'s.
+namespace shadcn_ui
+
+(** Reads layout classes. *)
+module Layouts
+    exact (share, points) = Exact(share = share, points = points)
+
+    // Heights of a window: upstream's dialogs and sidebars measure against one.
+    windowed text = if listContains ["svh", "dvh", "lvh", "screen"] text => Some(value = exact (1.0, 0.0)) else None
+
+    measured text = match shadcn::Lengths::read text
+        Success found => Some(value = exact (found.share, found.points))
+        Error _ => windowed text
+
+    (** A width, height, inset or basis as its class names it. *)
+    export reach text = match text
+        "auto" => Some(value = Unset)
+        "fit" => Some(value = Fitted)
+        "max" => Some(value = Most)
+        "min" => Some(value = Least)
+        "none" => Some(value = Unset)
+        "lh" => Some(value = exact (0.0, 20.0))
+        "[14ch]" => Some(value = exact (0.0, 117.6))
+        _ => measured text
+
+    containers = ["3xs=256", "2xs=288", "xs=320", "sm=384", "md=448", "lg=512", "xl=576", "2xl=672", "3xl=768", "4xl=896", "5xl=1024", "6xl=1152", "7xl=1280"]
+
+    broad text = match filterList (containers, \one => startsWith (one, "${text}="))
+        [one, ..._] => reach "[${drop (one, satAdd (length text) 1)}px]"
+        [] => reach text
+
+    points text = match reach text
+        Some found => Some(value = Growing::points found)
+        None => None
+
+    given (found, make) = match found
+        Some value => Some(value = make value)
+        None => None
+
+    negated reach = match reach
+        Exact share points => exact (0.0 - share, 0.0 - points)
+        _ => reach
+
+    // The physical sides a class names; `s` and `e` follow the way the page is read.
+    sides (lay : Lay, text) = match text
+        "" => [design::Top, design::Right, design::Bottom, design::Left]
+        "x" => [design::Left, design::Right]
+        "y" => [design::Top, design::Bottom]
+        "t" => [design::Top]
+        "b" => [design::Bottom]
+        "l" => [design::Left]
+        "r" => [design::Right]
+        "s" => [if lay.mirrored => design::Right else design::Left]
+        "e" => [if lay.mirrored => design::Left else design::Right]
+        _ => []
+
+    edged points = \(edges : design::Edges, side) => match side
+        design::Top => edges(top = points)
+        design::Right => edges(right = points)
+        design::Bottom => edges(bottom = points)
+        design::Left => edges(left = points)
+
+    sided reach = \(all : Sides, side) => match side
+        design::Top => all(top = reach)
+        design::Right => all(right = reach)
+        design::Bottom => all(bottom = reach)
+        design::Left => all(left = reach)
+
+    padded (lay : Lay, where, text) = given (points text, \value => lay(pad = foldList (sides (lay, where), lay.pad, edged value)))
+
+    margined (lay : Lay, where, text, sign) = given (reach text, \value => lay(margin = foldList (sides (lay, where), lay.margin, sided (sign value))))
+
+    pinned (lay : Lay, where, text, sign) = given (reach text, \value => lay(pins = foldList (sides (lay, where), lay.pins, sided (sign value))))
+
+    bordered (lay : Lay, where, width) = lay(edge = foldList (sides (lay, where), lay.edge, edged width))
+
+    shaped (lay : Lay, shape, atom) = lay(shape = shape, atom = atom, hidden = false)
+
+    turned (lay : Lay, shape, reverse) = if lay.shape == RowWise || lay.shape == ColumnWise => lay(shape = shape, reverse = reverse) else lay
+
+    flexed (lay : Lay, grow, shrink, basis) = lay(grow = grow, shrink = shrink, basis = basis)
+
+    shown (lay, class) = match class
+        "block" => Some(value = shaped (lay, Stacked, false))
+        "inline-block" => Some(value = shaped (lay, Stacked, true))
+        "inline" => Some(value = shaped (lay, Inline, true))
+        "flex" => Some(value = shaped (lay, RowWise, false))
+        "inline-flex" => Some(value = shaped (lay, RowWise, true))
+        "grid" => Some(value = shaped (lay, Gridded, false))
+        "inline-grid" => Some(value = shaped (lay, Gridded, true))
+        "table" => Some(value = shaped (lay, Tabled, false))
+        "table-row" => Some(value = shaped (lay, TableRow, false))
+        "table-cell" => Some(value = shaped (lay, TableCell, false))
+        "hidden" => Some(value = lay(hidden = true))
+        "invisible" => Some(value = lay(hidden = true))
+        "visible" => Some(value = lay(hidden = false))
+        _ => flowing (lay, class)
+
+    flowing (lay : Lay, class) = match class
+        "flex-row" => Some(value = turned (lay, RowWise, false))
+        "flex-col" => Some(value = turned (lay, ColumnWise, false))
+        "flex-row-reverse" => Some(value = turned (lay, RowWise, true))
+        "flex-col-reverse" => Some(value = turned (lay, ColumnWise, true))
+        "flex-wrap" => Some(value = lay(wraps = true))
+        "flex-nowrap" => Some(value = lay(wraps = false))
+        "flex-1" => Some(value = flexed (lay, 1.0, 1.0, exact (0.0, 0.0)))
+        "flex-auto" => Some(value = flexed (lay, 1.0, 1.0, Unset))
+        "flex-none" => Some(value = flexed (lay, 0.0, 0.0, Unset))
+        "grow" => Some(value = lay(grow = 1.0))
+        "grow-0" => Some(value = lay(grow = 0.0))
+        "shrink" => Some(value = lay(shrink = 1.0))
+        "shrink-0" => Some(value = lay(shrink = 0.0))
+        _ => standing (lay, class)
+
+    standing (lay : Lay, class) = match class
+        "static" | "sticky" => Some(value = lay(standing = InFlow))
+        "relative" => Some(value = lay(standing = Nudged))
+        "absolute" | "fixed" => Some(value = lay(standing = Lifted))
+        "overflow-hidden" | "overflow-auto" | "overflow-scroll" | "overflow-x-auto" | "overflow-y-auto" | "overflow-x-hidden" | "overflow-y-hidden" | "overflow-y-scroll" | "overflow-clip" => Some(value = lay(clips = true))
+        "overflow-visible" => Some(value = lay(clips = false))
+        "truncate" => Some(value = lay(clips = true, ellipsis = true, single = true))
+        "text-ellipsis" => Some(value = lay(ellipsis = true))
+        _ => worded (lay, class)
+
+    worded (lay : Lay, class) = match class
+        "whitespace-nowrap" => Some(value = lay(single = true, kept = false))
+        "whitespace-normal" => Some(value = lay(single = false, kept = false))
+        "whitespace-pre" => Some(value = lay(single = true, kept = true))
+        "whitespace-pre-wrap" | "whitespace-pre-line" => Some(value = lay(single = false, kept = true))
+        "break-words" | "wrap-break-word" | "wrap-anywhere" | "break-all" => Some(value = lay(breaks = true))
+        "animate-spin" => Some(value = lay(motion = Spinning))
+        "animate-pulse" => Some(value = lay(motion = Pulsing))
+        "sr-only" => Some(value = unseen lay)
+        "border-dashed" => Some(value = lay(dashed = true))
+        "border" => Some(value = bordered (lay, "", 1.0))
+        _ => None
+
+    // Words only a screen reader hears.
+    unseen (lay : Lay) =
+        one = exact (0.0, 1.0)
+        lay(standing = Lifted, wide = one, tall = one, clips = true, single = true, pad = design::Styles::around 0.0, edge = design::Styles::around 0.0, margin = Sides(top = exact (0.0, -1.0), right = exact (0.0, -1.0), bottom = exact (0.0, -1.0), left = exact (0.0, -1.0)))
+
+    hold text = match text
+        "start" | "left" => Some(value = Front)
+        "center" => Some(value = Middle)
+        "end" | "right" => Some(value = Back)
+        "stretch" => Some(value = Fill)
+        "between" => Some(value = Apart)
+        "around" => Some(value = Around)
+        "evenly" => Some(value = Evenly)
+        "baseline" => Some(value = OnBaseline)
+        "normal" | "auto" => Some(value = Normal)
+        _ => None
+
+    placed (lay : Lay, key, text) = match key
+        "items" => given (hold text, \value => lay(items = value))
+        "self" => given (hold text, \value => lay(self = value))
+        "justify" => given (hold text, \value => lay(along = value))
+        "justify-self" => given (hold text, \value => lay(selfAlong = value))
+        "justify-items" => given (hold text, \value => lay(itemsAlong = value))
+        "place-items" => given (hold text, \value => lay(items = value, itemsAlong = value))
+        "place-content" => given (hold text, \value => lay(along = value))
+        "content" => given (hold text, \_ => lay)
+        _ => gridded (lay, key, text)
+
+    number text = match parseInt text
+        Success value => Some(value = value)
+        Error _ => None
+
+    equal count = mapList (range (0, count) |> toList, \_ => Fraction(fraction = 1.0))
+
+    tracks text = match number text
+        Some count => Some(value = equal count)
+        None => match text
+            "none" | "subgrid" => Some(value = [])
+            _ => if startsWith (text, "[") => Some(value = Dresses::tracks (substring (text, 1, satSub (length text) 1) ?: "")) else None
+
+    spanned (cover : Cover, text) = if text == "full" => Some(value = Cover(start = 1, span = -1)) else given (number text, \value => cover(span = value))
+
+    gridded (lay : Lay, key, text) = match key
+        "grid-cols" => given (tracks text, \value => lay(columns = value))
+        "grid-rows" => given (tracks text, \value => lay(rows = value))
+        "col-span" => given (spanned (lay.columnAt, text), \value => lay(columnAt = value))
+        "row-span" => given (spanned (lay.rowAt, text), \value => lay(rowAt = value))
+        "col-start" => given (number text, \value => lay(columnAt = Cover(start = value, span = lay.columnAt.span)))
+        "row-start" => given (number text, \value => lay(rowAt = Cover(start = value, span = lay.rowAt.span)))
+        "grid-flow" => Some(value = lay(downward = startsWith (text, "col")))
+        _ => sized (lay, key, text)
+
+    sized (lay : Lay, key, text) = match key
+        "w" => given (broad text, \value => lay(wide = value))
+        "h" => given (reach text, \value => lay(tall = value))
+        "size" => given (reach text, \value => lay(wide = value, tall = value))
+        "min-w" => given (broad text, \value => lay(leastWide = value))
+        "min-h" => given (reach text, \value => lay(leastTall = value))
+        "max-w" => given (broad text, \value => lay(mostWide = value))
+        "max-h" => given (reach text, \value => lay(mostTall = value))
+        "basis" => given (broad text, \value => lay(basis = value))
+        "aspect" => given (ratio text, \value => lay(ratio = value))
+        _ => spaced (lay, key, text)
+
+    divided text = match split text "/" ?: []
+        [over, under] => match parseFloat over
+            Success a => Some(value = try (a / (parseFloat under ?: 1.0)) ?: 1.0)
+            Error _ => None
+        _ => match parseFloat text
+            Success value => Some(value = value)
+            Error _ => None
+
+    unboxed text = replace (replace (replace text "[" "" ?: text) "]" "" ?: text) "_" "" ?: text
+
+    ratio text = match text
+        "video" => Some(value = 16.0 / 9.0)
+        "square" => Some(value = 1.0)
+        "auto" => Some(value = 0.0)
+        _ => divided (unboxed text)
+
+    spaced (lay : Lay, key, text) = match key
+        "gap" => given (points text, \value => lay(rowGap = value, columnGap = value))
+        "gap-x" => given (points text, \value => lay(columnGap = value))
+        "gap-y" => given (points text, \value => lay(rowGap = value))
+        "p" | "px" | "py" | "pt" | "pr" | "pb" | "pl" | "ps" | "pe" => padded (lay, drop (key, 1), text)
+        "order" => given (ordered text, \value => lay(order = value))
+        "z" => given (number (unboxed text), \value => lay(level = value))
+        "border" => rimmed (lay, text)
+        _ => signed (lay, key, text, \value => value, 1.0)
+
+    ordered text = match text
+        "first" => Some(value = -9999)
+        "last" => Some(value = 9999)
+        "none" => Some(value = 0)
+        _ => number text
+
+    width text = match parseFloat (replace (unboxed text) "px" "" ?: text)
+        Success value => Some(value = value)
+        Error _ => None
+
+    rimmed (lay : Lay, text) = match split text "-" ?: []
+        [side] => if listContains ["t", "r", "b", "l", "x", "y", "s", "e"] side => Some(value = bordered (lay, side, 1.0)) else if side == "none" => Some(value = bordered (lay, "", 0.0)) else given (width side, \value => bordered (lay, "", value))
+        [side, size] => if listContains ["t", "r", "b", "l", "x", "y", "s", "e"] side => given (width size, \value => bordered (lay, side, value)) else None
+        _ => None
+
+    insets = ["top=t", "right=r", "bottom=b", "left=l", "start=s", "end=e", "inset=", "inset-x=x", "inset-y=y", "inset-s=s", "inset-e=e"]
+
+    inset key = match filterList (insets, \one => startsWith (one, "${key}="))
+        [one, ..._] => Some(value = drop (one, satAdd (length key) 1))
+        [] => None
+
+    signed (lay : Lay, key, text, sign, way) = match key
+        "m" | "mx" | "my" | "mt" | "mr" | "mb" | "ml" | "ms" | "me" => margined (lay, drop (key, 1), text, sign)
+        "translate-x" => given (reach text, \value => lay(shiftX = sign value))
+        "translate-y" => given (reach text, \value => lay(shiftY = sign value))
+        "rotate" => given (width (replace text "deg" "" ?: text), \value => lay(turn = value * way))
+        "scale" => given (width text, \value => lay(zoom = value / 100.0))
+        "z" => given (number text, \value => lay(level = satSub 0 value))
+        _ => match inset key
+            Some where => pinned (lay, where, text, sign)
+            None => None
+
+    keys = ["grid-cols", "grid-rows", "grid-flow", "col-span", "row-span", "col-start", "row-start", "min-w", "min-h", "max-w", "max-h", "gap-x", "gap-y", "justify-self", "justify-items", "place-items", "place-content", "inset-x", "inset-y", "inset-s", "inset-e", "translate-x", "translate-y"]
+
+    keyOf class = match filterList (keys, \one => startsWith (class, "${one}-"))
+        [one, ..._] => one
+        [] => listGet (split class "-" ?: []) 0 ?: class
+
+    keyed (lay, class) =
+        key = keyOf class
+        placed (lay, key, drop (class, satAdd (length key) 1))
+
+    negative (lay, class) =
+        key = keyOf class
+        signed (lay, key, drop (class, satAdd (length key) 1), negated, -1.0)
+
+    (** `lay` with `class` on it, or none when the class says nothing about layout. *)
+    export worn (lay, class) = match shown (lay, class)
+        Some done => Some(value = done)
+        None => if startsWith (class, "-") => negative (lay, drop (class, 1)) else keyed (lay, class)

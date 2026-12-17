@@ -1,0 +1,121 @@
+// [SHADCN-TAILWIND] Asks a read selector of an element in its tree, as a browser does.
+namespace shadcn_ui
+
+(** Finds whether a selector holds, and what a person must be doing for it to. *)
+module Matching
+    attribute (seen : Seen, key) = match filterList (seen.attributes, \(one : Attribute) => one.key == key)
+        [one, ..._] => Some(value = one.value)
+        [] => if key == "class" => Some(value = join seen.classes " ") else None
+
+    alike (likeness, value) = match likeness
+        Present => true
+        Equals wanted => value == wanted
+        Starts start => startsWith (value, start)
+        Ends end => endsWith (value, end)
+        Holds piece => contains (value, piece)
+
+    attributed (seen, key, likeness) = match attribute (seen, key)
+        Some value => alike (likeness, value)
+        None => false
+
+    at (place : Place) = listLength place.before
+
+    sameTag (place : Place) = \(one : Seen) => one.tag == place.seen.tag
+
+    positioned (test, place : Place) = match test
+        FirstOne => isEmpty place.before
+        LastOne => isEmpty place.after
+        EvenOne => at place % 2 == 1
+        Childless => isEmpty place.seen.kids
+        LastOfTag => isEmpty (filterList (place.after, sameTag place))
+        Nth wanted => satAdd (at place) 1 == wanted
+        NthLast wanted => satAdd (listLength place.after) 1 == wanted
+        _ => false
+
+    told holds = if holds => Some(value = []) else None
+
+    firstOf (items, ask) = match items
+        [] => None
+        [one, ...rest] => match ask one
+            Some wants => Some(value = wants)
+            None => firstOf (rest, ask)
+
+    both (wants, next) = match next
+        Some more => Some(value = listConcat wants more)
+        None => None
+
+    // Every test of one element, gathering what each asks of the person.
+    all (tests, place, owner, scope, wants) = match tests
+        [] => Some(value = wants)
+        [test, ...rest] => match holds (test, place, owner, scope)
+            Some more => all (rest, place, owner, scope, listConcat wants more)
+            None => None
+
+    none answer = match answer
+        Some wants => told (!isEmpty wants)
+        None => told true
+
+    holds (test, place : Place, owner, scope) = match test
+        Anything => told true
+        Owner => told (place.seen.number == owner)
+        Scope => told (place.seen.number == scope)
+        TagIs tag => told (place.seen.tag == tag)
+        Attributed key likeness => told (attributed (place.seen, key, likeness))
+        Classed class => told (listContains place.seen.classes class)
+        Playing play => Some(value = [Want(play = play, number = place.seen.number)])
+        Neither chains => none (any (chains, place, owner, scope))
+        Either chains => any (chains, place, owner, scope)
+        Quietly chains => any (chains, place, owner, scope)
+        Holding chains => firstOf (around place, \one => any (chains, one, owner, place.seen.number))
+        _ => told (positioned (test, place))
+
+    any (chains, place, owner, scope) = firstOf (chains, \(one : Chain) => walked (one.steps, place, owner, scope))
+
+    walked (steps : List<Step>, place, owner, scope) = match steps
+        [] => Some(value = [])
+        [step, ...rest] => match all (step.tests, place, owner, scope, [])
+            None => None
+            Some wants => if isEmpty rest => Some(value = wants) else both (wants, firstOf (leftward (step.join, place), \one => walked (rest, one, owner, scope)))
+
+    lineage (place : Place) = foldList (place.up, [], \(_, above) => listPrepend (lineage above) above)
+
+    // The elements before this one among its parent's, the nearest first, each where it stands.
+    elders (place : Place, before : List<Seen>, after) = match before
+        [] => []
+        [one, ...rest] => listPrepend (elders (place, rest, listPrepend after one)) (Place(seen = one, up = place.up, before = rest, after = after))
+
+    beside (place : Place) = elders (place, place.before, listPrepend place.after place.seen)
+
+    leftward (join, place : Place) = match join
+        Inside => lineage place
+        ChildOf => place.up
+        JustAfter => upTo (beside place)
+        After => beside place
+
+    upTo places = match places
+        [one, ..._] => [one]
+        [] => []
+
+    seated (place, kids : List<Seen>, before) = match kids
+        [] => []
+        [one, ...rest] => listPrepend (seated (place, rest, listPrepend before one)) (Place(seen = one, up = [place], before = before, after = rest))
+
+    (** The elements directly in `place`, each where it stands. *)
+    export inside (place : Place) = seated (place, place.seen.kids, [])
+
+    below place = foldList (inside place, [], \(found, one) => listConcat found (listPrepend (below one) one))
+
+    younger (place : Place, after : List<Seen>, before) = match after
+        [] => []
+        [one, ...rest] =>
+            here = Place(seen = one, up = place.up, before = before, after = rest)
+            listPrepend (listConcat (below here) (younger (place, rest, listPrepend before one))) here
+
+    // Everything `:has()` can look at: what is inside, and what follows beside it.
+    around (place : Place) = listConcat (below place) (younger (place, place.after, listPrepend place.before place.seen))
+
+    (** The root of a tree. *)
+    export root seen = Place(seen = seen, up = [], before = [], after = [])
+
+    (** What a person must be doing for `chain`, written on the element `owner`, to hold of `place`; none when it cannot. *)
+    export asked (chain : Chain, place, owner) = walked (chain.steps, place, owner, owner)

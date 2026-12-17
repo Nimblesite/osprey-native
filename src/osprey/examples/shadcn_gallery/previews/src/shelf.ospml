@@ -6,7 +6,7 @@ module Shelf
     lines text = split text "\n" ?: []
 
     (** The preview `name`, or why there is none. *)
-    export find name = match PreviewTrees::find name
+    export find name = match shadcn_previews::PreviewTrees::find name
         "" => Error(message = "no preview ${name}")
         text => Success(value = Sources::read (name, text))
 
@@ -25,7 +25,7 @@ module Shelf
         if number < 0 || mapContains all key => all else mapSet all key (read (listGet text number ?: ""))
 
     (** The styles `source` wears, by their numbers, as `theme` colours them. *)
-    export wardrobe (theme, dark, source) = foldList (numbers (source, \(one : Piece) => one.style), Map (), kept (lines (PreviewStyles::all ()), \text => Dresses::read (theme, dark, text)))
+    export wardrobe (theme, dark, source) = foldList (numbers (source, \(one : Piece) => one.style), Map (), kept (lines (shadcn_previews::PreviewStyles::all ()), \text => Dresses::read (theme, dark, text)))
 
     (** The pictures `source` shows, by their numbers. *)
-    export arts source = foldList (numbers (source, \(one : Piece) => one.art), Map (), kept (lines (PreviewArts::all ()), Arts::read))
+    export arts source = foldList (numbers (source, \(one : Piece) => one.art), Map (), kept (lines (shadcn_previews::PreviewArts::all ()), Arts::read))

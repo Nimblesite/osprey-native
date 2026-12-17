@@ -33,9 +33,16 @@ module Corpus
 
     words all = foldList (all, [], \(found, one : Block) => if listContains found (word one.name) => found else listAppend found (word one.name))
 
-    head (name, says) = "// Generated from data/tests/upstream by data/tests/corpus.ospml [SHADCN-GALLERY-WHOLE].\nnamespace preview\n\n(** ${says} *)\nmodule ${name}\n"
+    head (name, says) = "// Generated from data/tests/upstream by data/tests/corpus.ospml [SHADCN-GALLERY-WHOLE].\nnamespace shadcn_previews\n\n(** ${says} *)\nmodule ${name}\n"
 
-    arms all = join (mapList (all, \(one : Block) => "        \"${one.name}\" => ${quoted one.body}\n")) ""
+    // Previews upstream draws alike share one text.
+    arm (all, body) =
+        names = mapList (filterList (all, \(one : Block) => one.body == body), \one => "\"${one.name}\"")
+        "        ${join names " | "} => ${quoted body}\n"
+
+    bodies all = foldList (all, [], \(found, one : Block) => if listContains found one.body => found else listAppend found one.body)
+
+    arms all = join (mapList (bodies all, \body => arm (all, body))) ""
 
     finder (name, says, all) = "${head (name, says)}    (** The text of the preview `name`, or none. *)\n    export find name = match name\n${arms all}        _ => \"\"\n"
 

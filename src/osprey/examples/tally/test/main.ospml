@@ -14,9 +14,7 @@ mut seats = [ui::Seated(placedKind = 0, placedParent = 0, placedAction = 0, plac
 fresh = 99
 
 // The frame after `seat`: emptied by `fresh`, otherwise one control longer.
-framed (frame, seat) = match seat.placedKind == fresh
-    true => [blank ()]
-    false => listConcat frame [seat]
+framed (frame, seat) = if seat.placedKind == fresh => [blank ()] else listConcat frame [seat]
 
 rendered store =
     empty = blank ()

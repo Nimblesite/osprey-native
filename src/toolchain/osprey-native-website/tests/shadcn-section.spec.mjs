@@ -462,6 +462,38 @@ for (const colorScheme of accordionGoldenThemes) {
   }
 }
 
+test("FerroUI WASM paints popup controls and removes them after a click [SHADCN-GALLERY-FERROUI]", async ({ page }) => {
+  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+  if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
+  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+
+  for (const [component, triggerName, actionName] of [
+    ["dropdown-menu", /^Open$/, /^Profile/],
+    ["dialog", /^Open Dialog$/, /^Cancel$/],
+  ]) {
+    const response = await page.goto(new URL(`shadcn/components/base/${component}/`, site).href);
+    expect(response?.status()).toBe(200);
+    const trigger = gallery.getByRole("button", { name: triggerName }).first();
+    const action = gallery.getByLabel(actionName).first();
+    await trigger.scrollIntoViewIfNeeded();
+    await expect(action).toHaveCount(0);
+    const bounds = await trigger.boundingBox();
+    expect(bounds).not.toBeNull();
+    const clip = { x: bounds.x, y: bounds.y + bounds.height + 4, width: 160, height: 56 };
+    const before = await page.screenshot({ clip, scale: "css" });
+
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect(action).toBeVisible();
+    await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+    const target = await action.boundingBox();
+    expect(target).not.toBeNull();
+    await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+    await expect(action).toHaveCount(0);
+    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+  }
+});
+
 test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A11Y]", async ({ page }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   await open(page, "/shadcn/components/base/accordion/");

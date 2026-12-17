@@ -39,9 +39,9 @@ module Turn
     export asking (store, chat) =
         body = bodyOf (store, chat)
         names = Images::names_in body
-        match length names == 0
-            true => sending (store, chat, body)
-            false =>
+        if
+            length names == 0 => sending (store, chat, body)
+            else =>
                 ticket = ticketOf ("images", store, chat)
                 Runtime::asking (thinking (store, chat, ticket), [Model::imagesRead (store.settings, ticket, names)])
 
@@ -79,9 +79,9 @@ module Turn
         Success call => match McpModel::forTool (store.mcp, call.callName)
             Success server => mcpCall (store, chat, server, call)
             Error _ => runCall (store, chat, call)
-        Error _ => match length chat.chatResults > 0
-            true => asking (store, chat(chatHistory = Engine::add_returns (chat.chatHistory, chat.chatResults), chatResults = []))
-            false => finished (store, chat)
+        Error _ => if
+            length chat.chatResults > 0 => asking (store, chat(chatHistory = Engine::add_returns (chat.chatHistory, chat.chatResults), chatResults = []))
+            else => finished (store, chat)
 
     // `chat` at `stage` with nothing asked of the host any more, and the conversations kept.
     rested (store, chat, stage) = Model::persisting (Model::putChat (store, chat(chatStage = stage, chatTicket = "", chatCall = "")), "chats.json")
@@ -99,9 +99,9 @@ module Turn
             body = perform ui::Slices.fetch ticket
             status = Model::statusOf result
             reply = Engine::accept (chat.chatHistory, chat.chatModel, status, body)
-            match reply.replyOk
-                false => failed (store, chat, reply.replyProblem, status)
-                true => advance (store, chat(chatHistory = reply.replyHistory, chatStage = "tools"))
+            if
+                !(reply.replyOk) => failed (store, chat, reply.replyProblem, status)
+                else => advance (store, chat(chatHistory = reply.replyHistory, chatStage = "tools"))
 
     (** A tool's answer: keep it and move on. *)
     export toolAnswered (store, chat, ticket, outcome) =
@@ -123,11 +123,11 @@ module Turn
     // One tool call through its connected server, under a deadline: the request is built inline so this file owns the whole turn recursion.
     mcpCall (store, chat, server, call) =
         wire = McpClient::call_line (server.serverNextId, McpClient::bare_tool (server.serverName, call.callName), call.callArgs)
-        match wire.problem == ""
-            false => unable (store, chat, server, call, "The tool could not run: ${wire.problem}")
-            true => match server.serverPhase == "connected"
-                false => unable (store, chat, server, call, "The tool could not run: ${server.serverName} is not connected.")
-                true =>
+        if
+            !(wire.problem == "") => unable (store, chat, server, call, "The tool could not run: ${wire.problem}")
+            else => if
+                !(server.serverPhase == "connected") => unable (store, chat, server, call, "The tool could not run: ${server.serverName} is not connected.")
+                else =>
                     started = McpRun::awaiting (server, "call")
                     waiting = started(serverCallChat = chat.chatId, serverCallId = call.callId, serverCallUntil = satAdd store.clock (McpRun::callMs ()))
                     moved = charged (store(mcp = McpModel::putServer (store.mcp, waiting)), chat(chatStage = "tools", chatTicket = "mcpcall:${server.serverName}", chatCall = call.callId))
@@ -157,9 +157,9 @@ module Turn
         chat = Model::active store
         missing = Model::ready (store.settings, Engine::provider_id_of chat.chatModel) == false
         problem = Model::modelProblem (store.settings, chat.chatModel)
-        match words == "" || Model::busy chat || missing || problem != ""
-            true => Runtime::step (Model::drafting (store, words))
-            false =>
+        if
+            words == "" || Model::busy chat || missing || problem != "" => Runtime::step (Model::drafting (store, words))
+            else =>
                 titled = Pick::either (length (Transcript::items_of chat.chatHistory) == 0, chat(chatTitle = Transcript::title_of words), chat)
                 opened = titled(chatHistory = Engine::add_user (chat.chatHistory, chat.chatFolder, words))
                 asking (Model::drafting (store, ""), opened)
@@ -167,11 +167,11 @@ module Turn
     (** Stops the turn: whatever was asked is cancelled, and the conversation comes to rest. A call in flight through an MCP server cancels that server's outstanding request. *)
     export stop store =
         chat = Model::active store
-        match startsWith chat.chatTicket "mcpcall:"
-            true => match McpModel::named (store.mcp, drop chat.chatTicket 8)
+        if
+            startsWith chat.chatTicket "mcpcall:" => match McpModel::named (store.mcp, drop chat.chatTicket 8)
                 Success server => stopping (store(mcp = McpModel::putServer (store.mcp, McpRun::resting (server, true))), chat, [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = Pick::either (server.serverKind == "url", "mcphttp:${server.serverName}", Pick::either (server.serverReadTicket == "", "mcpread:${server.serverName}", server.serverReadTicket))))])
                 Error _ => stopping (store, chat, [])
-            false => stopping (store, chat, Pick::either (chat.chatTicket == "", [], [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = chat.chatTicket))]))
+            else => stopping (store, chat, Pick::either (chat.chatTicket == "", [], [Requests::ask ("cancel:${store.ticketCount}", ui::Cancel(cancelled = chat.chatTicket))]))
 
     // `store` with `chat`'s turn stopped and `cancels` asked of the host: the conversation at rest, each call it owed answered, and the conversations kept.
     stopping (store, chat, cancels) =
@@ -215,9 +215,9 @@ module Answers
         SaveKey provider =>
             settings = store.settings
             value = Model::draftOf (settings, provider)
-            match value == ""
-                true => Runtime::step store
-                false =>
+            if
+                value == "" => Runtime::step store
+                else =>
                     keyed = Model::withKey (Model::withDraft (settings, provider, ""), provider, value)
                     saving = settingsSaved (store, \_ => keyed)
                     saving(requests = listAppend saving.requests (Model::listingOf (keyed, provider)))
@@ -244,9 +244,9 @@ module Answers
 
     (** Applies text or a choice: the composer's words, where a final newline sends; a conversation; a model, effort or a settings picker. *)
     export typed (store, action, text) = match action
-        Typed => match endsWith text "\n"
-            true => Turn::submit (store, text)
-            false => Runtime::step (Model::drafting (store, text))
+        Typed => if
+            endsWith text "\n" => Turn::submit (store, text)
+            else => Runtime::step (Model::drafting (store, text))
         PickChat => panelStep (store, \panel => panel(panelActive = text))
         PickModel => chatStep (store, \chat => chat(chatModel = text, chatEffort = Model::effortFor (text, chat.chatEffort)))
         PickEffort => chatStep (store, \chat => chat(chatEffort = text))
@@ -311,9 +311,7 @@ module Answers
     // A saved document that answered: through `of` with its words when the file was found, else the store unchanged.
     readFound (store, outcome, slice, of) = match outcome
         Error _ => Runtime::step store
-        Success result => match found result
-            false => Runtime::step store
-            true => of (perform ui::Slices.fetch slice)
+        Success result => if !(found result) => Runtime::step store else of (perform ui::Slices.fetch slice)
 
     // Whether a read store entry was there: the SwiftUI host's receipt says so with `found`; the GPUI and
     // WinUI hosts answer a missing entry with an error, so any other answer is a found one.
@@ -333,9 +331,9 @@ module Answers
 
     folderChosen (store, outcome) = match outcome
         Error _ => Runtime::step store
-        Success path => match path == ""
-            true => Runtime::step store
-            false =>
+        Success path => if
+            path == "" => Runtime::step store
+            else =>
                 chat = Model::active store
                 folder = path
                 mcp = store.mcp
@@ -360,9 +358,9 @@ module Answers
         afterMcp (loaded, store, McpRun::stopsFor (store.mcp, loaded))
 
     // Once every document has answered, connect what is enabled and off.
-    afterMcp (loaded, store, extra) = match McpModel::ready loaded
-        false => Runtime::asking (store(mcp = loaded), extra)
-        true =>
+    afterMcp (loaded, store, extra) = if
+        !(McpModel::ready loaded) => Runtime::asking (store(mcp = loaded), extra)
+        else =>
             connected = McpRun::connectAll (store(mcp = loaded))
             Runtime::asking (connected.stepStore, listConcat extra connected.requests)
 
@@ -403,15 +401,15 @@ module Answers
         "mcp-global" => mcpGlobalLoaded (store, outcome)
         "mcp-state" => mcpStateLoaded (store, outcome)
         "mcp-project" => mcpProjectLoaded (store, outcome)
-        _ => match startsWith ticket "models:"
-            true => Runtime::step (Model::modelsAnswered (store, ticket, outcome))
-            false => answerTo (store, ticket, outcome)
+        _ => if
+            startsWith ticket "models:" => Runtime::step (Model::modelsAnswered (store, ticket, outcome))
+            else => answerTo (store, ticket, outcome)
 
-    answerTo (store, ticket, outcome) = match startsWith ticket "mcp"
-        true => mcpAnswerOf (store, ticket, outcome)
-        false => match startsWith ticket "save:"
-            true => saved (store, outcome)
-            false => match chatOf (store, ticket)
+    answerTo (store, ticket, outcome) = if
+        startsWith ticket "mcp" => mcpAnswerOf (store, ticket, outcome)
+        else => if
+            startsWith ticket "save:" => saved (store, outcome)
+            else => match chatOf (store, ticket)
                 Error _ => Runtime::step store
                 Success chat => match (split ticket).kind
                     "images" => Turn::imagesRead (store, chat, ticket, outcome)

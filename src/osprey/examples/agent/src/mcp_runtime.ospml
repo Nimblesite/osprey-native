@@ -77,9 +77,9 @@ module McpRun
         Runtime::step (store(mcp = mcp(stateForm = form(formProblem = problem))))
 
     (** The mcp.json document `saved` held, its servers connected and written back; a fault is words in the form. *)
-    export acceptSaved (store, saved) = match saved.problem == ""
-        false => formProblem (store, saved.problem)
-        true =>
+    export acceptSaved (store, saved) = if
+        !(saved.problem == "") => formProblem (store, saved.problem)
+        else =>
             mcp = store.mcp
             loaded = McpModel::globalLoaded (mcp(stateForm = McpModel::blankForm ()), saved.text)
             Model::persistingAfter (connectAll (store(mcp = loaded)), "mcp.json")
@@ -127,13 +127,13 @@ module McpRun
     (** `ProcessRead` answered: frame the output and take the next step. A finished call is marked for the update to hand to its conversation. *)
     export readDone (store, name, outcome) = withServer (store, name, \server => readDoneFrom (store, server, outcome))
 
-    readDoneFrom (store, server, outcome) = match server.serverPhase == "off"
-        true => Runtime::step store
-        false => match outcome
+    readDoneFrom (store, server, outcome) = if
+        server.serverPhase == "off" => Runtime::step store
+        else => match outcome
             // A new read replaces the one listening, and the host cancels that one; the new one carries on.
-            Error problem => match server.serverAwait == "call" && problem != "Cancelled"
-                true => callFailed (store, server, "could not be reached: ${problem}", false)
-                false => Runtime::step store
+            Error problem => if
+                server.serverAwait == "call" && problem != "Cancelled" => callFailed (store, server, "could not be reached: ${problem}", false)
+                else => Runtime::step store
             Success result =>
                 receipt = Doc::parse result
                 stepped = McpClient::read_step (server.serverBuffer, Doc::text (receipt, "output"))
@@ -143,9 +143,9 @@ module McpRun
     (** One HTTP POST answered: its messages take the same next step. A finished call is marked for the update to hand to its conversation. *)
     export postDone (store, name, outcome) = withServer (store, name, \server => postDoneFrom (store, name, server, outcome))
 
-    postDoneFrom (store, name, server, outcome) = match server.serverPhase == "off"
-        true => Runtime::step store
-        false => match outcome
+    postDoneFrom (store, name, server, outcome) = if
+        server.serverPhase == "off" => Runtime::step store
+        else => match outcome
             Error problem => match server.serverAwait
                 "call" => callFailed (store, server, "could not be reached: ${problem}", false)
                 _ => Runtime::step (put (store, failedServer (server, "could not be reached: ${problem}")))
@@ -154,11 +154,11 @@ module McpRun
                 status = Doc::number (receipt, "status")
                 session = Pick::either (server.serverSession == "" && status < 400, McpClient::header_value (receipt, "mcp-session-id"), server.serverSession)
                 moved = server(serverSession = Pick::either (session == "", server.serverSession, session))
-                match status >= 400
-                    true => match server.serverAwait
+                if
+                    status >= 400 => match server.serverAwait
                         "call" => callFailed (store, moved, "answered HTTP ${toString status}.", false)
                         _ => Runtime::step (put (store, failedServer (moved, "answered HTTP ${toString status}.")))
-                    false => advance (store, moved, McpClient::http_messages (receipt, perform ui::Slices.fetch (ticket "http" name)), false)
+                    else => advance (store, moved, McpClient::http_messages (receipt, perform ui::Slices.fetch (ticket "http" name)), false)
 
     failedServer (server, problem) = server(serverPhase = "failed", serverProblem = "${server.serverName} ${problem}", serverRpc = "", serverAwait = "", serverReadTicket = "")
 
@@ -166,26 +166,26 @@ module McpRun
     advance (store, server, messages, died) =
         response = Pick::either (server.serverRpc == "", "{}", McpClient::find_response (messages, server.serverRpc))
         pings = McpClient::ping_replies (messages)
-        match Doc::text (Doc::parse (response), "kind") == ""
-            false => match server.serverAwait
+        if
+            !(Doc::text (Doc::parse (response), "kind") == "") => match server.serverAwait
                 "initialize" => initializeAnswered (store, server, response, pings)
                 "tools" => toolsAnswered (store, server, response, pings)
                 "call" => callAnswered (store, server, response, pings)
                 _ => settled (store, server, pings, died)
-            true => match died
-                true => exitStep (store, server)
-                false => match server.serverAwait
+            else => if
+                died => exitStep (store, server)
+                else => match server.serverAwait
                     "notice" => askTools (store, server, "", pings)
-                    "call" => match store.clock >= server.serverCallUntil
-                        true => callFailed (store, server, "did not answer within ${toString (callMs ())} ms.", false)
-                        false => settled (store, server, pings, false)
+                    "call" => if
+                        store.clock >= server.serverCallUntil => callFailed (store, server, "did not answer within ${toString (callMs ())} ms.", false)
+                        else => settled (store, server, pings, false)
                     _ => settled (store, server, pings, false)
 
     initializeAnswered (store, server, response, pings) =
         outcome = Doc::parse (McpClient::initialize_outcome (response))
-        match Doc::flag (outcome, "ok")
-            false => Runtime::step (put (store, failedServer (server, "refused the connection: ${Doc::text (outcome, "problem")}")))
-            true => match server.serverKind
+        if
+            !(Doc::flag (outcome, "ok")) => Runtime::step (put (store, failedServer (server, "refused the connection: ${Doc::text (outcome, "problem")}")))
+            else => match server.serverKind
                 "url" =>
                     moved = server(serverAwait = "notice")
                     Runtime::asking (put (store, moved), [httpPost (moved, briefOf moved, "${McpClient::initialized_line ()}\n${pings}", callMs ())])
@@ -208,9 +208,9 @@ module McpRun
         cursor = Doc::text (page, "cursor")
         tools = JsonArray (listConcat (Doc::items (Doc::parse (server.serverTools))) (Doc::items (Doc::field (page, "tools"))))
         merged = server(serverTools = Doc::write tools, serverProblem = join problems "\n")
-        match cursor == ""
-            true => settled (store, merged(serverPhase = "connected", serverRpc = "", serverAwait = "listen"), pings, false)
-            false => askTools (store, merged, cursor, pings)
+        if
+            cursor == "" => settled (store, merged(serverPhase = "connected", serverRpc = "", serverAwait = "listen"), pings, false)
+            else => askTools (store, merged, cursor, pings)
 
     callAnswered (store, server, response, pings) =
         atRest = resting (server, false)
@@ -240,13 +240,13 @@ module McpRun
     lost (store, server, problem) = Runtime::step (put (store, failedServer (server, problem)))
 
     // A quiet moment: answer pings, then keep listening (stdio) or rest (HTTP).
-    settled (store, server, pings, died) = match died
-        true => exitStep (store, server)
-        false => match pings == ""
-            true => match server.serverKind
+    settled (store, server, pings, died) = if
+        died => exitStep (store, server)
+        else => if
+            pings == "" => match server.serverKind
                 "url" => Runtime::step (put (store, server(serverAwait = Pick::either (server.serverAwait == "notice", server.serverAwait, "idle"))))
                 _ => Runtime::asking (put (store, server(serverReadTicket = ticket "read" server.serverName)), [readRequest (store, server)])
-            false => match server.serverKind
+            else => match server.serverKind
                 "url" => Runtime::asking (put (store, server), [httpPost (server, briefOf server, pings, callMs ())])
                 _ => Runtime::asking (put (store, server), [writeRequest (server, pings)])
 

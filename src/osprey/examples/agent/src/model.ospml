@@ -225,9 +225,9 @@ module Model
     (** Applies a provider's answer naming its models. A refusal or no answer leaves the catalogue on offer; a send reports why. *)
     export modelsAnswered (store, ticket, outcome) = match outcome
         Error _ => store
-        Success result => match statusOf result == 200
-            false => store
-            true => listing (store, drop ticket 7, filterList (mapList (Doc::items (Doc::field (Doc::parse (perform ui::Slices.fetch ticket), "data")), \item => Doc::text (item, "id")), \id => id != ""))
+        Success result => if
+            !(statusOf result == 200) => store
+            else => listing (store, drop ticket 7, filterList (mapList (Doc::items (Doc::field (Doc::parse (perform ui::Slices.fetch ticket), "data")), \item => Doc::text (item, "id")), \id => id != ""))
 
     (** Reads the pasted images `names` as one base64 line each. *)
     export imagesRead (settings, ticket, names) = Requests::ask (ticket, ui::Run(executable = "/bin/sh", arguments = Images::read_arguments (settings.homeFolder, names), timeout = 30000, outputLimit = 64000000, plist = false, runSlice = ticket))
@@ -254,9 +254,9 @@ module Model
         id = "c${store.ticketCount}"
         panel = store.panel
         current = active store
-        match Engine::has_turns current.chatHistory == false && current.chatFolder == folder && Busy::idle current
-            true => Model::putChat (store, current(chatModel = store.settings.defaultModel, chatEffort = store.settings.defaultEffort))
-            false => store(chats = listPrepend store.chats (blank (id, folder, store.settings.defaultModel, store.settings.defaultEffort, store.clock)), ticketCount = satAdd store.ticketCount 1, panel = panel(panelActive = id), draft = Draft(draftText = ""))
+        if
+            Engine::has_turns current.chatHistory == false && current.chatFolder == folder && Busy::idle current => Model::putChat (store, current(chatModel = store.settings.defaultModel, chatEffort = store.settings.defaultEffort))
+            else => store(chats = listPrepend store.chats (blank (id, folder, store.settings.defaultModel, store.settings.defaultEffort, store.clock)), ticketCount = satAdd store.ticketCount 1, panel = panel(panelActive = id), draft = Draft(draftText = ""))
 
     (** `chat` on the default model and effort of `settings`, when nothing has been said in it yet. *)
     export withDefaultModel (chat, settings) = Pick::either (length (Transcript::items_of chat.chatHistory) == 0, chat(chatModel = settings.defaultModel, chatEffort = settings.defaultEffort), chat)
@@ -271,9 +271,9 @@ module Model
     export callNamed (chat, id) = Lists::find (Engine::last_calls chat.chatHistory, \call => call.callId == id) ?: Engine::ToolCall(callId = id, callName = "", callArgs = "{}")
 
     (** The capability reading a small text file into `slice`: `Run` is the one every desktop host answers. *)
-    export readTextAt (system, path, slice) = match system == "windows"
-        true => ui::Run(executable = "C:\\Windows\\System32\\cmd.exe", arguments = ["/d", "/c", "type", path], timeout = 5000, outputLimit = 1000000, plist = false, runSlice = slice)
-        false => ui::Run(executable = "/bin/cat", arguments = [path], timeout = 5000, outputLimit = 1000000, plist = false, runSlice = slice)
+    export readTextAt (system, path, slice) = if
+        system == "windows" => ui::Run(executable = "C:\\Windows\\System32\\cmd.exe", arguments = ["/d", "/c", "type", path], timeout = 5000, outputLimit = 1000000, plist = false, runSlice = slice)
+        else => ui::Run(executable = "/bin/cat", arguments = [path], timeout = 5000, outputLimit = 1000000, plist = false, runSlice = slice)
 
     (** The capability reading the text file `path` into the `env` slice, as the launch's dotenv file is read. *)
     export readText (system, path) = readTextAt (system, path, "env")
@@ -370,9 +370,9 @@ module Model
     (** The conversations or the providers written to the app's private store: never the keys into the conversations file. One write runs at a time, so an older one cannot land after a newer one; a change during a write waits, by file, and is saved when it ends. *)
     export persisting (store, name) =
         settings = store.settings
-        match settings.saving
-            true => ui::Step(stepStore = store(settings = settings(savePending = Pick::either (listContains (settings.savePending, name), settings.savePending, listAppend settings.savePending name))), requests = [], writes = [])
-            false => ui::Step(stepStore = store(settings = settings(saving = true, saveName = name)), requests = [Requests::ask ("save:${store.ticketCount}", ui::StoreWrite(writeName = name, writeSlice = "save-file"))], writes = [Requests::write ("save-file", Doc::write (saveDoc (store, name)))])
+        if
+            settings.saving => ui::Step(stepStore = store(settings = settings(savePending = Pick::either (listContains (settings.savePending, name), settings.savePending, listAppend settings.savePending name))), requests = [], writes = [])
+            else => ui::Step(stepStore = store(settings = settings(saving = true, saveName = name)), requests = [Requests::ask ("save:${store.ticketCount}", ui::StoreWrite(writeName = name, writeSlice = "save-file"))], writes = [Requests::write ("save-file", Doc::write (saveDoc (store, name)))])
 
     (** `chat` at rest, with each call still owed an answer told it was stopped, because a model refuses a history with an unanswered call. *)
     export halted chat =

@@ -117,6 +117,19 @@ JOURNEY
                     [ ! -e "$PWD/escape.app" ] || { echo "e2e: a bundle escaped its folder" >&2; exit 1; }
                     refused "a bundle without its machine file argument" '^bundle failed: expected ' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/icon.png"
                     refused "a bundle with no icon" 'icon is missing' "$launcher" run -- --bundle "$PWD/out" Probe org.example.probe "$PWD/none.png" "$PWD/machine.json"
+                fi
+                if [ "$host" = ferroui ]; then
+                    # An open detached window is shot by its title, redrawn as the application changes, and a wrong
+                    # title names the open one ([UI-MACHINE-SELF-TEST], #65).
+                    sed 's/changed, noteView)\]/changed, noteView), Keyed::region (frames, "window:1:Patch — glow", changed, \\() => Ui::text "Detached ${tallied ()}")]/' src/probe.ospml > probe.next
+                    mv probe.next src/probe.ospml
+                    printf '%s\n' '{"steps":[{"wait":"Detached 0"},{"shot":"4-main"},{"shot":["5-patch","Patch — glow"]},' \
+                        '{"invoke":"Add"},{"wait":"Detached 1"},{"shot":["6-patch","Patch — glow"]}]}' > detached.json
+                    "$launcher" run -- --self-test "$PWD/detached.json" "$PWD/records" --headless
+                    for pair in "4-main 5-patch" "5-patch 6-patch"; do
+                        if cmp "records/${pair% *}.png" "records/${pair#* }.png" > /dev/null; then echo "e2e: $host drew $pair alike" >&2; exit 1; fi
+                    done
+                    refused "$host absent window beside an open one" 'no window is titled Patch — glass; the open one is Patch — glow' "$launcher" run -- --self-test "$PWD/absent.json" "$PWD/records" --headless
                 fi ;;
             ferroui-capi)
                 # [FERROUI-CAPI-HOST] The application is compiled with the host the launcher laid, linked to the

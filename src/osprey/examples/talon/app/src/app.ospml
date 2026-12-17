@@ -54,9 +54,7 @@ module App
         band = Look::surface ("ink900", "", 0, 18)
         Ui::framed (band(frameGap = 16), Ui::column [Ui::spacedRow (12, [brand (), ui::Spacer, tools ()]), nav store])
 
-    busy store = match waiting store
-        true => [Look::words ("Contacting the ledger", 13, "ink500")]
-        false => []
+    busy store = if waiting store => [Look::words ("Contacting the ledger", 13, "ink500")] else []
 
     heading store = Ui::spaced (4, listConcat [Look::eyebrow ("Live operations · Osprey online", "ink500"), Look::title (titled store.bankPage, 30)] (busy store))
 
@@ -76,9 +74,7 @@ module App
         said = store.bankNotice
         Look::toast (toned said.noticeTone, said.noticeHeading, said.noticeDetail, Dismiss)
 
-    opened store = match store.bankOpening
-        true => [shell store, Forms::opening store]
-        false => [shell store]
+    opened store = if store.bankOpening => [shell store, Forms::opening store] else [shell store]
 
     (** The whole window: the page, while it is open the new-account dialog, and over both the notice while it applies. *)
     export root store = match store.bankNotice.noticeHeading

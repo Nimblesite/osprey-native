@@ -17,11 +17,10 @@ module Lengths
         Success value => Success(value = make value)
         Error message => Error(message = message)
 
-    term text = match endsWith (text, "%")
-        true => scaled (unit (text, "%"), \v => shared (v / 100.0))
-        false => match endsWith (text, "rem")
-            true => scaled (unit (text, "rem"), \v => points (v * 16.0))
-            false => scaled (unit (text, "px"), points)
+    term text = if
+        endsWith (text, "%") => scaled (unit (text, "%"), \v => shared (v / 100.0))
+        endsWith (text, "rem") => scaled (unit (text, "rem"), \v => points (v * 16.0))
+        else => scaled (unit (text, "px"), points)
 
     summed (found, text) = match found
         Error message => Error(message = message)
@@ -31,12 +30,49 @@ module Lengths
 
     without (text, marks) = foldList (marks, text, \(left, mark) => replace left mark "" ?: left)
 
-    // `calc(100%-2rem)` is the sum of `100%` and `-2rem`; `calc(var(--spacing)*4)` is four spacing steps.
-    css text =
+    // Replaces every Tailwind v4 `--spacing(N)` with `N * 4` points in px.
+    expandSpacing text = match split text "--spacing(" ?: []
+        [before, rest, ...more] =>
+            tail = join (listPrepend more rest) "--spacing("
+            match split tail ")" ?: []
+                [arg, ...after] => match number arg
+                    Error message => Error(message = message)
+                    Success v => match expandSpacing (join after ")")
+                        Error message => Error(message = message)
+                        Success done => Success(value = "${before}${v * 4.0}px${done}")
+                [] => Error(message = "`${text}` is not a length")
+        _ => Success(value = text)
+
+    sumTerms plain = foldList (filterList (split (replace plain "-" "+-" ?: plain) "+" ?: [], \piece => piece != ""), Success(value = points 0.0), summed)
+
+    summedCss text =
         plain = without (text, ["[", "]", "calc(", ")", "_"])
-        match contains (text, "var(--spacing)*")
-            true => scaled (number (without (plain, ["var(--spacing*"])), \v => points (v * 4.0))
-            false => foldList (filterList (split (replace plain "-" "+-" ?: plain) "+" ?: [], \piece => piece != ""), Success(value = points 0.0), summed)
+        if contains (text, "var(--spacing)*") => scaled (number (without (plain, ["var(--spacing*"])), \v => points (v * 4.0)) else match term plain
+            Success single => Success(value = single)
+            Error _ => sumTerms plain
+
+    staticCss text = match expandSpacing text
+        Error message => Error(message = message)
+        Success expanded => summedCss expanded
+
+    pickSmaller (a : design::Length, b : design::Length) = if b.points < a.points => b else a
+
+    smaller (best, candidate) = match best
+        Error _ => candidate
+        Success a => match candidate
+            Error _ => best
+            Success b => Success(value = pickSmaller (a, b))
+
+    minBranch (acc, piece) = if contains (piece, "var(--available-height)") => acc else smaller (acc, staticCss piece)
+
+    // `min(A, B)` takes the tightest static bound when another branch asks for viewport height.
+    minCss text =
+        inner = without (text, ["[", "]"])
+        body = substring (inner, 4, satSub (length inner, 1)) ?: ""
+        foldList (split body "," ?: [], Error(message = "`${text}` is not a length"), minBranch)
+
+    // `calc(100%-2rem)` is the sum of `100%` and `-2rem`; `calc(var(--spacing)*4)` or `--spacing(4)` is four spacing steps.
+    css text = if startsWith (text, "[min(") && endsWith (text, ")]") => minCss text else staticCss text
 
     halved text = match split text "/" ?: []
         [above, below] => match number above
@@ -50,18 +86,17 @@ module Lengths
     shown text = match Lengths::read text
         Success found => "${found.share} ${found.points}"
         Error message => message
-    print "${shown "3.5"}; ${shown "full"}; ${shown "1/2"}; ${shown "[calc(100%-2rem)]"}; ${shown "[1.15rem]"}; ${shown "wide"}"
+    print "${shown "3.5"}; ${shown "full"}; ${shown "1/2"}; ${shown "[calc(100%-2rem)]"}; ${shown "[1.15rem]"}; ${shown "[--spacing(0.45)]"}; ${shown "wide"}"
     ```
     ```output
-    0.0 14.0; 1.0 0.0; 0.5 0.0; 1.0 -32.0; 0.0 18.4; `wide` is not a length
+    0.0 14.0; 1.0 0.0; 0.5 0.0; 1.0 -32.0; 0.0 18.4; 0.0 1.8; `wide` is not a length
     ```
     *)
     export read text = match text
         "full" => Success(value = shared 1.0)
         "px" => Success(value = points 1.0)
-        _ => match startsWith (text, "[")
-            true => css text
-            false => halved text
+        "(--card-spacing)" => Success(value = points 16.0)
+        _ => if startsWith (text, "[") => css text else halved text
 
     (** The same length the other way: `-mx-1` is `mx-1` negated.
     # Examples

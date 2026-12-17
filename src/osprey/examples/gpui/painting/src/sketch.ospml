@@ -33,25 +33,23 @@ module Drawing
     straight (sketch, x, y, shift) =
         dx = x - sketch.startX
         dy = y - sketch.startY
-        match shift == false
-            true => [x, y]
-            false => match abs dx > abs dy
-                true => [x, sketch.startY]
-                false => [sketch.startX, y]
+        if
+            shift == false => [x, y]
+            else => if abs dx > abs dy => [x, sketch.startY] else [sketch.startX, y]
 
-    grown (lines, point, last, i) = match i == last
-        true => listConcat (listGet lines i ?: []) point
-        false => listGet lines i ?: []
+    grown (lines, point, last, i) = if
+        i == last => listConcat (listGet lines i ?: []) point
+        else => listGet lines i ?: []
 
     // The last line grows by one point; the others are kept as they are.
     extended (lines, point) = range (0, length lines) |> fold [] (\(out, i) => listAppend out (grown (lines, point, satSub (length lines) 1, i)))
 
     // A press starts a line at the pointer, a drag extends it, a release ends the drag.
-    pressed (sketch, x, y, down, shift) = match down
-        false => sketch(painting = false)
-        true => match sketch.painting
-            false => sketch(lines = listAppend sketch.lines [x, y], startX = x, startY = y, painting = true)
-            true => sketch(lines = extended (sketch.lines, straight (sketch, x, y, shift)))
+    pressed (sketch, x, y, down, shift) = if
+        !(down) => sketch(painting = false)
+        else => if
+            !(sketch.painting) => sketch(lines = listAppend sketch.lines [x, y], startX = x, startY = y, painting = true)
+            else => sketch(lines = extended (sketch.lines, straight (sketch, x, y, shift)))
 
     (** Applies one canvas pointer event in window pixels. *)
     export pointer (store, x, y, down, shift) = Runtime::step (store(sketch = pressed (store.sketch, x, y, down, shift)))

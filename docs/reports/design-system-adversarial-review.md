@@ -95,4 +95,4 @@ Reviewers claimed these. They are wrong, so do not act on them.
 - **"The entrance slide loses its direction."** The model says it enters from the anchor's side, so the host knows the direction.
 - **"`linux-arm64` is supported but never released."** The spec says where it can be built. It does not promise a download.
 - **"Wasm requests leak here."** They do, but no package code can free them: the compiler exports `osp_alloc` and no release function. It belongs in Nimblesite/osprey.
-- **Faint field edges on the website by default.** shadcn draws them at 1.26:1. The page has a High contrast switch that lifts every edge to 3:1 and is itself at 3:1, which is WCAG technique [G174](https://www.w3.org/WAI/WCAG22/Techniques/general/G174), sufficient for 1.4.11.
+- **Faint field edges on the website: gone.** The HTML and CSS copies of shadcn's controls were deleted on 17 December 2026, with their High contrast switch.

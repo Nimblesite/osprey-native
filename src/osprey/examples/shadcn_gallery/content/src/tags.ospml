@@ -12,11 +12,9 @@ module Tags
     export word text = foldList (["=", " ", "\n", "/", ">"], text, \(best, mark) => take best (Text::place (best, mark)))
 
     // A value in quotes or braces; an attribute alone has none.
-    valued text = match startsWith (text, "=\"")
-        true => Text::cut (drop text 2, "\"")
-        false => match startsWith (text, "={")
-            true => Text::cut (drop text 2, "}")
-            false => Cut(before = "", after = text)
+    valued text = if
+        startsWith (text, "=\"") => Text::cut (drop text 2, "\"")
+        else => if startsWith (text, "={") => Text::cut (drop text 2, "}") else Cut(before = "", after = text)
 
     attribute (text, sofar) = match word text
         "" => Error(message = "an element's tag never ends, at: ${take text 60}")
@@ -24,11 +22,11 @@ module Tags
             value = valued (drop text (length name))
             opening (value.after, listAppend sofar (Attribute(name = name, value = value.before)))
 
-    read (text, sofar) = match startsWith (text, "/>")
-        true => Success(value = Opening(attributes = sofar, shut = true, rest = drop text 2))
-        false => match startsWith (text, ">")
-            true => Success(value = Opening(attributes = sofar, shut = false, rest = drop text 1))
-            false => attribute (text, sofar)
+    read (text, sofar) = if
+        startsWith (text, "/>") => Success(value = Opening(attributes = sofar, shut = true, rest = drop text 2))
+        else => if
+            startsWith (text, ">") => Success(value = Opening(attributes = sofar, shut = false, rest = drop text 1))
+            else => attribute (text, sofar)
 
     (** The rest of an opening tag, after its name. *)
     export opening (text, sofar) = read (trim text, sofar)

@@ -26,9 +26,9 @@ module App
             Success n => numbered (store, action, n)
             Error _ => Runtime::step store
 
-    touched (store, x, y, down) = match down
-        true => with (store, \r => r(picked = Board::hit (View::styled r, x, y, r.picked)))
-        false => Runtime::step store
+    touched (store, x, y, down) = if
+        down => with (store, \r => r(picked = Board::hit (View::styled r, x, y, r.picked)))
+        else => Runtime::step store
 
     // The board is the only surface that takes a pointer, Mend the only button and the appearance the only toggle.
     pointed (store, input) = Inputs::route (input, \(_, _) => Runtime::step store, \(x, y, down, _) => touched (store, x, y, down), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store)

@@ -1,0 +1,220 @@
+// [SHADCN-GALLERY-OSPREY] One class list of the previews, read once: the box's computed layout, then the classes `@osprey/shadcn` styles.
+namespace preview
+
+(** Reads a style of the previews: `d=r;w=100%@rounded-lg hover:bg-muted`. *)
+module Dresses
+    number text = parseFloat text ?: 0.0
+
+    whole text = parseInt text ?: 0
+
+    none () = design::Edges(top = 0.0, right = 0.0, bottom = 0.0, left = 0.0)
+
+    open () = Sides(top = Unset, right = Unset, bottom = Unset, left = Unset)
+
+    flush () =
+        zero = Exact(share = 0.0, points = 0.0)
+        Sides(top = zero, right = zero, bottom = zero, left = zero)
+
+    anywhere () = Cover(start = 0, span = 1)
+
+    (** A box as CSS starts one: stacked, its size its content's own. *)
+    export plain () = Lay(shape = Stacked, atom = false, reverse = false, wraps = false, wide = Unset, tall = Unset, leastWide = Unset, leastTall = Unset, mostWide = Unset, mostTall = Unset, pad = none (), margin = flush (), edge = none (), dashed = false, rowGap = 0.0, columnGap = 0.0, items = Normal, self = Normal, along = Normal, selfAlong = Normal, itemsAlong = Normal, grow = 0.0, shrink = 1.0, basis = Unset, columns = [], rows = [], downward = false, columnAt = anywhere (), rowAt = anywhere (), order = 0, standing = InFlow, pins = open (), shiftX = Unset, shiftY = Unset, moveX = 0.0, moveY = 0.0, zoom = 1.0, turn = 0.0, level = 0, ratio = 0.0, scrollLeft = 0.0, scrollTop = 0.0, legend = false, clips = false, ellipsis = false, clamp = 0, kept = false, single = false, breaks = false, hidden = false, mirrored = false, motion = Resting)
+
+    // `50%-12` is half the room less 12 points.
+    shared text = match split text "%" ?: []
+        [share, rest] => Exact(share = number share / 100.0, points = number (replace rest "+" "" ?: rest))
+        _ => Exact(share = 0.0, points = number text)
+
+    reach text = match text
+        "a" => Unset
+        "m" => Least
+        "x" => Most
+        "f" => Fitted
+        _ => shared text
+
+    sides text = match split text "," ?: []
+        [top, right, bottom, left] => Sides(top = reach top, right = reach right, bottom = reach bottom, left = reach left)
+        _ => Sides(top = reach text, right = reach text, bottom = reach text, left = reach text)
+
+    edges text = match split text "," ?: []
+        [top, right, bottom, left] => design::Edges(top = number top, right = number right, bottom = number bottom, left = number left)
+        _ => design::Styles::around (number text)
+
+    shaped (lay : Lay, text) = match text
+        "r" => lay(shape = RowWise)
+        "ir" => lay(shape = RowWise, atom = true)
+        "c" => lay(shape = ColumnWise)
+        "ic" => lay(shape = ColumnWise, atom = true)
+        "g" => lay(shape = Gridded)
+        "ig" => lay(shape = Gridded, atom = true)
+        "i" => lay(shape = Inline, atom = true)
+        "ib" => lay(atom = true)
+        "t" => lay(shape = Tabled)
+        "tg" => lay(shape = Rows)
+        "tr" => lay(shape = TableRow)
+        "td" => lay(shape = TableCell)
+        _ => lay
+
+    hold text = match text
+        "flex-start" | "start" | "left" | "flow-start" => Front
+        "center" => Middle
+        "flex-end" | "end" | "right" | "flow-end" => Back
+        "stretch" => Fill
+        "space-between" => Apart
+        "space-around" => Around
+        "space-evenly" => Evenly
+        "baseline" => OnBaseline
+        _ => Normal
+
+    track text = if
+        endsWith (text, "fr") => Fraction(fraction = number (replace text "fr" "" ?: text))
+        endsWith (text, "%") => Portion(portion = number (replace text "%" "" ?: text) / 100.0)
+        endsWith (text, "px") => Points(points = number (replace text "px" "" ?: text))
+        endsWith (text, "rem") => Points(points = number (replace text "rem" "" ?: text) * 16.0)
+        else => Content
+
+    inner text = substring (text, satAdd (indexOf text "(" ?: 0) 1, satSub (length text) 1) ?: text
+
+    // `minmax(0px,_1fr)` takes its larger side, and `repeat(3,_1fr)` is three of one.
+    tracksOf word =
+        parts = split (inner word) "," ?: []
+        if
+            startsWith (word, "repeat(") => repeated parts
+            startsWith (word, "minmax(") => [track (bare (listGet parts 1 ?: ""))]
+            else => [track word]
+
+    bare text = if startsWith (text, "_") => drop (text, 1) else text
+
+    repeated parts = match parts
+        [count, ...rest] =>
+            one = tracksOf (bare (join rest ","))
+            foldList (range (0, whole count) |> toList, [], \(all, _) => listConcat all one)
+        [] => []
+
+    // Words split on the marks outside brackets.
+    // What is read so far, the latest word first.
+    mended (all, word) = match all
+        [last, ...before] => if opened last => listPrepend before "${last}_${word}" else listPrepend all word
+        [] => [word]
+
+    words text = listReverse (foldList (split text "_" ?: [], [], mended))
+
+    counted (text, mark) = satSub (listLength (split text mark ?: [])) 1
+
+    opened text = counted (text, "(") != counted (text, ")")
+
+    tracks text = foldList (words text, [], \(all, word) => listConcat all (tracksOf word))
+
+    // `span_2/span_2`, `1/-1`, `2/auto`.
+    cover text = match split text "/" ?: []
+        [from, to] => if
+            startsWith (from, "span_") => Cover(start = 0, span = whole (drop (from, 5)))
+            startsWith (to, "span_") => Cover(start = whole from, span = whole (drop (to, 5)))
+            to == "auto" => Cover(start = whole from, span = 1)
+            whole to < 0 => Cover(start = whole from, span = 0 - 1)
+            else => Cover(start = whole from, span = max 1 (satSub (whole to) (whole from)))
+        _ => anywhere ()
+
+    gapped (lay : Lay, text) = match split text "," ?: []
+        [row, column] => lay(rowGap = number row, columnGap = number column)
+        _ => lay
+
+    shifted (lay : Lay, text) = match split text "," ?: []
+        [x, y] => lay(shiftX = reach x, shiftY = reach y)
+        _ => lay
+
+    moved (lay : Lay, text) = match split text "," ?: []
+        [a, _, _, _, x, y] => lay(zoom = number a, moveX = number x, moveY = number y)
+        _ => lay
+
+    standing text = match text
+        "r" => Nudged
+        "s" => InFlow
+        _ => Lifted
+
+    sized (lay : Lay, key, value) = match key
+        "w" => lay(wide = reach value)
+        "h" => lay(tall = reach value)
+        "nw" => lay(leastWide = reach value)
+        "nh" => lay(leastTall = reach value)
+        "xw" => lay(mostWide = reach value)
+        "xh" => lay(mostTall = reach value)
+        "p" => lay(pad = edges value)
+        "m" => lay(margin = sides value)
+        "b" => lay(edge = edges value)
+        "bd" => lay(dashed = true)
+        "ar" => lay(ratio = number value)
+        _ => aligned (lay, key, value)
+
+    aligned (lay : Lay, key, value) = match key
+        "g" => gapped (lay, value)
+        "ai" => lay(items = hold value)
+        "as" => lay(self = hold value)
+        "jc" => lay(along = hold value)
+        "js" => lay(selfAlong = hold value)
+        "ji" => lay(itemsAlong = hold value)
+        "fg" => lay(grow = number value)
+        "fs" => lay(shrink = number value)
+        "fb" => lay(basis = reach value)
+        "fw" => lay(wraps = true)
+        "rv" => lay(reverse = true)
+        "or" => lay(order = whole value)
+        _ => tracked (lay, key, value)
+
+    tracked (lay : Lay, key, value) = match key
+        "gc" => lay(columns = tracks value)
+        "gr" => lay(rows = tracks value)
+        "gf" => lay(downward = startsWith (value, "column"))
+        "cs" => lay(columnAt = cover value)
+        "rs" => lay(rowAt = cover value)
+        "ps" => lay(standing = standing value)
+        "at" => lay(pins = sides value)
+        "tx" => shifted (lay, value)
+        "mx" => moved (lay, value)
+        "sc" => lay(zoom = number value)
+        "ro" => lay(turn = number value)
+        "z" => lay(level = whole value)
+        "sx" => lay(scrollLeft = number value)
+        "sy" => lay(scrollTop = number value)
+        "lg" => lay(legend = true)
+        _ => worded (lay, key, value)
+
+    worded (lay : Lay, key, value) = match key
+        "d" => shaped (lay, value)
+        "ov" => lay(clips = true)
+        "el" => lay(ellipsis = true)
+        "lc" => lay(clamp = whole value)
+        "pr" => lay(kept = true)
+        "nb" => lay(single = true)
+        "br" => lay(breaks = true)
+        "rl" => lay(mirrored = true)
+        "vh" => lay(hidden = true)
+        "an" => lay(motion = if value == "s" => Spinning else Pulsing)
+        _ => lay
+
+    given (lay, pair) = match split pair "=" ?: []
+        [key, value] => sized (lay, key, value)
+        _ => lay
+
+    (** The layout a style's first half names. *)
+    export layout text = foldList (split text ";" ?: [], plain (), given)
+
+    // A class this theme has no use for makes no edits, as in a browser.
+    edits (theme, class) = shadcn::Utilities::read (theme, class) ?: []
+
+    // Which of a style's lists a class belongs in once its variants hold, or none.
+    added (theme : shadcn::Theme, dark) = \(dress : Dress, class) => if
+        startsWith (class, "dark:") => if dark => (added (theme, dark)) (dress, drop (class, 5)) else dress
+        startsWith (class, "hover:") => dress(hovered = listConcat dress.hovered (edits (theme, drop (class, 6))))
+        startsWith (class, "active:") => dress(pressed = listConcat dress.pressed (edits (theme, drop (class, 7))))
+        startsWith (class, "focus") => dress
+        else => dress(rest = listConcat dress.rest (edits (theme, class)))
+
+    bordered (theme, lay) = match shadcn::Themes::colour (theme, shadcn::TokenBorder)
+        Success line => Dress(lay = lay, rest = [design::SetBorderInk(_0 = line)], hovered = [], pressed = [])
+        Error _ => Dress(lay = lay, rest = [], hovered = [], pressed = [])
+
+    (** The style `text` as `theme` colours it. *)
+    export read (theme, dark, text) = match split text "@" ?: []
+        [layout_, classes] => foldList (filterList (split classes " " ?: [], \class => class != ""), bordered (theme, layout layout_), added (theme, dark))
+        _ => bordered (theme, layout text)

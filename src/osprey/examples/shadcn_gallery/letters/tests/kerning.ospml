@@ -1,0 +1,112 @@
+// [SHADCN-GALLERY-OSPREY] Reads how much closer together a font sets two letters that follow each other: its `kern` pairs, as a browser applies them.
+namespace shadcn_letters
+
+(** One table of pairs, read for one left letter: where its row is, or 0 when the letter is not in it. *)
+type PairRow =
+    table : int
+    row : int
+
+(** Reads the pair positions of a TrueType file. *)
+module Pairs
+    u16 (font : Font, at) = satAdd (satMul (listGet font.bytes at ?: 0) 256) (listGet font.bytes (satAdd at 1) ?: 0)
+
+    i16 (font, at) = if u16 (font, at) >= 32768 => satSub (u16 (font, at)) 65536 else u16 (font, at)
+
+    entry (at, n, size) = satAdd at (satMul n size)
+
+    fields flags = foldList ([1, 2, 4, 8, 16, 32, 64, 128], 0, \(count, bit) => if bitAnd flags bit != 0 => satAdd count 1 else count)
+
+    valueWidth flags = satMul (fields flags) 2
+
+    advance (font, at, format) = if
+        bitAnd format 4 == 0 => 0
+        else => i16 (font, satAdd at (valueWidth (bitAnd format 3)))
+
+    pairWidth (font, table) = satAdd (valueWidth (u16 (font, satAdd table 4))) (valueWidth (u16 (font, satAdd table 6)))
+
+    counted count = range (0, count) |> toList
+
+    // The first of `count` ranges of three numbers that holds `glyph`, or -1.
+    ranged (font, at, count, glyph) = match filterList (counted count, \n => u16 (font, entry (at, n, 6)) <= glyph && u16 (font, satAdd (entry (at, n, 6)) 2) >= glyph)
+        [n, ..._] => entry (at, n, 6)
+        [] => -1
+
+    // Which letter of a coverage table `glyph` is, or -1.
+    covered (font, at, glyph) = if
+        u16 (font, at) == 1 => match filterList (counted (u16 (font, satAdd at 2)), \n => u16 (font, entry (satAdd at 4, n, 2)) == glyph)
+            [n, ..._] => n
+            [] => -1
+        else =>
+            found = ranged (font, satAdd at 4, u16 (font, satAdd at 2), glyph)
+            if found < 0 => -1 else satAdd (u16 (font, satAdd found 4)) (satSub glyph (u16 (font, found)))
+
+    classed (font, at, glyph) = if
+        u16 (font, at) == 1 =>
+            n = satSub glyph (u16 (font, satAdd at 2))
+            if n >= 0 && n < u16 (font, satAdd at 4) => u16 (font, entry (satAdd at 6, n, 2)) else 0
+        else =>
+            found = ranged (font, satAdd at 4, u16 (font, satAdd at 2), glyph)
+            if found < 0 => 0 else u16 (font, satAdd found 4)
+
+    // Where `left`'s pairs start: its own list, or its class's row.
+    rowOf (font, table, left) =
+        at = covered (font, satAdd table (u16 (font, satAdd table 2)), left)
+        if
+            at < 0 => 0
+            u16 (font, table) == 1 => satAdd table (u16 (font, entry (satAdd table 10, at, 2)))
+            else => entry (satAdd table 16, satMul (classed (font, satAdd table (u16 (font, satAdd table 8)), left)) (u16 (font, satAdd table 14)), pairWidth (font, table))
+
+    (** The tables of the selected pair lookups, in their OpenType order. *)
+    export selected (font : Font, start, indexes) =
+        list = satAdd start (u16 (font, satAdd start 8))
+        foldList (indexes, [], \(all, n) =>
+            lookup = satAdd list (u16 (font, entry (satAdd list 2, n, 2)))
+            listAppend all (mapList (counted (u16 (font, satAdd lookup 4)), \at => satAdd lookup (u16 (font, entry (satAdd lookup 6, at, 2))))))
+
+    (** Geist's `kern` lookups: single pairs, then classes of letters. *)
+    export tables (font : Font, start) = selected (font, start, [0, 1])
+
+    (** The rows of each lookup in `lookups` that set what follows the outline `left`. *)
+    export rows (font, lookups, left) = mapList (lookups, \tables => filterList (mapList (tables, \table => PairRow(table = table, row = rowOf (font, table, left))), \one => one.row != 0))
+
+    // The first table that knows the pair settles it.
+    first (font, rows, right) = match rows
+        [] => 0
+        [one, ...rest] =>
+            width = pairWidth (font, one.table)
+            format = u16 (font, satAdd one.table 4)
+            if
+                u16 (font, one.table) == 1 => match filterList (counted (u16 (font, one.row)), \n => u16 (font, entry (satAdd one.row 2, n, satAdd width 2)) == right)
+                    [n, ..._] => advance (font, satAdd (entry (satAdd one.row 2, n, satAdd width 2)) 2, format)
+                    [] => first (font, rest, right)
+                else => advance (font, entry (one.row, classed (font, satAdd one.table (u16 (font, satAdd one.table 10)), right), width), format)
+
+    (** How much further along than its width the outline `right` stands after the letter whose `rows` these are. *)
+    export between (font, rows, right) = foldList (rows, 0, \(sum, one) => satAdd sum (first (font, one, right)))
+
+    includes (font, at, glyph) = covered (font, satAdd at (u16 (font, satAdd at 2)), glyph) >= 0
+
+    // Noto Arabic's context lookups apply a single XAdvance to the input glyph.
+    adjustment (font, index, glyph) = match selected (font, font.gpos, [index])
+        [tables] => match filterList (tables, \at => u16 (font, at) == 1 && includes (font, at, glyph))
+            [at, ..._] => advance (font, satAdd at 6, u16 (font, satAdd at 4))
+            [] => 0
+        _ => 0
+
+    contextRow (font, glyph, all, at) =
+        if
+            u16 (font, at) != 3 || u16 (font, satAdd at 2) != 1 || u16 (font, satAdd at 6) != 1 || u16 (font, satAdd at 10) != 0 => all
+            u16 (font, satAdd at 12) != 1 || u16 (font, satAdd at 14) != 0 => all
+            covered (font, satAdd at (u16 (font, satAdd at 8)), glyph) < 0 => all
+            else => listAppend all [satAdd at (u16 (font, satAdd at 4)), adjustment (font, u16 (font, satAdd at 16), glyph)]
+
+    (** Single-glyph advance changes in Noto Arabic's chained context lookup. *)
+    export contexts (font : Font, glyph) = match selected (font, font.gpos, [0])
+        [tables] => foldList (tables, [], \(all, at) => contextRow (font, glyph, all, at))
+        _ => []
+
+    (** The contextual adjustment before the logically preceding glyph. *)
+    export contextual (font, rows, previous) = match rows
+        [] => 0
+        [[coverage, space], ...rest] => if covered (font, coverage, previous) >= 0 => space else contextual (font, rest, previous)
+        [_, ...rest] => contextual (font, rest, previous)

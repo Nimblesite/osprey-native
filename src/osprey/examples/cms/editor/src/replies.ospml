@@ -29,9 +29,9 @@ module Replies
     deleted store = Update::hydrate (Update::noticed (store(busy = false, opened = "", text = "", saved = "", preview = ""), "good", "Deleted", "The file is gone from the site."))
 
     // Cuts base64 `text` into parts no longer than a request may carry.
-    cut (text, parts) = match length text > partBytes ()
-        true => cut (drop text (partBytes ()), listAppend parts (take text (partBytes ())))
-        false => listAppend parts text
+    cut (text, parts) = if
+        length text > partBytes () => cut (drop text (partBytes ()), listAppend parts (take text (partBytes ())))
+        else => listAppend parts text
 
     dispatch (store, next) =
         upload = store.upload
@@ -43,9 +43,9 @@ module Replies
     // The receipt is the chosen file's name, or empty when the chooser was cancelled.
     chosen (store, name) =
         data = Api::body "chosen"
-        match name == "" || data == ""
-            true => Runtime::step store
-            false => dispatch (store(upload = Upload(uploadPath = "${store.folder}/${Names::safeName name}", uploadParts = cut (data, []), uploadNext = 0)), 0)
+        if
+            name == "" || data == "" => Runtime::step store
+            else => dispatch (store(upload = Upload(uploadPath = "${store.folder}/${Names::safeName name}", uploadParts = cut (data, []), uploadNext = 0)), 0)
 
     picked (store, outcome) = match outcome
         Success receipt => chosen (store, receipt)
@@ -55,9 +55,9 @@ module Replies
     parted (store, text) =
         upload = store.upload
         next = satAdd upload.uploadNext 1
-        match next < length upload.uploadParts
-            true => dispatch (store, next)
-            false => Update::previewed (landed (store(opened = upload.uploadPath, preview = ""), "Uploaded", text))
+        if
+            next < length upload.uploadParts => dispatch (store, next)
+            else => Update::previewed (landed (store(opened = upload.uploadPath, preview = ""), "Uploaded", text))
 
     loaded (store, ticket) =
         text = Api::body ticket
@@ -80,6 +80,6 @@ module Replies
         _ => loaded (store, ticket)
 
     (** Applies the reply to the request under `ticket`. *)
-    export completed (store, ticket, outcome) = match ticket == "chosen" || Requests::ok outcome
-        true => succeeded (store, ticket, outcome)
-        false => failed (store, ticket, outcome)
+    export completed (store, ticket, outcome) = if
+        ticket == "chosen" || Requests::ok outcome => succeeded (store, ticket, outcome)
+        else => failed (store, ticket, outcome)

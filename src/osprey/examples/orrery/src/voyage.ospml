@@ -75,9 +75,9 @@ module Voyage
     export visit (store, at) =
         sky = store.sky
         moved = store(sky = sky(at = bounded at))
-        match at == bounded at
-            true => moved
-            false => told (run (moved, false), "Orrery knows the planets from 1800 to 2050.")
+        if
+            at == bounded at => moved
+            else => told (run (moved, false), "Orrery knows the planets from 1800 to 2050.")
 
     (** Follows the planet called `name`. *)
     export follow (store, name) =
@@ -91,11 +91,9 @@ module Voyage
     export attend (store, m) = told (run (follow (visit (store, Days::since m.when), m.watch), false), "${m.title}, ${Days::words (Days::since m.when)}.")
 
     (** One display frame: time passes when it runs. *)
-    export frame (store, elapsed) = match store.deck.playing
-        true => passed (visit (store, store.sky.at + elapsed * toFloat store.deck.speed))
-        false => Runtime::step store
+    export frame (store, elapsed) = if
+        store.deck.playing => passed (visit (store, store.sky.at + elapsed * toFloat store.deck.speed))
+        else => Runtime::step store
 
     // Only reaching the last day stops time on its own, and then the frame clock stops with it.
-    passed store = match store.deck.playing
-        true => Runtime::step store
-        false => settled store
+    passed store = if store.deck.playing => Runtime::step store else settled store

@@ -94,6 +94,7 @@ pub(crate) fn ordinal(node: &Tree) -> Option<i64> {
 }
 
 /// Whether any string inside a told value satisfies `matches`.
+#[cfg(not(target_os = "emscripten"))]
 pub(crate) fn words_in(node: &Tree, matches: &dyn Fn(&str) -> bool) -> bool {
     match node {
         Tree::Text(text) => matches(text),
@@ -104,6 +105,7 @@ pub(crate) fn words_in(node: &Tree, matches: &dyn Fn(&str) -> bool) -> bool {
 }
 
 /// The bound told control named `label` and whether it is on, found depth first.
+#[cfg(not(target_os = "emscripten"))]
 pub(crate) fn control(node: &Tree, label: &str) -> Option<(i64, bool)> {
     if let Some(number) = ordinal(node) {
         if ["label", "title"]
@@ -264,10 +266,13 @@ fn record(shown: &Shown, index: usize, row: &Control) -> Tree {
     Tree::Record(members)
 }
 
-/// The only inset this host draws: a frame sized to its content.
+/// The content-sized inset default: GPUI accepts only this value; FerroUI accepts `-1..=32768`.
 const CONTENT_SIZED: i64 = -1;
+/// Maximum viewport inset accepted by hosts that draw viewport-sized frames ([UI-COMPONENTS-FRAMED]).
+#[cfg(not(gpui_host))]
+const MAX_VIEWPORT_INSET: i64 = 32_768;
 
-/// Refuses a frame whose frames size themselves to the window or scroll, wherever they nest.
+/// Checks framed viewport sizing and vertical scrolling wherever frames nest.
 fn viewports(node: &Tree, key: &str) -> Result<(), String> {
     if string(node, "kind") == "framed" {
         match node.get("style") {
@@ -284,20 +289,24 @@ fn viewports(node: &Tree, key: &str) -> Result<(), String> {
         .try_for_each(|child| viewports(child, key))
 }
 
-/// Refuses any inset but the content-sized default; only absence reads as that default.
+/// Checks `viewportHeightInset`: GPUI accepts only `-1`; FerroUI accepts `-1..=32768`.
 fn inset(key: &str, value: Option<&Tree>) -> Result<(), String> {
     match value {
-        None => Ok(()),
-        Some(Tree::Whole(CONTENT_SIZED)) => Ok(()),
-        Some(Tree::Whole(whole)) => Err(not_content_sized(key, *whole)),
+        None | Some(Tree::Whole(CONTENT_SIZED)) => Ok(()),
+        #[cfg(not(gpui_host))]
+        Some(Tree::Whole(whole)) if (0..=MAX_VIEWPORT_INSET).contains(whole) => Ok(()),
+        Some(Tree::Whole(whole)) => Err(bad_inset(key, *whole)),
         Some(found) => Err(needs(key, "an integer viewportHeightInset", found)),
     }
 }
 
-/// Refuses vertical scrolling this host cannot perform; only absence reads as unscrolled.
+/// Checks `scrollY`: GPUI refuses `true`; FerroUI draws vertical scrolling via `ScrollViewer`.
 fn scrolled(key: &str, value: Option<&Tree>) -> Result<(), String> {
     match value {
         None | Some(Tree::Bool(false)) => Ok(()),
+        #[cfg(not(gpui_host))]
+        Some(Tree::Bool(true)) => Ok(()),
+        #[cfg(gpui_host)]
         Some(Tree::Bool(true)) => Err(format!(
             "Frame scrollY in region {key} asks the frame to scroll, which this host does not draw; \
              the default is false"
@@ -306,11 +315,20 @@ fn scrolled(key: &str, value: Option<&Tree>) -> Result<(), String> {
     }
 }
 
-/// The refusal for an inset other than the content-sized default.
-fn not_content_sized(key: &str, whole: i64) -> String {
+/// The refusal for a `viewportHeightInset` this host does not draw.
+#[cfg(gpui_host)]
+fn bad_inset(key: &str, whole: i64) -> String {
     format!(
         "Frame viewportHeightInset {whole} in region {key} is not the content-sized default \
          {CONTENT_SIZED}, which this host draws by sizing the frame to its content"
+    )
+}
+
+#[cfg(not(gpui_host))]
+fn bad_inset(key: &str, whole: i64) -> String {
+    format!(
+        "Frame viewportHeightInset {whole} in region {key} must be an integer between \
+         {CONTENT_SIZED} and {MAX_VIEWPORT_INSET}"
     )
 }
 

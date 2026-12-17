@@ -201,6 +201,13 @@ type Tracks {
 
 union Edge { Top Right Bottom Left }
 
+union Corner { TopLeft TopRight BottomRight BottomLeft }
+
+type CornerRadius {
+    corner: Corner
+    radius: Float
+}
+
 type Side {
     edge: Edge
     distance: Float
@@ -225,6 +232,7 @@ union Edit {
     SetBorder(Side)
     SetBorderInk(Rgba)
     SetCorners(Corners)
+    SetCorner(CornerRadius)
     SetOutlineWidth(Float)
     SetOutlineOffset(Float)
     SetOutlineInk(Rgba)
@@ -240,6 +248,7 @@ union Edit {
     SetLineHeight(Float)
     SetLeading(Float)
     SetTracking(Float)
+    SetLetterSpacing(Float)
     SetUnderline(Bool)
     SetUnderlineOffset(Float)
     SetTextAlign(Align)

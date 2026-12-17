@@ -1,0 +1,179 @@
+// Tailwind arbitrary CSS properties [SHADCN-TAILWIND]: `[property:value]`, decoded into the same `design::Edit`s as named utilities.
+namespace shadcn
+
+import design::Colours
+import design::Styles
+
+(** Reads Tailwind arbitrary `[property:value]` classes against a theme. *)
+module Arbitrary
+    none () = Success(value = [])
+
+    one edit = Success(value = [edit])
+
+    then (found, next) = match found
+        Success v => next v
+        Error e => Error(message = e)
+
+    faded (colour, percent) = match parseFloat percent
+        Success v => Success(value = Colours::fade (colour, v / 100.0))
+        Error _ => Error(message = "`${percent}` is not an opacity")
+
+    baseColour (theme, name) = match name
+        "white" => Success(value = Colours::solid (255, 255, 255))
+        "black" => Success(value = Colours::solid (0, 0, 0))
+        "transparent" => Success(value = Colours::clear ())
+        "sonner-description" => Success(value = Themes::sonnerDescription theme.appearance)
+        "sonner-cancel" => Success(value = Themes::sonnerCancel theme.appearance)
+        _ => if startsWith (name, "#") => ColourExpr::hex name else then (Names::colourToken name, \tok => Themes::colour (theme, tok))
+
+    (** Resolves a colour token, `#hex`, or `name/percent` opacity fade in `theme`.
+    # Examples
+    ```osprey
+    shown text = match Themes::standard design::Light
+        Error e => e
+        Success theme => match Arbitrary::colour (theme, text)
+            Success c => design::Colours::hex c
+            Error e => e
+    print "${shown "#1a2b3c"} ${shown "#1a2b3c/40"} ${shown "transparent"}"
+    ```
+    ```output
+    #1A2B3C #1A2B3C66 #00000000
+    ```
+    *)
+    export colour (theme, text) = if startsWith (text, "[") => ColourExpr::read (theme, text) else match split text "/" ?: []
+        [name, percent] => then (baseColour (theme, name), \found => faded (found, percent))
+        _ => baseColour (theme, text)
+
+    inked (theme, val, make) = if val == "current" => none () else then (colour (theme, val), \c => one (make c))
+
+    pxVal text = match Lengths::read "[${text}]"
+        Success found => Success(value = found.points)
+        Error e => Error(message = e)
+
+    cappedRadius v = if v >= 9999.0 => 9999.0 else max 0.0 v
+
+    // Large CSS pill radii such as `3.35544e+07px` (Chromium's `rounded-full`) cap at `9999.0`.
+    radiusVal val = then (pxVal val, \v => Success(value = cappedRadius v))
+
+    corner (which, val) = then (radiusVal val, \r => one (design::SetCorner(_0 = design::CornerRadius(corner = which, radius = r))))
+
+    lineHeight val = if
+        val == "normal" => one (design::SetLeading(_0 = 1.3))
+        endsWith (val, "px") || endsWith (val, "rem") => then (pxVal val, \v => one (design::SetLineHeight(_0 = v)))
+        else => then (parseFloat val, \r => one (design::SetLeading(_0 = r)))
+
+    letterSpacing val = if
+        val == "normal" => one (design::SetLetterSpacing(_0 = 0.0))
+        endsWith (val, "em") => then (parseFloat (replace val "em" "" ?: val), \v => one (design::SetTracking(_0 = v)))
+        else => then (pxVal val, \v => one (design::SetLetterSpacing(_0 = v)))
+
+    fontFamily val = match val
+        "mono" => one (design::SetFamily(_0 = "Geist Mono"))
+        "sans" => one (design::SetFamily(_0 = "sans"))
+        _ => one (design::SetFamily(_0 = replace val "_" " " ?: val))
+
+    textAlign val = match val
+        "left" | "start" => one (design::SetTextAlign(_0 = design::Start))
+        "center" => one (design::SetTextAlign(_0 = design::Center))
+        "right" | "end" => one (design::SetTextAlign(_0 = design::End))
+        _ => Error(message = "unknown text-align `${val}`")
+
+    textDecoration val = match val
+        "underline" => one (design::SetUnderline(_0 = true))
+        "none" => one (design::SetUnderline(_0 = false))
+        "line-through" => none ()
+        _ => Error(message = "unknown text-decoration-line `${val}`")
+
+    whiteSpace val = match val
+        "nowrap" | "pre" => one (design::SetWrap(_0 = false))
+        "normal" => one (design::SetWrap(_0 = true))
+        _ => Error(message = "unknown white-space `${val}`")
+
+    shadowPart (theme, xs, ys, bs, ss, cs, inset) =
+        then (pxVal xs, \x => then (pxVal ys, \y => then (pxVal bs, \b => then (pxVal ss, \s => then (colour (theme, cs), \c => Success(value = design::Shadow(x = x, y = y, blur = b, spread = s, colour = c, inset = inset)))))))
+
+    shadowLayer (theme, raw) = match split raw "," ?: []
+        [xs, ys, bs, ss, cs] => shadowPart (theme, xs, ys, bs, ss, cs, false)
+        [xs, ys, bs, ss, cs, "i"] => shadowPart (theme, xs, ys, bs, ss, cs, true)
+        _ => Error(message = "invalid box-shadow `${raw}`")
+
+    addLayer theme = \(acc, raw) => then (acc, \layers => then (shadowLayer (theme, raw), \layer => Success(value = listAppend layers layer)))
+
+    boxShadow (theme, val) = if val == "none" => one (design::SetShadows(_0 = design::Shadows(layers = []))) else then (foldList (split val "|" ?: [], Success(value = []), addLayer theme), \layers => one (design::SetShadows(_0 = design::Shadows(layers = layers))))
+
+    trimUnder text = join (filterList (split text "_" ?: [], \p => p != "")) "_"
+
+    directionAngle raw = match trimUnder raw
+        "to_top" => Success(value = 0.0)
+        "to_top_right" => Success(value = 45.0)
+        "to_right" => Success(value = 90.0)
+        "to_bottom_right" => Success(value = 135.0)
+        "to_bottom" => Success(value = 180.0)
+        "to_bottom_left" => Success(value = 225.0)
+        "to_left" => Success(value = 270.0)
+        "to_top_left" => Success(value = 315.0)
+        other => if endsWith (other, "deg") => parseFloat (replace other "deg" "" ?: other) else Error(message = other)
+
+    parseStop (theme, raw, fallback) = match filterList (split raw "_" ?: [], \p => p != "")
+        [cRaw, pctRaw] => if endsWith (pctRaw, "%") => then (colour (theme, cRaw), \c => then (parseFloat (replace pctRaw "%" "" ?: pctRaw), \p => Success(value = design::Stop(at = p / 100.0, colour = c)))) else Error(message = raw)
+        [cRaw] => then (colour (theme, cRaw), \c => Success(value = design::Stop(at = fallback, colour = c)))
+        _ => Error(message = raw)
+
+    gatherStops (theme, raws, idx, total, done) = match raws
+        [] => Success(value = listReverse done)
+        [oneRaw, ...rest] =>
+            fallback = if total <= 1 => 0.0 else try (toFloat idx / toFloat (satSub total 1)) ?: 0.0
+            then (parseStop (theme, oneRaw, fallback), \s => gatherStops (theme, rest, satAdd idx 1, total, listPrepend done s))
+
+    gradientPaint (theme, angle, stopRaws) = match gatherStops (theme, stopRaws, 0, length stopRaws, [])
+        Success stops => if length stops >= 2 => one (design::SetPaint(_0 = design::Linear(_0 = design::Gradient(angle = angle, stops = stops)))) else none ()
+        Error _ => none ()
+
+    gradient (theme, val) = if !(startsWith (val, "linear-gradient(") && endsWith (val, ")")) => none () else match split (substring (val, 16, satSub (length val, 1)) ?: "") "," ?: []
+        [first, ...rest] => match directionAngle first
+            Success angle => gradientPaint (theme, angle, rest)
+            Error _ => gradientPaint (theme, 180.0, listPrepend rest first)
+        [] => none ()
+
+    property (theme, prop, val) = match prop
+        "color" | "fill" | "stroke" => inked (theme, val, \c => design::SetInk(_0 = c))
+        "background-color" => inked (theme, val, \c => design::SetPaint(_0 = design::Solid(_0 = c)))
+        "border-color" | "border-top-color" | "border-right-color" | "border-bottom-color" | "border-left-color" => inked (theme, val, \c => design::SetBorderInk(_0 = c))
+        "outline-color" => inked (theme, val, \c => design::SetOutlineInk(_0 = c))
+        "border-radius" => then (radiusVal val, \r => one (design::SetCorners(_0 = Styles::rounded r)))
+        "border-top-left-radius" => corner (design::TopLeft, val)
+        "border-top-right-radius" => corner (design::TopRight, val)
+        "border-bottom-right-radius" => corner (design::BottomRight, val)
+        "border-bottom-left-radius" => corner (design::BottomLeft, val)
+        "font-size" => then (pxVal val, \v => one (design::SetTextSize(_0 = v)))
+        "line-height" => lineHeight val
+        "letter-spacing" => letterSpacing val
+        "font-weight" => then (parseInt val, \w => one (design::SetWeight(_0 = w)))
+        "font-family" => fontFamily val
+        "font-style" | "text-transform" | "text-overflow" | "-webkit-line-clamp" => none ()
+        "text-align" => textAlign val
+        "text-decoration-line" => textDecoration val
+        "text-underline-offset" => then (pxVal val, \v => one (design::SetUnderlineOffset(_0 = v)))
+        "white-space" => whiteSpace val
+        "opacity" => then (parseFloat val, \v => one (design::SetOpacity(_0 = v)))
+        "box-shadow" => boxShadow (theme, val)
+        "background-image" => gradient (theme, val)
+        _ => Error(message = "unknown class `[${prop}:${val}]`")
+
+    (** Reads an arbitrary Tailwind `[property:value]` class in `theme`.
+    # Examples
+    ```osprey
+    shown class = match Themes::standard design::Light
+        Error e => e
+        Success theme => match Arbitrary::read (theme, class)
+            Success edits => "${length edits}"
+            Error e => e
+    print "${shown "[color:#1a2b3c/40]"} ${shown "[border-top-left-radius:10px]"} ${shown "[font-style:italic]"}"
+    ```
+    ```output
+    1 1 0
+    ```
+    *)
+    export read (theme, class) = if !(startsWith (class, "[") && endsWith (class, "]")) => Error(message = "unknown class `${class}`") else match split (substring (class, 1, satSub (length class, 1)) ?: "") ":" ?: []
+        [prop, first, ...rest] => property (theme, prop, join (listPrepend rest first) ":")
+        _ => Error(message = "unknown class `${class}`")

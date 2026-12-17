@@ -46,7 +46,7 @@ flowchart TD
 | --- | --- | --- |
 | Package names | `@osprey/design`, `@osprey/design-native`, `@osprey/shadcn` | Shared parts must not carry one design system's name |
 | Repository | `Nimblesite/osprey-native`, beside `@osprey/native` | The contract, adapter and most hosts change together |
-| Web drawing of the shadcn gallery | Osprey wasm painting one canvas with `@osprey/shadcn`, beside an invisible semantic tree ([SHADCN-GALLERY-ONLY](Shadcn.md#gallery-shadcn-gallery)) | The user's decision on 16 December 2026: the gallery must be the library itself, never an HTML copy |
+| Web drawing of the shadcn gallery | FerroUI WebAssembly renders the Osprey app's `@osprey/shadcn` scene frames on its canvas, with one accessible semantic tree ([SHADCN-GALLERY-FERROUI](Shadcn.md#gallery-shadcn-gallery)) | The user required FerroUI to render the gallery in the browser on 17 December 2026 |
 | Web drawing of other Osprey Native apps | HTML and CSS through the existing web host | Real text inputs and browser accessibility, with no new host to build |
 | Order | The shadcn Osprey package and its C ABI come first | The user's decision on 16 December 2026. The research doc put the C library last, for when a caller outside Osprey needs it |
 

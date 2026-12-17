@@ -1,0 +1,114 @@
+// [SHADCN-GALLERY-OSPREY] Words, and the small boxes among them, broken into lines as a browser breaks them.
+namespace preview
+
+(** Measures and breaks the words of a box. *)
+module Wording
+    // A box among words when it has an edge, a ground or a shape of its own; otherwise its words join the sentence.
+    solid (one : Grown) =
+        lay = one.dress.lay
+        one.piece.kind != Said && (lay.shape != Inline || one.piece.kind == Picture || lay.pad.left + lay.pad.right + lay.edge.left > 0.0 || one.look.paint != design::NoPaint)
+
+    word (owner, look) = \(all : Reading, text) => if text == "" => all(spaced = true) else Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, spaced = all.spaced)), spaced = true)
+
+    sentence (all : Reading, owner, look, text) =
+        done = foldList (split text " " ?: [text], all, word (owner, look))
+        done(spaced = endsWith (text, " "))
+
+    verbatim (all : Reading, owner, look, text) = if text == "" => all else Reading(tokens = listPrepend all.tokens (Word(owner = owner, text = text, look = look, spaced = false)), spaced = false)
+
+    brokenWords (all, owner, look, words) = match words
+        [] => all
+        [last] => verbatim (all, owner, look, last)
+        [one, ...rest] => brokenWords (verbatim (all, owner, look, "${one} "), owner, look, rest)
+
+    keptLine (all, owner, look, text, wraps) =
+        if wraps => brokenWords (all, owner, look, split text " " ?: [text]) else verbatim (all, owner, look, text)
+
+    // A preserved newline finishes a line. A final newline leaves no additional empty line.
+    keptLines (all, owner, look, lines, wraps) = match lines
+        [] => all
+        [line] => keptLine (all, owner, look, line, wraps)
+        [line, ...rest] =>
+            before = keptLine (all, owner, look, line, wraps)
+            keptLines (Reading(tokens = listPrepend before.tokens Break, spaced = false), owner, look, rest, wraps)
+
+    say (all : Reading, owner, look, text, kept, wraps) = if kept => keptLines (all, owner, look, split text "⏎" ?: [text], wraps) else sentence (all, owner, look, text)
+
+    token (owner, kept, wraps) = \(all : Reading, one : Grown) => if
+        one.piece.kind == Said => say (all, owner, one.look, one.piece.text, kept, wraps)
+        one.dress.lay.breaks => Reading(tokens = listPrepend all.tokens Break, spaced = false)
+        solid one => Reading(tokens = listPrepend all.tokens (Atom(node = one, spaced = all.spaced)), spaced = false)
+        else => foldList (one.kids, all, token (one.piece.number, kept, wraps))
+
+    (** The words and small boxes of `nodes`, in order. *)
+    export tokens (nodes, owner, kept, wraps) =
+        read = foldList (nodes, Reading(tokens = [], spaced = false), token (owner, kept, wraps))
+        listReverse read.tokens
+
+    (** How wide a token is on its line. *)
+    export wide token = match token
+        Word _ text look _ => gallery::Painter::wide (look, text)
+        Atom node _ => node.most + Growing::sideways node.dress.lay
+        Break => 0.0
+
+    lead token = match token
+        Word _ _ look spaced => if spaced => gallery::Painter::wide (look, " ") else 0.0
+        Atom _ spaced => if spaced => 4.0 else 0.0
+        Break => 0.0
+
+    inkWidth token = match token
+        Word _ text look false => if endsWith (text, " ") => gallery::Painter::wide (look, trim text) else wide token
+        _ => wide token
+
+    narrow token = match token
+        Atom node _ => node.least + Growing::sideways node.dress.lay
+        _ => inkWidth token
+
+    longest (tokens, across, most) = match tokens
+        [] => max across most
+        [one, ...rest] => if one == Break => longest (rest, 0.0, max across most) else longest (rest, across + wide one + (if across > 0.0 => lead one else 0.0), most)
+
+    (** How wide the words of `nodes` are: the longest one when they may `wrap`, or the longest line. *)
+    export spread (nodes, wrap, kept) =
+        read = tokens (nodes, 0 - 1, kept, wrap)
+        if wrap => foldList (read, 0.0, \(all, one) => max all (narrow one)) else longest (read, 0.0, 0.0)
+
+    stood (token, x, width) = Stood(token = token, x = x, wide = width, boxes = [])
+
+    ended (line : List<Stood>, wide, done) = listPrepend done (TextLine(stood = listReverse line, wide = wide))
+
+    keptSpace line = match line
+        [last, ..._] => match last.token
+            Word _ text _ false => endsWith (text, " ")
+            _ => false
+        [] => false
+
+    fit (token, room) = match token
+        Atom node _ => Arranging::fitted (node, room) + Growing::sideways node.dress.lay
+        _ => wide token
+
+    (** The lines of `tokens` in `room` points, or one line for each break when they never wrap. *)
+    export lines (tokens, room, single, line, across, done) = match tokens
+        [] => listReverse (if isEmpty line => done else ended (line, across, done))
+        [one, ...rest] =>
+            space = if isEmpty line => 0.0 else lead one
+            width = fit (one, room)
+            next = across + space + width
+            ink = next - wide one + inkWidth one
+            if
+                one == Break => lines (rest, room, single, [], 0.0, ended (line, across, done))
+                !single && (space > 0.0 || keptSpace line) && ink > room + 0.05 => lines (rest, room, single, [stood (one, 0.0, width)], width, ended (line, across, done))
+                else => lines (rest, room, single, listPrepend line (stood (one, across + space, width)), next, done)
+
+    cut (look, text, room) = if gallery::Painter::wide (look, "${text}…") <= room || text == "" => "${text}…" else cut (look, substring (text, 0, satSub (length text) 1) ?: "", room)
+
+    (** A line shortened to `room` points, its end told by three dots. *)
+    export shortened (line : TextLine, room) =
+        kept = filterList (line.stood, \(one : Stood) => one.x < room)
+        match listReverse kept
+            [last, ...before] => match last.token
+                Word owner text look spaced =>
+                    trimmed = Word(owner = owner, text = cut (look, text, room - last.x), look = look, spaced = spaced)
+                    TextLine(stood = listReverse (listPrepend before (last(token = trimmed))), wide = room)
+                _ => line
+            [] => line

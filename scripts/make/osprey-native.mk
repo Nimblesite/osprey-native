@@ -242,13 +242,18 @@ web-host:
 	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov
 
 ## app-suites: The suites of the apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT]:
-##             Storage, the shared mobile Inbox domain and Talon Bank's app, with line coverage to $(NATIVE_COVERAGE_DIR),
+##             Storage, the mobile Inbox domain, Talon Bank and the shadcn gallery, with line coverage to $(NATIVE_COVERAGE_DIR),
 ##             then ui-suites.
 app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
 	$(BIN) src/osprey/examples/mobile/inbox/test --run
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/test --coverage-json $(COVERAGE_OUT)/shadcn-gallery.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/letters/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-letters.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/previews/data/tests
+	$(BIN) test src/osprey/examples/shadcn_gallery/previews/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-previews.json
+	$(BIN) test src/osprey/examples/shadcn_gallery/previews/e2e --coverage-json $(COVERAGE_OUT)/shadcn-gallery-journeys.json
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
 # The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.
@@ -312,7 +317,8 @@ shadcn-gallery-content:
 TYPEDIAGRAM_VERSION := 0.14.0
 TYPEDIAGRAM_SHA256 := 70b9c89a39a1b32cbfca03cb4f7e35850ab190f5b3f75d8c41476f42990ee257
 DESIGN_MODELS := packages/design/design.td:packages/design/src:design packages/shadcn/parts.td:packages/shadcn/src/parts_model.ospml:shadcn packages/shadcn/catalog.td:packages/shadcn/src/catalog.ospml:shadcn packages/shadcn/shadcn.td:packages/shadcn/src:shadcn packages/shadcn/tests/oracle/oracle.td:packages/shadcn/tests/oracle:shadcn_oracle packages/uitest/uitest.td:packages/uitest/src:uitest examples/shadcn_gallery/content/content.td:examples/shadcn_gallery/content/src:shadcn_content \
-	examples/shadcn_gallery/gallery.td:examples/shadcn_gallery/src:gallery examples/shadcn_gallery/previews.td:examples/shadcn_gallery/src/preview_model.ospml:gallery
+	examples/shadcn_gallery/gallery.td:examples/shadcn_gallery/src:gallery examples/shadcn_gallery/previews/previews.td:examples/shadcn_gallery/previews/src:preview \
+	examples/shadcn_gallery/letters/letters.td:examples/shadcn_gallery/letters/src:shadcn_letters
 design-models:
 	mkdir -p target/typediagram
 	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null
@@ -342,9 +348,10 @@ shadcn-oracle: goldens-launcher
 	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
 	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle
 
-## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
+## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath and gallery Tiling ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
 design-proofs:
 	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
+	$(call CHECK_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.
@@ -358,13 +365,15 @@ shadcn-wasm-parity:
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh wasm
 	OSPREY_BIN="$(abspath $(BIN))" bash scripts/shadcn-capi.sh parity
 
-## shadcn-gallery-web: [SHADCN-GALLERY-OSPREY] Build the canvas app in the shared browser host for local review.
+include scripts/make/ferroui-page.mk
+
+## shadcn-gallery-web: [SHADCN-GALLERY-FERROUI] The gallery's Osprey module beside FerroUI's, which paints it on one canvas.
 .PHONY: shadcn-gallery-web web-bundle-deps
 SHADCN_GALLERY_WEB := $(CURDIR)/src/toolchain/hosts/web/build/shadcn
-shadcn-gallery-web: web-bundle-deps
+shadcn-gallery-web: web-bundle-deps ferroui-page
 	OSPREY_BIN="$(abspath $(BIN))" node src/toolchain/hosts/web/scripts/build.mjs \
 	    --app src/osprey/examples/shadcn_gallery --title "shadcn component gallery" \
-	    --out "$(SHADCN_GALLERY_WEB)"
+	    --out "$(SHADCN_GALLERY_WEB)" --ferroui "$(FERROUI_PAGE_SITE)"
 	$(BIN) src/osprey/examples/shadcn_gallery/content --run --quiet --warnings-as-errors > "$(SHADCN_GALLERY_WEB)/routes.json"
 
 ## workbench-bundle: The proof workbench as the bundle the Osprey VSIX picks up [WORKBENCH-VSIX-DEPLOY]: the suite that
@@ -404,10 +413,17 @@ native-website:
 	cd src/toolchain/osprey-native-website && npm ci --no-audit --no-fund
 	$(MAKE) -C src/toolchain/osprey-native-website build
 
-.PHONY: native-website-gallery
-native-website-gallery: shadcn-gallery-web
+.PHONY: shadcn-gallery-website native-website-gallery
+shadcn-gallery-website: shadcn-gallery-web
 	SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" $(MAKE) -f scripts/make/osprey-native.mk native-website
+
+native-website-gallery: shadcn-gallery-website
 	cd src/toolchain/osprey-native-website && OSPREY_BIN="$(abspath $(BIN))" SHADCN_GALLERY_BUNDLE="$(SHADCN_GALLERY_WEB)" npx playwright test tests/shadcn-section.spec.mjs
+
+.PHONY: website-gallery-goldens
+website-gallery-goldens: native-website goldens-launcher
+	cd src/toolchain/osprey-native-website && npx playwright install chromium
+	cd src/toolchain/osprey-native-website && OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" SHADCN_GALLERY_GOLDENS=1 npx playwright test tests/shadcn-section.spec.mjs --grep 'goldens'
 
 ## website-test: The Osprey Native website's browser journeys against its built site, writing the
 ##               line coverage of its script to $(NATIVE_COVERAGE_DIR)/website.lcov.

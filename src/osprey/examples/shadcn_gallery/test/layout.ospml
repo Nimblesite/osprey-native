@@ -1,0 +1,71 @@
+// [SHADCN-GALLERY-PAGE] Layout of the page, its labels and the captured frames.
+namespace shadcngallerytests
+
+(** Checks the gallery article layouts. *)
+module Layout
+    laid (family, slug, wide, dark) =
+        use page <- andThen (shadcn_content::Pages::find (family, slug))
+        use theme <- andThen (shadcn::Shadcn::theme design::Light)
+        location = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = family, slug = slug))
+        gallery::Body::laid (page, location, family, slug, gallery::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, theme, dark, [])
+
+    names (flow : gallery::Flow) = mapList (flow.frames, \one => one.name)
+
+    // How far down `flow`'s frames go, each below the one before it.
+    descended (flow : gallery::Flow) = foldList (flow.frames, 0.0, \(above, one) =>
+        expect (one.place.top > above, true)
+        one.place.top + one.place.tall)
+
+    shadcnsAccordion found = match found
+        Error why => expect (why, "")
+        Success flow =>
+            expect (names flow, ["accordion-demo", "accordion-basic", "accordion-multiple", "accordion-disabled", "accordion-borders", "accordion-card", "accordion-rtl"])
+            expect (mapList (flow.anchors, \one => one.address), ["/shadcn/components/base/accordion/", "/shadcn/components/aria/accordion/", "/shadcn/components/radix/accordion/"])
+            expect (descended flow < flow.bottom, true)
+
+    bottom found = match found
+        Error _ => 0.0
+        Success flow => flow.bottom
+
+    first (flow : gallery::Flow) = match flow.frames
+        [one, ..._] => [one.place]
+        [] => []
+
+    firstPlace found = match found
+        Error _ => []
+        Success flow => first flow
+
+    (** Checks the positions of preview frames and family links on the Accordion article. *)
+    export accordion () =
+        wide = laid (shadcn_content::BaseUI, "accordion", 640.0, false)
+        narrow = laid (shadcn_content::BaseUI, "accordion", 320.0, true)
+        shadcnsAccordion wide
+        shadcnsAccordion narrow
+        // Upstream's first preview asks for 300 points and has a border; it starts 16 under the tabs.
+        expect (firstPlace wide, [gallery::Area(left = 20.0, top = 162.0, wide = 640.0, tall = 302.0)])
+        expect (bottom narrow > bottom wide, true)
+
+    // Whether the page has no preview; one that cannot be laid out counts as none, so it fails the list below.
+    bare family = \slug => match laid (family, slug, 640.0, false)
+        Error _ => true
+        Success flow => isEmpty flow.frames
+
+    (** Lays out every family and checks which pages contain previews. *)
+    export allPages () =
+        without = \family => filterList (shadcn_content::Pages::entries family, bare family)
+        expect (without shadcn_content::BaseUI, [])
+        expect (without shadcn_content::ReactAria, ["toast"])
+        expect (without shadcn_content::RadixUI, ["toast"])
+        forEachList [shadcn_content::ReactAria, shadcn_content::RadixUI] (\family => expect (bottom (laid (family, "toast", 640.0, false)) > 146.0, true))
+
+    (** The published Select example supplies its real captured input to the source panel. *)
+    export source () =
+        area = gallery::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 300.0)
+        name = "select-demo"
+        expect (gallery::CodePanels::panel (name, area, true, []), None)
+        expect (gallery::CodePanels::panel ("no-such-preview", area, false, []), None)
+        match gallery::CodePanels::panel (name, area, false, [name])
+            Some shown =>
+                expect (shown.open, true)
+                expect (contains (join shown.source "\n", "Sources::read (\"select-demo\""), true)
+            None => expect (name, "")

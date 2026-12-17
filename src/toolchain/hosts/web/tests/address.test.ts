@@ -1,4 +1,4 @@
-// The browser host's page addresses and display frames (`browser`: `address`, `visit`, `visited`, `frame`) ([UI-EFFECTS]).
+// The browser host's page addresses and display frames (`browser`: `address`, `visit`, `visited`, `frame`, `scrolled`) ([UI-EFFECTS]).
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
@@ -27,12 +27,14 @@ function back(): void {
   page.dispatchEvent(new Event("popstate"));
 }
 
-function call(operation: string, argument?: string, signal = new AbortController().signal, value = ""): Promise<{ detail: string }> {
+function call(operation: string, argument?: string, signal = new AbortController().signal, value = "", height?: string): Promise<{ detail: string }> {
+  const pairs = argument === undefined ? [] : [{ name: argument, value }];
+  if (height !== undefined) pairs.push({ name: "height", value: height });
   const ask = {
     kind: "host-call",
     ticket: "t1",
     text: (at: number) => (at === 1 ? "browser" : operation),
-    pairs: () => (argument === undefined ? [] : [{ name: argument, value }]),
+    pairs: () => pairs,
   } as unknown as Parameters<typeof hostCalled>[0];
   return hostCalled(ask, signal) as Promise<{ detail: string }>;
 }
@@ -171,4 +173,61 @@ test("each display frame is told once with its moment and the person's motion se
   assert.equal(due.size, 0);
   await assert.rejects(call("frame", undefined, asked.signal), /cancelled/);
   assert.equal(due.size, 0, "a question already cancelled asks for no frame");
+});
+
+test("a scrolled page hears movement and viewport height changes until cancelled", async (t) => {
+  let now: string | null = null;
+  let watched: (() => void) | undefined;
+  const root = { querySelector: () => (now === null ? null : { getAttribute: () => now }) };
+  let found: unknown = root;
+  const viewport = Object.assign(new EventTarget(), { innerHeight: 900 });
+  const doubles: Record<string, unknown> = {
+    document: { getElementById: (id: string) => (id === "osprey-root" ? found : null) },
+    window: viewport,
+    MutationObserver: class {
+      constructor(tell: () => void) { watched = tell; }
+      observe(): void { /* The test moves the page itself. */ }
+      disconnect(): void { watched = undefined; }
+    },
+  };
+  const before = Object.fromEntries(Object.keys(doubles).map((name) => [name, globals[name]]));
+  for (const [name, value] of Object.entries(doubles)) globals[name] = value;
+  t.after(() => { for (const [name, value] of Object.entries(before)) globals[name] = value; });
+  const places = async (answer: Promise<{ detail: string }>): Promise<unknown> => JSON.parse((await answer).detail) as unknown;
+  const at = (top: number): void => { now = String(top); watched?.(); };
+  const scroll = (top: string, stride: string, height = String(viewport.innerHeight), signal?: AbortSignal): Promise<{ detail: string }> =>
+    call("scrolled", top, signal, stride, height);
+
+  assert.deepEqual(await places(call("scrolled", "", undefined, "")), { top: 0, tall: 900 }, "no bar is the top");
+  now = "40";
+  assert.deepEqual(await places(call("scrolled", "", undefined, "")), { top: 40, tall: 900 });
+  assert.deepEqual(await places(scroll("1000", "300")), { top: 40, tall: 900 }, "already far away");
+  const waiting = places(scroll("40", "300"));
+  for (const top of [41, 200, 339]) { at(top); assert.notEqual(watched, undefined, `${top} is still near`); }
+  at(340);
+  assert.deepEqual(await waiting, { top: 340, tall: 900 });
+  assert.equal(watched, undefined, "it stops watching once it has answered");
+
+  const resized = places(scroll("340", "300"));
+  viewport.dispatchEvent(new Event("resize"));
+  assert.notEqual(watched, undefined, "width-only resize needs no new tiles");
+  viewport.innerHeight = 1680;
+  viewport.dispatchEvent(new Event("resize"));
+  assert.equal(watched, undefined, "height changed without scrolling");
+  assert.deepEqual(await resized, { top: 340, tall: 1680 });
+  assert.deepEqual(await places(scroll("340", "300", "900")), { top: 340, tall: 1680 }, "it catches a resize between calls");
+
+  const asked = new AbortController();
+  const cancelled = scroll("340", "300", "1680", asked.signal);
+  asked.abort(new Error("cancelled"));
+  await assert.rejects(cancelled, /cancelled/);
+  assert.equal(watched, undefined);
+  await assert.rejects(scroll("340", "300", "1680", asked.signal), /cancelled/);
+  for (const [known, by, height] of [["here", "300", "900"], ["1", "0", "900"], ["1", "-5", "900"], ["1", "Infinity", "900"], ["1", "", "900"], ["1", "300", "0"], ["1", "300", "Infinity"]] as const) {
+    await assert.rejects(scroll(known, by, height), /a place, a distance and a viewport height/);
+  }
+  now = "nonsense";
+  assert.deepEqual(await places(call("scrolled", "", undefined, "")), { top: 0, tall: 1680 });
+  found = null;
+  await assert.rejects(call("scrolled", "", undefined, ""), /no #osprey-root/);
 });

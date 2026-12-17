@@ -27,9 +27,9 @@ module Screen
     (** The store a launch starts from. *)
     export first = Counted(count = 0, owner = "", night = false)
 
-    palette night = match night
-        true => Palette(paper = "#10141F", words = "#F2F4FA", accent = "#7AD7F0", onAccent = "#06222B", quiet = "#232A3B")
-        false => Palette(paper = "#FBFAF7", words = "#1B2230", accent = "#0B6E8A", onAccent = "#FFFFFF", quiet = "#E8E6E0")
+    palette night = if
+        night => Palette(paper = "#10141F", words = "#F2F4FA", accent = "#7AD7F0", onAccent = "#06222B", quiet = "#232A3B")
+        else => Palette(paper = "#FBFAF7", words = "#1B2230", accent = "#0B6E8A", onAccent = "#FFFFFF", quiet = "#E8E6E0")
 
     look (ink, fill, points, inset, gap, corner, heft) = ui::Look(ink = ink, fill = fill, points = points, inset = inset, gap = gap, corner = corner, heft = heft)
 
@@ -49,9 +49,7 @@ module Screen
         "" => "Tally"
         owner => "${owner}'s tally"
 
-    restyle store = match store.night
-        true => "Use day colours"
-        false => "Use night colours"
+    restyle store = if store.night => "Use day colours" else "Use night colours"
 
     press (style, words, action) = ui::Press(pressLook = style, pressWords = words, pressAction = action)
 
@@ -71,9 +69,7 @@ module Screen
             press (soft colours, restyle store, Restyled),
         ])
 
-    lowered count = match count > 0
-        true => satSub count 1
-        false => 0
+    lowered count = if count > 0 => satSub count 1 else 0
 
     (** `store` after `action`; `words` is the text an `Typing` was edited to. A tally never goes below zero. *)
     export update (store, action, words) = match action

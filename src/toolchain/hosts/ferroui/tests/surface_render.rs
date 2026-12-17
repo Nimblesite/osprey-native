@@ -11,15 +11,16 @@ use crate::cabi;
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::{Access, Outline, Paint, Role, Shape, Step, Tint};
-use crate::surface::{self, Placement, Prepared};
+use crate::surface;
 use crate::surface_draw::{
-    aligned_shift, font_weight, linear_endpoints, packed_argb, paint_brush, path_bounds, path_data,
+    aligned_shift, font_weight, linear_endpoints, packed_argb, paint_brush, path_bounds,
     tinted_argb,
 };
+use crate::surface_scene::{Placement, Prepared, measure_scene};
 
 use super::{collect_handles, headless_render_window, on_ui_thread, release_all, shown_from_json, with_root};
 
-fn adopt_single_scene(host: &std::rc::Rc<Host>, scene: Scene, event: i64) {
+pub(super) fn adopt_single_scene(host: &std::rc::Rc<Host>, scene: Scene, event: i64) {
     let mut scenes = HashMap::new();
     scenes.insert(0, scene);
     host.adopt_for_test(shown_from_json(
@@ -192,39 +193,13 @@ fn placement_measure_colours_paths_and_keys_work_precisely() {
     assert!(px.in_window_pixels());
     assert_eq!(Placement::of(&px, 640.0, 480.0).viewed, (640.0, 480.0));
 
-    assert_eq!(surface::measure_scene(&fitted, f64::INFINITY, f64::INFINITY), (200.0, 100.0));
-    assert_eq!(surface::measure_scene(&fixed, 120.0, 80.0), (120.0, 80.0));
+    assert_eq!(measure_scene(&fitted, f64::INFINITY, f64::INFINITY), (200.0, 100.0));
+    assert_eq!(measure_scene(&fixed, 120.0, 80.0), (120.0, 80.0));
 
     assert_eq!(packed_argb(0x1122_3344), 0x4411_2233);
     for sector in 0..6 {
         let _ = tinted_argb(Tint::Hsl([sector as f32 / 6.0 + 0.01, 0.7, 0.5, 1.0]));
     }
-    let svg = path_data(
-        &[
-            Step::Move((1.0, 2.0)),
-            Step::Line((3.0, 4.0)),
-            Step::Curve((5.0, 6.0), (4.0, 5.0)),
-            Step::Cubic((9.0, 10.0), (6.0, 7.0), (8.0, 9.0)),
-            Step::Arc {
-                radii: (5.0, 5.0),
-                rotation: 0.0,
-                large: true,
-                sweep: false,
-                to: (12.0, 14.0),
-            },
-            Step::Close,
-            Step::Close,
-            Step::Polygon(vec![], false),
-            Step::Polygon(vec![(0.0, 0.0), (1.0, 1.0)], false),
-        ],
-        (0.0, 0.0, 1.0),
-    );
-    assert!(svg.contains("M 1,2"));
-    assert!(svg.contains("Q 4,5 5,6"));
-    assert!(svg.contains("C 6,7 8,9 9,10"));
-    assert!(svg.contains("A 5,5 0 1,0 12,14"));
-    assert!(svg.contains('Z'));
-
     for (raw, expected) in [
         ("Left", Some("left")),
         ("Right", Some("right")),
@@ -240,7 +215,7 @@ fn placement_measure_colours_paths_and_keys_work_precisely() {
         ("D7", Some("7")),
         ("F12", None),
     ] {
-        assert_eq!(surface::map_key_name(raw, 0).as_deref(), expected);
+        assert_eq!(crate::keys::named(raw).as_deref(), expected);
     }
     let _ = (surface::bare(), surface::title_bar());
 }
@@ -266,6 +241,7 @@ fn scene_surface_registers_and_mounts_via_ferro_class_register() {
             crate::surface_draw::draw_shape(
                 0,
                 &Shape::Sprite { atlas: idx, x: 1.0, y: 2.0, w: 10.0, h: 10.0, angle, tint, depth: 0.0 },
+                None,
             );
         }
         crate::surface_draw::draw_shape(
@@ -277,6 +253,7 @@ fn scene_surface_registers_and_mounts_via_ferro_class_register() {
                 transform: None,
                 depth: 0.0,
             },
+            None,
         );
         release_all(handles);
     });
@@ -526,6 +503,54 @@ fn queued_scene_size_drops_when_removed_and_resolves_new_ordinal_when_moved() {
         assert!(host.diagnostics().is_empty(), "stale size event must be dropped: {:?}", host.diagnostics());
 
         release_all(handles1);
+    });
+}
+
+/// Milliseconds the surfaces spent painting while `window` draws once more.
+fn painting(window: cabi::FerroHandle) -> f64 {
+    surface::PAINT_MS.set(0.0);
+    super::headless_layout_window(window, 200.0, 100.0).expect("render headless window");
+    surface::PAINT_MS.get()
+}
+
+#[test]
+fn only_a_scene_that_changed_is_painted_again() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(move || {
+        surface::ensure_registered().expect("register OspreySceneSurface");
+        let window = cabi::create("Window").expect("headless window");
+        let host = Host::new();
+        host.attach(window).expect("attach window");
+        let _told = host.listen();
+        let mut scene = rich_scene(200.0, 100.0, 1.0);
+        let revision = |scene: &Scene, ordinal: i64| {
+            adopt_single_scene(&host, scene.clone(), ordinal);
+            let surface = collect_handles(window)
+                .into_iter()
+                .find(|&handle| cabi::type_of(handle) == cabi::type_id(surface::SCENE_CLASS))
+                .expect("the scene is mounted");
+            assert_eq!(surface::live_ordinal_for_test(surface), Some(ordinal), "events still reach the scene");
+            cabi::get_i64(surface, "SceneRevision", -1)
+        };
+        let first = revision(&scene, 1);
+        assert!(painting(window) > 0.0, "a new scene is painted");
+        for _ in 0..3 {
+            assert_eq!(revision(&scene, 1), first, "a repeated scene keeps its picture");
+            assert_eq!(painting(window), 0.0, "a repeated scene is not painted again");
+        }
+        scene.shapes.push(Shape::Disc { x: 5.0, y: 5.0, radius: 4.0, colour: 0xFF00_00FF, depth: 9.0 });
+        let second = revision(&scene, 1);
+        assert_ne!(second, first, "a shape more is a new picture");
+        assert!(painting(window) > 0.0, "a changed scene is painted again");
+        assert_eq!(revision(&scene, 1), second);
+        assert_eq!(painting(window), 0.0);
+        scene.zoom = 2.0;
+        let third = revision(&scene, 1);
+        assert_ne!(third, second, "a new zoom is a new picture");
+        assert_ne!(revision(&scene, 4), third, "a scene at another place is a new picture");
+        assert!(painting(window) > 0.0, "a moved scene is painted again");
+        cabi::frame_clear(window);
+        cabi::release(window);
     });
 }
 

@@ -48,9 +48,7 @@ module Bundle
         tab = Paths::key family
         file = "${contentRoot}/src/${tab}_pages.ospml"
         use expected <- andThen (source (tab, moduleName family))
-        _wrote = match (env "UPDATE_EMBEDDED" ?: "") == "1"
-            true => writeFile (file, expected)
-            false => Success(value = 0)
+        _wrote = if (env "UPDATE_EMBEDDED" ?: "") == "1" => writeFile (file, expected) else Success(value = 0)
         use _ <- andThen _wrote
         use actual <- andThen (readFile file)
         Success(value = actual == expected)

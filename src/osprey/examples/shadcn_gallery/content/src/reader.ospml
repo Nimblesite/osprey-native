@@ -15,9 +15,7 @@ module Reader
         body = Text::cut (info.after, "\n```")
         made (Fence(info = info.before, source = body.before), body.after)
 
-    level (text, sofar) = match startsWith (text, "#")
-        true => level (drop text 1, "${sofar}#")
-        false => length sofar
+    level (text, sofar) = if startsWith (text, "#") => level (drop text 1, "${sofar}#") else length sofar
 
     heading text =
         line = Text::cut (text, "\n")
@@ -46,9 +44,7 @@ module Reader
     marked line = startsWith (line, "- ") || numbered line
 
     // A line that opens no entry goes on with the one before.
-    entered line = match marked line
-        true => "\n${line}"
-        false => " ${trim line}"
+    entered line = if marked line => "\n${line}" else " ${trim line}"
 
     entry line =
         mark = Text::cut (line, " ")
@@ -61,9 +57,7 @@ module Reader
 
     spread (rest, sofar, listing) = match rest
         [] => sofar
-        [line, ...more] => match breaks (line, listing)
-            true => sofar
-            false => spread (more, listAppend sofar line, listing)
+        [line, ...more] => if breaks (line, listing) => sofar else spread (more, listAppend sofar line, listing)
 
     // The lines up to a blank one, or one that opens another block, and the text after them.
     gathered text =
@@ -73,24 +67,22 @@ module Reader
 
     prose text =
         run = gathered text
-        held = match marked text
-            true => listed (lines run.before)
-            false => made (Paragraph(paragraph = Words::read (Text::sentence run.before)), "")
+        held = if
+            marked text => listed (lines run.before)
+            else => made (Paragraph(paragraph = Words::read (Text::sentence run.before)), "")
         after (held, \taken => made (taken.block, run.after))
 
     rows (rest, sofar) = match rest
-        [line, ...more] => match startsWith (line, "|")
-            true => rows (more, listAppend sofar line)
-            false => sofar
+        [line, ...more] => if startsWith (line, "|") => rows (more, listAppend sofar line) else sofar
         [] => sofar
 
     table text =
         body = rows (lines text, [])
         after (tabled body, \taken => made (taken.block, drop text (length (join body "\n"))))
 
-    contents (name, opening) = match opening.shut
-        true => Cut(before = "", after = opening.rest)
-        false => Text::cut (opening.rest, "</${name}>")
+    contents (name, opening) = if
+        opening.shut => Cut(before = "", after = opening.rest)
+        else => Text::cut (opening.rest, "</${name}>")
 
     element (text, naming) =
         use opening <- after (Tags::opening (drop text (length naming.name), []))
@@ -104,17 +96,15 @@ module Reader
             [naming, ..._] => element (text, naming)
             [] => Error(message = "the gallery has no <${name}>")
 
-    one text = match startsWith (text, "<")
-        true => tagged (drop text 1)
-        false => match startsWith (text, "```")
-            true => fence text
-            false => match startsWith (text, "#")
-                true => heading text
-                false => match startsWith (text, "|")
-                    true => table text
-                    false => match Text::opens (text, ["import ", "{/*"])
-                        true => aside text
-                        false => prose text
+    one text = if
+        startsWith (text, "<") => tagged (drop text 1)
+        else => if
+            startsWith (text, "```") => fence text
+            else => if
+                startsWith (text, "#") => heading text
+                else => if
+                    startsWith (text, "|") => table text
+                    else => if Text::opens (text, ["import ", "{/*"]) => aside text else prose text
 
     (** Every block of `text`, in order. *)
     export blocks text = match trim text

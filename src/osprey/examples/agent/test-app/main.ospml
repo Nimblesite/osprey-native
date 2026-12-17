@@ -490,9 +490,7 @@ expectLacks (text, part) = expectFalse (contains text part)
 foundDoc found = Doc::write (JsonObject [Doc::bit ("found", found)])
 
 // The outcome of a store read: `found` is whether its file was there, which a refused read says.
-readOutcome found = match found
-    true => okDone (foundDoc true)
-    false => Error(message = "no such store entry")
+readOutcome found = if found => okDone (foundDoc true) else Error(message = "no such store entry")
 
 // The step after the person typed `value` into `entry` of `store` and pressed `act`.
 typedThenActed (store, entry, value, act) = acted ((typedInto (store, entry, value)).stepStore, act)

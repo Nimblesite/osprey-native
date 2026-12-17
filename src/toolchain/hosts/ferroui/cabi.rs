@@ -6,6 +6,14 @@ use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
 use std::cell::RefCell;
 
+#[path = "cabi_access.rs"]
+pub mod access;
+#[path = "cabi_path.rs"]
+pub mod path;
+#[cfg(target_os = "emscripten")]
+#[path = "cabi_page.rs"]
+pub mod page;
+
 pub type FerroStatus = i32;
 pub type FerroHandle = u64;
 
@@ -92,6 +100,7 @@ extern "C" {
     fn ferro_event_id(name: *const c_char, length: i64) -> i64;
 
     fn ferro_create(type_id: i64) -> FerroHandle;
+    fn ferro_retain(object: FerroHandle) -> FerroStatus;
     fn ferro_release(object: FerroHandle) -> FerroStatus;
     fn ferro_type_of(object: FerroHandle) -> i64;
     #[cfg(feature = "desktop")]
@@ -142,6 +151,7 @@ extern "C" {
     fn ferro_class_on_render(class_id: i64, callback: Option<RenderFn>) -> FerroStatus;
     fn ferro_class_on_pointer(class_id: i64, callback: Option<PointerFn>) -> FerroStatus;
     fn ferro_class_on_key(class_id: i64, callback: Option<KeyFn>) -> FerroStatus;
+    fn ferro_class_on_attached(class_id: i64, callback: Option<NotifyFn>) -> FerroStatus;
     fn ferro_class_on_detached(class_id: i64, callback: Option<NotifyFn>) -> FerroStatus;
     fn ferro_property_register(
         owner: i64,
@@ -218,13 +228,6 @@ extern "C" {
         y1: f64,
         x2: f64,
         y2: f64,
-        pen: i64,
-    ) -> FerroStatus;
-    fn ferro_draw_path(
-        context: i64,
-        data: *const c_char,
-        length: i64,
-        brush: i64,
         pen: i64,
     ) -> FerroStatus;
     fn ferro_draw_text(
@@ -428,6 +431,11 @@ pub fn create(type_name: &str) -> Result<FerroHandle, String> {
     // SAFETY: `tid` is a valid positive FerroUI type ID on the UI thread.
     let handle = unsafe { ferro_create(tid) };
     if handle == 0 { Err(last_error()) } else { Ok(handle) }
+}
+
+pub fn retain(object: FerroHandle) -> Result<(), String> {
+    // SAFETY: retains a live FerroUI handle on the UI thread; paired with `release`.
+    check(unsafe { ferro_retain(object) })
 }
 
 pub fn release(object: FerroHandle) {
@@ -724,6 +732,11 @@ pub fn class_set_callbacks(
     Ok(())
 }
 
+pub fn class_on_attached(class_id: i64, on_attached: Option<NotifyFn>) -> Result<(), String> {
+    // SAFETY: installs the visual-tree attach callback for `class_id` on the UI thread.
+    check(unsafe { ferro_class_on_attached(class_id, on_attached) })
+}
+
 pub fn layout_result(width: f64, height: f64) -> FerroStatus {
     // SAFETY: reports measured size from inside a measure callback.
     unsafe { ferro_layout_result(width, height) }
@@ -827,15 +840,6 @@ pub fn draw_ellipse(ctx: i64, rect: (f64, f64, f64, f64), brush: i64, pen: i64) 
 pub fn draw_line(ctx: i64, x1: f64, y1: f64, x2: f64, y2: f64, pen: i64) {
     // SAFETY: called inside `on_render` with a valid drawing `ctx`.
     let _ = unsafe { ferro_draw_line(ctx, x1, y1, x2, y2, pen) };
-}
-
-pub fn draw_path(ctx: i64, data: &str, brush: i64, pen: i64) {
-    if ctx <= 0 {
-        return;
-    }
-    let (ptr, len) = as_slice_args(data);
-    // SAFETY: `ptr` is valid UTF-8 of `len` bytes inside `on_render`.
-    let _ = unsafe { ferro_draw_path(ctx, ptr, len, brush, pen) };
 }
 
 pub fn draw_text(ctx: i64, text: &str, x: f64, y: f64, size: f64, brush: i64) {

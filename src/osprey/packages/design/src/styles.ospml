@@ -81,6 +81,12 @@ module Styles
         Bottom => edges(bottom = side.distance)
         Left => edges(left = side.distance)
 
+    cornered (corners : Corners, one : CornerRadius) = match one.corner
+        TopLeft => corners(topLeft = one.radius)
+        TopRight => corners(topRight = one.radius)
+        BottomRight => corners(bottomRight = one.radius)
+        BottomLeft => corners(bottomLeft = one.radius)
+
     pinsOf placement = match placement
         Flowing => Pins(top = Natural, right = Natural, bottom = Natural, left = Natural)
         Pinned pins => pins
@@ -94,9 +100,7 @@ module Styles
             Left => pins(left = pin.at)
 
     // As in CSS, a duration on its own moves every property, eased by the browser's default curve.
-    lasting (transition : Transition, duration) = match isEmpty transition.properties
-        true => Transition(duration = duration, easing = ease (), properties = ["all"])
-        false => transition(duration = duration)
+    lasting (transition : Transition, duration) = if isEmpty transition.properties => Transition(duration = duration, easing = ease (), properties = ["all"]) else transition(duration = duration)
 
     (** CSS's default easing, `ease`.
     # Examples
@@ -181,10 +185,11 @@ module Styles
         SetUnderline v => text(underline = v)
         SetUnderlineOffset v => text(underlineOffset = v)
         SetWrap v => text(wrap = v)
-        SetTextSize v => text(size = v)
+        SetTextSize v => text(size = v, lineHeight = if v > 0.0 && text.size > 0.0 => try (text.lineHeight * v / text.size) ?: text.lineHeight else text.lineHeight)
         SetTextAlign v => text(align = v)
         SetLeading v => text(lineHeight = text.size * v)
         SetTracking v => text(tracking = text.size * v)
+        SetLetterSpacing v => text(tracking = v)
         _ => text
 
     ruled (border : Border, edit) = match edit
@@ -211,6 +216,7 @@ module Styles
         SetOverlay v => style(overlay = v)
         SetInk v => style(ink = v)
         SetCorners v => style(corners = v)
+        SetCorner v => style(corners = cornered (style.corners, v))
         SetShadows v => style(shadows = v.layers)
         SetTurn v => style(turn = v)
         SetClip v => style(clip = v)

@@ -1,0 +1,43 @@
+// [SHADCN-GALLERY-PAGE] Only the canvases near the screen are drawn. A long page is hundreds of thousands of shapes, which no browser's
+// shared frame holds at once; the others keep their place, their controls and their ground, and are drawn before they come into view.
+namespace gallery
+
+(** Follows how far a browser has scrolled the page. *)
+module Scrolling
+    (** The request a told scroll answers. *)
+    export ticket = "gallery-scrolled"
+
+    // How far past the screen canvases are drawn, and how far the page moves before the browser says so again.
+    margin = 900.0
+    stride = 300.0
+
+    asked (known, by, tall) =
+        arguments = [ui::Header(headerName = known, headerValue = by), ui::Header(headerName = "height", headerValue = tall)]
+        ui::Requests::ask (ticket, ui::HostCall(hostNamespace = "browser", hostOperation = "scrolled", hostArguments = arguments, hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))
+
+    (** Asks where the page is now. *)
+    export first () = asked ("", "", "")
+
+    following (window : Window) = asked ("${window.top}", "${stride}", "${window.tall}")
+
+    told result =
+        use detail <- andThen result
+        use document <- andThen (jsonDecode detail)
+        use top <- andThen (jsonField document "top")
+        use tall <- andThen (jsonField document "tall")
+        use from <- andThen (jsonFloat top)
+        use height <- andThen (jsonFloat tall)
+        Success(value = Window(top = from, tall = height))
+
+    (** Follows the page to where the browser says it is. A browser that cannot say leaves every canvas drawn. *)
+    export received (store, result) = match told result
+        Success window => ui::Runtime::asking (store(window = Some(value = window)), [following window])
+        Error _ => ui::Runtime::step (store(window = None))
+
+    (** The window a browser opens a page at: its top, until it says more. *)
+    export opening () = Some(value = Window(top = 0.0, tall = 1000.0))
+
+    (** Whether the canvas that starts at `top` and is `tall` points tall is near enough to the screen to draw. *)
+    export near (window, top, tall) = match window
+        None => true
+        Some shown => Tiling::near (shown.top - margin, shown.top + shown.tall + margin, top, tall)

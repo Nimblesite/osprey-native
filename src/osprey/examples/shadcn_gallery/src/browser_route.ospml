@@ -35,9 +35,7 @@ module BrowserRoute
 
     cleared (store, navigation, samePage) =
         next = store(navigation = navigation)
-        match samePage
-            true => next
-            false => next(expanded = Accordion::initial (), armed = "", down = false)
+        if samePage => next else next(expanded = Accordion::initial (), openCode = [], armed = "", down = false)
 
     same (prior, next) = shadcn_content::Paths::href prior == shadcn_content::Paths::href next
 
@@ -62,9 +60,9 @@ module BrowserRoute
             ui::Runtime::step (cleared (store, Local(location = next), same (prior, next)))
         Viewing prior _ =>
             next = prior(route = route)
-            match same (prior, next)
-                true => ui::Runtime::step store
-                false => ui::Runtime::asking (store, [destination ("gallery-visit", "visit", shadcn_content::Paths::href next)])
+            if
+                same (prior, next) => ui::Runtime::step store
+                else => ui::Runtime::asking (store, [destination ("gallery-visit", "visit", shadcn_content::Paths::href next)])
         Opening | AddressFailed _ => ui::Runtime::step store
 
     (** Advance the app's location and wait for the next history move. *)

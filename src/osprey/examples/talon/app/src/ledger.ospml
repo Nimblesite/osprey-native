@@ -40,9 +40,9 @@ module Ledger
 
     bare code = match code
         0 => "The app could not reach the ledger. Check your connection and try again."
-        _ => match code >= 500
-            true => "The ledger failed with HTTP ${code}. Try again shortly."
-            false => "The ledger refused the request with HTTP ${code}."
+        _ => if
+            code >= 500 => "The ledger failed with HTTP ${code}. Try again shortly."
+            else => "The ledger refused the request with HTTP ${code}."
 
     (** The body that opens an account for `owner`. *)
     export opening owner = Doc::write (JsonObject [Doc::str ("name", owner)])

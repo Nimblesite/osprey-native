@@ -89,13 +89,11 @@ module Ago
         minutes = intDiv seconds 60
         hours = intDiv minutes 60
         days = intDiv hours 24
-        match seconds < 60
-            true => "now"
-            false => match minutes < 60
-                true => "${minutes}m"
-                false => match hours < 24
-                    true => "${hours}h"
-                    false => "${days}d"
+        if
+            seconds < 60 => "now"
+            else => if
+                minutes < 60 => "${minutes}m"
+                else => if hours < 24 => "${hours}h" else "${days}d"
 
 (** Each block of an answer as nodes. *)
 module Blocks
@@ -201,20 +199,20 @@ module Items
 
     symbol tool = Symbols::name ((mark tool).symbol)
 
-    status step = match step.stepDone
-        false => Look::badge ("Running", ui::Clock, ui::Caution)
-        true => match step.stepFailed
-            true => Look::badge ("Failed", ui::Warning, ui::Danger)
-            false => Look::badge ("Done", ui::Check, ui::Good)
+    status step = if
+        !(step.stepDone) => Look::badge ("Running", ui::Clock, ui::Caution)
+        else => if
+            step.stepFailed => Look::badge ("Failed", ui::Warning, ui::Danger)
+            else => Look::badge ("Done", ui::Check, ui::Good)
 
     // At most this many lines of a tool's output are drawn; the model saw all of it.
     shownLines () = 28
 
     shown output =
         lines = split output "\n" ?: []
-        match length lines > shownLines ()
-            true => join (Lists::slice (lines, 0, shownLines ()), "\n") + "\n… ${length lines - shownLines ()} more lines"
-            false => output
+        if
+            length lines > shownLines () => join (Lists::slice (lines, 0, shownLines ()), "\n") + "\n… ${length lines - shownLines ()} more lines"
+            else => output
 
     stepLines item =
         language = Pick::either (item.stepTool == "read_file", Highlight::language_of_path (item.stepSummary), "")
@@ -312,9 +310,9 @@ module View
         settings = settingsNow ()
         base1 = Look::filled "canvas"
         conversation = Pick::either (settings.settingsOpen, Ui::slot "settings", Ui::framed (base1(frameGrow = true), Ui::column [Ui::slot "header", grown (Ui::slot "transcript"), Ui::slot "composer"]))
-        detail = match panel.panelOpen
-            true => Ui::boundedAside (conversation, ui::Trailing, Ui::slot "inspector", panel.panelWidth, 220, 420, 480, ResizePanel)
-            false => conversation
+        detail = if
+            panel.panelOpen => Ui::boundedAside (conversation, ui::Trailing, Ui::slot "inspector", panel.panelWidth, 220, 420, 480, ResizePanel)
+            else => conversation
         Ui::split [Ui::slot "sidebar", detail]
 
     chatRow chat =
@@ -382,9 +380,9 @@ module View
             429 => "${provider} is rate limiting: try again shortly."
             _ => ""
 
-    trouble chat = match chat.chatStage == "failed"
-        false => []
-        true =>
+    trouble chat = if
+        !(chat.chatStage == "failed") => []
+        else =>
             why = troubleWords chat
             card = Look::panel ()
             base14 = Frames::plain
@@ -407,9 +405,9 @@ module View
         panel = panelNow ()
         items = Transcript::items_of (visibleHistory chat)
         reading = Look::gapped 18
-        body = match length items == 0
-            true => welcome chat
-            false => Ui::column (Lists::flatten [mapList (items, \item => Items::node (panel.panelExpanded, item)), working chat, trouble chat, saveTrouble ()])
+        body = if
+            length items == 0 => welcome chat
+            else => Ui::column (Lists::flatten [mapList (items, \item => Items::node (panel.panelExpanded, item)), working chat, trouble chat, saveTrouble ()])
         centred = Frames::inset (28, 24, 18, 24)
         Ui::framed (centred(frameGrow = true, frameScrollY = length items > 0, frameAlign = Pick::either (length items > 0, "end", "center"), frameCross = "center"), Ui::framed (reading(frameWidth = Look::column, frameSelectionGroup = length items > 0, frameGrow = length items == 0), body))
 
@@ -440,9 +438,9 @@ module View
     (** The picker for `model`'s effort, when it has any: each choice names itself, and the empty level leaves the choice to the provider. *)
     effortPicker (model, effort, pick) =
         levels = Engine::model_levels model
-        match length levels == 0
-            true => []
-            false => [Ui::picker ("Effort", listPrepend (mapList (levels, \level => Ui::choice (level, "Effort: ${effortLabel level}"))) (Ui::choice ("", "Effort: Default")), Model::effortFor (model, effort), pick)]
+        if
+            length levels == 0 => []
+            else => [Ui::picker ("Effort", listPrepend (mapList (levels, \level => Ui::choice (level, "Effort: ${effortLabel level}"))) (Ui::choice ("", "Effort: Default")), Model::effortFor (model, effort), pick)]
 
     missingKey (chat, settings) = Model::ready (settings, Engine::provider_id_of chat.chatModel) == false
 
@@ -457,11 +455,11 @@ module View
         Ui::framed (above(frameTextSize = 11, frameInk = ink, frameHug = true), Ui::label (words, Symbols::name ui::Warning))
 
     primary (chat, words, settings) =
-        match Model::busy chat
-            true => liveAction ("Stop", ui::Stop, ui::Filled, StopTurn)
-            false => match missingKey (chat, settings)
-                true => liveAction ("Add an API key", ui::Settings, ui::Filled, OpenSettings)
-                false => Ui::action ("Send", Symbols::name ui::Send, ui::Filled, trim words != "", SendDraft)
+        if
+            Model::busy chat => liveAction ("Stop", ui::Stop, ui::Filled, StopTurn)
+            else => if
+                missingKey (chat, settings) => liveAction ("Add an API key", ui::Settings, ui::Filled, OpenSettings)
+                else => Ui::action ("Send", Symbols::name ui::Send, ui::Filled, trim words != "", SendDraft)
 
     (** The one-line truth about the agent's power, always on show under the composer. *)
     access () = warning ("secondary", "Not sandboxed: the agent can run any command and change any file your account can.")
@@ -488,9 +486,9 @@ module View
     providerHead (provider, badge) = [titleRow (Engine::provider_label provider, [], badge), Look::endpoint (Engine::provider_base provider)]
 
     providerCard (settings, provider) =
-        match provider == "osprey"
-            true => Look::panelled (providerHead (provider, Look::badge ("No API key required", ui::Check, ui::Good)))
-            false => keyProviderCard (settings, provider)
+        if
+            provider == "osprey" => Look::panelled (providerHead (provider, Look::badge ("No API key required", ui::Check, ui::Good)))
+            else => keyProviderCard (settings, provider)
 
     keyProviderCard (settings, provider) =
         keySaved = Model::hasKey (settings, provider)
@@ -575,9 +573,9 @@ module View
     (** The MCP servers tab: a card per server, the problems from both files, and the Add server form. The empty state is one function. *)
     mcpState () =
         mcp = mcpNow ()
-        servers = match length mcp.stateServers == 0 && length mcp.stateProblems == 0
-            true => [Ui::empty ("package", "No MCP servers yet", "Add a server to give the agent more tools.")]
-            false => listConcat (mcpProblems mcp) (mapList (mcp.stateServers, \server => mcpCard server))
+        servers = if
+            length mcp.stateServers == 0 && length mcp.stateProblems == 0 => [Ui::empty ("package", "No MCP servers yet", "Add a server to give the agent more tools.")]
+            else => listConcat (mcpProblems mcp) (mapList (mcp.stateServers, \server => mcpCard server))
         Ui::column (listConcat servers [mcpForm mcp])
 
     settingsTab (settings, key, label, symbol) = Ui::action (label, Symbols::name symbol, Pick::either (settings.settingsTab == key, ui::Filled, ui::Plain), true, ShowSettingsTab(tabKey = key))
@@ -605,9 +603,7 @@ module View
 
     grouped n =
         whole = toString n
-        match n >= 1000
-            true => "${intDiv n 1000}.${intDiv (n % 1000) 100}k"
-            false => whole
+        if n >= 1000 => "${intDiv n 1000}.${intDiv (n % 1000) 100}k" else whole
 
     (** The inspector: the open conversation's usage, the files it changed, and a line per enabled MCP server. *)
     export inspector () =

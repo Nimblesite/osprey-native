@@ -9,7 +9,9 @@
 //! - [`surface`], [`surface_draw`]: scenes registered via `ferro_class_register` and drawn with `ferro_draw_*`;
 //! - [`host`], [`desktop`]: window lifecycle, menus, frame clock, and capabilities via `ferro_app_run`.
 
+#[cfg(not(target_os = "emscripten"))]
 pub mod adapters;
+#[cfg(not(target_os = "emscripten"))]
 mod app;
 /// `--bundle`: a macOS application bundle of a kit's host, `libferroui_capi`, and the app library.
 #[cfg(all(app_dll, feature = "desktop"))]
@@ -18,16 +20,20 @@ pub mod bundle;
 pub mod cabi;
 #[path = "../gpui/src/events.rs"]
 pub mod events;
+#[cfg(not(target_os = "emscripten"))]
 #[path = "../gpui/src/ffi.rs"]
 pub mod ffi;
-#[path = "../gpui/src/frame.rs"]
-mod frame;
+#[cfg_attr(target_os = "emscripten", path = "browser/frame.rs")]
+#[cfg_attr(not(target_os = "emscripten"), path = "../gpui/src/frame.rs")]
+pub mod frame;
 pub mod host;
+pub mod keys;
 #[path = "../gpui/src/regions.rs"]
 pub mod regions;
 #[path = "../gpui/src/rows.rs"]
 pub mod rows;
 pub mod scene;
+#[cfg(not(target_os = "emscripten"))]
 pub mod smoke;
 #[cfg(feature = "desktop")]
 #[path = "../gpui/src/smoke.rs"]
@@ -41,10 +47,14 @@ mod screen;
 #[cfg(feature = "desktop")]
 #[path = "../gpui/src/self_test.rs"]
 mod self_test;
+#[cfg(not(target_os = "emscripten"))]
 #[path = "../gpui/src/store.rs"]
 pub mod store;
 pub mod surface;
+mod surface_access;
 pub mod surface_draw;
+pub mod surface_path;
+pub mod surface_scene;
 #[cfg(test)]
 #[path = "../gpui/src/symbol_names.rs"]
 mod symbol_names;
@@ -67,11 +77,14 @@ mod self_test_shots;
 #[path = "tests/mod.rs"]
 mod tests;
 
+#[cfg(not(target_os = "emscripten"))]
 #[path = "../gpui/src/home.rs"]
 mod home;
+#[cfg(not(target_os = "emscripten"))]
 pub(crate) use home::home;
 
 /// Unix seconds for an event or the launch context.
+#[cfg(not(target_os = "emscripten"))]
 pub fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -79,7 +92,7 @@ pub fn now() -> i64 {
 }
 
 /// The local UTC offset in seconds, 0 when the system cannot tell.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "emscripten")))]
 pub fn local_offset() -> i64 {
     let timestamp: libc::time_t = now();
     let mut local = std::mem::MaybeUninit::<libc::tm>::uninit();

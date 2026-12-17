@@ -358,9 +358,9 @@ module McpModel
     *)
     export putServer (mcp, changed) =
         at = placeOf (mcp.stateServers, changed.serverName)
-        match at < 0
-            true => mcp
-            false => mcp(stateServers = listConcat (listAppend (Lists::slice (mcp.stateServers, 0, at)) changed) (Lists::slice (mcp.stateServers, satAdd at 1, length mcp.stateServers)))
+        if
+            at < 0 => mcp
+            else => mcp(stateServers = listConcat (listAppend (Lists::slice (mcp.stateServers, 0, at)) changed) (Lists::slice (mcp.stateServers, satAdd at 1, length mcp.stateServers)))
 
     (** The tools document the engine reads: every enabled, connected server's tools under its name.
     # Examples
@@ -378,9 +378,9 @@ module McpModel
     *)
     export toolsDocument mcp = JsonObject [
         JsonMember "servers" (JsonArray (foldList (mcp.stateServers, [], \(acc, server) =>
-            match server.serverEnabled && server.serverPhase == "connected"
-                true => listAppend acc (JsonObject [Doc::str ("name", server.serverName), JsonMember "tools" (Doc::parse server.serverTools)])
-                false => acc))),
+            if
+                server.serverEnabled && server.serverPhase == "connected" => listAppend acc (JsonObject [Doc::str ("name", server.serverName), JsonMember "tools" (Doc::parse server.serverTools)])
+                else => acc))),
     ]
 
     hasTool (server, name) = Lists::any (Doc::items (Doc::parse server.serverTools), \tool => "${server.serverName}_${Doc::text (tool, "name")}" == name)
@@ -542,6 +542,6 @@ module McpModel
     [/work] command false []
     ```
     *)
-    export storeOf doc = match Doc::has (doc, "servers")
-        false => fresh ""
-        true => McpState(stateGlobal = Doc::text (doc, "global"), stateProject = Doc::text (doc, "project"), stateServers = listField (doc, "servers", serverOf), stateMemories = listField (doc, "memories", memoryOfJson), stateForm = formOf (Doc::field (doc, "form")), stateExpanded = Doc::texts (doc, "expanded"), stateProblems = Doc::texts (doc, "problems"), stateFolder = Doc::text (doc, "folder"), stateGlobalLoaded = Doc::flag (doc, "globalLoaded"), stateProjectLoaded = Doc::flag (doc, "projectLoaded"), stateStateLoaded = Doc::flag (doc, "stateLoaded"))
+    export storeOf doc = if
+        !(Doc::has (doc, "servers")) => fresh ""
+        else => McpState(stateGlobal = Doc::text (doc, "global"), stateProject = Doc::text (doc, "project"), stateServers = listField (doc, "servers", serverOf), stateMemories = listField (doc, "memories", memoryOfJson), stateForm = formOf (Doc::field (doc, "form")), stateExpanded = Doc::texts (doc, "expanded"), stateProblems = Doc::texts (doc, "problems"), stateFolder = Doc::text (doc, "folder"), stateGlobalLoaded = Doc::flag (doc, "globalLoaded"), stateProjectLoaded = Doc::flag (doc, "projectLoaded"), stateStateLoaded = Doc::flag (doc, "stateLoaded"))

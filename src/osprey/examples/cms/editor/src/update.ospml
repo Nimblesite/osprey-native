@@ -41,17 +41,17 @@ module Update
     refused (store, heading, detail) = Runtime::step (noticed (store, "danger", heading, detail))
 
     // One mutation at a time: while one is in flight, another changes nothing.
-    sending (store, ticket, method, path, body) = match store.busy
-        true => Runtime::step store
-        false => Runtime::asking (store(busy = true, notice = quiet ()), [request (store, ticket, method, path, body)])
+    sending (store, ticket, method, path, body) = if
+        store.busy => Runtime::step store
+        else => Runtime::asking (store(busy = true, notice = quiet ()), [request (store, ticket, method, path, body)])
 
     // Unsaved words in the open page: anything that would replace them asks first.
     unsaved store = Names::kind store.opened == "markdown" && store.text != store.saved
 
     // Choosing another file with unsaved words asks first; the open file itself just stays.
-    guarded (store, path) = match unsaved store && path != store.opened
-        true => Runtime::step (store(leaving = path))
-        false => opening (store, path)
+    guarded (store, path) = if
+        unsaved store && path != store.opened => Runtime::step (store(leaving = path))
+        else => opening (store, path)
 
     loading (store, call) = Runtime::asking (store(loads = satAdd store.loads 1), [call])
 
@@ -64,9 +64,9 @@ module Update
             _ => loading (chosen, mediaCall chosen)
 
     (** Saves the open page when it has changes. *)
-    export save store = match Names::kind store.opened == "markdown" && store.text != store.saved
-        true => sending (store, "save", "PUT", fileAt store.opened, store.text)
-        false => Runtime::step store
+    export save store = if
+        Names::kind store.opened == "markdown" && store.text != store.saved => sending (store, "save", "PUT", fileAt store.opened, store.text)
+        else => Runtime::step store
 
     delete store = match store.opened
         "" => Runtime::step store
@@ -78,21 +78,21 @@ module Update
     exists (store, path) = length (filterList (store.files, \item => item.entryPath == path)) > 0
 
     // A new page never replaces a page that exists, nor unsaved words in the open one.
-    create store = match exists (store, store.draftPath)
-        true => refused (store, "That page already exists", "${store.draftPath} is already a page. Open it from the tree, or choose another path.")
-        false => match unsaved store
-            true => refused (store, "Unsaved changes", "Save ${Names::base store.opened} or discard its changes before starting a new page.")
-            false => made store
+    create store = if
+        exists (store, store.draftPath) => refused (store, "That page already exists", "${store.draftPath} is already a page. Open it from the tree, or choose another path.")
+        else => if
+            unsaved store => refused (store, "Unsaved changes", "Save ${Names::base store.opened} or discard its changes before starting a new page.")
+            else => made store
 
-    made store = match Names::kind store.draftPath == "markdown"
-        true => sending (store(opened = store.draftPath, text = Names::starter store.draftPath, saved = "", preview = ""), "create", "PUT", fileAt store.draftPath, Names::starter store.draftPath)
-        false => refused (store, "Pages are Markdown", "A new page's path must end in .md, such as content/blog/hello.md.")
+    made store = if
+        Names::kind store.draftPath == "markdown" => sending (store(opened = store.draftPath, text = Names::starter store.draftPath, saved = "", preview = ""), "create", "PUT", fileAt store.draftPath, Names::starter store.draftPath)
+        else => refused (store, "Pages are Markdown", "A new page's path must end in .md, such as content/blog/hello.md.")
 
     choose store = Runtime::asking (store(notice = quiet ()), [Requests::ask ("chosen", ui::ChooseFile(types = Names::mediaTypes (), chosenLimit = 50331648, chosenSlice = "chosen"))])
 
-    history store = match store.showingHistory
-        true => Runtime::step (store(showingHistory = false))
-        false => Runtime::asking (store(showingHistory = true), [historyCall store])
+    history store = if
+        store.showingHistory => Runtime::step (store(showingHistory = false))
+        else => Runtime::asking (store(showingHistory = true), [historyCall store])
 
     (** A tap. *)
     export tapped (store, action) = match action
@@ -150,9 +150,9 @@ module Update
 
     // The first words in the empty paragraph make it a block of the page, editing in place; a line
     // break in them splits as in any block. Words still bound to it once it became a block go there.
-    freshTyped (store, words) = match store.fresh < 0
-        true => blockTyped (store, store.focus, words)
-        false => firstWords (store, words)
+    freshTyped (store, words) = if
+        store.fresh < 0 => blockTyped (store, store.focus, words)
+        else => firstWords (store, words)
 
     firstWords (store, words) = match trim words
         "" => Runtime::step store
@@ -163,9 +163,9 @@ module Update
     // Typing in a block; a line break where blocks hold none starts the next paragraph instead.
     blockTyped (store, index, words) =
         style = (Blocks::blockAt ((Blocks::page store.text).pageBlocks, index)).blockStyle
-        match Blocks::splits (style, words)
-            true => opened (store, index, words)
-            false => Runtime::step (store(text = Blocks::edited (store.text, index, words), focus = index))
+        if
+            Blocks::splits (style, words) => opened (store, index, words)
+            else => Runtime::step (store(text = Blocks::edited (store.text, index, words), focus = index))
 
     (** An edit or a choice, with the person's words. *)
     export typed (store, action, words) = match action

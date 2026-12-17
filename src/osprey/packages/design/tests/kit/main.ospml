@@ -68,9 +68,7 @@ test ("fading multiplies opacity, layering blends in sRGB and contrast is WCAG's
     expect (mapList ([Colours::contrast (black (), white ()), Colours::contrast (white (), black ()), Colours::contrast (grey (), grey ()), Colours::contrast (Colours::solid (10, 10, 10), black ()), Colours::contrast (grey (), Colours::solid (245, 245, 245))], thousandths), [21000, 21000, 1000, 1061, 4349])
     expect (thousandths (Colours::contrast (Colours::fade (black (), 0.5), white ())), thousandths (Colours::contrast (Colours::solid (128, 128, 128), white ()))))
 
-bit (on, letter) = match on
-    true => letter
-    false => "-"
+bit (on, letter) = if on => letter else "-"
 
 written (current : design::State) = join [bit (current.hover, "h"), bit (current.pressed, "p"), bit (current.focusVisible, "f"), bit (current.selected, "s"), bit (current.open, "o"), bit (current.invalid, "i"), bit (current.disabled, "d")] ""
 
@@ -148,4 +146,13 @@ test ("direction, leading, durations and entrances follow CSS, and a child inher
     expect ([child.text.size, child.text.lineHeight, child.text.tracking, child.text.underlineOffset], [20.0, 30.0, -0.5, 0.0])
     expect ([child.text.underline, child.clip], [false, false])
     expect (Colours::hex child.ink, "#0A0A0A")
-    expect (child.motion.animation.duration, 0))
+    expect (child.motion.animation.duration, 0)
+    cornered = Styles::styled (start (), [
+    design::SetCorner(_0 = design::CornerRadius(corner = design::TopLeft, radius = 2.0)),
+    design::SetCorner(_0 = design::CornerRadius(corner = design::TopRight, radius = 4.0)),
+    design::SetCorner(_0 = design::CornerRadius(corner = design::BottomRight, radius = 6.0)),
+    design::SetCorner(_0 = design::CornerRadius(corner = design::BottomLeft, radius = 8.0)),
+    design::SetLetterSpacing(_0 = -0.4)])
+    scaled = Styles::styled (start (), [design::SetTextSize(_0 = 12.8)])
+    expect ([scaled.text.size, round (scaled.text.lineHeight * 100.0)], [12.8, 1920.0])
+    expect ([cornered.corners.topLeft, cornered.corners.topRight, cornered.corners.bottomRight, cornered.corners.bottomLeft, cornered.text.tracking], [2.0, 4.0, 6.0, 8.0, -0.4]))

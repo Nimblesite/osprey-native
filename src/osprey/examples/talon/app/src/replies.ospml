@@ -10,22 +10,20 @@ import ui::Runtime
 module Replies
     body ticket = perform ui::Slices.fetch ticket
 
-    settled store = match store.bankLoads > 0
-        true => store(bankLoads = satSub store.bankLoads 1)
-        false => store
+    settled store = if store.bankLoads > 0 => store(bankLoads = satSub store.bankLoads 1) else store
 
     unavailable (store, what) =
         held = settled store
         held(bankNotice = Notice(noticeTone = "danger", noticeHeading = "Bank data unavailable", noticeDetail = "The ${what} request failed. Refresh to try again."))
 
     // A reload asked for while the last pair was in flight goes out once that pair has landed.
-    reloaded store = match store.bankLoads == 0 && store.bankReload
-        true => Update::hydrate (store(bankReload = false))
-        false => Runtime::step store
+    reloaded store = if
+        store.bankLoads == 0 && store.bankReload => Update::hydrate (store(bankReload = false))
+        else => Runtime::step store
 
-    listed (store, outcome, fill) = match Requests::ok outcome
-        true => reloaded (fill (settled store))
-        false => reloaded (unavailable (store, "listing"))
+    listed (store, outcome, fill) = if
+        Requests::ok outcome => reloaded (fill (settled store))
+        else => reloaded (unavailable (store, "listing"))
 
     done ticket = match ticket
         "open" => "Account opened"
@@ -36,9 +34,9 @@ module Replies
     // A mutation's outcome, then both listings again: refused or not, the journal changed.
     mutated (store, ticket, outcome) =
         idle = store(bankBusy = false)
-        next = match Requests::ok outcome
-            true => idle(bankOpening = false, bankNotice = Notice(noticeTone = "good", noticeHeading = done ticket, noticeDetail = "The ledger and activity journal are now up to date."))
-            false => idle(bankNotice = Notice(noticeTone = "danger", noticeHeading = "Operation refused", noticeDetail = Ledger::refusal (body ticket, Requests::status outcome)))
+        next = if
+            Requests::ok outcome => idle(bankOpening = false, bankNotice = Notice(noticeTone = "good", noticeHeading = done ticket, noticeDetail = "The ledger and activity journal are now up to date."))
+            else => idle(bankNotice = Notice(noticeTone = "danger", noticeHeading = "Operation refused", noticeDetail = Ledger::refusal (body ticket, Requests::status outcome)))
         Update::hydrate next
 
     (** Applies the reply to the request under `ticket`. *)

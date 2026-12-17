@@ -6,11 +6,13 @@ namespace gallery
 module Painter
     tint (colour : design::Rgba) = ui::Rgb(red = toFloat colour.red / 255.0, green = toFloat colour.green / 255.0, blue = toFloat colour.blue / 255.0, alpha = colour.alpha)
 
-    faded (colour : design::Rgba, share) = ui::Solid(tint = tint (colour(alpha = colour.alpha * share)))
+    (** `colour` at `share` of its strength. *)
+    export faded (colour : design::Rgba, share) = ui::Solid(tint = tint (colour(alpha = colour.alpha * share)))
 
     stop (stops : List<design::Stop>, at) = listGet stops at ?: design::Stop(at = 0.0, colour = design::Colours::clear ())
 
-    filled (paint, share) = match paint
+    (** What fills a shape with `paint`, or nothing. *)
+    export filled (paint, share) = match paint
         design::NoPaint => []
         design::Solid colour => [faded (colour, share)]
         design::Linear gradient =>
@@ -42,19 +44,19 @@ module Painter
     // A blurred edge is twelve boxes laid over each other, from half the blur outside the edge to half inside, each adding its share.
     blurred (shadow : design::Shadow, area, radius, depth, share) =
         base = grown (Area(left = area.left + shadow.x, top = area.top + shadow.y, wide = area.wide, tall = area.tall), shadow.spread)
-        match shadow.blur <= 0.0
-            true => [ui::Scenes::path (rounded (base, radius + shadow.spread), ui::Fill, faded (shadow.colour, share), depth)]
-            false => mapList (range (0, 12) |> toList, \n =>
+        if
+            shadow.blur <= 0.0 => [ui::Scenes::path (rounded (base, radius + shadow.spread), ui::Fill, faded (shadow.colour, share), depth)]
+            else => mapList (range (0, 12) |> toList, \n =>
                 by = shadow.blur / 2.0 - shadow.blur * (toFloat n + 0.5) / 12.0
                 ui::Scenes::path (rounded (grown (base, by), radius + shadow.spread + by), ui::Fill, faded (shadow.colour, share / 12.0), depth))
 
-    ringed (style : design::BoxStyle, area, radius, depth) = match style.ring.width <= 0.0
-        true => []
-        false => [edge (grown (area, style.ring.width), radius + style.ring.width, style.ring.width, faded (style.ring.colour, style.opacity), depth)]
+    ringed (style : design::BoxStyle, area, radius, depth) = if
+        style.ring.width <= 0.0 => []
+        else => [edge (grown (area, style.ring.width), radius + style.ring.width, style.ring.width, faded (style.ring.colour, style.opacity), depth)]
 
-    bordered (style : design::BoxStyle, area, radius, depth) = match style.border.widths.top <= 0.0
-        true => []
-        false => [edge (area, radius, style.border.widths.top, faded (style.border.colour, style.opacity), depth)]
+    bordered (style : design::BoxStyle, area, radius, depth) = if
+        style.border.widths.top <= 0.0 => []
+        else => [edge (area, radius, style.border.widths.top, faded (style.border.colour, style.opacity), depth)]
 
     (** The box of `style` at `area`: its shadows, ring, fill, overlay and border, from the back. *)
     export box (style : design::BoxStyle, area, depth) =
@@ -79,14 +81,17 @@ module Painter
         line = Area(left = x, top = stands + style.text.underlineOffset, wide = wide (style, text), tall = 1.0)
         [ui::Scenes::path (rounded (line, 0.0), ui::Fill, faded (style.ink, style.opacity), depth)]
 
-    (** One line of `text` in `style`'s type, starting at `x`, in a line whose top is `y`. *)
-    export words (style : design::BoxStyle, text, x, y, depth) =
+    written (typeface, style : design::BoxStyle, text, x, y, depth) =
         stands = y + shadcn_letters::Letters::baseline (style.text.size, style.text.lineHeight)
         paint = faded (style.ink, style.opacity)
-        letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, face style, style.text.tracking, paint, depth)
-        match style.text.underline
-            false => [letters]
-            true => listPrepend (underline (style, text, x, y, depth)) letters
+        letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, typeface, style.text.tracking, paint, depth)
+        if !(style.text.underline) => [letters] else listPrepend (underline (style, text, x, y, depth)) letters
+
+    (** One line of `text` in `style`'s type, starting at `x`, in a line whose top is `y`. *)
+    export words (style : design::BoxStyle, text, x, y, depth) = written (face style, style, text, x, y, depth)
+
+    (** One line of source code. Upstream's code figures disable ligatures. *)
+    export code (style, text, x, y, depth) = written (shadcn_letters::GeistCode, style, text, x, y, depth)
 
     (** How wide `text` is in `style`'s type. *)
     export wide (style : design::BoxStyle, text) = shadcn_letters::Letters::width (text, style.text.size, face style, style.text.tracking)

@@ -13,14 +13,10 @@ module Days
 
     // Days from 1970-01-01, by years that start in March so a leap day comes last (Hinnant's civil calendar).
     civil day =
-        y = match day.month <= 2
-            true => satSub day.year 1
-            false => day.year
+        y = if day.month <= 2 => satSub day.year 1 else day.year
         era = intDiv y 400
         yoe = satSub y (satMul era 400)
-        shifted = match day.month > 2
-            true => satSub day.month 3
-            false => satAdd day.month 9
+        shifted = if day.month > 2 => satSub day.month 3 else satAdd day.month 9
         doy = satSub (satAdd ((intDiv (satAdd (satMul 153 shifted) 2) 5)) day.date) 1
         doe = satAdd (satSub (satAdd (satMul yoe 365) (intDiv yoe 4)) (intDiv yoe 100)) doy
         satSub (satAdd (satMul era 146097) doe) 719468
@@ -36,13 +32,9 @@ module Days
         yoe = intDiv (satSub (satAdd (satSub doe (intDiv doe 1460)) (intDiv doe 36524)) (intDiv doe 146096)) 365
         doy = satSub doe (satSub (satAdd (satMul 365 yoe) (intDiv yoe 4)) (intDiv yoe 100))
         mp = intDiv (satAdd (satMul 5 doy) 2) 153
-        month = match mp < 10
-            true => satAdd mp 3
-            false => satSub mp 9
+        month = if mp < 10 => satAdd mp 3 else satSub mp 9
         early = satAdd yoe (satMul era 400)
-        year = match month <= 2
-            true => satAdd early 1
-            false => early
+        year = if month <= 2 => satAdd early 1 else early
         Day(year = year, month = month, date = satAdd (satSub doy ((intDiv (satAdd (satMul 153 mp) 2) 5))) 1)
 
     (** `at` as people write it, such as `21 December 2020`. *)
@@ -52,9 +44,7 @@ module Days
 
     begins (word, i) = length word >= 3 && startsWith (toLowerCase (listGet names i ?: "")) (toLowerCase word)
 
-    matching (word, found, i) = match begins (word, i)
-        true => satAdd i 1
-        false => found
+    matching (word, found, i) = if begins (word, i) => satAdd i 1 else found
 
     (** A month's number by its name or at least its first three letters; 0 for any other word. *)
     export month word = range (0, 12) |> fold 0 (\(found, i) => matching (word, found, i))

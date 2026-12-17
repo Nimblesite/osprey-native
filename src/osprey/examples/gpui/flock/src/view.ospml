@@ -56,13 +56,9 @@ module View
     (** The 320 by 200 field at the app's own scale; every primitive is drawn, so no atlas is needed. *)
     export field () = Ui::zoomed (fieldZoom, 320.0, 200.0, [], sceneShapes (worldSlice ()), Play)
 
-    pauseLabel paused = match paused
-        true => "Resume"
-        false => "Pause"
+    pauseLabel paused = if paused => "Resume" else "Pause"
 
-    pauseItem paused = match paused
-        true => [Ui::styled ("Flight paused", ui::Title, ui::Caution)]
-        false => []
+    pauseItem paused = if paused => [Ui::styled ("Flight paused", ui::Title, ui::Caution)] else []
 
     // Pause is visible in the HUD as well as stopping the simulation clock.
     hudItems (world, settings) = listConcat [Ui::badge ("Round ${world.roundNumber}", (ui::Symbols::name ui::Play), ui::Accent), Ui::badge ("Score ${world.scoreValue}", (ui::Symbols::name ui::Star), ui::Good), Ui::badge ("Flock ${length world.birds}", (ui::Symbols::name ui::Inbox), ui::Primary), Ui::badge ("FPS ${world.fps}", (ui::Symbols::name ui::Settings), ui::Secondary), Ui::button (pauseLabel settings.paused, (ui::Symbols::name ui::NoSymbol), TogglePause)] (pauseItem settings.paused)
@@ -70,9 +66,9 @@ module View
     (** Status badges and the pause control, refreshed with world or settings. *)
     export hud () = Ui::row (hudItems (worldSlice (), settingsSlice ()))
 
-    bestText best = match length best == 0
-        true => "No rounds finished yet"
-        false => "Best rounds: ${join (mapList (best, \score => "${score}")) "  "}"
+    bestText best = if
+        length best == 0 => "No rounds finished yet"
+        else => "Best rounds: ${join (mapList (best, \score => "${score}")) "  "}"
 
     (** One compact bar: flock size and the persisted top-five scores. *)
     export panel () =

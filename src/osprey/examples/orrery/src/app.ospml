@@ -31,9 +31,9 @@ module App
         Asked => Runtime::step (typed (store, words))
         _ => Runtime::step store
 
-    touched (store, x, y, down) = match down
-        true => Runtime::step (Voyage::follow (Voyage::told (store, ""), View::pressed (store.sky, x, y)))
-        false => Runtime::step store
+    touched (store, x, y, down) = if
+        down => Runtime::step (Voyage::follow (Voyage::told (store, ""), View::pressed (store.sky, x, y)))
+        else => Runtime::step store
 
     controlled (store, action, input) = match action
         Touched => Inputs::route (input, \(_, _) => Runtime::step store, \(x, y, down, _) => touched (store, x, y, down), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store)

@@ -11,6 +11,30 @@ function versioned(url, file) {
   return `${url}?v=${hash}`;
 }
 
+function galleryFiles(bundle) {
+  const assets = JSON.parse(fs.readFileSync(path.join(bundle, "assets.json"), "utf8"));
+  const required = ["app.wasm", "canvas.css", "host.js", "ferroui_osprey_page.wasm.br"];
+  if (!Array.isArray(assets) || assets.some((asset) => typeof asset !== "string" || !/^[a-z0-9][a-z0-9_.-]*$/i.test(asset)) ||
+      new Set(assets).size !== assets.length || !required.every((asset) => assets.includes(asset))) {
+    throw new Error("The FerroUI gallery bundle has an invalid asset manifest");
+  }
+  return assets.sort();
+}
+
+function addGalleryAssets(config, bundle) {
+  const assets = galleryFiles(bundle);
+  const fingerprint = createHash("sha256");
+  for (const asset of assets) {
+    const content = fs.readFileSync(path.join(bundle, asset));
+    fingerprint.update(`${asset}:${content.length}:`).update(content);
+  }
+  const directory = `shadcn/components/assets/${fingerprint.digest("hex").slice(0, 12)}`;
+  for (const asset of assets) {
+    config.addPassthroughCopy({ [path.join(bundle, asset)]: `${directory}/${asset}` });
+  }
+  config.addGlobalData("shadcnAssets", { script: `/${directory}/host.js`, style: `/${directory}/canvas.css` });
+}
+
 function checkCssBudget() {
   const cssDir = path.join(root, "src", "css");
   let totalLines = 0;
@@ -56,24 +80,9 @@ export default function (eleventyConfig) {
   const gallery = process.env.SHADCN_GALLERY_BUNDLE;
   eleventyConfig.addGlobalData("shadcnGallery", Boolean(gallery));
   eleventyConfig.addGlobalData("shadcnRoutes", gallery ? JSON.parse(fs.readFileSync(path.join(gallery, "routes.json"), "utf8")) : []);
-  if (gallery) {
-    for (const asset of ["host.js", "canvas.css"]) {
-      const file = path.join(gallery, asset);
-      const relative = `shadcn/components/${asset}`;
-      eleventyConfig.addPassthroughCopy({ [file]: relative });
-      eleventyConfig.addGlobalData(`shadcnAssets.${asset === "host.js" ? "script" : "style"}`, versioned(`/${relative}`, file));
-    }
-  }
+  if (gallery) addGalleryAssets(eleventyConfig, gallery);
   // Its brand, screenshots and films live in src/assets.
   eleventyConfig.addPassthroughCopy({ "src/assets": "assets" });
-  // Theme Studio's screenshots are its self-test goldens, so the site cannot show a window the tests do not.
-  for (const shot of ["2-too-faint", "3-mended"]) {
-    eleventyConfig.addPassthroughCopy({ [`../../osprey/examples/theme_studio/goldens/ferroui/macos/${shot}.png`]: `assets/images/theme-studio-${shot}.png` });
-  }
-  // The /shadcn/ page's proof is the package's own golden screenshots, straight from its tests.
-  for (const shot of ["button-light", "select-dark"]) {
-    eleventyConfig.addPassthroughCopy({ [`../../osprey/packages/shadcn/tests/oracle/goldens/headless/macos-26-chromium-1248/2x/${shot}.png`]: `assets/images/shadcn-${shot}.png` });
-  }
 
   // [WEBSITE-ASSET-VERSIONS] content-hashed URLs for site-local CSS & JS
   eleventyConfig.addFilter("assetUrl", (relPath) => {

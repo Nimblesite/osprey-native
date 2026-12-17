@@ -32,9 +32,7 @@ module Screens
         Success account => account
         Error _ => Account(accountId = 0, accountOwner = "No account selected", accountCents = 0)
 
-    ready account = match account.accountCents > 0
-        true => "Ready to move"
-        false => "Waiting for first deposit"
+    ready account = if account.accountCents > 0 => "Ready to move" else "Waiting for first deposit"
 
     fact (heading, value) = Ui::spacedRow (12, [Ui::share (Look::words (heading, 13, "ink500")), Look::strong (value, 13, "ink900")])
 

@@ -10,17 +10,14 @@ module MaterialSystem
     export deferredFeatures = ["ripple"]
 
     // A field's accent says it is wrong, then that it has focus.
-    accent (t, s, quiet) = match s.invalid
-        true => t.error
-        false => match s.focusVisible
-            true => t.primary
-            false => quiet
+    accent (t, s, quiet) = if
+        s.invalid => t.error
+        s.focusVisible => t.primary
+        else => quiet
 
     borderAll w = Styles::bordered (Styles::edges (), w)
     padVH (v, h) = listConcat (Styles::padded ([design::Top, design::Bottom], v)) (Styles::padded ([design::Left, design::Right], h))
-    opOf s = match s.disabled
-        true => 0.38
-        false => 1.0
+    opOf s = if s.disabled => 0.38 else 1.0
 
     m3Transition () = design::Transition(
     duration = 200,
@@ -28,21 +25,15 @@ module MaterialSystem
     properties = ["background-color", "box-shadow", "border-color"]
     )
 
-    stateOverlay (layerInk, s) = match s.disabled
-        true => design::NoPaint
-        false => match s.pressed || s.focusVisible
-            true => design::Solid(_0 = MaterialPalette::withAlpha (layerInk, 0.10))
-            false => match s.hover
-                true => design::Solid(_0 = MaterialPalette::withAlpha (layerInk, 0.08))
-                false => design::NoPaint
+    stateOverlay (layerInk, s) = if
+        s.disabled => design::NoPaint
+        s.pressed || s.focusVisible => design::Solid(_0 = MaterialPalette::withAlpha (layerInk, 0.10))
+        s.hover => design::Solid(_0 = MaterialPalette::withAlpha (layerInk, 0.08))
+        else => design::NoPaint
 
-    ringEdits (t, s) = match s.focusVisible && !s.disabled
-        false => []
-        true =>
-            col = match s.invalid
-                true => t.error
-                false => t.primary
-            [design::SetRingWidth(_0 = 3.0), design::SetRingOffset(_0 = 2.0), design::SetRingInk(_0 = col), design::SetRingOffsetInk(_0 = t.surface)]
+    ringEdits (t, s) = if !(s.focusVisible && !s.disabled) => [] else
+        col = if s.invalid => t.error else t.primary
+        [design::SetRingWidth(_0 = 3.0), design::SetRingOffset(_0 = 2.0), design::SetRingInk(_0 = col), design::SetRingOffsetInk(_0 = t.surface)]
 
     surfaceEdits (fill, layerInk, bCol, corners, sz, lh, trk, flow, s) = [
     design::SetPaint(_0 = fill),
@@ -61,12 +52,8 @@ module MaterialSystem
     ]
 
     buttonBox (t, fill, ink, layerInk, borderW, borderCol, shads, padH, s) =
-        bCol = match s.invalid
-            true => t.error
-            false => borderCol
-        bW = match s.invalid && borderW == 0.0
-            true => 1.0
-            false => borderW
+        bCol = if s.invalid => t.error else borderCol
+        bW = if s.invalid && borderW == 0.0 => 1.0 else borderW
         extra = [
         design::SetShadows(_0 = design::Shadows(layers = shads)),
         design::SetWeight(_0 = 500),
@@ -89,26 +76,16 @@ module MaterialSystem
             "outlined" => clearBtn (1.0, t.outline, 24.0)
             "text" => clearBtn (0.0, t.transparent, 12.0)
             "elevated" =>
-                lvl = match s.hover && !s.disabled
-                    true => 2
-                    false => 1
+                lvl = if s.hover && !s.disabled => 2 else 1
                 solidBtn (t.surfaceContainerLow, t.primary, MaterialPalette::elevation (t, lvl))
             _ => Error(message = "unknown material button variant `${variant}`")
 
     fieldContainer (t, variant, s) =
         isFilled = variant == "filled"
-        fill = match isFilled
-            true => design::Solid(_0 = t.surfaceContainerHighest)
-            false => design::NoPaint
-        corners = match isFilled
-            true => design::Corners(topLeft = 4.0, topRight = 4.0, bottomRight = 0.0, bottomLeft = 0.0)
-            false => Styles::rounded 4.0
-        strokeW = match s.focusVisible || s.invalid
-            true => 2.0
-            false => 1.0
-        bEdits = match isFilled
-            true => Styles::bordered ([design::Bottom], strokeW)
-            false => borderAll strokeW
+        fill = if isFilled => design::Solid(_0 = t.surfaceContainerHighest) else design::NoPaint
+        corners = if isFilled => design::Corners(topLeft = 4.0, topRight = 4.0, bottomRight = 0.0, bottomLeft = 0.0) else Styles::rounded 4.0
+        strokeW = if s.focusVisible || s.invalid => 2.0 else 1.0
+        bEdits = if isFilled => Styles::bordered ([design::Bottom], strokeW) else borderAll strokeW
         bCol = accent (t, s, t.outline)
         extra = [
         design::SetRowGap(_0 = 4.0),
@@ -129,27 +106,21 @@ module MaterialSystem
         ]
         Styles::styled (Styles::inside parent, listConcat (padVH (pv, ph)) edits)
 
-    resolveTextField (t, part, variant, s) = match variant == "filled" || variant == "outlined"
-        false => Error(message = "unknown material text-field variant `${variant}`")
-        true =>
-            container = fieldContainer (t, variant, s)
-            accentInk = accent (t, s, t.onSurfaceVariant)
-            match part
-                "text-field" => Success(value = container)
-                "text-field-label" => Success(value = fieldSubPart (container, accentInk, 12.0, 16.0, 0.03, 0.0, 0.0, s))
-                "text-field-input" => Success(value = fieldSubPart (container, t.onSurface, 16.0, 24.0, 0.03, 0.0, 0.0, s))
-                "text-field-supporting" => Success(value = fieldSubPart (container, accentInk, 12.0, 16.0, 0.03, 4.0, 16.0, s))
-                _ => Error(message = "unknown material text-field part `${part}`")
+    resolveTextField (t, part, variant, s) = if !(variant == "filled" || variant == "outlined") => Error(message = "unknown material text-field variant `${variant}`") else
+        container = fieldContainer (t, variant, s)
+        accentInk = accent (t, s, t.onSurfaceVariant)
+        match part
+            "text-field" => Success(value = container)
+            "text-field-label" => Success(value = fieldSubPart (container, accentInk, 12.0, 16.0, 0.03, 0.0, 0.0, s))
+            "text-field-input" => Success(value = fieldSubPart (container, t.onSurface, 16.0, 24.0, 0.03, 0.0, 0.0, s))
+            "text-field-supporting" => Success(value = fieldSubPart (container, accentInk, 12.0, 16.0, 0.03, 4.0, 16.0, s))
+            _ => Error(message = "unknown material text-field part `${part}`")
 
     stepVariant (acc, item) =
         kv = split (trim item) "=" ?: []
-        match (listGet kv 0 ?: "") == "variant"
-            true => listGet kv 1 ?: ""
-            false => acc
+        if (listGet kv 0 ?: "") == "variant" => listGet kv 1 ?: "" else acc
 
-    variantOf (props, fallback) = match props == ""
-        true => fallback
-        false => foldList (split props "," ?: [], fallback, stepVariant)
+    variantOf (props, fallback) = if props == "" => fallback else foldList (split props "," ?: [], fallback, stepVariant)
 
     sharedStates () = [design::Hover, design::Pressed, design::FocusVisible, design::Invalid, design::Disabled]
 
@@ -176,8 +147,6 @@ module MaterialSystem
     export style (component, part, props, s, appearance, _width) =
         t = MaterialPalette::tokens appearance
         match component
-            "button" => match part == "button"
-                true => resolveButton (t, variantOf (props, "filled"), s)
-                false => Error(message = "unknown material button part `${part}`")
+            "button" => if part == "button" => resolveButton (t, variantOf (props, "filled"), s) else Error(message = "unknown material button part `${part}`")
             "text-field" => resolveTextField (t, part, variantOf (props, "filled"), s)
             _ => Error(message = "unknown material component `${component}`")

@@ -1,0 +1,18 @@
+// Upstream's previews, held to the text captured from shadcn's own site ([SHADCN-GALLERY-WHOLE], [SHADCN-GALLERY-SAME]).
+namespace previewtests
+
+captured name = readFile "${Corpus::root}/tests/upstream/${name}.txt"
+
+held (file : Filed) =
+    _written = if (env "UPDATE" ?: "") == "1" => writeFile file.path file.text ?: 0 else 0
+    expect ((readFile file.path ?: "missing") == file.text, true)
+
+test ("the app's previews are exactly the captured ones", \() =>
+    made =
+        use styles <- andThen (captured "styles")
+        use arts <- andThen (captured "arts")
+        use trees <- andThen (captured "trees")
+        Success(value = Corpus::written (styles, arts, trees))
+    files = made ?: []
+    expect (listLength files > 50, true)
+    forEachList files held)

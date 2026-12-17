@@ -29,7 +29,8 @@ fn refusal(node: &Tree) -> String {
     }
 }
 
-/// A frame the host cannot draw is refused by name, never drawn as if the member were unset.
+/// A frame the GPUI host cannot draw is refused by name, never drawn as if the member were unset.
+#[cfg(gpui_host)]
 #[test]
 fn a_frame_sized_to_the_window_is_refused() {
     for inset in [0, 400] {
@@ -42,7 +43,8 @@ fn a_frame_sized_to_the_window_is_refused() {
     }
 }
 
-/// A frame that asks to scroll vertically is refused by name.
+/// A frame that asks to scroll vertically is refused by name on GPUI.
+#[cfg(gpui_host)]
 #[test]
 fn a_scrolling_frame_is_refused() {
     let problem = refusal(&framed(Some(style(&[("scrollY", Tree::Bool(true))]))));
@@ -50,7 +52,8 @@ fn a_scrolling_frame_is_refused() {
     assert!(problem.contains("region root"), "{problem}");
 }
 
-/// A frame nested in a container, or inside another frame's body, is refused too.
+/// A frame nested in a container, or inside another frame's body, is refused too on GPUI.
+#[cfg(gpui_host)]
 #[test]
 fn a_nested_frame_is_refused() {
     let child = refusal(&node(
@@ -76,6 +79,30 @@ fn a_nested_frame_is_refused() {
     );
     let body = refusal(&body);
     assert!(body.contains("scrollY"), "{body}");
+}
+
+/// FerroUI draws viewport-sized and scrolling frames, wherever they nest, and refuses out-of-range insets.
+#[cfg(not(gpui_host))]
+#[test]
+fn a_scrolling_and_viewport_sized_frame_is_accepted_on_ferroui() {
+    for inset in [-1, 0, 12, 400, 32_768] {
+        for scroll in [false, true] {
+            let page = framed(Some(style(&[
+                ("viewportHeightInset", Tree::Whole(inset)),
+                ("scrollY", Tree::Bool(scroll)),
+            ])));
+            assert_eq!(viewports(&page, "root"), Ok(()), "inset={inset} scroll={scroll}");
+            let nested = node("stack", &[("children", Tree::Items(vec![page]))]);
+            assert_eq!(viewports(&nested, "root"), Ok(()), "nested inset={inset} scroll={scroll}");
+        }
+    }
+    for inset in [-2, i64::MIN, 32_769, i64::MAX] {
+        let problem = refusal(&framed(Some(style(&[(
+            "viewportHeightInset",
+            Tree::Whole(inset),
+        )]))));
+        assert!(problem.contains("viewportHeightInset"), "inset={inset}: {problem}");
+    }
 }
 
 /// A present member of the wrong kind is malformed, not read as its default.

@@ -9,6 +9,10 @@ module Accordion
     (** The page that has these examples in each family. *)
     export selected slug = slug == "accordion"
 
+    // [SHADCN-ACCORDION-ROOM] The space over an answer, and what a trigger reaches past its words at each side for its focus ring.
+    room = 4.0
+    reach = 8.0
+
     style (theme, part, states) =
         use element <- andThen (shadcn::Shadcn::part (theme, 1280, shadcn::Accordion(part = part, last = false)))
         Success(value = shadcn::Cascade::paint (element, states))
@@ -28,14 +32,12 @@ module Accordion
     // An example with a border has it around 16 points of padding.
     first (example, frame) =
         outer = box frame
-        match example.boxed
-            true => outer(left = outer.left + 17.0, top = outer.top + 1.0, wide = outer.wide - 34.0)
-            false => outer
+        if example.boxed => outer(left = outer.left + 17.0, top = outer.top + 1.0, wide = outer.wide - 34.0) else outer
 
     lettered (example : DisclosureExample, trigger, body : design::BoxStyle, width, item : Disclosure, last) =
         lines = Document::wrap (body, width, item.answer)
         Lettering(key = "${example.name}/${item.id}", item = item, question = Painter::words (trigger, item.question, 0.0, 0.0, 1),
-        answer = Document::placed (body, 0.0, 0.0, lines), full = body.text.lineHeight * toFloat (listLength lines) + 10.0, last = last)
+        answer = Document::placed (body, 0.0, 0.0, lines), full = body.text.lineHeight * toFloat (listLength lines) + 10.0 + room, last = last)
 
     items (example : DisclosureExample, theme, body, width, rest) = match rest
         [] => Success(value = [])
@@ -64,20 +66,16 @@ module Accordion
     everyRow (placed : List<PlacedExample>) = foldList (placed, [], \(all, one) => listConcat all one.rows)
 
     (** The trigger under the pointer, unless it is disabled: its example and item. *)
-    export target (placed, x, y) = match filterList (everyRow placed, \row => !row.lettering.item.disabled && Areas::contains (row.trigger, x, y))
+    export target (placed, x, y) = match filterList (everyRow placed, \row => !row.lettering.item.disabled && Areas::contains (reaching row.trigger, x, y))
         [row, ..._] => row.lettering.key
         [] => ""
 
-    others (example, expanded) = match example.multiple
-        true => expanded
-        false => filterList (expanded, \key => !startsWith (key, "${example.name}/"))
+    others (example, expanded) = if example.multiple => expanded else filterList (expanded, \key => !startsWith (key, "${example.name}/"))
 
     (** What is open once the trigger `key` is used: one that allows a single item closes the rest. *)
-    export toggled (expanded, key) = match listContains expanded key
-        true => filterList (expanded, \one => one != key)
-        false => match filterList (AccordionExamples::all (), \one => startsWith (key, "${one.name}/"))
-            [example, ..._] => listAppend (others (example, expanded)) key
-            [] => expanded
+    export toggled (expanded, key) = if listContains expanded key => filterList (expanded, \one => one != key) else match filterList (AccordionExamples::all (), \one => startsWith (key, "${one.name}/"))
+        [example, ..._] => listAppend (others (example, expanded)) key
+        [] => expanded
 
     moves (look : design::BoxStyle) =
         motion = look.motion
@@ -92,40 +90,31 @@ module Accordion
 
     strip (colour, area) = Painter::fill (colour, area, 0.0, 1)
 
-    chevron expanded = match expanded
-        true => [[6.0, 15.0, 12.0, 9.0, 18.0, 15.0]]
-        false => [[6.0, 9.0, 12.0, 15.0, 18.0, 9.0]]
+    chevron expanded = if expanded => [[6.0, 15.0, 12.0, 9.0, 18.0, 15.0]] else [[6.0, 9.0, 12.0, 15.0, 18.0, 9.0]]
 
     // A box's items are divided from edge to edge.
     divided (boxed, row : DisclosureRow, divider) =
         area = row.trigger
         line = area(top = area.top + row.height, tall = 1.0)
-        match row.lettering.last
-            true => []
-            false => match boxed
-                true => strip (divider, line(left = line.left - 16.0, wide = line.wide + 32.0))
-                false => strip (divider, line)
+        if
+            row.lettering.last => []
+            boxed => strip (divider, line(left = line.left - 16.0, wide = line.wide + 32.0))
+            else => strip (divider, line)
 
     // What a moving panel does not show yet is covered by the page's own colour, and the rows below are drawn over that: a canvas
     // cannot clip (Nimblesite/osprey#628).
     covered (row : DisclosureRow, ground) =
         area = row.trigger
         hidden = area.tall + row.lettering.full - row.height
-        match hidden > 0.0
-            true => strip (ground, area(top = area.top + row.height, tall = hidden))
-            false => []
+        if hidden > 0.0 => strip (ground, area(top = area.top + row.height, tall = hidden)) else []
 
     // The box keeps 11 points over and beside its words: upstream's `py-2.5` and its clear border.
     asked (store, trigger, row : DisclosureRow) =
         area = row.trigger
         words = mapList (row.lettering.question, \shape => Tiles::moved (shape, area.left + 1.0, area.top + 11.0))
-        match Areas::contains (area, store.x, store.y) && !row.lettering.item.disabled
-            true => listConcat words (Painter::underline (trigger, row.lettering.item.question, area.left + 1.0, area.top + 11.0, 1))
-            false => words
+        if Areas::contains (area, store.x, store.y) && !row.lettering.item.disabled => listConcat words (Painter::underline (trigger, row.lettering.item.question, area.left + 1.0, area.top + 11.0, 1)) else words
 
-    answered (row : DisclosureRow) = match row.height > row.trigger.tall
-        true => mapList (row.lettering.answer, \shape => Tiles::moved (shape, row.trigger.left, row.trigger.top + row.trigger.tall))
-        false => []
+    answered (row : DisclosureRow) = if row.height > row.trigger.tall => mapList (row.lettering.answer, \shape => Tiles::moved (shape, row.trigger.left, row.trigger.top + row.trigger.tall + room)) else []
 
     rowShapes (theme, store, boxed, row : DisclosureRow, inks : AccordionInks) =
         area = row.trigger
@@ -148,9 +137,7 @@ module Accordion
         tall = foldList (one.rows, 1.0, \(sum, row) => sum + row.height + 1.0)
         bare = design::Styles::plain colour
         line = design::Border(widths = design::Styles::around 1.0, colour = colour)
-        match one.laid.example.boxed
-            true => Painter::box (bare(corners = design::Styles::rounded 10.0, border = line), outer(tall = tall), 1)
-            false => []
+        if one.laid.example.boxed => Painter::box (bare(corners = design::Styles::rounded 10.0, border = line), outer(tall = tall), 1) else []
 
     appendExample (theme, store, inks) = \(given, one : PlacedExample) =>
         use all <- andThen given
@@ -163,10 +150,10 @@ module Accordion
         use icon <- andThen (style (theme, shadcn::AccordionTriggerIcon, design::States::rest ()))
         foldList (placed, Success(value = []), appendExample (theme, store, AccordionInks(ground = store.page.ground, divider = divider, icon = icon)))
 
+    reaching (area : Area) = area(left = area.left - reach, wide = area.wide + reach * 2.0)
+
     // A canvas control cannot say that it is disabled, so its name does.
-    label item = match item.disabled
-        true => "${item.question}, disabled"
-        false => item.question
+    label item = if item.disabled => "${item.question}, disabled" else item.question
 
     (** The same triggers by their readable names and open states. *)
-    export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.lettering.item, row.trigger, listContains expanded row.lettering.key))
+    export controls (placed, expanded) = mapList (everyRow placed, \row => Areas::pressable (label row.lettering.item, reaching row.trigger, listContains expanded row.lettering.key))

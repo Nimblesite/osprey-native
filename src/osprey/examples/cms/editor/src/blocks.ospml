@@ -26,16 +26,16 @@ module Blocks
     prefixOf style = listGet (listGet (filterList (prefixes (), \pair => (listGet pair 0 ?: "") == style)) 0 ?: []) 1 ?: ""
 
     // The style whose prefix `text` starts with, or `found` when another already matched.
-    prefixed (text, found, pair) = match found.blockStyle == "paragraph" && startsWith text (listGet pair 1 ?: "#")
-        true => Block(blockStyle = listGet pair 0 ?: "paragraph", blockText = drop text (length (listGet pair 1 ?: "")))
-        false => found
+    prefixed (text, found, pair) = if
+        found.blockStyle == "paragraph" && startsWith text (listGet pair 1 ?: "#") => Block(blockStyle = listGet pair 0 ?: "paragraph", blockText = drop text (length (listGet pair 1 ?: "")))
+        else => found
 
     styled text = foldList (prefixes (), Block(blockStyle = "paragraph", blockText = text), \(found, pair) => prefixed (text, found, pair))
 
     (** The block a stretch of Markdown is. A fenced block is `code`. *)
-    export block text = match startsWith text "```"
-        true => Block(blockStyle = "code", blockText = text)
-        false => styled text
+    export block text = if
+        startsWith text "```" => Block(blockStyle = "code", blockText = text)
+        else => styled text
 
     (** The Markdown for `item`. *)
     export markdown item = prefixOf item.blockStyle + item.blockText
@@ -43,26 +43,22 @@ module Blocks
     fenceEnd body = indexOf (drop body 4) "\n---" ?: -1
 
     // Front matter is `---` on the first line through the next `---` line, kept byte for byte.
-    parted text = match startsWith text "---\n" && fenceEnd text >= 0
-        true =>
+    parted text = if
+        startsWith text "---\n" && fenceEnd text >= 0 =>
             cut = satAdd (fenceEnd text) 8
             Page(pageFront = take text cut, pageBlocks = body (drop text cut))
-        false => Page(pageFront = "", pageBlocks = body text)
+        else => Page(pageFront = "", pageBlocks = body text)
 
     // What a line starts: a fence, a heading, a list item, a quote, a paragraph line, or nothing.
-    lineStyle line = match startsWith line "```"
-        true => "code"
-        false => match startsWith line "#"
-            true => "heading"
-            false => listedStyle line
+    lineStyle line = if
+        startsWith line "```" => "code"
+        else => if startsWith line "#" => "heading" else listedStyle line
 
-    listedStyle line = match startsWith line "- "
-        true => "bullets"
-        false => match startsWith line "> "
-            true => "quote"
-            false => match trim line == ""
-                true => "blank"
-                false => "paragraph"
+    listedStyle line = if
+        startsWith line "- " => "bullets"
+        else => if
+            startsWith line "> " => "quote"
+            else => if trim line == "" => "blank" else "paragraph"
 
     closed scan = match length scan.pending
         0 => scan
@@ -73,17 +69,13 @@ module Blocks
     grown (scan, line) = scan(pending = listAppend scan.pending line)
 
     // Inside a fence every line belongs to the code, until the closing fence ends the block.
-    fenced (scan, line) = match startsWith line "```"
-        true => closed (grown (scan, line))
-        false => grown (scan, line)
+    fenced (scan, line) = if startsWith line "```" => closed (grown (scan, line)) else grown (scan, line)
 
     // A line outside a fence: a heading stands alone, like lines run on, a blank line ends a block.
     unfenced (scan, line, style) = match style
         "blank" => closed scan
         "heading" => closed (opened (scan, style, line))
-        _ => match style == scan.pendingStyle
-            true => grown (scan, line)
-            false => opened (scan, style, line)
+        _ => if style == scan.pendingStyle => grown (scan, line) else opened (scan, style, line)
 
     readLine (scan, line) = match scan.pendingStyle
         "code" => fenced (scan, line)
@@ -105,17 +97,15 @@ module Blocks
         0 => page.pageFront
         _ => page.pageFront + gapAfter page.pageFront + join (mapList (page.pageBlocks, markdown)) "\n\n" + "\n"
 
-    pick (blocks, index, at, item) = match index == at
-        true => item
-        false => listGet blocks index ?: item
+    pick (blocks, index, at, item) = if index == at => item else listGet blocks index ?: item
 
     (** `blocks` with the one at `at` replaced by `item`. *)
     export replaced (blocks, at, item) = range (0, length blocks) |> fold [] (\(out, index) => listAppend out (pick (blocks, index, at, item)))
 
     // The blocks before and at `at`, then `item`, then the rest.
-    placed (out, index, blocks, at, item) = match index == at
-        true => listAppend (listAppend out (blockAt (blocks, index))) item
-        false => listAppend out (blockAt (blocks, index))
+    placed (out, index, blocks, at, item) = if
+        index == at => listAppend (listAppend out (blockAt (blocks, index))) item
+        else => listAppend out (blockAt (blocks, index))
 
     (** `blocks` with `item` inserted after the one at `at`. *)
     export insertedAfter (blocks, at, item) = range (0, length blocks) |> fold [] (\(out, index) => placed (out, index, blocks, at, item))
@@ -148,9 +138,7 @@ module Blocks
     export edited (text, index, words) = within (text, index, \_ => words)
 
     // Turning a block's style on twice turns it back into a paragraph, as a ribbon toggle does.
-    toggled (current, wanted) = match current == wanted
-        true => "paragraph"
-        false => wanted
+    toggled (current, wanted) = if current == wanted => "paragraph" else wanted
 
     (** Page `text` with block `index` in `style`. *)
     export restyled (text, index, style) =
@@ -162,13 +150,11 @@ module Blocks
     tail (words, count) = drop words (satSub (length words) count)
 
     // How many `*` end `before` (up to three), and how many start `after`.
-    trailing before = match tail (before, 3) == "***"
-        true => 3
-        false => match tail (before, 2) == "**"
-            true => 2
-            false => match tail (before, 1) == "*"
-                true => 1
-                false => 0
+    trailing before = if
+        tail (before, 3) == "***" => 3
+        else => if
+            tail (before, 2) == "**" => 2
+            else => if tail (before, 1) == "*" => 1 else 0
 
     leading after = trailing (reverse (take after 3))
 
@@ -191,11 +177,11 @@ module Blocks
         to = max from (min reach (length text))
         [take text from, drop (take text to) from, drop text to]
 
-    toggledMarks (before, chosen, after, marker) = match carries (chosen, marker)
-        true => before + unmarked (chosen, marker) + after
-        false => match around (before, after, marker)
-            true => take before (satSub (length before) (length marker)) + chosen + drop after (length marker)
-            false => before + marker + chosen + marker + after
+    toggledMarks (before, chosen, after, marker) = if
+        carries (chosen, marker) => before + unmarked (chosen, marker) + after
+        else => if
+            around (before, after, marker) => take before (satSub (length before) (length marker)) + chosen + drop after (length marker)
+            else => before + marker + chosen + marker + after
 
     (** `text` with `marker` (such as `**` for bold) toggled on the bytes `start` to `reach`: added around
         them, or removed when they already sit inside it or carry it; a caret gets an empty pair. *)

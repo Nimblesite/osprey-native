@@ -1,9 +1,11 @@
 //! Scene primitive drawing over FerroUI's C ABI (`ferro_draw_*`, [FERROUI-CAPI-HOST], [UI-SCENE]).
 
-use std::fmt::Write as _;
+use std::sync::Arc;
 
+use crate::cabi::path::{draw_geometry, geometry};
 use crate::cabi::{self, FerroGradientStop};
 use crate::scene::{Outline, Paint, Shape, Step, Tint};
+use crate::surface_path::{figures, outlined, points, rounded_box, Moved, RoundedBox, UNMOVED};
 
 /// Converts packed `0xRRGGBBAA` scene colour to `0xAARRGGBB` for `ferro_draw_brush`/`ferro_draw_pen`.
 pub fn packed_argb(value: u32) -> u32 {
@@ -72,8 +74,8 @@ pub fn aligned_shift(measured_width: f64, anchor: u8) -> f64 {
     }
 }
 
-/// Draws one scene shape into a FerroUI C ABI drawing `ctx`.
-pub fn draw_shape(ctx: i64, shape: &Shape) {
+/// Draws one scene shape into a FerroUI C ABI drawing `ctx`, on a screen of `pixels` a scene unit.
+pub fn draw_shape(ctx: i64, shape: &Shape, pixels: Option<f64>) {
     match shape {
         Shape::Rect { x, y, w, h, angle, colour, .. } => draw_box(ctx, (*x, *y, *w, *h, *angle), *colour),
         Shape::Disc { x, y, radius, colour, .. } => {
@@ -93,7 +95,7 @@ pub fn draw_shape(ctx: i64, shape: &Shape) {
             draw_lettering(ctx, text, (*x, *y), *size, *colour, *anchor, *weight);
         }
         Shape::Path { steps, outline, paint, transform, .. } => {
-            draw_path(ctx, steps, outline, paint, transform.unwrap_or((0.0, 0.0, 1.0)));
+            draw_path(ctx, steps, outline, paint, (transform.unwrap_or(UNMOVED), pixels));
         }
     }
 }
@@ -136,23 +138,18 @@ fn draw_turned(ctx: i64, (x, y, angle): (f32, f32, f32), paint: impl FnOnce(i64)
 }
 
 fn draw_strip(ctx: i64, points: &[(f32, f32)], colour: u32, stroke: f32) {
-    let Some(((x0, y0), rest)) = points.split_first() else {
-        return;
-    };
     let pen = cabi::draw_pen(packed_argb(colour), f64::from(stroke));
-    if let [(x1, y1)] = rest {
+    if let [(x0, y0), (x1, y1)] = points {
         cabi::draw_line(ctx, f64::from(*x0), f64::from(*y0), f64::from(*x1), f64::from(*y1), pen);
         return;
     }
-    let mut data = format!("M {x0},{y0}");
-    for (x, y) in rest {
-        let _ = write!(data, " L {x},{y}");
-    }
-    cabi::draw_path(ctx, &data, 0, pen);
+    let strip = geometry(&figures(&[Step::Polygon(points.to_vec(), false)], UNMOVED));
+    draw_geometry(ctx, strip, 0, pen);
+    cabi::release(strip);
 }
 
 /// Computes the transformed axis-aligned bounding box `(min_x, min_y, max_x, max_y)` of `steps`.
-pub fn path_bounds(steps: &[Step], (dx, dy, scale): (f32, f32, f32)) -> Option<(f64, f64, f64, f64)> {
+pub fn path_bounds(steps: &[Step], (dx, dy, scale): Moved) -> Option<(f64, f64, f64, f64)> {
     let mut bounds: Option<(f64, f64, f64, f64)> = None;
     let mut include = |(x, y): (f32, f32)| {
         let (px, py) = (f64::from((x + dx) * scale), f64::from((y + dy) * scale));
@@ -162,20 +159,7 @@ pub fn path_bounds(steps: &[Step], (dx, dy, scale): (f32, f32, f32)) -> Option<(
         });
     };
     for step in steps {
-        match step {
-            Step::Move(to) | Step::Line(to) | Step::Arc { to, .. } => include(*to),
-            Step::Curve(to, control) => {
-                include(*control);
-                include(*to);
-            }
-            Step::Cubic(to, first, second) => {
-                include(*first);
-                include(*second);
-                include(*to);
-            }
-            Step::Polygon(corners, _) => corners.iter().copied().for_each(&mut include),
-            Step::Close => {}
-        }
+        points(step, &mut include);
     }
     bounds
 }
@@ -205,87 +189,50 @@ pub fn paint_brush(paint: &Paint, bounds: (f64, f64, f64, f64)) -> i64 {
     }
 }
 
-fn draw_path(ctx: i64, steps: &[Step], outline: &Outline, paint: &Paint, moved: (f32, f32, f32)) {
-    let data = path_data(steps, moved);
-    if data.is_empty() {
+fn draw_path(ctx: i64, steps: &Arc<Vec<Step>>, outline: &Outline, paint: &Paint, (moved, pixels): (Moved, Option<f64>)) {
+    let Some(bounds) = path_bounds(steps, moved) else {
         return;
-    }
-    let bounds = path_bounds(steps, moved).unwrap_or((0.0, 0.0, 1.0, 1.0));
+    };
     let brush = paint_brush(paint, bounds);
-    match outline {
-        Outline::Fill => cabi::draw_path(ctx, &data, brush, 0),
-        Outline::Stroke { width, bevel, dashes } => {
+    match (outline, paint) {
+        (Outline::Fill, Paint::Solid(_)) => draw_moved(ctx, moved, pixels, |ctx| {
+            draw_outline(ctx, steps, UNMOVED, brush, 0);
+        }),
+        (Outline::Fill, Paint::Linear { .. }) => draw_outline(ctx, steps, moved, brush, 0),
+        (Outline::Stroke { width, bevel, dashes }, _) => {
             let thickness = f64::from(*width);
             // `ferro_draw_stroke` takes dash/gap lengths in multiples of stroke thickness (`ferroui.h`).
             let unit = thickness.max(f64::EPSILON);
             let dash_values: Vec<f64> = dashes.iter().map(|d| f64::from(*d) / unit).collect();
             let pen = cabi::draw_stroke(brush, thickness, *bevel, &dash_values);
-            cabi::draw_path(ctx, &data, 0, pen);
+            if dashes.is_empty() {
+                draw_outline(ctx, steps, moved, 0, pen);
+            } else {
+                draw_geometry(ctx, outlined(steps, moved), 0, pen);
+            }
         }
     }
 }
 
-/// Serializes `Step` primitives into FerroUI's SVG path mini-language (`M/L/Q/C/A/Z`).
-pub fn path_data(steps: &[Step], (dx, dy, scale): (f32, f32, f32)) -> String {
-    let mut out = String::new();
-    let pt = |(x, y): (f32, f32)| (f64::from((x + dx) * scale), f64::from((y + dy) * scale));
-    let mut open = false;
-    for step in steps {
-        match step {
-            Step::Move(to) => {
-                let (x, y) = pt(*to);
-                let _ = write!(out, "M {x},{y} ");
-                open = true;
-            }
-            Step::Line(to) => {
-                ensure_open(&mut out, &mut open);
-                let (x, y) = pt(*to);
-                let _ = write!(out, "L {x},{y} ");
-            }
-            Step::Curve(to, control) => {
-                ensure_open(&mut out, &mut open);
-                let ((cx, cy), (x, y)) = (pt(*control), pt(*to));
-                let _ = write!(out, "Q {cx},{cy} {x},{y} ");
-            }
-            Step::Cubic(to, first, second) => {
-                ensure_open(&mut out, &mut open);
-                let ((x1, y1), (x2, y2), (x, y)) = (pt(*first), pt(*second), pt(*to));
-                let _ = write!(out, "C {x1},{y1} {x2},{y2} {x},{y} ");
-            }
-            Step::Arc { radii, rotation, large, sweep, to } => {
-                ensure_open(&mut out, &mut open);
-                let (rx, ry) = (f64::from(radii.0 * scale), f64::from(radii.1 * scale));
-                let (x, y) = pt(*to);
-                let _ = write!(out, "A {rx},{ry} {} {},{} {x},{y} ", rotation, u8::from(*large), u8::from(*sweep));
-            }
-            Step::Polygon(corners, closed) => {
-                if let Some((first, rest)) = corners.split_first() {
-                    let (fx, fy) = pt(*first);
-                    let _ = write!(out, "M {fx},{fy} ");
-                    for corner in rest {
-                        let (x, y) = pt(*corner);
-                        let _ = write!(out, "L {x},{y} ");
-                    }
-                    if *closed {
-                        out.push_str("Z ");
-                    }
-                    open = false;
-                }
-            }
-            Step::Close => {
-                if open {
-                    out.push_str("Z ");
-                    open = false;
-                }
-            }
-        }
-    }
-    out.trim_end().to_owned()
+/// WebGL draws rounded boxes directly. On native renderers, preserve the outline's corner antialiasing.
+fn draw_outline(ctx: i64, steps: &Arc<Vec<Step>>, moved: Moved, brush: i64, pen: i64) {
+    let shape = if cfg!(target_arch = "wasm32") { rounded_box(steps) } else { None };
+    let Some(RoundedBox { corner, size, radius }) = shape else {
+        draw_geometry(ctx, outlined(steps, moved), brush, pen);
+        return;
+    };
+    let (dx, dy, scale) = moved;
+    let scaled = |length: f32| f64::from(length * scale);
+    let rect = (scaled(corner.0 + dx), scaled(corner.1 + dy), scaled(size.0), scaled(size.1));
+    cabi::draw_rect(ctx, rect, (scaled(radius), scaled(radius)), brush, pen);
 }
 
-fn ensure_open(out: &mut String, open: &mut bool) {
-    if !*open {
-        out.push_str("M 0,0 ");
-        *open = true;
-    }
+/// Paints with the canvas moved, so one outline serves every place it is drawn at. Down the screen it moves by whole
+/// pixels: the renderer then draws a line of text that moves from the pixels it has, and its letters stay sharp.
+fn draw_moved(ctx: i64, (dx, dy, scale): Moved, pixels: Option<f64>, paint: impl FnOnce(i64)) {
+    let (dx, dy, scale) = (f64::from(dx), f64::from(dy), f64::from(scale));
+    let down = pixels.map_or(dy * scale, |pixels| (dy * scale * pixels).round() / pixels);
+    cabi::draw_push_transform(ctx, scale, 0.0, 0.0, scale, dx * scale, down);
+    paint(ctx);
+    cabi::draw_pop(ctx);
 }

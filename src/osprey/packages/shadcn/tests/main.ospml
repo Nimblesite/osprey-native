@@ -165,12 +165,13 @@ compileCheck (dir, expr) =
     match runArgv (ospreyBin (), [dir, "--check"], "")
         Error why => "exec error: ${why}"
         Success job =>
-            status = runStatus job
-            said = runStdout job + runStderr job
+            ended = runStatus job
+            unread = "output could not be read"
+            said = "${runStdout job ?: unread}${runStderr job ?: unread}"
             _freed = runFree job
-            match status == 0
-                true => "compiled"
-                false => said
+            match ended
+                Error lost => "no exit status: ${lost}"
+                Success status => if status == 0 => "compiled" else said
 
 test ("an unknown variant, a part of another component, a size on a component without sizes and string calls fail to compile", \() =>
     base = "${env "PWD" ?: "."}/target/shadcn-typecheck"
@@ -378,3 +379,9 @@ test ("a pressed part is a hovered one, however a host asks", \() =>
     forEachList ([button (), "toggle"], \name =>
         expect (resolved (name, name, "") "pressed@light", resolved (name, name, "") "hover,pressed@light")
         expect (resolved (name, name, "") "pressed@light" == resolved (name, name, "") "@light", false)))
+
+test ("arbitrary [property:value] colours, radii, typography, shadows, gradients and named tokens resolve to exact styles", NovaTests::runArbitrary)
+
+test ("style-nova.css utilities, lengths, OKLCH mixes, relative colours, shadows, radii and borders resolve accurately", NovaTests::runNova)
+
+test ("style-nova.css Tailwind v4, Base UI, Radix and React Aria variants parse without skipping", NovaTests::runVariants)

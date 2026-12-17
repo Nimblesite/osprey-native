@@ -69,8 +69,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Website build
-        run: make -f scripts/make/osprey-native.mk native-website
       - name: Host coverage matrix is current ([NATIVE-HOSTS-COVERAGE])
         run: |
           python3 .split/scripts/coverage-matrix.py --check
@@ -149,11 +147,77 @@ jobs:
           path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
 
+  # Runs in parallel with `build` and `ferroui-capi-build` so a cold Emscripten + Skia browser build
+  # never delays the desktop/mobile Phase 2 jobs or exceeds `build`'s 15-minute budget.
+  ferroui-page-build:
+    name: Build FerroUI browser renderer & gallery bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - *node
+      - &wasi_cache
+        name: Cache WASI sysroot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/wasi-sysroot
+          key: wasi-sysroot-25.0
+      - &wasi_setup
+        name: WASI sysroot and WebAssembly linker
+        run: |
+          set -euo pipefail
+          if [ ! -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1" ]; then
+            curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
+            echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
+            mkdir -p "$HOME/.cache/wasi-sysroot"
+            tar -xzf /tmp/wasi-sysroot.tar.gz -C "$HOME/.cache/wasi-sysroot" --strip-components=1
+          fi
+          test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
+          echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
+          if ! command -v wasm-ld >/dev/null; then
+            bash scripts/ci/apt-update.sh
+            sudo apt-get install -y lld
+          fi
+      - name: Restore the built FerroUI browser module
+        id: ferroui-page-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
+          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', 'src/toolchain/hosts/gpui/src/**') }}
+      - name: Restore FerroUI browser tools (emsdk, wasm-bindgen)
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
+        id: ferroui-page-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/tools
+          key: &ferroui-page-tools-key ferroui-page-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}
+      - name: Website build with the embedded FerroUI WASM gallery
+        run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
+      - name: Save FerroUI browser tools
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/tools
+          key: *ferroui-page-tools-key
+      - name: Save the built FerroUI browser module
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
+          key: *ferroui-page-key
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-gallery-bundle
+          path: src/toolchain/hosts/web/build/shadcn/
+          if-no-files-found: error
+
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
 
   canary:
     name: "Canary (${{ matrix.os }})"
-    needs: build
+    needs: [build, ferroui-page-build]
     strategy:
       fail-fast: false
       matrix:
@@ -177,11 +241,19 @@ jobs:
       - name: Web host suites, with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk web-host NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
-      - name: Website journeys, with line coverage of its script
+      - name: Download the built gallery bundle
         if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk website-test NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website-gallery-bundle
+          path: src/toolchain/hosts/web/build/shadcn
+      - name: Website and embedded WASM gallery journeys, with line coverage of the website script
+        if: runner.os == 'Linux'
+        run: |
+          export SHADCN_GALLERY_BUNDLE="$PWD/src/toolchain/hosts/web/build/shadcn"
+          make -f scripts/make/osprey-native.mk website-test NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
       # The apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT].
-      - name: Storage, the mobile Inbox domain, Talon Bank and UI suites, with line coverage
+      - name: Storage, the mobile Inbox domain, Talon Bank, shadcn gallery and UI suites, with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
       - name: libshadcn C ABI library, 20,000-call flat memory check, identical cross-target headers and cleanroom C guide example
@@ -316,7 +388,7 @@ jobs:
   # [DESIGN-CORE-VERIFY] The goldens are macOS's, whose fonts differ from Linux's, so they are held on a Mac alone.
   shadcn-oracle:
     name: shadcn golden pictures (macos-26)
-    needs: build
+    needs: [build, ferroui-page-build]
     # The system that drew the goldens, never -latest [NATIVE-GOLDENS-ENV-PLATFORM].
     runs-on: macos-26
     timeout-minutes: 20
@@ -329,6 +401,15 @@ jobs:
           node-version: "24"
       - name: Every component drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its golden
         run: make -f scripts/make/osprey-native.mk shadcn-oracle OSPREY_PREBUILT=1
+      - name: Download the built gallery bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website-gallery-bundle
+          path: src/toolchain/hosts/web/build/shadcn
+      - name: Components and source disclosure on the FerroUI canvas match their browser goldens
+        run: |
+          export SHADCN_GALLERY_BUNDLE="$PWD/src/toolchain/hosts/web/build/shadcn"
+          make -f scripts/make/osprey-native.mk website-gallery-goldens
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -336,6 +417,7 @@ jobs:
           path: |
             target/shadcn-oracle/ours/*.png
             target/shadcn-oracle/theirs/*.png
+            src/toolchain/osprey-native-website/test-results/**/shots/*.png
           if-no-files-found: ignore
 
   swift-host:
@@ -420,27 +502,13 @@ jobs:
       - *node
       # Talon's web build compiles the app to wasm32-wasi, which needs WASI's C library and the wasm runtime
       # archive the laid compiler sources build.
-      - name: Cache WASI sysroot
-        id: wasi-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/wasi-sysroot
-          key: wasi-sysroot-25.0
-      - name: WASI sysroot and wasm runtime for Talon's web build
+      - *wasi_cache
+      - *wasi_setup
+      - name: WebAssembly validator and runtime for Talon's web build
         run: |
-          set -euo pipefail
-          if [ ! -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1" ]; then
-            curl -fsSL -o /tmp/wasi-sysroot.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sysroot-25.0.tar.gz
-            echo "d09c62c18efcddffe4b2fdd8c5830109cc8e36130cdbc9acdc0bd1b204c942bb  /tmp/wasi-sysroot.tar.gz" | sha256sum --check --strict
-            mkdir -p "$HOME/.cache/wasi-sysroot"
-            tar -xzf /tmp/wasi-sysroot.tar.gz -C "$HOME/.cache/wasi-sysroot" --strip-components=1
-          fi
-          test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
-          echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
           bash scripts/ci/apt-update.sh
-          # WABT's wasm-validate checks the standalone shadcn module.
-          sudo apt-get install -y lld wabt
-          make _runtime_wasm WASI_SYSROOT="$HOME/.cache/wasi-sysroot"
+          sudo apt-get install -y wabt
+          make _runtime_wasm WASI_SYSROOT="$OSPREY_WASI_SYSROOT"
       - name: The proof workbench bundle the Osprey VSIX picks up, and every malformed bundle refused
         run: make -f scripts/make/osprey-native.mk workbench-bundle OSPREY_PREBUILT=1
       - name: Every design and shadcn model is what its typeDiagram schema generates
@@ -739,12 +807,11 @@ jobs:
           path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
           fail-on-cache-miss: true
+      # Pin Perception so another repository's main cannot turn this repository's CI red.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Nimblesite/perception
-          # Perception's main is on Osprey 0.38 until the packages released from here compile on 0.42: this is that main plus
-          # its host entry and OSC moved to `try` (branch osprey-0.42-studio). Drop the pin once Perception's main has them.
-          ref: 1bab7e045ee89cbc8683d338cbd9eee9a8d8dea6
+          ref: d4b0696523e37b9f95f954490bd7a3a34cde3036
           path: .perception
           lfs: true
       - name: Restore FerroUI Studio build cache
@@ -799,13 +866,14 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, audit, canary, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
+    needs: [build, audit, ferroui-page-build, canary, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job
         run: |
           test "${{ needs.build.result }}" = success && \
           test "${{ needs.audit.result }}" = success && \
+          test "${{ needs.ferroui-page-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
           test "${{ needs.gpui-unit.result }}" = success && \
           test "${{ needs.ferroui-host.result }}" = success && \

@@ -1,22 +1,23 @@
 //! The host on FerroUI's C ABI ([FERROUI-CAPI-HOST], [NATIVE-SHM-BOUNDARY]):
-//! reads each checked shared-memory frame from `ffi::Library`, writes the told region tree via
+//! takes each checked shared-memory frame from `calls`, writes the told region tree via
 //! `ferro_frame_*` into a FerroUI root handle, and dispatches every issued frame tag back to
 //! `Host::control` or `Host::send`. No FerroUI Rust crates are used.
 
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::Instant;
 
-use crate::adapters::picker::PickerBackend;
 use crate::cabi::{self, FerroHandle};
 use crate::events::Touch;
-use crate::ffi::{self, Library};
 use crate::regions::Regions;
-use crate::rows::{Ask, Shown};
+use crate::rows::Shown;
 use crate::theme::{Color, Look};
-use crate::{adapters, store};
+
+/// How this platform calls the application and answers its requests.
+#[cfg_attr(target_os = "emscripten", path = "browser/calls.rs")]
+#[cfg_attr(not(target_os = "emscripten"), path = "calls.rs")]
+mod calls;
+use calls::Asked;
 
 /// What the window does when the application turns the frame clock on.
 pub type ClockHandler = Box<dyn Fn(&Rc<Host>)>;
@@ -72,16 +73,14 @@ pub struct Host {
     menu_actions: RefCell<Vec<i64>>,
     dark: Cell<bool>,
     patching: Cell<bool>,
-    calling: Cell<bool>,
     animating: Cell<bool>,
     clock: RefCell<Option<ClockHandler>>,
     #[cfg(feature = "desktop")]
     pub windows: RefCell<Option<ClockHandler>>,
-    picker: RefCell<Option<Arc<dyn PickerBackend>>>,
     messages: RefCell<Vec<String>>,
     rendered: RefCell<Vec<String>>,
-    pending: RefCell<Vec<Ask>>,
-    runs: RefCell<Vec<RunJob>>,
+    /// The requests the application is waiting on, as this platform answers them.
+    asked: Asked,
     gathered: RefCell<Vec<Menu>>,
     menus: RefCell<Vec<Menu>>,
     menu_bar: RefCell<Option<MenusHandler>>,
@@ -100,16 +99,13 @@ impl Host {
             menu_actions: RefCell::new(Vec::new()),
             dark: Cell::new(false),
             patching: Cell::new(false),
-            calling: Cell::new(false),
             animating: Cell::new(false),
             clock: RefCell::new(None),
             #[cfg(feature = "desktop")]
             windows: RefCell::new(None),
-            picker: RefCell::new(None),
             messages: RefCell::new(Vec::new()),
             rendered: RefCell::new(Vec::new()),
-            pending: RefCell::new(Vec::new()),
-            runs: RefCell::new(Vec::new()),
+            asked: Asked::default(),
             gathered: RefCell::new(Vec::new()),
             menus: RefCell::new(Vec::new()),
             menu_bar: RefCell::new(None),
@@ -132,36 +128,6 @@ impl Host {
     /// The attached FerroUI root handle, or 0 when headless without a mounted root.
     pub fn root_handle(&self) -> FerroHandle {
         self.root.get()
-    }
-
-    /// Draws the application's first frame for this window's appearance.
-    pub fn open(self: &Rc<Self>, dark: bool) {
-        self.dark.set(dark);
-        let first = crate::home().and_then(|home| {
-            Library::open(
-                crate::now(),
-                crate::local_offset(),
-                std::env::consts::OS,
-                &home,
-                dark,
-            )
-        });
-        self.settle(first);
-    }
-
-    /// Sends one host event, applies the frame it draws and answers what that frame asks.
-    pub fn send(self: &Rc<Self>, touch: Touch) {
-        if self.calling.replace(true) {
-            self.diagnose(format!("dropped a re-entrant event of kind {}", touch.kind));
-            return;
-        }
-        let started = Instant::now();
-        let next = Library::event(crate::now(), &touch);
-        self.dispatch_ms.set(started.elapsed().as_secs_f64() * 1000.0);
-        trace(&touch, self.dispatch_ms.get());
-        self.calling.set(false);
-        self.settle(next);
-        self.send_ms.set(started.elapsed().as_secs_f64() * 1000.0);
     }
 
     /// A control delivering `words` under its event ordinal; suppressed while patching.
@@ -202,9 +168,11 @@ impl Host {
         self.patching.set(true);
         self.rendered.borrow_mut().clear();
         self.gathered.borrow_mut().clear();
-        crate::surface::begin_frame();
+        let described = self.shown.borrow().scenes.values().any(|scene| !scene.access.is_empty());
+        crate::surface::begin_frame(described);
         let committed = self.commit_root_frame(root, &self.look());
         self.patching.set(false);
+        crate::surface_access::end_frame();
         if let Err(problem) = committed {
             self.diagnose(problem);
         }
@@ -386,11 +354,6 @@ impl Host {
         *self.menu_bar.borrow_mut() = Some(handler);
     }
 
-    /// Whether a process the application ran is still running: it is waiting on outside work, not stuck.
-    pub fn running(&self) -> bool {
-        !self.runs.borrow().is_empty()
-    }
-
     pub fn menus(&self) -> Vec<Menu> {
         self.menus.borrow().clone()
     }
@@ -414,11 +377,7 @@ impl Host {
         Self::once(&self.rendered, message);
     }
 
-    pub fn set_picker(&self, backend: Arc<dyn PickerBackend>) {
-        *self.picker.borrow_mut() = Some(backend);
-    }
-
-    fn settle(self: &Rc<Self>, next: Result<Shown, String>) {
+    pub(crate) fn settle(self: &Rc<Self>, next: Result<Shown, String>) {
         match next {
             Ok(shown) => self.adopt(shown),
             Err(problem) => self.diagnose(problem),
@@ -436,105 +395,12 @@ impl Host {
             self.diagnose(problem);
             return;
         }
-        for (key, text) in shown.slices() {
-            if let Err(problem) = ffi::put_slice(key, text) {
-                self.diagnose(problem);
-            }
-        }
+        self.keep_slices(&shown);
         for reason in shown.diagnostics() {
             self.diagnose(reason.to_owned());
         }
-        self.pending.borrow_mut().extend(shown.requests().cloned());
+        self.hold_requests(&shown);
         *self.shown.borrow_mut() = Rc::new(shown);
-    }
-
-    fn answer_pending(self: &Rc<Self>) {
-        let asks = std::mem::take(&mut *self.pending.borrow_mut());
-        for ask in asks {
-            match ask.kind() {
-                "animate" => self.animate(&ask),
-                "choose-file" | "choose-folder" | "save-file" => self.pick(ask),
-                "reveal" => self.send(Touch::completed(&ask.ticket, adapters::picker::reveal(&ask))),
-                "run" => self.run(ask),
-                "host-call" if adapters::process_input::is_cancellable_run(&ask) => self.run(ask),
-                "list-directories" | "read-texts" | "host-call" => background(ask),
-                "cancel" => self.cancel(&ask),
-                "store-read" | "store-write" | "store-list" | "store-delete" => {
-                    self.send(store::completion(&ask));
-                }
-                kind => {
-                    let problem = format!("unsupported capability {kind} ({})", ask.ticket);
-                    self.diagnose(problem.clone());
-                    self.send(Touch::completed(&ask.ticket, Err(problem)));
-                }
-            }
-        }
-    }
-
-    fn run(self: &Rc<Self>, ask: Ask) {
-        let mut runs = self.runs.borrow_mut();
-        let ticket = ask.ticket.clone();
-        let cancelled = Arc::new(AtomicBool::new(false));
-        let stop = cancelled.clone();
-        let worker = std::thread::spawn(move || {
-            let answer = if ask.kind() == "host-call" {
-                adapters::process_input::answer_cancellable(&ask, &stop)
-            } else {
-                adapters::process::cancellable(&ask, &stop)
-            };
-            let _ = cabi::post(move || {
-                if let Some(host) = CURRENT.with(|current| current.borrow().upgrade()) {
-                    let mut jobs = host.runs.borrow_mut();
-                    let Some(index) = jobs.iter().position(|job| Arc::ptr_eq(&job.cancelled, &stop))
-                    else {
-                        return;
-                    };
-                    jobs.swap_remove(index);
-                    drop(jobs);
-                    if !stop.load(Ordering::Acquire) {
-                        host.send(Touch::completed(&ask.ticket, answer));
-                    }
-                }
-            });
-        });
-        runs.push(RunJob { ticket, cancelled, worker });
-    }
-
-    fn cancel(self: &Rc<Self>, ask: &Ask) {
-        let result = adapters::text(ask, 1, "cancelled").map(|ticket| {
-            for run in self.runs.borrow().iter().filter(|run| run.ticket == ticket) {
-                run.cancelled.store(true, Ordering::Release);
-            }
-            String::new()
-        });
-        self.send(Touch::completed(&ask.ticket, result));
-    }
-
-    fn pick(self: &Rc<Self>, ask: Ask) {
-        let Some(backend) = self.picker.borrow().clone() else {
-            let err = format!("This surface has no window for {}.", ask.kind());
-            self.send(Touch::completed(&ask.ticket, Err(err)));
-            return;
-        };
-        std::thread::spawn(move || {
-            let result = match ask.kind() {
-                "choose-file" => adapters::picker::choose_with(backend.as_ref(), &ask),
-                "choose-folder" => adapters::picker::choose_folder_with(backend.as_ref()),
-                _ => adapters::picker::save_with(backend.as_ref(), &ask),
-            };
-            let _ = cabi::post(move || deliver(Touch::completed(&ask.ticket, result)));
-        });
-    }
-
-    fn animate(self: &Rc<Self>, ask: &Ask) {
-        let on = ask.flag(1);
-        let was = self.animating.replace(on);
-        self.send(Touch::completed(&ask.ticket, Ok(String::new())));
-        if on && !was {
-            if let Some(handler) = self.clock.borrow().as_ref() {
-                handler(self);
-            }
-        }
     }
 
     #[cfg(all(test, not(app_dll)))]
@@ -543,18 +409,8 @@ impl Host {
     }
 
     #[cfg(all(test, not(app_dll)))]
-    pub(crate) fn answer_pending_for_test(self: &Rc<Self>) {
-        self.answer_pending();
-    }
-
-    #[cfg(all(test, not(app_dll)))]
     pub(crate) fn set_animating_for_test(&self, on: bool) {
         self.animating.set(on);
-    }
-
-    #[cfg(all(test, not(app_dll)))]
-    pub(crate) fn set_calling_for_test(&self, on: bool) {
-        self.calling.set(on);
     }
 
     #[cfg(all(test, not(app_dll)))]
@@ -579,13 +435,6 @@ pub(crate) fn deliver(completion: Touch) {
     }
 }
 
-fn background(ask: Ask) {
-    std::thread::spawn(move || {
-        let completion = adapters::completion(&ask);
-        let _ = cabi::post(move || deliver(completion));
-    });
-}
-
 fn emit_diagnostics(messages: &[String], look: &Look) -> Result<(), String> {
     let ink = look
         .colour("danger")
@@ -607,31 +456,3 @@ fn emit_diagnostics(messages: &[String], look: &Look) -> Result<(), String> {
     cabi::frame_close()
 }
 
-fn trace(touch: &Touch, took: f64) {
-    thread_local! {
-        static ON: bool = std::env::var("OSPREY_NATIVE_TRACE").as_deref() == Ok("1");
-    }
-    if ON.with(|on| *on) {
-        let at = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_millis());
-        eprintln!("trace {at} kind={} down={} ms={took:.1}", touch.kind, touch.down);
-    }
-}
-
-struct RunJob {
-    ticket: String,
-    cancelled: Arc<AtomicBool>,
-    worker: std::thread::JoinHandle<()>,
-}
-
-impl Drop for Host {
-    fn drop(&mut self) {
-        for job in self.runs.get_mut().iter() {
-            job.cancelled.store(true, Ordering::Release);
-        }
-        for job in self.runs.get_mut().drain(..) {
-            let _ = job.worker.join();
-        }
-    }
-}

@@ -1,0 +1,109 @@
+// End-to-end gallery journeys with stateful overlay, selection and dialog invariants ([SHADCN-GALLERY-OSPREY]).
+namespace previewjourneys
+
+(** Drives Accordion, Combobox, Dialog and Select pages with deep interaction checks. *)
+module CustomInteractive
+    accordionControls () = ["What are your shipping options?", "What is your return policy?", "How can I contact customer support?", "How do I reset my password?", "Notification Settings", "Privacy & Security", "Billing & Subscription", "Can I access my account history?", "Premium feature information, disabled", "Is my data secure?", "What integrations do you support?", "What subscription plans do you offer?", "How do I cancel my subscription?", "كيف يمكنني إعادة تعيين كلمة المرور؟", "هل يمكنني تغيير خطة الاشتراك الخاصة بي؟", "ما هي طرق الدفع التي تقبلونها؟"]
+
+    accordion family =
+        d0 = Bench::openPage (family, "accordion")
+        returns = "What is your return policy?"
+        premium = "Premium feature information, disabled"
+        plans = "What subscription plans do you offer?"
+        Bench::checkExamples (d0, ["accordion-card", "accordion-rtl"])
+        Bench::checkButtons (d0, accordionControls ())
+        d1 = Bench::tap (d0, returns)
+        expect ((Bench::at (d1, returns)).accessSelected, true)
+        d2 = Bench::tap (d1, premium)
+        expect ((Bench::at (d2, premium)).accessSelected, false)
+        d3 = Bench::checkToggle (Bench::checkToggle (d2, "accordion-card", plans), "accordion-rtl", "هل يمكنني تغيير خطة الاشتراك الخاصة بي؟")
+        Bench::finish (d3, ["What are your shipping options?", plans, "كيف يمكنني إعادة تعيين كلمة المرور؟"])
+
+    combobox family =
+        d0 = Bench::openPage (family, "combobox")
+        demo = "combobox-demo"
+        fw = "Select a framework"
+        head = [demo, "combobox-basic", "combobox-multiple", "combobox-clear", "combobox-groups", "combobox-custom", "combobox-invalid", "combobox-disabled"]
+        tail = if family == "aria" => ["combobox-input-group", "combobox-rtl"] else ["combobox-auto-highlight", "combobox-popup", "combobox-input-group", "combobox-rtl"]
+        Bench::checkExamples (d0, listConcat head tail)
+        forEachList [fw, "Select a framework, basic", "combo box in combobox-multiple", "Select a framework, clear", "Select a timezone"] (\label => Bench::checkControl (d0, label, "popup"))
+        opened = Bench::tapIn (d0, demo, fw)
+        expect (!isEmpty (Bench::overOf (opened, demo)), true)
+        expect (Bench::offered (opened, "SvelteKit"), true)
+        picked = Bench::tapIn (opened, demo, "SvelteKit")
+        expect (isEmpty (Bench::overOf (picked, demo)), true)
+        Bench::checkWord (picked, demo, "SvelteKit")
+        _ = Bench::checkLayer (d0, "combobox-basic", "Select a framework, basic", "")
+        Bench::finish (d0, [fw, "Select a timezone"])
+
+    checkDialogInside (d, demo, openBtn) =
+        opened = Bench::tapIn (d, demo, openBtn)
+        expect (Bench::offered (opened, "Save changes"), true)
+        expect (Bench::offered (opened, "Cancel"), true)
+        stayed = Bench::tapIn (opened, demo, "Name")
+        expect (!isEmpty (Bench::overOf (stayed, demo)), true)
+        finished = Bench::tapIn (stayed, demo, "Cancel")
+        expect (isEmpty (Bench::overOf (finished, demo)), true)
+
+    checkTallScrim (d, demo, openBtn) =
+        opened = Bench::tapIn (Bench::scrolled (d, 120.0, 1400.0), demo, openBtn)
+        match listGet (Bench::overOf (opened, demo)) 0
+            Success spot =>
+                expect (spot.y, 120.0)
+                match listGet spot.box.spots 1
+                    Success scrim => expect (scrim.box.wide == 1440.0 && scrim.box.tall == 1400.0, true)
+                    Error _ => expect (true, false)
+                match listGet spot.box.spots 2
+                    Success card => expect (abs (spot.y + card.y + card.box.tall / 2.0 - 820.0) < 1.0, true)
+                    Error _ => expect (true, false)
+            Error _ => expect (true, false)
+
+    dialog family =
+        d0 = Bench::openPage (family, "dialog")
+        demo = "dialog-demo"
+        openBtn = "Open Dialog"
+        sticky = "Sticky Footer"
+        Bench::checkExamples (d0, [demo, "dialog-close-button", "dialog-no-close-button", "dialog-sticky-footer", "dialog-scrollable-content", "dialog-rtl"])
+        forEachList [[demo, openBtn, "Edit profile"], ["dialog-close-button", "Share", "Share link"], ["dialog-no-close-button", "No Close Button", "No Close Button"], ["dialog-sticky-footer", sticky, sticky], ["dialog-scrollable-content", "Scrollable Content", "Scrollable Content"], ["dialog-rtl", "فتح الحوار", "تعديل الملف الشخصي"]] (\s => Bench::checkTrigger (d0, listGet s 0 ?: "", listGet s 1 ?: "", listGet s 2 ?: ""))
+        checkDialogInside (d0, demo, openBtn)
+        checkTallScrim (d0, demo, openBtn)
+        Bench::finish (d0, [openBtn, "Share", sticky, "فتح الحوار"])
+
+    pickOption (d, showName, trigger, option) =
+        opened = Bench::tapIn (d, showName, trigger)
+        expect (!isEmpty (Bench::overOf (opened, showName)), true)
+        picked = Bench::tapIn (opened, showName, option)
+        expect (isEmpty (Bench::overOf (picked, showName)), true)
+        Bench::checkWord (picked, showName, option)
+        picked
+
+    selectPage family =
+        d0 = Bench::openPage (family, "select")
+        demo = "select-demo"
+        groups = "select-groups"
+        disabledShow = "select-disabled"
+        fruit = "Select a fruit▼"
+        groupFruit = "Select a fruit▼, groups"
+        tz = "Select a timezone▼"
+        disabledFruit = "Select a fruit▼, disabled"
+        rtlShow = "select-rtl"
+        rtlFruit = "اختر فاكهة▼"
+        berry = "Blueberry"
+        ex = if family == "aria" => [demo, groups, "select-scrollable", disabledShow, "select-invalid", "select-autocomplete", rtlShow] else [demo, "select-align-item", groups, "select-scrollable", disabledShow, "select-invalid", rtlShow]
+        pops = if family == "aria" => [fruit, groupFruit, tz, disabledFruit, "Select a fruit▼, invalid", rtlFruit] else [fruit, "Banana▼", groupFruit, tz, disabledFruit, "Select a fruit▼, invalid", rtlFruit]
+        Bench::checkExamples (d0, ex)
+        forEachList pops (\label => Bench::checkControl (d0, label, "popup"))
+        picked = pickOption (d0, demo, fruit, berry)
+        expect (Bench::offered (picked, berry), true)
+        _ = pickOption (picked, demo, berry, "Pineapple")
+        _ = pickOption (d0, rtlShow, rtlFruit, "توت أزرق")
+        _ = Bench::checkLayer (d0, groups, groupFruit, "Apple")
+        _ = Bench::checkDisabled (d0, disabledShow, disabledFruit)
+        Bench::finish (d0, [fruit, tz, rtlFruit])
+
+    (** Runs Accordion, Combobox, Dialog and Select journeys across all three families. *)
+    export run () = forEachList (Bench::families ()) (\family =>
+        accordion family
+        combobox family
+        dialog family
+        selectPage family)

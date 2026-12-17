@@ -4,12 +4,17 @@ namespace shadcn_letters
 
 root = "src/osprey/examples/shadcn_gallery/letters"
 
-font weight =
-    file = "${root}/fonts/Geist-${weight}.ttf"
+opened name =
+    file = "${root}/fonts/${name}.ttf"
     TrueType::opened (readFileBytes (file, 0, fileSize file ?: 0) ?: [])
 
+font weight = opened "Geist-${weight}"
+
+// The keys of a keyboard and the ticks Geist does not draw, from a cut of Inter that holds only these.
+symbols = [8629, 8679, 8963, 8984, 8997, 9003, 9166, 9675, 10003, 10007]
+
 // Everything on a keyboard, then the marks shadcn's pages use besides.
-codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8592, 8593, 8594, 8595, 8722, 8984, 9472, 9474, 9484, 9492, 9500]
+codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8364, 8592, 8593, 8594, 8595, 8722, 9472, 9474, 9484, 9492, 9500]
 
 line (file, code) =
     glyph = TrueType::glyphOf (file, code)
@@ -23,16 +28,144 @@ glyph file = \code =>
 
 face (name, weight) =
     file = font weight
-    "    (** Geist ${weight}'s character `code`; one it lacks is a space. *)\n    export ${name} code = match code\n${join (mapList (held file, glyph file)) "\n"}\n        _ => Glyph(advance = ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0, outline = \"\")\n"
+    arms = mapList (held file, glyph file)
+    "    (** Geist ${weight}'s character `code`, a key's sign, or a space. *)\n    export ${name} code = match code\n${join arms "\n"}\n        _ => Signs::drawn (code, ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0)\n"
 
-written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** How far a character moves the next one along, and its outline, in thousandths of the text size. *)\ntype Glyph =\n    advance : float\n    outline : string\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
+// Inter's signs, shared by every face.
+signs () =
+    inter = opened "Inter-Symbols"
+    "(** The signs of a keyboard's keys, which Geist lacks. *)\nmodule Signs\n    (** The sign `code`, or a space `wide` across. *)\n    export drawn (code, wide) = match code\n${join (mapList (symbols, glyph inter)) "\n"}\n        _ => Glyph(advance = wide, outline = \"\")\n\n"
+
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n" + signs () + "(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
 
 generated = "${root}/src/outlines.ospml"
 
+// The shaped stream uses codes outside Unicode to name an outline that the font substituted.
+baseGlyphCode = 1114112
+
+converted unicode = \(all, rule) =>
+    match rule
+        [glyph, ...parts] =>
+            found = mapList (parts, \part => mapGet unicode (toString part) ?: 0)
+            if listContains found 0 => all else listAppend all (listPrepend found (satAdd baseGlyphCode glyph))
+        [] => all
+
+combinations file =
+    unicode = foldList (listReverse (held file), Map (), \(all, code) => mapSet all (toString (TrueType::glyphOf (file, code))) code)
+    foldList (Substitutions::ligatures file, [], converted unicode)
+
+firstCode rule = listGet rule 1 ?: 0
+
+shapedCodes file = foldList (combinations file, [], \(all, one) =>
+    code = listGet one 0 ?: 0
+    if listContains all code => all else listAppend all code)
+
+encodedGlyph (file, code) = if code >= baseGlyphCode => satSub code baseGlyphCode else TrueType::glyphOf (file, code)
+
+escaped text = replace (replace text "\\" "\\\\" ?: text) "\"" "\\\"" ?: text
+
+condition rule = match rule
+    [code, ...parts] =>
+        text = join (mapList (parts, \part => fromCodePoint part ?: "")) ""
+        "            startsAt (text, at, \"${escaped text}\", 0) => [${code}, ${byteLength text}]\n"
+    [] => ""
+
+substitute (name, weight) =
+    file = font weight
+    rules = combinations file
+    codes = filterList (held file, \code => !isEmpty (filterList (rules, \rule => firstCode rule == code)))
+    arms = mapList (codes, \code => "        ${code} => if\n${join (mapList (filterList (rules, \rule => firstCode rule == code), condition)) ""}            else => []\n")
+    "    (** The substituted outline and bytes it uses, or none, in Geist ${weight}. *)\n    export ${name} (text, at, code) = match code\n${join arms ""}        _ => []\n"
+
+substitutedOutlines (name, weight) =
+    file = font weight
+    arms = mapList (shapedCodes file, \code =>
+        drawn = encodedGlyph (file, code)
+        "        ${code} => Glyph(advance = ${TrueType::advance (file, drawn)}.0, outline = \"${TrueType::outline (file, drawn)}\")")
+    "    (** A substituted Geist ${weight} outline, by its shaping code. *)\n    export ${name} code = match code\n${join arms "\n"}\n        _ => Glyph(advance = 0.0, outline = \"\")\n"
+
+writtenLigatures () =
+    head = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist's standard ligatures, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Geist's standard substitutions and their outlines. *)\nmodule Ligatures\n    (** The first shaping code, above the Unicode range. *)\n    export first = ${baseGlyphCode}\n\n    startsAt (text, at, wanted, letter) = match byteAt wanted letter\n        Error _ => true\n        Success code => (byteAt text (satAdd at letter) ?: -1) == code && startsAt (text, at, wanted, satAdd letter 1)\n\n"
+    rules = [substitute ("proportional", "Regular"), substitute ("mono", "Mono")]
+    forms = [substitutedOutlines ("regularOutline", "Regular"), substitutedOutlines ("mediumOutline", "Medium"), substitutedOutlines ("semiboldOutline", "SemiBold"), substitutedOutlines ("monoOutline", "Mono")]
+    head + join (listConcat rules forms) "\n"
+
+ligaturesFile = "${root}/src/ligatures.ospml"
+
+test ("Geist's standard ligatures and outlines are read from its font tables", \() =>
+    expect (combinations (font "Regular"), combinations (font "Medium"))
+    expect (combinations (font "Regular"), combinations (font "SemiBold"))
+    want = writtenLigatures ()
+    _wrote = if (env "UPDATE" ?: "") == "1" => writeFile (ligaturesFile, want) ?: 0 else 0
+    expect ((readFile ligaturesFile ?: "missing") == want, true))
+
+// A row's numbers two letters each, 40 to the first and 800 added, so every one is a plain character.
+packed value =
+    whole = satAdd value 800
+    "${fromCodePoint (satAdd 48 (intDiv whole 40)) ?: ""}${fromCodePoint (satAdd 48 (satSub whole (satMul (intDiv whole 40) 40))) ?: ""}"
+
+spacingCodes () =
+    extra = foldList (["Regular", "Medium", "SemiBold"], [], \(all, weight) =>
+        foldList (shapedCodes (font weight), all, \(found, code) => if listContains found code => found else listAppend found code))
+    listConcat (codes ()) extra
+
+none codes = join (mapList (codes, \_ => packed 0)) ""
+
+type Spaced =
+    row : string
+    codes : List<string>
+
+grouped (all : List<Spaced>, row, code) = match filterList (all, \one => one.row == row)
+    [] => listAppend all (Spaced(row = row, codes = [code]))
+    _ => mapList (all, \one => if one.row == row => one(codes = listAppend one.codes code) else one)
+
+spaceRows (weight, codes) =
+    file = font weight
+    glyphs = mapList (codes, \code => encodedGlyph (file, code))
+    lookups = Pairs::tables (file, file.gpos)
+    blank = none codes
+    foldList (listConcat (held file) (shapedCodes file), [], \(all, code) =>
+        own = Pairs::rows (file, lookups, encodedGlyph (file, code))
+        row = join (mapList (glyphs, \right => packed (Pairs::between (file, own, right)))) ""
+        if row == blank => all else grouped (all, row, "${code}"))
+
+once (before, value) = if listContains before value => before else listAppend before value
+
+crossing (all : List<Spaced>) =
+    rows = mapList (all, \one => one.row)
+    foldList (rows, [], \(shared, row) => if listLength (filterList (rows, \one => one == row)) > 1 => once (shared, row) else shared)
+
+reference (shared, row) = match mapGet shared row
+    Success index => "row${index} ()"
+    Error _ => "\"${row}\""
+
+spaced (name, weight, shared, rows) =
+    "    (** What follows Geist ${weight}'s character `code`, or nothing when every letter keeps its own width. *)\n    export ${name} code = match code\n${join (mapList (rows, \one => "        ${join one.codes " | "} => ${reference (shared, one.row)}")) "\n"}\n        _ => \"\"\n"
+
+slots codes =
+    tail = listDrop codes 95
+    join (mapList (range (0, listLength tail) |> toList, \index => "        ${listGet tail index ?: 0} => ${satAdd 95 index}")) "\n"
+
+writtenPairs () =
+    codes = spacingCodes ()
+    regular = spaceRows ("Regular", codes)
+    medium = spaceRows ("Medium", codes)
+    semibold = spaceRows ("SemiBold", codes)
+    shared = crossing (listConcat (listConcat regular medium) semibold)
+    numbers = range (0, listLength shared) |> toList
+    keys = foldList (numbers, Map (), \(all, index) => mapSet all (listGet shared index ?: "") index)
+    values = join (mapList (numbers, \index => "    row${index} () = \"${listGet shared index ?: ""}\"\n")) ""
+    head = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: how much closer Geist sets two letters, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Each letter's row: for every letter that may follow, two characters in base 40 from `0`, 800 thousandths too many. *)\nmodule Spacings\n    (** Where a row holds the character `code`, or -1. *)\n    export slot code = match code\n${slots codes}\n        _ => if code >= 32 && code < 127 => satSub code 32 else -1\n\n"
+    head + values + "\n" + join [spaced ("regular", "Regular", keys, regular), spaced ("medium", "Medium", keys, medium), spaced ("semibold", "SemiBold", keys, semibold)] "\n"
+
+pairsFile = "${root}/src/spacings.ospml"
+
+test ("two letters stand as close together as Geist sets them", \() =>
+    _wrote = if (env "UPDATE" ?: "") == "1" => writeFile (pairsFile, writtenPairs ()) ?: 0 else 0
+    expect ((readFile pairsFile ?: "missing") == writtenPairs (), true))
+
 test ("the outlines are Geist's own", \() =>
-    _wrote = match (env "UPDATE" ?: "") == "1"
-        true => writeFile (generated, written ()) ?: 0
-        false => 0
+    _wrote = if (env "UPDATE" ?: "") == "1" => writeFile (generated, written ()) ?: 0 else 0
     expect ((readFile generated ?: "missing") == written (), true))
 
 test ("a character is read with its width, its curves and its holes; an accent is placed on its letter; one the font lacks is 0", \() =>
@@ -45,9 +178,11 @@ test ("a character is read with its width, its curves and its holes; an accent i
     expect (TrueType::glyphOf (file, 57344), 0))
 
 wide (text, family, weight) = Letters::width (text, 10.0, Letters::face (family, weight), 0.0)
-steps text = match Letters::drawn (text, 0.0, 0.0, 1000.0, GeistMono, 0.0, ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0)), 0)
+outlined (text, face) = match Letters::drawn (text, 0.0, 0.0, 1000.0, face, 0.0, ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0)), 0)
     ui::Path found _ _ _ _ _ _ => found
     _ => []
+
+steps text = outlined (text, GeistMono)
 
 test ("each weight and Geist Mono measure at their own widths, and an outline is read back to its exact commands", \() => ui::Runtime::checked (\() =>
     expect (mapList ([400, 500, 600], \weight => wide ("!", "Geist", weight)), [2.13, 2.28, 2.43])
@@ -56,3 +191,122 @@ test ("each weight and Geist Mono measure at their own widths, and an outline is
     expect (steps "─", [ui::MoveTo(toX = 0.0 - 5.0, toY = 0.0 - 268.0), ui::LineTo(toX = 0.0 - 5.0, toY = 0.0 - 352.0), ui::LineTo(toX = 605.0, toY = 0.0 - 352.0), ui::LineTo(toX = 605.0, toY = 0.0 - 268.0), ui::Close])
     expect (listLength (steps "──"), 10)
     expect (steps " ", [])))
+
+test ("standard ligatures are measured and drawn as one outline and letter spacing disables them", \() => ui::Runtime::checked (\() =>
+    expect (Letters::width ("Button", 1000.0, GeistMedium, 0.0), 3122.0)
+    expect (Letters::width ("Button", 1000.0, GeistMedium, 1.0), 3181.0)
+    expect (Letters::width ("official", 1000.0, GeistMedium, 0.0), 3125.0)
+    expect (Letters::width ("a -> b", 1000.0, GeistMono, 0.0), 3000.0)
+    expect (Letters::width ("a -> b", 1000.0, GeistMono, 1.0), 3606.0)
+    expect (Letters::width ("─tt", 1000.0, GeistMedium, 0.0), Letters::width ("─", 1000.0, GeistMedium, 0.0) + 732.0)
+    expect (listLength (steps "->") < listLength (steps "- >"), true)))
+
+test ("code figures keep the cells around and inside operators", \() => ui::Runtime::checked (\() =>
+    forEachList ["init --pointer", "(item) => (", "a ---> b", "x === y"] (\text =>
+        expect (Letters::width (text, 1000.0, GeistCode, 0.0), toFloat (length text) * 600.0))
+    expect (Letters::width ("──", 1000.0, GeistCode, 0.0), 1200.0)
+    expect (listLength (outlined ("--", GeistCode)), 2 * listLength (steps "-"))
+    expect (listLength (outlined ("=>", GeistCode)), listLength (steps "=") + listLength (steps ">"))))
+
+// A host may scale a path's move or not (Nimblesite/osprey#634), so a placed letter has nothing left to scale.
+test ("letters at a size and a place are already in points, so every host draws them in the same place", \() => ui::Runtime::checked (\() =>
+    ink = ui::Solid(tint = ui::Rgb(red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0))
+    sized = [ui::MoveTo(toX = 0.0 - 0.05, toY = 0.0 - 2.68), ui::LineTo(toX = 0.0 - 0.05, toY = 0.0 - 3.52), ui::LineTo(toX = 6.05, toY = 0.0 - 3.52), ui::LineTo(toX = 6.05, toY = 0.0 - 2.68), ui::Close]
+    expect (Letters::drawn ("─", 424.0, 96.0, 10.0, GeistMono, 0.0, ink, 3), ui::Path(steps = sized, outline = ui::Fill, paint = ink, moveX = 424.0, moveY = 96.0, scale = 1.0, depth = 3))))
+
+rtlMatchesFont () =
+    widths = mapList (["مرحبا", "مرحبًا", "كيف", "بلا", "هُو", "שלום"], \text => Letters::width (text, 1000.0, GeistRegular, 0.0))
+    expect (widths, [2104.0, 2104.0, 1883.0, 868.0, 1046.0, 2125.0])
+    order = RightToLeft::visual "אב 12"
+    expect (order, [DirectionRun(right = false, points = [49, 50]), DirectionRun(right = true, points = [1488, 1489, 32])])
+    glyphs = RightToLeft::glyphs ([1607, 1615, 1608], \_ => Glyph(advance = 0.0, outline = ""))
+    offsets = mapList (glyphs, \one => "${one.x} ${one.y} ${one.glyph.advance}")
+    expect (offsets, ["0.0 0.0 472.0", "63.0 1.0 0.0", "0.0 0.0 574.0"])
+    expect (listLength (steps "مرحبا") > 50, true)
+    expect (listLength (steps "שלום") > 50, true)
+
+test ("Arabic joining and Hebrew ordering use the same glyphs for measurement and drawing", \() => ui::Runtime::checked (\() =>
+    if (env "UPDATE_RTL" ?: "") == "1" => expect (RtlFonts::generated (), Success(value = true)) else rtlMatchesFont ()))
+
+// [SHADCN-GALLERY-OSPREY] Read every compiled font row and compare the glyphs with their font data.
+whole (label, file, index, glyph : Glyph) =
+    check "${label} advance" (toFloat (TrueType::advance (file, index))) glyph.advance
+    check "${label} outline" (TrueType::outline (file, index)) glyph.outline
+
+latinRows (weight, face, direct, substitute) =
+    file = font weight
+    inter = opened "Inter-Symbols"
+    forEachList (held file) (\code => whole ("${weight} U+${code}", file, TrueType::glyphOf (file, code), direct code))
+    forEachList symbols (\code => whole ("Inter U+${code}", inter, TrueType::glyphOf (inter, code), direct code))
+    forEachList (shapedCodes file) (\code => whole ("${weight} shaping code ${code}", file, encodedGlyph (file, code), substitute code))
+    forEachList (combinations file) (\rule =>
+        text = join (mapList (listDrop rule 1, \code => fromCodePoint code ?: "")) ""
+        code = listGet rule 0 ?: 0
+        expect (listLength (outlined (text, face)) > 0, true)
+        expect (Letters::width (text, 1000.0, face, 0.0), (substitute code).advance))
+
+spacingRows (weight, actual) =
+    glyphs = spacingCodes ()
+    forEachList (spaceRows (weight, glyphs)) (\row =>
+        forEachList row.codes (\code => check "${weight} spacing after ${code}" row.row (actual (parseInt code ?: -1))))
+    expect (actual 0, "")
+
+arabicOutline index = if index < 750 => ArabicGlyphsLower::glyph index else ArabicGlyphsUpper::glyph index
+
+joiningCodes () = range (1536, 1792) |> toList
+
+adjustments (font, owner, row) = match row
+    [] => 0
+    [after, advance, ...rest] =>
+        expect (after > 0 && after < TrueType::glyphCount font && advance != 0, true)
+        satAdd 1 (adjustments (font, owner, rest))
+    _ =>
+        check "unpaired kerning row for glyph ${owner}" 0 (listLength row)
+        0
+
+markRow (file, index) = \entry => match entry
+    [code, glyph, _, _] =>
+        expect (code >= 1611 && code <= 1618, true)
+        expect ((arabicOutline glyph).advance, toFloat (TrueType::advance (file, glyph)))
+        expect ((arabicOutline glyph).outline != "", true)
+    _ => check "invalid mark for glyph ${index}" 4 (listLength entry)
+
+kernRows (file, after) =
+    ids = range (1, TrueType::glyphCount file) |> toList
+    total = foldList (ids, 0, \(all, index) => satAdd all (adjustments (file, index, after index)))
+    expect (total > 0, true)
+
+arabicRows file =
+    codes = foldList (joiningCodes (), [], \(all, code) => listConcat all (listConcat (ArabicForms::forms code) (ArabicForms::lamAlef code)))
+    count = TrueType::glyphCount file
+    expect (listLength codes > 900, true)
+    forEachList (range (1, count) |> toList) (\index =>
+        found = arabicOutline index
+        specified = listContains codes index || found.outline != "" || found.advance != 0.0
+        if specified => whole ("Noto Arabic glyph ${index}", file, index, found) else expect (found.advance, 0.0)
+        forEachList (ArabicMarks::offsets index) (markRow (file, index)))
+    kernRows (file, ArabicKerning::after)
+
+hebrewRows file =
+    forEachList (range (1424, 1536) |> toList) (\code =>
+        index = TrueType::glyphOf (file, code)
+        expect (HebrewGlyphs::index code, index)
+        if index > 0 => whole ("Noto Hebrew U+${code}", file, index, HebrewGlyphs::glyph code) else expect ((HebrewGlyphs::glyph code).outline, ""))
+    expect (HebrewGlyphs::glyph 0, Glyph(advance = 0.0, outline = ""))
+    kernRows (file, HebrewKerning::after)
+
+test ("every shipped glyph, substitution, mark and kerning row answers from its pinned font", \() => ui::Runtime::checked (\() =>
+    latinRows ("Regular", GeistRegular, Outlines::regular, Ligatures::regularOutline)
+    latinRows ("Medium", GeistMedium, Outlines::medium, Ligatures::mediumOutline)
+    latinRows ("SemiBold", GeistSemiBold, Outlines::semibold, Ligatures::semiboldOutline)
+    latinRows ("Mono", GeistMono, Outlines::mono, Ligatures::monoOutline)
+    spacingRows ("Regular", Spacings::regular)
+    spacingRows ("Medium", Spacings::medium)
+    spacingRows ("SemiBold", Spacings::semibold)
+    codes = spacingCodes ()
+    expect (mapList (codes, Spacings::slot), range (0, listLength codes) |> toList)
+    arabicRows (opened "NotoSansArabic-Regular")
+    hebrewRows (opened "NotoSansHebrew-Regular")
+    forEachList ["مرحبا ۱۲۳", "עִבְרִית", "بّلا", "أب [אב] (x) {مرحبا} < > ٤٥٦ A A", "some (ع 2) text", "َّن${fromCodePoint 8204 ?: ""}ج", "بـلا", "(שלום)!"] (\line =>
+        expect (listLength (steps line) > 0, true)
+        expect (wide (line, "Geist", 400) > 0.0, true))))

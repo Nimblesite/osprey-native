@@ -12,11 +12,13 @@ Pinned to **`shadcn@4.24.1` (`new-york-v4`, commit `a3ba5d44947e53034ac124f728e2
 
 **[SHADCN-GALLERY-ONLY] The only thing allowed in the gallery is `@osprey/shadcn`, running as Osprey compiled to wasm.** There is no interim version. A component that is not ported is absent.
 
+**[SHADCN-ACCORDION-ROOM] Everything copies shadcn exactly, with one exception, by the user's order of 17 December 2026: the Accordion's focus ring gets room.** Upstream's ring hugs the question and touches the answer. Ours reaches 8 points past the question at each side (`-mx-2 px-2`) and the answer starts 4 points lower (`pt-1`). The golden test gives upstream's file the same two changes, so every other pixel is still held to upstream.
+
 - **A direct port** of shadcn's own gallery, [ui.shadcn.com/docs/components](https://ui.shadcn.com/docs/components): every page, tab, section, preview and word, such as [Radix UI's Popover](https://ui.shadcn.com/docs/components/radix/popover). ❌ our own samples, layout or text.
-- **Painted on a canvas.** In a browser the wasm module paints the whole app, page and controls, on one canvas, from the library's styles. On a desktop the same source paints on FerroUI's canvas.
-- **❌ Imitations.** No gallery component, preview or page drawn in HTML, CSS, JavaScript, React or a picture. The gallery's host page holds the canvas and what loads it. The website's `/shadcn/` landing page is not the gallery: its design stays.
+- **[SHADCN-GALLERY-FERROUI] Painted by FerroUI.** The Osprey app produces scene frames from the library's styles. FerroUI's pinned browser backend runs in WebAssembly and renders those frames to the gallery's canvas. The desktop gallery renders the same frames through the FerroUI desktop host.
+- **❌ Imitations.** No gallery component, preview or page drawn in HTML, CSS, JavaScript, React or a picture. The gallery's host page holds the canvas and what loads it. The same holds for every other page of the website: `/shadcn/` is plain prose in the site's own styles.
 - **Accessible all the same.** A canvas is silent to a screen reader, so the module also gives the browser its one semantic tree (role, label, value, state, action), as invisible elements kept in step with the canvas. Typing, input methods and paste go through an invisible native field. These elements never draw a component.
-- **Held by tests.** A test fails if a preview's pixels do not come from the wasm module's canvas, if the gallery page has look-alike markup, or if an upstream page or preview is missing.
+- **Held by tests.** The embedded browser journey verifies that FerroUI WebAssembly rendered the canvas and that pointer and keyboard actions change the Accordion on that canvas. The gallery tests enforce the pinned inventory of upstream pages and previews and reject look-alike markup.
 
 Plan: [shadcn-gallery](../../plans/shadcn-gallery.md).
 

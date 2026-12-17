@@ -183,9 +183,7 @@ test ("every moment offered arrives on its day with its planet and time stopped"
 
 colour (theme, name, dark) = match ui::Themes::named (theme, name)
     Error _ => "#000000"
-    Success t => match dark
-        true => t.tokenDark
-        false => t.tokenLight
+    Success t => if dark => t.tokenDark else t.tokenLight
 
 test ("every text colour can be read on what it sits on, light and dark", \() => ui::Runtime::checked (\() =>
     theme = View::theme ()

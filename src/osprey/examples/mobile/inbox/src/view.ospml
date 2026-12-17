@@ -15,9 +15,9 @@ module View
     (** Whether an issue with the id `wanted` is in `model`'s items. *)
     export exists model wanted = JsonDoc::scanned model.items (\doc => containsId doc 0 (jsonLength doc "") wanted)
 
-    containsId doc index count wanted = match index >= count
-        true => false
-        false => Json::scalar doc "[${index}].id" == wanted || containsId doc ((satAdd index 1) ) count wanted
+    containsId doc index count wanted = if
+        index >= count => false
+        else => Json::scalar doc "[${index}].id" == wanted || containsId doc ((satAdd index 1) ) count wanted
 
     visible model doc prefix bookmarked =
         title = Json::scalar doc (prefix + ".title")
@@ -32,30 +32,28 @@ module View
 
     item model doc prefix bookmarked = Json::obj (Json::members [JsonDoc::strField "id" doc (prefix + ".id"), JsonDoc::numField "number" doc (prefix + ".number"), JsonDoc::strField "title" doc (prefix + ".title"), Json::strField "url" ("https://github.com/" + model.repo + "/issues/" + Json::scalar doc (prefix + ".number")), JsonDoc::strField "author" doc (prefix + ".author"), JsonDoc::numField "comments" doc (prefix + ".comments"), Json::rawField "bookmarked" (toString bookmarked), metadata model doc prefix])
 
-    detail model doc index count = match index >= count
-        true => "null"
-        false =>
+    detail model doc index count = if
+        index >= count => "null"
+        else =>
             prefix = "[${index}]"
-            match Json::scalar doc (prefix + ".id") == model.selected
-                true => item model doc prefix (saved model model.selected)
-                false => detail model doc ((satAdd index 1) ) count
+            if
+                Json::scalar doc (prefix + ".id") == model.selected => item model doc prefix (saved model model.selected)
+                else => detail model doc ((satAdd index 1) ) count
 
-    rows model doc index count output marked = match index >= count
-        true => IssueRows(elements = output, total = count, bookmarked = marked)
-        false =>
+    rows model doc index count output marked = if
+        index >= count => IssueRows(elements = output, total = count, bookmarked = marked)
+        else =>
             prefix = "[${index}]"
             bookmarked = saved model (Json::scalar doc (prefix + ".id"))
-            nextMarked = match bookmarked
-                true => (satAdd marked 1)
-                false => marked
-            nextOutput = match visible model doc prefix bookmarked
-                true => Json::append output (item model doc prefix bookmarked)
-                false => output
+            nextMarked = if bookmarked => (satAdd marked 1) else marked
+            nextOutput = if
+                visible model doc prefix bookmarked => Json::append output (item model doc prefix bookmarked)
+                else => output
             rows model doc ((satAdd index 1) ) count nextOutput nextMarked
 
-    errors model = match length model.storageError > 0 && length model.error > 0
-        true => "${model.error} ${model.storageError}"
-        false => "${model.error}${model.storageError}"
+    errors model = if
+        length model.storageError > 0 && length model.error > 0 => "${model.error} ${model.storageError}"
+        else => "${model.error}${model.storageError}"
 
     document model result selected = Json::obj (Json::members [Json::strField "repo" model.repo, Json::strField "search" model.search, Json::strField "filter" model.filter, Json::strField "status" model.status, Json::strField "error" (errors model), Json::rawField "loading" model.loading, Json::rawField "items" (Json::arr result.elements), Json::numField "total" result.total, Json::numField "bookmarked" result.bookmarked, Json::strField "selected" model.selected, Json::rawField "detail" selected])
 

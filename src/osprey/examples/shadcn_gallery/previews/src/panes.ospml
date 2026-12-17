@@ -1,0 +1,186 @@
+// [SHADCN-GALLERY-OSPREY] A laid-out preview as shapes, from the back: each box in its look, hovered or pressed, then what is in it.
+namespace preview
+
+(** Paints laid-out boxes. *)
+module Panes
+    step (x, y) = ui::LineTo(toX = x, toY = y)
+
+    turn (radius, x, y) = ui::ArcTo(radiusX = radius, radiusY = radius, rotation = 0.0, large = false, sweep = true, toX = x, toY = y)
+
+    held (area : gallery::Area, radius) = design::ColourMath::clamp (radius, 0.0, (min area.wide area.tall) / 2.0)
+
+    // A box with a radius of its own at each corner, drawn clockwise.
+    outline (area : gallery::Area, corners : design::Corners) =
+        right = area.left + area.wide
+        bottom = area.top + area.tall
+        first = held (area, corners.topLeft)
+        second = held (area, corners.topRight)
+        third = held (area, corners.bottomRight)
+        fourth = held (area, corners.bottomLeft)
+        [ui::MoveTo(toX = area.left + first, toY = area.top), step (right - second, area.top), turn (second, right, area.top + second), step (right, bottom - third), turn (third, right - third, bottom), step (area.left + fourth, bottom), turn (fourth, area.left, bottom - fourth), step (area.left, area.top + first), turn (first, area.left + first, area.top), ui::Close]
+
+    alike (corners : design::Corners) = corners.topLeft == corners.topRight && corners.topRight == corners.bottomRight && corners.bottomRight == corners.bottomLeft
+
+    even (edge : design::Edges) = edge.top == edge.right && edge.right == edge.bottom && edge.bottom == edge.left
+
+    bare (look : design::BoxStyle) =
+        border = look.border
+        look(border = border(widths = design::Styles::around 0.0))
+
+    // An even line all round, or along only the sides that have one.
+    edged (look : design::BoxStyle, lay : Lay, area : gallery::Area, depth) =
+        paint = gallery::Painter::faded (look.border.colour, look.opacity)
+        width = lay.edge.top
+        middle = gallery::Area(left = area.left + width / 2.0, top = area.top + width / 2.0, wide = area.wide - width, tall = area.tall - width)
+        dashes = if lay.dashed => [3.0, 3.0] else []
+        if
+            !(even lay.edge) => sides (look.border.colour, look.opacity, lay.edge, area, depth)
+            width <= 0.0 => []
+            else => [ui::Scenes::path (outline (middle, smaller (look.corners, width / 2.0)), ui::Line(width = width, dashes = dashes, bevel = false), paint, depth)]
+
+    smaller (corners : design::Corners, by) = design::Corners(topLeft = max 0.0 (corners.topLeft - by), topRight = max 0.0 (corners.topRight - by), bottomRight = max 0.0 (corners.bottomRight - by), bottomLeft = max 0.0 (corners.bottomLeft - by))
+
+    side (colour : design::Rgba, opacity, area : gallery::Area, depth) = if area.wide <= 0.0 || area.tall <= 0.0 => [] else gallery::Painter::fill (colour(alpha = colour.alpha * opacity), area, 0.0, depth)
+
+    sides (colour, opacity, edge : design::Edges, area : gallery::Area, depth) =
+        top = side (colour, opacity, area(tall = edge.top), depth)
+        bottom = side (colour, opacity, area(top = area.top + area.tall - edge.bottom, tall = edge.bottom), depth)
+        left = side (colour, opacity, area(wide = edge.left), depth)
+        right = side (colour, opacity, area(left = area.left + area.wide - edge.right, wide = edge.right), depth)
+        listConcat (listConcat top bottom) (listConcat left right)
+
+    solid (paint, corners, opacity, area, depth) = mapList (gallery::Painter::filled (paint, opacity), \one => ui::Scenes::path (outline (area, corners), ui::Fill, one, depth))
+
+    // A box whose corners differ: its shadows and ring as the painter draws them, then its own fill.
+    uneven (look : design::BoxStyle, area, depth) =
+        hollow = look(paint = design::NoPaint, overlay = design::NoPaint)
+        fills = listConcat (solid (look.paint, look.corners, look.opacity, area, depth)) (solid (look.overlay, look.corners, look.opacity, area, depth))
+        listConcat (gallery::Painter::box (bare hollow, area, depth)) fills
+
+    skin (look : design::BoxStyle, lay : Lay, area, depth) =
+        body = if alike look.corners => gallery::Painter::box (bare look, area, depth) else uneven (look, area, depth)
+        listConcat body (edged (look, lay, area, depth))
+
+    cut (area : gallery::Area, limit : gallery::Area) =
+        left = max area.left limit.left
+        top = max area.top limit.top
+        right = min (area.left + area.wide) (limit.left + limit.wide)
+        bottom = min (area.top + area.tall) (limit.top + limit.tall)
+        gallery::Area(left = left, top = top, wide = max 0.0 (right - left), tall = max 0.0 (bottom - top))
+
+    near (one, other) = abs (one - other) < 1.5
+
+    // A square corner lying on a round corner of what shows it is round as well.
+    rounded (own, other, across, down) = if own < other && across && down => other else own
+
+    trimmed (corners : design::Corners, area : gallery::Area, clip : Clip) =
+        limit = clip.area
+        left = near (area.left, limit.left)
+        top = near (area.top, limit.top)
+        right = near (area.left + area.wide, limit.left + limit.wide)
+        bottom = near (area.top + area.tall, limit.top + limit.tall)
+        round = clip.corners
+        design::Corners(topLeft = rounded (corners.topLeft, round.topLeft, left, top), topRight = rounded (corners.topRight, round.topRight, right, top), bottomRight = rounded (corners.bottomRight, round.bottomRight, right, bottom), bottomLeft = rounded (corners.bottomLeft, round.bottomLeft, left, bottom))
+
+    // A canvas cannot clip (Nimblesite/osprey#628): a box is cut to what shows it, and takes the round corners it reaches.
+    clipped (look : design::BoxStyle, lay, area, limit, depth) = match limit
+        None => skin (look, lay, area, depth)
+        Some clip =>
+            kept = cut (area, clip.area)
+            if kept.wide <= 0.0 || kept.tall <= 0.0 => [] else skin (look(corners = trimmed (look.corners, kept, clip)), lay, kept, depth)
+
+    shows (limit : Option<Clip>, x, y) = match limit
+        None => true
+        Some clip => gallery::Areas::contains (clip.area, x, y)
+
+    live (touch : Touch, node : Grown) = if
+        touch.held == node.piece.number => listConcat node.dress.hovered node.dress.pressed
+        listContains touch.over node.piece.number => node.dress.hovered
+        else => []
+
+    // Edits above change the words below, so every look under them is made again.
+    worn (node : Grown, edits, above : Option<design::BoxStyle>) = match above
+        None => design::Styles::styled (node.look, edits)
+        Some look => design::Styles::styled (design::Styles::styled (design::Styles::inside look, node.dress.rest), edits)
+
+    // As much of `text` as its box shows, since a canvas cannot cut a letter.
+    showing (limit : Option<Clip>, look : design::BoxStyle, text, left : float) = match limit
+        None => text
+        Some clip =>
+            room = clip.area.left + clip.area.wide - left
+            wide = gallery::Painter::wide (look, text)
+            count = floatToInt (toFloat (length text) * room / wide) ?: 0
+            if wide <= room + 1.0 => text else substring (text, 0, max 0 count) ?: text
+
+    words (look : design::BoxStyle, number, share, changed, left, top, limit, depth) = \(all, run : Run) =>
+        mine = if changed && run.owner == number => look else run.look
+        middle = top + run.y + mine.text.lineHeight / 2.0
+        if shows (limit, left + run.x + 1.0, middle) => listConcat all (gallery::Painter::words (mine(opacity = share), showing (limit, mine, run.text, left + run.x), left + run.x, top + run.y, depth)) else all
+
+    picture (theme, arts, turn, node : Grown, look, area : gallery::Area, limit, depth) = match mapGet arts "${node.piece.art}"
+        Error _ => []
+        Success art => if shows (limit, area.left + area.wide / 2.0, area.top + area.tall / 2.0) => Arts::drawn (theme, Arts::turned (art, turn), look, area, depth) else []
+
+    // A text field's words use its inline direction and the padding on that side.
+    entered (node : Grown, look : design::BoxStyle, area : gallery::Area, depth) = if
+        node.piece.kind != Entry => []
+        else =>
+            lay = node.dress.lay
+            high = if lay.kept => area.top + lay.edge.top + lay.pad.top else area.top + (area.tall - look.text.lineHeight) / 2.0
+            left = area.left + lay.edge.left + lay.pad.left
+            right = area.left + area.wide - lay.edge.right - lay.pad.right
+            wide = gallery::Painter::wide (look, node.piece.text)
+            inset = Arranging::textInset (look, max 0.0 (right - left - wide))
+            x = if lay.mirrored => right - wide - inset else left + inset
+            gallery::Painter::words (look, node.piece.text, x, high, depth)
+
+    place (spot : Spot) =
+        lay = spot.box.node.dress.lay
+        if lay.level != 0 => lay.level * 2 else if lay.standing == InFlow => 0 else 1
+
+    // Boxes lifted out of the flow, and those with a level, are drawn over the rest.
+    ordered spots = if isEmpty (filterList (spots, \(one : Spot) => place one != 0)) => spots else listSortBy spots (\(one : Spot, other : Spot) => satSub (place one) (place other))
+
+    within (box : Boxed, look : design::BoxStyle, area, limit) =
+        corners = look.corners
+        if !box.node.dress.lay.clips => limit else match limit
+            None => Some(value = Clip(area = area, corners = corners))
+            Some clip =>
+                kept = cut (area, clip.area)
+                Some(value = Clip(area = kept, corners = trimmed (corners, kept, clip)))
+
+    // How far through its round of `period` milliseconds the clock is, from 0 to 1.
+    round (touch : Touch, period) = touch.clock / period - floor (touch.clock / period)
+
+    // How far a spinner has turned: once round each second.
+    turned (touch : Touch, lay : Lay) = if lay.motion == Spinning => lay.turn + 360.0 * round (touch, 1000.0) else lay.turn
+
+    // How much of a skeleton shows: all, half after a second, and all again after two, on the curve of `animate-pulse`.
+    showingNow (touch : Touch, lay : Lay) =
+        at = 2.0 * round (touch, 2000.0)
+        eased = \x => gallery::Movement::eased ([0.4, 0.0, 0.6, 1.0], x)
+        if
+            lay.motion != Pulsing => 1.0
+            at < 1.0 => 1.0 - 0.5 * eased at
+            else => 0.5 + 0.5 * eased (at - 1.0)
+
+    pane (theme, arts, touch : Touch, box : Boxed, left : float, top : float, share : float, above : Option<design::BoxStyle>, limit : Option<Clip>, depth) =
+        node = box.node
+        edits = live (touch, node)
+        look = worn (node, edits, above)
+        all = share * look.opacity * showingNow (touch, node.dress.lay)
+        seen = look(opacity = all)
+        area = gallery::Area(left = left, top = top, wide = box.wide, tall = box.tall)
+        below = if isEmpty edits && above == None => None else Some(value = look)
+        inner = within (box, look, area, limit)
+        own = listConcat (clipped (seen, node.dress.lay, area, limit, depth)) (listConcat (picture (theme, arts, turned (touch, node.dress.lay), node, seen, area, limit, depth)) (entered (node, seen, area, depth)))
+        said = foldList (box.runs, own, words (seen, node.piece.number, all, below != None, left, top, inner, depth))
+        foldList (ordered box.spots, said, \(sofar, spot : Spot) => if spot.box.node.dress.lay.hidden => sofar else listConcat sofar (pane (theme, arts, touch, spot.box, left + spot.x, top + spot.y, all, below, inner, depth)))
+
+    (** What draws `box` and everything in it, its corner at `left`, `top`. `arts` holds the pictures by their numbers. *)
+    export drawn (theme, arts, touch, box, left, top, depth) = pane (theme, arts, touch, box, left, top, 1.0, None, None, depth)
+
+    (** The same, cut to its own box, whose corners turn by `corner`: what a page's frame shows. *)
+    export framed (theme, arts, touch, box : Boxed, left, top, corner) =
+        area = gallery::Area(left = left, top = top, wide = box.wide, tall = box.tall)
+        pane (theme, arts, touch, box, left, top, 1.0, None, Some(value = Clip(area = area, corners = design::Styles::rounded corner)), 0)

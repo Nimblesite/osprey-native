@@ -55,9 +55,9 @@ module Browse
     // Two minutes, in milliseconds; a longer walk reports `truncated` with what it measured.
     walkDeadline () = 120000
 
-    cancelling walk = match walk.walkStage == "measuring"
-        true => [Requests::ask ("cancel:${walk.walkNumber}", ui::Cancel(cancelled = walk.walkTicket))]
-        false => []
+    cancelling walk = if
+        walk.walkStage == "measuring" => [Requests::ask ("cancel:${walk.walkNumber}", ui::Cancel(cancelled = walk.walkTicket))]
+        else => []
 
     (** Opens `folder` and asks the host to measure it under a new ticket, cancelling a walk still running; only the new ticket's completion is accepted. *)
     export measure (store, folder) =
@@ -80,22 +80,22 @@ module Browse
     // chosen path, empty when it was cancelled.
     chosen (store, path) =
         place = store.place
-        match path == ""
-            true => Runtime::step store
-            false => measure (store(place = place(chosenFolders = Pick::either (listContains place.chosenFolders path, place.chosenFolders, listAppend place.chosenFolders path))), path)
+        if
+            path == "" => Runtime::step store
+            else => measure (store(place = place(chosenFolders = Pick::either (listContains place.chosenFolders path, place.chosenFolders, listAppend place.chosenFolders path))), path)
 
     (** Applies a completion: the open folder's walk or a chosen folder. A completion under any other ticket is stale or needs no answer, and changes nothing. *)
-    export completed (store, ticket, outcome) = match ticket == store.walk.walkTicket
-        true => finished (store, outcome)
-        false => match ticket == "choose"
-            false => Runtime::step store
-            true => match outcome
+    export completed (store, ticket, outcome) = if
+        ticket == store.walk.walkTicket => finished (store, outcome)
+        else => if
+            !(ticket == "choose") => Runtime::step store
+            else => match outcome
                 Success path => chosen (store, path)
                 Error _ => Runtime::step store
 
-    up store = match Disk::isRoot (store.place.osName, store.place.openFolder)
-        true => Runtime::step store
-        false => measure (store, Disk::parent (store.place.osName, store.place.openFolder))
+    up store = if
+        Disk::isRoot (store.place.osName, store.place.openFolder) => Runtime::step store
+        else => measure (store, Disk::parent (store.place.osName, store.place.openFolder))
 
     (** Applies a tap: Up, Rescan, Choose Folder, a folder of the path, or Show in the file manager. *)
     export tapped (store, action) = match action
@@ -108,9 +108,9 @@ module Browse
 
     // A listing row opens only a folder the walk could enter; a file, a link or an unreadable folder stays put.
     entered (store, path) = match Measured::child (Measured::decode (perform ui::Slices.fetch "measured", store.place.openFolder), path)
-        Success item => match item.itemFolder && item.itemLink == false && item.itemGuarded == false
-            true => measure (store, path)
-            false => Runtime::step store
+        Success item => if
+            item.itemFolder && item.itemLink == false && item.itemGuarded == false => measure (store, path)
+            else => Runtime::step store
         Error _ => Runtime::step store
 
     (** Applies a row choice: a place in the sidebar, or a folder in the listing. *)
@@ -155,9 +155,9 @@ module App
     walkJson value = JsonObject [Doc::str ("ticket", value.walkTicket), Doc::num ("number", value.walkNumber), Doc::str ("stage", value.walkStage), Doc::str ("problem", value.walkProblem)]
 
     // The host-held walk is read before the handler block, and only once a walk is ready: until then the listing shows none.
-    walked store = match store.walk.walkStage == "ready"
-        true => Measured::decode (perform ui::Slices.fetch "measured", store.place.openFolder)
-        false => Measured::nothing store.place.openFolder
+    walked store = if
+        store.walk.walkStage == "ready" => Measured::decode (perform ui::Slices.fetch "measured", store.place.openFolder)
+        else => Measured::nothing store.place.openFolder
 
     (** The four regions: the window's split, the places sidebar, the open folder's page and its listing, each rebuilt only when a slice it read changed. The listing reads the host-held walk, which changes only with the walk slice. *)
     export regions (before, store, frames, _) =

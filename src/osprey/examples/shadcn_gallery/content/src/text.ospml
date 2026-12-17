@@ -15,9 +15,9 @@ module Text
     export opens (text, marks) = length (filterList (marks, \mark => startsWith (text, mark))) > 0
 
     (** Removes one trailing mark when it is present. *)
-    export withoutEnd (text, mark) = match endsWith (text, mark)
-        true => take text (satSub (length text) (length mark))
-        false => text
+    export withoutEnd (text, mark) = if
+        endsWith (text, mark) => take text (satSub (length text) (length mark))
+        else => text
 
     // Lines joined as one sentence, as a browser wraps them.
     export sentence text = join (mapList (lines text, trim)) " "

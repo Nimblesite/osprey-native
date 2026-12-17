@@ -50,9 +50,9 @@ module View
     options (from, to, by, unit) = mapList (toList (range (0, satAdd (intDiv (satSub to from) by) 1)), \i => Ui::choice (toString (satAdd from (satMul i by)), "${toString (satAdd from (satMul i by))}${unit}"))
 
     // A mended lightness may fall between the steps offered, and is then offered too.
-    offering (choices, value, unit) = match length (filterList (choices, \c => c.choiceKey == toString value)) > 0
-        true => choices
-        false => listConcat [Ui::choice (toString value, "${toString value}${unit}")] choices
+    offering (choices, value, unit) = if
+        length (filterList (choices, \c => c.choiceKey == toString value)) > 0 => choices
+        else => listConcat [Ui::choice (toString value, "${toString value}${unit}")] choices
 
     (** The choices a theme is made of. *)
     export choices () =
@@ -71,9 +71,9 @@ module View
 
     figure v = "${decimal v.ratio} to 1"
 
-    result v = match Board::passes v
-        true => Ui::badge ("Readable", (Symbols::name ui::Check), ui::Good)
-        false => Ui::badge ("Too faint", (Symbols::name ui::Warning), ui::Danger)
+    result v = if
+        Board::passes v => Ui::badge ("Readable", (Symbols::name ui::Check), ui::Good)
+        else => Ui::badge ("Too faint", (Symbols::name ui::Warning), ui::Danger)
 
     detail (r, theme) = match filterList (worn (theme, r), \s => s.sample.label == r.picked)
         [s, ..._] =>
@@ -86,9 +86,9 @@ module View
         _ => [Ui::badge ("${toString (length names)} too faint to read", (Symbols::name ui::Warning), ui::Danger), Ui::text (join names ", ")]
 
     // Mending moves the brand colour, so it is offered only when the brand is what cannot be read.
-    mend r = match Recipes::legible r >= 4.5
-        true => []
-        false => [Ui::button ("Make it readable", (Symbols::name ui::Sparkle), Mend)]
+    mend r = if
+        Recipes::legible r >= 4.5 => []
+        else => [Ui::button ("Make it readable", (Symbols::name ui::Sparkle), Mend)]
 
     (** The picked sample's figures, then everything that fails. *)
     export report () =

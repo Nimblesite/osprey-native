@@ -1,5 +1,5 @@
-// The /shadcn/ section: it wears the package's own theme, its landing page prints what the
-// package's table holds, and everything on it can be read and driven.
+// The /shadcn/ section: it wears the site's own styles, draws shadcn only with FerroUI on the gallery's
+// canvas, prints what the package answers, and everything on it can be read and driven.
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -8,6 +8,9 @@ import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
 
 const contractProject = fileURLToPath(new URL("./shadcn_contract/", import.meta.url));
+// A Linux runner has no GPU, so WebGL2 is drawn by the processor. Only these canvas pages ask for it: it slows every other page.
+test.use({ launchOptions: { args: process.platform === "linux"
+  ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage"] : [] } });
 const PAGES = ["/shadcn/", "/shadcn/components/", "/shadcn/start/"];
 
 let checkedContract;
@@ -42,8 +45,10 @@ const contrasts = (page) => page.evaluate(() => {
   while (walker.nextNode()) {
     const element = walker.currentNode.parentElement;
     if (!walker.currentNode.textContent.trim() || !element.checkVisibility({ opacityProperty: true }) || element.closest("script, option, progress, .visually-hidden")) continue;
+    const ink = getComputedStyle(element).color;
+    if (element.closest(".ferroui-accessibility-host") && window.probe.paint(ink)[3] === 0) continue;
     const under = window.probe.behind(element);
-    found.push({ text: walker.currentNode.textContent.trim().slice(0, 40), ratio: window.probe.ratio(window.probe.paint(...under, getComputedStyle(element).color), window.probe.paint(...under)) });
+    found.push({ text: walker.currentNode.textContent.trim().slice(0, 40), ratio: window.probe.ratio(window.probe.paint(...under, ink), window.probe.paint(...under)) });
   }
   return found.sort((a, b) => a.ratio - b.ratio);
 });
@@ -66,14 +71,13 @@ async function open(page, where, colorScheme = "light") {
   await page.evaluate(installProbe);
 }
 
-test("The section wears the package's theme inside the same site, reads well, fits every width and opens from the home page", async ({ page, request }, testInfo) => {
+test("The section holds no HTML or CSS copy of shadcn, reads well, fits every width and opens from the home page", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("response", (response) => { if (response.status() >= 400) errors.push(`HTTP ${response.status()} for ${response.url()}`); });
 
   await open(page, "/");
-  await expect(page.locator("html")).not.toHaveAttribute("data-section", /.*/);
   const shellOf = () => page.locator("header.site-header, nav[aria-label='Primary'], footer.site-footer, #theme-toggle").evaluateAll((all) => all.map((one) => one.id || one.className));
   const shell = await shellOf();
   // shadcn is tucked under Design Systems, which opens by mouse and keyboard and closes on Escape, a click elsewhere or Tab.
@@ -107,25 +111,17 @@ test("The section wears the package's theme inside the same site, reads well, fi
   await expect(page.locator("h1")).toHaveText("The shadcn look, in the browser and beyond.");
 
   const sitemap = await (await request.get(`${serverHandle.url}/sitemap.xml`)).text();
-  const declared = [...fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/css/shadcn.css"), "utf8")
-    .matchAll(/^ {2}--([a-z-]+): light-dark\((oklch\(.+?\)), (oklch\(.+\))\);$/gm)].map(([, name, light, dark]) => [name, [light, dark]]);
-  const ours = declared.filter(([name]) => name === "strong" || name === "focus");
-  const theirs = declared.filter(([name]) => name !== "strong" && name !== "focus");
-  expect(ours).toHaveLength(2);
-  expect(theirs.length).toBeGreaterThanOrEqual(16);
-  const { neutral } = websiteContract();
-  expect(Object.keys(neutral)).toHaveLength(31);
-  for (const [name, sides] of theirs) expect(sides, `--${name} is the package's`).toEqual(neutral[name]);
-
   for (const [index, where] of PAGES.entries()) {
     expect(sitemap).toContain(`<loc>https://nimblesite.github.io/osprey-native${where}</loc>`);
     for (const scheme of ["light", "dark"]) {
       for (const [width, height] of [[1440, 900], [375, 812], [900, 800]]) {
         await page.setViewportSize({ width, height });
         await open(page, where, scheme);
-        await expect(page.locator("html")).toHaveAttribute("data-section", "shadcn");
+        // [SHADCN-GALLERY-ONLY] No imitation of a component, in any form, on any page of the section.
+        await expect(page.locator("main :is([class*='ui-'], [data-style], [data-variant], iframe, img, button, input, select, textarea, details, dialog, progress, table)").and(page.locator(":not(.shadcn-gallery *)"))).toHaveCount(0);
+        expect(await page.locator("link[rel='stylesheet']").evaluateAll((all) => all.map((one) => new URL(one.href).pathname).filter((name) => /^\/css\/shadcn/.test(name)))).toEqual([]);
         await expect(page.locator("h1")).toHaveCount(1);
-        await expect(page.locator('.ui-nav a[aria-current="page"]')).toHaveText(["Overview", "Components", "Get started"][index]);
+        await expect(page.locator('.section-nav a[aria-current="page"]')).toHaveText(["Overview", "Components", "Get started"][index]);
         expect(await fits(page), `${where} ${scheme} fits ${width}px`).toBe(true);
         const worst = await contrasts(page);
         expect(worst.length).toBeGreaterThan(20);
@@ -144,11 +140,45 @@ async function trackWasmStarts(page) {
     WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
       construct(target, args) {
         const instance = Reflect.construct(target, args);
-        window.galleryInstances++;
+        if (typeof instance.exports.osprey_app_open === "function") window.galleryInstances++;
         return instance;
       },
     });
   });
+}
+
+async function canvasCorner(page, canvas) {
+  const box = await canvas.boundingBox();
+  if (!box) return [];
+  const pixel = await page.screenshot({
+    clip: { x: Math.ceil(box.x) + 1, y: Math.ceil(box.y) + 1, width: 1, height: 1 }, scale: "css",
+  });
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+    const input = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const sample = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    sample.drawImage(input, 0, 0);
+    input.close();
+    return [...sample.getImageData(0, 0, 1, 1).data];
+  }, pixel.toString("base64"));
+}
+
+async function focusGalleryButton(page, gallery, button) {
+  const application = gallery.getByRole("application");
+  const id = await button.getAttribute("id");
+  await application.focus();
+  for (let step = 0; step < 12; step++) {
+    const active = await application.getAttribute("aria-activedescendant");
+    if (active === id) break;
+    await page.keyboard.press("Tab");
+    await expect.poll(() => application.getAttribute("aria-activedescendant")).not.toBe(active);
+  }
+  await expect(application).toHaveAttribute("aria-activedescendant", id);
+}
+
+async function pressGalleryButton(page, gallery, button) {
+  await focusGalleryButton(page, gallery, button);
+  await page.keyboard.press("Enter");
 }
 
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {
@@ -169,12 +199,10 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   const canvas = gallery.locator("canvas").first();
   await expect(canvas).toBeVisible();
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
-  await expect.poll(() => canvas.evaluate((surface) =>
-    Array.from(surface.getContext("2d").getImageData(1, 1, 1, 1).data)
-  )).toEqual([10, 10, 10, 255]);
+  await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
   const accordion = gallery.getByRole("button", { name: "Accordion", exact: true });
   await expect(accordion).toHaveCSS("pointer-events", "none");
-  await expect(gallery.getByRole("button")).toHaveCount(68);
+  await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(68);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {
@@ -185,7 +213,7 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`components-index-${width}.png`) });
   }
   await expect(accordion).toBeEnabled();
-  await accordion.press("Enter");
+  await accordion.dispatchEvent("click");
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
   await expect(page).toHaveTitle("Accordion | Osprey Native");
   await expect(page.getByRole("heading", { name: "Accordion", level: 1 })).toHaveCount(1);
@@ -201,7 +229,7 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   const bundle = process.env.SHADCN_GALLERY_BUNDLE;
   if (!bundle) {
     const response = await request.get(`${serverHandle.url}/shadcn/components/`);
-    expect(await response.text()).not.toContain("/shadcn/components/host.js");
+    expect(await response.text()).not.toContain("/shadcn/components/assets/");
     return;
   }
   const routes = JSON.parse(fs.readFileSync(path.join(bundle, "routes.json"), "utf8"));
@@ -210,7 +238,7 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   for (const { url } of routes) {
     const response = await request.get(`${serverHandle.url}${url}`);
     expect(response.status(), url).toBe(200);
-    expect(await response.text(), url).toMatch(/src="\/shadcn\/components\/host\.js\?v=[0-9a-f]{12}"/);
+    expect(await response.text(), url).toMatch(/<script type="module" src="\/shadcn\/components\/assets\/[0-9a-f]{12}\/host\.js"/);
   }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -227,16 +255,15 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     const returns = gallery.getByRole("button", { name: "What is your return policy?" });
     await expect(gallery.getByRole("button", { name: "How can I contact customer support?" })).toBeVisible();
     const shippingPanel = async () => {
-      const gap = await returns.evaluate((button) => Number.parseFloat(button.style.top));
-      const end = await shipping.evaluate((button) => Number.parseFloat(button.style.top) + Number.parseFloat(button.style.height));
-      return gap - end;
+      const [before, after] = await Promise.all([shipping.boundingBox(), returns.boundingBox()]);
+      return before && after ? after.y - before.y - before.height : NaN;
     };
     await expect.poll(shippingPanel).toBeGreaterThan(20);
     await expect(returns).toBeEnabled();
-    await returns.press("Enter");
+    await returns.dispatchEvent("click");
     await expect.poll(shippingPanel).toBeLessThan(5);
     await expect(shipping).toBeEnabled();
-    await shipping.press("Enter");
+    await shipping.dispatchEvent("click");
     await expect.poll(shippingPanel).toBeGreaterThan(20);
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${family}-accordion.png`) });
   }
@@ -244,10 +271,10 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   const base = gallery.getByRole("button", { name: "Base UI", exact: true });
   const aria = gallery.getByRole("button", { name: "React Aria", exact: true });
   await expect(base).toBeEnabled();
-  await base.press("Enter");
+  await base.dispatchEvent("click");
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
   await expect(aria).toBeEnabled();
-  await aria.press("Enter");
+  await aria.dispatchEvent("click");
   await expect(page).toHaveURL(/\/shadcn\/components\/aria\/accordion\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
@@ -255,6 +282,360 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   await expect(page).toHaveURL(/\/shadcn\/components\/aria\/accordion\/$/);
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   expect(errors).toEqual([]);
+});
+
+for (const family of ["base", "aria", "radix"]) {
+  test(`FerroUI WASM opens the largest ${family} articles [SHADCN-GALLERY-FERROUI]`, async ({ page }) => {
+    const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+    if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
+    const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const firstTab = gallery.getByRole("button", { name: "Base UI", exact: true });
+    const diagnostics = page.locator("#osprey-diagnostics");
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    for (const slug of ["chart", "code-block", "data-table", "message-scroller", "sidebar"]) {
+      await test.step(`${family}/${slug}`, async () => {
+        const url = new URL(`shadcn/components/${family}/${slug}/`, site);
+        const response = await page.goto(url.href, { waitUntil: "domcontentloaded" });
+        expect(response?.status(), url.pathname).toBe(200);
+        await expect(firstTab.or(diagnostics.filter({ visible: true })).first()).toBeVisible();
+        expect.soft(await diagnostics.textContent(), url.pathname).toBe("");
+        if (await diagnostics.isVisible()) return;
+        await expect(firstTab).toBeEnabled();
+        await expect(gallery.locator("canvas")).toHaveCount(1);
+      });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GALLERY-FERROUI]", async ({ page }, testInfo) => {
+  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+  if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
+  await page.addInitScript(() => {
+    const contexts = new WeakMap();
+    const glDraws = new WeakMap();
+    let canvas2dDraws = 0;
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+      const context = Reflect.apply(getContext, this, [kind, ...options]);
+      if (context !== null) contexts.set(this, kind);
+      return context;
+    };
+    const canvas2d = CanvasRenderingContext2D.prototype;
+    for (const method of ["fill", "fillRect", "fillText", "stroke", "strokeRect", "strokeText", "drawImage", "putImageData"]) {
+      const draw = canvas2d[method];
+      canvas2d[method] = function (...args) {
+        canvas2dDraws += 1;
+        return Reflect.apply(draw, this, args);
+      };
+    }
+    const gl = WebGL2RenderingContext.prototype;
+    for (const method of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "blitFramebuffer"]) {
+      const draw = gl[method];
+      gl[method] = function (...args) {
+        const result = Reflect.apply(draw, this, args);
+        glDraws.set(this.canvas, (glDraws.get(this.canvas) ?? 0) + 1);
+        return result;
+      };
+    }
+    window.galleryRenderer = (canvas) => ({
+      kind: contexts.get(canvas), glDraws: glDraws.get(canvas) ?? 0, canvas2dDraws,
+    });
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const modules = new Map();
+  page.on("response", (response) => {
+    const pathname = new URL(response.url()).pathname;
+    if (/\.wasm(?:\.br)?$/.test(pathname)) {
+      const headers = response.headers();
+      modules.set(pathname, {
+        status: response.status(), contentType: headers["content-type"], contentEncoding: headers["content-encoding"],
+      });
+    }
+  });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+  const response = await page.goto(new URL("shadcn/components/base/accordion/", site).href);
+  expect(response?.status()).toBe(200);
+  const hostScript = page.locator('script[type="module"][src$="/host.js"]');
+  await expect(hostScript).toHaveCount(1);
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const canvas = gallery.locator("canvas");
+  await expect(canvas.first()).toBeVisible();
+  await expect(canvas).toHaveCount(1);
+  const host = await hostScript.getAttribute("src");
+  const assets = new URL(".", new URL(host, page.url())).pathname;
+  const app = modules.get(`${assets}app.wasm`);
+  const ferro = modules.get(`${assets}ferroui_osprey_page.wasm.br`);
+  expect(app).toMatchObject({ status: 200, contentType: "application/wasm" });
+  expect(ferro).toMatchObject({ status: 200, contentType: "application/octet-stream" });
+  if (!deployedSite) {
+    expect(app.contentEncoding).toBeUndefined();
+    expect(ferro.contentEncoding).toBeUndefined();
+  }
+  const renderer = () => canvas.evaluate((surface) => window.galleryRenderer(surface));
+  await expect.poll(async () => (await renderer()).kind).toBe("webgl2");
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(0);
+  await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion-initial.png") });
+
+  const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
+  const returns = gallery.getByRole("button", { name: "What is your return policy?", exact: true });
+  const support = gallery.getByRole("button", { name: "How can I contact customer support?", exact: true });
+  const gap = async (before, after) => {
+    const [a, b] = await Promise.all([before.boundingBox(), after.boundingBox()]);
+    return a && b ? b.y - a.y - a.height : NaN;
+  };
+  await expect(shipping).toBeEnabled();
+  await expect(returns).toBeEnabled();
+  await expect(support).toBeEnabled();
+  await expect.poll(() => gap(shipping, returns)).toBeGreaterThan(20);
+  const before = await renderer();
+  const box = await returns.boundingBox();
+  expect(box).not.toBeNull();
+  // [SHADCN-ACCORDION-ROOM] The 384-point trigger has eight more points on each side for its focus ring.
+  expect(Math.round(box.width)).toBe(400);
+  await page.mouse.click(box.x + 3, box.y + box.height / 2);
+  await expect.poll(() => gap(returns, support)).toBeGreaterThan(20);
+  await expect.poll(() => gap(shipping, returns)).toBeLessThanOrEqual(5);
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(before.glDraws);
+
+  const moved = await returns.boundingBox();
+  expect(moved).not.toBeNull();
+  await page.mouse.click(moved.x + moved.width - 3, moved.y + moved.height / 2);
+  await expect.poll(() => gap(returns, support)).toBeLessThanOrEqual(5);
+
+  const clicked = await renderer();
+  await pressGalleryButton(page, gallery, shipping);
+  await expect.poll(() => gap(shipping, returns)).toBeGreaterThan(20);
+  await expect.poll(() => gap(returns, support)).toBeLessThanOrEqual(5);
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(clicked.glDraws);
+  expect((await renderer()).canvas2dDraws).toBe(0);
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+  await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion.png") });
+});
+
+async function openGoldenPage(page, route, colorScheme) {
+  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+  expect(deployedSite ?? process.env.SHADCN_GALLERY_BUNDLE).toBeTruthy();
+  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+  await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+  const response = await page.goto(new URL(route, site).href);
+  expect(response?.status()).toBe(200);
+}
+
+function matchGalleryGoldens(shots, fixture) {
+  const goldens = fileURLToPath(new URL(`./goldens/${fixture}/`, import.meta.url));
+  const args = ["goldens", shots, goldens, "--allow", "0", "--shade", "0"];
+  if (process.env.OSPREY_UPDATE_GOLDENS === "1") args.push("--update");
+  execFileSync(process.env.OSPREY_NATIVE ?? "osprey-native", args, { stdio: "inherit" });
+}
+
+const goldenThemes = process.env.SHADCN_GALLERY_GOLDENS === "1" ? ["light", "dark"] : [];
+for (const colorScheme of goldenThemes) {
+  for (const family of ["base", "aria", "radix"]) {
+    test(`FerroUI WASM Accordion goldens in ${family} ${colorScheme} [SHADCN-ACCORDION-ROOM]`, async ({ page }, testInfo) => {
+      await openGoldenPage(page, `shadcn/components/${family}/accordion/`, colorScheme);
+      const gallery = page.getByRole("region", { name: "Component gallery" });
+      const canvas = gallery.locator("canvas");
+      const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
+      const returns = gallery.getByRole("button", { name: "What is your return policy?", exact: true });
+      await expect(shipping).toBeEnabled();
+      const gap = async () => {
+        const [first, second] = await Promise.all([shipping.boundingBox(), returns.boundingBox()]);
+        return second.y - first.y - first.height;
+      };
+      await expect.poll(gap).toBeGreaterThan(20);
+      const bounds = await canvas.boundingBox();
+      const shots = testInfo.outputPath("shots");
+      const capture = async (state) => {
+        // Browser focus can scroll the document. Keep the crop anchored to the same part of the canvas.
+        const surface = await canvas.boundingBox();
+        const clip = { x: surface.x + 390, y: Math.ceil(surface.y) + 218, width: 660, height: 320 };
+        await page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+      };
+      await capture("expanded");
+
+      const trigger = await shipping.boundingBox();
+      await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
+      await page.mouse.move(bounds.x + 300, bounds.y + 140);
+      await expect.poll(gap).toBeLessThanOrEqual(5);
+      await capture("closed");
+
+      await focusGalleryButton(page, gallery, shipping);
+      await capture("keyboard-focus");
+      expect(await page.locator("#osprey-diagnostics").textContent()).toBe("");
+
+      matchGalleryGoldens(shots, `accordion/macos-26/${colorScheme}/${family}`);
+    });
+  }
+
+  test(`FerroUI WASM Select goldens in ${colorScheme} [SHADCN-GALLERY-FERROUI]`, async ({ page }, testInfo) => {
+    await openGoldenPage(page, "shadcn/components/base/select/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const select = gallery.getByRole("button", { name: /^Select a fruit/ }).first();
+    await select.scrollIntoViewIfNeeded();
+    const trigger = await select.boundingBox();
+    expect(trigger).not.toBeNull();
+    const clip = { x: Math.floor(trigger.x) - 34, y: Math.floor(trigger.y) - 140, width: 260, height: 315 };
+    const shots = testInfo.outputPath("shots");
+    const capture = (state) => page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+    const choice = gallery.getByLabel("Blueberry", { exact: true }).first();
+    const last = gallery.getByLabel("Pineapple", { exact: true }).first();
+
+    await expect(last).toHaveCount(0);
+    await capture("closed");
+    await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
+    await expect(choice).toBeVisible();
+    await expect(last).toBeVisible();
+    const option = await choice.boundingBox();
+    expect(option).not.toBeNull();
+    await page.mouse.move(clip.x - 10, trigger.y);
+    await capture("open");
+    await page.mouse.click(option.x + option.width / 2, option.y + option.height / 2);
+    await expect(last).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: /^Blueberry/ }).first()).toBeVisible();
+    await page.mouse.move(clip.x - 10, trigger.y);
+    await capture("selected");
+    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    matchGalleryGoldens(shots, `select/macos-26/${colorScheme}`);
+  });
+
+  test(`FerroUI WASM Direction goldens in ${colorScheme} [SHADCN-GALLERY-SAME]`, async ({ page }, testInfo) => {
+    await openGoldenPage(page, "shadcn/components/base/direction/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const email = gallery.getByLabel("البريد الإلكتروني", { exact: true }).first();
+    await expect(email).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "تسجيل الدخول", exact: true }).first()).toBeVisible();
+    const field = await email.boundingBox();
+    expect(field).not.toBeNull();
+    const clip = { x: Math.floor(field.x) - 24, y: Math.floor(field.y) - 133, width: 400, height: 278 };
+    const shots = testInfo.outputPath("shots");
+    await page.screenshot({ path: path.join(shots, "arabic-form.png"), clip, scale: "css" });
+    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    matchGalleryGoldens(shots, `direction/macos-26/${colorScheme}`);
+  });
+
+  test(`FerroUI WASM source disclosure goldens in ${colorScheme} [SHADCN-GALLERY-CODE]`, async ({ page }, testInfo) => {
+    await openGoldenPage(page, "shadcn/components/base/accordion/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const view = gallery.getByRole("button", { name: "View Code, accordion-demo", exact: true });
+    const copy = gallery.getByRole("button", { name: "Copy code, accordion-demo", exact: true });
+    await view.scrollIntoViewIfNeeded();
+    const button = await view.boundingBox();
+    expect(button).not.toBeNull();
+    const canvas = gallery.locator("canvas");
+    const shots = testInfo.outputPath("shots");
+    const capture = async (state, height) => {
+      const surface = await canvas.boundingBox();
+      const clip = { x: surface.x + 390, y: Math.ceil(surface.y) + 525, width: 660, height };
+      await page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+    };
+    await capture("collapsed", 106);
+    await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+    await expect(copy).toBeVisible();
+    await page.mouse.move(300, 200);
+    await capture("expanded", 325);
+    matchGalleryGoldens(shots, `source/macos-26/${colorScheme}`);
+  });
+}
+
+test("Osprey WASM reveals and copies the source of the running Accordion and Select [SHADCN-GALLERY-CODE]", async ({ page, context }, testInfo) => {
+  if (!process.env.SHADCN_GALLERY_BUNDLE) return;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  for (const [slug, marker] of [["accordion", "DisclosureExample"], ["select", "Sources::read"]]) {
+    await open(page, `/shadcn/components/base/${slug}/`);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const view = gallery.getByRole("button", { name: `View Code, ${slug}-demo`, exact: true });
+    const copy = gallery.getByRole("button", { name: `Copy code, ${slug}-demo`, exact: true });
+    await expect(copy).toHaveCount(0);
+    await expect(view).toBeVisible();
+    await pressGalleryButton(page, gallery, view);
+    await expect(view).toHaveCount(0);
+    await copy.scrollIntoViewIfNeeded();
+    const bounds = await copy.boundingBox();
+    expect(bounds).not.toBeNull();
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(marker);
+    const source = await page.evaluate(() => navigator.clipboard.readText());
+    expect(source).toContain(`"${slug}-demo"`);
+    expect(source).not.toContain('Success("');
+    await testInfo.attach(`${slug}.ospml`, { body: source, contentType: "text/plain" });
+  }
+  await open(page, "/shadcn/components/base/data-table/");
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  await expect(gallery.getByRole("button", { name: "Base UI", exact: true })).toBeEnabled();
+  await expect(gallery.getByRole("button", { name: "View Code, data-table-demo", exact: true })).toHaveCount(0);
+});
+
+test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected value [SHADCN-GALLERY-FERROUI]", async ({ page }) => {
+  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+  if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
+  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+
+  for (const [component, triggerName, actionName, hiddenName, afterName] of [
+    ["dropdown-menu", /^Open$/, /^Profile/, /^Profile/, /^Open$/],
+    ["dialog", /^Open Dialog$/, /^Cancel$/, /^Save changes$/, /^Open Dialog$/],
+    ["select", /^Select a fruit/, /^Blueberry$/, /^Pineapple$/, /^Blueberry/],
+  ]) {
+    const response = await page.goto(new URL(`shadcn/components/base/${component}/`, site).href);
+    expect(response?.status()).toBe(200);
+    const trigger = gallery.getByRole("button", { name: triggerName }).first();
+    const action = gallery.getByLabel(actionName).first();
+    await trigger.scrollIntoViewIfNeeded();
+    await expect(action).toHaveCount(0);
+    const bounds = await trigger.boundingBox();
+    expect(bounds).not.toBeNull();
+    const clip = { x: bounds.x, y: bounds.y + bounds.height + 4, width: 160, height: 56 };
+    const before = await page.screenshot({ clip, scale: "css" });
+
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect(action).toBeVisible();
+    await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+    const target = await action.boundingBox();
+    expect(target).not.toBeNull();
+    await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+    await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: afterName }).first()).toBeVisible();
+    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+  }
+});
+
+test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A11Y]", async ({ page }, testInfo) => {
+  if (!process.env.SHADCN_GALLERY_BUNDLE) return;
+  await open(page, "/shadcn/components/base/accordion/");
+  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const application = gallery.getByRole("application");
+  const controls = gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'));
+  await expect(gallery.getByRole("button", { name: "What are your shipping options?", exact: true })).toBeVisible();
+  const peers = await controls.all();
+  const ids = await Promise.all(peers.map((peer) => peer.getAttribute("id")));
+  const previous = page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Get started", exact: true });
+  const following = page.getByRole("region", { name: "Credit where it belongs" }).getByRole("link", { name: "shadcn/ui", exact: true });
+  await previous.focus();
+  for (const [index, id] of ids.entries()) {
+    const bounds = index < 6 ? await peers[index].boundingBox() : null;
+    const clip = bounds && { x: bounds.x - 3, y: bounds.y - 3, width: bounds.width + 6, height: bounds.height + 6 };
+    const before = clip && await page.screenshot({ clip, scale: "css" });
+    await page.keyboard.press("Tab");
+    await expect(application).toHaveAttribute("aria-activedescendant", id);
+    if (clip) {
+      await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+    }
+  }
+  await page.keyboard.press("Tab");
+  await expect(following).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  for (const id of ids.slice().reverse()) {
+    await expect(application).toHaveAttribute("aria-activedescendant", id);
+    await page.keyboard.press("Shift+Tab");
+  }
+  await expect(previous).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("ferroui-tab-exit.png") });
 });
 
 test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PAGE]", async ({ page }, testInfo) => {
@@ -267,8 +648,9 @@ test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PA
     await expect(button).toBeEnabled();
     await expect(submit).toBeVisible();
     const [first, second] = await Promise.all([button.boundingBox(), submit.boundingBox()]);
+    expect(second.y).toBeCloseTo(first.y, 0);
     expect(second.x - first.x - first.width).toBeCloseTo(8, 0);
-    await button.press("Enter");
+    await button.dispatchEvent("click");
     await expect(gallery.getByRole("button", { name: "Destructive", exact: true })).toBeVisible();
     if (family === "base") await page.screenshot({ animations: "disabled", path: testInfo.outputPath("button.png") });
     await open(page, `/shadcn/components/${family}/badge/`);
@@ -278,89 +660,34 @@ test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PA
   }
 });
 
-test("Every control answers the keyboard by its plain name, and the whole section follows the brand you choose", async ({ page }, testInfo) => {
+test("Every link answers the keyboard by its plain name, and the page prints what the package answers", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, "/shadcn/");
-
-  for (const control of await page.locator("main :is(a[href], button, input, select, textarea, summary):visible").all()) {
-    const name = await control.evaluate((one) => (one.labels?.[0] ?? one).textContent.trim() || one.getAttribute("aria-label"));
-    expect(name, "every control has a name").toBeTruthy();
-    // Left under the sticky header, a control must come out from it when the keyboard reaches it.
-    await control.evaluate((one) => window.scrollBy(0, one.getBoundingClientRect().top - 10));
-    await control.focus();
-    const ring = await control.evaluate((one) => {
-      const worn = getComputedStyle(one).outlineStyle === "none" ? one.closest("label") ?? one : one;
-      const style = getComputedStyle(worn);
-      const under = window.probe.behind(worn.parentElement);
-      const room = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
-      const index = one.closest(".ui-index")?.getBoundingClientRect();
-      const box = worn.getBoundingClientRect();
-      return {
-        hidden: !one.closest(".ui-index") && box.top < document.querySelector(".site-header").getBoundingClientRect().bottom && window.scrollY > 0,
-        cut: Boolean(index) && (box.left - room < index.left || box.right + room > index.right),
-        width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle, ratio: window.probe.ratio(window.probe.paint(...under, style.outlineColor), window.probe.paint(...under)),
-      };
-    });
-    expect(ring.hidden, `${name} is under the header`).toBe(false);
-    expect(ring.cut, `${name}: focus ring is cut off`).toBe(false);
-    const link = await control.evaluate((one) => one.closest("#button") && { name: one.textContent.trim(), heading: document.querySelector(one.hash || "none")?.querySelector("h2, h3")?.textContent.trim() });
-    if (link?.heading) expect(link.name, "a link within the page is named after the part it leads to").toBe(link.heading);
-    expect(ring.style, `${name} shows focus`).not.toBe("none");
-    expect(ring.width, name).toBeGreaterThanOrEqual(2);
-    expect(ring.ratio, `${name}: focus ring`).toBeGreaterThanOrEqual(3);
+  for (const where of ["/shadcn/", "/shadcn/start/"]) {
+    for (const scheme of ["light", "dark"]) {
+      await open(page, where, scheme);
+      for (const link of await page.locator("main a[href]:visible, .section-nav a").all()) {
+        const name = (await link.textContent()).trim();
+        expect(name, "every link has a name").toBeTruthy();
+        await page.keyboard.press("Tab");
+        await link.focus();
+        const ring = await link.evaluate((one) => {
+          const style = getComputedStyle(one);
+          const under = window.probe.behind(one.parentElement);
+          return { width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle, ratio: window.probe.ratio(window.probe.paint(...under, style.outlineColor), window.probe.paint(...under)) };
+        });
+        expect(ring.style, `${name} shows focus`).not.toBe("none");
+        expect(ring.width, name).toBeGreaterThanOrEqual(2);
+        expect(ring.ratio, `${name}: focus ring`).toBeGreaterThanOrEqual(3);
+      }
+    }
   }
-
-  // The landing page prints what the package answers, and shows the pictures the package's tests hold.
   await open(page, "/shadcn/");
-  const [call, answer] = await page.locator(".ui-steps pre").allTextContents();
+  const [call, answer] = await page.locator("main pre").allTextContents();
   const expression = fs.readFileSync(path.join(contractProject, "button.ospml"), "utf8").split("export button () =")[1];
   expect(call.trim().replace(/\s+/g, " ")).toBe(expression.trim().replace(/\s+/g, " "));
   const { button } = websiteContract();
   const [size, line, weight] = button.text;
-  expect(answer.split("\n").map((line) => line.replace(/ +/, "="))).toEqual([
+  expect(answer.trim().split("\n").map((one) => one.replace(/ +/, "="))).toEqual([
     `paint=${button.paint}`, `ink=${button.ink}`, `corners=${button.corners}`, `height=${button.height}`,
     `padding=${button.padding.join(" ")}`, `text=${size} / ${line}, weight ${weight}`]);
-  // The wall shows all 25: the ones that open do, from the keyboard, and close again.
-  const wall = page.locator(".ui-hero");
-  const worn = ["accordion", "alert", "badge", "button", "card", "check", "dialog", "input", "label", "menu", "progress", "radio", "select", "separator", "sheet", "skeleton", "switch", "table", "tabs", "toast", "toggle", "tooltip"];
-  for (const name of worn) expect(await wall.locator(`.ui-${name}`).count(), `the wall shows ui-${name}`).toBeGreaterThan(0);
-  await expect(wall.locator("textarea")).toHaveCount(1);
-  for (const [button, opened, role] of [["Edit profile", "Edit profile", "dialog"], ["Delete", "Delete this project?", "alertdialog"], ["File actions", "File actions", "list"], ["Size guide", "Size guide", "dialog"]]) {
-    await wall.getByRole("button", { name: button, exact: true }).press("Enter");
-    const panel = page.getByRole(role, { name: opened, exact: true });
-    await expect(panel).toBeVisible();
-    await expect(panel).toHaveCSS("text-align", "start");
-    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`landing-open-${button.replace(" ", "-")}.png`) });
-    await page.keyboard.press("Escape");
-    await expect(panel).toBeHidden();
-  }
-  await wall.getByRole("tab", { name: "Account" }).press("ArrowRight");
-  await expect(wall.getByRole("tabpanel", { name: "Password" })).toContainText("Choose a new password here.");
-
-  await expect(page.locator(".ui-figures dd")).toHaveText(["25", "4,010", "3", "0"]);
-  for (const shot of await page.locator("main img").all()) {
-    await shot.scrollIntoViewIfNeeded();
-    await expect.poll(() => shot.evaluate((one) => one.complete && one.naturalWidth === Number(one.getAttribute("width")) && one.naturalHeight === Number(one.getAttribute("height"))), { message: await shot.getAttribute("alt") }).toBe(true);
-  }
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("landing-full.png"), fullPage: true });
-
-  for (const scheme of ["light", "dark"]) {
-    await open(page, "/shadcn/", scheme);
-    const skipLink = () => page.locator(".ui-hero .ui-button").first().evaluate((one) => getComputedStyle(one).backgroundColor);
-    const seen = new Set([await skipLink()]);
-    for (const brand of ["Blue", "Green", "Violet", "Rose"]) {
-      await page.getByRole("radio", { name: brand }).check();
-      seen.add(await skipLink());
-      expect((await contrasts(page)).filter((one) => one.ratio < 4.5), `${brand} ${scheme}: text under 4.5:1`).toEqual([]);
-    }
-    expect(seen.size, "five brands, five colours").toBe(5);
-    await expect(page.locator('nav[aria-label="Primary"] a[aria-current="page"]')).toHaveCSS("color", await skipLink());
-    await page.getByRole("radio", { name: "Violet" }).check();
-    await page.getByRole("radio", { name: "Round" }).check();
-    await expect(page.locator("#theme-toggle")).toHaveCSS("border-radius", "12.8px");
-    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`violet-round-${scheme}.png`) });
-    await page.getByRole("radio", { name: "Square" }).check();
-    await expect(page.locator("#theme-toggle")).toHaveCSS("border-radius", "0px");
-  }
 });

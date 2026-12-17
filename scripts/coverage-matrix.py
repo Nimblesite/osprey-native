@@ -119,7 +119,7 @@ def ferroui_nodes() -> set[str]:
 
 
 def ferroui_caps() -> set[str]:
-    return block_kinds("src/toolchain/hosts/ferroui/host.rs", "match ask.kind()", r"^\s*kind\s*=>")
+    return block_kinds("src/toolchain/hosts/ferroui/calls.rs", "match ask.kind()", r"^\s*kind\s*=>")
 
 
 def gpui_nodes() -> set[str]:

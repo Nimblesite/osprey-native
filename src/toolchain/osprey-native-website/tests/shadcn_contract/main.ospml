@@ -1,11 +1,7 @@
-// [SHADCN-GALLERY-OSPREY] Read the real package's values for the website's theme and example assertions.
+// [SHADCN-GALLERY-OSPREY] Read the real package's values for the website's example.
 namespace website_shadcn
 
 import design::Colours
-import shadcn::Names
-import shadcn::Themes
-
-token one = JsonMember (Names::colourTokenName one.token) (JsonArray [JsonString one.light, JsonString one.dark])
 
 height style = match style.size.height
     design::Sized extent => Success(value = extent.points)
@@ -29,7 +25,6 @@ contract () =
     use tall <- andThen (height style)
     use paint <- andThen (fill style)
     jsonEncode (JsonObject [
-        JsonMember "neutral" (JsonObject (mapList (Themes::neutral (), token))),
         JsonMember "button" (fields (style, tall, paint))
     ])
 

@@ -1,0 +1,24 @@
+// [SHADCN-GALLERY-WORKS] The browser drives moving examples through the app's host boundary.
+namespace shadcngallerytests
+
+import uitest::Drive
+
+(** Checks the display frame and reduced motion protocol for a gallery article. *)
+module MotionJourney
+    frame (driven, now, reduced) =
+        Drive::completed (driven, "gallery-frame", true, "{\"now\":${now},\"reduced\":${reduced}}")
+
+    (** An on-screen spinner paints the next moment, and stops with reduced motion. *)
+    export run () =
+        first = Drive::idle (gallery::App::program (), gallery::App::start ())
+        browser = Drive::launched (first, "web", [])
+        article = Drive::completed (browser, "gallery-address", true, "{\"address\":\"/shadcn/components/base/spinner/\"}")
+        visible = Drive::completed (article, gallery::Scrolling::ticket, true, "{\"top\":0,\"tall\":900}")
+        expect ((Drive::holding visible).ticking, true)
+        moving = frame (visible, 200.0, false)
+        expect ((Drive::holding moving).clock, 200.0)
+        expect ((Drive::holding moving).ticking, true)
+        expect (filterList ((Drive::holding moving).page.shows, \one => one.touch.clock == 200.0) |> listLength > 0, true)
+        calm = frame (moving, 400.0, true)
+        expect ((Drive::holding calm).calm, true)
+        expect ((Drive::holding calm).ticking, false)

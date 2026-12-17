@@ -207,6 +207,18 @@ test ("the pinned Components index lays out the whole catalog and opens Accordio
     arrive (historyTicket, root)
     expect (Semantics::offered (tree (), "Accordion"), true)))
 
+test ("the desktop gallery opens a packaged Accordion without browser frame requests", \() => ui::Runtime::checked (\() =>
+    step (\d => Drive::launched (d, "linux", []))
+    viewed (1280.0, 900.0)
+    tap "Accordion"
+    expect (open [shipping, returns], [true, false])
+    tap returns
+    expect (open [shipping, returns], [false, true])
+    expect (driven.drivenSeen.renderedRequests, [])
+    tap returns
+    expect (open [shipping, returns], [false, false])
+    expect (driven.drivenSeen.renderedRequests, [])))
+
 test ("previous and next links follow the current family on wide and narrow screens", \() => ui::Runtime::checked (\() =>
     root = "/osprey-native/shadcn/components/"
     launchWeb ()

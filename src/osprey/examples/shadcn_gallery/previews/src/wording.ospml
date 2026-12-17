@@ -73,7 +73,7 @@ module Wording
         read = tokens (nodes, 0 - 1, kept, wrap)
         if wrap => foldList (read, 0.0, \(all, one) => max all (narrow one)) else longest (read, 0.0, 0.0)
 
-    stood (token, x) = Stood(token = token, x = x, wide = wide token, boxes = [])
+    stood (token, x, width) = Stood(token = token, x = x, wide = width, boxes = [])
 
     ended (line : List<Stood>, wide, done) = listPrepend done (TextLine(stood = listReverse line, wide = wide))
 
@@ -83,16 +83,22 @@ module Wording
             _ => false
         [] => false
 
+    fit (token, room) = match token
+        Atom node _ => Arranging::fitted (node, room) + Growing::sideways node.dress.lay
+        _ => wide token
+
     (** The lines of `tokens` in `room` points, or one line for each break when they never wrap. *)
     export lines (tokens, room, single, line, across, done) = match tokens
         [] => listReverse (if isEmpty line => done else ended (line, across, done))
         [one, ...rest] =>
             space = if isEmpty line => 0.0 else lead one
-            next = across + space + wide one
+            width = fit (one, room)
+            next = across + space + width
+            ink = next - wide one + inkWidth one
             if
                 one == Break => lines (rest, room, single, [], 0.0, ended (line, across, done))
-                !single && (space > 0.0 || keptSpace line) && across + space + inkWidth one > room + 0.05 => lines (rest, room, single, [stood (one, 0.0)], wide one, ended (line, across, done))
-                else => lines (rest, room, single, listPrepend line (stood (one, across + space)), next, done)
+                !single && (space > 0.0 || keptSpace line) && ink > room + 0.05 => lines (rest, room, single, [stood (one, 0.0, width)], width, ended (line, across, done))
+                else => lines (rest, room, single, listPrepend line (stood (one, across + space, width)), next, done)
 
     cut (look, text, room) = if gallery::Painter::wide (look, "${text}…") <= room || text == "" => "${text}…" else cut (look, substring (text, 0, satSub (length text) 1) ?: "", room)
 

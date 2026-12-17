@@ -37,7 +37,8 @@ module Arranging
         least = max (Growing::edging lay) (given (lay.leastWide, node, room, 0.0))
         max least (min (given (lay.mostWide, node, room, 1000000.0)) wide)
 
-    fitted (node : Grown, room) = across (node, room, min node.most (max node.least (room - Growing::sideways node.dress.lay)))
+    (** The width of a box whose intrinsic content has only `room` points available. *)
+    export fitted (node : Grown, room) = across (node, room, min node.most (max node.least (room - Growing::sideways node.dress.lay)))
 
     heldTall (lay : Lay, room, tall) = max (known (set (lay.leastTall, room), 0.0)) (min (known (set (lay.mostTall, room), 1000000.0)) tall)
 
@@ -91,7 +92,7 @@ module Arranging
         _ => 0.0
 
     stoodWith tall = \(one : Stood) => match one.token
-        Atom node _ => one(boxes = [arrange (node, across (node, one.wide, node.most), None, tall)])
+        Atom node _ => one(boxes = [arrange (node, one.wide - Growing::sideways node.dress.lay, None, tall)])
         _ => one
 
     above (one : Stood) = match one.boxes

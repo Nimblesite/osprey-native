@@ -36,13 +36,8 @@ Declares `<meta name="color-scheme" content="light dark">` and `:root { color-sc
 
 ## The shadcn section
 
-`/shadcn/` wears shadcn's neutral theme instead of Luminous Flight, inside the same header, footer and theme switch.
-
-- A page joins by using `layouts/shadcn.njk`. Its `wears: shadcn` front matter sets `data-section="shadcn"` on `<html>` and links `src/css/shadcn.css`; other pages never load it.
-- `shadcn.css` re-points this site's tokens (`--surface`, `--ink`, `--brand-native`…) at the package's. A journey holds each package token equal to `src/osprey/packages/shadcn/src/themes.ospml`. ❌ hand-tuned colours.
-- `--edge` and `--focus` are ours: shadcn's own control edges and focus ring are under WCAG's 3:1.
-- Component classes start with `ui-`. Controls are native HTML elements; the section adds no script.
-- 🔒 The landing page's design is approved by the user. ❌ remove or restyle it unless they ask. Only the gallery, `/shadcn/components/`, is limited to Osprey wasm ([SHADCN-GALLERY-ONLY](../../../docs/specs/design/Shadcn.md#gallery-shadcn-gallery)).
+- `/shadcn/` pages wear the site's own styles. ❌ any shadcn look in HTML, CSS, JavaScript or pictures, on any page: colours, controls, cards, demos.
+- shadcn components appear only where `@osprey/shadcn` runs as Osprey wasm and FerroUI paints the canvas ([SHADCN-GALLERY-ONLY](../../../docs/specs/design/Shadcn.md#gallery-shadcn-gallery)).
 
 ## Typography & layout
 

@@ -28,10 +28,10 @@ module Letters
             else => if weight >= 500 => GeistMedium else GeistRegular
 
     glyph (face, code) = match face
-        GeistRegular => Outlines::regular code
-        GeistMedium => Outlines::medium code
-        GeistSemiBold => Outlines::semibold code
-        GeistMono => Outlines::mono code
+        GeistRegular => if code >= Ligatures::first => Ligatures::regularOutline code else Outlines::regular code
+        GeistMedium => if code >= Ligatures::first => Ligatures::mediumOutline code else Outlines::medium code
+        GeistSemiBold => if code >= Ligatures::first => Ligatures::semiboldOutline code else Outlines::semibold code
+        GeistMono => if code >= Ligatures::first => Ligatures::monoOutline code else Outlines::mono code
 
     // What follows a letter, as `Spacings` writes it.
     row (face, code) = match face
@@ -48,19 +48,32 @@ module Letters
         slot = if spacing == "" => -1 else Spacings::slot next
         if slot < 0 => 0.0 else toFloat (satSub (satAdd (satMul (place (spacing, satMul slot 2)) 40) (place (spacing, satAdd (satMul slot 2) 1))) 800)
 
-    // A letter's width, and how the one after it at `next` is drawn to it.
-    moved (face, text, code, next) = match codePointAt text next
-        Success after => (glyph (face, code)).advance + between (face, code, after)
-        Error _ => (glyph (face, code)).advance
+    substituted (face, text, at, code) = match face
+        GeistMono => Ligatures::mono (text, at, code)
+        _ => Ligatures::proportional (text, at, code)
 
-    spread (face, text, size, tracking, at, sum) = match codePointAt text at
+    // A shaping code followed by the next byte offset. Explicit letter spacing disables optional ligatures.
+    read (face, text, at, tracking) = match codePointAt text at
+        Error _ => []
         Success code =>
-            next = satAdd at (codePointWidth code ?: 1)
-            spread (face, text, size, tracking, next, sum + moved (face, text, code, next) * size / 1000.0 + tracking)
-        Error _ => sum
+            ligature = if tracking == 0.0 => substituted (face, text, at, code) else []
+            match ligature
+                [index, bytes] => [index, satAdd at bytes]
+                _ => [code, satAdd at (codePointWidth code ?: 1)]
+
+    // Kerning applies between shaped glyphs, including the glyph a ligature chose.
+    moved (face, code, one : Glyph, following) = match following
+        [after, ..._] => one.advance + between (face, code, after)
+        _ => one.advance
+
+    spread (face, text, size, tracking, here, sum) = match here
+        [code, next] =>
+            following = read (face, text, next, tracking)
+            spread (face, text, size, tracking, following, sum + moved (face, code, glyph (face, code), following) * size / 1000.0 + tracking)
+        _ => sum
 
     (** How wide `text` is at `size` points. *)
-    export width (text, size, face, tracking) = spread (face, text, size, tracking, 0, 0.0)
+    export width (text, size, face, tracking) = spread (face, text, size, tracking, read (face, text, 0, tracking), 0.0)
 
     (** How far below the top of a line `height` points tall its letters stand, as CSS centres them. *)
     export baseline (size, height) = (height - (ascent + descent) * size / 1000.0) / 2.0 + ascent * size / 1000.0
@@ -98,13 +111,13 @@ module Letters
         90 => traced (listAppend steps ui::Close, outline, satAdd at 1, dx, scale)
         _ => steps
 
-    set (face, text, at, dx, tracking, scale, steps) = match codePointAt text at
-        Error _ => steps
-        Success code =>
+    set (face, text, here, dx, tracking, scale, steps) = match here
+        [code, next] =>
             one = glyph (face, code)
-            next = satAdd at (codePointWidth code ?: 1)
-            set (face, text, next, dx + moved (face, text, code, next) * scale + tracking, tracking, scale, traced (steps, one.outline, 0, dx, scale))
+            following = read (face, text, next, tracking)
+            set (face, text, following, dx + moved (face, code, one, following) * scale + tracking, tracking, scale, traced (steps, one.outline, 0, dx, scale))
+        _ => steps
 
     (** `text` drawn with its left edge at `x` and its letters standing on `y`. Its steps are in points already: hosts disagree on a path that is both moved and scaled. *)
     export drawn (text, x, y, size, face, tracking, paint, depth) =
-        ui::Scenes::moved (set (face, text, 0, 0.0, tracking, size / 1000.0, []), ui::Fill, paint, x, y, 1.0, depth)
+        ui::Scenes::moved (set (face, text, read (face, text, 0, tracking), 0.0, tracking, size / 1000.0, []), ui::Fill, paint, x, y, 1.0, depth)

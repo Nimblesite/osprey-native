@@ -10,6 +10,7 @@ type Font =
     hmtx : int
     metrics : int
     gpos : int
+    gsub : int
 
 (** One point of an outline. *)
 type Dot =
@@ -49,7 +50,13 @@ module TrueType
     (** The tables of the font file `bytes`. *)
     export opened bytes =
         start = table (bytes, tag "cmap", 12)
-        Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, tag "glyf", 12), loca = table (bytes, tag "loca", 12), hmtx = table (bytes, tag "hmtx", 12), metrics = u16 (bytes, satAdd (table (bytes, tag "hhea", 12)) 34), gpos = table (bytes, tag "GPOS", 12))
+        Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, tag "glyf", 12), loca = table (bytes, tag "loca", 12), hmtx = table (bytes, tag "hmtx", 12), metrics = u16 (bytes, satAdd (table (bytes, tag "hhea", 12)) 34), gpos = table (bytes, tag "GPOS", 12), gsub = table (bytes, tag "GSUB", 12))
+
+    (** A big-endian unsigned word in an OpenType table. *)
+    export word (font : Font, at) = u16 (font.bytes, at)
+
+    (** Whether the OpenType tag at `at` is `name`. *)
+    export tagged (font : Font, at, name) = u32 (font.bytes, at) == tag name
 
     segment (font, code, at) = if
         u16 (font.bytes, satAdd font.cmap (satAdd 14 (satMul at 2))) >= code => at

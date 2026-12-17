@@ -1,0 +1,48 @@
+// [SHADCN-GALLERY-OSPREY] The standard ligatures in the pinned Geist fonts' OpenType GSUB table.
+namespace shadcn_letters
+
+(** Reads the Latin font's standard ligature substitutions. *)
+module Substitutions
+    word (font, at) = TrueType::word (font, at)
+
+    indexes count = range (0, count) |> toList
+
+    indirect (font, base, at) = satAdd base (word (font, at))
+
+    features font =
+        list = indirect (font, font.gsub, satAdd font.gsub 6)
+        records = mapList (indexes (word (font, list)), \n => satAdd list (satAdd 2 (satMul 6 n)))
+        mapList (filterList (records, \at => TrueType::tagged (font, at, "liga")), \at => indirect (font, list, satAdd at 4))
+
+    lookups (font, feature) =
+        list = indirect (font, font.gsub, satAdd font.gsub 8)
+        mapList (indexes (word (font, satAdd feature 2)), \n =>
+            index = word (font, satAdd feature (satAdd 4 (satMul 2 n)))
+            indirect (font, list, satAdd list (satAdd 2 (satMul 2 index))))
+
+    tables (font, lookup) =
+        if word (font, lookup) != 4 => [] else mapList (indexes (word (font, satAdd lookup 4)), \n =>
+            indirect (font, lookup, satAdd lookup (satAdd 6 (satMul 2 n))))
+
+    // The Geist ligature tables use the explicit list of initial glyphs (coverage format 1).
+    initial (font, coverage, n) = word (font, satAdd coverage (satAdd 4 (satMul 2 n)))
+
+    group (font, table, coverage, n) =
+        set = indirect (font, table, satAdd table (satAdd 6 (satMul 2 n)))
+        first = initial (font, coverage, n)
+        mapList (indexes (word (font, set)), \i =>
+            ligature = indirect (font, set, satAdd set (satAdd 2 (satMul 2 i)))
+            rest = mapList (indexes (satSub (word (font, satAdd ligature 2)) 1), \j =>
+                word (font, satAdd ligature (satAdd 4 (satMul 2 j))))
+            listPrepend (listPrepend rest first) (word (font, ligature)))
+
+    rules (font, table) =
+        coverage = indirect (font, table, satAdd table 2)
+        if word (font, coverage) != 1 => [] else foldList (indexes (word (font, satAdd table 4)), [], \(all, n) =>
+            listConcat all (group (font, table, coverage, n)))
+
+    (** Each supported ligature's glyph followed by the glyphs it replaces, in lookup order. *)
+    export ligatures (font : Font) =
+        chosen = foldList (features font, [], \(all, feature) => listConcat all (lookups (font, feature)))
+        subtables = foldList (chosen, [], \(all, lookup) => listConcat all (tables (font, lookup)))
+        foldList (subtables, [], \(all, table) => listConcat all (rules (font, table)))

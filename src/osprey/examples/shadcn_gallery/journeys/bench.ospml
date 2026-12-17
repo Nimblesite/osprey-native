@@ -208,6 +208,17 @@ module Bench
         expect (isEmpty (overOf (closed, name)), true)
         closed
 
+    (** Asserts `trigger` opens an insistent overlay in `name` that an outside press keeps open and only `close` shuts. *)
+    export checkKept (d, name, trigger, close) =
+        checkControl (d, trigger, "button")
+        opened = tapIn (d, name, trigger)
+        expect (!isEmpty (overOf (opened, name)), true)
+        kept = pressOutside opened
+        expect (overOf (kept, name), overOf (opened, name))
+        checkControl (kept, close, "button")
+        closed = tapIn (kept, name, close)
+        expect (isEmpty (overOf (closed, name)), true)
+
     (** Asserts tapping `label` in `name` records a control change. *)
     export checkToggle (d, name, label) =
         next = tapIn (d, name, label)

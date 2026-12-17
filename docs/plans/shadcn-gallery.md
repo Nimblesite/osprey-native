@@ -194,6 +194,7 @@ Accordion first, finished to every rule above. No second component starts until 
   - [ ] It is on the public website. It stays off until the gallery matches upstream
 - [ ] Every preview's animations, ticked only with the component they belong to
 - [ ] Goldens for every preview on both hosts, in CI, movement included
+  - [x] The live FerroUI WASM Accordion demo compares closed, expanded and keyboard-focused pictures in both themes and all three families (376257a0). The macOS 26 CI job uses the shared golden comparer.
 
 ## Who does what
 

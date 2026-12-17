@@ -1,0 +1,105 @@
+// [SHADCN-GALLERY-OSPREY] Generate outlines and joining forms from the pinned Noto fonts.
+namespace shadcn_letters
+
+(** Reads the gallery's right-to-left font data. *)
+module RtlFonts
+    root = "src/osprey/examples/shadcn_gallery/letters"
+    arabic = "NotoSansArabic-Regular"
+    hebrew = "NotoSansHebrew-Regular"
+    joiner = fromCodePoint 8205 ?: ""
+    file name = "${root}/fonts/${name}.ttf"
+
+    font name =
+        use bytes <- andThen (readFileBytes (file name, 0, fileSize (file name) ?: 0))
+        Success(value = TrueType::opened bytes)
+
+    glyph record = andThen (jsonField record "g", jsonInt)
+
+    number record name = andThen (jsonField record name, jsonInt)
+
+    shaped line = match jsonDecode line
+        Success (JsonArray records) => Success(value = records)
+        Success _ => Error(error = "Expected HarfBuzz glyph records")
+        Error why => Error(error = why)
+
+    rows (name, phrases) =
+        args = ["--direction=rtl", "--remove-default-ignorables", "--output-format=json", "--no-glyph-names", file name]
+        use job <- andThen (runArgv ("hb-shape", args, join phrases "\n" + "\n"))
+        out = runStdout job
+        status = runStatus job
+        why = runStderr job
+        _closed = runFree job
+        if status == 0 => Success(value = filterList (split (trim out) "\n" ?: [], \line => line != "")) else Error(error = why)
+
+    form text = [text, text + joiner, joiner + text, joiner + text + joiner]
+
+    one (line : string) =
+        use records <- andThen (shaped line)
+        match records
+            [record] => glyph record
+            _ => Error(error = "Expected one glyph in Arabic positional form")
+
+    points (font, first, last) = filterList (range (first, last) |> toList, \code => TrueType::glyphOf (font, code) > 0)
+
+    coded source = fromCodePoint source ?: ""
+
+    ours (points, forms) = foldList (points, [], \(all, code) =>
+        base = listLength all * 4
+        listAppend all [code, listGet forms base ?: 0, listGet forms (base + 1) ?: 0, listGet forms (base + 2) ?: 0, listGet forms (base + 3) ?: 0])
+
+    paired (points, forms) = foldList (points, [], \(all, code) =>
+        base = listLength all * 2
+        listAppend all [code, listGet forms base ?: 0, listGet forms (base + 1) ?: 0])
+
+    collect values = foldList (values, Success(value = []), \(sofar, value) =>
+        use all <- andThen sofar
+        use next <- andThen value
+        Success(value = listAppend all next))
+
+    values (name, items) =
+        use lines <- andThen (rows (name, items))
+        if listLength lines == listLength items => collect (mapList (lines, one)) else Error(error = "HarfBuzz did not return one row per form")
+
+    arm row = match row
+        [code, ...forms] => "        ${code} => [${join (mapList (forms, toString) ", ")}]"
+        [] => ""
+
+    arms (name, rows) =
+        "    export ${name} code = match code\n${join (mapList (rows, arm)) \"\n\"}\n        _ => []\n"
+
+    head moduleName =
+        "// Generated from the pinned SIL OFL fonts and HarfBuzz. See tests/rtl_fonts.ospml.\nnamespace shadcn_letters\n\n(** The gallery's ${moduleName} font data. *)\nmodule ${moduleName}\n"
+
+    glyphLine (font, one, code) =
+        "        ${code} => Glyph(advance = ${TrueType::advance (font, one)}.0, outline = \"${TrueType::outline (font, one)}\")"
+
+    outlines (moduleName, lines) =
+        head moduleName + "    (** The glyph's outline and advance. *)\n    export glyph code = match code\n${join lines \"\n\"}\n        _ => Glyph(advance = 0.0, outline = \"\")\n"
+
+    unique ints = foldList (ints, [], \(seen, one) => if listContains seen one => seen else listAppend seen one)
+
+    saves (name, text) = match writeFile ("${root}/src/${name}.ospml", text)
+        Success _ => Success(value = ())
+        Error why => Error(error = why)
+
+    finished (arabicFont, hebrewFont, hebrewCodes, forms, pairs, indexes) =
+        arabicLines = mapList (unique indexes, \code => glyphLine (arabicFont, code, code))
+        hebrewLines = mapList (hebrewCodes, \code => glyphLine (hebrewFont, TrueType::glyphOf (hebrewFont, code), code))
+        if contains (join (listConcat arabicLines hebrewLines) "") "a scaled part" =>
+            Error(error = "A Noto glyph uses a scaled composite")
+        else =>
+            use _ <- andThen (saves ("arabic_forms", head "ArabicForms" + arms ("forms", forms) + arms ("lamAlef", pairs)))
+            use _ <- andThen (saves ("arabic_glyphs", outlines ("ArabicGlyphs", arabicLines)))
+            saves ("hebrew_glyphs", outlines ("HebrewGlyphs", hebrewLines))
+
+    (** Generate the tables used by the runtime. HarfBuzz is only used when updating the font data. *)
+    export generated () =
+        use arabicFont <- andThen (font arabic)
+        use hebrewFont <- andThen (font hebrew)
+        arabicCodes = points (arabicFont, 1536, 1792)
+        hebrewCodes = points (hebrewFont, 1424, 1536)
+        alefs = [1570, 1571, 1573, 1575]
+        pairText = mapList (alefs, \code => "ل" + coded code)
+        use codes <- andThen (values (arabic, foldList (arabicCodes, [], \(all, code) => listConcat all (form (coded code)))))
+        use pairs <- andThen (values (arabic, foldList (pairText, [], \(all, text) => listConcat all [text, joiner + text])))
+        finished (arabicFont, hebrewFont, hebrewCodes, ours (arabicCodes, codes), paired (alefs, pairs), listConcat codes pairs)

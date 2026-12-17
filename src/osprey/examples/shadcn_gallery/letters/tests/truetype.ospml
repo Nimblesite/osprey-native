@@ -7,6 +7,7 @@ type Font =
     cmap : int
     glyf : int
     loca : int
+    longOffsets : bool
     hmtx : int
     metrics : int
     gpos : int
@@ -23,7 +24,7 @@ type Run =
     read : List<int>
     at : int
 
-(** Reads characters out of a TrueType file whose offsets are short, as Geist's are. *)
+(** Reads TrueType character maps, glyph outlines and layout tables. *)
 module TrueType
     u8 (bytes, at) = listGet bytes at ?: 0
     u16 (bytes, at) = satAdd (satMul (u8 (bytes, at)) 256) (u8 (bytes, satAdd at 1))
@@ -36,11 +37,14 @@ module TrueType
     has (flags, bit) = bitAnd flags bit != 0
 
     // The directory names each table in four letters, then its checksum, start and length.
-    table (bytes, name, entry) = if
+    directory (bytes, name, entry, end) = if
+        entry >= end => 0
         u32 (bytes, entry) == name => u32 (bytes, satAdd entry 8)
-        else => table (bytes, name, satAdd entry 16)
+        else => directory (bytes, name, satAdd entry 16, end)
 
     tag name = foldList ([0, 1, 2, 3], 0, \(sum, at) => satAdd (satMul sum 256) (byteAt name at ?: 0))
+
+    table (bytes, name) = directory (bytes, tag name, 12, satAdd 12 (satMul (u16 (bytes, 4)) 16))
 
     // The character map's subtable for Unicode's first plane, format 4.
     unicode (bytes, start, entry) = if
@@ -49,8 +53,9 @@ module TrueType
 
     (** The tables of the font file `bytes`. *)
     export opened bytes =
-        start = table (bytes, tag "cmap", 12)
-        Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, tag "glyf", 12), loca = table (bytes, tag "loca", 12), hmtx = table (bytes, tag "hmtx", 12), metrics = u16 (bytes, satAdd (table (bytes, tag "hhea", 12)) 34), gpos = table (bytes, tag "GPOS", 12), gsub = table (bytes, tag "GSUB", 12))
+        start = table (bytes, "cmap")
+        longOffsets = u16 (bytes, satAdd (table (bytes, "head")) 50) == 1
+        Font(bytes = bytes, cmap = unicode (bytes, start, satAdd start 4), glyf = table (bytes, "glyf"), loca = table (bytes, "loca"), longOffsets = longOffsets, hmtx = table (bytes, "hmtx"), metrics = u16 (bytes, satAdd (table (bytes, "hhea")) 34), gpos = table (bytes, "GPOS"), gsub = table (bytes, "GSUB"))
 
     (** A big-endian unsigned word in an OpenType table. *)
     export word (font : Font, at) = u16 (font.bytes, at)
@@ -153,9 +158,13 @@ module TrueType
         here = if has (marks, 200) => "a scaled part" else outlined (font, glyph, satAdd dx right, satAdd dy up)
         if has (marks, 32) => here + parts (font, next, dx, dy) else here
 
+    offset (font : Font, glyph) = if
+        font.longOffsets => u32 (font.bytes, satAdd font.loca (satMul glyph 4))
+        else => satMul (u16 (font.bytes, satAdd font.loca (satMul glyph 2))) 2
+
     outlined (font, glyph, dx, dy) =
-        from = satMul (u16 (font.bytes, satAdd font.loca (satMul glyph 2))) 2
-        to = satMul (u16 (font.bytes, satAdd font.loca (satMul (satAdd glyph 1) 2))) 2
+        from = offset (font, glyph)
+        to = offset (font, satAdd glyph 1)
         at = satAdd font.glyf from
         if
             from == to => ""

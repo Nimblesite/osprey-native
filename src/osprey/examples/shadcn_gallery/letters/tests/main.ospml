@@ -4,12 +4,17 @@ namespace shadcn_letters
 
 root = "src/osprey/examples/shadcn_gallery/letters"
 
-font weight =
-    file = "${root}/fonts/Geist-${weight}.ttf"
+opened name =
+    file = "${root}/fonts/${name}.ttf"
     TrueType::opened (readFileBytes (file, 0, fileSize file ?: 0) ?: [])
 
+font weight = opened "Geist-${weight}"
+
+// The keys of a keyboard and the ticks Geist does not draw, from a cut of Inter that holds only these.
+symbols = [8629, 8679, 8963, 8984, 8997, 9003, 9166, 9675, 10003, 10007]
+
 // Everything on a keyboard, then the marks shadcn's pages use besides.
-codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8592, 8593, 8594, 8595, 8722, 8984, 9472, 9474, 9484, 9492, 9500]
+codes () = listConcat (range (32, 127) |> toList) [160, 169, 183, 215, 8211, 8212, 8216, 8217, 8220, 8221, 8226, 8230, 8364, 8592, 8593, 8594, 8595, 8722, 9472, 9474, 9484, 9492, 9500]
 
 line (file, code) =
     glyph = TrueType::glyphOf (file, code)
@@ -23,9 +28,13 @@ glyph file = \code =>
 
 face (name, weight) =
     file = font weight
-    "    (** Geist ${weight}'s character `code`; one it lacks is a space. *)\n    export ${name} code = match code\n${join (mapList (held file, glyph file)) "\n"}\n        _ => Glyph(advance = ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0, outline = \"\")\n"
+    inter = opened "Inter-Symbols"
+    own = held file
+    missing = filterList (symbols, \code => !listContains own code && TrueType::glyphOf (inter, code) != 0)
+    arms = listConcat (mapList (own, glyph file)) (mapList (missing, glyph inter))
+    "    (** Geist ${weight}'s character `code`, a key's sign from Inter, or a space. *)\n    export ${name} code = match code\n${join arms "\n"}\n        _ => Glyph(advance = ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0, outline = \"\")\n"
 
-written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** How far a character moves the next one along, and its outline, in thousandths of the text size. *)\ntype Glyph =\n    advance : float\n    outline : string\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n(** How far a character moves the next one along, and its outline, in thousandths of the text size. *)\ntype Glyph =\n    advance : float\n    outline : string\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
 
 generated = "${root}/src/outlines.ospml"
 

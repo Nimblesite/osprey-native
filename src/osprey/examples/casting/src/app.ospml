@@ -30,36 +30,36 @@ module App
         recorded = next(writes = [Requests::write ("casting.appearance-error", problem)])
         warn (recorded, "Your appearance could not be ${operation}. The current appearance is still available.")
     // [CAST-MOBILE-SKIN-PERSISTENCE] A slice stages the value; the existing host store persists it atomically.
-    remember next = match selected next.stepStore == ""
-        true => next
-        false => next(writes = listAppend next.writes (Requests::write ("casting.selected-skin", selected next.stepStore)), requests = listAppend next.requests (Requests::ask ("appearance:write", ui::StoreWrite(writeName = "casting-appearance.txt", writeSlice = "casting.selected-skin"))))
+    remember next = if
+        selected next.stepStore == "" => next
+        else => next(writes = listAppend next.writes (Requests::write ("casting.selected-skin", selected next.stepStore)), requests = listAppend next.requests (Requests::ask ("appearance:write", ui::StoreWrite(writeName = "casting-appearance.txt", writeSlice = "casting.selected-skin"))))
     restored (arguments, next) =
         wanted = ui::Lists::after (arguments, "--skin", "")
-        match specified arguments && wanted != selected next.stepStore
-            true => warn (next, "The selected appearance is unavailable. The default appearance has been restored.")
-            false => next
+        if
+            specified arguments && wanted != selected next.stepStore => warn (next, "The selected appearance is unavailable. The default appearance has been restored.")
+            else => next
     // Never write the fallback over a preference that has not been read yet.
     export initial context =
         path = documentPath context.arguments
         launched = Link::launched (fromPath path, MachineDocs::folder path, ui::Lists::after (context.arguments, "--skin", ""), opened context.arguments)
         first = Link::settled (launched(finder = Link::browse (ui::Lists::after (context.arguments, "--browse", ""))))
         clocked = first(requests = listAppend first.requests (Requests::ask ("clock", ui::Animate(animated = true))))
-        match specified context.arguments
-            true => restored (context.arguments, remember (clocked(stepStore = returned clocked.stepStore)))
-            false => clocked(requests = listAppend clocked.requests (Requests::ask ("appearance:read", ui::StoreRead(readName = "casting-appearance.txt", readLimit = 128, readSlice = "casting.saved-skin"))))
+        if
+            specified context.arguments => restored (context.arguments, remember (clocked(stepStore = returned clocked.stepStore)))
+            else => clocked(requests = listAppend clocked.requests (Requests::ask ("appearance:read", ui::StoreRead(readName = "casting-appearance.txt", readLimit = 128, readSlice = "casting.saved-skin"))))
     // [CAST-MOBILE-APPEARANCE-RECOVERY] Validation shares the ordinary skin-selection path.
     saved (store, key) =
         next = Link::skinned (returned store, key)
-        match key != "" && selected next.stepStore == key
-            true => next
-            false => warn (remember next, "The selected appearance is unavailable. The default appearance has been restored.")
-    read (store, outcome) = match pending store
-        false => Runtime::step store
-        true => match outcome
+        if
+            key != "" && selected next.stepStore == key => next
+            else => warn (remember next, "The selected appearance is unavailable. The default appearance has been restored.")
+    read (store, outcome) = if
+        !(pending store) => Runtime::step store
+        else => match outcome
             Success _ => saved (store, perform ui::Slices.fetch "casting.saved-skin")
-            Error problem => match problem == "no such store entry casting-appearance.txt"
-                true => remember (Runtime::step (returned store))
-                false => failed (returned store, "read", problem)
+            Error problem => if
+                problem == "no such store entry casting-appearance.txt" => remember (Runtime::step (returned store))
+                else => failed (returned store, "read", problem)
     completed (store, ticket, outcome) = match ticket
         "appearance:read" => read (store, outcome)
         "appearance:notice" => match outcome
@@ -72,9 +72,7 @@ module App
     // A deliberate choice of the already-current default also supersedes an outstanding read.
     chosen (before, next) =
         marked = next(stepStore = returned next.stepStore)
-        match selected before == selected marked.stepStore
-            true => remember marked
-            false => marked
+        if selected before == selected marked.stepStore => remember marked else marked
     pulled (store, lever, value) =
         next = Link::pulled (store, lever, value)
         ui::Pick::either (Machines::sets (lever, "skin"), chosen (store, next), next)
@@ -88,9 +86,7 @@ module App
     export update (_, store, message) =
         still = Messages::ignoring (message, Runtime::step store)
         next = Messages::dispatch (message, still(onTap = \lever => pulled (store, lever, Values::none ()), onText = \(lever, text) => pulled (store, lever, Values::text text), onToggle = \(lever, on) => pulled (store, lever, Values::flag on), onCompleted = \(ticket, outcome) => completed (store, ticket, outcome), onPhase = \phase => phased (store, phase), onFrame = \seconds => Link::ticked (store, seconds), onControl = \(_, input) => pointed (store, input)))
-        match selected store == selected next.stepStore
-            true => next
-            false => remember next
+        if selected store == selected next.stepStore => next else remember next
     screenSlice () = perform Signal<Screen>.read ()
     export root () = Templates::view (screenSlice ()).screenMachine
     export regions (before, store, frames, _) =

@@ -16,12 +16,12 @@ module Showing
         use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         Success(value = [ink, quiet])
 
-    boxed (theme, dark, source : preview::Source, piece, wide) =
+    boxed (theme, dark, source : preview::Source, piece, wide, tall) =
         use inks <- andThen (isolated theme)
         black = design::Colours::solid (0, 0, 0)
         look = Document::textStyle (listGet inks 0 ?: black, 16.0, 24.0, 400, 0.0)
         node = preview::Growing::grown (preview::Shelf::wardrobe (theme, dark, source), listGet inks 1 ?: black, look, piece)
-        Success(value = preview::Arranging::arrange (node, wide, None, None))
+        Success(value = preview::Arranging::stage (node, wide, tall))
 
     areaOf (reached : List<preview::Reached>, control) = match filterList (reached, \(one : preview::Reached) => one.piece.number == control)
         [one, ..._] => one.area
@@ -35,7 +35,7 @@ module Showing
     raised (theme, dark, show : Show, reached) = \(given, layer : preview::Layer) =>
         use all <- andThen given
         exhibit = show.exhibit
-        use box <- andThen (boxed (theme, dark, exhibit.source, layer.piece, layer.place.wide))
+        use box <- andThen (boxed (theme, dark, exhibit.source, layer.piece, layer.place.wide, preview::Exhibits::viewport layer))
         at = preview::Exhibits::placed (layer, areaOf (reached, opener exhibit), exhibit, show.place, box.wide, box.tall)
         Success(value = listAppend all (preview::Spot(x = at.left, y = at.top, box = box)))
 
@@ -50,7 +50,7 @@ module Showing
     // The example laid out again as its presses have left it.
     settled (theme, dark, show : Show) =
         exhibit = show.exhibit
-        use box <- andThen (boxed (theme, dark, exhibit.source, preview::Exhibits::current exhibit, show.place.wide))
+        use box <- andThen (boxed (theme, dark, exhibit.source, preview::Exhibits::current exhibit, show.place.wide, None))
         placed (theme, dark, show, box)
 
     drawn (theme, arts, touch, box, left, top, depth) = preview::Panes::drawn (theme, arts, touch, box, left, top, depth)
@@ -69,7 +69,7 @@ module Showing
     laid (theme, dark, name, left, wide, topOf) =
         use source <- andThen (preview::Shelf::find name)
         inner = wide - rim * 2.0
-        use box <- andThen (boxed (theme, dark, source, source.piece, inner))
+        use box <- andThen (boxed (theme, dark, source, source.piece, inner, None))
         place = Area(left = left + rim, top = topOf box.tall, wide = inner, tall = box.tall)
         show = Show(exhibit = preview::Exhibits::begun (source, place.left, place.top), place = place, touch = still (), shapes = [], above = [], held = [])
         placed (theme, dark, show, box)
@@ -94,7 +94,7 @@ module Showing
         Some _ => one
         None => other
 
-    covered (show : Show, x, y) = !isEmpty (filterList (show.exhibit.over, \(spot : preview::Spot) => Areas::contains (Area(left = spot.x, top = spot.y, wide = spot.box.wide, tall = spot.box.tall), x, y)))
+    covered (show : Show, x, y) = !isEmpty (filterList (show.exhibit.over, \(spot : preview::Spot) => preview::Reaches::covers (spot.box, spot.x, spot.y, x, y)))
 
     reachedAt (show : Show, x, y) = if covered (show, x, y) => under (show, x, y) else preview::Reaches::at (show.exhibit.box, show.place.left, show.place.top, x, y)
 
@@ -115,7 +115,7 @@ module Showing
     export named (shows : List<Show>, x, y) = foldList (shows, "", labelAt (x, y))
 
     // What letting go does: use the control it went down on, or close what is open when that was outside it.
-    released (exhibit : preview::Exhibit, show : Show, control, outside) = if
+    released (exhibit : preview::Exhibit, control, outside) = if
         control >= 0 => preview::Exhibits::used (exhibit, control, preview::Press)
         outside && !isEmpty exhibit.over => preview::Exhibits::dismissed exhibit
         else => exhibit
@@ -126,7 +126,7 @@ module Showing
         next = preview::Touch(over = overAt (show, x, y), held = held)
         letGo = wasDown && !down
         control = if letGo && here == show.touch.held => here else 0 - 1
-        changed = if letGo => released (show.exhibit, show, control, !(covered (show, x, y))) else show.exhibit
+        changed = if letGo => released (show.exhibit, control, !(covered (show, x, y))) else show.exhibit
         if
             !(structuralEquals (changed.used, show.exhibit.used)) => settled (theme, dark, show(exhibit = changed, touch = next))
             !(structuralEquals (next, show.touch)) => painted (theme, show(touch = next))

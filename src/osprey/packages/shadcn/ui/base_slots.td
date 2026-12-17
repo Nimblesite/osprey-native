@@ -379,6 +379,10 @@ union Slot {
     SlotSelectSeparator
     SlotSelectScrollUpButton
     SlotSelectScrollDownButton
+    SlotSelectTriggerIcon
+    SlotSelectItemText
+    SlotSelectItemIndicator
+    SlotSelectItemIndicatorIcon
     SlotSeparator
     SlotSheet
     SlotSheetTrigger
@@ -422,6 +426,7 @@ union Slot {
     SlotSliderRange
     SlotSliderThumb
     SlotSliderControl
+    SlotSonner
     SlotSpinner
     SlotSwitch
     SlotSwitchThumb

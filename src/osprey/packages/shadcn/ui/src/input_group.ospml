@@ -128,8 +128,12 @@ module InputGroup
     ```
     *)
     export button (props, kids) =
-        resolved = Elements::orElse (props, [Button::ghost (), PropInputGroupButtonSize(_0 = InputGroupButtonSizeXs)])
-        Elements::also (Button::root (resolved, kids), SlotInputGroupButton)
+        variants = filterList (props, \one => StyleTables::propTraitName one == TraitDataVariant)
+        sizes = filterList (props, \one => StyleTables::propTraitName one == TraitDataSize)
+        btn = Button::root (Elements::orElse (variants, [Button::ghost ()]), kids)
+        sized = Elements::orElse (sizes, [PropInputGroupButtonSize(_0 = InputGroupButtonSizeXs)])
+        merged = btn(props = listConcat btn.props sized)
+        Elements::also (merged, SlotInputGroupButton)
 
     (** `<InputGroupText>`.
 

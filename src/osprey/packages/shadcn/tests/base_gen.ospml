@@ -260,7 +260,14 @@ module BaseGen
             rd = slotByCn (cvas, src, "cn-menubar-radio-item-indicator", "SlotMenubarRadioItemIndicator", emptyStr (), comp, compCtor)
             listConcat cb rd
         "radio-group" => slotByCn (cvas, src, "cn-radio-group-indicator-icon", "SlotRadioGroupIndicatorIcon", emptyStr (), comp, compCtor)
+        "select" =>
+            ti = slotByCn (cvas, src, "cn-select-trigger-icon", "SlotSelectTriggerIcon", emptyStr (), comp, compCtor)
+            it = slotByCn (cvas, src, "cn-select-item-text", "SlotSelectItemText", emptyStr (), comp, compCtor)
+            ii = slotByCn (cvas, src, "cn-select-item-indicator\"", "SlotSelectItemIndicator", emptyStr (), comp, compCtor)
+            iic = slotByCn (cvas, src, "cn-select-item-indicator-icon", "SlotSelectItemIndicatorIcon", emptyStr (), comp, compCtor)
+            listConcat (listConcat ti it) (listConcat ii iic)
         "slider" => slotByCn (cvas, src, "cn-slider ", "SlotSliderControl", emptyStr (), comp, compCtor)
+        "sonner" => slotByCn (cvas, src, "toaster group", "SlotSonner", "sonner", comp, compCtor)
         _ => []
 
     slotsOfFile (comp, src, cvas) =
@@ -386,7 +393,7 @@ module BaseGen
         propNames = mapList (props, \g => "data-${g.prop}")
         propVals = Upstream::flat (mapList (props, \g => mapList (g.values, \v => v.val)))
         rawNames = Upstream::flat [listGet b1 0 ?: [], listGet b2 0 ?: [], listGet b3 0 ?: [], listGet b4 0 ?: [], bare, propNames]
-        rawVals = Upstream::flat [listGet b1 1 ?: [], listGet b2 1 ?: [], listGet b3 1 ?: [], listGet b4 1 ?: [], propVals, ["true", "false"]]
+        rawVals = Upstream::flat [listGet b1 1 ?: [], listGet b2 1 ?: [], listGet b3 1 ?: [], listGet b4 1 ?: [], propVals, ["true", "false", "expanded"]]
         names = listSortBy (Upstream::dedup rawNames, compareText)
         vals = listSortBy (Upstream::dedup rawVals, compareText)
         [mapList (names, \n => TraitItem(spelling = n, ctor = "Trait${CatalogGen::pascal n}")),

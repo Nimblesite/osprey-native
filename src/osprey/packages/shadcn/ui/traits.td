@@ -135,6 +135,7 @@ union TraitValue {
     ValDropdownMenuContent
     ValEnd
     ValError
+    ValExpanded
     ValFalse
     ValField
     ValFieldContent

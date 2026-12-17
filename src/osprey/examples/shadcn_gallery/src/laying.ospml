@@ -38,6 +38,7 @@ module Laying
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme))
         use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, theme, store.dark))
+        use body <- andThen (Chrome::article (store.wide, location, family, slug, body, theme))
         use examples <- andThen (Accordion::laid (theme, body.frames))
         use inlinePreviews <- andThen (inlineExamples (theme, store.wide, slug, body.frames))
         laid (store, key, theme, body, listConcat intro.shapes body.shapes, examples, inlinePreviews)

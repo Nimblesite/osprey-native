@@ -1,0 +1,81 @@
+// [SHADCN-GALLERY-PAGE] The pinned article's previous and next links, drawn with shadcn buttons.
+namespace gallery
+
+(** Navigation shared across all component articles. *)
+module Chrome
+    adjacent (slugs, slug, family, otherwise) = match slugs
+        [here, next, ...rest] => if here == slug => [shadcn_content::ComponentPage(family = family, slug = next)] else adjacent (listPrepend rest next, slug, family, otherwise)
+        _ => otherwise
+
+    heading route = match route
+        shadcn_content::ComponentPage family slug =>
+            use source <- andThen (shadcn_content::Pages::source (family, slug))
+            Success(value = shadcn_content::Reader::title source)
+        shadcn_content::Index => Success(value = shadcn_content::Catalog::title)
+
+    arrow previous = if
+        previous => [[20.0, 12.0, 4.0, 12.0], [11.0, 5.0, 4.0, 12.0, 11.0, 19.0]]
+        else => [[4.0, 12.0, 20.0, 12.0], [13.0, 5.0, 20.0, 12.0, 13.0, 19.0]]
+
+    button (theme, size, icon) =
+        element = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonSecondary, size = size, icon = icon)
+        use part <- andThen (shadcn::Shadcn::part (theme, 1280, element))
+        rest = shadcn::Cascade::paint (part, design::States::rest ())
+        Success(value = rest(shadows = []))
+
+    label (previous, name) = if previous => "Previous component, ${name}" else "Next component, ${name}"
+
+    joined (all : Flow, paint, anchor) =
+        all(shapes = listConcat all.shapes paint, anchors = listAppend all.anchors anchor)
+
+    topLink (location : shadcn_content::Location, style, edge : Area, previous, size : float, all, route) =
+        use title <- andThen (heading route)
+        bounds = Area(left = edge.left - size, top = edge.top, wide = size, tall = size)
+        paint = Painter::box (style, bounds, 0)
+        icon = Painter::icon (style, arrow previous, bounds.left + (size - 16.0) / 2.0, bounds.top + (size - 16.0) / 2.0, 16.0, 1)
+        address = shadcn_content::Paths::href (location(route = route))
+        Success(value = joined (all, listConcat paint icon, Anchor(label = label (previous, title), address = address, place = bounds)))
+
+    links (routes, all, add) = foldList (routes, Success(value = all), \(prior, route) =>
+        use body <- andThen prior
+        add (body, route))
+
+    top (location, theme, wide, area : Area, body : Flow, previous, next) =
+        use style <- andThen (button (theme, shadcn::ButtonSizeIcon, true))
+        size = if wide >= 768.0 => 28.0 else 32.0
+        edge = area(left = area.left + area.wide)
+        olderEdge = edge(left = edge.left - toFloat (listLength next) * (size + 8.0))
+        use older <- andThen (links (previous, body(anchors = []), \(all, route) => topLink (location, style, olderEdge, true, size, all, route)))
+        use newer <- andThen (links (next, older, \(all, route) => topLink (location, style, edge, false, size, all, route)))
+        Success(value = newer(anchors = listConcat newer.anchors body.anchors))
+
+    bottomLink (location : shadcn_content::Location, style, area : Area, previous, all : Flow, route) =
+        use title <- andThen (heading route)
+        wide = Painter::wide (style, title) + 44.0
+        left = if previous => area.left else area.left + area.wide - wide
+        iconLeft = if previous => left + 10.0 else left + wide - 26.0
+        wordsLeft = if previous => left + 32.0 else left + 12.0
+        bounds = area(left = left, wide = wide, tall = 32.0)
+        paint = Painter::box (style, bounds, 0)
+        icon = Painter::icon (style, arrow previous, iconLeft, bounds.top + 8.0, 16.0, 1)
+        words = Painter::words (style, title, wordsLeft, bounds.top + (bounds.tall - style.text.lineHeight) / 2.0, 1)
+        address = shadcn_content::Paths::href (location(route = route))
+        Success(value = joined (all, listConcat (listConcat paint icon) words, Anchor(label = "${label (previous, title)}, end of article", address = address, place = bounds)))
+
+    bottom (location, theme, wide, area : Area, body : Flow, previous, next) = if
+        wide < 640.0 => Success(value = body)
+        else =>
+            use style <- andThen (button (theme, shadcn::ButtonSizeSm, true))
+            bounds = area(top = body.bottom + 40.0)
+            use older <- andThen (links (previous, body, \(all, route) => bottomLink (location, style, bounds, true, all, route)))
+            use newer <- andThen (links (next, older, \(all, route) => bottomLink (location, style, bounds, false, all, route)))
+            Success(value = newer(bottom = bounds.top + 48.0))
+
+    (** The previous and next buttons in the article heading and after its last block. *)
+    export article (wide, location, family, slug, body, theme) =
+        pages = shadcn_content::Pages::entries family
+        previous = adjacent (listReverse pages, slug, family, [shadcn_content::Index])
+        next = adjacent (pages, slug, family, [])
+        area = Document::column wide
+        use header <- andThen (top (location, theme, wide, area, body, previous, next))
+        bottom (location, theme, wide, area, header, previous, next)

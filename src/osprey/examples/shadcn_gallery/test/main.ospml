@@ -181,6 +181,31 @@ test ("the pinned Components index lays out the whole catalog and opens Accordio
     arrive (historyTicket, root)
     expect (Semantics::offered (tree (), "Accordion"), true)))
 
+test ("previous and next links follow the current family on wide and narrow screens", \() => ui::Runtime::checked (\() =>
+    root = "/osprey-native/shadcn/components/"
+    launchWeb ()
+    forEachList ["base", "aria", "radix"] (\family =>
+        accordion = "${root}${family}/accordion/"
+        alert = "${root}${family}/alert/"
+        opens accordion
+        viewed (1440.0, 900.0)
+        next = "Next component, Alert, end of article"
+        expect (Semantics::offered (tree (), next), true)
+        tap next
+        hostRequested ()
+        arrive (historyTicket, alert)
+        viewed (390.0, 800.0)
+        previous = "Previous component, Accordion"
+        expect (Semantics::offered (tree (), next), false)
+        expect (Semantics::offered (tree (), previous), true)
+        tap previous
+        hostRequested ()
+        arrive (historyTicket, accordion)
+        tap "Previous component, Components"
+        hostRequested ()
+        arrive (historyTicket, root)
+        expect (Semantics::offered (tree (), "Accordion"), true))))
+
 // What the app shows at `address`, a page of `family`'s Accordion on the published site.
 viewing (family, address) = gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native", route = shadcn_content::ComponentPage(family = family, slug = "accordion")), address = address)
 
@@ -223,11 +248,12 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     launchWeb ()
     address = accordionPage
     opens address
-    labels = ["Base UI", "React Aria", "Radix UI", shipping, returns, support,
+    labels = ["Previous component, Components", "Next component, Alert", "Base UI", "React Aria", "Radix UI", shipping, returns, support,
     resetQuestion, "Can I change my subscription plan?", "What payment methods do you accept?",
     noticesTitle, "Privacy & Security", "Billing & Subscription",
     "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?",
-    billingQuestion, "Is my data secure?", "What integrations do you support?"]
+    billingQuestion, "Is my data secure?", "What integrations do you support?",
+    "Previous component, Components, end of article", "Next component, Alert, end of article"]
     expect (Semantics::labels (tree ()), join labels "|")
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)

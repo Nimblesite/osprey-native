@@ -62,22 +62,25 @@ module Document
         true => area.wide * 0.8
         false => area.wide
 
-    (** The shared article heading and description, ending at the start of the article body. *)
-    export header (heading, summary, wide, theme) =
+    headed (heading, summary, wide, theme, tools) =
         area = column wide
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
         use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         title = titleStyle ink
         description = descriptionStyle (muted, wide)
-        titleLines = wrap (title, area.wide, heading)
+        titleLines = wrap (title, max 0.0 (area.wide - tools), heading)
         descriptionTop = area.top + toFloat (listLength titleLines) * title.text.lineHeight + 8.0
         body = wrap (description, descriptionWidth (area, wide), summary)
         bodyTop = descriptionTop + toFloat (listLength body) * description.text.lineHeight + 24.0
         shapes = listConcat (placed (title, area.left, area.top, titleLines)) (placed (description, area.left, descriptionTop, body))
         Success(value = Introduction(shapes = shapes, preview = area(top = bodyTop)))
 
+    (** The shared article heading and description, ending at the start of the article body. *)
+    export header (heading, summary, wide, theme) = headed (heading, summary, wide, theme, 0.0)
+
     (** The real title and description selected by the browser's component route. *)
     export intro (page : shadcn_content::Page, wide, theme) =
-        use made <- andThen (header (page.title, page.description, wide, theme))
+        tools = if wide >= 768.0 => 72.0 else 80.0
+        use made <- andThen (headed (page.title, page.description, wide, theme, tools))
         area = made.preview
         Success(value = made(preview = area(top = area.top + Body::switcher + 16.0, tall = 302.0)))

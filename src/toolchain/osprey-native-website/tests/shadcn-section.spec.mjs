@@ -202,7 +202,7 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
   const accordion = gallery.getByRole("button", { name: "Accordion", exact: true });
   await expect(accordion).toHaveCSS("pointer-events", "none");
-  await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(68);
+  await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(69);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {
@@ -436,6 +436,33 @@ function matchGalleryGoldens(shots, fixture) {
 
 const goldenThemes = process.env.SHADCN_GALLERY_GOLDENS === "1" ? ["light", "dark"] : [];
 for (const colorScheme of goldenThemes) {
+  test(`FerroUI WASM Copy Page goldens in ${colorScheme} [SHADCN-GALLERY-COPY-PAGE]`, async ({ page, context }, testInfo) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openGoldenPage(page, "shadcn/components/base/popover/", colorScheme);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const copy = gallery.getByRole("button", { name: "Copy Page", exact: true });
+    await expect(copy).toBeVisible();
+    const shots = testInfo.outputPath("shots");
+    const capture = async (state, button) => {
+      const bounds = await button.boundingBox();
+      expect(bounds).not.toBeNull();
+      await page.screenshot({ path: path.join(shots, `${state}.png`), scale: "css",
+        clip: { x: Math.floor(bounds.x) - 14, y: Math.floor(bounds.y) - 8, width: 216, height: 46 } });
+      return bounds;
+    };
+    const bounds = await capture("ready", copy);
+    const scroll = await page.evaluate(() => window.scrollY);
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    const copied = gallery.getByRole("button", { name: "Page copied", exact: true });
+    await expect(copied).toBeVisible();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("title: Popover");
+    await page.mouse.move(300, 200);
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
+    await expect.poll(async () => (await copied.boundingBox())?.y).toBeCloseTo(bounds.y, 0);
+    await capture("copied", copied);
+    matchGalleryGoldens(shots, `copy-page/macos-26/${colorScheme}`);
+  });
+
   for (const family of ["base", "aria", "radix"]) {
     test(`FerroUI WASM Accordion goldens in ${family} ${colorScheme} [SHADCN-ACCORDION-ROOM]`, async ({ page }, testInfo) => {
       await openGoldenPage(page, `shadcn/components/${family}/accordion/`, colorScheme);
@@ -542,6 +569,37 @@ for (const colorScheme of goldenThemes) {
     matchGalleryGoldens(shots, `source/macos-26/${colorScheme}`);
   });
 }
+
+test("The component index and Popover copy their own pinned pages from the FerroUI canvas [SHADCN-GALLERY-COPY-PAGE]", async ({ page, context }) => {
+  if (!process.env.SHADCN_GALLERY_SITE_URL && !process.env.SHADCN_GALLERY_BUNDLE) return;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  for (const [route, title, markers] of [
+    ["", "Components", ["## New Components", "## All Components", "https://ui.shadcn.com/docs/components/popover"]],
+    ["base/popover/", "Popover", ["ComponentPreview", "popover-demo", "## Installation", "## Usage"]],
+  ]) {
+    await openGoldenPage(page, `shadcn/components/${route}`, "light");
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    await expect(page.getByRole("heading", { name: title, level: 1, exact: true })).toBeVisible();
+    const application = gallery.getByRole("application");
+    const copy = gallery.getByRole("button", { name: "Copy Page", exact: true });
+    await expect(copy).toBeVisible();
+    await page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Get started", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(application).toBeFocused();
+    await expect.poll(async () => {
+      const [active, peer] = await Promise.all([application.getAttribute("aria-activedescendant"), copy.getAttribute("id")]);
+      return active !== null && active === peer;
+    }).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/shadcn/components/${route}$`));
+    await expect(gallery.getByRole("button", { name: "Page copied", exact: true })).toBeVisible();
+    const read = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(read).toMatch(new RegExp(`^---\\ntitle: ${title}\\n`));
+    const markdown = await read();
+    for (const marker of markers) expect(markdown).toContain(marker);
+    await expect(gallery.locator("canvas").first()).toBeVisible();
+  }
+});
 
 test("Osprey WASM reveals and copies the source of the running Accordion and Select [SHADCN-GALLERY-CODE]", async ({ page, context }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;

@@ -88,6 +88,8 @@ Run `make _shadcn-gallery-content` again to check each compiled page against its
   Each page has its own address.
 - **[SHADCN-GALLERY-CODE]** View Code shows the Osprey source that draws that preview, read from the file that is compiled.
   Installation and Usage say how to do it in Osprey.
+- **[SHADCN-GALLERY-COPY-PAGE]** Copy Page writes the current article's pinned source to the clipboard. On the index it expands both
+  component lists, as upstream does. The canvas shows a check once the host confirms the write.
 - **[SHADCN-GALLERY-SAME]** Each preview is compared with upstream's own, drawn in Chromium at the pin, light and dark, at rest and in
   each state, through `osprey-native goldens`. A person looks at each pair before it is ticked.
 - **[SHADCN-GALLERY-MOTION]** Everything that moves upstream moves here the same way: same property, distance, time and curve, on
@@ -148,6 +150,8 @@ Done:
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward
 - [x] View Code, Copy, the family tabs, previous and next
+- [x] Copy Page on the Components index and component articles at 640 points and wider, with browser pointer and keyboard journeys
+- [x] Copy Page goldens on the Base UI Popover header before and after a successful copy, light and dark
 - [x] Goldens in CI on macOS 26, light and dark: the Accordion in all three families, Select, Direction and the source panel
 - [x] A moving preview asks for frames only while it is near the screen
 
@@ -158,7 +162,7 @@ Left:
 - [ ] The page's words for a screen reader, and more roles and states ([osprey#627](https://github.com/Nimblesite/osprey/issues/627))
 - [ ] Clipping to a rounded or scrolled part ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), so a long list inside a preview scrolls
 - [ ] The page keeps its place when a preview is clicked ([FerroUI#2386](https://github.com/wieslawsoltes/FerroUI/pull/2386))
-- [ ] Coloured code, links inside the text, Copy Page and the table of contents
+- [ ] Coloured code, links inside the text, the Copy Page menu and the table of contents
 - [ ] The opening and closing movements [above](#animations-shadcn-gallery-motion)
 - [ ] Goldens for every preview on both hosts, movement included
 - [ ] The capture of upstream's examples as an Osprey test in this repository

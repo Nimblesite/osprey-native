@@ -68,13 +68,18 @@ module App
         shadcn_content::Index => ComponentsIndex::hovered store
         shadcn_content::ComponentPage _ slug => examples (store, slug)
 
+    article (store, location) =
+        use drawn <- andThen (live (store, location))
+        use actions <- andThen (PageActions::paint (store, location.route))
+        links = mapList (store.page.anchors, \anchor => anchored (location, anchor))
+        codes = mapList (store.page.codes, CodePanels::control)
+        controls = listConcat actions.controls (listConcat links (listConcat drawn.controls codes))
+        Success(value = drawn(shapes = listConcat drawn.shapes actions.shapes, controls = controls))
+
     shown (store, location) = match store.page.problem
-        "" => match live (store, location)
+        "" => match article (store, location)
             Error reason => failure (store, reason)
-            Success drawn =>
-                links = mapList (store.page.anchors, \anchor => anchored (location, anchor))
-                codes = mapList (store.page.codes, CodePanels::control)
-                scrolled (store, drawn(controls = listConcat links (listConcat drawn.controls codes)))
+            Success drawn => scrolled (store, drawn)
         reason => failure (store, reason)
 
     (** The canvas for `store`: the page selected by the host's address. *)
@@ -86,7 +91,7 @@ module App
         AddressFailed reason => failure (store, reason)
 
     (** The gallery in shadcn's documentation width, until its window says its own size: a browser measures only a scene that has one. *)
-    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), openCode = [], armed = "", page = Laying::nothing (), moving = [], clock = 0.0, ticking = false, calm = false, window = None)
+    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), openCode = [], copiedPage = false, armed = "", page = Laying::nothing (), moving = [], clock = 0.0, ticking = false, calm = false, window = None)
 
     opened context =
         first = start ()
@@ -163,6 +168,7 @@ module App
     completed (store, ticket, result) = if
         ticket == Movement::ticket => ticked (store, result)
         ticket == Scrolling::ticket => refitted (Scrolling::received (store, result))
+        startsWith (ticket, "gallery-page-copied ") => ui::Runtime::step (PageActions::received (store, ticket, result))
         else => BrowserRoute::received (store, ticket, result)
 
     linkPointer (store, anchor, x, y, down) =
@@ -202,9 +208,19 @@ module App
         [anchor, ..._] => linkPointer (store, anchor, x, y, down)
         [] => unanchored (store, route, x, y, down)
 
+    copyPointer (store, location, x, y, down) =
+        key = "copy-page"
+        armed = if !down => "" else if store.down => store.armed else key
+        next = store(x = x, y = y, down = down, armed = armed)
+        if !down && store.down && store.armed == key => PageActions::write (next, location) else ui::Runtime::step next
+
+    articlePointer (store, location : shadcn_content::Location, x, y, down) = match PageActions::place (store.wide, location.route)
+        Some bounds => if Areas::contains (bounds, x, y) => copyPointer (store, location, x, y, down) else located (store, location.route, x, y, down)
+        None => located (store, location.route, x, y, down)
+
     pointer (store, x, y, down) = match store.navigation
         Viewing _ "/" => samplePointer (store, x, y, down)
-        Local location | Viewing location _ => located (store, location.route, x, y, down)
+        Local location | Viewing location _ => articlePointer (store, location, x, y, down)
         Opening | AddressFailed _ => ui::Runtime::step store
 
     // A page's canvases are as tall as the page makes them: only their width is the window's.

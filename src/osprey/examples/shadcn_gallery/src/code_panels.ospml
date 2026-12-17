@@ -49,7 +49,4 @@ module CodePanels
     export control panel = Areas::pressable (label panel, panel.button, false)
 
     (** The panel source as it will be copied. *)
-    export copied (panel : CodePanel) =
-        text = join panel.source "\n"
-        ui::Requests::ask ("gallery-code-copied", ui::HostCall(hostNamespace = "browser", hostOperation = "clipboard",
-            hostArguments = [ui::Header(headerName = text, headerValue = "")], hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))
+    export copied (panel : CodePanel) = BrowserRoute::clipboard ("gallery-code-copied", join panel.source "\n")

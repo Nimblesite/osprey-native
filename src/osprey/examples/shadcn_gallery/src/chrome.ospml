@@ -17,7 +17,8 @@ module Chrome
         previous => [[20.0, 12.0, 4.0, 12.0], [11.0, 5.0, 4.0, 12.0, 11.0, 19.0]]
         else => [[4.0, 12.0, 20.0, 12.0], [13.0, 5.0, 20.0, 12.0, 13.0, 19.0]]
 
-    button (theme, size, icon) =
+    (** The shadowless secondary button used in the article header. *)
+    export button (theme, size, icon) =
         element = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonSecondary, size = size, icon = icon)
         use part <- andThen (shadcn::Shadcn::part (theme, 1280, element))
         rest = shadcn::Cascade::paint (part, design::States::rest ())
@@ -40,9 +41,17 @@ module Chrome
         use body <- andThen prior
         add (body, route))
 
+    (** The header controls narrow at the desktop breakpoint. *)
+    export size wide = if wide >= 768.0 => 28.0 else 32.0
+
+    (** The title's arrows always include previous, then next when there is a next article. *)
+    export topRoom (wide, family, slug) =
+        next = adjacent (shadcn_content::Pages::entries family, slug, family, [])
+        (size wide + 8.0) * (1.0 + toFloat (listLength next))
+
     top (location, theme, wide, area : Area, body : Flow, previous, next) =
         use style <- andThen (button (theme, shadcn::ButtonSizeIcon, true))
-        size = if wide >= 768.0 => 28.0 else 32.0
+        size = size wide
         edge = area(left = area.left + area.wide)
         olderEdge = edge(left = edge.left - toFloat (listLength next) * (size + 8.0))
         use older <- andThen (links (previous, body(anchors = []), \(all, route) => topLink (location, style, olderEdge, true, size, all, route)))

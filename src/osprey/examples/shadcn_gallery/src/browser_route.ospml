@@ -13,6 +13,9 @@ module BrowserRoute
     (** Ask where the browser opened the gallery. *)
     export address () = requested ("gallery-address", "address", [])
 
+    (** Write an exact block of text to the browser clipboard. *)
+    export clipboard (ticket, text) = requested (ticket, "clipboard", [ui::Header(headerName = text, headerValue = "")])
+
     destination (ticket, operation, known) = requested (ticket, operation, [ui::Header(headerName = known, headerValue = "")])
 
     heading route = match route
@@ -35,7 +38,7 @@ module BrowserRoute
 
     cleared (store, navigation, samePage) =
         next = store(navigation = navigation)
-        if samePage => next else next(expanded = Accordion::initial (), openCode = [], armed = "", down = false)
+        if samePage => next else next(expanded = Accordion::initial (), openCode = [], copiedPage = false, armed = "", down = false)
 
     same (prior, next) = shadcn_content::Paths::href prior == shadcn_content::Paths::href next
 

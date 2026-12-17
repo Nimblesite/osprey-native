@@ -138,6 +138,34 @@ rested now =
     displayed (now + 1000.0, false)
 hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
 
+copiedPage (address, ok) = step (\d => Drive::completed (d, "gallery-page-copied ${address}", ok, "{}"))
+
+test ("Copy Page shares the canvas geometry and follows the current article [SHADCN-GALLERY-COPY-PAGE]", \() => ui::Runtime::checked (\() =>
+    index = "/shadcn/components/"
+    popover = "${index}base/popover/"
+    launchWeb ()
+    copiedPage (index, true)
+    expect ((store ()).copiedPage, false)
+    opens index
+    viewed (390.0, 900.0)
+    expect (Semantics::offered (tree (), "Copy Page"), false)
+    viewed (640.0, 900.0)
+    expect (tenth (at "Copy Page").accessHeight, "320")
+    tap "Copy Page"
+    hostRequested ()
+    copiedPage (index, false)
+    expect (Semantics::offered (tree (), "Copy Page"), true)
+    copiedPage (index, true)
+    expect (Semantics::offered (tree (), "Page copied"), true)
+    opens popover
+    viewed (1440.0, 900.0)
+    copiedPage (index, true)
+    expect (tenth (at "Copy Page").accessHeight, "280")
+    tap "Copy Page"
+    hostRequested ()
+    copiedPage (popover, true)
+    expect (Semantics::offered (tree (), "Page copied"), true)))
+
 test ("Button and Badge frames contain their own styled parts on all three family pages", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     forEachList ["base", "aria", "radix"] (\family =>
@@ -162,7 +190,9 @@ test ("the pinned Components index lays out the whole catalog and opens Accordio
     opens root
     forEachList [1440.0, 390.0, 320.0] (\wide =>
         viewed (wide, 900.0)
-        labels = mapList (tree (), \one => one.accessLabel)
+        controls = mapList (tree (), \one => one.accessLabel)
+        expect (listContains controls "Copy Page", wide >= 640.0)
+        labels = filterList (controls, \label => label != "Copy Page")
         expect (listLength labels, 68)
         expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), ["Code Block", "Trace", "Code Block New", "Typography"])
         accordion = at "Accordion"
@@ -246,7 +276,7 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     launchWeb ()
     address = accordionPage
     opens address
-    labels = ["Previous component, Components", "Next component, Alert", "Base UI", "React Aria", "Radix UI", shipping, returns, support, "View Code, accordion-demo",
+    labels = ["Copy Page", "Previous component, Components", "Next component, Alert", "Base UI", "React Aria", "Radix UI", shipping, returns, support, "View Code, accordion-demo",
     resetQuestion, "Can I change my subscription plan?", "What payment methods do you accept?", "View Code, accordion-basic",
     noticesTitle, "Privacy & Security", "Billing & Subscription", "View Code, accordion-multiple",
     "Can I access my account history?", "Premium feature information, disabled", "How do I update my email address?", "View Code, accordion-disabled",

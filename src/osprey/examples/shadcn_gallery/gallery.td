@@ -218,6 +218,7 @@ type Store {
     navigation: Navigation
     expanded: List<String>
     openCode: List<String>
+    copiedPage: Bool
     armed: String
     page: Laid
     moving: List<Move>

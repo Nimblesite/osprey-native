@@ -66,11 +66,11 @@ module Document
         Success(value = Introduction(shapes = shapes, preview = area(top = bodyTop)))
 
     (** The shared article heading and description, ending at the start of the article body. *)
-    export header (heading, summary, wide, theme) = headed (heading, summary, wide, theme, 0.0)
+    export header (heading, summary, wide, theme) = headed (heading, summary, wide, theme, (if wide < 640.0 => 0.0 else PageActions::room))
 
     (** The real title and description selected by the browser's component route. *)
-    export intro (page : shadcn_content::Page, wide, theme) =
-        tools = if wide >= 768.0 => 72.0 else 80.0
+    export intro (page : shadcn_content::Page, wide, theme, family, slug) =
+        tools = Chrome::topRoom (wide, family, slug) + (if wide < 640.0 => 0.0 else PageActions::room)
         use made <- andThen (headed (page.title, page.description, wide, theme, tools))
         area = made.preview
         Success(value = made(preview = area(top = area.top + Body::switcher + 16.0, tall = 302.0)))

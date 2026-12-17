@@ -49,18 +49,31 @@ module Upstream
         home = env "HOME" ?: (env "USERPROFILE" ?: "")
         if home == "" => "" else "${home}/.cache/osprey-native/shadcn-upstream"
 
-    basePaths () = ["/${baseUiRel ()}/", "/${stylesRel ()}/style-nova.css", "/${stylesRel ()}/style-rhea.css"]
+    basePaths () = [
+        "/${baseUiRel ()}/",
+        "/${stylesRel ()}/style-nova.css",
+        "/${stylesRel ()}/style-rhea.css",
+        "/apps/v4/examples/base/",
+        "/apps/v4/examples/aria/",
+        "/apps/v4/examples/radix/"]
 
-    baseSentinel () = "${stylesRel ()}/style-nova.css"
+    baseSentinels () = ["${stylesRel ()}/style-nova.css", "apps/v4/examples/radix/button-demo.tsx"]
+
+    missingFile dir = \s => match fileSize "${dir}/${s}"
+        Success _ => false
+        Error _ => true
+
+    hasSentinels (dir, sentinels) = isEmpty (filterList (sentinels, missingFile dir))
 
     existingBase () =
         shared = sharedUpstream ()
-        hasShared = if shared == "" => false else match fileSize "${shared}/${baseSentinel ()}"
-            Success _ => match verifiedAt (shared, basePin ())
-                Success _ => true
-                Error _ => false
+        hasShared = if shared == "" => false else if !(hasSentinels (shared, baseSentinels ())) => false else match verifiedAt (shared, basePin ())
+            Success _ => true
             Error _ => false
-        if hasShared => Success(value = shared) else existing (baseCacheDir (), basePin (), baseSentinel (), basePaths ())
+        if
+            hasShared => Success(value = shared)
+            hasSentinels (baseCacheDir (), baseSentinels ()) => verifiedAt (baseCacheDir (), basePin ())
+            else => fetchedAt (baseCacheDir (), basePin (), basePaths ())
 
     (** Returns the checkout folder holding pinned shadcn@4.24.1. *)
     export ready () = match env "SHADCN_PIN_DIR"

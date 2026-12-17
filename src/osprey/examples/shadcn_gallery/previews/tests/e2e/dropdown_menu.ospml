@@ -1,0 +1,27 @@
+// End-to-end journey through every Dropdown Menu example on all three families ([SHADCN-GALLERY-OSPREY], [UI-MACHINE-A11Y]).
+namespace previewjourneys
+
+(** Drives the real Dropdown Menu component page end to end. *)
+module DropdownMenuJourney
+    rtlTrigger () = "افتح القائمة"
+
+    examples () = ["dropdown-menu-demo", "dropdown-menu-basic", "dropdown-menu-submenu", "dropdown-menu-shortcuts", "dropdown-menu-icons", "dropdown-menu-checkboxes", "dropdown-menu-checkboxes-icons", "dropdown-menu-radio-group", "dropdown-menu-radio-icons", "dropdown-menu-destructive", "dropdown-menu-avatar", "dropdown-menu-complex", "dropdown-menu-rtl"]
+
+    triggers () = [["dropdown-menu-demo", "Open"], ["dropdown-menu-basic", "Open, menu basic"], ["dropdown-menu-submenu", "Open, menu submenu"], ["dropdown-menu-shortcuts", "Open, menu shortcuts"], ["dropdown-menu-icons", "Open, menu icons"], ["dropdown-menu-checkboxes", "Open, menu checkboxes"], ["dropdown-menu-checkboxes-icons", "Notifications"], ["dropdown-menu-radio-group", "Open, menu radio group"], ["dropdown-menu-radio-icons", "Payment Method"], ["dropdown-menu-destructive", "Actions"], ["dropdown-menu-avatar", "LR"], ["dropdown-menu-complex", "Complex Menu"], ["dropdown-menu-rtl", rtlTrigger ()]]
+
+    checkMenu d = \pair =>
+        name = listGet pair 0 ?: ""
+        trigger = listGet pair 1 ?: ""
+        Bench::checkControl (d, trigger, "button")
+        closed = Bench::checkLayer (d, name, trigger, "")
+        expect (isEmpty (Bench::overOf (closed, name)), true)
+
+    driveFamily family =
+        d0 = Bench::openPage (family, "dropdown-menu")
+        Bench::checkExamples (d0, examples ())
+        forEachList (triggers ()) (checkMenu d0)
+        d1 = Bench::checkDarkAndLight d0
+        Bench::checkResizes (d1, ["Open", "Complex Menu", rtlTrigger ()])
+
+    (** Runs the Dropdown Menu journey on Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) driveFamily

@@ -36,10 +36,14 @@ module App
         ink = design::Styles::plain black
         canvas (store, listConcat (page (store, white)) (Painter::words (ink, reason, 16.0, 16.0, 1)), [])
 
+    visibleWindow store = match store.window
+        Some shown => Area(left = 0.0, top = shown.top, wide = store.wide, tall = max shown.tall 1.0)
+        None => Area(left = 0.0, top = 0.0, wide = store.wide, tall = store.tall)
+
     sampleView store =
         use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
-        use shows <- andThen (Showing::pointed (theme, store.dark, demo (store, theme), store.x, store.y, false, store.down))
+        use shows <- andThen (Showing::pointed (theme, store.dark, demo (store, theme), visibleWindow store, store.x, store.y, false, store.down))
         drawn = Showing::seen shows
         Success(value = canvas (store, listConcat (page (store, ground)) drawn.shapes, drawn.controls))
 
@@ -132,9 +136,18 @@ module App
                 [] => ui::Runtime::step next
                 _ => ui::Runtime::asking (next, [Movement::next ()])
 
+    refitted step =
+        next = step.stepStore
+        open = !isEmpty (filterList (next.page.shows, \(s : Show) => !isEmpty s.exhibit.over))
+        if !open => step else match shadcn::Shadcn::theme (Laying::appearance next) |> andThen (\theme => Showing::reframed (theme, next.dark, next.page.shows, visibleWindow next))
+            Success shows =>
+                page = next.page
+                step(stepStore = next(page = page(shows = shows)))
+            Error _ => step
+
     completed (store, ticket, result) = if
         ticket == Movement::ticket => ticked (store, result)
-        ticket == Scrolling::ticket => Scrolling::received (store, result)
+        ticket == Scrolling::ticket => refitted (Scrolling::received (store, result))
         else => BrowserRoute::received (store, ticket, result)
 
     linkPointer (store, anchor, x, y, down) =
@@ -160,7 +173,7 @@ module App
 
     reshown (store, moved) =
         page = store.page
-        match shadcn::Shadcn::theme (Laying::appearance store) |> andThen (\theme => Showing::pointed (theme, store.dark, page.shows, moved.x, moved.y, store.down, moved.down))
+        match shadcn::Shadcn::theme (Laying::appearance store) |> andThen (\theme => Showing::pointed (theme, store.dark, page.shows, visibleWindow store, moved.x, moved.y, store.down, moved.down))
             Success shows => moved(page = page(shows = shows))
             Error _ => moved
 

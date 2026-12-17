@@ -19,11 +19,14 @@ module Showing
         use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         Success(value = [ink, quiet])
 
-    boxed (theme, dark, source : preview::Source, piece, wide, tall) =
+    grown (theme, dark, source : preview::Source, piece) =
         use inks <- andThen (isolated theme)
         black = design::Colours::solid (0, 0, 0)
         look = Document::textStyle (listGet inks 0 ?: black, 16.0, 24.0, 400, 0.0)
-        node = preview::Growing::grown (preview::Shelf::wardrobe (theme, dark, source), listGet inks 1 ?: black, look, piece)
+        Success(value = preview::Growing::grown (preview::Shelf::wardrobe (theme, dark, source), listGet inks 1 ?: black, look, piece))
+
+    boxed (theme, dark, source : preview::Source, piece, wide, tall) =
+        use node <- andThen (grown (theme, dark, source, piece))
         Success(value = preview::Arranging::stage (node, wide, tall))
 
     areaOf (reached : List<preview::Reached>, control) = match filterList (reached, \(one : preview::Reached) => one.piece.number == control)
@@ -35,26 +38,33 @@ module Showing
         [control, ..._] => control
         [] => 0 - 1
 
-    raised (theme, dark, show : Show, reached) = \(given, layer : preview::Layer) =>
+    raised (theme, dark, show : Show, reached, window : Area) = \(given, layer : preview::Layer) =>
         use all <- andThen given
         exhibit = show.exhibit
-        use box <- andThen (boxed (theme, dark, exhibit.source, layer.piece, layer.place.wide, preview::Exhibits::viewport layer))
-        at = preview::Exhibits::placed (layer, areaOf (reached, opener exhibit), exhibit, show.place, box.wide, box.tall)
-        Success(value = listAppend all (preview::Spot(x = at.left, y = at.top, box = box)))
+        trigger = areaOf (reached, opener exhibit)
+        use node <- andThen (grown (theme, dark, exhibit.source, layer.piece))
+        if preview::Exhibits::modal (layer, node) =>
+            view = preview::Exhibits::modalWindow (window, trigger, show.place)
+            box = preview::Arranging::stage (node, view.wide, Some(value = view.tall))
+            Success(value = listAppend all (preview::Spot(x = view.left, y = view.top, box = box)))
+        else
+            box = preview::Arranging::stage (node, layer.place.wide, preview::Exhibits::viewport layer)
+            at = preview::Exhibits::placed (layer, trigger, exhibit, show.place, box.wide, box.tall)
+            Success(value = listAppend all (preview::Spot(x = at.left, y = at.top, box = box)))
 
     // Finish a laid-out example with its current overlay positions.
-    placed (theme, dark, show : Show, box) =
+    placed (theme, dark, show : Show, box, window : Area) =
         exhibit = show.exhibit
         place = show.place
         reached = preview::Reaches::all (box, place.left, place.top)
-        use over <- andThen (foldList (preview::Exhibits::layers exhibit, Success(value = []), raised (theme, dark, show, reached)))
+        use over <- andThen (foldList (preview::Exhibits::layers exhibit, Success(value = []), raised (theme, dark, show, reached, window)))
         painted (theme, show(exhibit = exhibit(box = box, over = over), place = place(tall = box.tall)))
 
     // The example laid out again as its presses have left it.
-    settled (theme, dark, show : Show) =
+    settled (theme, dark, show : Show, window : Area) =
         exhibit = show.exhibit
         use box <- andThen (boxed (theme, dark, exhibit.source, preview::Exhibits::current exhibit, show.place.wide, None))
-        placed (theme, dark, show, box)
+        placed (theme, dark, show, box, window)
 
     drawn (theme, arts, touch, box, left, top, depth) = preview::Panes::drawn (theme, arts, touch, box, left, top, depth)
 
@@ -75,7 +85,7 @@ module Showing
         use box <- andThen (boxed (theme, dark, source, source.piece, inner, None))
         place = Area(left = left + rim, top = topOf box.tall, wide = inner, tall = box.tall)
         show = Show(exhibit = preview::Exhibits::begun (source, place.left, place.top), place = place, touch = still (), shapes = [], above = [], held = [])
-        placed (theme, dark, show, box)
+        placed (theme, dark, show, box, Area(left = 0.0, top = 0.0, wide = max 1280.0 wide, tall = 900.0))
 
     // The Accordion page's own examples move, so `Accordion` draws them.
     moving name = !isEmpty (filterList (AccordionExamples::all (), \(one : DisclosureExample) => one.name == name))
@@ -123,7 +133,7 @@ module Showing
         outside && !isEmpty exhibit.over => preview::Exhibits::dismissed exhibit
         else => exhibit
 
-    touched (theme, dark, show : Show, x, y, wasDown, down) =
+    touched (theme, dark, show : Show, window : Area, x, y, wasDown, down) =
         here = numberAt (show, x, y)
         held = if !down => 0 - 1 else if wasDown => show.touch.held else here
         next = preview::Touch(over = overAt (show, x, y), held = held)
@@ -132,14 +142,20 @@ module Showing
         pressed = if letGo => released (show.exhibit, control, !(covered (show, x, y))) else show.exhibit
         changed = preview::Exhibits::rested (pressed, next.over, covered (show, x, y))
         if
-            !(structuralEquals (changed.used, show.exhibit.used)) => settled (theme, dark, show(exhibit = changed, touch = next))
+            !(structuralEquals (changed.used, show.exhibit.used)) => settled (theme, dark, show(exhibit = changed, touch = next), window)
             !(structuralEquals (next, show.touch)) => painted (theme, show(touch = next))
             else => Success(value = show)
 
     (** The page's examples once the pointer is at `x`, `y`: only those it changes are drawn again. *)
-    export pointed (theme, dark, shows : List<Show>, x, y, wasDown, down) = foldList (shows, Success(value = []), \(given, show) =>
+    export pointed (theme, dark, shows : List<Show>, window : Area, x, y, wasDown, down) = foldList (shows, Success(value = []), \(given, show) =>
         use all <- andThen given
-        use next <- andThen (touched (theme, dark, show, x, y, wasDown, down))
+        use next <- andThen (touched (theme, dark, show, window, x, y, wasDown, down))
+        Success(value = listAppend all next))
+
+    (** Repositions any open overlays to fit the current visible window. *)
+    export reframed (theme, dark, shows : List<Show>, window : Area) = foldList (shows, Success(value = []), \(given, show : Show) =>
+        use all <- andThen given
+        use next <- andThen (if isEmpty show.exhibit.over => Success(value = show) else placed (theme, dark, show, show.exhibit.box, window))
         Success(value = listAppend all next))
 
     // `button-size-demo` on its page is "size demo".

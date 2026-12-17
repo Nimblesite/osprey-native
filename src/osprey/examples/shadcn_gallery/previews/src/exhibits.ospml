@@ -230,6 +230,25 @@ module Exhibits
     // A portal layer captured from the viewport has height 0 in its header; its fixed/absolute children are in 1280x900 viewport coordinates.
     portal (layer : Layer) = layer.place.tall <= 0.0 && layer.place.wide > 0.0
 
+    zeroReach reach = match reach
+        Exact share points => share == 0.0 && points == 0.0
+        _ => false
+
+    pinnedAll (lay : Lay) =
+        pins = lay.pins
+        lay.standing == Lifted && zeroReach pins.top && zeroReach pins.right && zeroReach pins.bottom && zeroReach pins.left
+
+    (** Whether a grown portal root holds a full-viewport backdrop scrim (dialog, alert dialog, sheet, drawer, command). *)
+    export modal (layer : Layer, node : Grown) = portal layer && !isEmpty (filterList (node.kids, \(kid : Grown) => pinnedAll kid.dress.lay && kid.look.paint != design::NoPaint))
+
+    (** The visible window area a modal covers: the real window when the trigger is on screen, else centred over the preview frame. *)
+    export modalWindow (window : gallery::Area, trigger : gallery::Area, frame : gallery::Area) =
+        wide = max 1.0 window.wide
+        tall = max 1.0 window.tall
+        onScreen = trigger.wide > 0.0 && trigger.top + trigger.tall > window.top && trigger.top < window.top + tall
+        top = if onScreen => window.top else max 0.0 (frame.top + frame.tall / 2.0 - tall / 2.0)
+        gallery::Area(left = window.left, top = top, wide = wide, tall = tall)
+
     (** The viewport height a layer's lifted children lay out against, or none when the layer sizes to its own content. *)
     export viewport (layer : Layer) = if portal layer => Some(value = 900.0) else None
 

@@ -28,11 +28,28 @@ module DialogJourney
         finished = Bench::tapIn (stayed, demo (), "Cancel")
         expect (isEmpty (Bench::overOf (finished, demo ())), true)
 
+    checkTallScrim d =
+        tall = Bench::scrolled (d, 120.0, 1400.0)
+        opened = Bench::tapIn (tall, demo (), openBtn ())
+        match listGet (Bench::overOf (opened, demo ())) 0
+            Success spot =>
+                expect (spot.y, 120.0)
+                match listGet spot.box.spots 1
+                    Success scrim => expect (scrim.box.wide == 1440.0 && scrim.box.tall == 1400.0, true)
+                    Error _ => expect (true, false)
+                match listGet spot.box.spots 2
+                    Success card =>
+                        mid = spot.y + card.y + card.box.tall / 2.0
+                        expect (abs (mid - 820.0) < 1.0, true)
+                    Error _ => expect (true, false)
+            Error _ => expect (true, false)
+
     driveFamily family =
         d0 = Bench::openPage (family, "dialog")
         Bench::checkExamples (d0, examples ())
         forEachList (dialogs ()) (checkOne d0)
         checkInside d0
+        checkTallScrim d0
         d1 = Bench::checkDarkAndLight d0
         Bench::checkResizes (d1, [openBtn (), "Share", sticky (), "فتح الحوار"])
 

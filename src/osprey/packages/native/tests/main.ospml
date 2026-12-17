@@ -777,6 +777,11 @@ journeyCase () =
     contexted = journeyStep (pressedScene, journeyPlaced (12, scene, 6.0, 7.0, false))
     measured = journeyStep (contexted, journeyPlaced (Hosting::viewed, scene, 40.0, 20.0, false))
     expect (heardAll measured, "stroke increment:2/3/77|lasso typed:0,2|controlled|controlled|controlled|controlled")
+    // Words typed over a scene arrive whole, whatever the keyboard or input method made them from; only a scene takes them.
+    written = journeyStep (measured, journeyAt (Hosting::written, scene, "Ada, É!", true))
+    expect (heardAll written, "${heardAll measured}|text load:Ada, É!")
+    expect (refusedBy (measured, journeyAt (Hosting::written, board, "a", true)), "A non-scene control was sent a value of the wrong kind")
+    expect (refusedBy (measured, journeyAt (Hosting::written, 40, "a", true)), "Unknown control 40")
     blown = journeyStep (measured, journeyPlaced (Hosting::pointer, scene, exp 1000.0, 0.0, false))
     expect (blown.surfaceProblem, "A scene was sent a number that is not finite")
     // Completions, phases and frames reach `update`; an unknown kind and a negative frame are refused.

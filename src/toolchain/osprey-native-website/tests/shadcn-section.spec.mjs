@@ -477,7 +477,7 @@ for (const colorScheme of goldenThemes) {
       await expect(shipping).toBeEnabled();
       const gap = async () => {
         const [first, second] = await Promise.all([shipping.boundingBox(), returns.boundingBox()]);
-        return second.y - first.y - first.height;
+        return first && second ? second.y - first.y - first.height : NaN;
       };
       await expect.poll(gap).toBeGreaterThan(20);
       const bounds = await canvas.boundingBox();

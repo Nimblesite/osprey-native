@@ -190,20 +190,16 @@ module Utilities
     tracked (found, text) = then (found, \tracks => then (track text, \next => Success(value = listAppend tracks next)))
 
     // `3` is three equal tracks, `none` leaves them to the content, and brackets list each one.
-    listed name = match startsWith (name, "[")
-        true => split (bare name) "_" ?: []
-        false => match name
-            "none" => []
-            _ => fold (range (0, parseInt name ?: 0), [], \(all, _) => listAppend all "1fr")
+    listed name = if startsWith (name, "[") => split (bare name) "_" ?: [] else match name
+        "none" => []
+        _ => fold (range (0, parseInt name ?: 0), [], \(all, _) => listAppend all "1fr")
 
     // Tailwind counts to twelve.
     twelfth name = match parseInt name
         Success n => n > 0 && n <= 12
         Error _ => false
 
-    tracks (name, make) = match startsWith (name, "[") || name == "none" || twelfth name
-        true => then (foldList (listed name, Success(value = []), tracked), \found => one (make (design::Tracks(tracks = found))))
-        false => Error(message = name)
+    tracks (name, make) = if startsWith (name, "[") || name == "none" || twelfth name => then (foldList (listed name, Success(value = []), tracked), \found => one (make (design::Tracks(tracks = found)))) else Error(message = name)
 
     aligning name = match name
         "start" => Success(value = design::Start)
@@ -220,11 +216,10 @@ module Utilities
         Success width => one (wide width)
         Error _ => inked (theme, text, ink)
 
-    ringed (theme, name) = match startsWith (name, "offset-")
-        true => wideOrInked (theme, drop (name, 7), \v => design::SetRingOffset(_0 = v), \v => design::SetRingOffsetInk(_0 = v))
-        false => match startsWith (name, "[")
-            true => pointed (name, \v => design::SetRingWidth(_0 = v))
-            false => wideOrInked (theme, name, \v => design::SetRingWidth(_0 = v), \v => design::SetRingInk(_0 = v))
+    ringed (theme, name) = if
+        startsWith (name, "offset-") => wideOrInked (theme, drop (name, 7), \v => design::SetRingOffset(_0 = v), \v => design::SetRingOffsetInk(_0 = v))
+        startsWith (name, "[") => pointed (name, \v => design::SetRingWidth(_0 = v))
+        else => wideOrInked (theme, name, \v => design::SetRingWidth(_0 = v), \v => design::SetRingInk(_0 = v))
 
     outlineWide width = one (design::SetOutlineWidth(_0 = width))
 
@@ -320,11 +315,10 @@ module Utilities
         "gap" => points (value, \v => Success(value = [design::SetRowGap(_0 = v), design::SetColumnGap(_0 = v)]))
         "gap-x" => pointed (value, \v => design::SetColumnGap(_0 = v))
         "gap-y" => pointed (value, \v => design::SetRowGap(_0 = v))
-        _ => match startsWith (key, "p")
-            true => then (edgesOf (drop (key, 1)), \edges => points (value, \v => Success(value = Styles::padded (edges, v))))
-            false => match startsWith (key, "m")
-                true => then (edgesOf (drop (key, 1)), \edges => points (value, \v => margin edges (turn v)))
-                false => Error(message = key)
+        _ => if
+            startsWith (key, "p") => then (edgesOf (drop (key, 1)), \edges => points (value, \v => Success(value = Styles::padded (edges, v))))
+            startsWith (key, "m") => then (edgesOf (drop (key, 1)), \edges => points (value, \v => margin edges (turn v)))
+            else => Error(message = key)
 
     measured (read, make) = then (read, \found => one (make found))
 
@@ -459,8 +453,6 @@ module Utilities
     2 1 0 unknown class `blur-md`
     ```
     *)
-    export read (theme, class) = match silent class
-        true => none ()
-        false => match spoken (theme, class)
-            Success edits => Success(value = edits)
-            Error _ => unread class
+    export read (theme, class) = if silent class => none () else match spoken (theme, class)
+        Success edits => Success(value = edits)
+        Error _ => unread class

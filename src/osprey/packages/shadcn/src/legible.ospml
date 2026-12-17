@@ -39,16 +39,12 @@ module Legible
         white = Colours::solid (255, 255, 255)
         dark = try Colours::contrast (black, paper) ?: 1.0
         light = try Colours::contrast (white, paper) ?: 1.0
-        match dark > light
-            true => black
-            false => white
+        if dark > light => black else white
 
     // The least move towards black or white that can be read, so a colour keeps its hue.
     moved (ground, ink) =
         goal = strongest ground.paper
-        nearer = \(found, step) => match readable (ground, found)
-            true => found
-            false => Colours::over (Colours::fade (goal, toFloat step / 20.0), ink)
+        nearer = \(found, step) => if readable (ground, found) => found else Colours::over (Colours::fade (goal, toFloat step / 20.0), ink)
         fold (range (1, 21), ink, nearer)
 
     inked (ground, style) = Styles::styled (style, [design::SetInk(_0 = moved (ground, style.ink))])
@@ -71,9 +67,5 @@ module Legible
         ground = foldList (line, Ground(paper = drawing.page, shown = 1.0), layered)
         style = listGet (listReverse line) 0 ?: Styles::plain drawing.ink
         own = listGet (listReverse drawing.levels) 0 ?: Level(role = design::Presentation, rules = [])
-        read = match Roles::worded own.role && !current.disabled
-            true => inked (ground, style)
-            false => style
-        match current.focusVisible && operated own
-            true => ringed (drawing, read)
-            false => read
+        read = if Roles::worded own.role && !current.disabled => inked (ground, style) else style
+        if current.focusVisible && operated own => ringed (drawing, read) else read

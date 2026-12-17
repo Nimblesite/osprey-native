@@ -110,11 +110,9 @@ module Themes
     31 tokens, radius 10.0; the theme has no `background`
     ```
     *)
-    export from (tokens, radius, appearance) = match radius < 0.0
-        true => Error(message = "the radius ${radius} is below zero")
-        false => match foldList (tokens, Success(value = []), gathered appearance)
-            Error message => Error(message = message)
-            Success swatches => complete (Theme(appearance = appearance, legible = false, radius = radius, swatches = swatches))
+    export from (tokens, radius, appearance) = if radius < 0.0 => Error(message = "the radius ${radius} is below zero") else match foldList (tokens, Success(value = []), gathered appearance)
+        Error message => Error(message = message)
+        Success swatches => complete (Theme(appearance = appearance, legible = false, radius = radius, swatches = swatches))
 
     (** Sonner 2.0.0's own description text colour for `appearance`.
     # Examples

@@ -11,9 +11,7 @@ module Variants
     joined pieces = match pieces
         [] => []
         [last] => [last]
-        [first, next, ...rest] => match closed first
-            true => listPrepend (joined (listPrepend rest next)) first
-            false => joined (listPrepend rest "${first}:${next}")
+        [first, next, ...rest] => if closed first => listPrepend (joined (listPrepend rest next)) first else joined (listPrepend rest "${first}:${next}")
 
     (** A class's variants, then the class itself.
     # Examples
@@ -195,9 +193,7 @@ module Variants
             ReachAny => false
             _ => true
 
-    named (current, incoming) = match keepCurrent (current, incoming)
-        true => current
-        false => incoming
+    named (current, incoming) = if keepCurrent (current, incoming) => current else incoming
 
     mergedLacks (current, incoming) = match incoming
         LacksNone => current

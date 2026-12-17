@@ -73,9 +73,7 @@ module ShadcnRequest
     // [SHADCN-LEGIBLE] shadcn's own colours, or the same theme made to meet WCAG.
     clearer (found, legible) = match found
         Error m => Error(message = m)
-        Success t => match legible
-            true => Success(value = Themes::legible t)
-            false => Success(value = t)
+        Success t => Success(value = if legible => Themes::legible t else t)
 
     resolved (dark, legible, args : Asked, encode) = withTheme (clearer (Shadcn::theme (ShadcnParse::appearance dark), legible), \t => withPart (t, args.component, args.part, args.props, args.states, args.width, encode))
 
@@ -86,9 +84,7 @@ module ShadcnRequest
     stepMember (key, acc, m) = match acc
         Some _ => acc
         None => match m
-            JsonMember k v => match k == key
-                true => Some(value = v)
-                false => None
+            JsonMember k v => if k == key => Some(value = v) else None
 
     findMember (ms, key) = foldList (ms, None, \(acc, m) => stepMember (key, acc, m))
 

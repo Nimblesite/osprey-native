@@ -12,21 +12,16 @@ module Cascade
     moving class = !(isEmpty (filterList (["animate-", "fade-in-", "zoom-in-", "scale-"], \start => startsWith (class, start))))
 
     // `animate-in` starts an entrance that the fade, zoom and slide beside it then shape.
-    entrance class = match startsWith (class, "animate-")
-        true => -1
-        false => 0
+    entrance class = if startsWith (class, "animate-") => -1 else 0
 
     // A duration and an important class win over the rest; a duration also times the animation set beside it.
-    weight class = match startsWith (class, "duration-") || startsWith (class, "ease-")
-        true => 131072
-        false => match endsWith (class, "!")
-            true => 65536
-            false => entrance class
+    weight class = if
+        startsWith (class, "duration-") || startsWith (class, "ease-") => 131072
+        endsWith (class, "!") => 65536
+        else => entrance class
 
     // A popup's entrance belongs to the part, not to a state: the host plays it when the part appears.
-    asked (reading : Reading, class) = match moving class
-        true => []
-        false => reading.needs
+    asked (reading : Reading, class) = if moving class => [] else reading.needs
 
     ruled (theme, class, reading) =
         plain = replace class "!" "" ?: class
@@ -68,9 +63,7 @@ module Cascade
     added (comp, theme, kept) = \(rules, pieces) =>
         class = lastOf pieces
         reading = Variants::read (comp, theme.appearance, filterList (pieces, \piece => piece != class))
-        match kept reading
-            true => listAppend rules (ruled (theme, class, reading))
-            false => rules
+        if kept reading => listAppend rules (ruled (theme, class, reading)) else rules
 
     rulesOf (comp, theme, classes, kept) = foldList (mapList (words classes, Variants::pieces), [], added (comp, theme, kept))
 
@@ -148,9 +141,7 @@ module Cascade
 
     started (drawing : Drawing) = [design::SetBorderInk(_0 = drawing.line), design::SetOutlineInk(_0 = drawing.glow)]
 
-    quiet (drawing : Drawing, current : design::State) = match drawing.inert && current.disabled
-        true => current(hover = false, pressed = false, focusVisible = false)
-        false => current
+    quiet (drawing : Drawing, current : design::State) = if drawing.inert && current.disabled => current(hover = false, pressed = false, focusVisible = false) else current
 
     (** A prepared part's style in one set of states. A part inside another starts from that part's text and ink.
     # Examples
@@ -170,9 +161,7 @@ module Cascade
     export paint (drawing : Drawing, states) =
         current = quiet (drawing, states)
         line = foldList (drawing.levels, [], \(above, level) => listAppend above (Styles::styled (Styles::inside (nearest (drawing, above)), listConcat (started drawing) (edits (level, current)))))
-        match drawing.legible
-            true => Legible::corrected (drawing, current, line)
-            false => nearest (drawing, line)
+        if drawing.legible => Legible::corrected (drawing, current, line) else nearest (drawing, line)
 
     fault theme = \class => match Utilities::read (theme, replace (lastOf (Variants::pieces class)) "!" "" ?: class)
         Success _ => ""

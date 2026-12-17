@@ -69,7 +69,7 @@ module Living
     changed (kept : Kept, deed : Deed) =
         has = holding (kept.values, deed.value)
         match deed.move
-            Switch => if has => filterList (kept.values, \one => !same (one, deed.value)) else listAppend kept.values deed.value
+            Alternate => if has => filterList (kept.values, \one => !same (one, deed.value)) else listAppend kept.values deed.value
             Choose => [deed.value]
             Flip => if has => [] else [deed.value]
             Clear => []

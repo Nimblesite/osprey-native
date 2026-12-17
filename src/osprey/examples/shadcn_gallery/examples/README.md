@@ -4,7 +4,7 @@ Each file in `src` is one of upstream's `examples/base/<name>.tsx`, built only f
 
 ## Write a component
 
-One module per upstream file: `base/ui/dialog.tsx` is `packages/shadcn/ui/src/dialog.ospml`, `module Dialog`. `button.ospml` and `item.ospml` are the pattern.
+One module per upstream file: `base/ui/alert-dialog.tsx` is `packages/shadcn/ui/src/alert_dialog.ospml`, `module AlertDialog`. `button.ospml` and `item.ospml` are the pattern.
 
 - A part drops the component's name: `DialogTitle` is `Dialog::title`, and `Dialog` itself is `Dialog::root`.
 - A part takes `kids`, or `(props, kids)` when it has typed props. Each prop value is a function: `Button::outline ()`.

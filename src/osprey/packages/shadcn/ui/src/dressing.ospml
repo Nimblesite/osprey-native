@@ -55,7 +55,14 @@ module Dressing
     // The classes of every part it fills in this style, then the app's.
     classes (preset, one : Element) =
         filled = mapList (one.slots, \slot => StyleTables::resolved (preset, slot, one.props))
-        words "${join filled " "} ${one.classes}"
+        merged (words "${join filled " "} ${one.classes}", [])
+
+    sized class = startsWith (class, "text-[") && !startsWith (class, "text-[color") && isEmpty (filterList (["#", "rgb", "oklch", "var("], \one => contains (class, one))) || listContains ["text-xs", "text-sm", "text-base", "text-lg", "text-xl", "text-2xl", "text-3xl", "text-4xl", "text-5xl", "text-6xl"] class
+
+    // Upstream's `cn` keeps only the last of two sizes of words, so the first one's line height goes too.
+    merged (all, done) = match all
+        [] => listReverse done
+        [class, ...rest] => if sized class && !isEmpty (filterList (rest, sized)) => merged (rest, done) else merged (rest, listPrepend done class)
 
     heard (casts : List<Cast>) = mapList (filterList (casts, \(one : Cast) => one.piece.kind != Said), \(one : Cast) => one.seen)
 
@@ -142,7 +149,7 @@ module Dressing
         line = match shadcn::Themes::colour (theme, shadcn::TokenBorder)
             Success colour => [design::SetBorderInk(_0 = colour)]
             Error _ => []
-        if tag == "button" => listAppend line (design::SetTextAlign(_0 = design::Center)) else line
+        if listContains ["kbd", "code", "pre"] tag => listConcat line (edits (theme, "font-mono")) else if tag == "button" => listAppend line (design::SetTextAlign(_0 = design::Center)) else line
 
     waiting (held : List<Held>) = filterList (held, \(one : Held) => !isEmpty one.wants)
 

@@ -74,7 +74,7 @@ union Way {
 
 # What a control does to a state: adds or takes away a value, makes it the only one, makes it the only one or none, or empties it.
 union Move {
-    Switch
+    Alternate
     Choose
     Flip
     Clear

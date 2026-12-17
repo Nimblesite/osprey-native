@@ -88,7 +88,8 @@ module Oracle
 
     stands (part : Part, place) = isEmpty place || near (part.left, at (place, 0)) && near (part.top, at (place, 1)) && near (part.box.wide, at (place, 2)) && near (part.box.tall, at (place, 3))
 
-    said (piece : shadcn_ui::Piece) = "${piece.kind} ${piece.role} '${piece.label}' ${piece.facts} ${piece.href}"
+    // The recording cut a long name short at 120 letters.
+    said (piece : shadcn_ui::Piece) = "${piece.kind} ${piece.role} '${substring (piece.label, 0, 120) ?: piece.label}' ${piece.facts} ${piece.href}"
 
     // What of a look is painted: a layout's share of it is already held by where the box stands.
     traits (node : shadcn_ui::Grown) =
@@ -135,7 +136,7 @@ module Oracle
     export differences (theme, name, one) =
         mine = mineIn (theme, name, shadcn_ui::Living::shown (Map (), one))
         theirs = measured (name, flat (captured (theme, name), 0.0, 0.0, 0))
-        listConcat (tallied (name, mine, theirs)) (compared (mine, theirs, []))
+        listConcat (tallied (name, mine, theirs)) (mapList (compared (mine, theirs, []), \line => "${name}: ${line}"))
 
     // A recorded part among others of a popup, where the engine puts it.
     loosely (parts : List<Part>) = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))

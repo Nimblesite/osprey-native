@@ -104,8 +104,8 @@ three, and each tab keeps its own pages, words and previews.
 
 ## Animations [SHADCN-GALLERY-MOTION]
 
-Nothing moves today. `@osprey/shadcn` already carries `transition` values, but nothing draws
-them, and no test compares movement. Read from upstream's `style-nova.css` and `registry/bases/base/ui` at the pin:
+The Accordion's first example, the spinners and the skeletons move. `@osprey/shadcn` carries the other `transition` values, but nothing
+draws them, and no test compares movement with upstream's. Read from upstream's `style-nova.css` and `registry/bases/base/ui` at the pin:
 
 - [ ] **Accordion, Collapsible:** the panel opens and closes by height, and the chevron changes
 - [ ] **Popover, Dropdown, Context Menu, Menubar, Select, Combobox, Hover Card, Tooltip:** fade, grow from 95%, and slide 2 units in from
@@ -116,7 +116,8 @@ them, and no test compares movement. Read from upstream's `style-nova.css` and `
 - [ ] **Sidebar:** collapses by width, with its labels fading
 - [ ] **Toast, Sonner:** enter, stack, spread on hover, swipe away, leave
 - [ ] **Carousel, Message Scroller, Scroll Area:** glide to their place, and edges fade as there is more to scroll
-- [ ] **Skeleton** pulses, **Spinner** turns, **Input OTP**'s caret blinks, shimmering text shimmers
+- [x] **Skeleton** pulses and **Spinner** turns, and both rest when the person asks for less motion
+- [ ] **Input OTP**'s caret blinks, shimmering text shimmers
 - [ ] **Switch, Tabs, Progress, Slider, Checkbox:** the thumb, marker and bar move to their new place
 - [ ] **Button, Badge, Input, Textarea, Toggle, Table rows, links and the rest:** colour and focus ring changes fade
 - [ ] **Chart:** lines, bars and slices draw themselves in
@@ -135,59 +136,33 @@ How it is built and held:
 
 ## Order
 
-Accordion first, finished to every rule above. No second component starts until a person has seen it beside upstream's.
+Done:
 
-- [ ] The wasm app paints one Button from `@osprey/shadcn` on a canvas in a browser; a screen reader can find and press it.
-  The embedded website journey checks the painted canvas and the named controls. Focus can still be lost between frames
-  ([osprey#625](https://github.com/Nimblesite/osprey/issues/625)).
-- [ ] The painter, in Osprey: a resolved style and its place become shapes for Osprey Native's `Scene` canvas, which every host already
-  draws. No ospreylang change for the first Button
-  - [x] Fills, borders, corners, icons and letters, enough for `button-demo` (2d211fb5)
-  - [ ] Layout from the resolved style: rows, columns, gaps, padding, alignment, growing and shrinking
-  - [x] Plain text that wraps at the page's width, for a title and its introduction
-  - [x] Bold, code and links inside a wrapped sentence (0138002f). A link is drawn, but only the family tabs can be pressed
-  - [ ] Scrolling, by wheel, touch, keyboard and dragging the bar
-    - [x] The way to do it, with no ospreylang change: a scene hears no wheel, so the page is canvases of at most 2,000 points, each in a frame
-      of that height, inside one frame with `frameScrollY`. The browser scrolls it. One canvas for a whole page would pass a browser's size limit.
-      Tried on a 6,000-point page in Chromium with the wheel
-    - [x] The gallery's own pages scroll this way, with the controls on every canvas working (8b3e5536). Tried on the Accordion page in
-      Chromium: 4,535 points over three canvases, and an item on the second opens
-    - [ ] A browser test of it, the same on FerroUI, and the sidebar
-    - [ ] Each canvas redrawn on its own, so a hover does not redraw the page
-  - [ ] Focus rings and shadows as upstream draws them
-- [ ] A page in full from `Reader::page`: headings, paragraphs, lists, tables, code, callouts, steps and tabs, on all 198 pages
-  - [x] All of them laid out at upstream's sizes and spaces, code in Geist Mono (0138002f, `osprey test src/osprey/examples/shadcn_gallery/test`)
-  - [ ] Coloured code, Copy, View Code, the second code tab, links inside the text, Copy Page, previous and next, and the table of contents
-    - [x] Preview source painted by FerroUI with keyboard disclosure and browser clipboard access [SHADCN-GALLERY-CODE]
-  - [ ] Held to upstream's own page side by side, in a test
-- [x] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, so text measures and draws the same on every host
-  (2d211fb5, `osprey test src/osprey/examples/shadcn_gallery/letters/tests`)
-- [ ] What the canvas cannot do yet, each needed by the Accordion page or straight after it: clipping (a panel opening), blurred shadows,
-  and more accessible roles and states than today's five (heading, region, dialog, open or closed, disabled). Filed:
-  [osprey#627](https://github.com/Nimblesite/osprey/issues/627), [osprey#628](https://github.com/Nimblesite/osprey/issues/628); shadows are not filed yet
-- [ ] The Accordion page: 7 previews with their animations, in a browser and on FerroUI
-  - [x] demo, basic, multiple, disabled and borders, without animations, in a browser (b6030456)
-  - [ ] card and rtl
-- [x] Typed names in place of strings ([SHADCN-TYPED](design-shadcn-core.md#next-names-are-types-not-strings-shadcn-typed)), before any other component (d2081697)
-- [x] The Base UI tab: all 66 pages brought over and checked against upstream, with none of the 503 previews lost (abf02c6f)
-- [x] The React Aria and Radix UI tabs: the same, 65 pages with 493 previews and 67 with 501, and the sidebar page's four pictures (7345998d)
-- [ ] The inventory test fails while the app does not draw a preview
-- [ ] The other controls the pages need, painted on the browser's canvas and FerroUI's
-- [ ] The `nova` and `rhea` styles for every component, held to upstream in Chromium
-- [ ] The 24 components whose older style exists: all their previews
-- [ ] The other 42 components: all their previews
-- [ ] The website serves the app at `/shadcn/components/`, with an address for each page
-  - [x] The browser host tells the app its address, moves it, and passes on back and forward (796e065f)
-  - [x] The app opens the page its address names (6706dd7e) and the local website serves each address (251cb08a)
-  - [x] The index draws the pinned New Components and All Components grids, with keyboard navigation to the component pages
-  - [x] The painted family tabs change the address without restarting WASM, and Back and Forward restore the address (8c662b29)
-  - [ ] It is on the public website. It stays off until the gallery matches upstream
-- [ ] Every preview's animations, ticked only with the component they belong to
-- [ ] Goldens for every preview on both hosts, in CI, movement included
-  - [x] The live FerroUI WASM Accordion demo compares closed, expanded and keyboard-focused pictures in both themes and all three families (376257a0). The macOS 26 CI job uses the shared golden comparer.
-  - [x] The live FerroUI WASM Select demo compares the closed picker, the open menu and the picker after choosing Blueberry, in both themes.
-  - [x] The live FerroUI WASM Direction demo holds the right-to-left Arabic labels and fields to pictures in both themes.
-- [x] The native gallery and font suites run in CI with a 95.3% line coverage gate for the gallery app (d539fffb).
+- [x] The letters: shadcn's own Geist, its outlines and widths read from the font file by Osprey, Arabic and Hebrew shaping, and keyboard signs
+  from Inter (`osprey test src/osprey/examples/shadcn_gallery/letters/tests`)
+- [x] All 198 pages laid out at upstream's sizes and spaces: headings, paragraphs, lists, tables, code, callouts, steps and tabs
+- [x] The three tabs brought over and checked against upstream: 66 pages with 503 previews, 65 with 493, 67 with 501
+- [x] Every one of those previews is drawn. Upstream's own examples, opened in Chromium at the pin, are kept as element trees with their
+  `nova` and `rhea` classes; `previews` lays them out and paints them in Osprey (`osprey test src/osprey/examples/shadcn_gallery/previews/tests`)
+- [x] 66 component journeys press, open, choose and close them (`previews/e2e`), in CI with 95% of the engine's lines covered
+- [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
+- [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward
+- [x] View Code, Copy, the family tabs, previous and next
+- [x] Goldens in CI on macOS 26, light and dark: the Accordion in all three families, Select, Direction and the source panel
+- [x] A moving preview asks for frames only while it is near the screen
+
+Left:
+
+- [ ] Photographs: a scene names no picture file yet, so each is a grey box ([#61](https://github.com/Nimblesite/osprey-native/issues/61))
+- [ ] Typing in a preview's fields
+- [ ] The page's words for a screen reader, and more roles and states ([osprey#627](https://github.com/Nimblesite/osprey/issues/627))
+- [ ] Clipping to a rounded or scrolled part ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), so a long list inside a preview scrolls
+- [ ] The page keeps its place when a preview is clicked ([FerroUI#2386](https://github.com/wieslawsoltes/FerroUI/pull/2386))
+- [ ] Coloured code, links inside the text, Copy Page and the table of contents
+- [ ] The opening and closing movements [above](#animations-shadcn-gallery-motion)
+- [ ] Goldens for every preview on both hosts, movement included
+- [ ] The capture of upstream's examples as an Osprey test in this repository
+- [ ] The `nova` and `rhea` styles in `@osprey/shadcn` itself, so an app gets them from the package
 
 ## Who does what
 

@@ -277,6 +277,32 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
   expect(errors).toEqual([]);
 });
 
+for (const family of ["base", "aria", "radix"]) {
+  test(`FerroUI WASM opens the largest ${family} articles [SHADCN-GALLERY-FERROUI]`, async ({ page }) => {
+    const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+    if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
+    const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const firstTab = gallery.getByRole("button", { name: "Base UI", exact: true });
+    const diagnostics = page.locator("#osprey-diagnostics");
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    for (const slug of ["chart", "code-block", "data-table", "message-scroller", "sidebar"]) {
+      await test.step(`${family}/${slug}`, async () => {
+        const url = new URL(`shadcn/components/${family}/${slug}/`, site);
+        const response = await page.goto(url.href, { waitUntil: "domcontentloaded" });
+        expect(response?.status(), url.pathname).toBe(200);
+        await expect(firstTab.or(diagnostics.filter({ visible: true })).first()).toBeVisible();
+        expect.soft(await diagnostics.textContent(), url.pathname).toBe("");
+        if (await diagnostics.isVisible()) return;
+        await expect(firstTab).toBeEnabled();
+        await expect(gallery.locator("canvas")).toHaveCount(1);
+      });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
 test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GALLERY-FERROUI]", async ({ page }, testInfo) => {
   const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
   if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;

@@ -368,7 +368,7 @@ shadcn-oracle: goldens-launcher
 design-proofs:
 	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
 	$(call CHECK_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
-	$(call CHECK_PROOFS,src/osprey/packages/shadcn/ui/tests/proofs)
+	$(call CHECK_PROOFS,src/osprey/packages/shadcn/ui/proofs)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.

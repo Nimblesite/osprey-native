@@ -712,15 +712,8 @@ journeyRegions (_, _, frames, _) = [Keyed::region (frames, Surfaces::rootKey, []
 
 journeyProgram () = ui::Program(programInit = \_ => Runtime::step [], programUpdate = \(_, heard, message) => Runtime::step (listAppend heard (routed message)), programRender = journeyRegions, programTheme = \_ => Probes::palette ())
 
-// The control numbers of the board's stroke, its lasso and the scene, found by what each delivers.
-bindingSort binding = match binding
-    ui::StrokeInput _ => "stroke"
-    ui::LassoInput _ => "lasso"
-    ui::SceneInput _ => "scene"
-    ui::Tap _ => "tap"
-    _ => ""
-
-numbered (held, sort) = Lists::position (held.surfaceBound, \binding => bindingSort binding == sort)
+// Find a control by its typed binding and action in the shared frame.
+numbered (held, expected) = Lists::position (held.surfaceBound, \binding => structuralEquals (binding, expected))
 
 // One host event of `kind`, sent through the real shared-frame writer.
 journeyTouch (kind, ordinal, words, detail, x, y, down) = Probes::touchAt (9, kind, ordinal, words, detail, x, y, down)
@@ -744,10 +737,10 @@ heardAll held = join held.surfaceSession.sessionStore "|"
 journeyCase () =
     opened = Views::shared (\() => Hosting::opened (Surfaces::idle [], journeyProgram (), 1, 0, "macos", "", false))
     surfaceBinds (opened, 4)
-    board = numbered (opened, "stroke")
-    lasso = numbered (opened, "lasso")
-    scene = numbered (opened, "scene")
-    go = numbered (opened, "tap")
+    board = numbered (opened, ui::StrokeInput(action = probe::Increment))
+    lasso = numbered (opened, ui::LassoInput(action = probe::Typed))
+    scene = numbered (opened, ui::SceneInput(action = probe::Load))
+    go = numbered (opened, ui::Tap(action = probe::Increment))
     expect ("${board},${lasso},${scene},${go}", "0,1,2,3")
     // A stroke arrives as its points, then its end: width 3 at clock 77.
     pointed = journeyStep (journeyStep (opened, journeyPlaced (Hosting::point, 0, 2.0, 3.0, false)), journeyPlaced (Hosting::point, 0, 4.0, 6.0, false))

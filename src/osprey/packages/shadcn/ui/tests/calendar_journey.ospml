@@ -48,7 +48,7 @@ module CalendarJourney
             expect (label, "a calendar day")
             false
 
-    pick (root, memory, label) = match byLabel (root, label)
+    pick (root, memory, label) = match byLabel (shadcn_ui::Living::shown (memory, root), label)
         Some day => shadcn_ui::Living::used (memory, root, day.number, shadcn_ui::Press)
         None =>
             expect (label, "a calendar day")
@@ -78,6 +78,31 @@ module CalendarJourney
             Error message => expect (message, "a selectable month")
             Success calendar => selecting (calendar, multiple)
 
+    navigated calendar =
+        button = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], []), "After the calendar")
+        root = shadcn_ui::Living::numbered (shadcn_ui::Elements::group [calendar, button], 0)
+        previous = "Go to the Previous Month"
+        upcoming = "Go to the Next Month"
+        december = "Thursday, December 17th, 2026"
+        january = "Sunday, January 17th, 2027"
+        first = pick (root, [], december)
+        later = pick (root, first, upcoming)
+        expect (byLabel (shadcn_ui::Living::shown (later, root), "January 2027") != None, true)
+        expect (byLabel (shadcn_ui::Living::shown (later, root), december) == None, true)
+        expect (structuralEquals (byLabel (shadcn_ui::Living::shown (later, root), "After the calendar"), byLabel (root, "After the calendar")), true)
+        second = pick (root, later, january)
+        expect (selected (root, second, january), true)
+        back = pick (root, second, previous)
+        expect (selected (root, back, december), true)
+        again = pick (root, back, upcoming)
+        expect (selected (root, again, january), true)
+
+    navigation () =
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = true)
+        match shadcn_ui::Calendar::paged (spec, "")
+            Error message => expect (message, "a navigable calendar")
+            Success calendar => navigated calendar
+
     export run () =
         forEachList [1900, 2100, 2200] (\year => checked (year, 28))
         forEachList [2000, 2024, 2400] (\year => checked (year, 29))
@@ -90,3 +115,4 @@ module CalendarJourney
         monthGrid (shadcn_ui::CalendarMonday, false, 35, civil (2026, 11, 30), civil (2027, 1, 3))
         monthSelection false
         monthSelection true
+        navigation ()

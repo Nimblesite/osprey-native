@@ -92,11 +92,12 @@ module FormJourney
         expect (length (Living::afloat (Living::shown (closed, root))), 0)
 
     dateField calendar =
-        selectedDate = "December 18th, 2026"
+        selectedDate = "January 18th, 2027"
         root = Living::numbered (calendar, 0)
         opened = press (root, [], "Pick a date")
         expect (length (Living::afloat (Living::shown (opened, root))), 1)
-        selected = press (root, opened, "Friday, December 18th, 2026")
+        january = press (root, opened, "Go to the Next Month")
+        selected = press (root, january, "Monday, January 18th, 2027")
         shown = Living::shown (selected, root)
         expect (length (Living::afloat shown), 1)
         _ = match find (shown, selectedDate)
@@ -105,7 +106,7 @@ module FormJourney
         closed = press (root, selected, selectedDate)
         expect (length (Living::afloat (Living::shown (closed, root))), 0)
         reopened = press (root, closed, selectedDate)
-        expect (chosen (root, reopened, "Friday, December 18th, 2026"), true)
+        expect (chosen (root, reopened, "Monday, January 18th, 2027"), true)
 
     datePicker () =
         month = shadcn_ui::CalendarMonth(year = 2026, month = 12, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, multiple = false)

@@ -14,15 +14,14 @@ function makeAsk(space: string, operation: string, pairs: { name: string; value:
 
 const still = new AbortController().signal;
 
-test("host-call browser open-url opens HTTPS URLs and refuses non-HTTPS, invalid, empty, or blocked opens", async () => {
+test("host-call browser open-url dispatches isolated HTTPS navigation and refuses invalid addresses", async () => {
   const globals = globalThis as Record<string, unknown>;
   const priorWindow = globals.window;
   const opened: [string, string, string][] = [];
-  let allowOpen = true;
   globals.window = {
     open: (url: string, target: string, features: string) => {
       opened.push([url, target, features]);
-      return allowOpen ? {} : null;
+      return null; // A successful noopener navigation returns no window handle.
     },
   };
   try {
@@ -34,9 +33,7 @@ test("host-call browser open-url opens HTTPS URLs and refuses non-HTTPS, invalid
     await assert.rejects(hostCalled(makeAsk("browser", "open-url", [{ name: "not a url", value: "" }]), still), /open-url has no valid url/);
     await assert.rejects(hostCalled(makeAsk("browser", "open-url", [{ name: "http://example.com/", value: "" }]), still), /Only https URLs open/);
     await assert.rejects(hostCalled(makeAsk("browser", "open-url", [{ name: "javascript:alert(1)", value: "" }]), still), /Only https URLs open/);
-
-    allowOpen = false;
-    await assert.rejects(hostCalled(makeAsk("browser", "open-url", [{ name: "https://ospreylang.dev/", value: "" }]), still), /Could not open/);
+    assert.equal(opened.length, 1);
   } finally {
     if (priorWindow === undefined) delete globals.window;
     else globals.window = priorWindow;

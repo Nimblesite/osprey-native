@@ -28,13 +28,15 @@ glyph file = \code =>
 
 face (name, weight) =
     file = font weight
-    inter = opened "Inter-Symbols"
-    own = held file
-    missing = filterList (symbols, \code => !listContains own code && TrueType::glyphOf (inter, code) != 0)
-    arms = listConcat (mapList (own, glyph file)) (mapList (missing, glyph inter))
-    "    (** Geist ${weight}'s character `code`, a key's sign from Inter, or a space. *)\n    export ${name} code = match code\n${join arms "\n"}\n        _ => Glyph(advance = ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0, outline = \"\")\n"
+    arms = mapList (held file, glyph file)
+    "    (** Geist ${weight}'s character `code`, a key's sign, or a space. *)\n    export ${name} code = match code\n${join arms "\n"}\n        _ => Signs::drawn (code, ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0)\n"
 
-written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n(** How far a character moves the next one along, and its outline, in thousandths of the text size. *)\ntype Glyph =\n    advance : float\n    outline : string\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
+// Inter's signs, shared by every face.
+signs () =
+    inter = opened "Inter-Symbols"
+    "(** The signs of a keyboard's keys, which Geist lacks. *)\nmodule Signs\n    (** The sign `code`, or a space `wide` across. *)\n    export drawn (code, wide) = match code\n${join (mapList (symbols, glyph inter)) "\n"}\n        _ => Glyph(advance = wide, outline = \"\")\n\n"
+
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
 
 generated = "${root}/src/outlines.ospml"
 

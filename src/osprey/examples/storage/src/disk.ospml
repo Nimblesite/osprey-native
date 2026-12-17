@@ -63,9 +63,7 @@ module Disk
     (** The first `count` of `items`. *)
     export top count items = match items
         [] => []
-        [first, ...rest] => match count > 0
-            true => listPrepend (top (satSub count 1) rest) first
-            false => []
+        [first, ...rest] => if count > 0 => listPrepend (top (satSub count 1) rest) first else []
 
     names (system, path) =
         pieces = segments (system, path)
@@ -107,9 +105,9 @@ module Disk
 
     scaled (step, tenths, unit, larger) = match larger
         [] => shown (tenths, unit)
-        [next, ...rest] => match tenths >= satMul step 10
-            true => scaled (step, divided (step, tenths), next, rest)
-            false => shown (tenths, unit)
+        [next, ...rest] => if
+            tenths >= satMul step 10 => scaled (step, divided (step, tenths), next, rest)
+            else => shown (tenths, unit)
 
     (** `bytes` with one rounded decimal in the units `system` shows: powers of 1,024 on Windows, as File Explorer counts, and powers of 1,000 elsewhere. *)
     export formatBytes (system, bytes) = Pick::either (bytes < 0, "unknown", scaled (base system, satMul bytes 10, "B", ["KB", "MB", "GB", "TB"]))
@@ -117,13 +115,13 @@ module Disk
     (** A count with thousands separators. `match`, not `Pick::either`, so the
     untaken arm never runs: the recursive call must not fire once `count` is
     below 1,000, or no call ever terminates. *)
-    export formatCount count = match count < 1000
-        true => toString count
-        false => formatCount (intDiv count 1000) + "," + (padStart (toString (count % 1000)) 3 "0" ?: "")
+    export formatCount count = if
+        count < 1000 => toString count
+        else => formatCount (intDiv count 1000) + "," + (padStart (toString (count % 1000)) 3 "0" ?: "")
 
-    ratio scale part whole = match whole > 0
-        false => 0
-        true => (try (intDiv (satAdd (satMul part scale) (intDiv whole 2)) whole)) ?: 0
+    ratio scale part whole = if
+        !(whole > 0) => 0
+        else => (try (intDiv (satAdd (satMul part scale) (intDiv whole 2)) whole)) ?: 0
 
     (** The share of `whole`, rounded to a whole percent; an empty whole gives no share. *)
     export percent (part, whole) = ratio 100 part whole
@@ -132,9 +130,9 @@ module Disk
     export permille (part, whole) = ratio 1000 part whole
 
     (** A share as people read it: a sliver is "< 1%", never "0%". *)
-    export shareText (part, whole) = match percent (part, whole) == 0 && part > 0
-        true => "< 1%"
-        false => "${percent (part, whole)}%"
+    export shareText (part, whole) = if
+        percent (part, whole) == 0 && part > 0 => "< 1%"
+        else => "${percent (part, whole)}%"
 
     (** What an item counts for: everything below it, or only what is in sight. *)
     export size (hidden, item) = Pick::either (hidden, item.itemBytes, item.itemShown)
@@ -147,24 +145,24 @@ module Disk
 
     placed hidden item items = match items
         [] => [item]
-        [first, ...rest] => match size (hidden, item) > size (hidden, first)
-            true => listPrepend items item
-            false => listPrepend (placed hidden item rest) first
+        [first, ...rest] => if
+            size (hidden, item) > size (hidden, first) => listPrepend items item
+            else => listPrepend (placed hidden item rest) first
 
     // A full ranking only changes when an item beats its smallest member, so
     // most items of a large folder cost one comparison.
     keep (hidden, limit, ranking, item) =
         bytes = size (hidden, item)
         totals = ranking(rankBytes = satAdd ranking.rankBytes bytes, rankCount = satAdd ranking.rankCount 1)
-        match ranking.rankKept >= limit && bytes <= ranking.rankFloor
-            true => totals
-            false =>
+        if
+            ranking.rankKept >= limit && bytes <= ranking.rankFloor => totals
+            else =>
                 ranked = top limit (placed hidden item ranking.rankTop)
                 totals(rankTop = ranked, rankKept = length ranked, rankFloor = size (hidden, last ranked item))
 
-    step (hidden, limit, ranking, item) = match counted (hidden, item)
-        true => keep (hidden, limit, ranking, item)
-        false => ranking
+    step (hidden, limit, ranking, item) = if
+        counted (hidden, item) => keep (hidden, limit, ranking, item)
+        else => ranking
 
     (** The `limit` largest items counted under the hidden-items setting, largest first, with the size and number of everything counted. A loop visits the items, so a folder of any size keeps the stack flat. *)
     export rank (hidden, limit, items) = foldList (items, Ranking(rankTop = [], rankKept = 0, rankFloor = 0, rankBytes = 0, rankCount = 0), \(ranking, item) => step (hidden, limit, ranking, item))

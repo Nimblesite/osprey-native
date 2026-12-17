@@ -65,22 +65,18 @@ module View
         crumbs = Ui::row (mapList (Disk::trail (system, place.openFolder), \path => crumb (system, path)))
         Ui::screen (Disk::name (system, place.openFolder), place.openFolder, tools, [crumbs, Ui::slot "listing"])
 
-    plural (count, one, many) = match count == 1
-        true => "1 ${one}"
-        false => "${Disk::formatCount count} ${many}"
+    plural (count, one, many) = if count == 1 => "1 ${one}" else "${Disk::formatCount count} ${many}"
 
-    pressure share = match share >= 900
-        true => ui::Danger
-        false => Pick::either (share >= 750, ui::Caution, ui::Accent)
+    pressure share = if share >= 900 => ui::Danger else Pick::either (share >= 750, ui::Caution, ui::Accent)
 
     // The volume the folder is on, with the space used against its capacity.
     volume (place, walked) =
         system = place.osName
         used = satSub walked.driveTotal walked.driveFree
         title = Pick::either (walked.driveName == "", Disk::rootOf (system, place.openFolder), walked.driveName)
-        match walked.driveTotal > 0
-            false => Ui::caption "This folder's volume does not report its size."
-            true => Ui::section (title, "", [
+        if
+            !(walked.driveTotal > 0) => Ui::caption "This folder's volume does not report its size."
+            else => Ui::section (title, "", [
                 Ui::meter ("${Disk::formatBytes (system, used)} of ${Disk::formatBytes (system, walked.driveTotal)} used", used, walked.driveTotal, pressure (Disk::permille (used, walked.driveTotal))),
                 Ui::pair ("Used", Disk::formatBytes (system, used)),
                 Ui::pair ("Available", Disk::formatBytes (system, walked.driveFree)),
@@ -88,9 +84,9 @@ module View
 
     named (hidden, itemName) = Pick::either (hidden, Ui::styled (itemName, ui::Body, ui::Secondary), Ui::text itemName)
 
-    detail (system, item, bytes, whole) = match item.itemLink
-        true => "Link · its target is not counted"
-        false => "${Disk::formatBytes (system, bytes)} · ${Disk::shareText (bytes, whole)}"
+    detail (system, item, bytes, whole) = if
+        item.itemLink => "Link · its target is not counted"
+        else => "${Disk::formatBytes (system, bytes)} · ${Disk::shareText (bytes, whole)}"
 
     // A listing row is the same shell every time: the item's own name, a caption
     // carrying its size, a bar of its share, and Show in the file manager.
@@ -128,9 +124,9 @@ module View
 
     screen (symbol, title, detail) = Ui::empty ((ui::Symbols::name symbol), title, detail)
 
-    emptied hidden = match hidden
-        true => screen (ui::Folder, "Nothing here", "This folder is empty.")
-        false => screen (ui::Info, "Everything here is hidden", "Turn on Hidden items to see what this folder holds.")
+    emptied hidden = if
+        hidden => screen (ui::Folder, "Nothing here", "This folder is empty.")
+        else => screen (ui::Info, "Everything here is hidden", "Turn on Hidden items to see what this folder holds.")
 
     summary (place, ranking) = Ui::styled ("${Disk::formatBytes (place.osName, ranking.rankBytes)} in ${plural (ranking.rankCount, "item", "items")}", ui::Headline, ui::Primary)
 
@@ -138,15 +134,15 @@ module View
         largest = Disk::size (options.showHidden, listGet ranking.rankTop 0 ?: Measured::blank ())
         head = listConcat [volume (place, walked), summary (place, ranking)] (notes (place, options, walked))
         rows = listConcat (listConcat (mapList (ranking.rankTop, \item => row (place, options, ranking, largest, item))) (remainder (place, options, ranking, largest))) (guarded (place, options, walked))
-        match ranking.rankCount > 0 || length rows > 0
-            true => Ui::column (listAppend head (Ui::rows (rows, "", PickEntry)))
-            false => Ui::column (listAppend head (emptied options.showHidden))
+        if
+            ranking.rankCount > 0 || length rows > 0 => Ui::column (listAppend head (Ui::rows (rows, "", PickEntry)))
+            else => Ui::column (listAppend head (emptied options.showHidden))
 
-    measured (place, options, walked) = match walked.walkedMissing
-        true => screen (ui::Question, "This folder is gone", "It was moved or deleted after it was opened. Choose another folder.")
-        false => match walked.walkedError == ""
-            false => screen (ui::Warning, "Cannot read this folder", walked.walkedError)
-            true => ranked (place, options, walked, Disk::rank (options.showHidden, shown (), walked.walkedItems))
+    measured (place, options, walked) = if
+        walked.walkedMissing => screen (ui::Question, "This folder is gone", "It was moved or deleted after it was opened. Choose another folder.")
+        else => if
+            !(walked.walkedError == "") => screen (ui::Warning, "Cannot read this folder", walked.walkedError)
+            else => ranked (place, options, walked, Disk::rank (options.showHidden, shown (), walked.walkedItems))
 
     measuring place = Ui::column [ui::Progress(label = "Measuring ${Disk::name (place.osName, place.openFolder)}…", detail = "Every file below it counts. A walk that runs past two minutes stops and shows what it measured.")]
 

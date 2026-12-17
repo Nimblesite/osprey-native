@@ -39,8 +39,10 @@ module Combobox
     (** `<ComboboxValue>`: the chosen value's words, or the chips chosen, with no element of their own. *)
     export value kids = Elements::group kids
 
+    passiveIcon icon = Elements::icon (icon, "pointer-events-none")
+
     (** The chevron at the end of a trigger. *)
-    chevron () = Elements::dressed (Elements::icon (IconChevronDown, "pointer-events-none"), [CnComboboxTriggerIcon])
+    chevron () = Elements::dressed (passiveIcon IconChevronDown, [CnComboboxTriggerIcon])
 
     (** A trigger's `kids` and chevron, opening the list when pressed. *)
     opening (one, kids) = Elements::opening (one(kids = listConcat kids [chevron ()]), Press, keeper ())
@@ -49,7 +51,7 @@ module Combobox
     export trigger (one, kids) = Elements::named (opening (Elements::also (one, SlotComboboxTrigger), kids), ComboRole, "")
 
     (** `<ComboboxClear>`: a cross that empties the choice. *)
-    export clear () = Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [Elements::icon (IconX, "pointer-events-none")]), SlotComboboxClear), choices (), Clear, On)
+    export clear () = Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [passiveIcon IconX]), SlotComboboxClear), choices (), Clear, On)
 
     (** The search box: an input named by its `placeholder`, which opens the list and anchors it. *)
     box placeholder = Elements::opening (Elements::also (Elements::entry (TagInput, SlotInput, [], ComboRole, placeholder, placeholder, true), SlotInputGroupControl), Press, keeper ())
@@ -115,7 +117,7 @@ module Combobox
     export separator () = Elements::part (TagDiv, SlotComboboxSeparator, [], [])
 
     (** The tick an item shows while it is chosen. *)
-    indicator value = Elements::shownWhile (Elements::dressed (Elements::plain (TagSpan, "", [Elements::icon (IconCheck, "pointer-events-none")]), [CnComboboxItemIndicator]), choices (), Named(name = value))
+    indicator value = Elements::shownWhile (Elements::dressed (Elements::plain (TagSpan, "", [passiveIcon IconCheck]), [CnComboboxItemIndicator]), choices (), Named(name = value))
 
     (** `<ComboboxItem value>`: chosen when pressed, which closes the list. *)
     export item (value, kids) =
@@ -130,7 +132,7 @@ module Combobox
     export chipsInput placeholder = Elements::entry (TagInput, SlotComboboxChipInput, [], ComboRole, if placeholder == "" => "New chip" else placeholder, placeholder, true)
 
     (** The cross on a chip, which drops it. *)
-    dropping value = Elements::pressing (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (IconX, "pointer-events-none")]), SlotComboboxChipRemove), choices (), Alternate, Named(name = value))
+    dropping value = Elements::pressing (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], [passiveIcon IconX]), SlotComboboxChipRemove), choices (), Alternate, Named(name = value))
 
     (** `<ComboboxChip>`: there while `value` is chosen, named by its words, with a cross that drops it. *)
     export chip (value, kids) =

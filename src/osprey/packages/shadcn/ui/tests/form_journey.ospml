@@ -91,10 +91,11 @@ module FormJourney
         closed = press (root, memory, "Done")
         expect (length (Living::afloat (Living::shown (closed, root))), 0)
 
-    dateField calendar =
-        selectedDate = "January 18th, 2027"
+    dateField (calendar, label, before) =
+        date = "January 18th, 2027"
+        selectedDate = if label == "" => date else "${label}, ${date}"
         root = Living::numbered (calendar, 0)
-        opened = press (root, [], "Pick a date")
+        opened = press (root, [], before)
         expect (length (Living::afloat (Living::shown (opened, root))), 1)
         january = press (root, opened, "Go to the Next Month")
         selected = press (root, january, "Monday, January 18th, 2027")
@@ -112,10 +113,10 @@ module FormJourney
         month = shadcn_ui::CalendarMonth(year = 2026, month = 12, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
         _ = match shadcn_ui::DatePicker::month (month, "Date", "Pick a date", [])
             Error message => expect (message, "a date picker")
-            Success calendar => dateField calendar
+            Success calendar => dateField (calendar, "Date", "Date")
         match shadcn_ui::DatePicker::popup (month, "Pick a date", "w-[212px]", [Elements::icon (shadcn_ui::IconChevronDown, "size-4")], [])
             Error message => expect (message, "a date popup")
-            Success picker => dateField picker
+            Success picker => dateField (picker, "", "Pick a date")
 
     question (key, required, multiple, freeText, choices, condition) =
         shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = multiple, freeText = freeText, choices = choices, condition = condition)
@@ -131,9 +132,11 @@ module FormJourney
         Error actual => expect (actual, message)
         Success _ => expect ("accepted", message)
 
+    requiredAnswer () = "Choose an answer to continue."
+
     flow (plan, runtime, cloud) =
         use first <- andThen (QuestionnaireFlow::begin (plan, 1, []))
-        rejects (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnaireNextStep), "Choose an answer to continue.")
+        rejects (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnaireNextStep), requiredAnswer ())
         rejects (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnaireSkipStep), "This question cannot be skipped.")
         rejects (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnairePick(choice = 99)), "That choice does not exist on this question.")
         use picked <- andThen (QuestionnaireFlow::apply (plan, first, shadcn_ui::QuestionnairePick(choice = runtime)))
@@ -142,7 +145,7 @@ module FormJourney
         use constraints <- andThen (environment (plan, second, cloud))
         use review <- andThen (QuestionnaireFlow::apply (plan, constraints, shadcn_ui::QuestionnaireSkipStep))
         expect (review.active, 4)
-        rejects (QuestionnaireFlow::submit (plan, review), "Choose an answer to continue.")
+        rejects (QuestionnaireFlow::submit (plan, review), requiredAnswer ())
         use left <- andThen (QuestionnaireFlow::apply (plan, review, shadcn_ui::QuestionnairePick(choice = 50)))
         use both <- andThen (QuestionnaireFlow::apply (plan, left, shadcn_ui::QuestionnairePick(choice = 60)))
         use back <- andThen (QuestionnaireFlow::apply (plan, both, shadcn_ui::QuestionnairePreviousStep))
@@ -176,7 +179,7 @@ module FormJourney
 
     guidedTour (form, runtime, platform) =
         root = Living::numbered (form, 0)
-        warning = "Choose an answer to continue."
+        warning = requiredAnswer ()
         next = "Next"
         warned = press (root, [], next)
         expect (visible (root, warned, warning), true)

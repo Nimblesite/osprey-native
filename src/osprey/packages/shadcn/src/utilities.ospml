@@ -125,6 +125,7 @@ module Utilities
         _ => pxVal text
 
     radiusExpr (theme : Theme, name) = if
+        startsWith (name, "[var(") && endsWith (name, ")]") => radiusVar (theme, substring (name, 1, satSub (length name) 1) ?: name)
         startsWith (name, "[min(") && endsWith (name, ")]") => match split (substring (name, 5, satSub (length name, 2)) ?: "") "," ?: []
             [a, b] => then (radiusVar (theme, a), \va => then (radiusVar (theme, b), \vb => Success(value = min va vb)))
             _ => Error(message = name)

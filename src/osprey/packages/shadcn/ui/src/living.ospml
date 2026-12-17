@@ -122,12 +122,18 @@ module Living
                 one(kids = [told(number = satAdd one.number 1)])
         None => one
 
+    dated (one : Element, text) = if one.kind == Said => one(text = text) else
+        label = if one.label == "" => "" else "${one.label}, ${text}"
+        Elements::so (one(label = label), TraitDataEmpty, ValFalse)
+
+    datePrompt (one : Element) = if one.kind == Said => one else Elements::so (one, TraitDataEmpty, ValTrue)
+
     dating (states, one : Element) = match one.content
         Some (DateContent home) => match held (states, home)
             [SelectedDate date] => match Calendar::dateLabel date
-                Success words => one(text = words)
-                Error _ => one
-            _ => one
+                Success words => dated (one, words)
+                Error _ => datePrompt one
+            _ => datePrompt one
         _ => one
 
     questionPart (one : Element, current : QuestionnaireSession, part) = match part

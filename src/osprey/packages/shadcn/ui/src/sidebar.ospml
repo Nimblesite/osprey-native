@@ -36,8 +36,10 @@ module Sidebar
 
     asked (props : List<BaseProp>, name) = filterList (props, \one => StyleTables::propTraitName one == name)
 
-    (** The value of the first of `props` that sets the trait `name`, else `fallback`. *)
-    choice (props : List<BaseProp>, name, fallback) = foldList (asked (props, name), fallback, \(found, one : BaseProp) => StyleTables::propTraitValue one)
+    (** The value of the last of `props` that sets the trait `name`, else `fallback`. *)
+    choice (props : List<BaseProp>, name, fallback) = match listReverse (asked (props, name))
+        [one, ..._] => StyleTables::propTraitValue one
+        [] => fallback
 
     (** `props` without their collapsible kind, which the root tells only while it is collapsed. *)
     plain (props : List<BaseProp>) = filterList (props, \one => StyleTables::propTraitName one != TraitDataCollapsible)

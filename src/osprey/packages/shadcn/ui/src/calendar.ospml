@@ -99,12 +99,13 @@ module Calendar
 
     dayCell (home, month) = \(cell : CalendarCell) =>
         use name <- andThen (dayName (month, cell))
-        standard = "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none"
+        edge = if month.weekNumbers => "[&:nth-child(2)[data-selected=true]_button]:rounded-l-(--cell-radius)" else "[&:first-child[data-selected=true]_button]:rounded-l-(--cell-radius)"
+        standard = "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-(--cell-radius) ${edge}"
         withToday = if today (month, cell.date) => "${standard} bg-muted text-foreground data-[selected=true]:rounded-none" else standard
         classes = if cell.outside => "${withToday} text-muted-foreground aria-selected:text-muted-foreground" else withToday
-        item = Elements::plain (TagTableCell, classes, [dayButton (home, month, cell.date, name)])
+        item = Elements::named (Elements::plain (TagTableCell, classes, [dayButton (home, month, cell.date, name)]), GridCellRole, "${cell.date.day}")
         props = [Trait(name = TraitAriaSelected, value = ValTrue), Trait(name = TraitDataSelected, value = ValTrue)]
-        Success(value = Elements::marked (item, home, dateKey cell.date, Unspoken, props, []))
+        Success(value = Elements::marked (item, home, dateKey cell.date, Selected, props, []))
 
     cells (home, month) = \(all, date) =>
         use done <- andThen all
@@ -170,7 +171,8 @@ module Calendar
         panes = if isEmpty navigation => [month] else [nav, month]
         months = Elements::box ("relative flex flex-col gap-4 md:flex-row", panes)
         one = Elements::part (TagDiv, SlotCalendar, [], [months])
-        Success(value = Elements::dressed (Elements::styled (one, "w-fit bg-background group/calendar ${classes}"), [CnCalendar]))
+        style = "w-fit bg-background group/calendar in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent"
+        Success(value = Elements::dressed (Elements::styled (one, "${style} ${classes}"), [CnCalendar]))
 
     (** The state holding the first date of the displayed month. *)
     export pageKeeper () = Own(index = 1)

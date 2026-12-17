@@ -35,6 +35,7 @@ union PieceRole {
     RadioRole
     TabRole
     OptionRole
+    GridCellRole
     MenuRole
     MenuCheckRole
     MenuRadioRole

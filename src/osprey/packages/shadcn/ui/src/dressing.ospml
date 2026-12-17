@@ -79,8 +79,11 @@ module Dressing
             _ => []
         None => []
 
+    // Only HTML form controls take the `disabled` attribute (and match CSS `:disabled`); spans/divs use `data-disabled`.
+    formControl tag = listContains [TagButton, TagInput, TagArea, TagSelect, TagFieldset] tag
+
     attributes (one : Element) =
-        off = if one.facts.disabled => [Attribute(key = "disabled", value = "")] else []
+        off = if one.facts.disabled && formControl one.tag => [Attribute(key = "disabled", value = "")] else []
         listConcat (listConcat (listConcat (slotted one) (listConcat (ruled one) (sided one))) (mapList (filterList (one.props, spoken), asked))) (listConcat (mapList (one.traits, told)) off)
 
     // The classes of every part it fills in this style, then the app's.
@@ -200,7 +203,7 @@ module Dressing
         line = match shadcn::Themes::colour (theme, shadcn::TokenBorder)
             Success colour => [design::SetBorderInk(_0 = colour)]
             Error _ => []
-        if listContains ["kbd", "code", "pre"] tag => listConcat line (edits (theme, "font-mono")) else if tag == "button" => listAppend line (design::SetTextAlign(_0 = design::Center)) else line
+        if listContains ["kbd", "code", "pre"] tag => listConcat line (edits (theme, "font-mono")) else if tag == "button" || tag == "th" => listAppend line (design::SetTextAlign(_0 = design::Center)) else if tag == "input" || tag == "textarea" => listAppend line (design::SetTextAlign(_0 = design::Start)) else line
 
     waiting (held : List<Held>) = filterList (held, \(one : Held) => !isEmpty one.wants)
 

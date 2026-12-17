@@ -2,7 +2,6 @@
 namespace exampletests
 
 import shadcn_ui::Dressing
-import shadcn_ui::Elements
 
 (** A box where it stands, and how deep in the tree. *)
 type Part =
@@ -80,7 +79,7 @@ module Oracle
     // The recorded parts, each with where upstream's own page had it. Lines and shades that CSS adds were not measured, and have no place.
     measured (name, parts) =
         rows = atRest (recorded ("trees", name), [])
-        places = mapList (recorded ("rects", name), \line => mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
+        places = mapList (recorded ("rects", name), \line => if line == "" => [] else mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
         filterList (paired (rows, 0, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !(unseen one.part || offstage one.place))
 
     // A preview's own lines, without what using its controls changes.
@@ -92,7 +91,7 @@ module Oracle
     unseen (part : Part) =
         node = part.box.node
         piece = node.piece
-        hushed = node.dress.lay.standing == shadcn_ui::Lifted && part.box.wide <= 1.0 && part.box.tall <= 1.0
+        hushed = node.dress.lay.standing == shadcn_ui::Lifted && part.box.tall <= 1.0 && (part.box.wide <= 1.0 || shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0)
         bare = piece.kind == shadcn_ui::Holder && piece.role == shadcn_ui::NoRole && isEmpty piece.kids && node.look.paint == design::NoPaint
         if piece.kind == shadcn_ui::Entry => shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0 else hushed || bare && node.dress.lay.standing == shadcn_ui::Lifted
 
@@ -131,7 +130,7 @@ module Oracle
         edge = node.dress.lay.edge
         letters = look.text
         lined = edge.top + edge.right + edge.bottom + edge.left > 0.0
-        ["paint ${look.paint}", "overlay ${look.overlay}", "ink ${look.ink}", "border ${if lined => "${look.border.colour}" else ""}", "corners ${look.corners}", "outline ${look.outline}", "ring ${look.ring}", "shadows ${look.shadows}", "text ${letters(wrap = true)}", "opacity ${look.opacity}"]
+        ["paint ${look.paint}", "overlay ${look.overlay}", "ink ${look.ink}", "border ${if lined => "${look.border.colour}" else ""}", "corners ${look.corners}", "outline ${look.outline}", "ring ${if look.ring.width > 0.0 => "${look.ring}" else ""}", "shadows ${look.shadows}", "text ${letters(wrap = true)}", "opacity ${look.opacity}"]
 
     unlike (mine, theirs, done) = match mine
         [] => listReverse done
@@ -146,6 +145,10 @@ module Oracle
     // Ends what is said of a part that stands exactly where this engine puts the recorded one: the component is right and the engine is not.
     engineMiss = " (the engine puts the recorded part there too)"
 
+    // A DayPicker button puts its selection in the label, while its cell has the state.
+    selectedDay (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        own.role == shadcn_ui::ButtonRole && want.role == shadcn_ui::ButtonRole && own.label != "" && want.label == "${own.label}, selected"
+
     (** Whether `line` blames the engine, and not the component. *)
     export blamesEngine line = contains (line, engineMiss)
 
@@ -159,7 +162,11 @@ module Oracle
         missed = stands (mine, [theirs.left, theirs.top, theirs.box.wide, theirs.box.tall])
         stood = if stands (mine, place) => [] else ["${title} stands at ${mine.left},${mine.top} ${mine.box.wide}x${mine.box.tall}, upstream ${place}${if missed => engineMiss else ""}"]
         speaks = said (own.piece, named (own.piece, want.piece))
-        told = said (want.piece, want.piece.label)
+        expected = want.piece
+        told = if selectedDay (own.piece, expected) =>
+            facts = expected.facts
+            said (expected(facts = facts(selected = true)), own.piece.label)
+        else said (expected, expected.label)
         spoke = if speaks == told || aimed (own.piece, want.piece) => [] else ["${title} says ${speaks}, upstream ${told}"]
         looked = if measure.lit => [] else mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")
         listConcat stood (listConcat spoke looked)
@@ -257,6 +264,17 @@ module Oracle
         want = unlit (core (ours, foldList (theirs, [], \(all, one) => listConcat all one)))
         listConcat (tallied ("${title}'s popup", ours, want)) (compared (ours, want, []))
 
+    // A popup in the recording proves the state of its trigger even if the trigger's ARIA snapshot omitted it.
+    signalled (change : preview::Change) = \(recording : Measured) =>
+        part = recording.part
+        box = part.box
+        node = box.node
+        piece = node.piece
+        if piece.number != change.control || !piece.facts.popup || isEmpty change.layers => recording else
+            facts = piece.facts
+            updated = piece(facts = facts(open = true))
+            recording(part = part(box = box(node = node(piece = updated))))
+
     // What using a recorded control changes, on the page and over it.
     turned (setting, theme, name, one, source : preview::Source) = \(change : preview::Change) =>
         way = match change.way
@@ -274,7 +292,7 @@ module Oracle
                 page = mineIn (setting, after)
                 exhibit = preview::Exhibits::used (preview::Exhibits::begun (source, 0.0, 0.0), change.control, change.way)
                 node = grown (preview::Shelf::wardrobe (theme, false, source), preview::Exhibits::current exhibit)
-                want = loosely (flat (shadcn_ui::Arranging::stage (node, 638.0, None), 0.0, 0.0, 0))
+                want = mapList (loosely (flat (shadcn_ui::Arranging::stage (node, 638.0, None), 0.0, 0.0, 0)), signalled change)
                 over = popups (title, mapList (mapList (shadcn_ui::Living::afloat after, popup (setting, page)), \parts => filterList (parts, \part => !unseen part)), mapList (change.layers, layered (theme, source)))
                 mapList (listConcat (listConcat (tallied (title, page, want)) (compared (page, want, []))) over, \line => "${title}: ${line}")
 

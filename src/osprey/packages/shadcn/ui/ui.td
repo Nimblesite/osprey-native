@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import design::BoxStyle design::Edit design::Edges design::Corners shadcn_ui::Want
+# osprey import design::BoxStyle design::Edit design::Edges design::Corners shadcn_ui::Want ui::Axis
 
 # Where something is drawn, in points.
 type Area {
@@ -139,6 +139,7 @@ union Motion {
 # How a box is laid out: CSS's computed values, read once.
 type Lay {
     shape: Shape
+    flexAxis: Axis
     atom: Bool
     reverse: Bool
     wraps: Bool

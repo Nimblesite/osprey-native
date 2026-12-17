@@ -76,7 +76,11 @@ module Layouts
 
     shaped (lay : Lay, shape, atom) = lay(shape = shape, atom = atom, hidden = false)
 
-    turned (lay : Lay, shape, reverse) = if lay.shape == RowWise || lay.shape == ColumnWise => lay(shape = shape, reverse = reverse) else lay
+    flexShape axis = if axis == ui::Vertical => ColumnWise else RowWise
+
+    turned (lay : Lay, axis, reverse) =
+        shape = if lay.shape == RowWise || lay.shape == ColumnWise => flexShape axis else lay.shape
+        lay(shape = shape, flexAxis = axis, reverse = reverse)
 
     flexed (lay : Lay, grow, shrink, basis) = lay(grow = grow, shrink = shrink, basis = basis)
 
@@ -84,8 +88,8 @@ module Layouts
         "block" => Some(value = shaped (lay, Stacked, false))
         "inline-block" => Some(value = shaped (lay, Stacked, true))
         "inline" => Some(value = shaped (lay, Inline, true))
-        "flex" => Some(value = shaped (lay, RowWise, false))
-        "inline-flex" => Some(value = shaped (lay, RowWise, true))
+        "flex" => Some(value = shaped (lay, flexShape lay.flexAxis, false))
+        "inline-flex" => Some(value = shaped (lay, flexShape lay.flexAxis, true))
         "grid" => Some(value = shaped (lay, Gridded, false))
         "inline-grid" => Some(value = shaped (lay, Gridded, true))
         "table" => Some(value = shaped (lay, Tabled, false))
@@ -97,10 +101,10 @@ module Layouts
         _ => flowing (lay, class)
 
     flowing (lay : Lay, class) = match class
-        "flex-row" => Some(value = turned (lay, RowWise, false))
-        "flex-col" => Some(value = turned (lay, ColumnWise, false))
-        "flex-row-reverse" => Some(value = turned (lay, RowWise, true))
-        "flex-col-reverse" => Some(value = turned (lay, ColumnWise, true))
+        "flex-row" => Some(value = turned (lay, ui::Horizontal, false))
+        "flex-col" => Some(value = turned (lay, ui::Vertical, false))
+        "flex-row-reverse" => Some(value = turned (lay, ui::Horizontal, true))
+        "flex-col-reverse" => Some(value = turned (lay, ui::Vertical, true))
         "flex-wrap" => Some(value = lay(wraps = true))
         "flex-nowrap" => Some(value = lay(wraps = false))
         "flex-1" => Some(value = flexed (lay, 1.0, 1.0, exact (0.0, 0.0)))

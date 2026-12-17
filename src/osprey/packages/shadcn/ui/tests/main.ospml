@@ -78,3 +78,19 @@ test ("a layout class lays out as the browser's computed style says", \() =>
 
 test ("every pinned Lucide icon reaches the scene as foreground paths at the chosen scale", \() =>
     ui::Runtime::checked IconJourney::run)
+
+test ("changing display preserves the independently authored flex direction", \() =>
+    hidden = laid "hidden flex-col"
+    expect (hidden.hidden, true)
+    expect (hidden.shape, shadcn_ui::Stacked)
+    expect (hidden.flexAxis, ui::Vertical)
+    visible = laid "hidden flex-col flex"
+    expect (visible.hidden, false)
+    expect (visible.shape, shadcn_ui::ColumnWise)
+    inlineBox = laid "flex-col-reverse block inline-flex"
+    expect (inlineBox.shape, shadcn_ui::ColumnWise)
+    expect (inlineBox.atom, true)
+    expect (inlineBox.reverse, true)
+    row = laid "flex-col-reverse block flex flex-row"
+    expect (row.shape, shadcn_ui::RowWise)
+    expect (row.reverse, false))

@@ -1,10 +1,21 @@
 # deslop fails (exit 3) when duplicated lines exceed this share of the repo ([NATIVE-LINTS]).
 # Ratchets down only.
 [threshold]
-max_duplication_percent = 3.5
+max_duplication_percent = 3.0
 
 # src/osprey/packages/workbench/kernel is ospreylang's proof kernel, copied into @osprey/workbench so the package carries it
 # ([WORKBENCH-VSIX-DEPLOY-PACKAGE]). Its repetition is deduplicated with ospreylang's; docs/plans/remaining-apps.md
 # drops this exclusion then.
+#
+# The gallery's font tables and captured examples are data that its own tests write from the fonts and from upstream's pages
+# ([SHADCN-GALLERY-WHOLE]): nobody edits them, so a likeness between two letters or two examples is not copied code.
 [defaults]
-exclude = ["src/osprey/packages/workbench/kernel/**"]
+exclude = [
+    "src/osprey/packages/workbench/kernel/**",
+    "src/osprey/examples/shadcn_gallery/letters/src/arabic_*.ospml",
+    "src/osprey/examples/shadcn_gallery/letters/src/hebrew_*.ospml",
+    "src/osprey/examples/shadcn_gallery/letters/src/ligatures.ospml",
+    "src/osprey/examples/shadcn_gallery/letters/src/outlines.ospml",
+    "src/osprey/examples/shadcn_gallery/letters/src/spacings.ospml",
+    "src/osprey/examples/shadcn_gallery/previews/data/**",
+]

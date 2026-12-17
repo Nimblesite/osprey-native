@@ -122,25 +122,23 @@ module Tabling
 
     walk (kids : List<Grown>, sizes, wide, gridWide, leftInset, tops, bots, rowAt, arrange, done : Filling) = match kids
         [] => done(tall = done.tall + (if rowAt > 0 => bound (tops, bots, rowAt) / 2.0 else 0.0))
-        [kid, ...rest] => if
-            !isRows kid => walk (rest, sizes, wide, gridWide, leftInset, tops, bots, rowAt, arrange, caption (done, kid, wide, arrange))
-            else =>
-                rowCount = listLength (filterList (kid.kids, isRow))
-                topShift = if rowAt == 0 && rowCount > 0 => bound (tops, bots, 0) / 2.0 else 0.0
-                rowWide = if isEmpty sizes => wide else sum sizes
-                rows = bodyRows (kid.kids, sizes, rowWide, tops, bots, rowAt, arrange, Filling(tall = 0.0, spots = [], runs = []))
-                box = Boxed(node = kid, wide = rowWide, tall = rows.tall, spots = rows.spots, runs = [])
-                x = if rowCount > 0 => leftInset else 0.0
-                y = done.tall + topShift
-                next = Filling(tall = y + rows.tall, spots = listAppend done.spots (Spot(x = x, y = y, box = box)), runs = [])
-                walk (rest, sizes, wide, gridWide, leftInset, tops, bots, satAdd rowAt rowCount, arrange, next)
+        [kid, ...rest] =>
+            rowCount = listLength (filterList (kid.kids, isRow))
+            topShift = if rowAt == 0 && rowCount > 0 => bound (tops, bots, 0) / 2.0 else 0.0
+            rowWide = if isEmpty sizes => wide else sum sizes
+            rows = bodyRows (kid.kids, sizes, rowWide, tops, bots, rowAt, arrange, Filling(tall = 0.0, spots = [], runs = []))
+            box = Boxed(node = kid, wide = rowWide, tall = rows.tall, spots = rows.spots, runs = [])
+            x = if rowCount > 0 => leftInset else 0.0
+            y = done.tall + topShift
+            next = Filling(tall = y + rows.tall, spots = listAppend done.spots (Spot(x = x, y = y, box = box)), runs = [])
+            walk (rest, sizes, wide, gridWide, leftInset, tops, bots, satAdd rowAt rowCount, arrange, next)
 
     (** A table's columns, read from all its rows. *)
     export columns (kids : List<Grown>) =
         cols = maxCols kids
         foldList (filterList (kids, isRows), [], \(all, body) => foldList (filterList (body.kids, isRow), all, \(sofar, row) => read (sofar, row.kids, firstSpan (row.kids, cols), [])))
 
-    (** A table's rows and captions in order, with collapsed borders. *)
+    (** A table's rows under one another, with collapsed borders, then its caption. *)
     export filled (kids, wide, arrange) =
         leftInset = sideInset (kids, \e => e.left)
         rightInset = sideInset (kids, \e => e.right)
@@ -148,4 +146,5 @@ module Tabling
         sizes = shared (columns kids, gridWide)
         tops = rowEdges (kids, true)
         bots = rowEdges (kids, false)
-        walk (kids, sizes, wide, gridWide, leftInset, tops, bots, 0, arrange, Filling(tall = 0.0, spots = [], runs = []))
+        rows = walk (filterList (kids, isRows), sizes, wide, gridWide, leftInset, tops, bots, 0, arrange, Filling(tall = 0.0, spots = [], runs = []))
+        foldList (filterList (kids, \one => !isRows one), rows, \(all, one) => caption (all, one, wide, arrange))

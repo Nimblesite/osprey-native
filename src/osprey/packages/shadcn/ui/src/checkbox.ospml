@@ -62,3 +62,22 @@ module Checkbox
     ```
     *)
     export driven (held, value, label) = wired (held, value, label)
+
+    (** `<Checkbox checked indeterminate>`: `checkedHeld` drives the checked fill while `shownHeld` drives selection and the check mark (including indeterminate state).
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::indeterminate (shadcn_ui::Own(index = 1), shadcn_ui::Own(index = 2), "Select all")).role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export indeterminate (checkedHeld, shownHeld, label) =
+        base = Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (shownHeld, On)]), CheckRole, label)
+        p1 = Elements::pressing (base, checkedHeld, Flip, On)
+        p2 = Elements::pressing (p1, shownHeld, Flip, On)
+        m1 = Elements::marked (p2, checkedHeld, On, Unspoken, onTraits (), offTraits ())
+        Elements::marked (m1, shownHeld, On, Selected, [], [])

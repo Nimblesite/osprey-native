@@ -34,9 +34,7 @@ impl Prepared {
     }
 
     pub fn control_at(&self, x: f64, y: f64) -> bool {
-        self.controls
-            .iter()
-            .any(|area| x >= area.x && x < area.x + area.w && y >= area.y && y < area.y + area.h)
+        self.controls.iter().any(|area| area.holds((x, y)))
     }
 
     pub fn in_window_pixels(&self) -> bool {

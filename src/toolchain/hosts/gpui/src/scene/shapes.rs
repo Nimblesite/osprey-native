@@ -34,6 +34,11 @@ impl<R> Accessible<R> {
         (self.max - self.min) / STEPS
     }
 
+    /// Whether the point `at`, in scene units, is on it.
+    pub fn holds(&self, (x, y): (f64, f64)) -> bool {
+        x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
+    }
+
     /// Where `value` lies along this element, clamped to its range; `None` when it has no range.
     pub fn along(&self, value: f64) -> Option<(f64, f64)> {
         let span = self.max - self.min;

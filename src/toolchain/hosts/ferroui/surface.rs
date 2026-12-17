@@ -300,7 +300,9 @@ extern "C" fn on_pointer(
                 host.send(Touch::secondary(ordinal, sx, sy));
                 return 1;
             }
-            cabi::focus(object);
+            if !surface_access::focus_at(ordinal, (sx, sy)) {
+                cabi::focus(object);
+            }
             let waiting = STATES.with(|states| {
                 let mut map = states.borrow_mut();
                 let state = map.entry(object).or_default();

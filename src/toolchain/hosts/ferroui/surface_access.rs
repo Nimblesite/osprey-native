@@ -45,7 +45,7 @@ struct Placed {
 
 thread_local! {
     static PLACED: RefCell<Vec<Placed>> = const { RefCell::new(Vec::new()) };
-    /// Retained live sliders and menu items with the last state assistive technology was told of.
+    /// Retained live controls with the last state assistive technology was told of a slider or a menu item.
     static TOLD: RefCell<HashMap<FerroHandle, (usize, Option<f64>)>> = RefCell::new(HashMap::new());
 }
 
@@ -85,6 +85,7 @@ pub fn begin_frame() {
 pub fn end_frame() {
     let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, state)| (*object, *state)).collect());
     for (object, (kind, told)) in live {
+        if !announces(kind) { continue }
         let Some(now) = placed_at(object, kind).map(|found| value_of(&found.access)) else { continue };
         if told.is_some_and(|prev| (now - prev).abs() <= 0.0) { continue }
         TOLD.with(|all| all.borrow_mut().insert(object, (kind, Some(now))));
@@ -142,8 +143,7 @@ extern "C" fn created<const KIND: usize>(_class: *mut c_void, object: FerroHandl
 }
 
 extern "C" fn attached<const KIND: usize>(_data: *mut c_void, object: FerroHandle, _arg: i64) -> FerroStatus {
-    let tracks = matches!(CLASSES[KIND].role, Role::Slider | Role::MenuItem);
-    if tracks && !TOLD.with(|told| told.borrow().contains_key(&object)) && cabi::retain(object).is_ok() {
+    if CLASSES[KIND].role != Role::Label && !TOLD.with(|told| told.borrow().contains_key(&object)) && cabi::retain(object).is_ok() {
         TOLD.with(|told| told.borrow_mut().insert(object, (KIND, None)));
     }
     cabi::FERRO_OK
@@ -154,6 +154,21 @@ extern "C" fn detached(_data: *mut c_void, object: FerroHandle, _arg: i64) -> Fe
         cabi::release(object);
     }
     cabi::FERRO_OK
+}
+
+/// Whether a control of class `kind` tells assistive technology when its state changes.
+fn announces(kind: usize) -> bool {
+    matches!(CLASSES[kind].role, Role::Slider | Role::MenuItem)
+}
+
+/// Focuses the control of the scene numbered `ordinal` at `at`, the last drawn of those there; false when there is none.
+pub fn focus_at(ordinal: i64, at: (f64, f64)) -> bool {
+    let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, (kind, _))| (*object, *kind)).collect());
+    let there = live.into_iter().filter(|(object, kind)| {
+        placed_at(*object, *kind).is_some_and(|found| found.ordinal == ordinal && found.access.holds(at))
+    });
+    let place = |(object, kind): &(FerroHandle, usize)| cabi::get_i64(*object, CLASSES[*kind].place, -1);
+    there.max_by_key(place).map(|(object, _)| cabi::focus(object)).is_some()
 }
 
 /// The press and release of a pointer at `at`, after the callback that asked for them has returned.

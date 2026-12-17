@@ -5,7 +5,7 @@ namespace shadcn_ui
 module Elements
     calm () = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
 
-    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], homes = [], floats = None, kids = [])
+    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], styles = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], homes = [], floats = None, kids = [])
 
     (** A plain element, as upstream's examples write `<div className="flex gap-2">`. *)
     export plain (tag, classes, kids) =
@@ -73,6 +73,9 @@ module Elements
 
     (** `one` with an app's own classes after the component's. *)
     export styled (one : Element, classes) = one(classes = if one.classes == "" => classes else "${one.classes} ${classes}")
+
+    (** `one` in upstream's own `styles`, as it writes `className="cn-tooltip-arrow"` on a part that fills no slot. *)
+    export dressed (one : Element, styles) = one(styles = listConcat one.styles styles)
 
     (** `one` as a control: what it is, and the name a screen reader, a voice or an agent uses. *)
     export named (one : Element, role, label) = one(role = role, label = label)

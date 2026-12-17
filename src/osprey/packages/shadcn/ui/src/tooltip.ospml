@@ -14,11 +14,17 @@ module Tooltip
     (** `<TooltipTrigger render={one}>`: shows the tooltip while `one` is hovered or focused. *)
     export trigger one = Elements::opening (Elements::also (one, SlotTooltipTrigger), Over, keeper ())
 
-    arrow () = Elements::plain (TagIcon, "cn-tooltip-arrow cn-tooltip-arrow-logical z-50 bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5", [])
+    sideOf side = match side
+        Above => ValTop
+        Below => ValBottom
+        Before => ValLeft
+        Beyond => ValRight
+
+    arrow side = Elements::so (Elements::dressed (Elements::plain (TagDiv, "z-50 bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5", []), [CnTooltipArrow, CnTooltipArrowLogical]), TraitDataSide, sideOf side)
 
     (** `<TooltipContent side align sideOffset alignOffset className>`, with its arrow. *)
     export beside (side, lined, gap, shift, classes, kids) =
-        window = Elements::styled (Elements::named (Elements::part (TagDiv, SlotTooltipContent, [], listAppend kids (arrow ())), OtherRole, ""), classes)
+        window = Elements::styled (Elements::named (Elements::part (TagDiv, SlotTooltipContent, [], listAppend kids (arrow side)), OtherRole, ""), classes)
         Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 
     (** `<TooltipContent className>`: over the control, in its middle. *)

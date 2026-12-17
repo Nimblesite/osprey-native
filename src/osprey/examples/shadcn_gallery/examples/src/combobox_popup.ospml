@@ -1,0 +1,50 @@
+// Upstream's examples/base/combobox-popup.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Combobox
+import shadcn_ui::Elements
+
+(** Upstream's `combobox-popup`. *)
+module ComboboxPopup
+
+    (** `<ComboboxItem value={country}>{label}</ComboboxItem>` for one country. *)
+    country name = Combobox::item (name, [Elements::said name])
+
+    (** Every country, without the one first chosen. *)
+    countries () = [
+        country "Argentina",
+        country "Australia",
+        country "Brazil",
+        country "Canada",
+        country "China",
+        country "Colombia",
+        country "Egypt",
+        country "France",
+        country "Germany",
+        country "Italy",
+        country "Japan",
+        country "Kenya",
+        country "Mexico",
+        country "New Zealand",
+        country "Nigeria",
+        country "South Africa",
+        country "South Korea",
+        country "United Kingdom",
+        country "United States"
+    ]
+
+    (** The list under the button, with its own search box. *)
+    listing () = Combobox::content ("", [
+        Combobox::bare "Search",
+        Combobox::empty [Elements::said "No items found."],
+        Combobox::list (countries ())
+    ])
+
+    (** What the example shows: the first country, "Select country", chosen. *)
+    export view () = Elements::group [
+        Combobox::root ([shadcn_ui::Named(name = "Select country")], [
+            Combobox::trigger (Elements::styled (Button::root ([Button::outline ()], []), "w-64 justify-between font-normal"), [Combobox::value [Elements::said "Select country"]]),
+            listing ()
+        ])
+    ]

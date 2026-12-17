@@ -7,7 +7,21 @@ module Flexing
 
     held (one : Member, size) = max one.floor (min one.cap size)
 
-    (** What the items of a line take together, their margins and `gap` included. *)
+    (** What the items of a line take together, their margins and `gap` included.
+    # Examples
+    ```osprey
+    blank () = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
+    member (size, margins) = Member(node = blank (), base = size, floor = 0.0, cap = 1000000.0, size = size, frozen = false, margins = margins)
+    items = [member (20.0, 4.0), member (30.0, 6.0)]
+    shown attempt = match attempt
+        Success sizes => "${join (mapList (sizes, \(size : float) => "${size}")) " "}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try ([Flexing::taken (items, 8.0), Flexing::taken (items, 0.0), Flexing::taken ([], 8.0)])))
+    ```
+    ```output
+    68.0 60.0 0.0
+    ```
+    *)
     export taken (members, gap) = total (members, \(one : Member) => one.size + one.margins) + gap * toFloat (satSub (listLength members) 1)
 
     share (one : Member, growing) = if one.frozen => 0.0 else if growing => one.node.dress.lay.grow else one.node.dress.lay.shrink * one.base
@@ -29,7 +43,21 @@ module Flexing
         settled = mapList (given, frozen over)
         if turns == 0 || isEmpty (filterList (settled, \one => !one.frozen)) => settled else spread (settled, gap, room, growing, satSub turns 1)
 
-    (** The items of a line at their sizes in `room` points. *)
+    (** The items of a line at their sizes in `room` points.
+    # Examples
+    ```osprey
+    grown grow = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = (Dresses::plain ())(grow = grow), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
+    member base = Member(node = grown (1.0), base = base, floor = 0.0, cap = 1000000.0, size = base, frozen = false, margins = 0.0)
+    items = [member (20.0), member (20.0)]
+    shown attempt = match attempt
+        Success [one, two] => "${one.size} ${two.size}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print "${shown (try (Flexing::shared (items, 8.0, 108.0)))} ${shown (try (Flexing::shared (items, 8.0, 28.0)))}"
+    ```
+    ```output
+    50.0 50.0 10.0 10.0
+    ```
+    *)
     export shared (members, gap, room) =
         natural = mapList (members, \(one : Member) => one(size = held (one, one.base)))
         growing = taken (natural, gap) < room
@@ -38,7 +66,19 @@ module Flexing
             one(frozen = factor == 0.0 || growing && one.base > one.size || !growing && one.base < one.size))
         spread (stiff, gap, room, growing, listLength members)
 
-    (** How far the first item stands from a line's start, and how much more than the gap lies between two. *)
+    (** How far the first item stands from a line's start, and how much more than the gap lies between two.
+    # Examples
+    ```osprey
+    laid hold = Flexing::placed (hold, 30.0, 2)
+    shown attempt = match attempt
+        Success [lead, gap] => "${lead} ${gap}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print "${shown (try (laid Middle))} ${shown (try (laid Around))} ${shown (try (laid Evenly))}"
+    ```
+    ```output
+    15.0 0.0 7.5 15.0 10.0 10.0
+    ```
+    *)
     export placed (hold, free, count) =
         many = toFloat count
         match hold

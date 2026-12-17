@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent
+# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn
 # [SHADCN-COMPONENTS] What a component is made of: typed parts with their props and state, and no look of their own. `Dressing` gives them
 # upstream's classes in one style, theme and width.
 
@@ -143,13 +143,14 @@ type Floats {
     home: Int
 }
 
-# One element of a component. `TagNothing` is no element of its own: what is in it stands in its place. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `classes` are the ones an app adds itself, after the component's own.
+# One element of a component. `TagNothing` is no element of its own: what is in it stands in its place. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `styles` are upstream's own styles on a part that fills no slot. `classes` are the ones an app adds itself, after the component's own.
 type Element {
     kind: PieceKind
     tag: Tag
     slots: List<Slot>
     props: List<BaseProp>
     traits: List<Trait>
+    styles: List<Cn>
     classes: String
     role: PieceRole
     facts: Facts

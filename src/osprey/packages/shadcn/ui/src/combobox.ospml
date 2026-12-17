@@ -1,0 +1,131 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/combobox.tsx`.
+namespace shadcn_ui
+
+(** A text box that narrows a list as a person types, from which they pick one or more. *)
+module Combobox
+    keeper () = Nearest(part = ComponentCombobox)
+
+    // What is chosen, apart from whether the list is open.
+    choices () = Nearest(part = ComponentRadioGroup)
+
+    (** How many items are in `one`. *)
+    itemsIn (one : Element) = foldList (one.kids, if listContains one.slots SlotComboboxItem => 1 else 0, \(all, kid) => satAdd all (itemsIn kid))
+
+    (** `one` with the first item in it highlighted. *)
+    keen (one : Element) =
+        mine = listContains one.slots SlotComboboxItem
+        one(traits = if mine => listAppend one.traits (Trait(name = TraitDataHighlighted, value = ValPresent)) else one.traits, kids = keening (one.kids))
+
+    (** `kids` up to the first item, which is highlighted; the rest as they are. *)
+    keening kids = match kids
+        [] => []
+        [kid, ...rest] => if itemsIn kid > 0 => listPrepend rest (keen kid) else listPrepend (keening rest) kid
+
+    (** `autoHighlight`: `one` with its first item highlighted, as the list shows while it is open. *)
+    export autoHighlight (one : Element) = if itemsIn one > 0 => keen one else one
+
+    (** `one` with its items choosing many at once, each keeping the list open. *)
+    retuned (one : Element) =
+        mine = listContains one.slots SlotComboboxItem
+        deeds = filterList (mapList (one.deeds, \deed => deed(move = Alternate)), \deed => deed.move != Clear)
+        one(deeds = if mine => deeds else one.deeds, kids = mapList (one.kids, retuned))
+
+    (** `<Combobox items defaultValue>`: one choice; `start` holds it and the list's open state. *)
+    export root (start, kids) = Elements::keeping (Elements::keeping (Elements::group kids, keeper (), []), choices (), start)
+
+    (** `<Combobox items defaultValue multiple>`: any number of choices. *)
+    export multiple (start, kids) = Elements::keeping (Elements::keeping (Elements::group (mapList (kids, retuned)), keeper (), []), choices (), start)
+
+    (** `<ComboboxValue>`: the chosen value's words, or the chips chosen. *)
+    export value kids = Elements::part (TagSpan, SlotComboboxValue, [], kids)
+
+    (** The chevron at the end of a trigger. *)
+    chevron () = Elements::dressed (Elements::icon (IconChevronDown, "pointer-events-none"), [CnComboboxTriggerIcon])
+
+    (** `<ComboboxTrigger render={one}>`: `one`, which opens the list when pressed, with a chevron after its words. *)
+    export trigger (one, kids) =
+        full = Elements::also (one, SlotComboboxTrigger)
+        Elements::opening (full(kids = listConcat kids [chevron ()]), Press, keeper ())
+
+    (** `<ComboboxClear>`: a cross that empties the choice. *)
+    export clear () = Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [Elements::icon (IconX, "pointer-events-none")]), SlotComboboxClear), choices (), Clear, On)
+
+    (** The search box: an input named by its `placeholder`. *)
+    box placeholder = Elements::also (Elements::entry (TagInput, SlotInput, [], ComboRole, placeholder, placeholder, true), SlotInputGroupControl)
+
+    (** The small trigger button at the end of the input. *)
+    toggle () = Elements::styled (trigger (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], []), []), "group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent")
+
+    (** `<ComboboxInput placeholder disabled showTrigger showClear>{extras}</ComboboxInput>`. *)
+    field (off, withCross, shown, placeholder, extras) =
+        buttons = if !shown => [] else [Elements::disabled (toggle (), off)]
+        addon = InputGroup::addon ([InputGroup::inlineEnd ()], if withCross => listConcat buttons [Elements::disabled (clear (), off)] else buttons)
+        Elements::styled (InputGroup::root (listConcat [Elements::disabled (box (placeholder), off), addon] extras), "w-auto")
+
+    (** `<ComboboxInput placeholder>`: with the trigger that opens the list. *)
+    export input placeholder = field (false, false, true, placeholder, [])
+
+    (** `<ComboboxInput placeholder showClear>`: with a cross that empties the choice. *)
+    export clearable placeholder = field (false, true, true, placeholder, [])
+
+    (** `<ComboboxInput placeholder disabled>`: cannot be used. *)
+    export disabled placeholder = field (true, false, true, placeholder, [])
+
+    (** `<ComboboxInput placeholder aria-invalid>`: marked invalid. *)
+    export invalid placeholder = Elements::so (input placeholder, TraitAriaInvalid, ValTrue)
+
+    (** `<ComboboxInput placeholder showTrigger={false}>`: the box alone, as inside the list. *)
+    export bare placeholder = field (false, false, false, placeholder, [])
+
+    (** `<ComboboxInput placeholder>{addon}</ComboboxInput>`: with `addon` after the box, as a leading icon. *)
+    export inputWith (addon, placeholder) = field (false, false, true, placeholder, [addon])
+
+    (** `<ComboboxContent side align sideOffset alignOffset className>`. *)
+    export beside (side, lined, gap, shift, classes, kids) = Elements::floating (Elements::styled (Elements::part (TagDiv, SlotComboboxContent, [], kids), classes), keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+
+    (** `<ComboboxContent className>`: below the control, at its start. *)
+    export content (classes, kids) = beside (Below, AtStart, 6.0, 0.0, classes, kids)
+
+    (** `<ComboboxContent anchor={chips} className>`: under the chips, as wide as they are. *)
+    export chipsContent (classes, kids) = Elements::so (content (classes, kids), TraitDataChips, ValTrue)
+
+    (** `<ComboboxList>`. *)
+    export list kids = Elements::named (Elements::part (TagDiv, SlotComboboxList, [], kids), OtherRole, "")
+
+    (** `<ComboboxEmpty>`. *)
+    export empty kids = Elements::part (TagDiv, SlotComboboxEmpty, [], kids)
+
+    (** `<ComboboxGroup>`. *)
+    export group kids = Elements::part (TagDiv, SlotComboboxGroup, [], kids)
+
+    (** `<ComboboxLabel>`. *)
+    export label kids = Elements::part (TagDiv, SlotComboboxLabel, [], kids)
+
+    (** `<ComboboxCollection>`. *)
+    export collection kids = Elements::part (TagDiv, SlotComboboxCollection, [], kids)
+
+    (** `<ComboboxSeparator>`. *)
+    export separator () = Elements::part (TagDiv, SlotComboboxSeparator, [], [])
+
+    (** The tick an item shows while it is chosen. *)
+    indicator value = Elements::shownWhile (Elements::dressed (Elements::plain (TagSpan, "", [Elements::icon (IconCheck, "pointer-events-none")]), [CnComboboxItemIndicator]), choices (), Named(name = value))
+
+    (** `<ComboboxItem value>`: chosen when pressed, which closes the list. *)
+    export item (value, kids) =
+        one = Elements::named (Elements::part (TagDiv, SlotComboboxItem, [], listConcat kids [indicator value]), OptionRole, "")
+        picked = Elements::pressing (one, choices (), Choose, Named(name = value))
+        Elements::pressing (picked, keeper (), Clear, On)
+
+    (** `<ComboboxChips className>`. *)
+    export chips (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotComboboxChips, [], kids), classes)
+
+    (** `<ComboboxChipsInput placeholder>`: the box a person types a chip's name into. *)
+    export chipsInput placeholder = Elements::entry (TagInput, SlotComboboxChipInput, [], ComboRole, if placeholder == "" => "New chip" else placeholder, placeholder, true)
+
+    (** The cross on a chip, which drops it. *)
+    dropping value = Elements::pressing (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (IconX, "pointer-events-none")]), SlotComboboxChipRemove), choices (), Alternate, Named(name = value))
+
+    (** `<ComboboxChip>`: there while `value` is chosen, named by its words, with a cross that drops it. *)
+    export chip (value, kids) =
+        one = Elements::shownWhile (Elements::part (TagSpan, SlotComboboxChip, [], listConcat kids [dropping value]), choices (), Named(name = value))
+        Elements::named (one, OtherRole, Elements::heard one)

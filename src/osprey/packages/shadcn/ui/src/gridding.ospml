@@ -161,7 +161,24 @@ module Gridding
         left = if own.margin.left == Unset && own.margin.right == Unset => free / 2.0 else if own.margin.left == Unset => free else Growing::points own.margin.left + share (held (lay.itemsAlong, own.selfAlong), free)
         Spot(x = lead + from (columns, colGap, one.column) + left, y = from (rows, lay.rowGap, one.row) + Growing::points own.margin.top + share (down, high - box.tall), box = box)
 
-    (** The items of a grid in their cells. *)
+    (** The items of a grid in their cells.
+    # Examples
+    ```osprey
+    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
+    cell = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
+    grid = (Dresses::plain ())(shape = Gridded, columns = [Fraction(fraction = 1.0), Fraction(fraction = 1.0)], columnGap = 4.0)
+    second spots = match spots
+        [_, one, ..._] => "${one.x} ${one.y} ${one.box.wide} ${one.box.tall}"
+        _ => "none"
+    shown attempt = match attempt
+        Success laid => "${laid.tall} ${length laid.spots} ${second laid.spots}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try (Gridding::filled (grid, [cell, cell, cell], 204.0, None, Arranging::arrange, Arranging::across))))
+    ```
+    ```output
+    40.0 3 104.0 0.0 100.0 20.0
+    ```
+    *)
     export filled (lay : Lay, kids, wide, tall, arrange, across) =
         columns = count (lay, kids)
         tenants = seated (kids, columns, 0, 0, fixedTenants (kids, columns), [])

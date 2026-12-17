@@ -16,8 +16,8 @@ module NavigationMenu
     (** `<NavigationMenuItem>`. *)
     export item kids = Elements::part (TagRow, SlotNavigationMenuItem, [], kids)
 
-    (** `navigationMenuTriggerStyle`: the classes of a trigger, for a link that stands as one. *)
-    export triggerStyle () = "cn-navigation-menu-trigger group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center outline-none disabled:pointer-events-none"
+    (** `navigationMenuTriggerStyle`: a link that looks as a trigger does. *)
+    export asTrigger one = Elements::dressed (Elements::styled (one, "group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center outline-none disabled:pointer-events-none"), [CnNavigationMenuTrigger])
 
     openTraits () = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)]
 
@@ -25,7 +25,7 @@ module NavigationMenu
 
     (** `<NavigationMenuTrigger>` of the item named `value`: pressing it makes that the one open item. *)
     export trigger (value, kids) =
-        one = Elements::named (Elements::part (TagButton, SlotNavigationMenuTrigger, [], listAppend kids (Elements::icon (IconChevronDown, "cn-navigation-menu-trigger-icon"))), ButtonRole, "")
+        one = Elements::named (Elements::part (TagButton, SlotNavigationMenuTrigger, [], listAppend kids (Elements::dressed (Elements::icon (IconChevronDown, ""), [CnNavigationMenuTriggerIcon]))), ButtonRole, "")
         chosen = Named(name = value)
         Elements::marked (Elements::pressing (one, keeper (), Choose, chosen), keeper (), chosen, Opened, openTraits (), closedTraits ())
 
@@ -44,4 +44,4 @@ module NavigationMenu
         one(href = href)
 
     (** `<NavigationMenuIndicator>`: the arrow under the open item. *)
-    export indicator () = Elements::part (TagDiv, SlotNavigationMenuIndicator, [], [Elements::box ("cn-navigation-menu-indicator-arrow relative top-[60%] h-2 w-2 rotate-45", [])])
+    export indicator () = Elements::part (TagDiv, SlotNavigationMenuIndicator, [], [Elements::dressed (Elements::box ("relative top-[60%] h-2 w-2 rotate-45", []), [CnNavigationMenuIndicatorArrow])])

@@ -1,0 +1,23 @@
+// Upstream's examples/base/combobox-invalid.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Combobox
+import shadcn_ui::Elements
+
+(** Upstream's `combobox-invalid`. *)
+module ComboboxInvalid
+
+    (** `<ComboboxItem value>{item}</ComboboxItem>` for one framework. *)
+    framework item = Combobox::item (item, [Elements::said item])
+
+    (** The frameworks to choose from. *)
+    frameworks () = ["Next.js", "SvelteKit", "Nuxt.js", "Remix", "Astro"]
+
+    (** The list under the box: nothing found, or every framework. *)
+    listing () = Combobox::content ("", [
+        Combobox::empty [Elements::said "No items found."],
+        Combobox::list (mapList (frameworks (), framework))
+    ])
+
+    (** What the example shows. *)
+    export view () = Combobox::root ([], [Combobox::invalid "Select a framework", listing ()])

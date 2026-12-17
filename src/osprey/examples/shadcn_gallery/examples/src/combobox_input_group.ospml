@@ -1,0 +1,40 @@
+// Upstream's examples/base/combobox-input-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Combobox
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+
+(** Upstream's `combobox-input-group`. *)
+module ComboboxInputGroup
+
+    (** `<ComboboxItem value>{item}</ComboboxItem>` for one city. *)
+    city item = Combobox::item (item, [Elements::said item])
+
+    (** One region's `<ComboboxGroup>`: its name and its cities. *)
+    region (name, cities) = Combobox::group [Combobox::label [Elements::said name], Combobox::collection (mapList (cities, city))]
+
+    (** `<InputGroupAddon><GlobeIcon /></InputGroupAddon>` before the box. *)
+    globe () = InputGroup::addon ([], [Elements::icon (shadcn_ui::IconGlobe, "")])
+
+    (** The Americas' cities. *)
+    americas () = ["(GMT-5) New York", "(GMT-8) Los Angeles", "(GMT-6) Chicago", "(GMT-5) Toronto", "(GMT-8) Vancouver", "(GMT-3) São Paulo"]
+
+    (** Europe's cities. *)
+    europe () = ["(GMT+0) London", "(GMT+1) Paris", "(GMT+1) Berlin", "(GMT+1) Rome", "(GMT+1) Madrid", "(GMT+1) Amsterdam"]
+
+    (** Asia and the Pacific's cities. *)
+    asia () = ["(GMT+9) Tokyo", "(GMT+8) Shanghai", "(GMT+8) Singapore", "(GMT+4) Dubai", "(GMT+11) Sydney", "(GMT+9) Seoul"]
+
+    (** What the example shows. *)
+    export view () = Combobox::root ([], [
+        Combobox::inputWith (globe (), "Select a timezone"),
+        Combobox::beside (shadcn_ui::Below, shadcn_ui::AtStart, 6.0, -28.0, "w-60", [
+            Combobox::empty [Elements::said "No timezones found."],
+            Combobox::list [
+                region ("Americas", americas ()),
+                region ("Europe", europe ()),
+                region ("Asia/Pacific", asia ())
+            ]
+        ])
+    ])

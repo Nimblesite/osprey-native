@@ -14,7 +14,15 @@ module Arranging
             None => None
         _ => None
 
-    (** A height somebody set, or `other`. *)
+    (** A height somebody set, or `other`.
+    # Examples
+    ```osprey
+    print "${Arranging::known (Some(value = 18.0), 0.0)} ${Arranging::known (None, 4.0)}"
+    ```
+    ```output
+    18.0 4.0
+    ```
+    *)
     export known (tall, other) = match tall
         Some high => high
         None => other
@@ -30,14 +38,40 @@ module Arranging
         Fitted => min node.most (max node.least room)
         _ => solved (reach, room)
 
-    (** A box's width in `room` points, when its own content would make it `natural`. *)
+    (** A box's width in `room` points, when its own content would make it `natural`.
+    # Examples
+    ```osprey
+    blank lay = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
+    named = blank ((Dresses::plain ())(wide = Exact(share = 0.0, points = 120.0)))
+    capped = blank ((Dresses::plain ())(wide = Exact(share = 0.5, points = 0.0), mostWide = Exact(share = 0.0, points = 96.0)))
+    shown attempt = match attempt
+        Success [fixed, limited] => "${fixed} ${limited}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try ([Arranging::across (named, 300.0, 50.0), Arranging::across (capped, 300.0, 50.0)])))
+    ```
+    ```output
+    120.0 96.0
+    ```
+    *)
     export across (node : Grown, room, natural) =
         lay = node.dress.lay
         wide = given (lay.wide, node, room, natural)
         least = max (Growing::edging lay) (given (lay.leastWide, node, room, 0.0))
         max least (min (given (lay.mostWide, node, room, 1000000.0)) wide)
 
-    (** The width of a box whose intrinsic content has only `room` points available. *)
+    (** The width of a box whose intrinsic content has only `room` points available.
+    # Examples
+    ```osprey
+    content = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 40.0, most = 120.0, kids = [])
+    shown attempt = match attempt
+        Success [roomy, snug, tight] => "${roomy} ${snug} ${tight}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try ([Arranging::fitted (content, 300.0), Arranging::fitted (content, 60.0), Arranging::fitted (content, 20.0)])))
+    ```
+    ```output
+    120.0 60.0 40.0
+    ```
+    *)
     export fitted (node : Grown, room) = across (node, room, min node.most (max node.least (room - Growing::sideways node.dress.lay)))
 
     heldTall (lay : Lay, room, tall) = max (known (set (lay.leastTall, room), 0.0)) (min (known (set (lay.mostTall, room), 1000000.0)) tall)
@@ -48,7 +82,20 @@ module Arranging
 
     auto reach = reach == Unset
 
-    (** Where a box's first line of words stands, from its top; a box with none stands on its bottom. *)
+    (** Where a box's first line of words stands, from its top; a box with none stands on its bottom.
+    # Examples
+    ```osprey
+    blank tall = Boxed(node = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = []), wide = 100.0, tall = tall, spots = [], runs = [])
+    nested = Boxed(node = blank (24.0), wide = 100.0, tall = 30.0, spots = [Spot(x = 0.0, y = 4.0, box = blank (24.0))], runs = [])
+    shown attempt = match attempt
+        Success [flat, deep] => "${flat} ${deep}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try ([Arranging::stands (blank (24.0)), Arranging::stands nested])))
+    ```
+    ```output
+    24.0 28.0
+    ```
+    *)
     export stands (box : Boxed) = match box.runs
         [run, ..._] => run.y + shadcn_letters::Letters::baseline (run.look.text.size, run.look.text.lineHeight)
         [] => match box.spots
@@ -86,7 +133,21 @@ module Arranging
 
     // Words.
 
-    (** The inline offset of a line within its available space. *)
+    (** The inline offset of a line within its available space.
+    # Examples
+    ```osprey
+    plain = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    centred = plain(text = plain.text(align = design::Center))
+    ended = plain(text = plain.text(align = design::End))
+    shown attempt = match attempt
+        Success [middle, back, front] => "${middle} ${back} ${front}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try ([Arranging::textInset (centred, 40.0), Arranging::textInset (ended, 40.0), Arranging::textInset (plain, 40.0)])))
+    ```
+    ```output
+    20.0 40.0 0.0
+    ```
+    *)
     export textInset (look : design::BoxStyle, left) = match look.text.align
         design::Center => left / 2.0
         design::End => left
@@ -415,7 +476,24 @@ module Arranging
         minimum = if lay.clips => edges else (filled (node, inner, None)).tall + edges
         heldTall (lay, room, max minimum (wide / lay.ratio))
 
-    (** `node` laid out `wide` points wide, and `tall` when that is settled, in a room whose height may be. *)
+    (** `node` laid out `wide` points wide, and `tall` when that is settled, in a room whose height may be.
+    # Examples
+    ```osprey
+    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
+    cell = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
+    column = grown ((Dresses::plain ())(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0), [cell, cell])
+    second spots = match spots
+        [_, one, ..._] => one.y
+        _ => 0.0
+    shown attempt = match attempt
+        Success box => "${box.wide} ${box.tall} ${length box.spots} ${second box.spots}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try (Arranging::arrange (column, 200.0, None, None))))
+    ```
+    ```output
+    200.0 48.0 2 28.0
+    ```
+    *)
     export arrange (node : Grown, wide, tall, room) =
         lay = node.dress.lay
         edging = Growing::edging lay
@@ -439,7 +517,21 @@ module Arranging
         hung = if lay.standing == InFlow => [] else hanging (box, 0.0, 0.0)
         scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge)))), lay)
 
-    (** `node` laid out as a root over a viewport `wide` by `tall`: uncollected lifted boxes hang from the viewport. *)
+    (** `node` laid out as a root over a viewport `wide` by `tall`: uncollected lifted boxes hang from the viewport.
+    # Examples
+    ```osprey
+    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
+    cell = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
+    column = grown ((Dresses::plain ())(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0, tall = Exact(share = 1.0, points = 0.0)), [cell, cell])
+    shown attempt = match attempt
+        Success box => "${box.wide} ${box.tall} ${length box.spots}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print "${shown (try (Arranging::stage (column, 200.0, Some(value = 100.0))))} ${shown (try (Arranging::stage (column, 200.0, None)))}"
+    ```
+    ```output
+    200.0 100.0 2 200.0 48.0 2
+    ```
+    *)
     export stage (node : Grown, wide, tall) =
         box = arrange (node, wide, None, tall)
         lay = node.dress.lay

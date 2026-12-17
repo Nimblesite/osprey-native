@@ -133,12 +133,45 @@ module Tabling
             next = Filling(tall = y + rows.tall, spots = listAppend done.spots (Spot(x = x, y = y, box = box)), runs = [])
             walk (rest, sizes, wide, gridWide, leftInset, tops, bots, satAdd rowAt rowCount, arrange, next)
 
-    (** A table's columns, read from all its rows. *)
+    (** A table's columns, read from all its rows.
+    # Examples
+    ```osprey
+    grown (lay, side, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = side, most = side, kids = kids)
+    cell side = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = side), tall = Exact(share = 0.0, points = 20.0)), side, [])
+    row cells = grown ((Dresses::plain ())(shape = TableRow), 0.0, cells)
+    body = grown ((Dresses::plain ())(shape = Rows), 0.0, [row [cell (100.0), cell (50.0)], row [cell (30.0), cell (200.0)]])
+    print (join (mapList (Tabling::columns [body], \(one : Column) => "${one.least} ${one.most} ${one.given}")) " ")
+    ```
+    ```output
+    100.0 100.0 100.0 200.0 200.0 200.0
+    ```
+    *)
     export columns (kids : List<Grown>) =
         cols = maxCols kids
         foldList (filterList (kids, isRows), [], \(all, body) => foldList (filterList (body.kids, isRow), all, \(sofar, row) => read (sofar, row.kids, firstSpan (row.kids, cols), [])))
 
-    (** A table's rows under one another, with collapsed borders, then its caption. *)
+    (** A table's rows under one another, with collapsed borders, then its caption.
+    # Examples
+    ```osprey
+    grown (lay, side, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = side, most = side, kids = kids)
+    cell side = grown ((Dresses::plain ())(wide = Exact(share = 0.0, points = side), tall = Exact(share = 0.0, points = 20.0)), side, [])
+    row cells = grown ((Dresses::plain ())(shape = TableRow), 0.0, cells)
+    body = grown ((Dresses::plain ())(shape = Rows), 0.0, [row [cell (100.0), cell (50.0)], row [cell (30.0), cell (200.0)]])
+    bodyOf laid = match laid.spots
+        [one, ..._] => one.box
+        [] => Boxed(node = body, wide = 0.0, tall = 0.0, spots = [], runs = [])
+    second spots = match spots
+        [_, one, ..._] => "${one.y}"
+        _ => "none"
+    shown attempt = match attempt
+        Success laid => "${laid.tall} ${length laid.spots} ${length (bodyOf laid).spots} ${second (bodyOf laid).spots}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try (Tabling::filled ([body], 300.0, Arranging::arrange))))
+    ```
+    ```output
+    40.0 1 2 20.0
+    ```
+    *)
     export filled (kids, wide, arrange) =
         leftInset = sideInset (kids, \e => e.left)
         rightInset = sideInset (kids, \e => e.right)

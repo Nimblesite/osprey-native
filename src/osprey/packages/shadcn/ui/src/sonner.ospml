@@ -22,7 +22,7 @@ module Sonner
 
     (** One toast, `cn-toast`, there while the toaster holds its `id`: its `icons`, its `words`, then `extras`. *)
     export notice (id, icons, words, extras) =
-        one = Elements::named (Elements::plain (TagRow, "cn-toast", listConcat icons (listAppend [Elements::said words] extras)), OtherRole, words)
+        one = Elements::named (Elements::dressed (Elements::plain (TagRow, "", listConcat icons (listConcat [Elements::said words] extras)), [CnToast]), OtherRole, words)
         Elements::shownWhile (one, keeper (), Named(name = id))
 
     (** `toast()` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows. *)

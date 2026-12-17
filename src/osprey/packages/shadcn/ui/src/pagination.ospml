@@ -19,20 +19,20 @@ module Pagination
         if active => Elements::so (page, TraitDataActive, ValTrue) else page
 
     // A link of the default size, called `label`: the previous and next controls.
-    step (href, label, classes, kids) =
+    step (href, label, style, kids) =
         one = Button::root ([Button::ghost ()], kids)
         page = Elements::also (one(tag = TagLink, href = href), SlotPaginationLink)
-        Elements::called (Elements::styled (page, classes), label)
+        Elements::called (Elements::dressed (page, [style]), label)
 
     (** `<PaginationPrevious href text>`: the way to the page before. *)
     export previous (href, text) =
-        arrow = Elements::so (Elements::icon (IconChevronLeft, "cn-rtl-flip"), TraitDataIcon, ValInlineStart)
-        step (href, "Go to previous page", "cn-pagination-previous", [arrow, Elements::plain (TagSpan, "cn-pagination-previous-text hidden sm:block", [Elements::said text])])
+        arrow = Elements::so (Elements::icon (IconChevronLeft, "rtl:rotate-180"), TraitDataIcon, ValInlineStart)
+        step (href, "Go to previous page", CnPaginationPrevious, [arrow, Elements::plain (TagSpan, "hidden sm:block", [Elements::said text])])
 
     (** `<PaginationNext href text>`: the way to the page after. *)
     export next (href, text) =
-        arrow = Elements::so (Elements::icon (IconChevronRight, "cn-rtl-flip"), TraitDataIcon, ValInlineEnd)
-        step (href, "Go to next page", "cn-pagination-next", [Elements::plain (TagSpan, "cn-pagination-next-text hidden sm:block", [Elements::said text]), arrow])
+        arrow = Elements::so (Elements::icon (IconChevronRight, "rtl:rotate-180"), TraitDataIcon, ValInlineEnd)
+        step (href, "Go to next page", CnPaginationNext, [Elements::plain (TagSpan, "hidden sm:block", [Elements::said text]), arrow])
 
     (** `<PaginationEllipsis>`: pages left out, "More pages" to a screen reader. *)
     export ellipsis () = Elements::so (Elements::part (TagSpan, SlotPaginationEllipsis, [], [Elements::icon (IconEllipsis, ""), Elements::plain (TagSpan, "sr-only", [Elements::said "More pages"])]), TraitAriaHidden, ValTrue)

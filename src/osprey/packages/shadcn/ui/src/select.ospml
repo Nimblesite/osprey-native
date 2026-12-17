@@ -23,14 +23,17 @@ module Select
         arrow = Elements::icon (IconChevronDown, "pointer-events-none")
         arrow(slots = [SlotSelectTriggerIcon])
 
+    // Told apart while nothing is chosen.
+    empty one = Elements::marked (one, choices (), Named(name = ""), Unspoken, [Trait(name = TraitDataPlaceholder, value = ValPresent)], [])
+
     (** `<SelectTrigger size className>`, which opens the list. *)
     export trigger (props, classes, kids) =
         one = Elements::styled (Elements::part (TagButton, SlotSelectTrigger, Elements::orElse (props, usual ()), listAppend kids (chevron ())), classes)
-        Elements::opening (Elements::named (one, ComboRole, ""), Press, keeper ())
+        Elements::opening (empty (Elements::named (one, ComboRole, "")), Press, keeper ())
 
     (** `<SelectValue>`: the words of the chosen item, which its own words are until another is chosen. *)
     export value kids =
-        one = Elements::part (TagDiv, SlotSelectValue, [], kids)
+        one = empty (Elements::part (TagDiv, SlotSelectValue, [], kids))
         one(echoes = Some(value = choices ()))
 
     arrow (name, slot) = Elements::part (TagDiv, slot, [], [Elements::icon (name, "")])

@@ -24,21 +24,27 @@ module ToggleGroup
 
     told (home, mark : Telling) = if structuralEquals (mark.keeper, keeper ()) => mark(keeper = home) else mark
 
+    attributed (one, prop) = Elements::so (one, StyleTables::propTraitName prop, StyleTables::propTraitValue prop)
+
     (** `kid`, an item taking the group's `props` over its own, then the usual ones, and `move` when pressed. *)
     filled (props, home, move, kid) = if !listContains kid.slots SlotToggleGroupItem => kid else
         given = Elements::orElse (Elements::orElse (props, kid.props), usual ())
-        kid(props = given, deeds = mapList (kid.deeds, \deed => moved (home, move, deed)), marks = mapList (kid.marks, \mark => told (home, mark)))
+        ready = kid(props = given, deeds = mapList (kid.deeds, \deed => moved (home, move, deed)), marks = mapList (kid.marks, \mark => told (home, mark)))
+        foldList (given, ready, attributed)
 
     (** `kid`, an item that cannot be used. *)
     unusable kid = if listContains kid.slots SlotToggleGroupItem => Elements::disabled (kid, true) else kid
 
-    (** `one` as a group standing in a column. *)
-    upright one = Elements::so (Elements::so (one, TraitDataOrientation, ValVertical), TraitDataVertical, ValPresent)
+    facing (one, vertical) =
+        orient = if vertical => ValVertical else ValHorizontal
+        marker = if vertical => TraitDataVertical else TraitDataHorizontal
+        Elements::so (Elements::so (one, TraitDataOrientation, orient), marker, ValPresent)
 
     group (props, home, move, vertical, kids) =
         items = mapList (kids, \kid => filled (props, home, move, kid))
-        one = Elements::named (Elements::part (TagDiv, SlotToggleGroup, props, items), OtherRole, "")
-        if vertical => upright one else one
+        one = Elements::named (Elements::part (TagDiv, SlotToggleGroup, [], items), OtherRole, "")
+        styled = Elements::styled (facing (one, vertical), "[--gap:2]")
+        foldList (props, styled, attributed)
 
     set (props, start, move, vertical, kids) =
         Elements::keeping (group (props, keeper (), move, vertical, kids), keeper (), start)
@@ -76,6 +82,6 @@ module ToggleGroup
 
     (** `<ToggleGroupItem value variant size>`: pressed while the group's state holds `value`. *)
     export item (value, props, kids) =
-        one = Elements::named (Elements::part (TagButton, SlotToggleGroupItem, props, kids), ButtonRole, "")
+        one = Elements::named (Elements::also (Elements::part (TagButton, SlotToggle, props, kids), SlotToggleGroupItem), ButtonRole, "")
         clickable = Elements::pressing (one, keeper (), Alternate, Named(name = value))
         Elements::marked (clickable, keeper (), Named(name = value), Selected, onTraits (), offTraits ())

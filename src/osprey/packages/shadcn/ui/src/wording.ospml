@@ -44,12 +44,42 @@ module Wording
         solid one => Reading(tokens = listPrepend all.tokens (Atom(node = one, before = all.before)), before = 0.0)
         else => foldList (one.kids, all, token (one.piece.number, kept, wraps))
 
-    (** The words and small boxes of `nodes`, in order. *)
+    (** The words and small boxes of `nodes`, in order.
+    # Examples
+    ```osprey
+    grown (lay, kind, text) = Grown(piece = Piece(number = 1, kind = kind, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = text, art = 0, href = "", kids = []), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::solid (0, 0, 0)), least = 0.0, most = 0.0, kids = [])
+    chip = grown ((Dresses::plain ())(shape = Inline, atom = true, pad = design::Edges(top = 0.0, right = 0.0, bottom = 0.0, left = 4.0)), Holder, "")
+    nodes = [grown (Dresses::plain (), Said, "Hello world"), chip, grown (Dresses::plain (), Said, "Again")]
+    name (one : Token) = match one
+        Word _ text _ _ => text
+        Atom _ _ => "box"
+        Break => "|"
+    shown attempt = match attempt
+        Success read => "${length read} ${join (mapList (read, name)) " "}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try (Wording::tokens (nodes, 7, false, false))))
+    ```
+    ```output
+    4 Hello world box Again
+    ```
+    *)
     export tokens (nodes, owner, kept, wraps) =
         read = foldList (nodes, Reading(tokens = [], before = 0.0), token (owner, kept, wraps))
         listReverse read.tokens
 
-    (** How wide a token is on its line. *)
+    (** How wide a token is on its line.
+    # Examples
+    ```osprey
+    chip = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = (Dresses::plain ())(shape = Inline, atom = true, margin = Sides(top = Exact(share = 0.0, points = 0.0), right = Exact(share = 0.0, points = 3.0), bottom = Exact(share = 0.0, points = 0.0), left = Exact(share = 0.0, points = 2.0))), rest = [], lively = []), look = design::Styles::plain (design::Colours::solid (0, 0, 0)), least = 20.0, most = 30.0, kids = [])
+    look = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    match try ([Wording::wide Break, Wording::wide (Atom(node = chip, before = 0.0)), Wording::wide (Word(owner = 1, text = "", look = look, before = 0.0))])
+        Success [none, box, empty] => print "${none} ${box} ${empty}"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    0.0 35.0 0.0
+    ```
+    *)
     export wide token = match token
         Word _ text look _ => Painter::wide (look, text)
         Atom node _ => node.most + Growing::sideways node.dress.lay
@@ -71,7 +101,18 @@ module Wording
         [] => max across most
         [one, ...rest] => if one == Break => longest (rest, 0.0, max across most) else longest (rest, across + wide one + (if across > 0.0 => lead one else 0.0), most)
 
-    (** How wide the words of `nodes` are: the longest one when they may `wrap`, or the longest line. *)
+    (** How wide the words of `nodes` are: the longest one when they may `wrap`, or the longest line.
+    # Examples
+    ```osprey
+    chip = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = (Dresses::plain ())(shape = Inline, atom = true, pad = design::Edges(top = 0.0, right = 0.0, bottom = 0.0, left = 4.0), margin = Sides(top = Exact(share = 0.0, points = 0.0), right = Exact(share = 0.0, points = 3.0), bottom = Exact(share = 0.0, points = 0.0), left = Exact(share = 0.0, points = 2.0))), rest = [], lively = []), look = design::Styles::plain (design::Colours::solid (0, 0, 0)), least = 20.0, most = 30.0, kids = [])
+    match try ([Wording::spread ([chip], true, false), Wording::spread ([chip], false, false)])
+        Success [word, line] => print "${word} ${line}"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    25.0 35.0
+    ```
+    *)
     export spread (nodes, wrap, kept) =
         read = tokens (nodes, 0 - 1, kept, wrap)
         if wrap => foldList (read, 0.0, \(all, one) => max all (narrow one)) else longest (read, 0.0, 0.0)
@@ -90,7 +131,24 @@ module Wording
         Atom node _ => Arranging::fitted (node, room) + Growing::sideways node.dress.lay
         _ => wide token
 
-    (** The lines of `tokens` in `room` points, or one line for each break when they never wrap. *)
+    (** The lines of `tokens` in `room` points, or one line for each break when they never wrap.
+    # Examples
+    ```osprey
+    look = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    name (one : Stood) = match one.token
+        Word _ text _ _ => text
+        _ => ""
+    spelled read = join (mapList (read, \(line : TextLine) => join (mapList (line.stood, name)) "")) "|"
+    broken room = try (Wording::lines ([Word(owner = 1, text = "a", look = look, before = 0.0), Word(owner = 1, text = "b", look = look, before = Painter::wide (look, " ")), Break, Word(owner = 1, text = "c", look = look, before = 0.0)], room, false, [], 0.0, []))
+    shown attempt = match attempt
+        Success read => "${length read} ${spelled read}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print "${shown (broken 0.0)} ${shown (broken 100000.0)}"
+    ```
+    ```output
+    3 a|b|c 2 ab|c
+    ```
+    *)
     export lines (tokens, room, single, line, across, done) = match tokens
         [] => listReverse (if isEmpty line => done else ended (line, across, done))
         [one, ...rest] =>
@@ -105,7 +163,25 @@ module Wording
 
     cut (look, text, room) = if Painter::wide (look, "${text}…") <= room || text == "" => "${text}…" else cut (look, substring (text, 0, satSub (length text) 1) ?: "", room)
 
-    (** A line shortened to `room` points, its end told by three dots. *)
+    (** A line shortened to `room` points, its end told by three dots.
+    # Examples
+    ```osprey
+    look = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    whole = TextLine(stood = [Stood(token = Word(owner = 1, text = "Hi", look = look, before = 0.0), x = 0.0, wide = 20.0, boxes = [])], wide = 20.0)
+    first read = match read.stood
+        [one, ..._] => match one.token
+            Word _ text _ _ => text
+            _ => ""
+        [] => ""
+    shown attempt = match attempt
+        Success read => "${first read} ${read.wide}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print "${shown (try (Wording::shortened (whole, 1.0)))} ${shown (try (Wording::shortened (whole, 1000.0)))}"
+    ```
+    ```output
+    … 1.0 Hi… 1000.0
+    ```
+    *)
     export shortened (line : TextLine, room) =
         kept = filterList (line.stood, \(one : Stood) => one.x < room)
         match listReverse kept

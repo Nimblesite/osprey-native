@@ -68,7 +68,18 @@ module Arts
         [view, ...rest] => Art(view = seen view, marks = mapList (filterList (rest, \one => trim one != ""), mark))
         [] => Art(view = Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0), marks = [])
 
-    (** The picture on one line of the pictures' text: its view, then its marks from the back. *)
+    (** The picture on one line of the pictures' text: its view, then its marks from the back.
+    # Examples
+    ```osprey
+    art = Arts::read "0 0 24 24^none~current~2~4 12 20 12^T~current~16~400~0~12~Hi"
+    match art.marks
+        [Outline _ stroke width points, Lettered _ _ _ _ _ words] => print "${art.view.wide} ${length art.marks} ${stroke} ${width} ${length points} ${words}"
+        _ => print "other"
+    ```
+    ```output
+    24.0 2 current 2.0 4 Hi
+    ```
+    *)
     export read text = pictured (split text "^" ?: [])
 
     gathered lists = foldList (lists, [], \(all, one) => listConcat all one)
@@ -82,7 +93,22 @@ module Arts
         Outline fill stroke width points => Outline(fill = fill, stroke = stroke, width = width, points = gathered (mapList (pairs points, \(point : List<float>) => spun (listGet point 0 ?: 0.0, listGet point 1 ?: 0.0, middleX, middleY, angle))))
         Lettered fill size weight x y text => Lettered(fill = fill, size = size, weight = weight, x = listGet (spun (x, y, middleX, middleY, angle)) 0 ?: x, y = listGet (spun (x, y, middleX, middleY, angle)) 1 ?: y, text = text)
 
-    (** `art` turned by `degrees` clockwise about the middle of its view. *)
+    (** `art` turned by `degrees` clockwise about the middle of its view.
+    # Examples
+    ```osprey
+    art = Arts::read "0 0 24 24^none~current~2~4 12 20 12"
+    ends marks = match marks
+        [Outline _ _ _ points] => points
+        _ => []
+    match try (ends (Arts::turned (art, 90.0)).marks)
+        Success [x1, y1, x2, y2] => print "${abs (x1 - 12.0) < 0.001 && abs (x2 - 12.0) < 0.001} ${y1} ${y2}"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    true 4.0 20.0
+    ```
+    *)
     export turned (art : Art, degrees) =
         view = art.view
         art(marks = mapList (art.marks, turnedMark (view.left + view.wide / 2.0, view.top + view.tall / 2.0, degrees * 3.141592653589793 / 180.0)))
@@ -126,7 +152,20 @@ module Arts
         Outline fill stroke width points => listConcat (filled (theme, look, view, area, scale, depth, fill, points)) (stroked (theme, look, view, area, scale, depth, stroke, width, points))
         Lettered fill size weight x y text => worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text)
 
-    (** `art` drawn to fit `area` as an SVG's `xMidYMid meet` would: scaled evenly and centred, its lines `width` thick, its words on their baselines, all in `look`'s ink where they say `current` and at `look`'s opacity. *)
+    (** `art` drawn to fit `area` as an SVG's `xMidYMid meet` would: scaled evenly and centred, its lines `width` thick, its words on their baselines, all in `look`'s ink where they say `current` and at `look`'s opacity.
+    # Examples
+    ```osprey
+    theme = shadcn::Themes::standard design::Light
+    art = Arts::read "0 0 24 24^none~current~2~4 4 20 20^T~current~16~400~0~12~Hi"
+    match try (Arts::drawn (theme, art, design::Styles::plain (design::Colours::solid (0, 0, 0)), Area(left = 0.0, top = 0.0, wide = 48.0, tall = 48.0), 1))
+        Success [ui::Strip points colour stroke depth, ui::Path _ _ _ x y _ layer] => print "${length points} ${listGet points 0 ?: 0.0} ${listGet points 1 ?: 0.0} ${listGet points 2 ?: 0.0} ${listGet points 3 ?: 0.0} ${colour} ${stroke} ${depth} ${x} ${y} ${layer}"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    4 8.0 8.0 40.0 40.0 255 4.0 1 0.0 24.0 1
+    ```
+    *)
     export drawn (theme, art : Art, look : design::BoxStyle, area : Area, depth) =
         view = art.view
         gathered (mapList (art.marks, drawnMark (theme, look, view, area, fit (view, area), depth)))

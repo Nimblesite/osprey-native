@@ -165,31 +165,36 @@ module Utilities
 
     sized (size, height) = Success(value = [design::SetTextSize(_0 = size), design::SetLineHeight(_0 = height)])
 
-    textPoints name = match name
-        "xs" => Success(value = 12.0)
-        "sm" => Success(value = 14.0)
-        "base" => Success(value = 16.0)
-        "lg" => Success(value = 18.0)
-        _ => Error(message = name)
+    textScale name = match name
+        "xs" => [12.0, 16.0]
+        "sm" => [14.0, 20.0]
+        "base" => [16.0, 24.0]
+        "lg" => [18.0, 28.0]
+        "xl" => [20.0, 28.0]
+        "2xl" => [24.0, 32.0]
+        "3xl" => [30.0, 36.0]
+        "4xl" => [36.0, 40.0]
+        "5xl" => [48.0, 48.0]
+        "6xl" => [60.0, 60.0]
+        "7xl" => [72.0, 72.0]
+        "8xl" => [96.0, 96.0]
+        "9xl" => [128.0, 128.0]
+        _ => []
 
-    leadEdits (size, sizeName, leadName) = match parseFloat (ratioOf leadName)
-        Success ratio => Success(value = [design::SetTextSize(_0 = size), design::SetLeading(_0 = ratio)])
-        Error _ => unread "text-${sizeName}/${leadName}"
+    textWithLead (sizeName, leadName) = match textScale sizeName
+        [size, _] => then (leadingEdit leadName, \lead => Success(value = [design::SetTextSize(_0 = size), lead]))
+        _ => Error(message = sizeName)
 
-    textWithLead (sizeName, leadName) = then (textPoints sizeName, \size => leadEdits (size, sizeName, leadName))
-
-    text (theme, name) = match name
-        "xs" => sized (12.0, 16.0)
-        "sm" => sized (14.0, 20.0)
-        "base" => sized (16.0, 24.0)
-        "lg" => sized (18.0, 28.0)
-        "left" | "start" => one (design::SetTextAlign(_0 = design::Start))
-        "center" => one (design::SetTextAlign(_0 = design::Center))
-        "right" | "end" => one (design::SetTextAlign(_0 = design::End))
-        "current" | "balance" | "pretty" => none ()
-        _ => if startsWith (name, "[") => pointed (name, \v => design::SetTextSize(_0 = v)) else match split name "/" ?: []
-            [sz, lead] => otherwise (textWithLead (sz, lead), \() => inked (theme, name, \v => design::SetInk(_0 = v)))
-            _ => inked (theme, name, \v => design::SetInk(_0 = v))
+    text (theme, name) = match textScale name
+        [size, height] => sized (size, height)
+        _ => match name
+            "left" | "start" => one (design::SetTextAlign(_0 = design::Start))
+            "center" => one (design::SetTextAlign(_0 = design::Center))
+            "right" | "end" => one (design::SetTextAlign(_0 = design::End))
+            "current" | "balance" | "pretty" => none ()
+            _ => if startsWith (name, "[") => pointed (name, \v => design::SetTextSize(_0 = v)) else match split name "/" ?: []
+                [sz, lead] => otherwise (textWithLead (sz, lead), \() => inked (theme, name, \v => design::SetInk(_0 = v)))
+                _ => inked (theme, name, \v => design::SetInk(_0 = v))
 
     track text = match text
         "1fr" => extent "full"
@@ -379,10 +384,13 @@ module Utilities
 
     leadings () = ["none=1", "tight=1.25", "snug=1.375", "normal=1.5", "relaxed=1.625", "loose=2"]
 
-    // Tailwind's named line heights, or a bracketed number.
-    ratioOf value = match filterList (leadings (), \one => startsWith (one, "${value}="))
-        [found, ..._] => replace found "${value}=" "" ?: value
-        [] => bare value
+    // Tailwind's named line heights (unitless ratios), bracketed ratios/lengths, or spacing steps (`leading-7` = 28px).
+    leadingEdit value = match filterList (leadings (), \one => startsWith (one, "${value}="))
+        [found, ..._] => then (parseFloat (replace found "${value}=" "" ?: value), \ratio => Success(value = design::SetLeading(_0 = ratio)))
+        [] => if startsWith (value, "[") =>
+            raw = bare value
+            if endsWith (raw, "px") || endsWith (raw, "rem") || endsWith (raw, "em") => points (value, \v => Success(value = design::SetLineHeight(_0 = v))) else then (parseFloat raw, \ratio => Success(value = design::SetLeading(_0 = ratio)))
+        else then (parseFloat value, \steps => Success(value = design::SetLineHeight(_0 = steps * 4.0)))
 
     durationMs value = if startsWith (value, "[") && endsWith (value, "s]") =>
         raw = substring (value, 1, satSub (length value, 2)) ?: ""
@@ -401,8 +409,8 @@ module Utilities
         "row-start" => counted (value, \v => design::SetRow(_0 = v))
         "row-span" => counted (value, \v => design::SetRowSpan(_0 = v))
         "underline-offset" => counted (value, \v => design::SetUnderlineOffset(_0 = toFloat v))
-        "leading" => match parseFloat (ratioOf value)
-            Success ratio => one (design::SetLeading(_0 = ratio))
+        "leading" => match leadingEdit value
+            Success edit => one edit
             Error _ => unread "leading-${value}"
         "slide-in-from" => slid (listGet (listReverse (split value "-" ?: [])) 0 ?: value)
         "ease" => easing value

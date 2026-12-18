@@ -36,12 +36,26 @@ def make_commands(target):
 
 
 class BackportTests(unittest.TestCase):
+    def write_edits(self):
+        (self.root / "fix.json").write_text(json.dumps(self.edits))
+
+    def set_archive(self, *args, **kwargs):
+        self.bytes = archive(*args, **kwargs)
+        self.package["archiveSha256"] = source.digest(self.bytes)
+
+    def stage_stamps(self, root):
+        return sorted((path.relative_to(root).as_posix(), path.stat().st_mtime) for path in [root, *root.rglob("*")])
+
+    def expect_stage_error(self, pattern):
+        with self.assertRaisesRegex(ValueError, pattern):
+            self.stage()
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.edits = [{"file": "Cargo.toml", "before": ["old\n"], "after": ["new\n"]}]
-        (self.root / "fix.json").write_text(json.dumps(self.edits))
+        self.write_edits()
         expected = self.root / "expected"
         expected.mkdir()
         (expected / "Cargo.toml").write_bytes(b'license = "MIT"\nnew\n')
@@ -61,13 +75,13 @@ class BackportTests(unittest.TestCase):
 
     def test_a_restaged_source_keeps_one_fixed_time_so_a_cached_host_build_stays_fresh(self):
         first = self.stage()
-        stamps = sorted((path.relative_to(first).as_posix(), path.stat().st_mtime) for path in [first, *first.rglob("*")])
+        stamps = self.stage_stamps(first)
         self.assertEqual({stamp for _, stamp in stamps}, {source.STAGED_MTIME}, "every staged path, patched or not")
         self.assertLess(source.STAGED_MTIME, time.time() - 365 * 24 * 3600, "older than any build output cargo compares")
         shutil.rmtree(first)
         time.sleep(1.1)
         again = self.stage()
-        self.assertEqual(sorted((path.relative_to(again).as_posix(), path.stat().st_mtime) for path in [again, *again.rglob("*")]), stamps,
+        self.assertEqual(self.stage_stamps(again), stamps,
                          "a fresh runner stages the same tree at the same times")
 
     def test_staging_settles_times_where_utime_cannot_skip_symlinks(self):
@@ -125,38 +139,29 @@ class BackportTests(unittest.TestCase):
 
     def test_rejects_corrupt_archive_and_wrong_patch_preimage_without_partial_source(self):
         self.bytes = b"corrupt"
-        with self.assertRaisesRegex(ValueError, "archive checksum mismatch"):
-            self.stage()
+        self.expect_stage_error("archive checksum mismatch")
         self.bytes = archive()
         self.edits[0]["before"] = ["absent\n"]
-        (self.root / "fix.json").write_text(json.dumps(self.edits))
-        with self.assertRaisesRegex(ValueError, "preimage mismatch"):
-            self.stage()
+        self.write_edits()
+        self.expect_stage_error("preimage mismatch")
         self.assertFalse((self.root / "sources/fixture-1.0").exists())
 
     def test_rejects_tampered_cache_or_incorrect_expected_backport_bytes(self):
         result = self.stage()
         (result / "Cargo.toml").write_bytes(b"tampered")
-        with self.assertRaisesRegex(ValueError, "source integrity mismatch"):
-            self.stage()
+        self.expect_stage_error("source integrity mismatch")
         self.package["name"] = "other"
-        self.bytes = archive("other-1.0/Cargo.toml")
-        self.package["archiveSha256"] = source.digest(self.bytes)
-        with self.assertRaisesRegex(ValueError, "source integrity mismatch"):
-            self.package["treeSha256"] = "0" * 64
-            self.stage()
+        self.set_archive("other-1.0/Cargo.toml")
+        self.package["treeSha256"] = "0" * 64
+        self.expect_stage_error("source integrity mismatch")
 
     def test_rejects_archive_traversal_and_patch_traversal(self):
-        self.bytes = archive("fixture-1.0/../escape")
-        self.package["archiveSha256"] = source.digest(self.bytes)
-        with self.assertRaisesRegex(ValueError, "Invalid dependency source path"):
-            self.stage()
-        self.bytes = archive()
-        self.package["archiveSha256"] = source.digest(self.bytes)
+        self.set_archive("fixture-1.0/../escape")
+        self.expect_stage_error("Invalid dependency source path")
+        self.set_archive()
         self.edits[0]["file"] = "../escape"
-        (self.root / "fix.json").write_text(json.dumps(self.edits))
-        with self.assertRaisesRegex(ValueError, "Invalid dependency source path"):
-            self.stage()
+        self.write_edits()
+        self.expect_stage_error("Invalid dependency source path")
 
     def test_rejects_a_cached_symlink_even_when_the_target_bytes_match(self):
         result = self.stage()
@@ -165,8 +170,7 @@ class BackportTests(unittest.TestCase):
         outside.write_bytes(file.read_bytes())
         file.unlink()
         file.symlink_to(outside)
-        with self.assertRaisesRegex(ValueError, "symlink"):
-            self.stage()
+        self.expect_stage_error("symlink")
 
     def test_empty_backport_inventory_cannot_report_success(self):
         (self.root / "dependencies.json").write_text('{"packages": []}')

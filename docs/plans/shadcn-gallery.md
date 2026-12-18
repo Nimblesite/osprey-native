@@ -168,6 +168,7 @@ Done:
   - [x] Move the interactive Chart Demo card, its totals and its plot switcher into the package. The demo supplies the traffic data and labels.
   - [x] Move the Trace example's external Show and Hide control into the package. The oracle checks the same control and output against the pinned upstream example.
   - [x] Move the scripted Trace conversations into the package. Both examples replace Send message with the caller's question and answer, and the Trace family passes the pinned interaction oracle.
+  - [x] Move the font-weight selector into the package with four typed choices. The journey checks the displayed utility class after choosing each weight and clearing the current choice.
 - [x] 66 component journeys press, open, choose and close them (`journeys`)
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward

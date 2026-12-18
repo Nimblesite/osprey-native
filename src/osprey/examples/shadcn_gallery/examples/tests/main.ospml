@@ -131,6 +131,26 @@ test ("CodeBlock wraps and reveals its content through package controls", \() =>
 
 sceneWords shown = shadcn_ui::Elements::heard (shadcn_ui::Living::shown (shown.memory, shown.root))
 
+expectWeight (shown, name, utility) =
+    expect (selection (shown, name), [true])
+    expect (contains (sceneWords shown, "Use ${utility} to set the font weight."), true)
+
+test ("the font-weight toggles keep the sample and utility class in sync", \() => ui::Runtime::checked (\() => each (\theme =>
+    exampleWith (theme, "toggle-group-font-weight-selector", \shown =>
+        expectWeight (shown, "Normal", "font-normal")
+        light = pressed (shown, "Light")
+        expectWeight (light, "Light", "font-light")
+        expect (selection (light, "Normal"), [false])
+        medium = pressed (light, "Medium")
+        expectWeight (medium, "Medium", "font-medium")
+        bold = pressed (medium, "Bold")
+        expectWeight (bold, "Bold", "font-bold")
+        expect (selection (bold, "Medium"), [false])
+        cleared = pressed (bold, "Bold")
+        expect (selection (cleared, "Bold"), [false])
+        expect (contains (sceneWords cleared, "Use font- to set the font weight."), true)
+        expectWeight (pressed (cleared, "Normal"), "Normal", "font-normal")))))
+
 expectTrace (shown, pnpmVisible) =
     words = sceneWords shown
     expect (contains (words, "v24.18.0"), true)

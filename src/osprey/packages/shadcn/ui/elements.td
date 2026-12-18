@@ -56,6 +56,14 @@ union Keeper {
     Own { index: Int }
 }
 
+# The font weights offered by the four-sample Toggle Group.
+union ToggleFontWeight {
+    ToggleFontLight
+    ToggleFontNormal
+    ToggleFontMedium
+    ToggleFontBold
+}
+
 # One value a state can hold. `Named` is an app's own data, such as a tab's `value`.
 union Value {
     On
@@ -66,6 +74,7 @@ union Value {
     CalendarPage { first: CalendarDate }
     CalendarRangeValue { interval: CalendarInterval }
     ChartPlotChoice { index: Int }
+    ToggleFontWeightChoice { weight: ToggleFontWeight }
     TableRowValue { row: Int }
     TableRowsValue { rows: List<Int> }
     QuestionnaireStateValue { session: QuestionnaireSession }

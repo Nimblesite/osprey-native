@@ -186,7 +186,51 @@ module ToggleGroup
     [SlotToggle, SlotToggleGroupItem]
     ```
     *)
-    export item (value, props, kids) =
+    export item (value, props, kids) = itemFor (Named(name = value), props, kids)
+
+    itemFor (value, props, kids) =
         one = Elements::named (Elements::also (Elements::part (TagButton, SlotToggle, props, kids), SlotToggleGroupItem), ButtonRole, "")
-        clickable = Elements::pressing (one, keeper (), Alternate, Named(name = value))
-        Elements::marked (clickable, keeper (), Named(name = value), Selected, onTraits (), offTraits ())
+        clickable = Elements::pressing (one, keeper (), Alternate, value)
+        Elements::marked (clickable, keeper (), value, Selected, onTraits (), offTraits ())
+
+    weights () = [ToggleFontLight, ToggleFontNormal, ToggleFontMedium, ToggleFontBold]
+
+    weightLabel weight = match weight
+        ToggleFontLight => "Light"
+        ToggleFontNormal => "Normal"
+        ToggleFontMedium => "Medium"
+        ToggleFontBold => "Bold"
+
+    weightSuffix weight = toLowerCase (weightLabel weight)
+
+    weightButton weight =
+        label = weightLabel weight
+        sample = Elements::plain (TagSpan, "text-2xl leading-none font-${weightSuffix weight}", [Elements::said "Aa"])
+        legend = Elements::plain (TagSpan, "text-xs text-muted-foreground", [Elements::said label])
+        button = itemFor (ToggleFontWeightChoice(weight = weight), [], [sample, legend])
+        Elements::styled (Elements::called (button, label), "flex size-16 flex-col items-center justify-center rounded-xl")
+
+    weightWord weight =
+        Elements::shownWhile (Elements::said (weightSuffix weight), keeper (), ToggleFontWeightChoice(weight = weight))
+
+    weightHint () =
+        code = Elements::plain (TagCode, "rounded-md bg-muted px-1 py-0.5 font-mono", listPrepend (mapList (weights (), weightWord)) (Elements::said "font-"))
+        Field::description [Elements::said "Use ", code, Elements::said " to set the font weight."]
+
+    (** A field of font-weight samples and the utility class for the selected sample.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::fontWeight ("Font Weight", shadcn_ui::ToggleFontNormal)
+    print view.slots
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
+    export fontWeight (label, initial) =
+        choices = controlled ([outline (), lg ()], keeper (), mapList (weights (), weightButton))
+        field = Field::root ([], [Field::label [Elements::said label], choices, weightHint ()])
+        Elements::keeping (field, keeper (), [ToggleFontWeightChoice(weight = initial)])

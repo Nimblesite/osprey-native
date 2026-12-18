@@ -64,12 +64,13 @@ module NovaTests
         t1 = applyAll (theme, "[font-size:12.8px] [line-height:20px] [letter-spacing:-0.4px] [font-weight:500] [font-family:mono] [font-style:italic]")
         expect ([t1.text.size, t1.text.lineHeight, t1.text.tracking], [12.8, 20.0, -0.4])
         expect ([toString t1.text.weight, t1.text.family], ["500", "Geist Mono"])
-        t2 = applyAll (theme, "[font-size:10px] [line-height:normal] [letter-spacing:normal] [font-family:sans]")
-        expect ([t2.text.lineHeight, t2.text.tracking], [13.0, 0.0])
-        expect (t2.text.family, "sans")
-        t3 = applyAll (theme, "[font-size:10px] [line-height:1.5] [letter-spacing:0.1em] [font-family:Inter_Tight]")
-        expect ([t3.text.lineHeight, t3.text.tracking], [15.0, 1.0])
-        expect (t3.text.family, "Inter Tight")
+        forEachList ([
+            { cls = "[font-size:10px] [line-height:normal] [letter-spacing:normal] [font-family:sans]", lh = 13.0, tr = 0.0, fam = "sans" },
+            { cls = "[font-size:10px] [line-height:1.5] [letter-spacing:0.1em] [font-family:Inter_Tight]", lh = 15.0, tr = 1.0, fam = "Inter Tight" }
+        ], \row =>
+            box = applyAll (theme, row.cls)
+            expect ([box.text.lineHeight, box.text.tracking], [row.lh, row.tr])
+            expect (box.text.family, row.fam))
         t4 = applyAll (theme, "[text-align:center] [text-decoration-line:underline] [text-underline-offset:4px] [white-space:nowrap] [opacity:0.5] [text-transform:uppercase] [text-overflow:ellipsis] [-webkit-line-clamp:2]")
         expect ("${t4.text.align} ${t4.text.underline} ${t4.text.underlineOffset} ${t4.text.wrap} ${t4.opacity}", "Center true 4.0 false 0.5")
         t5 = applyAll (theme, "[text-align:left] [text-align:start] [text-align:right] [text-align:end] [text-decoration-line:line-through] [text-decoration-line:none] [white-space:pre] [white-space:normal]")

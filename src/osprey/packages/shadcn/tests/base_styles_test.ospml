@@ -21,10 +21,8 @@ module BaseStylesTest
     checkPreset preset =
         name = StyleTables::presetName preset
         expect (name == "nova" || name == "rhea", true)
-        nonEmptyCn = filterList (StyleTables::allCn (), \cn => StyleTables::classes (preset, cn) != "")
-        expect (length nonEmptyCn >= 440, true)
-        nonEmptySlots = filterList (StyleTables::allSlots (), \s => StyleTables::slotClasses (preset, s) != "")
-        expect (length nonEmptySlots >= 330, true)
+        expect (length (filterList (StyleTables::allCn (), \cn => StyleTables::classes (preset, cn) != "")) >= 440, true)
+        expect (length (filterList (StyleTables::allSlots (), \s => StyleTables::slotClasses (preset, s) != "")) >= 330, true)
 
     checkButtonAndItem () =
         btnProps = [shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline), shadcn_ui::PropButtonSize(_0 = shadcn_ui::ButtonSizeSm)]
@@ -117,16 +115,17 @@ module BaseStylesTest
             forEachList (shadcn::Palette::names (), \stop =>
                 expect (length (shadcn::Utilities::read (theme, "bg-${stop}") ?: []), 1))
             expect (shadcn::Palette::colour "not-a-colour", Error(message = "unknown palette colour `not-a-colour`"))
+            sized = \(cls, sz, lh) => { cls = cls, ops = [design::SetTextSize(_0 = sz), design::SetLineHeight(_0 = lh)] }
             forEachList ([
-                { cls = "text-4xl", ops = [design::SetTextSize(_0 = 36.0), design::SetLineHeight(_0 = 40.0)] },
-                { cls = "text-3xl", ops = [design::SetTextSize(_0 = 30.0), design::SetLineHeight(_0 = 36.0)] },
-                { cls = "text-2xl", ops = [design::SetTextSize(_0 = 24.0), design::SetLineHeight(_0 = 32.0)] },
-                { cls = "text-xl", ops = [design::SetTextSize(_0 = 20.0), design::SetLineHeight(_0 = 28.0)] },
-                { cls = "text-9xl", ops = [design::SetTextSize(_0 = 128.0), design::SetLineHeight(_0 = 128.0)] },
+                sized ("text-4xl", 36.0, 40.0),
+                sized ("text-3xl", 30.0, 36.0),
+                sized ("text-2xl", 24.0, 32.0),
+                sized ("text-xl", 20.0, 28.0),
+                sized ("text-9xl", 128.0, 128.0),
                 { cls = "leading-7", ops = [design::SetLineHeight(_0 = 28.0)] },
                 { cls = "leading-[1.5]", ops = [design::SetLeading(_0 = 1.5)] },
                 { cls = "leading-[28px]", ops = [design::SetLineHeight(_0 = 28.0)] },
-                { cls = "text-sm/6", ops = [design::SetTextSize(_0 = 14.0), design::SetLineHeight(_0 = 24.0)] },
+                sized ("text-sm/6", 14.0, 24.0),
                 { cls = "text-sm/relaxed", ops = [design::SetTextSize(_0 = 14.0), design::SetLeading(_0 = 1.625)] }
             ], \row => expect (shadcn::Utilities::read (theme, row.cls), Success(value = row.ops)))
 

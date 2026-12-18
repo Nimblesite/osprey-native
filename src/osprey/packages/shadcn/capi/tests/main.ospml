@@ -178,14 +178,15 @@ testShadcnRequest () =
     // Error envelopes for direct exports and JSON dispatch.
     expect (contains (ShadcnRequest::style ("missing", "missing", "", "", false, 1280), "\"code\":\"style\""), true)
     expect (contains (ShadcnRequest::stateStyles (kBtn (), kBtn (), "", "rest", false, 1280), "\"code\":\"state\""), true)
-    _ = mapList ([
-    ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":1280}", kOk ()],
+    btnReq = \extra => "{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",${extra}\"dark\":false,\"width\":1280}"
+    forEachList ([
+    [btnReq "", kOk ()],
     ["{\"op\":\"theme\"}", "missing required field `dark`"],
     ["{\"op\":\"theme\",\"dark\":\"yes\"}", "`dark` must be a boolean"],
     ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false}", "missing required field `width`"],
     ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"dark\":false,\"width\":\"wide\"}", "`width` must be an integer"],
     ["{\"op\":\"style\",\"component\":1,\"part\":\"button\",\"dark\":false,\"width\":1280}", "`component` must be a string"],
-    ["{\"op\":\"style\",\"component\":\"button\",\"part\":\"button\",\"props\":123,\"dark\":false,\"width\":1280}", "`props` must be a string"],
+    [btnReq "\"props\":123,", "`props` must be a string"],
     ["{}", "missing required field `op`"],
     ["{bad", kBadReq ()],
     ["42", kBadReq ()],
@@ -195,7 +196,7 @@ testShadcnRequest () =
     ["{\"op\":\"styleWith\",\"theme\":{\"dark\":false,\"radius\":10,\"tokens\":{}},\"component\":\"button\",\"part\":\"button\",\"width\":1280}", kThemeErr ()]
     ], \p => expect (contains (ShadcnRequest::dispatch (at (p, 0)), at (p, 1)), true))
 
-    _ = mapList ([
+    forEachList ([
     ["not-json", kBadReq ()],
     ["[]", kBadReq ()],
     ["{\"dark\":false,\"tokens\":{}}", "missing required field `radius`"],
@@ -210,23 +211,23 @@ testShadcnAndMaterialSideBySide () =
     rest = States::rest ()
     hover = States::hover
     btn = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonDefault, size = shadcn::ButtonSizeDefault, icon = false)
-    match Shadcn::style (btn, rest, design::Light, 1280)
-        Error msg => expect (msg, "shadcn button ok")
-        Success shBtn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", rest, design::Light, 1280)
-            Error msg => expect (msg, "material button ok")
-            Success m3Btn => match MaterialSystem::style (kBtn (), kBtn (), "variant=filled", hover, design::Light, 1280)
-                Error msg => expect (msg, "material hover ok")
-                Success m3Hover =>
-                    expect (Colours::hex shBtn.ink, "#FAFAFA")
-                    expect (Colours::hex m3Btn.ink, "#FFFFFF")
-                    expect (shBtn.corners.topLeft, 8.0)
-                    expect (m3Btn.corners.topLeft, 20.0)
-                    m3HasOverlay = match m3Hover.overlay
-                        design::Solid _ => true
-                        _ => false
-                    expect (m3HasOverlay, true)
-                    expect (length (MaterialPalette::elevation (MaterialPalette::tokens design::Light, 1)), 2)
-                    expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4")
+    m3 = \states => MaterialSystem::style (kBtn (), kBtn (), "variant=filled", states, design::Light, 1280)
+    withStyle = \(res, label, next) => match res
+        Error msg => expect (msg, label)
+        Success box => next box
+    withStyle (Shadcn::style (btn, rest, design::Light, 1280), "shadcn button ok", \shBtn =>
+        withStyle (m3 rest, "material button ok", \m3Btn =>
+            withStyle (m3 hover, "material hover ok", \m3Hover =>
+                expect (Colours::hex shBtn.ink, "#FAFAFA")
+                expect (Colours::hex m3Btn.ink, "#FFFFFF")
+                expect (shBtn.corners.topLeft, 8.0)
+                expect (m3Btn.corners.topLeft, 20.0)
+                m3HasOverlay = match m3Hover.overlay
+                    design::Solid _ => true
+                    _ => false
+                expect (m3HasOverlay, true)
+                expect (length (MaterialPalette::elevation (MaterialPalette::tokens design::Light, 1)), 2)
+                expect (Shadcn::release (), "shadcn@4.24.1 new-york-v4"))))
 
 isOk res = match res
     Success _ => true

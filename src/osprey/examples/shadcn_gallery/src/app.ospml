@@ -45,7 +45,7 @@ module App
         None => shadcn_ui::Area(left = 0.0, top = 0.0, wide = store.wide, tall = store.tall)
 
     sampleView store =
-        use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
+        use theme <- andThen (shadcn::Themes::documentation (Laying::appearance store))
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
         drawn = Showing::seen (Showing::pointed (demo (store, theme), visibleWindow store, store.x, store.y, false, store.down))
         Success(value = canvas (store, listConcat (page (store, ground)) drawn.shapes, drawn.controls))
@@ -103,7 +103,7 @@ module App
         pressed = if store.down && !down && there != "" && there == Showing::named (shows, store.x, store.y) => there else store.last
         ui::Runtime::step (store(x = x, y = y, down = down, last = pressed))
 
-    samplePointer (store, x, y, down) = match shadcn::Shadcn::theme (Laying::appearance store)
+    samplePointer (store, x, y, down) = match shadcn::Themes::documentation (Laying::appearance store)
         Error _ => ui::Runtime::step store
         Success theme => samplePressed (store, theme, x, y, down)
 

@@ -94,7 +94,7 @@ module ComponentsIndex
 
     (** The underline of the link under the pointer. *)
     export hovered store =
-        use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
+        use theme <- andThen (shadcn::Themes::documentation (Laying::appearance store))
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
         under = filterList (store.page.anchors, \anchor => shadcn_ui::Areas::contains (anchor.place, store.x, store.y))
         Success(value = Drawn(shapes = foldList (under, [], \(all, anchor) => listConcat all (lined (itemStyle (ink, store.wide), anchor))), controls = []))

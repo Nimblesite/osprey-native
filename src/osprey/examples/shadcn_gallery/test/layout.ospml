@@ -6,7 +6,7 @@ module Layout
     (** The page `slug` of `family` laid out `wide` points wide. *)
     export laid (family, slug, wide, dark) =
         use page <- andThen (shadcn_content::Pages::find (family, slug))
-        use theme <- andThen (shadcn::Shadcn::theme design::Light)
+        use theme <- andThen (shadcn::Themes::documentation design::Light)
         location = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = family, slug = slug))
         gallery::Body::laid (page, location, family, slug, shadcn_ui::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, gallery::Showing::setting (theme, dark, 1280.0, 900.0), [])
 

@@ -14,6 +14,8 @@ module Themes
     c200 () = "oklch(0.922 0 0)"
     c400 () = "oklch(0.708 0 0)"
     c500 () = "oklch(0.556 0 0)"
+    c600 () = "oklch(0.439 0 0)"
+    c700 () = "oklch(0.371 0 0)"
     c800 () = "oklch(0.269 0 0)"
     c900 () = "oklch(0.205 0 0)"
     c950 () = "oklch(0.145 0 0)"
@@ -56,8 +58,8 @@ module Themes
     tok (TokenRing, c400 (), c500 ()),
     tok (TokenChart1, "oklch(0.87 0 0)", "oklch(0.87 0 0)"),
     tok (TokenChart2, c500 (), c500 ()),
-    tok (TokenChart3, "oklch(0.439 0 0)", "oklch(0.439 0 0)"),
-    tok (TokenChart4, "oklch(0.371 0 0)", "oklch(0.371 0 0)"),
+    tok (TokenChart3, c600 (), c600 ()),
+    tok (TokenChart4, c700 (), c700 ()),
     tok (TokenChart5, c800 (), c800 ()),
     tok (TokenSidebar, c50 (), c900 ()),
     ink TokenSidebarForeground,
@@ -204,3 +206,38 @@ module Themes
     ```
     *)
     export standard appearance = from (neutral (), 10.0, appearance)
+
+    black token = token(light = "oklch(0% 0 0)")
+
+    blue (token, value) = token(light = value, dark = value)
+
+    // The pinned docs set these tokens in apps/v4/app/globals.css instead of using the neutral registry defaults.
+    documented (token : Token) = match token.token
+        TokenForeground | TokenCardForeground | TokenPopoverForeground | TokenPrimary | TokenSidebarForeground => black token
+        TokenAccent => token(dark = c700 ())
+        TokenSidebarRing => token(dark = c600 ())
+        TokenChart1 => blue (token, "oklch(80.9% 0.105 251.813)")
+        TokenChart2 => blue (token, "oklch(62.3% 0.214 259.815)")
+        TokenChart3 => blue (token, "oklch(54.6% 0.245 262.881)")
+        TokenChart4 => blue (token, "oklch(48.8% 0.243 264.376)")
+        TokenChart5 => blue (token, "oklch(42.4% 0.199 265.638)")
+        _ => token
+
+    (** The palette used by shadcn's pinned documentation previews.
+
+    # Examples
+
+    ```osprey
+    red (theme, token) = match Themes::colour (theme, token)
+        Success colour => "${colour.red}"
+        Error message => message
+    match Themes::documentation design::Light
+        Success theme => print "${red (theme, TokenForeground)} ${red (theme, TokenPrimary)}"
+        Error message => print message
+    ```
+
+    ```output
+    0 0
+    ```
+    *)
+    export documentation appearance = from (mapList (neutral (), documented), 10.0, appearance)

@@ -36,9 +36,9 @@ module SidebarDemo
 
     hidden words = Elements::plain (shadcn_ui::TagSpan, "sr-only", [Elements::said words])
 
-    act (icon, words) = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::icon (icon, ""), Elements::said words])
+    act (icon, words) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (icon, ""), Elements::said words])
 
-    mutedAct (icon, words) = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::icon (icon, "text-muted-foreground"), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said words])])
+    mutedAct (icon, words) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (icon, "text-muted-foreground"), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said words])])
 
     (** The team's mark in a small bordered square, as the switcher's menu shows it. *)
     smallMark icon = Elements::box ("flex size-6 items-center justify-center rounded-md border", [Elements::icon (icon, "size-3.5 shrink-0")])
@@ -56,21 +56,21 @@ module SidebarDemo
 
     teams () = [acme (), DemoTeam(name = "Acme Corp.", icon = shadcn_ui::IconAudioWaveform, plan = "Startup", mark = "⌘2"), DemoTeam(name = "Evil Corp.", icon = shadcn_ui::IconCommand, plan = "Free", mark = "⌘3")]
 
-    teamItem one = Elements::styled (Menus::item shadcn_ui::ComponentDropdownMenu ([], [smallMark one.icon, Elements::said one.name, Menus::shortcut shadcn_ui::ComponentDropdownMenu [Elements::said one.mark]]), "gap-2 p-2")
+    teamItem one = Elements::styled (Menus::item shadcn_ui::MenuDropdown ([], [smallMark one.icon, Elements::said one.name, Menus::shortcut shadcn_ui::MenuDropdown [Elements::said one.mark]]), "gap-2 p-2")
 
     (** The menu that adds a team. *)
-    addTeam () = Elements::styled (Menus::item shadcn_ui::ComponentDropdownMenu ([], [
+    addTeam () = Elements::styled (Menus::item shadcn_ui::MenuDropdown ([], [
         Elements::box ("flex size-6 items-center justify-center rounded-md border bg-transparent", [Elements::icon (shadcn_ui::IconPlus, "size-4")]),
         Elements::box ("font-medium text-muted-foreground", [Elements::said "Add team"])
     ]), "gap-2 p-2")
 
     (** The header's team switcher. *)
-    teamSwitcher () = Sidebar::menu [Sidebar::menuItem [Menus::root shadcn_ui::ComponentDropdownMenu [
+    teamSwitcher () = Sidebar::menu [Sidebar::menuItem [Menus::root shadcn_ui::MenuDropdown [
         DropdownMenu::trigger (lit ([Sidebar::menuLg ()], [bigMark shadcn_ui::IconGalleryVerticalEnd, planBox ("Acme Inc", "Enterprise"), Elements::icon (shadcn_ui::IconChevronsUpDown, "ml-auto")])),
         DropdownMenu::beside (shadcn_ui::Beyond, shadcn_ui::AtStart, 4.0, 0.0, "w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg", [
-            Menus::group shadcn_ui::ComponentDropdownMenu (listConcat [Elements::styled (Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Teams"], "text-xs text-muted-foreground")] (mapList (teams (), teamItem))),
-            Menus::separator shadcn_ui::ComponentDropdownMenu,
-            Menus::group shadcn_ui::ComponentDropdownMenu [addTeam ()]
+            Menus::group shadcn_ui::MenuDropdown (listConcat [Elements::styled (Menus::label shadcn_ui::MenuDropdown [Elements::said "Teams"], "text-xs text-muted-foreground")] (mapList (teams (), teamItem))),
+            Menus::separator shadcn_ui::MenuDropdown,
+            Menus::group shadcn_ui::MenuDropdown [addTeam ()]
         ])
     ]]]
 
@@ -101,12 +101,12 @@ module SidebarDemo
     (** A project's row with a menu of things to do to it. *)
     projectItem one = Sidebar::menuItem [
         Sidebar::link ([], "#", [Elements::icon (one.icon, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.name])]),
-        Menus::root shadcn_ui::ComponentDropdownMenu [
+        Menus::root shadcn_ui::MenuDropdown [
             DropdownMenu::trigger (Sidebar::hoverAction [Elements::icon (shadcn_ui::IconEllipsis, ""), hidden "More"]),
             DropdownMenu::beside (shadcn_ui::Beyond, shadcn_ui::AtStart, 4.0, 0.0, "w-48 rounded-lg", [
-                Menus::group shadcn_ui::ComponentDropdownMenu [mutedAct (shadcn_ui::IconFolder, "View Project"), mutedAct (shadcn_ui::IconForward, "Share Project")],
-                Menus::separator shadcn_ui::ComponentDropdownMenu,
-                Menus::group shadcn_ui::ComponentDropdownMenu [mutedAct (shadcn_ui::IconTrash2, "Delete Project")]
+                Menus::group shadcn_ui::MenuDropdown [mutedAct (shadcn_ui::IconFolder, "View Project"), mutedAct (shadcn_ui::IconForward, "Share Project")],
+                Menus::separator shadcn_ui::MenuDropdown,
+                Menus::group shadcn_ui::MenuDropdown [mutedAct (shadcn_ui::IconTrash2, "Delete Project")]
             ])
         ]
     ]
@@ -123,18 +123,18 @@ module SidebarDemo
     face () = Elements::styled (Avatar::root ([], [Avatar::image ("/avatars/shadcn.jpg", "shadcn", ""), Elements::styled (Avatar::fallback [Elements::said "CN"], "rounded-lg")]), "h-8 w-8 rounded-lg")
 
     (** The footer's account menu. *)
-    navUser () = Sidebar::menu [Sidebar::menuItem [Menus::root shadcn_ui::ComponentDropdownMenu [
+    navUser () = Sidebar::menu [Sidebar::menuItem [Menus::root shadcn_ui::MenuDropdown [
         DropdownMenu::trigger (lit ([Sidebar::menuLg ()], [face (), planBox ("shadcn", "m@example.com"), Elements::icon (shadcn_ui::IconChevronsUpDown, "ml-auto size-4")])),
         DropdownMenu::beside (shadcn_ui::Beyond, shadcn_ui::AtEnd, 4.0, 0.0, "w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg", [
-            Menus::group shadcn_ui::ComponentDropdownMenu [Elements::styled (Menus::label shadcn_ui::ComponentDropdownMenu [
+            Menus::group shadcn_ui::MenuDropdown [Elements::styled (Menus::label shadcn_ui::MenuDropdown [
                 Elements::box ("flex items-center gap-2 px-1 py-1.5 text-left text-sm", [face (), planBox ("shadcn", "m@example.com")])
             ], "p-0 font-normal")],
-            Menus::separator shadcn_ui::ComponentDropdownMenu,
-            Menus::group shadcn_ui::ComponentDropdownMenu [act (shadcn_ui::IconSparkles, "Upgrade to Pro")],
-            Menus::separator shadcn_ui::ComponentDropdownMenu,
-            Menus::group shadcn_ui::ComponentDropdownMenu [act (shadcn_ui::IconBadgeCheck, "Account"), act (shadcn_ui::IconCreditCard, "Billing"), act (shadcn_ui::IconBell, "Notifications")],
-            Menus::separator shadcn_ui::ComponentDropdownMenu,
-            Menus::group shadcn_ui::ComponentDropdownMenu [act (shadcn_ui::IconLogOut, "Log out")]
+            Menus::separator shadcn_ui::MenuDropdown,
+            Menus::group shadcn_ui::MenuDropdown [act (shadcn_ui::IconSparkles, "Upgrade to Pro")],
+            Menus::separator shadcn_ui::MenuDropdown,
+            Menus::group shadcn_ui::MenuDropdown [act (shadcn_ui::IconBadgeCheck, "Account"), act (shadcn_ui::IconCreditCard, "Billing"), act (shadcn_ui::IconBell, "Notifications")],
+            Menus::separator shadcn_ui::MenuDropdown,
+            Menus::group shadcn_ui::MenuDropdown [act (shadcn_ui::IconLogOut, "Log out")]
         ])
     ]]]
 

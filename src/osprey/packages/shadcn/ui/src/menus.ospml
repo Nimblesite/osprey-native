@@ -66,9 +66,9 @@ module Menus
 
     // `dropdown`'s part for a dropdown menu, `context`'s for a context menu and `bar`'s for a menu bar's menu.
     among (kind, dropdown, context, bar) = match kind
-        ComponentContextMenu => context
-        ComponentMenubar => bar
-        _ => dropdown
+        MenuDropdown => dropdown
+        MenuContext => context
+        MenuBar => bar
 
     // A dropdown menu's part, or a context menu's: a menu bar's menu is a dropdown menu.
     pick (kind, dropdown, context) = among (kind, dropdown, context, dropdown)
@@ -90,7 +90,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::root shadcn_ui::ComponentDropdownMenu [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::root shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -120,7 +120,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::group shadcn_ui::ComponentDropdownMenu [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::group shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -135,7 +135,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::label shadcn_ui::ComponentContextMenu [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::label shadcn_ui::MenuContext [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -150,7 +150,7 @@ module Menus
     # Examples
 
     ```osprey
-    print (shadcn_ui::Menus::destructive shadcn_ui::ComponentContextMenu)
+    print (shadcn_ui::Menus::destructive shadcn_ui::MenuContext)
     ```
 
     ```output
@@ -179,7 +179,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::item shadcn_ui::ComponentDropdownMenu ([], [shadcn_ui::Elements::said "Details"])
+    view = shadcn_ui::Menus::item shadcn_ui::MenuDropdown ([], [shadcn_ui::Elements::said "Details"])
     print view.slots
     ```
 
@@ -196,7 +196,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::sub shadcn_ui::ComponentContextMenu [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::sub shadcn_ui::MenuContext [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -211,7 +211,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::subTrigger shadcn_ui::ComponentDropdownMenu [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::subTrigger shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -228,7 +228,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::separator shadcn_ui::ComponentContextMenu
+    view = shadcn_ui::Menus::separator shadcn_ui::MenuContext
     print view.slots
     ```
 
@@ -243,7 +243,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::shortcut shadcn_ui::ComponentMenubar [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::shortcut shadcn_ui::MenuBar [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -258,7 +258,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::checkboxItem shadcn_ui::ComponentContextMenu [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::checkboxItem shadcn_ui::MenuContext [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -273,7 +273,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::checkedItem shadcn_ui::ComponentDropdownMenu [shadcn_ui::Elements::said "Details"]
+    view = shadcn_ui::Menus::checkedItem shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
     print view.slots
     ```
 
@@ -288,7 +288,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::radioGroup shadcn_ui::ComponentContextMenu ("Details", [shadcn_ui::Elements::said "Details"])
+    view = shadcn_ui::Menus::radioGroup shadcn_ui::MenuContext ("Details", [shadcn_ui::Elements::said "Details"])
     print view.slots
     ```
 
@@ -305,7 +305,7 @@ module Menus
     # Examples
 
     ```osprey
-    view = shadcn_ui::Menus::radioItem shadcn_ui::ComponentMenubar ("details", [shadcn_ui::Elements::said "Details"])
+    view = shadcn_ui::Menus::radioItem shadcn_ui::MenuBar ("details", [shadcn_ui::Elements::said "Details"])
     print view.slots
     ```
 

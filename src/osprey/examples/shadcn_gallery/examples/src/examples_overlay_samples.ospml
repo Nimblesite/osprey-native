@@ -78,7 +78,7 @@ module BreadcrumbSamples
 
     (** Shared dropdown menu listing documentation links. *)
     export menu (align, labels) = DropdownMenu::aligned (align, "", [
-        Menus::group shadcn_ui::ComponentDropdownMenu (mapList (labels, \word => Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said word])))
+        Menus::group shadcn_ui::MenuDropdown (mapList (labels, \word => Menus::item shadcn_ui::MenuDropdown ([], [Elements::said word])))
     ])
 
     (** Breadcrumb with two steps before the current page. *)
@@ -107,7 +107,7 @@ module BreadcrumbSamples
         page = if rtl => "مسار التنقل" else "Breadcrumb"
         align = if rtl => shadcn_ui::AtEnd else shadcn_ui::AtStart
         labels = if rtl => ["التوثيق", "السمات", "جيت هاب"] else ["Documentation", "Themes", "GitHub"]
-        under = Menus::root shadcn_ui::ComponentDropdownMenu [
+        under = Menus::root shadcn_ui::MenuDropdown [
             DropdownMenu::trigger (Elements::named (Elements::plain (shadcn_ui::TagButton, "flex items-center gap-1", [
                 Elements::said comps,
                 Elements::so (Elements::icon (shadcn_ui::IconChevronDown, "size-3.5"), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)

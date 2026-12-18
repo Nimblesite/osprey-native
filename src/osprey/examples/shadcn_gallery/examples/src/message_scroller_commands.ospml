@@ -22,14 +22,14 @@ module MessageScrollerCommands
             Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
         ]
 
-    command words = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::plain (shadcn_ui::TagSpan, "line-clamp-1 min-w-0", [Elements::said words])])
+    command words = Menus::item shadcn_ui::MenuDropdown ([], [Elements::plain (shadcn_ui::TagSpan, "line-clamp-1 min-w-0", [Elements::said words])])
 
     (** A menu of the person's messages, each cut short, that jumps the transcript to one of them. *)
-    menu () = Menus::root shadcn_ui::ComponentDropdownMenu [
+    menu () = Menus::root shadcn_ui::MenuDropdown [
         DropdownMenu::trigger (Button::says ([Button::secondary ()], "Jump to...")),
         DropdownMenu::aligned (shadcn_ui::AtEnd, "w-64", [
-            Menus::group shadcn_ui::ComponentDropdownMenu [
-                Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Conversations"],
+            Menus::group shadcn_ui::MenuDropdown [
+                Menus::label shadcn_ui::MenuDropdown [Elements::said "Conversations"],
                 command "We're seeing activation dip after works...",
                 command "What should I compare before we change ...",
                 command "Can you turn that into an experiment?",

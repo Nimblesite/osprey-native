@@ -362,3 +362,10 @@ type Clip {
     area: Area
     corners: Corners
 }
+
+# Which of upstream's menus a shared menu part is drawn for: a menu bar's menu is a dropdown menu that also wears the bar's slots.
+union MenuKind {
+    MenuDropdown
+    MenuContext
+    MenuBar
+}

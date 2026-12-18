@@ -146,6 +146,7 @@ Done:
 - [x] The three tabs brought over and checked against upstream: 66 pages with 503 previews, 65 with 493, 67 with 501
 - [x] Upstream's own examples, opened in Chromium at the pin, are kept as element trees with their `nova` and `rhea` classes. They are a
   test oracle only (`examples/recording`, `osprey test src/osprey/examples/shadcn_gallery/examples/recording/tests`); the gallery never draws them
+- [x] Record the pinned upstream previews in Chromium, with 491 light and 491 dark captures. The FerroUI WASM browser suite compares the canvas with them.
 - [ ] Every example is written with `@osprey/shadcn` components in `examples/src`. The gallery shows only those that stand, read, look and react
   as upstream's (`osprey test src/osprey/examples/shadcn_gallery/examples/tests`, which writes the shown list); the rest say Coming Soon
 - [x] 66 component journeys press, open, choose and close them (`journeys`)
@@ -167,7 +168,7 @@ Left:
 - [ ] The page keeps its place when a preview is clicked ([FerroUI#2386](https://github.com/wieslawsoltes/FerroUI/pull/2386))
 - [ ] Coloured code, links inside the text, the Copy Page menu and the table of contents
 - [ ] The opening and closing movements [above](#animations-shadcn-gallery-motion)
-- [ ] Goldens for every preview on both hosts, movement included
+- [ ] Match the upstream preview goldens with zero changed pixels in both themes. Add desktop goldens and captures at each movement checkpoint.
 - [ ] The capture of upstream's examples as an Osprey test in this repository
 - [ ] The `nova` and `rhea` styles in `@osprey/shadcn` itself, so an app gets them from the package
 

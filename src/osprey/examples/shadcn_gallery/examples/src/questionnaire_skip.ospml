@@ -9,8 +9,6 @@ module QuestionnaireSkip
     question (key, required, choices) =
         shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = false, freeText = !required, choices = choices, condition = None)
 
-    option (step, choice, word) = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said word]), step, choice)
-
     page (number, heading, notes, options, validates, actions) =
         question = Questionnaire::prompt (heading, Some(value = notes), options, validates)
         Questionnaire::panel (Elements::group [question, Questionnaire::actions actions], number)
@@ -20,29 +18,29 @@ module QuestionnaireSkip
     back () = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
 
     task () = page (1, "What kind of change is this?", "Choose the category that best describes the work.", [
-        option (1, 10, "New feature"), option (1, 20, "Bug fix"), option (1, 30, "Refactor")
+    Questionnaire::choiceFor (1, 10, "New feature"), Questionnaire::choiceFor (1, 20, "Bug fix"), Questionnaire::choiceFor (1, 30, "Refactor")
     ], true, [next ()])
 
     constraints () =
         skip = Questionnaire::control (Questionnaire::skip ([], []), shadcn_ui::QuestionnaireSkipStep)
         page (2, "Are there any implementation constraints?", "Answer if needed, or intentionally skip this question.", [
-            option (2, 40, "Do not add dependencies"), option (2, 50, "Do not change the database"), option (2, 60, "Preserve the public API"),
-            Questionnaire::input ("Another implementation constraint", "Describe another constraint…")
+        Questionnaire::choiceFor (2, 40, "Do not add dependencies"), Questionnaire::choiceFor (2, 50, "Do not change the database"), Questionnaire::choiceFor (2, 60, "Preserve the public API"),
+        Questionnaire::input ("Another implementation constraint", "Describe another constraint…")
         ], false, [back (), skip, next ()])
 
     review () =
         sendBrief = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Submit brief"]), shadcn_ui::QuestionnaireSubmitStep)
         page (3, "How should the work be reviewed?", "Choose the checks the agent should complete before handoff.", [
-            option (3, 70, "Run the test suite"), option (3, 80, "Review the final diff"), option (3, 90, "Tests and diff review")
+        Questionnaire::choiceFor (3, 70, "Run the test suite"), Questionnaire::choiceFor (3, 80, "Review the final diff"), Questionnaire::choiceFor (3, 90, "Tests and diff review")
         ], true, [back (), sendBrief])
 
     saved () =
         value = Questionnaire::summaryChoice
         notes = Questionnaire::summaryField (2, "Constraints", [value (40, "no-dependencies"), value (50, "no-migrations"), value (60, "preserve-api")])
         Questionnaire::notification ("Agent brief submitted", [
-            Questionnaire::summaryField (1, "Task", [value (10, "feature"), value (20, "fix"), value (30, "refactor")]),
-            notes(skipped = "Skipped"),
-            Questionnaire::summaryField (3, "Review", [value (70, "tests"), value (80, "diff"), value (90, "both")])
+        Questionnaire::summaryField (1, "Task", [value (10, "feature"), value (20, "fix"), value (30, "refactor")]),
+        notes(skipped = "Skipped"),
+        Questionnaire::summaryField (3, "Review", [value (70, "tests"), value (80, "diff"), value (90, "both")])
         ])
 
     (** What the example shows. *)

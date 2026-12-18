@@ -40,12 +40,14 @@ union QuestionnaireAction {
     QuestionnairePreviousStep
     QuestionnaireSkipStep
     QuestionnaireSubmitStep
+    QuestionnaireReset
 }
 
 # The current screen of an authored questionnaire and the result of its last action.
 type QuestionnaireSession {
     questions: List<QuestionnaireQuestion>
     current: QuestionnaireState
+    initial: QuestionnaireState
     issue: Option<String>
     submission: Option<List<QuestionnaireAnswer>>
 }
@@ -66,6 +68,8 @@ type QuestionnaireSummaryField {
 union QuestionnaireProjection {
     QuestionPanel { question: Int }
     QuestionChoice { question: Int, choice: Int }
+    QuestionActionState { action: QuestionnaireAction }
+    QuestionCloseDialog
     QuestionIssue
     QuestionSubmission
     QuestionSummary { fields: List<QuestionnaireSummaryField> }

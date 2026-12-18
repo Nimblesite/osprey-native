@@ -7,10 +7,7 @@ import shadcn_ui::Questionnaire
 
 (** Upstream's `questionnaire-card`: a task and its handoff, each in the card's header and content, with the actions in the footer. *)
 module QuestionnaireCard
-    question (key, choices) =
-        shadcn_ui::QuestionnaireQuestion(key = key, required = true, multiple = false, freeText = false, choices = choices, condition = None)
-
-    questions () = [question (1, [10, 20, 30]), question (2, [40, 50, 60])]
+    questions () = [Questionnaire::singleQuestion (1, true, [10, 20, 30]), Questionnaire::singleQuestion (2, true, [40, 50, 60])]
 
     // A choice with its shortcut number, bound to question `number`'s answer.
     bound (number, digit, value, label) =

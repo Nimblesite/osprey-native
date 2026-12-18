@@ -1,0 +1,16 @@
+// Upstream's examples/base/date-picker-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::DatePicker
+import shadcn_ui::Elements
+
+(** A right-to-left date picker in Arabic. *)
+module DatePickerRtl
+    (** What the example shows. *)
+    export view () =
+        date = CalendarBasic::example ()
+        chevron = Elements::so (Elements::icon (shadcn_ui::IconChevronDown, ""), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)
+        style = "w-[212px] justify-between text-left data-[empty=true]:text-muted-foreground"
+        match DatePicker::popup (date(language = shadcn_ui::CalendarArabic), "اختر تاريخًا", style, [chevron], [])
+            Success picker => picker
+            Error message => Elements::said message

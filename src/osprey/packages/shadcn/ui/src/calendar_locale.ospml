@@ -1,0 +1,49 @@
+// [SHADCN-CALENDAR-DATES] Localised Gregorian month and weekday names.
+namespace shadcn_ui
+
+(** Gregorian calendar labels matching the given language. *)
+module CalendarLocale
+    (** The twelve names in calendar order. *)
+    export months language = match language
+        CalendarEnglish => ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        CalendarArabic => ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+    (** The name of the given Gregorian month. *)
+    export month (language, number) = match listGet (months language) (satSub number 1)
+        Success name => Success(value = name)
+        Error _ => Error(message = "there is no Gregorian month ${number}")
+
+    english kind = match kind
+        CalendarSunday => CalendarWeekdayText(short = "Su", long = "Sunday")
+        CalendarMonday => CalendarWeekdayText(short = "Mo", long = "Monday")
+        CalendarTuesday => CalendarWeekdayText(short = "Tu", long = "Tuesday")
+        CalendarWednesday => CalendarWeekdayText(short = "We", long = "Wednesday")
+        CalendarThursday => CalendarWeekdayText(short = "Th", long = "Thursday")
+        CalendarFriday => CalendarWeekdayText(short = "Fr", long = "Friday")
+        CalendarSaturday => CalendarWeekdayText(short = "Sa", long = "Saturday")
+
+    arabic kind = match kind
+        CalendarSunday => CalendarWeekdayText(short = "أحد", long = "الأحد")
+        CalendarMonday => CalendarWeekdayText(short = "اثنين", long = "الاثنين")
+        CalendarTuesday => CalendarWeekdayText(short = "ثلاثاء", long = "الثلاثاء")
+        CalendarWednesday => CalendarWeekdayText(short = "أربعاء", long = "الأربعاء")
+        CalendarThursday => CalendarWeekdayText(short = "خميس", long = "الخميس")
+        CalendarFriday => CalendarWeekdayText(short = "جمعة", long = "الجمعة")
+        CalendarSaturday => CalendarWeekdayText(short = "سبت", long = "السبت")
+
+    (** The display and spoken labels for a weekday. *)
+    export weekday (language, kind) = match language
+        CalendarEnglish => english kind
+        CalendarArabic => arabic kind
+
+    (** The Arabic label spoken for the day in a calendar. *)
+    export spokenArabic (date : CalendarDate) =
+        use valid <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        use name <- andThen (month (CalendarArabic, valid.month))
+        Success(value = "${name} ${valid.day}, ${valid.year}")
+
+    (** A date shown inside an Arabic date picker. *)
+    export arabicDate (date : CalendarDate) =
+        use valid <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        use name <- andThen (month (CalendarArabic, valid.month))
+        Success(value = "${valid.day} ${name} ${valid.year}")

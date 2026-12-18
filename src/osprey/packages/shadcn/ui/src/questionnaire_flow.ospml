@@ -131,6 +131,7 @@ module QuestionnaireFlow
         QuestionnairePreviousStep => back (questions, currentState)
         QuestionnaireSkipStep => skip (questions, currentState)
         QuestionnaireSubmitStep => andThen (submit (questions, currentState), \_ => Success(value = currentState))
+        QuestionnaireReset => Error(message = "reset requires the initial questionnaire session")
 
     (** Returns the available questions' recorded answers after validating submission.
     # Examples
@@ -160,8 +161,19 @@ module QuestionnaireFlow
         Some (QuestionnaireSelected choices) => listContains choices choice
         _ => false
 
+    (** Whether a particular action can run with the current answers. *)
+    export allows (session : QuestionnaireSession, action) = match action
+        QuestionnaireReset => true
+        QuestionnaireSubmitStep => match submit (session.questions, session.current)
+            Success _ => true
+            Error _ => false
+        _ => match apply (session.questions, session.current, action)
+            Success _ => true
+            Error _ => false
+
     (** The next mounted session after using a control. A validation error preserves the current question and answers. *)
     export acted (session : QuestionnaireSession, action) = match action
+        QuestionnaireReset => session(current = session.initial, issue = None, submission = None)
         QuestionnaireSubmitStep => match submit (session.questions, session.current)
             Success submission => session(issue = None, submission = Some(value = submission))
             Error message => session(issue = Some(value = message))

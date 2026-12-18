@@ -1,0 +1,17 @@
+// Upstream's examples/base/calendar-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::Elements
+
+(** A right-to-left Gregorian calendar showing Arabic labels. *)
+module CalendarRtl
+    (** What the example shows. *)
+    export view () =
+        spec = CalendarBasic::example ()
+        years = CalendarCaption::years ()
+        caption = Some(value = years(names = shadcn_ui::FullMonthNames))
+        arabic = spec(language = shadcn_ui::CalendarArabic, selected = [CalendarBasic::recordedDay ()], caption = caption)
+        match Calendar::paged (arabic, "rounded-lg border [--cell-size:--spacing(9)]")
+            Success calendar => calendar
+            Error message => Elements::said message

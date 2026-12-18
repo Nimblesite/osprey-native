@@ -112,7 +112,7 @@ module FormJourney
         expect (chosen (root, reopened, januaryChoice ()), true)
 
     datePicker () =
-        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
+        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
         _ = match shadcn_ui::DatePicker::month (month, "Date", "Pick a date", [])
             Error message => expect (message, "a date picker")
             Success calendar => dateField (calendar, "Date", "Date")
@@ -138,15 +138,34 @@ module FormJourney
         expect (chosen (root, reopened, day), true)
 
     birthDate () =
-        year = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026)
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = Some(value = year), commit = shadcn_ui::KeepDatePickerOpen)
+        year = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026, names = shadcn_ui::ShortMonthNames)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = Some(value = year), commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
         label = "Date of birth"
         match shadcn_ui::DatePicker::birth (spec, label, "Select date")
             Error message => expect (message, "a date-of-birth field")
             Success picker => choseBirth (picker, label)
 
+    arabicPicker (chooser, empty) =
+        root = Living::numbered (chooser, 0)
+        opened = press (root, [], empty)
+        caption = "ديسمبر 2026"
+        date = "الجمعة, ديسمبر 18, 2026"
+        expect (find (Living::shown (opened, root), caption) != None, true)
+        expect (length (Living::afloat (Living::shown (opened, root))), 1)
+        marked = press (root, opened, date)
+        shown = Living::shown (marked, root)
+        expect (find (shown, "18 ديسمبر 2026") != None, true)
+        expect (chosen (root, marked, date), true)
+
+    arabicDate () =
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarArabic)
+        prompt = "اختر تاريخًا"
+        match shadcn_ui::DatePicker::popup (spec, prompt, "", [], [])
+            Error message => expect (message, "an Arabic date picker")
+            Success picker => arabicPicker (picker, prompt)
+
     dateSpan () =
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
         label = "Travel dates"
         match shadcn_ui::DatePicker::range (spec, label, "Pick dates", [])
             Error message => expect (message, "a date range field")
@@ -299,6 +318,69 @@ module FormJourney
             Error message => expect (message, "a mounted conditional questionnaire")
             Success form => routed form
 
+    disabled (root, memory, label) = match find (Living::shown (memory, root), label)
+        Some control => control.facts.disabled
+        None =>
+            expect (label, "a navigation button")
+            false
+
+    guardedTour (form, answer, save, confirmation) =
+        root = Living::numbered (form, 0)
+        expect (disabled (root, [], save), true)
+        blocked = press (root, [], save)
+        expect (isEmpty blocked, true)
+        chosen = press (root, blocked, answer)
+        expect (disabled (root, chosen, save), false)
+        submitted = press (root, chosen, save)
+        expect (visible (root, submitted, confirmation), true)
+
+    guarded () =
+        answer = "Project files"
+        save = "Finish permissions"
+        confirmation = "Permissions saved"
+        go = Questionnaire::submit ([], [Elements::said save])
+        advance = Questionnaire::guarded (go, shadcn_ui::QuestionnaireSubmitStep)
+        choice = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said answer]), 1, 10)
+        done = Questionnaire::notification (confirmation, [])
+        plan = [question (1, true, false, false, [10], None)]
+        match Questionnaire::guided (plan, 1, [], [Questionnaire::choices [choice], advance, done])
+            Error message => expect (message, "a questionnaire with guarded navigation")
+            Success form => guardedTour (form, answer, save, confirmation)
+
+    dialogTour (form, trigger, accept, answer, confirmation) =
+        root = Living::numbered (form, 0)
+        opened = press (root, [], trigger)
+        invalid = press (root, opened, accept)
+        invalidView = Living::shown (invalid, root)
+        expect (length (Living::afloat invalidView), 1)
+        expect (visible (root, invalid, "Choose an answer to continue."), true)
+        picked = press (root, invalid, answer)
+        sent = press (root, picked, accept)
+        expect (visible (root, sent, answer), false)
+        expect (visible (root, sent, confirmation), true)
+        expect (length (Living::afloat (Living::shown (sent, root))), 1)
+        again = press (root, sent, trigger)
+        expect (visible (root, again, confirmation), false)
+        expect (chosen (root, again, answer), false)
+
+    dialog () =
+        trigger = "Open request"
+        accept = "Send reply"
+        answer = "Only test files"
+        button = shadcn_ui::Dialog::trigger (shadcn_ui::Button::root ([], [Elements::said trigger]))
+        start = Questionnaire::control (button, shadcn_ui::QuestionnaireReset)
+        save = Questionnaire::submitDialog (Questionnaire::submit ([], [Elements::said accept]))
+        option = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said answer]), 1, 10)
+        form = Questionnaire::root [option, Questionnaire::validation (), save]
+        popup = shadcn_ui::Dialog::root [start, shadcn_ui::Dialog::content ("", [form])]
+        confirmation = "Clarification accepted"
+        notice = Questionnaire::notification (confirmation, [])
+        page = Elements::group [popup, notice]
+        plan = [question (1, true, false, false, [10], None)]
+        match Questionnaire::hosted (plan, 1, [], page)
+            Error message => expect (message, "a questionnaire in a dialog")
+            Success view => dialogTour (view, trigger, accept, answer, confirmation)
+
     export run () =
         siblingState ()
         answers false
@@ -307,8 +389,11 @@ module FormJourney
         dismissal (shadcn_ui::Beyond, false)
         datePicker ()
         birthDate ()
+        arabicDate ()
         dateSpan ()
         submitted false
         submitted true
         guided ()
         conditional ()
+        guarded ()
+        dialog ()

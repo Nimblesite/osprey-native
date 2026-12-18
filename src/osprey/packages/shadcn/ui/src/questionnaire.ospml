@@ -199,21 +199,36 @@ module Questionnaire
             Elements::marked (one(kids = listPrepend rest checked), keeper, value, Unspoken, checks true, checks false)
         [] => one
 
+    (** A single-choice question with the supplied choices in order. *)
+    export singleQuestion (key, required, choices) = QuestionnaireQuestion(key = key, required = required, multiple = false, freeText = false, choices = choices, condition = None)
+
+    (** A plain radio choice for the stated question. *)
+    export choiceFor (question, key, label) = bindChoice (choice (None, [Elements::said label]), question, key)
+
     sessionKeeper () = Nearest(part = ComponentQuestionnaire)
 
     projected (one : Element, part) = one(content = Some(value = QuestionnaireContent(home = sessionKeeper (), projection = part)))
 
-    (** With `kids` as the presentation, opens the authored questions at `first` with optional saved `answers`. *)
-    export guided (questions, first, answers, kids) =
+    (** Opens the authored questions at `first` and keeps their state on the caller's enclosing element. *)
+    export hosted (questions, first, answers, presentation) =
         use current <- andThen (QuestionnaireFlow::begin (questions, first, answers))
-        session = QuestionnaireSession(questions = questions, current = current, issue = None, submission = None)
-        Success(value = Elements::keeping (root kids, sessionKeeper (), [QuestionnaireStateValue(session = session)]))
+        session = QuestionnaireSession(questions = questions, current = current, initial = current, issue = None, submission = None)
+        Success(value = Elements::keeping (presentation, sessionKeeper (), [QuestionnaireStateValue(session = session)]))
+
+    (** With `kids` as the presentation, opens the authored questions at `first` with optional saved `answers`. *)
+    export guided (questions, first, answers, kids) = hosted (questions, first, answers, root kids)
 
     (** `one` shown while its question is active. *)
     export panel (one, question) = projected (one, QuestionPanel(question = question))
 
     (** Runs an authored question action when `one` is pressed. *)
     export control (one, action) = Elements::pressing (one, sessionKeeper (), ApplyQuestionnaire, QuestionnaireActionValue(action = action))
+
+    (** A navigation control that remains disabled until its action is valid. *)
+    export guarded (one, action) = projected (control (one, action), QuestionActionState(action = action))
+
+    (** A submit control that closes its surrounding dialog only after a valid submission. *)
+    export submitDialog one = projected (control (one, QuestionnaireSubmitStep), QuestionCloseDialog)
 
     (** An authored choice. Its checked state follows the answers, including after a navigation or resume. *)
     export bindChoice (one : Element, question, choice) = match one.kids

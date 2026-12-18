@@ -32,7 +32,9 @@ type CalendarCell {
 
 union CalendarCommit { KeepDatePickerOpen CloseDatePicker }
 
-union CalendarDateFormat { OrdinalDate NumericDate }
+union CalendarLanguage { CalendarEnglish CalendarArabic }
+
+union CalendarDateFormat { OrdinalDate NumericDate ArabicDate }
 
 union CalendarSelection { SingleDay MultipleDays DayRange }
 
@@ -42,10 +44,20 @@ type CalendarInterval {
     end: Option<CalendarDate>
 }
 
+# The length of the month names in a caption dropdown.
+union CalendarMonthNames { ShortMonthNames FullMonthNames }
+
+# Text below a day number, with separate weekday and weekend labels.
+type CalendarNotes {
+    weekday: String
+    weekend: String
+}
+
 # The inclusive year bounds for a calendar caption with month and year selectors.
 type CalendarYears {
     firstYear: Int
     lastYear: Int
+    names: CalendarMonthNames
 }
 
 # A displayed Gregorian month and which of its dates can be selected.
@@ -63,4 +75,6 @@ type CalendarMonth {
     selection: CalendarSelection
     caption: Option<CalendarYears>
     commit: CalendarCommit
+    notes: Option<CalendarNotes>
+    language: CalendarLanguage
 }

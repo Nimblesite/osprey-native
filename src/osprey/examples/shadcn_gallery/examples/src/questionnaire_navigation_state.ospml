@@ -1,0 +1,38 @@
+// Upstream's examples/base/questionnaire-navigation-state.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+
+(** An agent permissions form whose navigation depends on the current answer. *)
+module QuestionnaireNavigationState
+    permission () =
+        hint = Some(value = "Next is intentionally disabled until an answer is selected.")
+        options = [Questionnaire::choiceFor (1, 10, "Project files"), Questionnaire::choiceFor (1, 11, "Project files and tests"), Questionnaire::choiceFor (1, 12, "Files, tests, and configuration")]
+        prompt = Questionnaire::prompt ("What may the agent modify?", hint, options, true)
+        next = Elements::styled (Questionnaire::next ([Button::secondary ()], []), "data-[status=unanswered]:opacity-50")
+        go = Questionnaire::guarded (next, shadcn_ui::QuestionnaireNextStep)
+        Questionnaire::panel (Elements::group [prompt, Questionnaire::actions [go]], 1)
+
+    verification () =
+        options = [Questionnaire::choiceFor (2, 20, "Tests"), Questionnaire::choiceFor (2, 21, "Tests and types"), Questionnaire::choiceFor (2, 22, "Tests, types, and visual QA")]
+        prompt = Questionnaire::prompt ("What must pass before completion?", None, options, true)
+        back = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
+        finish = Questionnaire::submit ([], [Elements::said "Save permissions"])
+        save = Questionnaire::guarded (finish, shadcn_ui::QuestionnaireSubmitStep)
+        Questionnaire::panel (Elements::group [prompt, Questionnaire::actions [back, save]], 2)
+
+    saved () =
+        value = Questionnaire::summaryChoice
+        Questionnaire::notification ("Permissions saved", [
+        Questionnaire::summaryField (1, "Permission", [value (10, "files"), value (11, "tests"), value (12, "config")]),
+        Questionnaire::summaryField (2, "Verification", [value (20, "tests"), value (21, "types"), value (22, "all")])
+        ])
+
+    (** What the example shows. *)
+    export view () =
+        questions = [Questionnaire::singleQuestion (1, true, [10, 11, 12]), Questionnaire::singleQuestion (2, true, [20, 21, 22])]
+        match Questionnaire::guided (questions, 1, [], [Questionnaire::currentProgress (), permission (), verification (), saved ()])
+            Error message => Elements::said message
+            Success form => Elements::styled (form, "mx-auto max-w-md")

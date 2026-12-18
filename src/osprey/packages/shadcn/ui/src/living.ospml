@@ -62,8 +62,7 @@ module Living
         QuestionIssue => current.issue != None
         QuestionSubmission => current.submission != None
         QuestionSummary _ => current.submission != None
-        QuestionProgress => true
-        QuestionChoice _ _ => true
+        QuestionProgress | QuestionChoice _ _ | QuestionActionState _ | QuestionCloseDialog => true
 
     hidden (states, one : Element) =
         unseen = match one.content
@@ -86,7 +85,10 @@ module Living
         _ => one.kids
 
     (** `one` in the state `memory` has it in, without what is hidden. *)
-    export shown (memory, one : Element) = settled (memory, [], one)
+    export shown (memory, one : Element) = settled (memory, [], [], one)
+
+    (** `one` as `shown` has it, keeping the pieces `staying` while they are hidden, as a closing panel stays until it has closed. *)
+    export lingering (memory, staying, one : Element) = settled (memory, staying, [], one)
 
     homeOf (states, keeper) = match nearest (states, keeper)
         Some kept => Some(value = kept.key)
@@ -137,9 +139,14 @@ module Living
         Success words => dated (one, words)
         Error _ => datePrompt one
 
+    dateWords (format, date) = match format
+        OrdinalDate => Calendar::dateLabel date
+        NumericDate => Calendar::numericDate date
+        ArabicDate => CalendarLocale::arabicDate date
+
     dating (states, one : Element) = match one.content
         Some (DateContent home format) => match held (states, home)
-            [SelectedDate date] => namedDate (one, if format == NumericDate => Calendar::numericDate date else Calendar::dateLabel date)
+            [SelectedDate date] => namedDate (one, dateWords (format, date))
             [CalendarRangeValue interval] => namedDate (one, Calendar::rangeLabel interval)
             _ => datePrompt one
         Some (RangeContent home date) => match held (states, home)
@@ -149,6 +156,8 @@ module Living
 
     questionPart (one : Element, current : QuestionnaireSession, part) = match part
         QuestionChoice question choice => Questionnaire::checked (one, QuestionnaireFlow::picked (current.current, question, choice))
+        QuestionCloseDialog => if QuestionnaireFlow::allows (current, QuestionnaireSubmitStep) => Dialog::close one else one
+        QuestionActionState action => Elements::disabled (one, one.facts.disabled || !QuestionnaireFlow::allows (current, action))
         QuestionIssue => if one.kind != Said => one else match current.issue
             Some message => one(text = message)
             None => one
@@ -165,17 +174,17 @@ module Living
         _ => one
 
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
-    standing (memory, states) = \(all, kid : Element) => if
-        hidden (around (memory, kid, states), kid) => all
+    standing (memory, staying, states) = \(all, kid : Element) => if
+        hidden (around (memory, kid, states), kid) && !listContains staying kid.number => all
         kid.tag == TagNothing =>
-            inside = settled (memory, states, kid)
+            inside = settled (memory, staying, states, kid)
             listConcat all inside.kids
-        else => listAppend all (settled (memory, states, kid))
+        else => listAppend all (settled (memory, staying, states, kid))
 
-    settled (memory, above, one : Element) =
+    settled (memory, staying, above, one : Element) =
         states = around (memory, one, above)
         told = questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states)))))
-        told(kids = foldList (children (states, told), [], standing (memory, states)))
+        told(kids = foldList (children (states, told), [], standing (memory, staying, states)))
 
     answered (kept : Kept, choice) = match kept.values
         [QuestionnaireStateValue current] => match choice
@@ -209,7 +218,9 @@ module Living
     reached (memory, above, one : Element, number, way) =
         states = around (memory, one, above)
         if
-            one.number == number => if one.facts.disabled => memory else foldList (one.deeds, memory, done (states, way))
+            one.number == number =>
+                active = questioned (states, one)
+                if active.facts.disabled => memory else foldList (active.deeds, memory, done (states, way))
             else => foldList (children (states, one), memory, \(sofar, kid) => if hasNumber (kid, number) => reached (sofar, states, kid, number, way) else sofar)
 
     numberedIn (memory, above, one : Element, number) = if one.number == number => Some(value = one) else

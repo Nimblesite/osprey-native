@@ -5,33 +5,18 @@ namespace shadcn_ui
 module Calendar
     keeper () = Nearest(part = ComponentCalendar)
 
-    monthNames () = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-
-    monthName month = match listGet (monthNames ()) (satSub month 1)
-        Success name => Success(value = name)
-        Error _ => Error(message = "there is no Gregorian month ${month}")
-
     weekdays () = [CalendarSunday, CalendarMonday, CalendarTuesday, CalendarWednesday, CalendarThursday, CalendarFriday, CalendarSaturday]
-
-    words kind = match kind
-        CalendarSunday => CalendarWeekdayText(short = "Su", long = "Sunday")
-        CalendarMonday => CalendarWeekdayText(short = "Mo", long = "Monday")
-        CalendarTuesday => CalendarWeekdayText(short = "Tu", long = "Tuesday")
-        CalendarWednesday => CalendarWeekdayText(short = "We", long = "Wednesday")
-        CalendarThursday => CalendarWeekdayText(short = "Th", long = "Thursday")
-        CalendarFriday => CalendarWeekdayText(short = "Fr", long = "Friday")
-        CalendarSaturday => CalendarWeekdayText(short = "Sa", long = "Saturday")
 
     starting (first, days, before) = match days
         [] => listReverse before
         [day, ...rest] => if day == first => listConcat days (listReverse before) else starting (first, rest, listPrepend before day)
 
-    weekday kind =
-        label = words kind
+    weekday language = \kind =>
+        label = CalendarLocale::weekday (language, kind)
         Elements::called (Elements::plain (TagTableHeading, "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none", [Elements::said label.short]), label.long)
 
     weekHead (spec : CalendarMonth) =
-        headings = mapList (starting (spec.first, weekdays (), []), weekday)
+        headings = mapList (starting (spec.first, weekdays (), []), weekday spec.language)
         marker = Elements::plain (TagTableHeading, "w-(--cell-size) select-none", [])
         row = if spec.weekNumbers => listPrepend headings marker else headings
         Elements::plain (TagTableHead, "", [Elements::plain (TagTableRow, "flex", row)])
@@ -93,7 +78,7 @@ module Calendar
     *)
     export dateLabel (date : CalendarDate) =
         use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
-        use name <- andThen (monthName verified.month)
+        use name <- andThen (CalendarLocale::month (CalendarEnglish, verified.month))
         Success(value = "${name} ${verified.day}${suffix verified.day}, ${verified.year}")
 
     (** Formats a date for a field that displays a numeric US date. *)
@@ -103,7 +88,7 @@ module Calendar
 
     compact (date : CalendarDate) =
         use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
-        use name <- andThen (monthName verified.month)
+        use name <- andThen (CalendarLocale::month (CalendarEnglish, verified.month))
         short = substring (name, 0, 3) ?: name
         day = if verified.day < 10 => "0${verified.day}" else "${verified.day}"
         Success(value = "${short} ${day}, ${verified.year}")
@@ -116,11 +101,11 @@ module Calendar
             None => Success(value = first)
 
     // A long name identifies the whole date when a month includes dates from neighbouring months.
-    dayName (month, cell : CalendarCell) =
-        date = cell.date
-        use kind <- andThen (CalendarDates::weekday date)
-        use name <- andThen (dateLabel date)
-        label = words kind
+    dayName (month, date, kind) =
+        language = month.language
+        prepared = if language == CalendarArabic => CalendarLocale::spokenArabic date else dateLabel date
+        use name <- andThen prepared
+        label = CalendarLocale::weekday (language, kind)
         when = if today (month, date) => "Today, " else ""
         Success(value = "${when}${label.long}, ${name}")
 
@@ -142,8 +127,17 @@ module Calendar
             told = Elements::so (one(facts = facts(selected = true)), feature, ValTrue)
             if one.tag == TagTableCell => Elements::so (Elements::so (told, TraitAriaSelected, ValTrue), TraitDataSelected, ValTrue) else told
 
-    dayButton (home, month : CalendarMonth, date : CalendarDate, name) =
-        base = Button::root ([Button::ghost (), Button::icon ()], [Elements::said "${date.day}"])
+    dayWords (cell : CalendarCell, kind, notes) =
+        number = Elements::said "${cell.date.day}"
+        match notes
+            Some labels => if cell.outside => [number] else
+                text = if kind == CalendarSaturday || kind == CalendarSunday => labels.weekend else labels.weekday
+                [number, Elements::plain (TagSpan, "text-xs opacity-70", [Elements::said text])]
+            None => [number]
+
+    dayButton (home, month : CalendarMonth, cell : CalendarCell, kind, name) =
+        date = cell.date
+        base = Button::root ([Button::ghost (), Button::icon ()], dayWords (cell, kind, month.notes))
         named = Elements::called (base, name)
         baseStyle = "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground"
         rangeStyle = "data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground"
@@ -161,7 +155,8 @@ module Calendar
             if month.commit == CloseDatePicker => Popover::closing marked else marked
 
     dayCell (home, month) = \(cell : CalendarCell) =>
-        use name <- andThen (dayName (month, cell))
+        use kind <- andThen (CalendarDates::weekday cell.date)
+        use name <- andThen (dayName (month, cell.date, kind))
         edge = if month.weekNumbers => "[&:nth-child(2)[data-selected=true]_button]:rounded-l-(--cell-radius)" else "[&:first-child[data-selected=true]_button]:rounded-l-(--cell-radius)"
         standard = "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-(--cell-radius) ${edge}"
         withToday = if today (month, cell.date) => "${standard} bg-muted text-foreground data-[selected=true]:rounded-none" else standard
@@ -169,7 +164,7 @@ module Calendar
         rangeStyle = "data-[range-start=true]:relative data-[range-start=true]:isolate data-[range-start=true]:z-0 data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-muted data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-end=true]:relative data-[range-end=true]:isolate data-[range-end=true]:z-0 data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-muted"
         classes = if month.selection == DayRange => "${outside} ${rangeStyle}" else outside
         blocked = if unavailable (month, cell.date) => if containsDate (month.booked, cell.date) => "${classes} text-muted-foreground opacity-100" else "${classes} text-muted-foreground opacity-50" else classes
-        day = Elements::named (Elements::plain (TagTableCell, blocked, [dayButton (home, month, cell.date, name)]), GridCellRole, "${cell.date.day}")
+        day = Elements::named (Elements::plain (TagTableCell, blocked, [dayButton (home, month, cell, kind, name)]), GridCellRole, "${cell.date.day}")
         item = Elements::disabled (day, unavailable (month, cell.date))
         props = [Trait(name = TraitAriaSelected, value = ValTrue), Trait(name = TraitDataSelected, value = ValTrue)]
         marked = if month.selection == DayRange => item(content = Some(value = RangeContent(home = home, date = cell.date))) else Elements::marked (item, home, dateKey cell.date, Selected, props, [])
@@ -195,14 +190,14 @@ module Calendar
             weeks (home, month, rest, listAppend all (Elements::plain (TagTableRow, "mt-2 flex w-full", row)))
         _ => Error(message = "calendar grid ends during a week")
 
-    monthTitle title =
-        label = Elements::named (Elements::plain (TagSpan, "font-medium select-none text-sm", [Elements::said title]), OtherRole, title)
-        Elements::box ("flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)", [label])
+    monthTitle title = Elements::named (Elements::plain (TagSpan, "font-medium select-none text-sm", [Elements::said title]), OtherRole, title)
+
+    captionRoom label = Elements::box ("flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)", [label])
 
     (** A month with a caption and day selection. The caller can supply its month navigation controls.
     # Examples
     ```osprey
-    month = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen)
+    month = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
     match Calendar::month (month, "", [])
         Error message => print message
         Success calendar => print (listContains calendar.slots SlotCalendar)
@@ -218,7 +213,7 @@ module Calendar
     (** A month whose selected dates are kept by the surrounding view.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
     match Calendar::bound (spec, Own(index = 0), "", [])
         Error message => print message
         Success calendar => print (length calendar.keeps)
@@ -244,16 +239,16 @@ module Calendar
 
     drawMonth (spec : CalendarMonth, home) =
         use days <- andThen (CalendarDates::grid (spec.year, spec.month, spec.first, spec.fixedWeeks))
-        use name <- andThen (monthName spec.month)
+        use name <- andThen (CalendarLocale::month (spec.language, spec.month))
         use rows <- andThen (weeks (home, spec, days, []))
         title = "${name} ${spec.year}"
         body = Elements::plain (TagTableBody, "", rows)
         table = Elements::named (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec, body]), OtherRole, title)
         prepared = match spec.caption
             None => Success(value = monthTitle title)
-            Some years => CalendarCaption::show (years, firstOf spec, monthNames (), pageKeeper ())
+            Some years => CalendarCaption::show (years, firstOf spec, CalendarLocale::months spec.language, pageKeeper ())
         use heading <- andThen prepared
-        Success(value = Elements::box ("flex w-full flex-col gap-4", [heading, table]))
+        Success(value = Elements::box ("flex w-full flex-col gap-4", [captionRoom heading, table]))
 
     (** The state holding the first date of the displayed month. *)
     export pageKeeper () = Own(index = 1)
@@ -303,7 +298,7 @@ module Calendar
     (** A calendar that visits successive months and keeps the selected dates between them.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
     match Calendar::paged (spec, "rounded-lg border")
         Error message => print message
         Success calendar => print (length calendar.keeps)

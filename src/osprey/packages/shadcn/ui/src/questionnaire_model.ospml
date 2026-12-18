@@ -37,10 +37,12 @@ type QuestionnaireAction =
     QuestionnairePreviousStep
     QuestionnaireSkipStep
     QuestionnaireSubmitStep
+    QuestionnaireReset
 
 type QuestionnaireSession =
     questions : List<QuestionnaireQuestion>
     current : QuestionnaireState
+    initial : QuestionnaireState
     issue : Option<string>
     submission : Option<List<QuestionnaireAnswer>>
 
@@ -61,6 +63,9 @@ type QuestionnaireProjection =
     QuestionChoice
         question : int
         choice : int
+    QuestionActionState
+        action : QuestionnaireAction
+    QuestionCloseDialog
     QuestionIssue
     QuestionSubmission
     QuestionSummary

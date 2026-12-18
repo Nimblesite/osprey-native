@@ -8,7 +8,7 @@ module CalendarCaption
         None => true
         Some years => first.year >= years.firstYear && first.year <= years.lastYear
 
-    short name = substring (name, 0, 3) ?: name
+    monthWord (mode, name) = if mode == FullMonthNames => name else substring (name, 0, 3) ?: name
 
     face words =
         icon = Elements::icon (IconChevronDown, "size-3.5 text-muted-foreground")
@@ -19,9 +19,9 @@ module CalendarCaption
         one = NativeSelect::dropdown (name, words, "rounded-(--cell-radius)", "", face words, false, options)
         Elements::dressed (one, [CnCalendarDropdownRoot])
 
-    inMonth (first : CalendarDate, home) = \(all, name) =>
+    inMonth (first : CalendarDate, home, mode) = \(all, name) =>
         date = first(month = satAdd (length all) 1)
-        listAppend all (NativeSelect::actionOption (short name, home, CalendarPage(first = date)))
+        listAppend all (NativeSelect::actionOption (monthWord (mode, name), home, CalendarPage(first = date)))
 
     inYear (first : CalendarDate, home) = \year =>
         date = first(year = year)
@@ -34,7 +34,7 @@ module CalendarCaption
     (** The bounded month and year selectors. *)
     export show (years : CalendarYears, first : CalendarDate, months, home) =
         use name <- andThen (named (months, first.month))
-        month = chooser ("Choose the Month", short name, foldList (months, [], inMonth (first, home)))
+        month = chooser ("Choose the Month", monthWord (years.names, name), foldList (months, [], inMonth (first, home, years.names)))
         choices = range (years.firstYear, satAdd years.lastYear 1) |> toList
         year = chooser ("Choose the Year", "${first.year}", mapList (choices, inYear (first, home)))
         Success(value = Elements::box ("flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium", [month, year]))

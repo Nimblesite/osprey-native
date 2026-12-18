@@ -1,0 +1,23 @@
+// Upstream's examples/base/calendar-custom-days.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::Card
+import shadcn_ui::Elements
+
+(** A date range with separate weekday and weekend rates. *)
+module CalendarCustomDays
+    (** What the example shows. *)
+    export view () =
+        spec = CalendarCaption::example ()
+        first = shadcn_ui::CalendarDate(year = spec.year, month = 12, day = 8)
+        last = first(day = 18)
+        notes = shadcn_ui::CalendarNotes(weekday = "$100", weekend = "$120")
+        years = CalendarCaption::years ()
+        model = spec(selection = shadcn_ui::DayRange, selected = [first, last], notes = Some(value = notes), caption = Some(value = years(names = shadcn_ui::FullMonthNames)))
+        classes = "[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
+        match Calendar::paged (model, classes)
+            Error message => Elements::said message
+            Success calendar =>
+                content = Elements::styled (Card::content [calendar], "p-0")
+                Elements::styled (Card::root ([], [content]), "mx-auto w-fit p-0")

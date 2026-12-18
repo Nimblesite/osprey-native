@@ -19,9 +19,9 @@ Captain: never from `main` (branch first); clean tree; `git push`; `gh pr create
 
 ## 2. Race it
 
-1. **Immediately**, on that SHA, `/ci-prep` split across agents: the captain assigns each one or more CI jobs' `make` targets.
-2. Local red → assigned agent fixes the **root cause** test-first (`fix-bug`), sends the SHA. The captain pushes it **at once** with every other fix ready by then (it cancels the doomed run); ❌ waiting on a red you can already fix, ❌ holding a known-red run alive.
-3. Remote red local missed → `gh run view <id> --log-failed`, fix it, and teach `/ci-prep` or the `make` target to catch it.
+1. **GitHub runs the full suite; you never do.** ❌ `make ci`, whole suites or whole host jobs locally. While it runs: the fast phase 1 checks (`osprey-lints`, `scripts/ci-phases.py`, deslop) and the tests covering the diff, split across agents by the captain.
+2. Red (local or remote) → `gh run view <id> --log-failed`, run only the failing test to diagnose, fix the **root cause**, rerun that test, send the SHA. The captain pushes **at once** with every fix ready by then. ❌ waiting on a red you can already fix, ❌ holding a known-red run alive.
+3. A red the fast checks could have caught → add it to `/ci-prep`.
 4. Flake → reproduce it, remove the nondeterminism. ❌ `gh run rerun`, "unrelated flake", retry loops.
 
 ❌ skipped or weakened tests, raised thresholds or timeouts, lint `allow`s, `continue-on-error`, new `if:` skips.

@@ -1,72 +1,89 @@
 ---
 name: release
-description: Drives the current branch to a live osprey-native release — CI prep, PR, CI babysitting with root-cause fixes, squash merge, adversarial release review — looping until the review finds no regressions, then tags and verifies the published release. Use when the user says "release", "ship a release", "get a release live", or "cut a release".
+description: Drives the current branch to a live osprey-native release — one captain, PR, local CI racing remote CI, root-cause fixes, squash merge, adversarial release review — looping until the review finds no regressions, then tags and verifies the published release. Use when the user says "release", "ship a release", "get a release live", or "cut a release".
 ---
 
 # Release
 
 ```
-ci-prep → submit-pr → watch CI, fix root causes → squash merge on green
-   → release-review → regressions? → fix on a new branch → back to ci-prep
+captain lock → FREEZE → push + PR → local CI races remote CI → squash merge on green
+   → release-review → regressions? → fix → back to push
                     → clean?      → tag → verify-release
 ```
 
-🛑 **Don't stop until the release is live and verified.** Red CI, a failed review or a broken publish is the next fix, not a stopping point.
+🛑 **Don't stop until the release is live and verified.** Red CI, a failed review or a broken publish is the next fix.
 
-🛑 **ILLEGAL release:** one that ships a known regression, or one whose `/release-review` against the previous tag was skipped, partial, or run on any commit other than the one tagged.
+🛑 **ILLEGAL release:** one shipping a known regression, or whose `/release-review` against the previous tag was skipped, partial, or run on any commit but the one tagged.
 
-### 1. `/ci-prep`
+## 🛑 Hard rules (break one → stop and tell the user)
 
-Skip only if the diff is docs-only or `make ci` passed on this exact HEAD; say why in the PR body.
+1. **ONE captain:** whoever holds the TMC lock `release:osprey-native`. ❌ claiming captain by message, ❌ per-branch release locks.
+2. **ONLY the captain pushes**, to any branch, until the tag is out. Others commit locally and send the SHA. A non-captain push gets reverted and reported to the user.
+3. **FREEZE** until the tag: ❌ features, refactors, migrations, dedup. Only fixes the captain assigns.
+4. **Local CI runs WHILE remote CI runs**, on the same SHA, so failures are fixed before CI reports them.
+5. **❌ reruns.** A flake is a bug: reproduce it, remove the nondeterminism. ❌ `gh run rerun`, "unrelated flake", retry loops.
+6. **[CI-PHASES] first.** A mixed or missing phase, or a job over budget, is fixed before anything else.
 
-### 2. `/submit-pr`
+## 0. Captain or assist
 
-Update the body if the PR exists. ❌ closing keywords (`fixes #n`): issues close in step 7 only.
+- `lock query release:osprey-native`.
+  - **Held** → not captain. Send the holder "ACK <name>: <uncommitted files or none>"; take only its assignments.
+  - **Free** → `lock acquire` it, reason `<branch> <PR>`, renew every turn. Expired → the next agent takes over with the same branch and PR.
+- Captain broadcasts: "RELEASE[<branch>] captain <name>. FREEZE. Only I push. Commit locally, send SHAs." Agents ACK within 10 minutes; silent ones go in the user report.
 
-### 3. Watch CI, fix root causes
+## 1. Push, open the PR, race it
 
-- **You are release captain.** On Too Many Cooks, `lock` `branch:<name>` and message every active agent: "Release in progress on <branch>. I hold the push lock. No pushes without my go." Each must acknowledge. If one pushes or stays silent, revert its push and tell the user.
-- **Enlist them:** one failing job or fix per agent, file-locked, reported on TMC. They commit locally and send you the SHA; you review, batch and push, once per CI run.
-- Watch with `gh pr checks <pr> --watch`. On failure: `gh run view <id> --log-failed`, then fix the **root cause** via `fix-bug`. ❌ reruns, skipped or weakened tests, raised thresholds, lint `allow`s, `continue-on-error`.
-- 🛑 **Never ignore a flake.** It's a bug: remove the nondeterminism before merging. ❌ "unrelated flake".
-- 🛑 **CI has three phases:** (1) checks (format, analysis, lint, build, cached) → (2) tests with coverage, in parallel on that build → (3) coverage checks. If a phase is mixed or missing, fix the workflow first.
-- When green, release the lock and tell agents pushes are open.
+1. Captain: clean tree, `git push`, `/submit-pr` (❌ closing keywords; issues close in step 6).
+2. **Immediately**, on that SHA, run every CI job locally (`/ci-prep`): one `make` target per agent, matching one CI job each. Each posts "<target> PASS|FAIL <SHA> <minutes>".
+3. A job whose local time exceeds half its CI `timeout-minutes` is red now: split it.
+4. Local red → assigned agent fixes the **root cause** test-first (`fix-bug`), sends the SHA. The captain batches every fix from the run and pushes **once** (it cancels the doomed run). ❌ one push per fix.
+5. Remote red local missed → `gh run view <id> --log-failed`, fix it, and teach `/ci-prep` or the `make` target to catch it.
+6. A host this machine can't run (Windows, Android): run the nearest equivalent; watch that job first.
 
-### 4. Squash merge on green
+❌ skipped or weakened tests, raised thresholds or timeouts, lint `allow`s, `continue-on-error`, new `if:` skips.
 
-`gh pr merge <pr> --squash --delete-branch`, then `git checkout main && git pull`. ❌ merging red, pending or skipped checks; ❌ admin overrides.
+## [CI-PHASES] CI shape (global rule)
 
-### 5. `/release-review`
+`.github/workflows/ci.yml`, enforced by `scripts/ci-phases.py` in Build:
 
-A full review of `main` HEAD against the last tag. Each confirmed regression is a release defect.
+1. **Build & analyze:** format, lint, analysis, compile, audit, and cached builds the tests reuse. No tests.
+2. **Tests:** every suite its own parallel job, `needs:` only phase 1, with coverage, ≤ 15 `timeout-minutes`. Too slow → split (matrix, shards), never more time.
+3. **Coverage:** one job needing every coverage job, checking `scripts/coverage-thresholds.json`; then one `CI` job requiring all.
 
-### 6. Loop or tag
+⏱️ **Budget: 15–20 minutes per run.** The `CI` job prints the run's minutes and slowest jobs, warning over 20. Over 20 → MANDATORY investigation: one `ci-speed` issue with the run link, critical path (`gh run view <id> --json jobs`) and fix, landed before the next feature PR. ❌ "runners were slow" without numbers.
 
-- **Regressions:** branch off `main`, fix each by root cause with a pinning test, and go back to step 1.
-- **Clean on the exact HEAD:** bump from `gh release view --json tagName -q .tagName` (minor for features, patch for fixes only), then `git tag vX.Y.Z && git push origin vX.Y.Z`. Watch `release.yml` as in step 3.
+## 2. Squash merge on green
 
-### 7. `verify-release`
+`gh pr merge <pr> --squash --delete-branch`, then `git checkout main && git pull`. ❌ red, pending or skipped checks; ❌ admin overrides.
+
+## 3. `/release-review`
+
+Full review of `main` HEAD against the last tag. Each confirmed regression is a release defect.
+
+## 4. Loop or tag
+
+- **Regressions:** branch off `main`, fix each with a pinning test, back to step 1. Captain keeps the lock.
+- **Clean on the exact HEAD:** bump from `gh release view --json tagName -q .tagName` (minor for features, patch for fixes), `git tag vX.Y.Z && git push origin vX.Y.Z`. Watch `release.yml` as in step 1.
+
+## 5. Unlock
+
+Release green → release the lock; broadcast "RELEASE[<branch>] vX.Y.Z live. Pushes open, branch off main."
+
+## 6. `verify-release`
 
 ## Pi agents: use, never trust
 
-Offload bounded legwork. **You own every line.**
+You own every line.
 
-- **Model:** `zai/glm-5.4` only, with `--thinking max`. ❌ Kimi. Run `pi auth check --model zai/glm-5.4` first.
-- **Leash:** one file-scoped task per pi, run under `timeout`, and read its log. ❌ commits, pushes, stash/reset/checkout, threshold or gate edits, suppressions, deleting or weakening tests.
-- **Pis edit, you test:** ❌ pis running tests, builds or workspaces. Their prompt is the edit task alone; you run every check afterwards. For deduplication, follow [code-dedup → Pis](../code-dedup/SKILL.md).
-- **TMC:** it registers as `OspreyNativePi<N>` (repo, harness, number), locks before editing and posts its status. A silent pi, or one editing unlocked files: kill it, revert its work, relaunch narrower.
-- **Review the whole diff:**
-  - clippy/tsc/eslint clean;
-  - no dropped cases or assertions;
-  - no new `#[allow]`, `.skip`, `#[ignore]`, `eslint-disable` or swallowed errors;
-  - behaviour unchanged unless it's a fix;
-  - nothing outside its area.
-
-  Fix every defect yourself. ❌ committing unreviewed pi output.
-- After exit, remove its TMC registration and log the model, date and result in `~/Documents/Code/PiNotes`.
+- **Model:** `zai/glm-5.4` only, `--thinking high`. ❌ Kimi. `pi auth check --model zai/glm-5.4` first.
+- **Leash:** one file-scoped task per pi, under `timeout`; read its log. ❌ commits, pushes, stash/reset/checkout, gate edits, suppressions, weakened tests.
+- **Pis edit, you test:** ❌ pis running tests, builds or workspaces. Dedup: [code-dedup → Pis](../code-dedup/SKILL.md).
+- **TMC:** registers as `OspreyNativePi<N>`, locks before editing, posts status. Silent or editing unlocked files → kill, revert, relaunch narrower.
+- **Review the whole diff:** linters clean; no dropped cases or assertions; no new `#[allow]`, `.skip`, `#[ignore]`, `eslint-disable` or swallowed errors; behaviour unchanged unless a fix; nothing outside its area. ❌ committing unreviewed pi output.
+- After exit, remove its TMC registration; log model, date and result in `~/Documents/Code/PiNotes`.
 
 ## Rules
 
-- One branch, one worktree. Commit and push every step; only the captain pushes.
+- One branch, one worktree. Commit every step; only the captain pushes.
 - Never kill a VS Code process.
-- Report: PR, merge commit, review verdict, tag, release URL, issues verified.
+- Report: captain, PR, pushes (count, why), merge commit, review verdict, tag, release URL, issues verified.

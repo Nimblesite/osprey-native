@@ -274,6 +274,9 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     launchWeb ()
     expect ((store ()).navigation, gallery::Opening)
     expect (driven.drivenSeen.renderedRequests, ["host-call", "host-call"])
+    expect ((gallery::BrowserRoute::choose (store (), shadcn_content::Index)).requests, [])
+    complete ("gallery-unknown", true, "")
+    expect ((store ()).navigation, gallery::Opening)
     pointer (12.0, 32.0, true)
     initial = "/osprey-native/shadcn/components/base/accordion/"
     opens initial
@@ -285,12 +288,17 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     hostRequested ()
     complete ("gallery-visit", true, "")
     expectViewing (shadcn_content::BaseUI, initial)
+    complete ("gallery-visit", false, "blocked")
+    failed "blocked"
+    opens initial
     aria = "/osprey-native/shadcn/components/aria/accordion/"
     arrive (historyTicket, aria)
     expectViewing (shadcn_content::ReactAria, aria)
     arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
     failed "Unknown aria component"
     hostRequested ()
+    arrive (historyTicket, "/osprey-native/shadcn/components/?example=no-such-example")
+    expect ((store ()).navigation, gallery::Alone(name = "no-such-example"))
     arrive (historyTicket, "/osprey-native/shadcn/components/?example=button-outline")
     expect ((store ()).navigation, gallery::Alone(name = "button-outline"))
     outline = at "Outline"
@@ -301,7 +309,13 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     arrive (historyTicket, "/")
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index), address = "/"))
     complete (historyTicket, false, "unavailable")
-    failed "unavailable"))
+    failed "unavailable"
+    absent = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = shadcn_content::BaseUI, slug = "absent"))
+    cur = store ()
+    expect ((gallery::PageActions::write (cur, absent)).requests, [])
+    broken = gallery::Laying::settled (cur(navigation = gallery::Local(location = absent)))
+    expect (broken.page.problem != "", true)
+    expect (toString (App::scene broken) != "", true)))
 
 shipping = "What are your shipping options?"
 returns = "What is your return policy?"
@@ -514,6 +528,13 @@ test ("a portal receives a click on its field and closes on Cancel or outside", 
     offered ("Save changes", true)
     tap "Cancel"
     offered ("Save changes", false)
+    tap trigger
+    offered ("Cancel", true)
+    step (\d => Drive::key (d, "enter", true))
+    offered ("Cancel", true)
+    step (\d => Drive::key (d, "escape", true))
+    step (\d => Drive::key (d, "escape", false))
+    offered ("Cancel", false)
     tap trigger
     offered ("Cancel", true)
     click (10.0, 100.0)

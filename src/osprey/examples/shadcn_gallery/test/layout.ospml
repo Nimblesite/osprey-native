@@ -79,5 +79,5 @@ module Layout
                 expect (listGet kinds 1 ?: [], [gallery::CodeKeyword, gallery::CodePlain])
                 expect (listGet kinds 3 ?: [], [gallery::CodeKeyword, gallery::CodePlain, gallery::CodeType, gallery::CodePlain, gallery::CodeType])
                 expect (listGet kinds 6 ?: [], [gallery::CodeComment])
-                expect (mapList (gallery::Highlight::lines ["(** a", "b *) x = \"q\\\"r\" 12"], \line => mapList (line, \one => "${toString one.kind}:${one.text}")), [["CodeComment:(** a"], ["CodeComment:b *)", "CodePlain: x = ", "CodeString:\"q\\\"r\"", "CodePlain: ", "CodeNumber:12"]])
+                expect (mapList (gallery::Highlight::lines ["(** a", "mid", "b *) x = \"q\\\"r\" 12"], \line => mapList (line, \one => "${toString one.kind}:${one.text}")), [["CodeComment:(** a"], ["CodeComment:mid"], ["CodeComment:b *)", "CodePlain: x = ", "CodeString:\"q\\\"r\"", "CodePlain: ", "CodeNumber:12"]])
             None => expect (name, "")

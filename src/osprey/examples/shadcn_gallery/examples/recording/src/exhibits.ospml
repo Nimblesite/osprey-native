@@ -123,19 +123,16 @@ module Exhibits
         swappedTree = foldList (filterList (exhibit.used, \c => c >= 0), exhibit.source.piece, \(tree : shadcn_ui::Piece, control) => withChange (exhibit.source, tree, control))
         foldList (filterList (exhibit.used, \c => c < 0), swappedTree, \(tree : shadcn_ui::Piece, control) => withPick (exhibit.source, tree, control))
 
-    (** What using `control` in `way` changes, if the preview recorded it. *)
-    export changeOf (exhibit : Exhibit, control, way : Way) = changeIn (exhibit.source, control, way)
-
-    (** What is drawn over the page: the source's own layers and those of the used controls. *)
-    export layers (exhibit : Exhibit) =
+    // What is drawn over the page: the source's own layers and those of the used controls.
+    layers (exhibit : Exhibit) =
         opened = foldList (exhibit.used, [], \(all : List<Layer>, control) => listConcat all (foldList (changesOf (exhibit.source, control), [], \(so : List<Layer>, one : Change) => listConcat so one.layers)))
         listConcat exhibit.source.layers opened
 
     // The used controls that open no layer.
     shut (exhibit : Exhibit) = filterList (exhibit.used, \control => !opens (exhibit.source, control))
 
-    (** The exhibit after a press outside its layers, or Escape: every layer closed. *)
-    export dismissed (exhibit : Exhibit) = exhibit(used = shut exhibit)
+    // The exhibit after a press outside its layers, or Escape: every layer closed.
+    dismissed (exhibit : Exhibit) = exhibit(used = shut exhibit)
 
     // `used` with `control` turned on, or off when it was on.
     toggled (used : List<int>, control) = if listContains used control => without (used, [control]) else listAppend used control
@@ -212,62 +209,8 @@ module Exhibits
         None => exhibit
         Some one => if one.facts.disabled => exhibit else touched (exhibit, one, way)
 
-    // Whether resting the pointer on `control` opens a layer, as a tooltip's or a hover card's trigger does.
-    beckons (source : Source, control) = match changeIn (source, control, Over)
-        Some change => !isEmpty change.layers
-        None => false
-
-    (** The exhibit while the pointer rests on the controls `over`, or on a layer they opened when `kept`: their tooltip or card is open, and shuts once the pointer leaves both. *)
-    export rested (exhibit : Exhibit, over : List<int>, kept) =
-        source = exhibit.source
-        calls = filterList (over, \one => beckons (source, one))
-        fresh = filterList (calls, \one => !listContains exhibit.used one)
-        left = filterList (exhibit.used, \one => !beckons (source, one) || listContains calls one)
-        if kept => exhibit else exhibit(used = listConcat left fresh)
-
     // A portal layer captured from the viewport has height 0 in its header; its fixed/absolute children are in 1280x900 viewport coordinates.
     portal (layer : Layer) = layer.place.tall <= 0.0 && layer.place.wide > 0.0
 
-    zeroReach reach = match reach
-        shadcn_ui::Exact share points => share == 0.0 && points == 0.0
-        _ => false
-
-    pinnedAll (lay : shadcn_ui::Lay) =
-        pins = lay.pins
-        lay.standing == shadcn_ui::Lifted && zeroReach pins.top && zeroReach pins.right && zeroReach pins.bottom && zeroReach pins.left
-
-    (** Whether a grown portal root holds a full-viewport backdrop scrim (dialog, alert dialog, sheet, drawer, command). *)
-    export modal (layer : Layer, node : shadcn_ui::Grown) = portal layer && !isEmpty (filterList (node.kids, \(kid : shadcn_ui::Grown) => pinnedAll kid.dress.lay && kid.look.paint != design::NoPaint))
-
-    (** The visible window area a modal covers: the real window when the trigger is on screen, else centred over the preview frame. *)
-    export modalWindow (window : shadcn_ui::Area, trigger : shadcn_ui::Area, frame : shadcn_ui::Area) =
-        wide = max 1.0 window.wide
-        tall = max 1.0 window.tall
-        onScreen = trigger.wide > 0.0 && trigger.top + trigger.tall > window.top && trigger.top < window.top + tall
-        top = if onScreen => window.top else max 0.0 (frame.top + frame.tall / 2.0 - tall / 2.0)
-        shadcn_ui::Area(left = window.left, top = top, wide = wide, tall = tall)
-
     (** The viewport height a layer's lifted children lay out against, or none when the layer sizes to its own content. *)
     export viewport (layer : Layer) = if portal layer => Some(value = 900.0) else None
-
-    portalAt (layer : Layer, trigger : shadcn_ui::Area, frame : shadcn_ui::Area, wide, tall) =
-        left = if trigger.wide > 0.0 && layer.beside.wide > 0.0 => trigger.left - layer.beside.left + layer.place.left else frame.left + layer.place.left
-        top = if trigger.wide > 0.0 && layer.beside.wide > 0.0 => trigger.top - layer.beside.top + layer.place.top else frame.top + layer.place.top
-        shadcn_ui::Area(left = left, top = top, wide = wide, tall = tall)
-
-    // How far upstream had the layer beside its trigger. Its page-wide overlay strip, with no height of its own, says nothing: the layer then opens at the trigger's side.
-    across (layer : Layer) = if layer.place.tall > 0.0 => layer.place.left - layer.beside.left else 0.0
-
-    down (layer : Layer, trigger : shadcn_ui::Area) = if layer.place.tall > 0.0 => layer.place.top - layer.beside.top else trigger.tall
-
-    // `left` kept inside the frame's two sides.
-    within (frame : shadcn_ui::Area, left, wide) = max frame.left (min left (frame.left + max 0.0 (frame.wide - wide)))
-
-    centred (frame : shadcn_ui::Area, wide) = frame.left + max 0.0 (frame.wide - wide) / 2.0
-
-    (** Where a layer `wide` by `tall` is drawn: a portal aligns the captured trigger with the live trigger; a popup keeps its distance from `trigger` within the frame's sides; a dialog, sheet or drawer is centred over the frame. *)
-    export placed (layer : Layer, trigger : shadcn_ui::Area, _exhibit : Exhibit, frame : shadcn_ui::Area, wide, tall) =
-        if
-            portal layer => portalAt (layer, trigger, frame, wide, tall)
-            layer.beside.wide > 0.0 => shadcn_ui::Area(left = within (frame, trigger.left + across layer, wide), top = trigger.top + down (layer, trigger), wide = wide, tall = tall)
-            else => shadcn_ui::Area(left = centred (frame, wide), top = frame.top + max 0.0 (frame.tall - tall) / 2.0, wide = wide, tall = tall)

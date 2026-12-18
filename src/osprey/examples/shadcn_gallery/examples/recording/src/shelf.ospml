@@ -5,11 +5,6 @@ namespace preview
 module Shelf
     lines text = split text "\n" ?: []
 
-    (** The preview `name`, or why there is none. *)
-    export find name = match shadcn_previews::PreviewTrees::find name
-        "" => Error(message = "no preview ${name}")
-        text => Success(value = Sources::read (name, text))
-
     gathered of = \(all, piece : shadcn_ui::Piece) => foldList (piece.kids, listAppend all (of piece), gathered of)
 
     // Every piece a preview can show: as it rests, and what each use swaps in or lays over it.
@@ -26,11 +21,6 @@ module Shelf
 
     (** The styles `source` wears, by their numbers, as `theme` colours them. *)
     export wardrobe (theme, dark, source) = foldList (numbers (source, \(one : shadcn_ui::Piece) => one.style), Map (), kept (lines (shadcn_previews::PreviewStyles::all ()), \text => shadcn_ui::Dresses::read (theme, dark, text)))
-
-    (** Whether upstream keeps any part of `source` moving. *)
-    export lively source =
-        styles = lines (shadcn_previews::PreviewStyles::all ())
-        !isEmpty (filterList (numbers (source, \(one : shadcn_ui::Piece) => one.style), \number => number >= 0 && contains (listGet styles number ?: "", ";an=")))
 
     (** The pictures `source` shows, by their numbers. *)
     export arts source = foldList (numbers (source, \(one : shadcn_ui::Piece) => one.art), Map (), kept (lines (shadcn_previews::PreviewArts::all ()), shadcn_ui::Arts::read))

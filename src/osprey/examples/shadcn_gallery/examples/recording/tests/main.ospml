@@ -1,5 +1,120 @@
 namespace previewtests
 
+sampleText = join [
+    "0\td\t0\t\t\t\t\t\t",
+    "1\td\t0\tbutton\t\tOpen\t\ta0\t",
+    "2\t#\t0\t\t\t\tChoose\t\t",
+    "1\te\t0\tcombobox\t\tSearch\tPick\t\t",
+    "1\td\t0\tbutton\td\tLocked\t\t\t",
+    "1\td\t0\tbutton\t\tPlain\t\t\t",
+    "1\td\t0\t\t\t\t\t\t",
+    "2\td\t0\ttab\ts\tFirst\t\t\t",
+    "2\td\t0\ttab\t\tSecond\t\t\t",
+    "1\td\t0\tbutton\to\tAlpha\t\t\t",
+    "1\td\t0\tbutton\t\tBeta\t\t\t",
+    "1\td\t0\tcheckbox\t\tAgree\t\t\t",
+    "1\ti\t0\tlink\t\tGo\t\t\t",
+    "1\td\t0\tswitch\t\tSw\t\t\t",
+    "1\td\t0\tradio\t\tRd\t\t\t",
+    "1\td\t0\tgridcell\t\tGc\t\t\t",
+    "1\td\t0\tmenuitem\t\tMi\t\t\t",
+    "1\td\t0\tmenuitemcheckbox\t\tMc\t\t\t",
+    "1\td\t0\tmenuitemradio\t\tMr\t\t\t",
+    "1\td\t0\tslider\t\tSl\t\t\t",
+    "1\td\t0\ttextbox\t\tTb\t\t\t",
+    "1\td\t0\tstatus\t\tSt\t\t\t",
+    "+ 0,0,1280,0",
+    "0\td\t0\t\t\tBanner\t\t\t",
+    "= ignored",
+    "? 1 press",
+    "+ 10,20,200,80 0,0,100,32",
+    "0\td\t0\t\t\tMenu\t\t\t",
+    "1\td\t0\toption\t\tApple\t\t\t",
+    "2\t#\t0\t\t\t\tApple\t\t",
+    "1\td\t0\tbutton\t\tClose\t\t\t",
+    "1\td\t0\t\t\tNote\t\t\t",
+    "? 3 over",
+    "+ 10,20,200,80",
+    "0\td\t0\t\t\tPicker\t\t\t",
+    "1\td\t0\toption\t\tMango\t\t\t",
+    "1\td\t0\toption\t\t\t\t\t",
+    "? 8 press",
+    "- 8",
+    "0\td\t0\ttab\ts\tSecond\t\t\t",
+    "? 9 press",
+    "- 9",
+    "0\td\t0\tbutton\t\tAlpha\t\t\t",
+    "? 10 press",
+    "- 9",
+    "0\td\t0\tbutton\t\tAlpha\t\t\t",
+    "- 10",
+    "0\td\t0\tbutton\to\tBeta\t\t\t",
+    "? 11 menu",
+    "- 11",
+    "0\td\t0\tcheckbox\ts\tAgree\t\t\t"
+] "\n"
+
 test ("a style's layout is read", \() =>
     lay = shadcn_ui::Dresses::layout "d=g;w=50%-12;gc=repeat(2,_minmax(0px,_1fr))_auto;p=1,2,3,4"
     expect ("${lay.wide} ${length lay.columns} ${lay.pad.left}", "Exact { share: 0.5, points: -12.0 } 3 4.0"))
+
+test ("recorded previews read trees, react to controls, pick options and resolve wardrobe", \() => ui::Runtime::checked (\() =>
+    empty = preview::Sources::tree ([], 0)
+    expect (empty.number, 0 - 1)
+    source = preview::Sources::read ("sample", sampleText)
+    expect (listLength source.layers, 1)
+    expect (listLength source.changes, 6)
+    baseLayer = listGet source.layers 0
+    match baseLayer
+        Success one => expect (preview::Exhibits::viewport one, Some(value = 900.0))
+        Error _ => expect ("missing", "")
+    match listGet source.changes 0
+        Success firstChange => match listGet firstChange.layers 0
+            Success pop => expect (preview::Exhibits::viewport pop, None)
+            Error _ => expect ("missing", "")
+        Error _ => expect ("missing", "")
+    exhibit = preview::Exhibits::begun (source, 0.0, 0.0)
+    // Unknown and disabled controls leave the exhibit unchanged.
+    expect ((preview::Exhibits::used (exhibit, 999, preview::Press)).used, [])
+    expect ((preview::Exhibits::used (exhibit, 4, preview::Press)).used, [])
+    // Opening a layer, clicking a non-closing item, picking an option, and closing via button or unrecorded page control.
+    opened = preview::Exhibits::used (exhibit, 1, preview::Press)
+    expect (opened.used, [1])
+    untouched = preview::Exhibits::used (opened, 100004, preview::Press)
+    expect (untouched.used, [1])
+    picked = preview::Exhibits::used (opened, 100001, preview::Press)
+    expect (shadcn_ui::Reaches::words (preview::Exhibits::current picked), "Apple Pick")
+    closed = preview::Exhibits::used (opened, 100003, preview::Press)
+    expect (closed.used, [])
+    dismissed = preview::Exhibits::used (opened, 5, preview::Press)
+    expect (dismissed.used, [])
+    // Entry opener picks an option by label (and ignores an empty option label).
+    combo = preview::Exhibits::used (exhibit, 3, preview::Over)
+    comboPicked = preview::Exhibits::used (combo, 100001, preview::Press)
+    expect (listLength comboPicked.used, 1)
+    expect (contains (toString (preview::Exhibits::current comboPicked), "Mango"), true)
+    comboBlank = preview::Exhibits::used (combo, 100002, preview::Press)
+    expect (contains (toString (preview::Exhibits::current comboBlank), "Pick"), true)
+    // Grouped tab switches and returns to its initial tab; non-disclosure toggles on/off; disclosure peers shut each other.
+    tabbed = preview::Exhibits::used (exhibit, 8, preview::Press)
+    expect (tabbed.used, [8])
+    back = preview::Exhibits::used (tabbed, 7, preview::Press)
+    expect (back.used, [])
+    checked = preview::Exhibits::used (exhibit, 11, preview::Menu)
+    expect (checked.used, [11])
+    unchecked = preview::Exhibits::used (checked, 11, preview::Menu)
+    expect (unchecked.used, [])
+    beta = preview::Exhibits::used (exhibit, 10, preview::Press)
+    expect (beta.used, [10])
+    reopened = preview::Exhibits::used (beta, 9, preview::Press)
+    expect (reopened.used, [])
+    closedAlpha = preview::Exhibits::used (exhibit, 9, preview::Press)
+    expect (closedAlpha.used, [9])
+    reopenedAlpha = preview::Exhibits::used (closedAlpha, 9, preview::Press)
+    expect (reopenedAlpha.used, [])
+    // Shelf resolves the styles and arts referenced by the source.
+    match shadcn::Themes::documentation design::Light
+        Success theme =>
+            expect (mapContains (preview::Shelf::wardrobe (theme, false, source)) "0", true)
+            expect (mapContains (preview::Shelf::arts source) "0", true)
+        Error why => expect (why, "")))

@@ -447,12 +447,16 @@ module Drive
 
     labelledJson (kind, label, fields) = tagged (kind, listConcat [text ("label", label)] fields)
 
+    labelledText (kind, label, key, value) = labelledJson (kind, label, [text (key, value)])
+
+    taggedText (kind, key, value) = tagged (kind, [text (key, value)])
+
     nested (kind, items) = tagged (kind, [childrenJson items])
 
     eventful (kind, fields) = tagged (kind, listAppend fields (eventField ()))
 
     // The components that carry only a label and a symbol.
-    emblem (kind, label, symbol) = labelledJson (kind, label, [text ("symbol", symbol)])
+    emblem (kind, label, symbol) = labelledText (kind, label, "symbol", symbol)
 
     // A component with no bound event of its own: every control reports zero.
     eventField () = whole ("event", 0)
@@ -474,7 +478,7 @@ module Drive
         _ => JsonNull
 
     // A picker's choices, each an option carrying its label and key.
-    optionJson choice = labelledJson ("option", choice.choiceLabel, [text ("key", choice.choiceKey)])
+    optionJson choice = labelledText ("option", choice.choiceLabel, "key", choice.choiceKey)
 
     controlTree node = match node
         ui::Button label symbol role enabled _ => eventful ("button", [text ("label", label), text ("symbol", symbol), text ("role", roleName role), flag ("enabled", enabled)])
@@ -488,19 +492,19 @@ module Drive
         _ => JsonNull
 
     leafTree node = match node
-        ui::Text content _ _ => tagged ("text", [text ("text", content)])
+        ui::Text content _ _ => taggedText ("text", "text", content)
         ui::RichText runs _ => tagged ("rich-text", [member ("runs", JsonArray (mapList (runs, runJson)))])
-        ui::Slot key => tagged ("slot", [text ("key", key)])
-        ui::Pair label value => labelledJson ("pair", label, [text ("value", value)])
+        ui::Slot key => taggedText ("slot", "key", key)
+        ui::Pair label value => labelledText ("pair", label, "value", value)
         ui::Badge label symbol _ => emblem ("badge", label, symbol)
         ui::Label label symbol => emblem ("label", label, symbol)
-        ui::Icon symbol => tagged ("icon", [text ("symbol", symbol)])
-        ui::Link label address => labelledJson ("link", label, [text ("address", address)])
+        ui::Icon symbol => taggedText ("icon", "symbol", symbol)
+        ui::Link label address => labelledText ("link", label, "address", address)
         ui::Spacer => tagged ("spacer", [])
         ui::Divider => tagged ("divider", [])
         ui::Segments _ label => labelledJson ("segments", label, [])
         ui::Empty symbol title detail => tagged ("empty", [text ("symbol", symbol), text ("title", title), text ("detail", detail)])
-        ui::Progress label detail => labelledJson ("progress", label, [text ("detail", detail)])
+        ui::Progress label detail => labelledText ("progress", label, "detail", detail)
         ui::Meter label amount total _ => labelledJson ("meter", label, [whole ("amount", amount), whole ("total", total)])
         ui::Swatch name light dark => labelledJson ("swatch", name, [text ("light", light), text ("dark", dark)])
         ui::Typeset math spoken => tagged ("math", [text ("spoken", spoken), member ("math", Maths::encode math)])

@@ -272,7 +272,10 @@ module ImportedFlowCases
 
     selectedMath envelope = Drive::findNode ("math", Drive::findNamed ("proof-library-result", pane envelope))
 
-    arithmeticTree () = ui::Binder "∀" [ui::Paren (ui::Op ":" (ui::Sym "n") (ui::Sym "Nat"))] (ui::Binder "∀" [ui::Paren (ui::Op ":" (ui::Sym "m") (ui::Sym "Nat"))] (ui::Op "=" (ui::Op "+" (ui::Sym "n") (ui::Sym "m")) (ui::Op "+" (ui::Sym "m") (ui::Sym "n"))))
+    forallNat (v, body) = ui::Binder "∀" [ui::Paren (ui::Op ":" (ui::Sym v) (ui::Sym "Nat"))] body
+    addSym (a, b) = ui::Op "+" (ui::Sym a) (ui::Sym b)
+
+    arithmeticTree () = forallNat ("n", forallNat ("m", ui::Op "=" (addSym ("n", "m")) (addSym ("m", "n"))))
 
     (** Expects selecting a theorem to show its axioms, and a missing or non-theorem name to be refused. *)
     export selection () =

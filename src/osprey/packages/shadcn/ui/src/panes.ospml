@@ -27,6 +27,43 @@ module Panes
         border = look.border
         look(border = border(widths = design::Styles::around 0.0))
 
+    insetRadius (radius, side, adjacent) = if radius <= adjacent => 0.0 else max 0.0 (radius - side)
+
+    // The padding edge is inset by the border thickness on each axis (CSS Backgrounds and Borders §4.2).
+    innerCurve (area : Area, corners : design::Corners, edge : design::Edges) =
+        tl = held (area, corners.topLeft)
+        tr = held (area, corners.topRight)
+        br = held (area, corners.bottomRight)
+        bl = held (area, corners.bottomLeft)
+        x = design::Corners(topLeft = insetRadius (tl, edge.left, edge.top), topRight = insetRadius (tr, edge.right, edge.top), bottomRight = insetRadius (br, edge.right, edge.bottom), bottomLeft = insetRadius (bl, edge.left, edge.bottom))
+        y = design::Corners(topLeft = insetRadius (tl, edge.top, edge.left), topRight = insetRadius (tr, edge.top, edge.right), bottomRight = insetRadius (br, edge.bottom, edge.right), bottomLeft = insetRadius (bl, edge.bottom, edge.left))
+        left = area.left + edge.left
+        right = area.left + area.wide - edge.right
+        top = area.top + edge.top
+        bottom = area.top + area.tall - edge.bottom
+        if right <= left || bottom <= top => [] else reverseCurve (left, top, right, bottom, x, y)
+
+    // Reverse the inner contour so the filled path leaves the padding box open.
+    reverseCurve (left, top, right, bottom, x : design::Corners, y : design::Corners) =
+        arc = \(rx, ry, xTo, yTo) => ui::ArcTo(radiusX = rx, radiusY = ry, rotation = 0.0, large = false, sweep = false, toX = xTo, toY = yTo)
+        [
+            ui::MoveTo(toX = left + x.topLeft, toY = top),
+            arc (x.topLeft, y.topLeft, left, top + y.topLeft),
+            step (left, bottom - y.bottomLeft),
+            arc (x.bottomLeft, y.bottomLeft, left + x.bottomLeft, bottom),
+            step (right - x.bottomRight, bottom),
+            arc (x.bottomRight, y.bottomRight, right, bottom - y.bottomRight),
+            step (right, top + y.topRight),
+            arc (x.topRight, y.topRight, right - x.topRight, top),
+            ui::Close
+        ]
+
+    asymmetric (look, edge, area, paint, depth) =
+        corners = look.corners
+        if corners.topLeft == 0.0 && alike corners => sides (look.border.colour, look.opacity, edge, area, depth) else
+            border = listConcat (outline (area, corners)) (innerCurve (area, corners, edge))
+            [ui::Scenes::path (border, ui::Fill, paint, depth)]
+
     // An even line all round, or along only the sides that have one.
     edged (look : design::BoxStyle, lay : Lay, area, depth) =
         paint = Painter::faded (look.border.colour, look.opacity)
@@ -34,7 +71,7 @@ module Panes
         middle = Area(left = area.left + width / 2.0, top = area.top + width / 2.0, wide = area.wide - width, tall = area.tall - width)
         dashes = if lay.dashed => [3.0, 3.0] else []
         if
-            !(even lay.edge) => sides (look.border.colour, look.opacity, lay.edge, area, depth)
+            !(even lay.edge) => asymmetric (look, lay.edge, area, paint, depth)
             width <= 0.0 => []
             else => [ui::Scenes::path (outline (middle, smaller (look.corners, width / 2.0)), ui::Line(width = width, dashes = dashes, bevel = false), paint, depth)]
 

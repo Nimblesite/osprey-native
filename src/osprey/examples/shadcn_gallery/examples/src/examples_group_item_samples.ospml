@@ -1,4 +1,4 @@
-// [SHADCN-GALLERY-SAME] Shared builders for `button-group-*`, `item-*`, and `input-otp-*` examples.
+// [SHADCN-GALLERY-SAME] Shared builders for `button-group-*` and `item-*` examples.
 namespace shadcn_examples
 
 import shadcn_ui::Avatar
@@ -6,8 +6,6 @@ import shadcn_ui::Button
 import shadcn_ui::ButtonGroup
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
-import shadcn_ui::Field
-import shadcn_ui::InputOtp
 import shadcn_ui::Item
 import shadcn_ui::Menus
 
@@ -102,28 +100,3 @@ module ItemSamples
             Item::actions [Elements::icon (shadcn_ui::IconChevronRight, "size-4")]
         ])
     ])
-
-(** Shared InputOtp slot group builders. *)
-module InputOtpSamples
-    (** One contiguous group of OTP slots for `indexes`. *)
-    export slots indexes = InputOtp::group ("", mapList (indexes, InputOtp::slot))
-
-    (** Two 3-digit halves separated by a dash. *)
-    export halves () = [slots [0, 1, 2], InputOtp::separator "", slots [3, 4, 5]]
-
-    pairSlot (invalid, index) = if invalid => InputOtp::invalidSlot index else InputOtp::slot index
-
-    (** Three 2-digit pairs separated by dashes, optionally invalid. *)
-    export pairs invalid = [
-        InputOtp::group ("", [pairSlot (invalid, 0), pairSlot (invalid, 1)]),
-        InputOtp::separator "",
-        InputOtp::group ("", [pairSlot (invalid, 2), pairSlot (invalid, 3)]),
-        InputOtp::separator "",
-        InputOtp::group ("", [pairSlot (invalid, 4), pairSlot (invalid, 5)])
-    ]
-
-    (** Labelled 6-digit OTP field wrapped in `classes`. *)
-    export field (label, value, classes) = Elements::styled (Field::root ([], [
-        Field::label [Elements::said label],
-        InputOtp::labeled (label, value, [slots [0, 1, 2, 3, 4, 5]])
-    ]), classes)

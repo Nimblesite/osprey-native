@@ -129,3 +129,58 @@ module InputOtp
     ```
     *)
     export separator classes = Elements::named (Elements::styled (Elements::part (TagDiv, SlotInputOtpSeparator, [], [Elements::icon (IconMinus, "")]), classes), OtherRole, "")
+
+    slotGroup (invalid, count) =
+        make = \index => if invalid => invalidSlot index else slot index
+        group ("", mapList (toList (range (0, max 0 count)), make))
+
+    (** One contiguous group with `count` slots.
+
+    # Examples
+
+    ```osprey
+    print (length (InputOtp::slots 4).kids)
+    ```
+
+    ```output
+    4
+    ```
+    *)
+    export slots count = slotGroup (false, count)
+
+    separated (invalid, sizes) = match sizes
+        [] => []
+        [count] => [slotGroup (invalid, count)]
+        [count, ...rest] =>
+            tail = listPrepend (separated (invalid, rest)) (separator "")
+            listPrepend tail (slotGroup (invalid, count))
+
+    (** Groups of the given sizes, with a dash between groups. The caller can mark all slots invalid.
+
+    # Examples
+
+    ```osprey
+    print (mapList (InputOtp::groups (false, [3, 3]), \one => one.slots))
+    ```
+
+    ```output
+    [[SlotInputOtpGroup], [SlotInputOtpSeparator], [SlotInputOtpGroup]]
+    ```
+    *)
+    export groups (invalid, sizes) = separated (invalid, filterList (sizes, \count => count > 0))
+
+    (** A labelled six-slot field, with the supplied classes on the field wrapper.
+
+    # Examples
+
+    ```osprey
+    print (InputOtp::field ("Verification code", "123456", "w-fit")).slots
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
+    export field (label, value, classes) =
+        code = labeled (label, value, [slots 6])
+        Elements::styled (Field::root ([], [Field::label [Elements::said label], code]), classes)

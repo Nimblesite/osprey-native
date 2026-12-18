@@ -47,11 +47,11 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
 
 ## Where it stands (18 December 2026)
 
-The Osprey 0.44.1 build at `b9e90d6e` passed all 13 Chromium website journeys and all 11 gallery oracle tests.
+The Osprey 0.44.1 build at `89ed1c3e` passed all 13 Chromium website journeys and all 13 gallery oracle tests.
 The Accordion pointer and keyboard journey also passed against the existing public site. The package passed 1,321
 doctests. The browser golden run passed 10 of 18 tests, including Accordion and source disclosure in both themes.
 The Select, Popover and Direction goldens and both upstream comparison suites still fail. The checkpoint measured
-5.1% duplication against the repository's 3.0% gate. Chromium checks Escape dismissal and trigger focus for Dropdown Menu, Dialog and Select.
+4.4% duplication against the repository's 3.0% gate. Chromium checks Escape dismissal and trigger focus for Dropdown Menu, Dialog and Select.
 Select still needs [keyboard option navigation](https://github.com/Nimblesite/osprey-native/issues/98).
 
 The local website embeds FerroUI WASM at the index and all 198 component addresses. The Chromium suite checks the live

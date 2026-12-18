@@ -50,9 +50,8 @@ weigh text =
     one.weight
 
 test ("a class's weight follows the cascade", \() =>
-    expect (weigh "dark:hover:bg-input" > weigh "dark:bg-input", true)
-    expect (weigh "hover:bg-input" > weigh "bg-input", true)
-    expect (weigh "p-0!" > weigh "dark:hover:p-4", true)
+    forEachList ([["dark:hover:bg-input", "dark:bg-input"], ["hover:bg-input", "bg-input"], ["p-0!", "dark:hover:p-4"]], \pair =>
+        expect (weigh (listGet pair 0 ?: "") > weigh (listGet pair 1 ?: ""), true))
     expect (weigh "data-open:p-0", 0))
 
 dressed (lay, class) = match shadcn_ui::Layouts::worn (lay, class)
@@ -118,16 +117,15 @@ inlinePositions (box : shadcn_ui::Boxed, expectedY, expectedWide) = match box.sp
         _ => expect (listLength box.runs, 2)
     _ => expect (listLength box.spots, 1)
 
+checkInline (textSize, lineHeight, classes, expectedY, expectedWide) =
+    box = inlinePicture (textSize, lineHeight, classes)
+    expect (box.tall, lineHeight)
+    inlinePositions (box, expectedY, expectedWide)
+
 inlineJourney () =
-    box = inlinePicture (14.0, 20.0, "inline-block size-[18px] mb-[-3.92px]")
-    expect (box.tall, 20.0)
-    inlinePositions (box, 0.89, 18.0)
-    centred = inlinePicture (14.0, 20.0, "inline-block size-4 align-middle")
-    expect (centred.tall, 20.0)
-    inlinePositions (centred, 3.276, 16.0)
-    compact = inlinePicture (12.0, 16.0, "inline-block size-3.5 align-middle")
-    expect (compact.tall, 16.0)
-    inlinePositions (compact, 1.808, 14.0)
+    checkInline (14.0, 20.0, "inline-block size-[18px] mb-[-3.92px]", 0.89, 18.0)
+    checkInline (14.0, 20.0, "inline-block size-4 align-middle", 3.276, 16.0)
+    checkInline (12.0, 16.0, "inline-block size-3.5 align-middle", 1.808, 14.0)
 
 test ("an inline picture uses the surrounding font's spaces and its margin box baseline", \() =>
     ui::Runtime::checked inlineJourney)

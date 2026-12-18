@@ -11,7 +11,7 @@ import shadcn_ui::Message
 module CodeBlockMarkdown
 
     (** A few words in code among the prose, as the markdown writer styles them. *)
-    snippet text = Elements::styled (Elements::plain (shadcn_ui::TagCode, "", [Elements::said text]), "rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]")
+    snippet text = TypographySamples::codeStyled ("rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]", text)
 
     (** A block of the answer the markdown writer sets a little apart from what follows it. *)
     apart one = Elements::styled (one, "mb-4")
@@ -20,7 +20,7 @@ module CodeBlockMarkdown
     export view () = Elements::box ("flex min-h-112 w-full max-w-md flex-col gap-4 py-6 text-sm", [
         Message::root ([Message::end ()], [
             Message::content [
-                Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said "How do I debounce a search input in React?"]])
+                BubbleSamples::endSaid ([Bubble::muted ()], "How do I debounce a search input in React?")
             ]
         ]),
         Message::root ([], [

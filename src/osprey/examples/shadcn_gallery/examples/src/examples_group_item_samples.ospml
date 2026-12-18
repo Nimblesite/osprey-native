@@ -21,13 +21,14 @@ module ButtonGroupSamples
 
     (** Shared `button-group-demo` and `button-group-rtl`. *)
     export demo rtl =
+        radioItems = mapList ([
+            ["personal", pickText (rtl, "Personal", "شخصي")],
+            ["work", pickText (rtl, "Work", "عمل")],
+            ["other", pickText (rtl, "Other", "آخر")]
+        ], \row => Menus::radioItem shadcn_ui::MenuDropdown (listGet row 0 ?: "", [Elements::said (listGet row 1 ?: "")]))
         labels = Menus::sub shadcn_ui::MenuDropdown [
             Menus::subTrigger shadcn_ui::MenuDropdown [Elements::icon (shadcn_ui::IconTag, ""), Elements::said (pickText (rtl, "Label As...", "تصنيف كـ..."))],
-            DropdownMenu::subContent ("", [Menus::radioGroup shadcn_ui::MenuDropdown ("personal", [
-                Menus::radioItem shadcn_ui::MenuDropdown ("personal", [Elements::said (pickText (rtl, "Personal", "شخصي"))]),
-                Menus::radioItem shadcn_ui::MenuDropdown ("work", [Elements::said (pickText (rtl, "Work", "عمل"))]),
-                Menus::radioItem shadcn_ui::MenuDropdown ("other", [Elements::said (pickText (rtl, "Other", "آخر"))])
-            ])])
+            DropdownMenu::subContent ("", [Menus::radioGroup shadcn_ui::MenuDropdown ("personal", radioItems)])
         ]
         align = if rtl => shadcn_ui::AtStart else shadcn_ui::AtEnd
         menu = DropdownMenu::aligned (align, "w-40", [
@@ -49,11 +50,11 @@ module ButtonGroupSamples
         row = ButtonGroup::root ([], [
             Elements::styled (ButtonGroup::root ([], [tool ("Go Back", shadcn_ui::IconArrowLeft, backCls)]), "hidden sm:flex"),
             ButtonGroup::root ([], [
-                Button::root ([Button::outline ()], [Elements::said (pickText (rtl, "Archive", "أرشفة"))]),
-                Button::root ([Button::outline ()], [Elements::said (pickText (rtl, "Report", "تقرير"))])
+                Button::says ([Button::outline ()], pickText (rtl, "Archive", "أرشفة")),
+                Button::says ([Button::outline ()], pickText (rtl, "Report", "تقرير"))
             ]),
             ButtonGroup::root ([], [
-                Button::root ([Button::outline ()], [Elements::said (pickText (rtl, "Snooze", "تأجيل"))]),
+                Button::says ([Button::outline ()], pickText (rtl, "Snooze", "تأجيل")),
                 Menus::root shadcn_ui::MenuDropdown [DropdownMenu::trigger (tool ("More Options", shadcn_ui::IconEllipsis, "")), menu]
             ])
         ])
@@ -92,7 +93,7 @@ module ItemSamples
                 Item::title [Elements::said (pickText (rtl, "Basic Item", "عنصر أساسي"))],
                 Item::description [Elements::said (pickText (rtl, "A simple item with title and description.", "عنصر بسيط يحتوي على عنوان ووصف."))]
             ],
-            Item::actions [Button::root ([Button::outline (), Button::sm ()], [Elements::said (pickText (rtl, "Action", "إجراء"))])]
+            Item::actions [Button::says ([Button::outline (), Button::sm ()], pickText (rtl, "Action", "إجراء"))]
         ]),
         Item::link ([Item::outline (), Item::sm ()], "#", [
             Item::media ([], [Elements::icon (shadcn_ui::IconBadgeCheck, "size-5")]),

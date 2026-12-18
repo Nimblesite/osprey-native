@@ -18,6 +18,13 @@ module FieldSamples
         kids = if desc == "" => [Field::label [Elements::said label], control] else [Field::label [Elements::said label], control, Field::description [Elements::said desc]]
         Field::root ([], kids)
 
+    (** A `<Field>` with label, description, and control in that order. *)
+    export titledBefore (label, desc, control) = Field::root ([], [
+        Field::label [Elements::said label],
+        Field::description [Elements::said desc],
+        control
+    ])
+
     (** A `<Field>` holding a plain `<Input>` with label, placeholder, and optional description. *)
     export text (label, placeholder, desc) = labeled (label, Input::root (label, placeholder), desc)
 
@@ -79,6 +86,12 @@ module InputGroupSamples
     export spinnerRow (placeholder, saving) = bar (placeholder, placeholder, [
         InputGroup::addon ([InputGroup::inlineEnd ()], if saving == "" => [Spinner::root ()] else [InputGroup::text [Elements::said saving], Spinner::root ()])
     ])
+
+    (** `<InputGroupButton>` at `icon-xs` size holding a single icon. *)
+    export iconXs art = InputGroup::button ([InputGroup::iconXs ()], [Elements::icon (art, "")])
+
+    (** Accessible labelled `icon-xs` `<InputGroupButton>` holding a single icon. *)
+    export iconXsCalled (art, label) = Elements::called (iconXs art, label)
 
     (** Comment textarea with counter and post button footer (`input-group-block-end` and `input-group-rtl`). *)
     export commentField (label, placeholder, count, postLabel, marginCls, desc) = FieldSamples::labeled (label, InputGroup::root [

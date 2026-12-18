@@ -9,11 +9,11 @@ import shadcn_ui::Popover
 (** Upstream's `bubble-popover`. *)
 module BubblePopover
     (** The button that shows why the command failed. *)
-    details () = Popover::trigger (Elements::styled (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconInfo, "")]), "Show error details"), "aria-expanded:text-destructive"))
+    details () = Popover::trigger (Elements::styled (Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconInfo, "Show error details"), "aria-expanded:text-destructive"))
 
     (** What the example shows. *)
     export view () = Elements::box ("flex w-full max-w-sm flex-col gap-4 py-12", [
-    Bubble::alignEnd ([], [Bubble::content [Elements::said "Run the build script."]]),
+    BubbleSamples::endSaid ([], "Run the build script."),
     Bubble::root ([Bubble::destructive ()], [
         Bubble::content [Elements::said "Failed to run the command."],
         Bubble::reactions ([], [Popover::root [

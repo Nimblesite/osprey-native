@@ -77,7 +77,8 @@ module CalendarJourney
     monthSelection multiple =
         selection = if multiple => shadcn_ui::MultipleDays else shadcn_ui::SingleDay
         date = civil (2026, 12, 17)
-        one = shadcn_ui::CalendarMonth(year = date.year, month = date.month, months = 1, first = shadcn_ui::CalendarSunday, today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], booked = [civil (2026, 12, 21)], fixedWeeks = false, weekNumbers = false, selection = selection, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+        base = CalendarFixture::december ()
+        one = base(today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], booked = [civil (2026, 12, 21)], selection = selection)
         match shadcn_ui::Calendar::month (one, "", [])
             Error message => expect (message, "a selectable month")
             Success calendar => selecting (calendar, multiple)
@@ -108,7 +109,8 @@ module CalendarJourney
         expect (selected (root, again, january), true)
 
     navigation () =
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::MultipleDays, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+        base = CalendarFixture::december ()
+        spec = base(selection = shadcn_ui::MultipleDays)
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "a navigable calendar")
             Success calendar => navigated calendar
@@ -134,7 +136,8 @@ module CalendarJourney
 
     caption () =
         years = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026, names = shadcn_ui::ShortMonthNames)
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = Some(value = years), commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+        base = CalendarFixture::december ()
+        spec = base(caption = Some(value = years))
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "a calendar with caption dropdowns")
             Success calendar => changedCaption (calendar, 2024)
@@ -165,7 +168,8 @@ module CalendarJourney
     customDays () =
         years = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026, names = shadcn_ui::FullMonthNames)
         prices = shadcn_ui::CalendarNotes(weekday = weekdayCost (), weekend = weekendCost ())
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange, caption = Some(value = years), commit = shadcn_ui::KeepDatePickerOpen, notes = Some(value = prices), language = shadcn_ui::CalendarEnglish)
+        base = CalendarFixture::december ()
+        spec = base(selection = shadcn_ui::DayRange, caption = Some(value = years), notes = Some(value = prices))
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "a calendar with custom day notes")
             Success calendar => costView calendar
@@ -199,7 +203,8 @@ module CalendarJourney
         from = "Thursday, December 17th, 2026"
         to = januarySeventeenth ()
         between = "Wednesday, January 6th, 2027"
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+        base = CalendarFixture::december ()
+        spec = base(months = 2, selection = shadcn_ui::DayRange)
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "two months for a range")
             Success calendar => crossed (calendar, from, to, between)
@@ -207,7 +212,7 @@ module CalendarJourney
     presetJourney () =
         name = "Choose January 17"
         labelled = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], []), name)
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+        spec = CalendarFixture::december ()
         show = andThen (shadcn_ui::Calendar::preset (labelled, civil (2027, 1, 17)), \button => shadcn_ui::Calendar::framed (spec, "", \calendar => shadcn_ui::Elements::group [calendar, button]))
         match show
             Error message => expect (message, "a calendar with a date shortcut")

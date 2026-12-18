@@ -176,6 +176,7 @@ Done:
   - [x] Move plain-text Accordion item construction into the package. All seven Accordion fixtures use typed package builders for their questions and answers.
   - [x] Move shared Select picker, text option and labelled group construction into the package. Select and NativeSelect fixtures supply typed options in place of positional string rows.
   - [x] Move the shared Combobox option, empty list, labelled group and popup construction into the package. The gallery supplies framework, country and timezone fixture data.
+  - [x] Move shared Toggle Group text items, physical-side controls and formatting presets into the package. Use a typed decoration choice for the formatting examples.
 - [x] 66 component journeys press, open, choose and close them (`journeys`)
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward

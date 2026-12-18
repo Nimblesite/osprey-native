@@ -66,6 +66,12 @@ union ToggleFontWeight {
     ToggleFontBold
 }
 
+# The final option of a bold, italic and decoration toolbar.
+union ToggleDecoration {
+    ToggleUnderline
+    ToggleStrikethrough
+}
+
 # One value a state can hold. `Named` is an app's own data, such as a tab's `value`.
 union Value {
     On

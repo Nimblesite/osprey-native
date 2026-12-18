@@ -1,4 +1,4 @@
-// [SHADCN-GALLERY-SAME] Shared builders for `toggle-group-*`, `attachment-*` and `native-select-*` examples.
+// [SHADCN-GALLERY-SAME] Shared builders for `attachment-*` and `native-select-*` examples.
 namespace shadcn_examples
 
 import shadcn_ui::AspectRatio
@@ -18,7 +18,6 @@ import shadcn_ui::Sonner
 import shadcn_ui::Spinner
 import shadcn_ui::Tabs
 import shadcn_ui::Toast
-import shadcn_ui::ToggleGroup
 
 (** One Unsplash photo entry shared by `attachment-demo` and `attachment-image`. *)
 type SamplePhoto =
@@ -26,29 +25,6 @@ type SamplePhoto =
     meta : string
     address : string
     alt : string
-
-(** Shared ToggleGroup builders. *)
-module ToggleGroupSamples
-    (** `<ToggleGroupItem value aria-label>` holding one icon. *)
-    export tool (value, name, art) = Elements::called (ToggleGroup::item (value, [], [Elements::icon (art, "")]), name)
-
-    (** `<ToggleGroupItem value aria-label>` holding one word. *)
-    export choice (value, name, word) = Elements::called (ToggleGroup::item (value, [], [Elements::said word]), name)
-
-    (** Bold/Italic/Underline formatting icons (`strikethrough` or `underline` third value). *)
-    export formatting third = [
-        tool ("bold", "Toggle bold", shadcn_ui::IconBold),
-        tool ("italic", "Toggle italic", shadcn_ui::IconItalic),
-        tool (third, "Toggle ${third}", shadcn_ui::IconUnderline)
-    ]
-
-    (** Four-sides toggle group (`toggle-group-sizes` and `toggle-group-spacing`). *)
-    export sides props = ToggleGroup::root (props, [shadcn_ui::Named(name = "top")], [
-        choice ("top", "Toggle top", "Top"),
-        choice ("bottom", "Toggle bottom", "Bottom"),
-        choice ("left", "Toggle left", "Left"),
-        choice ("right", "Toggle right", "Right")
-    ])
 
 (** Shared Attachment builders. *)
 module AttachmentSamples

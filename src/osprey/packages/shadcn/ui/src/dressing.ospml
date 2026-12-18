@@ -82,14 +82,22 @@ module Dressing
     // Only HTML form controls take the `disabled` attribute (and match CSS `:disabled`); spans/divs use `data-disabled`.
     formControl tag = listContains [TagButton, TagInput, TagArea, TagSelect, TagFieldset] tag
 
-    attributes (one : Element) =
+    attributes (one) =
         off = if one.facts.disabled && formControl one.tag => [Attribute(key = "disabled", value = "")] else []
         listConcat (listConcat (listConcat (slotted one) (listConcat (ruled one) (sided one))) (mapList (filterList (one.props, spoken), asked))) (listConcat (mapList (one.traits, told)) off)
 
-    // The classes of every part it fills in this style, then the app's: props apply once after the base slot so wrapper slots override them.
+    // Props that belong to a wrapper slot (`InputGroupButton` over `Button`) resolve after that wrapper slot.
+    wrapperProp prop = match prop
+        PropInputGroupButtonSize _ => true
+        _ => false
+
+    // The classes of every part it fills in this style, then the app's: each slot resolves its base classes, with its own props after it.
     classes (preset, one : Element) =
         filled = match one.slots
-            [first, ...rest] => listPrepend (mapList (rest, \slot => StyleTables::slotClasses (preset, slot))) (StyleTables::resolved (preset, first, one.props))
+            [first, ...rest] =>
+                base = StyleTables::resolved (preset, first, filterList (one.props, \p => !wrapperProp p))
+                extras = mapList (rest, \slot => if slot == SlotInputGroupButton => StyleTables::resolved (preset, slot, filterList (one.props, wrapperProp)) else StyleTables::slotClasses (preset, slot))
+                listPrepend extras base
             [] => []
         own = mapList (one.styles, \name => StyleTables::classes (preset, name))
         merged (words "${join filled " "} ${join own " "} ${one.classes}", [])
@@ -101,17 +109,17 @@ module Dressing
         [] => listReverse done
         [class, ...rest] => if sized class && !isEmpty (filterList (rest, sized)) => merged (rest, done) else merged (rest, listPrepend done class)
 
-    heard (casts : List<Cast>) = mapList (filterList (casts, \(one : Cast) => one.piece.kind != Said), \(one : Cast) => one.seen)
+    heard (casts) = mapList (filterList (casts, \(one) => one.piece.kind != Said), \(one : Cast) => one.seen)
 
     // `kid` as `one` writes it: `capitalize` starts its words with a capital letter.
     cased (one : Element, kid : Element) = if kid.kind != Said || !listContains (words one.classes) "capitalize" => kid else kid(text = join (mapList (split kid.text " " ?: [], \word => "${toUpperCase (take (word, 1))}${drop (word, 1)}")) " ")
 
     // `one` and all in it, as `Living` numbered them.
-    cast (preset, one : Element) =
+    cast (preset, one) =
         kids = mapList (one.kids, \kid => cast (preset, cased (one, kid)))
         role = if one.role == NoRole && one.tag == TagHeading => OtherRole else one.role
         name = if role == NoRole => one.label else Elements::heard one
-        piece = Piece(number = one.number, kind = one.kind, style = if one.kind == Said => -1 else one.number, role = role, facts = one.facts, label = name, text = one.text, art = if one.picture == None => -1 else one.number, href = one.href, kids = mapList (kids, \(kid : Cast) => kid.piece))
+        piece = Piece(number = one.number, kind = one.kind, style = if one.kind == Said => -1 else one.number, role = role, facts = one.facts, label = name, text = one.text, art = if one.picture == None => -1 else one.number, href = one.href, kids = mapList (kids, \(kid) => kid.piece))
         Cast(piece = piece, seen = Seen(number = one.number, tag = tagName one.tag, classes = classes (preset, one), attributes = attributes one, kids = heard kids))
 
     // `space-y-2` is a margin on every child but the last.
@@ -154,7 +162,7 @@ module Dressing
         if !startsWith (class, "[--") || !isEmpty one.wants => known else listPrepend known (Attribute(key = substring (class, 1, at) ?: "", value = substring (class, satAdd at 1, satSub (length class) 1) ?: ""))
 
     // `p-(--card-spacing)` with the space the card was given.
-    filled (known : List<Attribute>, class) = if !contains (class, "(--") => class else foldList (known, class, \(text, one : Attribute) =>
+    filled (known, class) = if !contains (class, "(--") => class else foldList (known, class, \(text, one : Attribute) =>
         plain = replace text "var(${one.key})" one.value ?: text
         replace plain "(${one.key})" "[${one.value}]" ?: plain)
 
@@ -173,7 +181,7 @@ module Dressing
     // `50vh` is a share of the window.
     windowed (setting : Setting, class) = shared ("vw]", setting.wide / 100.0, foldList (["svh]", "dvh]", "vh]"], class, \(all, unit) => shared (unit, setting.tall / 100.0, all)))
 
-    shaped (lay : Lay, class) = match Layouts::worn (lay, class)
+    shaped (lay, class) = match Layouts::worn (lay, class)
         Some done => done
         None => lay
 
@@ -207,9 +215,9 @@ module Dressing
             Error _ => []
         if listContains ["kbd", "code", "pre"] tag => listConcat line (edits (theme, "font-mono")) else if tag == "button" || tag == "th" => listAppend line (design::SetTextAlign(_0 = design::Center)) else if tag == "input" || tag == "textarea" => listAppend line (design::SetTextAlign(_0 = design::Start)) else line
 
-    waiting (held : List<Held>) = filterList (held, \(one : Held) => !isEmpty one.wants)
+    waiting (held) = filterList (held, \(one : Held) => !isEmpty one.wants)
 
-    resting (held : List<Held>) = filterList (held, \(one : Held) => isEmpty one.wants)
+    resting (held) = filterList (held, \(one : Held) => isEmpty one.wants)
 
     roundedTheme (theme : shadcn::Theme, variables) = match filterList (variables, \(one : Attribute) => one.key == "--radius")
         [one, ..._] => match shadcn::Lengths::read "[${one.value}]"
@@ -217,15 +225,15 @@ module Dressing
             Error _ => theme
         [] => theme
 
-    hasAttr (attrs : List<Attribute>, key, value) = !isEmpty (filterList (attrs, \(a : Attribute) => a.key == key && a.value == value))
+    hasAttr (attrs, key, value) = !isEmpty (filterList (attrs, \(a : Attribute) => a.key == key && a.value == value))
 
-    dressed (setting : Setting, seen : Seen, held : List<Held>, passed : Passed) =
+    dressed (setting, seen : Seen, held, passed : Passed) =
         known = passed.variables
         theme = roundedTheme (setting.theme, known)
-        worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (theme, emmed (passed.size, filled (known, one.ruling.class)))))
+        worn = mapList (held, \(one) => Lively(wants = one.wants, edits = edits (theme, emmed (passed.size, filled (known, one.ruling.class)))))
         rest = foldList (worn, begun (theme, seen.tag), \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
         size = ownSize rest ?: passed.size
-        active = mapList (resting held, \(one : Held) => filled (known, one.ruling.class))
+        active = mapList (resting held, \(one) => filled (known, one.ruling.class))
         base = natural (inherited passed.lay, seen.tag)
         seeded = if hasAttr (seen.attributes, "data-slot", "code-block-content") => base(mirrored = false) else base
         lay = foldList (active, seeded, \(lay, class) => shaped (lay, windowed (setting, emmed (size, class))))
@@ -240,7 +248,7 @@ module Dressing
         design::SetTextSize _ => true
         _ => false
 
-    of (held : List<Held>, layer) = filterList (held, \(one : Held) => one.ruling.layer == layer)
+    of (held, layer) = filterList (held, \(one : Held) => one.ruling.layer == layer)
 
     beforeAll = 1000000
 
@@ -251,11 +259,11 @@ module Dressing
         look.opacity <= 0.0 && isEmpty dress.lively
 
     // What `::before` or `::after` wears, when an element has one that shows. A browser makes the box only once a rule for it holds, so one that waits for focus, a pointer or a press is not there at rest.
-    added (setting, seen : Seen, held, next : Passed, shift) = \wardrobe => if isEmpty (resting held) => wardrobe else
+    added (setting, seen, held, next, shift) = \wardrobe => if isEmpty (resting held) => wardrobe else
         dress = dressed (setting, seen(tag = "span"), held, next(variables = foldList (held, next.variables, variable)))
         if unseen dress => wardrobe else mapSet wardrobe "${satAdd seen.number shift}" dress
 
-    worn (setting, place : Place, passed : Passed, wardrobe) =
+    worn (setting, place, passed, wardrobe) =
         own = written place.seen
         all = holding (setting, place, listConcat passed.reachers own)
         held = of (all, Whole)
@@ -271,14 +279,44 @@ module Dressing
         facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
         if piece.kind == Said || !mapContains wardrobe "${number}" => [] else [piece(number = number, style = number, kind = Holder, role = NoRole, facts = facts, label = "", text = "", art = -1, href = "", kids = [])]
 
-    flanked (wardrobe, piece : Piece) =
+    flanked (wardrobe, piece) =
         kids = mapList (piece.kids, \kid => flanked (wardrobe, kid))
         piece(kids = listConcat (listConcat (extra (wardrobe, piece, beforeAll)) kids) (extra (wardrobe, piece, afterAll)))
 
-    (** The component `one` as pieces to lay out, with the lines and shades its classes add before and after its parts. *)
+    (** The component `one` as pieces to lay out, with the lines and shades its classes add before and after its parts.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            print (shadcn_ui::Dressing::piece (setting, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Dressing::wardrobe (setting, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), []))).label
+        Error message => print message
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
     export piece (setting : Setting, one : Element, wardrobe) = flanked (wardrobe, (cast (setting.preset, one)).piece)
 
-    (** What every piece of `one` wears, by its number. `known` are the CSS variables around it, such as `--anchor-width`. *)
+    (** What every piece of `one` wears, by its number. `known` are the CSS variables around it, such as `--anchor-width`.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            print (length (mapKeys (shadcn_ui::Dressing::wardrobe (setting, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), []))))
+        Error message => print message
+    ```
+
+    ```output
+    1
+    ```
+    *)
     export wardrobe (setting : Setting, one : Element, known) =
         plain = Dresses::plain ()
         seen = (cast (setting.preset, one)).seen
@@ -290,5 +328,16 @@ module Dressing
             None => all
         foldList (one.kids, own, \(sofar, kid) => drawn (kid, sofar))
 
-    (** The pictures `one` shows, by their numbers. *)
+    (** The pictures `one` shows, by their numbers.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Dressing::arts (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export arts one = drawn (one, [])

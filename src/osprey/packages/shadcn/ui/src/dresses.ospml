@@ -204,7 +204,7 @@ module Dresses
 
     worded (lay, key, value) = match key
         "d" => shaped (lay, value)
-        "ov" => lay(clips = true)
+        "ov" => if value == "hh" && lay.atom && lay.shape == Stacked => lay(clips = true, self = Middle) else lay(clips = true)
         "el" => lay(ellipsis = true)
         "lc" => lay(clamp = whole value)
         "pr" => lay(kept = true)

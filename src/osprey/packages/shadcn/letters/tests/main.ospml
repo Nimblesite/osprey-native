@@ -26,17 +26,25 @@ glyph file = \code =>
     drawn = TrueType::glyphOf (file, code)
     "        ${code} => Glyph(advance = ${TrueType::advance (file, drawn)}.0, outline = \"${TrueType::outline (file, drawn)}\")"
 
-face (name, weight) =
+doc (summary, code, out) = "    (** ${summary}\n    # Examples\n    ```osprey\n    ${code}\n    ```\n    ```output\n    ${out}\n    ```\n    *)\n"
+
+faceDoc (name, code, out) =
+    d = "$"
+    doc ("Geist ${name}'s character `code`, a key's sign, or a space.", "print \"${d}{(Outlines::${toLowerCase name} ${code}).advance} ${d}{(Outlines::${toLowerCase name} 32).advance} ${d}{(Outlines::${toLowerCase name} 8629).advance}\"", out)
+
+face (name, weight, code, out) =
     file = font weight
     arms = mapList (held file, glyph file)
-    "    (** Geist ${weight}'s character `code`, a key's sign, or a space. *)\n    export ${name} code = match code\n${join arms "\n"}\n        _ => Signs::drawn (code, ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0)\n"
+    "${faceDoc (weight, code, out)}    export ${name} code = match code\n${join arms "\n"}\n        _ => Signs::drawn (code, ${TrueType::advance (file, TrueType::glyphOf (file, 32))}.0)\n"
 
 // Inter's signs, shared by every face.
 signs () =
     inter = opened "Inter-Symbols"
-    "(** The signs of a keyboard's keys, which Geist lacks. *)\nmodule Signs\n    (** The sign `code`, or a space `wide` across. *)\n    export drawn (code, wide) = match code\n${join (mapList (symbols, glyph inter)) "\n"}\n        _ => Glyph(advance = wide, outline = \"\")\n\n"
+    d = "$"
+    header = doc ("The sign `code`, or a space `wide` across.", "one = Signs::drawn (8629, 250.0)\n    print \"${d}{one.advance} ${d}{startsWith (one.outline, \\\"M322 -97L99 -318\\\")} ${d}{Signs::drawn (65, 250.0)}\"", "996.0 true { advance: 250.0, outline: \"\" }")
+    "(** The signs of a keyboard's keys, which Geist lacks. *)\nmodule Signs\n${header}    export drawn (code, wide) = match code\n${join (mapList (symbols, glyph inter)) "\n"}\n        _ => Glyph(advance = wide, outline = \"\")\n\n"
 
-written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n" + signs () + "(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular"), face ("medium", "Medium"), face ("semibold", "SemiBold"), face ("mono", "Mono")] "\n"
+written () = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist and Geist Mono, and the keys' signs of Inter, under the SIL Open Font License in fonts/OFL.txt and fonts/OFL-Inter.txt.\nnamespace shadcn_letters\n\n" + signs () + "(** Geist's outlines. *)\nmodule Outlines\n" + join [face ("regular", "Regular", 33, "213.0 250.0 996.0"), face ("medium", "Medium", 65, "689.0 243.0 996.0"), face ("semibold", "SemiBold", 65, "709.0 236.0 996.0"), face ("mono", "Mono", 65, "600.0 600.0 996.0")] "\n"
 
 generated = "${root}/src/outlines.ospml"
 
@@ -70,24 +78,34 @@ condition rule = match rule
         "            startsAt (text, at, \"${escaped text}\", 0) => [${code}, ${byteLength text}]\n"
     [] => ""
 
-substitute (name, weight) =
+substitute (name, weight, code, out) =
     file = font weight
     rules = combinations file
     codes = filterList (held file, \code => !isEmpty (filterList (rules, \rule => firstCode rule == code)))
     arms = mapList (codes, \code => "        ${code} => if\n${join (mapList (filterList (rules, \rule => firstCode rule == code), condition)) ""}            else => []\n")
-    "    (** The substituted outline and bytes it uses, or none, in Geist ${weight}. *)\n    export ${name} (text, at, code) = match code\n${join arms ""}        _ => []\n"
+    "${doc ("The substituted outline and bytes it uses, or none, in Geist ${weight}.", code, out)}    export ${name} (text, at, code) = match code\n${join arms ""}        _ => []\n"
 
-substitutedOutlines (name, weight) =
+substitutedOutlines (name, weight, code, out) =
     file = font weight
     arms = mapList (shapedCodes file, \code =>
         drawn = encodedGlyph (file, code)
         "        ${code} => Glyph(advance = ${TrueType::advance (file, drawn)}.0, outline = \"${TrueType::outline (file, drawn)}\")")
-    "    (** A substituted Geist ${weight} outline, by its shaping code. *)\n    export ${name} code = match code\n${join arms "\n"}\n        _ => Glyph(advance = 0.0, outline = \"\")\n"
+    "${doc ("A substituted Geist ${weight} outline, by its shaping code.", code, out)}    export ${name} code = match code\n${join arms "\n"}\n        _ => Glyph(advance = 0.0, outline = \"\")\n"
 
 writtenLigatures () =
-    head = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist's standard ligatures, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Geist's standard substitutions and their outlines. *)\nmodule Ligatures\n    (** The first shaping code, above the Unicode range. *)\n    export first = ${baseGlyphCode}\n\n    startsAt (text, at, wanted, letter) = match byteAt wanted letter\n        Error _ => true\n        Success code => (byteAt text (satAdd at letter) ?: -1) == code && startsAt (text, at, wanted, satAdd letter 1)\n\n"
-    rules = [substitute ("proportional", "Regular"), substitute ("mono", "Mono")]
-    forms = [substitutedOutlines ("regularOutline", "Regular"), substitutedOutlines ("mediumOutline", "Medium"), substitutedOutlines ("semiboldOutline", "SemiBold"), substitutedOutlines ("monoOutline", "Mono")]
+    d = "$"
+    firstDoc = doc ("The first shaping code, above the Unicode range.", "print \"${d}{Ligatures::first} ${d}{Ligatures::first > 1114111}\"", "1114112 true")
+    head = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: Geist's standard ligatures, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Geist's standard substitutions and their outlines. *)\nmodule Ligatures\n${firstDoc}    export first = ${baseGlyphCode}\n\n    startsAt (text, at, wanted, letter) = match byteAt wanted letter\n        Error _ => true\n        Success code => (byteAt text (satAdd at letter) ?: -1) == code && startsAt (text, at, wanted, satAdd letter 1)\n\n"
+    rules = [
+        substitute ("proportional", "Regular", "print \"${d}{Ligatures::proportional (\\\"a -> b\\\", 2, 45)} ${d}{Ligatures::proportional (\\\"fi\\\", 0, 102)} ${d}{Ligatures::proportional (\\\"ab\\\", 0, 97)}\"", "[1114855, 2] [1114600, 2] []"),
+        substitute ("mono", "Mono", "print \"${d}{Ligatures::mono (\\\"a -> b\\\", 2, 45)} ${d}{Ligatures::mono (\\\"!==\\\", 0, 33)} ${d}{Ligatures::mono (\\\"ab\\\", 0, 97)}\"", "[1114818, 2] [1114830, 3] []")
+    ]
+    forms = [
+        substitutedOutlines ("regularOutline", "Regular", "one = Ligatures::regularOutline 1114855\n    print \"${d}{one.advance} ${d}{startsWith (one.outline, \\\"M62 -316L62 -394\\\")} ${d}{(Ligatures::regularOutline 1114818).advance}\"", "1200.0 true 0.0"),
+        substitutedOutlines ("mediumOutline", "Medium", "print \"${d}{(Ligatures::mediumOutline 1114599).advance} ${d}{(Ligatures::mediumOutline 1114855).advance} ${d}{isEmpty ((Ligatures::mediumOutline 0).outline)}\"", "720.0 1200.0 true"),
+        substitutedOutlines ("semiboldOutline", "SemiBold", "print \"${d}{(Ligatures::semiboldOutline 1114599).advance} ${d}{(Ligatures::semiboldOutline 1114855).advance} ${d}{(Ligatures::semiboldOutline 0).advance}\"", "757.0 1200.0 0.0"),
+        substitutedOutlines ("monoOutline", "Mono", "print \"${d}{(Ligatures::monoOutline 1114830).advance} ${d}{(Ligatures::monoOutline 1114818).advance} ${d}{(Ligatures::monoOutline 0).advance}\"", "600.0 600.0 0.0")
+    ]
     head + join (listConcat rules forms) "\n"
 
 ligaturesFile = "${root}/src/ligatures.ospml"
@@ -139,14 +157,15 @@ reference (shared, row) = match mapGet shared row
     Success index => "row${index} ()"
     Error _ => "\"${row}\""
 
-spaced (name, weight, shared, rows) =
-    "    (** What follows Geist ${weight}'s character `code`, or nothing when every letter keeps its own width. *)\n    export ${name} code = match code\n${join (mapList (rows, \one => "        ${join one.codes " | "} => ${reference (shared, one.row)}")) "\n"}\n        _ => \"\"\n"
+spaced (name, weight, shared, rows, code, out) =
+    "${doc ("What follows Geist ${weight}'s character `code`, or nothing when every letter keeps its own width.", code, out)}    export ${name} code = match code\n${join (mapList (rows, \one => "        ${join one.codes " | "} => ${reference (shared, one.row)}")) "\n"}\n        _ => \"\"\n"
 
 slots codes =
     tail = listDrop codes 95
     join (mapList (range (0, listLength tail) |> toList, \index => "        ${listGet tail index ?: 0} => ${satAdd 95 index}")) "\n"
 
 writtenPairs () =
+    d = "$"
     codes = spacingCodes ()
     regular = spaceRows ("Regular", codes)
     medium = spaceRows ("Medium", codes)
@@ -155,8 +174,13 @@ writtenPairs () =
     numbers = range (0, listLength shared) |> toList
     keys = foldList (numbers, Map (), \(all, index) => mapSet all (listGet shared index ?: "") index)
     values = join (mapList (numbers, \index => "    row${index} () = \"${listGet shared index ?: ""}\"\n")) ""
-    head = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: how much closer Geist sets two letters, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Each letter's row: for every letter that may follow, two characters in base 40 from `0`, 800 thousandths too many. *)\nmodule Spacings\n    (** Where a row holds the character `code`, or -1. *)\n    export slot code = match code\n${slots codes}\n        _ => if code >= 32 && code < 127 => satSub code 32 else -1\n\n"
-    head + values + "\n" + join [spaced ("regular", "Regular", keys, regular), spaced ("medium", "Medium", keys, medium), spaced ("semibold", "SemiBold", keys, semibold)] "\n"
+    slotDoc = doc ("Where a row holds the character `code`, or -1.", "print \"${d}{Spacings::slot 32} ${d}{Spacings::slot 65} ${d}{Spacings::slot 126} ${d}{Spacings::slot 160} ${d}{Spacings::slot 31} ${d}{Spacings::slot 127}\"", "0 33 94 95 -1 -1")
+    head = "// Generated from fonts/ by tests/main.ospml with UPDATE=1: how much closer Geist sets two letters, under the SIL Open Font License in fonts/OFL.txt.\nnamespace shadcn_letters\n\n(** Each letter's row: for every letter that may follow, two characters in base 40 from `0`, 800 thousandths too many. *)\nmodule Spacings\n${slotDoc}    export slot code = match code\n${slots codes}\n        _ => if code >= 32 && code < 127 => satSub code 32 else -1\n\n"
+    head + values + "\n" + join [
+        spaced ("regular", "Regular", keys, regular, "print \"${d}{Letters::between (GeistRegular, 38, 47)} ${d}{Letters::between (GeistRegular, 65, 33)} ${d}{Spacings::regular 34 == Spacings::regular 39} ${d}{isEmpty (Spacings::regular 0)}\"", "0.0 -10.0 true true"),
+        spaced ("medium", "Medium", keys, medium, "print \"${d}{Letters::between (GeistMedium, 38, 47)} ${d}{Letters::between (GeistMedium, 65, 34)} ${d}{isEmpty (Spacings::medium 0)}\"", "0.0 -50.0 true"),
+        spaced ("semibold", "SemiBold", keys, semibold, "print \"${d}{Letters::between (GeistSemiBold, 38, 47)} ${d}{Letters::between (GeistSemiBold, 65, 34)} ${d}{isEmpty (Spacings::semibold 0)}\"", "0.0 -50.0 true")
+    ] "\n"
 
 pairsFile = "${root}/src/spacings.ospml"
 

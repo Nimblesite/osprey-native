@@ -9,7 +9,7 @@ module Slider
         Trait(name = TraitDataHorizontal, value = ValPresent),
         Trait(name = TraitDataOrientation, value = ValHorizontal)]
 
-    decorate (one : Element, vertical, off) =
+    decorate (one, vertical, off) =
         oriented = foldList (orientTraits vertical, one, \(el, t : Trait) => Elements::so (el, t.name, t.value))
         Elements::disabled (oriented, off)
 
@@ -39,7 +39,7 @@ module Slider
 
     spanExpr (r1, r2) = calcExpr (r2 - r1, -12.0 * (r2 - r1))
 
-    rangeClasses (values : List<float>, lo, hi, vertical) = match values
+    rangeClasses (values, lo, hi, vertical) = match values
         [] => if vertical => "absolute inset-x-0 bottom-0 h-0" else "relative start-0 w-0"
         [v] =>
             len = edgeExpr (ratio (v, lo, hi))
@@ -58,7 +58,9 @@ module Slider
     thumbAt (v, lo, hi, vertical, off) =
         edge = edgeExpr (ratio (v, lo, hi))
         pos = if vertical => "absolute left-1/2 bottom-${edge} -translate-x-1/2 translate-y-1/2" else "absolute top-1/2 start-${edge} -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2"
-        decorate (Elements::styled (Elements::part (TagSpan, SlotSliderThumb, [], []), pos), vertical, off)
+        raw = Elements::entry (TagInput, SlotSliderThumb, [], SliderRole, "", "", false)
+        input = Elements::disabled (Elements::styled (raw(slots = []), "size-full -m-px overflow-hidden border-0"), off)
+        decorate (Elements::styled (Elements::part (TagSpan, SlotSliderThumb, [], [input]), pos), vertical, off)
 
     build (values, lo, hi, vertical, off) =
         track = decorate (Elements::part (TagDiv, SlotSliderTrack, [], [rangeBox (values, lo, hi, vertical, off)]), vertical, off)
@@ -72,7 +74,11 @@ module Slider
     # Examples
 
     ```osprey
-    print (shadcn_ui::Slider::root ([75.0], 0.0, 100.0)).role
+    show () =
+        print (shadcn_ui::Slider::root ([75.0], 0.0, 100.0)).role
+    match try (show ())
+        Success done => done
+        Error fault => print fault
     ```
 
     ```output
@@ -86,7 +92,11 @@ module Slider
     # Examples
 
     ```osprey
-    print (shadcn_ui::Slider::disabled ([50.0], 0.0, 100.0)).facts.disabled
+    show () =
+        print (shadcn_ui::Slider::disabled ([50.0], 0.0, 100.0)).facts.disabled
+    match try (show ())
+        Success done => done
+        Error fault => print fault
     ```
 
     ```output
@@ -100,7 +110,11 @@ module Slider
     # Examples
 
     ```osprey
-    print (shadcn_ui::Slider::vertical ([50.0], 0.0, 100.0)).role
+    show () =
+        print (shadcn_ui::Slider::vertical ([50.0], 0.0, 100.0)).role
+    match try (show ())
+        Success done => done
+        Error fault => print fault
     ```
 
     ```output

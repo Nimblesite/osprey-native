@@ -17,7 +17,7 @@ module Popups
         Beyond => Before
 
     // The room between the anchor and the window's edge on one side.
-    room (side, anchor : Area, window : Area) = match side
+    room (side, anchor, window) = match side
         Above => anchor.top - window.top
         Below => bottom window - bottom anchor
         Before => anchor.left - window.left
@@ -39,7 +39,7 @@ module Popups
     // Where a menu opens that was asked for from the keyboard or by an agent: pointer coordinates are whole points.
     middle (area : Area) = Area(left = floor (area.left + area.wide / 2.0), top = floor (area.top + area.tall / 2.0), wide = 0.0, tall = 0.0)
 
-    beside (place, anchor : Area, window : Area, wide, tall) = match place
+    beside (place, anchor, window, wide, tall) = match place
         Covering | Insistent => window
         Aimed gap shift => beside (Beside(side = Beyond, lined = AtStart, gap = gap, shift = shift), middle anchor, window, wide, tall)
         Beside wanted lined gap shift =>
@@ -52,7 +52,18 @@ module Popups
                 Before => Area(left = anchor.left - gap - wide, top = down, wide = wide, tall = tall)
                 Beyond => Area(left = right anchor + gap, top = down, wide = wide, tall = tall)
 
-    (** What upstream's classes know of a popup's anchor and the window around it. *)
+    (** What upstream's classes know of a popup's anchor and the window around it.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Popups::variables (shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0), shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0))))
+    ```
+
+    ```output
+    4
+    ```
+    *)
     export variables (anchor : Area, window : Area) = [
         Attribute(key = "--anchor-width", value = "${anchor.wide}px"),
         Attribute(key = "--anchor-height", value = "${anchor.tall}px"),
@@ -64,10 +75,30 @@ module Popups
     snapped (place, box : Boxed) = match place
         Beside side _ _ _ => if !upright side => box else
             wide = floor (box.wide + 0.5)
-            box(spots = mapList (box.spots, \(spot : Spot) => if spot.box.node.dress.lay.turn == 45.0 => spot(x = (wide - spot.box.wide) / 2.0) else spot))
+            box(spots = mapList (box.spots, \(spot) => if spot.box.node.dress.lay.turn == 45.0 => spot(x = (wide - spot.box.wide) / 2.0) else spot))
         _ => box
 
-    (** The popup `node` laid out where it belongs in `window`. *)
+    (** The popup `node` laid out where it belongs in `window`.
+
+    # Examples
+
+    ```osprey
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (shadcn_ui::Popups::placed (shadcn_ui::Covering, mounted.box.node, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0), shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0))).x
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    0.0
+    ```
+    *)
     export placed (place, node : Grown, anchor, window : Area) = match place
         Covering | Insistent => Spot(x = window.left, y = window.top, box = Arranging::stage (node, window.wide, Some(value = window.tall)))
         _ =>
@@ -76,18 +107,22 @@ module Popups
             at = beside (place, anchor, window, box.wide, box.tall)
             Spot(x = floor (at.left + 0.5), y = floor (at.top + 0.5), box = box)
 
-    areaIn (box : Boxed, number) = match filterList (Reaches::everything (box, 0.0, 0.0), \(reached : Reached) => reached.piece.number == number)
+    areaIn (box, number) = match filterList (Reaches::everything (box, 0.0, 0.0), \(reached : Reached) => reached.piece.number == number)
         [reached, ..._] => Some(value = reached.area)
         [] => None
 
     (** A select popup laid out with its `itemNumber` text standing directly over the trigger's `triggerValue` area, clamped to `window`.
     # Examples
     ```osprey
-    bare = shadcn_ui::Grown(piece = shadcn_ui::Piece(number = 1, kind = shadcn_ui::Holder, style = 0, role = shadcn_ui::NoRole, facts = shadcn_ui::Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = shadcn_ui::Dress(lay = shadcn_ui::Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
-    trigger = shadcn_ui::Area(left = 200.0, top = 120.0, wide = 180.0, tall = 32.0)
-    window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 480.0)
-    spot = shadcn_ui::Popups::aligned (bare, trigger, trigger, 1, window, false)
-    print "${spot.x} ${spot.y}"
+    show () =
+        bare = shadcn_ui::Grown(piece = shadcn_ui::Piece(number = 1, kind = shadcn_ui::Holder, style = 0, role = shadcn_ui::NoRole, facts = shadcn_ui::Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = shadcn_ui::Dress(lay = shadcn_ui::Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
+        trigger = shadcn_ui::Area(left = 200.0, top = 120.0, wide = 180.0, tall = 32.0)
+        window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 480.0)
+        spot = shadcn_ui::Popups::aligned (bare, trigger, trigger, 1, window, false)
+        print "${spot.x} ${spot.y}"
+    match try (show ())
+        Success done => done
+        Error fault => print fault
     ```
     ```output
     200.0 120.0
@@ -118,9 +153,9 @@ module Popups
 
     pickedItem (one : Element) = if listContains one.slots SlotSelectItem && one.facts.selected => Some(value = one) else firstSome (mapList (one.kids, pickedItem))
 
-    alignsTrigger (one : Element) = !isEmpty (filterList (one.traits, \(trait : Trait) => trait.name == TraitDataAlignTrigger && trait.value == ValTrue))
+    alignsTrigger (one : Element) = !isEmpty (filterList (one.traits, \(trait) => trait.name == TraitDataAlignTrigger && trait.value == ValTrue))
 
-    alignedItemText (popup : Element) =
+    alignedItemText (popup) =
         item = match pickedItem popup
             Some chosen => Some(value = chosen)
             None => slotted (popup, SlotSelectItem)
@@ -145,21 +180,8 @@ module Popups
             None => anchorNumber
         None => anchorNumber
 
-    (** Places `popup` (`node`) according to its element traits: select item-aligned over `triggerValue`, context menu at the pointer spot, or standard `placed`.
-    # Examples
-    ```osprey
-    bare = shadcn_ui::Grown(piece = shadcn_ui::Piece(number = 1, kind = shadcn_ui::Holder, style = 0, role = shadcn_ui::NoRole, facts = shadcn_ui::Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = shadcn_ui::Dress(lay = shadcn_ui::Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
-    trigger = shadcn_ui::Area(left = 200.0, top = 120.0, wide = 180.0, tall = 32.0)
-    window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 480.0)
-    spot = shadcn_ui::Popups::positioned (shadcn_ui::Covering, shadcn_ui::Elements::group [], bare, trigger, trigger, window, false)
-    print "${spot.x} ${spot.y}"
-    ```
-    ```output
-    0.0 0.0
-    ```
-    *)
     // Places a Sonner toast inset `gap` points from an edge of its container `frame`.
-    toasted (place, node : Grown, frame : Area, window : Area) = match place
+    toasted (place, node, frame, window) = match place
         Beside side lined gap _ =>
             box = Arranging::popup (node, Arranging::fitted (node, frame.wide - gap * 2.0), Some(value = frame.tall))
             x = match lined
@@ -170,6 +192,23 @@ module Popups
             Spot(x = x, y = y, box = box)
         _ => placed (place, node, frame, window)
 
+    (** Places `popup` (`node`) according to its element traits: select item-aligned over `triggerValue`, context menu at the pointer spot, or standard `placed`.
+    # Examples
+    ```osprey
+    show () =
+        bare = shadcn_ui::Grown(piece = shadcn_ui::Piece(number = 1, kind = shadcn_ui::Holder, style = 0, role = shadcn_ui::NoRole, facts = shadcn_ui::Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = shadcn_ui::Dress(lay = shadcn_ui::Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
+        trigger = shadcn_ui::Area(left = 200.0, top = 120.0, wide = 180.0, tall = 32.0)
+        window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 480.0)
+        spot = shadcn_ui::Popups::positioned (shadcn_ui::Covering, shadcn_ui::Elements::group [], bare, trigger, trigger, window, false)
+        print "${spot.x} ${spot.y}"
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+    ```output
+    0.0 0.0
+    ```
+    *)
     export positioned (place, popup : Element, node : Grown, anchor : Area, triggerValue : Area, window : Area, mirrored) =
         if alignsTrigger popup => match alignedItemText popup
             Some itemNumber => aligned (node, anchor, triggerValue, itemNumber, window, mirrored)

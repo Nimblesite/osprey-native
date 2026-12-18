@@ -95,33 +95,39 @@ test ("changing display preserves the independently authored flex direction", \(
     expect (row.shape, shadcn_ui::RowWise)
     expect (row.reverse, false))
 
-inlinePicture () =
+inlinePicture (textSize, lineHeight, classes) =
     calm = shadcn_ui::Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
     line = shadcn_ui::Piece(number = 0, kind = shadcn_ui::Holder, style = 0, role = shadcn_ui::NoRole, facts = calm, label = "", text = "", href = "", art = -1, kids = [])
     first = line(number = 1, style = -1, kind = shadcn_ui::Said, text = "Find ")
     picture = line(number = 2, style = 2, kind = shadcn_ui::Picture, art = 2)
     last = first(number = 3, text = " here")
-    words = shadcn_ui::Dress(lay = laid "", rest = [design::SetTextSize(_0 = 14.0), design::SetLineHeight(_0 = 20.0)], lively = [])
-    image = shadcn_ui::Dress(lay = laid "inline-block size-[18px] mb-[-3.92px]", rest = [], lively = [])
+    words = shadcn_ui::Dress(lay = laid "", rest = [design::SetTextSize(_0 = textSize), design::SetLineHeight(_0 = lineHeight)], lively = [])
+    image = shadcn_ui::Dress(lay = laid classes, rest = [], lively = [])
     wardrobe = mapSet (mapSet (Map ()) "0" words) "2" image
     ink = design::Colours::clear ()
     grown = shadcn_ui::Growing::grown (wardrobe, ink, design::Styles::plain ink, line(kids = [first, picture, last]))
     shadcn_ui::Arranging::stage (grown, 320.0, None)
 
-inlinePositions (box : shadcn_ui::Boxed) = match box.spots
+inlinePositions (box : shadcn_ui::Boxed, expectedY, expectedWide) = match box.spots
     [picture] => match box.runs
         [first, second] =>
             space = shadcn_ui::Painter::wide (first.look, " ")
-            expect (abs (picture.y - 0.89) < 0.01, true)
+            expect (abs (picture.y - expectedY) < 0.01, true)
             expect (abs (picture.x - first.wide - space) < 0.01, true)
-            expect (abs (second.x - picture.x - 18.0 - space) < 0.01, true)
+            expect (abs (second.x - picture.x - expectedWide - space) < 0.01, true)
         _ => expect (listLength box.runs, 2)
     _ => expect (listLength box.spots, 1)
 
 inlineJourney () =
-    box = inlinePicture ()
+    box = inlinePicture (14.0, 20.0, "inline-block size-[18px] mb-[-3.92px]")
     expect (box.tall, 20.0)
-    inlinePositions box
+    inlinePositions (box, 0.89, 18.0)
+    centred = inlinePicture (14.0, 20.0, "inline-block size-4 align-middle")
+    expect (centred.tall, 20.0)
+    inlinePositions (centred, 3.276, 16.0)
+    compact = inlinePicture (12.0, 16.0, "inline-block size-3.5 align-middle")
+    expect (compact.tall, 16.0)
+    inlinePositions (compact, 1.808, 14.0)
 
 test ("an inline picture uses the surrounding font's spaces and its margin box baseline", \() =>
     ui::Runtime::checked inlineJourney)

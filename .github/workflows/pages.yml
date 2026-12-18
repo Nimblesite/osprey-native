@@ -71,6 +71,8 @@ jobs:
           key: &ferroui-page-tools-key ferroui-page-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Install binaryen (wasm-opt keeps the gallery under the browser's 8 MB main-thread limit, Nimblesite/osprey#668)
+        run: sudo apt-get install -y --no-install-recommends binaryen
       - name: Build
         env:
           PAGES_PATH_PREFIX: ${{ steps.pages.outputs.base_path }}/

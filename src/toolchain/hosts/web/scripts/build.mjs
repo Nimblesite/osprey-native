@@ -26,10 +26,13 @@ function option(name, fallback) {
   return fallback;
 }
 
-function compiled(app, out) {
+function compiled(app, out, optimised) {
   const wasm = path.join(out, "app.wasm");
   const compiler = process.env.OSPREY_BIN ?? path.join(repo, "target/release/osprey");
   execFileSync(compiler, [app, "--compile", "--target=wasm32", "--quiet", "--no-warnings", "-o", wasm], { stdio: "inherit" });
+  // A browser refuses to start a module over 8 MB on its main thread (Nimblesite/osprey#668), and the compiler's output is
+  // unoptimised: for the FerroUI gallery, binaryen's `wasm-opt` halves it, and must be on the PATH.
+  if (optimised) execFileSync("wasm-opt", ["-Oz", "--detect-features", wasm, "-o", wasm], { stdio: "inherit" });
   return readFileSync(wasm).toString("base64");
 }
 
@@ -105,7 +108,7 @@ mkdirSync(out, { recursive: true });
 execFileSync(process.execPath, [path.join(extension, "scripts/generate-native-abi.mjs")], { stdio: "inherit" });
 const canvasStyle = readFileSync(path.join(here, "../src/canvas.css"), "utf8");
 const painter = option("--ferroui", "");
-const wasm = kit === "" ? compiled(app, out) : "__OSPREY_APP_WASM__";
+const wasm = kit === "" ? compiled(app, out, painter !== "") : "__OSPREY_APP_WASM__";
 let files = { page: page(title, option("--argument", "")) };
 if (painter === "") {
   files = { ...files, style: (kit === "" ? faces(app) : "__OSPREY_FACES__") + await styles(out) + canvasStyle };

@@ -193,6 +193,8 @@ jobs:
         with:
           path: ~/.cache/osprey-native/ferroui-page/tools
           key: &ferroui-page-tools-key ferroui-page-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}
+      - name: Install binaryen (wasm-opt keeps the gallery under the browser's 8 MB main-thread limit, Nimblesite/osprey#668)
+        run: sudo apt-get install -y --no-install-recommends binaryen
       - name: Website build with the embedded FerroUI WASM gallery
         run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
       - name: Save FerroUI browser tools

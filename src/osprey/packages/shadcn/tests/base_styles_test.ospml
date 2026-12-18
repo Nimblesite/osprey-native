@@ -48,20 +48,20 @@ module BaseStylesTest
         expect (length (StyleTables::componentSlots shadcn_ui::ComponentButton), 1)
         expect (StyleTables::cnName shadcn_ui::CnButtonVariantGhost, "cn-button-variant-ghost")
 
+    checkRoundTrip (items, toStr, fromStr, bad, nonEmpty) =
+        forEachList (items, \item =>
+            spelling = toStr item
+            expect (!nonEmpty || spelling != "", true)
+            expect (fromStr spelling, Some(value = item)))
+        expect (fromStr bad, None)
+
     checkAllTraitsAndProps () =
         names = Traits::allNames ()
         vals = Traits::allValues ()
         expect (length names >= 80, true)
         expect (length vals >= 120, true)
-        forEachList (names, \t =>
-            spelling = StyleTables::traitName t
-            expect (spelling != "", true)
-            expect (Traits::fromName spelling, Some(value = t)))
-        expect (Traits::fromName "data-nonexistent-trait", None)
-        forEachList (vals, \v =>
-            spelling = StyleTables::traitValue v
-            expect (Traits::fromValue spelling, Some(value = v)))
-        expect (Traits::fromValue "nonexistent-trait-value", None)
+        checkRoundTrip (names, StyleTables::traitName, Traits::fromName, "data-nonexistent-trait", true)
+        checkRoundTrip (vals, StyleTables::traitValue, Traits::fromValue, "nonexistent-trait-value", false)
         props = StyleTables::allProps ()
         expect (length props >= 100, true)
         forEachList (props, \p =>
@@ -119,15 +119,16 @@ module BaseStylesTest
                 expect (length (shadcn::Utilities::read (theme, "bg-${stop}") ?: []), 1))
             expect (shadcn::Palette::colour "not-a-colour", Error(message = "unknown palette colour `not-a-colour`"))
             sized = \(cls, sz, lh) => { cls = cls, ops = [design::SetTextSize(_0 = sz), design::SetLineHeight(_0 = lh)] }
+            oneOp = \(cls, op) => { cls = cls, ops = [op] }
             forEachList ([
                 sized ("text-4xl", 36.0, 40.0),
                 sized ("text-3xl", 30.0, 36.0),
                 sized ("text-2xl", 24.0, 32.0),
                 sized ("text-xl", 20.0, 28.0),
                 sized ("text-9xl", 128.0, 128.0),
-                { cls = "leading-7", ops = [design::SetLineHeight(_0 = 28.0)] },
-                { cls = "leading-[1.5]", ops = [design::SetLeading(_0 = 1.5)] },
-                { cls = "leading-[28px]", ops = [design::SetLineHeight(_0 = 28.0)] },
+                oneOp ("leading-7", design::SetLineHeight(_0 = 28.0)),
+                oneOp ("leading-[1.5]", design::SetLeading(_0 = 1.5)),
+                oneOp ("leading-[28px]", design::SetLineHeight(_0 = 28.0)),
                 sized ("text-sm/6", 14.0, 24.0),
                 { cls = "text-sm/relaxed", ops = [design::SetTextSize(_0 = 14.0), design::SetLeading(_0 = 1.625)] }
             ], \row => expect (shadcn::Utilities::read (theme, row.cls), Success(value = row.ops)))

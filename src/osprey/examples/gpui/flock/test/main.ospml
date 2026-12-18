@@ -121,10 +121,12 @@ fixtureLaunch = ["--flock", "2"]
 
 reset () = perform Bench.drive (fresh ())
 
+driveHost move = hosted (\() => kept (move driven))
+
 // The app's first frame for the launch arguments the host gathered.
 beganIn arguments =
     reset ()
-    hosted (\() => kept (Drive::launched (driven, "macos", arguments)))
+    driveHost (\d => Drive::launched (d, "macos", arguments))
 
 // The fixture store in place of the launch's own, without a host event.
 stored (d, store) =
@@ -137,21 +139,21 @@ swap store = perform Bench.drive (stored (driven, store))
 frameSeconds = 0.0166667
 
 // One display frame, as the host's clock delivers it.
-frameStep () = hosted (\() => kept (Drive::frame (driven, frameSeconds)))
+frameStep () = driveHost (\d => Drive::frame (d, frameSeconds))
 
 frames count = forEachList (toList (range (0, count)), \_ => frameStep ())
 
 // One pointer position over the field's scene, pressed or released.
-pointerStep (x, y, down) = hosted (\() => kept (Drive::pointer (driven, x, y, down)))
+pointerStep (x, y, down) = driveHost (\d => Drive::pointer (d, x, y, down))
 
 // P or Escape: the scene's own pause key, as a real host names it ([GPUI-HOST-SCENE]).
-paused () = hosted (\() => kept (Drive::key (driven, "p", true)))
+paused () = pressed "p"
 
-pressed name = hosted (\() => kept (Drive::key (driven, name, true)))
+pressed name = driveHost (\d => Drive::key (d, name, true))
 
 // The bounded scores read the launch asked for, answered by the host.
 scoresRead () =
-    hosted (\() => kept (Drive::completed (driven, "scores:read", true, "")))
+    driveHost (\d => Drive::completed (d, "scores:read", true, ""))
     ranNow ()
 
 // A launch, the fixture store in place of the launch's own, then one typed input.
@@ -180,11 +182,11 @@ pair () = [bird (10.0, 20.0, 0.5, 0.1), bird (50.0, 60.0, 0.4, 0.2)]
 // One lone bird, no hawks, driven by `step`.
 loneEvent step = afterEvent ([bird (10.0, 20.0, 0.5, 0.1)], [], step)
 
-// One frame regression: `casesOf` the frame's store and scene.
-frameRound (name, birds, hawks, casesOf) = test (name, \() => ui::Runtime::checked (\() => bench (\() => each (casesOf (frameAfter (birds, hawks))))))
-
 // One regression: `casesOf` the state `produce` leaves.
 afterTest (name, produce, casesOf) = test (name, \() => ui::Runtime::checked (\() => bench (\() => each (casesOf (produce ())))))
+
+// One frame regression: `casesOf` the frame's store and scene.
+frameRound (name, birds, hawks, casesOf) = afterTest (name, \() => frameAfter (birds, hawks), casesOf)
 
 frameRound ("a frame moves every bird", pair (), [], \after => [caseOf "bird count" "2" (countText (birdsOf after)), caseOf "first bird moved" "false" (toString (birdXAt (after, 0) == 10.0)), caseOf "second bird moved" "false" (toString (birdXAt (after, 1) == 50.0))])
 frameRound ("a bird past x 290 is rescued and scores", [bird (289.9, 20.0, 1.2, 0.0), bird (50.0, 60.0, 0.4, 0.2)], [], \after => [caseOf "rescued bird count" "1" (countText (birdsOf after)), caseOf "score" "1" (toString (scoreOf after)), caseOf "round" "1" (toString (roundOf after))])
@@ -247,8 +249,10 @@ type Launch =
     args : List<string>
     want : string
 
+launchCase (label, args, want) = Launch(label = label, args = args, want = want)
+
 test ("the launch arguments size the first flock", \() => ui::Runtime::checked (\() =>
-    table = [Launch(label = "explicit size", args = ["--bench", "20", "--flock", "5000"], want = "5000"), Launch(label = "no arguments", args = [], want = "1000"), Launch(label = "missing size", args = ["--flock"], want = "1000"), Launch(label = "unparsable size", args = ["--flock", "lots"], want = "1000"), Launch(label = "zero size", args = ["--flock", "0"], want = "1000"), Launch(label = "oversized", args = ["--flock", "90000"], want = "20000")]
+    table = [launchCase ("explicit size", ["--bench", "20", "--flock", "5000"], "5000"), launchCase ("no arguments", [], "1000"), launchCase ("missing size", ["--flock"], "1000"), launchCase ("unparsable size", ["--flock", "lots"], "1000"), launchCase ("zero size", ["--flock", "0"], "1000"), launchCase ("oversized", ["--flock", "90000"], "20000")]
     sizes = mapList (table, \entry => caseOf entry.label entry.want (toString (Simulation::launchSize entry.args)))
     each (listConcat sizes [caseOf "sized store" "2000" (toString (length (Simulation::sizedStore 2000).world.birds))])))
 

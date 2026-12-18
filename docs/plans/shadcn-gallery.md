@@ -78,6 +78,10 @@ Source: `shadcn-ui/ui` (MIT) at `e6e247e855b0a72d056db5645541a39399ddf6da`, fold
 
 The preview renderer uses the package's typed Nova and Rhea style tables. The older C ABI catalogue uses New York v4.
 
+The pinned pages name 507 distinct previews. There are 498 authored fixtures, of which 411 appear in the shown registry.
+Nine previews still need fixtures: `calendar-hijri`, `calendar-time`, `date-picker-input`, `date-picker-natural-language`,
+`date-picker-time`, `questionnaire-animated`, `questionnaire-freeform`, `questionnaire-resume` and `questionnaire-shortcuts`.
+
 The Osprey content bundle preserves the pinned MDX and sidebar order for all 198 component pages. After updating the pin
 with `make _shadcn-gallery-content UPDATE=1`, regenerate the embedded sources from the repository root with
 `UPDATE_EMBEDDED=1 osprey test src/osprey/examples/shadcn_gallery/content/tests --filter "the generated Osprey bundle is current"`.

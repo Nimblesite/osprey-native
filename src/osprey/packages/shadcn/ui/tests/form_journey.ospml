@@ -177,15 +177,13 @@ module FormJourney
                 reopened = press (root, closed, picked)
                 expect (chosen (root, reopened, "Wednesday, January 6th, 2027"), true)
 
-    question (key, required, multiple, freeText, choices, condition) =
-        shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = multiple, freeText = freeText, choices = choices, condition = condition)
-
-    questions () = [
-    question (1, true, false, false, [10, 20], None),
-    question (2, true, false, false, [30, 40], Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))),
-    question (3, false, false, true, [], None),
-    question (4, true, true, false, [50, 60], None)
-    ]
+    questions () =
+        runtime = Questionnaire::singleQuestion (1, true, [10, 20])
+        environment = Questionnaire::singleQuestion (2, true, [30, 40])
+        constraints = Questionnaire::singleQuestion (3, false, [])
+        permissions = Questionnaire::singleQuestion (4, true, [50, 60])
+        cloud = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20)
+        [runtime, environment(condition = Some(value = cloud)), constraints(freeText = true), permissions(multiple = true)]
 
     rejects (answer, message) = match answer
         Error actual => expect (actual, message)
@@ -229,7 +227,7 @@ module FormJourney
                     _ => expect ("no saved constraint", "a saved free-text answer")
 
     guidance (label, step, choice, forward, action) =
-        stepChoice = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said label]), step, choice)
+        stepChoice = Questionnaire::choiceFor (step, choice, label)
         previous = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
         buttons = Questionnaire::actions [previous, Questionnaire::control (forward, action)]
         Questionnaire::panel (Questionnaire::item [Questionnaire::choices [stepChoice], Questionnaire::validation (), buttons], step)
@@ -264,7 +262,7 @@ module FormJourney
     guided () =
         runtime = "Native application"
         platform = "Desktop and web"
-        plan = [question (1, true, false, false, [10], None), question (2, true, false, false, [20], None)]
+        plan = [Questionnaire::singleQuestion (1, true, [10]), Questionnaire::singleQuestion (2, true, [20])]
         first = guidance (runtime, 1, 10, Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
         second = guidance (platform, 2, 20, Questionnaire::submit ([], []), shadcn_ui::QuestionnaireSubmitStep)
         message = Questionnaire::notification ("Your plan was submitted", [
@@ -308,7 +306,8 @@ module FormJourney
         second = guidance ("Staging environment", 2, 30, Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
         third = guidance ("Review first", 3, 40, Questionnaire::submit ([], []), shadcn_ui::QuestionnaireSubmitStep)
         cloud = Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))
-        questions = [question (1, true, false, false, [10, 20], None), question (2, true, false, false, [30], cloud), question (3, true, false, false, [40], None)]
+        dependent = Questionnaire::singleQuestion (2, true, [30])
+        questions = [Questionnaire::singleQuestion (1, true, [10, 20]), dependent(condition = cloud), Questionnaire::singleQuestion (3, true, [40])]
         saved = shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [10]))
         match Questionnaire::guided (questions, 1, [saved], [Questionnaire::currentProgress (), first, second, third])
             Error message => expect (message, "a mounted conditional questionnaire")
@@ -336,9 +335,9 @@ module FormJourney
         confirmation = "Permissions saved"
         go = Questionnaire::submit ([], [Elements::said save])
         advance = Questionnaire::guarded (go, shadcn_ui::QuestionnaireSubmitStep)
-        choice = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said answer]), 1, 10)
+        choice = Questionnaire::choiceFor (1, 10, answer)
         done = Questionnaire::notification (confirmation, [])
-        plan = [question (1, true, false, false, [10], None)]
+        plan = [Questionnaire::singleQuestion (1, true, [10])]
         match Questionnaire::guided (plan, 1, [], [Questionnaire::choices [choice], advance, done])
             Error message => expect (message, "a questionnaire with guarded navigation")
             Success form => guardedTour (form, answer, save, confirmation)
@@ -366,13 +365,13 @@ module FormJourney
         button = shadcn_ui::Modals::trigger shadcn_ui::ModalDialog (shadcn_ui::Button::root ([], [Elements::said trigger]))
         start = Questionnaire::control (button, shadcn_ui::QuestionnaireReset)
         save = Questionnaire::submitDialog (Questionnaire::submit ([], [Elements::said accept]))
-        option = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said answer]), 1, 10)
+        option = Questionnaire::choiceFor (1, 10, answer)
         form = Questionnaire::root [option, Questionnaire::validation (), save]
         popup = shadcn_ui::Modals::root shadcn_ui::ModalDialog [start, shadcn_ui::Dialog::content ("", [form])]
         confirmation = "Clarification accepted"
         notice = Questionnaire::notification (confirmation, [])
         page = Elements::group [popup, notice]
-        plan = [question (1, true, false, false, [10], None)]
+        plan = [Questionnaire::singleQuestion (1, true, [10])]
         match Questionnaire::hosted (plan, 1, [], page)
             Error message => expect (message, "a questionnaire in a dialog")
             Success view => dialogTour (view, trigger, accept, answer, confirmation)

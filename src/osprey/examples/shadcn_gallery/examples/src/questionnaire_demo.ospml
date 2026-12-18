@@ -3,49 +3,50 @@ namespace shadcn_examples
 
 import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
 
 (** Upstream's `questionnaire-demo`: a direction with a free-text answer, many progress signals, then a timing. *)
 module QuestionnaireDemo
     questions () = [
-        QuestionnaireSamples::question (1, true, false, true, [10, 20, 30]),
-        QuestionnaireSamples::question (2, false, true, false, [40, 50, 60, 70]),
-        QuestionnaireSamples::question (3, true, false, false, [80, 90, 100])
+        QuestionnaireSteps::question (1, true, false, true, [10, 20, 30]),
+        QuestionnaireSteps::question (2, false, true, false, [40, 50, 60, 70]),
+        QuestionnaireSteps::question (3, true, false, false, [80, 90, 100])
     ]
 
     way (letter, value, label, notes) =
         words = [TypographySamples::spanStyled ("font-medium", label), TypographySamples::spanStyled ("text-muted-foreground", notes)]
-        QuestionnaireSamples::bound (false, 1, letter, value, words)
+        QuestionnaireSteps::bound (false, 1, letter, value, words)
 
-    boundPlain (many, q, letter, value, label) = QuestionnaireSamples::bound (many, q, letter, value, [Elements::said label])
+    boundPlain (many, q, letter, value, label) = QuestionnaireSteps::bound (many, q, letter, value, [Elements::said label])
 
     page (number, one, buttons) =
         Questionnaire::panel (Elements::group [Questionnaire::progress (number, 3), one, Questionnaire::actions buttons], number)
 
-    direction () = page (1, QuestionnaireSamples::item ("What should the agent build next?", "Choose a direction or describe another task.", [
+    direction () = page (1, QuestionnaireSteps::item ("What should the agent build next?", "Choose a direction or describe another task.", [
         way ("A", 10, "Tool call timeline", "Show what the agent ran and what came back."),
         way ("B", 20, "Approval checkpoints", "Ask before sensitive or destructive actions."),
         way ("C", 30, "Sub-agent handoffs", "Make delegated work and results easier to follow."),
         Questionnaire::input ("Another agent feature", "Describe another feature…")
-    ]), [QuestionnaireSamples::nextNamed "Next"])
+    ]), [QuestionnaireSteps::nextNamed "Next"])
 
-    signals () = page (2, QuestionnaireSamples::item ("What should every progress update include?", "Select all that apply, or skip this question.", [
+    signals () = page (2, QuestionnaireSteps::item ("What should every progress update include?", "Select all that apply, or skip this question.", [
         boundPlain (true, 2, "A", 40, "Progress"),
         boundPlain (true, 2, "B", 50, "Decisions"),
         boundPlain (true, 2, "C", 60, "Risks"),
         boundPlain (true, 2, "D", 70, "Next step")
-    ]), [QuestionnaireSamples::back (), QuestionnaireSamples::skip (), QuestionnaireSamples::nextNamed "Next"])
+    ]), [QuestionnaireSteps::back (), QuestionnaireSteps::skip (), QuestionnaireSteps::nextNamed "Next"])
 
-    begins () = page (3, QuestionnaireSamples::item ("When should work begin?", "Choose when the agent should begin the work.", [
+    begins () = page (3, QuestionnaireSteps::item ("When should work begin?", "Choose when the agent should begin the work.", [
         boundPlain (false, 3, "A", 80, "Start now"),
         boundPlain (false, 3, "B", 90, "Next development cycle"),
         boundPlain (false, 3, "C", 100, "Add it to the backlog")
-    ]), [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Save plan"])
+    ]), [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Save plan"])
 
     saved () = Questionnaire::notification ("Agent plan saved", [
-        QuestionnaireSamples::summary (1, "Direction", [10, 20, 30], ["tool-calls", "approvals", "handoffs"]),
-        QuestionnaireSamples::summary (2, "Progress signals", [40, 50, 60, 70], ["progress", "decisions", "risks", "next-step"]),
-        QuestionnaireSamples::summary (3, "Timing", [80, 90, 100], ["now", "next-cycle", "backlog"])
+        QuestionnaireSteps::summary (1, "Direction", [10, 20, 30], ["tool-calls", "approvals", "handoffs"]),
+        QuestionnaireSteps::summary (2, "Progress signals", [40, 50, 60, 70], ["progress", "decisions", "risks", "next-step"]),
+        QuestionnaireSteps::summary (3, "Timing", [80, 90, 100], ["now", "next-cycle", "backlog"])
     ])
 
     (** What the example shows. *)
-    export view () = QuestionnaireSamples::guided (questions (), 1, [], [direction (), signals (), begins (), saved ()])
+    export view () = QuestionnaireSteps::guided (questions (), 1, [], [direction (), signals (), begins (), saved ()])

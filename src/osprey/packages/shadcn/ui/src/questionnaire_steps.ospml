@@ -1,0 +1,233 @@
+// [SHADCN-COMPONENTS] Builds Questionnaire actions and active steps.
+namespace shadcn_ui
+
+(** Shared Questionnaire controls, panels, and guided/hosted wrappers. *)
+module QuestionnaireSteps
+    (** Previous-step button.
+
+    # Examples
+
+    ```osprey
+    print (Elements::heard (QuestionnaireSteps::back ()))
+    ```
+
+    ```output
+    Previous
+    ```
+    *)
+    export back () = Questionnaire::control (Questionnaire::previous ([], []), QuestionnairePreviousStep)
+
+    (** Next-step button with an explicit label.
+
+    # Examples
+
+    ```osprey
+    print (Elements::heard (QuestionnaireSteps::nextNamed "Review"))
+    ```
+
+    ```output
+    Review
+    ```
+    *)
+    export nextNamed label = Questionnaire::control (Questionnaire::next ([], [Elements::said label]), QuestionnaireNextStep)
+
+    (** Default Next-step button.
+
+    # Examples
+
+    ```osprey
+    print (Elements::heard (QuestionnaireSteps::next ()))
+    ```
+
+    ```output
+    Next
+    ```
+    *)
+    export next () = nextNamed "Next"
+
+    (** Skip-step button.
+
+    # Examples
+
+    ```osprey
+    print (Elements::heard (QuestionnaireSteps::skip ()))
+    ```
+
+    ```output
+    Skip
+    ```
+    *)
+    export skip () = Questionnaire::control (Questionnaire::skip ([], []), QuestionnaireSkipStep)
+
+    (** Submit-step button with a label.
+
+    # Examples
+
+    ```osprey
+    print (Elements::heard (QuestionnaireSteps::submit "Save plan"))
+    ```
+
+    ```output
+    Save plan
+    ```
+    *)
+    export submit label = Questionnaire::control (Questionnaire::submit ([], [Elements::said label]), QuestionnaireSubmitStep)
+
+    (** Builds an unconditional QuestionnaireQuestion record.
+
+    # Examples
+
+    ```osprey
+    print (QuestionnaireSteps::question (1, true, false, false, [7, 8])).choices
+    ```
+
+    ```output
+    [7, 8]
+    ```
+    *)
+    export question (key, required, many, freeText, choices) =
+        QuestionnaireQuestion(key = key, required = required, multiple = many, freeText = freeText, choices = choices, condition = None)
+
+    (** Binds a shortcut-labelled single or multiple choice to a question answer.
+
+    # Examples
+
+    ```osprey
+    print (QuestionnaireSteps::bound (false, 1, "A", 7, [Elements::said "Tests"])).slots
+    ```
+
+    ```output
+    [SlotQuestionnaireChoice]
+    ```
+    *)
+    export bound (many, number, letter, value, kids) =
+        one = if many => Questionnaire::multiple (Some(value = letter), kids) else Questionnaire::choice (Some(value = letter), kids)
+        Questionnaire::bindChoice (one, number, value)
+
+    (** Prompt-based questionnaire panel with actions.
+
+    # Examples
+
+    ```osprey
+    view = QuestionnaireSteps::page (1, "What changed?", None, [], true, [QuestionnaireSteps::next ()])
+    print (length view.kids)
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export page (number, heading, notes, options, validates, actions) =
+        prompt = Questionnaire::prompt (heading, notes, options, validates)
+        Questionnaire::panel (Elements::group [prompt, Questionnaire::actions actions], number)
+
+    (** Title + description + choices + validation Questionnaire item.
+
+    # Examples
+
+    ```osprey
+    print (QuestionnaireSteps::item ("Scope?", "Choose where to work.", [])).slots
+    ```
+
+    ```output
+    [SlotQuestionnaireItem]
+    ```
+    *)
+    export item (title, notes, choices) = Questionnaire::item [
+        Questionnaire::title [Elements::said title],
+        Questionnaire::description [Elements::said notes],
+        Questionnaire::choices choices,
+        Questionnaire::validation ()
+    ]
+
+    segment current = \index =>
+        fill = if index < current => "bg-primary" else "bg-muted"
+        Elements::plain (TagSpan, "h-1.5 flex-1 rounded-full ${fill}", [])
+
+    (** A full-width progress row with one segment per step, plus the caller's status text.
+
+    # Examples
+
+    ```osprey
+    print (QuestionnaireSteps::segmentedProgress (2, 4, "Checkpoint 2 of 4")).slots
+    ```
+
+    ```output
+    [SlotQuestionnaireProgress]
+    ```
+    *)
+    export segmentedProgress (current, total, label) =
+        segments = mapList (toList (range (0, total)), segment current)
+        ticks = Elements::box ("mb-2 flex gap-1.5", segments)
+        caption = Elements::plain (TagSpan, "", [Elements::said label])
+        Elements::styled (Questionnaire::progressWith [ticks, caption], "w-full")
+
+    forDisplay result = match result
+        Success form => form
+        Error message => Elements::said message
+
+    (** Renders a guided questionnaire centered at max-w-md, or its error message.
+
+    # Examples
+
+    ```osprey
+    questions = [QuestionnaireSteps::question (1, true, false, false, [7])]
+    print (QuestionnaireSteps::guided (questions, 1, [], [])).slots
+    ```
+
+    ```output
+    [SlotQuestionnaire]
+    ```
+    *)
+    export guided (questions, start, answers, kids) =
+        form = Elements::styled (Questionnaire::root kids, "mx-auto max-w-md")
+        forDisplay (Questionnaire::hosted (questions, start, answers, form))
+
+    (** Renders a hosted questionnaire, or its error message.
+
+    # Examples
+
+    ```osprey
+    questions = [QuestionnaireSteps::question (1, true, false, false, [7])]
+    print (QuestionnaireSteps::hosted (questions, 1, [], Questionnaire::root [])).slots
+    ```
+
+    ```output
+    [SlotQuestionnaire]
+    ```
+    *)
+    export hosted (questions, start, answers, content) = forDisplay (Questionnaire::hosted (questions, start, answers, content))
+
+    pairs (ids, words) = match ids
+        [key, ...keys] => match words
+            [label, ...labels] => listPrepend (pairs (keys, labels)) (Questionnaire::summaryChoice (key, label))
+            [] => []
+        [] => []
+
+    (** Builds `Questionnaire::choiceFor` options for question `q` from paired IDs and labels, stopping at the end of the shorter list.
+
+    # Examples
+
+    ```osprey
+    print (length (QuestionnaireSteps::choices (1, [7, 8], ["Tests"])))
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export choices (q, ids, labels) = mapList (pairs (ids, labels), \(one : QuestionnaireSummaryChoice) => Questionnaire::choiceFor (q, one.choice, one.text))
+
+    (** Builds a `Questionnaire::summaryField` from paired IDs and labels, stopping at the end of the shorter list.
+
+    # Examples
+
+    ```osprey
+    print (QuestionnaireSteps::summary (1, "Scope", [7], ["Tests"])).label
+    ```
+
+    ```output
+    Scope
+    ```
+    *)
+    export summary (q, title, ids, slugs) = Questionnaire::summaryField (q, title, pairs (ids, slugs))

@@ -4,12 +4,13 @@ namespace shadcn_examples
 import shadcn_ui::Card
 import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
 
 (** Upstream's `questionnaire-card`: a task and its handoff, each in the card's header and content, with the actions in the footer. *)
 module QuestionnaireCard
     questions () = [Questionnaire::singleQuestion (1, true, [10, 20, 30]), Questionnaire::singleQuestion (2, true, [40, 50, 60])]
 
-    bound (number, digit, value, label) = QuestionnaireSamples::bound (false, number, digit, value, [Elements::said label])
+    bound (number, digit, value, label) = QuestionnaireSteps::bound (false, number, digit, value, [Elements::said label])
 
     item (number, title, notes, choices) = Questionnaire::item [
         Card::header [
@@ -35,11 +36,11 @@ module QuestionnaireCard
     ]), 2)
 
     created () = Questionnaire::notification ("Agent task created", [
-        QuestionnaireSamples::summary (1, "Task", [10, 20, 30], ["fix", "refactor", "docs"]),
-        QuestionnaireSamples::summary (2, "Handoff", [40, 50, 60], ["summary", "files", "review"])
+        QuestionnaireSteps::summary (1, "Task", [10, 20, 30], ["fix", "refactor", "docs"]),
+        QuestionnaireSteps::summary (2, "Handoff", [40, 50, 60], ["summary", "files", "review"])
     ])
 
     (** What the example shows. *)
     export view () =
-        footer = Card::footer [actions (1, [QuestionnaireSamples::nextNamed "Next"]), actions (2, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Create task"])]
-        QuestionnaireSamples::guided (questions (), 1, [], [Card::root ([], [task (), handoff (), footer]), created ()])
+        footer = Card::footer [actions (1, [QuestionnaireSteps::nextNamed "Next"]), actions (2, [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Create task"])]
+        QuestionnaireSteps::guided (questions (), 1, [], [Card::root ([], [task (), handoff (), footer]), created ()])

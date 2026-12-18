@@ -5,6 +5,7 @@ import shadcn_ui::Button
 import shadcn_ui::Dialog
 import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
 
 (** An agent clarification form presented as a dialog. *)
 module QuestionnaireDialog
@@ -21,12 +22,12 @@ module QuestionnaireDialog
 
     scope () =
         options = [Questionnaire::choiceFor (1, 10, "Component only"), Questionnaire::choiceFor (1, 11, "Complete feature directory"), Questionnaire::choiceFor (1, 12, "Any related workspace file")]
-        page (1, "Which files are in scope?", "Choose how broadly the agent can update the workspace.", options, [QuestionnaireSamples::next ()])
+        page (1, "Which files are in scope?", "Choose how broadly the agent can update the workspace.", options, [QuestionnaireSteps::next ()])
 
     tests () =
         options = [Questionnaire::choiceFor (2, 20, "Targeted tests"), Questionnaire::choiceFor (2, 21, "Package tests"), Questionnaire::choiceFor (2, 22, "Full workspace verification")]
         submit = Questionnaire::submitDialog (Questionnaire::submit ([], [Elements::said "Send answer"]))
-        page (2, "How much verification is needed?", "Choose the checks the agent should run before handoff.", options, [QuestionnaireSamples::back (), submit])
+        page (2, "How much verification is needed?", "Choose the checks the agent should run before handoff.", options, [QuestionnaireSteps::back (), submit])
 
     sent () =
         value = Questionnaire::summaryChoice
@@ -40,4 +41,4 @@ module QuestionnaireDialog
         questions = [Questionnaire::singleQuestion (1, true, [10, 11, 12]), Questionnaire::singleQuestion (2, true, [20, 21, 22])]
         trigger = Questionnaire::control (Dialog::trigger (outline "Open clarification"), shadcn_ui::QuestionnaireReset)
         form = Questionnaire::root [scope (), tests ()]
-        QuestionnaireSamples::hosted (questions, 1, [], Elements::group [Dialog::root [trigger, Dialog::content ("", [form])], sent ()])
+        QuestionnaireSteps::hosted (questions, 1, [], Elements::group [Dialog::root [trigger, Dialog::content ("", [form])], sent ()])

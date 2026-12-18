@@ -3,24 +3,17 @@ namespace shadcn_examples
 
 import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
 
 (** A pull request plan with a four-step progress indicator. *)
 module QuestionnaireProgress
-    segment current = \index =>
-        fill = if index < current => "bg-primary" else "bg-muted"
-        Elements::plain (shadcn_ui::TagSpan, "h-1.5 flex-1 rounded-full ${fill}", [])
-
-    progress current =
-        ticks = Elements::box ("mb-2 flex gap-1.5", mapList (range (0, 4) |> toList, segment current))
-        label = TypographySamples::spanStyled ("", "Checkpoint ${current} of 4")
-        Elements::styled (Questionnaire::progressWith [ticks, label], "w-full")
-
     buttons current =
-        Questionnaire::actions (if current == 1 => [QuestionnaireSamples::next ()] else if current == 4 => [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Finish plan"] else [QuestionnaireSamples::back (), QuestionnaireSamples::next ()])
+        Questionnaire::actions (if current == 1 => [QuestionnaireSteps::next ()] else if current == 4 => [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Finish plan"] else [QuestionnaireSteps::back (), QuestionnaireSteps::next ()])
 
     step (key, text, options) =
         item = Questionnaire::item [Questionnaire::title [Elements::said text], Questionnaire::choices options, Questionnaire::validation ()]
-        Questionnaire::panel (Elements::group [progress key, item, buttons key], key)
+        progress = QuestionnaireSteps::segmentedProgress (key, 4, "Checkpoint ${key} of 4")
+        Questionnaire::panel (Elements::group [progress, item, buttons key], key)
 
     scopes () = step (1, "How large is the change?", [Questionnaire::choiceFor (1, 10, "Small patch"), Questionnaire::choiceFor (1, 20, "Feature-sized change"), Questionnaire::choiceFor (1, 30, "Cross-package change")])
 
@@ -42,4 +35,4 @@ module QuestionnaireProgress
     (** What the example shows. *)
     export view () =
         questions = [Questionnaire::singleQuestion (1, true, [10, 20, 30]), Questionnaire::singleQuestion (2, true, [40, 50, 60]), Questionnaire::singleQuestion (3, true, [70, 80, 90]), Questionnaire::singleQuestion (4, true, [100, 110, 120])]
-        QuestionnaireSamples::guided (questions, 1, [], [scopes (), commits (), tests (), delivery (), saved ()])
+        QuestionnaireSteps::guided (questions, 1, [], [scopes (), commits (), tests (), delivery (), saved ()])

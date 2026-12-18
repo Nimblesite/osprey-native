@@ -4,6 +4,7 @@ namespace shadcn_examples
 import shadcn_ui::Button
 import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
 
 (** An agent permissions form whose navigation depends on the current answer. *)
 module QuestionnaireNavigationState
@@ -12,23 +13,23 @@ module QuestionnaireNavigationState
 
     permission () =
         hint = Some(value = "Next is intentionally disabled until an answer is selected.")
-        options = QuestionnaireSamples::choices (1, permIds (), ["Project files", "Project files and tests", "Files, tests, and configuration"])
+        options = QuestionnaireSteps::choices (1, permIds (), ["Project files", "Project files and tests", "Files, tests, and configuration"])
         next = Elements::styled (Questionnaire::next ([Button::secondary ()], []), "data-[status=unanswered]:opacity-50")
         go = Questionnaire::guarded (next, shadcn_ui::QuestionnaireNextStep)
-        QuestionnaireSamples::page (1, "What may the agent modify?", hint, options, true, [go])
+        QuestionnaireSteps::page (1, "What may the agent modify?", hint, options, true, [go])
 
     verification () =
-        options = QuestionnaireSamples::choices (2, verifyIds (), ["Tests", "Tests and types", "Tests, types, and visual QA"])
+        options = QuestionnaireSteps::choices (2, verifyIds (), ["Tests", "Tests and types", "Tests, types, and visual QA"])
         finish = Questionnaire::submit ([], [Elements::said "Save permissions"])
         save = Questionnaire::guarded (finish, shadcn_ui::QuestionnaireSubmitStep)
-        QuestionnaireSamples::page (2, "What must pass before completion?", None, options, true, [QuestionnaireSamples::back (), save])
+        QuestionnaireSteps::page (2, "What must pass before completion?", None, options, true, [QuestionnaireSteps::back (), save])
 
     saved () = Questionnaire::notification ("Permissions saved", [
-        QuestionnaireSamples::summary (1, "Permission", permIds (), ["files", "tests", "config"]),
-        QuestionnaireSamples::summary (2, "Verification", verifyIds (), ["tests", "types", "all"])
+        QuestionnaireSteps::summary (1, "Permission", permIds (), ["files", "tests", "config"]),
+        QuestionnaireSteps::summary (2, "Verification", verifyIds (), ["tests", "types", "all"])
     ])
 
     (** What the example shows. *)
     export view () =
         questions = [Questionnaire::singleQuestion (1, true, permIds ()), Questionnaire::singleQuestion (2, true, verifyIds ())]
-        QuestionnaireSamples::guided (questions, 1, [], [Questionnaire::currentProgress (), permission (), verification (), saved ()])
+        QuestionnaireSteps::guided (questions, 1, [], [Questionnaire::currentProgress (), permission (), verification (), saved ()])

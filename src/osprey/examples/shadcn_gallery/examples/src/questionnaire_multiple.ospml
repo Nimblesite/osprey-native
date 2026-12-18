@@ -3,19 +3,20 @@ namespace shadcn_examples
 
 import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
 
 (** Upstream's `questionnaire-multiple`: one required question, answered with as many sources as apply. *)
 module QuestionnaireMultiple
-    source (letter, value, label) = QuestionnaireSamples::bound (true, 1, letter, value, [Elements::said label])
+    source (letter, value, label) = QuestionnaireSteps::bound (true, 1, letter, value, [Elements::said label])
 
     asked () =
-        one = QuestionnaireSamples::item ("What context should the agent inspect?", "Select every source that may affect the implementation.", [
+        one = QuestionnaireSteps::item ("What context should the agent inspect?", "Select every source that may affect the implementation.", [
             source ("A", 10, "Relevant source files"),
             source ("B", 20, "Existing tests"),
             source ("C", 30, "Architecture documentation"),
             source ("D", 40, "Recent commit history")
         ])
-        Questionnaire::panel (Elements::group [one, Questionnaire::actions [QuestionnaireSamples::submit "Share context"]], 1)
+        Questionnaire::panel (Elements::group [one, Questionnaire::actions [QuestionnaireSteps::submit "Share context"]], 1)
 
     shared () =
         values = Questionnaire::summaryChoice
@@ -24,4 +25,4 @@ module QuestionnaireMultiple
         ])
 
     (** What the example shows. *)
-    export view () = QuestionnaireSamples::guided ([QuestionnaireSamples::question (1, true, true, false, [10, 20, 30, 40])], 1, [], [asked (), shared ()])
+    export view () = QuestionnaireSteps::guided ([QuestionnaireSteps::question (1, true, true, false, [10, 20, 30, 40])], 1, [], [asked (), shared ()])

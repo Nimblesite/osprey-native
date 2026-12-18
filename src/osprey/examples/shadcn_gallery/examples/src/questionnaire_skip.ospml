@@ -2,6 +2,7 @@
 namespace shadcn_examples
 
 import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
 
 (** An agent brief whose constraints step may be skipped. *)
 module QuestionnaireSkip
@@ -9,21 +10,21 @@ module QuestionnaireSkip
     constraintIds () = [40, 50, 60]
     reviewIds () = [70, 80, 90]
 
-    task () = QuestionnaireSamples::page (1, "What kind of change is this?", Some(value = "Choose the category that best describes the work."), QuestionnaireSamples::choices (1, taskIds (), ["New feature", "Bug fix", "Refactor"]), true, [QuestionnaireSamples::next ()])
+    task () = QuestionnaireSteps::page (1, "What kind of change is this?", Some(value = "Choose the category that best describes the work."), QuestionnaireSteps::choices (1, taskIds (), ["New feature", "Bug fix", "Refactor"]), true, [QuestionnaireSteps::next ()])
 
-    constraints () = QuestionnaireSamples::page (2, "Are there any implementation constraints?", Some(value = "Answer if needed, or intentionally skip this question."), listAppend (QuestionnaireSamples::choices (2, constraintIds (), ["Do not add dependencies", "Do not change the database", "Preserve the public API"])) (Questionnaire::input ("Another implementation constraint", "Describe another constraint…")), false, [QuestionnaireSamples::back (), QuestionnaireSamples::skip (), QuestionnaireSamples::next ()])
+    constraints () = QuestionnaireSteps::page (2, "Are there any implementation constraints?", Some(value = "Answer if needed, or intentionally skip this question."), listAppend (QuestionnaireSteps::choices (2, constraintIds (), ["Do not add dependencies", "Do not change the database", "Preserve the public API"])) (Questionnaire::input ("Another implementation constraint", "Describe another constraint…")), false, [QuestionnaireSteps::back (), QuestionnaireSteps::skip (), QuestionnaireSteps::next ()])
 
-    review () = QuestionnaireSamples::page (3, "How should the work be reviewed?", Some(value = "Choose the checks the agent should complete before handoff."), QuestionnaireSamples::choices (3, reviewIds (), ["Run the test suite", "Review the final diff", "Tests and diff review"]), true, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Submit brief"])
+    review () = QuestionnaireSteps::page (3, "How should the work be reviewed?", Some(value = "Choose the checks the agent should complete before handoff."), QuestionnaireSteps::choices (3, reviewIds (), ["Run the test suite", "Review the final diff", "Tests and diff review"]), true, [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Submit brief"])
 
     saved () =
-        notes = QuestionnaireSamples::summary (2, "Constraints", constraintIds (), ["no-dependencies", "no-migrations", "preserve-api"])
+        notes = QuestionnaireSteps::summary (2, "Constraints", constraintIds (), ["no-dependencies", "no-migrations", "preserve-api"])
         Questionnaire::notification ("Agent brief submitted", [
-            QuestionnaireSamples::summary (1, "Task", taskIds (), ["feature", "fix", "refactor"]),
+            QuestionnaireSteps::summary (1, "Task", taskIds (), ["feature", "fix", "refactor"]),
             notes(skipped = "Skipped"),
-            QuestionnaireSamples::summary (3, "Review", reviewIds (), ["tests", "diff", "both"])
+            QuestionnaireSteps::summary (3, "Review", reviewIds (), ["tests", "diff", "both"])
         ])
 
     (** What the example shows. *)
     export view () =
-        questions = [QuestionnaireSamples::question (1, true, false, false, taskIds ()), QuestionnaireSamples::question (2, false, false, true, constraintIds ()), QuestionnaireSamples::question (3, true, false, false, reviewIds ())]
-        QuestionnaireSamples::guided (questions, 1, [], [Questionnaire::currentProgress (), task (), constraints (), review (), saved ()])
+        questions = [QuestionnaireSteps::question (1, true, false, false, taskIds ()), QuestionnaireSteps::question (2, false, false, true, constraintIds ()), QuestionnaireSteps::question (3, true, false, false, reviewIds ())]
+        QuestionnaireSteps::guided (questions, 1, [], [Questionnaire::currentProgress (), task (), constraints (), review (), saved ()])

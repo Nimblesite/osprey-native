@@ -16,10 +16,7 @@ module QuestionnaireProgress
         Elements::styled (Questionnaire::progressWith [ticks, label], "w-full")
 
     buttons current =
-        back = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
-        next = Questionnaire::control (Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
-        finish = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Finish plan"]), shadcn_ui::QuestionnaireSubmitStep)
-        Questionnaire::actions (if current == 1 => [next] else if current == 4 => [back, finish] else [back, next])
+        Questionnaire::actions (if current == 1 => [QuestionnaireSamples::next ()] else if current == 4 => [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Finish plan"] else [QuestionnaireSamples::back (), QuestionnaireSamples::next ()])
 
     step (key, text, options) =
         item = Questionnaire::item [Questionnaire::title [Elements::said text], Questionnaire::choices options, Questionnaire::validation ()]
@@ -36,15 +33,13 @@ module QuestionnaireProgress
     saved () =
         value = Questionnaire::summaryChoice
         Questionnaire::notification ("Pull request plan ready", [
-        Questionnaire::summaryField (1, "Scope", [value (10, "small"), value (20, "medium"), value (30, "large")]),
-        Questionnaire::summaryField (2, "Commits", [value (40, "single"), value (50, "logical"), value (60, "squash")]),
-        Questionnaire::summaryField (3, "Tests", [value (70, "targeted"), value (80, "package"), value (90, "workspace")]),
-        Questionnaire::summaryField (4, "Delivery", [value (100, "patch"), value (110, "commit"), value (120, "branch")])
+            Questionnaire::summaryField (1, "Scope", [value (10, "small"), value (20, "medium"), value (30, "large")]),
+            Questionnaire::summaryField (2, "Commits", [value (40, "single"), value (50, "logical"), value (60, "squash")]),
+            Questionnaire::summaryField (3, "Tests", [value (70, "targeted"), value (80, "package"), value (90, "workspace")]),
+            Questionnaire::summaryField (4, "Delivery", [value (100, "patch"), value (110, "commit"), value (120, "branch")])
         ])
 
     (** What the example shows. *)
     export view () =
         questions = [Questionnaire::singleQuestion (1, true, [10, 20, 30]), Questionnaire::singleQuestion (2, true, [40, 50, 60]), Questionnaire::singleQuestion (3, true, [70, 80, 90]), Questionnaire::singleQuestion (4, true, [100, 110, 120])]
-        match Questionnaire::guided (questions, 1, [], [scopes (), commits (), tests (), delivery (), saved ()])
-            Success form => Elements::styled (form, "mx-auto max-w-md")
-            Error message => Elements::said message
+        QuestionnaireSamples::guided (questions, 1, [], [scopes (), commits (), tests (), delivery (), saved ()])

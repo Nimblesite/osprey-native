@@ -1,51 +1,33 @@
 // Upstream's examples/base/questionnaire-skip.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
 
 (** An agent brief whose constraints step may be skipped. *)
 module QuestionnaireSkip
-    question (key, required, choices) =
-        shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = false, freeText = !required, choices = choices, condition = None)
+    task () = QuestionnaireSamples::page (1, "What kind of change is this?", Some(value = "Choose the category that best describes the work."), [
+        Questionnaire::choiceFor (1, 10, "New feature"), Questionnaire::choiceFor (1, 20, "Bug fix"), Questionnaire::choiceFor (1, 30, "Refactor")
+    ], true, [QuestionnaireSamples::next ()])
 
-    page (number, heading, notes, options, validates, actions) =
-        question = Questionnaire::prompt (heading, Some(value = notes), options, validates)
-        Questionnaire::panel (Elements::group [question, Questionnaire::actions actions], number)
-
-    next () = Questionnaire::control (Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
-
-    back () = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
-
-    task () = page (1, "What kind of change is this?", "Choose the category that best describes the work.", [
-    Questionnaire::choiceFor (1, 10, "New feature"), Questionnaire::choiceFor (1, 20, "Bug fix"), Questionnaire::choiceFor (1, 30, "Refactor")
-    ], true, [next ()])
-
-    constraints () =
-        skip = Questionnaire::control (Questionnaire::skip ([], []), shadcn_ui::QuestionnaireSkipStep)
-        page (2, "Are there any implementation constraints?", "Answer if needed, or intentionally skip this question.", [
+    constraints () = QuestionnaireSamples::page (2, "Are there any implementation constraints?", Some(value = "Answer if needed, or intentionally skip this question."), [
         Questionnaire::choiceFor (2, 40, "Do not add dependencies"), Questionnaire::choiceFor (2, 50, "Do not change the database"), Questionnaire::choiceFor (2, 60, "Preserve the public API"),
         Questionnaire::input ("Another implementation constraint", "Describe another constraint…")
-        ], false, [back (), skip, next ()])
+    ], false, [QuestionnaireSamples::back (), QuestionnaireSamples::skip (), QuestionnaireSamples::next ()])
 
-    review () =
-        sendBrief = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Submit brief"]), shadcn_ui::QuestionnaireSubmitStep)
-        page (3, "How should the work be reviewed?", "Choose the checks the agent should complete before handoff.", [
+    review () = QuestionnaireSamples::page (3, "How should the work be reviewed?", Some(value = "Choose the checks the agent should complete before handoff."), [
         Questionnaire::choiceFor (3, 70, "Run the test suite"), Questionnaire::choiceFor (3, 80, "Review the final diff"), Questionnaire::choiceFor (3, 90, "Tests and diff review")
-        ], true, [back (), sendBrief])
+    ], true, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Submit brief"])
 
     saved () =
         value = Questionnaire::summaryChoice
         notes = Questionnaire::summaryField (2, "Constraints", [value (40, "no-dependencies"), value (50, "no-migrations"), value (60, "preserve-api")])
         Questionnaire::notification ("Agent brief submitted", [
-        Questionnaire::summaryField (1, "Task", [value (10, "feature"), value (20, "fix"), value (30, "refactor")]),
-        notes(skipped = "Skipped"),
-        Questionnaire::summaryField (3, "Review", [value (70, "tests"), value (80, "diff"), value (90, "both")])
+            Questionnaire::summaryField (1, "Task", [value (10, "feature"), value (20, "fix"), value (30, "refactor")]),
+            notes(skipped = "Skipped"),
+            Questionnaire::summaryField (3, "Review", [value (70, "tests"), value (80, "diff"), value (90, "both")])
         ])
 
     (** What the example shows. *)
     export view () =
-        questions = [question (1, true, [10, 20, 30]), question (2, false, [40, 50, 60]), question (3, true, [70, 80, 90])]
-        match Questionnaire::guided (questions, 1, [], [Questionnaire::currentProgress (), task (), constraints (), review (), saved ()])
-            Success form => Elements::styled (form, "mx-auto max-w-md")
-            Error message => Elements::said message
+        questions = [QuestionnaireSamples::question (1, true, false, false, [10, 20, 30]), QuestionnaireSamples::question (2, false, false, true, [40, 50, 60]), QuestionnaireSamples::question (3, true, false, false, [70, 80, 90])]
+        QuestionnaireSamples::guided (questions, 1, [], [Questionnaire::currentProgress (), task (), constraints (), review (), saved ()])

@@ -1,40 +1,29 @@
 // Upstream's examples/base/questionnaire-conditional.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
 import shadcn_ui::Questionnaire
 
 (** An execution plan with an environment question for cloud runs. *)
 module QuestionnaireConditional
-    page (number, heading, notes, options, actions) =
-        question = Questionnaire::prompt (heading, notes, options, true)
-        Questionnaire::panel (Elements::group [question, Questionnaire::actions actions], number)
+    runtime () = QuestionnaireSamples::page (1, "Where should the agent run?", Some(value = "Cloud runs add an environment question to this flow."), [
+        Questionnaire::choiceFor (1, 10, "Local workspace"), Questionnaire::choiceFor (1, 20, "Cloud workspace")
+    ], true, [QuestionnaireSamples::next ()])
 
-    next () = Questionnaire::control (Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
+    environment () = QuestionnaireSamples::page (2, "Which cloud environment should it use?", None, [
+        Questionnaire::choiceFor (2, 30, "Preview"), Questionnaire::choiceFor (2, 40, "Staging"), Questionnaire::choiceFor (2, 50, "Isolated sandbox")
+    ], true, [QuestionnaireSamples::back (), QuestionnaireSamples::next ()])
 
-    back () = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
-
-    runtime () = page (1, "Where should the agent run?", Some(value = "Cloud runs add an environment question to this flow."), [
-    Questionnaire::choiceFor (1, 10, "Local workspace"), Questionnaire::choiceFor (1, 20, "Cloud workspace")
-    ], [next ()])
-
-    environment () = page (2, "Which cloud environment should it use?", None, [
-    Questionnaire::choiceFor (2, 30, "Preview"), Questionnaire::choiceFor (2, 40, "Staging"), Questionnaire::choiceFor (2, 50, "Isolated sandbox")
-    ], [back (), next ()])
-
-    approval () =
-        save = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Save execution plan"]), shadcn_ui::QuestionnaireSubmitStep)
-        page (3, "When should the agent request approval?", None, [
+    approval () = QuestionnaireSamples::page (3, "When should the agent request approval?", None, [
         Questionnaire::choiceFor (3, 60, "Before writing files"), Questionnaire::choiceFor (3, 70, "Before running commands"), Questionnaire::choiceFor (3, 80, "Only for sensitive actions")
-        ], [back (), save])
+    ], true, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Save execution plan"])
 
     saved () =
         value = Questionnaire::summaryChoice
         cloud = Questionnaire::summaryField (2, "Environment", [value (30, "preview"), value (40, "staging"), value (50, "isolated")])
         Questionnaire::notification ("Execution plan saved", [
-        Questionnaire::summaryField (1, "Runtime", [value (10, "local"), value (20, "cloud")]),
-        cloud(absent = "Not applicable"),
-        Questionnaire::summaryField (3, "Approval", [value (60, "writes"), value (70, "commands"), value (80, "sensitive")])
+            Questionnaire::summaryField (1, "Runtime", [value (10, "local"), value (20, "cloud")]),
+            cloud(absent = "Not applicable"),
+            Questionnaire::summaryField (3, "Approval", [value (60, "writes"), value (70, "commands"), value (80, "sensitive")])
         ])
 
     (** What the example shows. *)
@@ -43,6 +32,4 @@ module QuestionnaireConditional
         conditionalStep = Questionnaire::singleQuestion (2, true, [30, 40, 50])
         questions = [Questionnaire::singleQuestion (1, true, [10, 20]), conditionalStep(condition = forCloud), Questionnaire::singleQuestion (3, true, [60, 70, 80])]
         local = shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [10]))
-        match Questionnaire::guided (questions, 1, [local], [Questionnaire::currentProgress (), runtime (), environment (), approval (), saved ()])
-            Success form => Elements::styled (form, "mx-auto max-w-md")
-            Error message => Elements::said message
+        QuestionnaireSamples::guided (questions, 1, [local], [Questionnaire::currentProgress (), runtime (), environment (), approval (), saved ()])

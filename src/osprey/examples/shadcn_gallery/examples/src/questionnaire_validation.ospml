@@ -15,27 +15,23 @@ module QuestionnaireValidation
         Questionnaire::panel (item, key)
 
     detail () = step (1, "How much detail should the answer include?", "Choose the response depth.", [
-    Questionnaire::choiceFor (1, 10, "Concise summary"), Questionnaire::choiceFor (1, 11, "Complete answer")
+        Questionnaire::choiceFor (1, 10, "Concise summary"), Questionnaire::choiceFor (1, 11, "Complete answer")
     ])
 
     audience () = step (2, "Who will read the answer?", "Public answers require complete context.", [
-    Questionnaire::choiceFor (2, 20, "My team"), Questionnaire::choiceFor (2, 21, "Public audience")
+        Questionnaire::choiceFor (2, 20, "My team"), Questionnaire::choiceFor (2, 21, "Public audience")
     ])
 
-    footer () =
-        next = Questionnaire::control (Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
-        back = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
-        submit = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Validate answers"]), shadcn_ui::QuestionnaireSubmitStep)
-        Card::footer [
-        Questionnaire::panel (Questionnaire::actions [next], 1),
-        Questionnaire::panel (Questionnaire::actions [back, submit], 2)
-        ]
+    footer () = Card::footer [
+        Questionnaire::panel (Questionnaire::actions [QuestionnaireSamples::next ()], 1),
+        Questionnaire::panel (Questionnaire::actions [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Validate answers"], 2)
+    ]
 
     notice () =
         value = Questionnaire::summaryChoice
         Questionnaire::notification ("Agent response configured", [
-        Questionnaire::summaryField (1, "Detail", [value (10, "summary"), value (11, "complete")]),
-        Questionnaire::summaryField (2, "Audience", [value (20, "team"), value (21, "public")])
+            Questionnaire::summaryField (1, "Detail", [value (10, "summary"), value (11, "complete")]),
+            Questionnaire::summaryField (2, "Audience", [value (20, "team"), value (21, "public")])
         ])
 
     requiresContext () =

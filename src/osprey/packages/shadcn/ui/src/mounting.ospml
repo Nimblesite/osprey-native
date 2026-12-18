@@ -44,12 +44,12 @@ module Mounting
     (** `one` with what it has open placed again in `window`. *)
     export reframed (one : Mounted, window) = floated (one, Living::shown (one.memory, one.root), window)
 
-    // `one` laid out as its state has it, its panels moving as `moves` has them go from those open before to those open now.
-    arranged (one : Mounted, window, moves) =
+    // `one` laid out as its state has it; when `turning`, each panel that opened or closed since begins to move.
+    arranged (one : Mounted, window, turning) =
         open = Living::shown (one.memory, one.root)
         plain = grown (one.setting, Living::page open, [])
         panels = Unfolds::panels plain
-        unfolds = moves (one.unfolded, panels)
+        unfolds = if turning => Unfolds::turning (one.unfolds, one.touch.clock, one.unfolded, panels) else one.unfolds
         closing = Unfolds::closing unfolds
         shown = if isEmpty closing => open else Living::lingering (one.memory, closing, one.root)
         node = if isEmpty closing => plain else grown (one.setting, Living::page shown, [])
@@ -58,19 +58,17 @@ module Mounting
         place = one.place
         floated (one(box = box, place = place(tall = box.tall), arts = Dressing::arts shown, lively = moving node || !isEmpty unfolds, unfolded = panels, unfolds = unfolds), shown, window)
 
-    settled (one : Mounted, window) = arranged (one, window, \(was, now) => Unfolds::turning (one.unfolds, one.touch.clock, was, now))
+    settled (one : Mounted, window) = arranged (one, window, true)
 
     // A spinner and a skeleton move for as long as they are there.
     moving (node : Grown) = node.dress.lay.motion == Spinning || node.dress.lay.motion == Pulsing || !isEmpty (filterList (node.kids, moving))
-
-    stillness (was, now) = []
 
     (** `root` with its corner at `left`, `top`, `wide` points wide, before anyone uses it. *)
     export begun (setting : Setting, title, root, left, top, wide) =
         place = Area(left = left, top = top, wide = wide, tall = 0.0)
         bare = grown (setting, Elements::group [], [])
         empty = Boxed(node = bare, wide = 0.0, tall = 0.0, spots = [], runs = [])
-        arranged (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), lively = false, unfolded = [], unfolds = []), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall), stillness)
+        arranged (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), lively = false, unfolded = [], unfolds = []), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall), false)
 
     covered (one : Mounted, x, y) = !isEmpty (filterList (one.over, \(risen : Risen) => Reaches::covers (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
 
@@ -122,10 +120,10 @@ module Mounting
     export ticked (one : Mounted, window, clock) =
         touch = one.touch
         told = one(touch = touch(clock = clock))
-        if isEmpty one.unfolds => told else arranged (told, window, \(was, now) => Unfolds::played (one.unfolds, clock))
+        if isEmpty one.unfolds => told else arranged (told(unfolds = Unfolds::played (one.unfolds, clock)), window, false)
 
     (** `one` with its panels where they end, for a person who asks for less motion. *)
-    export stilled (one : Mounted, window) = if isEmpty one.unfolds => one else arranged (one(unfolds = []), window, stillness)
+    export stilled (one : Mounted, window) = if isEmpty one.unfolds => one else arranged (one(unfolds = []), window, false)
 
     (** What `one` draws on the page, inside a frame whose corners turn by `corner`. *)
     export drawn (one : Mounted, corner) = Panes::framed (one.setting.theme, one.arts, one.touch, one.box, one.place.left, one.place.top, corner)

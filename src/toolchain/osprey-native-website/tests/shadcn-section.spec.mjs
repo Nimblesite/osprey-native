@@ -168,10 +168,12 @@ async function focusGalleryButton(page, gallery, button) {
   const application = gallery.getByRole("application");
   const id = await button.getAttribute("id");
   await application.focus();
+  // A pressed control keeps focus, as in a browser: the target may lie before it, so Shift+Tab goes back to it.
+  const order = await application.evaluate((host) => [...host.querySelectorAll("[id]")].map((one) => one.id));
   for (let step = 0; step < 12; step++) {
     const active = await application.getAttribute("aria-activedescendant");
     if (active === id) break;
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(order.indexOf(active) > order.indexOf(id) ? "Shift+Tab" : "Tab");
     await expect.poll(() => application.getAttribute("aria-activedescendant")).not.toBe(active);
   }
   await expect(application).toHaveAttribute("aria-activedescendant", id);
@@ -610,7 +612,7 @@ test("The component index and Popover copy their own pinned pages from the Ferro
 test("Osprey WASM reveals and copies the source of the running Accordion and Select [SHADCN-GALLERY-CODE]", async ({ page, context }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  for (const [slug, marker] of [["accordion", "DisclosureExample"], ["select", "Sources::read"]]) {
+  for (const [slug, marker] of [["accordion", "module AccordionDemo"], ["select", "module SelectDemo"]]) {
     await open(page, `/shadcn/components/base/${slug}/`);
     const gallery = page.getByRole("region", { name: "Component gallery" });
     const view = gallery.getByRole("button", { name: `View Code, ${slug}-demo`, exact: true });
@@ -625,7 +627,8 @@ test("Osprey WASM reveals and copies the source of the running Accordion and Sel
     await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(marker);
     const source = await page.evaluate(() => navigator.clipboard.readText());
-    expect(source).toContain(`"${slug}-demo"`);
+    // The panel shows the example's own Osprey file, which names the upstream example it ports.
+    expect(source).toContain(`examples/base/${slug}-demo.tsx`);
     expect(source).not.toContain('Success("');
     await testInfo.attach(`${slug}.ospml`, { body: source, contentType: "text/plain" });
   }

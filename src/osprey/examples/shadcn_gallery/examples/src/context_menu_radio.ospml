@@ -1,27 +1,17 @@
 // Upstream's examples/base/context-menu-radio.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
 import shadcn_ui::Menus
 
 (** Upstream's `context-menu-radio`. *)
 module ContextMenuRadio
     (** What the example shows. *)
     export view () = ContextMenuSamples::box ("", [
-        Menus::group shadcn_ui::MenuContext [
-            Menus::label shadcn_ui::MenuContext [Elements::said "People"],
-            Menus::radioGroup shadcn_ui::MenuContext ("pedro", [
-                Menus::radioItem shadcn_ui::MenuContext ("pedro", [Elements::said "Pedro Duarte"]),
-                Menus::radioItem shadcn_ui::MenuContext ("colm", [Elements::said "Colm Tuite"])
-            ])
-        ],
+        MenuSamples::labeled (shadcn_ui::MenuContext, "People", [
+            MenuSamples::radios (shadcn_ui::MenuContext, "pedro", [["pedro", "Pedro Duarte"], ["colm", "Colm Tuite"]])
+        ]),
         Menus::separator shadcn_ui::MenuContext,
-        Menus::group shadcn_ui::MenuContext [
-            Menus::label shadcn_ui::MenuContext [Elements::said "Theme"],
-            Menus::radioGroup shadcn_ui::MenuContext ("light", [
-                Menus::radioItem shadcn_ui::MenuContext ("light", [Elements::said "Light"]),
-                Menus::radioItem shadcn_ui::MenuContext ("dark", [Elements::said "Dark"]),
-                Menus::radioItem shadcn_ui::MenuContext ("system", [Elements::said "System"])
-            ])
-        ]
+        MenuSamples::labeled (shadcn_ui::MenuContext, "Theme", [
+            MenuSamples::radios (shadcn_ui::MenuContext, "light", [["light", "Light"], ["dark", "Dark"], ["system", "System"]])
+        ])
     ])

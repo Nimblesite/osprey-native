@@ -1,7 +1,6 @@
 // Upstream's examples/base/menubar-radio.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
 import shadcn_ui::Menubar
 import shadcn_ui::Menus
 
@@ -10,18 +9,12 @@ module MenubarRadio
     (** What the example shows. *)
     export view () = Menubar::root ("w-72", [
         MenubarSamples::menu ("Profiles", "", false, [
-            Menus::radioGroup shadcn_ui::MenuBar ("benoit", [
-                Menus::radioItem shadcn_ui::MenuBar ("andy", [Elements::said "Andy"]),
-                Menus::radioItem shadcn_ui::MenuBar ("benoit", [Elements::said "Benoit"]),
-                Menus::radioItem shadcn_ui::MenuBar ("luis", [Elements::said "Luis"])
-            ]),
+            MenuSamples::radios (shadcn_ui::MenuBar, "benoit", [["andy", "Andy"], ["benoit", "Benoit"], ["luis", "Luis"]]),
             Menus::separator shadcn_ui::MenuBar,
             MenubarSamples::inset "Edit...",
             MenubarSamples::inset "Add Profile..."
         ]),
-        MenubarSamples::menu ("Theme", "", false, [Menus::radioGroup shadcn_ui::MenuBar ("system", [
-            Menus::radioItem shadcn_ui::MenuBar ("light", [Elements::said "Light"]),
-            Menus::radioItem shadcn_ui::MenuBar ("dark", [Elements::said "Dark"]),
-            Menus::radioItem shadcn_ui::MenuBar ("system", [Elements::said "System"])
-        ])])
+        MenubarSamples::menu ("Theme", "", false, [
+            MenuSamples::radios (shadcn_ui::MenuBar, "system", [["light", "Light"], ["dark", "Dark"], ["system", "System"]])
+        ])
     ])

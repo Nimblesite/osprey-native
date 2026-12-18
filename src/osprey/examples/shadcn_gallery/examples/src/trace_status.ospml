@@ -9,7 +9,7 @@ module TraceStatus
     (** What the example shows: a step in each of the four states. *)
     export view () = Elements::styled (Trace::root [
         TraceSamples::step (shadcn_ui::IconCircleCheck, "Ran pnpm install"),
-        Trace::failed [Trace::icon [Elements::icon (shadcn_ui::IconCircleAlert, "")], Trace::title [Elements::said "Failed to run pnpm lint"]],
-        Trace::running [Trace::icon [Elements::icon (shadcn_ui::IconLoaderCircle, "animate-spin")], Trace::title [Elements::said "Running pnpm build"]],
-        Trace::pending [Trace::icon [Elements::icon (shadcn_ui::IconCircle, "")], Trace::title [Elements::said "Run pnpm test"]]
+        TraceSamples::failedStep (shadcn_ui::IconCircleAlert, "Failed to run pnpm lint"),
+        TraceSamples::runningStep (shadcn_ui::IconLoaderCircle, "animate-spin", "Running pnpm build"),
+        TraceSamples::pendingStep (shadcn_ui::IconCircle, "Run pnpm test")
     ], "max-w-sm")

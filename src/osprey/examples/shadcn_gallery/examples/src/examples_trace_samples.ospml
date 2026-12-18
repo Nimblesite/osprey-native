@@ -18,22 +18,34 @@ module TraceSamples
     (** A bare button opener holding `step`, passed to a Dialog/Sheet trigger constructor. *)
     export opener (open, step) = open (Elements::named (Elements::plain (shadcn_ui::TagButton, "", [step]), shadcn_ui::ButtonRole, ""))
 
+    (** Builds icon + title + trailing items for a trace line. *)
+    export labeled (art, iconCls, title, extra) = listConcat [Trace::icon [Elements::icon (art, iconCls)], Trace::title [Elements::said title]] extra
+
     (** A trace line with an icon and a title. *)
-    export step (art, title) = Trace::line [
-        Trace::icon [Elements::icon (art, "")],
-        Trace::title [Elements::said title]
-    ]
+    export step (art, title) = Trace::line (labeled (art, "", title, []))
 
     (** A trace line with an icon, title, and trailing chevron icon. *)
-    export chevronStep (art, title) = Trace::line [
-        Trace::icon [Elements::icon (art, "")],
-        Trace::title [Elements::said title],
-        Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
-    ]
+    export chevronStep (art, title) = Trace::line (labeled (art, "", title, [Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]]))
+
+    (** A trace line with an icon, title, and optional styled description. *)
+    export described (art, title, descCls, desc) =
+        note = Trace::description [Elements::said desc]
+        Trace::line (labeled (art, "", title, [if descCls == "" => note else Elements::styled (note, descCls)]))
+
+    (** A failed trace line with an icon and title. *)
+    export failedStep (art, title) = Trace::failed (labeled (art, "", title, []))
+
+    (** A running trace line with an icon, icon classes, and title. *)
+    export runningStep (art, iconCls, title) = Trace::running (labeled (art, iconCls, title, []))
+
+    (** A pending trace line with an icon and title. *)
+    export pendingStep (art, title) = Trace::pending (labeled (art, "", title, []))
+
+    (** An open collapsible trace step with trigger line and content. *)
+    export openStep (head, contentCls, kids) = Trace::openCollapsible [Trace::trigger [head], Trace::content (contentCls, kids)]
+
+    (** A closed collapsible trace step with trigger line and content. *)
+    export closedStep (head, contentCls, kids) = Trace::collapsible [Trace::trigger [head], Trace::content (contentCls, kids)]
 
     (** A web source link opening in a new tab. *)
-    export source (href, name) = linked (href, "${name} (opens in a new tab)", Trace::line [
-        Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
-        Trace::title [Elements::said name],
-        Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
-    ])
+    export source (href, name) = linked (href, "${name} (opens in a new tab)", Trace::line (labeled (shadcn_ui::IconGlobe, "", name, [Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]])))

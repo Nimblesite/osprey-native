@@ -9,23 +9,14 @@ import shadcn_ui::Trace
 module TraceSteps
     (** What the example shows: a run still going, with steps of its own inside it. *)
     export view () = Elements::box ("w-full max-w-sm", [
-        Trace::openCollapsible [
-            Trace::trigger [Trace::running [Trace::title [Elements::said "Looking into the slow deploy"]]],
-            Trace::content ("", [
-                Trace::root [
-                    Trace::collapsible [
-                        Trace::trigger [TraceSamples::step (shadcn_ui::IconSearch, "Searched for the checkout build log")],
-                        Trace::content ("flex flex-wrap gap-1.5", [
-                            Badge::root ([Badge::secondary ()], [Elements::said "vercel.com"]),
-                            Badge::root ([Badge::secondary ()], [Elements::said "github.com"])
-                        ])
-                    ],
-                    TraceSamples::linked ("#steps", "", TraceSamples::chevronStep (shadcn_ui::IconFileText, "Read the last twelve deploys")),
-                    Trace::collapsible [
-                        Trace::trigger [Trace::running [Trace::icon [Elements::icon (shadcn_ui::IconSearch, "")], Trace::title [Elements::said "Searching for the cache key"]]],
-                        Trace::content ("", [TraceSamples::small ([], "cache key image optimization")])
-                    ]
-                ]
-            ])
-        ]
+        TraceSamples::openStep (Trace::running [Trace::title [Elements::said "Looking into the slow deploy"]], "", [
+            Trace::root [
+                TraceSamples::closedStep (TraceSamples::step (shadcn_ui::IconSearch, "Searched for the checkout build log"), "flex flex-wrap gap-1.5", [
+                    Badge::root ([Badge::secondary ()], [Elements::said "vercel.com"]),
+                    Badge::root ([Badge::secondary ()], [Elements::said "github.com"])
+                ]),
+                TraceSamples::linked ("#steps", "", TraceSamples::chevronStep (shadcn_ui::IconFileText, "Read the last twelve deploys")),
+                TraceSamples::closedStep (TraceSamples::runningStep (shadcn_ui::IconSearch, "", "Searching for the cache key"), "", [TraceSamples::small ([], "cache key image optimization")])
+            ]
+        ])
     ])

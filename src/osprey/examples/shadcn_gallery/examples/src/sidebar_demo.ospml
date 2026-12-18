@@ -34,11 +34,11 @@ module SidebarDemo
     (** A menu button that lights up while its menu is open. *)
     lit (props, kids) = Elements::styled (Sidebar::menuButton (props, kids), "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground")
 
-    hidden words = Elements::plain (shadcn_ui::TagSpan, "sr-only", [Elements::said words])
+    hidden words = TypographySamples::spanStyled ("sr-only", words)
 
     act (icon, words) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (icon, ""), Elements::said words])
 
-    mutedAct (icon, words) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (icon, "text-muted-foreground"), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said words])])
+    mutedAct (icon, words) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (icon, "text-muted-foreground"), TypographySamples::spanStyled ("", words)])
 
     (** The team's mark in a small bordered square, as the switcher's menu shows it. *)
     smallMark icon = Elements::box ("flex size-6 items-center justify-center rounded-md border", [Elements::icon (icon, "size-3.5 shrink-0")])
@@ -48,8 +48,8 @@ module SidebarDemo
 
     (** A name over its plan. *)
     planBox (name, plan) = Elements::box ("grid flex-1 text-left text-sm leading-tight", [
-        Elements::plain (shadcn_ui::TagSpan, "truncate font-medium", [Elements::said name]),
-        Elements::plain (shadcn_ui::TagSpan, "truncate text-xs", [Elements::said plan])
+        TypographySamples::spanStyled ("truncate font-medium", name),
+        TypographySamples::spanStyled ("truncate text-xs", plan)
     ])
 
     acme () = DemoTeam(name = "Acme Inc", icon = shadcn_ui::IconGalleryVerticalEnd, plan = "Enterprise", mark = "⌘1")
@@ -81,13 +81,13 @@ module SidebarDemo
         DemoNav(title = "Settings", icon = shadcn_ui::IconSettings2, active = false, pages = [DemoPage(title = "General", address = "#"), DemoPage(title = "Team", address = "#"), DemoPage(title = "Billing", address = "#"), DemoPage(title = "Limits", address = "#")])
     ]
 
-    page one = Sidebar::subItem [Sidebar::subButton (one.address, [Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.title])])]
+    page one = Sidebar::subItem [Sidebar::subButton (one.address, [TypographySamples::spanStyled ("", one.title)])]
 
     (** A page of the site: a row that folds out its pages, open by default when it is the one shown, in a tooltip at the sidebar's side. *)
     navItem one =
         button = Collapsible::trigger (Sidebar::menuButton ([], [
             Elements::icon (one.icon, ""),
-            Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.title]),
+            TypographySamples::spanStyled ("", one.title),
             Elements::icon (shadcn_ui::IconChevronRight, "ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90")
         ]))
         trigger = Tooltip::root [Tooltip::trigger button, Tooltip::sided (shadcn_ui::Beyond, "", [Elements::said one.title])]
@@ -100,7 +100,7 @@ module SidebarDemo
 
     (** A project's row with a menu of things to do to it. *)
     projectItem one = Sidebar::menuItem [
-        Sidebar::link ([], "#", [Elements::icon (one.icon, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said one.name])]),
+        Sidebar::link ([], "#", [Elements::icon (one.icon, ""), TypographySamples::spanStyled ("", one.name)]),
         Menus::root shadcn_ui::MenuDropdown [
             DropdownMenu::trigger (Sidebar::hoverAction [Elements::icon (shadcn_ui::IconEllipsis, ""), hidden "More"]),
             DropdownMenu::beside (shadcn_ui::Beyond, shadcn_ui::AtStart, 4.0, 0.0, "w-48 rounded-lg", [
@@ -112,7 +112,7 @@ module SidebarDemo
     ]
 
     (** The more row, in the sidebar's dimmer words. *)
-    moreRow () = Sidebar::menuItem [Elements::styled (Sidebar::menuButton ([], [Elements::icon (shadcn_ui::IconEllipsis, "text-sidebar-foreground/70"), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "More"])]), "text-sidebar-foreground/70")]
+    moreRow () = Sidebar::menuItem [Elements::styled (Sidebar::menuButton ([], [Elements::icon (shadcn_ui::IconEllipsis, "text-sidebar-foreground/70"), TypographySamples::spanStyled ("", "More")]), "text-sidebar-foreground/70")]
 
     navProjects () = Elements::styled (Sidebar::group [
         Sidebar::groupLabel [Elements::said "Projects"],

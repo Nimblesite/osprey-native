@@ -8,6 +8,9 @@ import shadcn_ui::Menus
 
 (** Upstream's `dropdown-menu-rtl`. *)
 module DropdownMenuRtl
+    sep () = Menus::separator shadcn_ui::MenuDropdown
+    group (title, items) = MenuSamples::labeled (shadcn_ui::MenuDropdown, title, items)
+
     account () = DropdownMenuSamples::sub ([Elements::said "الحساب"], [Menus::group shadcn_ui::MenuDropdown [
         DropdownMenuSamples::icon (shadcn_ui::IconUser, "الملف الشخصي"),
         DropdownMenuSamples::icon (shadcn_ui::IconCreditCard, "الفوترة"),
@@ -17,7 +20,7 @@ module DropdownMenuRtl
     more () = DropdownMenuSamples::sub ([Elements::said "المزيد"], [
         DropdownMenuSamples::text "تقويم",
         DropdownMenuSamples::text "دردشة",
-        Menus::separator shadcn_ui::MenuDropdown,
+        sep (),
         DropdownMenuSamples::text "خطاف ويب"
     ])
 
@@ -25,35 +28,26 @@ module DropdownMenuRtl
         DropdownMenuSamples::text "البريد الإلكتروني",
         DropdownMenuSamples::text "رسالة",
         more (),
-        Menus::separator shadcn_ui::MenuDropdown,
+        sep (),
         DropdownMenuSamples::text "متقدم..."
     ])
 
     (** What the example shows. *)
     export view () = Menus::root shadcn_ui::MenuDropdown [
-        DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "افتح القائمة"])),
+        DropdownMenu::trigger (Button::says ([Button::outline ()], "افتح القائمة")),
         DropdownMenu::aligned (shadcn_ui::AtEnd, "w-36", [
             Menus::group shadcn_ui::MenuDropdown [account ()],
-            Menus::separator shadcn_ui::MenuDropdown,
-            Menus::group shadcn_ui::MenuDropdown [Menus::label shadcn_ui::MenuDropdown [Elements::said "الفريق"], DropdownMenuSamples::text "الفريق", inviting (), DropdownMenuSamples::shortcut ("فريق جديد", "⌘+T")],
-            Menus::separator shadcn_ui::MenuDropdown,
-            Menus::group shadcn_ui::MenuDropdown [
-                Menus::label shadcn_ui::MenuDropdown [Elements::said "عرض"],
-                Menus::checkedItem shadcn_ui::MenuDropdown [Elements::said "شريط الحالة"],
-                Menus::checkboxItem shadcn_ui::MenuDropdown [Elements::said "شريط النشاط"],
-                Menus::checkboxItem shadcn_ui::MenuDropdown [Elements::said "اللوحة"]
-            ],
-            Menus::separator shadcn_ui::MenuDropdown,
-            Menus::group shadcn_ui::MenuDropdown [
-                Menus::label shadcn_ui::MenuDropdown [Elements::said "الموضع"],
-                Menus::radioGroup shadcn_ui::MenuDropdown ("bottom", [
-                    Menus::radioItem shadcn_ui::MenuDropdown ("top", [Elements::said "أعلى"]),
-                    Menus::radioItem shadcn_ui::MenuDropdown ("bottom", [Elements::said "أسفل"]),
-                    Menus::radioItem shadcn_ui::MenuDropdown ("right", [Elements::said "يمين"]),
-                    Menus::radioItem shadcn_ui::MenuDropdown ("left", [Elements::said "يسار"])
-                ])
-            ],
-            Menus::separator shadcn_ui::MenuDropdown,
-            Menus::group shadcn_ui::MenuDropdown [Menus::item shadcn_ui::MenuDropdown ([Menus::destructive shadcn_ui::MenuDropdown], [Elements::said "تسجيل الخروج"])]
+            sep (),
+            group ("الفريق", [DropdownMenuSamples::text "الفريق", inviting (), DropdownMenuSamples::shortcut ("فريق جديد", "⌘+T")]),
+            sep (),
+            group ("عرض", [
+                MenuSamples::textCheck (shadcn_ui::MenuDropdown, true, "شريط الحالة"),
+                MenuSamples::textCheck (shadcn_ui::MenuDropdown, false, "شريط النشاط"),
+                MenuSamples::textCheck (shadcn_ui::MenuDropdown, false, "اللوحة")
+            ]),
+            sep (),
+            group ("الموضع", [MenuSamples::radios (shadcn_ui::MenuDropdown, "bottom", [["top", "أعلى"], ["bottom", "أسفل"], ["right", "يمين"], ["left", "يسار"]])]),
+            sep (),
+            Menus::group shadcn_ui::MenuDropdown [MenuSamples::destructive (shadcn_ui::MenuDropdown, "تسجيل الخروج")]
         ])
     ]

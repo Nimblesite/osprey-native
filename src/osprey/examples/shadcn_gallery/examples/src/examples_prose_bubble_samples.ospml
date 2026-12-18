@@ -6,11 +6,23 @@ import shadcn_ui::Elements
 
 (** Shared Typography builders for `typography-demo`, `typography-rtl`, and `typography-table`. *)
 module TypographySamples
+    (** Heading with explicit classes. *)
+    export heading (cls, text) = Elements::named (Elements::plain (shadcn_ui::TagHeading, cls, [Elements::said text]), shadcn_ui::OtherRole, "")
+
+    (** Paragraph with explicit classes. *)
+    export paraStyled (cls, text) = Elements::plain (shadcn_ui::TagParagraph, cls, [Elements::said text])
+
+    (** Span with explicit classes. *)
+    export spanStyled (cls, text) = Elements::plain (shadcn_ui::TagSpan, cls, [Elements::said text])
+
+    (** Inline code with explicit classes. *)
+    export codeStyled (cls, text) = Elements::plain (shadcn_ui::TagCode, cls, [Elements::said text])
+
     (** Standard prose paragraph. *)
-    export para text = Elements::plain (shadcn_ui::TagParagraph, "leading-7 [&:not(:first-child)]:mt-6", [Elements::said text])
+    export para text = paraStyled ("leading-7 [&:not(:first-child)]:mt-6", text)
 
     (** Standard section heading (`h3`). *)
-    export h3 text = Elements::named (Elements::plain (shadcn_ui::TagHeading, "mt-8 scroll-m-20 text-2xl font-semibold tracking-tight", [Elements::said text]), shadcn_ui::OtherRole, "")
+    export h3 text = heading ("mt-8 scroll-m-20 text-2xl font-semibold tracking-tight", text)
 
     tableRow (rowCls, cellCls, a, b) = Elements::plain (shadcn_ui::TagTableRow, rowCls, [
         Elements::plain (shadcn_ui::TagTableCell, cellCls, [Elements::said a]),

@@ -9,35 +9,17 @@ import shadcn_ui::Trace
 module TraceTurn
     (** What the example shows: a turn of work that failed one command, with the thought and the commands inside it. *)
     export view () = Elements::box ("w-full max-w-sm", [
-        Trace::openCollapsible [
-            Trace::trigger [Trace::failed [Trace::title [Elements::said "Worked for 2m 4s, 1 command failed"]]],
-            Trace::content ("flex flex-col gap-2", [
-                Trace::root [
-                    Trace::collapsible [
-                        Trace::trigger [
-                            Trace::line [
-                                Trace::icon [Elements::icon (shadcn_ui::IconBrain, "")],
-                                Trace::title [Elements::said "Thought"],
-                                Trace::description [Elements::said "12s"]
-                            ]
-                        ],
-                        Trace::content ("whitespace-pre-wrap", [Elements::said "I should check which package managers are installed before I scaffold anything."])
-                    ],
-                    Trace::openCollapsible [
-                        Trace::trigger [Trace::failed [Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")], Trace::title [Elements::said "Ran 2 commands, 1 failed"]]],
-                        Trace::content ("", [
-                            Trace::root [
-                                TraceSamples::step (shadcn_ui::IconTerminal, "Ran node --version"),
-                                Trace::collapsible [
-                                    Trace::trigger [Trace::failed [Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")], Trace::title [Elements::said "Failed to run pnpm --version"]]],
-                                    Trace::content ("", [TraceSamples::small ([CodeBlock::destructive ()], "command not found: pnpm")])
-                                ]
-                            ]
-                        ])
+        TraceSamples::openStep (Trace::failed [Trace::title [Elements::said "Worked for 2m 4s, 1 command failed"]], "flex flex-col gap-2", [
+            Trace::root [
+                TraceSamples::closedStep (TraceSamples::described (shadcn_ui::IconBrain, "Thought", "", "12s"), "whitespace-pre-wrap", [Elements::said "I should check which package managers are installed before I scaffold anything."]),
+                TraceSamples::openStep (TraceSamples::failedStep (shadcn_ui::IconTerminal, "Ran 2 commands, 1 failed"), "", [
+                    Trace::root [
+                        TraceSamples::step (shadcn_ui::IconTerminal, "Ran node --version"),
+                        TraceSamples::closedStep (TraceSamples::failedStep (shadcn_ui::IconTerminal, "Failed to run pnpm --version"), "", [TraceSamples::small ([CodeBlock::destructive ()], "command not found: pnpm")])
                     ]
-                ],
-                Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Node is installed and pnpm is not. Reading the docs config."]),
-                Trace::root [TraceSamples::linked ("#turn", "", TraceSamples::chevronStep (shadcn_ui::IconFileText, "Read apps/v4/lib/docs.ts"))]
-            ])
-        ]
+                ])
+            ],
+            TypographySamples::paraStyled ("", "Node is installed and pnpm is not. Reading the docs config."),
+            Trace::root [TraceSamples::linked ("#turn", "", TraceSamples::chevronStep (shadcn_ui::IconFileText, "Read apps/v4/lib/docs.ts"))]
+        ])
     ])

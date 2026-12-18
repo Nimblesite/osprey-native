@@ -1,7 +1,6 @@
 // Upstream's examples/base/menubar-submenu.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
 import shadcn_ui::Menubar
 import shadcn_ui::Menus
 
@@ -10,32 +9,15 @@ module MenubarSubmenu
     (** What the example shows. *)
     export view () = Menubar::root ("w-72", [
         MenubarSamples::menu ("File", "", false, [
-            Menus::sub shadcn_ui::MenuBar [
-                Menus::subTrigger shadcn_ui::MenuBar [Elements::said "Share"],
-                Menubar::subContent ("", [
-                    MenubarSamples::text "Email link",
-                    MenubarSamples::text "Messages",
-                    MenubarSamples::text "Notes"
-                ])
-            ],
+            MenubarSamples::sub ("Share", MenuSamples::texts (shadcn_ui::MenuBar, ["Email link", "Messages", "Notes"])),
             Menus::separator shadcn_ui::MenuBar,
             MenubarSamples::shortcut ("Print...", "⌘P")
         ]),
-        MenubarSamples::menu ("Edit", "", false, [
+        MenubarSamples::menu ("Edit", "", false, listConcat [
             MenubarSamples::shortcut ("Undo", "⌘Z"),
             MenubarSamples::shortcut ("Redo", "⇧⌘Z"),
             Menus::separator shadcn_ui::MenuBar,
-            Menus::sub shadcn_ui::MenuBar [
-                Menus::subTrigger shadcn_ui::MenuBar [Elements::said "Find"],
-                Menubar::subContent ("", [
-                    MenubarSamples::text "Find...",
-                    MenubarSamples::text "Find Next",
-                    MenubarSamples::text "Find Previous"
-                ])
-            ],
-            Menus::separator shadcn_ui::MenuBar,
-            MenubarSamples::text "Cut",
-            MenubarSamples::text "Copy",
-            MenubarSamples::text "Paste"
-        ])
+            MenubarSamples::sub ("Find", MenuSamples::texts (shadcn_ui::MenuBar, ["Find...", "Find Next", "Find Previous"])),
+            Menus::separator shadcn_ui::MenuBar
+        ] (MenuSamples::texts (shadcn_ui::MenuBar, ["Cut", "Copy", "Paste"])))
     ])

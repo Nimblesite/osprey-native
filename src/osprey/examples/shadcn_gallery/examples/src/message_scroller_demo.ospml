@@ -25,7 +25,7 @@ module MessageScrollerDemo
     (** The button that starts the example over, which a tooltip names. *)
     export reset (name, off) = Tooltip::root [
         Tooltip::trigger (Elements::disabled (Button::iconed ([Button::outline (), Button::icon ()], shadcn_ui::IconRotateCcw, name), off)),
-        Tooltip::content ("", [Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Reset"])])
+        Tooltip::content ("", [TypographySamples::paraStyled ("", "Reset")])
     ]
 
     (** The menu that adds files to the message, from the button beside the composer. *)
@@ -47,7 +47,7 @@ module MessageScrollerDemo
     export composer (words, extra, off) = Elements::box ("w-full", [
         InputGroup::root [
             Elements::box ("h-14 w-full px-3 py-2.5", [
-                Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said words]), "line-clamp-2 opacity-60 data-[status=ready]:opacity-100")
+                Elements::styled (TypographySamples::spanStyled ("", words), "line-clamp-2 opacity-60 data-[status=ready]:opacity-100")
             ]),
             Elements::styled (InputGroup::addon ([InputGroup::blockEnd ()], listConcat (listPrepend extra (attachments ())) [Elements::disabled (sendButton (), off)]), "pt-1")
         ]

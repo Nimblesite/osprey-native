@@ -1,6 +1,7 @@
 // [SHADCN-GALLERY-SAME] Shared builders for `context-menu-*`, `menubar-*`, and `navigation-menu-*` examples.
 namespace shadcn_examples
 
+import shadcn_ui::Avatar
 import shadcn_ui::Button
 import shadcn_ui::ContextMenu
 import shadcn_ui::DropdownMenu
@@ -11,33 +12,70 @@ import shadcn_ui::NavigationMenu
 
 pickText (rtl, en, ar) = if rtl => ar else en
 
+(** Generic MenuKind helpers shared across ContextMenu, Menubar, and DropdownMenu examples. *)
+module MenuSamples
+    (** Plain text menu item for `kind`. *)
+    export text (kind, words) = Menus::item kind ([], [Elements::said words])
+
+    (** Destructive plain text menu item for `kind`. *)
+    export destructive (kind, words) = Menus::item kind ([Menus::destructive kind], [Elements::said words])
+
+    (** Menu item with a keyboard shortcut. *)
+    export shortcut (kind, words, keys) = Menus::item kind ([], [Elements::said words, Menus::shortcut kind [Elements::said keys]])
+
+    (** Menu item with an icon and label. *)
+    export icon (kind, art, words) = Menus::item kind ([], [Elements::icon (art, ""), Elements::said words])
+
+    (** Menu item with an icon, label, and shortcut. *)
+    export iconShortcut (kind, art, words, keys) = Menus::item kind ([], [Elements::icon (art, ""), Elements::said words, Menus::shortcut kind [Elements::said keys]])
+
+    (** Destructive menu item with an icon and label. *)
+    export destructiveIcon (kind, art, words) = Menus::item kind ([Menus::destructive kind], [Elements::icon (art, ""), Elements::said words])
+
+    (** Checkbox or checked item with an icon and label. *)
+    export iconCheck (kind, on, art, words) =
+        kids = [Elements::icon (art, ""), Elements::said words]
+        if on => Menus::checkedItem kind kids else Menus::checkboxItem kind kids
+
+    (** Checkbox or checked item with plain text. *)
+    export textCheck (kind, on, words) = if on => Menus::checkedItem kind [Elements::said words] else Menus::checkboxItem kind [Elements::said words]
+
+    (** Labelled menu group. *)
+    export labeled (kind, title, items) = Menus::group kind (listPrepend items (Menus::label kind [Elements::said title]))
+
+    (** Radio group built from `[value, label]` pairs. *)
+    export radios (kind, chosen, pairs) = Menus::radioGroup kind (chosen, mapList (pairs, \row => Menus::radioItem kind (listGet row 0 ?: "", [Elements::said (listGet row 1 ?: "")])))
+
+    (** List of plain text menu items. *)
+    export texts (kind, words) = mapList (words, \w => text (kind, w))
+
 (** Shared ContextMenu builders. *)
 module ContextMenuSamples
     (** The dashed context-menu trigger box with fine-pointer and coarse-pointer text. *)
     export targetWith (fine, coarse) = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said fine]),
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said coarse])
+        TypographySamples::spanStyled ("hidden pointer-fine:inline-block", fine),
+        TypographySamples::spanStyled ("hidden pointer-coarse:inline-block", coarse)
     ])
 
     (** Standard English dashed context-menu trigger box. *)
     export target () = targetWith ("Right click here", "Long press here")
 
     (** Plain text `<ContextMenuItem>`. *)
-    export text words = Menus::item shadcn_ui::MenuContext ([], [Elements::said words])
+    export text words = MenuSamples::text (shadcn_ui::MenuContext, words)
 
     (** `<ContextMenuItem>` with a keyboard shortcut. *)
-    export shortcut (words, keys) = Menus::item shadcn_ui::MenuContext ([], [Elements::said words, Menus::shortcut shadcn_ui::MenuContext [Elements::said keys]])
+    export shortcut (words, keys) = MenuSamples::shortcut (shadcn_ui::MenuContext, words, keys)
 
     (** `<ContextMenuItem>` with an icon and label. *)
-    export icon (art, words) = Menus::item shadcn_ui::MenuContext ([], [Elements::icon (art, ""), Elements::said words])
+    export icon (art, words) = MenuSamples::icon (shadcn_ui::MenuContext, art, words)
 
     (** Destructive `<ContextMenuItem>` with an icon and label. *)
-    export destructiveIcon (art, words) = Menus::item shadcn_ui::MenuContext ([Menus::destructive shadcn_ui::MenuContext], [Elements::icon (art, ""), Elements::said words])
+    export destructiveIcon (art, words) = MenuSamples::destructiveIcon (shadcn_ui::MenuContext, art, words)
 
     (** Standard English root wrapping `target ()` and `ContextMenu::content`. *)
     export box (classes, items) = Menus::root shadcn_ui::MenuContext [target (), ContextMenu::content (classes, items)]
 
-    iconShortcut (art, word, keys) = Menus::item shadcn_ui::MenuContext ([], [Elements::icon (art, ""), Elements::said word, Menus::shortcut shadcn_ui::MenuContext [Elements::said keys]])
+    iconShortcut (art, word, keys) = MenuSamples::iconShortcut (shadcn_ui::MenuContext, art, word, keys)
 
     (** Shared "More Tools" submenu (English or Arabic). *)
     export moreTools (classes, rtl) = Menus::sub shadcn_ui::MenuContext [
@@ -99,10 +137,10 @@ module ContextMenuSamples
 (** Shared Menubar builders. *)
 module MenubarSamples
     (** Plain text `<MenubarItem>`. *)
-    export text words = Menus::item shadcn_ui::MenuBar ([], [Elements::said words])
+    export text words = MenuSamples::text (shadcn_ui::MenuBar, words)
 
     (** `<MenubarItem>` with a keyboard shortcut. *)
-    export shortcut (words, keys) = Menus::item shadcn_ui::MenuBar ([], [Elements::said words, Menus::shortcut shadcn_ui::MenuBar [Elements::said keys]])
+    export shortcut (words, keys) = MenuSamples::shortcut (shadcn_ui::MenuBar, words, keys)
 
     (** Inset plain text `<MenubarItem>`. *)
     export inset words = Menus::inset (text words)
@@ -111,10 +149,13 @@ module MenubarSamples
     export insetShortcut (words, keys) = Menus::inset (shortcut (words, keys))
 
     (** `<MenubarItem>` with an icon and label. *)
-    export icon (art, words) = Menus::item shadcn_ui::MenuBar ([], [Elements::icon (art, ""), Elements::said words])
+    export icon (art, words) = MenuSamples::icon (shadcn_ui::MenuBar, art, words)
 
     (** `<MenubarItem>` with an icon, label, and shortcut. *)
-    export iconShortcut (art, words, keys) = Menus::item shadcn_ui::MenuBar ([], [Elements::icon (art, ""), Elements::said words, Menus::shortcut shadcn_ui::MenuBar [Elements::said keys]])
+    export iconShortcut (art, words, keys) = MenuSamples::iconShortcut (shadcn_ui::MenuBar, art, words, keys)
+
+    (** `<MenubarSub>` with trigger text and submenu items. *)
+    export sub (label, items) = Menus::sub shadcn_ui::MenuBar [Menus::subTrigger shadcn_ui::MenuBar [Elements::said label], Menubar::subContent ("", items)]
 
     (** One `<MenubarMenu>` with trigger label and content. *)
     export menu (label, classes, rtl, kids) =
@@ -257,24 +298,29 @@ module NavigationMenuSamples
 module DropdownMenuSamples
     (** Outline button trigger opening a DropdownMenu with `classes` and `kids`. *)
     export outline (label, classes, kids) = Menus::root shadcn_ui::MenuDropdown [
-        DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said label])),
+        DropdownMenu::trigger (Button::says ([Button::outline ()], label)),
         DropdownMenu::content (classes, kids)
     ]
 
+    (** Round ghost-icon avatar button trigger (`avatar-dropdown` and `dropdown-menu-avatar`). *)
+    export avatarTrigger initials = DropdownMenu::trigger (Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [
+        Avatar::root ([], [Avatar::image ("https://github.com/shadcn.png", "shadcn", ""), Avatar::fallback [Elements::said initials]])
+    ]), "rounded-full"))
+
     (** Plain text `<DropdownMenuItem>`. *)
-    export text words = Menus::item shadcn_ui::MenuDropdown ([], [Elements::said words])
+    export text words = MenuSamples::text (shadcn_ui::MenuDropdown, words)
 
     (** `<DropdownMenuItem>` with a keyboard shortcut. *)
-    export shortcut (words, keys) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::said words, Menus::shortcut shadcn_ui::MenuDropdown [Elements::said keys]])
+    export shortcut (words, keys) = MenuSamples::shortcut (shadcn_ui::MenuDropdown, words, keys)
 
     (** `<DropdownMenuItem>` with an icon and label. *)
-    export icon (art, words) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (art, ""), Elements::said words])
+    export icon (art, words) = MenuSamples::icon (shadcn_ui::MenuDropdown, art, words)
 
     (** `<DropdownMenuItem>` with an icon, label, and shortcut. *)
-    export iconShortcut (art, words, keys) = Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (art, ""), Elements::said words, Menus::shortcut shadcn_ui::MenuDropdown [Elements::said keys]])
+    export iconShortcut (art, words, keys) = MenuSamples::iconShortcut (shadcn_ui::MenuDropdown, art, words, keys)
 
     (** Destructive `<DropdownMenuItem>` with an icon and label. *)
-    export destructiveIcon (art, words) = Menus::item shadcn_ui::MenuDropdown ([Menus::destructive shadcn_ui::MenuDropdown], [Elements::icon (art, ""), Elements::said words])
+    export destructiveIcon (art, words) = MenuSamples::destructiveIcon (shadcn_ui::MenuDropdown, art, words)
 
     (** Portaled `<DropdownMenuSub>` with trigger children and submenu children. *)
     export sub (triggerKids, kids) = Menus::sub shadcn_ui::MenuDropdown [

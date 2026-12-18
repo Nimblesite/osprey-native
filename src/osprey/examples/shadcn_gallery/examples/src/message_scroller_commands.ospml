@@ -13,7 +13,7 @@ import shadcn_ui::MessageScroller
 (** Upstream's `message-scroller-commands`. *)
 module MessageScrollerCommands
     (** A paragraph of a message, its line breaks kept. *)
-    para text = Elements::styled (Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said text]), "whitespace-pre-wrap")
+    para text = Elements::styled (TypographySamples::paraStyled ("", text), "whitespace-pre-wrap")
 
     (** One turn: the person's words at the end of the row in a muted bubble, the assistant's at the start in a ghost one. *)
     turn (mine, words) =
@@ -22,7 +22,7 @@ module MessageScrollerCommands
             Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
         ]
 
-    command words = Menus::item shadcn_ui::MenuDropdown ([], [Elements::plain (shadcn_ui::TagSpan, "line-clamp-1 min-w-0", [Elements::said words])])
+    command words = Menus::item shadcn_ui::MenuDropdown ([], [TypographySamples::spanStyled ("line-clamp-1 min-w-0", words)])
 
     (** A menu of the person's messages, each cut short, that jumps the transcript to one of them. *)
     menu () = Menus::root shadcn_ui::MenuDropdown [

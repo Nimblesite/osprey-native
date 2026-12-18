@@ -6,13 +6,16 @@ import shadcn_examples::Shown
 
 // `UPDATE=1` writes `text` to its file first.
 kept (file, text) =
-    _ = if (env "UPDATE" ?: "") == "1" => writeFile file text ?: 0 else 0
-    expect ((readFile file ?: "") == text, true)
+    match (if (env "UPDATE" ?: "") == "1" => writeFile file text else Success(value = 0))
+        Error why => expect ("${file}: ${why}", "")
+        Success _ => match readFile file
+            Error why => expect ("${file}: ${why}", "")
+            Success current => expect (if current == text => "" else "${file} differs from the generated output", "")
 
 test ("the registry holds every example there is", \() =>
     all = Registry::names ()
     expect (listLength all > 300, true)
-    kept (Registry::everyFile, Registry::finder ("Every", "Finds any example by upstream's name.", all)))
+    kept (Registry::everyFile, Registry::every (all, Shown::names ())))
 
 test ("the upstream rectangle of a shortcut group follows its blank text rectangle", \() =>
     places = Oracle::recorded ("rects", "kbd-group")
@@ -72,7 +75,8 @@ test ("the gallery badges each example whose picture still differs from upstream
 
 test ("the gallery shows every example that matches upstream's, with its code", \() => ui::Runtime::checked (\() => each (\theme =>
     all = if (env "EVERY" ?: "") == "1" => Shown::names () else filterList (Every::names (), ported theme)
-    kept (Registry::shownFile, Registry::finder ("Shown", "Finds an example that the gallery shows.", all))
+    kept (Registry::shownFile, Registry::shown all)
+    kept (Registry::everyFile, Registry::every (Registry::names (), all))
     kept (Registry::codeFile, Registry::code all)
     kept (missesFile, join (filterList (all, \name => !isEmpty (faults theme name))) "\n"))))
 

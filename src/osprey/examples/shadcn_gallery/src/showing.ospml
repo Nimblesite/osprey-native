@@ -2,6 +2,7 @@
 namespace gallery
 
 import shadcn_ui::Mounting
+import shadcn_content::Tags
 
 (** Puts the examples on a page and lets a person use them. *)
 module Showing
@@ -26,8 +27,17 @@ module Showing
         Some one => [exhibited (setting, name, one, left, top, wide)]
         None => []
 
-    (** The example `name` in a frame whose corner is at `left`, `top`, or none when this gallery does not have it. *)
-    export begun (setting, name, left, top, wide) = mapList (mounted (setting, name, left, top + rim, wide), painted)
+    presented (one, attributes) =
+        style = Tags::attributeOf (attributes, "styleName")
+        preset = if endsWith (style, "-rhea") => shadcn_ui::Rhea else shadcn_ui::Nova
+        mirrored = Tags::attributeOf (attributes, "direction") == "rtl"
+        classes = shadcn_examples::Frame::classes (Tags::attributeOf (attributes, "align"), Tags::attributeOf (attributes, "previewClassName"))
+        shadcn_examples::Frame::presented (one, preset, mirrored, classes)
+
+    (** The example `name` in the frame described by this occurrence's attributes. *)
+    export begun (setting, name, attributes, left, top, wide) = match shadcn_examples::Shown::find name
+        Some one => [painted (exhibited (setting, name, presented (one, attributes), left, top + rim, wide))]
+        None => []
 
     // Upstream's preview frame in its docs column at a 1280-point window.
     frameWide = 638.0

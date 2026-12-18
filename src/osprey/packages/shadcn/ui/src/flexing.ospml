@@ -22,7 +22,7 @@ module Flexing
     68.0 60.0 0.0
     ```
     *)
-    export taken (members, gap) = total (members, \(one : Member) => one.size + one.margins) + gap * toFloat (satSub (listLength members) 1)
+    export taken (members, gap) = total (members, \(one : Member) => one.size + one.margins) + gap * toFloat (max 0 (satSub (listLength members) 1))
 
     share (one : Member, growing) = if one.frozen => 0.0 else if growing => one.node.dress.lay.grow else one.node.dress.lay.shrink * one.base
 
@@ -46,12 +46,13 @@ module Flexing
     (** The items of a line at their sizes in `room` points.
     # Examples
     ```osprey
-    plain = Dresses::plain ()
-    grown grow = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = plain(grow = grow), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
+    grown grow =
+        plain = Dresses::plain ()
+        Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = plain(grow = grow), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = [])
     member base = Member(node = grown (1.0), base = base, floor = 0.0, cap = 1000000.0, size = base, frozen = false, margins = 0.0)
     items = [member (20.0), member (20.0)]
     shown attempt = match attempt
-        Success [one, two] => "${one.size} ${two.size}"
+        Success members => join (mapList (members, \(one : Member) => "${one.size}")) " "
         Error fault => "arithmetic fault ${toString fault.kind}"
     print "${shown (try (Flexing::shared (items, 8.0, 108.0)))} ${shown (try (Flexing::shared (items, 8.0, 28.0)))}"
     ```
@@ -72,7 +73,7 @@ module Flexing
     ```osprey
     laid hold = Flexing::placed (hold, 30.0, 2)
     shown attempt = match attempt
-        Success [lead, gap] => "${lead} ${gap}"
+        Success positions => join (mapList (positions, toString)) " "
         Error fault => "arithmetic fault ${toString fault.kind}"
     print "${shown (try (laid Middle))} ${shown (try (laid Around))} ${shown (try (laid Evenly))}"
     ```

@@ -197,12 +197,16 @@ module Panes
     # Examples
 
     ```osprey
-    match shadcn::Themes::standard design::Light
-        Success theme =>
-            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
-            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
-            print (length (shadcn_ui::Panes::drawn (theme, [], mounted.touch, mounted.box, 2.0, 2.0, 0)))
-        Error message => print message
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (length (shadcn_ui::Panes::drawn (theme, [], mounted.touch, mounted.box, 2.0, 2.0, 0)))
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
     ```
 
     ```output
@@ -216,12 +220,16 @@ module Panes
     # Examples
 
     ```osprey
-    match shadcn::Themes::standard design::Light
-        Success theme =>
-            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
-            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
-            print (length (shadcn_ui::Panes::framed (theme, [], mounted.touch, mounted.box, 2.0, 2.0, 2.0)))
-        Error message => print message
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (length (shadcn_ui::Panes::framed (theme, [], mounted.touch, mounted.box, 2.0, 2.0, 2.0)))
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
     ```
 
     ```output

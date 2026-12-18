@@ -75,7 +75,7 @@ module Wording
     chip = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = plain(shape = Inline, atom = true, margin = Sides(top = Exact(share = 0.0, points = 0.0), right = Exact(share = 0.0, points = 3.0), bottom = Exact(share = 0.0, points = 0.0), left = Exact(share = 0.0, points = 2.0))), rest = [], lively = []), look = design::Styles::plain (design::Colours::solid (0, 0, 0)), least = 20.0, most = 30.0, kids = [])
     look = design::Styles::plain (design::Colours::solid (0, 0, 0))
     match try ([Wording::wide Break, Wording::wide (Atom(node = chip, before = 0.0)), Wording::wide (Word(owner = 1, text = "", look = look, before = 0.0))])
-        Success [none, box, empty] => print "${none} ${box} ${empty}"
+        Success widths => print (join (mapList (widths, toString)) " ")
         Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
     ```output
@@ -109,7 +109,7 @@ module Wording
     plain = Dresses::plain ()
     chip = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = plain(shape = Inline, atom = true, pad = design::Edges(top = 0.0, right = 0.0, bottom = 0.0, left = 4.0), margin = Sides(top = Exact(share = 0.0, points = 0.0), right = Exact(share = 0.0, points = 3.0), bottom = Exact(share = 0.0, points = 0.0), left = Exact(share = 0.0, points = 2.0))), rest = [], lively = []), look = design::Styles::plain (design::Colours::solid (0, 0, 0)), least = 20.0, most = 30.0, kids = [])
     match try ([Wording::spread ([chip], true, false), Wording::spread ([chip], false, false)])
-        Success [alone, together] => print "${alone} ${together}"
+        Success widths => print (join (mapList (widths, toString)) " ")
         Error fault => print "arithmetic fault ${toString fault.kind}"
     ```
     ```output

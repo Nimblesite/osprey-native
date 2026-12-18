@@ -314,8 +314,11 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     cur = store ()
     expect ((gallery::PageActions::write (cur, absent)).requests, [])
     broken = gallery::Laying::settled (cur(navigation = gallery::Local(location = absent)))
-    expect (broken.page.problem != "", true)
-    expect (toString (App::scene broken) != "", true)))
+    expect (broken.page.problem, "Unknown base component")
+    match App::scene broken
+        ui::Scene wide tall _ _ shapes _ access =>
+            expect (wide == cur.wide && tall == cur.tall && listLength shapes > 1 && isEmpty access, true)
+        _ => expect ("scene", "")))
 
 shipping = "What are your shipping options?"
 returns = "What is your return policy?"

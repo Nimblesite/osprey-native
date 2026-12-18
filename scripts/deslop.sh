@@ -3,10 +3,11 @@
 # (exit 3) above its duplication threshold. Usage: scripts/deslop.sh [extra deslop args]
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-tag=v0.53.2
+# Pinned to v0.52.3 until https://github.com/Nimblesite/Deslop/issues/723 fixes doc-comment line accounting in v0.53.2.
+tag=v0.52.3
 case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) platform=macos-arm64; sha=ea87179ba01db5b5ef0f042b26458e2e00f86d4dc28143251f07d6356f417f9a ;;
-    Linux-x86_64) platform=linux-x64; sha=025a902f51ca71a778731693bd01e84f139bcf1fba69812a7e746acd44bab9d1 ;;
+    Darwin-arm64) platform=macos-arm64; sha=054299d9d3397363ce7e6517f9be940eae324f005c007b7cbbb69425ebf06a4a ;;
+    Linux-x86_64) platform=linux-x64; sha=e272b53bcc3843c627fd25b91791c1b9fae0cc0288f7ec0c1848be96c3a50a46 ;;
     *) echo "deslop.sh: no pinned deslop for $(uname -s)-$(uname -m)" >&2; exit 1 ;;
 esac
 name="deslop-${tag#v}-$platform"

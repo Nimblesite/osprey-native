@@ -45,14 +45,13 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
   page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
   button, the code fading out under View Code, then every section below it.
 
-## Where it stands (17 December 2026)
+## Where it stands (18 December 2026)
 
-On 18 December, the Osprey 0.44.1 build passed all 13 Chromium website journeys, including pointer and keyboard
-input on the FerroUI canvas. All 1,291 shadcn package doctests passed, as did the Accordion and source disclosure
-goldens in both themes after adopting the pinned documentation palette. The Select, Popover and Direction browser
-goldens and both upstream comparison suites still fail. At zero tolerance, none of the 398 captured previews in either
-theme matched its pinned upstream image. The release candidate measured 5.5% duplication against the repository's
-3.0% gate. Chromium checks Escape dismissal and trigger focus for Dropdown Menu, Dialog and Select.
+The Osprey 0.44.1 build at `b9e90d6e` passed all 13 Chromium website journeys and all 11 gallery oracle tests.
+The Accordion pointer and keyboard journey also passed against the existing public site. The package passed 1,321
+doctests. The browser golden run passed 10 of 18 tests, including Accordion and source disclosure in both themes.
+The Select, Popover and Direction goldens and both upstream comparison suites still fail. The checkpoint measured
+5.1% duplication against the repository's 3.0% gate. Chromium checks Escape dismissal and trigger focus for Dropdown Menu, Dialog and Select.
 Select still needs [keyboard option navigation](https://github.com/Nimblesite/osprey-native/issues/98).
 
 The local website embeds FerroUI WASM at the index and all 198 component addresses. The Chromium suite checks the live

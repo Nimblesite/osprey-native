@@ -55,21 +55,26 @@ enc v = jsonEncode v ?: ""
 
 baseInk () = design::Rgba(red = 23, green = 23, blue = 23, alpha = 1.0)
 
+styleOk box = decodeOk (StyleJson::ok (1, StyleJson::boxStyle box))
+ringColour obj = enc (fieldOf (fieldOf (obj, "ring"), "colour"))
+pinEdge (edge, share, pts) = design::SetPin(_0 = design::Pin(edge = edge, at = design::Sized(_0 = design::Length(share = share, points = pts))))
+
 checkLayoutField (edit, field, want) =
     box = design::Styles::styled (design::Styles::plain (baseInk ()), [edit])
-    expect (enc (fieldOf (fieldOf (decodeOk (StyleJson::ok (1, StyleJson::boxStyle box)), "layout"), field)), want)
+    expect (enc (fieldOf (fieldOf (styleOk box, "layout"), field)), want)
 
 checkMovement (m, want) =
     box = design::Styles::styled (design::Styles::plain (baseInk ()), [design::SetAnimation(_0 = design::Animation(movement = m, duration = 150, easing = [], opacity = 1.0, scale = 1.0, slide = 0.0))])
-    expect (enc (fieldOf (fieldOf (fieldOf (decodeOk (StyleJson::ok (1, StyleJson::boxStyle box)), "motion"), "animation"), "movement")), want)
+    expect (enc (fieldOf (fieldOf (fieldOf (styleOk box, "motion"), "animation"), "movement")), want)
 
 type LayoutCheck =
     edit : design::Edit
     field : string
     want : string
 
-flowing (flow, want) = LayoutCheck(edit = design::SetFlow(_0 = flow), field = "flow", want = want)
-aligning (align, want) = LayoutCheck(edit = design::SetAlign(_0 = align), field = "align", want = want)
+layoutCheck (edit, field, want) = LayoutCheck(edit = edit, field = field, want = want)
+flowing (flow, want) = layoutCheck (design::SetFlow(_0 = flow), "flow", want)
+aligning (align, want) = layoutCheck (design::SetAlign(_0 = align), "align", want)
 
 type MoveCheck =
     movement : design::Movement
@@ -85,15 +90,15 @@ testWholeDecodedJson () =
     grad = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = c1), design::Stop(at = 1.0, colour = c2)]))
     rich = design::Styles::styled (design::Styles::plain c1, [
     design::SetPaint(_0 = grad),
-    design::SetPin(_0 = design::Pin(edge = design::Top, at = design::Sized(_0 = design::Length(share = 0.0, points = 4.0)))),
-    design::SetPin(_0 = design::Pin(edge = design::Left, at = design::Sized(_0 = design::Length(share = 0.5, points = 2.0)))),
+    pinEdge (design::Top, 0.0, 4.0),
+    pinEdge (design::Left, 0.5, 2.0),
     design::SetFlow(_0 = design::RowReverse),
     design::SetAlign(_0 = design::End),
     design::SetJustify(_0 = design::Between),
     design::SetTextAlign(_0 = design::Between),
     design::SetAnimation(_0 = design::Animation(movement = design::Pulse, duration = 200, easing = [0.4, 0.0, 0.2, 1.0], opacity = 0.5, scale = 0.95, slide = 8.0))
     ])
-    decoded = decodeOk (StyleJson::ok (1, StyleJson::boxStyle rich))
+    decoded = styleOk rich
     expect (enc (fieldOf (decoded, "paint")), "{\"kind\":\"linear\",\"angle\":90.0,\"stops\":[{\"at\":0.0,\"colour\":{\"red\":23,\"green\":23,\"blue\":23,\"alpha\":1.0,\"hex\":\"#171717\"}},{\"at\":1.0,\"colour\":{\"red\":255,\"green\":255,\"blue\":255,\"alpha\":0.1,\"hex\":\"#FFFFFF1A\"}}]}")
     expect (enc (fieldOf (decoded, "overlay")), "{\"kind\":\"none\"}")
     expect (enc (fieldOf (decoded, "placement")), "{\"kind\":\"pinned\",\"top\":{\"kind\":\"sized\",\"share\":0.0,\"points\":4.0},\"right\":{\"kind\":\"natural\"},\"bottom\":{\"kind\":\"natural\"},\"left\":{\"kind\":\"sized\",\"share\":0.5,\"points\":2.0}}")
@@ -145,8 +150,9 @@ testShadcnRequest () =
     btn = ShadcnRequest::style (kBtn (), kBtn (), "variant=outline,size=sm", kHoverFocus (), false, 1280)
     ss = ShadcnRequest::stateStyles (kBtn (), kBtn (), kDefProps (), "", false, 1280)
     custom1 = customThemeJson "16"
-    r1 = ShadcnRequest::styleWith (custom1, kBtn (), kBtn (), kDefProps (), "", 1280)
-    r2 = ShadcnRequest::styleWith (customObjectThemeJson (), kBtn (), kBtn (), kDefProps (), "", 1280)
+    btnWith = \theme => ShadcnRequest::styleWith (theme, kBtn (), kBtn (), kDefProps (), "", 1280)
+    r1 = btnWith custom1
+    r2 = btnWith (customObjectThemeJson ())
 
     _ = mapList ([
     ["{\"op\":\"abiVersion\"}", ShadcnRequest::version ()],
@@ -159,21 +165,20 @@ testShadcnRequest () =
 
     // Whole radii object verified on both light and dark themes.
     wantRadii = "{\"sm\":6.0,\"md\":8.0,\"lg\":10.0,\"xl\":14.0}"
-    expect (enc (fieldOf (decodeOk lightTheme, "radii")), wantRadii)
-    expect (enc (fieldOf (decodeOk darkTheme, "radii")), wantRadii)
+    forEachList ([lightTheme, darkTheme], \t => expect (enc (fieldOf (decodeOk t, "radii")), wantRadii))
     expect (enc (fieldOf (decodeOk r1, "corners")), "{\"topLeft\":12.8,\"topRight\":12.8,\"bottomRight\":12.8,\"bottomLeft\":12.8}")
     expect (enc (fieldOf (decodeOk r2, "corners")), "{\"topLeft\":9.600000000000001,\"topRight\":9.600000000000001,\"bottomRight\":9.600000000000001,\"bottomLeft\":9.600000000000001}")
 
     // `legible` is optional and raises focus ring colour to text ink (#0A0A0A).
     plain = focusedReq ("style", "", "")
     expect (focusedReq ("style", "", ",\"legible\":false"), plain)
-    expect (enc (fieldOf (fieldOf (decodeOk plain, "ring"), "colour")), "{\"red\":161,\"green\":161,\"blue\":161,\"alpha\":0.5,\"hex\":\"#A1A1A180\"}")
+    expect (ringColour (decodeOk plain), "{\"red\":161,\"green\":161,\"blue\":161,\"alpha\":0.5,\"hex\":\"#A1A1A180\"}")
     legibleRing = "{\"red\":10,\"green\":10,\"blue\":10,\"alpha\":1.0,\"hex\":\"#0A0A0A\"}"
-    expect (enc (fieldOf (fieldOf (decodeOk (focusedReq ("style", "", kLegibleTrue ())), "ring"), "colour")), legibleRing)
-    expect (enc (fieldOf (fieldOf (fieldOf (decodeOk (focusedReq ("stateStyles", "", kLegibleTrue ())), kFocus ()), "ring"), "colour")), legibleRing)
+    expect (ringColour (decodeOk (focusedReq ("style", "", kLegibleTrue ()))), legibleRing)
+    expect (ringColour (fieldOf (decodeOk (focusedReq ("stateStyles", "", kLegibleTrue ())), kFocus ())), legibleRing)
     expect (contains (focusedReq ("style", "", ",\"legible\":1"), "`legible` must be a boolean"), true)
     ownTheme = replace (customThemeJson "16") "\"dark\":false" "\"dark\":false${kLegibleTrue ()}" ?: ""
-    expect (enc (fieldOf (fieldOf (decodeOk (focusedReq ("styleWith", "\"theme\":${ownTheme},", "")), "ring"), "colour")), legibleRing)
+    expect (ringColour (decodeOk (focusedReq ("styleWith", "\"theme\":${ownTheme},", ""))), legibleRing)
 
     // Error envelopes for direct exports and JSON dispatch.
     expect (contains (ShadcnRequest::style ("missing", "missing", "", "", false, 1280), "\"code\":\"style\""), true)
@@ -247,8 +252,7 @@ testEdgeParserExhaustive () =
             forEachList (prop.values, \v => expect (isOk (ShadcnParse::element (comp.name, firstPart, "${prop.name}=${v}")), true))
             expect (contains (errOf (ShadcnParse::element (comp.name, firstPart, "${prop.name}=bogus-val")), "has no `${prop.name}=bogus-val`"), true)
             expect (contains (errOf (ShadcnParse::element (comp.name, firstPart, "${prop.name}=${prop.initial},${prop.name}=${prop.initial}")), "is given `${prop.name}` twice"), true)))
-    expect (contains (errOf (ShadcnParse::element (kBtn (), kBtn (), "noequals")), "has no `noequals`"), true)
-    expect (contains (errOf (ShadcnParse::element (kBtn (), kBtn (), "unknown=1")), "has no `unknown=1`"), true)
+    forEachList (["noequals", "unknown=1"], \p => expect (contains (errOf (ShadcnParse::element (kBtn (), kBtn (), p)), "has no `${p}`"), true))
     expect (contains (ShadcnRequest::styleWith ("{\"dark\":false,\"radius\":10,\"tokens\":{\"bogus\":\"oklch(1 0 0)\"}}", kBtn (), kBtn (), "", "", 1280), "is not a theme token"), true)
 
 main () =

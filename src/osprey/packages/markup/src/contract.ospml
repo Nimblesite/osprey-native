@@ -40,12 +40,15 @@ module Contract
     // The names in `wanted` that `given` lacks, each as a fault in the arguments of `command`.
     argFaults (command, wanted, given, words) = mapList (filterList (wanted, \n => ListOps::contains (given, n) == false), \n => diag ("E-CONTRACT-CMD-ARG", "command `${command}` ${words} `${n}`", ""))
 
+    tokAt (toks, idx) = listGet toks idx ?: ""
+    idxOf (toks, needle) = ListOps::indexWhere (toks, \t => t == needle)
+
     parseDataField node =
         toks = Cst::tokenTexts node
-        name = listGet toks 0 ?: ""
-        t2 = listGet toks 2 ?: ""
-        t3 = listGet toks 3 ?: ""
-        t4 = listGet toks 4 ?: ""
+        name = tokAt (toks, 0)
+        t2 = tokAt (toks, 2)
+        t3 = tokAt (toks, 3)
+        t4 = tokAt (toks, 4)
         match t2
             "optional" => DataFieldDecl(dfName = name, dfType = "optional", dfElement = t3)
             "list" => DataFieldDecl(dfName = name, dfType = "list", dfElement = ListOps::pick (t3 == "of", t4, t3))
@@ -58,13 +61,13 @@ module Contract
             false => match t == "," || t == "("
                 true => parseParamTokens (toks, satAdd idx 1, acc)
                 false =>
-                    ptype = listGet toks (satAdd idx 2) ?: ""
+                    ptype = tokAt (toks, satAdd idx 2)
                     parseParamTokens (toks, satAdd idx 3, listAppend acc (CmdParamDecl(cpName = t, cpType = ptype)))
 
     parseCommandDecl node =
         toks = Cst::tokenTexts node
-        name = listGet toks 0 ?: ""
-        params = match (listGet toks 1 ?: "") == "("
+        name = tokAt (toks, 0)
+        params = match tokAt (toks, 1) == "("
             true => parseParamTokens (toks, 2, [])
             false => []
         CommandDecl(cdName = name, cdParams = params)
@@ -122,10 +125,10 @@ module Contract
         refErrs = match isLoopSelector (texts, inEach)
             true => []
             false => checkValueRef (contract, head)
-        pipeIdx = ListOps::indexWhere (texts, \t => t == "|")
+        pipeIdx = idxOf (texts, "|")
         fmtErrs = match pipeIdx < 0
             true => []
-            false => checkFormatter (contract, head, listGet texts (satAdd pipeIdx 1) ?: "")
+            false => checkFormatter (contract, head, tokAt (texts, satAdd pipeIdx 1))
         listConcat refErrs fmtErrs
 
     checkValueRef (contract, head) = match ListOps::contains (contract.scLayers, head)
@@ -148,11 +151,11 @@ module Contract
     // Check `on <event> -> <cmd>(arg: val)` handler against declared `commands`.
     checkHandler (contract, hNode) =
         texts = Cst::tokenTexts hNode
-        arrowIdx = ListOps::indexWhere (texts, \t => t == "->")
+        arrowIdx = idxOf (texts, "->")
         match arrowIdx < 0
             true => [diag ("E-HANDLER", "event handler missing `-> <command>`", "")]
             false =>
-                cmdName = listGet texts (satAdd arrowIdx 1) ?: ""
+                cmdName = tokAt (texts, satAdd arrowIdx 1)
                 match ListOps::find (contract.scCommands, \c => c.cdName == cmdName)
                     Error _ => [diag ("E-CONTRACT-CMD", "undeclared command `${cmdName}` in handler", "")]
                     Success decl => checkHandlerArgs (decl, ListOps::slice (texts, satAdd arrowIdx 2, length texts))
@@ -161,7 +164,7 @@ module Contract
         Error _ => acc
         Success t => match t == ")"
             true => acc
-            false => match (listGet toks (satAdd idx 1) ?: "") == ":"
+            false => match tokAt (toks, satAdd idx 1) == ":"
                 true => extractCallArgNames (toks, satAdd idx 3, listAppend acc t)
                 false => extractCallArgNames (toks, satAdd idx 1, acc)
 
@@ -172,14 +175,16 @@ module Contract
         extraErrs = argFaults (decl.cdName, givenNames, expectedNames, "has unknown argument")
         listConcat missErrs extraErrs
 
+    expectListField (contract, name, missingMsg, wrongMsg) = match fieldOf (contract, name)
+        Error _ => [diag (errField (), missingMsg, "")]
+        Success f => unless (f.dfType == "list", errType (), wrongMsg f.dfType)
+
     // Check `each <item> in <list> key <selector>` has `key` and references a declared `list`.
     checkEachHeader (contract, eachNode) =
         toks = Cst::headerTexts eachNode
         listName = ListOps::after (toks, "in")
         keyErr = unless (ListOps::contains (toks, "key"), "E-EACH-KEY", "`each` repetition requires an explicit `key <selector>` ([UI-MARKUP-LAYOUT])")
-        listErr = match fieldOf (contract, listName)
-            Error _ => [diag (errField (), "`each` references unknown list field `${listName}`", "")]
-            Success f => unless (f.dfType == "list", errType (), "`each` requires a `list` field, got `${f.dfType}` for `${listName}`")
+        listErr = expectListField (contract, listName, "`each` references unknown list field `${listName}`", \ty => "`each` requires a `list` field, got `${ty}` for `${listName}`")
         listConcat keyErr listErr
 
     // Check picker/progress/list data-binding attributes on a `GkNode`.
@@ -191,9 +196,7 @@ module Contract
         name = Cst::tokenAt (attrNode, 0)
         val = Cst::kindText (attrNode, GkExpr)
         match name
-            "items" => match fieldOf (contract, val)
-                Error _ => [diag (errField (), "unknown `items` list field `${val}`", "")]
-                Success f => unless (f.dfType == "list", errType (), "`items` requires a `list` field, got `${f.dfType}`")
+            "items" => expectListField (contract, val, "unknown `items` list field `${val}`", \ty => "`items` requires a `list` field, got `${ty}`")
             "value" => checkNumericAttr (contract, name, val)
             "of" => checkNumericAttr (contract, name, val)
             _ => []

@@ -12,7 +12,9 @@ module States
     false
     ```
     *)
-    export rest () = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+    restState = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+
+    export rest () = restState
 
     enter (now : State, flag) = match flag
         Hover => now(hover = true)
@@ -44,7 +46,7 @@ module States
     true
     ```
     *)
-    export hover = State(hover = true, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+    export hover = restState(hover = true)
 
     (** Pressed state (always hovered too).
     # Examples
@@ -55,7 +57,7 @@ module States
     true true
     ```
     *)
-    export pressed = State(hover = true, pressed = true, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+    export pressed = restState(hover = true, pressed = true)
 
     (** Keyboard focus-visible state alone.
     # Examples
@@ -66,7 +68,7 @@ module States
     true
     ```
     *)
-    export focusVisible = State(hover = false, pressed = false, focusVisible = true, selected = false, open = false, invalid = false, disabled = false)
+    export focusVisible = restState(focusVisible = true)
 
     (** Selected / checked state alone.
     # Examples
@@ -77,7 +79,7 @@ module States
     true
     ```
     *)
-    export selected = State(hover = false, pressed = false, focusVisible = false, selected = true, open = false, invalid = false, disabled = false)
+    export selected = restState(selected = true)
 
     (** Open / expanded state alone.
     # Examples
@@ -88,7 +90,7 @@ module States
     true
     ```
     *)
-    export open = State(hover = false, pressed = false, focusVisible = false, selected = false, open = true, invalid = false, disabled = false)
+    export open = restState(open = true)
 
     (** Invalid state alone.
     # Examples
@@ -99,7 +101,7 @@ module States
     true
     ```
     *)
-    export invalid = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = true, disabled = false)
+    export invalid = restState(invalid = true)
 
     (** Disabled state alone.
     # Examples
@@ -110,7 +112,7 @@ module States
     true
     ```
     *)
-    export disabled = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = true)
+    export disabled = restState(disabled = true)
 
     (** Upstream wire spelling of a `StateFlag`, for string edges and error reports.
     # Examples

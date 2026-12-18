@@ -86,10 +86,49 @@ module ChartJourney
         expect (shadcn_ui::ChartTooltip::amount 1286.0, "1,286")
         expect (shadcn_ui::ChartTooltip::amount (-1000200.0), "-1,000,200")
 
+    selected mounted = mapList (filterList (shadcn_ui::Mounting::controls mounted, \control => control.accessSelected), \control => control.accessLabel)
+
+    press (mounted, window, label) = match filterList (shadcn_ui::Mounting::controls mounted, \control => control.accessLabel == label)
+        [control] =>
+            x = control.accessLeft + control.accessWidth / 2.0
+            y = control.accessTop + control.accessHeight / 2.0
+            down = shadcn_ui::Mounting::pointed (mounted, window, x, y, false, true)
+            shadcn_ui::Mounting::pointed (down, window, x, y, true, false)
+        _ =>
+            expect (label, "an accessible chart choice")
+            mounted
+
+    marks mounted = foldList (mounted.arts, [], \(all, art : shadcn_ui::NumberedArt) => listConcat all art.art.marks)
+
+    expectPlot (mounted, expected) = match marks mounted
+        [shadcn_ui::ChartDrawing plot _ true] => expect (structuralEquals (plot, expected), true)
+        _ => expect ("the card drew a different set of marks", "one interactive chart")
+
+    switching (theme, model) =
+        narrow = model(data = [shadcn_ui::ChartDatum(label = "May", title = None, values = [12.0, 24.0])])
+        desktop = shadcn_ui::ChartCardPlot(label = "Desktop", accessibleLabel = "Desktop visits", plot = model)
+        mobile = shadcn_ui::ChartCardPlot(label = "Mobile", accessibleLabel = "Mobile visits", plot = narrow)
+        card = shadcn_ui::ChartCard::root ("Visits", "A month of traffic", desktop, [mobile])
+        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = 638.0, tall = 900.0, mirrored = false)
+        window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall)
+        first = shadcn_ui::Mounting::begun (setting, "Visits", card, 0.0, 0.0, setting.wide)
+        desktopLabel = "Desktop 420"
+        mobileLabel = "Mobile 36"
+        expect (selected first, [desktopLabel])
+        expectPlot (first, model)
+        second = press (first, window, mobileLabel)
+        expect (selected second, [mobileLabel])
+        expectPlot (second, narrow)
+        expect (selected (press (second, window, mobileLabel)), [mobileLabel])
+        again = press (second, window, desktopLabel)
+        expect (selected again, [desktopLabel])
+        expectPlot (again, model)
+
     themed (model, appearance) = match shadcn::Themes::standard appearance
         Error message => expect (message, "a light theme")
         Success theme =>
             hovered (theme, model)
+            switching (theme, model)
             denseAxis (theme, model)
             indicators (theme, model)
             forEachList [240.0, 480.0] (\width =>

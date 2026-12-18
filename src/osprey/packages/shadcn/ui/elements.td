@@ -65,6 +65,7 @@ union Value {
     SelectedDate { date: CalendarDate }
     CalendarPage { first: CalendarDate }
     CalendarRangeValue { interval: CalendarInterval }
+    ChartPlotChoice { index: Int }
     TableRowValue { row: Int }
     TableRowsValue { rows: List<Int> }
     QuestionnaireStateValue { session: QuestionnaireSession }
@@ -75,6 +76,13 @@ union Value {
 type Keeps {
     keeper: Keeper
     start: List<Value>
+}
+
+# The controls and panels built so far for a chart card.
+type ChartCardParts {
+    index: Int
+    buttons: List<Element>
+    plots: List<Element>
 }
 
 # A particular state on a numbered element. One element can keep several independent states.

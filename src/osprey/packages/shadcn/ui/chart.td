@@ -66,6 +66,13 @@ type ChartPlot {
     ticks: List<Float>
 }
 
+# A chart card choice and the chart it shows.
+type ChartCardPlot {
+    label: String
+    accessibleLabel: String
+    plot: ChartPlot
+}
+
 # One category's slice of the plot: its row, its label and where it stands.
 type ChartBand {
     row: Int

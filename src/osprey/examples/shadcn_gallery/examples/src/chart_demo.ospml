@@ -1,10 +1,7 @@
 // Upstream's examples/base/chart-demo.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Card
-import shadcn_ui::Chart
-import shadcn_ui::ChartTooltip
-import shadcn_ui::Elements
+import shadcn_ui::ChartCard
 
 (** An interactive chart of April visits, with desktop and mobile views. *)
 module ChartDemo
@@ -27,41 +24,17 @@ module ChartDemo
     make (28, 122.0, 180.0), make (29, 315.0, 240.0), make (30, 454.0, 380.0)
     ]
 
-    home () = shadcn_ui::Own(index = 0)
-
-    choose index = shadcn_ui::Amount(amount = toFloat index)
-
-    total index = foldList (visits (\(_, desktop, mobile) => amount (index, desktop, mobile)), 0.0, \(sum, one) => sum + one)
-
     plot (index, token) =
         series = [shadcn_ui::ChartSeries(label = "Page Views", colour = shadcn_ui::ChartToken(token = token))]
         margins = shadcn_ui::ChartMargins(left = 12.0, right = 12.0, top = 0.0, bottom = 0.0)
         axis = shadcn_ui::ChartAxis(labels = true, tall = 30.0, tickMargin = 8.0, minimumGap = 32.0)
         shadcn_ui::ChartPlot(series = series, data = visits (datum index), margins = margins, axis = axis, grid = true, radius = 0.0, mirrored = false, least = 0.0, most = 600.0, ticks = [0.0, 150.0, 300.0, 450.0, 600.0])
 
-    drawing (index, token, name) =
-        chart = Chart::interactive (plot (index, token), false, "${name} page views in April 2024", "aspect-auto h-[250px] w-full")
-        Elements::shownWhile (chart, home (), choose index)
-
-    switch (index, title) =
-        name = Elements::plain (shadcn_ui::TagSpan, "text-xs text-muted-foreground", [Elements::said title])
-        value = ChartTooltip::amount (total index)
-        count = Elements::plain (shadcn_ui::TagSpan, "text-lg leading-none font-bold sm:text-3xl", [Elements::said value])
-        classes = "relative z-30 flex flex-1 flex-col justify-center gap-1 border-t px-6 py-4 text-left even:border-l data-[active=true]:bg-muted/50 sm:border-t-0 sm:border-l sm:px-8 sm:py-6"
-        button = Elements::named (Elements::plain (shadcn_ui::TagButton, classes, [name, count]), shadcn_ui::ButtonRole, "${title} ${value}")
-        pressed = Elements::pressing (button, home (), shadcn_ui::Choose, choose index)
-        Elements::marked (pressed, home (), choose index, shadcn_ui::Selected, [shadcn_ui::Trait(name = shadcn_ui::TraitDataActive, value = shadcn_ui::ValTrue)], [])
-
-    heading () =
-        words = Elements::box ("flex flex-1 flex-col justify-center gap-1 px-6 pt-4 pb-3 sm:py-0!", [
-        Card::title [Elements::said "Bar Chart - Interactive"],
-        Card::description [Elements::said "Showing total visitors for the last 3 months"]
-        ])
-        choices = Elements::box ("flex", [switch (0, "Desktop"), switch (1, "Mobile")])
-        Elements::styled (Card::header [words, choices], "flex flex-col items-stretch border-b p-0! sm:flex-row")
+    choice (index, token, name) =
+        shadcn_ui::ChartCardPlot(label = name, accessibleLabel = "${name} page views in April 2024", plot = plot (index, token))
 
     (** What the example shows. *)
     export view () =
-        body = Elements::styled (Card::content [drawing (0, shadcn::TokenChart2, "Desktop"), drawing (1, shadcn::TokenChart1, "Mobile")], "px-2 sm:p-6")
-        card = Elements::styled (Card::root ([], [heading (), body]), "py-0 pb-4")
-        Elements::keeping (card, home (), [choose 0])
+        desktop = choice (0, shadcn::TokenChart2, "Desktop")
+        mobile = choice (1, shadcn::TokenChart1, "Mobile")
+        ChartCard::root ("Bar Chart - Interactive", "Showing total visitors for the last 3 months", desktop, [mobile])

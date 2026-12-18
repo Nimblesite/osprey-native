@@ -53,9 +53,9 @@ module NativeSelect
     ```
     *)
     export actionOption (text, target, value) =
-        one = Elements::named (Elements::part (TagSpan, SlotNativeSelectOption, [], [Elements::said text]), OptionRole, text)
+        one = option (text, text)
         pressed = Elements::pressing (one, target, Choose, value)
-        Elements::marked (pressed, target, value, Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
+        Select::markedOption (pressed, target, value)
 
     (** `<NativeSelectOptGroup label>`: a labelled group of options inside a `NativeSelect`.
 
@@ -81,19 +81,15 @@ module NativeSelect
             [first, ..._] => optionText first
             [] => ""
 
-    tickFor (target, value) =
-        check = Elements::icon (IconCheck, "pointer-events-none")
-        ticked = Elements::part (TagSpan, SlotSelectItemIndicator, [], [check(slots = [SlotSelectItemIndicatorIcon])])
-        Elements::shownWhile (ticked, target, value)
-
-    optionIndicators (one : Element) = mapList (filterList (one.marks, \(mark) => mark.meaning == Selected), \(mark) => tickFor (mark.keeper, mark.value))
+    optionIndicators (one : Element) = mapList (filterList (one.marks, \(mark) => mark.meaning == Selected), \(mark) => Select::indicator (mark.keeper, mark.value))
 
     menuOption (managed, one) =
         text = optionText one
-        base = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], listConcat [Elements::part (TagDiv, SlotSelectItemText, [], [Elements::said text])] (if managed => [tickFor (choices (), Named(name = one.label))] else optionIndicators one)), OptionRole, text)
+        value = Named(name = one.label)
+        base = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], listConcat [Slots::div (SlotSelectItemText, [Elements::said text])] (if managed => [Select::indicator (choices (), value)] else optionIndicators one)), OptionRole, text)
         wired = if managed =>
-            chosen = Elements::pressing (base, choices (), Choose, Named(name = one.label))
-            Elements::marked (chosen, choices (), Named(name = one.label), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
+            chosen = Elements::pressing (base, choices (), Choose, value)
+            Select::markedOption (chosen, choices (), value)
         else
             base(deeds = one.deeds, marks = one.marks, facts = one.facts, traits = one.traits)
         Elements::pressing (wired, menuKeeper (), Clear, On)

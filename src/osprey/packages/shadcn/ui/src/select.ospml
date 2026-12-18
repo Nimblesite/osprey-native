@@ -223,10 +223,42 @@ module Select
     *)
     export labelledGroup (name, items) = group (listPrepend items (label [Elements::said name]))
 
-    tick value =
+    (** The option's check mark, visible while `target` holds `value`.
+
+    # Examples
+
+    ```osprey
+    target = shadcn_ui::Nearest(part = shadcn_ui::ComponentRadioGroup)
+    print (shadcn_ui::Select::indicator (target, shadcn_ui::Named(name = "apple"))).slots
+    ```
+
+    ```output
+    [SlotSelectItemIndicator]
+    ```
+    *)
+    export indicator (target, value) =
         check = Elements::icon (IconCheck, "pointer-events-none")
         ticked = Elements::part (TagSpan, SlotSelectItemIndicator, [], [check(slots = [SlotSelectItemIndicatorIcon])])
-        Elements::shownWhile (ticked, choices (), Named(name = value))
+        Elements::shownWhile (ticked, target, value)
+
+    (** Announces and styles an option as selected while `target` holds `value`.
+
+    # Examples
+
+    ```osprey
+    target = shadcn_ui::Nearest(part = shadcn_ui::ComponentRadioGroup)
+    option = shadcn_ui::Select::textItem ("apple", "Apple")
+    print (shadcn_ui::Select::markedOption (option, target, shadcn_ui::Named(name = "apple"))).role
+    ```
+
+    ```output
+    OptionRole
+    ```
+    *)
+    export markedOption (one, target, value) =
+        on = [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)]
+        off = [Trait(name = TraitAriaSelected, value = ValFalse)]
+        Elements::marked (one, target, value, Selected, on, off)
 
     (** `<SelectItem value>`: pressing it makes `value` the one chosen item.
 
@@ -242,9 +274,10 @@ module Select
     ```
     *)
     export item (value, kids) =
-        one = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], [Slots::div (SlotSelectItemText, kids), tick (value)]), OptionRole, "")
-        clickable = Elements::pressing (Elements::pressing (one, choices (), Choose, Named(name = value)), keeper (), Clear, On)
-        Elements::marked (clickable, choices (), Named(name = value), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
+        picked = Named(name = value)
+        one = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], [Slots::div (SlotSelectItemText, kids), indicator (choices (), picked)]), OptionRole, "")
+        clickable = Elements::pressing (Elements::pressing (one, choices (), Choose, picked), keeper (), Clear, On)
+        markedOption (clickable, choices (), picked)
 
     (** An option with a plain-text label.
 

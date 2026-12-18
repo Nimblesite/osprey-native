@@ -4,10 +4,9 @@ Contracts: [DesignCore](../specs/design/DesignCore.md), [Shadcn](../specs/design
 
 This is the first deliverable: `@osprey/design` and `@osprey/shadcn` as Osprey packages, and a C library any program can link. It needs no host change, no ospreylang release and no Osprey Native node. Button goes through every output first; the other components follow.
 
-## Where it stands (16 December 2026, 22:25)
+## Where it stands
 
-All 25 components resolve to upstream's styles, the same in Osprey, C and wasm32, and 52 of 52 picture tests match shadcn's own drawing. **Nothing is released.**
-Four items were ticked whose check had never passed. They are open again below, each with what is missing.
+All 25 components resolve to upstream's styles, the same in Osprey, C and wasm32, and 52 of 52 picture tests match shadcn's own drawing. The [v0.11.0 release](https://github.com/Nimblesite/osprey-native/releases/tag/v0.11.0) carries the C ABI archives. Both Osprey packages still need registry publication.
 
 ## Next: names are types, not strings [SHADCN-TYPED]
 
@@ -52,6 +51,6 @@ All six items below are implemented and verified across native, C ABI, wasm32, t
 ## 4. Ship it
 
 - [ ] Build the C library on each platform that can build it: macOS, iOS and the iOS Simulator, Android ARM64 and x64, Linux x64 and ARM64, Windows x64. Check: the C test program passes on each; the header is held identical across all targets (`libshadcn.h`). **Missing:** it passes on macOS and Linux x64. It has never passed on Windows, has not run on Linux ARM64, and on iOS and Android only the header is compared; the test program does not run there.
-- [ ] Add `design` and `shadcn` to `.github/workflows/registry-release.yml`. The registry projects and their grants are the user's to create ([NATIVE-DISTRIBUTION]). Check: both packages install from the registry into a new Osprey project. **Missing:** the workflow lists them, but neither is in the registry. It needs a release, and the user to create both projects there.
-- [ ] Publish the C libraries and header as GitHub Release assets: binaries only, no Osprey source ([NATIVE-DISTRIBUTION]). Check: a C program builds from the downloaded assets alone. **Missing:** CI builds one from the archive it has just made. No release carries these files yet.
+- [ ] Publish `design` and `shadcn` through `.github/workflows/registry-release.yml`. The registry projects and their grants are the user's to create ([NATIVE-DISTRIBUTION]). Check: both packages install from the registry into a new Osprey project. The workflow lists both packages, and a fresh project's `osprey-pkg add` returned `listing.unknown-package` for both on 18 December 2026.
+- [x] Publish the C libraries and header as binaries-only GitHub Release assets ([NATIVE-DISTRIBUTION]). Check: the macOS archive from v0.11.0 matched `SHA256SUMS`, and the C ABI test and guide example from the release tag linked and ran using the downloaded library and header. The ABI test passed 20,000 calls across all seven exports with zero ARC leaks. [Published assets](https://github.com/Nimblesite/osprey-native/releases/tag/v0.11.0)
 - [x] Write a short guide: use shadcn from Osprey, and use it from C (`docs/guides/shadcn.md`). Check: CI builds, executes and compares exact output for both verbatim examples from the guide.

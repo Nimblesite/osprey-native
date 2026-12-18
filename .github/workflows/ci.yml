@@ -265,7 +265,7 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
-  # The shadcn package and gallery suites: a job of their own, so the canary stays inside its budget.
+  # The shadcn package and gallery suites: a job of their own, so each Phase 2 job stays well inside its budget.
   shadcn-suites:
     name: shadcn package and gallery suites
     needs: build
@@ -275,13 +275,50 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
-      - name: shadcn UI, letters, gallery recording, examples and journeys, design and doctests, with line coverage
+      - name: shadcn UI, letters, gallery recording, examples and journeys, with line coverage
         run: make -f scripts/make/osprey-native.mk shadcn-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/shadcn
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-shadcn
           path: target/coverage/
           if-no-files-found: error
+
+  # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content and guide output.
+  design-suites:
+    name: design and shadcn core suites
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - name: gallery content, design doctests, design/shadcn/C ABI suites (gc + arc) and guide, with line coverage
+        run: make -f scripts/make/osprey-native.mk design-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/design
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-design
+          path: target/coverage/
+          if-no-files-found: error
+
+  # @osprey/shadcn documentation examples sharded across runners [DOC-DOCTEST-HARNESS].
+  shadcn-doctests:
+    name: "shadcn doctests (${{ matrix.shard }})"
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - name: "@osprey/shadcn documentation examples (shard ${{ matrix.shard }})"
+        env:
+          OSPREY_DOCTEST_SHARD: ${{ matrix.shard }}
+        run: make -f scripts/make/osprey-native.mk shadcn-doctests OSPREY_PREBUILT=1
 
   gpui-unit:
     name: "GPUI unit suites (${{ matrix.os }})"
@@ -861,7 +898,7 @@ jobs:
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [canary, shadcn-suites, gpui-unit, ferroui-host, swift-host, android-host, gpui, gpui-windows]
+    needs: [canary, shadcn-suites, design-suites, gpui-unit, ferroui-host, swift-host, android-host, gpui, gpui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -885,7 +922,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, audit, ferroui-page-build, canary, shadcn-suites, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
+    needs: [build, audit, ferroui-page-build, canary, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job
@@ -895,6 +932,8 @@ jobs:
           test "${{ needs.ferroui-page-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
           test "${{ needs.shadcn-suites.result }}" = success && \
+          test "${{ needs.design-suites.result }}" = success && \
+          test "${{ needs.shadcn-doctests.result }}" = success && \
           test "${{ needs.gpui-unit.result }}" = success && \
           test "${{ needs.ferroui-host.result }}" = success && \
           test "${{ needs.ferroui-windows.result }}" = success && \

@@ -60,16 +60,17 @@ nativeOffered (machine, label) = Lists::any (Canvases::semantics machine, native
 
 nativeRole (machine, label) = Canvases::roleName (nativeElement (machine, label)).accessRole
 
-nativeValue (machine, label) = (nativeElement (machine, label)).accessValue
+nativeAccess (machine, label) = nativeElement (machine, label)
 
-// Whether a listener is announced as the current choice of the input its lever sets.
-nativeSelected (machine, label) = (nativeElement (machine, label)).accessSelected
+nativeValue (machine, label) = (nativeAccess (machine, label)).accessValue
+
+nativeSelected (machine, label) = (nativeAccess (machine, label)).accessSelected
 
 nativePoint (element, fraction) = NativePoint(nativeX = element.accessLeft + element.accessWidth * fraction, nativeY = element.accessTop + element.accessHeight / 2.0)
 
 // `machine`, checked so `label`'s control reads back `fraction`.
 reading (machine, label, fraction) =
-    expect (nativeValue (machine, label), fraction)
+    expect ((nativeAccess (machine, label)).accessValue, fraction)
     machine
 
 nativeReleaseAt (machine, label, fraction) =
@@ -130,14 +131,12 @@ machineCaseCanvasUseCase () = withNativeFixture (\fresh =>
     expect (nativeLabels fresh, menuPressLevel)
     expectVia (nativeOffered, fresh, [flagEntry ("Menu", true), flagEntry ("Dismiss", false)])
     expectVia (nativeRole, fresh, [textEntry ("Menu", "popup"), textEntry ("Press", "button"), textEntry ("Level", "slider"), textEntry ("Missing", "none")])
-    expect (nativeValue (fresh, "Level"), 0.25)
+    expect ((nativeAccess (fresh, "Level")).accessValue, 0.25)
     expectVia (nativeLetters, fresh, [flagEntry ("Hello", true)])
     slider = nativeElement (fresh, "Level")
-    start = nativePoint (slider, 0.0)
-    middle = nativePoint (slider, 0.5)
-    end = nativePoint (slider, 1.0)
+    stops = mapList ([0.0, 0.5, 1.0], \f => nativePoint (slider, f))
     // The slider's three stops run left to right at one height.
-    expect (join (mapList ([start, middle, end], \point => "${point.nativeX},${point.nativeY}")) ";", "20.0,315.0;120.0,315.0;220.0,315.0")
+    expect (join (mapList (stops, \point => "${point.nativeX},${point.nativeY}")) ";", "20.0,315.0;120.0,315.0;220.0,315.0")
     pressed = Canvases::act (fresh, "Press", 0.5)
     expectVia (nativeLetters, pressed, [flagEntry ("Pressed", true), flagEntry ("Hello", false)])
     full = slidThrough (pressed, [0.0, 0.5, 1.0])
@@ -153,8 +152,7 @@ machineCaseCanvasUseCase () = withNativeFixture (\fresh =>
     reopened = Canvases::act (dismissed, "Menu", 0.5)
     option = nativePoint (nativeElement (reopened, "Two"), 0.5)
     held = Canvases::pointer (reopened, option.nativeX, option.nativeY, true)
-    choiceProbe = \(name, down, chosen, x, y) => { name = name, down = down, chosen = chosen, x = x, y = y }
-    forEachList ([choiceProbe ("selected", false, true, option.nativeX, option.nativeY), choiceProbe ("level", false, false, option.nativeX, option.nativeY), choiceProbe ("selected", true, false, option.nativeX, option.nativeY), choiceProbe ("selected", false, false, 5.0, 5.0)], \probe => expect (Canvases::chooses (held, probe.name, probe.x, probe.y, probe.down), probe.chosen))
+    forEachList ([{ name = "selected", down = false, chosen = true, x = option.nativeX, y = option.nativeY }, { name = "level", down = false, chosen = false, x = option.nativeX, y = option.nativeY }, { name = "selected", down = true, chosen = false, x = option.nativeX, y = option.nativeY }, { name = "selected", down = false, chosen = false, x = 5.0, y = 5.0 }], \probe => expect (Canvases::chooses (held, probe.name, probe.x, probe.y, probe.down), probe.chosen))
     chosen = Canvases::act (reopened, "Two", 0.5)
     expect (nativeLabels chosen, menuPressLevel)
     expect (nativeLetters (chosen, "Choice two"), true)
@@ -166,7 +164,7 @@ machineCaseCanvasUseCase () = withNativeFixture (\fresh =>
     expect ("${Canvases::roleName access.accessRole}/${access.accessLeft},${access.accessTop},${access.accessWidth},${access.accessHeight}/${access.accessValue}/${access.accessMin},${access.accessMax}/${access.accessSelected}/${access.accessMovable}", "menuitem/20.0,190.0,200.0,40.0/0.0/0.0,0.0/true/false")
     again = foldList (["Updated", "Second input"], chosen, \(before, text) => nativeFeed (before, "caption", text))
     expectVia (nativeLetters, again, [flagEntry ("Second input", true), flagEntry ("Updated", false), flagEntry ("Pressed", false)])
-    expect (nativeValue (again, "Level"), 0.75)
+    expect ((nativeAccess (again, "Level")).accessValue, 0.75)
     unchanged = Canvases::act (again, "Missing", 0.5)
     unchangedSnapshot (unchanged, again))
 
@@ -183,9 +181,9 @@ machineCaseNativeViews () = withNativeFixture (\fresh =>
     expect (nativeChosen native, "Two")
     expect (nativeChosen chosen, "Three")
     expect (length (Machines::choicesOf (chosen, "choices")), 3)
+    expect (Machines::flag (chosen, "missing"), false)
     expectVia (Machines::textual, chosen, [flagEntry ("caption", true), flagEntry ("level", false)])
     expectVia (Machines::number, chosen, [realEntry ("level", 0.25), realEntry ("caption", 0.0)])
-    expect (Machines::flag (chosen, "missing"), false)
     expectVia (Machines::text, chosen, [textEntry ("level", "0.25"), textEntry ("toggleMenu", "false"), textEntry ("choices", "")])
     expectVia (Machines::current, chosen, [textEntry ("menu", "closed"), textEntry ("missing", "")]))
 
@@ -196,6 +194,4 @@ machineCaseBrokenDocuments () = ui::Runtime::checked (\() =>
     expect (faulty.machineFault, "boom")
     expect (nativeShows (faulty, "This interface could not load"), true)
     expect (Doc::text (MachineDocs::snapshot faulty, "fault"), "boom")
-    expect (MachineDocs::folder "C:\\Program Files\\Osprey\\app\\demo.machine.json", "C:/Program Files/Osprey/app")
-    expect (MachineDocs::folder "/opt/osprey/demo.machine.json", "/opt/osprey")
-    expect (MachineDocs::folder "demo.machine.json", ""))
+    forEachList ([{ path = "C:\\Program Files\\Osprey\\app\\demo.machine.json", want = "C:/Program Files/Osprey/app" }, { path = "/opt/osprey/demo.machine.json", want = "/opt/osprey" }, { path = "demo.machine.json", want = "" }], \row => expect (MachineDocs::folder row.path, row.want)))

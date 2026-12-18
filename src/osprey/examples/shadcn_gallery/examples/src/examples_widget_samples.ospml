@@ -1,7 +1,6 @@
-// [SHADCN-GALLERY-SAME] Shared builders for `toggle-group-*`, `attachment-*`, `native-select-*`, and `accordion-*` examples.
+// [SHADCN-GALLERY-SAME] Shared builders for `toggle-group-*`, `attachment-*` and `native-select-*` examples.
 namespace shadcn_examples
 
-import shadcn_ui::Accordion
 import shadcn_ui::AspectRatio
 import shadcn_ui::Attachment
 import shadcn_ui::Avatar
@@ -93,21 +92,6 @@ module NativeSelectSamples
 
     (** A labelled `<optgroup>` built from `[value, label]` pairs. *)
     export groupPairs (name, pairs) = NativeSelect::optGroup (name, mapList (pairs, \row => NativeSelect::option (listGet row 0 ?: "", listGet row 1 ?: "")))
-
-(** Shared Accordion item builder. *)
-module AccordionSamples
-    build (disabled, value, asked, answered) =
-        kids = [Accordion::question [Elements::said asked], Accordion::answer [Elements::said answered]]
-        if disabled => Accordion::disabled (value, kids) else Accordion::item (value, kids)
-
-    (** Standard `<AccordionItem>` with question and answer text. *)
-    export entry (value, asked, answered) = build (false, value, asked, answered)
-
-    (** Disabled `<AccordionItem>` with question and answer text. *)
-    export disabledEntry (value, asked, answered) = build (true, value, asked, answered)
-
-    (** Standard `<Accordion>` built from `[value, question, answer]` triples. *)
-    export list (opened, widthCls, rows) = Accordion::root (opened, widthCls, mapList (rows, \r => entry (listGet r 0 ?: "", listGet r 1 ?: "", listGet r 2 ?: "")))
 
 (** Shared Tabs, Badge, and Toast/Sonner builders. *)
 module TabsBadgeToastSamples

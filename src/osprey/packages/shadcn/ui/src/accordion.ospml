@@ -85,6 +85,37 @@ module Accordion
         one = Elements::dressed (Elements::part (TagDiv, SlotAccordionItem, [], mapList (kids, told (value, asked kids))), [CnAccordionItem])
         Elements::opened (one, keeper (), Named(name = value), false)
 
+    (** An item whose question and answer are plain text.
+
+    # Examples
+
+    ```osprey
+    print (Accordion::textItem ("details", "What happens next?", "Review the details.")).slots
+    ```
+
+    ```output
+    [SlotAccordionItem]
+    ```
+    *)
+    export textItem (value, prompt, response) = item (value, [
+        question [Elements::said prompt],
+        answer [Elements::said response]
+    ])
+
+    (** A text item with a disabled trigger.
+
+    # Examples
+
+    ```osprey
+    print (Accordion::disabledTextItem ("details", "What happens next?", "Review the details.")).facts.disabled
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export disabledTextItem (value, prompt, response) = frozen (textItem (value, prompt, response))
+
     chevron (name, classes) = Elements::also (Elements::icon (name, "cn-accordion-trigger-icon ${classes}"), SlotAccordionTriggerIcon)
 
     // The trigger of the item `value`: it opens and closes it, and says whether it is open.

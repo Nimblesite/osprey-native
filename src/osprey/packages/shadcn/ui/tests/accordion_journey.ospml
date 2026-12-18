@@ -7,10 +7,7 @@ import shadcn_ui::Living
 import shadcn_ui::Unfolds
 
 module AccordionJourney
-    entry (item, value, label) = item (value, [
-        Accordion::question [Elements::said label],
-        Accordion::answer [Elements::said "Details"]
-    ])
+    entry (value, label) = Accordion::textItem (value, label, "Details")
 
     branch (one : shadcn_ui::Element, slot) =
         self = if listContains one.slots slot => [one] else []
@@ -31,11 +28,11 @@ module AccordionJourney
     groups () =
         notifications = "Notifications"
         one = Accordion::root ([], "", [
-            entry (Accordion::item, "first", "Account"), entry (Accordion::item, "second", "Billing"),
-            entry (Accordion::disabled, "locked", "Locked")
+            entry ("first", "Account"), entry ("second", "Billing"),
+            Accordion::disabledTextItem ("locked", "Locked", "Details")
         ])
         many = Accordion::multiple ([], "", [
-            entry (Accordion::item, "first", "Privacy"), entry (Accordion::item, "second", notifications)
+            entry ("first", "Privacy"), entry ("second", notifications)
         ])
         root = Living::numbered (Elements::group [one, many], 0)
         first = press (root, [], "Account")

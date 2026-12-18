@@ -141,9 +141,11 @@ module Oracle
             unlike (rest, listDrop theirs 1, if one == other => done else listPrepend done "${one}, upstream ${other}")
 
     // Upstream says nothing of a place that opens a menu where it is pressed, or of an unlabelled input: ours is a control that anyone can find.
-    // Nor does it say what a part is that it gave a name without a role.
+    // Nor does it say what a part is that it gave a name without a role. An input upstream names only by what it
+    // shows ("0") is unlabelled too: ours carries its real label over the same text (#100).
     aimed (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
-        unlabelled = want.label == "" && own.label != "" && own.role == want.role && structuralEquals (own.facts, want.facts) && own.href == want.href
+        namedByText = want.kind == shadcn_ui::Entry && want.label == want.text && own.text == want.text
+        unlabelled = (want.label == "" || namedByText) && own.label != "" && own.role == want.role && structuralEquals (own.facts, want.facts) && own.href == want.href
         unlabelled || want.role == shadcn_ui::NoRole && want.label == "" && (own.role == shadcn_ui::ButtonRole && own.facts.popup || own.role == shadcn_ui::OtherRole || own.role == shadcn_ui::NoRole)
 
     // Ends what is said of a part that stands exactly where this engine puts the recorded one: the component is right and the engine is not.

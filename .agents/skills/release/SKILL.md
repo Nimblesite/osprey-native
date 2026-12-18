@@ -15,7 +15,7 @@ captain lock → FREEZE → push + PR → local CI races remote CI → squash me
 
 🛑 **ILLEGAL release:** one shipping a known regression, or whose `/release-review` against the previous tag was skipped, partial, or run on any commit but the one tagged.
 
-## 🛑 Hard rules (break one → stop and tell the user)
+## 🛑 Hard rules (broken → fix it at once, keep going, list it in the report)
 
 1. **ONE captain:** whoever holds the TMC lock `release:osprey-native`. ❌ claiming captain by message, ❌ per-branch release locks.
 2. **ONLY the captain pushes**, to any branch, until the tag is out. Others commit locally and send the SHA. A non-captain push gets reverted and reported to the user.

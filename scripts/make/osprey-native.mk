@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-doctests ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -251,17 +251,24 @@ app-suites:
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
-## shadcn-suites: @osprey/shadcn's UI and letters suites and the shadcn gallery's recording, examples and journeys:
-##                a CI job of their own, parallel to the canary's [CI-PHASES].
+## shadcn-suites: @osprey/shadcn's UI and letters suites and the shadcn gallery's recording, examples and journeys, one
+##                after another. CI runs each as its own parallel job: make shadcn-suite SUITE=<name> [CI-PHASES].
+SHADCN_SUITE_gallery = src/osprey/examples/shadcn_gallery/test
+SHADCN_SUITE_gallery-letters = src/osprey/packages/shadcn/letters/tests
+SHADCN_SUITE_ui = src/osprey/packages/shadcn/ui/tests
+SHADCN_SUITE_gallery-previews = src/osprey/examples/shadcn_gallery/examples/recording/tests
+SHADCN_SUITE_gallery-examples = src/osprey/examples/shadcn_gallery/examples/tests
+SHADCN_SUITE_gallery-journeys = src/osprey/examples/shadcn_gallery/journeys
+SHADCN_SUITES = gallery gallery-letters ui gallery-previews gallery-examples gallery-journeys
 shadcn-suites:
+	for suite in $(SHADCN_SUITES); do $(MAKE) -f scripts/make/osprey-native.mk shadcn-suite SUITE=$$suite || exit 1; done
+
+## shadcn-suite: One suite of SHADCN_SUITES, SUITE=<name>, with line coverage to $(NATIVE_COVERAGE_DIR)/shadcn-<name>.json.
+shadcn-suite:
+	test -n "$(SHADCN_SUITE_$(SUITE))" || { echo "SUITE must be one of: $(SHADCN_SUITES)"; exit 1; }
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(BIN) test src/osprey/examples/shadcn_gallery/test --coverage-json $(COVERAGE_OUT)/shadcn-gallery.json
-	$(BIN) test src/osprey/packages/shadcn/letters/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-letters.json
-	$(BIN) test src/osprey/packages/shadcn/ui/tests --coverage-json $(COVERAGE_OUT)/shadcn-ui.json
-	$(BIN) test src/osprey/examples/shadcn_gallery/examples/recording/data/tests
-	$(BIN) test src/osprey/examples/shadcn_gallery/examples/recording/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-previews.json
-	$(BIN) test src/osprey/examples/shadcn_gallery/examples/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-examples.json
-	$(BIN) test src/osprey/examples/shadcn_gallery/journeys --coverage-json $(COVERAGE_OUT)/shadcn-gallery-journeys.json
+	$(if $(filter gallery-previews,$(SUITE)),$(BIN) test src/osprey/examples/shadcn_gallery/examples/recording/data/tests)
+	$(BIN) test $(SHADCN_SUITE_$(SUITE)) --coverage-json $(COVERAGE_OUT)/shadcn-$(SUITE).json
 
 # The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.
 GOLDENS_LAUNCHER = $(CURDIR)/target/launcher/release/osprey-native

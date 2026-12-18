@@ -3,13 +3,11 @@ name: CI
 # Osprey Native builds inside an Osprey workspace [REPO-SPLIT]: ospreylang at the tag in
 # scripts/osprey-version, with this repository laid over it at the same paths (scripts/workspace.sh).
 # The compiler is that tag's release (.github/actions/released-osprey); this repository never builds it.
-# Three phases, each once:
-#   1. Build & Audit: every program compiles, every Osprey lint is an error [NATIVE-LINTS], website build,
-#      coverage matrix check, and dependency audit.
-#   2. Tests: Canary, GPUI unit + launcher, FerroUI, SwiftUI (Tally + Painting, Workbench), Android, Talon E2E,
-#      GPUI desktop apps and Windows all run in parallel on the released compiler and per-host caches
-#      so every job finishes under 10 minutes.
+# [CI-PHASES], enforced by scripts/ci-phases.py in Analyze; budget 15-20 minutes for the whole run:
+#   1. Build & analyze (Build, Analyze, audit, cached FerroUI builds): compile, lint, deslop, CI shape. No tests.
+#   2. Tests: every suite its own parallel job, needing only phase 1, with coverage, <= 15 minutes each.
 #   3. Coverage: each project's merged line coverage against its scripts/coverage-thresholds.json floor.
+# Then CI requires every job and reports the run's minutes; over 20 warns and must be investigated.
 # Every lint is an error [NATIVE-LINTS]. ospreylang runs none of these suites.
 on:
   pull_request:
@@ -37,9 +35,6 @@ jobs:
         with:
           path: .split
           lfs: true
-      # Duplicated lines stay under .deslop.toml's threshold ([NATIVE-LINTS]); it only ratchets down.
-      - name: Duplication under .deslop.toml's threshold (deslop)
-        run: bash .split/scripts/deslop.sh
       - &workspace
         name: Lay the Osprey workspace
         env:
@@ -63,6 +58,21 @@ jobs:
           export OSPREY_BIN="$PWD/target/release/osprey"
           node scripts/ci/test-check-programs.mjs --compiler "$OSPREY_BIN"
           "$OSPREY_BIN" scripts/ci/check-programs.py --run --quiet --no-warnings | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
+
+  # Analysis, parallel to Build: duplication, every Osprey lint, the CI shape and the host coverage matrix.
+  lint:
+    name: Analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      # Duplicated lines stay under .deslop.toml's threshold ([NATIVE-LINTS]); it only ratchets down.
+      - name: Duplication under .deslop.toml's threshold (deslop)
+        run: bash .split/scripts/deslop.sh
+      - *workspace
+      - *compiler
+      - name: CI is three phases, every test job within its 15 minutes ([CI-PHASES])
+        run: CI_WORKFLOW=.split/.github/workflows/ci.yml target/release/osprey .split/scripts/ci-phases.py --run | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
       - name: One Osprey warning anywhere fails the build; info findings pass ([NATIVE-LINTS])
         run: make -f scripts/make/osprey-native.mk osprey-lints
       - &node
@@ -218,13 +228,13 @@ jobs:
 
   canary:
     name: "Canary (${{ matrix.os }})"
-    needs: [build, ferroui-page-build]
+    needs: [build, lint, ferroui-page-build]
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -265,30 +275,34 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
-  # The shadcn package and gallery suites: a job of their own, so each Phase 2 job stays well inside its budget.
+  # The shadcn package and gallery suites, one parallel job each (SHADCN_SUITES in scripts/make/osprey-native.mk).
   shadcn-suites:
-    name: shadcn package and gallery suites
-    needs: build
+    name: "shadcn suite (${{ matrix.suite }})"
+    needs: [build, lint]
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [gallery, gallery-letters, ui, gallery-previews, gallery-examples, gallery-journeys]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
       - *compiler
-      - name: shadcn UI, letters, gallery recording, examples and journeys, with line coverage
-        run: make -f scripts/make/osprey-native.mk shadcn-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/shadcn
+      - name: "shadcn ${{ matrix.suite }} suite, with line coverage"
+        run: make -f scripts/make/osprey-native.mk shadcn-suite SUITE=${{ matrix.suite }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/shadcn
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-shadcn
+          name: coverage-shadcn-${{ matrix.suite }}
           path: target/coverage/
           if-no-files-found: error
 
   # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content and guide output.
   design-suites:
     name: design and shadcn core suites
-    needs: build
+    needs: [build, lint]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -304,13 +318,13 @@ jobs:
   # @osprey/shadcn documentation examples sharded across runners [DOC-DOCTEST-HARNESS].
   shadcn-doctests:
     name: "shadcn doctests (${{ matrix.shard }})"
-    needs: build
+    needs: [build, lint]
     strategy:
       fail-fast: false
       matrix:
         shard: ["1/4", "2/4", "3/4", "4/4"]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -322,13 +336,13 @@ jobs:
 
   gpui-unit:
     name: "GPUI unit suites (${{ matrix.os }})"
-    needs: build
+    needs: [build, lint]
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -379,13 +393,13 @@ jobs:
 
   ferroui-host:
     name: "FerroUI host (${{ matrix.os }})"
-    needs: [build, ferroui-capi-build]
+    needs: [build, lint, ferroui-capi-build]
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -444,10 +458,10 @@ jobs:
   # [DESIGN-CORE-VERIFY] The goldens are macOS's, whose fonts differ from Linux's, so they are held on a Mac alone.
   shadcn-oracle:
     name: shadcn golden pictures (macos-26)
-    needs: [build, ferroui-page-build]
+    needs: [build, lint]
     # The system that drew the goldens, never -latest [NATIVE-GOLDENS-ENV-PLATFORM].
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -457,6 +471,28 @@ jobs:
           node-version: "24"
       - name: Every component drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its golden
         run: make -f scripts/make/osprey-native.mk shadcn-oracle OSPREY_PREBUILT=1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: shadcn-oracle
+          path: |
+            target/shadcn-oracle/ours/*.png
+            target/shadcn-oracle/theirs/*.png
+          if-no-files-found: ignore
+
+  shadcn-gallery-goldens:
+    name: shadcn gallery goldens on the FerroUI canvas (macos-26)
+    needs: [build, lint, ferroui-page-build]
+    # The system that drew the goldens, never -latest [NATIVE-GOLDENS-ENV-PLATFORM].
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
       - name: Download the built gallery bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -469,16 +505,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: shadcn-oracle
+          name: shadcn-gallery-goldens
           path: |
-            target/shadcn-oracle/ours/*.png
-            target/shadcn-oracle/theirs/*.png
             src/toolchain/osprey-native-website/test-results/**/shots/*.png
           if-no-files-found: ignore
 
   swift-host:
     name: "SwiftUI host (${{ matrix.suite }})"
-    needs: build
+    needs: [build, lint]
     strategy:
       fail-fast: false
       matrix:
@@ -489,7 +523,7 @@ jobs:
           - suite: workbench
             goals: swift-host-linked-workbench
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -523,7 +557,7 @@ jobs:
 
   android-host:
     name: Android host (ubuntu-latest)
-    needs: build
+    needs: [build, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -548,7 +582,7 @@ jobs:
 
   talon-e2e:
     name: Talon Bank web E2E (ubuntu-latest)
-    needs: build
+    needs: [build, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -587,13 +621,13 @@ jobs:
   # macOS runs every self-test in a real window and checks the Mac archive and the host's string ownership. Every app is this repository's.
   gpui:
     name: "GPUI host (${{ matrix.os }})"
-    needs: build
+    needs: [build, lint]
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       OSPREY_GPUI_COVERAGE_DIR: ${{ github.workspace }}/target/coverage/gpui-${{ matrix.os }}
     steps:
@@ -651,9 +685,9 @@ jobs:
   # the runner's desktop, each linked into the host and pictured after it has drawn for a while.
   gpui-windows:
     name: GPUI host (windows-latest)
-    needs: build
+    needs: [build, lint]
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - *checkout
       # Git Bash lays the workspace; pwsh has none of the script's tools.
@@ -766,9 +800,9 @@ jobs:
   # unit tests (loading a real Windows probe DLL), and packs the Windows kit archive.
   ferroui-windows:
     name: FerroUI host (windows-latest)
-    needs: [build, ferroui-capi-build]
+    needs: [build, lint, ferroui-capi-build]
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - *checkout
       - name: Lay the Osprey workspace
@@ -850,9 +884,9 @@ jobs:
   # Perception Studio's event budgets on the FerroUI C ABI host [NATIVE-SHM-EVENT] (#4, #30).
   ferroui-studio:
     name: FerroUI with Perception Studio, event budgets (macos-latest)
-    needs: [build, ferroui-capi-build]
+    needs: [build, lint, ferroui-capi-build]
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
@@ -922,13 +956,31 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, audit, ferroui-page-build, canary, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, android-host, talon-e2e, gpui, gpui-windows, coverage]
+    permissions:
+      actions: read
+      contents: read
+    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
+      # [CI-PHASES] budget: 15-20 minutes. Over 20 is a mandatory ci-speed investigation (release skill).
+      - name: Run time and slowest jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.completed_at != null) | [.name, .started_at, .completed_at] | @tsv' > jobs.tsv
+          started=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq .run_started_at)
+          minutes=$(( ($(date +%s) - $(date -d "$started" +%s)) / 60 ))
+          { echo "### CI took ${minutes} minutes (budget 15-20)"; echo; echo "| job | minutes |"; echo "|---|---|"
+            while IFS=$'\t' read -r name from to; do echo "| $name | $(( ($(date -d "$to" +%s) - $(date -d "$from" +%s)) / 60 )) |"; done < jobs.tsv | sort -t'|' -k3 -rn | head -8
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$minutes" -gt 20 ]; then echo "::warning title=CI over budget [CI-PHASES]::${minutes} minutes > 20: open or update the ci-speed issue with the critical path and fix it."; fi
       - name: Require every job
         run: |
           test "${{ needs.build.result }}" = success && \
+          test "${{ needs.lint.result }}" = success && \
           test "${{ needs.audit.result }}" = success && \
+          test "${{ needs.ferroui-capi-build.result }}" = success && \
           test "${{ needs.ferroui-page-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
           test "${{ needs.shadcn-suites.result }}" = success && \
@@ -940,6 +992,7 @@ jobs:
           test "${{ needs.ferroui-studio.result }}" = success && \
           test "${{ needs.swift-host.result }}" = success && \
           test "${{ needs.shadcn-oracle.result }}" = success && \
+          test "${{ needs.shadcn-gallery-goldens.result }}" = success && \
           test "${{ needs.android-host.result }}" = success && \
           test "${{ needs.talon-e2e.result }}" = success && \
           test "${{ needs.gpui.result }}" = success && \

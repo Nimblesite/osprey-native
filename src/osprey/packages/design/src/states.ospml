@@ -3,6 +3,8 @@ namespace design
 
 (** Which states a part is in. The app owns `selected`, `open`, `invalid` and `disabled`; the host tracks `hover`, `pressed` and `focus-visible`. *)
 module States
+    restState = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
+
     (** At rest: no state applies.
     # Examples
     ```osprey
@@ -12,8 +14,6 @@ module States
     false
     ```
     *)
-    restState = State(hover = false, pressed = false, focusVisible = false, selected = false, open = false, invalid = false, disabled = false)
-
     export rest () = restState
 
     enter (now : State, flag) = match flag

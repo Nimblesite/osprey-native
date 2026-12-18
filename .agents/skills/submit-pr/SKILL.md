@@ -20,7 +20,7 @@ Captain: never from `main` (branch first); clean tree; `git push`; `gh pr create
 ## 2. Race it
 
 1. **Immediately**, on that SHA, `/ci-prep` split across agents: the captain assigns each one or more CI jobs' `make` targets.
-2. Local red → assigned agent fixes the **root cause** test-first (`fix-bug`), sends the SHA. The captain batches every fix from the run and pushes **once** (it cancels the doomed run). ❌ one push per fix.
+2. Local red → assigned agent fixes the **root cause** test-first (`fix-bug`), sends the SHA. The captain pushes it **at once** with every other fix ready by then (it cancels the doomed run); ❌ waiting on a red you can already fix, ❌ holding a known-red run alive.
 3. Remote red local missed → `gh run view <id> --log-failed`, fix it, and teach `/ci-prep` or the `make` target to catch it.
 4. Flake → reproduce it, remove the nondeterminism. ❌ `gh run rerun`, "unrelated flake", retry loops.
 

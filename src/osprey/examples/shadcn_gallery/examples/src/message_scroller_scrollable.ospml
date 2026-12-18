@@ -19,64 +19,21 @@ module MessageScrollerScrollable
             Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
         ]
 
+    checkpoint number = if number % 2 == 1 =>
+        turn (true, [para "Review scroll checkpoint ${number}."])
+    else turn (false, [
+        para "Checkpoint ${number} is synced. The scrollable hook updates as the viewport moves.",
+        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+        para "At the latest message, the footer should switch again and only point them back up."
+    ])
+
     (** The transcript of twelve turns, each person's turn an anchor, opened at its start. *)
-    transcript () = MessageScroller::provider [
-        MessageScroller::root [
-            MessageScroller::viewport [
-                Elements::styled (MessageScroller::content [
-                    turn (true, [
-                        para "Review scroll checkpoint 1."
-                    ]),
-                    turn (false, [
-                        para "Checkpoint 2 is synced. The scrollable hook updates as the viewport moves.",
-                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
-                        para "At the latest message, the footer should switch again and only point them back up."
-                    ]),
-                    turn (true, [
-                        para "Review scroll checkpoint 3."
-                    ]),
-                    turn (false, [
-                        para "Checkpoint 4 is synced. The scrollable hook updates as the viewport moves.",
-                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
-                        para "At the latest message, the footer should switch again and only point them back up."
-                    ]),
-                    turn (true, [
-                        para "Review scroll checkpoint 5."
-                    ]),
-                    turn (false, [
-                        para "Checkpoint 6 is synced. The scrollable hook updates as the viewport moves.",
-                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
-                        para "At the latest message, the footer should switch again and only point them back up."
-                    ]),
-                    turn (true, [
-                        para "Review scroll checkpoint 7."
-                    ]),
-                    turn (false, [
-                        para "Checkpoint 8 is synced. The scrollable hook updates as the viewport moves.",
-                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
-                        para "At the latest message, the footer should switch again and only point them back up."
-                    ]),
-                    turn (true, [
-                        para "Review scroll checkpoint 9."
-                    ]),
-                    turn (false, [
-                        para "Checkpoint 10 is synced. The scrollable hook updates as the viewport moves.",
-                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
-                        para "At the latest message, the footer should switch again and only point them back up."
-                    ]),
-                    turn (true, [
-                        para "Review scroll checkpoint 11."
-                    ]),
-                    turn (false, [
-                        para "Checkpoint 12 is synced. The scrollable hook updates as the viewport moves.",
-                        para "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
-                        para "At the latest message, the footer should switch again and only point them back up."
-                    ])
-                ], "gap-4 p-(--card-spacing)")
-            ],
-            MessageScroller::scrollButton true
+    transcript () =
+        messages = mapList (range (1, 13) |> toList, checkpoint)
+        contents = Elements::styled (MessageScroller::content messages, "gap-4 p-(--card-spacing)")
+        MessageScroller::provider [
+            MessageScroller::root [MessageScroller::viewport [contents], MessageScroller::scrollButton true]
         ]
-    ]
 
     (** What the example shows: a footer that says which way the reader can scroll. *)
     export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-4", [

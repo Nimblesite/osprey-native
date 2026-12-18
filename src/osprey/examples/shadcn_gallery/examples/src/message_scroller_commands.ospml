@@ -21,16 +21,18 @@ module MessageScrollerCommands
             Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
         ]
 
+    command words = DropdownMenu::item ([], [Elements::plain (shadcn_ui::TagSpan, "line-clamp-1 min-w-0", [Elements::said words])])
+
     (** A menu of the person's messages, each cut short, that jumps the transcript to one of them. *)
     menu () = DropdownMenu::root [
         DropdownMenu::trigger (Button::root ([Button::secondary ()], [Elements::said "Jump to..."])),
         DropdownMenu::aligned (shadcn_ui::AtEnd, "w-64", [
             DropdownMenu::group [
                 DropdownMenu::label [Elements::said "Conversations"],
-                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "We're seeing activation dip after works..."]), "line-clamp-1 min-w-0")]),
-                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "What should I compare before we change ..."]), "line-clamp-1 min-w-0")]),
-                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "Can you turn that into an experiment?"]), "line-clamp-1 min-w-0")]),
-                DropdownMenu::item ([], [Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "What's the risk if we delay the invite ..."]), "line-clamp-1 min-w-0")])
+                command "We're seeing activation dip after works...",
+                command "What should I compare before we change ...",
+                command "Can you turn that into an experiment?",
+                command "What's the risk if we delay the invite ..."
             ]
         ])
     ]

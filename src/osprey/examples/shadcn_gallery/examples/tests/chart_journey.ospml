@@ -3,7 +3,7 @@ namespace exampletests
 
 (** The data the actual chart paints, compared with the browser's SVG coordinates. *)
 module ChartJourney
-    capture (name, theme) =
+    capture name =
         sample = preview::Sources::read (name, join (Oracle::recorded ("trees", name)) "\n")
         arts = preview::Shelf::arts sample
         match mapKeys arts
@@ -89,8 +89,7 @@ module ChartJourney
         expect (foldList (art.marks, [], label), if plot.axis.labels => mapList (g.bands, \(one : shadcn_ui::ChartBand) => one.label) else [])
 
     measured (name, element) =
-        use theme <- andThen (Oracle::theme false)
-        use art <- andThen (capture (name, theme))
+        use art <- andThen (capture name)
         use plot <- andThen (drawing element)
         use g <- andThen (shadcn_ui::Chart::laid (plot, art.view))
         Success(value = check (art, plot, g))

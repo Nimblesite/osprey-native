@@ -7,36 +7,41 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
 
-const pages = fileURLToPath(new URL("../../../osprey/examples/shadcn_gallery/content/pages/base/", import.meta.url));
+const content = fileURLToPath(new URL("../../../osprey/examples/shadcn_gallery/content/pages/", import.meta.url));
 export const upstreamGoldens = fileURLToPath(new URL("./goldens/upstream/", import.meta.url));
 // The width upstream's docs column gives a preview at a 1280-point window, which the oracle lays every example out in.
 export const frameWindow = { width: 1280, height: 900 };
+const families = ["base", "radix", "aria"];
 
-// The examples of one docs page, in the order upstream shows their previews.
-export function examplesOf(slug) {
-  const text = fs.readFileSync(path.join(pages, `${slug}.mdx`), "utf8");
+// The examples of one family's docs page, in the order upstream shows their previews.
+export function examplesOf(family, slug) {
+  const text = fs.readFileSync(path.join(content, family, `${slug}.mdx`), "utf8");
   return [...text.matchAll(/<ComponentPreview\b[^>]*\bname="([^"]+)"/g)].map((match) => match[1]);
 }
 
-export const slugs = () => fs.readdirSync(pages).filter((file) => file.endsWith(".mdx")).map((file) => file.slice(0, -4)).sort();
+const slugs = (family) => fs.readdirSync(path.join(content, family)).filter((file) => file.endsWith(".mdx")).map((file) => file.slice(0, -4)).sort();
+// Each example is recorded once: from Base UI's pages, or from the first other family that shows one Base UI does not.
+const owner = new Map();
+for (const family of families) for (const slug of slugs(family)) for (const name of examplesOf(family, slug)) if (!owner.has(name)) owner.set(name, family);
+
+// Upstream draws these pages in its own way, not in preview frames: Sidebar in a block frame, Typography on /docs/typeset.
+const framed = (family, slug) => !["sidebar", "typography"].includes(slug) && examplesOf(family, slug).some((name) => owner.get(name) === family);
 
 const upstream = process.env.SHADCN_UPSTREAM_URL;
 for (const colorScheme of upstream ? ["light", "dark"] : []) {
-  for (const slug of slugs()) {
-    test(`upstream ${slug} previews in ${colorScheme} are recorded as goldens [SHADCN-GALLERY-GOLDENS]`, async ({ page }) => {
+  for (const family of families) for (const slug of slugs(family).filter((one) => framed(family, one))) {
+    test(`upstream ${family} ${slug} previews in ${colorScheme} are recorded as goldens [SHADCN-GALLERY-GOLDENS]`, async ({ page }) => {
       test.setTimeout(240_000);
-      const names = examplesOf(slug);
+      const names = examplesOf(family, slug);
       await page.setViewportSize(frameWindow);
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-      const response = await page.goto(new URL(`/docs/components/base/${slug}`, upstream).href, { timeout: 180_000 });
+      const response = await page.goto(new URL(`/docs/components/${family}/${slug}`, upstream).href, { timeout: 180_000 });
       expect(response?.status()).toBe(200);
       const frames = page.locator("[data-slot=component-preview] [data-slot=preview] > .preview");
       await expect(frames).toHaveCount(names.length, { timeout: 60_000 });
       await page.evaluate(() => document.fonts.ready);
-      const seen = new Set();
       for (const [index, name] of names.entries()) {
-        if (seen.has(name)) continue;
-        seen.add(name);
+        if (owner.get(name) !== family || names.indexOf(name) !== index) continue;
         const frame = frames.nth(index);
         await frame.scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);

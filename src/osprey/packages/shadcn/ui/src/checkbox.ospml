@@ -9,17 +9,51 @@ module Checkbox
 
     offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
 
+    checkmark () = Elements::part (TagSpan, SlotCheckboxIndicator, [], [Elements::icon (IconCheck, "")])
+
     indicator (held, value) =
         mark = Telling(keeper = held, value = value, meaning = Unspoken, on = [Trait(name = TraitDataChecked, value = ValPresent)], off = [Trait(name = TraitDataUnchecked, value = ValPresent)], wears = "", stays = WhileHeld)
-        box = Elements::part (TagSpan, SlotCheckboxIndicator, [], [Elements::icon (IconCheck, "")])
+        box = checkmark ()
         box(marks = [mark])
 
-    wired (held, value, label) =
-        base = Elements::styled (Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (held, value)]), CheckRole, label), "data-disabled:opacity-50")
-        clickable = Elements::pressing (base, held, Flip, value)
+    frame (label, art) = Elements::styled (Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [art]), CheckRole, label), "data-disabled:opacity-50")
+
+    (** A checkbox with an indicator that a composite control resolves from its state.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::pictured "Select every row").role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export pictured label = frame (label, checkmark ())
+
+    (** Resolve the checkbox's fill and visible indicator. A partial selection also shows the indicator.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::showing (shadcn_ui::Checkbox::pictured "Select every row", true, true)).facts.selected
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export showing (one : Element, checked, showMark) =
+        facts = one.facts
+        one(facts = facts(selected = showMark), traits = listConcat one.traits (if checked => onTraits () else offTraits ()), kids = if showMark => one.kids else [])
+
+    wired (held, value, label, move) =
+        base = frame (label, indicator (held, value))
+        clickable = Elements::pressing (base, held, move, value)
         Elements::marked (clickable, held, value, Selected, onTraits (), offTraits ())
 
-    build (label, start) = Elements::keeping (wired (keeper (), On, label), keeper (), start)
+    build (label, start) = Elements::keeping (wired (keeper (), On, label, Flip), keeper (), start)
 
     (** `<Checkbox>`: starts unchecked and flips when pressed.
 
@@ -61,7 +95,21 @@ module Checkbox
     CheckRole
     ```
     *)
-    export driven (held, value, label) = wired (held, value, label)
+    export driven (held, value, label) = wired (held, value, label, Flip)
+
+    (** Toggle one value in a group of independent choices.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::member (shadcn_ui::Own(index = 1), shadcn_ui::Named(name = "alpha"), "Select alpha")).label
+    ```
+
+    ```output
+    Select alpha
+    ```
+    *)
+    export member (held, value, label) = wired (held, value, label, Alternate)
 
     (** `<Checkbox checked indeterminate>`: `checkedHeld` drives the checked fill while `shownHeld` drives selection and the check mark (including indeterminate state).
 
@@ -76,7 +124,7 @@ module Checkbox
     ```
     *)
     export indeterminate (checkedHeld, shownHeld, label) =
-        base = Elements::styled (Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [indicator (shownHeld, On)]), CheckRole, label), "data-disabled:opacity-50")
+        base = frame (label, indicator (shownHeld, On))
         p1 = Elements::pressing (base, checkedHeld, Flip, On)
         p2 = Elements::pressing (p1, shownHeld, Flip, On)
         m1 = Elements::marked (p2, checkedHeld, On, Unspoken, onTraits (), offTraits ())

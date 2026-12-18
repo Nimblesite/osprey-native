@@ -211,6 +211,10 @@ module Living
             None => one
         _ => one
 
+    tabled (states, one) = match one.content
+        Some (TableSelectAllContent _ _ | TableSelectedCountContent) => Table::selectionView (one, held (states, Table::selection ()))
+        _ => one
+
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
     standing (memory, staying, states) = \(all, kid) => if
         hidden (around (memory, kid, states), kid) && !listContains staying kid.number => all
@@ -221,7 +225,7 @@ module Living
 
     settled (memory, staying, above, one) =
         states = around (memory, one, above)
-        told = questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states)))))
+        told = tabled (states, questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states))))))
         told(kids = foldList (children (states, told), [], standing (memory, staying, states)))
 
     answered (kept : Kept, choice) = match kept.values
@@ -234,6 +238,10 @@ module Living
         SelectedDate date => Calendar::pickRange (kept.values, date)
         _ => kept.values
 
+    rowsToggled (kept : Kept, choice) = match choice
+        TableRowsValue rows => Table::toggled (rows, kept.values)
+        _ => kept.values
+
     changed (kept, deed : Deed) =
         has = holding (kept.values, deed.value)
         match deed.move
@@ -243,6 +251,7 @@ module Living
             Clear => []
             ApplyQuestionnaire => answered (kept, deed.value)
             SelectRange => ranged (kept, deed.value)
+            ToggleRows => rowsToggled (kept, deed.value)
 
     done (states, way) = \(memory, deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
         Some kept => told (memory, kept.key, changed (kept(values = values (memory, kept.key, kept.values)), deed))

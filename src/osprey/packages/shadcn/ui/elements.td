@@ -65,6 +65,8 @@ union Value {
     SelectedDate { date: CalendarDate }
     CalendarPage { first: CalendarDate }
     CalendarRangeValue { interval: CalendarInterval }
+    TableRowValue { row: Int }
+    TableRowsValue { rows: List<Int> }
     QuestionnaireStateValue { session: QuestionnaireSession }
     QuestionnaireActionValue { action: QuestionnaireAction }
 }
@@ -95,6 +97,7 @@ union Move {
     Clear
     ApplyQuestionnaire
     SelectRange
+    ToggleRows
 }
 
 type Deed {
@@ -163,6 +166,8 @@ union SceneContent {
     DateContent { home: Keeper, format: CalendarDateFormat }
     RangeContent { home: Keeper, date: CalendarDate }
     QuestionnaireContent { home: Keeper, projection: QuestionnaireProjection }
+    TableSelectAllContent { rows: List<Int>, showPartial: Bool }
+    TableSelectedCountContent
 }
 
 # One element of a component. `TagNothing` is no element of its own: what is in it stands in its place. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `styles` are upstream's own styles on a part that fills no slot. `classes` are the ones an app adds itself, after the component's own.

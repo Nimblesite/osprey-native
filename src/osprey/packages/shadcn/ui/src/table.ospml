@@ -3,6 +3,60 @@ namespace shadcn_ui
 
 (** Rows and columns of words, in a box that scrolls sideways. *)
 module Table
+    (** The state shared by this table's row checkboxes and summary.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Table::selection ())
+    ```
+
+    ```output
+    Nearest { part: ComponentTable }
+    ```
+    *)
+    export selection () = Nearest(part = ComponentTable)
+
+    rowValue index = TableRowValue(row = index)
+
+    has (selected, index) = !isEmpty (filterList (selected, \choice => structuralEquals (choice, rowValue index)))
+
+    allSelected (rows, selected) = !isEmpty rows && isEmpty (filterList (rows, \index => !has (selected, index)))
+
+    (** Apply the header checkbox to the listed row indexes.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Table::toggled ([3, 8], [shadcn_ui::TableRowValue(row = 3)])))
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export toggled (rows, selected) =
+        if allSelected (rows, selected) => [] else mapList (rows, rowValue)
+
+    (** Reflect the current selection in a header checkbox or count.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Table::selectionView (shadcn_ui::Table::selectedCount (), [shadcn_ui::TableRowValue(row = 3)])).text
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export selectionView (one : Element, selected) = match one.content
+        Some (TableSelectAllContent rows showPartial) =>
+            checked = allSelected (rows, selected)
+            Checkbox::showing (one, checked, checked || (showPartial && !isEmpty selected))
+        Some TableSelectedCountContent => one(text = "${length selected}")
+        _ => one
+
     (** `<Table>`: the table in its container.
 
     # Examples
@@ -122,3 +176,79 @@ module Table
     ```
     *)
     export caption kids = Slots::tagged (TagCaption, SlotTableCaption, kids)
+
+    (** Keep the selected row indexes for a table and its selection summary.
+
+    # Examples
+
+    ```osprey
+    table = shadcn_ui::Table::root []
+    print (shadcn_ui::Table::withSelection (table, [1])).slots
+    ```
+
+    ```output
+    [SlotTableContainer]
+    ```
+    *)
+    export withSelection (table, selected) = Elements::keeping (table, selection (), mapList (selected, rowValue))
+
+    (** Select every listed row, or clear the selection when every row is selected. Set `showPartial` to show a checkmark for a partial selection.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Table::selectAll ([1, 2], true, "Select all rows")).label
+    ```
+
+    ```output
+    Select all rows
+    ```
+    *)
+    export selectAll (rows, showPartial, label) =
+        box = Elements::pressing (Checkbox::pictured label, selection (), ToggleRows, TableRowsValue(rows = rows))
+        box(content = Some(value = TableSelectAllContent(rows = rows, showPartial = showPartial)))
+
+    (** A cell containing the checkbox for one row. Use the same index with `selectableRow`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Table::selectCell (1, "Select Sarah Chen")).slots
+    ```
+
+    ```output
+    [SlotTableCell]
+    ```
+    *)
+    export selectCell (index, label) = cell [Checkbox::member (selection (), rowValue index, label)]
+
+    (** A row whose selected styling follows its checkbox.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Table::selectableRow (1, [])).slots
+    ```
+
+    ```output
+    [SlotTableRow]
+    ```
+    *)
+    export selectableRow (index, kids) =
+        Elements::marked (row kids, selection (), rowValue index, Unspoken, [Trait(name = TraitDataState, value = ValSelected)], [])
+
+    (** The number of selected rows, as text for the surrounding summary.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Table::selectedCount ()).kind
+    ```
+
+    ```output
+    Said
+    ```
+    *)
+    export selectedCount () =
+        text = Elements::said ""
+        text(content = Some(value = TableSelectedCountContent))

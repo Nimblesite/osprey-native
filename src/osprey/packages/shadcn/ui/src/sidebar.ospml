@@ -148,7 +148,7 @@ module Sidebar
 
     (** The container fixed to the page's edge, holding the parts in its inner column. *)
     container (props, kids) =
-        box = Elements::part (TagDiv, SlotSidebarContainer, [], [Elements::part (TagDiv, SlotSidebarInner, [], kids)])
+        box = Elements::part (TagDiv, SlotSidebarContainer, [], [Slots::div (SlotSidebarInner, kids)])
         Elements::so (box, TraitDataSide, choice (props, TraitDataSide, ValLeft))
 
     (** The sidebar that collapses: a gap in the page's flow beside the fixed container. *)
@@ -185,7 +185,7 @@ module Sidebar
     [SlotSidebarWrapper]
     ```
     *)
-    export provider kids = Elements::keeping (Elements::part (TagDiv, SlotSidebarWrapper, [], kids), keeper (), [On])
+    export provider kids = Elements::keeping (Slots::div (SlotSidebarWrapper, kids), keeper (), [On])
 
     (** `<SidebarProvider defaultOpen={false}>`: the sidebar starts collapsed.
 
@@ -200,7 +200,7 @@ module Sidebar
     [SlotSidebarWrapper]
     ```
     *)
-    export collapsed kids = Elements::keeping (Elements::part (TagDiv, SlotSidebarWrapper, [], kids), keeper (), [])
+    export collapsed kids = Elements::keeping (Slots::div (SlotSidebarWrapper, kids), keeper (), [])
 
     (** `<SidebarTrigger className>`: the ghost button that flips the sidebar open or collapsed.
 
@@ -247,7 +247,7 @@ module Sidebar
     [SlotSidebarInset]
     ```
     *)
-    export inset kids = Elements::part (TagDiv, SlotSidebarInset, [], kids)
+    export inset kids = Slots::div (SlotSidebarInset, kids)
 
     (** `<SidebarInput placeholder>`: an input in the sidebar.
 
@@ -277,7 +277,7 @@ module Sidebar
     [SlotSidebarHeader]
     ```
     *)
-    export header kids = Elements::part (TagDiv, SlotSidebarHeader, [], kids)
+    export header kids = Slots::div (SlotSidebarHeader, kids)
 
     (** `<SidebarFooter>`.
 
@@ -292,7 +292,7 @@ module Sidebar
     [SlotSidebarFooter]
     ```
     *)
-    export footer kids = Elements::part (TagDiv, SlotSidebarFooter, [], kids)
+    export footer kids = Slots::div (SlotSidebarFooter, kids)
 
     (** `<SidebarSeparator>`.
 
@@ -322,7 +322,7 @@ module Sidebar
     [SlotSidebarContent]
     ```
     *)
-    export content kids = Elements::part (TagDiv, SlotSidebarContent, [], kids)
+    export content kids = Slots::div (SlotSidebarContent, kids)
 
     (** `<SidebarGroup>`.
 
@@ -337,7 +337,7 @@ module Sidebar
     [SlotSidebarGroup]
     ```
     *)
-    export group kids = Elements::part (TagDiv, SlotSidebarGroup, [], kids)
+    export group kids = Slots::div (SlotSidebarGroup, kids)
 
     (** `<SidebarGroupLabel>`.
 
@@ -352,7 +352,7 @@ module Sidebar
     [SlotSidebarGroupLabel]
     ```
     *)
-    export groupLabel kids = Elements::part (TagDiv, SlotSidebarGroupLabel, [], kids)
+    export groupLabel kids = Slots::div (SlotSidebarGroupLabel, kids)
 
     (** `<SidebarGroupAction>`: a button at the group's end, named by its words.
 
@@ -367,7 +367,7 @@ module Sidebar
     [SlotSidebarGroupAction]
     ```
     *)
-    export groupAction kids = Elements::named (Elements::part (TagButton, SlotSidebarGroupAction, [], kids), ButtonRole, "")
+    export groupAction kids = Elements::named (Slots::tagged (TagButton, SlotSidebarGroupAction, kids), ButtonRole, "")
 
     (** `<SidebarGroupContent>`.
 
@@ -382,7 +382,7 @@ module Sidebar
     [SlotSidebarGroupContent]
     ```
     *)
-    export groupContent kids = Elements::part (TagDiv, SlotSidebarGroupContent, [], kids)
+    export groupContent kids = Slots::div (SlotSidebarGroupContent, kids)
 
     (** `<SidebarMenu>`: the rows of a group.
 
@@ -397,7 +397,7 @@ module Sidebar
     [SlotSidebarMenu]
     ```
     *)
-    export menu kids = Elements::part (TagList, SlotSidebarMenu, [], kids)
+    export menu kids = Slots::tagged (TagList, SlotSidebarMenu, kids)
 
     (** `<SidebarMenuItem>`: one row.
 
@@ -412,7 +412,7 @@ module Sidebar
     [SlotSidebarMenuItem]
     ```
     *)
-    export menuItem kids = Elements::part (TagRow, SlotSidebarMenuItem, [], kids)
+    export menuItem kids = Slots::tagged (TagRow, SlotSidebarMenuItem, kids)
 
     usualButton () = [PropSidebarMenuButtonVariant(_0 = SidebarMenuButtonVariantDefault), PropSidebarMenuButtonSize(_0 = SidebarMenuButtonSizeDefault)]
 
@@ -493,7 +493,7 @@ module Sidebar
     [SlotSidebarMenuAction]
     ```
     *)
-    export menuAction kids = Elements::named (Elements::part (TagButton, SlotSidebarMenuAction, [], kids), ButtonRole, "")
+    export menuAction kids = Elements::named (Slots::tagged (TagButton, SlotSidebarMenuAction, kids), ButtonRole, "")
 
     (** `<SidebarMenuAction showOnHover>`: shown while the row has the pointer or the focus.
 
@@ -523,7 +523,7 @@ module Sidebar
     [SlotSidebarMenuBadge]
     ```
     *)
-    export badge kids = Elements::part (TagDiv, SlotSidebarMenuBadge, [], kids)
+    export badge kids = Slots::div (SlotSidebarMenuBadge, kids)
 
     (** `<SidebarMenuSub>`: the pages under a row.
 
@@ -538,7 +538,7 @@ module Sidebar
     [SlotSidebarMenuSub]
     ```
     *)
-    export subMenu kids = Elements::part (TagList, SlotSidebarMenuSub, [], kids)
+    export subMenu kids = Slots::tagged (TagList, SlotSidebarMenuSub, kids)
 
     (** `<SidebarMenuSubItem>`: one of them.
 
@@ -553,10 +553,10 @@ module Sidebar
     [SlotSidebarMenuSubItem]
     ```
     *)
-    export subItem kids = Elements::part (TagRow, SlotSidebarMenuSubItem, [], kids)
+    export subItem kids = Slots::tagged (TagRow, SlotSidebarMenuSubItem, kids)
 
     buildSub (href, active, kids) =
-        one = Elements::asLink (Elements::named (Elements::part (TagDiv, SlotSidebarMenuSubButton, [], kids), LinkRole, ""), href)
+        one = Elements::asLink (Elements::named (Slots::div (SlotSidebarMenuSubButton, kids), LinkRole, ""), href)
         Elements::so (one, TraitDataActive, active)
 
     (** `<SidebarMenuSubButton render={<a href>}>`: a link to a page under the row.

@@ -92,7 +92,7 @@ module Select
     ```
     *)
     export value kids =
-        one = empty (Elements::part (TagDiv, SlotSelectValue, [], kids))
+        one = empty (Slots::div (SlotSelectValue, kids))
         one(echoes = Some(value = choices ()))
 
     framed (alignTrigger, side, lined, gap, shift, classes, kids) =
@@ -143,7 +143,7 @@ module Select
     [SlotSelectGroup]
     ```
     *)
-    export group kids = Elements::titled (Elements::part (TagDiv, SlotSelectGroup, [], kids), SlotSelectLabel)
+    export group kids = Elements::titled (Slots::div (SlotSelectGroup, kids), SlotSelectLabel)
 
     (** `<SelectLabel>`.
 
@@ -158,7 +158,7 @@ module Select
     [SlotSelectLabel]
     ```
     *)
-    export label kids = Elements::part (TagDiv, SlotSelectLabel, [], kids)
+    export label kids = Slots::div (SlotSelectLabel, kids)
 
     tick value =
         check = Elements::icon (IconCheck, "pointer-events-none")
@@ -179,7 +179,7 @@ module Select
     ```
     *)
     export item (value, kids) =
-        one = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], [Elements::part (TagDiv, SlotSelectItemText, [], kids), tick (value)]), OptionRole, "")
+        one = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], [Slots::div (SlotSelectItemText, kids), tick (value)]), OptionRole, "")
         clickable = Elements::pressing (Elements::pressing (one, choices (), Choose, Named(name = value)), keeper (), Clear, On)
         Elements::marked (clickable, choices (), Named(name = value), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
 

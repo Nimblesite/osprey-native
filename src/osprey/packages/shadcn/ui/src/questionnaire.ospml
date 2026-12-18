@@ -15,7 +15,7 @@ module Questionnaire
     [SlotQuestionnaire]
     ```
     *)
-    export root kids = Elements::part (TagForm, SlotQuestionnaire, [], kids)
+    export root kids = Slots::tagged (TagForm, SlotQuestionnaire, kids)
 
     (** `<QuestionnaireProgress>`: "Question `current` of `total`", a progress bar called "Questionnaire progress".
 
@@ -48,7 +48,7 @@ module Questionnaire
     [SlotQuestionnaireProgress]
     ```
     *)
-    export progressWith kids = Elements::named (Elements::part (TagDiv, SlotQuestionnaireProgress, [], kids), OtherRole, "Questionnaire progress")
+    export progressWith kids = Elements::named (Slots::div (SlotQuestionnaireProgress, kids), OtherRole, "Questionnaire progress")
 
     (** An indicator that follows the active question and any conditional steps.
 
@@ -92,7 +92,7 @@ module Questionnaire
     [SlotQuestionnaireItem]
     ```
     *)
-    export item kids = Elements::part (TagFieldset, SlotQuestionnaireItem, [], kids)
+    export item kids = Slots::tagged (TagFieldset, SlotQuestionnaireItem, kids)
 
     (** The question's legend.
 
@@ -106,7 +106,7 @@ module Questionnaire
     TagLegend
     ```
     *)
-    export title kids = Elements::part (TagLegend, SlotQuestionnaireTitle, [], kids)
+    export title kids = Slots::tagged (TagLegend, SlotQuestionnaireTitle, kids)
 
     (** `<QuestionnaireDescription>`.
 
@@ -120,7 +120,7 @@ module Questionnaire
     TagParagraph
     ```
     *)
-    export description kids = Elements::part (TagParagraph, SlotQuestionnaireDescription, [], kids)
+    export description kids = Slots::tagged (TagParagraph, SlotQuestionnaireDescription, kids)
 
     (** `<QuestionnaireChoices>`: the choices, and any free text answer among them.
 
@@ -134,7 +134,7 @@ module Questionnaire
     [SlotQuestionnaireChoices]
     ```
     *)
-    export choices kids = Elements::part (TagDiv, SlotQuestionnaireChoices, [], kids)
+    export choices kids = Slots::div (SlotQuestionnaireChoices, kids)
 
     (** A question with its body, optional description and validation message.
 
@@ -181,7 +181,7 @@ module Questionnaire
     build (many, shortcut, kids) =
         role = if many => CheckRole else RadioRole
         sort = if many => ValCheckbox else ValRadio
-        label = Elements::part (TagSpan, SlotQuestionnaireChoiceLabel, [], kids)
+        label = Slots::span (SlotQuestionnaireChoiceLabel, kids)
         one = Elements::part (TagLabel, SlotQuestionnaireChoice, [], [choiceInput (role, Elements::heard label, shortcut), indicator (), label, letter shortcut])
         typed = Elements::so (one, TraitDataType, sort)
         match shortcut
@@ -527,7 +527,7 @@ module Questionnaire
     [SlotQuestionnaireChoiceDescription]
     ```
     *)
-    export choiceDescription kids = Elements::part (TagSpan, SlotQuestionnaireChoiceDescription, [], kids)
+    export choiceDescription kids = Slots::span (SlotQuestionnaireChoiceDescription, kids)
 
     // A free text answer in its wrapper: a hint while `text` is a placeholder, an answer once it was written.
     wrapped (label, text, hint) = Elements::part (TagDiv, SlotQuestionnaireInputWrapper, [], [Elements::entry (TagInput, SlotQuestionnaireInput, [], EntryRole, label, text, hint)])
@@ -593,7 +593,7 @@ module Questionnaire
     [SlotQuestionnaireActions]
     ```
     *)
-    export actions kids = Elements::part (TagDiv, SlotQuestionnaireActions, [], kids)
+    export actions kids = Slots::div (SlotQuestionnaireActions, kids)
 
     // The `data-size` and `data-variant` upstream writes on these buttons, which `Button` itself writes only as classes.
     told (props) = mapList (props, \one => Trait(name = StyleTables::propTraitName one, value = StyleTables::propTraitValue one))

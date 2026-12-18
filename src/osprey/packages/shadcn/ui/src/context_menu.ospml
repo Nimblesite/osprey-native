@@ -48,7 +48,7 @@ module ContextMenu
     [SlotContextMenuTrigger]
     ```
     *)
-    export trigger (classes, kids) = Elements::opening (Elements::named (Elements::styled (Elements::part (TagDiv, SlotContextMenuTrigger, [], kids), classes), ButtonRole, ""), Menu, keeper ())
+    export trigger (classes, kids) = Elements::opening (Elements::named (Elements::styled (Slots::div (SlotContextMenuTrigger, kids), classes), ButtonRole, ""), Menu, keeper ())
 
     (** `<ContextMenuContent className>`: at the spot that was pressed.
 
@@ -92,7 +92,7 @@ module ContextMenu
     [SlotContextMenuGroup]
     ```
     *)
-    export group kids = Elements::titled (Elements::part (TagDiv, SlotContextMenuGroup, [], kids), SlotContextMenuLabel)
+    export group kids = Elements::titled (Slots::div (SlotContextMenuGroup, kids), SlotContextMenuLabel)
 
     (** `<ContextMenuLabel>`.
 
@@ -107,7 +107,7 @@ module ContextMenu
     [SlotContextMenuLabel]
     ```
     *)
-    export label kids = Elements::part (TagDiv, SlotContextMenuLabel, [], kids)
+    export label kids = Slots::div (SlotContextMenuLabel, kids)
 
     (** `variant="destructive"` of an item.
 
@@ -228,7 +228,7 @@ module ContextMenu
     [SlotContextMenuShortcut]
     ```
     *)
-    export shortcut kids = Elements::part (TagSpan, SlotContextMenuShortcut, [], kids)
+    export shortcut kids = Slots::span (SlotContextMenuShortcut, kids)
 
     // Where an item shows its tick.
     place () = Elements::plain (TagSpan, "absolute right-2 pointer-events-none", [])

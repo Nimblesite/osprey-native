@@ -20,7 +20,7 @@ module Tabs
     export line () = PropTabsListVariant(_0 = TabsListVariantLine)
 
     set (orientation, chosen, kids) =
-        one = Elements::part (TagDiv, SlotTabs, [], kids)
+        one = Slots::div (SlotTabs, kids)
         Elements::keeping (Elements::so (Elements::so (one, TraitDataOrientation, orientation), if orientation == ValVertical => TraitDataVertical else TraitDataHorizontal, ValPresent), keeper (), [Named(name = chosen)])
 
     (** `<Tabs defaultValue>`.
@@ -82,7 +82,7 @@ module Tabs
     ```
     *)
     export trigger (value, kids) =
-        one = Elements::named (Elements::part (TagButton, SlotTabsTrigger, [], kids), TabRole, "")
+        one = Elements::named (Slots::tagged (TagButton, SlotTabsTrigger, kids), TabRole, "")
         tab = Elements::pressing (one, keeper (), Choose, Named(name = value))
         Elements::marked (tab, keeper (), Named(name = value), Selected, [Trait(name = TraitDataActive, value = ValPresent)], [])
 
@@ -99,4 +99,4 @@ module Tabs
     [SlotTabsContent]
     ```
     *)
-    export content (value, kids) = Elements::shownWhile (Elements::named (Elements::part (TagDiv, SlotTabsContent, [], kids), OtherRole, ""), keeper (), Named(name = value))
+    export content (value, kids) = Elements::shownWhile (Elements::named (Slots::div (SlotTabsContent, kids), OtherRole, ""), keeper (), Named(name = value))

@@ -19,7 +19,7 @@ module NavigationMenu
     ```
     *)
     export root kids =
-        row = Elements::keeping (Elements::part (TagDiv, SlotNavigationMenu, [], kids), keeper (), [])
+        row = Elements::keeping (Slots::div (SlotNavigationMenu, kids), keeper (), [])
         row(anchors = listAppend row.anchors (keeper ()))
 
     (** `<NavigationMenuList>`.
@@ -35,7 +35,7 @@ module NavigationMenu
     [SlotNavigationMenuList]
     ```
     *)
-    export list kids = Elements::part (TagList, SlotNavigationMenuList, [], kids)
+    export list kids = Slots::tagged (TagList, SlotNavigationMenuList, kids)
 
     (** `<NavigationMenuItem>`.
 
@@ -50,7 +50,7 @@ module NavigationMenu
     [SlotNavigationMenuItem]
     ```
     *)
-    export item kids = Elements::part (TagRow, SlotNavigationMenuItem, [], kids)
+    export item kids = Slots::tagged (TagRow, SlotNavigationMenuItem, kids)
 
     (** `navigationMenuTriggerStyle`: a link that looks as a trigger does.
 
@@ -119,7 +119,7 @@ module NavigationMenu
     *)
     export placed (value, lined, classes, kids) =
         chosen = Named(name = value)
-        panel = Elements::shownWhile (Elements::styled (Elements::part (TagDiv, SlotNavigationMenuContent, [], kids), classes), keeper (), chosen)
+        panel = Elements::shownWhile (Elements::styled (Slots::div (SlotNavigationMenuContent, kids), classes), keeper (), chosen)
         panel(floats = Some(value = Floats(keeper = keeper (), place = Beside(side = Below, lined = lined, gap = 8.0, shift = 0.0), home = None)))
 
     (** `<NavigationMenuLink render={<a href>} className>`.
@@ -136,7 +136,7 @@ module NavigationMenu
     ```
     *)
     export link (href, classes, kids) =
-        one = Elements::named (Elements::styled (Elements::part (TagLink, SlotNavigationMenuLink, [], kids), classes), LinkRole, "")
+        one = Elements::named (Elements::styled (Slots::tagged (TagLink, SlotNavigationMenuLink, kids), classes), LinkRole, "")
         one(href = href)
 
     (** `<NavigationMenuIndicator>`: the arrow under the open item.

@@ -1,0 +1,46 @@
+// [SHADCN-COMPONENTS] Most of upstream's parts are one tag that names the slot it fills, and holds what it is given.
+namespace shadcn_ui
+
+(** Parts that are a tag and their slot, and nothing more. *)
+module Slots
+    (** `<div data-slot>` holding `kids`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slots::div (shadcn_ui::SlotCardHeader, [])).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export div (slot, kids) = Elements::part (TagDiv, slot, [], kids)
+
+    (** `<span data-slot>` holding `kids`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slots::span (shadcn_ui::SlotKbd, [])).tag
+    ```
+
+    ```output
+    TagSpan
+    ```
+    *)
+    export span (slot, kids) = Elements::part (TagSpan, slot, [], kids)
+
+    (** `tag` with `data-slot` holding `kids`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slots::tagged (shadcn_ui::TagNav, shadcn_ui::SlotBreadcrumb, [])).slots
+    ```
+
+    ```output
+    [SlotBreadcrumb]
+    ```
+    *)
+    export tagged (tag, slot, kids) = Elements::part (tag, slot, [], kids)

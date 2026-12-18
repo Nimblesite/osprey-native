@@ -36,7 +36,7 @@ module Collapsible
     export open (classes, kids) = starting ([On], classes, kids)
 
     starting (start, classes, kids) =
-        one = Elements::opened (Elements::part (TagDiv, SlotCollapsible, [], kids), keeper (), On, false)
+        one = Elements::opened (Slots::div (SlotCollapsible, kids), keeper (), On, false)
         Elements::keeping (Elements::styled (one, classes), keeper (), start)
 
     (** `<CollapsibleTrigger render={one}>`: shows the content when pressed and hides it when pressed again.
@@ -67,7 +67,7 @@ module Collapsible
     [SlotCollapsibleContent]
     ```
     *)
-    export content (classes, kids) = Elements::shownWhile (Elements::styled (Elements::part (TagDiv, SlotCollapsibleContent, [], kids), classes), keeper (), On)
+    export content (classes, kids) = Elements::shownWhile (Elements::styled (Slots::div (SlotCollapsibleContent, kids), classes), keeper (), On)
 
     (** `one`, there only while the collapsible is open, as `{isOpen && ...}` writes.
 

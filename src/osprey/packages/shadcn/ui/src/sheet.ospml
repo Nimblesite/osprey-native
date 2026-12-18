@@ -156,7 +156,7 @@ module Sheet
     [SlotSheetHeader]
     ```
     *)
-    export header kids = Elements::part (TagDiv, SlotSheetHeader, [], kids)
+    export header kids = Slots::div (SlotSheetHeader, kids)
 
     (** `<SheetFooter>`.
 
@@ -171,7 +171,7 @@ module Sheet
     [SlotSheetFooter]
     ```
     *)
-    export footer kids = Elements::part (TagDiv, SlotSheetFooter, [], kids)
+    export footer kids = Slots::div (SlotSheetFooter, kids)
 
     (** `<SheetTitle>`.
 
@@ -186,7 +186,7 @@ module Sheet
     [SlotSheetTitle]
     ```
     *)
-    export title kids = Elements::named (Elements::part (TagHeading, SlotSheetTitle, [], kids), OtherRole, "")
+    export title kids = Elements::named (Slots::tagged (TagHeading, SlotSheetTitle, kids), OtherRole, "")
 
     (** `<SheetDescription>`.
 
@@ -201,4 +201,4 @@ module Sheet
     [SlotSheetDescription]
     ```
     *)
-    export description kids = Elements::part (TagParagraph, SlotSheetDescription, [], kids)
+    export description kids = Slots::tagged (TagParagraph, SlotSheetDescription, kids)

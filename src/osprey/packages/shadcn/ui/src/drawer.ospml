@@ -56,13 +56,13 @@ module Drawer
 
     popup (side, classes, kids) =
         layout = if vertical side => "flex flex-col" else "flex flex-row"
-        named = Elements::titled (Elements::part (TagDiv, SlotDrawerPopup, [], kids), SlotDrawerTitle)
+        named = Elements::titled (Slots::div (SlotDrawerPopup, kids), SlotDrawerTitle)
         frame = Elements::styled (named, "fixed group/drawer-popup min-h-0 m-(--drawer-inset) ${layout} ${edge side} ${classes}")
         painted = Elements::dressed (frame, [CnDrawerPopup])
         axis = Elements::so (painted, TraitDataSwipeAxis, if vertical side => ValY else ValX)
         Elements::so (axis, TraitDataSwipeDirection, direction side)
 
-    inside kids = Elements::part (TagDiv, SlotDrawerContent, [], kids)
+    inside kids = Slots::div (SlotDrawerContent, kids)
 
     viewport (modal, panel) =
         base = Elements::part (TagDiv, SlotDrawerViewport, [], [panel])
@@ -114,7 +114,7 @@ module Drawer
     true
     ```
     *)
-    export header kids = Elements::part (TagDiv, SlotDrawerHeader, [], kids)
+    export header kids = Slots::div (SlotDrawerHeader, kids)
 
     (** The drawer's actions.
     # Examples
@@ -126,7 +126,7 @@ module Drawer
     true
     ```
     *)
-    export footer kids = Elements::part (TagDiv, SlotDrawerFooter, [], kids)
+    export footer kids = Slots::div (SlotDrawerFooter, kids)
 
     (** The title that names the drawer.
     # Examples
@@ -137,7 +137,7 @@ module Drawer
     Preferences
     ```
     *)
-    export title kids = Elements::named (Elements::part (TagHeading, SlotDrawerTitle, [], kids), OtherRole, "")
+    export title kids = Elements::named (Slots::tagged (TagHeading, SlotDrawerTitle, kids), OtherRole, "")
 
     (** A description under the title.
     # Examples
@@ -148,4 +148,4 @@ module Drawer
     TagParagraph
     ```
     *)
-    export description kids = Elements::part (TagParagraph, SlotDrawerDescription, [], kids)
+    export description kids = Slots::tagged (TagParagraph, SlotDrawerDescription, kids)

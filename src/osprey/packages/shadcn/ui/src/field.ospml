@@ -12,7 +12,7 @@ module Field
     ```
 
     ```output
-    PropFieldOrientation(_0 = FieldOrientationHorizontal)
+    PropFieldOrientation { _0: FieldOrientationHorizontal }
     ```
     *)
     export horizontal () = PropFieldOrientation(_0 = FieldOrientationHorizontal)
@@ -26,7 +26,7 @@ module Field
     ```
 
     ```output
-    PropFieldOrientation(_0 = FieldOrientationResponsive)
+    PropFieldOrientation { _0: FieldOrientationResponsive }
     ```
     *)
     export responsive () = PropFieldOrientation(_0 = FieldOrientationResponsive)
@@ -40,7 +40,7 @@ module Field
     ```
 
     ```output
-    PropFieldLegendVariant(_0 = FieldLegendVariantLabel)
+    PropFieldLegendVariant { _0: FieldLegendVariantLabel }
     ```
     *)
     export labelLegend () = PropFieldLegendVariant(_0 = FieldLegendVariantLabel)
@@ -57,7 +57,7 @@ module Field
     TagFieldset
     ```
     *)
-    export set kids = Elements::part (TagFieldset, SlotFieldSet, [], kids)
+    export set kids = Slots::tagged (TagFieldset, SlotFieldSet, kids)
 
     (** `<FieldLegend variant>`.
 
@@ -85,7 +85,7 @@ module Field
     TagDiv
     ```
     *)
-    export group kids = Elements::part (TagDiv, SlotFieldGroup, [], kids)
+    export group kids = Slots::div (SlotFieldGroup, kids)
 
     (** `<FieldGroup data-slot="checkbox-group">`: a compact group of checkboxes.
 
@@ -129,7 +129,7 @@ module Field
     TagDiv
     ```
     *)
-    export content kids = Elements::part (TagDiv, SlotFieldContent, [], kids)
+    export content kids = Slots::div (SlotFieldContent, kids)
 
     (** `<FieldLabel>`.
 
@@ -157,7 +157,7 @@ module Field
     TagDiv
     ```
     *)
-    export title kids = Elements::part (TagDiv, SlotFieldTitle, [], kids)
+    export title kids = Slots::div (SlotFieldTitle, kids)
 
     (** `<FieldDescription>`.
 
@@ -171,7 +171,7 @@ module Field
     TagParagraph
     ```
     *)
-    export description kids = Elements::part (TagParagraph, SlotFieldDescription, [], kids)
+    export description kids = Slots::tagged (TagParagraph, SlotFieldDescription, kids)
 
     line () = Elements::styled (Elements::named (Elements::so (Elements::part (TagDiv, SlotSeparator, [], []), TraitDataHorizontal, ValPresent), OtherRole, ""), "absolute inset-0 top-1/2")
 
@@ -189,7 +189,7 @@ module Field
     *)
     export separator kids =
         empty = isEmpty kids
-        inner = if empty => [line ()] else [line (), Elements::part (TagSpan, SlotFieldSeparatorContent, [], kids)]
+        inner = if empty => [line ()] else [line (), Slots::span (SlotFieldSeparatorContent, kids)]
         Elements::so (Elements::part (TagDiv, SlotFieldSeparator, [], inner), TraitDataContent, if empty => ValFalse else ValTrue)
 
     (** `<FieldError>`: an alert-role error message block.
@@ -204,7 +204,7 @@ module Field
     OtherRole
     ```
     *)
-    export error kids = Elements::named (Elements::part (TagDiv, SlotFieldError, [], kids), OtherRole, "")
+    export error kids = Elements::named (Slots::div (SlotFieldError, kids), OtherRole, "")
 
     (** Marks a `Field` disabled (`data-disabled="true"` and disabled accessibility state).
 

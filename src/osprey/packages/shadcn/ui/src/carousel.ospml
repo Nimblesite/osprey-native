@@ -21,7 +21,7 @@ module Carousel
     [SlotCarousel]
     ```
     *)
-    export root (classes, kids) = Elements::named (Elements::styled (Elements::part (TagDiv, SlotCarousel, [], kids), classes), OtherRole, "")
+    export root (classes, kids) = Elements::named (Elements::styled (Slots::div (SlotCarousel, kids), classes), OtherRole, "")
 
     (** The overflow-hidden window over the strip of slides, which is laid out with `strip` and then `classes`. *)
     window (strip, classes, kids) = Elements::part (TagDiv, SlotCarouselContent, [], [Elements::styled (Elements::box (strip, kids), classes)])
@@ -56,7 +56,7 @@ module Carousel
     *)
     export verticalContent (classes, kids) = window ("flex -mt-4 flex-col", classes, kids)
 
-    slide (pad, classes, kids) = Elements::styled (Elements::named (Elements::part (TagDiv, SlotCarouselItem, [], kids), OtherRole, ""), placed (pad, classes))
+    slide (pad, classes, kids) = Elements::styled (Elements::named (Slots::div (SlotCarouselItem, kids), OtherRole, ""), placed (pad, classes))
 
     (** `<CarouselItem className>`: one slide, as wide as the carousel, padded on its start.
 

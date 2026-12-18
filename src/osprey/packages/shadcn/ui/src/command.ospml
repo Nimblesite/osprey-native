@@ -24,7 +24,7 @@ module Command
     ```
     *)
     export root (classes, kids) =
-        body = Elements::styled (Elements::part (TagDiv, SlotCommand, [], kids), classes)
+        body = Elements::styled (Slots::div (SlotCommand, kids), classes)
         initial = firstItem body
         Elements::keeping (body, picked (), if initial == "" => [] else [Named(name = initial)])
 
@@ -97,7 +97,7 @@ module Command
     [SlotCommandEmpty]
     ```
     *)
-    export empty kids = Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandEmpty, [], kids), [CnCommandEmpty]), "py-6 text-center text-sm")
+    export empty kids = Elements::styled (Elements::dressed (Slots::div (SlotCommandEmpty, kids), [CnCommandEmpty]), "py-6 text-center text-sm")
 
     (** The heading of a group, as the primitive's own style gives it. *)
     titled word = Elements::plain (TagDiv, "px-2 py-1.5 text-xs font-medium text-muted-foreground", [Elements::said word])
@@ -163,7 +163,7 @@ module Command
     [SlotCommandShortcut]
     ```
     *)
-    export shortcut kids = Elements::styled (Elements::dressed (Elements::part (TagSpan, SlotCommandShortcut, [], kids), [CnCommandShortcut]), "ml-auto text-xs tracking-widest text-muted-foreground")
+    export shortcut kids = Elements::styled (Elements::dressed (Slots::span (SlotCommandShortcut, kids), [CnCommandShortcut]), "ml-auto text-xs tracking-widest text-muted-foreground")
 
     (** `one` with its window called "Command Palette" and dressed as a command dialog, as the hidden title upstream keeps names it. *)
     named one = if listContains one.slots SlotDialogContent => Elements::dressed (one(label = "Command Palette"), [CnCommandDialog]) else one(kids = mapList (one.kids, named))

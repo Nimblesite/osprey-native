@@ -18,7 +18,7 @@ module Accordion
     [SlotAccordion]
     ```
     *)
-    export root (start, classes, kids) = Elements::keeping (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotAccordion, [], kids), [CnAccordion]), "flex w-full flex-col ${classes}"), keeper (), mapList (start, \value => Named(name = value)))
+    export root (start, classes, kids) = Elements::keeping (Elements::styled (Elements::dressed (Slots::div (SlotAccordion, kids), [CnAccordion]), "flex w-full flex-col ${classes}"), keeper (), mapList (start, \value => Named(name = value)))
 
     retuned (one : Element) =
         mine = listContains one.slots SlotAccordionTrigger
@@ -109,7 +109,7 @@ module Accordion
     ```
     *)
     export question kids =
-        button = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagButton, SlotAccordionTrigger, [], kids), [CnAccordionTrigger]), "-mx-2 px-2 group/accordion-trigger relative flex flex-1 items-start justify-between border border-transparent transition-all outline-none aria-disabled:pointer-events-none aria-disabled:opacity-50"), ButtonRole, "")
+        button = Elements::named (Elements::styled (Elements::dressed (Slots::tagged (TagButton, SlotAccordionTrigger, kids), [CnAccordionTrigger]), "-mx-2 px-2 group/accordion-trigger relative flex flex-1 items-start justify-between border border-transparent transition-all outline-none aria-disabled:pointer-events-none aria-disabled:opacity-50"), ButtonRole, "")
         Elements::named (Elements::plain (TagHeading, "flex", [button]), OtherRole, Elements::heard button)
 
     // The answer of the item `value`, there only while it is open, marked `data-open` then as Base UI's panel is, and named by its question.

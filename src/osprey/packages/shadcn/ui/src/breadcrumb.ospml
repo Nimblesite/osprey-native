@@ -16,7 +16,7 @@ module Breadcrumb
     [SlotBreadcrumb]
     ```
     *)
-    export root kids = Elements::called (Elements::part (TagNav, SlotBreadcrumb, [], kids), "breadcrumb")
+    export root kids = Elements::called (Slots::tagged (TagNav, SlotBreadcrumb, kids), "breadcrumb")
 
     (** `<BreadcrumbList>`: the way, step by step.
 
@@ -31,7 +31,7 @@ module Breadcrumb
     [SlotBreadcrumbList]
     ```
     *)
-    export list kids = Elements::part (TagOrdered, SlotBreadcrumbList, [], kids)
+    export list kids = Slots::tagged (TagOrdered, SlotBreadcrumbList, kids)
 
     (** `<BreadcrumbItem>`: one step.
 
@@ -46,7 +46,7 @@ module Breadcrumb
     [SlotBreadcrumbItem]
     ```
     *)
-    export item kids = Elements::part (TagRow, SlotBreadcrumbItem, [], kids)
+    export item kids = Slots::tagged (TagRow, SlotBreadcrumbItem, kids)
 
     (** `<BreadcrumbLink href>`: a step one can go back to.
 
@@ -62,7 +62,7 @@ module Breadcrumb
     ```
     *)
     export link (href, kids) =
-        one = Elements::part (TagLink, SlotBreadcrumbLink, [], kids)
+        one = Slots::tagged (TagLink, SlotBreadcrumbLink, kids)
         Elements::named (one(href = href), LinkRole, "")
 
     (** `<BreadcrumbPage>`: the step one stands on, which cannot be followed.
@@ -79,7 +79,7 @@ module Breadcrumb
     ```
     *)
     export page kids =
-        one = Elements::named (Elements::part (TagSpan, SlotBreadcrumbPage, [], kids), LinkRole, "")
+        one = Elements::named (Slots::span (SlotBreadcrumbPage, kids), LinkRole, "")
         Elements::so (Elements::disabled (one, true), TraitAriaDisabled, ValTrue)
 
     (** `<BreadcrumbSeparator>`: the mark between steps, a chevron right unless it holds one.

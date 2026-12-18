@@ -66,7 +66,7 @@ module Dialog
     ```
     *)
     export bare (classes, kids) =
-        window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotDialogContent, [], kids), SlotDialogTitle), classes)
+        window = Elements::styled (Elements::titled (Slots::div (SlotDialogContent, kids), SlotDialogTitle), classes)
         Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotDialogOverlay, [], []), window]), keeper (), Covering)
 
     (** `<DialogContent className>`, with a cross to close it.
@@ -97,7 +97,7 @@ module Dialog
     [SlotDialogHeader]
     ```
     *)
-    export header kids = Elements::part (TagDiv, SlotDialogHeader, [], kids)
+    export header kids = Slots::div (SlotDialogHeader, kids)
 
     (** `<DialogFooter>`.
 
@@ -112,7 +112,7 @@ module Dialog
     [SlotDialogFooter]
     ```
     *)
-    export footer kids = Elements::part (TagDiv, SlotDialogFooter, [], kids)
+    export footer kids = Slots::div (SlotDialogFooter, kids)
 
     (** `<DialogFooter showCloseButton>`, with an outline button that closes it.
 
@@ -142,7 +142,7 @@ module Dialog
     [SlotDialogTitle]
     ```
     *)
-    export title kids = Elements::named (Elements::part (TagHeading, SlotDialogTitle, [], kids), OtherRole, "")
+    export title kids = Elements::named (Slots::tagged (TagHeading, SlotDialogTitle, kids), OtherRole, "")
 
     (** `<DialogDescription>`.
 
@@ -157,4 +157,4 @@ module Dialog
     [SlotDialogDescription]
     ```
     *)
-    export description kids = Elements::part (TagParagraph, SlotDialogDescription, [], kids)
+    export description kids = Slots::tagged (TagParagraph, SlotDialogDescription, kids)

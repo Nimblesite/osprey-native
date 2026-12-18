@@ -18,7 +18,7 @@ module Toast
     [SlotToast]
     ```
     *)
-    export root (id, kids) = Elements::titled (Elements::shownWhile (Elements::part (TagRow, SlotToast, [], kids), keeper (), Named(name = id)), SlotToastTitle)
+    export root (id, kids) = Elements::titled (Elements::shownWhile (Slots::tagged (TagRow, SlotToast, kids), keeper (), Named(name = id)), SlotToastTitle)
 
     (** `<ToastContent>`.
 
@@ -33,7 +33,7 @@ module Toast
     [SlotToastContent]
     ```
     *)
-    export content kids = Elements::part (TagDiv, SlotToastContent, [], kids)
+    export content kids = Slots::div (SlotToastContent, kids)
 
     (** `<ToastTitle>`.
 
@@ -48,7 +48,7 @@ module Toast
     [SlotToastTitle]
     ```
     *)
-    export title kids = Elements::named (Elements::part (TagHeading, SlotToastTitle, [], kids), OtherRole, "")
+    export title kids = Elements::named (Slots::tagged (TagHeading, SlotToastTitle, kids), OtherRole, "")
 
     (** `<ToastDescription>`.
 
@@ -63,7 +63,7 @@ module Toast
     [SlotToastDescription]
     ```
     *)
-    export description kids = Elements::part (TagParagraph, SlotToastDescription, [], kids)
+    export description kids = Slots::tagged (TagParagraph, SlotToastDescription, kids)
 
     (** `<ToastAction render={<Button variant size>}>`.
 
@@ -234,7 +234,7 @@ module Toast
     ```
     *)
     export viewport kids =
-        frame = Elements::part (TagOrdered, SlotToastViewport, [], kids)
+        frame = Slots::tagged (TagOrdered, SlotToastViewport, kids)
         frame(floats = Some(value = Floats(keeper = keeper (), place = Insistent, home = None)))
 
     (** `<Toaster>`: keeps which toasts show; `notices` stand in its viewport, `kids` in the page.

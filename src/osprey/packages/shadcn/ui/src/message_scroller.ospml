@@ -31,7 +31,7 @@ module MessageScroller
     [SlotMessageScroller]
     ```
     *)
-    export root kids = Elements::part (TagDiv, SlotMessageScroller, [], kids)
+    export root kids = Slots::div (SlotMessageScroller, kids)
 
     (** `<MessageScrollerViewport>`: the window over the transcript, a region a screen reader calls Messages.
 
@@ -46,7 +46,7 @@ module MessageScroller
     [SlotMessageScrollerViewport]
     ```
     *)
-    export viewport kids = Elements::called (Elements::named (Elements::part (TagDiv, SlotMessageScrollerViewport, [], kids), OtherRole, ""), "Messages")
+    export viewport kids = Elements::called (Elements::named (Slots::div (SlotMessageScrollerViewport, kids), OtherRole, ""), "Messages")
 
     (** `<MessageScrollerContent>`: the transcript, a log a screen reader hears grow.
 
@@ -61,7 +61,7 @@ module MessageScroller
     [SlotMessageScrollerContent]
     ```
     *)
-    export content kids = Elements::named (Elements::part (TagDiv, SlotMessageScrollerContent, [], kids), OtherRole, "")
+    export content kids = Elements::named (Slots::div (SlotMessageScrollerContent, kids), OtherRole, "")
 
     (** `<MessageScrollerItem messageId scrollAnchor>`: one turn of the transcript.
 
@@ -76,7 +76,7 @@ module MessageScroller
     [SlotMessageScrollerItem]
     ```
     *)
-    export item kids = Elements::part (TagDiv, SlotMessageScrollerItem, [], kids)
+    export item kids = Slots::div (SlotMessageScrollerItem, kids)
 
     (** `direction="start"` on the button.
 

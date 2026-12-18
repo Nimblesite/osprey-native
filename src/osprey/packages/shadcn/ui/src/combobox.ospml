@@ -299,7 +299,7 @@ module Combobox
     [SlotComboboxList]
     ```
     *)
-    export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotComboboxList, [], kids), [CnComboboxList]), "scroll-py-1 p-1"), OtherRole, "")
+    export list kids = Elements::named (Elements::styled (Elements::dressed (Slots::div (SlotComboboxList, kids), [CnComboboxList]), "scroll-py-1 p-1"), OtherRole, "")
 
     (** `<ComboboxEmpty>`.
 
@@ -314,7 +314,7 @@ module Combobox
     [SlotComboboxEmpty]
     ```
     *)
-    export empty kids = Elements::part (TagDiv, SlotComboboxEmpty, [], kids)
+    export empty kids = Slots::div (SlotComboboxEmpty, kids)
 
     (** `<ComboboxGroup>`.
 
@@ -329,7 +329,7 @@ module Combobox
     [SlotComboboxGroup]
     ```
     *)
-    export group kids = Elements::titled (Elements::part (TagDiv, SlotComboboxGroup, [], kids), SlotComboboxLabel)
+    export group kids = Elements::titled (Slots::div (SlotComboboxGroup, kids), SlotComboboxLabel)
 
     (** `<ComboboxLabel>`.
 
@@ -344,7 +344,7 @@ module Combobox
     [SlotComboboxLabel]
     ```
     *)
-    export label kids = Elements::part (TagDiv, SlotComboboxLabel, [], kids)
+    export label kids = Slots::div (SlotComboboxLabel, kids)
 
     (** `<ComboboxCollection>`: renders its items directly, with no wrapper element.
 
@@ -412,7 +412,7 @@ module Combobox
     ```
     *)
     export chips (classes, kids) =
-        one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotComboboxChips, [], kids), classes), OtherRole, "")
+        one = Elements::named (Elements::styled (Slots::div (SlotComboboxChips, kids), classes), OtherRole, "")
         one(anchors = listAppend one.anchors (keeper ()))
 
     (** `<ComboboxChipsInput placeholder>`: the box a person types a chip's name into.

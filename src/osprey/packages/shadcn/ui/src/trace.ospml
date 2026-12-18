@@ -16,7 +16,7 @@ module Trace
     [SlotTrace]
     ```
     *)
-    export root kids = Elements::part (TagDiv, SlotTrace, [], kids)
+    export root kids = Slots::div (SlotTrace, kids)
 
     (** `<TraceLine>`: a step that is neither running, failed nor waiting.
 
@@ -31,7 +31,7 @@ module Trace
     [SlotTraceLine]
     ```
     *)
-    export line kids = Elements::part (TagSpan, SlotTraceLine, [], kids)
+    export line kids = Slots::span (SlotTraceLine, kids)
 
     (** `<TraceLine status="running">`: its title shimmers while it runs.
 
@@ -91,7 +91,7 @@ module Trace
     [SlotTraceIcon]
     ```
     *)
-    export icon kids = Elements::so (Elements::part (TagSpan, SlotTraceIcon, [], kids), TraitAriaHidden, ValTrue)
+    export icon kids = Elements::so (Slots::span (SlotTraceIcon, kids), TraitAriaHidden, ValTrue)
 
     (** `<TraceTitle>`.
 
@@ -106,7 +106,7 @@ module Trace
     [SlotTraceTitle]
     ```
     *)
-    export title kids = Elements::part (TagSpan, SlotTraceTitle, [], kids)
+    export title kids = Slots::span (SlotTraceTitle, kids)
 
     (** `<TraceDescription>`: how long the step took.
 
@@ -121,7 +121,7 @@ module Trace
     [SlotTraceDescription]
     ```
     *)
-    export description kids = Elements::part (TagSpan, SlotTraceDescription, [], kids)
+    export description kids = Slots::span (SlotTraceDescription, kids)
 
     (** `<TraceCollapsible>`: a step whose output shows when it is opened.
 
@@ -151,7 +151,7 @@ module Trace
     [SlotTraceCollapsible]
     ```
     *)
-    export lifted kids = Elements::part (TagDiv, SlotTraceCollapsible, [], kids)
+    export lifted kids = Slots::div (SlotTraceCollapsible, kids)
 
     (** `<TraceCollapsible defaultOpen>`: a step whose output shows from the start.
 
@@ -199,5 +199,5 @@ module Trace
     ```
     *)
     export content (classes, kids) =
-        inner = Elements::styled (Elements::part (TagDiv, SlotTraceCollapsibleContentInner, [], kids), classes)
+        inner = Elements::styled (Slots::div (SlotTraceCollapsibleContentInner, kids), classes)
         Elements::also (Collapsible::content ("", [inner]), SlotTraceCollapsibleContent)

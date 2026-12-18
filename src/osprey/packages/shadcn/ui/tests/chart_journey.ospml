@@ -2,8 +2,20 @@
 namespace shadcnuitests
 
 module ChartJourney
+    export settingOf (theme : shadcn::Theme, wide, tall) = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = wide, tall = tall, mirrored = false)
+
+    export areaOf (wide, tall) = shadcn_ui::Area(left = 0.0, top = 0.0, wide = wide, tall = tall)
+
+    export tapPoint (mounted, window, x, y) =
+        down = shadcn_ui::Mounting::pointed (mounted, window, x, y, false, true)
+        shadcn_ui::Mounting::pointed (down, window, x, y, true, false)
+
+    export tapControl (mounted, window, control : ui::Accessible) = tapPoint (mounted, window, control.accessLeft + control.accessWidth / 2.0, control.accessTop + control.accessHeight / 2.0)
+
+    datum (label, values) = shadcn_ui::ChartDatum(label = label, title = None, values = values)
+
     sample () =
-        points = [shadcn_ui::ChartDatum(label = "May", title = None, values = [120.0, 60.0]), shadcn_ui::ChartDatum(label = "June", title = None, values = [90.0, 150.0])]
+        points = [datum ("May", [120.0, 60.0]), datum ("June", [90.0, 150.0])]
         accent = shadcn_ui::ChartAppearance(light = design::Colours::solid (37, 99, 235), dark = design::Colours::solid (96, 165, 250))
         series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1)), shadcn_ui::ChartSeries(label = "Mobile", colour = accent)]
         axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0, minimumGap = 0.0)
@@ -12,7 +24,7 @@ module ChartJourney
 
     render (theme, model, width, legend) =
         figure = shadcn_ui::Living::numbered (shadcn_ui::Chart::figure (model, legend, "Visits in May and June", "w-full h-[200px] aspect-auto"), 0)
-        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = width, tall = 900.0, mirrored = false)
+        setting = settingOf (theme, width, 900.0)
         wardrobe = shadcn_ui::Dressing::wardrobe (setting, figure, [])
         piece = shadcn_ui::Dressing::piece (setting, figure, wardrobe)
         ink = design::Colours::clear ()
@@ -24,7 +36,7 @@ module ChartJourney
         shadcn_ui::Panes::drawn (theme, shadcn_ui::Dressing::arts figure, touch, box, 0.0, 0.0, 0)
 
     geometry (model, width) =
-        frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = width, tall = 200.0)
+        frame = areaOf (width, 200.0)
         match shadcn_ui::Chart::laid (model, frame)
             Error message => expect (message, "chart geometry at the supplied width")
             Success place =>
@@ -34,7 +46,7 @@ module ChartJourney
                 expect (length place.bars, 4)
 
     rejected (model, expected) =
-        frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 310.0, tall = 146.0)
+        frame = areaOf (310.0, 146.0)
         match shadcn_ui::Chart::laid (model, frame)
             Error message => expect (message, expected)
             Success _ => expect ("accepted", expected)
@@ -43,14 +55,14 @@ module ChartJourney
         rejected (model(least = 10.0), "the domain from 10.0 to 200.0 leaves out zero, where a bar begins")
         rejected (model(most = 0.0), "the domain from 0.0 to 0.0 is empty")
         rejected (model(ticks = [201.0]), "the tick 201.0 lies outside the domain")
-        rejected (model(data = [shadcn_ui::ChartDatum(label = "May", title = None, values = [1.0])]), "the row `May` has 1 values for 2 series")
-        rejected (model(data = [shadcn_ui::ChartDatum(label = "May", title = None, values = [1.0, 2.0, 3.0])]), "the row `May` has 3 values for 2 series")
+        rejected (model(data = [datum ("May", [1.0])]), "the row `May` has 1 values for 2 series")
+        rejected (model(data = [datum ("May", [1.0, 2.0, 3.0])]), "the row `May` has 3 values for 2 series")
         rejected (model(series = []), "the chart has rows but no series")
 
     hovered (theme, model) =
         chart = shadcn_ui::Chart::interactive (model, false, "Visits in May and June", "w-full h-[200px] aspect-auto")
-        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = 240.0, tall = 240.0, mirrored = false)
-        window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 240.0)
+        setting = settingOf (theme, 240.0, 240.0)
+        window = areaOf (240.0, 240.0)
         mounted = shadcn_ui::Mounting::begun (setting, "Chart of visits", chart, 0.0, 0.0, 240.0)
         resting = shadcn_ui::Mounting::drawn (mounted, 0.0)
         first = shadcn_ui::Mounting::pointed (mounted, window, 25.0, 30.0, false, false)
@@ -69,7 +81,7 @@ module ChartJourney
     tooltip (theme, tip) =
         name = "Monthly visits by browser"
         view = shadcn_ui::ChartTooltip::view (tip, name, "h-16 w-32")
-        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = 128.0, tall = 96.0, mirrored = false)
+        setting = settingOf (theme, 128.0, 96.0)
         surface = shadcn_ui::Mounting::begun (setting, name, view, 0.0, 0.0, 128.0)
         expect (surface.root.label, name)
         shadcn_ui::Mounting::drawn (surface, 0.0)
@@ -89,11 +101,7 @@ module ChartJourney
     selected mounted = mapList (filterList (shadcn_ui::Mounting::controls mounted, \control => control.accessSelected), \control => control.accessLabel)
 
     press (mounted, window, label) = match filterList (shadcn_ui::Mounting::controls mounted, \control => control.accessLabel == label)
-        [control] =>
-            x = control.accessLeft + control.accessWidth / 2.0
-            y = control.accessTop + control.accessHeight / 2.0
-            down = shadcn_ui::Mounting::pointed (mounted, window, x, y, false, true)
-            shadcn_ui::Mounting::pointed (down, window, x, y, true, false)
+        [control] => tapControl (mounted, window, control)
         _ =>
             expect (label, "an accessible chart choice")
             mounted
@@ -105,12 +113,12 @@ module ChartJourney
         _ => expect ("the card drew a different set of marks", "one interactive chart")
 
     switching (theme, model) =
-        narrow = model(data = [shadcn_ui::ChartDatum(label = "May", title = None, values = [12.0, 24.0])])
+        narrow = model(data = [datum ("May", [12.0, 24.0])])
         desktop = shadcn_ui::ChartCardPlot(label = "Desktop", accessibleLabel = "Desktop visits", plot = model)
         mobile = shadcn_ui::ChartCardPlot(label = "Mobile", accessibleLabel = "Mobile visits", plot = narrow)
         card = shadcn_ui::ChartCard::root ("Visits", "A month of traffic", desktop, [mobile])
-        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = 638.0, tall = 900.0, mirrored = false)
-        window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall)
+        setting = settingOf (theme, 638.0, 900.0)
+        window = areaOf (setting.wide, setting.tall)
         first = shadcn_ui::Mounting::begun (setting, "Visits", card, 0.0, 0.0, setting.wide)
         desktopLabel = "Desktop 420"
         mobileLabel = "Mobile 36"

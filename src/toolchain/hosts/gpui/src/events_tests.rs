@@ -1,148 +1,36 @@
 use super::{kind, unescaped, Touch};
 
+fn touch(kind: i64, ordinal: i64, words: &str, detail: &str, pos: (f64, f64), flags: (bool, bool)) -> Touch {
+    Touch {
+        kind,
+        ordinal,
+        words: words.to_owned(),
+        detail: detail.to_owned(),
+        x: pos.0,
+        y: pos.1,
+        down: flags.0,
+        shift: flags.1,
+    }
+}
+
 /// Every constructor fills the complete ABI record, including fields left at zero.
 #[test]
 fn constructors_fill_every_field_of_the_typed_host_event() {
     let cases = [
-        (
-            Touch::of(kind::CONTROL),
-            Touch {
-                kind: kind::CONTROL,
-                ..Touch::default()
-            },
-            "private default control",
-        ),
-        (
-            Touch::control(41, "a value"),
-            Touch {
-                kind: kind::CONTROL,
-                ordinal: 41,
-                words: "a value".to_owned(),
-                ..Touch::default()
-            },
-            "control",
-        ),
-        (
-            Touch::key(-7, "shift-enter", true),
-            Touch {
-                kind: kind::KEY,
-                ordinal: -7,
-                words: "shift-enter".to_owned(),
-                down: true,
-                ..Touch::default()
-            },
-            "key down",
-        ),
-        (
-            Touch::key(0, "escape", false),
-            Touch {
-                kind: kind::KEY,
-                words: "escape".to_owned(),
-                ..Touch::default()
-            },
-            "key up",
-        ),
-        (
-            Touch::pointer(9, -1.25, 80.5, true, true),
-            Touch {
-                kind: kind::POINTER,
-                ordinal: 9,
-                x: -1.25,
-                y: 80.5,
-                down: true,
-                shift: true,
-                ..Touch::default()
-            },
-            "pointer",
-        ),
-        (
-            Touch::secondary(3, 4.5, -6.),
-            Touch {
-                kind: kind::SECONDARY,
-                ordinal: 3,
-                x: 4.5,
-                y: -6.,
-                ..Touch::default()
-            },
-            "secondary",
-        ),
-        (
-            Touch::written(4, "É!"),
-            Touch {
-                kind: kind::WRITTEN,
-                ordinal: 4,
-                words: "É!".to_owned(),
-                ..Touch::default()
-            },
-            "written",
-        ),
-        (
-            Touch::viewed(12, 1024., 768.25),
-            Touch {
-                kind: kind::VIEWED,
-                ordinal: 12,
-                x: 1024.,
-                y: 768.25,
-                ..Touch::default()
-            },
-            "viewed",
-        ),
-        (
-            Touch::completed("ticket/1", Ok("payload".to_owned())),
-            Touch {
-                kind: kind::COMPLETED,
-                words: "ticket/1".to_owned(),
-                detail: "payload".to_owned(),
-                down: true,
-                ..Touch::default()
-            },
-            "successful completion",
-        ),
-        (
-            Touch::completed("ticket/2", Err("refused".to_owned())),
-            Touch {
-                kind: kind::COMPLETED,
-                words: "ticket/2".to_owned(),
-                detail: "refused".to_owned(),
-                ..Touch::default()
-            },
-            "failed completion",
-        ),
-        (
-            Touch::phase("open:/tmp/a file"),
-            Touch {
-                kind: kind::PHASE,
-                words: "open:/tmp/a file".to_owned(),
-                ..Touch::default()
-            },
-            "phase",
-        ),
-        (
-            Touch::frame(1. / 60.),
-            Touch {
-                kind: kind::FRAME,
-                x: 1. / 60.,
-                ..Touch::default()
-            },
-            "frame",
-        ),
-        (
-            Touch::appearance(true),
-            Touch {
-                kind: kind::APPEARANCE,
-                down: true,
-                ..Touch::default()
-            },
-            "dark appearance",
-        ),
-        (
-            Touch::appearance(false),
-            Touch {
-                kind: kind::APPEARANCE,
-                ..Touch::default()
-            },
-            "light appearance",
-        ),
+        (Touch::of(kind::CONTROL), touch(kind::CONTROL, 0, "", "", (0., 0.), (false, false)), "private default control"),
+        (Touch::control(41, "a value"), touch(kind::CONTROL, 41, "a value", "", (0., 0.), (false, false)), "control"),
+        (Touch::key(-7, "shift-enter", true), touch(kind::KEY, -7, "shift-enter", "", (0., 0.), (true, false)), "key down"),
+        (Touch::key(0, "escape", false), touch(kind::KEY, 0, "escape", "", (0., 0.), (false, false)), "key up"),
+        (Touch::pointer(9, -1.25, 80.5, true, true), touch(kind::POINTER, 9, "", "", (-1.25, 80.5), (true, true)), "pointer"),
+        (Touch::secondary(3, 4.5, -6.), touch(kind::SECONDARY, 3, "", "", (4.5, -6.), (false, false)), "secondary"),
+        (Touch::written(4, "É!"), touch(kind::WRITTEN, 4, "É!", "", (0., 0.), (false, false)), "written"),
+        (Touch::viewed(12, 1024., 768.25), touch(kind::VIEWED, 12, "", "", (1024., 768.25), (false, false)), "viewed"),
+        (Touch::completed("ticket/1", Ok("payload".to_owned())), touch(kind::COMPLETED, 0, "ticket/1", "payload", (0., 0.), (true, false)), "successful completion"),
+        (Touch::completed("ticket/2", Err("refused".to_owned())), touch(kind::COMPLETED, 0, "ticket/2", "refused", (0., 0.), (false, false)), "failed completion"),
+        (Touch::phase("open:/tmp/a file"), touch(kind::PHASE, 0, "open:/tmp/a file", "", (0., 0.), (false, false)), "phase"),
+        (Touch::frame(1. / 60.), touch(kind::FRAME, 0, "", "", (1. / 60., 0.), (false, false)), "frame"),
+        (Touch::appearance(true), touch(kind::APPEARANCE, 0, "", "", (0., 0.), (true, false)), "dark appearance"),
+        (Touch::appearance(false), touch(kind::APPEARANCE, 0, "", "", (0., 0.), (false, false)), "light appearance"),
     ];
     for (actual, expected, name) in cases {
         assert_eq!(actual, expected, "{name}");

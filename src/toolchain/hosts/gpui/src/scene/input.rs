@@ -41,8 +41,14 @@ pub(super) fn interactive<'b>(
         .min_w_0()
         .overflow_hidden()
         .track_focus(&focus)
-        .on_key_down(key_down(handle.clone(), binding))
-        .on_key_up(key_up(handle.clone(), binding))
+        .on_key_down({
+            let handle = handle.clone();
+            move |event, window, cx| send_key(&handle, &binding, &event.keystroke.key, true, window, cx)
+        })
+        .on_key_up({
+            let handle = handle.clone();
+            move |event, window, cx| send_key(&handle, &binding, &event.keystroke.key, false, window, cx)
+        })
         .on_mouse_down(
             MouseButton::Left,
             mouse_down(handle.clone(), focus, binding, key.clone()),
@@ -72,22 +78,6 @@ fn scene_focus(view: &mut HostView, cx: &mut Context<HostView>, key: &str) -> Fo
         .entry(key.to_owned())
         .or_insert_with(|| cx.focus_handle())
         .clone()
-}
-
-/// Builds the filtered key-down callback.
-fn key_down(
-    handle: Entity<HostView>,
-    binding: Binding,
-) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) {
-    move |event, window, cx| send_key(&handle, &binding, &event.keystroke.key, true, window, cx)
-}
-
-/// Builds the filtered key-up callback.
-fn key_up(
-    handle: Entity<HostView>,
-    binding: Binding,
-) -> impl Fn(&KeyUpEvent, &mut Window, &mut App) {
-    move |event, window, cx| send_key(&handle, &binding, &event.keystroke.key, false, window, cx)
 }
 
 /// Dispatches an admitted key without translating it into an application action.

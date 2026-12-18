@@ -35,6 +35,7 @@ impl<R> Accessible<R> {
     }
 
     /// Whether the point `at`, in scene units, is on it.
+    #[cfg(not(gpui_host))]
     pub fn holds(&self, (x, y): (f64, f64)) -> bool {
         x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
     }

@@ -53,19 +53,28 @@ fn named<'a>(listing: &'a Value, name: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("missing {name} in {listing}"))
 }
 
+fn assert_listing_meta(listed: &Value, path: &str, missing: bool, error: &str) {
+    assert_eq!(listed["path"], json!(path));
+    assert_eq!(listed["error"], json!(error));
+    assert_eq!(listed["missing"], json!(missing));
+}
+
+fn plain_suite(name: &str, content: &str) -> TestDir {
+    let dir = TestDir::new("files-suite");
+    std::fs::write(dir.join(name), content).expect("fixture file");
+    dir
+}
+
 #[test]
 /// Real directories report mechanical facts, bounded lookahead and per-path failures.
 fn directories_publish_facts_limits_and_errors_for_every_requested_path() {
-    let dir = TestDir::new("files-suite");
-    std::fs::write(dir.join("plain"), "text").expect("plain file");
+    let dir = plain_suite("plain", "text");
     std::fs::write(dir.join(".hidden"), "").expect("hidden file");
     std::fs::create_dir(dir.join("folder")).expect("folder");
     std::fs::create_dir(dir.join("empty")).expect("empty folder");
     let root = dir.root();
     let listed = list(&root, 10, "files-list-full");
-    assert_eq!(listed["path"], json!(root));
-    assert_eq!(listed["error"], json!(""));
-    assert_eq!(listed["missing"], json!(false));
+    assert_listing_meta(&listed, &root, false, "");
     assert_eq!(listed["truncated"], json!(false));
     assert_eq!(listed["entries"].as_array().map(Vec::len), Some(4));
     let plain = named(&listed, "plain");
@@ -83,14 +92,11 @@ fn directories_publish_facts_limits_and_errors_for_every_requested_path() {
     assert_eq!(list(&dir.text("empty"), 0, "files-list-empty")["entries"], json!([]));
     let absent = dir.text("absent");
     let missing = listing(&absent, 5);
-    assert_eq!(missing["path"], json!(absent));
-    assert_eq!(missing["missing"], json!(true));
-    assert_eq!(missing["error"], json!(""));
+    assert_listing_meta(&missing, &absent, true, "");
     assert_eq!(missing["entries"], json!([]));
     let file_error = std::fs::read_dir(dir.join("plain")).expect_err("file is not a folder");
     let not_folder = listing(&dir.text("plain"), 5);
-    assert_eq!(not_folder["missing"], json!(false));
-    assert_eq!(not_folder["error"], json!(file_error.to_string()));
+    assert_listing_meta(&not_folder, &dir.text("plain"), false, &file_error.to_string());
     assert_eq!(not_folder["truncated"], json!(false));
     let (direct, truncated) = read_listing(&root, 100).expect("direct listing");
     assert_eq!((direct.len(), truncated), (4, false));
@@ -105,8 +111,7 @@ fn directories_publish_facts_limits_and_errors_for_every_requested_path() {
 #[test]
 /// Links are identified without following them, including directory and dangling targets.
 fn directories_distinguish_links_from_their_targets() {
-    let dir = TestDir::new("files-suite");
-    std::fs::write(dir.join("plain"), "text").expect("plain file");
+    let dir = plain_suite("plain", "text");
     std::fs::create_dir(dir.join("folder")).expect("target folder");
     for (link, target) in [("file-link", "plain"), ("dir-link", "folder"), ("broken", "none")] {
         std::os::unix::fs::symlink(Path::new(target), dir.join(link)).expect("symbolic link");
@@ -162,8 +167,7 @@ fn text_reads_enforce_every_boundary_and_publish_per_file_results() {
 #[test]
 /// Validation happens around publication and bad host slice keys remain explicit errors.
 fn publication_validates_numbers_and_slice_names() {
-    let dir = TestDir::new("files-suite");
-    std::fs::write(dir.join("good"), "abc").expect("good file");
+    let dir = plain_suite("good", "abc");
     let path = dir.text("good");
     for (code, limit, expected) in [(4, -1, "read-texts has no valid limit"), (2, -2, "list-directories has no valid limit")] {
         let error = match code {

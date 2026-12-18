@@ -163,11 +163,13 @@ module Drive
     // What `nameOf` says of each of `items`, in order.
     namesOf (items, nameOf) = join (mapList (items, nameOf)) ","
 
+    fromSurface (case, pick, nameOf) = namesOf (pick case.caseDriven.drivenSurface, nameOf)
+
     (** The tickets of the requests the last step made. *)
-    export tickets case = namesOf (case.caseDriven.drivenSurface.surfaceAsked, \request => request.ticket)
+    export tickets case = fromSurface (case, \s => s.surfaceAsked, \request => request.ticket)
 
     (** The keys of the slices the last step wrote. *)
-    export written case = namesOf (case.caseDriven.drivenSurface.surfaceWritten, \write => write.sliceKey)
+    export written case = fromSurface (case, \s => s.surfaceWritten, \write => write.sliceKey)
 
     (** Why the last step was refused, empty when it was not. *)
     export problem case = case.caseDriven.drivenSurface.surfaceProblem
@@ -253,11 +255,13 @@ module Drive
     (** `next` applied to the session it was computed from, for the case readers. *)
     export after (case, next) = next case
 
+    stepHeld (case, held, gesture) = step (case(caseHeld = held), gesture)
+
     (** A press of `label` while `held` is the host's slices. *)
-    export pressIn (case, held, label) = step (case(caseHeld = held), \d => uitest::Drive::press (d, label))
+    export pressIn (case, held, label) = stepHeld (case, held, \d => uitest::Drive::press (d, label))
 
     (** `words` to the control labelled `label` while `held` is the host's slices. *)
-    export chooseIn (case, held, label, words) = step (case(caseHeld = held), \d => uitest::Drive::choose (d, label, words))
+    export chooseIn (case, held, label, words) = stepHeld (case, held, \d => uitest::Drive::choose (d, label, words))
 
     // The first component of a shape in one region's tree, as the typed action it delivers; a missing region or tree rests on the same default.
     editorPlace (case, key) = at (case, key, \found => editorIn found.snapshotValue ?: workbench::FormulaPlace "", workbench::FormulaPlace "")
@@ -370,21 +374,21 @@ module Drive
     (** The node whose control is labelled `label`, or `JsonNull` when none is drawn. *)
     export findLabel (label, node) = matching (labelOf, label, node)
 
+    inRegion (find, target, case, key) = find (target, node (case, key))
+
     (** The node named `name` in the tree region `key` of `case` drew, or `JsonNull` when none did. *)
-    export namedIn (name, case, key) = findNamed (name, node (case, key))
+    export namedIn (name, case, key) = inRegion (findNamed, name, case, key)
 
     (** The node labelled `label` in the tree region `key` of `case` drew, or `JsonNull` when none did. *)
-    export labelledIn (label, case, key) = findLabel (label, node (case, key))
+    export labelledIn (label, case, key) = inRegion (findLabel, label, case, key)
 
     (** The first component of kind `kindName` in region `key` of `case`, or `JsonNull` when none is drawn. *)
-    export kindedIn (kindName, case, key) = findNode (kindName, node (case, key))
+    export kindedIn (kindName, case, key) = inRegion (findNode, kindName, case, key)
 
     (** The control metrics a host reads on `label`'s own frame. *)
     export expectControlFrame (node, label, size, radius) =
         style = Doc::field (matching (controlLabel, label, node), "style")
-        expect (Doc::number (style, "width"), size)
-        expect (Doc::number (style, "height"), size)
-        expect (Doc::number (style, "radius"), radius)
+        forEachList ([{ k = "width", v = size }, { k = "height", v = size }, { k = "radius", v = radius }], \p => expect (Doc::number (style, p.k), p.v))
         expect (Doc::text (style, "align"), "center")
 
     kindOf node = Doc::text (node, "kind")
@@ -465,10 +469,12 @@ module Drive
     // A component with no bound event of its own: every control reports zero.
     eventField () = whole ("event", 0)
 
+    titled (kind, title, secondKey, secondVal, items) = tagged (kind, listAppend (text2 ("title", title, secondKey, secondVal)) (childrenJson items))
+
     containerTree node = match node
         ui::Stack _ items => nested ("stack", items)
-        ui::Section title footer items => tagged ("section", listAppend (text2 ("title", title, "footer", footer)) (childrenJson items))
-        ui::Screen title subtitle toolbar items => tagged ("screen", listAppend (text2 ("title", title, "subtitle", subtitle)) (childrenJson (listConcat (toolbar, items))))
+        ui::Section title footer items => titled ("section", title, "footer", footer, items)
+        ui::Screen title subtitle toolbar items => titled ("screen", title, "subtitle", subtitle, listConcat (toolbar, items))
         ui::Split panes => nested ("split", panes)
         ui::Layer items => nested ("layers", items)
         ui::Framed style content => tagged ("framed", [member ("style", styleOf style), member ("body", tree content)])

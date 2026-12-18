@@ -153,15 +153,19 @@ sceneCaseAPathEncodesItsStepsOutlinePaint () =
 (** a scene binding delivers keys, pointer positions and its region's size in scene units. *)
 sceneCaseASceneBindingDeliversKeysAndPointer () =
     scene = sceneOf probe::Typed
-    expect (sceneSaid (scene, SceneEvents::key ("ArrowLeft", true)), "key ArrowLeft true")
-    expect (sceneSaid (scene, SceneEvents::pointer (12.5, 3.0, false, false)), "pointer 12.5 3.0 false false")
-    expect (sceneSaid (scene, SceneEvents::pointer (1.0, 2.0, true, true)), "pointer 1.0 2.0 true true")
-    expect (sceneSaid (scene, sceneViewInput (1536.0, 1008.0)), "viewed 1536.0 1008.0")
-    expect (sceneSaid (scene, sceneViewInput (0.5, 2.25)), "viewed 0.5 2.25")
-    notScene (tapOf probe::Load, SceneEvents::key ("ArrowLeft", true))
-    notScene (textOf probe::Load, SceneEvents::pointer (1.0, 2.0, false, false))
-    notScene (flagOf probe::Load, sceneViewInput (4.0, 2.0))
-    notScene (choiceOf probe::Load, SceneEvents::key ("a", false))
+    forEachList ([
+    { inp = SceneEvents::key ("ArrowLeft", true), want = "key ArrowLeft true" },
+    { inp = SceneEvents::pointer (12.5, 3.0, false, false), want = "pointer 12.5 3.0 false false" },
+    { inp = SceneEvents::pointer (1.0, 2.0, true, true), want = "pointer 1.0 2.0 true true" },
+    { inp = sceneViewInput (1536.0, 1008.0), want = "viewed 1536.0 1008.0" },
+    { inp = sceneViewInput (0.5, 2.25), want = "viewed 0.5 2.25" },
+    ], \row => expect (sceneSaid (scene, row.inp), row.want))
+    forEachList ([
+    { b = tapOf probe::Load, inp = SceneEvents::key ("ArrowLeft", true) },
+    { b = textOf probe::Load, inp = SceneEvents::pointer (1.0, 2.0, false, false) },
+    { b = flagOf probe::Load, inp = sceneViewInput (4.0, 2.0) },
+    { b = choiceOf probe::Load, inp = SceneEvents::key ("a", false) },
+    ], \row => notScene (row.b, row.inp))
     // Every remaining control that takes another value kind refuses the same key value.
     forEachList ([sizeOf probe::Load, placeOf probe::Load, strokeOf probe::Load, lassoOf probe::Load], \binding => notScene (binding, SceneEvents::key ("a", true)))
     // A surface that drew no scene at that control number refuses too.
@@ -305,10 +309,12 @@ sceneCaseAnUnnamedSlotDrawsNoScene () =
 // [NATIVE-SHM-SCENE]: the rows a host reads back give each kind's code, atlas index, floats, colour and depth.
 (** shape rows read back every field a host import takes. *)
 sceneCaseShapeRowsReadBackEveryFieldA () =
-    expectShape (Scenes::rect (1.0, 2.0, 3.0, 4.0, 0.5, 7, 1), "0 0 1.0 2.0 3.0 4.0 0.5 7 1 ")
-    expectShape (Scenes::disc (5.0, 6.0, 7.0, 8, 2), "1 0 5.0 6.0 7.0 0.0 0.0 8 2 ")
-    expectShape (Scenes::sprite (3, 8.0, 9.0, 2.0, 1.0, 0.25, 9, 4), "3 3 8.0 9.0 2.0 1.0 0.25 9 4 ")
-    expectShape (Scenes::glyphs ("x", 0.0, 0.0, 1.0, 0, 0), "4 0 0.0 0.0 1.0 0.0 0.0 0 0 x")
+    forEachList ([
+    { shape = Scenes::rect (1.0, 2.0, 3.0, 4.0, 0.5, 7, 1), want = "0 0 1.0 2.0 3.0 4.0 0.5 7 1 " },
+    { shape = Scenes::disc (5.0, 6.0, 7.0, 8, 2), want = "1 0 5.0 6.0 7.0 0.0 0.0 8 2 " },
+    { shape = Scenes::sprite (3, 8.0, 9.0, 2.0, 1.0, 0.25, 9, 4), want = "3 3 8.0 9.0 2.0 1.0 0.25 9 4 " },
+    { shape = Scenes::glyphs ("x", 0.0, 0.0, 1.0, 0, 0), want = "4 0 0.0 0.0 1.0 0.0 0.0 0 0 x" },
+    ], \row => expectShape (row.shape, row.want))
 
 // [NATIVE-SHM-BOUNDARY]: a surface holds its store in its session, and the session moves on with each event.
 (** an open surface keeps its store in its session. *)
@@ -381,12 +387,14 @@ sceneCaseAnIdleSurfaceHoldsOnlyItsStore () =
 // [UI-EVENTS]: toggles deliver flags and pickers deliver keys, and controls that take other kinds refuse text.
 (** toggles and pickers deliver their own value kinds. *)
 sceneCaseTogglesAndPickersDeliverTheirOwnValue () =
-    expect (said (flagOf probe::Typed, "true"), "flag typed:true")
-    expect (said (flagOf probe::Typed, "on"), "flag typed:false")
-    expect (said (choiceOf probe::Load, "b"), "text load:b")
+    expectSaid [
+    hears (flagOf probe::Typed, "true", "flag typed:true"),
+    hears (flagOf probe::Typed, "on", "flag typed:false"),
+    hears (choiceOf probe::Load, "b", "text load:b"),
+    hears (strokeOf probe::Load, "0", "A board control was sent a value of the wrong kind"),
+    hears (sceneOf probe::Load, "0", "A scene control was sent a value of the wrong kind"),
+    ]
     expect (routed (ui::Phase(phase = "active")), "phase active")
-    expect (said (strokeOf probe::Load, "0"), "A board control was sent a value of the wrong kind")
-    expect (said (sceneOf probe::Load, "0"), "A scene control was sent a value of the wrong kind")
 
 // [UI-COMPONENTS]: progress, swatches, alerts, prominent buttons and leading asides keep every told member.
 (** progress, swatches, alerts, prominent buttons and leading asides tell. *)
@@ -409,8 +417,7 @@ sceneCaseProgressSwatchesAlertsProminentButtonsAndLeading () =
 // A drawn meter's clamped amount and total, checked against what its amount clamps to.
 meterTold probe =
     members = insideTold (toldOf (Ui::meter ("Used", probe.amount, probe.total, ui::Caution)))
-    expect (memberCount (members, "value", 0 - 1), probe.value)
-    expect (memberCount (members, "total", 0 - 1), probe.whole)
+    forEachList ([intEntry ("value", probe.value), intEntry ("total", probe.whole)], \e => expect (memberCount (members, e.name, 0 - 1), e.value))
     expect (memberText (members, "tone"), "caution")
 
 // [UI-COMPONENTS-METER]: a meter's amount is clamped into its total, and its total is never below one.

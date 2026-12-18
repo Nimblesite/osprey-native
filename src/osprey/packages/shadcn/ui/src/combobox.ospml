@@ -59,9 +59,9 @@ module Combobox
         Elements::shownWhile (cleared, filled (), On)
 
     (** The search box: an input named by its `placeholder`, which opens the list and anchors it. *)
-    box (placeholder, bad) =
+    box (placeholder, bad, echo) =
         base = Elements::opening (Elements::also (Elements::entry (TagInput, SlotInput, [], ComboRole, placeholder, placeholder, true), SlotInputGroupControl), Press, keeper ())
-        echoed = base(echoes = Some(value = choices ()))
+        echoed = if echo => base(echoes = Some(value = choices ())) else base
         if bad => Elements::so (echoed, TraitAriaInvalid, ValTrue) else echoed
 
     (** The small trigger button at the end of the input, plain while the list is open. *)
@@ -74,7 +74,7 @@ module Combobox
     field (off, bad, withCross, shown, placeholder, extras) =
         buttons = if !shown => [] else [Elements::disabled (toggle (), off)]
         addon = InputGroup::addon ([InputGroup::inlineEnd ()], if withCross => listConcat buttons [Elements::disabled (clear (), off)] else buttons)
-        Elements::styled (InputGroup::root (listConcat [Elements::disabled (box (placeholder, bad), off), addon] extras), "w-auto")
+        Elements::styled (InputGroup::root (listConcat [Elements::disabled (box (placeholder, bad, shown), off), addon] extras), "w-auto")
 
     (** `<ComboboxInput placeholder>`: with the trigger that opens the list. *)
     export input placeholder = field (false, false, false, true, placeholder, [])

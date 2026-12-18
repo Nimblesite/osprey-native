@@ -86,9 +86,11 @@ module Dressing
         off = if one.facts.disabled && formControl one.tag => [Attribute(key = "disabled", value = "")] else []
         listConcat (listConcat (listConcat (slotted one) (listConcat (ruled one) (sided one))) (mapList (filterList (one.props, spoken), asked))) (listConcat (mapList (one.traits, told)) off)
 
-    // The classes of every part it fills in this style, then the app's.
+    // The classes of every part it fills in this style, then the app's: props apply once after the base slot so wrapper slots override them.
     classes (preset, one : Element) =
-        filled = mapList (one.slots, \slot => StyleTables::resolved (preset, slot, one.props))
+        filled = match one.slots
+            [first, ...rest] => listPrepend (mapList (rest, \slot => StyleTables::slotClasses (preset, slot))) (StyleTables::resolved (preset, first, one.props))
+            [] => []
         own = mapList (one.styles, \name => StyleTables::classes (preset, name))
         merged (words "${join filled " "} ${join own " "} ${one.classes}", [])
 
@@ -177,7 +179,7 @@ module Dressing
 
     inherited (above : Lay) =
         lay = Dresses::plain ()
-        lay(single = above.single, kept = above.kept, breaks = above.breaks, mirrored = above.mirrored)
+        lay(single = above.single, kept = above.kept, mirrored = above.mirrored)
 
     // What a browser's own stylesheet lays out before any class.
     natural (lay : Lay, tag) = match tag
@@ -215,14 +217,18 @@ module Dressing
             Error _ => theme
         [] => theme
 
+    hasAttr (attrs : List<Attribute>, key, value) = !isEmpty (filterList (attrs, \(a : Attribute) => a.key == key && a.value == value))
+
     dressed (setting : Setting, seen : Seen, held : List<Held>, passed : Passed) =
         known = passed.variables
         theme = roundedTheme (setting.theme, known)
-        worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (theme, filled (known, one.ruling.class))))
+        worn = mapList (held, \(one : Held) => Lively(wants = one.wants, edits = edits (theme, emmed (passed.size, filled (known, one.ruling.class)))))
         rest = foldList (worn, begun (theme, seen.tag), \(all, one : Lively) => if isEmpty one.wants => listConcat all one.edits else all)
         size = ownSize rest ?: passed.size
         active = mapList (resting held, \(one : Held) => filled (known, one.ruling.class))
-        lay = foldList (active, natural (inherited passed.lay, seen.tag), \(lay, class) => shaped (lay, windowed (setting, emmed (size, class))))
+        base = natural (inherited passed.lay, seen.tag)
+        seeded = if hasAttr (seen.attributes, "data-slot", "code-block-content") => base(mirrored = false) else base
+        lay = foldList (active, seeded, \(lay, class) => shaped (lay, windowed (setting, emmed (size, class))))
         Dress(lay = blocked (lay, passed.lay), rest = listConcat rest (Dresses::leading (theme, active)), lively = if isEmpty (waiting held) => [] else worn)
 
     // The size `rest` gives an element's words, if it gives one.

@@ -34,20 +34,50 @@ module Growing
         _ => false
 
     // In `min-content`, `minmax(0px, 1fr)` / `fr` tracks can shrink to 0 (Tailwind `grid-cols-N`), while `auto` tracks hold content.
-    trackMin (track, widestKid, wrapped) = match track
+    trackMin (track, colWide, frMax, wrapped) = match track
         Points points => points
-        Fraction _ => if wrapped => 0.0 else widestKid
-        _ => widestKid
+        Fraction share => if wrapped => 0.0 else frMax * share
+        _ => colWide
 
-    // A grid's columns share its content out evenly enough to guess from: fixed tracks keep their width, flexible ones shrink in min-content.
+    spans (node : Grown) = node.dress.lay.columnAt.span > 1 || node.dress.lay.columnAt.span < 0
+
+    colFor (node : Grown, idx, count) =
+        start = node.dress.lay.columnAt.start
+        if start > 0 => satSub start 1 else idx % count
+
+    widestCol (singles, of, count, col, idx, best) = match singles
+        [] => best
+        [one, ...rest] =>
+            next = if colFor (one, idx, count) == col => max best (of one) else best
+            widestCol (rest, of, count, col, satAdd idx 1, next)
+
+    maxFr (tracks, colWides, idx, best) = match tracks
+        [] => best
+        [track, ...rest] =>
+            next = match track
+                Fraction share => if share > 0.0 => max best ((listGet colWides idx ?: 0.0) / share) else best
+                _ => best
+            maxFr (rest, colWides, satAdd idx 1, next)
+
+    sumTracks (tracks, colWides, frMax, wrapped, idx, total) = match tracks
+        [] => total
+        [track, ...rest] => sumTracks (rest, colWides, frMax, wrapped, satAdd idx 1, total + trackMin (track, listGet colWides idx ?: 0.0, frMax, wrapped))
+
+    // A grid's columns share its content out per column (CSS Grid §11.7): auto tracks size to their column, fr tracks equalize, spanning items bound the total.
     columned (lay : Lay, nodes, of, wrapped) =
         count = if lay.downward => listLength nodes else max 1 (listLength lay.columns)
-        widestKid = largest (nodes, of)
-        summed = foldList (lay.columns, 0.0, \(all, track) => all + trackMin (track, widestKid, wrapped))
         if
             lay.downward => sum (nodes, of) + gaps (lay, nodes)
-            isEmpty lay.columns => widestKid
-            else => summed + lay.columnGap * toFloat (satSub count 1)
+            isEmpty lay.columns => largest (nodes, of)
+            else =>
+                singles = filterList (nodes, \n => !spans n)
+                spanners = filterList (nodes, spans)
+                spanMax = largest (spanners, of)
+                if isEmpty singles => spanMax else
+                    colWides = mapList (range (0, count) |> toList, \c => widestCol (singles, of, count, c, 0, 0.0))
+                    frMax = maxFr (lay.columns, colWides, 0, 0.0)
+                    singleTotal = sumTracks (lay.columns, colWides, frMax, wrapped, 0, 0.0) + lay.columnGap * toFloat (satSub count 1)
+                    max singleTotal spanMax
 
     widest (lay : Lay, nodes, of, wrapped) = match lay.shape
         RowWise | TableRow => if wrapped && lay.wraps => largest (nodes, of) else sum (nodes, of) + gaps (lay, nodes)
@@ -119,12 +149,24 @@ module Growing
         Stacked | TableCell | Inline => if isEmpty (filterList (kids, \one => !loose one)) => kids else wrapped (kids, look, lay, loose, [], [])
         _ => wrapped (kids, look, lay, said, [], [])
 
-    (** `piece` and all in it, inside words that look like `above`. `wardrobe` holds the styles by their numbers. *)
-    export grown (wardrobe, quiet, above, piece : Piece) =
-        dress = mapGet wardrobe "${piece.style}" ?: Dress(lay = Dresses::plain (), rest = [], lively = [])
+    subgridded (columns : List<Track>) = match columns
+        [Portion share] => share < 0.0
+        _ => false
+
+    withParentCols (dress : Dress, parentCols : List<Track>) =
+        lay = dress.lay
+        if subgridded lay.columns => dress(lay = lay(columns = parentCols)) else dress
+
+    grownIn (wardrobe, quiet, above, parentCols, piece : Piece) =
+        raw = mapGet wardrobe "${piece.style}" ?: Dress(lay = Dresses::plain (), rest = [], lively = [])
+        dress = withParentCols (raw, parentCols)
         look = if piece.kind == Said => above else hintInk (piece, worn (dress, above), quiet)
-        kids = boxed (dress.lay, mapList (piece.kids, \kid => grown (wardrobe, quiet, look, kid)), look)
+        nextCols = if dress.lay.shape == Gridded && !isEmpty dress.lay.columns => dress.lay.columns else parentCols
+        kids = boxed (dress.lay, mapList (piece.kids, \kid => grownIn (wardrobe, quiet, look, nextCols, kid)), look)
         words = piece.kind == Said
         least = if words => 0.0 else measured (piece, dress, kids, true, outerLeast)
         most = if words => 0.0 else measured (piece, dress, kids, false, outerMost)
         Grown(piece = piece, dress = dress, look = look, least = least, most = max least most, kids = kids)
+
+    (** `piece` and all in it, inside words that look like `above`. `wardrobe` holds the styles by their numbers. *)
+    export grown (wardrobe, quiet, above, piece : Piece) = grownIn (wardrobe, quiet, above, [], piece)

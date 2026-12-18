@@ -1,38 +1,159 @@
 // [SHADCN-COMPONENTS] Upstream's `base/ui/sonner.tsx`.
 namespace shadcn_ui
 
-(** Sonner's toaster: toasts with the `cn-toast` look and Lucide's icons. *)
+(** Sonner's toaster: toasts with Sonner's layout and Lucide's icons. *)
 module Sonner
     keeper () = Nearest(part = ComponentSonner)
 
-    (** `toast.success`: Lucide's `CircleCheckIcon`. *)
-    export success () = Elements::icon (IconCircleCheck, "size-4")
+    iconBox kids = Elements::box ("relative mr-1 -ml-[3px] flex size-4 shrink-0 items-center justify-start", kids)
 
-    (** `toast.info`: Lucide's `InfoIcon`. *)
-    export info () = Elements::icon (IconInfo, "size-4")
+    glyph icon = iconBox [Elements::icon (icon, "size-4 -ml-px shrink-0 overflow-hidden")]
 
-    (** `toast.warning`: Lucide's `TriangleAlertIcon`. *)
-    export warning () = Elements::icon (IconTriangleAlert, "size-4")
+    (** `toast.success`: Lucide's `CircleCheckIcon`.
+    # Examples
+    ```osprey
+    print (shadcn_ui::Sonner::success ()).tag
+    ```
+    ```output
+    TagDiv
+    ```
+    *)
+    export success () = glyph IconCircleCheck
 
-    (** `toast.error`: Lucide's `OctagonXIcon`. *)
-    export error () = Elements::icon (IconOctagonX, "size-4")
+    (** `toast.info`: Lucide's `InfoIcon`.
+    # Examples
+    ```osprey
+    print (shadcn_ui::Sonner::info ()).tag
+    ```
+    ```output
+    TagDiv
+    ```
+    *)
+    export info () = glyph IconInfo
 
-    (** `toast.loading`: Lucide's `Loader2Icon`, turning. *)
-    export loading () = Elements::icon (IconLoaderCircle, "size-4 animate-spin")
+    (** `toast.warning`: Lucide's `TriangleAlertIcon`.
+    # Examples
+    ```osprey
+    print (shadcn_ui::Sonner::warning ()).tag
+    ```
+    ```output
+    TagDiv
+    ```
+    *)
+    export warning () = glyph IconTriangleAlert
 
-    (** The contents of a toast, with its message and any extra words or actions. *)
-    export message (icons, words, extras) = Elements::named (Elements::dressed (Elements::plain (TagRow, "", listConcat icons (listConcat [Elements::said words] extras)), [CnToast]), OtherRole, words)
+    (** `toast.error`: Lucide's `OctagonXIcon`.
+    # Examples
+    ```osprey
+    print (shadcn_ui::Sonner::error ()).tag
+    ```
+    ```output
+    TagDiv
+    ```
+    *)
+    export error () = glyph IconOctagonX
 
-    (** One toast, `cn-toast`, there while the toaster holds its `id`: its `icons`, its `words`, then `extras`. *)
-    export notice (id, icons, words, extras) = Elements::shownWhile (message (icons, words, extras), keeper (), Named(name = id))
+    (** `toast.loading`: Lucide's `Loader2Icon`, turning.
+    # Examples
+    ```osprey
+    print (shadcn_ui::Sonner::loading ()).tag
+    ```
+    ```output
+    TagDiv
+    ```
+    *)
+    export loading () = iconBox [Elements::box ("absolute top-1/2 left-1/2 shrink-0 -translate-x-1/2 -translate-y-1/2", [Elements::icon (IconLoaderCircle, "size-4 -ml-px overflow-hidden animate-spin")])]
 
-    (** `toast()` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows. *)
+    isAction (one : Element) = one.role == ButtonRole
+
+    (** A toast action button (`action: { label, onClick }`) that dismisses toast `id` when pressed.
+    # Examples
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Sonner::action ("created", "Undo")))
+    ```
+    ```output
+    Undo
+    ```
+    *)
+    export action (id, label) = showing (Elements::named (Elements::plain (TagButton, "ml-auto flex h-6 shrink-0 items-center px-2 text-center [font-size:12px] font-medium", [Elements::said label]), ButtonRole, ""), id)
+
+    (** The contents of a toast, with its icons, title, description and action button.
+    # Examples
+    ```osprey
+    print (shadcn_ui::Sonner::message ([], "Event has been created", [])).tag
+    ```
+    ```output
+    TagRow
+    ```
+    *)
+    export message (icons, words, extras) =
+        details = filterList (extras, \one => !isAction one)
+        actions = filterList (extras, isAction)
+        content = Elements::box ("flex flex-col gap-0.5", listPrepend details (Elements::box ("font-medium", [Elements::said words])))
+        body = listConcat icons (listConcat [content] actions)
+        Elements::named (Elements::styled (Elements::part (TagRow, SlotSonner, [], body), "flex w-[356px] items-center gap-1.5 rounded-[10px] border p-4 [font-size:13px] [box-shadow:0,4,12,0,#000000/10]"), OtherRole, words)
+
+    (** One toast placed at `(side, lined)` inset `24px` inside its container while the toaster holds `id`.
+    # Examples
+    ```osprey
+    one = shadcn_ui::Sonner::placed (shadcn_ui::Above, shadcn_ui::AtStart, "tl", [], "Saved", [])
+    print (one.floats != None)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export placed (side, lined, id, icons, words, extras) =
+        toast = message (icons, words, extras)
+        floated = toast(floats = Some(value = Floats(keeper = keeper (), place = Beside(side = side, lined = lined, gap = 24.0, shift = 0.0), home = None)))
+        Elements::shownWhile (floated, keeper (), Named(name = id))
+
+    (** One toast at `bottom-right` while the toaster holds its `id`: its `icons`, its `words`, then `extras`.
+    # Examples
+    ```osprey
+    one = shadcn_ui::Sonner::notice ("created", [], "Event has been created", [])
+    print (one.floats != None)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export notice (id, icons, words, extras) = placed (Below, AtEnd, id, icons, words, extras)
+
+    (** `toast()` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows.
+    # Examples
+    ```osprey
+    btn = shadcn_ui::Sonner::showing (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Show"]), "ok")
+    print (length btn.deeds)
+    ```
+    ```output
+    1
+    ```
+    *)
     export showing (one, id) = Elements::pressing (one, keeper (), Alternate, Named(name = id))
 
-    (** The toaster layer for notices whose presence is decided by `owner`. *)
+    (** The toaster layer for notices whose presence is decided by `owner`.
+    # Examples
+    ```osprey
+    one = shadcn_ui::Sonner::layer (shadcn_ui::Own(index = 0), [])
+    print (one.floats != None)
+    ```
+    ```output
+    true
+    ```
+    *)
     export layer (owner, notices) =
         frame = Elements::styled (Elements::part (TagOrdered, SlotSonner, [], notices), "toaster group")
         frame(floats = Some(value = Floats(keeper = owner, place = Insistent, home = None)))
 
-    (** `<Toaster className="toaster group">`: keeps which toasts show; `notices` are its list, drawn over the page, and `kids` the page. *)
-    export toaster (notices, kids) = Elements::keeping (Elements::group (listAppend kids (layer (keeper (), notices))), keeper (), [])
+    (** `<Toaster className="toaster group">`: keeps which toasts show; `notices` are its list, drawn over the page, and `kids` the page.
+    # Examples
+    ```osprey
+    one = shadcn_ui::Sonner::toaster ([shadcn_ui::Sonner::notice ("a", [], "Saved", [])], [])
+    print (length one.keeps)
+    ```
+    ```output
+    1
+    ```
+    *)
+    export toaster (notices, kids) = Elements::keeping (Elements::group (listConcat kids notices), keeper (), [])

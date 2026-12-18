@@ -8,10 +8,17 @@ import shadcn_ui::Sonner
 (** Upstream's `sonner-position`. *)
 module SonnerPosition
     item (id, label) = Sonner::showing (Button::root ([Button::outline ()], [Elements::said label]), id)
-    note id = Sonner::notice (id, [], "Event has been created", [])
+    note (side, lined, id) = Sonner::placed (side, lined, id, [], "Event has been created", [])
 
     (** What the example shows. *)
-    export view () = Sonner::toaster (mapList (["tl", "tc", "tr", "bl", "bc", "br"], note), [
+    export view () = Sonner::toaster ([
+        note (shadcn_ui::Above, shadcn_ui::AtStart, "tl"),
+        note (shadcn_ui::Above, shadcn_ui::InMiddle, "tc"),
+        note (shadcn_ui::Above, shadcn_ui::AtEnd, "tr"),
+        note (shadcn_ui::Below, shadcn_ui::AtStart, "bl"),
+        note (shadcn_ui::Below, shadcn_ui::InMiddle, "bc"),
+        note (shadcn_ui::Below, shadcn_ui::AtEnd, "br")
+    ], [
         Elements::box ("flex flex-wrap justify-center gap-2", [
             item ("tl", "Top Left"),
             item ("tc", "Top Center"),

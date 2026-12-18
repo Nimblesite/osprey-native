@@ -104,7 +104,7 @@ module Dresses
     opened text = counted (text, "(") != counted (text, ")")
 
     (** The columns or rows of a grid, as CSS lists them. *)
-    export tracks text = foldList (words text, [], \(all, word) => listConcat all (tracksOf word))
+    export tracks text = if text == "subgrid" => [Portion(portion = -1.0)] else foldList (words text, [], \(all, word) => listConcat all (tracksOf word))
 
     // `span_2/span_2`, `1/-1`, `2/auto`.
     cover text = match split text "/" ?: []

@@ -14,17 +14,26 @@ module ToggleGroupFontWeightSelector
     ]), name), "flex size-16 flex-col items-center justify-center rounded-xl")
 
     (** What the example shows: the weight chosen starts as `normal`. *)
-    export view () = Field::root ([], [
-        Field::label [Elements::said "Font Weight"],
-        ToggleGroup::root ([ToggleGroup::outline (), ToggleGroup::lg ()], [shadcn_ui::Named(name = "normal")], [
-            weight ("light", "font-light", "Light"),
-            weight ("normal", "font-normal", "Normal"),
-            weight ("medium", "font-medium", "Medium"),
-            weight ("bold", "font-bold", "Bold")
-        ]),
-        Field::description [
-            Elements::said "Use ",
-            Elements::plain (shadcn_ui::TagCode, "rounded-md bg-muted px-1 py-0.5 font-mono", [Elements::said "font-normal"]),
-            Elements::said " to set the font weight."
-        ]
-    ])
+    export view () =
+        home = shadcn_ui::Own(index = 0)
+        word = \name => Elements::shownWhile (Elements::said name, home, shadcn_ui::Named(name = name))
+        Elements::keeping (Field::root ([], [
+            Field::label [Elements::said "Font Weight"],
+            ToggleGroup::controlled ([ToggleGroup::outline (), ToggleGroup::lg ()], home, [
+                weight ("light", "font-light", "Light"),
+                weight ("normal", "font-normal", "Normal"),
+                weight ("medium", "font-medium", "Medium"),
+                weight ("bold", "font-bold", "Bold")
+            ]),
+            Field::description [
+                Elements::said "Use ",
+                Elements::plain (shadcn_ui::TagCode, "rounded-md bg-muted px-1 py-0.5 font-mono", [
+                    Elements::said "font-",
+                    word "light",
+                    word "normal",
+                    word "medium",
+                    word "bold"
+                ]),
+                Elements::said " to set the font weight."
+            ]
+        ]), home, [shadcn_ui::Named(name = "normal")])

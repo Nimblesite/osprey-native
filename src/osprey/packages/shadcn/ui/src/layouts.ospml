@@ -132,7 +132,7 @@ module Layouts
         "whitespace-normal" => Some(value = lay(single = false, kept = false))
         "whitespace-pre" => Some(value = lay(single = true, kept = true))
         "whitespace-pre-wrap" | "whitespace-pre-line" => Some(value = lay(single = false, kept = true))
-        "break-words" | "wrap-break-word" | "wrap-anywhere" | "break-all" => Some(value = lay(breaks = true))
+        "break-words" | "wrap-break-word" | "wrap-anywhere" | "break-all" => Some(value = lay)
         "animate-spin" => Some(value = lay(motion = Spinning))
         "animate-pulse" => Some(value = lay(motion = Pulsing))
         "animate-accordion-down" | "animate-accordion-up" => Some(value = lay(motion = Unfolding))
@@ -167,6 +167,7 @@ module Layouts
         "place-items" => given (hold text, \value => lay(items = value, itemsAlong = value))
         "place-content" => given (hold text, \value => lay(along = value))
         "content" => given (hold text, \_ => lay)
+        "line-clamp" => if text == "none" => Some(value = lay(clamp = 0)) else given (number text, \value => lay(shape = Stacked, clips = true, clamp = value))
         _ => gridded (lay, key, text)
 
     number text = match parseInt text
@@ -178,7 +179,8 @@ module Layouts
     tracks text = match number text
         Some count => Some(value = equal count)
         None => match text
-            "none" | "subgrid" => Some(value = [])
+            "none" => Some(value = [])
+            "subgrid" => Some(value = [Portion(portion = -1.0)])
             _ => if startsWith (text, "[") => Some(value = Dresses::tracks (substring (text, 1, satSub (length text) 1) ?: "")) else None
 
     spanned (cover : Cover, text) = if text == "full" => Some(value = Cover(start = 1, span = -1)) else given (number text, \value => cover(span = value))
@@ -265,7 +267,7 @@ module Layouts
             Some where => pinned (lay, where, text, sign)
             None => None
 
-    keys = ["grid-cols", "grid-rows", "grid-flow", "col-span", "row-span", "col-start", "row-start", "min-w", "min-h", "max-w", "max-h", "gap-x", "gap-y", "justify-self", "justify-items", "place-items", "place-content", "inset-x", "inset-y", "inset-s", "inset-e", "translate-x", "translate-y"]
+    keys = ["grid-cols", "grid-rows", "grid-flow", "col-span", "row-span", "col-start", "row-start", "min-w", "min-h", "max-w", "max-h", "gap-x", "gap-y", "justify-self", "justify-items", "place-items", "place-content", "inset-x", "inset-y", "inset-s", "inset-e", "translate-x", "translate-y", "line-clamp"]
 
     keyOf class = match filterList (keys, \one => startsWith (class, "${one}-"))
         [one, ..._] => one

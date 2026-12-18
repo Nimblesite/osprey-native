@@ -496,6 +496,30 @@ module Arranging
     200.0 48.0 2 28.0
     ```
     *)
+    // Sizes a scroll-area thumb proportionally to the viewport-to-content ratio of its sibling viewport.
+    thumbSized (spots : List<Spot>) = \(hung : Hung) =>
+        bar = hung.node
+        lay = bar.dress.lay
+        match spots
+            [view, ..._] => match bar.kids
+                [thumb] =>
+                    tDress = thumb.dress
+                    tLay = tDress.lay
+                    if bar.piece.role != OtherRole || tLay.grow != 1.0 => hung else
+                        cTall = foldList (view.box.spots, 0.0, \(m, s : Spot) => max m (s.y + s.box.tall))
+                        cWide = foldList (view.box.spots, 0.0, \(m, s : Spot) => max m (s.x + s.box.wide))
+                        nextLay = if
+                            lay.shape == RowWise && cTall > view.box.tall + 0.5 && tLay.tall == Unset =>
+                                track = max 0.0 (view.box.tall - Growing::down lay)
+                                tLay(tall = Exact(share = 0.0, points = view.box.tall / cTall * track))
+                            lay.shape == ColumnWise && cWide > view.box.wide + 0.5 && tLay.wide == Unset =>
+                                track = max 0.0 (view.box.wide - Growing::edging lay)
+                                tLay(wide = Exact(share = 0.0, points = view.box.wide / cWide * track))
+                            else => tLay
+                        hung(node = bar(kids = [thumb(dress = tDress(lay = nextLay))]))
+                _ => hung
+            [] => hung
+
     export arrange (node : Grown, wide, tall, room) =
         lay = node.dress.lay
         edging = Growing::edging lay
@@ -516,7 +540,7 @@ module Arranging
         shifted = mapList (settled.spots, \spot => nudged (moved (spot, lay.edge.left + lay.pad.left, lay.edge.top + lay.pad.top), inner, high - around))
         runs = mapList (settled.runs, \(run : Run) => run(x = run.x + lay.edge.left + lay.pad.left, y = run.y + lay.edge.top + lay.pad.top))
         box = Boxed(node = node, wide = wide, tall = high, spots = shifted, runs = runs)
-        hung = if lay.standing == InFlow => [] else hanging (box, 0.0, 0.0)
+        hung = if lay.standing == InFlow => [] else mapList (hanging (box, 0.0, 0.0), thumbSized box.spots)
         scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge)))), lay)
 
     (** `node` laid out as a root over a viewport `wide` by `tall`: uncollected lifted boxes hang from the viewport.

@@ -158,10 +158,23 @@ module Popups
     0.0 0.0
     ```
     *)
+    // Places a Sonner toast inset `gap` points from an edge of its container `frame`.
+    toasted (place, node : Grown, frame : Area, window : Area) = match place
+        Beside side lined gap _ =>
+            box = Arranging::popup (node, Arranging::fitted (node, frame.wide - gap * 2.0), Some(value = frame.tall))
+            x = match lined
+                AtStart => frame.left + gap
+                InMiddle => floor (frame.left + (frame.wide - box.wide) / 2.0 + 0.5)
+                AtEnd => frame.left + frame.wide - gap - box.wide
+            y = if side == Above => frame.top + gap else frame.top + frame.tall - gap - box.tall
+            Spot(x = x, y = y, box = box)
+        _ => placed (place, node, frame, window)
+
     export positioned (place, popup : Element, node : Grown, anchor : Area, triggerValue : Area, window : Area, mirrored) =
         if alignsTrigger popup => match alignedItemText popup
             Some itemNumber => aligned (node, anchor, triggerValue, itemNumber, window, mirrored)
             None => placed (place, node, anchor, window)
+        else if listContains popup.slots SlotSonner => toasted (place, node, anchor, window)
         else if listContains popup.slots SlotContextMenuContent =>
             placed (place, node, middle anchor, window)
         else placed (place, node, anchor, window)

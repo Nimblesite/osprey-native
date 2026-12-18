@@ -160,7 +160,8 @@ module NativeSelect
     ```
     *)
     export dropdown (label, selectedText, wrapperClasses, selectClasses, face, off, kids) =
-        raw = Elements::styled (Elements::entry (TagSelect, SlotNativeSelect, [], ComboRole, label, selectedText, false), "absolute inset-0 bg-popover opacity-0 ${selectClasses}")
+        base = Elements::entry (TagSelect, SlotNativeSelect, [], ComboRole, label, selectedText, false)
+        raw = Elements::styled (base(slots = []), "absolute inset-0 bg-popover opacity-0 ${selectClasses}")
         sel = openedTrigger (raw, off)
         wrapper = Elements::plain (TagSpan, "relative ${wrapperClasses}", [sel, face, menuPopup (false, kids)])
         Elements::keeping (wrapper, menuKeeper (), [])

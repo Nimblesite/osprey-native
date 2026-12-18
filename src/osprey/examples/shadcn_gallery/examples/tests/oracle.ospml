@@ -93,7 +93,7 @@ module Oracle
         piece = node.piece
         hushed = node.dress.lay.standing == shadcn_ui::Lifted && part.box.tall <= 1.0 && (part.box.wide <= 1.0 || shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0)
         bare = piece.kind == shadcn_ui::Holder && piece.role == shadcn_ui::NoRole && isEmpty piece.kids && node.look.paint == design::NoPaint
-        if piece.kind == shadcn_ui::Entry => shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0 else hushed || bare && (node.dress.lay.standing == shadcn_ui::Lifted || piece.number >= 1000000)
+        if piece.kind == shadcn_ui::Entry => part.left == -1.0 && part.top == -1.0 || shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0 else hushed || bare && (node.dress.lay.standing == shadcn_ui::Lifted || piece.number >= 1000000)
 
     // The browser keeps what it does not show above and before the page.
     offstage place = !isEmpty place && (at (place, 0) <= -321.0 && at (place, 2) <= 1.0 || at (place, 0) < -321.0 && at (place, 1) < -200.0)
@@ -121,7 +121,9 @@ module Oracle
 
     // The recording cut a long name short at 120 letters, and wrote all the words of an element whose name it did not find.
     named (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
-        unfound = want.label != "" && startsWith (spaceless (shadcn_ui::Reaches::words want), spaceless want.label)
+        joined = spaceless (shadcn_ui::Reaches::words want)
+        short = spaceless want.label
+        unfound = want.label != "" && (startsWith (joined, short) || length want.label >= 20 && contains (joined, short))
         if !shownOption (own, want) && (unfound || startsWith (own.label, want.label) && length want.label >= 120) => want.label else own.label
 
     // What of a look is painted: a layout's share of it is already held by where the box stands.

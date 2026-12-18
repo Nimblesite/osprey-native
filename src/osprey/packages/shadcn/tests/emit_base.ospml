@@ -172,17 +172,22 @@ module EmitBase
 
     rawPartsOf (cnMap, raw) = splitPiecesStep (cnMap, words raw, [], [])
 
+    joined (hoisted, many) = "joinClasses [${join (mapList (many, \p => pieceExpr (hoisted, p))) ", "}]"
+
+    // Most slots are their `cn-*` classes and then their own: those say so in one short call.
     compileExpr (hoisted, parts) = match parts
         [] => emptyStr ()
         [one] => pieceExpr (hoisted, one)
-        many => "joinClasses [${join (mapList (many, \p => pieceExpr (hoisted, p))) ", "}]"
+        [first, second] => if startsWith (first, "CN:") && !startsWith (second, "CN:") => "cnThen (preset, ${drop (first, 3)}, ${valExpr (hoisted, second)})" else joined (hoisted, parts)
+        many => joined (hoisted, many)
 
     collectRawChunks partsLists =
         raws = filterList (Upstream::flat partsLists, \p => !(startsWith (p, "CN:")))
         counts = foldList (raws, Map (), \(acc, s) => mapSet acc s (satAdd (mapGet acc s ?: 0) 1))
         Upstream::dedup (filterList (raws, \s => (mapGet counts s ?: 0) >= 3))
 
-    joinHelper () = "    joinClasses parts = join (filterList (parts, \\s => s != \"\")) \" \""
+    // Both generated class modules join classes the same way; most slots and props are their `cn-*` classes and then their own.
+    joinHelper () = "    joinClasses parts = join (filterList (parts, \\s => s != \"\")) \" \"\n\n    // The `cn-*` classes of `part` in `preset`, then `more`.\n    cnThen (preset, part, more) = joinClasses [StyleTables::classes (preset, part), more]"
 
     // ---- base_slot_classes.ospml ----
     (** Generates `src/osprey/packages/shadcn/ui/src/base_slot_classes.ospml`. *)

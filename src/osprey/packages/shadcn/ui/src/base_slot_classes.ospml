@@ -6,6 +6,9 @@ namespace shadcn_ui
 module BaseSlotClasses
     joinClasses parts = join (filterList (parts, \s => s != "")) " "
 
+    // The `cn-*` classes of `part` in `preset`, then `more`.
+    cnThen (preset, part, more) = joinClasses [StyleTables::classes (preset, part), more]
+
     lit0 () = "flex min-w-0 flex-col"
     lit1 () = "flex items-center"
     lit2 () = "relative"
@@ -24,347 +27,347 @@ module BaseSlotClasses
     ```
     *)
     export classes (preset, slot) = match slot
-        SlotAccordion => joinClasses [StyleTables::classes (preset, CnAccordion), "flex w-full flex-col"]
+        SlotAccordion => cnThen (preset, CnAccordion, "flex w-full flex-col")
         SlotAccordionItem => StyleTables::classes (preset, CnAccordionItem)
-        SlotAccordionTrigger => joinClasses [StyleTables::classes (preset, CnAccordionTrigger), "group/accordion-trigger relative flex flex-1 items-start justify-between border border-transparent transition-all outline-none aria-disabled:pointer-events-none aria-disabled:opacity-50"]
+        SlotAccordionTrigger => cnThen (preset, CnAccordionTrigger, "group/accordion-trigger relative flex flex-1 items-start justify-between border border-transparent transition-all outline-none aria-disabled:pointer-events-none aria-disabled:opacity-50")
         SlotAccordionTriggerIcon => "pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden"
-        SlotAccordionContent => joinClasses [StyleTables::classes (preset, CnAccordionContent), "overflow-hidden"]
-        SlotAlertDialogOverlay => joinClasses [StyleTables::classes (preset, CnAlertDialogOverlay), "fixed inset-0 isolate z-50"]
-        SlotAlertDialogContent => joinClasses [StyleTables::classes (preset, CnAlertDialogContent), "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 outline-none"]
+        SlotAccordionContent => cnThen (preset, CnAccordionContent, "overflow-hidden")
+        SlotAlertDialogOverlay => cnThen (preset, CnAlertDialogOverlay, "fixed inset-0 isolate z-50")
+        SlotAlertDialogContent => cnThen (preset, CnAlertDialogContent, "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 outline-none")
         SlotAlertDialogHeader => StyleTables::classes (preset, CnAlertDialogHeader)
-        SlotAlertDialogFooter => joinClasses [StyleTables::classes (preset, CnAlertDialogFooter), "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end"]
+        SlotAlertDialogFooter => cnThen (preset, CnAlertDialogFooter, "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end")
         SlotAlertDialogMedia => StyleTables::classes (preset, CnAlertDialogMedia)
         SlotAlertDialogTitle => StyleTables::classes (preset, CnAlertDialogTitle)
         SlotAlertDialogDescription => StyleTables::classes (preset, CnAlertDialogDescription)
-        SlotAlert => joinClasses [StyleTables::classes (preset, CnAlert), "group/alert relative w-full"]
-        SlotAlertTitle => joinClasses [StyleTables::classes (preset, CnAlertTitle), "[&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground"]
-        SlotAlertDescription => joinClasses [StyleTables::classes (preset, CnAlertDescription), "[&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground"]
+        SlotAlert => cnThen (preset, CnAlert, "group/alert relative w-full")
+        SlotAlertTitle => cnThen (preset, CnAlertTitle, "[&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground")
+        SlotAlertDescription => cnThen (preset, CnAlertDescription, "[&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground")
         SlotAlertAction => StyleTables::classes (preset, CnAlertAction)
         SlotAspectRatio => "relative aspect-(--ratio)"
-        SlotAttachment => joinClasses [StyleTables::classes (preset, CnAttachment), "group/attachment relative flex max-w-full min-w-0 shrink-0 flex-wrap border bg-card text-card-foreground transition-colors has-[>a,>button]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed"]
-        SlotAttachmentMedia => joinClasses [StyleTables::classes (preset, CnAttachmentMedia), "relative flex aspect-square shrink-0 items-center justify-center overflow-hidden group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive [&_svg]:pointer-events-none"]
-        SlotAttachmentContent => joinClasses [StyleTables::classes (preset, CnAttachmentContent), "max-w-full min-w-0 flex-1"]
-        SlotAttachmentTitle => joinClasses [StyleTables::classes (preset, CnAttachmentTitle), "block max-w-full min-w-0 truncate group-data-[state=processing]/attachment:shimmer group-data-[state=uploading]/attachment:shimmer"]
-        SlotAttachmentDescription => joinClasses [StyleTables::classes (preset, CnAttachmentDescription), "block min-w-0 truncate text-muted-foreground group-data-[state=error]/attachment:text-destructive/80 max-w-full"]
-        SlotAttachmentActions => joinClasses [StyleTables::classes (preset, CnAttachmentActions), "flex shrink-0 items-center"]
-        SlotAttachmentGroup => joinClasses [StyleTables::classes (preset, CnAttachmentGroup), "flex min-w-0 scroll-fade-x snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain *:data-[slot=attachment]:flex-none *:data-[slot=attachment]:snap-start"]
-        SlotAttachmentTrigger => joinClasses [StyleTables::classes (preset, CnAttachmentTrigger), "absolute inset-0 z-10 outline-none"]
-        SlotAvatar => joinClasses [StyleTables::classes (preset, CnAvatar), "group/avatar relative flex shrink-0 select-none after:absolute after:inset-0 after:border after:border-border after:mix-blend-darken dark:after:mix-blend-lighten"]
-        SlotAvatarImage => joinClasses [StyleTables::classes (preset, CnAvatarImage), "aspect-square size-full object-cover"]
-        SlotAvatarFallback => joinClasses [StyleTables::classes (preset, CnAvatarFallback), "flex size-full items-center justify-center text-sm group-data-[size=sm]/avatar:text-xs"]
-        SlotAvatarBadge => joinClasses [StyleTables::classes (preset, CnAvatarBadge), "absolute right-0 bottom-0 z-10 inline-flex items-center justify-center rounded-full bg-blend-color ring-2 select-none group-data-[size=sm]/avatar:size-2 group-data-[size=sm]/avatar:[&>svg]:hidden group-data-[size=default]/avatar:size-2.5 group-data-[size=default]/avatar:[&>svg]:size-2 group-data-[size=lg]/avatar:size-3 group-data-[size=lg]/avatar:[&>svg]:size-2"]
+        SlotAttachment => cnThen (preset, CnAttachment, "group/attachment relative flex max-w-full min-w-0 shrink-0 flex-wrap border bg-card text-card-foreground transition-colors has-[>a,>button]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed")
+        SlotAttachmentMedia => cnThen (preset, CnAttachmentMedia, "relative flex aspect-square shrink-0 items-center justify-center overflow-hidden group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive [&_svg]:pointer-events-none")
+        SlotAttachmentContent => cnThen (preset, CnAttachmentContent, "max-w-full min-w-0 flex-1")
+        SlotAttachmentTitle => cnThen (preset, CnAttachmentTitle, "block max-w-full min-w-0 truncate group-data-[state=processing]/attachment:shimmer group-data-[state=uploading]/attachment:shimmer")
+        SlotAttachmentDescription => cnThen (preset, CnAttachmentDescription, "block min-w-0 truncate text-muted-foreground group-data-[state=error]/attachment:text-destructive/80 max-w-full")
+        SlotAttachmentActions => cnThen (preset, CnAttachmentActions, "flex shrink-0 items-center")
+        SlotAttachmentGroup => cnThen (preset, CnAttachmentGroup, "flex min-w-0 scroll-fade-x snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain *:data-[slot=attachment]:flex-none *:data-[slot=attachment]:snap-start")
+        SlotAttachmentTrigger => cnThen (preset, CnAttachmentTrigger, "absolute inset-0 z-10 outline-none")
+        SlotAvatar => cnThen (preset, CnAvatar, "group/avatar relative flex shrink-0 select-none after:absolute after:inset-0 after:border after:border-border after:mix-blend-darken dark:after:mix-blend-lighten")
+        SlotAvatarImage => cnThen (preset, CnAvatarImage, "aspect-square size-full object-cover")
+        SlotAvatarFallback => cnThen (preset, CnAvatarFallback, "flex size-full items-center justify-center text-sm group-data-[size=sm]/avatar:text-xs")
+        SlotAvatarBadge => cnThen (preset, CnAvatarBadge, "absolute right-0 bottom-0 z-10 inline-flex items-center justify-center rounded-full bg-blend-color ring-2 select-none group-data-[size=sm]/avatar:size-2 group-data-[size=sm]/avatar:[&>svg]:hidden group-data-[size=default]/avatar:size-2.5 group-data-[size=default]/avatar:[&>svg]:size-2 group-data-[size=lg]/avatar:size-3 group-data-[size=lg]/avatar:[&>svg]:size-2")
         SlotAvatarGroup => "group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background"
-        SlotAvatarGroupCount => joinClasses [StyleTables::classes (preset, CnAvatarGroupCount), "relative flex shrink-0 items-center justify-center ring-2 ring-background"]
-        SlotBadge => joinClasses [StyleTables::classes (preset, CnBadge), "group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none"]
-        SlotBreadcrumbList => joinClasses [StyleTables::classes (preset, CnBreadcrumbList), "flex flex-wrap items-center wrap-break-word"]
-        SlotBreadcrumbItem => joinClasses [StyleTables::classes (preset, CnBreadcrumbItem), "inline-flex items-center"]
+        SlotAvatarGroupCount => cnThen (preset, CnAvatarGroupCount, "relative flex shrink-0 items-center justify-center ring-2 ring-background")
+        SlotBadge => cnThen (preset, CnBadge, "group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none")
+        SlotBreadcrumbList => cnThen (preset, CnBreadcrumbList, "flex flex-wrap items-center wrap-break-word")
+        SlotBreadcrumbItem => cnThen (preset, CnBreadcrumbItem, "inline-flex items-center")
         SlotBreadcrumbPage => StyleTables::classes (preset, CnBreadcrumbPage)
         SlotBreadcrumbSeparator => StyleTables::classes (preset, CnBreadcrumbSeparator)
-        SlotBreadcrumbEllipsis => joinClasses [StyleTables::classes (preset, CnBreadcrumbEllipsis), "flex items-center justify-center"]
+        SlotBreadcrumbEllipsis => cnThen (preset, CnBreadcrumbEllipsis, "flex items-center justify-center")
         SlotBreadcrumbLink => StyleTables::classes (preset, CnBreadcrumbLink)
-        SlotBubbleGroup => joinClasses [StyleTables::classes (preset, CnBubbleGroup), lit0 ()]
-        SlotBubble => joinClasses [StyleTables::classes (preset, CnBubble), "group/bubble relative flex w-fit min-w-0 flex-col"]
-        SlotBubbleReactions => joinClasses [StyleTables::classes (preset, CnBubbleReactions), "absolute z-10 flex w-fit items-center justify-center"]
-        SlotBubbleContent => joinClasses [StyleTables::classes (preset, CnBubbleContent), "w-fit max-w-full min-w-0 overflow-hidden wrap-break-word [button]:text-left [button,a]:transition-colors"]
-        SlotButtonGroup => joinClasses [StyleTables::classes (preset, CnButtonGroup), "flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1"]
-        SlotButtonGroupSeparator => joinClasses [StyleTables::classes (preset, CnButtonGroupSeparator), "relative self-stretch data-horizontal:mx-px data-horizontal:w-auto data-vertical:my-px data-vertical:h-auto"]
-        SlotButtonGroupText => joinClasses [StyleTables::classes (preset, CnButtonGroupText), "flex items-center [&_svg]:pointer-events-none"]
-        SlotButton => joinClasses [StyleTables::classes (preset, CnButton), "group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"]
-        SlotCard => joinClasses [StyleTables::classes (preset, CnCard), "group/card flex flex-col"]
-        SlotCardHeader => joinClasses [StyleTables::classes (preset, CnCardHeader), "group/card-header @container/card-header grid auto-rows-min items-start has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto]"]
+        SlotBubbleGroup => cnThen (preset, CnBubbleGroup, lit0 ())
+        SlotBubble => cnThen (preset, CnBubble, "group/bubble relative flex w-fit min-w-0 flex-col")
+        SlotBubbleReactions => cnThen (preset, CnBubbleReactions, "absolute z-10 flex w-fit items-center justify-center")
+        SlotBubbleContent => cnThen (preset, CnBubbleContent, "w-fit max-w-full min-w-0 overflow-hidden wrap-break-word [button]:text-left [button,a]:transition-colors")
+        SlotButtonGroup => cnThen (preset, CnButtonGroup, "flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1")
+        SlotButtonGroupSeparator => cnThen (preset, CnButtonGroupSeparator, "relative self-stretch data-horizontal:mx-px data-horizontal:w-auto data-vertical:my-px data-vertical:h-auto")
+        SlotButtonGroupText => cnThen (preset, CnButtonGroupText, "flex items-center [&_svg]:pointer-events-none")
+        SlotButton => cnThen (preset, CnButton, "group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0")
+        SlotCard => cnThen (preset, CnCard, "group/card flex flex-col")
+        SlotCardHeader => cnThen (preset, CnCardHeader, "group/card-header @container/card-header grid auto-rows-min items-start has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto]")
         SlotCardTitle => StyleTables::classes (preset, CnCardTitle)
         SlotCardDescription => StyleTables::classes (preset, CnCardDescription)
         SlotCardAction => "col-start-2 row-span-2 row-start-1 self-start justify-self-end"
         SlotCardContent => StyleTables::classes (preset, CnCardContent)
-        SlotCardFooter => joinClasses [StyleTables::classes (preset, CnCardFooter), lit1 ()]
+        SlotCardFooter => cnThen (preset, CnCardFooter, lit1 ())
         SlotCarousel => lit2 ()
         SlotCarouselContent => "overflow-hidden"
         SlotCarouselItem => "min-w-0 shrink-0 grow-0 basis-full"
-        SlotCarouselPrevious => joinClasses [StyleTables::classes (preset, CnCarouselPrevious), "absolute touch-manipulation"]
-        SlotCarouselNext => joinClasses [StyleTables::classes (preset, CnCarouselNext), "absolute touch-manipulation"]
+        SlotCarouselPrevious => cnThen (preset, CnCarouselPrevious, "absolute touch-manipulation")
+        SlotCarouselNext => cnThen (preset, CnCarouselNext, "absolute touch-manipulation")
         SlotChart => "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden"
-        SlotCheckbox => joinClasses [StyleTables::classes (preset, CnCheckbox), "peer relative shrink-0 outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50"]
-        SlotCheckboxIndicator => joinClasses [StyleTables::classes (preset, CnCheckboxIndicator), "grid place-content-center text-current transition-none"]
-        SlotCodeBlock => joinClasses [StyleTables::classes (preset, CnCodeBlock), "group/code-block relative flex w-full min-w-0 flex-col overflow-hidden"]
-        SlotCodeBlockHeader => joinClasses [StyleTables::classes (preset, CnCodeBlockHeader), "flex min-w-0 shrink-0 items-center *:has-[>[data-slot=code-block-title]]:min-w-0"]
-        SlotCodeBlockTitle => joinClasses [StyleTables::classes (preset, CnCodeBlockTitle), "min-w-0 truncate [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle"]
-        SlotCodeBlockActions => joinClasses [StyleTables::classes (preset, CnCodeBlockActions), "ms-auto flex shrink-0 items-center [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100 [[data-slot=code-block]>&]:pointer-coarse:opacity-100"]
+        SlotCheckbox => cnThen (preset, CnCheckbox, "peer relative shrink-0 outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50")
+        SlotCheckboxIndicator => cnThen (preset, CnCheckboxIndicator, "grid place-content-center text-current transition-none")
+        SlotCodeBlock => cnThen (preset, CnCodeBlock, "group/code-block relative flex w-full min-w-0 flex-col overflow-hidden")
+        SlotCodeBlockHeader => cnThen (preset, CnCodeBlockHeader, "flex min-w-0 shrink-0 items-center *:has-[>[data-slot=code-block-title]]:min-w-0")
+        SlotCodeBlockTitle => cnThen (preset, CnCodeBlockTitle, "min-w-0 truncate [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle")
+        SlotCodeBlockActions => cnThen (preset, CnCodeBlockActions, "ms-auto flex shrink-0 items-center [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100 [[data-slot=code-block]>&]:pointer-coarse:opacity-100")
         SlotCodeBlockCopyButton => StyleTables::classes (preset, CnCodeBlockCopyButton)
-        SlotCodeBlockContent => joinClasses [StyleTables::classes (preset, CnCodeBlockContent), "min-h-0 min-w-0 scroll-fade-x scrollbar-thin overflow-auto text-start font-mono outline-none data-wrap:scroll-fade-y data-wrap:wrap-break-word data-wrap:whitespace-pre-wrap"]
+        SlotCodeBlockContent => cnThen (preset, CnCodeBlockContent, "min-h-0 min-w-0 scroll-fade-x scrollbar-thin overflow-auto text-start font-mono outline-none data-wrap:scroll-fade-y data-wrap:wrap-break-word data-wrap:whitespace-pre-wrap")
         SlotCodeBlockCode => "grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0"
-        SlotCodeBlockLine => joinClasses [StyleTables::classes (preset, CnCodeBlockLine), "relative block min-h-lh after:absolute after:top-0 after:select-none in-data-numbered:col-span-2 in-data-numbered:grid in-data-numbered:grid-cols-subgrid in-data-numbered:[counter-increment:line] in-data-numbered:before:content-[counter(line)] in-data-numbered:before:select-none in-data-numbered:supports-[content:counter(line)_/_'']:before:content-[counter(line)_/_'']"]
+        SlotCodeBlockLine => cnThen (preset, CnCodeBlockLine, "relative block min-h-lh after:absolute after:top-0 after:select-none in-data-numbered:col-span-2 in-data-numbered:grid in-data-numbered:grid-cols-subgrid in-data-numbered:[counter-increment:line] in-data-numbered:before:content-[counter(line)] in-data-numbered:before:select-none in-data-numbered:supports-[content:counter(line)_/_'']:before:content-[counter(line)_/_'']")
         SlotCodeBlockLineContent => "min-w-0"
-        SlotCodeBlockFooter => joinClasses [StyleTables::classes (preset, CnCodeBlockFooter), "flex min-w-0 shrink-0 items-center"]
+        SlotCodeBlockFooter => cnThen (preset, CnCodeBlockFooter, "flex min-w-0 shrink-0 items-center")
         SlotComboboxTrigger => StyleTables::classes (preset, CnComboboxTrigger)
         SlotComboboxContent => joinClasses [StyleTables::classes (preset, CnComboboxContent), StyleTables::classes (preset, CnComboboxContentLogical), StyleTables::classes (preset, CnMenuTranslucent), "group/combobox-content relative max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) min-w-[calc(var(--anchor-width)+--spacing(7))] origin-(--transform-origin) data-[chips=true]:min-w-(--anchor-width)"]
-        SlotComboboxList => joinClasses [StyleTables::classes (preset, CnComboboxList), "overflow-y-auto overscroll-contain"]
-        SlotComboboxItem => joinClasses [StyleTables::classes (preset, CnComboboxItem), "relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotComboboxList => cnThen (preset, CnComboboxList, "overflow-y-auto overscroll-contain")
+        SlotComboboxItem => cnThen (preset, CnComboboxItem, "relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotComboboxLabel => StyleTables::classes (preset, CnComboboxLabel)
         SlotComboboxEmpty => StyleTables::classes (preset, CnComboboxEmpty)
         SlotComboboxSeparator => StyleTables::classes (preset, CnComboboxSeparator)
         SlotComboboxChips => StyleTables::classes (preset, CnComboboxChips)
-        SlotComboboxChip => joinClasses [StyleTables::classes (preset, CnComboboxChip), "has-disabled:pointer-events-none has-disabled:cursor-not-allowed has-disabled:opacity-50"]
+        SlotComboboxChip => cnThen (preset, CnComboboxChip, "has-disabled:pointer-events-none has-disabled:cursor-not-allowed has-disabled:opacity-50")
         SlotComboboxChipRemove => StyleTables::classes (preset, CnComboboxChipRemove)
         SlotComboboxChipInput => "min-w-16 flex-1 outline-none"
-        SlotCommand => joinClasses [StyleTables::classes (preset, CnCommand), "flex size-full flex-col overflow-hidden"]
+        SlotCommand => cnThen (preset, CnCommand, "flex size-full flex-col overflow-hidden")
         SlotCommandInputWrapper => StyleTables::classes (preset, CnCommandInputWrapper)
-        SlotCommandInput => joinClasses [StyleTables::classes (preset, CnCommandInput), "outline-hidden disabled:cursor-not-allowed disabled:opacity-50"]
-        SlotCommandList => joinClasses [StyleTables::classes (preset, CnCommandList), "overflow-x-hidden overflow-y-auto"]
+        SlotCommandInput => cnThen (preset, CnCommandInput, "outline-hidden disabled:cursor-not-allowed disabled:opacity-50")
+        SlotCommandList => cnThen (preset, CnCommandList, "overflow-x-hidden overflow-y-auto")
         SlotCommandEmpty => StyleTables::classes (preset, CnCommandEmpty)
         SlotCommandGroup => StyleTables::classes (preset, CnCommandGroup)
         SlotCommandSeparator => StyleTables::classes (preset, CnCommandSeparator)
-        SlotCommandItem => joinClasses [StyleTables::classes (preset, CnCommandItem), "group/command-item data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotCommandItem => cnThen (preset, CnCommandItem, "group/command-item data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotCommandShortcut => StyleTables::classes (preset, CnCommandShortcut)
         SlotContextMenuTrigger => "select-none"
         SlotContextMenuContent => joinClasses [StyleTables::classes (preset, CnContextMenuContent), StyleTables::classes (preset, CnContextMenuContentLogical), StyleTables::classes (preset, CnMenuTranslucent), "z-50 max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none"]
         SlotContextMenuLabel => StyleTables::classes (preset, CnContextMenuLabel)
-        SlotContextMenuItem => joinClasses [StyleTables::classes (preset, CnContextMenuItem), "group/context-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"]
-        SlotContextMenuSubTrigger => joinClasses [StyleTables::classes (preset, CnContextMenuSubTrigger), "flex cursor-default items-center outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotContextMenuItem => cnThen (preset, CnContextMenuItem, "group/context-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0")
+        SlotContextMenuSubTrigger => cnThen (preset, CnContextMenuSubTrigger, "flex cursor-default items-center outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotContextMenuSubContent => joinClasses [StyleTables::classes (preset, CnContextMenuSubcontent), StyleTables::classes (preset, CnMenuTranslucent)]
-        SlotContextMenuCheckboxItem => joinClasses [StyleTables::classes (preset, CnContextMenuCheckboxItem), lit3 ()]
-        SlotContextMenuRadioItem => joinClasses [StyleTables::classes (preset, CnContextMenuRadioItem), lit3 ()]
+        SlotContextMenuCheckboxItem => cnThen (preset, CnContextMenuCheckboxItem, lit3 ())
+        SlotContextMenuRadioItem => cnThen (preset, CnContextMenuRadioItem, lit3 ())
         SlotContextMenuSeparator => StyleTables::classes (preset, CnContextMenuSeparator)
         SlotContextMenuShortcut => StyleTables::classes (preset, CnContextMenuShortcut)
         SlotDialogClose => StyleTables::classes (preset, CnDialogClose)
-        SlotDialogOverlay => joinClasses [StyleTables::classes (preset, CnDialogOverlay), "fixed inset-0 isolate z-50"]
-        SlotDialogContent => joinClasses [StyleTables::classes (preset, CnDialogContent), "fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none"]
-        SlotDialogHeader => joinClasses [StyleTables::classes (preset, CnDialogHeader), lit4 ()]
-        SlotDialogFooter => joinClasses [StyleTables::classes (preset, CnDialogFooter), "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"]
+        SlotDialogOverlay => cnThen (preset, CnDialogOverlay, "fixed inset-0 isolate z-50")
+        SlotDialogContent => cnThen (preset, CnDialogContent, "fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none")
+        SlotDialogHeader => cnThen (preset, CnDialogHeader, lit4 ())
+        SlotDialogFooter => cnThen (preset, CnDialogFooter, "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")
         SlotDialogTitle => StyleTables::classes (preset, CnDialogTitle)
         SlotDialogDescription => StyleTables::classes (preset, CnDialogDescription)
-        SlotDrawerOverlay => joinClasses [StyleTables::classes (preset, CnDrawerOverlay), "fixed inset-0 z-50 min-h-dvh opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] transition-opacity duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] select-none data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute"]
-        SlotDrawerSwipeHandle => joinClasses [StyleTables::classes (preset, CnDrawerSwipeHandle), "relative z-10 flex shrink-0 cursor-grab transition-opacity duration-200 group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-[swipe-direction=left]/drawer-popup:order-last group-data-[swipe-direction=up]/drawer-popup:order-last active:cursor-grabbing"]
+        SlotDrawerOverlay => cnThen (preset, CnDrawerOverlay, "fixed inset-0 z-50 min-h-dvh opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] transition-opacity duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] select-none data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute")
+        SlotDrawerSwipeHandle => cnThen (preset, CnDrawerSwipeHandle, "relative z-10 flex shrink-0 cursor-grab transition-opacity duration-200 group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-[swipe-direction=left]/drawer-popup:order-last group-data-[swipe-direction=up]/drawer-popup:order-last active:cursor-grabbing")
         SlotDrawerViewport => "pointer-events-none fixed inset-0 z-50 select-none data-[modal=true]:pointer-events-auto"
         SlotDrawerContent => "flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none"
-        SlotDrawerHeader => joinClasses [StyleTables::classes (preset, CnDrawerHeaderBase), "flex shrink-0 flex-col group-data-[swipe-axis=y]/drawer-popup:text-center"]
-        SlotDrawerFooter => joinClasses [StyleTables::classes (preset, CnDrawerFooterBase), "mt-auto flex shrink-0 flex-col"]
+        SlotDrawerHeader => cnThen (preset, CnDrawerHeaderBase, "flex shrink-0 flex-col group-data-[swipe-axis=y]/drawer-popup:text-center")
+        SlotDrawerFooter => cnThen (preset, CnDrawerFooterBase, "mt-auto flex shrink-0 flex-col")
         SlotDrawerTitle => StyleTables::classes (preset, CnDrawerTitle)
-        SlotDrawerDescription => joinClasses [StyleTables::classes (preset, CnDrawerDescription), "text-balance"]
+        SlotDrawerDescription => cnThen (preset, CnDrawerDescription, "text-balance")
         SlotDropdownMenuContent => joinClasses [StyleTables::classes (preset, CnDropdownMenuContent), StyleTables::classes (preset, CnDropdownMenuContentLogical), StyleTables::classes (preset, CnMenuTranslucent), "z-50 max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none data-closed:overflow-hidden"]
         SlotDropdownMenuLabel => StyleTables::classes (preset, CnDropdownMenuLabel)
-        SlotDropdownMenuItem => joinClasses [StyleTables::classes (preset, CnDropdownMenuItem), "group/dropdown-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"]
-        SlotDropdownMenuSubTrigger => joinClasses [StyleTables::classes (preset, CnDropdownMenuSubTrigger), "flex cursor-default items-center outline-hidden select-none data-popup-open:bg-accent data-popup-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotDropdownMenuItem => cnThen (preset, CnDropdownMenuItem, "group/dropdown-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0")
+        SlotDropdownMenuSubTrigger => cnThen (preset, CnDropdownMenuSubTrigger, "flex cursor-default items-center outline-hidden select-none data-popup-open:bg-accent data-popup-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotDropdownMenuSubContent => joinClasses [StyleTables::classes (preset, CnDropdownMenuSubContent), StyleTables::classes (preset, CnMenuTranslucent), "w-auto"]
-        SlotDropdownMenuCheckboxItem => joinClasses [StyleTables::classes (preset, CnDropdownMenuCheckboxItem), lit3 ()]
-        SlotDropdownMenuCheckboxItemIndicator => joinClasses [StyleTables::classes (preset, CnDropdownMenuItemIndicator), lit5 ()]
-        SlotDropdownMenuRadioItem => joinClasses [StyleTables::classes (preset, CnDropdownMenuRadioItem), lit3 ()]
-        SlotDropdownMenuRadioItemIndicator => joinClasses [StyleTables::classes (preset, CnDropdownMenuItemIndicator), lit5 ()]
+        SlotDropdownMenuCheckboxItem => cnThen (preset, CnDropdownMenuCheckboxItem, lit3 ())
+        SlotDropdownMenuCheckboxItemIndicator => cnThen (preset, CnDropdownMenuItemIndicator, lit5 ())
+        SlotDropdownMenuRadioItem => cnThen (preset, CnDropdownMenuRadioItem, lit3 ())
+        SlotDropdownMenuRadioItemIndicator => cnThen (preset, CnDropdownMenuItemIndicator, lit5 ())
         SlotDropdownMenuSeparator => StyleTables::classes (preset, CnDropdownMenuSeparator)
         SlotDropdownMenuShortcut => StyleTables::classes (preset, CnDropdownMenuShortcut)
-        SlotEmpty => joinClasses [StyleTables::classes (preset, CnEmpty), "flex w-full min-w-0 flex-1 flex-col items-center justify-center text-center text-balance"]
-        SlotEmptyHeader => joinClasses [StyleTables::classes (preset, CnEmptyHeader), "flex max-w-sm flex-col items-center"]
-        SlotEmptyIcon => joinClasses [StyleTables::classes (preset, CnEmptyMedia), "flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotEmpty => cnThen (preset, CnEmpty, "flex w-full min-w-0 flex-1 flex-col items-center justify-center text-center text-balance")
+        SlotEmptyHeader => cnThen (preset, CnEmptyHeader, "flex max-w-sm flex-col items-center")
+        SlotEmptyIcon => cnThen (preset, CnEmptyMedia, "flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotEmptyTitle => StyleTables::classes (preset, CnEmptyTitle)
-        SlotEmptyDescription => joinClasses [StyleTables::classes (preset, CnEmptyDescription), "text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary"]
-        SlotEmptyContent => joinClasses [StyleTables::classes (preset, CnEmptyContent), "flex w-full max-w-sm min-w-0 flex-col items-center text-balance"]
-        SlotFieldSet => joinClasses [StyleTables::classes (preset, CnFieldSet), lit4 ()]
+        SlotEmptyDescription => cnThen (preset, CnEmptyDescription, "text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary")
+        SlotEmptyContent => cnThen (preset, CnEmptyContent, "flex w-full max-w-sm min-w-0 flex-col items-center text-balance")
+        SlotFieldSet => cnThen (preset, CnFieldSet, lit4 ())
         SlotFieldLegend => StyleTables::classes (preset, CnFieldLegend)
-        SlotFieldGroup => joinClasses [StyleTables::classes (preset, CnFieldGroup), "group/field-group @container/field-group flex w-full flex-col"]
-        SlotField => joinClasses [StyleTables::classes (preset, CnField), "group/field flex w-full"]
-        SlotFieldContent => joinClasses [StyleTables::classes (preset, CnFieldContent), "group/field-content flex flex-1 flex-col leading-snug"]
-        SlotFieldLabel => joinClasses [StyleTables::classes (preset, CnFieldLabel), "group/field-label peer/field-label flex w-fit has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col"]
-        SlotFieldDescription => joinClasses [StyleTables::classes (preset, CnFieldDescription), "leading-normal font-normal group-has-data-horizontal/field:text-balance last:mt-0 nth-last-2:-mt-1 [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary"]
-        SlotFieldSeparator => joinClasses [StyleTables::classes (preset, CnFieldSeparator), lit2 ()]
-        SlotFieldSeparatorContent => joinClasses [StyleTables::classes (preset, CnFieldSeparatorContent), "relative mx-auto block w-fit bg-background"]
-        SlotFieldError => joinClasses [StyleTables::classes (preset, CnFieldError), "font-normal"]
-        SlotFieldTitle => joinClasses [StyleTables::classes (preset, CnFieldTitle), "flex w-fit items-center"]
+        SlotFieldGroup => cnThen (preset, CnFieldGroup, "group/field-group @container/field-group flex w-full flex-col")
+        SlotField => cnThen (preset, CnField, "group/field flex w-full")
+        SlotFieldContent => cnThen (preset, CnFieldContent, "group/field-content flex flex-1 flex-col leading-snug")
+        SlotFieldLabel => cnThen (preset, CnFieldLabel, "group/field-label peer/field-label flex w-fit has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col")
+        SlotFieldDescription => cnThen (preset, CnFieldDescription, "leading-normal font-normal group-has-data-horizontal/field:text-balance last:mt-0 nth-last-2:-mt-1 [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary")
+        SlotFieldSeparator => cnThen (preset, CnFieldSeparator, lit2 ())
+        SlotFieldSeparatorContent => cnThen (preset, CnFieldSeparatorContent, "relative mx-auto block w-fit bg-background")
+        SlotFieldError => cnThen (preset, CnFieldError, "font-normal")
+        SlotFieldTitle => cnThen (preset, CnFieldTitle, "flex w-fit items-center")
         SlotHoverCardContent => joinClasses [StyleTables::classes (preset, CnHoverCardContent), StyleTables::classes (preset, CnHoverCardContentLogical), "z-50 origin-(--transform-origin) outline-hidden"]
         SlotInputGroup => joinClasses ["group/input-group", StyleTables::classes (preset, CnInputGroup), "relative flex w-full min-w-0 items-center outline-none has-[>textarea]:h-auto"]
-        SlotInputGroupAddon => joinClasses [StyleTables::classes (preset, CnInputGroupAddon), "flex cursor-text items-center justify-center select-none"]
-        SlotInputGroupControl => joinClasses [StyleTables::classes (preset, CnInputGroupInput), "flex-1"]
-        SlotInputGroupButton => joinClasses [StyleTables::classes (preset, CnInputGroupButton), "flex items-center shadow-none"]
-        SlotInputGroupText => joinClasses [StyleTables::classes (preset, CnInputGroupText), "flex items-center [&_svg]:pointer-events-none"]
-        SlotInputGroupTextarea => joinClasses [StyleTables::classes (preset, CnInputGroupTextarea), "flex-1 resize-none"]
+        SlotInputGroupAddon => cnThen (preset, CnInputGroupAddon, "flex cursor-text items-center justify-center select-none")
+        SlotInputGroupControl => cnThen (preset, CnInputGroupInput, "flex-1")
+        SlotInputGroupButton => cnThen (preset, CnInputGroupButton, "flex items-center shadow-none")
+        SlotInputGroupText => cnThen (preset, CnInputGroupText, "flex items-center [&_svg]:pointer-events-none")
+        SlotInputGroupTextarea => cnThen (preset, CnInputGroupTextarea, "flex-1 resize-none")
         SlotInputOtp => "disabled:cursor-not-allowed"
-        SlotInputOtpGroup => joinClasses [StyleTables::classes (preset, CnInputOtpGroup), lit1 ()]
-        SlotInputOtpSlot => joinClasses [StyleTables::classes (preset, CnInputOtpSlot), "relative flex items-center justify-center data-[active=true]:z-10"]
-        SlotInputOtpSeparator => joinClasses [StyleTables::classes (preset, CnInputOtpSeparator), lit1 ()]
-        SlotInput => joinClasses [StyleTables::classes (preset, CnInput), "w-full min-w-0 outline-none file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"]
-        SlotItemGroup => joinClasses [StyleTables::classes (preset, CnItemGroup), "group/item-group flex w-full flex-col"]
+        SlotInputOtpGroup => cnThen (preset, CnInputOtpGroup, lit1 ())
+        SlotInputOtpSlot => cnThen (preset, CnInputOtpSlot, "relative flex items-center justify-center data-[active=true]:z-10")
+        SlotInputOtpSeparator => cnThen (preset, CnInputOtpSeparator, lit1 ())
+        SlotInput => cnThen (preset, CnInput, "w-full min-w-0 outline-none file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50")
+        SlotItemGroup => cnThen (preset, CnItemGroup, "group/item-group flex w-full flex-col")
         SlotItemSeparator => StyleTables::classes (preset, CnItemSeparator)
-        SlotItemMedia => joinClasses [StyleTables::classes (preset, CnItemMedia), "flex shrink-0 items-center justify-center [&_svg]:pointer-events-none"]
-        SlotItemContent => joinClasses [StyleTables::classes (preset, CnItemContent), "flex flex-1 flex-col [&+[data-slot=item-content]]:flex-none"]
-        SlotItemTitle => joinClasses [StyleTables::classes (preset, CnItemTitle), "line-clamp-1 flex w-fit items-center"]
-        SlotItemDescription => joinClasses [StyleTables::classes (preset, CnItemDescription), "line-clamp-2 font-normal [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary"]
-        SlotItemActions => joinClasses [StyleTables::classes (preset, CnItemActions), lit1 ()]
-        SlotItemHeader => joinClasses [StyleTables::classes (preset, CnItemHeader), "flex basis-full items-center justify-between"]
-        SlotItemFooter => joinClasses [StyleTables::classes (preset, CnItemFooter), "flex basis-full items-center justify-between"]
-        SlotItem => joinClasses [StyleTables::classes (preset, CnItem), "group/item flex w-full flex-wrap items-center transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors"]
-        SlotKbd => joinClasses [StyleTables::classes (preset, CnKbd), "pointer-events-none inline-flex items-center justify-center select-none"]
-        SlotKbdGroup => joinClasses [StyleTables::classes (preset, CnKbdGroup), "inline-flex items-center"]
-        SlotLabel => joinClasses [StyleTables::classes (preset, CnLabel), "flex items-center select-none group-data-[disabled=true]:pointer-events-none peer-disabled:cursor-not-allowed"]
-        SlotMarkerIcon => joinClasses [StyleTables::classes (preset, CnMarkerIcon), "shrink-0"]
-        SlotMarkerContent => joinClasses [StyleTables::classes (preset, CnMarkerContent), "min-w-0 wrap-break-word"]
-        SlotMarker => joinClasses [StyleTables::classes (preset, CnMarker), "group/marker relative flex w-full items-center"]
-        SlotMenubar => joinClasses [StyleTables::classes (preset, CnMenubar), lit1 ()]
-        SlotMenubarTrigger => joinClasses [StyleTables::classes (preset, CnMenubarTrigger), "flex items-center outline-hidden select-none"]
+        SlotItemMedia => cnThen (preset, CnItemMedia, "flex shrink-0 items-center justify-center [&_svg]:pointer-events-none")
+        SlotItemContent => cnThen (preset, CnItemContent, "flex flex-1 flex-col [&+[data-slot=item-content]]:flex-none")
+        SlotItemTitle => cnThen (preset, CnItemTitle, "line-clamp-1 flex w-fit items-center")
+        SlotItemDescription => cnThen (preset, CnItemDescription, "line-clamp-2 font-normal [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary")
+        SlotItemActions => cnThen (preset, CnItemActions, lit1 ())
+        SlotItemHeader => cnThen (preset, CnItemHeader, "flex basis-full items-center justify-between")
+        SlotItemFooter => cnThen (preset, CnItemFooter, "flex basis-full items-center justify-between")
+        SlotItem => cnThen (preset, CnItem, "group/item flex w-full flex-wrap items-center transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors")
+        SlotKbd => cnThen (preset, CnKbd, "pointer-events-none inline-flex items-center justify-center select-none")
+        SlotKbdGroup => cnThen (preset, CnKbdGroup, "inline-flex items-center")
+        SlotLabel => cnThen (preset, CnLabel, "flex items-center select-none group-data-[disabled=true]:pointer-events-none peer-disabled:cursor-not-allowed")
+        SlotMarkerIcon => cnThen (preset, CnMarkerIcon, "shrink-0")
+        SlotMarkerContent => cnThen (preset, CnMarkerContent, "min-w-0 wrap-break-word")
+        SlotMarker => cnThen (preset, CnMarker, "group/marker relative flex w-full items-center")
+        SlotMenubar => cnThen (preset, CnMenubar, lit1 ())
+        SlotMenubarTrigger => cnThen (preset, CnMenubarTrigger, "flex items-center outline-hidden select-none")
         SlotMenubarContent => joinClasses [StyleTables::classes (preset, CnMenubarContent), StyleTables::classes (preset, CnMenubarContentLogical), StyleTables::classes (preset, CnMenuTranslucent)]
-        SlotMenubarItem => joinClasses [StyleTables::classes (preset, CnMenubarItem), "group/menubar-item"]
-        SlotMenubarCheckboxItem => joinClasses [StyleTables::classes (preset, CnMenubarCheckboxItem), lit3 ()]
-        SlotMenubarRadioItem => joinClasses [StyleTables::classes (preset, CnMenubarRadioItem), "relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotMenubarItem => cnThen (preset, CnMenubarItem, "group/menubar-item")
+        SlotMenubarCheckboxItem => cnThen (preset, CnMenubarCheckboxItem, lit3 ())
+        SlotMenubarRadioItem => cnThen (preset, CnMenubarRadioItem, "relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotMenubarLabel => StyleTables::classes (preset, CnMenubarLabel)
-        SlotMenubarSeparator => joinClasses [StyleTables::classes (preset, CnMenubarSeparator), "-mx-1 my-1 h-px"]
-        SlotMenubarShortcut => joinClasses [StyleTables::classes (preset, CnMenubarShortcut), "ml-auto"]
+        SlotMenubarSeparator => cnThen (preset, CnMenubarSeparator, "-mx-1 my-1 h-px")
+        SlotMenubarShortcut => cnThen (preset, CnMenubarShortcut, "ml-auto")
         SlotMenubarSubTrigger => StyleTables::classes (preset, CnMenubarSubTrigger)
         SlotMenubarSubContent => joinClasses [StyleTables::classes (preset, CnMenubarSubContent), StyleTables::classes (preset, CnMenuTranslucent)]
-        SlotMenubarCheckboxItemIndicator => joinClasses [StyleTables::classes (preset, CnMenubarCheckboxItemIndicator), "pointer-events-none absolute flex items-center justify-center"]
-        SlotMenubarRadioItemIndicator => joinClasses [StyleTables::classes (preset, CnMenubarRadioItemIndicator), "pointer-events-none absolute flex items-center justify-center"]
+        SlotMenubarCheckboxItemIndicator => cnThen (preset, CnMenubarCheckboxItemIndicator, "pointer-events-none absolute flex items-center justify-center")
+        SlotMenubarRadioItemIndicator => cnThen (preset, CnMenubarRadioItemIndicator, "pointer-events-none absolute flex items-center justify-center")
         SlotMessageScroller => "group/message-scroller relative flex size-full min-h-0 flex-col overflow-hidden"
         SlotMessageScrollerViewport => "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible"
-        SlotMessageScrollerContent => joinClasses [StyleTables::classes (preset, CnMessageScrollerContent), "flex h-max min-h-full flex-col"]
+        SlotMessageScrollerContent => cnThen (preset, CnMessageScrollerContent, "flex h-max min-h-full flex-col")
         SlotMessageScrollerItem => "min-w-0 shrink-0 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]"
         SlotMessageScrollerButton => "absolute inset-s-1/2 -translate-x-1/2 border-border bg-background text-foreground transition-[translate,scale,opacity] duration-200 hover:bg-muted hover:text-foreground data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=false]:duration-400 data-[active=false]:ease-[cubic-bezier(0.7,0,0.84,0)] data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[active=true]:ease-[cubic-bezier(0.23,1,0.32,1)] data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-full data-[direction=start]:top-4 data-[direction=start]:data-[active=false]:-translate-y-full rtl:translate-x-1/2 data-[direction=start]:[&_svg]:rotate-180"
-        SlotMessageGroup => joinClasses [StyleTables::classes (preset, CnMessageGroup), lit0 ()]
-        SlotMessage => joinClasses [StyleTables::classes (preset, CnMessage), "group/message relative flex w-full min-w-0 data-[align=end]:flex-row-reverse"]
-        SlotMessageAvatar => joinClasses [StyleTables::classes (preset, CnMessageAvatar), "flex w-fit shrink-0 items-center justify-center self-end overflow-hidden rounded-full bg-muted"]
-        SlotMessageContent => joinClasses [StyleTables::classes (preset, CnMessageContent), "flex w-full min-w-0 flex-col wrap-break-word"]
-        SlotMessageHeader => joinClasses [StyleTables::classes (preset, CnMessageHeader), "flex max-w-full min-w-0 items-center"]
-        SlotMessageFooter => joinClasses [StyleTables::classes (preset, CnMessageFooter), "flex max-w-full min-w-0 items-center group-data-[align=end]/message:justify-end"]
+        SlotMessageGroup => cnThen (preset, CnMessageGroup, lit0 ())
+        SlotMessage => cnThen (preset, CnMessage, "group/message relative flex w-full min-w-0 data-[align=end]:flex-row-reverse")
+        SlotMessageAvatar => cnThen (preset, CnMessageAvatar, "flex w-fit shrink-0 items-center justify-center self-end overflow-hidden rounded-full bg-muted")
+        SlotMessageContent => cnThen (preset, CnMessageContent, "flex w-full min-w-0 flex-col wrap-break-word")
+        SlotMessageHeader => cnThen (preset, CnMessageHeader, "flex max-w-full min-w-0 items-center")
+        SlotMessageFooter => cnThen (preset, CnMessageFooter, "flex max-w-full min-w-0 items-center group-data-[align=end]/message:justify-end")
         SlotNativeSelectWrapper => "group/native-select relative w-fit has-[select:disabled]:opacity-50"
-        SlotNativeSelect => joinClasses [StyleTables::classes (preset, CnNativeSelect), "outline-none disabled:pointer-events-none disabled:cursor-not-allowed"]
-        SlotNativeSelectIcon => joinClasses [StyleTables::classes (preset, CnNativeSelectIcon), "pointer-events-none absolute select-none"]
+        SlotNativeSelect => cnThen (preset, CnNativeSelect, "outline-none disabled:pointer-events-none disabled:cursor-not-allowed")
+        SlotNativeSelectIcon => cnThen (preset, CnNativeSelectIcon, "pointer-events-none absolute select-none")
         SlotNativeSelectOption => "bg-[Canvas] text-[CanvasText]"
         SlotNativeSelectOptgroup => "bg-[Canvas] text-[CanvasText]"
-        SlotNavigationMenu => joinClasses [StyleTables::classes (preset, CnNavigationMenu), "group/navigation-menu relative flex max-w-max flex-1 items-center justify-center"]
-        SlotNavigationMenuList => joinClasses [StyleTables::classes (preset, CnNavigationMenuList), "group flex flex-1 list-none items-center justify-center"]
+        SlotNavigationMenu => cnThen (preset, CnNavigationMenu, "group/navigation-menu relative flex max-w-max flex-1 items-center justify-center")
+        SlotNavigationMenuList => cnThen (preset, CnNavigationMenuList, "group flex flex-1 list-none items-center justify-center")
         SlotNavigationMenuItem => lit2 ()
-        SlotNavigationMenuTrigger => joinClasses [StyleTables::classes (preset, CnNavigationMenuTrigger), "group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center outline-none disabled:pointer-events-none group"]
-        SlotNavigationMenuContent => joinClasses [StyleTables::classes (preset, CnNavigationMenuContent), "data-ending-style:data-activation-direction=left:translate-x-[50%] data-ending-style:data-activation-direction=right:translate-x-[-50%] data-starting-style:data-activation-direction=left:translate-x-[-50%] data-starting-style:data-activation-direction=right:translate-x-[50%] h-full w-auto transition-[opacity,transform,translate] duration-[0.35s] data-ending-style:opacity-0 data-starting-style:opacity-0 **:data-[slot=navigation-menu-link]:focus:ring-0 **:data-[slot=navigation-menu-link]:focus:outline-none"]
+        SlotNavigationMenuTrigger => cnThen (preset, CnNavigationMenuTrigger, "group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center outline-none disabled:pointer-events-none group")
+        SlotNavigationMenuContent => cnThen (preset, CnNavigationMenuContent, "data-ending-style:data-activation-direction=left:translate-x-[50%] data-ending-style:data-activation-direction=right:translate-x-[-50%] data-starting-style:data-activation-direction=left:translate-x-[-50%] data-starting-style:data-activation-direction=right:translate-x-[50%] h-full w-auto transition-[opacity,transform,translate] duration-[0.35s] data-ending-style:opacity-0 data-starting-style:opacity-0 **:data-[slot=navigation-menu-link]:focus:ring-0 **:data-[slot=navigation-menu-link]:focus:outline-none")
         SlotNavigationMenuLink => StyleTables::classes (preset, CnNavigationMenuLink)
-        SlotNavigationMenuIndicator => joinClasses [StyleTables::classes (preset, CnNavigationMenuIndicator), "top-full z-1 flex h-1.5 items-end justify-center overflow-hidden"]
+        SlotNavigationMenuIndicator => cnThen (preset, CnNavigationMenuIndicator, "top-full z-1 flex h-1.5 items-end justify-center overflow-hidden")
         SlotPagination => "mx-auto flex w-full justify-center"
-        SlotPaginationContent => joinClasses [StyleTables::classes (preset, CnPaginationContent), lit1 ()]
-        SlotPaginationEllipsis => joinClasses [StyleTables::classes (preset, CnPaginationEllipsis), "flex items-center justify-center"]
+        SlotPaginationContent => cnThen (preset, CnPaginationContent, lit1 ())
+        SlotPaginationEllipsis => cnThen (preset, CnPaginationEllipsis, "flex items-center justify-center")
         SlotPopoverContent => joinClasses [StyleTables::classes (preset, CnPopoverContent), StyleTables::classes (preset, CnPopoverContentLogical), "z-50 w-72 origin-(--transform-origin) outline-hidden"]
         SlotPopoverHeader => StyleTables::classes (preset, CnPopoverHeader)
         SlotPopoverTitle => StyleTables::classes (preset, CnPopoverTitle)
         SlotPopoverDescription => StyleTables::classes (preset, CnPopoverDescription)
         SlotProgress => "flex flex-wrap gap-3"
-        SlotProgressTrack => joinClasses [StyleTables::classes (preset, CnProgressTrack), "relative flex w-full items-center overflow-x-hidden"]
-        SlotProgressIndicator => joinClasses [StyleTables::classes (preset, CnProgressIndicator), "h-full transition-all"]
+        SlotProgressTrack => cnThen (preset, CnProgressTrack, "relative flex w-full items-center overflow-x-hidden")
+        SlotProgressIndicator => cnThen (preset, CnProgressIndicator, "h-full transition-all")
         SlotProgressLabel => StyleTables::classes (preset, CnProgressLabel)
         SlotProgressValue => StyleTables::classes (preset, CnProgressValue)
-        SlotQuestionnaire => joinClasses [StyleTables::classes (preset, CnQuestionnaire), lit6 ()]
-        SlotQuestionnaireProgress => joinClasses [StyleTables::classes (preset, CnQuestionnaireProgress), "min-h-[1lh] w-fit min-w-[14ch] font-medium text-muted-foreground tabular-nums"]
-        SlotQuestionnaireItem => joinClasses [StyleTables::classes (preset, CnQuestionnaireItem), "min-w-0 border-0 p-0 outline-none"]
-        SlotQuestionnaireTitle => joinClasses [StyleTables::classes (preset, CnQuestionnaireTitle), "text-pretty"]
-        SlotQuestionnaireDescription => joinClasses [StyleTables::classes (preset, CnQuestionnaireDescription), "text-pretty text-muted-foreground"]
-        SlotQuestionnaireChoices => joinClasses [StyleTables::classes (preset, CnQuestionnaireChoices), "group/questionnaire-choices grid min-w-0"]
-        SlotQuestionnaireChoice => joinClasses [StyleTables::classes (preset, CnQuestionnaireChoice), "group/questionnaire-choice relative flex min-h-11 cursor-pointer items-start text-start transition-colors outline-none select-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50"]
+        SlotQuestionnaire => cnThen (preset, CnQuestionnaire, lit6 ())
+        SlotQuestionnaireProgress => cnThen (preset, CnQuestionnaireProgress, "min-h-[1lh] w-fit min-w-[14ch] font-medium text-muted-foreground tabular-nums")
+        SlotQuestionnaireItem => cnThen (preset, CnQuestionnaireItem, "min-w-0 border-0 p-0 outline-none")
+        SlotQuestionnaireTitle => cnThen (preset, CnQuestionnaireTitle, "text-pretty")
+        SlotQuestionnaireDescription => cnThen (preset, CnQuestionnaireDescription, "text-pretty text-muted-foreground")
+        SlotQuestionnaireChoices => cnThen (preset, CnQuestionnaireChoices, "group/questionnaire-choices grid min-w-0")
+        SlotQuestionnaireChoice => cnThen (preset, CnQuestionnaireChoice, "group/questionnaire-choice relative flex min-h-11 cursor-pointer items-start text-start transition-colors outline-none select-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50")
         SlotQuestionnaireChoiceInput => "absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-        SlotQuestionnaireChoiceIndicator => joinClasses [StyleTables::classes (preset, CnQuestionnaireChoiceIndicator), "pointer-events-none relative flex shrink-0 items-center justify-center border group-data-[type=radio]/questionnaire-choice:rounded-full"]
-        SlotQuestionnaireChoiceIndicatorDot => joinClasses [StyleTables::classes (preset, CnQuestionnaireChoiceIndicatorDot), "hidden rounded-full group-data-[type=checkbox]/questionnaire-choice:hidden group-data-checked/questionnaire-choice:block"]
-        SlotQuestionnaireChoiceIndicatorCheck => joinClasses [StyleTables::classes (preset, CnQuestionnaireChoiceIndicatorCheck), "hidden group-data-[type=radio]/questionnaire-choice:hidden group-data-checked/questionnaire-choice:block"]
-        SlotQuestionnaireChoiceLabel => joinClasses [StyleTables::classes (preset, CnQuestionnaireChoiceContent), "flex min-w-0 flex-1 flex-col leading-snug"]
-        SlotQuestionnaireChoiceShortcut => joinClasses [StyleTables::classes (preset, CnQuestionnaireShortcut), "pointer-events-none ms-auto hidden shrink-0 group-data-[shortcut]/questionnaire-choice:inline-flex"]
+        SlotQuestionnaireChoiceIndicator => cnThen (preset, CnQuestionnaireChoiceIndicator, "pointer-events-none relative flex shrink-0 items-center justify-center border group-data-[type=radio]/questionnaire-choice:rounded-full")
+        SlotQuestionnaireChoiceIndicatorDot => cnThen (preset, CnQuestionnaireChoiceIndicatorDot, "hidden rounded-full group-data-[type=checkbox]/questionnaire-choice:hidden group-data-checked/questionnaire-choice:block")
+        SlotQuestionnaireChoiceIndicatorCheck => cnThen (preset, CnQuestionnaireChoiceIndicatorCheck, "hidden group-data-[type=radio]/questionnaire-choice:hidden group-data-checked/questionnaire-choice:block")
+        SlotQuestionnaireChoiceLabel => cnThen (preset, CnQuestionnaireChoiceContent, "flex min-w-0 flex-1 flex-col leading-snug")
+        SlotQuestionnaireChoiceShortcut => cnThen (preset, CnQuestionnaireShortcut, "pointer-events-none ms-auto hidden shrink-0 group-data-[shortcut]/questionnaire-choice:inline-flex")
         SlotQuestionnaireChoiceDescription => StyleTables::classes (preset, CnQuestionnaireChoiceDescription)
-        SlotQuestionnaireInputWrapper => joinClasses [StyleTables::classes (preset, CnQuestionnaireInputWrapper), "group/questionnaire-input relative min-w-0"]
-        SlotQuestionnaireInput => joinClasses [StyleTables::classes (preset, CnQuestionnaireInput), "min-h-11 w-full min-w-0 transition-[color,box-shadow,background-color] outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground"]
-        SlotQuestionnaireError => joinClasses [StyleTables::classes (preset, CnQuestionnaireError), "text-destructive"]
-        SlotQuestionnaireActions => joinClasses [StyleTables::classes (preset, CnQuestionnaireActions), "grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center"]
+        SlotQuestionnaireInputWrapper => cnThen (preset, CnQuestionnaireInputWrapper, "group/questionnaire-input relative min-w-0")
+        SlotQuestionnaireInput => cnThen (preset, CnQuestionnaireInput, "min-h-11 w-full min-w-0 transition-[color,box-shadow,background-color] outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground")
+        SlotQuestionnaireError => cnThen (preset, CnQuestionnaireError, "text-destructive")
+        SlotQuestionnaireActions => cnThen (preset, CnQuestionnaireActions, "grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center")
         SlotQuestionnairePrevious => "col-start-1 row-start-1 min-h-11 justify-self-start sm:min-h-0"
         SlotQuestionnaireSkip => "col-start-2 row-start-1 min-h-11 justify-self-end sm:min-h-0"
         SlotQuestionnaireNext => "col-start-3 row-start-1 min-h-11 justify-self-end sm:min-h-0"
         SlotQuestionnaireSubmit => "col-start-3 row-start-1 min-h-11 justify-self-end sm:min-h-0"
-        SlotRadioGroup => joinClasses [StyleTables::classes (preset, CnRadioGroup), "w-full"]
-        SlotRadioGroupItem => joinClasses [StyleTables::classes (preset, CnRadioGroupItem), "group/radio-group-item peer relative aspect-square shrink-0 border outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50"]
+        SlotRadioGroup => cnThen (preset, CnRadioGroup, "w-full")
+        SlotRadioGroupItem => cnThen (preset, CnRadioGroupItem, "group/radio-group-item peer relative aspect-square shrink-0 border outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50")
         SlotRadioGroupIndicator => StyleTables::classes (preset, CnRadioGroupIndicator)
         SlotRadioGroupIndicatorIcon => StyleTables::classes (preset, CnRadioGroupIndicatorIcon)
         SlotResizablePanelGroup => "flex h-full w-full aria-[orientation=vertical]:flex-col"
         SlotResizableHandle => "relative flex w-px items-center justify-center bg-border ring-offset-background after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:after:left-0 aria-[orientation=horizontal]:after:h-1 aria-[orientation=horizontal]:after:w-full aria-[orientation=horizontal]:after:translate-x-0 aria-[orientation=horizontal]:after:-translate-y-1/2 [&[aria-orientation=horizontal]>div]:rotate-90"
         SlotScrollArea => lit2 ()
         SlotScrollAreaViewport => "size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
-        SlotScrollAreaScrollbar => joinClasses [StyleTables::classes (preset, CnScrollAreaScrollbar), "flex touch-none p-px transition-colors select-none"]
-        SlotScrollAreaThumb => joinClasses [StyleTables::classes (preset, CnScrollAreaThumb), "relative flex-1 bg-border"]
+        SlotScrollAreaScrollbar => cnThen (preset, CnScrollAreaScrollbar, "flex touch-none p-px transition-colors select-none")
+        SlotScrollAreaThumb => cnThen (preset, CnScrollAreaThumb, "relative flex-1 bg-border")
         SlotSelectGroup => StyleTables::classes (preset, CnSelectGroup)
         SlotSelectValue => StyleTables::classes (preset, CnSelectValue)
-        SlotSelectTrigger => joinClasses [StyleTables::classes (preset, CnSelectTrigger), "flex w-fit items-center justify-between whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotSelectTrigger => cnThen (preset, CnSelectTrigger, "flex w-fit items-center justify-between whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotSelectContent => joinClasses [StyleTables::classes (preset, CnSelectContent), StyleTables::classes (preset, CnSelectContentLogical), StyleTables::classes (preset, CnMenuTranslucent), "relative isolate z-50 max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto data-[align-trigger=true]:animate-none"]
         SlotSelectLabel => StyleTables::classes (preset, CnSelectLabel)
-        SlotSelectItem => joinClasses [StyleTables::classes (preset, CnSelectItem), "relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"]
-        SlotSelectSeparator => joinClasses [StyleTables::classes (preset, CnSelectSeparator), lit5 ()]
-        SlotSelectScrollUpButton => joinClasses [StyleTables::classes (preset, CnSelectScrollUpButton), "top-0 w-full"]
-        SlotSelectScrollDownButton => joinClasses [StyleTables::classes (preset, CnSelectScrollDownButton), "bottom-0 w-full"]
-        SlotSelectTriggerIcon => joinClasses [StyleTables::classes (preset, CnSelectTriggerIcon), lit5 ()]
-        SlotSelectItemText => joinClasses [StyleTables::classes (preset, CnSelectItemText), "shrink-0 whitespace-nowrap"]
+        SlotSelectItem => cnThen (preset, CnSelectItem, "relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0")
+        SlotSelectSeparator => cnThen (preset, CnSelectSeparator, lit5 ())
+        SlotSelectScrollUpButton => cnThen (preset, CnSelectScrollUpButton, "top-0 w-full")
+        SlotSelectScrollDownButton => cnThen (preset, CnSelectScrollDownButton, "bottom-0 w-full")
+        SlotSelectTriggerIcon => cnThen (preset, CnSelectTriggerIcon, lit5 ())
+        SlotSelectItemText => cnThen (preset, CnSelectItemText, "shrink-0 whitespace-nowrap")
         SlotSelectItemIndicator => StyleTables::classes (preset, CnSelectItemIndicator)
         SlotSelectItemIndicatorIcon => lit5 ()
         SlotSeparator => "shrink-0 bg-border data-horizontal:h-px data-horizontal:w-full data-vertical:w-px data-vertical:self-stretch"
         SlotSheetClose => StyleTables::classes (preset, CnSheetClose)
-        SlotSheetOverlay => joinClasses [StyleTables::classes (preset, CnSheetOverlay), "fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"]
-        SlotSheetContent => joinClasses [StyleTables::classes (preset, CnSheetContent), "data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem]"]
-        SlotSheetHeader => joinClasses [StyleTables::classes (preset, CnSheetHeader), lit4 ()]
-        SlotSheetFooter => joinClasses [StyleTables::classes (preset, CnSheetFooter), "mt-auto flex flex-col"]
+        SlotSheetOverlay => cnThen (preset, CnSheetOverlay, "fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0")
+        SlotSheetContent => cnThen (preset, CnSheetContent, "data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem]")
+        SlotSheetHeader => cnThen (preset, CnSheetHeader, lit4 ())
+        SlotSheetFooter => cnThen (preset, CnSheetFooter, "mt-auto flex flex-col")
         SlotSheetTitle => StyleTables::classes (preset, CnSheetTitle)
         SlotSheetDescription => StyleTables::classes (preset, CnSheetDescription)
         SlotSidebarWrapper => "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar"
         SlotSidebar => "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground"
-        SlotSidebarGap => joinClasses [StyleTables::classes (preset, CnSidebarGap), "relative w-(--sidebar-width) bg-transparent group-data-[collapsible=offcanvas]:w-0 group-data-[side=right]:rotate-180"]
+        SlotSidebarGap => cnThen (preset, CnSidebarGap, "relative w-(--sidebar-width) bg-transparent group-data-[collapsible=offcanvas]:w-0 group-data-[side=right]:rotate-180")
         SlotSidebarContainer => "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex"
-        SlotSidebarInner => joinClasses [StyleTables::classes (preset, CnSidebarInner), "flex size-full flex-col"]
-        SlotSidebarRail => joinClasses [StyleTables::classes (preset, CnSidebarRail), "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2 in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize [[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar [[data-side=left][data-collapsible=offcanvas]_&]:-right-2 [[data-side=right][data-collapsible=offcanvas]_&]:-left-2"]
-        SlotSidebarInset => joinClasses [StyleTables::classes (preset, CnSidebarInset), "relative flex w-full flex-1 flex-col"]
+        SlotSidebarInner => cnThen (preset, CnSidebarInner, "flex size-full flex-col")
+        SlotSidebarRail => cnThen (preset, CnSidebarRail, "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2 in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize [[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar [[data-side=left][data-collapsible=offcanvas]_&]:-right-2 [[data-side=right][data-collapsible=offcanvas]_&]:-left-2")
+        SlotSidebarInset => cnThen (preset, CnSidebarInset, "relative flex w-full flex-1 flex-col")
         SlotSidebarInput => StyleTables::classes (preset, CnSidebarInput)
-        SlotSidebarHeader => joinClasses [StyleTables::classes (preset, CnSidebarHeader), lit4 ()]
-        SlotSidebarFooter => joinClasses [StyleTables::classes (preset, CnSidebarFooter), lit4 ()]
-        SlotSidebarSeparator => joinClasses [StyleTables::classes (preset, CnSidebarSeparator), "w-auto"]
-        SlotSidebarContent => joinClasses [StyleTables::classes (preset, CnSidebarContent), "flex min-h-0 flex-1 flex-col overflow-auto group-data-[collapsible=icon]:overflow-hidden"]
-        SlotSidebarGroup => joinClasses [StyleTables::classes (preset, CnSidebarGroup), "relative flex w-full min-w-0 flex-col"]
-        SlotSidebarGroupContent => joinClasses [StyleTables::classes (preset, CnSidebarGroupContent), "w-full"]
-        SlotSidebarMenu => joinClasses [StyleTables::classes (preset, CnSidebarMenu), lit6 ()]
+        SlotSidebarHeader => cnThen (preset, CnSidebarHeader, lit4 ())
+        SlotSidebarFooter => cnThen (preset, CnSidebarFooter, lit4 ())
+        SlotSidebarSeparator => cnThen (preset, CnSidebarSeparator, "w-auto")
+        SlotSidebarContent => cnThen (preset, CnSidebarContent, "flex min-h-0 flex-1 flex-col overflow-auto group-data-[collapsible=icon]:overflow-hidden")
+        SlotSidebarGroup => cnThen (preset, CnSidebarGroup, "relative flex w-full min-w-0 flex-col")
+        SlotSidebarGroupContent => cnThen (preset, CnSidebarGroupContent, "w-full")
+        SlotSidebarMenu => cnThen (preset, CnSidebarMenu, lit6 ())
         SlotSidebarMenuItem => "group/menu-item relative"
-        SlotSidebarMenuBadge => joinClasses [StyleTables::classes (preset, CnSidebarMenuBadge), "flex items-center justify-center tabular-nums select-none group-data-[collapsible=icon]:hidden"]
-        SlotSidebarMenuSkeleton => joinClasses [StyleTables::classes (preset, CnSidebarMenuSkeleton), lit1 ()]
-        SlotSidebarMenuSub => joinClasses [StyleTables::classes (preset, CnSidebarMenuSub), lit0 ()]
+        SlotSidebarMenuBadge => cnThen (preset, CnSidebarMenuBadge, "flex items-center justify-center tabular-nums select-none group-data-[collapsible=icon]:hidden")
+        SlotSidebarMenuSkeleton => cnThen (preset, CnSidebarMenuSkeleton, lit1 ())
+        SlotSidebarMenuSub => cnThen (preset, CnSidebarMenuSub, lit0 ())
         SlotSidebarMenuSubItem => "group/menu-sub-item relative"
-        SlotSidebarGroupLabel => joinClasses [StyleTables::classes (preset, CnSidebarGroupLabel), "flex shrink-0 items-center outline-hidden [&>svg]:shrink-0"]
-        SlotSidebarGroupAction => joinClasses [StyleTables::classes (preset, CnSidebarGroupAction), "flex aspect-square items-center justify-center outline-hidden transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 md:after:hidden [&>svg]:shrink-0"]
-        SlotSidebarMenuButton => joinClasses [StyleTables::classes (preset, CnSidebarMenuButton), "peer/menu-button group/menu-button flex w-full items-center overflow-hidden outline-hidden disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate"]
-        SlotSidebarMenuAction => joinClasses [StyleTables::classes (preset, CnSidebarMenuAction), "flex items-center justify-center outline-hidden transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 md:after:hidden [&>svg]:shrink-0"]
-        SlotSidebarMenuSubButton => joinClasses [StyleTables::classes (preset, CnSidebarMenuSubButton), "flex min-w-0 -translate-x-px items-center overflow-hidden outline-hidden group-data-[collapsible=icon]:hidden disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:shrink-0"]
-        SlotSkeleton => joinClasses [StyleTables::classes (preset, CnSkeleton), "animate-pulse"]
+        SlotSidebarGroupLabel => cnThen (preset, CnSidebarGroupLabel, "flex shrink-0 items-center outline-hidden [&>svg]:shrink-0")
+        SlotSidebarGroupAction => cnThen (preset, CnSidebarGroupAction, "flex aspect-square items-center justify-center outline-hidden transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 md:after:hidden [&>svg]:shrink-0")
+        SlotSidebarMenuButton => cnThen (preset, CnSidebarMenuButton, "peer/menu-button group/menu-button flex w-full items-center overflow-hidden outline-hidden disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate")
+        SlotSidebarMenuAction => cnThen (preset, CnSidebarMenuAction, "flex items-center justify-center outline-hidden transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 md:after:hidden [&>svg]:shrink-0")
+        SlotSidebarMenuSubButton => cnThen (preset, CnSidebarMenuSubButton, "flex min-w-0 -translate-x-px items-center overflow-hidden outline-hidden group-data-[collapsible=icon]:hidden disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:shrink-0")
+        SlotSkeleton => cnThen (preset, CnSkeleton, "animate-pulse")
         SlotSlider => "data-horizontal:w-full data-vertical:h-full"
-        SlotSliderTrack => joinClasses [StyleTables::classes (preset, CnSliderTrack), "relative grow overflow-hidden select-none"]
-        SlotSliderRange => joinClasses [StyleTables::classes (preset, CnSliderRange), "select-none data-horizontal:h-full data-vertical:w-full"]
-        SlotSliderThumb => joinClasses [StyleTables::classes (preset, CnSliderThumb), "block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50"]
-        SlotSliderControl => joinClasses [StyleTables::classes (preset, CnSlider), "relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:w-auto data-vertical:flex-col"]
+        SlotSliderTrack => cnThen (preset, CnSliderTrack, "relative grow overflow-hidden select-none")
+        SlotSliderRange => cnThen (preset, CnSliderRange, "select-none data-horizontal:h-full data-vertical:w-full")
+        SlotSliderThumb => cnThen (preset, CnSliderThumb, "block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50")
+        SlotSliderControl => cnThen (preset, CnSlider, "relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:w-auto data-vertical:flex-col")
         SlotSonner => "toaster group"
         SlotSpinner => "size-4 animate-spin"
-        SlotSwitch => joinClasses [StyleTables::classes (preset, CnSwitch), "peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-disabled:cursor-not-allowed data-disabled:opacity-50"]
-        SlotSwitchThumb => joinClasses [StyleTables::classes (preset, CnSwitchThumb), "pointer-events-none block ring-0 transition-transform"]
+        SlotSwitch => cnThen (preset, CnSwitch, "peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-disabled:cursor-not-allowed data-disabled:opacity-50")
+        SlotSwitchThumb => cnThen (preset, CnSwitchThumb, "pointer-events-none block ring-0 transition-transform")
         SlotTableContainer => StyleTables::classes (preset, CnTableContainer)
         SlotTable => StyleTables::classes (preset, CnTable)
         SlotTableHeader => StyleTables::classes (preset, CnTableHeader)
         SlotTableBody => StyleTables::classes (preset, CnTableBody)
         SlotTableFooter => StyleTables::classes (preset, CnTableFooter)
-        SlotTableRow => joinClasses [StyleTables::classes (preset, CnTableRow), "has-aria-expanded:bg-muted/50"]
+        SlotTableRow => cnThen (preset, CnTableRow, "has-aria-expanded:bg-muted/50")
         SlotTableHead => StyleTables::classes (preset, CnTableHead)
         SlotTableCell => StyleTables::classes (preset, CnTableCell)
         SlotTableCaption => StyleTables::classes (preset, CnTableCaption)
-        SlotTabs => joinClasses [StyleTables::classes (preset, CnTabs), "group/tabs flex data-horizontal:flex-col"]
-        SlotTabsList => joinClasses [StyleTables::classes (preset, CnTabsList), "group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col"]
-        SlotTabsTrigger => joinClasses [StyleTables::classes (preset, CnTabsTrigger), "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center whitespace-nowrap text-foreground/60 transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent data-active:bg-background data-active:text-foreground dark:data-active:border-input dark:data-active:bg-input/30 dark:data-active:text-foreground after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100"]
-        SlotTabsContent => joinClasses [StyleTables::classes (preset, CnTabsContent), "flex-1 outline-none"]
-        SlotTextarea => joinClasses [StyleTables::classes (preset, CnTextarea), "flex field-sizing-content min-h-16 w-full outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"]
+        SlotTabs => cnThen (preset, CnTabs, "group/tabs flex data-horizontal:flex-col")
+        SlotTabsList => cnThen (preset, CnTabsList, "group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col")
+        SlotTabsTrigger => cnThen (preset, CnTabsTrigger, "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center whitespace-nowrap text-foreground/60 transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent data-active:bg-background data-active:text-foreground dark:data-active:border-input dark:data-active:bg-input/30 dark:data-active:text-foreground after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100")
+        SlotTabsContent => cnThen (preset, CnTabsContent, "flex-1 outline-none")
+        SlotTextarea => cnThen (preset, CnTextarea, "flex field-sizing-content min-h-16 w-full outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50")
         SlotToastViewport => "pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full"
-        SlotToast => joinClasses [StyleTables::classes (preset, CnToast), "group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))] h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-[''] data-expanded:h-(--toast-height) data-expanded:[transform:translateX(var(--toast-swipe-movement-x))_translateY(var(--offset-y))] data-limited:opacity-0 data-starting-style:[transform:translateY(150%)] [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transform:translateY(150%)] data-ending-style:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+150%))] data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))] data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))] data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-150%))] data-expanded:data-ending-style:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+150%))] data-expanded:data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))] data-expanded:data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))] data-expanded:data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-150%))]"]
+        SlotToast => cnThen (preset, CnToast, "group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))] h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-[''] data-expanded:h-(--toast-height) data-expanded:[transform:translateX(var(--toast-swipe-movement-x))_translateY(var(--offset-y))] data-limited:opacity-0 data-starting-style:[transform:translateY(150%)] [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transform:translateY(150%)] data-ending-style:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+150%))] data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))] data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))] data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-150%))] data-expanded:data-ending-style:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+150%))] data-expanded:data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))] data-expanded:data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))] data-expanded:data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-150%))]")
         SlotToastContent => "flex h-full items-center gap-3 overflow-hidden p-4 transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] data-behind:opacity-0 data-expanded:opacity-100"
         SlotToastTitle => "text-sm font-medium"
         SlotToastDescription => "text-sm text-muted-foreground"
         SlotToastAction => "shrink-0"
         SlotToastClose => "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground"
         SlotToastIcon => "shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
-        SlotToggleGroup => joinClasses [StyleTables::classes (preset, CnToggleGroup), "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-vertical:flex-col data-vertical:items-stretch"]
-        SlotToggleGroupItem => joinClasses [StyleTables::classes (preset, CnToggleGroupItem), "shrink-0 focus:z-10 focus-visible:z-10 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t"]
-        SlotToggle => joinClasses [StyleTables::classes (preset, CnToggle), "group/toggle inline-flex items-center justify-center whitespace-nowrap outline-none hover:bg-muted focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"]
+        SlotToggleGroup => cnThen (preset, CnToggleGroup, "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-vertical:flex-col data-vertical:items-stretch")
+        SlotToggleGroupItem => cnThen (preset, CnToggleGroupItem, "shrink-0 focus:z-10 focus-visible:z-10 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t")
+        SlotToggle => cnThen (preset, CnToggle, "group/toggle inline-flex items-center justify-center whitespace-nowrap outline-none hover:bg-muted focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0")
         SlotTooltipContent => joinClasses [StyleTables::classes (preset, CnTooltipContent), StyleTables::classes (preset, CnTooltipContentLogical), "z-50 w-fit max-w-xs origin-(--transform-origin) bg-foreground text-background"]
-        SlotTrace => joinClasses [StyleTables::classes (preset, CnTrace), "flex w-full min-w-0 flex-col *:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:w-fit *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:min-w-0 *:has-[>[data-slot=trace-line]]:text-left *:has-[>[data-slot=trace-line]]:outline-none"]
-        SlotTraceLine => joinClasses [StyleTables::classes (preset, CnTraceLine), "flex w-fit max-w-full min-w-0 items-center text-muted-foreground transition-colors in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:text-destructive data-[status=error]:in-[a:hover,button:hover]:text-destructive data-[status=pending]:opacity-60 data-[status=running]:*:data-[slot=trace-title]:shimmer"]
-        SlotTraceIcon => joinClasses [StyleTables::classes (preset, CnTraceIcon), "flex shrink-0 items-center justify-center [&_svg]:pointer-events-none"]
+        SlotTrace => cnThen (preset, CnTrace, "flex w-full min-w-0 flex-col *:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:w-fit *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:min-w-0 *:has-[>[data-slot=trace-line]]:text-left *:has-[>[data-slot=trace-line]]:outline-none")
+        SlotTraceLine => cnThen (preset, CnTraceLine, "flex w-fit max-w-full min-w-0 items-center text-muted-foreground transition-colors in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:text-destructive data-[status=error]:in-[a:hover,button:hover]:text-destructive data-[status=pending]:opacity-60 data-[status=running]:*:data-[slot=trace-title]:shimmer")
+        SlotTraceIcon => cnThen (preset, CnTraceIcon, "flex shrink-0 items-center justify-center [&_svg]:pointer-events-none")
         SlotTraceTitle => "min-w-0 truncate motion-reduce:shimmer-none"
         SlotTraceDescription => "shrink-0 text-muted-foreground/70 tabular-nums"
         SlotTraceCollapsible => lit6 ()
-        SlotTraceCollapsibleTrigger => joinClasses [StyleTables::classes (preset, CnTraceCollapsibleTrigger), "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center text-left text-muted-foreground transition-colors outline-none hover:text-foreground has-[[data-status=error]]:text-destructive"]
-        SlotTraceCollapsibleContent => joinClasses [StyleTables::classes (preset, CnTraceCollapsibleContent), "h-(--collapsible-panel-height) min-w-0 overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0"]
-        SlotTraceCollapsibleContentInner => joinClasses [StyleTables::classes (preset, CnTraceCollapsibleContentInner), "min-w-0 wrap-break-word text-muted-foreground"]
+        SlotTraceCollapsibleTrigger => cnThen (preset, CnTraceCollapsibleTrigger, "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center text-left text-muted-foreground transition-colors outline-none hover:text-foreground has-[[data-status=error]]:text-destructive")
+        SlotTraceCollapsibleContent => cnThen (preset, CnTraceCollapsibleContent, "h-(--collapsible-panel-height) min-w-0 overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0")
+        SlotTraceCollapsibleContentInner => cnThen (preset, CnTraceCollapsibleContentInner, "min-w-0 wrap-break-word text-muted-foreground")
         _ => ""

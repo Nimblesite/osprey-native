@@ -7,6 +7,9 @@ module BaseProps
 
     joinClasses parts = join (filterList (parts, \s => s != "")) " "
 
+    // The `cn-*` classes of `part` in `preset`, then `more`.
+    cnThen (preset, part, more) = joinClasses [StyleTables::classes (preset, part), more]
+
 
 
     (** Variant Tailwind classes for `prop` in `preset`, or empty for pure data-attribute props.
@@ -24,9 +27,9 @@ module BaseProps
         PropAttachmentSize AttachmentSizeDefault => StyleTables::classes (preset, CnAttachmentSizeDefault)
         PropAttachmentSize AttachmentSizeSm => StyleTables::classes (preset, CnAttachmentSizeSm)
         PropAttachmentSize AttachmentSizeXs => StyleTables::classes (preset, CnAttachmentSizeXs)
-        PropAttachmentOrientation AttachmentOrientationHorizontal => joinClasses [StyleTables::classes (preset, CnAttachmentOrientationHorizontal), "items-center"]
-        PropAttachmentOrientation AttachmentOrientationVertical => joinClasses [StyleTables::classes (preset, CnAttachmentOrientationVertical), "flex-col"]
-        PropAttachmentMediaVariant AttachmentMediaVariantImage => joinClasses [StyleTables::classes (preset, CnAttachmentMediaVariantImage), "*:[img]:aspect-square *:[img]:w-full *:[img]:object-cover"]
+        PropAttachmentOrientation AttachmentOrientationHorizontal => cnThen (preset, CnAttachmentOrientationHorizontal, "items-center")
+        PropAttachmentOrientation AttachmentOrientationVertical => cnThen (preset, CnAttachmentOrientationVertical, "flex-col")
+        PropAttachmentMediaVariant AttachmentMediaVariantImage => cnThen (preset, CnAttachmentMediaVariantImage, "*:[img]:aspect-square *:[img]:w-full *:[img]:object-cover")
         PropBadgeVariant BadgeVariantDefault => StyleTables::classes (preset, CnBadgeVariantDefault)
         PropBadgeVariant BadgeVariantSecondary => StyleTables::classes (preset, CnBadgeVariantSecondary)
         PropBadgeVariant BadgeVariantDestructive => StyleTables::classes (preset, CnBadgeVariantDestructive)
@@ -44,8 +47,8 @@ module BaseProps
         PropBubbleReactionsSide BubbleReactionsSideBottom => StyleTables::classes (preset, CnBubbleReactionsSideBottom)
         PropBubbleReactionsAlign BubbleReactionsAlignStart => StyleTables::classes (preset, CnBubbleReactionsAlignStart)
         PropBubbleReactionsAlign BubbleReactionsAlignEnd => StyleTables::classes (preset, CnBubbleReactionsAlignEnd)
-        PropButtonGroupOrientation ButtonGroupOrientationHorizontal => joinClasses [StyleTables::classes (preset, CnButtonGroupOrientationHorizontal), "*:data-slot:rounded-r-none [&>[data-slot]~[data-slot]]:rounded-l-none [&>[data-slot]~[data-slot]]:border-l-0"]
-        PropButtonGroupOrientation ButtonGroupOrientationVertical => joinClasses [StyleTables::classes (preset, CnButtonGroupOrientationVertical), "flex-col *:data-slot:rounded-b-none [&>[data-slot]~[data-slot]]:rounded-t-none [&>[data-slot]~[data-slot]]:border-t-0"]
+        PropButtonGroupOrientation ButtonGroupOrientationHorizontal => cnThen (preset, CnButtonGroupOrientationHorizontal, "*:data-slot:rounded-r-none [&>[data-slot]~[data-slot]]:rounded-l-none [&>[data-slot]~[data-slot]]:border-l-0")
+        PropButtonGroupOrientation ButtonGroupOrientationVertical => cnThen (preset, CnButtonGroupOrientationVertical, "flex-col *:data-slot:rounded-b-none [&>[data-slot]~[data-slot]]:rounded-t-none [&>[data-slot]~[data-slot]]:border-t-0")
         PropButtonVariant ButtonVariantDefault => StyleTables::classes (preset, CnButtonVariantDefault)
         PropButtonVariant ButtonVariantOutline => StyleTables::classes (preset, CnButtonVariantOutline)
         PropButtonVariant ButtonVariantSecondary => StyleTables::classes (preset, CnButtonVariantSecondary)
@@ -70,10 +73,10 @@ module BaseProps
         PropFieldOrientation FieldOrientationVertical => "flex-col *:w-full [&>.sr-only]:w-auto"
         PropFieldOrientation FieldOrientationHorizontal => "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
         PropFieldOrientation FieldOrientationResponsive => "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
-        PropInputGroupAddonAlign InputGroupAddonAlignInlineStart => joinClasses [StyleTables::classes (preset, CnInputGroupAddonAlignInlineStart), "order-first"]
-        PropInputGroupAddonAlign InputGroupAddonAlignInlineEnd => joinClasses [StyleTables::classes (preset, CnInputGroupAddonAlignInlineEnd), "order-last"]
-        PropInputGroupAddonAlign InputGroupAddonAlignBlockStart => joinClasses [StyleTables::classes (preset, CnInputGroupAddonAlignBlockStart), "order-first w-full justify-start"]
-        PropInputGroupAddonAlign InputGroupAddonAlignBlockEnd => joinClasses [StyleTables::classes (preset, CnInputGroupAddonAlignBlockEnd), "order-last w-full justify-start"]
+        PropInputGroupAddonAlign InputGroupAddonAlignInlineStart => cnThen (preset, CnInputGroupAddonAlignInlineStart, "order-first")
+        PropInputGroupAddonAlign InputGroupAddonAlignInlineEnd => cnThen (preset, CnInputGroupAddonAlignInlineEnd, "order-last")
+        PropInputGroupAddonAlign InputGroupAddonAlignBlockStart => cnThen (preset, CnInputGroupAddonAlignBlockStart, "order-first w-full justify-start")
+        PropInputGroupAddonAlign InputGroupAddonAlignBlockEnd => cnThen (preset, CnInputGroupAddonAlignBlockEnd, "order-last w-full justify-start")
         PropInputGroupButtonSize InputGroupButtonSizeXs => StyleTables::classes (preset, CnInputGroupButtonSizeXs)
         PropInputGroupButtonSize InputGroupButtonSizeIconXs => StyleTables::classes (preset, CnInputGroupButtonSizeIconXs)
         PropInputGroupButtonSize InputGroupButtonSizeIconSm => StyleTables::classes (preset, CnInputGroupButtonSizeIconSm)

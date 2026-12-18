@@ -1,23 +1,16 @@
 // Upstream's examples/base/dropdown-menu-destructive.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
-import shadcn_ui::Elements
 
 (** Upstream's `dropdown-menu-destructive`. *)
 module DropdownMenuDestructive
-    withIcon (name, words) = DropdownMenu::item ([], [Elements::icon (name, ""), Elements::said words])
-
     (** What the example shows. *)
-    export view () = DropdownMenu::root [
-        DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "Actions"])),
-        DropdownMenu::content ("", [
-            DropdownMenu::group [
-                withIcon (shadcn_ui::IconPencil, "Edit"),
-                withIcon (shadcn_ui::IconShare, "Share")
-            ],
-            DropdownMenu::separator (),
-            DropdownMenu::group [DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::icon (shadcn_ui::IconTrash, ""), Elements::said "Delete"])]
-        ])
-    ]
+    export view () = DropdownMenuSamples::outline ("Actions", "", [
+        DropdownMenu::group [
+            DropdownMenuSamples::icon (shadcn_ui::IconPencil, "Edit"),
+            DropdownMenuSamples::icon (shadcn_ui::IconShare, "Share")
+        ],
+        DropdownMenu::separator (),
+        DropdownMenu::group [DropdownMenuSamples::destructiveIcon (shadcn_ui::IconTrash, "Delete")]
+    ])

@@ -3,7 +3,6 @@ namespace shadcn_examples
 
 import shadcn_ui::Badge
 import shadcn_ui::Button
-import shadcn_ui::Drawer
 import shadcn_ui::Elements
 import shadcn_ui::Field
 import shadcn_ui::RadioGroup
@@ -22,11 +21,6 @@ module DrawerDemo
 
     (** What the example shows. *)
     export view () =
-        trigger = Drawer::trigger (Button::root ([Button::secondary ()], [Elements::said "Open Drawer"]))
-        header = Drawer::header [
-            Drawer::title [Elements::said "Pick a delivery time"],
-            Drawer::description [Elements::said "We'll prepare your order as soon as possible."]
-        ]
         body = Elements::box ("flex-1 overflow-y-auto p-4", [
             Elements::styled (RadioGroup::root ("standard", [
                 slot ("standard", "Standard delivery", "Fastest", "25–35 min · Driver assigned now"),
@@ -36,8 +30,8 @@ module DrawerDemo
                 slot ("630pm", "6:30 PM – 6:45 PM", "", "Last slot before kitchen closes")
             ]), "gap-2")
         ])
-        footer = Drawer::footer [
+        footer = [
             Elements::styled (Button::root ([], [Elements::said "Confirm Delivery Time"]), "h-8.5"),
-            Drawer::close (Button::root ([Button::outline ()], [Elements::said "Cancel"]))
+            OverlaySamples::drawerClose ([Button::outline ()], "Cancel")
         ]
-        Drawer::root [trigger, Drawer::panel (shadcn_ui::Beyond, true, false, "", [header, body, footer])]
+        OverlaySamples::drawer ([Button::secondary ()], "Open Drawer", shadcn_ui::Beyond, true, false, "", false, "Pick a delivery time", "We'll prepare your order as soon as possible.", body, footer)

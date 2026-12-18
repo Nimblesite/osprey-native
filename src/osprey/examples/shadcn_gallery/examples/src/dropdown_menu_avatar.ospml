@@ -8,26 +8,23 @@ import shadcn_ui::Elements
 
 (** Upstream's `dropdown-menu-avatar`. *)
 module DropdownMenuAvatar
-    face () = Avatar::root ([], [
-        Avatar::image ("https://github.com/shadcn.png", "shadcn", ""),
-        Avatar::fallback [Elements::said "LR"]
-    ])
-
-    (** The avatar, which opens the menu when pressed. *)
-    open () = Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [face ()]), "rounded-full")
-
-    withIcon (name, words) = DropdownMenu::item ([], [Elements::icon (name, ""), Elements::said words])
+    open () = Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [
+        Avatar::root ([], [
+            Avatar::image ("https://github.com/shadcn.png", "shadcn", ""),
+            Avatar::fallback [Elements::said "LR"]
+        ])
+    ]), "rounded-full")
 
     (** What the example shows. *)
     export view () = DropdownMenu::root [
         DropdownMenu::trigger (open ()),
         DropdownMenu::aligned (shadcn_ui::AtEnd, "", [
             DropdownMenu::group [
-                withIcon (shadcn_ui::IconBadgeCheck, "Account"),
-                withIcon (shadcn_ui::IconCreditCard, "Billing"),
-                withIcon (shadcn_ui::IconBell, "Notifications")
+                DropdownMenuSamples::icon (shadcn_ui::IconBadgeCheck, "Account"),
+                DropdownMenuSamples::icon (shadcn_ui::IconCreditCard, "Billing"),
+                DropdownMenuSamples::icon (shadcn_ui::IconBell, "Notifications")
             ],
             DropdownMenu::separator (),
-            withIcon (shadcn_ui::IconLogOut, "Sign Out")
+            DropdownMenuSamples::icon (shadcn_ui::IconLogOut, "Sign Out")
         ])
     ]

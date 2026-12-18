@@ -2,53 +2,28 @@
 namespace shadcn_examples
 
 import shadcn_ui::Badge
-import shadcn_ui::CodeBlock
 import shadcn_ui::Elements
 import shadcn_ui::Trace
 
 (** Upstream's `trace-steps`. *)
 module TraceSteps
-    (** A small block around `text`, wrapped and cut to a few lines. *)
-    small (props, text) = CodeBlock::small (props, [Elements::styled (CodeBlock::wrapped [Elements::said text], "max-h-64")])
-
-    (** A step that is a link to `href`, which a screen reader calls `label` when it has one. *)
-    linked (href, label, step) =
-        one = Elements::plain (shadcn_ui::TagLink, "", [step])
-        Elements::named (one(href = href), shadcn_ui::LinkRole, label)
-
     (** What the example shows: a run still going, with steps of its own inside it. *)
     export view () = Elements::box ("w-full max-w-sm", [
         Trace::openCollapsible [
-            Trace::trigger [
-                Trace::running [Trace::title [Elements::said "Looking into the slow deploy"]]
-            ],
+            Trace::trigger [Trace::running [Trace::title [Elements::said "Looking into the slow deploy"]]],
             Trace::content ("", [
                 Trace::root [
                     Trace::collapsible [
-                        Trace::trigger [
-                            Trace::line [
-                                Trace::icon [Elements::icon (shadcn_ui::IconSearch, "")],
-                                Trace::title [Elements::said "Searched for the checkout build log"]
-                            ]
-                        ],
+                        Trace::trigger [TraceSamples::step (shadcn_ui::IconSearch, "Searched for the checkout build log")],
                         Trace::content ("flex flex-wrap gap-1.5", [
                             Badge::root ([Badge::secondary ()], [Elements::said "vercel.com"]),
                             Badge::root ([Badge::secondary ()], [Elements::said "github.com"])
                         ])
                     ],
-                    linked ("#steps", "", Trace::line [
-                        Trace::icon [Elements::icon (shadcn_ui::IconFileText, "")],
-                        Trace::title [Elements::said "Read the last twelve deploys"],
-                        Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
-                    ]),
+                    TraceSamples::linked ("#steps", "", TraceSamples::chevronStep (shadcn_ui::IconFileText, "Read the last twelve deploys")),
                     Trace::collapsible [
-                        Trace::trigger [
-                            Trace::running [
-                                Trace::icon [Elements::icon (shadcn_ui::IconSearch, "")],
-                                Trace::title [Elements::said "Searching for the cache key"]
-                            ]
-                        ],
-                        Trace::content ("", [small ([], "cache key image optimization")])
+                        Trace::trigger [Trace::running [Trace::icon [Elements::icon (shadcn_ui::IconSearch, "")], Trace::title [Elements::said "Searching for the cache key"]]],
+                        Trace::content ("", [TraceSamples::small ([], "cache key image optimization")])
                     ]
                 ]
             ])

@@ -7,38 +7,19 @@ import shadcn_ui::Trace
 
 (** Upstream's `trace-dialog`. *)
 module TraceDialog
-    (** A bare button that opens a window through `open`, holding `step`. *)
-    opener (open, step) = open (Elements::named (Elements::plain (shadcn_ui::TagButton, "", [step]), shadcn_ui::ButtonRole, ""))
-
-    (** A step that is a link to `href`, which a screen reader calls `label` when it has one. *)
-    linked (href, label, step) =
-        one = Elements::plain (shadcn_ui::TagLink, "", [step])
-        Elements::named (one(href = href), shadcn_ui::LinkRole, label)
-
-    (** A result the search used: a link in a new tab. *)
-    result (url, name) = linked (url, "${name} (opens in a new tab)", Trace::line [
-        Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
-        Trace::title [Elements::said name],
-        Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
-    ])
-
     (** What the example shows: a step that opens a window with the results it used. *)
     export view () = Elements::styled (Trace::root [
         Dialog::root [
-            opener (Dialog::trigger, Trace::line [
-                Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
-                Trace::title [Elements::said "Searched the web for cache keys"],
-                Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
-            ]),
+            TraceSamples::opener (Dialog::trigger, TraceSamples::chevronStep (shadcn_ui::IconGlobe, "Searched the web for cache keys")),
             Dialog::content ("", [
                 Dialog::header [
                     Dialog::title [Elements::said "Searched the web for cache keys"],
                     Dialog::description [Elements::said "Three results were used in the response."]
                 ],
                 Trace::root [
-                    result ("https://nextjs.org/docs/app/guides/caching", "Caching build outputs"),
-                    result ("https://nextjs.org/docs/app/api-reference/components/image", "Image optimization reference"),
-                    result ("https://vercel.com/docs/deploy-hooks", "Deploy hooks and cache keys")
+                    TraceSamples::source ("https://nextjs.org/docs/app/guides/caching", "Caching build outputs"),
+                    TraceSamples::source ("https://nextjs.org/docs/app/api-reference/components/image", "Image optimization reference"),
+                    TraceSamples::source ("https://vercel.com/docs/deploy-hooks", "Deploy hooks and cache keys")
                 ]
             ])
         ]

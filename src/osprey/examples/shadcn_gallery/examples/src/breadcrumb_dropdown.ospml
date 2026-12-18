@@ -1,37 +1,7 @@
 // Upstream's examples/base/breadcrumb-dropdown.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Breadcrumb
-import shadcn_ui::DropdownMenu
-import shadcn_ui::Elements
-
 (** Upstream's `breadcrumb-dropdown`. *)
 module BreadcrumbDropdown
-    (** A step, then a dot. *)
-    dot () = Breadcrumb::separator [Elements::icon (shadcn_ui::IconDot, "")]
-
-    (** The step whose menu lists the pages under it. *)
-    under () = DropdownMenu::root [
-        DropdownMenu::trigger (Elements::named (Elements::plain (shadcn_ui::TagButton, "flex items-center gap-1", [
-            Elements::said "Components",
-            Elements::so (Elements::icon (shadcn_ui::IconChevronDown, "size-3.5"), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)
-        ]), shadcn_ui::ButtonRole, "")),
-        DropdownMenu::aligned (shadcn_ui::AtStart, "", [
-            DropdownMenu::group [
-                DropdownMenu::item ([], [Elements::said "Documentation"]),
-                DropdownMenu::item ([], [Elements::said "Themes"]),
-                DropdownMenu::item ([], [Elements::said "GitHub"])
-            ]
-        ])
-    ]
-
     (** What the example shows. *)
-    export view () = Breadcrumb::root [
-        Breadcrumb::list [
-            Breadcrumb::item [Breadcrumb::link ("/", [Elements::said "Home"])],
-            dot (),
-            Breadcrumb::item [under ()],
-            dot (),
-            Breadcrumb::item [Breadcrumb::page [Elements::said "Breadcrumb"]]
-        ]
-    ]
+    export view () = BreadcrumbSamples::dropdown false

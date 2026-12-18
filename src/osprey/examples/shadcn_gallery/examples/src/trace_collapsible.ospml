@@ -1,25 +1,15 @@
 // Upstream's examples/base/trace-collapsible.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::CodeBlock
 import shadcn_ui::Elements
 import shadcn_ui::Trace
 
 (** Upstream's `trace-collapsible`. *)
 module TraceCollapsible
-    (** A small block around `text`, wrapped and cut to a few lines. *)
-    small (props, text) = CodeBlock::small (props, [Elements::styled (CodeBlock::wrapped [Elements::said text], "max-h-64")])
-
-    (** The line of the step: a terminal icon and what it ran. *)
-    ran () = Trace::line [
-        Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
-        Trace::title [Elements::said "Ran node --version"]
-    ]
-
     (** What the example shows: a step whose output shows when it is opened. *)
     export view () = Elements::box ("w-full max-w-sm", [
         Trace::collapsible [
-            Trace::trigger [ran ()],
-            Trace::content ("", [small ([], "$ node --version\nv24.18.0")])
+            Trace::trigger [TraceSamples::step (shadcn_ui::IconTerminal, "Ran node --version")],
+            Trace::content ("", [TraceSamples::small ([], "$ node --version\nv24.18.0")])
         ]
     ])

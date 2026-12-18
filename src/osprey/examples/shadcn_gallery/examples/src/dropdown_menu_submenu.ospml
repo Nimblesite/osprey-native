@@ -1,43 +1,29 @@
 // Upstream's examples/base/dropdown-menu-submenu.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 
 (** Upstream's `dropdown-menu-submenu`. *)
 module DropdownMenuSubmenu
-    open () = DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "Open"]))
+    moreOptions () = DropdownMenuSamples::sub ([Elements::said "More options"], [
+        DropdownMenuSamples::text "Calendly",
+        DropdownMenuSamples::text "Slack",
+        DropdownMenu::separator (),
+        DropdownMenuSamples::text "Webhook"
+    ])
 
-    (** The menu inside "More options". *)
-    moreOptions () = DropdownMenu::sub [
-        DropdownMenu::subTrigger [Elements::said "More options"],
-        DropdownMenu::portal [DropdownMenu::subContent ("", [
-            DropdownMenu::item ([], [Elements::said "Calendly"]),
-            DropdownMenu::item ([], [Elements::said "Slack"]),
-            DropdownMenu::separator (),
-            DropdownMenu::item ([], [Elements::said "Webhook"])
-        ])]
-    ]
-
-    (** The menu inside "Invite users". *)
-    inviting () = DropdownMenu::sub [
-        DropdownMenu::subTrigger [Elements::said "Invite users"],
-        DropdownMenu::portal [DropdownMenu::subContent ("", [
-            DropdownMenu::item ([], [Elements::said "Email"]),
-            DropdownMenu::item ([], [Elements::said "Message"]),
-            moreOptions (),
-            DropdownMenu::separator (),
-            DropdownMenu::item ([], [Elements::said "Advanced..."])
-        ])]
-    ]
+    inviting () = DropdownMenuSamples::sub ([Elements::said "Invite users"], [
+        DropdownMenuSamples::text "Email",
+        DropdownMenuSamples::text "Message",
+        moreOptions (),
+        DropdownMenu::separator (),
+        DropdownMenuSamples::text "Advanced..."
+    ])
 
     (** What the example shows. *)
-    export view () = DropdownMenu::root [
-        open (),
-        DropdownMenu::content ("", [DropdownMenu::group [
-            DropdownMenu::item ([], [Elements::said "Team"]),
-            inviting (),
-            DropdownMenu::item ([], [Elements::said "New Team", DropdownMenu::shortcut [Elements::said "⌘+T"]])
-        ]])
-    ]
+    export view () = DropdownMenuSamples::outline ("Open", "", [DropdownMenu::group [
+        DropdownMenuSamples::text "Team",
+        inviting (),
+        DropdownMenuSamples::shortcut ("New Team", "⌘+T")
+    ]])

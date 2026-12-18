@@ -8,8 +8,6 @@ import shadcn_ui::Switches
 
 (** Upstream's `select-align-item`. *)
 module SelectAlignItem
-    option (value, label) = Select::item (value, [Elements::said label])
-
     (** What the example shows. *)
     export view () = Elements::styled (Field::group [
         Field::root ([Field::horizontal ()], [
@@ -22,16 +20,7 @@ module SelectAlignItem
         Field::root ([], [
             Select::chosen ("banana", [
                 Select::trigger ([], "w-full", [Select::value [Elements::said "Banana"]]),
-                Select::content ("", [
-                    Select::group [
-                        option ("", "Select a fruit"),
-                        option ("apple", "Apple"),
-                        option ("banana", "Banana"),
-                        option ("blueberry", "Blueberry"),
-                        option ("grapes", "Grapes"),
-                        option ("pineapple", "Pineapple")
-                    ]
-                ])
+                Select::content ("", [Select::group (SelectSamples::fruits (true, true, false))])
             ])
         ])
     ], "max-w-xs")

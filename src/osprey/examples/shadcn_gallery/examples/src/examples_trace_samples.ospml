@@ -1,0 +1,57 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `trace-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Message
+import shadcn_ui::Trace
+
+(** Shared Trace lines, links, openers, code blocks, and streamed conversation wrappers. *)
+module TraceSamples
+    (** A small wrapped CodeBlock capped at max-h-64. *)
+    export small (props, text) = CodeBlock::small (props, [Elements::styled (CodeBlock::wrapped [Elements::said text], "max-h-64")])
+
+    (** A trace step wrapped as a link to `href` with screen-reader `label`. *)
+    export linked (href, label, step) =
+        one = Elements::plain (shadcn_ui::TagLink, "", [step])
+        Elements::named (one(href = href), shadcn_ui::LinkRole, label)
+
+    (** A bare button opener holding `step`, passed to a Dialog/Sheet trigger constructor. *)
+    export opener (open, step) = open (Elements::named (Elements::plain (shadcn_ui::TagButton, "", [step]), shadcn_ui::ButtonRole, ""))
+
+    (** A trace line with an icon and a title. *)
+    export step (art, title) = Trace::line [
+        Trace::icon [Elements::icon (art, "")],
+        Trace::title [Elements::said title]
+    ]
+
+    (** A trace line with an icon, title, and trailing chevron icon. *)
+    export chevronStep (art, title) = Trace::line [
+        Trace::icon [Elements::icon (art, "")],
+        Trace::title [Elements::said title],
+        Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
+    ]
+
+    (** A web source link opening in a new tab. *)
+    export source (href, name) = linked (href, "${name} (opens in a new tab)", Trace::line [
+        Trace::icon [Elements::icon (shadcn_ui::IconGlobe, "")],
+        Trace::title [Elements::said name],
+        Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
+    ])
+
+    (** A streamed question + answer trace revealed when "Send message" is pressed. *)
+    export streamed (questionText, answerTrace) =
+        sent = shadcn_ui::Nearest(part = shadcn_ui::ComponentCollapsible)
+        question = Message::root ([Message::end ()], [
+            Message::content [Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said questionText]])]
+        ])
+        answer = Message::root ([], [Elements::styled (Message::content [Trace::root [answerTrace]], "gap-4")])
+        sending = Elements::shownUntil (Elements::pressing (Elements::styled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "Send message"]), "mt-auto self-start"), sent, shadcn_ui::Flip, shadcn_ui::On), sent, shadcn_ui::On)
+        page = Elements::box ("flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm", [
+            Elements::shownWhile (question, sent, shadcn_ui::On),
+            Elements::shownWhile (answer, sent, shadcn_ui::On),
+            sending
+        ])
+        Elements::keeping (page, sent, [])

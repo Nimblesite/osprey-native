@@ -2,28 +2,16 @@
 namespace shadcn_examples
 
 import shadcn_ui::ContextMenu
-import shadcn_ui::Elements
 
 (** Upstream's `context-menu-icons`. *)
 module ContextMenuIcons
-    (** The dashed box the menu is asked for with the pointer. *)
-    target () = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click here"]),
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press here"])
-    ])
-
-    withIcon (name, words) = ContextMenu::item ([], [Elements::icon (name, ""), Elements::said words])
-
     (** What the example shows. *)
-    export view () = ContextMenu::root [
-        target (),
-        ContextMenu::content ("", [
-            ContextMenu::group [
-                withIcon (shadcn_ui::IconCopy, "Copy"),
-                withIcon (shadcn_ui::IconScissors, "Cut"),
-                withIcon (shadcn_ui::IconClipboardPaste, "Paste")
-            ],
-            ContextMenu::separator (),
-            ContextMenu::group [ContextMenu::item ([ContextMenu::destructive ()], [Elements::icon (shadcn_ui::IconTrash, ""), Elements::said "Delete"])]
-        ])
-    ]
+    export view () = ContextMenuSamples::box ("", [
+        ContextMenu::group [
+            ContextMenuSamples::icon (shadcn_ui::IconCopy, "Copy"),
+            ContextMenuSamples::icon (shadcn_ui::IconScissors, "Cut"),
+            ContextMenuSamples::icon (shadcn_ui::IconClipboardPaste, "Paste")
+        ],
+        ContextMenu::separator (),
+        ContextMenu::group [ContextMenuSamples::destructiveIcon (shadcn_ui::IconTrash, "Delete")]
+    ])

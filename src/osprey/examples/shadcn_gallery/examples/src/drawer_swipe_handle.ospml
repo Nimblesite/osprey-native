@@ -2,18 +2,13 @@
 namespace shadcn_examples
 
 import shadcn_ui::Button
-import shadcn_ui::Drawer
-import shadcn_ui::Elements
 
 (** Upstream's `drawer-swipe-handle`. *)
 module DrawerSwipeHandle
     (** What the example shows. *)
-    export view () =
-        trigger = Drawer::trigger (Button::root ([Button::secondary ()], [Elements::said "Open Drawer"]))
-        header = Drawer::header [
-            Drawer::title [Elements::said "Drawer"],
-            Drawer::description [Elements::said "Drawer with a swipe handle."]
-        ]
-        body = Elements::box ("flex-1 p-4", [Elements::box ("h-80 w-full rounded-2xl bg-muted", [])])
-        footer = Drawer::footer [Drawer::close (Button::root ([], [Elements::said "Close"]))]
-        Drawer::root [trigger, Drawer::panel (shadcn_ui::Below, true, true, "", [header, body, footer])]
+    export view () = OverlaySamples::drawer (
+        [Button::secondary ()], "Open Drawer", shadcn_ui::Below, true, true, "", false,
+        "Drawer", "Drawer with a swipe handle.",
+        OverlaySamples::drawerBox "h-80 w-full rounded-2xl bg-muted",
+        [OverlaySamples::drawerClose ([], "Close")]
+    )

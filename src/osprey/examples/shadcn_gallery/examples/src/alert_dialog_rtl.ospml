@@ -2,39 +2,12 @@
 namespace shadcn_examples
 
 import shadcn_ui::AlertDialog
-import shadcn_ui::Button
 import shadcn_ui::Elements
 
 (** Upstream's `alert-dialog-rtl`, in Arabic. *)
 module AlertDialogRtl
-    first () = AlertDialog::root [
-        AlertDialog::trigger (Button::root ([Button::outline ()], [Elements::said "إظهار الحوار"])),
-        AlertDialog::content ("", [
-            AlertDialog::header [
-                AlertDialog::title [Elements::said "هل أنت متأكد تمامًا؟"],
-                AlertDialog::description [Elements::said "لا يمكن التراجع عن هذا الإجراء. سيؤدي هذا إلى حذف حسابك نهائيًا من خوادمنا."]
-            ],
-            AlertDialog::footer [
-                AlertDialog::cancel ([], [Elements::said "إلغاء"]),
-                AlertDialog::action ([], [Elements::said "متابعة"])
-            ]
-        ])
-    ]
-
-    second () = AlertDialog::root [
-        AlertDialog::trigger (Button::root ([Button::outline ()], [Elements::said "إظهار الحوار (صغير)"])),
-        AlertDialog::sized ([AlertDialog::sm ()], "", [
-            AlertDialog::header [
-                AlertDialog::media [Elements::icon (shadcn_ui::IconBluetooth, "")],
-                AlertDialog::title [Elements::said "السماح للملحق بالاتصال؟"],
-                AlertDialog::description [Elements::said "هل تريد السماح لملحق USB بالاتصال بهذا الجهاز؟"]
-            ],
-            AlertDialog::footer [
-                AlertDialog::cancel ([], [Elements::said "عدم السماح"]),
-                AlertDialog::action ([], [Elements::said "السماح"])
-            ]
-        ])
-    ]
-
     (** What the example shows. *)
-    export view () = Elements::box ("flex gap-4", [first (), second ()])
+    export view () = Elements::box ("flex gap-4", [
+        OverlaySamples::simpleAlert ("إظهار الحوار", false, [], "هل أنت متأكد تمامًا؟", "لا يمكن التراجع عن هذا الإجراء. سيؤدي هذا إلى حذف حسابك نهائيًا من خوادمنا.", "إلغاء", "متابعة"),
+        OverlaySamples::simpleAlert ("إظهار الحوار (صغير)", true, [AlertDialog::media [Elements::icon (shadcn_ui::IconBluetooth, "")]], "السماح للملحق بالاتصال؟", "هل تريد السماح لملحق USB بالاتصال بهذا الجهاز؟", "عدم السماح", "السماح")
+    ])

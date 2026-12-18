@@ -6,34 +6,11 @@ import shadcn_ui::Elements
 
 (** Upstream's `combobox-groups`. *)
 module ComboboxGroups
-
-    (** One region's `<ComboboxGroup>`: its name, its cities and, when `divided`, a line after them. *)
-    region (name, cities, divided) = Combobox::group (listConcat [Combobox::label [Elements::said name], Combobox::collection (mapList (cities, city))] (if divided => [Combobox::separator ()] else []))
-
-    (** `<ComboboxItem value>{item}</ComboboxItem>` for one city. *)
-    city item = Combobox::item (item, [Elements::said item])
-
-    (** The Americas' cities. *)
-    americas () = ["(GMT-5) New York", "(GMT-8) Los Angeles", "(GMT-6) Chicago", "(GMT-5) Toronto", "(GMT-8) Vancouver", "(GMT-3) São Paulo"]
-
-    (** Europe's cities. *)
-    europe () = ["(GMT+0) London", "(GMT+1) Paris", "(GMT+1) Berlin", "(GMT+1) Rome", "(GMT+1) Madrid", "(GMT+1) Amsterdam"]
-
-    (** Asia and the Pacific's cities. *)
-    asia () = ["(GMT+9) Tokyo", "(GMT+8) Shanghai", "(GMT+8) Singapore", "(GMT+4) Dubai", "(GMT+11) Sydney", "(GMT+9) Seoul"]
-
-    (** The three regions' groups, in order. *)
-    regions () = [
-        region ("Americas", americas (), true),
-        region ("Europe", europe (), true),
-        region ("Asia/Pacific", asia (), false)
-    ]
-
     (** What the example shows. *)
     export view () = Combobox::root ([], [
         Combobox::input "Select a timezone",
         Combobox::content ("", [
             Combobox::empty [Elements::said "No timezones found."],
-            Combobox::list (regions ())
+            Combobox::list (ComboboxSamples::timezoneRegions true)
         ])
     ])

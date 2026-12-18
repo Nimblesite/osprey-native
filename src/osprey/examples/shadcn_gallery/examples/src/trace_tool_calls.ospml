@@ -1,39 +1,13 @@
 // Upstream's examples/base/trace-tool-calls.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Bubble
-import shadcn_ui::Button
 import shadcn_ui::Elements
-import shadcn_ui::Message
 import shadcn_ui::Trace
 
 (** Upstream's `trace-tool-calls`. *)
 module TraceToolCalls
-    sent () = shadcn_ui::Nearest(part = shadcn_ui::ComponentCollapsible)
-
-    (** The person's question, at the end of its row. *)
-    question () = Message::root ([Message::end ()], [
-        Message::content [Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said "Which package managers are installed?"]])]
-    ])
-
-    (** The answer while the first command runs: a running line, nothing to open yet. *)
-    running () = Message::root ([], [
-        Elements::styled (Message::content [Trace::root [
-            Trace::running [
-                Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
-                Trace::title [Elements::said "Running", Elements::said " ", Elements::said "node --version"]
-            ]
-        ]], "gap-4")
-    ])
-
-    (** The button that sends the first message, there until it has been sent. *)
-    sending () = Elements::shownUntil (Elements::pressing (Elements::styled (Button::root ([Button::outline (), Button::sm ()], [Elements::said "Send message"]), "mt-auto self-start"), sent (), shadcn_ui::Flip, shadcn_ui::On), sent (), shadcn_ui::On)
-
     (** What the example shows: the conversation is streamed, so it starts empty with the button; once the button is used, the question and the answer's running line are there and the button is gone. *)
-    export view () =
-        page = Elements::box ("flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm", [
-            Elements::shownWhile (question (), sent (), shadcn_ui::On),
-            Elements::shownWhile (running (), sent (), shadcn_ui::On),
-            sending ()
-        ])
-        Elements::keeping (page, sent (), [])
+    export view () = TraceSamples::streamed ("Which package managers are installed?", Trace::running [
+        Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
+        Trace::title [Elements::said "Running", Elements::said " ", Elements::said "node --version"]
+    ])

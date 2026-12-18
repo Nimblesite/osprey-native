@@ -6,29 +6,18 @@ import shadcn_ui::Menubar
 
 (** Upstream's `menubar-checkbox`. *)
 module MenubarCheckbox
-    withShortcut (words, keys) = Menubar::item ([], [Elements::said words, Menubar::shortcut [Elements::said keys]])
-
-    (** The View menu. *)
-    viewMenu () = Menubar::menu [
-        Menubar::trigger [Elements::said "View"],
-        Menubar::content ("w-64", [
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [
+        MenubarSamples::menu ("View", "w-64", false, [
             Menubar::checkboxItem [Elements::said "Always Show Bookmarks Bar"],
             Menubar::checkedItem [Elements::said "Always Show Full URLs"],
             Menubar::separator (),
-            Menubar::inset (withShortcut ("Reload", "⌘R")),
-            Elements::disabled (Menubar::inset (withShortcut ("Force Reload", "⇧⌘R")), true)
-        ])
-    ]
-
-    (** The Format menu. *)
-    formatMenu () = Menubar::menu [
-        Menubar::trigger [Elements::said "Format"],
-        Menubar::content ("", [
+            MenubarSamples::insetShortcut ("Reload", "⌘R"),
+            Elements::disabled (MenubarSamples::insetShortcut ("Force Reload", "⇧⌘R"), true)
+        ]),
+        MenubarSamples::menu ("Format", "", false, [
             Menubar::checkedItem [Elements::said "Strikethrough"],
             Menubar::checkboxItem [Elements::said "Code"],
             Menubar::checkboxItem [Elements::said "Superscript"]
         ])
-    ]
-
-    (** What the example shows. *)
-    export view () = Menubar::root ("w-72", [viewMenu (), formatMenu ()])
+    ])

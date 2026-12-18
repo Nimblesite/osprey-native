@@ -8,10 +8,6 @@ import shadcn_ui::Trace
 
 (** Upstream's `trace-commit`. *)
 module TraceCommit
-    (** A bare button that opens a window through `open`, holding `step`. *)
-    opener (open, step) = open (Elements::named (Elements::plain (shadcn_ui::TagButton, "", [step]), shadcn_ui::ButtonRole, ""))
-
-    (** A row of a patch: a hunk's heading kept whole and faint, or the code without its marker. *)
     row line =
         if
             startsWith (line, "@@") => Elements::styled (CodeBlock::line [Elements::said line], "text-muted-foreground")
@@ -19,12 +15,11 @@ module TraceCommit
             startsWith (line, "-") => CodeBlock::removed [Elements::said (drop (line, 1))]
             else => CodeBlock::line [Elements::said (drop (line, 1))]
 
-    (** One file of the commit: a step that opens a sheet holding its patch. *)
     file (path, added, additions, deletions, diff) =
         verb = if added => "Added" else "Edited"
         picture = if added => shadcn_ui::IconFilePlus else shadcn_ui::IconFilePen
         Sheet::root [
-            opener (Sheet::trigger, Trace::line [
+            TraceSamples::opener (Sheet::trigger, Trace::line [
                 Trace::icon [Elements::icon (picture, "")],
                 Trace::title [Elements::said "${verb} ${path}"],
                 Elements::styled (Trace::description [Elements::said "+${additions} −${deletions}"], "font-mono"),
@@ -42,12 +37,7 @@ module TraceCommit
     (** What the example shows: a commit opening onto the files it changed, each opening onto its patch. *)
     export view () = Elements::styled (Trace::root [
         Trace::openCollapsible [
-            Trace::trigger [
-                Trace::line [
-                Trace::icon [Elements::icon (shadcn_ui::IconGitCommitHorizontal, "")],
-                Trace::title [Elements::said "Committed a1b2c3: Fix the login redirect"]
-            ]
-            ],
+            Trace::trigger [TraceSamples::step (shadcn_ui::IconGitCommitHorizontal, "Committed a1b2c3: Fix the login redirect")],
             Trace::content ("", [
                 Trace::root [
                     file ("app/login/page.tsx", false, 2, 2, join ["@@ -14,7 +14,7 @@ export default async function LoginPage({", "   searchParams,", " }) {", "   const { next } = await searchParams", "-  const redirectTo =", "-    next && next.startsWith(\"/\") ? next : \"/\"", "+  const redirectTo = safeRedirect(next)", "+", "   return <LoginForm redirectTo={redirectTo} />", " }"] "\n"),

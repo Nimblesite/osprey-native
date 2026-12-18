@@ -2,39 +2,11 @@
 namespace shadcn_examples
 
 import shadcn_ui::ContextMenu
-import shadcn_ui::Elements
 
 (** Upstream's `context-menu-submenu`. *)
 module ContextMenuSubmenu
-    (** The dashed box the menu is asked for with the pointer. *)
-    target () = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click here"]),
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press here"])
-    ])
-
-    withShortcut (words, keys) = ContextMenu::item ([], [Elements::said words, ContextMenu::shortcut [Elements::said keys]])
-
-    (** The menu inside "More Tools". *)
-    moreTools () = ContextMenu::sub [
-        ContextMenu::subTrigger [Elements::said "More Tools"],
-        ContextMenu::subContent ("", [
-            ContextMenu::group [
-                ContextMenu::item ([], [Elements::said "Save Page..."]),
-                ContextMenu::item ([], [Elements::said "Create Shortcut..."]),
-                ContextMenu::item ([], [Elements::said "Name Window..."])
-            ],
-            ContextMenu::separator (),
-            ContextMenu::group [ContextMenu::item ([], [Elements::said "Developer Tools"])],
-            ContextMenu::separator (),
-            ContextMenu::group [ContextMenu::item ([ContextMenu::destructive ()], [Elements::said "Delete"])]
-        ])
-    ]
-
     (** What the example shows. *)
-    export view () = ContextMenu::root [
-        target (),
-        ContextMenu::content ("", [
-            ContextMenu::group [withShortcut ("Copy", "⌘C"), withShortcut ("Cut", "⌘X")],
-            moreTools ()
-        ])
-    ]
+    export view () = ContextMenuSamples::box ("", [
+        ContextMenu::group [ContextMenuSamples::shortcut ("Copy", "⌘C"), ContextMenuSamples::shortcut ("Cut", "⌘X")],
+        ContextMenuSamples::moreTools ("", false)
+    ])

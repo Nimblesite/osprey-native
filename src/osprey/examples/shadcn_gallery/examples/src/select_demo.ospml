@@ -1,29 +1,7 @@
 // Upstream's examples/base/select-demo.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
-import shadcn_ui::Select
-
-(** A fruit in the list; the one whose `value` is "" stands for nothing chosen, as upstream's `null` does. *)
-type Fruit =
-    label : string
-    value : string
-
 (** Upstream's `select-demo`. *)
 module SelectDemo
-    fruits () = [
-        Fruit(label = "Select a fruit", value = ""),
-        Fruit(label = "Apple", value = "apple"),
-        Fruit(label = "Banana", value = "banana"),
-        Fruit(label = "Blueberry", value = "blueberry"),
-        Fruit(label = "Grapes", value = "grapes"),
-        Fruit(label = "Pineapple", value = "pineapple")
-    ]
-
-    option (one : Fruit) = Select::item (one.value, [Elements::said one.label])
-
     (** What the example shows. *)
-    export view () = Select::root [
-        Select::trigger ([], "w-full max-w-48", [Select::value [Elements::said "Select a fruit"]]),
-        Select::content ("", [Select::group (listConcat [Select::label [Elements::said "Fruits"]] (mapList (fruits (), \one => option (one))))])
-    ]
+    export view () = SelectSamples::picker ("w-full max-w-48", "Select a fruit", false, [SelectSamples::group ("Fruits", SelectSamples::fruits (true, true, false))])

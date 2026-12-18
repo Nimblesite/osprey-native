@@ -6,46 +6,35 @@ import shadcn_ui::Menubar
 
 (** Upstream's `menubar-submenu`. *)
 module MenubarSubmenu
-    withShortcut (words, keys) = Menubar::item ([], [Elements::said words, Menubar::shortcut [Elements::said keys]])
-
-    (** The File menu. *)
-    fileMenu () = Menubar::menu [
-        Menubar::trigger [Elements::said "File"],
-        Menubar::content ("", [
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [
+        MenubarSamples::menu ("File", "", false, [
             Menubar::sub [
                 Menubar::subTrigger [Elements::said "Share"],
                 Menubar::subContent ("", [
-                    Menubar::item ([], [Elements::said "Email link"]),
-                    Menubar::item ([], [Elements::said "Messages"]),
-                    Menubar::item ([], [Elements::said "Notes"])
+                    MenubarSamples::text "Email link",
+                    MenubarSamples::text "Messages",
+                    MenubarSamples::text "Notes"
                 ])
             ],
             Menubar::separator (),
-            withShortcut ("Print...", "⌘P")
-        ])
-    ]
-
-    (** The Edit menu. *)
-    editMenu () = Menubar::menu [
-        Menubar::trigger [Elements::said "Edit"],
-        Menubar::content ("", [
-            withShortcut ("Undo", "⌘Z"),
-            withShortcut ("Redo", "⇧⌘Z"),
+            MenubarSamples::shortcut ("Print...", "⌘P")
+        ]),
+        MenubarSamples::menu ("Edit", "", false, [
+            MenubarSamples::shortcut ("Undo", "⌘Z"),
+            MenubarSamples::shortcut ("Redo", "⇧⌘Z"),
             Menubar::separator (),
             Menubar::sub [
                 Menubar::subTrigger [Elements::said "Find"],
                 Menubar::subContent ("", [
-                    Menubar::item ([], [Elements::said "Find..."]),
-                    Menubar::item ([], [Elements::said "Find Next"]),
-                    Menubar::item ([], [Elements::said "Find Previous"])
+                    MenubarSamples::text "Find...",
+                    MenubarSamples::text "Find Next",
+                    MenubarSamples::text "Find Previous"
                 ])
             ],
             Menubar::separator (),
-            Menubar::item ([], [Elements::said "Cut"]),
-            Menubar::item ([], [Elements::said "Copy"]),
-            Menubar::item ([], [Elements::said "Paste"])
+            MenubarSamples::text "Cut",
+            MenubarSamples::text "Copy",
+            MenubarSamples::text "Paste"
         ])
-    ]
-
-    (** What the example shows. *)
-    export view () = Menubar::root ("w-72", [fileMenu (), editMenu ()])
+    ])

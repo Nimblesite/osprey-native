@@ -2,15 +2,13 @@
 namespace shadcn_examples
 
 import shadcn_ui::Button
-import shadcn_ui::Drawer
-import shadcn_ui::Elements
 
 (** A drawer which opens from the left edge. *)
 module DrawerSides
     (** What the example shows. *)
-    export view () =
-        trigger = Drawer::trigger (Button::root ([Button::secondary ()], [Elements::said "Open Left Drawer"]))
-        header = Drawer::header [Drawer::title [Elements::said "Move Goal"], Drawer::description [Elements::said "Set your daily activity goal."]]
-        body = Elements::box ("flex-1 p-4", [Elements::box ("size-full rounded-2xl bg-muted", [])])
-        footer = Drawer::footer [Drawer::close (Button::root ([], [Elements::said "Close"]))]
-        Drawer::root [trigger, Drawer::panel (shadcn_ui::Before, true, false, "", [header, body, footer])]
+    export view () = OverlaySamples::drawer (
+        [Button::secondary ()], "Open Left Drawer", shadcn_ui::Before, true, false, "", false,
+        "Move Goal", "Set your daily activity goal.",
+        OverlaySamples::drawerBox "size-full rounded-2xl bg-muted",
+        [OverlaySamples::drawerClose ([], "Close")]
+    )

@@ -1,41 +1,23 @@
 // Upstream's examples/base/select-rtl.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
 import shadcn_ui::Select
-
-(** A fruit or a vegetable in the list, by its name. *)
-type Food =
-    label : string
-    value : string
 
 (** Upstream's `select-rtl`. *)
 module SelectRtl
-    food (label, value) = Food(label = label, value = value)
-
-    fruits () = [
-        food ("تفاح", "apple"),
-        food ("موز", "banana"),
-        food ("توت أزرق", "blueberry"),
-        food ("عنب", "grapes"),
-        food ("أناناس", "pineapple")
-    ]
-
-    vegetables () = [
-        food ("جزر", "carrot"),
-        food ("بروكلي", "broccoli"),
-        food ("سبانخ", "spinach")
-    ]
-
-    (** A named group of foods. *)
-    group (name, foods) = Select::group (listConcat [Select::label [Elements::said name]] (mapList (foods, \one => Select::item (one.value, [Elements::said one.label]))))
-
     (** What the example shows. *)
-    export view () = Select::root [
-        Select::trigger ([], "w-32", [Select::value [Elements::said "اختر فاكهة"]]),
-        Select::content ("", [
-            group ("الفواكه", fruits ()),
-            Select::separator (),
-            group ("الخضروات", vegetables ())
+    export view () = SelectSamples::picker ("w-32", "اختر فاكهة", false, [
+        SelectSamples::group ("الفواكه", [
+            SelectSamples::option ("apple", "تفاح"),
+            SelectSamples::option ("banana", "موز"),
+            SelectSamples::option ("blueberry", "توت أزرق"),
+            SelectSamples::option ("grapes", "عنب"),
+            SelectSamples::option ("pineapple", "أناناس")
+        ]),
+        Select::separator (),
+        SelectSamples::group ("الخضروات", [
+            SelectSamples::option ("carrot", "جزر"),
+            SelectSamples::option ("broccoli", "بروكلي"),
+            SelectSamples::option ("spinach", "سبانخ")
         ])
-    ]
+    ])

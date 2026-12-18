@@ -6,20 +6,12 @@ import shadcn_ui::Elements
 
 (** Upstream's `combobox-multiple`. *)
 module ComboboxMultiple
-
-    (** `<ComboboxItem value>{item}</ComboboxItem>` for one framework. *)
-    framework item = Combobox::item (item, [Elements::said item])
-
-    (** The frameworks to choose from. *)
-    frameworks () = ["Next.js", "SvelteKit", "Nuxt.js", "Remix", "Astro"]
-
-    (** `<ComboboxChip>{value}</ComboboxChip>`, there while that framework is chosen. *)
-    frameworkChip value = Combobox::chip (value, [Elements::said value])
-
     (** What the example shows: the first framework chosen, as a chip. *)
-    export view () = Combobox::autoHighlight (Combobox::multiple ([shadcn_ui::Named(name = "Next.js")], [
-        Combobox::chips ("w-full max-w-xs", [
-            Combobox::value (listConcat (mapList (frameworks (), frameworkChip)) [Combobox::chipsInput ""])
-        ]),
-        Combobox::chipsContent ("", [Combobox::empty [Elements::said "No items found."], Combobox::list (mapList (frameworks (), framework))])
-    ]))
+    export view () =
+        frameworks = ComboboxSamples::frameworks ()
+        Combobox::autoHighlight (Combobox::multiple ([shadcn_ui::Named(name = "Next.js")], [
+            Combobox::chips ("w-full max-w-xs", [
+                Combobox::value (listConcat (mapList (frameworks, \value => Combobox::chip (value, [Elements::said value]))) [Combobox::chipsInput ""])
+            ]),
+            Combobox::chipsContent ("", [Combobox::empty [Elements::said "No items found."], Combobox::list (mapList (frameworks, ComboboxSamples::item))])
+        ]))

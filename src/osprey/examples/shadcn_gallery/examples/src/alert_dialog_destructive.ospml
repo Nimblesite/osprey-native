@@ -12,22 +12,7 @@ module AlertDialogDestructive
         one(href = "#")
 
     (** What the example shows. *)
-    export view () = AlertDialog::root [
-        AlertDialog::trigger (Button::root ([Button::destructive ()], [Elements::said "Delete Chat"])),
-        AlertDialog::sized ([AlertDialog::sm ()], "", [
-            AlertDialog::header [
-                Elements::styled (AlertDialog::media [Elements::icon (shadcn_ui::IconTrash2, "")], "bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive"),
-                AlertDialog::title [Elements::said "Delete chat?"],
-                AlertDialog::description [
-                    Elements::said "This will permanently delete this chat conversation. View",
-                    Elements::said " ",
-                    link (),
-                    Elements::said " delete any memories saved during this chat."
-                ]
-            ],
-            AlertDialog::footer [
-                AlertDialog::cancel ([Button::outline ()], [Elements::said "Cancel"]),
-                AlertDialog::action ([Button::destructive ()], [Elements::said "Delete"])
-            ]
-        ])
-    ]
+    export view () =
+        media = [Elements::styled (AlertDialog::media [Elements::icon (shadcn_ui::IconTrash2, "")], "bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive")]
+        desc = [Elements::said "This will permanently delete this chat conversation. View", Elements::said " ", link (), Elements::said " delete any memories saved during this chat."]
+        OverlaySamples::alert ([Button::destructive ()], "Delete Chat", true, media, "Delete chat?", desc, [Button::outline ()], "Cancel", [Button::destructive ()], "Delete")

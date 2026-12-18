@@ -1,25 +1,21 @@
 // Upstream's examples/base/dropdown-menu-radio-icons.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 
 (** Upstream's `dropdown-menu-radio-icons`. *)
 module DropdownMenuRadioIcons
-    choice (icon, value, words) = DropdownMenu::radioItem (value, [Elements::icon (icon, ""), Elements::said words])
+    choice (art, value, words) = DropdownMenu::radioItem (value, [Elements::icon (art, ""), Elements::said words])
 
     (** What the example shows. *)
-    export view () = DropdownMenu::root [
-        DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "Payment Method"])),
-        DropdownMenu::content ("min-w-56", [
-            DropdownMenu::group [
-                DropdownMenu::label [Elements::said "Select Payment Method"],
-                DropdownMenu::radioGroup ("card", [
-                    choice (shadcn_ui::IconCreditCard, "card", "Credit Card"),
-                    choice (shadcn_ui::IconWallet, "paypal", "PayPal"),
-                    choice (shadcn_ui::IconBuilding2, "bank", "Bank Transfer")
-                ])
-            ]
-        ])
-    ]
+    export view () = DropdownMenuSamples::outline ("Payment Method", "min-w-56", [
+        DropdownMenu::group [
+            DropdownMenu::label [Elements::said "Select Payment Method"],
+            DropdownMenu::radioGroup ("card", [
+                choice (shadcn_ui::IconCreditCard, "card", "Credit Card"),
+                choice (shadcn_ui::IconWallet, "paypal", "PayPal"),
+                choice (shadcn_ui::IconBuilding2, "bank", "Bank Transfer")
+            ])
+        ]
+    ])

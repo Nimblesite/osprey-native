@@ -8,30 +8,6 @@ import shadcn_ui::Select
 
 (** Upstream's `select-autocomplete`. *)
 module SelectAutocomplete
-    countries () = [
-        "Argentina",
-        "Australia",
-        "Brazil",
-        "Canada",
-        "China",
-        "Colombia",
-        "Egypt",
-        "France",
-        "Germany",
-        "Italy",
-        "Japan",
-        "Kenya",
-        "Mexico",
-        "New Zealand",
-        "Nigeria",
-        "South Africa",
-        "South Korea",
-        "United Kingdom",
-        "United States"
-    ]
-
-    option name = Select::item (name, [Elements::said name])
-
     trigger () = Elements::named (Elements::styled (Elements::part (shadcn_ui::TagButton, shadcn_ui::SlotSelectTrigger, [shadcn_ui::PropSelectTriggerSize(_0 = shadcn_ui::SelectTriggerSizeDefault)], [
         Elements::styled (Select::value [Elements::said "Select country"], "text-muted-foreground"),
         Elements::icon (shadcn_ui::IconChevronDown, "pointer-events-none text-muted-foreground size-4")
@@ -50,7 +26,7 @@ module SelectAutocomplete
                         ]
                     ]),
                     Elements::named (Elements::plain (shadcn_ui::TagList, "max-h-[524px] overflow-y-auto", [
-                        Select::group (mapList (countries (), option))
+                        Select::group (mapList (SelectSamples::countries (), \name => SelectSamples::option (name, name)))
                     ]), shadcn_ui::OtherRole, "Suggestions")
                 ])
             ]

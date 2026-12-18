@@ -1,61 +1,7 @@
 // Upstream's examples/base/context-menu-demo.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::ContextMenu
-import shadcn_ui::Elements
-
 (** Upstream's `context-menu-demo`. *)
 module ContextMenuDemo
-    (** The dashed box the menu is asked for with the pointer. *)
-    target () = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click here"]),
-        Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press here"])
-    ])
-
-    withShortcut (words, keys) = ContextMenu::item ([], [Elements::said words, ContextMenu::shortcut [Elements::said keys]])
-
-    (** The menu inside "More Tools". *)
-    moreTools () = ContextMenu::sub [
-        ContextMenu::subTrigger [Elements::said "More Tools"],
-        ContextMenu::subContent ("w-44", [
-            ContextMenu::group [
-                ContextMenu::item ([], [Elements::said "Save Page..."]),
-                ContextMenu::item ([], [Elements::said "Create Shortcut..."]),
-                ContextMenu::item ([], [Elements::said "Name Window..."])
-            ],
-            ContextMenu::separator (),
-            ContextMenu::group [ContextMenu::item ([], [Elements::said "Developer Tools"])],
-            ContextMenu::separator (),
-            ContextMenu::group [ContextMenu::item ([ContextMenu::destructive ()], [Elements::said "Delete"])]
-        ])
-    ]
-
-    history () = ContextMenu::group [
-        withShortcut ("Back", "⌘["),
-        Elements::disabled (withShortcut ("Forward", "⌘]"), true),
-        withShortcut ("Reload", "⌘R"),
-        moreTools ()
-    ]
-
-    people () = ContextMenu::group [
-        ContextMenu::radioGroup ("pedro", [
-            ContextMenu::label [Elements::said "People"],
-            ContextMenu::radioItem ("pedro", [Elements::said "Pedro Duarte"]),
-            ContextMenu::radioItem ("colm", [Elements::said "Colm Tuite"])
-        ])
-    ]
-
     (** What the example shows. *)
-    export view () = ContextMenu::root [
-        target (),
-        ContextMenu::content ("w-48", [
-            history (),
-            ContextMenu::separator (),
-            ContextMenu::group [
-                ContextMenu::checkedItem [Elements::said "Show Bookmarks"],
-                ContextMenu::checkboxItem [Elements::said "Show Full URLs"]
-            ],
-            ContextMenu::separator (),
-            people ()
-        ])
-    ]
+    export view () = ContextMenuSamples::demo false

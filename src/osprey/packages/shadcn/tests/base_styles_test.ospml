@@ -18,6 +18,8 @@ module BaseStylesTest
         Success c => design::Colours::hex c
         Error e => e
 
+    hasCls (text, sub) = expect (contains (text, sub), true)
+
     checkPreset preset =
         name = StyleTables::presetName preset
         expect (name == "nova" || name == "rhea", true)
@@ -28,9 +30,9 @@ module BaseStylesTest
         btnProps = [shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline), shadcn_ui::PropButtonSize(_0 = shadcn_ui::ButtonSizeSm)]
         novaBtn = StyleTables::resolved (shadcn_ui::Nova, shadcn_ui::SlotButton, btnProps)
         rheaBtn = StyleTables::resolved (shadcn_ui::Rhea, shadcn_ui::SlotButton, btnProps)
-        expect (contains (novaBtn, "inline-flex"), true)
-        expect (contains (novaBtn, "border-border"), true)
-        expect (contains (rheaBtn, "inline-flex"), true)
+        hasCls (novaBtn, "inline-flex")
+        hasCls (novaBtn, "border-border")
+        hasCls (rheaBtn, "inline-flex")
         expect (novaBtn != rheaBtn, true)
         expect (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnButtonVariantGhost) != "", true)
         expect (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnAccordion), "")
@@ -38,8 +40,8 @@ module BaseStylesTest
         itemClasses = StyleTables::resolved (shadcn_ui::Nova, shadcn_ui::SlotItem, [
             shadcn_ui::PropItemVariant(_0 = shadcn_ui::ItemVariantOutline),
             shadcn_ui::PropItemSize(_0 = shadcn_ui::ItemSizeSm)])
-        expect (contains (itemClasses, "border-border"), true)
-        expect (contains (StyleTables::slotClasses (shadcn_ui::Nova, shadcn_ui::SlotItemContent), "flex-1"), true)
+        hasCls (itemClasses, "border-border")
+        hasCls (StyleTables::slotClasses (shadcn_ui::Nova, shadcn_ui::SlotItemContent), "flex-1")
         expect (StyleTables::slotName shadcn_ui::SlotItemContent, "item-content")
         expect (StyleTables::componentName (StyleTables::slotComponent shadcn_ui::SlotItemContent), "item")
         expect (length (StyleTables::componentSlots shadcn_ui::ComponentItem), 10)
@@ -84,9 +86,10 @@ module BaseStylesTest
         expect (length comps, 64)
         expect (length slots, 398)
         expect (length cns, 447)
-        expect (startsWith (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnMenuTranslucent), "animate-none!"), true)
-        expect (contains (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnMenuTranslucent), "bg-popover/70"), false)
-        expect (StyleTables::classes (shadcn_ui::Rhea, shadcn_ui::CnMenuTranslucent), StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnMenuTranslucent))
+        menuNova = StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnMenuTranslucent)
+        expect (startsWith (menuNova, "animate-none!"), true)
+        expect (contains (menuNova, "bg-popover/70"), false)
+        expect (StyleTables::classes (shadcn_ui::Rhea, shadcn_ui::CnMenuTranslucent), menuNova)
         expect (length (Upstream::dedup (mapList (comps, StyleTables::componentName))), 64)
         namedSlots = filterList (mapList (slots, StyleTables::slotName), \n => n != "")
         expect (length (Upstream::dedup namedSlots), 387)

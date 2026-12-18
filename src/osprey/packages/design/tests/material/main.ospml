@@ -18,9 +18,11 @@ expectBox (comp, part, props, st, mode, check) = match MaterialSystem::style (co
     Error m => expect (m, "expected success")
     Success box => check box
 
+expectHex (colour, want) = expect (Colours::hex colour, want)
+
 testMaterialButton () =
     expectBox ("button", "button", filledProp (), restState (), design::Light, \box =>
-        expect (Colours::hex box.ink, "#FFFFFF")
+        expectHex (box.ink, "#FFFFFF")
         expect (box.corners.topLeft, 20.0)
         expect (box.padding.left, 24.0)
         expect (box.opacity, 1.0))
@@ -31,11 +33,11 @@ testMaterialButton () =
         expect (hasOverlay, true))
     expectBox ("button", "button", "variant=elevated", States::hover, design::Light, \box =>
         expect (length box.shadows, 2)
-        expect (Colours::hex box.ink, "#6750A4")
+        expectHex (box.ink, "#6750A4")
         expect ((listGet box.shadows 1 ?: design::Shadow(x = 0.0, y = 0.0, blur = 0.0, spread = 0.0, colour = Colours::clear (), inset = false)).blur, 6.0))
     expectBox ("button", "button", outlinedProp (), invFocus (), design::Dark, \box =>
-        expect (Colours::hex box.border.colour, "#F2B8B5")
-        expect (Colours::hex box.ring.colour, "#F2B8B5")
+        expectHex (box.border.colour, "#F2B8B5")
+        expectHex (box.ring.colour, "#F2B8B5")
         expect (box.ring.width, 3.0))
     expectBox ("button", "button", "variant=text", States::of [design::Hover, design::FocusVisible, design::Disabled], design::Light, \box =>
         expect (box.opacity, 0.38)
@@ -59,9 +61,9 @@ testMaterialTextField () =
     expectBox ("text-field", "text-field", outlinedProp (), invFocus (), design::Light, \box =>
         expect (box.corners.bottomLeft, 4.0)
         expect (box.border.widths.top, 2.0)
-        expect (Colours::hex box.border.colour, "#B3261E"))
+        expectHex (box.border.colour, "#B3261E"))
     expectBox ("text-field", "text-field-supporting", outlinedProp (), invFocus (), design::Light, \box =>
-        expect (Colours::hex box.ink, "#B3261E"))
+        expectHex (box.ink, "#B3261E"))
     match MaterialSystem::style ("text-field", "unknown-part", filledProp (), restState (), design::Light, 1280)
         Success _ => expect ("ok", "should fail")
         Error msg => expect (contains (msg, "unknown material text-field part"), true)
@@ -104,12 +106,13 @@ ringInk colour = [design::SetRingInk(_0 = colour)]
 
 testConformanceNegativeFixtures () =
     key = pressable ()
+    partFault = \(name, parent, role, want) => expect (firstFault (key(parts = [partOf (name, parent, role, false)]), ringed), want)
     expect (failures (key, ringed), [])
     expect (firstFault (key(parts = []), ringed), "parts: key has none")
-    expect (firstFault (key(parts = [partOf ("", "", design::Group, false)]), ringed), "part: key has an unnamed part")
-    expect (firstFault (key(parts = [partOf ("lid", "ghost", design::Group, false)]), ringed), "part: lid is inside `ghost`, which key does not have")
-    expect (firstFault (key(parts = [partOf ("close", "", design::Button, false)]), ringed), "label: close is a button that asks for no accessible name")
-    expect (firstFault (key(parts = [partOf ("sheet", "", design::Dialog, false)]), ringed), "label: sheet is a dialog that asks for no accessible name")
+    partFault ("", "", design::Group, "part: key has an unnamed part")
+    partFault ("lid", "ghost", design::Group, "part: lid is inside `ghost`, which key does not have")
+    partFault ("close", "", design::Button, "label: close is a button that asks for no accessible name")
+    partFault ("sheet", "", design::Dialog, "label: sheet is a dialog that asks for no accessible name")
     expect (firstFault (key(props = [design::Prop(name = "size", values = ["small"], initial = "huge")]), ringed), "prop: key.size starts as `huge`, which is not one of its values")
     expect (firstFault (key(states = [design::FocusVisible]), ringed), "state: key has a control but no hover style")
     expect (firstFault (key(states = [design::Hover]), ringed), "state: key has a control but no focus-visible style")

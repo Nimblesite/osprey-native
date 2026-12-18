@@ -58,30 +58,24 @@ hosted work =
         fetch _ => measured
     bench work
 
-// The step a host call leaves: the surface kept, its frame read back and the clock moved on. This
-// restates uitest's own bookkeeping because Storage's tests launch with each person's real home
-// folder, while `Drive::launched` fixes its home at `/home/tester`.
-stepped (d, held) = d(drivenSurface = held, drivenSeen = Read::seen (Surfaces::seen (held, d.drivenProgram), held.surfaceAsked), drivenNow = satAdd d.drivenNow 1)
-
 // Storage launched on `platform` for a person whose home is `folder`, opened with `arguments`.
-launchWith (platform, folder, arguments) =
-    start = idling ()
-    given = foldList (arguments, start.drivenSurface, \(held, text) => Surfaces::argued (held, text))
-    hosted (\() => perform Host.drive (stepped (start, ui::Views::quiet (\() => Hosting::opened (given, start.drivenProgram, start.drivenNow, 0, platform, folder, false)))))
+launchWith (platform, folder, arguments) = hosted (\() => perform Host.drive (Drive::launchedAt (idling (), platform, arguments, folder)))
 
 // One host event for the control numbered `ordinal`, delivering `words`.
 controlTouch (d, ordinal, words) = ui::Touch(touchNow = d.drivenNow, touchKind = Hosting::control, touchOrdinal = ordinal, touchWords = words, touchDetail = "", touchX = 0.0, touchY = 0.0, touchDown = false, touchShift = false)
 
-press label = hosted (\() => perform Host.drive (Drive::press (driven, label)))
+driveStep f = hosted (\() => perform Host.drive (f driven))
+
+press label = driveStep (\d => Drive::press (d, label))
 
 // Words sent to the control labelled `label`, as a typed value, a key or a switch's new state.
-typed (label, words) = hosted (\() => perform Host.drive (Drive::choose (driven, label, words)))
+typed (label, words) = driveStep (\d => Drive::choose (d, label, words))
 
 // The capability of `ticket` completed: `ok` with its result `text`, or its reason.
-complete (ticket, ok, text) = hosted (\() => perform Host.drive (Drive::completed (driven, ticket, ok, text)))
+complete (ticket, ok, text) = driveStep (\d => Drive::completed (d, ticket, ok, text))
 
 // The chooser of `ticket` answered with `path`; an empty path cancels it.
-chose path = hosted (\() => perform Host.drive (Drive::chosen (driven, "choose", path)))
+chose path = driveStep (\d => Drive::chosen (d, "choose", path))
 
 // ---- reading the last step's frame ----
 

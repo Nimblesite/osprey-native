@@ -8,18 +8,18 @@ import shadcn_ui::Elements
 module CodeBlockStartLine
 
     (** The code, line by line as the highlighter paints it. *)
-    lines () = [
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "if", CodeSamples::token " (", CodeSamples::token "!", CodeSamples::token "session) {"],
-        CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "redirect", CodeSamples::token "(", CodeSamples::token "\"/login\"", CodeSamples::token ")"],
-        CodeBlock::line [CodeSamples::token "  }"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "projects", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "await", CodeSamples::token " db.project.", CodeSamples::token "findMany", CodeSamples::token "({"],
-        CodeBlock::line [CodeSamples::token "    where: { ownerId: session.user.id },"],
-        CodeBlock::line [CodeSamples::token "    orderBy: { updatedAt: ", CodeSamples::token "\"desc\"", CodeSamples::token " },"],
-        CodeBlock::line [CodeSamples::token "  })"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " <", CodeSamples::token "ProjectList", CodeSamples::token " ", CodeSamples::token "projects", CodeSamples::token "=", CodeSamples::token "{projects} />"],
-        CodeBlock::line [CodeSamples::token "}"]
+    lines () = CodeSamples::rows [
+        ["  ", "if", " (", "!", "session) {"],
+        ["    ", "redirect", "(", "\"/login\"", ")"],
+        ["  }"],
+        [],
+        ["  ", "const", " ", "projects", " ", "=", " ", "await", " db.project.", "findMany", "({"],
+        ["    where: { ownerId: session.user.id },"],
+        ["    orderBy: { updatedAt: ", "\"desc\"", " },"],
+        ["  })"],
+        [],
+        ["  ", "return", " <", "ProjectList", " ", "projects", "=", "{projects} />"],
+        ["}"]
     ]
 
     (** What the example shows: the same code, numbered from 995. *)

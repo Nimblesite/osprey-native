@@ -10,24 +10,21 @@ module CodeBlockAnsi
     output () = join ["$ pnpm test", "✓ src/format.test.ts (4 tests)", "✓ src/parse.test.ts (7 tests)", "✗ src/stream.test.ts (3 tests | 1 failed)", "", "AssertionError: expected 'hello' to be 'hello world'", "", "Tests  1 failed | 13 passed (14)"] "\n"
 
     (** The output as the terminal shows it, line by line: the colour codes are gone, the words remain. *)
-    lines () = [
-        CodeBlock::line [CodeSamples::token "$ pnpm test"],
-        CodeBlock::line [CodeSamples::token "✓", CodeSamples::token " src/format.test.ts ", CodeSamples::token "(4 tests)"],
-        CodeBlock::line [CodeSamples::token "✓", CodeSamples::token " src/parse.test.ts ", CodeSamples::token "(7 tests)"],
-        CodeBlock::line [CodeSamples::token "✗", CodeSamples::token " src/stream.test.ts ", CodeSamples::token "(3 tests | 1 failed)"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "AssertionError: expected 'hello' to be 'hello world'"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "Tests  ", CodeSamples::token "1 failed", CodeSamples::token " | ", CodeSamples::token "13 passed", CodeSamples::token " (14)"]
+    lines () = CodeSamples::rows [
+        ["$ pnpm test"],
+        ["✓", " src/format.test.ts ", "(4 tests)"],
+        ["✓", " src/parse.test.ts ", "(7 tests)"],
+        ["✗", " src/stream.test.ts ", "(3 tests | 1 failed)"],
+        [],
+        ["AssertionError: expected 'hello' to be 'hello world'"],
+        [],
+        ["Tests  ", "1 failed", " | ", "13 passed", " (14)"]
     ]
 
     (** What the example shows. *)
     export view () = Elements::box ("w-full max-w-md", [
         CodeBlock::root ([], [
-            CodeBlock::header [
-                CodeBlock::title [Elements::icon (shadcn_ui::IconTerminal, ""), Elements::said "Terminal"],
-                CodeBlock::actions [CodeBlock::copyButton (output ())]
-            ],
+            CodeSamples::iconCopyHeader (shadcn_ui::IconTerminal, "Terminal", output ()),
             CodeBlock::wrapped (lines ())
         ])
     ])

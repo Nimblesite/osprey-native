@@ -8,24 +8,6 @@ import shadcn_ui::Message
 
 (** Upstream's `code-block-chat`. *)
 module CodeBlockChat
-    code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
-
-    (** The code, line by line as the highlighter paints it. *)
-    lines () = [
-        CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { streamText } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"ai\""],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "async", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "POST", CodeSamples::token "(", CodeSamples::token "request", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "Request", CodeSamples::token ") {"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " { ", CodeSamples::token "messages", CodeSamples::token " } ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "await", CodeSamples::token " request.", CodeSamples::token "json", CodeSamples::token "()"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "result", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "streamText", CodeSamples::token "({"],
-        CodeBlock::line [CodeSamples::token "    model: ", CodeSamples::token "\"anthropic/claude-sonnet-4.5\"", CodeSamples::token ","],
-        CodeBlock::line [CodeSamples::token "    messages,"],
-        CodeBlock::line [CodeSamples::token "  })"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " result.", CodeSamples::token "toUIMessageStreamResponse", CodeSamples::token "()"],
-        CodeBlock::line [CodeSamples::token "}"]
-    ]
-
     (** What the example shows: a question, and an answer with a block of code in it. *)
     export view () = Elements::box ("flex w-full max-w-md flex-col gap-4 text-sm", [
         Message::root ([Message::end ()], [
@@ -37,11 +19,8 @@ module CodeBlockChat
             Elements::styled (Message::content [
                 Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Create a route handler that returns the stream:"]),
                 CodeBlock::root ([], [
-                    CodeBlock::header [
-                        CodeBlock::title [Elements::said "app/api/chat/route.ts"],
-                        CodeBlock::actions [CodeBlock::copyButton (code ())]
-                    ],
-                    CodeBlock::content (lines ())
+                    CodeSamples::copyHeader ("app/api/chat/route.ts", CodeSamples::streamRouteCode ""),
+                    CodeBlock::content (CodeSamples::streamRouteLines (false, ""))
                 ]),
                 Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "The client reads it with useChat."])
             ], "gap-3")

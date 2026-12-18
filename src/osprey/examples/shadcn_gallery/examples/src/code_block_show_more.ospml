@@ -9,50 +9,47 @@ module CodeBlockShowMore
     export code () = join ["\"use client\"", "", "import * as React from \"react\"", "import { useChat } from \"@ai-sdk/react\"", "", "import { Button } from \"@/components/ui/button\"", "import { Input } from \"@/components/ui/input\"", "", "export function Chat() {", "  const [input, setInput] = React.useState(\"\")", "  const { messages, sendMessage, status } = useChat()", "", "  return (", "    <div className=\"flex flex-col gap-4\">", "      {messages.map((message) => (", "        <div key={message.id}>", "          {message.parts.map((part, index) =>", "            part.type === \"text\" ? <p key={index}>{part.text}</p> : null", "          )}", "        </div>", "      ))}", "      <form", "        onSubmit={(event) => {", "          event.preventDefault()", "          sendMessage({ text: input })", "          setInput(\"\")", "        }}", "      >", "        <Input value={input} onChange={(event) => setInput(event.target.value)} />", "        <Button disabled={status !== \"ready\"}>Send</Button>", "      </form>", "    </div>", "  )", "}"] "\n"
 
     (** The code, line by line as the highlighter paints it. *)
-    export lines () = [
-        CodeBlock::line [CodeSamples::token "\"use client\""],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "import", CodeSamples::token " ", CodeSamples::token "*", CodeSamples::token " ", CodeSamples::token "as", CodeSamples::token " React ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"react\""],
-        CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { useChat } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"@ai-sdk/react\""],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { Button } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"@/components/ui/button\""],
-        CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { Input } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"@/components/ui/input\""],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "Chat", CodeSamples::token "() {"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " [", CodeSamples::token "input", CodeSamples::token ", ", CodeSamples::token "setInput", CodeSamples::token "] ", CodeSamples::token "=", CodeSamples::token " React.", CodeSamples::token "useState", CodeSamples::token "(", CodeSamples::token "\"\"", CodeSamples::token ")"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " { ", CodeSamples::token "messages", CodeSamples::token ", ", CodeSamples::token "sendMessage", CodeSamples::token ", ", CodeSamples::token "status", CodeSamples::token " } ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "useChat", CodeSamples::token "()"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " ("],
-        CodeBlock::line [CodeSamples::token "    <", CodeSamples::token "div", CodeSamples::token " ", CodeSamples::token "className", CodeSamples::token "=", CodeSamples::token "\"flex flex-col gap-4\"", CodeSamples::token ">"],
-        CodeBlock::line [CodeSamples::token "      {messages.", CodeSamples::token "map", CodeSamples::token "((", CodeSamples::token "message", CodeSamples::token ") ", CodeSamples::token "=>", CodeSamples::token " ("],
-        CodeBlock::line [CodeSamples::token "        <", CodeSamples::token "div", CodeSamples::token " ", CodeSamples::token "key", CodeSamples::token "=", CodeSamples::token "{message.id}>"],
-        CodeBlock::line [CodeSamples::token "          {message.parts.", CodeSamples::token "map", CodeSamples::token "((", CodeSamples::token "part", CodeSamples::token ", ", CodeSamples::token "index", CodeSamples::token ") ", CodeSamples::token "=>"],
-        CodeBlock::line [CodeSamples::token "            part.type ", CodeSamples::token "===", CodeSamples::token " ", CodeSamples::token "\"text\"", CodeSamples::token " ", CodeSamples::token "?", CodeSamples::token " <", CodeSamples::token "p", CodeSamples::token " ", CodeSamples::token "key", CodeSamples::token "=", CodeSamples::token "{index}>{part.text}</", CodeSamples::token "p", CodeSamples::token "> ", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "null"],
-        CodeBlock::line [CodeSamples::token "          )}"],
-        CodeBlock::line [CodeSamples::token "        </", CodeSamples::token "div", CodeSamples::token ">"],
-        CodeBlock::line [CodeSamples::token "      ))}"],
-        CodeBlock::line [CodeSamples::token "      <", CodeSamples::token "form"],
-        CodeBlock::line [CodeSamples::token "        ", CodeSamples::token "onSubmit", CodeSamples::token "=", CodeSamples::token "{(", CodeSamples::token "event", CodeSamples::token ") ", CodeSamples::token "=>", CodeSamples::token " {"],
-        CodeBlock::line [CodeSamples::token "          event.", CodeSamples::token "preventDefault", CodeSamples::token "()"],
-        CodeBlock::line [CodeSamples::token "          ", CodeSamples::token "sendMessage", CodeSamples::token "({ text: input })"],
-        CodeBlock::line [CodeSamples::token "          ", CodeSamples::token "setInput", CodeSamples::token "(", CodeSamples::token "\"\"", CodeSamples::token ")"],
-        CodeBlock::line [CodeSamples::token "        }}"],
-        CodeBlock::line [CodeSamples::token "      >"],
-        CodeBlock::line [CodeSamples::token "        <", CodeSamples::token "Input", CodeSamples::token " ", CodeSamples::token "value", CodeSamples::token "=", CodeSamples::token "{input} ", CodeSamples::token "onChange", CodeSamples::token "=", CodeSamples::token "{(", CodeSamples::token "event", CodeSamples::token ") ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "setInput", CodeSamples::token "(event.target.value)} />"],
-        CodeBlock::line [CodeSamples::token "        <", CodeSamples::token "Button", CodeSamples::token " ", CodeSamples::token "disabled", CodeSamples::token "=", CodeSamples::token "{status ", CodeSamples::token "!==", CodeSamples::token " ", CodeSamples::token "\"ready\"", CodeSamples::token "}>Send</", CodeSamples::token "Button", CodeSamples::token ">"],
-        CodeBlock::line [CodeSamples::token "      </", CodeSamples::token "form", CodeSamples::token ">"],
-        CodeBlock::line [CodeSamples::token "    </", CodeSamples::token "div", CodeSamples::token ">"],
-        CodeBlock::line [CodeSamples::token "  )"],
-        CodeBlock::line [CodeSamples::token "}"]
+    export lines () = CodeSamples::rows [
+        ["\"use client\""],
+        [],
+        ["import", " ", "*", " ", "as", " React ", "from", " ", "\"react\""],
+        ["import", " { useChat } ", "from", " ", "\"@ai-sdk/react\""],
+        [],
+        ["import", " { Button } ", "from", " ", "\"@/components/ui/button\""],
+        ["import", " { Input } ", "from", " ", "\"@/components/ui/input\""],
+        [],
+        ["export", " ", "function", " ", "Chat", "() {"],
+        ["  ", "const", " [", "input", ", ", "setInput", "] ", "=", " React.", "useState", "(", "\"\"", ")"],
+        ["  ", "const", " { ", "messages", ", ", "sendMessage", ", ", "status", " } ", "=", " ", "useChat", "()"],
+        [],
+        ["  ", "return", " ("],
+        ["    <", "div", " ", "className", "=", "\"flex flex-col gap-4\"", ">"],
+        ["      {messages.", "map", "((", "message", ") ", "=>", " ("],
+        ["        <", "div", " ", "key", "=", "{message.id}>"],
+        ["          {message.parts.", "map", "((", "part", ", ", "index", ") ", "=>"],
+        ["            part.type ", "===", " ", "\"text\"", " ", "?", " <", "p", " ", "key", "=", "{index}>{part.text}</", "p", "> ", ":", " ", "null"],
+        ["          )}"],
+        ["        </", "div", ">"],
+        ["      ))}"],
+        ["      <", "form"],
+        ["        ", "onSubmit", "=", "{(", "event", ") ", "=>", " {"],
+        ["          event.", "preventDefault", "()"],
+        ["          ", "sendMessage", "({ text: input })"],
+        ["          ", "setInput", "(", "\"\"", ")"],
+        ["        }}"],
+        ["      >"],
+        ["        <", "Input", " ", "value", "=", "{input} ", "onChange", "=", "{(", "event", ") ", "=>", " ", "setInput", "(event.target.value)} />"],
+        ["        <", "Button", " ", "disabled", "=", "{status ", "!==", " ", "\"ready\"", "}>Send</", "Button", ">"],
+        ["      </", "form", ">"],
+        ["    </", "div", ">"],
+        ["  )"],
+        ["}"]
     ]
 
     (** What the example shows: the code cut to a few lines while the state is "closed", whole once the button makes it "open". *)
     export view () =
         block = CodeBlock::root ([], [
-            CodeBlock::header [
-                CodeBlock::title [Elements::said "components/chat.tsx"],
-                CodeBlock::actions [CodeBlock::copyButton (code ())]
-            ],
+            CodeSamples::copyHeader ("components/chat.tsx", code ()),
             // The code is cut while the state is "closed", whole once "open", as upstream's class name says.
             CodeBlock::disclosureContent (CodeBlock::numbered (lines ()), ""),
             Elements::styled (CodeBlock::footer [CodeBlock::showMoreButton ()], "justify-center")

@@ -7,35 +7,18 @@ import shadcn_ui::Elements
 
 (** Upstream's `code-block-demo`. *)
 module CodeBlockDemo
-    code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    system: \"You are a helpful assistant. Answer in one short paragraph.\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
+    systemLine () = "You are a helpful assistant. Answer in one short paragraph."
 
     (** The button that downloads the code as a file. *)
     downloadButton () = Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconDownload, "Download")
-
-    (** The code, line by line as the highlighter paints it, rows 5 to 9 highlighted. *)
-    lines () = [
-            CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { streamText } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"ai\""],
-            CodeBlock::line [Elements::said "\n"],
-            CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "async", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "POST", CodeSamples::token "(", CodeSamples::token "request", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "Request", CodeSamples::token ") {"],
-            CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " { ", CodeSamples::token "messages", CodeSamples::token " } ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "await", CodeSamples::token " request.", CodeSamples::token "json", CodeSamples::token "()"],
-            CodeBlock::line [Elements::said "\n"],
-            CodeBlock::highlighted [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "result", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "streamText", CodeSamples::token "({"],
-            CodeBlock::highlighted [CodeSamples::token "    model: ", CodeSamples::token "\"anthropic/claude-sonnet-4.5\"", CodeSamples::token ","],
-            CodeBlock::highlighted [CodeSamples::token "    system: ", CodeSamples::token "\"You are a helpful assistant. Answer in one short paragraph.\"", CodeSamples::token ","],
-            CodeBlock::highlighted [CodeSamples::token "    messages,"],
-            CodeBlock::highlighted [CodeSamples::token "  })"],
-            CodeBlock::line [Elements::said "\n"],
-            CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " result.", CodeSamples::token "toUIMessageStreamResponse", CodeSamples::token "()"],
-            CodeBlock::line [CodeSamples::token "}"]
-    ]
 
     (** What the example shows. *)
     export view () =
         block = CodeBlock::root ([], [
             CodeBlock::header [
                 CodeBlock::title [Elements::icon (shadcn_ui::IconFileCode, ""), Elements::said "app/api/chat/route.ts"],
-                CodeBlock::actions [CodeBlock::wrapButton (), downloadButton (), CodeBlock::copyButton (code ())]
+                CodeBlock::actions [CodeBlock::wrapButton (), downloadButton (), CodeBlock::copyButton (CodeSamples::streamRouteCode (systemLine ()))]
             ],
-            CodeBlock::wrapContent (CodeBlock::numbered (lines ()))
+            CodeBlock::wrapContent (CodeBlock::numbered (CodeSamples::streamRouteLines (true, systemLine ())))
         ])
         CodeBlock::withWrapping (Elements::box ("w-full max-w-lg", [block]), false)

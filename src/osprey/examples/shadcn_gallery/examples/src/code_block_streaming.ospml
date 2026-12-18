@@ -7,90 +7,45 @@ import shadcn_ui::Elements
 
 (** Upstream's `code-block-streaming`. *)
 module CodeBlockStreaming
-
     (** The first block of the stream: a hook, numbered. *)
-    hook () =
-        code = join ["export function useDebounce<T>(value: T, delay = 300) {", "  const [debounced, setDebounced] = React.useState(value)", "", "  React.useEffect(() => {", "    const timeout = setTimeout(() => setDebounced(value), delay)", "    return () => clearTimeout(timeout)", "  }, [value, delay])", "", "  return debounced", "}"] "\n"
-        CodeBlock::root ([], [
-            CodeBlock::header [
-                CodeBlock::title [Elements::said "hooks/use-debounce.ts"],
-                CodeBlock::actions [CodeBlock::copyButton code]
-            ],
-            CodeBlock::numbered [
-                CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "useDebounce", CodeSamples::token "<", CodeSamples::token "T", CodeSamples::token ">(", CodeSamples::token "value", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "T", CodeSamples::token ", ", CodeSamples::token "delay", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "300", CodeSamples::token ") {"],
-                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " [", CodeSamples::token "debounced", CodeSamples::token ", ", CodeSamples::token "setDebounced", CodeSamples::token "] ", CodeSamples::token "=", CodeSamples::token " React.", CodeSamples::token "useState", CodeSamples::token "(value)"],
-                CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [CodeSamples::token "  React.", CodeSamples::token "useEffect", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " {"],
-                CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "timeout", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "setTimeout", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "setDebounced", CodeSamples::token "(value), delay)"],
-                CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "return", CodeSamples::token " () ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "clearTimeout", CodeSamples::token "(timeout)"],
-                CodeBlock::line [CodeSamples::token "  }, [value, delay])"],
-                CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " debounced"],
-                CodeBlock::line [CodeSamples::token "}"]
-            ]
-        ])
+    hook () = CodeBlock::root ([], [
+        CodeSamples::copyHeader ("hooks/use-debounce.ts", CodeSamples::debounceCode ()),
+        CodeBlock::numbered (CodeSamples::debounceLines ())
+    ])
 
     (** The second block: a command, as it was written. *)
     command () = CodeBlock::root ([], [CodeBlock::content [
-        CodeBlock::line [CodeSamples::token "pnpm", CodeSamples::token " ", CodeSamples::token "dlx", CodeSamples::token " ", CodeSamples::token "shadcn@latest", CodeSamples::token " ", CodeSamples::token "add", CodeSamples::token " ", CodeSamples::token "code-block"]
+        CodeSamples::tokens ["pnpm", " ", "dlx", " ", "shadcn@latest", " ", "add", " ", "code-block"]
     ]])
 
     (** The third block: a patch, each row marked added or removed by its first character. *)
     patch () =
         source = join ["export function Search() {", "  const [query, setQuery] = React.useState(\"\")", "  const results = useSearch(query)", "  const debounced = useDebounce(query, 300)", "  const results = useSearch(debounced)", "", "  return <SearchResults results={results} />", "}"] "\n"
         CodeBlock::root ([], [
-            CodeBlock::header [
-                CodeBlock::title [Elements::said "components/search.tsx"],
-                CodeBlock::actions [CodeBlock::copyButton source]
-            ],
+            CodeSamples::copyHeader ("components/search.tsx", source),
             CodeBlock::numbered [
-                CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "Search", CodeSamples::token "() {"],
-                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " [", CodeSamples::token "query", CodeSamples::token ", ", CodeSamples::token "setQuery", CodeSamples::token "] ", CodeSamples::token "=", CodeSamples::token " React.", CodeSamples::token "useState", CodeSamples::token "(", CodeSamples::token "\"\"", CodeSamples::token ")"],
-                CodeBlock::removed [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "results", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "useSearch", CodeSamples::token "(query)"],
-                CodeBlock::added [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "debounced", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "useDebounce", CodeSamples::token "(query, ", CodeSamples::token "300", CodeSamples::token ")"],
-                CodeBlock::added [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "results", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "useSearch", CodeSamples::token "(debounced)"],
-                CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " <", CodeSamples::token "SearchResults", CodeSamples::token " ", CodeSamples::token "results", CodeSamples::token "=", CodeSamples::token "{results} />"],
-                CodeBlock::line [CodeSamples::token "}"]
+                CodeSamples::tokens ["export", " ", "function", " ", "Search", "() {"],
+                CodeSamples::tokens ["  ", "const", " [", "query", ", ", "setQuery", "] ", "=", " React.", "useState", "(", "\"\"", ")"],
+                CodeSamples::removedTokens ["  ", "const", " ", "results", " ", "=", " ", "useSearch", "(query)"],
+                CodeSamples::addedTokens ["  ", "const", " ", "debounced", " ", "=", " ", "useDebounce", "(query, ", "300", ")"],
+                CodeSamples::addedTokens ["  ", "const", " ", "results", " ", "=", " ", "useSearch", "(debounced)"],
+                CodeSamples::blank (),
+                CodeSamples::tokens ["  ", "return", " <", "SearchResults", " ", "results", "=", "{results} />"],
+                CodeSamples::tokens ["}"]
             ]
         ])
 
     (** The fourth block: a route, rows 5 to 8 highlighted. *)
-    route () =
-        code = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
-        CodeBlock::root ([], [
-            CodeBlock::header [
-                CodeBlock::title [Elements::said "app/api/chat/route.ts"],
-                CodeBlock::actions [CodeBlock::copyButton code]
-            ],
-            CodeBlock::numbered [
-                CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { streamText } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"ai\""],
-                CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "async", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "POST", CodeSamples::token "(", CodeSamples::token "request", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "Request", CodeSamples::token ") {"],
-                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " { ", CodeSamples::token "messages", CodeSamples::token " } ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "await", CodeSamples::token " request.", CodeSamples::token "json", CodeSamples::token "()"],
-                CodeBlock::line [Elements::said "\n"],
-                CodeBlock::highlighted [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "result", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "streamText", CodeSamples::token "({"],
-                CodeBlock::highlighted [CodeSamples::token "    model: ", CodeSamples::token "\"anthropic/claude-sonnet-4.5\"", CodeSamples::token ","],
-                CodeBlock::highlighted [CodeSamples::token "    messages,"],
-                CodeBlock::highlighted [CodeSamples::token "  })"],
-                CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " result.", CodeSamples::token "toUIMessageStreamResponse", CodeSamples::token "()"],
-                CodeBlock::line [CodeSamples::token "}"]
-            ]
-        ])
+    route () = CodeBlock::root ([], [
+        CodeSamples::copyHeader ("app/api/chat/route.ts", CodeSamples::streamRouteCode ""),
+        CodeBlock::numbered (CodeSamples::streamRouteLines (true, ""))
+    ])
 
     (** The fifth block: a setting, as it was written. *)
-    setting () =
-        code = "AI_GATEWAY_API_KEY=your-api-key"
-        CodeBlock::root ([], [
-            CodeBlock::header [
-                CodeBlock::title [Elements::said ".env.local"],
-                CodeBlock::actions [CodeBlock::copyButton code]
-            ],
-            CodeBlock::content [
-            CodeBlock::line [CodeSamples::token "AI_GATEWAY_API_KEY", CodeSamples::token "=", CodeSamples::token "your-api-key"]
-            ]
-        ])
+    setting () = CodeBlock::root ([], [
+        CodeSamples::copyHeader (".env.local", "AI_GATEWAY_API_KEY=your-api-key"),
+        CodeBlock::content [CodeSamples::tokens ["AI_GATEWAY_API_KEY", "=", "your-api-key"]]
+    ])
 
     (** What the example shows: the whole stream, and the button that plays it again. *)
     export view () = Elements::box ("flex w-full max-w-md flex-col gap-4", [

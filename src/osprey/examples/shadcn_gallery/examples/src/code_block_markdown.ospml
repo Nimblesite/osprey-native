@@ -13,23 +13,6 @@ module CodeBlockMarkdown
     (** A few words in code among the prose, as the markdown writer styles them. *)
     snippet text = Elements::styled (Elements::plain (shadcn_ui::TagCode, "", [Elements::said text]), "rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]")
 
-    (** The code of the answer. *)
-    code () = join ["export function useDebounce<T>(value: T, delay = 300) {", "  const [debounced, setDebounced] = React.useState(value)", "", "  React.useEffect(() => {", "    const timeout = setTimeout(() => setDebounced(value), delay)", "    return () => clearTimeout(timeout)", "  }, [value, delay])", "", "  return debounced", "}"] "\n"
-
-    (** The code, line by line as the highlighter paints it. *)
-    lines () = [
-        CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "useDebounce", CodeSamples::token "<", CodeSamples::token "T", CodeSamples::token ">(", CodeSamples::token "value", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "T", CodeSamples::token ", ", CodeSamples::token "delay", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "300", CodeSamples::token ") {"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " [", CodeSamples::token "debounced", CodeSamples::token ", ", CodeSamples::token "setDebounced", CodeSamples::token "] ", CodeSamples::token "=", CodeSamples::token " React.", CodeSamples::token "useState", CodeSamples::token "(value)"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "  React.", CodeSamples::token "useEffect", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " {"],
-        CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "timeout", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "setTimeout", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "setDebounced", CodeSamples::token "(value), delay)"],
-        CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "return", CodeSamples::token " () ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "clearTimeout", CodeSamples::token "(timeout)"],
-        CodeBlock::line [CodeSamples::token "  }, [value, delay])"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " debounced"],
-        CodeBlock::line [CodeSamples::token "}"]
-    ]
-
     (** A block of the answer the markdown writer sets a little apart from what follows it. *)
     apart one = Elements::styled (one, "mb-4")
 
@@ -53,9 +36,9 @@ module CodeBlockMarkdown
                     apart (CodeBlock::root ([], [
                         CodeBlock::header [
                             CodeBlock::title [Elements::said "tsx"],
-                            CodeBlock::actions [CodeBlock::copyButtonOff (code (), false)]
+                            CodeBlock::actions [CodeBlock::copyButtonOff (CodeSamples::debounceCode (), false)]
                         ],
-                        CodeBlock::content (lines ())
+                        CodeBlock::content (CodeSamples::debounceLines ())
                     ])),
                     Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Pass the debounced value to your fetch instead of the raw input."])
                 ])

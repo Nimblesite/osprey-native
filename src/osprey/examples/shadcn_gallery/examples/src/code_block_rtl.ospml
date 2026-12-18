@@ -12,13 +12,10 @@ module CodeBlockRtl
     export view () = Elements::box ("flex w-full max-w-md flex-col gap-3 text-sm", [
         Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "ثبّت الحزم، ثم شغّل خادم التطوير."]),
         CodeBlock::root ([], [
-            CodeBlock::header [
-                CodeBlock::title [Elements::icon (shadcn_ui::IconTerminal, ""), Elements::said "الطرفية"],
-                CodeBlock::actions [CodeBlock::copyButton (code ())]
-            ],
-            CodeBlock::numbered [
-                CodeBlock::line [CodeSamples::token "pnpm", CodeSamples::token " ", CodeSamples::token "add", CodeSamples::token " ", CodeSamples::token "ai", CodeSamples::token " ", CodeSamples::token "@ai-sdk/react", CodeSamples::token " ", CodeSamples::token "zod"],
-                CodeBlock::line [CodeSamples::token "pnpm", CodeSamples::token " ", CodeSamples::token "dev"]
-            ]
+            CodeSamples::iconCopyHeader (shadcn_ui::IconTerminal, "الطرفية", code ()),
+            CodeBlock::numbered (CodeSamples::rows [
+                ["pnpm", " ", "add", " ", "ai", " ", "@ai-sdk/react", " ", "zod"],
+                ["pnpm", " ", "dev"]
+            ])
         ])
     ])

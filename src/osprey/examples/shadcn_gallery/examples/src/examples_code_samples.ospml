@@ -9,17 +9,92 @@ module CodeSamples
     (** A word of the code as the highlighter paints it: in a span of its own. *)
     export token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
 
+    (** A blank line inside a code block. *)
+    export blank () = CodeBlock::line [Elements::said "\n"]
+
+    (** A normal line of highlighted tokens. *)
+    export tokens parts = CodeBlock::line (mapList (parts, token))
+
+    (** An added diff line of highlighted tokens. *)
+    export addedTokens parts = CodeBlock::added (mapList (parts, token))
+
+    (** A removed diff line of highlighted tokens. *)
+    export removedTokens parts = CodeBlock::removed (mapList (parts, token))
+
+    (** A highlighted line of tokens. *)
+    export highlightedTokens parts = CodeBlock::highlighted (mapList (parts, token))
+
+    (** Lines of highlighted tokens, where an empty list renders a blank line. *)
+    export rows lines = mapList (lines, \parts => if isEmpty parts => blank () else tokens parts)
+
+    (** A header with a plain title and a copy button for `code`. *)
+    export copyHeader (title, code) = CodeBlock::header [
+        CodeBlock::title [Elements::said title],
+        CodeBlock::actions [CodeBlock::copyButton code]
+    ]
+
+    (** A header with an icon, title and a copy button for `code`. *)
+    export iconCopyHeader (icon, title, code) = CodeBlock::header [
+        CodeBlock::title [Elements::icon (icon, ""), Elements::said title],
+        CodeBlock::actions [CodeBlock::copyButton code]
+    ]
+
     (** `app/api/chat/route.ts`, with the stream's options on one line. *)
     export route () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "  const result = streamText({ model: \"anthropic/claude-sonnet-4.5\", messages })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
 
     (** `route ()`, line by line as the highlighter paints it. *)
-    export routeLines () = [
-        CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
-        CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
-        CodeBlock::line [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({ model: ", token "\"anthropic/claude-sonnet-4.5\"", token ", messages })"],
-        CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
-        CodeBlock::line [token "}"]
+    export routeLines () = rows [
+        ["import", " { streamText } ", "from", " ", "\"ai\""],
+        [],
+        ["export", " ", "async", " ", "function", " ", "POST", "(", "request", ":", " ", "Request", ") {"],
+        ["  ", "const", " { ", "messages", " } ", "=", " ", "await", " request.", "json", "()"],
+        ["  ", "const", " ", "result", " ", "=", " ", "streamText", "({ model: ", "\"anthropic/claude-sonnet-4.5\"", ", messages })"],
+        [],
+        ["  ", "return", " result.", "toUIMessageStreamResponse", "()"],
+        ["}"]
     ]
+
+    (** `hooks/use-debounce.ts`, shared by the markdown and streaming examples. *)
+    export debounceCode () = join ["export function useDebounce<T>(value: T, delay = 300) {", "  const [debounced, setDebounced] = React.useState(value)", "", "  React.useEffect(() => {", "    const timeout = setTimeout(() => setDebounced(value), delay)", "    return () => clearTimeout(timeout)", "  }, [value, delay])", "", "  return debounced", "}"] "\n"
+
+    (** `debounceCode ()`, line by line as the highlighter paints it. *)
+    export debounceLines () = rows [
+        ["export", " ", "function", " ", "useDebounce", "<", "T", ">(", "value", ":", " ", "T", ", ", "delay", " ", "=", " ", "300", ") {"],
+        ["  ", "const", " [", "debounced", ", ", "setDebounced", "] ", "=", " React.", "useState", "(value)"],
+        [],
+        ["  React.", "useEffect", "(() ", "=>", " {"],
+        ["    ", "const", " ", "timeout", " ", "=", " ", "setTimeout", "(() ", "=>", " ", "setDebounced", "(value), delay)"],
+        ["    ", "return", " () ", "=>", " ", "clearTimeout", "(timeout)"],
+        ["  }, [value, delay])"],
+        [],
+        ["  ", "return", " debounced"],
+        ["}"]
+    ]
+
+    (** `app/api/chat/route.ts` with multi-line options (optional `system` line). *)
+    export streamRouteCode systemLine =
+        middle = if systemLine == "" => [] else ["    system: \"${systemLine}\","]
+        join (listConcat (listConcat ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\","] middle) ["    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"]) "\n"
+
+    markRow (highlighted, parts) = if highlighted => highlightedTokens parts else tokens parts
+
+    (** `streamRouteCode`, line by line, with the options block either highlighted or plain. *)
+    export streamRouteLines (highlighted, systemLine) =
+        systemRow = if systemLine == "" => [] else [markRow (highlighted, ["    system: ", "\"${systemLine}\"", ","])]
+        listConcat (listConcat (rows [
+            ["import", " { streamText } ", "from", " ", "\"ai\""],
+            [],
+            ["export", " ", "async", " ", "function", " ", "POST", "(", "request", ":", " ", "Request", ") {"],
+            ["  ", "const", " { ", "messages", " } ", "=", " ", "await", " request.", "json", "()"],
+            []
+        ]) (listConcat [
+            markRow (highlighted, ["  ", "const", " ", "result", " ", "=", " ", "streamText", "({"]),
+            markRow (highlighted, ["    model: ", "\"anthropic/claude-sonnet-4.5\"", ","])
+        ] (listConcat systemRow [
+            markRow (highlighted, ["    messages,"]),
+            markRow (highlighted, ["  })"])
+        ]))) (rows [
+            [],
+            ["  ", "return", " result.", "toUIMessageStreamResponse", "()"],
+            ["}"]
+        ])

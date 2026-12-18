@@ -128,6 +128,14 @@ pub(crate) fn alert(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_close()
 }
 
+fn emit_muted_member(cx: &mut Cx<'_>, node: &Tree, member: &str) -> Result<(), String> {
+    let text = tree::string(node, member);
+    if !text.is_empty() {
+        emit_muted(cx, text)?;
+    }
+    Ok(())
+}
+
 pub(crate) fn section(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_card(cx, "separator", false)?;
     cabi::frame_open("StackPanel", 0)?;
@@ -136,10 +144,7 @@ pub(crate) fn section(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     for item in tree::list(node, "children") {
         view::node(cx, item)?;
     }
-    let footer = tree::string(node, "footer");
-    if !footer.is_empty() {
-        emit_muted(cx, footer)?;
-    }
+    emit_muted_member(cx, node, "footer")?;
     cabi::frame_close()?;
     cabi::frame_close()
 }
@@ -155,10 +160,7 @@ pub(crate) fn screen(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_i64("Grid.Column", 0)?;
     emit_title(cx, node, Some(20.0))?;
-    let subtitle = tree::string(node, "subtitle");
-    if !subtitle.is_empty() {
-        emit_muted(cx, subtitle)?;
-    }
+    emit_muted_member(cx, node, "subtitle")?;
     cabi::frame_close()?;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_i64("Grid.Column", 1)?;
@@ -438,10 +440,7 @@ pub(crate) fn tabs(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         return refused(cx, "tabs have no event ordinal".to_owned());
     };
     let entries = tree::list(node, "tabs");
-    let keys: Vec<Option<String>> = entries
-        .iter()
-        .map(|entry| Some(tree::string(entry, "key").to_owned()))
-        .collect();
+    let keys = crate::view_controls::item_keys(entries);
     open_selector(cx, "TabControl", event, keys, tree::string(node, "selected").to_owned())?;
     for entry in entries {
         cabi::frame_open("TabItem", 0)?;

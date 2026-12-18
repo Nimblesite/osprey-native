@@ -68,10 +68,11 @@ fn a_scenes_pointer_and_keys_reach_the_application(app: &mut TestAppContext) {
         click_count: 1,
         first_mouse: false,
     };
-    let presses = sends(cx, &|cx| {
-        cx.simulate_event(pressed(MouseButton::Left, inside, Modifiers::shift()))
-    });
-    assert!(presses >= 1, "a press is sent");
+    let check_press = |cx: &mut gpui_kit::VisualTestContext, button, mods, msg: &str| {
+        let count = sends(cx, &|cx| cx.simulate_event(pressed(button, inside, mods)));
+        assert!(count >= 1, "{msg}");
+    };
+    check_press(cx, MouseButton::Left, Modifiers::shift(), "a press is sent");
     let dragged = sends(cx, &|cx| {
         cx.simulate_event(MouseMoveEvent {
             position: at(40., 40.),
@@ -104,11 +105,7 @@ fn a_scenes_pointer_and_keys_reach_the_application(app: &mut TestAppContext) {
         hovered < 4 + 4,
         "hover is sent at most once a frame, not per movement: {hovered}"
     );
-
-    let secondary = sends(cx, &|cx| {
-        cx.simulate_event(pressed(MouseButton::Right, inside, Modifiers::none()))
-    });
-    assert!(secondary >= 1, "a secondary click is sent");
+    check_press(cx, MouseButton::Right, Modifiers::none(), "a secondary click is sent");
 
     cx.simulate_click(inside, Modifiers::none());
     cx.run_until_parked();

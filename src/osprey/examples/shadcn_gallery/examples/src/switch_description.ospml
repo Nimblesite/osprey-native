@@ -7,11 +7,17 @@ import shadcn_ui::Switches
 
 (** Upstream's `switch-description`. *)
 module SwitchDescription
-    (** What the example shows. *)
-    export view () = Elements::styled (Field::root ([Field::horizontal ()], [
+    (** A setting reading `label` over `desc`, switched by `switch`. *)
+    export described (label, desc, switch) = Field::root ([Field::horizontal ()], [
         Field::content [
-            Field::label [Elements::said "Share across devices"],
-            Field::description [Elements::said "Focus is shared across devices, and turns off when you leave the app."]
+            Field::label [Elements::said label],
+            Field::description [Elements::said desc]
         ],
-        Switches::root ([], "Share across devices")
-    ]), "max-w-sm")
+        switch
+    ])
+
+    (** A setting reading `label` over `desc`, with its switch. *)
+    export setting (label, desc) = Elements::styled (described (label, desc, Switches::root ([], label)), "max-w-sm")
+
+    (** What the example shows. *)
+    export view () = setting ("Share across devices", "Focus is shared across devices, and turns off when you leave the app.")

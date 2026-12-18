@@ -7,25 +7,19 @@ import shadcn_ui::Switches
 
 (** Upstream's `switch-choice-card`. *)
 module SwitchChoiceCard
-    share () = Field::label [
+    (** A card titled `title` over `desc`, switched by the switch `switch` makes. *)
+    card (title, desc, switch) = Field::label [
         Field::root ([Field::horizontal ()], [
             Field::content [
-                Field::title [Elements::said "Share across devices"],
-                Field::description [Elements::said "Focus is shared across devices, and turns off when you leave the app."]
+                Field::title [Elements::said title],
+                Field::description [Elements::said desc]
             ],
-            Switches::root ([], "Share across devicesFocus is shared across devices, and turns off when you leave the app.")
-        ])
-    ]
-
-    notify () = Field::label [
-        Field::root ([Field::horizontal ()], [
-            Field::content [
-                Field::title [Elements::said "Enable notifications"],
-                Field::description [Elements::said "Receive notifications when focus mode is enabled or disabled."]
-            ],
-            Switches::checked ([], "Enable notificationsReceive notifications when focus mode is enabled or disabled.")
+            switch ([], "${title}${desc}")
         ])
     ]
 
     (** What the example shows. *)
-    export view () = Elements::styled (Field::group [share (), notify ()], "w-full max-w-sm")
+    export view () = Elements::styled (Field::group [
+        card ("Share across devices", "Focus is shared across devices, and turns off when you leave the app.", Switches::root),
+        card ("Enable notifications", "Receive notifications when focus mode is enabled or disabled.", Switches::checked)
+    ], "w-full max-w-sm")

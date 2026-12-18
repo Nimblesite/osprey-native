@@ -6,9 +6,11 @@ import shadcn_ui::Toggle
 
 (** Upstream's `toggle-text`. *)
 module ToggleText
+    (** A toggle in `looks` showing `icon` styled `look` before `word`, called `label`. *)
+    export iconed (looks, icon, look, word, label) = Elements::called (Toggle::root (looks, [
+        Elements::icon (icon, look),
+        Elements::said word
+    ]), label)
+
     (** What the example shows. *)
-    export view () =
-        Elements::called (Toggle::root ([], [
-            Elements::icon (shadcn_ui::IconItalic, ""),
-            Elements::said "Italic"
-        ]), "Toggle italic")
+    export view () = iconed ([], shadcn_ui::IconItalic, "", "Italic", "Toggle italic")

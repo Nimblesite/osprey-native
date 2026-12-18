@@ -1,14 +1,12 @@
 // Upstream's examples/base/toggle-demo.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
 import shadcn_ui::Toggle
 
 (** Upstream's `toggle-demo`. *)
 module ToggleDemo
+    (** A small outlined bookmark toggle reading `word`. *)
+    export bookmark word = ToggleText::iconed ([Toggle::sm (), Toggle::outline ()], shadcn_ui::IconBookmark, "group-aria-pressed/toggle:fill-foreground", word, "Toggle bookmark")
+
     (** What the example shows. *)
-    export view () =
-        Elements::called (Toggle::root ([Toggle::sm (), Toggle::outline ()], [
-            Elements::icon (shadcn_ui::IconBookmark, "group-aria-pressed/toggle:fill-foreground"),
-            Elements::said "Bookmark"
-        ]), "Toggle bookmark")
+    export view () = bookmark "Bookmark"

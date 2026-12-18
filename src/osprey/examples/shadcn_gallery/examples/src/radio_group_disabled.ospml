@@ -7,17 +7,12 @@ import shadcn_ui::RadioGroup
 
 (** Upstream's `radio-group-disabled`. *)
 module RadioGroupDisabled
-    row (value, label) = Field::root ([Field::horizontal ()], [
-        RadioGroup::item (value, label),
-        Elements::styled (Field::label [Elements::said label], "font-normal")
-    ])
-
     (** What the example shows. *)
     export view () = Elements::styled (RadioGroup::root ("option2", [
         Field::disabled (Field::root ([Field::horizontal ()], [
             Elements::disabled (RadioGroup::item ("option1", "Disabled"), true),
             Elements::styled (Field::label [Elements::said "Disabled"], "font-normal")
         ])),
-        row ("option2", "Option 2"),
-        row ("option3", "Option 3")
+        RadioGroupFieldset::row ("option2", "Option 2"),
+        RadioGroupFieldset::row ("option3", "Option 3")
     ]), "w-fit")

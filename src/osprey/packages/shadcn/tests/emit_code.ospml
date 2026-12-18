@@ -121,17 +121,28 @@ module EmitCode
         true => "offOn ()"
         false => "[${join (mapList (p.values, \v => "${prefix}${CatalogGen::valCtor (p, v)}")) ", "}]"
 
-    typedValues p = "mapList (${choicesExpr ("", p)}, \\v => ${p.pvCtor}(_0 = v))"
+    typedValues p = if
+        p.isBool => "flags (\\v => ${p.pvCtor}(_0 = v))"
+        join p.values "," == "bottom,top,left,right" => "sides ()"
+        else => "mapList (${choicesExpr ("", p)}, \\v => ${p.pvCtor}(_0 = v))"
 
-    compValuesArm (comp : CompSpec) = match isEmpty comp.props
-        true => []
-        false => ["        Comp${comp.ctor} => [${join (mapList (comp.props, typedValues)) ", "}]"]
+    compValuesArm (comp : CompSpec) = if
+        isEmpty comp.props => []
+        comp.ctor == "DropdownMenu" => ["        CompDropdownMenu | CompContextMenu => menuVals ()"]
+        comp.ctor == "ContextMenu" => []
+        else => ["        Comp${comp.ctor} => [${join (mapList (comp.props, typedValues)) ", "}]"]
 
     (** Generates `src/osprey/packages/shadcn/src/prop_values.ospml` (`PropValues::forComponent`, `chosen` and `same`). *)
     export emitPropValuesOspml (spec : CatalogSpec) =
         arms = flat (mapList (spec.components, compValuesArm))
         header = "// Generated from pinned shadcn@4.24.1 by tests/emit_code.ospml [SHADCN-TYPED]. Do not edit by hand.\nnamespace shadcn\n\n(** Parses Tailwind `data-[prop=value]` attributes once into `PropValue` and compares `PropValue`s by union. *)\nmodule PropValues"
-        valuesFor = "    offOn () = [false, true]\n\n    // One list per prop, in the order of `Names::componentProps` and its values.\n    valuesFor comp = match comp\n${join arms "\n"}\n        _ => []"
+        helpers = join [
+        "    offOn () = [false, true]",
+        "    flags make = mapList (offOn (), make)",
+        "    sides () = mapList ([Bottom, Top, Left, Right], \\v => SideIs(_0 = v))",
+        "    menuVals () = [mapList ([MenuDefault, MenuDestructive], \\v => MenuVariantIs(_0 = v)), flags (\\v => InsetIs(_0 = v)), sides ()]"
+        ] "\n"
+        valuesFor = "${helpers}\n\n    // One list per prop, in the order of `Names::componentProps` and its values.\n    valuesFor comp = match comp\n${join arms "\n"}\n        _ => []"
         after = "    at (values, i) = match listGet values i\n        Error _ => Error(message = \"none\")\n        Success v => Success(value = v)\n\n    after (texts, choices, text, i) = match at (texts, i)\n        Error why => Error(message = why)\n        Success found => match found == text\n            true => at (choices, i)\n            false => after (texts, choices, text, satAdd i 1)"
         dChosen = doc ("The one of `choices` standing where `text` stands in `texts`.", "print \"${interp "PropValues::chosen ([\"sm\", \"lg\"], [1, 2], \"lg\") ?: 0"}\"", "2")
         chosenFn = "${dChosen}\n    export chosen (texts, choices, text) = after (texts, choices, text, 0)"
@@ -163,7 +174,10 @@ module EmitCode
         "${header}\n\n${join fns "\n"}\n"
 
     // ---- capi/src/parse.ospml ----
-    pickExpr p = "pick (given, \"${p.name}\", ${choicesExpr ("shadcn::", p)})"
+    pickExpr p = if
+        p.isBool => "flag (given, \"${p.name}\")"
+        join p.values "," == "bottom,top,left,right" => "side given"
+        else => "pick (given, \"${p.name}\", ${choicesExpr ("shadcn::", p)})"
 
     countWord n = match n
         1 => "one"
@@ -177,16 +191,16 @@ module EmitCode
         made = match listConcat (bindPartField (hasParts, true)) (mapList (comp.props, \p => bindProp (true, p)))
             [] => "shadcn::${comp.ctor}"
             binds => "shadcn::${comp.ctor}(${join binds ", "})"
-        value = match isEmpty fields
-            true => "Success(value = ${made})"
-            false => "${countWord (length fields)} (${join (mapList (comp.props, pickExpr)) ", "}, \\(${join fields ", "}) => ${made})"
-        given = match isEmpty fields
-            true => "_"
-            false => "given"
         reader = match hasParts
-            true => "ShadcnParseParts::parse${comp.ctor} part, \\(p, ${given})"
-            false => "single (\"${comp.name}\", part), \\(_, ${given})"
-        "        \"${comp.name}\" => built (shadcn::Comp${comp.ctor}, props, ${reader} => ${value})"
+            true => "ShadcnParseParts::parse${comp.ctor} part"
+            false => "single (\"${comp.name}\", part)"
+        if
+            isEmpty fields && hasParts => "        \"${comp.name}\" => plain (shadcn::Comp${comp.ctor}, props, ${reader}, \\p => ${made})"
+            comp.ctor == "DropdownMenu" || comp.ctor == "ContextMenu" => "        \"${comp.name}\" => menu (shadcn::Comp${comp.ctor}, props, ${reader}, \\(p, variant, inset, s) => shadcn::${comp.ctor}(part = p, variant = variant, inset = inset, side = s))"
+            isEmpty fields => "        \"${comp.name}\" => built (shadcn::Comp${comp.ctor}, props, ${reader}, \\(_, _) => Success(value = ${made}))"
+            else =>
+                partBind = if hasParts => "p" else "_"
+                "        \"${comp.name}\" => built (shadcn::Comp${comp.ctor}, props, ${reader}, \\(${partBind}, given) => ${countWord (length fields)} (${join (mapList (comp.props, pickExpr)) ", "}, \\(${join fields ", "}) => ${made}))"
 
     // The emitted line that takes the first value or stops at its fault.
     useFirst () = "        use x <- then a"
@@ -273,7 +287,15 @@ module EmitCode
     "",
     "    four (a, b, c, d, make) =",
     useFirst (),
-    "        three (b, c, d, \\(y, z, w) => make (x, y, z, w))"
+    "        three (b, c, d, \\(y, z, w) => make (x, y, z, w))",
+    "",
+    "    flag (given, key) = pick (given, key, offOn ())",
+    "",
+    "    side given = pick (given, \"side\", [shadcn::Bottom, shadcn::Top, shadcn::Left, shadcn::Right])",
+    "",
+    "    plain (id, props, part, make) = built (id, props, part, \\(p, _) => Success(value = make p))",
+    "",
+    "    menu (id, props, part, make) = built (id, props, part, \\(p, given) => three (pick (given, \"variant\", [shadcn::MenuDefault, shadcn::MenuDestructive]), flag (given, \"inset\"), side given, \\(v, i, s) => make (p, v, i, s)))"
     ] "\n"
 
     (** Generates `src/osprey/packages/shadcn/capi/src/parse.ospml`. *)

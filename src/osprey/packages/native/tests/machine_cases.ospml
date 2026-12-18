@@ -51,7 +51,7 @@ nativeElement (machine, label) = match Lists::find (Canvases::semantics machine,
     Error _ => nativeBlank ()
 
 // The blank accessible element a missing label or unannounce scene entry reads as.
-nativeBlank () = ui::Accessible(accessRole = ui::Unannounced, accessLabel = "", accessLeft = 0.0, accessTop = 0.0, accessWidth = 0.0, accessHeight = 0.0, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessSelected = false, accessMovable = false)
+nativeBlank () = accessItem (ui::Unannounced, "", 0.0, 0.0, 0.0, false)
 
 // Whether `e` is the element announcing `label`.
 nativeLabelled label = \e => e.accessLabel == label
@@ -153,7 +153,8 @@ machineCaseCanvasUseCase () = withNativeFixture (\fresh =>
     reopened = Canvases::act (dismissed, "Menu", 0.5)
     option = nativePoint (nativeElement (reopened, "Two"), 0.5)
     held = Canvases::pointer (reopened, option.nativeX, option.nativeY, true)
-    forEachList ([{ name = "selected", down = false, chosen = true, x = option.nativeX, y = option.nativeY }, { name = "level", down = false, chosen = false, x = option.nativeX, y = option.nativeY }, { name = "selected", down = true, chosen = false, x = option.nativeX, y = option.nativeY }, { name = "selected", down = false, chosen = false, x = 5.0, y = 5.0 }], \probe => expect (Canvases::chooses (held, probe.name, probe.x, probe.y, probe.down), probe.chosen))
+    choiceProbe = \(name, down, chosen, x, y) => { name = name, down = down, chosen = chosen, x = x, y = y }
+    forEachList ([choiceProbe ("selected", false, true, option.nativeX, option.nativeY), choiceProbe ("level", false, false, option.nativeX, option.nativeY), choiceProbe ("selected", true, false, option.nativeX, option.nativeY), choiceProbe ("selected", false, false, 5.0, 5.0)], \probe => expect (Canvases::chooses (held, probe.name, probe.x, probe.y, probe.down), probe.chosen))
     chosen = Canvases::act (reopened, "Two", 0.5)
     expect (nativeLabels chosen, menuPressLevel)
     expect (nativeLetters (chosen, "Choice two"), true)

@@ -28,21 +28,23 @@ type Ranked =
     name : string
     rank : int
 // [UI-COMPONENTS-MATH]: each layout variant preserves its semantic children.
+mathCase (layout, encoded) = { layout = layout, encoded = encoded }
+
 mathSamples () =
     x = ui::Sym "x"
     two = ui::Num "2"
     [
-    { layout = x, encoded = "{\"kind\":\"sym\",\"text\":\"x\"}" },
-    { layout = two, encoded = "{\"kind\":\"num\",\"text\":\"2\"}" },
-    { layout = ui::Seq [], encoded = "{\"kind\":\"seq\",\"items\":[]}" },
-    { layout = ui::Sup x two, encoded = "{\"kind\":\"sup\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}" },
-    { layout = ui::Sub x two, encoded = "{\"kind\":\"sub\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}" },
-    { layout = ui::Frac two x, encoded = "{\"kind\":\"frac\",\"top\":{\"kind\":\"num\",\"text\":\"2\"},\"bottom\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-    { layout = ui::Root x, encoded = "{\"kind\":\"root\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-    { layout = ui::Binder "∀" [x] x, encoded = "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[{\"kind\":\"sym\",\"text\":\"x\"}],\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-    { layout = ui::Op "=" x two, encoded = "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}" },
-    { layout = ui::Paren x, encoded = "{\"kind\":\"paren\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
-    { layout = ui::Big "∑" (ui::Num "0") (ui::Sym "n") x, encoded = "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"0\"},\"upper\":{\"kind\":\"sym\",\"text\":\"n\"},\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}" },
+    mathCase (x, "{\"kind\":\"sym\",\"text\":\"x\"}"),
+    mathCase (two, "{\"kind\":\"num\",\"text\":\"2\"}"),
+    mathCase (ui::Seq [], "{\"kind\":\"seq\",\"items\":[]}"),
+    mathCase (ui::Sup x two, "{\"kind\":\"sup\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}"),
+    mathCase (ui::Sub x two, "{\"kind\":\"sub\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}"),
+    mathCase (ui::Frac two x, "{\"kind\":\"frac\",\"top\":{\"kind\":\"num\",\"text\":\"2\"},\"bottom\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
+    mathCase (ui::Root x, "{\"kind\":\"root\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
+    mathCase (ui::Binder "∀" [x] x, "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[{\"kind\":\"sym\",\"text\":\"x\"}],\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
+    mathCase (ui::Op "=" x two, "{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}"),
+    mathCase (ui::Paren x, "{\"kind\":\"paren\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
+    mathCase (ui::Big "∑" (ui::Num "0") (ui::Sym "n") x, "{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"0\"},\"upper\":{\"kind\":\"sym\",\"text\":\"n\"},\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
     ]
 test ("mathematics encodes every layout variant without flattening", \() => ui::Runtime::checked (\() =>
     forEachList (mathSamples (), \sample => expect (Doc::write (Maths::encode sample.layout), sample.encoded))))
@@ -437,8 +439,7 @@ test ("documents, lists, themes and slice writes are read totally", \() => ui::R
     expectPresence (doc, [flagEntry ("b", true), flagEntry ("c", false)])
     expect (length (Doc::members doc), 2)
     expect (length (Doc::members JsonNull), 0)
-    expect (Lists::all ([2, 4], \n => n > 1), true)
-    expect (Lists::all ([2, 0], \n => n > 1), false)
+    forEachList ([{ nums = [2, 4], want = true }, { nums = [2, 0], want = false }], \row => expect (Lists::all (row.nums, \n => n > 1), row.want))
     expect (join (Lists::flatten [["a"], [], ["b", "c"]]) "", "abc")
     expect (named "canvas", "#FFFFFF")
     expect (named "ink", "none")
@@ -549,9 +550,11 @@ test ("presentation frames explicitly disable viewport sizing by default", \() =
     binds (drawnOf framed, 1)
     // A plain frame tells no authored size, and its style record says why: no viewport sizing, scrolling or selection group.
     styleMembers = insideTold (memberTold (membersOf framed, "style"))
-    expectRead (\name => memberCount (styleMembers, name, 1), [intEntry ("width", 0), intEntry ("height", 0)])
+    expect (memberCount (styleMembers, "width", 1), 0)
+    expect (memberCount (styleMembers, "height", 1), 0)
     expect (memberCount (styleMembers, "viewportHeightInset", 0), 0 - 1)
-    expectRead (\name => memberFlag (styleMembers, name, true), [flagEntry ("scrollY", false), flagEntry ("selectionGroup", false)])))
+    expect (memberFlag (styleMembers, "scrollY", true), false)
+    expect (memberFlag (styleMembers, "selectionGroup", true), false)))
 
 test ("presentation frames preserve exact dimensions and inner control provenance", \() => ui::Runtime::checked (\() =>
     base = Frames::plain

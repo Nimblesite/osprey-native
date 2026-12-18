@@ -25,7 +25,14 @@ etched e = "${e.etchCode} ${e.etchIndex} ${e.etchX} ${e.etchY} ${e.etchW} ${e.et
 etchedAt (rows, index) = etched (etchAt (rows, index))
 
 // Each probe's row at `probe.index`, spelt as `probe.spelled`, so one table names every row a case reads.
+etchProbe (index, spelled) = { index = index, spelled = spelled }
 expectEtches (rows, probes) = forEachList (probes, \probe => expect (etchedAt (rows, probe.index), probe.spelled))
+
+demoRect depth = Scenes::rect (1.0, 2.0, 3.0, 4.0, 0.5, Scenes::rgb (255, 0, 0), depth)
+demoDisc (colour, depth) = Scenes::disc (5.0, 6.0, 7.0, colour, depth)
+demoStrip () = Scenes::strip ([0.0, 0.0, 10.0, 10.0], Scenes::rgb (0, 255, 0), 2.0, 1)
+demoSprite (angle, depth) = Scenes::sprite (1, 8.0, 9.0, 2.0, 2.0, angle, Scenes::rgb (255, 255, 255), depth)
+demoGlyphs () = Scenes::glyphs ("Score 3", 1.0, 1.0, 12.0, Scenes::rgb (0, 0, 0), 3)
 
 // The row a single `shape` draws, spelt as `spelled`.
 expectShape (shape, spelled) = expect (etchedAt (ui::Streams::etches shape, 0), spelled)
@@ -83,17 +90,17 @@ depthsOf walked = join (mapList (walked.walkSketches, \drawn => "${depthOf (list
 // atlas index, glyph text inline, and one input binding.
 (** a scene's shapes cross as flat typed rows. *)
 sceneCaseASceneEncodesItsPrimitivesAsFlat () =
-    drawn = [Scenes::rect (1.0, 2.0, 3.0, 4.0, 0.5, Scenes::rgb (255, 0, 0), 0), Scenes::disc (5.0, 6.0, 7.0, Scenes::rgba (0, 0, 255, 128), 1), Scenes::strip ([0.0, 0.0, 10.0, 10.0], Scenes::rgb (0, 255, 0), 2.0, 1), Scenes::sprite (1, 8.0, 9.0, 2.0, 2.0, 0.0, Scenes::rgb (255, 255, 255), 2), Scenes::glyphs ("Score 3", 1.0, 1.0, 12.0, Scenes::rgb (0, 0, 0), 3)]
+    drawn = [demoRect 0, demoDisc (Scenes::rgba (0, 0, 255, 128), 1), demoStrip (), demoSprite (0.0, 2), demoGlyphs ()]
     held = Ui::column [Ui::button ("Pause", "pause", probe::Load), Ui::scene (320.0, 200.0, ["bird", "hawk"], drawn, probe::Typed)]
     walked = drawnOf held
     rows = firstRows walked
     expect (length walked.walkSketches, 1)
     // The scene's record is told after the button's rows, and its sketch names that record's row.
     expect ((firstSketch walked ?: blankSketched ()).sketchedRow, 13)
-    expectEtches (rows, [{ index = 0, spelled = "20 13 320.0 200.0 1.0 0.0 0.0 0 0 " }, { index = 1, spelled = "21 0 0.0 0.0 0.0 0.0 0.0 0 0 bird" }, { index = 2, spelled = "21 0 0.0 0.0 0.0 0.0 0.0 0 0 hawk" }])
+    expectEtches (rows, [etchProbe (0, "20 13 320.0 200.0 1.0 0.0 0.0 0 0 "), etchProbe (1, "21 0 0.0 0.0 0.0 0.0 0.0 0 0 bird"), etchProbe (2, "21 0 0.0 0.0 0.0 0.0 0.0 0 0 hawk")])
     shapes = shapeRows walked
     expect (codesOf shapes, "0,1,2,7,7,3,4")
-    expectEtches (shapes, [{ index = 0, spelled = "0 0 1.0 2.0 3.0 4.0 0.5 4278190335 0 " }, { index = 1, spelled = "1 0 5.0 6.0 7.0 0.0 0.0 65408 1 " }])
+    expectEtches (shapes, [etchProbe (0, "0 0 1.0 2.0 3.0 4.0 0.5 4278190335 0 "), etchProbe (1, "1 0 5.0 6.0 7.0 0.0 0.0 65408 1 ")])
     expect ((etchAt (shapes, 2)).etchIndex, 2)
     expect ((etchAt (shapes, 5)).etchIndex, 1)
     expect ((etchAt (shapes, 6)).etchText, "Score 3")
@@ -139,9 +146,9 @@ sceneCaseAPathEncodesItsStepsOutlinePaint () =
     expect (etched head, "5 7 0.0 0.0 1.0 0.0 0.0 0 0 ")
     // Move, line, curve, cubic and its continuation, arc, polygon and its three corners, close; then outline, paint and two tints.
     expect (codesOf rows, "5,8,8,8,8,7,8,8,7,7,7,8,9,10,11,11,5,8,9,7,7,10,11")
-    expectEtches (rows, [{ index = 6, spelled = "8 4 30.0 30.0 0.0 9.0 9.0 2 0 " }, { index = 7, spelled = "8 5 0.0 0.0 0.0 0.0 0.0 0 3 " }, { index = 12, spelled = "9 0 0.0 0.0 0.0 0.0 0.0 0 0 " }, { index = 13, spelled = "10 1 180.0 0.7 1.0 0.0 0.0 1 0 " }, { index = 15, spelled = "11 1 0.0 1.0 0.5 1.0 0.0 0 0 " }])
+    expectEtches (rows, [etchProbe (6, "8 4 30.0 30.0 0.0 9.0 9.0 2 0 "), etchProbe (7, "8 5 0.0 0.0 0.0 0.0 0.0 0 3 "), etchProbe (12, "9 0 0.0 0.0 0.0 0.0 0.0 0 0 "), etchProbe (13, "10 1 180.0 0.7 1.0 0.0 0.0 1 0 "), etchProbe (15, "11 1 0.0 1.0 0.5 1.0 0.0 0 0 ")])
     stroked = ui::Streams::etches (listGet drawn 1 ?: sampleDisc ())
-    expectEtches (stroked, [{ index = 0, spelled = "5 1 10.0 200.0 0.9 0.0 0.0 0 1 " }, { index = 2, spelled = "9 1 1.0 0.0 0.0 0.0 0.0 1 2 " }, { index = 3, spelled = "7 0 4.0 0.0 0.0 0.0 0.0 0 0 " }, { index = 4, spelled = "7 0 2.0 0.0 0.0 0.0 0.0 0 0 " }, { index = 6, spelled = "11 0 1.0 0.0 0.0 0.5 0.0 0 0 " }])
+    expectEtches (stroked, [etchProbe (0, "5 1 10.0 200.0 0.9 0.0 0.0 0 1 "), etchProbe (2, "9 1 1.0 0.0 0.0 0.0 0.0 1 2 "), etchProbe (3, "7 0 4.0 0.0 0.0 0.0 0.0 0 0 "), etchProbe (4, "7 0 2.0 0.0 0.0 0.0 0.0 0 0 "), etchProbe (6, "11 0 1.0 0.0 0.0 0.5 0.0 0 0 ")])
 
 (** a scene binding delivers keys, pointer positions and its region's size in scene units. *)
 sceneCaseASceneBindingDeliversKeysAndPointer () =
@@ -185,8 +192,7 @@ sceneCaseAFrameEventDeliversItsElapsedSeconds () =
 // [UI-SCENE]: the animate request turns the host's frame clock on or off.
 (** an animate request carries its on flag. *)
 sceneCaseAnAnimateRequestCarriesItsOnFlag () =
-    expect (rowsOf (Requests::ask ("clock:1", ui::Animate(animated = true))), "0/21/clock:1;1/1/")
-    expect (rowsOf (Requests::ask ("clock:2", ui::Animate(animated = false))), "0/21/clock:2;1/0/")
+    forEachList ([{ ticket = "clock:1", on = true, want = "0/21/clock:1;1/1/" }, { ticket = "clock:2", on = false, want = "0/21/clock:2;1/0/" }], \row => expect (rowsOf (Requests::ask (row.ticket, ui::Animate(animated = row.on))), row.want))
 
 occurrences (names, name) = length (range (0, length names) |> fold [] (\(found, index) => Pick::either ((listGet names index ?: "") == name, listAppend found index, found)))
 
@@ -268,7 +274,7 @@ sceneCaseAStartContextCarriesALinuxOr () =
 (** product-specific work is a host call with its namespace and arguments. *)
 sceneCaseProductSpecificWorkIsAHostCall () = expectHostCall (ui::HostCall(hostNamespace = "probe", hostOperation = "read-config", hostArguments = [ui::Header(headerName = "paths", headerValue = "app.toml")], hostTimeout = 500, hostLimit = 128, hostSlice = "prefs"), "job:7", "0/11/job:7;1/0/probe;2/0/read-config;3/0/paths;3/0/app.toml;4/500/;5/128/;6/0/prefs")
 
-streamScene () = Ui::column [Ui::button ("Pause", "pause", probe::Load), Ui::scene (320.0, 200.0, ["bird"], [Scenes::rect (1.0, 2.0, 3.0, 4.0, 0.5, Scenes::rgb (255, 0, 0), 1), Scenes::strip ([0.0, 0.0, 10.0, 10.0], Scenes::rgb (0, 255, 0), 2.0, 1), Scenes::disc (5.0, 6.0, 7.0, Scenes::rgb (0, 0, 255), 2), Scenes::glyphs ("Score 3", 1.0, 1.0, 12.0, Scenes::rgb (0, 0, 0), 3), Scenes::sprite (1, 8.0, 9.0, 2.0, 2.0, 0.25, Scenes::rgb (255, 255, 255), 4)], probe::Typed)]
+streamScene () = Ui::column [Ui::button ("Pause", "pause", probe::Load), Ui::scene (320.0, 200.0, ["bird"], [demoRect 1, demoStrip (), demoDisc (Scenes::rgb (0, 0, 255), 2), demoGlyphs (), demoSprite (0.25, 4)], probe::Typed)]
 
 // [NATIVE-SHM-SCENE]: every shape crosses as a row in drawing order, marker and atlas first.
 (** a scene's shapes all cross as rows in drawing order. *)
@@ -352,7 +358,7 @@ sceneCaseAStripCarriesItsPointsAsRows () =
     strip = Scenes::strip ([0.0, 0.0, 1.0, 1.0], 9, 1.0, 4)
     rows = ui::Streams::etches strip
     expect (length rows, 3)
-    expectEtches (rows, [{ index = 0, spelled = "2 2 0.0 0.0 1.0 0.0 0.0 9 4 " }, { index = 1, spelled = "7 0 0.0 0.0 0.0 0.0 0.0 0 0 " }, { index = 2, spelled = "7 0 1.0 1.0 0.0 0.0 0.0 0 0 " }])
+    expectEtches (rows, [etchProbe (0, "2 2 0.0 0.0 1.0 0.0 0.0 9 4 "), etchProbe (1, "7 0 0.0 0.0 0.0 0.0 0.0 0 0 "), etchProbe (2, "7 0 1.0 1.0 0.0 0.0 0.0 0 0 ")])
 
 // [UI-STORE]: completions, lifecycle phases and frames reach `update`, and an event of unknown kind is refused without change.
 (** a surface delivers completions, phases and frames and refuses unknown kinds. *)
@@ -384,18 +390,20 @@ sceneCaseTogglesAndPickersDeliverTheirOwnValue () =
 
 // [UI-COMPONENTS]: progress, swatches, alerts, prominent buttons and leading asides keep every told member.
 (** progress, swatches, alerts, prominent buttons and leading asides tell. *)
+childWant (index, wanted) = { index = index, wanted = wanted }
+
 sceneCaseProgressSwatchesAlertsProminentButtonsAndLeading () =
     held = Ui::column [ui::Progress(label = "P", detail = "d"), ui::Swatch(name = "S", light = "#fff", dark = "#000"), ui::Alert(title = "A", message = "m", visible = true, dismiss = probe::Load), Ui::action ("Go", "play", ui::Prominent, true, probe::Increment), Ui::aside (Ui::text "p", ui::Leading, Ui::text "c", 300, probe::Typed)]
     binds (drawnOf held, 3)
     expectToldChildren (held, [
-    { index = 0, wanted = "{kind=\"progress\",label=\"P\",detail=\"d\"}" },
+    childWant (0, "{kind=\"progress\",label=\"P\",detail=\"d\"}"),
     // A swatch tells both of its colours, one for each appearance.
-    { index = 1, wanted = "{kind=\"swatch\",name=\"S\",light=\"#fff\",dark=\"#000\"}" },
+    childWant (1, "{kind=\"swatch\",name=\"S\",light=\"#fff\",dark=\"#000\"}"),
     // A visible alert keeps its dismissal binding.
-    { index = 2, wanted = "{kind=\"alert\",title=\"A\",message=\"m\",visible=?true,event=#0}" },
-    { index = 3, wanted = "{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"prominent\",enabled=?true,event=#1}" },
+    childWant (2, "{kind=\"alert\",title=\"A\",message=\"m\",visible=?true,event=#0}"),
+    childWant (3, "{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"prominent\",enabled=?true,event=#1}"),
     // A leading aside tells its side, its pane and its column, 300 points wide, with the splitter's binding after them.
-    { index = 4, wanted = "{kind=\"aside\",side=\"leading\",pane={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"c\",role=\"body\",tone=\"primary\"},width=#300,least=#260,most=#640,keep=#340,event=#2}" } ])
+    childWant (4, "{kind=\"aside\",side=\"leading\",pane={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"c\",role=\"body\",tone=\"primary\"},width=#300,least=#260,most=#640,keep=#340,event=#2}") ])
     delivers (held, [tapOf probe::Load, tapOf probe::Increment, sizeOf probe::Typed])
 
 // A drawn meter's clamped amount and total, checked against what its amount clamps to.

@@ -192,14 +192,16 @@ spelledName (name, part) = match name
     _ => "${name}=${part}"
 
 // One told value spelt as one string — its name, then its value marked by its kind — so a single expectation reads a whole record and every member.
+spelledItems items = join (mapList (items, spelled)) ","
+
 spelled told = match told
     ui::ToldText name text => spelledName (name, "\"${text}\"")
     ui::ToldCount name value => spelledName (name, "#${value}")
     ui::ToldReal name value => spelledName (name, "~${value}")
     ui::ToldFlag name on => spelledName (name, "?${on}")
-    ui::ToldRecord name members => spelledName (name, "{${join (mapList (members, spelled)) ","}}")
-    ui::ToldList name items => spelledName (name, "[${join (mapList (items, spelled)) ","}]")
-    ui::ToldScene name members sketch => spelledName (name, "{scene ${sketch.sketchWidth}x${sketch.sketchHeight}x${sketch.sketchZoom},${join (mapList (members, spelled)) ","}}")
+    ui::ToldRecord name members => spelledName (name, "{${spelledItems members}}")
+    ui::ToldList name items => spelledName (name, "[${spelledItems items}]")
+    ui::ToldScene name members sketch => spelledName (name, "{scene ${sketch.sketchWidth}x${sketch.sketchHeight}x${sketch.sketchZoom},${spelledItems members}}")
 
 // `node`'s one told record, as Tell walks it.
 toldOf : ui::Node<probe::Act> -> ui::Told
@@ -244,11 +246,13 @@ ownControls members = match memberText (members, "kind") == ""
     true => []
     false => [ui::ToldRecord(recordName = "", members = members)]
 
+recordControls members = listConcat (ownControls members) (Lists::flatten (mapList (members, controlsOf)))
+
 // Every component record in a told tree, depth first: a record with a `kind` member is one.
 controlsOf told = match told
     ui::ToldList _ items => Lists::flatten (mapList (items, controlsOf))
-    ui::ToldRecord _ members => listConcat (ownControls members) (Lists::flatten (mapList (members, controlsOf)))
-    ui::ToldScene _ members _ => listConcat (ownControls members) (Lists::flatten (mapList (members, controlsOf)))
+    ui::ToldRecord _ members => recordControls members
+    ui::ToldScene _ members _ => recordControls members
     _ => []
 
 // The words a control carries: the first of its label, title or text members.

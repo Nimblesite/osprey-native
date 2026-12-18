@@ -1,7 +1,7 @@
 // [SHADCN-GALLERY-SAME] Shared builders for `select-*` and `combobox-*` examples.
 namespace shadcn_examples
 
-import shadcn_ui::Combobox
+import shadcn_ui::ComboboxOptions
 import shadcn_ui::Elements
 import shadcn_ui::Select
 
@@ -26,19 +26,11 @@ module ComboboxSamples
     (** The five frameworks used across `combobox-*` examples. *)
     export frameworks () = ["Next.js", "SvelteKit", "Nuxt.js", "Remix", "Astro"]
 
-    (** One `<ComboboxItem value>{item}</ComboboxItem>`. *)
-    export item text = Combobox::item (text, [Elements::said text])
+    (** The framework options shared by the examples. *)
+    export frameworkBox (chosen, input) =
+        ComboboxOptions::picker (chosen, input, "No items found.", mapList (frameworks (), ComboboxOptions::textItem))
 
-    (** Standard framework `<ComboboxContent>` list. *)
-    export frameworkListing () = Combobox::content ("", [
-        Combobox::empty [Elements::said "No items found."],
-        Combobox::list (mapList (frameworks (), item))
-    ])
-
-    (** Standard framework `<Combobox>` with chosen values and trigger/input. *)
-    export frameworkBox (chosen, input) = Combobox::root (chosen, [input, frameworkListing ()])
-
-    region (name, cities, divided) = Combobox::group (listConcat [Combobox::label [Elements::said name], Combobox::collection (mapList (cities, item))] (if divided => [Combobox::separator ()] else []))
+    region (name, cities, divided) = ComboboxOptions::labelledGroup (name, mapList (cities, ComboboxOptions::textItem), divided)
 
     (** The three timezone regions shared by `combobox-groups` and `combobox-input-group`. *)
     export timezoneRegions divided = [
@@ -48,4 +40,4 @@ module ComboboxSamples
     ]
 
     (** Empty-state + region list for timezone combobox content. *)
-    export timezoneKids divided = [Combobox::empty [Elements::said "No timezones found."], Combobox::list (timezoneRegions divided)]
+    export timezoneKids divided = ComboboxOptions::listing ("No timezones found.", timezoneRegions divided)

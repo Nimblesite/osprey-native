@@ -3,6 +3,7 @@ namespace shadcn_examples
 
 import shadcn_ui::Button
 import shadcn_ui::Combobox
+import shadcn_ui::ComboboxOptions
 import shadcn_ui::Elements
 
 (** Upstream's `combobox-popup`. *)
@@ -16,7 +17,7 @@ module ComboboxPopup
             Combobox::content ("", [
                 Combobox::bare "Search",
                 Combobox::empty [Elements::said "No items found."],
-                Combobox::list (listConcat [ComboboxSamples::item prompt] (mapList (SelectSamples::countries (), ComboboxSamples::item)))
+                Combobox::list (listPrepend (mapList (SelectSamples::countries (), ComboboxOptions::textItem)) (ComboboxOptions::textItem prompt))
             ])
         ])
     ]

@@ -1,0 +1,66 @@
+// [SHADCN-COMPONENTS] Shared Combobox option, group and popup assembly.
+namespace shadcn_ui
+
+(** Assembles Combobox lists and their controls. *)
+module ComboboxOptions
+    (** An option whose text is also its value.
+
+    # Examples
+
+    ```osprey
+    print (ComboboxOptions::textItem "Paris").slots
+    ```
+
+    ```output
+    [SlotComboboxItem]
+    ```
+    *)
+    export textItem words = Combobox::item (words, [Elements::said words])
+
+    (** The list and its empty-state message for a popup.
+
+    # Examples
+
+    ```osprey
+    print (length (ComboboxOptions::listing ("No matches", [ComboboxOptions::textItem "Paris"])))
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export listing (emptyMessage, options) = [Combobox::empty [Elements::said emptyMessage], Combobox::list options]
+
+    (** A labelled collection, followed by a divider when another group comes after it.
+
+    # Examples
+
+    ```osprey
+    group = ComboboxOptions::labelledGroup ("Europe", [ComboboxOptions::textItem "Paris"], true)
+    print (length group.kids)
+    ```
+
+    ```output
+    3
+    ```
+    *)
+    export labelledGroup (name, options, divided) =
+        heading = Combobox::label [Elements::said name]
+        choices = [heading, Combobox::collection options]
+        Combobox::group (if divided => listAppend choices (Combobox::separator ()) else choices)
+
+    (** A Combobox with a supplied control, initial selection and popup options.
+
+    # Examples
+
+    ```osprey
+    view = ComboboxOptions::picker ([], Combobox::input "Choose a city", "No matches", [ComboboxOptions::textItem "Paris"])
+    print (length view.kids)
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export picker (chosen, input, emptyMessage, options) =
+        Combobox::root (chosen, [input, Combobox::content ("", listing (emptyMessage, options))])

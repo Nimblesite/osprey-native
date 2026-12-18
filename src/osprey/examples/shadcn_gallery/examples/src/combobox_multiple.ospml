@@ -2,6 +2,7 @@
 namespace shadcn_examples
 
 import shadcn_ui::Combobox
+import shadcn_ui::ComboboxOptions
 import shadcn_ui::Elements
 
 (** Upstream's `combobox-multiple`. *)
@@ -13,5 +14,5 @@ module ComboboxMultiple
             Combobox::chips ("w-full max-w-xs", [
                 Combobox::value (listConcat (mapList (frameworks, \value => Combobox::chip (value, [Elements::said value]))) [Combobox::chipsInput ""])
             ]),
-            Combobox::chipsContent ("", [Combobox::empty [Elements::said "No items found."], Combobox::list (mapList (frameworks, ComboboxSamples::item))])
+            Combobox::chipsContent ("", ComboboxOptions::listing ("No items found.", mapList (frameworks, ComboboxOptions::textItem)))
         ]))

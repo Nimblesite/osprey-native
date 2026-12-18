@@ -419,7 +419,7 @@ module Arranging
         runs = mapList (body.runs, \(run) => run(y = run.y + inset))
         Filling(tall = inset + body.tall, spots = spots, runs = runs)
 
-    flowed (node : Grown, kids, wide, tall) =
+    flowed (node, kids, wide, tall) =
         lay = node.dress.lay
         match lay.shape
             RowWise => rowed (lay, kids, wide, tall)
@@ -485,7 +485,7 @@ module Arranging
         nudged (Spot(x = x, y = y, box = box), roomX, roomY)
 
     // An aspect ratio supplies a preferred height. Visible content can make the box taller.
-    aspect (node : Grown, wide, inner, edges, room) =
+    aspect (node, wide, inner, edges, room) =
         lay = node.dress.lay
         minimum = if lay.clips => edges else (filled (node, inner, None)).tall + edges
         heldTall (lay, room, max minimum (wide / lay.ratio))

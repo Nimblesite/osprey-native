@@ -10,7 +10,7 @@ module InputOtp
     slotsIn (one : Element) = foldList (one.kids, if listContains one.slots SlotInputOtpSlot => 1 else 0, \(all, kid) => satAdd all (slotsIn kid))
 
     (** `one` with each slot in it, in reading order, showing the next character of `value` from `count`. *)
-    filling (value, count, one : Element) =
+    filling (value, count, one) =
         mine = listContains one.slots SlotInputOtpSlot
         inner = if !mine => one.kids else if letter (value, count) == "" => [] else [Elements::said (letter (value, count))]
         one(kids = filled (value, if mine => satAdd count 1 else count, inner))

@@ -47,6 +47,7 @@ type CalendarMonth {
     today: Option<CalendarDate>
     selected: List<CalendarDate>
     unavailable: List<CalendarDate>
+    booked: List<CalendarDate>
     fixedWeeks: Bool
     weekNumbers: Bool
     selection: CalendarSelection

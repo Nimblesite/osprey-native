@@ -70,6 +70,8 @@ module Calendar
 
     containsDate (dates : List<CalendarDate>, date) = !isEmpty (filterList (dates, \one => structuralEquals (one, date)))
 
+    unavailable (month : CalendarMonth, date) = containsDate (month.unavailable, date) || containsDate (month.booked, date)
+
     today (month : CalendarMonth, date) = match month.today
         Some one => structuralEquals (one, date)
         None => false
@@ -141,7 +143,8 @@ module Calendar
         baseStyle = "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground"
         rangeStyle = "data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground"
         style = if month.selection == DayRange => "${baseStyle} ${rangeStyle}" else baseStyle
-        button = Elements::disabled (Elements::styled (named, style), containsDate (month.unavailable, date))
+        decorated = if containsDate (month.booked, date) => "${style} line-through" else style
+        button = Elements::disabled (Elements::styled (named, decorated), unavailable (month, date))
         key = dateKey date
         if month.selection == DayRange =>
             clicked = Elements::pressing (button, home, SelectRange, key)
@@ -159,7 +162,9 @@ module Calendar
         outside = if cell.outside => "${withToday} text-muted-foreground aria-selected:text-muted-foreground" else withToday
         rangeStyle = "data-[range-start=true]:relative data-[range-start=true]:isolate data-[range-start=true]:z-0 data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-muted data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-end=true]:relative data-[range-end=true]:isolate data-[range-end=true]:z-0 data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-muted"
         classes = if month.selection == DayRange => "${outside} ${rangeStyle}" else outside
-        item = Elements::named (Elements::plain (TagTableCell, classes, [dayButton (home, month, cell.date, name)]), GridCellRole, "${cell.date.day}")
+        blocked = if unavailable (month, cell.date) => if containsDate (month.booked, cell.date) => "${classes} text-muted-foreground opacity-100" else "${classes} text-muted-foreground opacity-50" else classes
+        day = Elements::named (Elements::plain (TagTableCell, blocked, [dayButton (home, month, cell.date, name)]), GridCellRole, "${cell.date.day}")
+        item = Elements::disabled (day, unavailable (month, cell.date))
         props = [Trait(name = TraitAriaSelected, value = ValTrue), Trait(name = TraitDataSelected, value = ValTrue)]
         marked = if month.selection == DayRange => item(content = Some(value = RangeContent(home = home, date = cell.date))) else Elements::marked (item, home, dateKey cell.date, Selected, props, [])
         Success(value = marked)
@@ -191,7 +196,7 @@ module Calendar
     (** A month with a caption and day selection. The caller can supply its month navigation controls.
     # Examples
     ```osprey
-    month = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
+    month = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
     match Calendar::month (month, "", [])
         Error message => print message
         Success calendar => print (listContains calendar.slots SlotCalendar)
@@ -207,7 +212,7 @@ module Calendar
     (** A month whose selected dates are kept by the surrounding view.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
     match Calendar::bound (spec, Own(index = 0), "", [])
         Error message => print message
         Success calendar => print (length calendar.keeps)
@@ -259,18 +264,34 @@ module Calendar
         upcoming = turn (month, 1, IconChevronRight, "Go to the Next Month")
         bound (spec, home, classes, [previous, upcoming])
 
-    (** A navigable month with date selection kept by the surrounding component. *)
-    export pagedBound (spec : CalendarMonth, home, classes) =
+    contents (spec : CalendarMonth, home, classes) =
         use initial <- andThen (display (spec, home, classes))
         use longest <- andThen (display (spec(fixedWeeks = true), home, classes))
         group = Elements::group [initial]
-        view = group(content = Some(value = MonthContent(month = spec, home = home, classes = classes, capacity = Elements::count longest)))
-        Success(value = Elements::keeping (view, pageKeeper (), [CalendarPage(first = firstOf spec)]))
+        Success(value = group(content = Some(value = MonthContent(month = spec, home = home, classes = classes, capacity = Elements::count longest))))
+
+    showing (spec, one) = Elements::keeping (one, pageKeeper (), [CalendarPage(first = firstOf spec)])
+
+    (** A navigable month with date selection kept by the surrounding component. *)
+    export pagedBound (spec : CalendarMonth, home, classes) = andThen (contents (spec, home, classes), \one => Success(value = showing (spec, one)))
+
+    (** Places a calendar inside `around` so sibling buttons there can choose dates with `preset`. *)
+    export framed (spec : CalendarMonth, classes, around) =
+        use view <- andThen (contents (spec, keeper (), classes))
+        frame = Elements::keeping (around view, keeper (), initial spec)
+        Success(value = showing (spec, frame))
+
+    (** A button that selects a day in a single-date calendar and opens its month. *)
+    export preset (one, date : CalendarDate) =
+        use valid <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        chosen = Elements::pressing (one, keeper (), Choose, dateKey valid)
+        first = CalendarDate(year = valid.year, month = valid.month, day = 1)
+        Success(value = Elements::pressing (chosen, pageKeeper (), Choose, CalendarPage(first = first)))
 
     (** A calendar that visits successive months and keeps the selected dates between them.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
     match Calendar::paged (spec, "rounded-lg border")
         Error message => print message
         Success calendar => print (length calendar.keeps)
@@ -279,6 +300,4 @@ module Calendar
     2
     ```
     *)
-    export paged (spec : CalendarMonth, classes) =
-        use view <- andThen (pagedBound (spec, keeper (), classes))
-        Success(value = Elements::keeping (view, keeper (), initial spec))
+    export paged (spec : CalendarMonth, classes) = framed (spec, classes, \one => one)

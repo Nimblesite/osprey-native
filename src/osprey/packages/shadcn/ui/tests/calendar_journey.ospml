@@ -59,11 +59,14 @@ module CalendarJourney
         today = "Today, Thursday, December 17th, 2026"
         next = "Friday, December 18th, 2026"
         unavailable = "Saturday, December 19th, 2026"
+        booked = "Monday, December 21st, 2026"
         initial = []
         expect (selected (root, initial, today), true)
         blocked = pick (root, initial, unavailable)
         expect (selected (root, blocked, unavailable), false)
         expect (selected (root, blocked, today), true)
+        stillBlocked = pick (root, blocked, booked)
+        expect (selected (root, stillBlocked, booked), false)
         chosen = pick (root, blocked, next)
         expect (selected (root, chosen, today), multiple)
         expect (selected (root, chosen, next), true)
@@ -74,10 +77,13 @@ module CalendarJourney
     monthSelection multiple =
         selection = if multiple => shadcn_ui::MultipleDays else shadcn_ui::SingleDay
         date = civil (2026, 12, 17)
-        one = shadcn_ui::CalendarMonth(year = date.year, month = date.month, months = 1, first = shadcn_ui::CalendarSunday, today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], fixedWeeks = false, weekNumbers = false, selection = selection)
+        one = shadcn_ui::CalendarMonth(year = date.year, month = date.month, months = 1, first = shadcn_ui::CalendarSunday, today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], booked = [civil (2026, 12, 21)], fixedWeeks = false, weekNumbers = false, selection = selection)
         match shadcn_ui::Calendar::month (one, "", [])
             Error message => expect (message, "a selectable month")
             Success calendar => selecting (calendar, multiple)
+
+    januaryTitle () = "January 2027"
+    januarySeventeenth () = "Sunday, January 17th, 2027"
 
     navigated calendar =
         following = "After the calendar"
@@ -86,10 +92,10 @@ module CalendarJourney
         previous = "Go to the Previous Month"
         upcoming = "Go to the Next Month"
         december = "Thursday, December 17th, 2026"
-        january = "Sunday, January 17th, 2027"
+        january = januarySeventeenth ()
         first = pick (root, [], december)
         later = pick (root, first, upcoming)
-        expect (byLabel (shadcn_ui::Living::shown (later, root), "January 2027") != None, true)
+        expect (byLabel (shadcn_ui::Living::shown (later, root), januaryTitle ()) != None, true)
         expect (byLabel (shadcn_ui::Living::shown (later, root), december) == None, true)
         expect (structuralEquals (byLabel (shadcn_ui::Living::shown (later, root), following), byLabel (root, following)), true)
         second = pick (root, later, january)
@@ -100,7 +106,7 @@ module CalendarJourney
         expect (selected (root, again, january), true)
 
     navigation () =
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::MultipleDays)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::MultipleDays)
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "a navigable calendar")
             Success calendar => navigated calendar
@@ -117,7 +123,7 @@ module CalendarJourney
     crossed (one, from, to, middle) =
         root = shadcn_ui::Living::numbered (one, 0)
         expect (byLabel (shadcn_ui::Living::shown ([], root), "December 2026") != None, true)
-        expect (byLabel (shadcn_ui::Living::shown ([], root), "January 2027") != None, true)
+        expect (byLabel (shadcn_ui::Living::shown ([], root), januaryTitle ()) != None, true)
         first = pick (root, [], to)
         expect (selected (root, first, to), true)
         expect (selected (root, first, middle), false)
@@ -132,12 +138,39 @@ module CalendarJourney
 
     ranges () =
         from = "Thursday, December 17th, 2026"
-        to = "Sunday, January 17th, 2027"
+        to = januarySeventeenth ()
         between = "Wednesday, January 6th, 2027"
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "two months for a range")
             Success calendar => crossed (calendar, from, to, between)
+
+    presetJourney () =
+        name = "Choose January 17"
+        labelled = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], []), name)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay)
+        show = andThen (shadcn_ui::Calendar::preset (labelled, civil (2027, 1, 17)), \button => shadcn_ui::Calendar::framed (spec, "", \calendar => shadcn_ui::Elements::group [calendar, button]))
+        match show
+            Error message => expect (message, "a calendar with a date shortcut")
+            Success calendar =>
+                root = shadcn_ui::Living::numbered (calendar, 0)
+                picked = pick (root, [], name)
+                expect (byLabel (shadcn_ui::Living::shown (picked, root), januaryTitle ()) != None, true)
+                expect (selected (root, picked, januarySeventeenth ()), true)
+                later = pick (root, picked, "Go to the Next Month")
+                expect (byLabel (shadcn_ui::Living::shown (later, root), "February 2027") != None, true)
+
+    strike () = match shadcn::Themes::standard design::Light
+        Error message => expect (message, "a light theme")
+        Success theme =>
+            plain = design::Styles::plain (design::Colours::solid (0, 0, 0))
+            strike = design::Styles::styled (plain, shadcn::Utilities::read (theme, "line-through") ?: [])
+            expect (strike.text.strikeThrough, true)
+            match shadcn_ui::Painter::words (strike, "21", 10.0, 6.0, 0)
+                [ui::Path _ _ _ _ baseline _ _, ui::Path [ui::MoveTo x y, ..._] _ _ _ _ _ _] =>
+                    expect (x, 10.0)
+                    expect (abs (baseline - y - 16.0 * 0.318) < 0.001, true)
+                _ => expect ("missing", "the line through the booking")
 
     export run () =
         forEachList [1900, 2100, 2200] (\year => checked (year, 28))
@@ -154,3 +187,5 @@ module CalendarJourney
         navigation ()
         numberedWeeks ()
         ranges ()
+        presetJourney ()
+        strike ()

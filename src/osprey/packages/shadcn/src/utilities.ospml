@@ -298,7 +298,8 @@ module Utilities
         "border" => Success(value = Styles::bordered (Styles::edges (), 1.0))
         "shadow" => shadow (theme, "sm")
         "fade-in" => percent ("0", \v => design::SetEnterOpacity(_0 = v))
-        "underline" => one (design::SetUnderline(_0 = true))
+        "underline" | "line-through" => Arbitrary::textDecoration class
+        "no-underline" => Arbitrary::textDecoration "none"
         "whitespace-nowrap" => one (design::SetWrap(_0 = false))
         "whitespace-pre-wrap" => one (design::SetWrap(_0 = true))
         "font-sans" => one (design::SetFamily(_0 = "sans"))
@@ -312,7 +313,7 @@ module Utilities
         "tracking-tight" => one (design::SetTracking(_0 = -0.025))
         "tracking-widest" => one (design::SetTracking(_0 = 0.1))
         "leading-none" => one (design::SetLeading(_0 = 1.0))
-        "fill-current" | "italic" | "line-through" | "uppercase" | "lowercase" | "capitalize" | "normal-case" => none ()
+        "fill-current" | "italic" | "uppercase" | "lowercase" | "capitalize" | "normal-case" => none ()
         _ => Error(message = class)
 
     margin edges = \v => Success(value = mapList (edges, \edge => design::SetMargin(_0 = design::Side(edge = edge, distance = v))))

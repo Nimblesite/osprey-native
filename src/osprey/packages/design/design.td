@@ -71,6 +71,7 @@ type TypeStyle {
     tracking: Float
     underline: Bool
     underlineOffset: Float
+    strikeThrough: Bool
     align: Align
     wrap: Bool
 }
@@ -251,6 +252,7 @@ union Edit {
     SetLetterSpacing(Float)
     SetUnderline(Bool)
     SetUnderlineOffset(Float)
+    SetStrikeThrough(Bool)
     SetTextAlign(Align)
     SetWrap(Bool)
     SetPadding(Side)

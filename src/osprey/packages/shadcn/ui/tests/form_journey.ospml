@@ -112,7 +112,7 @@ module FormJourney
         expect (chosen (root, reopened, januaryChoice ()), true)
 
     datePicker () =
-        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay)
+        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay)
         _ = match shadcn_ui::DatePicker::month (month, "Date", "Pick a date", [])
             Error message => expect (message, "a date picker")
             Success calendar => dateField (calendar, "Date", "Date")
@@ -121,7 +121,7 @@ module FormJourney
             Success picker => dateField (picker, "", "Pick a date")
 
     dateSpan () =
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
         label = "Travel dates"
         match shadcn_ui::DatePicker::range (spec, label, "Pick dates", [])
             Error message => expect (message, "a date range field")

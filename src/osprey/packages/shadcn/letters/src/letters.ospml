@@ -133,6 +133,17 @@ module Letters
     *)
     export baseline (size, height) = (height - (ascent + descent) * size / 1000.0) / 2.0 + ascent * size / 1000.0
 
+    (** How far the strike sits above the baseline, from Geist's OS/2 table. *)
+    export strikeOffset (face, size) =
+        position = match face
+            GeistMedium => 319.0
+            GeistSemiBold => 320.0
+            _ => 318.0
+        size * position / 1000.0
+
+    (** The strike's thickness from Geist's OS/2 table, in canvas points. *)
+    export strikeThickness size = max 1.0 (size * 0.05)
+
     // One whole number of an outline and where it ends: `-12` is read from `at`, past the space before it.
     digits (outline, at, sum) = match byteAt outline at
         Success byte => if

@@ -55,7 +55,7 @@ module Styles
     ```
     *)
     export plain ink =
-        text = TypeStyle(family = "sans", size = 16.0, weight = 400, lineHeight = 24.0, tracking = 0.0, underline = false, underlineOffset = 0.0, align = Start, wrap = true)
+        text = TypeStyle(family = "sans", size = 16.0, weight = 400, lineHeight = 24.0, tracking = 0.0, underline = false, underlineOffset = 0.0, strikeThrough = false, align = Start, wrap = true)
         BoxStyle(paint = NoPaint, overlay = NoPaint, ink = ink, border = Border(widths = around 0.0, colour = Colours::clear ()), corners = rounded 0.0, outline = noRing (), ring = noRing (), shadows = [], text = text, padding = around 0.0, margin = around 0.0, gap = Gap(row = 0.0, column = 0.0), size = natural (), layout = block (), placement = Flowing, shift = Shift(x = nowhere (), y = nowhere ()), turn = 0.0, clip = false, opacity = 1.0, motion = still ())
 
     lettered (style : BoxStyle, text) = style(text = text)
@@ -184,6 +184,7 @@ module Styles
         SetLineHeight v => text(lineHeight = v)
         SetUnderline v => text(underline = v)
         SetUnderlineOffset v => text(underlineOffset = v)
+        SetStrikeThrough v => text(strikeThrough = v)
         SetWrap v => text(wrap = v)
         SetTextSize v => text(size = v, lineHeight = if v > 0.0 && text.size > 0.0 => try (text.lineHeight * v / text.size) ?: text.lineHeight else text.lineHeight)
         SetTextAlign v => text(align = v)

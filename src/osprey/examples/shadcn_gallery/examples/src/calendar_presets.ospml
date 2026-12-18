@@ -1,0 +1,34 @@
+// Upstream's examples/base/calendar-presets.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Calendar
+import shadcn_ui::CalendarDates
+import shadcn_ui::Card
+import shadcn_ui::Elements
+
+(** A date calendar with five shortcuts below it. *)
+module CalendarPresets
+    preset (label, offset) =
+        use date <- andThen (CalendarDates::after (CalendarBasic::recordedDay (), offset))
+        button = Elements::styled (Button::root ([Button::outline (), Button::sm ()], [Elements::said label]), "flex-1")
+        Calendar::preset (button, date)
+
+    wrapped buttons = \calendar =>
+        footer = Elements::styled (Card::footer buttons, "flex flex-wrap gap-2 border-t")
+        Elements::styled (Card::root ([Card::sm ()], [Card::content [calendar], footer]), "mx-auto w-fit max-w-[300px]")
+
+    made () =
+        month = CalendarBasic::example ()
+        selected = shadcn_ui::CalendarDate(year = month.year, month = 2, day = 12)
+        use today <- andThen (preset ("Today", 0))
+        use tomorrow <- andThen (preset ("Tomorrow", 1))
+        use near <- andThen (preset ("In 3 days", 3))
+        use week <- andThen (preset ("In a week", 7))
+        use fortnight <- andThen (preset ("In 2 weeks", 14))
+        Calendar::framed (month(fixedWeeks = true, selected = [selected]), "p-0 [--cell-size:--spacing(9.5)]", wrapped [today, tomorrow, near, week, fortnight])
+
+    (** What the example shows. *)
+    export view () = match made ()
+        Success calendar => calendar
+        Error message => Elements::said message

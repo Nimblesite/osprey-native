@@ -161,14 +161,20 @@ module Painter
     *)
     export underline (style : design::BoxStyle, text, x, y, depth) =
         stands = y + shadcn_letters::Letters::baseline (style.text.size, style.text.lineHeight)
-        line = Area(left = x, top = stands + style.text.underlineOffset, wide = wide (style, text), tall = 1.0)
-        [ui::Scenes::path (rounded (line, 0.0), ui::Fill, faded (style.ink, style.opacity), depth)]
+        [inkLine (style, text, x, stands + style.text.underlineOffset, 1.0, depth)]
+
+    inkLine (style : design::BoxStyle, text, x, top, thick, depth) =
+        line = Area(left = x, top = top, wide = wide (style, text), tall = thick)
+        ui::Scenes::path (rounded (line, 0.0), ui::Fill, faded (style.ink, style.opacity), depth)
 
     written (typeface, style : design::BoxStyle, text, x, y, depth) =
         stands = y + shadcn_letters::Letters::baseline (style.text.size, style.text.lineHeight)
         paint = faded (style.ink, style.opacity)
         letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, typeface, style.text.tracking, paint, depth)
-        if !(style.text.underline) => [letters] else listPrepend (underline (style, text, x, y, depth)) letters
+        under = if style.text.underline => listPrepend (underline (style, text, x, y, depth)) letters else [letters]
+        if !style.text.strikeThrough => under else
+            top = stands - shadcn_letters::Letters::strikeOffset (typeface, style.text.size)
+            listAppend under (inkLine (style, text, x, top, shadcn_letters::Letters::strikeThickness style.text.size, depth))
 
     (** One line of `text` in `style`'s type, starting at `x`, in a line whose top is `y`.
     # Examples

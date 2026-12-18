@@ -5,18 +5,19 @@ import shadcn_ui::Button
 import shadcn_ui::ButtonGroup
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Upstream's `button-group-dropdown`. *)
 module ButtonGroupDropdown
     (** A menu item with an icon and words. *)
-    act (props, icon, words) = DropdownMenu::item (props, [Elements::icon (icon, ""), Elements::said words])
+    act (props, icon, words) = Menus::item shadcn_ui::ComponentDropdownMenu (props, [Elements::icon (icon, ""), Elements::said words])
 
     (** The chevron button that opens the menu. *)
     chevron () = DropdownMenu::trigger (Elements::styled (Button::iconed ([Button::outline ()], shadcn_ui::IconChevronDown, "Conversation actions"), "pl-2!"))
 
     (** The conversation menu, standing at the end of its trigger. *)
     menu () = DropdownMenu::aligned (shadcn_ui::AtEnd, "w-44", [
-        DropdownMenu::group [
+        Menus::group shadcn_ui::ComponentDropdownMenu [
             act ([], shadcn_ui::IconVolumeOff, "Mute Conversation"),
             act ([], shadcn_ui::IconCheck, "Mark as Read"),
             act ([], shadcn_ui::IconTriangleAlert, "Report Conversation"),
@@ -24,12 +25,12 @@ module ButtonGroupDropdown
             act ([], shadcn_ui::IconShare, "Share Conversation"),
             act ([], shadcn_ui::IconCopy, "Copy Conversation")
         ],
-        DropdownMenu::separator (),
-        DropdownMenu::group [act ([DropdownMenu::destructive ()], shadcn_ui::IconTrash, "Delete Conversation")]
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [act ([Menus::destructive shadcn_ui::ComponentDropdownMenu], shadcn_ui::IconTrash, "Delete Conversation")]
     ])
 
     (** What the example shows. *)
     export view () = ButtonGroup::root ([], [
     Button::root ([Button::outline ()], [Elements::said "Follow"]),
-    DropdownMenu::root [chevron (), menu ()]
+    Menus::root shadcn_ui::ComponentDropdownMenu [chevron (), menu ()]
     ])

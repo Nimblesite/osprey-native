@@ -6,6 +6,7 @@ import shadcn_ui::Button
 import shadcn_ui::Card
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 import shadcn_ui::Message
 import shadcn_ui::MessageScroller
 
@@ -21,14 +22,14 @@ module MessageScrollerCommands
             Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
         ]
 
-    command words = DropdownMenu::item ([], [Elements::plain (shadcn_ui::TagSpan, "line-clamp-1 min-w-0", [Elements::said words])])
+    command words = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::plain (shadcn_ui::TagSpan, "line-clamp-1 min-w-0", [Elements::said words])])
 
     (** A menu of the person's messages, each cut short, that jumps the transcript to one of them. *)
-    menu () = DropdownMenu::root [
+    menu () = Menus::root shadcn_ui::ComponentDropdownMenu [
         DropdownMenu::trigger (Button::says ([Button::secondary ()], "Jump to...")),
         DropdownMenu::aligned (shadcn_ui::AtEnd, "w-64", [
-            DropdownMenu::group [
-                DropdownMenu::label [Elements::said "Conversations"],
+            Menus::group shadcn_ui::ComponentDropdownMenu [
+                Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Conversations"],
                 command "We're seeing activation dip after works...",
                 command "What should I compare before we change ...",
                 command "Can you turn that into an experiment?",

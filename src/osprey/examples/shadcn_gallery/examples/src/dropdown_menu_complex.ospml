@@ -1,16 +1,16 @@
 // Upstream's examples/base/dropdown-menu-complex.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Upstream's `dropdown-menu-complex`. *)
 module DropdownMenuComplex
     inside (art, words, kids) = DropdownMenuSamples::sub ([Elements::icon (art, ""), Elements::said words], kids)
 
     recent () = inside (shadcn_ui::IconFolderOpen, "Open Recent", [
-        DropdownMenu::group [
-            DropdownMenu::label [Elements::said "Recent Projects"],
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Recent Projects"],
             DropdownMenuSamples::icon (shadcn_ui::IconFileCode, "Project Alpha"),
             DropdownMenuSamples::icon (shadcn_ui::IconFileCode, "Project Beta"),
             inside (shadcn_ui::IconEllipsis, "More Projects", [
@@ -18,76 +18,76 @@ module DropdownMenuComplex
                 DropdownMenuSamples::icon (shadcn_ui::IconFileCode, "Project Delta")
             ])
         ],
-        DropdownMenu::separator (),
-        DropdownMenu::group [DropdownMenuSamples::icon (shadcn_ui::IconFolderSearch, "Browse...")]
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [DropdownMenuSamples::icon (shadcn_ui::IconFolderSearch, "Browse...")]
     ])
 
     theme () = inside (shadcn_ui::IconPalette, "Theme", [
-        DropdownMenu::group [
-            DropdownMenu::label [Elements::said "Appearance"],
-            DropdownMenu::radioGroup ("light", [
-                DropdownMenu::radioItem ("light", [Elements::icon (shadcn_ui::IconSun, ""), Elements::said "Light"]),
-                DropdownMenu::radioItem ("dark", [Elements::icon (shadcn_ui::IconMoon, ""), Elements::said "Dark"]),
-                DropdownMenu::radioItem ("system", [Elements::icon (shadcn_ui::IconMonitor, ""), Elements::said "System"])
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Appearance"],
+            Menus::radioGroup shadcn_ui::ComponentDropdownMenu ("light", [
+                Menus::radioItem shadcn_ui::ComponentDropdownMenu ("light", [Elements::icon (shadcn_ui::IconSun, ""), Elements::said "Light"]),
+                Menus::radioItem shadcn_ui::ComponentDropdownMenu ("dark", [Elements::icon (shadcn_ui::IconMoon, ""), Elements::said "Dark"]),
+                Menus::radioItem shadcn_ui::ComponentDropdownMenu ("system", [Elements::icon (shadcn_ui::IconMonitor, ""), Elements::said "System"])
             ])
         ]
     ])
 
     notifications () = inside (shadcn_ui::IconBell, "Notifications", [
-        DropdownMenu::group [
-            DropdownMenu::label [Elements::said "Notification Types"],
-            DropdownMenu::checkedItem [Elements::icon (shadcn_ui::IconBell, ""), Elements::said "Push Notifications"],
-            DropdownMenu::checkedItem [Elements::icon (shadcn_ui::IconMail, ""), Elements::said "Email Notifications"]
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Notification Types"],
+            Menus::checkedItem shadcn_ui::ComponentDropdownMenu [Elements::icon (shadcn_ui::IconBell, ""), Elements::said "Push Notifications"],
+            Menus::checkedItem shadcn_ui::ComponentDropdownMenu [Elements::icon (shadcn_ui::IconMail, ""), Elements::said "Email Notifications"]
         ]
     ])
 
     settings () = inside (shadcn_ui::IconSettings, "Settings", [
-        DropdownMenu::group [
-            DropdownMenu::label [Elements::said "Preferences"],
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Preferences"],
             DropdownMenuSamples::icon (shadcn_ui::IconKeyboard, "Keyboard Shortcuts"),
             DropdownMenuSamples::icon (shadcn_ui::IconLanguages, "Language"),
             notifications ()
         ],
-        DropdownMenu::separator (),
-        DropdownMenu::group [DropdownMenuSamples::icon (shadcn_ui::IconShield, "Privacy & Security")]
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [DropdownMenuSamples::icon (shadcn_ui::IconShield, "Privacy & Security")]
     ])
 
     (** What the example shows. *)
     export view () = DropdownMenuSamples::outline ("Complex Menu", "w-44", [
-        DropdownMenu::group [
-            DropdownMenu::label [Elements::said "File"],
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "File"],
             DropdownMenuSamples::iconShortcut (shadcn_ui::IconFile, "New File", "⌘N"),
             DropdownMenuSamples::iconShortcut (shadcn_ui::IconFolder, "New Folder", "⇧⌘N"),
             recent (),
-            DropdownMenu::separator (),
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
             DropdownMenuSamples::iconShortcut (shadcn_ui::IconSave, "Save", "⌘S"),
             DropdownMenuSamples::iconShortcut (shadcn_ui::IconDownload, "Export", "⇧⌘E")
         ],
-        DropdownMenu::separator (),
-        DropdownMenu::group [
-            DropdownMenu::label [Elements::said "View"],
-            DropdownMenu::checkedItem [Elements::icon (shadcn_ui::IconEye, ""), Elements::said "Show Sidebar"],
-            DropdownMenu::checkboxItem [Elements::icon (shadcn_ui::IconPanelsTopLeft, ""), Elements::said "Show Status Bar"],
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "View"],
+            Menus::checkedItem shadcn_ui::ComponentDropdownMenu [Elements::icon (shadcn_ui::IconEye, ""), Elements::said "Show Sidebar"],
+            Menus::checkboxItem shadcn_ui::ComponentDropdownMenu [Elements::icon (shadcn_ui::IconPanelsTopLeft, ""), Elements::said "Show Status Bar"],
             theme ()
         ],
-        DropdownMenu::separator (),
-        DropdownMenu::group [
-            DropdownMenu::label [Elements::said "Account"],
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "Account"],
             DropdownMenuSamples::iconShortcut (shadcn_ui::IconUser, "Profile", "⇧⌘P"),
             DropdownMenuSamples::icon (shadcn_ui::IconCreditCard, "Billing"),
             settings ()
         ],
-        DropdownMenu::separator (),
-        DropdownMenu::group [
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [
             DropdownMenuSamples::icon (shadcn_ui::IconCircleHelp, "Help & Support"),
             DropdownMenuSamples::icon (shadcn_ui::IconFileText, "Documentation")
         ],
-        DropdownMenu::separator (),
-        DropdownMenu::group [
-            DropdownMenu::item ([DropdownMenu::destructive ()], [
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [
+            Menus::item shadcn_ui::ComponentDropdownMenu ([Menus::destructive shadcn_ui::ComponentDropdownMenu], [
                 Elements::icon (shadcn_ui::IconLogOut, ""),
                 Elements::said "Sign Out",
-                DropdownMenu::shortcut [Elements::said "⇧⌘Q"]
+                Menus::shortcut shadcn_ui::ComponentDropdownMenu [Elements::said "⇧⌘Q"]
             ])
         ]
     ])

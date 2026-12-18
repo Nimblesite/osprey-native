@@ -1,15 +1,15 @@
 // Upstream's examples/base/dropdown-menu-submenu.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Upstream's `dropdown-menu-submenu`. *)
 module DropdownMenuSubmenu
     moreOptions () = DropdownMenuSamples::sub ([Elements::said "More options"], [
         DropdownMenuSamples::text "Calendly",
         DropdownMenuSamples::text "Slack",
-        DropdownMenu::separator (),
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
         DropdownMenuSamples::text "Webhook"
     ])
 
@@ -17,12 +17,12 @@ module DropdownMenuSubmenu
         DropdownMenuSamples::text "Email",
         DropdownMenuSamples::text "Message",
         moreOptions (),
-        DropdownMenu::separator (),
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
         DropdownMenuSamples::text "Advanced..."
     ])
 
     (** What the example shows. *)
-    export view () = DropdownMenuSamples::outline ("Open", "", [DropdownMenu::group [
+    export view () = DropdownMenuSamples::outline ("Open", "", [Menus::group shadcn_ui::ComponentDropdownMenu [
         DropdownMenuSamples::text "Team",
         inviting (),
         DropdownMenuSamples::shortcut ("New Team", "⌘+T")

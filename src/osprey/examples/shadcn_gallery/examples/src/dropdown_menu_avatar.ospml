@@ -5,6 +5,7 @@ import shadcn_ui::Avatar
 import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Upstream's `dropdown-menu-avatar`. *)
 module DropdownMenuAvatar
@@ -16,15 +17,15 @@ module DropdownMenuAvatar
     ]), "rounded-full")
 
     (** What the example shows. *)
-    export view () = DropdownMenu::root [
+    export view () = Menus::root shadcn_ui::ComponentDropdownMenu [
         DropdownMenu::trigger (open ()),
         DropdownMenu::aligned (shadcn_ui::AtEnd, "", [
-            DropdownMenu::group [
+            Menus::group shadcn_ui::ComponentDropdownMenu [
                 DropdownMenuSamples::icon (shadcn_ui::IconBadgeCheck, "Account"),
                 DropdownMenuSamples::icon (shadcn_ui::IconCreditCard, "Billing"),
                 DropdownMenuSamples::icon (shadcn_ui::IconBell, "Notifications")
             ],
-            DropdownMenu::separator (),
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
             DropdownMenuSamples::icon (shadcn_ui::IconLogOut, "Sign Out")
         ])
     ]

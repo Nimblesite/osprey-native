@@ -5,6 +5,7 @@ import shadcn_ui::Avatar
 import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Upstream's `avatar-dropdown`. *)
 module AvatarDropdown
@@ -12,15 +13,15 @@ module AvatarDropdown
     face () = Avatar::root ([], [Avatar::image ("https://github.com/shadcn.png", "shadcn", ""), Avatar::fallback [Elements::said "CN"]])
 
     (** What the example shows. *)
-    export view () = DropdownMenu::root [
+    export view () = Menus::root shadcn_ui::ComponentDropdownMenu [
         DropdownMenu::trigger (Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [face ()]), "rounded-full")),
         DropdownMenu::content ("w-32", [
-            DropdownMenu::group [
-                DropdownMenu::item ([], [Elements::said "Profile"]),
-                DropdownMenu::item ([], [Elements::said "Billing"]),
-                DropdownMenu::item ([], [Elements::said "Settings"])
+            Menus::group shadcn_ui::ComponentDropdownMenu [
+                Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Profile"]),
+                Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Billing"]),
+                Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Settings"])
             ],
-            DropdownMenu::separator (),
-            DropdownMenu::group [DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::said "Log out"])]
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
+            Menus::group shadcn_ui::ComponentDropdownMenu [Menus::item shadcn_ui::ComponentDropdownMenu ([Menus::destructive shadcn_ui::ComponentDropdownMenu], [Elements::said "Log out"])]
         ])
     ]

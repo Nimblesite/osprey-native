@@ -1,25 +1,25 @@
 // Upstream's examples/base/dropdown-menu-demo.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Upstream's `dropdown-menu-demo`. *)
 module DropdownMenuDemo
     invite () = DropdownMenuSamples::sub ([Elements::said "Invite users"], [
         DropdownMenuSamples::text "Email",
         DropdownMenuSamples::text "Message",
-        DropdownMenu::separator (),
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
         DropdownMenuSamples::text "More..."
     ])
 
     (** What the example shows. *)
     export view () = DropdownMenuSamples::outline ("Open", "w-40", [
         DropdownMenuSamples::accountGroup (),
-        DropdownMenu::separator (),
-        DropdownMenu::group [DropdownMenuSamples::text "Team", invite (), DropdownMenuSamples::shortcut ("New Team", "⌘+T")],
-        DropdownMenu::separator (),
-        DropdownMenu::group [DropdownMenuSamples::text "GitHub", DropdownMenuSamples::text "Support", Elements::disabled (DropdownMenuSamples::text "API", true)],
-        DropdownMenu::separator (),
-        DropdownMenu::group [DropdownMenuSamples::shortcut ("Log out", "⇧⌘Q")]
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [DropdownMenuSamples::text "Team", invite (), DropdownMenuSamples::shortcut ("New Team", "⌘+T")],
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [DropdownMenuSamples::text "GitHub", DropdownMenuSamples::text "Support", Elements::disabled (DropdownMenuSamples::text "API", true)],
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
+        Menus::group shadcn_ui::ComponentDropdownMenu [DropdownMenuSamples::shortcut ("Log out", "⇧⌘Q")]
     ])

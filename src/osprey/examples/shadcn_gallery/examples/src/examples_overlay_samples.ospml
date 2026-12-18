@@ -8,6 +8,7 @@ import shadcn_ui::Dialog
 import shadcn_ui::Drawer
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Shared AlertDialog, scrollable Dialog, Drawer, and Breadcrumb builders. *)
 module OverlaySamples
@@ -77,7 +78,7 @@ module BreadcrumbSamples
 
     (** Shared dropdown menu listing documentation links. *)
     export menu (align, labels) = DropdownMenu::aligned (align, "", [
-        DropdownMenu::group (mapList (labels, \word => DropdownMenu::item ([], [Elements::said word])))
+        Menus::group shadcn_ui::ComponentDropdownMenu (mapList (labels, \word => Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said word])))
     ])
 
     (** Breadcrumb with two steps before the current page. *)
@@ -106,7 +107,7 @@ module BreadcrumbSamples
         page = if rtl => "مسار التنقل" else "Breadcrumb"
         align = if rtl => shadcn_ui::AtEnd else shadcn_ui::AtStart
         labels = if rtl => ["التوثيق", "السمات", "جيت هاب"] else ["Documentation", "Themes", "GitHub"]
-        under = DropdownMenu::root [
+        under = Menus::root shadcn_ui::ComponentDropdownMenu [
             DropdownMenu::trigger (Elements::named (Elements::plain (shadcn_ui::TagButton, "flex items-center gap-1", [
                 Elements::said comps,
                 Elements::so (Elements::icon (shadcn_ui::IconChevronDown, "size-3.5"), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)

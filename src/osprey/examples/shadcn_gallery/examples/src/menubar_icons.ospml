@@ -3,6 +3,7 @@ namespace shadcn_examples
 
 import shadcn_ui::Elements
 import shadcn_ui::Menubar
+import shadcn_ui::Menus
 
 (** Upstream's `menubar-icons`. *)
 module MenubarIcons
@@ -11,13 +12,13 @@ module MenubarIcons
         MenubarSamples::menu ("File", "", false, [
             MenubarSamples::iconShortcut (shadcn_ui::IconFile, "New File", "⌘N"),
             MenubarSamples::icon (shadcn_ui::IconFolder, "Open Folder"),
-            Menubar::separator (),
+            Menus::separator shadcn_ui::ComponentMenubar,
             MenubarSamples::iconShortcut (shadcn_ui::IconSave, "Save", "⌘S")
         ]),
-        MenubarSamples::menu ("More", "", false, [Menubar::group [
+        MenubarSamples::menu ("More", "", false, [Menus::group shadcn_ui::ComponentMenubar [
             MenubarSamples::icon (shadcn_ui::IconSettings, "Settings"),
             MenubarSamples::icon (shadcn_ui::IconCircleHelp, "Help"),
-            Menubar::separator (),
-            Menubar::item ([Menubar::destructive ()], [Elements::icon (shadcn_ui::IconTrash, ""), Elements::said "Delete"])
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::item shadcn_ui::ComponentMenubar ([Menus::destructive shadcn_ui::ComponentMenubar], [Elements::icon (shadcn_ui::IconTrash, ""), Elements::said "Delete"])
         ]])
     ])

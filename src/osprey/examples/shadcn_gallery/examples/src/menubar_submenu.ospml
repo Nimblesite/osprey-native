@@ -3,36 +3,37 @@ namespace shadcn_examples
 
 import shadcn_ui::Elements
 import shadcn_ui::Menubar
+import shadcn_ui::Menus
 
 (** Upstream's `menubar-submenu`. *)
 module MenubarSubmenu
     (** What the example shows. *)
     export view () = Menubar::root ("w-72", [
         MenubarSamples::menu ("File", "", false, [
-            Menubar::sub [
-                Menubar::subTrigger [Elements::said "Share"],
+            Menus::sub shadcn_ui::ComponentMenubar [
+                Menus::subTrigger shadcn_ui::ComponentMenubar [Elements::said "Share"],
                 Menubar::subContent ("", [
                     MenubarSamples::text "Email link",
                     MenubarSamples::text "Messages",
                     MenubarSamples::text "Notes"
                 ])
             ],
-            Menubar::separator (),
+            Menus::separator shadcn_ui::ComponentMenubar,
             MenubarSamples::shortcut ("Print...", "⌘P")
         ]),
         MenubarSamples::menu ("Edit", "", false, [
             MenubarSamples::shortcut ("Undo", "⌘Z"),
             MenubarSamples::shortcut ("Redo", "⇧⌘Z"),
-            Menubar::separator (),
-            Menubar::sub [
-                Menubar::subTrigger [Elements::said "Find"],
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::sub shadcn_ui::ComponentMenubar [
+                Menus::subTrigger shadcn_ui::ComponentMenubar [Elements::said "Find"],
                 Menubar::subContent ("", [
                     MenubarSamples::text "Find...",
                     MenubarSamples::text "Find Next",
                     MenubarSamples::text "Find Previous"
                 ])
             ],
-            Menubar::separator (),
+            Menus::separator shadcn_ui::ComponentMenubar,
             MenubarSamples::text "Cut",
             MenubarSamples::text "Copy",
             MenubarSamples::text "Paste"

@@ -6,6 +6,7 @@ import shadcn_ui::ContextMenu
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 import shadcn_ui::Menubar
+import shadcn_ui::Menus
 import shadcn_ui::NavigationMenu
 
 pickText (rtl, en, ar) = if rtl => ar else en
@@ -22,45 +23,45 @@ module ContextMenuSamples
     export target () = targetWith ("Right click here", "Long press here")
 
     (** Plain text `<ContextMenuItem>`. *)
-    export text words = ContextMenu::item ([], [Elements::said words])
+    export text words = Menus::item shadcn_ui::ComponentContextMenu ([], [Elements::said words])
 
     (** `<ContextMenuItem>` with a keyboard shortcut. *)
-    export shortcut (words, keys) = ContextMenu::item ([], [Elements::said words, ContextMenu::shortcut [Elements::said keys]])
+    export shortcut (words, keys) = Menus::item shadcn_ui::ComponentContextMenu ([], [Elements::said words, Menus::shortcut shadcn_ui::ComponentContextMenu [Elements::said keys]])
 
     (** `<ContextMenuItem>` with an icon and label. *)
-    export icon (art, words) = ContextMenu::item ([], [Elements::icon (art, ""), Elements::said words])
+    export icon (art, words) = Menus::item shadcn_ui::ComponentContextMenu ([], [Elements::icon (art, ""), Elements::said words])
 
     (** Destructive `<ContextMenuItem>` with an icon and label. *)
-    export destructiveIcon (art, words) = ContextMenu::item ([ContextMenu::destructive ()], [Elements::icon (art, ""), Elements::said words])
+    export destructiveIcon (art, words) = Menus::item shadcn_ui::ComponentContextMenu ([Menus::destructive shadcn_ui::ComponentContextMenu], [Elements::icon (art, ""), Elements::said words])
 
     (** Standard English root wrapping `target ()` and `ContextMenu::content`. *)
-    export box (classes, items) = ContextMenu::root [target (), ContextMenu::content (classes, items)]
+    export box (classes, items) = Menus::root shadcn_ui::ComponentContextMenu [target (), ContextMenu::content (classes, items)]
 
-    iconShortcut (art, word, keys) = ContextMenu::item ([], [Elements::icon (art, ""), Elements::said word, ContextMenu::shortcut [Elements::said keys]])
+    iconShortcut (art, word, keys) = Menus::item shadcn_ui::ComponentContextMenu ([], [Elements::icon (art, ""), Elements::said word, Menus::shortcut shadcn_ui::ComponentContextMenu [Elements::said keys]])
 
     (** Shared "More Tools" submenu (English or Arabic). *)
-    export moreTools (classes, rtl) = ContextMenu::sub [
-        ContextMenu::subTrigger [Elements::said (pickText (rtl, "More Tools", "المزيد من الأدوات"))],
+    export moreTools (classes, rtl) = Menus::sub shadcn_ui::ComponentContextMenu [
+        Menus::subTrigger shadcn_ui::ComponentContextMenu [Elements::said (pickText (rtl, "More Tools", "المزيد من الأدوات"))],
         ContextMenu::subContent (classes, [
-            ContextMenu::group [
+            Menus::group shadcn_ui::ComponentContextMenu [
                 text (pickText (rtl, "Save Page...", "حفظ الصفحة...")),
                 text (pickText (rtl, "Create Shortcut...", "إنشاء اختصار...")),
                 text (pickText (rtl, "Name Window...", "تسمية النافذة..."))
             ],
-            ContextMenu::separator (),
-            ContextMenu::group [text (pickText (rtl, "Developer Tools", "أدوات المطور"))],
-            ContextMenu::separator (),
-            ContextMenu::group [ContextMenu::item ([ContextMenu::destructive ()], [Elements::said (pickText (rtl, "Delete", "حذف"))])]
+            Menus::separator shadcn_ui::ComponentContextMenu,
+            Menus::group shadcn_ui::ComponentContextMenu [text (pickText (rtl, "Developer Tools", "أدوات المطور"))],
+            Menus::separator shadcn_ui::ComponentContextMenu,
+            Menus::group shadcn_ui::ComponentContextMenu [Menus::item shadcn_ui::ComponentContextMenu ([Menus::destructive shadcn_ui::ComponentContextMenu], [Elements::said (pickText (rtl, "Delete", "حذف"))])]
         ])
     ]
 
     (** Shared `context-menu-demo` and `context-menu-rtl`. *)
     export demo rtl =
         top = if rtl =>
-            ContextMenu::group [
-                ContextMenu::sub [
-                    ContextMenu::subTrigger [Elements::said "التنقل"],
-                    ContextMenu::subContent ("w-44", [ContextMenu::group [
+            Menus::group shadcn_ui::ComponentContextMenu [
+                Menus::sub shadcn_ui::ComponentContextMenu [
+                    Menus::subTrigger shadcn_ui::ComponentContextMenu [Elements::said "التنقل"],
+                    ContextMenu::subContent ("w-44", [Menus::group shadcn_ui::ComponentContextMenu [
                         iconShortcut (shadcn_ui::IconArrowLeft, "رجوع", "⌘["),
                         Elements::disabled (iconShortcut (shadcn_ui::IconArrowRight, "تقدم", "⌘]"), true),
                         iconShortcut (shadcn_ui::IconRotateCw, "إعادة تحميل", "⌘R")
@@ -69,27 +70,27 @@ module ContextMenuSamples
                 moreTools ("w-44", true)
             ]
         else
-            ContextMenu::group [
+            Menus::group shadcn_ui::ComponentContextMenu [
                 shortcut ("Back", "⌘["),
                 Elements::disabled (shortcut ("Forward", "⌘]"), true),
                 shortcut ("Reload", "⌘R"),
                 moreTools ("w-44", false)
             ]
-        ContextMenu::root [
+        Menus::root shadcn_ui::ComponentContextMenu [
             targetWith (pickText (rtl, "Right click here", "انقر بزر الماوس الأيمن هنا"), pickText (rtl, "Long press here", "اضغط مطولاً هنا")),
             ContextMenu::content ("w-48", [
                 top,
-                ContextMenu::separator (),
-                ContextMenu::group [
-                    ContextMenu::checkedItem [Elements::said (pickText (rtl, "Show Bookmarks", "إظهار الإشارات المرجعية"))],
-                    ContextMenu::checkboxItem [Elements::said (pickText (rtl, "Show Full URLs", "إظهار عناوين URL الكاملة"))]
+                Menus::separator shadcn_ui::ComponentContextMenu,
+                Menus::group shadcn_ui::ComponentContextMenu [
+                    Menus::checkedItem shadcn_ui::ComponentContextMenu [Elements::said (pickText (rtl, "Show Bookmarks", "إظهار الإشارات المرجعية"))],
+                    Menus::checkboxItem shadcn_ui::ComponentContextMenu [Elements::said (pickText (rtl, "Show Full URLs", "إظهار عناوين URL الكاملة"))]
                 ],
-                ContextMenu::separator (),
-                ContextMenu::group [
-                    ContextMenu::radioGroup ("pedro", [
-                        ContextMenu::label [Elements::said (pickText (rtl, "People", "الأشخاص"))],
-                        ContextMenu::radioItem ("pedro", [Elements::said "Pedro Duarte"]),
-                        ContextMenu::radioItem ("colm", [Elements::said "Colm Tuite"])
+                Menus::separator shadcn_ui::ComponentContextMenu,
+                Menus::group shadcn_ui::ComponentContextMenu [
+                    Menus::radioGroup shadcn_ui::ComponentContextMenu ("pedro", [
+                        Menus::label shadcn_ui::ComponentContextMenu [Elements::said (pickText (rtl, "People", "الأشخاص"))],
+                        Menus::radioItem shadcn_ui::ComponentContextMenu ("pedro", [Elements::said "Pedro Duarte"]),
+                        Menus::radioItem shadcn_ui::ComponentContextMenu ("colm", [Elements::said "Colm Tuite"])
                     ])
                 ]
             ])
@@ -98,95 +99,95 @@ module ContextMenuSamples
 (** Shared Menubar builders. *)
 module MenubarSamples
     (** Plain text `<MenubarItem>`. *)
-    export text words = Menubar::item ([], [Elements::said words])
+    export text words = Menus::item shadcn_ui::ComponentMenubar ([], [Elements::said words])
 
     (** `<MenubarItem>` with a keyboard shortcut. *)
-    export shortcut (words, keys) = Menubar::item ([], [Elements::said words, Menubar::shortcut [Elements::said keys]])
+    export shortcut (words, keys) = Menus::item shadcn_ui::ComponentMenubar ([], [Elements::said words, Menus::shortcut shadcn_ui::ComponentMenubar [Elements::said keys]])
 
     (** Inset plain text `<MenubarItem>`. *)
-    export inset words = Menubar::inset (text words)
+    export inset words = Menus::inset (text words)
 
     (** Inset `<MenubarItem>` with a keyboard shortcut. *)
-    export insetShortcut (words, keys) = Menubar::inset (shortcut (words, keys))
+    export insetShortcut (words, keys) = Menus::inset (shortcut (words, keys))
 
     (** `<MenubarItem>` with an icon and label. *)
-    export icon (art, words) = Menubar::item ([], [Elements::icon (art, ""), Elements::said words])
+    export icon (art, words) = Menus::item shadcn_ui::ComponentMenubar ([], [Elements::icon (art, ""), Elements::said words])
 
     (** `<MenubarItem>` with an icon, label, and shortcut. *)
-    export iconShortcut (art, words, keys) = Menubar::item ([], [Elements::icon (art, ""), Elements::said words, Menubar::shortcut [Elements::said keys]])
+    export iconShortcut (art, words, keys) = Menus::item shadcn_ui::ComponentMenubar ([], [Elements::icon (art, ""), Elements::said words, Menus::shortcut shadcn_ui::ComponentMenubar [Elements::said keys]])
 
     (** One `<MenubarMenu>` with trigger label and content. *)
     export menu (label, classes, rtl, kids) =
         panel = if rtl => Menubar::aligned (shadcn_ui::AtEnd, classes, kids) else Menubar::content (classes, kids)
-        Menubar::menu [Menubar::trigger [Elements::said label], panel]
+        Menus::root shadcn_ui::ComponentMenubar [Menubar::trigger [Elements::said label], panel]
 
     (** Shared `menubar-demo` and `menubar-rtl`. *)
     export demo rtl =
         file = menu (pickText (rtl, "File", "ملف"), "", rtl, [
-            Menubar::group [
+            Menus::group shadcn_ui::ComponentMenubar [
                 shortcut (pickText (rtl, "New Tab", "علامة تبويب جديدة"), "⌘T"),
                 shortcut (pickText (rtl, "New Window", "نافذة جديدة"), "⌘N"),
                 Elements::disabled (text (pickText (rtl, "New Incognito Window", "نافذة التصفح المتخفي الجديدة")), true)
             ],
-            Menubar::separator (),
-            Menubar::group [Menubar::sub [
-                Menubar::subTrigger [Elements::said (pickText (rtl, "Share", "مشاركة"))],
-                Menubar::subContent ("", [Menubar::group [
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [Menus::sub shadcn_ui::ComponentMenubar [
+                Menus::subTrigger shadcn_ui::ComponentMenubar [Elements::said (pickText (rtl, "Share", "مشاركة"))],
+                Menubar::subContent ("", [Menus::group shadcn_ui::ComponentMenubar [
                     text (pickText (rtl, "Email link", "رابط البريد الإلكتروني")),
                     text (pickText (rtl, "Messages", "الرسائل")),
                     text (pickText (rtl, "Notes", "الملاحظات"))
                 ]])
             ]],
-            Menubar::separator (),
-            Menubar::group [shortcut (pickText (rtl, "Print...", "طباعة..."), "⌘P")]
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [shortcut (pickText (rtl, "Print...", "طباعة..."), "⌘P")]
         ])
         edit = menu (pickText (rtl, "Edit", "تعديل"), "", rtl, [
-            Menubar::group [shortcut (pickText (rtl, "Undo", "تراجع"), "⌘Z"), shortcut (pickText (rtl, "Redo", "إعادة"), "⇧⌘Z")],
-            Menubar::separator (),
-            Menubar::group [Menubar::sub [
-                Menubar::subTrigger [Elements::said (pickText (rtl, "Find", "بحث"))],
+            Menus::group shadcn_ui::ComponentMenubar [shortcut (pickText (rtl, "Undo", "تراجع"), "⌘Z"), shortcut (pickText (rtl, "Redo", "إعادة"), "⇧⌘Z")],
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [Menus::sub shadcn_ui::ComponentMenubar [
+                Menus::subTrigger shadcn_ui::ComponentMenubar [Elements::said (pickText (rtl, "Find", "بحث"))],
                 Menubar::subContent ("", [
-                    Menubar::group [text (pickText (rtl, "Search the web", "البحث على الويب"))],
-                    Menubar::separator (),
-                    Menubar::group [
+                    Menus::group shadcn_ui::ComponentMenubar [text (pickText (rtl, "Search the web", "البحث على الويب"))],
+                    Menus::separator shadcn_ui::ComponentMenubar,
+                    Menus::group shadcn_ui::ComponentMenubar [
                         text (pickText (rtl, "Find...", "بحث...")),
                         text (pickText (rtl, "Find Next", "البحث التالي")),
                         text (pickText (rtl, "Find Previous", "البحث السابق"))
                     ]
                 ])
             ]],
-            Menubar::separator (),
-            Menubar::group [
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [
                 text (pickText (rtl, "Cut", "قص")),
                 text (pickText (rtl, "Copy", "نسخ")),
                 text (pickText (rtl, "Paste", "لصق"))
             ]
         ])
         viewing = menu (pickText (rtl, "View", "عرض"), "w-44", rtl, [
-            Menubar::group [
-                Menubar::checkboxItem [Elements::said (pickText (rtl, "Bookmarks Bar", "شريط الإشارات المرجعية"))],
-                Menubar::checkedItem [Elements::said (pickText (rtl, "Full URLs", "عناوين URL الكاملة"))]
+            Menus::group shadcn_ui::ComponentMenubar [
+                Menus::checkboxItem shadcn_ui::ComponentMenubar [Elements::said (pickText (rtl, "Bookmarks Bar", "شريط الإشارات المرجعية"))],
+                Menus::checkedItem shadcn_ui::ComponentMenubar [Elements::said (pickText (rtl, "Full URLs", "عناوين URL الكاملة"))]
             ],
-            Menubar::separator (),
-            Menubar::group [
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [
                 insetShortcut (pickText (rtl, "Reload", "إعادة تحميل"), "⌘R"),
                 Elements::disabled (insetShortcut (pickText (rtl, "Force Reload", "إعادة تحميل قسري"), "⇧⌘R"), true)
             ],
-            Menubar::separator (),
-            Menubar::group [inset (pickText (rtl, "Toggle Fullscreen", "تبديل وضع ملء الشاشة"))],
-            Menubar::separator (),
-            Menubar::group [inset (pickText (rtl, "Hide Sidebar", "إخفاء الشريط الجانبي"))]
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [inset (pickText (rtl, "Toggle Fullscreen", "تبديل وضع ملء الشاشة"))],
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [inset (pickText (rtl, "Hide Sidebar", "إخفاء الشريط الجانبي"))]
         ])
         profiles = menu (pickText (rtl, "Profiles", "الملفات الشخصية"), "", rtl, [
-            Menubar::radioGroup ("benoit", [
-                Menubar::radioItem ("andy", [Elements::said "Andy"]),
-                Menubar::radioItem ("benoit", [Elements::said "Benoit"]),
-                Menubar::radioItem ("Luis", [Elements::said "Luis"])
+            Menus::radioGroup shadcn_ui::ComponentMenubar ("benoit", [
+                Menus::radioItem shadcn_ui::ComponentMenubar ("andy", [Elements::said "Andy"]),
+                Menus::radioItem shadcn_ui::ComponentMenubar ("benoit", [Elements::said "Benoit"]),
+                Menus::radioItem shadcn_ui::ComponentMenubar ("Luis", [Elements::said "Luis"])
             ]),
-            Menubar::separator (),
-            Menubar::group [inset (pickText (rtl, "Edit...", "تعديل..."))],
-            Menubar::separator (),
-            Menubar::group [inset (pickText (rtl, "Add Profile...", "إضافة ملف شخصي..."))]
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [inset (pickText (rtl, "Edit...", "تعديل..."))],
+            Menus::separator shadcn_ui::ComponentMenubar,
+            Menus::group shadcn_ui::ComponentMenubar [inset (pickText (rtl, "Add Profile...", "إضافة ملف شخصي..."))]
         ])
         Menubar::root ("w-72", [file, edit, viewing, profiles])
 
@@ -255,35 +256,35 @@ module NavigationMenuSamples
 (** Shared DropdownMenu builders. *)
 module DropdownMenuSamples
     (** Outline button trigger opening a DropdownMenu with `classes` and `kids`. *)
-    export outline (label, classes, kids) = DropdownMenu::root [
+    export outline (label, classes, kids) = Menus::root shadcn_ui::ComponentDropdownMenu [
         DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said label])),
         DropdownMenu::content (classes, kids)
     ]
 
     (** Plain text `<DropdownMenuItem>`. *)
-    export text words = DropdownMenu::item ([], [Elements::said words])
+    export text words = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said words])
 
     (** `<DropdownMenuItem>` with a keyboard shortcut. *)
-    export shortcut (words, keys) = DropdownMenu::item ([], [Elements::said words, DropdownMenu::shortcut [Elements::said keys]])
+    export shortcut (words, keys) = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said words, Menus::shortcut shadcn_ui::ComponentDropdownMenu [Elements::said keys]])
 
     (** `<DropdownMenuItem>` with an icon and label. *)
-    export icon (art, words) = DropdownMenu::item ([], [Elements::icon (art, ""), Elements::said words])
+    export icon (art, words) = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::icon (art, ""), Elements::said words])
 
     (** `<DropdownMenuItem>` with an icon, label, and shortcut. *)
-    export iconShortcut (art, words, keys) = DropdownMenu::item ([], [Elements::icon (art, ""), Elements::said words, DropdownMenu::shortcut [Elements::said keys]])
+    export iconShortcut (art, words, keys) = Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::icon (art, ""), Elements::said words, Menus::shortcut shadcn_ui::ComponentDropdownMenu [Elements::said keys]])
 
     (** Destructive `<DropdownMenuItem>` with an icon and label. *)
-    export destructiveIcon (art, words) = DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::icon (art, ""), Elements::said words])
+    export destructiveIcon (art, words) = Menus::item shadcn_ui::ComponentDropdownMenu ([Menus::destructive shadcn_ui::ComponentDropdownMenu], [Elements::icon (art, ""), Elements::said words])
 
     (** Portaled `<DropdownMenuSub>` with trigger children and submenu children. *)
-    export sub (triggerKids, kids) = DropdownMenu::sub [
-        DropdownMenu::subTrigger triggerKids,
-        DropdownMenu::portal [DropdownMenu::subContent ("", kids)]
+    export sub (triggerKids, kids) = Menus::sub shadcn_ui::ComponentDropdownMenu [
+        Menus::subTrigger shadcn_ui::ComponentDropdownMenu triggerKids,
+        Menus::portal [DropdownMenu::subContent ("", kids)]
     ]
 
     (** Shared "My Account" shortcut group used by `dropdown-menu-demo` and `dropdown-menu-shortcuts`. *)
-    export accountGroup () = DropdownMenu::group [
-        DropdownMenu::label [Elements::said "My Account"],
+    export accountGroup () = Menus::group shadcn_ui::ComponentDropdownMenu [
+        Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "My Account"],
         shortcut ("Profile", "⇧⌘P"),
         shortcut ("Billing", "⌘B"),
         shortcut ("Settings", "⌘S")

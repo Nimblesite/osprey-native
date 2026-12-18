@@ -5,10 +5,11 @@ import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 import shadcn_ui::Item
+import shadcn_ui::Menus
 
 (** Upstream's `item-dropdown`. *)
 module ItemDropdown
-    one (person : SampleMember) = DropdownMenu::item ([], [
+    one (person : SampleMember) = Menus::item shadcn_ui::ComponentDropdownMenu ([], [
         Elements::styled (Item::root ([Item::xs ()], [
             Item::media ([], [ItemSamples::memberAvatar (person, "size-[--spacing(6.5)]")]),
             Elements::styled (Item::content [
@@ -19,10 +20,10 @@ module ItemDropdown
     ])
 
     (** What the example shows. *)
-    export view () = DropdownMenu::root [
+    export view () = Menus::root shadcn_ui::ComponentDropdownMenu [
         DropdownMenu::trigger (Button::root ([Button::outline ()], [
             Elements::said "Select",
             Elements::icon (shadcn_ui::IconChevronDown, "")
         ])),
-        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-48", [DropdownMenu::group (mapList (ItemSamples::members (), one))])
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-48", [Menus::group shadcn_ui::ComponentDropdownMenu (mapList (ItemSamples::members (), one))])
     ]

@@ -4,19 +4,20 @@ namespace shadcn_examples
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 import shadcn_ui::InputGroup
+import shadcn_ui::Menus
 
 (** Upstream's `input-group-dropdown`. *)
 module InputGroupDropdown
     first () = InputGroup::root [
         InputGroup::input ("Enter file name", "Enter file name"),
         InputGroup::addon ([InputGroup::inlineEnd ()], [
-            DropdownMenu::root [
+            Menus::root shadcn_ui::ComponentDropdownMenu [
                 DropdownMenu::trigger (Elements::called (InputGroup::button ([InputGroup::iconXs ()], [Elements::icon (shadcn_ui::IconEllipsis, "")]), "More")),
                 DropdownMenu::beside (shadcn_ui::Below, shadcn_ui::AtEnd, 8.0, -4.0, "", [
-                    DropdownMenu::group [
-                        DropdownMenu::item ([], [Elements::said "Settings"]),
-                        DropdownMenu::item ([], [Elements::said "Copy path"]),
-                        DropdownMenu::item ([], [Elements::said "Open location"])
+                    Menus::group shadcn_ui::ComponentDropdownMenu [
+                        Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Settings"]),
+                        Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Copy path"]),
+                        Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Open location"])
                     ]
                 ])
             ]
@@ -26,16 +27,16 @@ module InputGroupDropdown
     second () = InputGroup::root [
         InputGroup::input ("Enter search query", "Enter search query"),
         InputGroup::addon ([InputGroup::inlineEnd ()], [
-            DropdownMenu::root [
+            Menus::root shadcn_ui::ComponentDropdownMenu [
                 DropdownMenu::trigger (Elements::styled (InputGroup::button ([], [
                     Elements::said "Search In... ",
                     Elements::icon (shadcn_ui::IconChevronDown, "size-3")
                 ]), "pr-1.5! text-xs")),
                 DropdownMenu::beside (shadcn_ui::Below, shadcn_ui::AtEnd, 8.0, -4.0, "", [
-                    DropdownMenu::group [
-                        DropdownMenu::item ([], [Elements::said "Documentation"]),
-                        DropdownMenu::item ([], [Elements::said "Blog Posts"]),
-                        DropdownMenu::item ([], [Elements::said "Changelog"])
+                    Menus::group shadcn_ui::ComponentDropdownMenu [
+                        Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Documentation"]),
+                        Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Blog Posts"]),
+                        Menus::item shadcn_ui::ComponentDropdownMenu ([], [Elements::said "Changelog"])
                     ]
                 ])
             ]

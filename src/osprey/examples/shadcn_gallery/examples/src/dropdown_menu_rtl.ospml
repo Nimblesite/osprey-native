@@ -4,10 +4,11 @@ namespace shadcn_examples
 import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
+import shadcn_ui::Menus
 
 (** Upstream's `dropdown-menu-rtl`. *)
 module DropdownMenuRtl
-    account () = DropdownMenuSamples::sub ([Elements::said "الحساب"], [DropdownMenu::group [
+    account () = DropdownMenuSamples::sub ([Elements::said "الحساب"], [Menus::group shadcn_ui::ComponentDropdownMenu [
         DropdownMenuSamples::icon (shadcn_ui::IconUser, "الملف الشخصي"),
         DropdownMenuSamples::icon (shadcn_ui::IconCreditCard, "الفوترة"),
         DropdownMenuSamples::icon (shadcn_ui::IconSettings, "الإعدادات")
@@ -16,7 +17,7 @@ module DropdownMenuRtl
     more () = DropdownMenuSamples::sub ([Elements::said "المزيد"], [
         DropdownMenuSamples::text "تقويم",
         DropdownMenuSamples::text "دردشة",
-        DropdownMenu::separator (),
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
         DropdownMenuSamples::text "خطاف ويب"
     ])
 
@@ -24,35 +25,35 @@ module DropdownMenuRtl
         DropdownMenuSamples::text "البريد الإلكتروني",
         DropdownMenuSamples::text "رسالة",
         more (),
-        DropdownMenu::separator (),
+        Menus::separator shadcn_ui::ComponentDropdownMenu,
         DropdownMenuSamples::text "متقدم..."
     ])
 
     (** What the example shows. *)
-    export view () = DropdownMenu::root [
+    export view () = Menus::root shadcn_ui::ComponentDropdownMenu [
         DropdownMenu::trigger (Button::root ([Button::outline ()], [Elements::said "افتح القائمة"])),
         DropdownMenu::aligned (shadcn_ui::AtEnd, "w-36", [
-            DropdownMenu::group [account ()],
-            DropdownMenu::separator (),
-            DropdownMenu::group [DropdownMenu::label [Elements::said "الفريق"], DropdownMenuSamples::text "الفريق", inviting (), DropdownMenuSamples::shortcut ("فريق جديد", "⌘+T")],
-            DropdownMenu::separator (),
-            DropdownMenu::group [
-                DropdownMenu::label [Elements::said "عرض"],
-                DropdownMenu::checkedItem [Elements::said "شريط الحالة"],
-                DropdownMenu::checkboxItem [Elements::said "شريط النشاط"],
-                DropdownMenu::checkboxItem [Elements::said "اللوحة"]
+            Menus::group shadcn_ui::ComponentDropdownMenu [account ()],
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
+            Menus::group shadcn_ui::ComponentDropdownMenu [Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "الفريق"], DropdownMenuSamples::text "الفريق", inviting (), DropdownMenuSamples::shortcut ("فريق جديد", "⌘+T")],
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
+            Menus::group shadcn_ui::ComponentDropdownMenu [
+                Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "عرض"],
+                Menus::checkedItem shadcn_ui::ComponentDropdownMenu [Elements::said "شريط الحالة"],
+                Menus::checkboxItem shadcn_ui::ComponentDropdownMenu [Elements::said "شريط النشاط"],
+                Menus::checkboxItem shadcn_ui::ComponentDropdownMenu [Elements::said "اللوحة"]
             ],
-            DropdownMenu::separator (),
-            DropdownMenu::group [
-                DropdownMenu::label [Elements::said "الموضع"],
-                DropdownMenu::radioGroup ("bottom", [
-                    DropdownMenu::radioItem ("top", [Elements::said "أعلى"]),
-                    DropdownMenu::radioItem ("bottom", [Elements::said "أسفل"]),
-                    DropdownMenu::radioItem ("right", [Elements::said "يمين"]),
-                    DropdownMenu::radioItem ("left", [Elements::said "يسار"])
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
+            Menus::group shadcn_ui::ComponentDropdownMenu [
+                Menus::label shadcn_ui::ComponentDropdownMenu [Elements::said "الموضع"],
+                Menus::radioGroup shadcn_ui::ComponentDropdownMenu ("bottom", [
+                    Menus::radioItem shadcn_ui::ComponentDropdownMenu ("top", [Elements::said "أعلى"]),
+                    Menus::radioItem shadcn_ui::ComponentDropdownMenu ("bottom", [Elements::said "أسفل"]),
+                    Menus::radioItem shadcn_ui::ComponentDropdownMenu ("right", [Elements::said "يمين"]),
+                    Menus::radioItem shadcn_ui::ComponentDropdownMenu ("left", [Elements::said "يسار"])
                 ])
             ],
-            DropdownMenu::separator (),
-            DropdownMenu::group [DropdownMenu::item ([DropdownMenu::destructive ()], [Elements::said "تسجيل الخروج"])]
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
+            Menus::group shadcn_ui::ComponentDropdownMenu [Menus::item shadcn_ui::ComponentDropdownMenu ([Menus::destructive shadcn_ui::ComponentDropdownMenu], [Elements::said "تسجيل الخروج"])]
         ])
     ]

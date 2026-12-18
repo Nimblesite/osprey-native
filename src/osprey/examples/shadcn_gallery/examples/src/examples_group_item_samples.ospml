@@ -9,6 +9,7 @@ import shadcn_ui::Elements
 import shadcn_ui::Field
 import shadcn_ui::InputOtp
 import shadcn_ui::Item
+import shadcn_ui::Menus
 
 (** A person entry shared by `item-dropdown` and `item-group`. *)
 type SampleMember =
@@ -22,29 +23,29 @@ module ButtonGroupSamples
 
     (** Shared `button-group-demo` and `button-group-rtl`. *)
     export demo rtl =
-        labels = DropdownMenu::sub [
-            DropdownMenu::subTrigger [Elements::icon (shadcn_ui::IconTag, ""), Elements::said (pickText (rtl, "Label As...", "تصنيف كـ..."))],
-            DropdownMenu::subContent ("", [DropdownMenu::radioGroup ("personal", [
-                DropdownMenu::radioItem ("personal", [Elements::said (pickText (rtl, "Personal", "شخصي"))]),
-                DropdownMenu::radioItem ("work", [Elements::said (pickText (rtl, "Work", "عمل"))]),
-                DropdownMenu::radioItem ("other", [Elements::said (pickText (rtl, "Other", "آخر"))])
+        labels = Menus::sub shadcn_ui::ComponentDropdownMenu [
+            Menus::subTrigger shadcn_ui::ComponentDropdownMenu [Elements::icon (shadcn_ui::IconTag, ""), Elements::said (pickText (rtl, "Label As...", "تصنيف كـ..."))],
+            DropdownMenu::subContent ("", [Menus::radioGroup shadcn_ui::ComponentDropdownMenu ("personal", [
+                Menus::radioItem shadcn_ui::ComponentDropdownMenu ("personal", [Elements::said (pickText (rtl, "Personal", "شخصي"))]),
+                Menus::radioItem shadcn_ui::ComponentDropdownMenu ("work", [Elements::said (pickText (rtl, "Work", "عمل"))]),
+                Menus::radioItem shadcn_ui::ComponentDropdownMenu ("other", [Elements::said (pickText (rtl, "Other", "آخر"))])
             ])])
         ]
         align = if rtl => shadcn_ui::AtStart else shadcn_ui::AtEnd
         menu = DropdownMenu::aligned (align, "w-40", [
-            DropdownMenu::group [
+            Menus::group shadcn_ui::ComponentDropdownMenu [
                 DropdownMenuSamples::icon (shadcn_ui::IconMailCheck, pickText (rtl, "Mark as Read", "وضع علامة كمقروء")),
                 DropdownMenuSamples::icon (shadcn_ui::IconArchive, pickText (rtl, "Archive", "أرشفة"))
             ],
-            DropdownMenu::separator (),
-            DropdownMenu::group [
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
+            Menus::group shadcn_ui::ComponentDropdownMenu [
                 DropdownMenuSamples::icon (shadcn_ui::IconClock, pickText (rtl, "Snooze", "تأجيل")),
                 DropdownMenuSamples::icon (shadcn_ui::IconCalendarPlus, pickText (rtl, "Add to Calendar", "إضافة إلى التقويم")),
                 DropdownMenuSamples::icon (shadcn_ui::IconListFilter, pickText (rtl, "Add to List", "إضافة إلى القائمة")),
                 labels
             ],
-            DropdownMenu::separator (),
-            DropdownMenu::group [DropdownMenuSamples::destructiveIcon (shadcn_ui::IconTrash2, pickText (rtl, "Trash", "سلة المهملات"))]
+            Menus::separator shadcn_ui::ComponentDropdownMenu,
+            Menus::group shadcn_ui::ComponentDropdownMenu [DropdownMenuSamples::destructiveIcon (shadcn_ui::IconTrash2, pickText (rtl, "Trash", "سلة المهملات"))]
         ])
         backCls = if rtl => "rtl:rotate-180" else ""
         row = ButtonGroup::root ([], [
@@ -55,7 +56,7 @@ module ButtonGroupSamples
             ]),
             ButtonGroup::root ([], [
                 Button::root ([Button::outline ()], [Elements::said (pickText (rtl, "Snooze", "تأجيل"))]),
-                DropdownMenu::root [DropdownMenu::trigger (tool ("More Options", shadcn_ui::IconEllipsis, "")), menu]
+                Menus::root shadcn_ui::ComponentDropdownMenu [DropdownMenu::trigger (tool ("More Options", shadcn_ui::IconEllipsis, "")), menu]
             ])
         ])
         if rtl => Elements::box ("relative", [row]) else row

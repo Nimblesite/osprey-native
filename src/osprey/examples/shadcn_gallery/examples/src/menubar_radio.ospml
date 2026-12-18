@@ -3,24 +3,25 @@ namespace shadcn_examples
 
 import shadcn_ui::Elements
 import shadcn_ui::Menubar
+import shadcn_ui::Menus
 
 (** Upstream's `menubar-radio`. *)
 module MenubarRadio
     (** What the example shows. *)
     export view () = Menubar::root ("w-72", [
         MenubarSamples::menu ("Profiles", "", false, [
-            Menubar::radioGroup ("benoit", [
-                Menubar::radioItem ("andy", [Elements::said "Andy"]),
-                Menubar::radioItem ("benoit", [Elements::said "Benoit"]),
-                Menubar::radioItem ("luis", [Elements::said "Luis"])
+            Menus::radioGroup shadcn_ui::ComponentMenubar ("benoit", [
+                Menus::radioItem shadcn_ui::ComponentMenubar ("andy", [Elements::said "Andy"]),
+                Menus::radioItem shadcn_ui::ComponentMenubar ("benoit", [Elements::said "Benoit"]),
+                Menus::radioItem shadcn_ui::ComponentMenubar ("luis", [Elements::said "Luis"])
             ]),
-            Menubar::separator (),
+            Menus::separator shadcn_ui::ComponentMenubar,
             MenubarSamples::inset "Edit...",
             MenubarSamples::inset "Add Profile..."
         ]),
-        MenubarSamples::menu ("Theme", "", false, [Menubar::radioGroup ("system", [
-            Menubar::radioItem ("light", [Elements::said "Light"]),
-            Menubar::radioItem ("dark", [Elements::said "Dark"]),
-            Menubar::radioItem ("system", [Elements::said "System"])
+        MenubarSamples::menu ("Theme", "", false, [Menus::radioGroup shadcn_ui::ComponentMenubar ("system", [
+            Menus::radioItem shadcn_ui::ComponentMenubar ("light", [Elements::said "Light"]),
+            Menus::radioItem shadcn_ui::ComponentMenubar ("dark", [Elements::said "Dark"]),
+            Menus::radioItem shadcn_ui::ComponentMenubar ("system", [Elements::said "System"])
         ])])
     ])

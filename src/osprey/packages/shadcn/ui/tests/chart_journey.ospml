@@ -59,18 +59,20 @@ module ChartJourney
         rejected (model(data = [datum ("May", [1.0, 2.0, 3.0])]), "the row `May` has 3 values for 2 series")
         rejected (model(series = []), "the chart has rows but no series")
 
+    hoverAt (mounted, window, x) = shadcn_ui::Mounting::pointed (mounted, window, x, 30.0, false, false)
+
     hovered (theme, model) =
         chart = shadcn_ui::Chart::interactive (model, false, "Visits in May and June", "w-full h-[200px] aspect-auto")
         setting = settingOf (theme, 240.0, 240.0)
         window = areaOf (240.0, 240.0)
         mounted = shadcn_ui::Mounting::begun (setting, "Chart of visits", chart, 0.0, 0.0, 240.0)
         resting = shadcn_ui::Mounting::drawn (mounted, 0.0)
-        first = shadcn_ui::Mounting::pointed (mounted, window, 25.0, 30.0, false, false)
+        first = hoverAt (mounted, window, 25.0)
         shown = shadcn_ui::Mounting::drawn (first, 0.0)
         expect (length shown > length resting, true)
-        second = shadcn_ui::Mounting::pointed (first, window, 205.0, 30.0, false, false)
+        second = hoverAt (first, window, 205.0)
         expect (structuralEquals (shadcn_ui::Mounting::drawn (second, 0.0), shown), false)
-        outside = shadcn_ui::Mounting::pointed (second, window, 245.0, 30.0, false, false)
+        outside = hoverAt (second, window, 245.0)
         expect (structuralEquals (shadcn_ui::Mounting::drawn (outside, 0.0), resting), true)
 
     denseAxis (theme, model : shadcn_ui::ChartPlot) =
@@ -112,6 +114,15 @@ module ChartJourney
         [shadcn_ui::ChartDrawing plot _ true] => expect (structuralEquals (plot, expected), true)
         _ => expect ("the card drew a different set of marks", "one interactive chart")
 
+    expectChart (mounted, label, expected) =
+        expect (selected mounted, [label])
+        expectPlot (mounted, expected)
+
+    switchChart (mounted, window, label, expected) =
+        next = press (mounted, window, label)
+        expectChart (next, label, expected)
+        next
+
     switching (theme, model) =
         narrow = model(data = [datum ("May", [12.0, 24.0])])
         desktop = shadcn_ui::ChartCardPlot(label = "Desktop", accessibleLabel = "Desktop visits", plot = model)
@@ -122,15 +133,10 @@ module ChartJourney
         first = shadcn_ui::Mounting::begun (setting, "Visits", card, 0.0, 0.0, setting.wide)
         desktopLabel = "Desktop 420"
         mobileLabel = "Mobile 36"
-        expect (selected first, [desktopLabel])
-        expectPlot (first, model)
-        second = press (first, window, mobileLabel)
-        expect (selected second, [mobileLabel])
-        expectPlot (second, narrow)
+        expectChart (first, desktopLabel, model)
+        second = switchChart (first, window, mobileLabel, narrow)
         expect (selected (press (second, window, mobileLabel)), [mobileLabel])
-        again = press (second, window, desktopLabel)
-        expect (selected again, [desktopLabel])
-        expectPlot (again, model)
+        _ = switchChart (second, window, desktopLabel, model)
 
     themed (model, appearance) = match shadcn::Themes::standard appearance
         Error message => expect (message, "a light theme")
@@ -141,8 +147,8 @@ module ChartJourney
             indicators (theme, model)
             forEachList [240.0, 480.0] (\width =>
                 geometry (model, width)
-                expect (length (render (theme, model, width, false)), 9)
-                expect (length (render (theme, model, width, true)), 13))
+                forEachList ([{ legend = false, n = 9 }, { legend = true, n = 13 }], \row =>
+                    expect (length (render (theme, model, width, row.legend)), row.n)))
 
     export run () =
         model = sample ()

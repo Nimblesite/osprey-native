@@ -5,24 +5,96 @@ namespace shadcn_ui
 module Collapsible
     keeper () = Nearest(part = ComponentCollapsible)
 
-    (** `<Collapsible className>`: marked `data-open` while it is open and `data-closed` while it is not. *)
+    (** `<Collapsible className>`: marked `data-open` while it is open and `data-closed` while it is not.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Collapsible::root ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCollapsible]
+    ```
+    *)
     export root (classes, kids) = starting ([], classes, kids)
 
-    (** `<Collapsible defaultOpen className>`: open from the start. *)
+    (** `<Collapsible defaultOpen className>`: open from the start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Collapsible::open ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCollapsible]
+    ```
+    *)
     export open (classes, kids) = starting ([On], classes, kids)
 
     starting (start, classes, kids) =
         one = Elements::opened (Elements::part (TagDiv, SlotCollapsible, [], kids), keeper (), On, false)
         Elements::keeping (Elements::styled (one, classes), keeper (), start)
 
-    (** `<CollapsibleTrigger render={one}>`: shows the content when pressed and hides it when pressed again. *)
+    (** `<CollapsibleTrigger render={one}>`: shows the content when pressed and hides it when pressed again.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Collapsible::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotCollapsibleTrigger]
+    ```
+    *)
     export trigger one = Elements::opening (Elements::also (one, SlotCollapsibleTrigger), Press, keeper ())
 
-    (** `<CollapsibleContent className>`: there only while the collapsible is open. *)
+    (** `<CollapsibleContent className>`: there only while the collapsible is open.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Collapsible::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCollapsibleContent]
+    ```
+    *)
     export content (classes, kids) = Elements::shownWhile (Elements::styled (Elements::part (TagDiv, SlotCollapsibleContent, [], kids), classes), keeper (), On)
 
-    (** `one`, there only while the collapsible is open, as `{isOpen && ...}` writes. *)
+    (** `one`, there only while the collapsible is open, as `{isOpen && ...}` writes.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Collapsible::whenOpen (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export whenOpen one = Elements::shownWhile (one, keeper (), On)
 
-    (** `one`, there until the collapsible is open, as `{!isOpen && ...}` writes. *)
+    (** `one`, there until the collapsible is open, as `{!isOpen && ...}` writes.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Collapsible::untilOpen (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export untilOpen one = Elements::shownUntil (one, keeper (), On)

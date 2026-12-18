@@ -133,7 +133,15 @@ module Letters
     *)
     export baseline (size, height) = (height - (ascent + descent) * size / 1000.0) / 2.0 + ascent * size / 1000.0
 
-    (** How far the strike sits above the baseline, from Geist's OS/2 table. *)
+    (** How far the strike sits above the baseline, from Geist's OS/2 table.
+    # Examples
+    ```osprey
+    print (Letters::strikeOffset (GeistMedium, 1000.0))
+    ```
+    ```output
+    319.0
+    ```
+    *)
     export strikeOffset (face, size) =
         position = match face
             GeistMedium => 319.0
@@ -141,7 +149,15 @@ module Letters
             _ => 318.0
         size * position / 1000.0
 
-    (** The strike's thickness from Geist's OS/2 table, in canvas points. *)
+    (** The strike's thickness from Geist's OS/2 table, in canvas points.
+    # Examples
+    ```osprey
+    print (Letters::strikeThickness 60.0)
+    ```
+    ```output
+    3.0
+    ```
+    *)
     export strikeThickness size = max 1.0 (size * 0.05)
 
     // One whole number of an outline and where it ends: `-12` is read from `at`, past the space before it.

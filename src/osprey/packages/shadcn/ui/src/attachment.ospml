@@ -3,63 +3,282 @@ namespace shadcn_ui
 
 (** A file attached to a message: media, a name, a description and actions. *)
 module Attachment
-    (** `size="sm"`. *)
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::sm ())
+    ```
+
+    ```output
+    PropAttachmentSize { _0: AttachmentSizeSm }
+    ```
+    *)
     export sm () = PropAttachmentSize(_0 = AttachmentSizeSm)
 
-    (** `size="xs"`. *)
+    (** `size="xs"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::xs ())
+    ```
+
+    ```output
+    PropAttachmentSize { _0: AttachmentSizeXs }
+    ```
+    *)
     export xs () = PropAttachmentSize(_0 = AttachmentSizeXs)
 
-    (** `orientation="vertical"`: the media above the name. *)
+    (** `orientation="vertical"`: the media above the name.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::vertical ())
+    ```
+
+    ```output
+    PropAttachmentOrientation { _0: AttachmentOrientationVertical }
+    ```
+    *)
     export vertical () = PropAttachmentOrientation(_0 = AttachmentOrientationVertical)
 
-    (** `variant="image"` on the media. *)
+    (** `variant="image"` on the media.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::imageMedia ())
+    ```
+
+    ```output
+    PropAttachmentMediaVariant { _0: AttachmentMediaVariantImage }
+    ```
+    *)
     export imageMedia () = PropAttachmentMediaVariant(_0 = AttachmentMediaVariantImage)
 
-    (** `state="idle"`: chosen, not yet uploading. *)
+    (** `state="idle"`: chosen, not yet uploading.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::idle ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateIdle }
+    ```
+    *)
     export idle () = PropAttachmentState(_0 = AttachmentStateIdle)
 
-    (** `state="uploading"`. *)
+    (** `state="uploading"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::uploading ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateUploading }
+    ```
+    *)
     export uploading () = PropAttachmentState(_0 = AttachmentStateUploading)
 
-    (** `state="processing"`. *)
+    (** `state="processing"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::processing ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateProcessing }
+    ```
+    *)
     export processing () = PropAttachmentState(_0 = AttachmentStateProcessing)
 
-    (** `state="error"`. *)
+    (** `state="error"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::error ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateError }
+    ```
+    *)
     export error () = PropAttachmentState(_0 = AttachmentStateError)
 
-    (** `state="done"`. *)
+    (** `state="done"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::done ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateDone }
+    ```
+    *)
     export done () = PropAttachmentState(_0 = AttachmentStateDone)
 
     usual () = [PropAttachmentState(_0 = AttachmentStateDone), PropAttachmentSize(_0 = AttachmentSizeDefault), PropAttachmentOrientation(_0 = AttachmentOrientationHorizontal)]
 
-    (** `<Attachment state size orientation>`. *)
+    (** `<Attachment state size orientation>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachment]
+    ```
+    *)
     export root (props, kids) = Elements::part (TagDiv, SlotAttachment, Elements::orElse (props, usual ()), kids)
 
-    (** `<AttachmentMedia variant>`: the picture or the icon. *)
+    (** `<AttachmentMedia variant>`: the picture or the icon.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::media ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentMedia]
+    ```
+    *)
     export media (props, kids) = Elements::part (TagDiv, SlotAttachmentMedia, Elements::orElse (props, [PropAttachmentMediaVariant(_0 = AttachmentMediaVariantIcon)]), kids)
 
-    (** `<AttachmentContent>`: the name and the description. *)
+    (** `<AttachmentContent>`: the name and the description.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentContent]
+    ```
+    *)
     export content kids = Elements::part (TagDiv, SlotAttachmentContent, [], kids)
 
-    (** `<AttachmentTitle>`: the file's name. *)
+    (** `<AttachmentTitle>`: the file's name.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentTitle]
+    ```
+    *)
     export title kids = Elements::part (TagSpan, SlotAttachmentTitle, [], kids)
 
-    (** `<AttachmentDescription>`: the file's kind and size, or how its upload stands. *)
+    (** `<AttachmentDescription>`: the file's kind and size, or how its upload stands.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentDescription]
+    ```
+    *)
     export description kids = Elements::part (TagSpan, SlotAttachmentDescription, [], kids)
 
-    (** `<AttachmentActions>`: the buttons at the end. *)
+    (** `<AttachmentActions>`: the buttons at the end.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::actions ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentActions]
+    ```
+    *)
     export actions kids = Elements::part (TagDiv, SlotAttachmentActions, [], kids)
 
-    (** `<AttachmentAction aria-label variant size>`: a ghost icon button, named for a screen reader. *)
+    (** `<AttachmentAction aria-label variant size>`: a ghost icon button, named for a screen reader.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::action ("Continue", [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotAttachmentAction]
+    ```
+    *)
     export action (label, props, kids) =
         button = Button::root (Elements::orElse (props, [Button::ghost (), Button::iconXs ()]), kids)
         Elements::called (Elements::also (button, SlotAttachmentAction), label)
 
-    (** `<AttachmentTrigger aria-label>`: a button over the whole card that opens it. *)
+    (** `<AttachmentTrigger aria-label>`: a button over the whole card that opens it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::trigger ("Continue")
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentTrigger]
+    ```
+    *)
     export trigger label = Elements::named (Elements::part (TagButton, SlotAttachmentTrigger, [], []), ButtonRole, label)
 
-    (** `<AttachmentTrigger render={<a href aria-label />}>`: a link over the whole card. *)
+    (** `<AttachmentTrigger render={<a href aria-label />}>`: a link over the whole card.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::link ("/docs/", "Continue")
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentTrigger]
+    ```
+    *)
     export link (href, label) = Elements::asLink (trigger label, href)
 
-    (** `<AttachmentGroup>`: attachments side by side that scroll sideways. *)
+    (** `<AttachmentGroup>`: attachments side by side that scroll sideways.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentGroup]
+    ```
+    *)
     export group kids = Elements::part (TagDiv, SlotAttachmentGroup, [], kids)

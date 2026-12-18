@@ -3,27 +3,109 @@ namespace shadcn_ui
 
 (** A line between messages that marks an event: a branch, a search, a compaction. *)
 module Marker
-    (** `variant="separator"`: words between two rules. *)
+    (** `variant="separator"`: words between two rules.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Marker::separator ())
+    ```
+
+    ```output
+    PropMarkerVariant { _0: MarkerVariantSeparator }
+    ```
+    *)
     export separator () = PropMarkerVariant(_0 = MarkerVariantSeparator)
 
-    (** `variant="border"`: words above a rule. *)
+    (** `variant="border"`: words above a rule.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Marker::border ())
+    ```
+
+    ```output
+    PropMarkerVariant { _0: MarkerVariantBorder }
+    ```
+    *)
     export border () = PropMarkerVariant(_0 = MarkerVariantBorder)
 
     usual () = [PropMarkerVariant(_0 = MarkerVariantDefault)]
 
-    (** `<Marker variant>`: an icon and words on one line. *)
+    (** `<Marker variant>`: an icon and words on one line.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Marker::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMarker]
+    ```
+    *)
     export root (props, kids) = Elements::part (TagDiv, SlotMarker, Elements::orElse (props, usual ()), kids)
 
-    (** `<Marker render={<a href />}>`: the marker is a link. *)
+    (** `<Marker render={<a href />}>`: the marker is a link.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Marker::link ("/avatar.png", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMarker]
+    ```
+    *)
     export link (address, kids) = Elements::asLink (root ([], kids), address)
 
-    (** `<Marker render={<button />}>`: the marker is a button. *)
+    (** `<Marker render={<button />}>`: the marker is a button.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Marker::button ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMarker]
+    ```
+    *)
     export button kids =
         body = root ([], kids)
         Elements::named (body(tag = TagButton), ButtonRole, "")
 
-    (** `<MarkerIcon>`: hidden from a screen reader, as the words beside it say it. *)
+    (** `<MarkerIcon>`: hidden from a screen reader, as the words beside it say it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Marker::icon ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMarkerIcon]
+    ```
+    *)
     export icon kids = Elements::so (Elements::part (TagSpan, SlotMarkerIcon, [], kids), TraitAriaHidden, ValTrue)
 
-    (** `<MarkerContent>`: the marker's words. *)
+    (** `<MarkerContent>`: the marker's words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Marker::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMarkerContent]
+    ```
+    *)
     export content kids = Elements::part (TagSpan, SlotMarkerContent, [], kids)

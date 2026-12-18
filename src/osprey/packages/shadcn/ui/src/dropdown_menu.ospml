@@ -5,67 +5,318 @@ namespace shadcn_ui
 module DropdownMenu
     keeper () = Nearest(part = ComponentDropdownMenu)
 
-    (** `<DropdownMenu>`. *)
+    (** `<DropdownMenu>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<DropdownMenuPortal>`. *)
+    (** `<DropdownMenuPortal>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::portal ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export portal kids = Elements::group kids
 
-    (** `<DropdownMenuTrigger render={one}>`. *)
+    (** `<DropdownMenuTrigger render={one}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotDropdownMenuTrigger]
+    ```
+    *)
     export trigger one = Elements::opening (Elements::also (one, SlotDropdownMenuTrigger), Press, keeper ())
 
-    (** `<DropdownMenuContent side align sideOffset alignOffset className>`. *)
+    (** `<DropdownMenuContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::beside (shadcn_ui::Below, shadcn_ui::AtStart, 2.0, 2.0, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuContent]
+    ```
+    *)
     export beside (side, lined, gap, shift, classes, kids) = Menus::window (SlotDropdownMenuContent, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift), classes, kids)
 
-    (** `<DropdownMenuContent align className>`: below the control. *)
+    (** `<DropdownMenuContent align className>`: below the control.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::aligned (shadcn_ui::AtStart, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuContent]
+    ```
+    *)
     export aligned (lined, classes, kids) = beside (Below, lined, 4.0, 0.0, classes, kids)
 
-    (** `<DropdownMenuContent className>`: below the control, at its start. *)
+    (** `<DropdownMenuContent className>`: below the control, at its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuContent]
+    ```
+    *)
     export content (classes, kids) = aligned (AtStart, classes, kids)
 
-    (** `<DropdownMenuGroup>`. *)
+    (** `<DropdownMenuGroup>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuGroup]
+    ```
+    *)
     export group kids = Elements::titled (Elements::part (TagDiv, SlotDropdownMenuGroup, [], kids), SlotDropdownMenuLabel)
 
-    (** `<DropdownMenuLabel>`. *)
+    (** `<DropdownMenuLabel>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::label ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuLabel]
+    ```
+    *)
     export label kids = Elements::part (TagDiv, SlotDropdownMenuLabel, [], kids)
 
-    (** `variant="destructive"` of an item. *)
+    (** `variant="destructive"` of an item.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::DropdownMenu::destructive ())
+    ```
+
+    ```output
+    PropDropdownMenuItemVariant { _0: DropdownMenuItemVariantDestructive }
+    ```
+    *)
     export destructive () = PropDropdownMenuItemVariant(_0 = DropdownMenuItemVariantDestructive)
 
     usualItem () = [PropDropdownMenuItemVariant(_0 = DropdownMenuItemVariantDefault)]
 
-    (** `inset`: an item that starts where the items with a mark do. *)
+    (** `inset`: an item that starts where the items with a mark do.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::inset (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export inset (one : Element) = Elements::so (one, TraitDataInset, ValPresent)
 
-    (** `<DropdownMenuItem variant>`. *)
+    (** `<DropdownMenuItem variant>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::item ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuItem]
+    ```
+    *)
     export item (props, kids) = Elements::named (Elements::part (TagDiv, SlotDropdownMenuItem, Elements::orElse (props, usualItem ()), kids), MenuRole, "")
 
-    (** `<DropdownMenuSub>`: a menu inside the menu, which keeps its own open state. *)
+    (** `<DropdownMenuSub>`: a menu inside the menu, which keeps its own open state.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::sub ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export sub kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<DropdownMenuSubTrigger>`, which opens its menu while the pointer is over it. *)
+    (** `<DropdownMenuSubTrigger>`, which opens its menu while the pointer is over it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::subTrigger ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuSubTrigger]
+    ```
+    *)
     export subTrigger kids = Menus::subTrigger (SlotDropdownMenuSubTrigger, keeper (), kids)
 
-    (** `<DropdownMenuSubContent side align sideOffset alignOffset className>`. *)
+    (** `<DropdownMenuSubContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::subBeside (shadcn_ui::Below, shadcn_ui::AtStart, 2.0, 2.0, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuSubContent]
+    ```
+    *)
     export subBeside (side, lined, gap, shift, classes, kids) = Menus::window (SlotDropdownMenuSubContent, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift), classes, kids)
 
-    (** `<DropdownMenuSubContent className>`: beyond the trigger, at its start. *)
+    (** `<DropdownMenuSubContent className>`: beyond the trigger, at its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::subContent ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuSubContent]
+    ```
+    *)
     export subContent (classes, kids) = subBeside (Beyond, AtStart, 0.0, -3.0, classes, kids)
 
-    (** `<DropdownMenuSeparator>`. *)
+    (** `<DropdownMenuSeparator>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::separator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuSeparator]
+    ```
+    *)
     export separator () = Menus::separator SlotDropdownMenuSeparator
 
-    (** `<DropdownMenuShortcut>`. *)
+    (** `<DropdownMenuShortcut>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::shortcut ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuShortcut]
+    ```
+    *)
     export shortcut kids = Elements::part (TagSpan, SlotDropdownMenuShortcut, [], kids)
 
-    (** `<DropdownMenuCheckboxItem checked={false}>`: starts unchecked. *)
+    (** `<DropdownMenuCheckboxItem checked={false}>`: starts unchecked.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::checkboxItem ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuCheckboxItem]
+    ```
+    *)
     export checkboxItem kids = Menus::checkbox (SlotDropdownMenuCheckboxItem, Elements::part (TagSpan, SlotDropdownMenuCheckboxItemIndicator, [], []), [], kids)
 
-    (** `<DropdownMenuCheckboxItem checked>`: starts checked. *)
+    (** `<DropdownMenuCheckboxItem checked>`: starts checked.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::checkedItem ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuCheckboxItem]
+    ```
+    *)
     export checkedItem kids = Menus::checkbox (SlotDropdownMenuCheckboxItem, Elements::part (TagSpan, SlotDropdownMenuCheckboxItemIndicator, [], []), [On], kids)
 
-    (** `<DropdownMenuRadioGroup value>`: keeps `chosen` as its one choice. *)
+    (** `<DropdownMenuRadioGroup value>`: keeps `chosen` as its one choice.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::radioGroup ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuRadioGroup]
+    ```
+    *)
     export radioGroup (chosen, kids) = Menus::radioGroup (SlotDropdownMenuRadioGroup, chosen, kids)
 
-    (** `<DropdownMenuRadioItem value>`: makes `value` the group's one choice when pressed. *)
+    (** `<DropdownMenuRadioItem value>`: makes `value` the group's one choice when pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::DropdownMenu::radioItem ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuRadioItem]
+    ```
+    *)
     export radioItem (value, kids) = Menus::radio (SlotDropdownMenuRadioItem, Elements::part (TagSpan, SlotDropdownMenuRadioItemIndicator, [], []), value, kids)

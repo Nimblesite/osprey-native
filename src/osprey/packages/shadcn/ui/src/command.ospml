@@ -8,9 +8,21 @@ module Command
     picked () = Nearest(part = ComponentCommand)
 
     (** The label of the first enabled item in `one`, which starts selected as `cmdk` does. *)
-    firstItem (one : Element) = if listContains one.slots SlotCommandItem && !one.facts.disabled => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else firstItem kid)
+    firstItem (one) = if listContains one.slots SlotCommandItem && !one.facts.disabled => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else firstItem kid)
 
-    (** `<Command className>`. *)
+    (** `<Command className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::root ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommand]
+    ```
+    *)
     export root (classes, kids) =
         body = Elements::styled (Elements::part (TagDiv, SlotCommand, [], kids), classes)
         initial = firstItem body
@@ -26,7 +38,19 @@ module Command
         told = one(facts = facts(open = true, popup = true))
         Elements::styled (Elements::dressed (told, [CnCommandInput]), "w-full pl-1.5 text-sm")
 
-    (** `<CommandInput placeholder>`: the wrapper over the input group the search box and its icon sit in. *)
+    (** `<CommandInput placeholder>`: the wrapper over the input group the search box and its icon sit in.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::input ("Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommandInputWrapper]
+    ```
+    *)
     export input placeholder = Elements::dressed (Elements::styled (Elements::part (TagDiv, SlotCommandInputWrapper, [], [
         Elements::dressed (InputGroup::root [box placeholder, search ()], [CnCommandInputGroup])
     ]), "p-1 pb-0"), [CnCommandInputWrapper])
@@ -38,45 +62,153 @@ module Command
     emptied kids = if isEmpty (filterList (kids, itemsIn)) => kids else filterList (kids, \kid => !listContains kid.slots SlotCommandEmpty)
 
     (** Wires each command item for selection and marks disabled items with `data-disabled="true"` as `cmdk` expects. *)
-    wired (one : Element) = if !listContains one.slots SlotCommandItem => one(kids = mapList (one.kids, wired)) else if one.facts.disabled =>
+    wired (one) = if !listContains one.slots SlotCommandItem => one(kids = mapList (one.kids, wired)) else if one.facts.disabled =>
         kept = filterList (one.traits, \(trait : Trait) => trait.name != TraitDataDisabled)
         one(traits = listAppend kept (Trait(name = TraitDataDisabled, value = ValTrue)))
     else
         name = Named(name = Elements::heard one)
         Elements::marked (Elements::pressing (one, picked (), Choose, name), picked (), name, Selected, [Trait(name = TraitDataSelected, value = ValTrue)], [])
 
-    (** `<CommandList>`: always named "Suggestions" as `cmdk` does, without an empty part once there is an item. *)
+    (** `<CommandList>`: always named "Suggestions" as `cmdk` does, without an empty part once there is an item.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::list ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommandList]
+    ```
+    *)
     export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandList, [], [Elements::plain (TagDiv, "", mapList (emptied kids, wired))]), [CnCommandList]), "max-h-72 scroll-py-1"), OtherRole, "Suggestions")
 
-    (** `<CommandEmpty>`. *)
+    (** `<CommandEmpty>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::empty ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommandEmpty]
+    ```
+    *)
     export empty kids = Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandEmpty, [], kids), [CnCommandEmpty]), "py-6 text-center text-sm")
 
     (** The heading of a group, as the primitive's own style gives it. *)
     titled word = Elements::plain (TagDiv, "px-2 py-1.5 text-xs font-medium text-muted-foreground", [Elements::said word])
 
-    (** `<CommandGroup heading>`: its heading, then a group of its items, as the primitive draws it. *)
+    (** `<CommandGroup heading>`: its heading, then a group of its items, as the primitive draws it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::group ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommandGroup]
+    ```
+    *)
     export group (word, kids) = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandGroup, [], [titled word, Elements::named (Elements::plain (TagDiv, "", kids), OtherRole, word)]), [CnCommandGroup]), "overflow-hidden p-1 text-foreground"), OtherRole, "")
 
-    (** `<CommandSeparator>`. *)
+    (** `<CommandSeparator>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::separator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommandSeparator]
+    ```
+    *)
     export separator () = Elements::named (Elements::part (TagDiv, SlotCommandSeparator, [], []), OtherRole, "")
 
     (** The tick an item shows once it is chosen. *)
     tick () = Elements::styled (Elements::icon (IconCheck, ""), "ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100")
 
-    (** `<CommandItem>`: an option, with the tick after its words. *)
+    (** `<CommandItem>`: an option, with the tick after its words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::item ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommandItem]
+    ```
+    *)
     export item kids = Elements::named (Elements::part (TagDiv, SlotCommandItem, [], listAppend kids (tick ())), OptionRole, "")
 
-    (** `<CommandShortcut>`. *)
+    (** `<CommandShortcut>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::shortcut ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCommandShortcut]
+    ```
+    *)
     export shortcut kids = Elements::styled (Elements::dressed (Elements::part (TagSpan, SlotCommandShortcut, [], kids), [CnCommandShortcut]), "ml-auto text-xs tracking-widest text-muted-foreground")
 
     (** `one` with its window called "Command Palette" and dressed as a command dialog, as the hidden title upstream keeps names it. *)
     named one = if listContains one.slots SlotDialogContent => Elements::dressed (one(label = "Command Palette"), [CnCommandDialog]) else one(kids = mapList (one.kids, named))
 
-    (** `<CommandDialog className showCloseButton={false}>` without its `<Dialog>`, for an opener written beside it. *)
+    (** `<CommandDialog className showCloseButton={false}>` without its `<Dialog>`, for an opener written beside it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::window ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export window (classes, kids) = named (Dialog::bare ("top-1/3 translate-y-0 overflow-hidden p-0 ${classes}", kids))
 
-    (** `<CommandDialog className>`: a window over the page that keeps its own open state. *)
+    (** `<CommandDialog className>`: a window over the page that keeps its own open state.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::dialog ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export dialog (classes, kids) = Dialog::root [window (classes, kids)]
 
-    (** `<Button onClick={() => setOpen(true)}>`: opens the dialog it is written in. *)
+    (** `<Button onClick={() => setOpen(true)}>`: opens the dialog it is written in.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Command::opening (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export opening one = Elements::pressing (one, keeper (), Flip, On)

@@ -3,45 +3,189 @@ namespace shadcn_ui
 
 (** A button. *)
 module Button
-    (** `variant="outline"`. *)
+    (** `variant="outline"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::outline ())
+    ```
+
+    ```output
+    PropButtonVariant { _0: ButtonVariantOutline }
+    ```
+    *)
     export outline () = PropButtonVariant(_0 = ButtonVariantOutline)
 
-    (** `variant="secondary"`. *)
+    (** `variant="secondary"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::secondary ())
+    ```
+
+    ```output
+    PropButtonVariant { _0: ButtonVariantSecondary }
+    ```
+    *)
     export secondary () = PropButtonVariant(_0 = ButtonVariantSecondary)
 
-    (** `variant="ghost"`. *)
+    (** `variant="ghost"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::ghost ())
+    ```
+
+    ```output
+    PropButtonVariant { _0: ButtonVariantGhost }
+    ```
+    *)
     export ghost () = PropButtonVariant(_0 = ButtonVariantGhost)
 
-    (** `variant="destructive"`. *)
+    (** `variant="destructive"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::destructive ())
+    ```
+
+    ```output
+    PropButtonVariant { _0: ButtonVariantDestructive }
+    ```
+    *)
     export destructive () = PropButtonVariant(_0 = ButtonVariantDestructive)
 
-    (** `variant="link"`. *)
+    (** `variant="link"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::linked ())
+    ```
+
+    ```output
+    PropButtonVariant { _0: ButtonVariantLink }
+    ```
+    *)
     export linked () = PropButtonVariant(_0 = ButtonVariantLink)
 
-    (** `size="xs"`. *)
+    (** `size="xs"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::xs ())
+    ```
+
+    ```output
+    PropButtonSize { _0: ButtonSizeXs }
+    ```
+    *)
     export xs () = PropButtonSize(_0 = ButtonSizeXs)
 
-    (** `size="sm"`. *)
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::sm ())
+    ```
+
+    ```output
+    PropButtonSize { _0: ButtonSizeSm }
+    ```
+    *)
     export sm () = PropButtonSize(_0 = ButtonSizeSm)
 
-    (** `size="lg"`. *)
+    (** `size="lg"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::lg ())
+    ```
+
+    ```output
+    PropButtonSize { _0: ButtonSizeLg }
+    ```
+    *)
     export lg () = PropButtonSize(_0 = ButtonSizeLg)
 
-    (** `size="icon"`. *)
+    (** `size="icon"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::icon ())
+    ```
+
+    ```output
+    PropButtonSize { _0: ButtonSizeIcon }
+    ```
+    *)
     export icon () = PropButtonSize(_0 = ButtonSizeIcon)
 
-    (** `size="icon-xs"`. *)
+    (** `size="icon-xs"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::iconXs ())
+    ```
+
+    ```output
+    PropButtonSize { _0: ButtonSizeIconXs }
+    ```
+    *)
     export iconXs () = PropButtonSize(_0 = ButtonSizeIconXs)
 
-    (** `size="icon-sm"`. *)
+    (** `size="icon-sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::iconSm ())
+    ```
+
+    ```output
+    PropButtonSize { _0: ButtonSizeIconSm }
+    ```
+    *)
     export iconSm () = PropButtonSize(_0 = ButtonSizeIconSm)
 
-    (** `size="icon-lg"`. *)
+    (** `size="icon-lg"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Button::iconLg ())
+    ```
+
+    ```output
+    PropButtonSize { _0: ButtonSizeIconLg }
+    ```
+    *)
     export iconLg () = PropButtonSize(_0 = ButtonSizeIconLg)
 
     usual () = [PropButtonVariant(_0 = ButtonVariantDefault), PropButtonSize(_0 = ButtonSizeDefault)]
 
-    (** `<Button variant size>`: its words name it, unless `Elements::named` does. *)
+    (** `<Button variant size>`: its words name it, unless `Elements::named` does.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export root (props, kids) = Elements::named (Elements::part (TagButton, SlotButton, Elements::orElse (props, usual ()), kids), ButtonRole, "")
 
     (** A non-native button rendered as an anchor, with shadcn's button semantics.

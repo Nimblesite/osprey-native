@@ -39,7 +39,23 @@ module Chart
         Success edits => Success(value = design::Styles::styled (design::Styles::plain ink, edits))
 
     // The chart's words in the colour the token `token` names.
-    (** The standard chart text style in the supplied colour. *)
+    (** The standard chart text style in the supplied colour.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            match shadcn_ui::Chart::worded (theme, shadcn::TokenForeground)
+                Success found => print found.text.size
+                Error message => print message
+        Error message => print message
+    ```
+
+    ```output
+    12.0
+    ```
+    *)
     export worded (theme, token) = match shadcn::Themes::colour (theme, token)
         Error message => Error(message = message)
         Success ink => small (theme, ink)
@@ -77,7 +93,7 @@ module Chart
         roomy m.top && roomy m.right && roomy m.bottom && roomy m.left && roomy axis.tall && roomy axis.tickMargin && roomy axis.minimumGap && roomy plot.radius
 
     // The plot's room in `frame`, or why there is none.
-    room (plot : ChartPlot, frame : Area) =
+    room (plot, frame) =
         inner = inside (plot, frame)
         if
             !(placed frame) => Error(message = "the frame has no room, or its corner is not a number")
@@ -103,7 +119,7 @@ module Chart
         else => Success(value = listAppend all (ChartTick(value = value, y = rule value)))
 
     // Where every tick crosses the plot, or the first one that cannot.
-    crossed (plot : ChartPlot, rule) = foldList (plot.ticks, Success(value = []), \(soFar, value) => andThen (soFar, \all => ticked (plot, rule, all, value)))
+    crossed (plot, rule) = foldList (plot.ticks, Success(value = []), \(soFar, value) => andThen (soFar, \all => ticked (plot, rule, all, value)))
 
     // The width of one bar: what a band leaves after a tenth free on each side and the gaps between the series.
     barWide (bandWide, count) = floor ((bandWide - 2.0 * (bandWide / tenth) - toFloat (satSub count 1) * groupGap) / toFloat count)
@@ -121,7 +137,7 @@ module Chart
     // One bar: series `at` of row `row`, in its band; or why it cannot be, by name.
     wrongCount (plot : ChartPlot, datum : ChartDatum) = "the row `${datum.label}` has ${listLength datum.values} values for ${listLength plot.series} series"
 
-    bar (plot : ChartPlot, datum : ChartDatum, slice : Area, wide, rule, row, at, one : ChartSeries) = match listGet datum.values at
+    bar (plot, datum, slice, wide, rule, row, at, one) = match listGet datum.values at
         Error _ => Error(message = wrongCount (plot, datum))
         Success value => if
             !(finite value) => Error(message = "the `${one.label}` of the row `${datum.label}` is not a number")
@@ -129,19 +145,19 @@ module Chart
             else => Success(value = stood (slice, wide, rule, row, at, one, value))
 
     // One row's bars, one per series, or the first that cannot be.
-    barred (plot : ChartPlot, datum : ChartDatum, slice : Area, wide, rule, row, rest : List<ChartSeries>, at, done) = match rest
+    barred (plot, datum, slice, wide, rule, row, rest, at, done) = match rest
         [] => Success(value = listReverse done)
         [one, ...more] => andThen (bar (plot, datum, slice, wide, rule, row, at, one), \mine => barred (plot, datum, slice, wide, rule, row, more, satAdd at 1, listPrepend done mine))
 
     // Every row's bars, or the first row with one that cannot be.
-    rowed (plot : ChartPlot, inner : Area, bandWide, wide, rule, rest : List<ChartDatum>, at, done) = match rest
+    rowed (plot, inner, bandWide, wide, rule, rest, at, done) = match rest
         [] => Success(value = foldList (listReverse done, [], \(all, mine) => listConcat all mine))
         [datum, ...more] => if listLength datum.values != listLength plot.series => Error(message = wrongCount (plot, datum)) else
             slice = Area(left = bandLeft (plot, inner, bandWide, at), top = inner.top, wide = bandWide, tall = inner.tall)
             andThen (barred (plot, datum, slice, wide, rule, at, plot.series, 0, []), \mine => rowed (plot, inner, bandWide, wide, rule, more, satAdd at 1, listPrepend done mine))
 
     // Every bar, or why none can be: rows without series, or a band too narrow for its gaps.
-    barsIn (plot : ChartPlot, inner : Area, bandWide, rule) =
+    barsIn (plot, inner, bandWide, rule) =
         count = listLength plot.series
         if
             isEmpty plot.data => Success(value = [])
@@ -150,7 +166,7 @@ module Chart
             else => rowed (plot, inner, bandWide, barWide (bandWide, count), rule, plot.data, 0, [])
 
     // Every row's band, in row order.
-    banded (plot : ChartPlot, inner : Area, bandWide, rest : List<ChartDatum>, at, done) = match rest
+    banded (plot, inner, bandWide, rest : List<ChartDatum>, at, done) = match rest
         [] => listReverse done
         [datum, ...more] =>
             slice = Area(left = bandLeft (plot, inner, bandWide, at), top = inner.top, wide = bandWide, tall = inner.tall)
@@ -198,7 +214,7 @@ module Chart
         Success drawing => drawing
         Error fault => Error(message = "chart geometry: ${toString fault.kind}")
 
-    measured (plot : ChartPlot, frame : Area) =
+    measured (plot, frame) =
         use inner <- andThen (room (plot, frame))
         use rule <- andThen (scaled (plot, inner))
         use ticks <- andThen (crossed (plot, rule))
@@ -236,9 +252,25 @@ module Chart
     packed (colour : design::Rgba) = ui::Scenes::rgba (colour.red, colour.green, colour.blue, floatToInt (floor (colour.alpha * 255.0 + 0.5)) ?: 255)
 
     // The lines crossing the plot at every tick, one point wide, as upstream's `CartesianGrid`.
-    lines (geometry : ChartGeometry, colour : design::Rgba, depth) = mapList (geometry.ticks, \(one : ChartTick) => ui::Scenes::strip ([geometry.plot.left, one.y, geometry.plot.left + geometry.plot.wide, one.y], packed colour, 1.0, depth))
+    lines (geometry : ChartGeometry, colour, depth) = mapList (geometry.ticks, \(one) => ui::Scenes::strip ([geometry.plot.left, one.y, geometry.plot.left + geometry.plot.wide, one.y], packed colour, 1.0, depth))
 
-    (** The current theme colour of a chart series. *)
+    (** The current theme colour of a chart series.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            match shadcn_ui::Chart::seriesColour (theme, shadcn_ui::ChartToken(token = shadcn::TokenChart1))
+                Success found => print found.red
+                Error message => print message
+        Error message => print message
+    ```
+
+    ```output
+    212
+    ```
+    *)
     export seriesColour (theme : shadcn::Theme, colour) = match colour
         ChartToken token => shadcn::Themes::colour (theme, token)
         ChartSolid resolved => Success(value = resolved)
@@ -250,12 +282,12 @@ module Chart
         Success colour => if one.area.tall <= 0.0 || one.area.wide <= 0.0 => Success(value = []) else Success(value = Painter::fill (colour, one.area, radius, depth))
 
     // Every bar, in row then series order, or the first whose token `theme` lacks.
-    bars (theme, rest : List<ChartBar>, radius, depth) = match rest
+    bars (theme, rest, radius, depth) = match rest
         [] => Success(value = [])
         [one, ...more] => andThen (filled (theme, one, radius, depth), \mine => andThen (bars (theme, more, radius, depth), \others => Success(value = listConcat mine others)))
 
     // The labels under their bands, each centred on its band with the top of its line `top`, as upstream's middle-anchored ticks; a row without a label writes none.
-    labels (look : design::BoxStyle, top, rest : List<ChartBand>, depth) = match rest
+    labels (look, top, rest : List<ChartBand>, depth) = match rest
         [] => []
         [one, ...more] =>
             mine = if one.label == "" => [] else Painter::words (look, one.label, one.area.left + (one.area.wide - Painter::wide (look, one.label)) / 2.0, top, depth)
@@ -305,12 +337,12 @@ module Chart
         Success(value = listConcat (listConcat grid shapes) words)
 
     // One legend item from `x`: its swatch centred on the line, and its label `before` after it.
-    item (look : design::BoxStyle, colour, one : ChartSeries, x, top, depth) =
+    item (look, colour, one : ChartSeries, x, top, depth) =
         paint = Painter::fill (colour, Area(left = x, top = top + (look.text.lineHeight - chip) / 2.0, wide = chip, tall = chip), 2.0, depth)
         listConcat paint (Painter::words (look, one.label, x + chip + before, top, depth))
 
     // Every item from `x`, each after the last one's label and `apart`; an error names the first token `theme` lacks.
-    items (theme, look : design::BoxStyle, rest : List<ChartSeries>, x, top, depth) = match rest
+    items (theme, look, rest, x, top, depth) = match rest
         [] => Success(value = [])
         [one, ...more] =>
             mine = match seriesColour (theme, one.colour)
@@ -351,11 +383,11 @@ module Chart
     *)
     export legend (theme, series : List<ChartSeries>, area : Area, depth) =
         use look <- andThen (worded (theme, shadcn::TokenForeground))
-        wide = foldList (series, 0.0, \(all, one : ChartSeries) => all + chip + before + Painter::wide (look, one.label)) + toFloat (satSub (listLength series) 1) * apart
+        wide = foldList (series, 0.0, \(all, one) => all + chip + before + Painter::wide (look, one.label)) + toFloat (satSub (listLength series) 1) * apart
         items (theme, look, series, area.left + (area.wide - wide) / 2.0, area.top + below, depth)
 
     hovered (geometry : ChartGeometry, pointer : Option<ScenePoint>) = match pointer
-        Some point => match filterList (geometry.bands, \(one : ChartBand) => Areas::contains (one.area, point.x, point.y))
+        Some point => match filterList (geometry.bands, \(one) => Areas::contains (one.area, point.x, point.y))
             [one, ..._] => Some(value = one)
             [] => None
         None => None
@@ -364,9 +396,9 @@ module Chart
         Some title => title
         None => datum.label
 
-    longest (look, plot : ChartPlot, datum : ChartDatum) =
+    longest (look, plot : ChartPlot, datum) =
         measure = \text => Painter::wide (look, text)
-        labels = foldList (plot.series, 0.0, \(sofar, one : ChartSeries) => max sofar (measure one.label))
+        labels = foldList (plot.series, 0.0, \(sofar, one) => max sofar (measure one.label))
         values = foldList (datum.values, 0.0, \(sofar, value) => max sofar (measure (ChartTooltip::amount value)))
         max (measure (datumTitle datum)) (labels + values + 26.0)
 
@@ -381,7 +413,7 @@ module Chart
         Success data => Success(value = data)
         Error _ => Error(message = "chart band ${row} has no row")
 
-    tip (theme, plot : ChartPlot, frame, band : ChartBand, point, depth) =
+    tip (theme, plot, frame, band, point, depth) =
         use data <- andThen (rowAt (plot, band.row))
         use look <- andThen (ChartTooltip::look theme)
         wide = max 128.0 (longest (look, plot, data) + 20.0)
@@ -389,7 +421,25 @@ module Chart
         tooltip = ChartTooltipView(heading = Some(value = datumTitle data), indicator = ChartDot, series = plot.series, values = data.values)
         ChartTooltip::drawn (theme, tooltip, panel, depth)
 
-    (** A chart drawn with the active band's cursor and tooltip, when the pointer is over a data band. *)
+    (** A chart drawn with the active band's cursor and tooltip, when the pointer is over a data band.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            series = [shadcn_ui::ChartSeries(label = "Visits", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
+            plot = shadcn_ui::ChartPlot(series = series, data = [shadcn_ui::ChartDatum(label = "May", title = None, values = [60.0])], margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0), axis = shadcn_ui::ChartAxis(labels = true, tall = 16.0, tickMargin = 4.0, minimumGap = 0.0), grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 100.0, ticks = [0.0, 50.0, 100.0])
+            match shadcn_ui::Chart::paintedAt (theme, plot, true, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 144.0), 0, None)
+                Success found => print (length found)
+                Error message => print message
+        Error message => print message
+    ```
+
+    ```output
+    7
+    ```
+    *)
     export paintedAt (theme, plot : ChartPlot, hasLegend, area : Area, depth, point) =
         use reserved <- andThen (if hasLegend && !isEmpty plot.series => legendTall theme else Success(value = 0.0))
         frame = area(tall = area.tall - reserved)
@@ -445,7 +495,21 @@ module Chart
     *)
     export figure (plot, hasLegend, label, classes) = paper (plot, hasLegend, false, label, classes)
 
-    (** A chart with a tooltip for the data under the pointer. *)
+    (** A chart with a tooltip for the data under the pointer.
+
+    # Examples
+
+    ```osprey
+    series = [shadcn_ui::ChartSeries(label = "Visits", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
+    plot = shadcn_ui::ChartPlot(series = series, data = [shadcn_ui::ChartDatum(label = "May", title = None, values = [60.0])], margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0), axis = shadcn_ui::ChartAxis(labels = true, tall = 16.0, tickMargin = 4.0, minimumGap = 0.0), grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 100.0, ticks = [0.0, 50.0, 100.0])
+    view = shadcn_ui::Chart::interactive (plot, true, "Continue", "w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotChart]
+    ```
+    *)
     export interactive (plot, hasLegend, label, classes) = paper (plot, hasLegend, true, label, classes)
 
     paper (plot, hasLegend, hasTip, label, classes) =

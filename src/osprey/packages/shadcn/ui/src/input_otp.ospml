@@ -25,23 +25,107 @@ module InputOtp
 
     built (label, value, off, kids) = Elements::dressed (Elements::styled (Elements::plain (TagDiv, "", listConcat (filled (value, 0, kids)) [hidden (label, value, off)]), "relative flex items-center gap-2 has-disabled:opacity-50"), [CnInputOtp])
 
-    (** `<InputOTP defaultValue maxLength id>`: the boxes over slots that show `value`'s characters, called `label` by the hidden input that holds it. *)
+    (** `<InputOTP defaultValue maxLength id>`: the boxes over slots that show `value`'s characters, called `label` by the hidden input that holds it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::labeled ("Continue", "details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export labeled (label, value, kids) = built (label, value, false, kids)
 
-    (** `<InputOTP defaultValue maxLength>`: a one-time password input, so called when nothing else names it. *)
+    (** `<InputOTP defaultValue maxLength>`: a one-time password input, so called when nothing else names it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::root ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root (value, kids) = labeled ("One-time password", value, kids)
 
-    (** `<InputOTP disabled value>`: cannot be used, and half transparent as `has-disabled:opacity-50` makes it. *)
+    (** `<InputOTP disabled value>`: cannot be used, and half transparent as `has-disabled:opacity-50` makes it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::disabled ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export disabled (value, kids) = built ("One-time password", value, true, kids)
 
-    (** `<InputOTPGroup className>`. *)
+    (** `<InputOTPGroup className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::group ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpGroup]
+    ```
+    *)
     export group (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotInputOtpGroup, [], kids), classes)
 
-    (** `<InputOTPSlot index>`, showing the `index` character of the value. *)
+    (** `<InputOTPSlot index>`, showing the `index` character of the value.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::slot (0)
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpSlot]
+    ```
+    *)
     export slot _index = Elements::part (TagDiv, SlotInputOtpSlot, [], [])
 
-    (** `<InputOTPSlot index aria-invalid>`. *)
+    (** `<InputOTPSlot index aria-invalid>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::invalidSlot (0)
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpSlot]
+    ```
+    *)
     export invalidSlot _index = Elements::so (slot _index, TraitAriaInvalid, ValTrue)
 
-    (** `<InputOTPSeparator className>`: a dash between groups. *)
+    (** `<InputOTPSeparator className>`: a dash between groups.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::separator ("w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpSeparator]
+    ```
+    *)
     export separator classes = Elements::named (Elements::styled (Elements::part (TagDiv, SlotInputOtpSeparator, [], [Elements::icon (IconMinus, "")]), classes), OtherRole, "")

@@ -24,7 +24,19 @@ module Combobox
         [] => []
         [kid, ...rest] => if itemsIn kid > 0 => listPrepend rest (keen kid) else listPrepend (keening rest) kid
 
-    (** `autoHighlight`: `one` with its first item highlighted, as the list shows while it is open. *)
+    (** `autoHighlight`: `one` with its first item highlighted, as the list shows while it is open.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::autoHighlight (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export autoHighlight (one : Element) = if itemsIn one > 0 => keen one else one
 
     (** `one` with its items choosing many at once, each keeping the list open. *)
@@ -33,13 +45,49 @@ module Combobox
         deeds = filterList (mapList (one.deeds, \deed => deed(move = Alternate)), \deed => deed.move != Clear)
         one(deeds = if mine => deeds else one.deeds, kids = mapList (one.kids, retuned))
 
-    (** `<Combobox items defaultValue>`: one choice; `start` holds it and the list's open state. *)
+    (** `<Combobox items defaultValue>`: one choice; `start` holds it and the list's open state.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root (start, kids) = Elements::keeping (Elements::keeping (Elements::keeping (Elements::group kids, keeper (), []), choices (), start), filled (), if isEmpty start => [] else [On])
 
-    (** `<Combobox items defaultValue multiple>`: any number of choices. *)
+    (** `<Combobox items defaultValue multiple>`: any number of choices.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::multiple ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export multiple (start, kids) = Elements::keeping (Elements::keeping (Elements::keeping (Elements::group (mapList (kids, retuned)), keeper (), []), choices (), start), filled (), if isEmpty start => [] else [On])
 
-    (** `<ComboboxValue>`: the chosen value's words, or the chips chosen, with no element of their own. *)
+    (** `<ComboboxValue>`: the chosen value's words, or the chips chosen, with no element of their own.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::value ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export value kids = Elements::group kids
 
     passiveIcon icon = Elements::icon (icon, "pointer-events-none")
@@ -50,10 +98,34 @@ module Combobox
     (** A trigger's `kids` and chevron, opening the list when pressed. *)
     opening (one, kids) = Elements::opening (one(kids = listConcat kids [chevron ()]), Press, keeper ())
 
-    (** `<ComboboxTrigger render={one}>`: `one` as a combobox, opening the list when pressed, with a chevron after its words. *)
+    (** `<ComboboxTrigger render={one}>`: `one` as a combobox, opening the list when pressed, with a chevron after its words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotComboboxTrigger]
+    ```
+    *)
     export trigger (one, kids) = Elements::named (opening (Elements::also (one, SlotComboboxTrigger), kids), ComboRole, "")
 
-    (** `<ComboboxClear>`: a cross that empties the choice, shown only while one is held. *)
+    (** `<ComboboxClear>`: a cross that empties the choice, shown only while one is held.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::clear ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotInputGroupButton, SlotComboboxClear]
+    ```
+    *)
     export clear () =
         cleared = Elements::pressing (Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [passiveIcon IconX]), SlotComboboxClear), choices (), Clear, On), filled (), Clear, On)
         Elements::shownWhile (cleared, filled (), On)
@@ -76,70 +148,286 @@ module Combobox
         addon = InputGroup::addon ([InputGroup::inlineEnd ()], if withCross => listConcat buttons [Elements::disabled (clear (), off)] else buttons)
         Elements::styled (InputGroup::root (listConcat [Elements::disabled (box (placeholder, bad, shown), off), addon] extras), "w-auto")
 
-    (** `<ComboboxInput placeholder>`: with the trigger that opens the list. *)
+    (** `<ComboboxInput placeholder>`: with the trigger that opens the list.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::input ("Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputGroup]
+    ```
+    *)
     export input placeholder = field (false, false, false, true, placeholder, [])
 
-    (** `<ComboboxInput placeholder showClear>`: with a cross that empties the choice. *)
+    (** `<ComboboxInput placeholder showClear>`: with a cross that empties the choice.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::clearable ("Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputGroup]
+    ```
+    *)
     export clearable placeholder = field (false, false, true, true, placeholder, [])
 
-    (** `<ComboboxInput placeholder disabled>`: cannot be used. *)
+    (** `<ComboboxInput placeholder disabled>`: cannot be used.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::disabled ("Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputGroup]
+    ```
+    *)
     export disabled placeholder = field (true, false, false, true, placeholder, [])
 
-    (** `<ComboboxInput placeholder aria-invalid>`: marked invalid. *)
+    (** `<ComboboxInput placeholder aria-invalid>`: marked invalid.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::invalid ("Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputGroup]
+    ```
+    *)
     export invalid placeholder = field (false, true, false, true, placeholder, [])
 
-    (** `<ComboboxInput placeholder showTrigger={false}>`: the box alone, as inside the list. *)
+    (** `<ComboboxInput placeholder showTrigger={false}>`: the box alone, as inside the list.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::bare ("Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputGroup]
+    ```
+    *)
     export bare placeholder = field (false, false, false, false, placeholder, [])
 
-    (** `<ComboboxInput placeholder>{addon}</ComboboxInput>`: with `addon` after the box, as a leading icon. *)
+    (** `<ComboboxInput placeholder>{addon}</ComboboxInput>`: with `addon` after the box, as a leading icon.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::inputWith (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), "Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputGroup]
+    ```
+    *)
     export inputWith (addon, placeholder) = field (false, false, false, true, placeholder, [addon])
 
     (** `kids` without their empty parts once there is an item, as the primitive shows none then. *)
     emptied kids = if isEmpty (filterList (kids, \kid => itemsIn kid > 0)) => kids else filterList (kids, \kid => !listContains kid.slots SlotComboboxEmpty)
 
-    (** `<ComboboxContent side align sideOffset alignOffset className>`. *)
+    (** `<ComboboxContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::beside (shadcn_ui::Below, shadcn_ui::AtStart, 2.0, 2.0, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxContent]
+    ```
+    *)
     export beside (side, lined, gap, shift, classes, kids) = Elements::floating (Elements::named (Elements::styled (Elements::part (TagDiv, SlotComboboxContent, [], emptied kids), classes), OtherRole, ""), keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 
-    (** `<ComboboxContent className>`: below the control, at its start. *)
+    (** `<ComboboxContent className>`: below the control, at its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxContent]
+    ```
+    *)
     export content (classes, kids) = beside (Below, AtStart, 6.0, 0.0, classes, kids)
 
-    (** `<ComboboxContent anchor={chips} className>`: under the chips, as wide as they are. *)
+    (** `<ComboboxContent anchor={chips} className>`: under the chips, as wide as they are.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::chipsContent ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxContent]
+    ```
+    *)
     export chipsContent (classes, kids) = Elements::so (content (classes, kids), TraitDataChips, ValTrue)
 
-    (** `<ComboboxList>`. *)
+    (** `<ComboboxList>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::list ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxList]
+    ```
+    *)
     export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotComboboxList, [], kids), [CnComboboxList]), "scroll-py-1 p-1"), OtherRole, "")
 
-    (** `<ComboboxEmpty>`. *)
+    (** `<ComboboxEmpty>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::empty ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxEmpty]
+    ```
+    *)
     export empty kids = Elements::part (TagDiv, SlotComboboxEmpty, [], kids)
 
-    (** `<ComboboxGroup>`. *)
+    (** `<ComboboxGroup>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxGroup]
+    ```
+    *)
     export group kids = Elements::titled (Elements::part (TagDiv, SlotComboboxGroup, [], kids), SlotComboboxLabel)
 
-    (** `<ComboboxLabel>`. *)
+    (** `<ComboboxLabel>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::label ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxLabel]
+    ```
+    *)
     export label kids = Elements::part (TagDiv, SlotComboboxLabel, [], kids)
 
-    (** `<ComboboxCollection>`: renders its items directly, with no wrapper element. *)
+    (** `<ComboboxCollection>`: renders its items directly, with no wrapper element.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::collection ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export collection kids = Elements::group kids
 
-    (** `<ComboboxSeparator>`. *)
+    (** `<ComboboxSeparator>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::separator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxSeparator]
+    ```
+    *)
     export separator () = Elements::named (Elements::part (TagDiv, SlotComboboxSeparator, [], []), OtherRole, "")
 
     (** The tick an item shows while it is chosen. *)
     indicator value = Elements::shownWhile (Elements::dressed (Elements::plain (TagSpan, "", [passiveIcon IconCheck]), [CnComboboxItemIndicator]), choices (), Named(name = value))
 
-    (** `<ComboboxItem value>`: chosen when pressed, which closes the list. *)
+    (** `<ComboboxItem value>`: chosen when pressed, which closes the list.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::item ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxItem]
+    ```
+    *)
     export item (value, kids) =
         one = Elements::named (Elements::part (TagDiv, SlotComboboxItem, [], listConcat kids [indicator value]), OptionRole, "")
         marked = Elements::marked (one, choices (), Named(name = value), Selected, [], [])
         picked = Elements::pressing (Elements::pressing (marked, choices (), Choose, Named(name = value)), filled (), Choose, On)
         Elements::pressing (picked, keeper (), Clear, On)
 
-    (** `<ComboboxChips className>`. *)
+    (** `<ComboboxChips className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::chips ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxChips]
+    ```
+    *)
     export chips (classes, kids) =
         one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotComboboxChips, [], kids), classes), OtherRole, "")
         one(anchors = listAppend one.anchors (keeper ()))
 
-    (** `<ComboboxChipsInput placeholder>`: the box a person types a chip's name into. *)
+    (** `<ComboboxChipsInput placeholder>`: the box a person types a chip's name into.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::chipsInput ("Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxChipInput]
+    ```
+    *)
     export chipsInput placeholder =
         one = Elements::entry (TagInput, SlotComboboxChipInput, [], ComboRole, if placeholder == "" => "New chip" else placeholder, placeholder, placeholder != "")
         facts = one.facts
@@ -148,7 +436,19 @@ module Combobox
     (** The cross on a chip, which drops it. *)
     dropping value = Elements::pressing (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], [passiveIcon IconX]), SlotComboboxChipRemove), choices (), Alternate, Named(name = value))
 
-    (** `<ComboboxChip>`: there while `value` is chosen, named by its words, with a cross that drops it. *)
+    (** `<ComboboxChip>`: there while `value` is chosen, named by its words, with a cross that drops it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Combobox::chip ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotComboboxChip]
+    ```
+    *)
     export chip (value, kids) =
         one = Elements::shownWhile (Elements::part (TagSpan, SlotComboboxChip, [], listConcat kids [dropping value]), choices (), Named(name = value))
         Elements::named (one, OtherRole, Elements::heard one)

@@ -10,7 +10,7 @@ module Reaches
     meets (a : Area, b : Area) = a.left < b.left + b.wide && b.left < a.left + a.wide && a.top < b.top + b.tall && b.top < a.top + a.tall
 
     // Whether `area` has any point left inside what a clipping ancestor shows.
-    shows (clip : Option<Area>, area : Area) = match clip
+    shows (clip, area) = match clip
         None => true
         Some shown => meets (shown, area)
 
@@ -26,37 +26,87 @@ module Reaches
     live (piece : Piece) = piece.role != NoRole && piece.role != OtherRole && piece.role != GridCellRole
 
     // Every box in `box`, outermost first, as a spot at its place on the page; hidden and clipped-out boxes are left out with all in them.
-    walk (box : Boxed, left, top, clip, done) =
+    walk (box, left, top, clip, done) =
         area = page (left, top, box)
         if box.node.dress.lay.hidden || !(shows (clip, area)) => done else stepped (box, left, top, area, clip, done)
 
-    stepped (box : Boxed, left, top, area, clip, done) =
+    stepped (box, left, top, area, clip, done) =
         shown = if box.node.dress.lay.clips => room (clip, area) else clip
         mine = listPrepend done (Spot(x = left, y = top, box = box))
         foldList (box.spots, mine, \(all, spot) => walk (spot.box, left + spot.x, top + spot.y, shown, all))
 
-    controls (box : Boxed, left, top) = filterList (listReverse (walk (box, left, top, None, [])), \(spot : Spot) => live spot.box.node.piece)
+    controls (box, left, top) = filterList (listReverse (walk (box, left, top, None, [])), \(spot) => live spot.box.node.piece)
 
     reached (spot : Spot) = Reached(piece = spot.box.node.piece, area = page (spot.x, spot.y, spot.box))
 
-    (** Every box in a laid-out preview at (`left`, `top`), in reading order, each where it stands on the page. *)
+    (** Every box in a laid-out preview at (`left`, `top`), in reading order, each where it stands on the page.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (length (shadcn_ui::Reaches::everything (mounted.box, 2.0, 2.0)))
+        Error message => print message
+    ```
+
+    ```output
+    2
+    ```
+    *)
     export everything (box : Boxed, left, top) = mapList (listReverse (walk (box, left, top, None, [])), reached)
 
-    (** Every control in a laid-out preview at (`left`, `top`), in reading order, each where it stands on the page. *)
-    export all (box : Boxed, left, top) = mapList (controls (box, left, top), \(spot : Spot) => reached spot)
+    (** Every control in a laid-out preview at (`left`, `top`), in reading order, each where it stands on the page.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (length (shadcn_ui::Reaches::all (mounted.box, 2.0, 2.0)))
+        Error message => print message
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export all (box : Boxed, left, top) = mapList (controls (box, left, top), \(spot) => reached spot)
 
     // Whether `spot` beats the control held so far: it must be under the point, and not lower; the later in reading order wins a tie.
-    better (best : Option<Spot>, spot : Spot, x, y) =
+    better (best, spot : Spot, x, y) =
         here = Areas::contains (page (spot.x, spot.y, spot.box), x, y)
         match best
             None => if here => Some(value = spot) else None
             Some held => if here && spot.box.node.dress.lay.level >= held.box.node.dress.lay.level => Some(value = spot) else best
 
-    innermost (spots : List<Spot>, x, y, best) = match spots
+    innermost (spots, x, y, best) = match spots
         [] => best
         [spot, ...rest] => innermost (rest, x, y, better (best, spot, x, y))
 
-    (** The control under a point on the page: the higher level, and the later in reading order, wins. *)
+    (** The control under a point on the page: the higher level, and the later in reading order, wins.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            match shadcn_ui::Reaches::at (mounted.box, 2.0, 2.0, 2.0, 2.0)
+                Some found => print found.piece.label
+                None => print "None"
+        Error message => print message
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
     export at (box : Boxed, left, top, x, y) = match innermost (controls (box, left, top), x, y, None)
         Some spot => Some(value = reached spot)
         None => None
@@ -65,11 +115,11 @@ module Reaches
     onWords (run : Run, left, top, x, y) = Areas::contains (Area(left = left + run.x, top = top + run.y, wide = run.wide, tall = run.look.text.lineHeight), x, y)
 
     // The numbers of the pieces under a point, outermost first; the words count where they are drawn.
-    under (box : Boxed, left, top, clip, x, y, done) =
+    under (box, left, top, clip, x, y, done) =
         area = page (left, top, box)
         if box.node.dress.lay.hidden || !(shows (clip, area)) => done else hovered (box, left, top, area, clip, x, y, done)
 
-    hovered (box : Boxed, left, top, area, clip, x, y, done) =
+    hovered (box, left, top, area, clip, x, y, done) =
         shown = if box.node.dress.lay.clips => room (clip, area) else clip
         piece = box.node.piece
         mine = if piece.style >= 0 && Areas::contains (area, x, y) && !(listContains done piece.number) => listPrepend done piece.number else done
@@ -77,7 +127,23 @@ module Reaches
             if onWords (run, left, top, x, y) && !(listContains all run.owner) => listPrepend all run.owner else all)
         foldList (box.spots, lined, \(all, spot) => under (spot.box, left + spot.x, top + spot.y, shown, x, y, all))
 
-    (** The numbers of every piece under a point on the page, outermost first. *)
+    (** The numbers of every piece under a point on the page, outermost first.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (length (shadcn_ui::Reaches::over (mounted.box, 2.0, 2.0, 2.0, 2.0)))
+        Error message => print message
+    ```
+
+    ```output
+    1
+    ```
+    *)
     export over (box : Boxed, left, top, x, y) = listReverse (under (box, left, top, None, x, y, []))
 
     // Whether `box` is a visible surface (text, entry, art, control, or a painted/bordered container), not a full-viewport backdrop or empty portal wrapper.
@@ -88,27 +154,75 @@ module Reaches
         styled = look.paint != design::NoPaint || look.ring.width > 0.0 || edged
         !isEmpty box.runs || box.node.piece.kind == Entry || box.node.piece.art >= 0 || live box.node.piece || (!isEmpty box.spots && styled)
 
-    hitSurface (box : Boxed, left, top, clip, x, y) =
+    hitSurface (box, left, top, clip, x, y) =
         area = page (left, top, box)
         if box.node.dress.lay.hidden || !(shows (clip, area)) => false else
             shown = if box.node.dress.lay.clips => room (clip, area) else clip
             here = surface box && Areas::contains (area, x, y)
-            here || !isEmpty (filterList (box.spots, \(spot : Spot) => hitSurface (spot.box, left + spot.x, top + spot.y, shown, x, y)))
+            here || !isEmpty (filterList (box.spots, \(spot) => hitSurface (spot.box, left + spot.x, top + spot.y, shown, x, y)))
 
-    (** Whether a point lies on visible content or a control inside `box`, ignoring empty portal wrappers and leaf backdrops. *)
+    (** Whether a point lies on visible content or a control inside `box`, ignoring empty portal wrappers and leaf backdrops.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Reaches::covers (mounted.box, 2.0, 2.0, 2.0, 2.0))
+        Error message => print message
+    ```
+
+    ```output
+    true
+    ```
+    *)
     export covers (box : Boxed, left, top, x, y) = hitSurface (box, left, top, None, x, y)
 
-    (** Whether a control cannot be used. *)
+    (** Whether a control cannot be used.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Reaches::disabled (shadcn_ui::Reached(piece = mounted.box.node.piece, area = mounted.place)))
+        Error message => print message
+    ```
+
+    ```output
+    false
+    ```
+    *)
     export disabled (reached : Reached) = reached.piece.facts.disabled
 
     // The words of one child: its own text, or what is inside it.
-    inside (kid : Piece) = if kid.kind == Holder => words kid else trim kid.text
+    inside (kid) = if kid.kind == Holder => words kid else trim kid.text
 
-    joined (all, kid : Piece) =
+    joined (all, kid) =
         one = inside kid
         if one == "" => all else if all == "" => one else "${all} ${one}"
 
-    (** The words inside a piece, joined by a space. *)
+    (** The words inside a piece, joined by a space.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Reaches::words (mounted.box.node.piece))
+        Error message => print message
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
     export words (piece : Piece) = trim (if piece.kind == Said => piece.text else foldList (piece.kids, "", joined))
 
     // A control's role in plain words.
@@ -143,12 +257,12 @@ module Reaches
         suffixed (base, reached)
 
     // The first of a name's numbered forms not taken yet: itself, then " 2", " 3"...
-    unused (taken : List<string>, base, n) =
+    unused (taken, base, n) =
         next = if n == 1 => base else "${base} ${n}"
         if listContains taken next => unused (taken, base, n + 1) else next
 
     // Names with every later one unlike those before it.
-    unlike (names : List<string>, taken, done) = match names
+    unlike (names, taken, done) = match names
         [] => listReverse done
         [one, ...rest] =>
             fresh = unused (taken, one, 1)
@@ -165,9 +279,20 @@ module Reaches
             _ => bare
 
     // Each control with its name, by its place in the list.
-    paired (reached : List<Reached>, names : List<string>, at, done) = match reached
+    paired (reached, names, at, done) = match reached
         [] => listReverse done
         [one, ...rest] => paired (rest, names, at + 1, listPrepend done (spoken (listGet names at ?: "", one)))
 
-    (** The host's controls over the same canvas bounds, each named in plain words, no two alike. *)
-    export labelled (title, reached : List<Reached>) = paired (reached, unlike (mapList (reached, \(one : Reached) => named (title, one)), [], []), 0, [])
+    (** The host's controls over the same canvas bounds, each named in plain words, no two alike.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Reaches::labelled ("Details", [])))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export labelled (title, reached : List<Reached>) = paired (reached, unlike (mapList (reached, \(one) => named (title, one)), [], []), 0, [])

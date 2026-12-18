@@ -15,7 +15,7 @@ module Mounting
         letters = bare.text
         bare(text = letters(size = 16.0, lineHeight = 24.0, weight = 400))
 
-    grown (setting : Setting, one, known) =
+    grown (setting, one, known) =
         wardrobe = Dressing::wardrobe (setting, one, known)
         Growing::grown (wardrobe, ink (setting.theme, shadcn::TokenMutedForeground), words setting.theme, Dressing::piece (setting, one, wardrobe))
 
@@ -23,14 +23,14 @@ module Mounting
         [reached, ..._] => reached.area
         [] => one.place
 
-    areaIn (risen : List<Risen>, number) = match filterList (spread risen, \(reached : Reached) => reached.piece.number == number)
+    areaIn (risen, number) = match filterList (spread risen, \(reached : Reached) => reached.piece.number == number)
         [reached, ..._] => Some(value = reached.area)
         [] => None
 
-    spread (risen : List<Risen>) = foldList (risen, [], \(all, one : Risen) => listConcat all (Reaches::everything (one.spot.box, one.spot.x, one.spot.y)))
+    spread (risen) = foldList (risen, [], \(all, one : Risen) => listConcat all (Reaches::everything (one.spot.box, one.spot.x, one.spot.y)))
 
     // Each popup goes beside its anchor, which may be in a popup below it.
-    raised (one : Mounted, shown : Element, window) = \(all, popup : Afloat) =>
+    raised (one, shown, window) = \(all, popup) =>
         anchor = match areaIn (all, popup.anchor)
             Some area => area
             None => areaOf (one, popup.anchor)
@@ -39,9 +39,25 @@ module Mounting
         spot = Popups::positioned (popup.place, popup.element, node, anchor, valueArea, window, one.setting.mirrored)
         listAppend all (Risen(popup = popup, spot = spot))
 
-    floated (one : Mounted, shown, window) = one(over = foldList (Living::afloat shown, [], raised (one, shown, window)))
+    floated (one, shown, window) = one(over = foldList (Living::afloat shown, [], raised (one, shown, window)))
 
-    (** `one` with what it has open placed again in `window`. *)
+    (** `one` with what it has open placed again in `window`.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::reframed (mounted, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0))).title
+        Error message => print message
+    ```
+
+    ```output
+    Checkout
+    ```
+    *)
     export reframed (one : Mounted, window) = floated (one, Living::shown (one.memory, one.root), window)
 
     // `one` laid out as its state has it; when `turning`, each panel that opened or closed since begins to move.
@@ -58,42 +74,75 @@ module Mounting
         place = one.place
         floated (one(box = box, place = place(tall = box.tall), arts = Dressing::arts shown, lively = moving node || !isEmpty unfolds, unfolded = panels, unfolds = unfolds), shown, window)
 
-    settled (one : Mounted, window) = arranged (one, window, true)
+    settled (one, window) = arranged (one, window, true)
 
     // A spinner and a skeleton move for as long as they are there.
     moving (node : Grown) = node.dress.lay.motion == Spinning || node.dress.lay.motion == Pulsing || !isEmpty (filterList (node.kids, moving))
 
-    (** `root` with its corner at `left`, `top`, `wide` points wide, before anyone uses it. *)
+    (** `root` with its corner at `left`, `top`, `wide` points wide, before anyone uses it.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            print (shadcn_ui::Mounting::begun (setting, "Details", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 2.0, 2.0, 2.0)).title
+        Error message => print message
+    ```
+
+    ```output
+    Details
+    ```
+    *)
     export begun (setting : Setting, title, root, left, top, wide) =
         place = Area(left = left, top = top, wide = wide, tall = 0.0)
         bare = grown (setting, Elements::group [], [])
         empty = Boxed(node = bare, wide = 0.0, tall = 0.0, spots = [], runs = [])
         arranged (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), lively = false, unfolded = [], unfolds = []), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall), false)
 
-    covered (one : Mounted, x, y) = !isEmpty (filterList (one.over, \(risen : Risen) => Reaches::covers (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
+    covered (one : Mounted, x, y) = !isEmpty (filterList (one.over, \(risen) => Reaches::covers (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
 
     later (found, next) = match next
         Some _ => next
         None => found
 
-    (** The control at `x`, `y`: what is open over the page comes first. *)
-    export reachedAt (one : Mounted, x, y) = if covered (one, x, y) => foldList (one.over, None, \(found, risen : Risen) => later (found, Reaches::at (risen.spot.box, risen.spot.x, risen.spot.y, x, y))) else Reaches::at (one.box, one.place.left, one.place.top, x, y)
+    (** The control at `x`, `y`: what is open over the page comes first.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            match shadcn_ui::Mounting::reachedAt (mounted, 2.0, 2.0)
+                Some found => print found.piece.label
+                None => print "None"
+        Error message => print message
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
+    export reachedAt (one : Mounted, x, y) = if covered (one, x, y) => foldList (one.over, None, \(found, risen) => later (found, Reaches::at (risen.spot.box, risen.spot.x, risen.spot.y, x, y))) else Reaches::at (one.box, one.place.left, one.place.top, x, y)
 
     numberAt (one, x, y) = match reachedAt (one, x, y)
         Some reached => if Reaches::disabled reached => nobody else reached.piece.number
         None => nobody
 
-    overAt (one : Mounted, x, y) = if
-        covered (one, x, y) => foldList (one.over, [], \(all, risen : Risen) => listConcat all (Reaches::over (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
+    overAt (one, x, y) = if
+        covered (one, x, y) => foldList (one.over, [], \(all, risen) => listConcat all (Reaches::over (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
         Areas::contains (one.place, x, y) => Reaches::over (one.box, one.place.left, one.place.top, x, y)
         else => []
 
-    underPointer (mark : Mark) = match mark
+    underPointer (mark) = match mark
         ChartDrawing _ _ tooltip => tooltip
         _ => false
 
-    tracked (one : Mounted, x, y) = if !(Areas::contains (one.place, x, y) || covered (one, x, y)) => None else
-        hoverable = filterList (one.arts, \(one : NumberedArt) => !isEmpty (filterList (one.art.marks, underPointer)))
+    tracked (one, x, y) = if !(Areas::contains (one.place, x, y) || covered (one, x, y)) => None else
+        hoverable = filterList (one.arts, \(one) => !isEmpty (filterList (one.art.marks, underPointer)))
         if isEmpty hoverable => None else Some(value = ScenePoint(x = x, y = y))
 
     // Letting go uses the control the press went down on. With something open, a press outside it only closes it.
@@ -104,7 +153,23 @@ module Mounting
             control >= 0 => Living::pressed (one.memory, one.root, control)
             else => one.memory
 
-    (** `one` once the pointer is at `x`, `y`, having been down before or not. *)
+    (** `one` once the pointer is at `x`, `y`, having been down before or not.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::pointed (mounted, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0), 2.0, 2.0, true, true)).title
+        Error message => print message
+    ```
+
+    ```output
+    Checkout
+    ```
+    *)
     export pointed (one : Mounted, window, x, y, wasDown, down) =
         here = numberAt (one, x, y)
         touch = one.touch
@@ -116,23 +181,103 @@ module Mounting
         told = one(touch = next, memory = memory)
         if structuralEquals (memory, one.memory) => told else settled (told, window)
 
-    (** `one` at the moment `clock`, in milliseconds, in `window`: its panels go on moving. *)
+    (** `one` at the moment `clock`, in milliseconds, in `window`: its panels go on moving.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::ticked (mounted, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0), 2.0)).title
+        Error message => print message
+    ```
+
+    ```output
+    Checkout
+    ```
+    *)
     export ticked (one : Mounted, window, clock) =
         touch = one.touch
         told = one(touch = touch(clock = clock))
         if isEmpty one.unfolds => told else arranged (told(unfolds = Unfolds::played (one.unfolds, clock)), window, false)
 
-    (** `one` with its panels where they end, for a person who asks for less motion. *)
+    (** `one` with its panels where they end, for a person who asks for less motion.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::stilled (mounted, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0))).title
+        Error message => print message
+    ```
+
+    ```output
+    Checkout
+    ```
+    *)
     export stilled (one : Mounted, window) = if isEmpty one.unfolds => one else arranged (one(unfolds = []), window, false)
 
-    (** What `one` draws on the page, inside a frame whose corners turn by `corner`. *)
+    (** What `one` draws on the page, inside a frame whose corners turn by `corner`.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (length (shadcn_ui::Mounting::drawn (mounted, 2.0)))
+        Error message => print message
+    ```
+
+    ```output
+    3
+    ```
+    *)
     export drawn (one : Mounted, corner) = Panes::framed (one.setting.theme, one.arts, one.touch, one.box, one.place.left, one.place.top, corner)
 
-    (** What `one` draws over the page, `depth` above it. *)
-    export above (one : Mounted, depth) =
-        foldList (one.over, [], \(all, risen : Risen) => listConcat all (Panes::drawn (one.setting.theme, one.arts, one.touch, risen.spot.box, risen.spot.x, risen.spot.y, depth)))
+    (** What `one` draws over the page, `depth` above it.
 
-    (** Every control of `one` that is there to use, by name, where it stands. *)
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (length (shadcn_ui::Mounting::above (mounted, 0)))
+        Error message => print message
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export above (one : Mounted, depth) =
+        foldList (one.over, [], \(all, risen) => listConcat all (Panes::drawn (one.setting.theme, one.arts, one.touch, risen.spot.box, risen.spot.x, risen.spot.y, depth)))
+
+    (** Every control of `one` that is there to use, by name, where it stands.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+            print (length (shadcn_ui::Mounting::controls (mounted)))
+        Error message => print message
+    ```
+
+    ```output
+    1
+    ```
+    *)
     export controls (one : Mounted) =
-        open = foldList (one.over, [], \(all, risen : Risen) => listConcat all (Reaches::all (risen.spot.box, risen.spot.x, risen.spot.y)))
+        open = foldList (one.over, [], \(all, risen) => listConcat all (Reaches::all (risen.spot.box, risen.spot.x, risen.spot.y)))
         Reaches::labelled (one.title, listConcat (Reaches::all (one.box, one.place.left, one.place.top)) open)

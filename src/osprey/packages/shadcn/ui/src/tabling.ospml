@@ -26,7 +26,7 @@ module Tabling
         Column(least = max column.least node.least, most = max column.most (max node.least node.most), given = max column.given given)
 
     // One row read into the columns so far; a cell over several columns asks nothing of any one.
-    read (columns : List<Column>, cells : List<Grown>, first, done) = match cells
+    read (columns : List<Column>, cells, first, done) = match cells
         [] => listConcat (listReverse done) columns
         [cell, ...rest] =>
             wide = if isEmpty done => first else span cell
@@ -76,7 +76,7 @@ module Tabling
         Exact share points => if share == 0.0 => points else 0.0
         _ => 0.0
 
-    cellsOf (cells : List<Grown>, sizes, first, x, topHalf, botHalf, arrange, done) = match cells
+    cellsOf (cells, sizes, first, x, topHalf, botHalf, arrange, done) = match cells
         [] => listReverse done
         [cell, ...rest] =>
             count = if isEmpty done => first else span cell
@@ -89,8 +89,8 @@ module Tabling
     centred high = \(spot : Spot) =>
         box = spot.box
         down = (high - box.tall) / 2.0
-        spots = mapList (box.spots, \(one : Spot) => one(y = one.y + down))
-        runs = mapList (box.runs, \(one : Run) => one(y = one.y + down))
+        spots = mapList (box.spots, \(one) => one(y = one.y + down))
+        runs = mapList (box.runs, \(one) => one(y = one.y + down))
         spot(box = box(tall = high, spots = spots, runs = runs))
 
     flowRow (all : Filling, row : Grown, wide, arrange) =
@@ -99,16 +99,16 @@ module Tabling
         box = arrange (row, wide, None, None)
         Filling(tall = top + box.tall + Growing::points lay.margin.bottom, spots = listAppend all.spots (Spot(x = 0.0, y = top, box = box)), runs = [])
 
-    tableRow (all : Filling, row : Grown, sizes, rowWide, topHalf, botHalf, arrange) =
+    tableRow (all : Filling, row, sizes, rowWide, topHalf, botHalf, arrange) =
         first = firstSpan (row.kids, listLength sizes)
         spots = cellsOf (row.kids, sizes, first, 0.0, topHalf, botHalf, arrange, [])
         high = foldList (spots, 0.0, \(most, spot : Spot) => max most (max spot.box.tall (askedTall spot.box.node)))
         placed = mapList (spots, centred high)
-        mirrored = if row.dress.lay.mirrored => mapList (placed, \(spot : Spot) => spot(x = rowWide - spot.x - spot.box.wide)) else placed
+        mirrored = if row.dress.lay.mirrored => mapList (placed, \(spot) => spot(x = rowWide - spot.x - spot.box.wide)) else placed
         box = Boxed(node = row, wide = rowWide, tall = high, spots = mirrored, runs = [])
         Filling(tall = all.tall + high, spots = listAppend all.spots (Spot(x = 0.0, y = all.tall, box = box)), runs = [])
 
-    bodyRows (rows : List<Grown>, sizes, rowWide, tops, bots, rowAt, arrange, done : Filling) = match rows
+    bodyRows (rows, sizes, rowWide, tops, bots, rowAt, arrange, done) = match rows
         [] => done
         [row, ...rest] => if
             isRow row => bodyRows (rest, sizes, rowWide, tops, bots, satAdd rowAt 1, arrange, tableRow (done, row, sizes, rowWide, bound (tops, bots, rowAt) / 2.0, bound (tops, bots, satAdd rowAt 1) / 2.0, arrange))
@@ -120,7 +120,7 @@ module Tabling
         box = arrange (node, wide, None, None)
         Filling(tall = top + box.tall + Growing::points lay.margin.bottom, spots = listAppend all.spots (Spot(x = 0.0, y = top, box = box)), runs = [])
 
-    walk (kids : List<Grown>, sizes, wide, gridWide, leftInset, tops, bots, rowAt, arrange, done : Filling) = match kids
+    walk (kids, sizes, wide, gridWide, leftInset, tops, bots, rowAt, arrange, done : Filling) = match kids
         [] => done(tall = done.tall + (if rowAt > 0 => bound (tops, bots, rowAt) / 2.0 else 0.0))
         [kid, ...rest] =>
             rowCount = listLength (filterList (kid.kids, isRow))

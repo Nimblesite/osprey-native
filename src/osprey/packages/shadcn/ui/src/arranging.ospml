@@ -46,7 +46,7 @@ module Arranging
     named = blank (plain(wide = Exact(share = 0.0, points = 120.0)))
     capped = blank (plain(wide = Exact(share = 0.5, points = 0.0), mostWide = Exact(share = 0.0, points = 96.0)))
     shown attempt = match attempt
-        Success [fixed, limited] => "${fixed} ${limited}"
+        Success values => join (mapList (values, toString)) " "
         Error fault => "arithmetic fault ${toString fault.kind}"
     print (shown (try ([Arranging::across (named, 300.0, 50.0), Arranging::across (capped, 300.0, 50.0)])))
     ```
@@ -65,7 +65,7 @@ module Arranging
     ```osprey
     content = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 40.0, most = 120.0, kids = [])
     shown attempt = match attempt
-        Success [roomy, snug, tight] => "${roomy} ${snug} ${tight}"
+        Success values => join (mapList (values, toString)) " "
         Error fault => "arithmetic fault ${toString fault.kind}"
     print (shown (try ([Arranging::fitted (content, 300.0), Arranging::fitted (content, 60.0), Arranging::fitted (content, 20.0)])))
     ```
@@ -87,9 +87,9 @@ module Arranging
     # Examples
     ```osprey
     blank tall = Boxed(node = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = Dresses::plain (), rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = []), wide = 100.0, tall = tall, spots = [], runs = [])
-    nested = Boxed(node = blank (24.0), wide = 100.0, tall = 30.0, spots = [Spot(x = 0.0, y = 4.0, box = blank (24.0))], runs = [])
+    nested = Boxed(node = (blank (24.0)).node, wide = 100.0, tall = 30.0, spots = [Spot(x = 0.0, y = 4.0, box = blank (24.0))], runs = [])
     shown attempt = match attempt
-        Success [flat, deep] => "${flat} ${deep}"
+        Success values => join (mapList (values, toString)) " "
         Error fault => "arithmetic fault ${toString fault.kind}"
     print (shown (try ([Arranging::stands (blank (24.0)), Arranging::stands nested])))
     ```
@@ -138,10 +138,11 @@ module Arranging
     # Examples
     ```osprey
     plain = design::Styles::plain (design::Colours::solid (0, 0, 0))
-    centred = plain(text = plain.text(align = design::Center))
-    ended = plain(text = plain.text(align = design::End))
+    words = plain.text
+    centred = plain(text = words(align = design::Center))
+    ended = plain(text = words(align = design::End))
     shown attempt = match attempt
-        Success [middle, back, front] => "${middle} ${back} ${front}"
+        Success values => join (mapList (values, toString)) " "
         Error fault => "arithmetic fault ${toString fault.kind}"
     print (shown (try ([Arranging::textInset (centred, 40.0), Arranging::textInset (ended, 40.0), Arranging::textInset (plain, 40.0)])))
     ```
@@ -158,24 +159,29 @@ module Arranging
         Atom node _ => one(boxes = [arrange (node, one.wide - Growing::sideways node.dress.lay, None, tall)])
         _ => one
 
-    // A replaced inline box stands on the bottom of its margin box.
-    inlineBase (box : Boxed) = if box.node.piece.kind == Picture => box.tall + points box.node.dress.lay.margin.bottom else stands box
+    // A replaced inline box stands on the bottom of its margin box, or centred on half the parent's x-height (`align-middle`).
+    inlineBase (box, halfX) = if box.node.piece.kind == Picture =>
+        if box.node.dress.lay.self == Middle =>
+            (box.tall + points box.node.dress.lay.margin.top + points box.node.dress.lay.margin.bottom) / 2.0 + halfX - points box.node.dress.lay.margin.top
+        else
+            box.tall + points box.node.dress.lay.margin.bottom
+    else stands box
 
-    above (one : Stood) = match one.boxes
-        [box, ..._] => inlineBase box + points box.node.dress.lay.margin.top
+    above (one : Stood, halfX) = match one.boxes
+        [box, ..._] => inlineBase (box, halfX) + points box.node.dress.lay.margin.top
         [] => match one.token
             Word _ _ look _ => shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
             _ => 0.0
 
-    under (one : Stood) = match one.boxes
-        [box, ..._] => box.tall - inlineBase box + points box.node.dress.lay.margin.bottom
+    under (one : Stood, halfX) = match one.boxes
+        [box, ..._] => box.tall - inlineBase (box, halfX) + points box.node.dress.lay.margin.bottom
         [] => match one.token
             Word _ _ look _ => look.text.lineHeight - shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
             _ => 0.0
 
-    put (x : float, y : float, high : float) = \(all : Filling, one : Stood) => match one.token
-        Word owner text look _ => all(runs = listAppend all.runs (Run(owner = owner, text = text, look = look, x = x + one.x, y = y + high - above one, wide = one.wide)))
-        _ => foldList (one.boxes, all, \(sofar : Filling, box : Boxed) => sofar(spots = listAppend sofar.spots (Spot(x = x + one.x + points box.node.dress.lay.margin.left, y = y + high - inlineBase box, box = box))))
+    put (x, y : float, high : float, halfX) = \(all, one) => match one.token
+        Word owner text look _ => all(runs = listAppend all.runs (Run(owner = owner, text = text, look = look, x = x + one.x, y = y + high - above (one, halfX), wide = one.wide)))
+        _ => foldList (one.boxes, all, \(sofar : Filling, box) => sofar(spots = listAppend sofar.spots (Spot(x = x + one.x + points box.node.dress.lay.margin.left, y = y + high - inlineBase (box, halfX), box = box))))
 
     latinAt (text, at) = match codePointAt text at
         Error _ => false
@@ -193,18 +199,19 @@ module Arranging
             [] => group
         [] => []
 
-    reordered (mirrored, items : List<Stood>, run : List<Stood>, done : List<Stood>) = match items
+    reordered (mirrored, items, run, done) = match items
         [] => listConcat done (reversedSpan (listReverse run))
         [one, ...rest] => if
             embedded (mirrored, one) => reordered (mirrored, rest, listPrepend run one, done)
             else => reordered (mirrored, rest, [], listAppend (listConcat done (reversedSpan (listReverse run))) one)
 
-    lined (look : design::BoxStyle, mirrored, wide, tall) = \(all : Filling, line : TextLine) =>
+    lined (look, mirrored, wide, tall) = \(all, line : TextLine) =>
         stood = reordered (mirrored, mapList (line.stood, stoodWith tall), [], [])
         strut = shadcn_letters::Letters::baseline (look.text.size, look.text.lineHeight)
-        high = foldList (stood, strut, \(most : float, one : Stood) => max most (above one))
-        low = foldList (stood, look.text.lineHeight - strut, \(most : float, one : Stood) => max most (under one))
-        laid = foldList (stood, all, put (textInset (look, max 0.0 (wide - line.wide)), all.tall, high))
+        halfX = look.text.size * 0.266
+        high = foldList (stood, strut, \(most, one) => max most (above (one, halfX)))
+        low = foldList (stood, look.text.lineHeight - strut, \(most, one) => max most (under (one, halfX)))
+        laid = foldList (stood, all, put (textInset (look, max 0.0 (wide - line.wide)), all.tall, high, halfX))
         Filling(tall = all.tall + high + low, spots = laid.spots, runs = laid.runs)
 
     upTo (lines, count) = listReverse (listDrop (listReverse lines) (satSub (listLength lines) count))
@@ -213,9 +220,9 @@ module Arranging
         [line, ...before] => listReverse (listPrepend before (Wording::shortened (line, wide)))
         [] => []
 
-    cut (lay : Lay, lines : List<TextLine>, wide) = if
+    cut (lay : Lay, lines, wide) = if
         lay.clamp > 0 && listLength lines > lay.clamp => last (upTo (lines, lay.clamp), wide)
-        lay.ellipsis => mapList (lines, \(line : TextLine) => if line.wide > wide + 0.05 => Wording::shortened (line, wide) else line)
+        lay.ellipsis => mapList (lines, \(line) => if line.wide > wide + 0.05 => Wording::shortened (line, wide) else line)
         else => lines
 
     written (node : Grown, wide, tall) =
@@ -227,7 +234,7 @@ module Arranging
     // Rows and columns.
 
     ordered (lay : Lay, kids) =
-        sorted = if isEmpty (filterList (kids, \(one : Grown) => one.dress.lay.order != 0)) => kids else listSortBy kids (\(one : Grown, other : Grown) => satSub one.dress.lay.order other.dress.lay.order)
+        sorted = if isEmpty (filterList (kids, \(one) => one.dress.lay.order != 0)) => kids else listSortBy kids (\(one, other : Grown) => satSub one.dress.lay.order other.dress.lay.order)
         if lay.reverse => listReverse sorted else sorted
 
     // An item's size before it grows or shrinks, and how far each may go.
@@ -250,7 +257,7 @@ module Arranging
 
     itemHold (lay : Lay, one : Lay) = if one.self == Normal => lay.items else one.self
 
-    stretches (lay, one : Lay) = (itemHold (lay, one) == Normal || itemHold (lay, one) == Fill) && one.tall == Unset && one.ratio == 0.0 && !(auto one.margin.top) && !(auto one.margin.bottom)
+    stretches (lay, one) = (itemHold (lay, one) == Normal || itemHold (lay, one) == Fill) && one.tall == Unset && one.ratio == 0.0 && !(auto one.margin.top) && !(auto one.margin.bottom)
 
     vertical (lay : Lay) = points lay.margin.top + points lay.margin.bottom
 
@@ -273,7 +280,7 @@ module Arranging
 
     autos (boxes : List<Boxed>) = foldList (boxes, 0, \(count, box) => satAdd count (satAdd (if auto box.node.dress.lay.margin.left => 1 else 0) (if auto box.node.dress.lay.margin.right => 1 else 0)))
 
-    walk (lay : Lay, boxes : List<Boxed>, x, y, high, gap, pushed, deepest, done) = match boxes
+    walk (lay, boxes : List<Boxed>, x, y, high, gap, pushed, deepest, done) = match boxes
         [] => listReverse done
         [box, ...rest] =>
             own = box.node.dress.lay
@@ -284,9 +291,9 @@ module Arranging
 
     deepestOf (boxes) = foldList (boxes, 0.0, \(most, box) => max most (stands box))
 
-    rowLine (lay : Lay, wide, tall, only) = \(all : Filling, members) =>
+    rowLine (lay, wide, tall, only) = \(all : Filling, members) =>
         sized = Flexing::shared (members, lay.columnGap, wide)
-        loose = mapList (sized, \(one : Member) => arrange (one.node, one.size, None, tall))
+        loose = mapList (sized, \(one) => arrange (one.node, one.size, None, tall))
         tallest = foldList (loose, 0.0, \(most, box) => max most (box.tall + vertical box.node.dress.lay))
         high = if only => known (tall, tallest) else tallest
         boxes = mapList (loose, risen (lay, high))
@@ -306,12 +313,12 @@ module Arranging
         Back => Front
         other => other
 
-    rowed (lay : Lay, kids, wide, tall) =
+    rowed (lay, kids, wide, tall) =
         members = mapList (ordered (lay, kids), member wide)
         lines = if lay.wraps => broken (members, lay.columnGap, wide, [], 0.0, []) else [members]
         foldList (lines, empty (), rowLine (lay, wide, tall, listLength lines == 1))
 
-    columnWide (lay : Lay, node : Grown, wide) =
+    columnWide (lay, node : Grown, wide) =
         own = node.dress.lay
         hold = itemHold (lay, own)
         if (hold == Normal || hold == Fill) && !(auto own.margin.left) && !(auto own.margin.right) => across (node, wide, wide - Growing::sideways own) else fitted (node, wide)
@@ -328,12 +335,12 @@ module Arranging
         hypothetical = max floor (min cap base)
         ColumnMember(member = Member(node = node, base = base, floor = floor, cap = cap, size = hypothetical, frozen = false, margins = vertical own), box = natural)
 
-    sideOf (hold, own : Lay, free) = match hold
+    sideOf (hold, own, free) = match hold
         Middle => points own.margin.left + (free - Growing::sideways own) / 2.0
         Back => free - points own.margin.right
         _ => points own.margin.left
 
-    descend (lay : Lay, wide, tall, boxes : List<Boxed>, y, gap, pushed, done) = match boxes
+    descend (lay, wide, tall, boxes : List<Boxed>, y, gap, pushed, done) = match boxes
         [] => listReverse done
         [box, ...rest] =>
             own = box.node.dress.lay
@@ -347,13 +354,13 @@ module Arranging
 
     autosDown (boxes : List<Boxed>) = foldList (boxes, 0, \(count, box) => satAdd count (satAdd (if auto box.node.dress.lay.margin.top => 1 else 0) (if auto box.node.dress.lay.margin.bottom => 1 else 0)))
 
-    paired (members : List<Member>, all : List<ColumnMember>, done) = match members
+    paired (members, all : List<ColumnMember>, done) = match members
         [] => listReverse done
         [one, ...rest] => match all
             [first, ...more] => paired (rest, more, listPrepend done (first(member = one)))
             [] => listReverse done
 
-    columned (lay : Lay, kids, wide, tall) =
+    columned (lay, kids, wide, tall) =
         found = mapList (ordered (lay, kids), columnMember (lay, wide, tall))
         members = mapList (found, \(one : ColumnMember) => one.member)
         natural = Flexing::taken (members, lay.rowGap)
@@ -378,21 +385,21 @@ module Arranging
         box = spot.box
         spot(box = box(node = swapped box.node))
 
-    flipped (done : Filling, wide) = Filling(tall = done.tall, spots = mapList (done.spots, \(spot : Spot) =>
+    flipped (done : Filling, wide) = Filling(tall = done.tall, spots = mapList (done.spots, \(spot) =>
         back = unswapped spot
-        back(x = wide - spot.x - spot.box.wide)), runs = mapList (done.runs, \(run : Run) => run(x = wide - run.x - run.wide)))
+        back(x = wide - spot.x - spot.box.wide)), runs = mapList (done.runs, \(run) => run(x = wide - run.x - run.wide)))
 
     // A page read from right to left is laid out as its mirror image.
-    filled (node : Grown, wide, tall) = if node.dress.lay.mirrored => flipped (poured (node, mapList (node.kids, swapped), wide, tall), wide) else poured (node, node.kids, wide, tall)
+    filled (node, wide, tall) = if node.dress.lay.mirrored => flipped (poured (node, mapList (node.kids, swapped), wide, tall), wide) else poured (node, node.kids, wide, tall)
 
-    poured (node : Grown, all : List<Grown>, wide, tall) =
-        kids = filterList (all, \(one : Grown) => one.dress.lay.standing != Lifted && !one.dress.lay.hidden)
-        match filterList (kids, \(one : Grown) => one.dress.lay.legend)
+    poured (node, all, wide, tall) =
+        kids = filterList (all, \(one) => one.dress.lay.standing != Lifted && !one.dress.lay.hidden)
+        match filterList (kids, \(one) => one.dress.lay.legend)
             [legend, ..._] => fieldset (node, legend, filterList (kids, \one => one.piece.number != legend.piece.number), wide, tall)
             [] => flowed (node, kids, wide, tall)
 
     // The rendered legend precedes the fieldset's content box and does not take a flex or grid gap.
-    fieldset (node, legend : Grown, kids, wide, tall) =
+    fieldset (node, legend, kids, wide, tall) =
         margin = legend.dress.lay.margin
         head = arrange (legend, fitted (legend, wide), None, tall)
         top = points margin.top
@@ -403,7 +410,7 @@ module Arranging
         body = flowed (node, kids, wide, remaining)
         first = Spot(x = beside (margin, wide - head.wide), y = top, box = head)
         spots = listPrepend (mapList (body.spots, \spot => moved (spot, 0.0, inset))) first
-        runs = mapList (body.runs, \(run : Run) => run(y = run.y + inset))
+        runs = mapList (body.runs, \(run) => run(y = run.y + inset))
         Filling(tall = inset + body.tall, spots = spots, runs = runs)
 
     flowed (node : Grown, kids, wide, tall) =
@@ -419,7 +426,7 @@ module Arranging
 
     scrolled (box : Boxed, lay : Lay) = if lay.scrollLeft == 0.0 && lay.scrollTop == 0.0 => box else
         spots = mapList (box.spots, \spot => moved (spot, 0.0 - lay.scrollLeft, 0.0 - lay.scrollTop))
-        runs = mapList (box.runs, \(run : Run) => run(x = run.x - lay.scrollLeft, y = run.y - lay.scrollTop))
+        runs = mapList (box.runs, \(run) => run(x = run.x - lay.scrollLeft, y = run.y - lay.scrollTop))
         box(spots = spots, runs = runs)
 
     // A box's own move: how far it is nudged, and a share of its own size.
@@ -432,7 +439,7 @@ module Arranging
     // A stacked box with automatic vertical insets would have started after the preceding in-flow block.
     hangingTop (box : Boxed, number, first) = match box.node.dress.lay.shape
         Stacked | TableCell =>
-            previous = filterList (box.spots, \(spot : Spot) => spot.box.node.piece.number < number)
+            previous = filterList (box.spots, \(spot) => spot.box.node.piece.number < number)
             match listReverse previous
                 [spot, ..._] => spot.y + spot.box.tall + points spot.box.node.dress.lay.margin.bottom
                 [] => first
@@ -441,7 +448,7 @@ module Arranging
     // The boxes inside `box`, however deep, that are lifted out of the flow and hang from it, with where each would have stood.
     hanging (box : Boxed, x, y) =
         lay = box.node.dress.lay
-        own = mapList (filterList (box.node.kids, \(one : Grown) => one.dress.lay.standing == Lifted && !one.dress.lay.hidden), \node =>
+        own = mapList (filterList (box.node.kids, \(one) => one.dress.lay.standing == Lifted && !one.dress.lay.hidden), \node =>
             top = hangingTop (box, node.piece.number, lay.edge.top + lay.pad.top)
             Hung(node = node, x = x + lay.edge.left + lay.pad.left, y = y + top))
         foldList (box.spots, own, \(all, spot) => if spot.box.node.dress.lay.standing == InFlow => listConcat all (hanging (spot.box, x + spot.x, y + spot.y)) else all)
@@ -477,10 +484,34 @@ module Arranging
         minimum = if lay.clips => edges else (filled (node, inner, None)).tall + edges
         heldTall (lay, room, max minimum (wide / lay.ratio))
 
+    // Sizes a scroll-area thumb proportionally to the viewport-to-content ratio of its sibling viewport.
+    thumbSized (spots : List<Spot>) = \(hung : Hung) =>
+        bar = hung.node
+        lay = bar.dress.lay
+        match spots
+            [view, ..._] => match bar.kids
+                [thumb] =>
+                    tDress = thumb.dress
+                    tLay = tDress.lay
+                    if bar.piece.role != OtherRole || tLay.grow != 1.0 => hung else
+                        cTall = foldList (view.box.spots, 0.0, \(m, s) => max m (s.y + s.box.tall))
+                        cWide = foldList (view.box.spots, 0.0, \(m, s) => max m (s.x + s.box.wide))
+                        nextLay = if
+                            lay.shape == RowWise && cTall > view.box.tall + 0.5 && tLay.tall == Unset =>
+                                track = max 0.0 (view.box.tall - Growing::down lay)
+                                tLay(tall = Exact(share = 0.0, points = view.box.tall / cTall * track))
+                            lay.shape == ColumnWise && cWide > view.box.wide + 0.5 && tLay.wide == Unset =>
+                                track = max 0.0 (view.box.wide - Growing::edging lay)
+                                tLay(wide = Exact(share = 0.0, points = view.box.wide / cWide * track))
+                            else => tLay
+                        hung(node = bar(kids = [thumb(dress = tDress(lay = nextLay))]))
+                _ => hung
+            [] => hung
+
     (** `node` laid out `wide` points wide, and `tall` when that is settled, in a room whose height may be.
     # Examples
     ```osprey
-    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
+    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
     plain = Dresses::plain ()
     cell = grown (plain(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
     column = grown (plain(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0), [cell, cell])
@@ -496,30 +527,6 @@ module Arranging
     200.0 48.0 2 28.0
     ```
     *)
-    // Sizes a scroll-area thumb proportionally to the viewport-to-content ratio of its sibling viewport.
-    thumbSized (spots : List<Spot>) = \(hung : Hung) =>
-        bar = hung.node
-        lay = bar.dress.lay
-        match spots
-            [view, ..._] => match bar.kids
-                [thumb] =>
-                    tDress = thumb.dress
-                    tLay = tDress.lay
-                    if bar.piece.role != OtherRole || tLay.grow != 1.0 => hung else
-                        cTall = foldList (view.box.spots, 0.0, \(m, s : Spot) => max m (s.y + s.box.tall))
-                        cWide = foldList (view.box.spots, 0.0, \(m, s : Spot) => max m (s.x + s.box.wide))
-                        nextLay = if
-                            lay.shape == RowWise && cTall > view.box.tall + 0.5 && tLay.tall == Unset =>
-                                track = max 0.0 (view.box.tall - Growing::down lay)
-                                tLay(tall = Exact(share = 0.0, points = view.box.tall / cTall * track))
-                            lay.shape == ColumnWise && cWide > view.box.wide + 0.5 && tLay.wide == Unset =>
-                                track = max 0.0 (view.box.wide - Growing::edging lay)
-                                tLay(wide = Exact(share = 0.0, points = view.box.wide / cWide * track))
-                            else => tLay
-                        hung(node = bar(kids = [thumb(dress = tDress(lay = nextLay))]))
-                _ => hung
-            [] => hung
-
     export arrange (node : Grown, wide, tall, room) =
         lay = node.dress.lay
         edging = Growing::edging lay
@@ -538,7 +545,7 @@ module Arranging
         settled = if !(told said) && least => filled (node, inner, Some(value = max 0.0 (natural - around))) else content
         high = max around (known (said, natural))
         shifted = mapList (settled.spots, \spot => nudged (moved (spot, lay.edge.left + lay.pad.left, lay.edge.top + lay.pad.top), inner, high - around))
-        runs = mapList (settled.runs, \(run : Run) => run(x = run.x + lay.edge.left + lay.pad.left, y = run.y + lay.edge.top + lay.pad.top))
+        runs = mapList (settled.runs, \(run) => run(x = run.x + lay.edge.left + lay.pad.left, y = run.y + lay.edge.top + lay.pad.top))
         box = Boxed(node = node, wide = wide, tall = high, spots = shifted, runs = runs)
         hung = if lay.standing == InFlow => [] else mapList (hanging (box, 0.0, 0.0), thumbSized box.spots)
         scrolled (box(spots = listConcat box.spots (mapList (hung, lifted (wide, high, lay.edge)))), lay)
@@ -546,7 +553,7 @@ module Arranging
     (** `node` laid out as a root over a viewport `wide` by `tall`: uncollected lifted boxes hang from the viewport.
     # Examples
     ```osprey
-    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
+    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
     plain = Dresses::plain ()
     cell = grown (plain(wide = Exact(share = 0.0, points = 100.0), tall = Exact(share = 0.0, points = 20.0)), [])
     column = grown (plain(shape = ColumnWise, flexAxis = ui::Vertical, rowGap = 8.0, tall = Exact(share = 1.0, points = 0.0)), [cell, cell])
@@ -570,7 +577,7 @@ module Arranging
     (** `node` laid out as a floating popup inside `room`: uncollected lifted boxes (such as a tooltip arrow) hang from the popup's own box.
     # Examples
     ```osprey
-    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = kids), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
+    grown (lay, kids) = Grown(piece = Piece(number = 1, kind = Holder, style = 0, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0, href = "", kids = []), dress = Dress(lay = lay, rest = [], lively = []), look = design::Styles::plain (design::Colours::clear ()), least = 0.0, most = 0.0, kids = kids)
     plain = Dresses::plain ()
     arrow = grown (plain(standing = Lifted, wide = Exact(share = 0.0, points = 10.0), tall = Exact(share = 0.0, points = 10.0)), [])
     tip = grown (plain(tall = Exact(share = 0.0, points = 28.0)), [arrow])

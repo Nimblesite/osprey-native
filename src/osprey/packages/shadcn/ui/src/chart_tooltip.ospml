@@ -9,7 +9,15 @@ module ChartTooltip
         tail = drop (digits, start)
         groupDigits (head, start, ",${tail}${result}")
 
-    (** Formats a chart value, grouping the digits of measures and totals. *)
+    (** Formats a chart value, grouping the digits of measures and totals.
+    # Examples
+    ```osprey
+    print (ChartTooltip::amount 1286.0)
+    ```
+    ```output
+    1,286
+    ```
+    *)
     export amount value = match floatToInt value
         Success number => if toFloat number != value => "${value}" else
             digits = "${number}"
@@ -19,7 +27,23 @@ module ChartTooltip
             else groupDigits (digits, length digits, "")
         Error _ => "${value}"
 
-    (** The tooltip text and surface style for the current theme. *)
+    (** The tooltip text and surface style for the current theme.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            match shadcn_ui::ChartTooltip::look (theme)
+                Success found => print found.text.size
+                Error message => print message
+        Error message => print message
+    ```
+
+    ```output
+    12.0
+    ```
+    *)
     export look theme =
         use text <- andThen (Chart::worded (theme, shadcn::TokenForeground))
         classes = split (StyleTables::classes (Nova, CnChartTooltip)) " " ?: []
@@ -30,12 +54,12 @@ module ChartTooltip
         chip = Area(left = area.left, top = area.top + 1.0, wide = 3.0, tall = 3.0)
         listConcat (Painter::fill (ink, chip, 0.0, depth)) (Painter::fill (ink, chip(top = chip.top + 7.0), 0.0, depth))
 
-    swatch (ink, area : Area, indicator, depth) = match indicator
+    swatch (ink, area, indicator, depth) = match indicator
         ChartDot => Painter::fill (ink, Area(left = area.left, top = area.top + 3.0, wide = 10.0, tall = 10.0), 2.0, depth)
         ChartLine => Painter::fill (ink, Area(left = area.left, top = area.top, wide = 4.0, tall = area.tall), 2.0, depth)
         ChartDash => dashes (ink, area, depth)
 
-    rail (theme, look : design::BoxStyle, area : Area, one : ChartSeries, value, indicator, nested, depth) =
+    rail (theme, look, area : Area, one : ChartSeries, value, indicator, nested, depth) =
         use ink <- andThen (Chart::seriesColour (theme, one.colour))
         use faded <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         text = amount value
@@ -45,7 +69,7 @@ module ChartTooltip
         marks = swatch (ink, area, indicator, depth)
         Success(value = listConcat marks (listConcat label valueText))
 
-    rows (theme, look, area : Area, name : List<ChartSeries>, values, indicator, nested, depth) = match name
+    rows (theme, look, area, name, values, indicator, nested, depth) = match name
         [] => Success(value = [])
         [one, ...rest] => match values
             [value, ...others] =>
@@ -60,7 +84,24 @@ module ChartTooltip
             text = look.text
             Painter::words (look(text = text(weight = 500)), words, x, y, depth)
 
-    (** Draws a chart tooltip in its given scene rectangle. *)
+    (** Draws a chart tooltip in its given scene rectangle.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            series = [shadcn_ui::ChartSeries(label = "Visits", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
+            match shadcn_ui::ChartTooltip::drawn (theme, shadcn_ui::ChartTooltipView(heading = Some(value = "May"), indicator = shadcn_ui::ChartDot, series = series, values = [60.0]), shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0), 0)
+                Success found => print (length found)
+                Error message => print message
+        Error message => print message
+    ```
+
+    ```output
+    30
+    ```
+    *)
     export drawn (theme, view : ChartTooltipView, panel : Area, depth) =
         use look <- andThen (look theme)
         if isEmpty view.series => Success(value = []) else
@@ -73,7 +114,20 @@ module ChartTooltip
             heading = headingText (view.heading, look, x, panel.top + 6.0, depth)
             Success(value = listConcat (Painter::box (look, panel, depth)) (listConcat heading values))
 
-    (** Draws a tooltip as a standalone package element, with its spoken description. *)
+    (** Draws a tooltip as a standalone package element, with its spoken description.
+
+    # Examples
+
+    ```osprey
+    series = [shadcn_ui::ChartSeries(label = "Visits", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
+    view = shadcn_ui::ChartTooltip::view (shadcn_ui::ChartTooltipView(heading = Some(value = "May"), indicator = shadcn_ui::ChartDot, series = series, values = [60.0]), "Continue", "w-full")
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export view (view : ChartTooltipView, label, classes) =
         picture = Art(view = Area(left = 0.0, top = 0.0, wide = 1.0, tall = 1.0), marks = [ChartTooltipDrawing(tooltip = view)])
         Elements::named (Elements::drawing (picture, classes), OtherRole, label)

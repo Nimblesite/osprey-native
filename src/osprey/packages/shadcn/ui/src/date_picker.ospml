@@ -48,21 +48,49 @@ module DatePicker
         use picker <- andThen (parts (one, format, "", prompt, classes, [], trailing, navigation))
         Success(value = remembered (one, picker))
 
-    (** A labelled range field with an optional leading icon. *)
+    (** A labelled range field with an optional leading icon.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::DatePicker::range (month, "Continue", "Choose an option", [shadcn_ui::Elements::said "Details"])
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
     export range (spec : CalendarMonth, label, prompt, leading) = field (spec(selection = DayRange), OrdinalDate, label, prompt, "justify-start px-2.5", leading, [])
 
-    (** A date-of-birth field showing a numeric date and closing as soon as it is selected. *)
+    (** A date-of-birth field showing a numeric date and closing as soon as it is selected.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::DatePicker::birth (month, "Continue", "Choose an option")
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
     export birth (spec : CalendarMonth, label, prompt) =
         one = spec(selected = listTakeOne spec.selected, selection = SingleDay, commit = CloseDatePicker)
         field (one, NumericDate, label, prompt, "justify-start", [], [])
 
-    remembered (spec : CalendarMonth, one) = Elements::keeping (one, home (), Calendar::initial spec)
+    remembered (spec, one) = Elements::keeping (one, home (), Calendar::initial spec)
 
     field (spec, format, label, prompt, classes, leading, navigation) =
         use picker <- andThen (parts (spec, format, label, prompt, classes, leading, [], navigation))
         Success(value = remembered (spec, Field::root ([], [Field::label [Elements::said label], picker])))
 
-    parts (spec : CalendarMonth, format, label, prompt, classes, leading, trailing, navigation) =
+    parts (spec, format, label, prompt, classes, leading, trailing, navigation) =
         use calendar <- andThen (if isEmpty navigation => Calendar::pagedBound (spec, home (), "") else Calendar::bound (spec, home (), "", navigation))
         popupClasses = if spec.commit == CloseDatePicker => "w-auto overflow-hidden p-0" else "w-auto p-0"
         popup = Popover::aligned (AtStart, popupClasses, [calendar])

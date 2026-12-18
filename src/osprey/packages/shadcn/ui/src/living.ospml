@@ -3,32 +3,44 @@ namespace shadcn_ui
 
 (** Numbers a tree, shows it in the state it is in, and tells what using a control does. *)
 module Living
-    (** `one` and all in it, numbered from `first` in reading order. What is hidden now is numbered too, so a number never moves. *)
+    (** `one` and all in it, numbered from `first` in reading order. What is hidden now is numbered too, so a number never moves.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Living::numbered (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 2)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export numbered (one : Element, first) = one(number = first, kids = listReverse (counted (one.kids, satAdd first 1, [])))
 
-    counted (kids : List<Element>, next, done) = match kids
+    counted (kids, next, done) = match kids
         [] => done
         [kid, ...rest] => counted (rest, satAdd next (Elements::count kid), listPrepend done (numbered (kid, next)))
 
     same (one, other) = structuralEquals (one, other)
 
-    values (memory : List<Remembered>, key, start) = match filterList (memory, \(one : Remembered) => same (one.key, key))
+    values (memory, key, start) = match filterList (memory, \(one : Remembered) => same (one.key, key))
         [one, ..._] => one.values
         [] => start
 
     // `memory` with the state `key` holding `values`.
-    told (memory : List<Remembered>, key, values) = listAppend (filterList (memory, \(one : Remembered) => !same (one.key, key))) (Remembered(key = key, values = values))
+    told (memory, key, values) = listAppend (filterList (memory, \(one : Remembered) => !same (one.key, key))) (Remembered(key = key, values = values))
 
     holding (all : List<Value>, value) = !isEmpty (filterList (all, \one => same (one, value)))
 
     // The states `one` can reach, the nearest first.
-    keptBy (memory, one : Element) = \(all, keeps : Keeps) =>
+    keptBy (memory, one) = \(all, keeps : Keeps) =>
         key = StateKey(number = one.number, keeper = keeps.keeper)
         listPrepend all (Kept(key = key, values = values (memory, key, keeps.start), holder = one))
 
-    around (memory, one : Element, above) = foldList (one.keeps, above, keptBy (memory, one))
+    around (memory, one, above) = foldList (one.keeps, above, keptBy (memory, one))
 
-    nearest (all : List<Kept>, keeper) = match filterList (all, \(one : Kept) => same (one.key.keeper, keeper))
+    nearest (all, keeper) = match filterList (all, \(one : Kept) => same (one.key.keeper, keeper))
         [one, ..._] => Some(value = one)
         [] => None
 
@@ -72,7 +84,7 @@ module Living
             _ => false
         unseen || !isEmpty (filterList (one.marks, away states))
 
-    monthAt (states, one : Element, spec : CalendarMonth, home, classes) =
+    monthAt (states, one : Element, spec, home, classes) =
         match held (states, Calendar::pageKeeper ())
             [CalendarPage first] => if first.year == spec.year && first.month == spec.month => one.kids else
                 match Calendar::display (spec(year = first.year, month = first.month), home, classes)
@@ -80,14 +92,38 @@ module Living
                     Error _ => one.kids
             _ => one.kids
 
-    children (states, one : Element) = match one.content
+    children (states, one) = match one.content
         Some (MonthContent spec home classes _) => monthAt (states, one, spec, home, classes)
         _ => one.kids
 
-    (** `one` in the state `memory` has it in, without what is hidden. *)
+    (** `one` in the state `memory` has it in, without what is hidden.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Living::shown ([], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export shown (memory, one : Element) = settled (memory, [], [], one)
 
-    (** `one` as `shown` has it, keeping the pieces `staying` while they are hidden, as a closing panel stays until it has closed. *)
+    (** `one` as `shown` has it, keeping the pieces `staying` while they are hidden, as a closing panel stays until it has closed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Living::lingering ([], [2, 3], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export lingering (memory, staying, one : Element) = settled (memory, staying, [], one)
 
     homeOf (states, keeper) = match nearest (states, keeper)
@@ -105,10 +141,10 @@ module Living
 
     housed (states, one : Element) = one(homes = foldList (one.anchors, [], anchored states), floats = hung (states, one.floats))
 
-    picks (one : Element, keeper, value) = !isEmpty (filterList (one.marks, \(mark : Telling) => mark.meaning == Selected && same (mark.keeper, keeper) && same (mark.value, value)))
+    picks (one : Element, keeper, value) = !isEmpty (filterList (one.marks, \(mark) => mark.meaning == Selected && same (mark.keeper, keeper) && same (mark.value, value)))
 
     // The words of the choice in `one` that stands for `value`.
-    worded (one : Element, keeper, value) = if picks (one, keeper, value) => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else worded (kid, keeper, value))
+    worded (one, keeper, value) = if picks (one, keeper, value) => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else worded (kid, keeper, value))
 
     chosen (states, keeper) = match nearest (states, keeper)
         Some kept => match kept.values
@@ -129,11 +165,11 @@ module Living
                 one(kids = [told(number = satAdd one.number 1)])
         None => one
 
-    dated (one : Element, text) = if one.kind == Said => one(text = text) else
+    dated (one, text) = if one.kind == Said => one(text = text) else
         label = if one.label == "" => "" else "${one.label}, ${text}"
         Elements::so (one(label = label), TraitDataEmpty, ValFalse)
 
-    datePrompt (one : Element) = if one.kind == Said => one else Elements::so (one, TraitDataEmpty, ValTrue)
+    datePrompt (one) = if one.kind == Said => one else Elements::so (one, TraitDataEmpty, ValTrue)
 
     namedDate (one, formatted) = match formatted
         Success words => dated (one, words)
@@ -144,7 +180,7 @@ module Living
         NumericDate => Calendar::numericDate date
         ArabicDate => CalendarLocale::arabicDate date
 
-    dating (states, one : Element) = match one.content
+    dating (states, one) = match one.content
         Some (DateContent home format) => match held (states, home)
             [SelectedDate date] => namedDate (one, dateWords (format, date))
             [CalendarRangeValue interval] => namedDate (one, Calendar::rangeLabel interval)
@@ -154,7 +190,7 @@ module Living
             _ => one
         _ => one
 
-    questionPart (one : Element, current : QuestionnaireSession, part) = match part
+    questionPart (one, current, part) = match part
         QuestionChoice question choice => Questionnaire::checked (one, QuestionnaireFlow::picked (current.current, question, choice))
         QuestionCloseDialog => if QuestionnaireFlow::allows (current, QuestionnaireSubmitStep) => Dialog::close one else one
         QuestionActionState action => Elements::disabled (one, one.facts.disabled || !QuestionnaireFlow::allows (current, action))
@@ -169,21 +205,21 @@ module Living
         QuestionFlagIssue => if current.issue != None => Questionnaire::invalid one else one
         _ => one
 
-    questioned (states, one : Element) = match one.content
+    questioned (states, one) = match one.content
         Some (QuestionnaireContent home part) => match session (states, home)
             Some current => questionPart (one, current, part)
             None => one
         _ => one
 
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
-    standing (memory, staying, states) = \(all, kid : Element) => if
+    standing (memory, staying, states) = \(all, kid) => if
         hidden (around (memory, kid, states), kid) && !listContains staying kid.number => all
         kid.tag == TagNothing =>
             inside = settled (memory, staying, states, kid)
             listConcat all inside.kids
         else => listAppend all (settled (memory, staying, states, kid))
 
-    settled (memory, staying, above, one : Element) =
+    settled (memory, staying, above, one) =
         states = around (memory, one, above)
         told = questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states)))))
         told(kids = foldList (children (states, told), [], standing (memory, staying, states)))
@@ -198,7 +234,7 @@ module Living
         SelectedDate date => Calendar::pickRange (kept.values, date)
         _ => kept.values
 
-    changed (kept : Kept, deed : Deed) =
+    changed (kept, deed : Deed) =
         has = holding (kept.values, deed.value)
         match deed.move
             Alternate => if has => filterList (kept.values, \one => !same (one, deed.value)) else listAppend kept.values deed.value
@@ -208,16 +244,27 @@ module Living
             ApplyQuestionnaire => answered (kept, deed.value)
             SelectRange => ranged (kept, deed.value)
 
-    done (states, way) = \(memory, deed : Deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
+    done (states, way) = \(memory, deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
         Some kept => told (memory, kept.key, changed (kept(values = values (memory, kept.key, kept.values)), deed))
         None => memory
 
-    (** `memory` once a person uses the element `number` of `one` in this `way`. What is disabled does nothing. *)
+    (** `memory` once a person uses the element `number` of `one` in this `way`. What is disabled does nothing.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::used ([], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 2, shadcn_ui::Press)))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export used (memory, one : Element, number, way) = reached (memory, [], one, number, way)
 
-    hasNumber (one : Element, number) = number >= one.number && number < satAdd one.number (Elements::count one)
+    hasNumber (one, number) = number >= one.number && number < satAdd one.number (Elements::count one)
 
-    reached (memory, above, one : Element, number, way) =
+    reached (memory, above, one, number, way) =
         states = around (memory, one, above)
         if
             one.number == number =>
@@ -225,16 +272,27 @@ module Living
                 if active.facts.disabled => memory else foldList (active.deeds, memory, done (states, way))
             else => foldList (children (states, one), memory, \(sofar, kid) => if hasNumber (kid, number) => reached (sofar, states, kid, number, way) else sofar)
 
-    numberedIn (memory, above, one : Element, number) = if one.number == number => Some(value = one) else
+    numberedIn (memory, above, one, number) = if one.number == number => Some(value = one) else
         states = around (memory, one, above)
         foldList (children (states, one), None, \(found, kid) => if found == None && hasNumber (kid, number) => numberedIn (memory, states, kid, number) else found)
 
     // How a press uses `one`: in its own way, or else the only way it has, so that touch, keys and agents reach what a pointer rests on.
     wayOf (one : Element) = match one.deeds
-        [deed, ..._] => if isEmpty (filterList (one.deeds, \(each : Deed) => each.way == Press)) => deed.way else Press
+        [deed, ..._] => if isEmpty (filterList (one.deeds, \(each) => each.way == Press)) => deed.way else Press
         [] => Press
 
-    (** `memory` once a person presses the element `number` of `one`. Choosing from a menu closes it. *)
+    (** `memory` once a person presses the element `number` of `one`. Choosing from a menu closes it.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::pressed ([], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 2)))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export pressed (memory, one : Element, number) = match numberedIn (memory, [], one, number)
         None => memory
         Some it =>
@@ -249,32 +307,54 @@ module Living
 
     closable (one : Floats) = one.home != None && one.place != Insistent
 
-    hasKey (all : List<StateKey>, key : StateKey) = !isEmpty (filterList (all, \one => same (one, key)))
+    hasKey (all, key : StateKey) = !isEmpty (filterList (all, \one => same (one, key)))
 
-    outside resting = \(one : Floats) =>
+    outside resting = \(one) =>
         match one.home
             Some key => closable one && !hasKey (resting, key)
             None => false
 
-    (** Whether something is open in a shown tree that a press elsewhere closes, apart from what opens under the pointer. *)
+    (** Whether something is open in a shown tree that a press elsewhere closes, apart from what opens under the pointer.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Living::dismissable (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"])))
+    ```
+
+    ```output
+    false
+    ```
+    *)
     export dismissable one =
         resting = beckoning one
         !isEmpty (filterList (floating one, outside resting))
 
-    (** `memory` with everything closed that a press elsewhere closes, in a `whole` shown tree. *)
+    (** `memory` with everything closed that a press elsewhere closes, in a `whole` shown tree.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::dismissed ([], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export dismissed (memory, whole : Element) = foldList (filterList (floating whole, closable), memory, closed)
 
     closed (all, one : Floats) = match one.home
         Some key => told (all, key, [])
         None => all
 
-    beckons (one : Element) = !isEmpty (filterList (one.deeds, \(deed : Deed) => deed.way == Over))
+    beckons (one : Element) = !isEmpty (filterList (one.deeds, \(deed) => deed.way == Over))
 
     // The states that open while the pointer rests on something.
-    beckoning (one : Element) = foldList (one.kids, if beckons one => one.homes else [], \(all, kid) => listConcat all (beckoning kid))
+    beckoning (one) = foldList (one.kids, if beckons one => one.homes else [], \(all, kid) => listConcat all (beckoning kid))
 
     // The states whose control or popup the pointer is on, or whose popup holds one that it is on.
-    rested (over, one : Element) =
+    rested (over, one) =
         inside = foldList (one.kids, [], \(all, kid) => listConcat all (rested (over, kid)))
         mine = listContains over one.number
         own = if mine && beckons one => one.homes else []
@@ -285,7 +365,18 @@ module Living
             None => []
         listConcat (listConcat inside own) around
 
-    (** `memory` while the pointer rests on the elements `over` of `one`: what opens under it is open, and shuts once it leaves. *)
+    (** `memory` while the pointer rests on the elements `over` of `one`: what opens under it is open, and shuts once it leaves.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::hovered ([], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), [2, 3])))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export hovered (memory, one : Element, over) =
         whole = shown (memory, one)
         on = rested (over, whole)
@@ -293,19 +384,42 @@ module Living
             want = if hasKey (on, key) => [On] else []
             if same (values (all, key, []), want) => all else told (all, key, want))
 
-    (** `memory` with every state `keeper` in `one` holding `values`, as when all photos have loaded. *)
+    (** `memory` with every state `keeper` in `one` holding `values`, as when all photos have loaded.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::keeping ([], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), [])))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export keeping (memory, one : Element, keeper, values) =
         key = StateKey(number = one.number, keeper = keeper)
-        own = if isEmpty (filterList (one.keeps, \(keeps : Keeps) => same (keeps.keeper, keeper))) => memory else told (memory, key, values)
+        own = if isEmpty (filterList (one.keeps, \(keeps) => same (keeps.keeper, keeper))) => memory else told (memory, key, values)
         foldList (one.kids, own, \(all, kid) => keeping (all, kid, keeper, values))
 
     listing one = !isEmpty (filterList ([MenuRole, MenuCheckRole, MenuRadioRole, OptionRole], \role => holds (one, role)))
 
     holds (one : Element, role) = one.role == role || !isEmpty (filterList (one.kids, \kid => holds (kid, role)))
 
-    grounded (one : Element) = one(kids = mapList (filterList (one.kids, \(kid : Element) => kid.floats == None), grounded))
+    grounded (one) = one(kids = mapList (filterList (one.kids, \(kid : Element) => kid.floats == None), grounded))
 
-    (** What of a shown tree stands on the page: all but its popups. *)
+    (** What of a shown tree stands on the page: all but its popups.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Living::page (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export page one = grounded one
 
     firstOf found = match filterList (found, \number => number >= 0)
@@ -314,12 +428,12 @@ module Living
 
     anchor (one : Element, home) = if hasKey (one.homes, home) => one.number else firstOf (mapList (one.kids, \kid => anchor (kid, home)))
 
-    nameOf (one : Element, number) = if one.number == number => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else nameOf (kid, number))
+    nameOf (one, number) = if one.number == number => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else nameOf (kid, number))
 
     // A menu or a list has no title: the control that opened it names it.
-    introduced (one : Element, whole, number) = if one.role == OtherRole && one.label == "" && listing one => one(label = nameOf (whole, number)) else one
+    introduced (one, whole, number) = if one.role == OtherRole && one.label == "" && listing one => one(label = nameOf (whole, number)) else one
 
-    risen (whole : Element, one : Element) =
+    risen (whole, one) =
         own = match one.floats
             Some floats => match floats.home
                 Some key =>
@@ -329,5 +443,16 @@ module Living
             None => []
         foldList (one.kids, own, \(all, kid) => listConcat all (risen (whole, kid)))
 
-    (** The popups open in a shown tree, the lowest first. *)
+    (** The popups open in a shown tree, the lowest first.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::afloat (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export afloat one = risen (one, one)

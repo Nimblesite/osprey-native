@@ -30,7 +30,7 @@ module Gridding
 
     findCol (placed, col, row, cols, rows) = if hits (placed, col, row, cols, rows) => findCol (placed, satAdd col 1, row, cols, rows) else col
 
-    fixedTenants (kids, columns) = mapList (filterList (kids, definite), \(node : Grown) =>
+    fixedTenants (kids, columns) = mapList (filterList (kids, definite), \(node) =>
         lay = node.dress.lay
         Tenant(node = node, column = satSub lay.columnAt.start 1, row = satSub lay.rowAt.start 1, columns = covers (lay.columnAt, columns), rows = rowSpan lay.rowAt))
 
@@ -84,12 +84,12 @@ module Gridding
         Content => widestIn (tenants, column, content)
 
     intrinsic (lay : Lay, tenants, column) =
-        mine = filterList (tenants, \(one : Tenant) => one.column == column && one.columns == 1)
+        mine = filterList (tenants, \(one) => one.column == column && one.columns == 1)
         !isEmpty mine && isEmpty (filterList (mine, \(one : Tenant) =>
             own = one.node.dress.lay
             own.wide == Unset && stretched (held (lay.itemsAlong, own.selfAlong))))
 
-    columnSize (lay : Lay, tracks, wanted, needed, shares, left, shareCount, implicit, tenants) = \column =>
+    columnSize (lay, tracks, wanted, needed, shares, left, shareCount, implicit, tenants) = \column =>
         own = listGet wanted column ?: 0.0
         low = listGet needed column ?: 0.0
         track = listGet tracks column ?: Content
@@ -102,7 +102,7 @@ module Gridding
             shares == 0.0 && stretched lay.along => own + left / toFloat (max 1 shareCount)
             else => own
 
-    widths (lay : Lay, tenants, columns, wide) =
+    widths (lay, tenants, columns, wide) =
         implicit = isEmpty lay.columns && !lay.downward && columns > 1
         tracks = if lay.downward || isEmpty lay.columns => mapList (range (0, columns) |> toList, \_ => Content) else lay.columns
         room = wide - lay.columnGap * toFloat (satSub columns 1)
@@ -138,7 +138,7 @@ module Gridding
         Back => free
         _ => 0.0
 
-    withSpan (lay : Lay, rows : List<float>, seat : Seat) =
+    withSpan (lay : Lay, rows, seat : Seat) =
         one = seat.tenant
         if one.rows <= 1 => rows else
             need = seat.box.tall + vertical one.node.dress.lay
@@ -147,8 +147,8 @@ module Gridding
                 extra = (need - have) / toFloat one.rows
                 mapList (range (0, listLength rows) |> toList, \at => (listGet rows at ?: 0.0) + (if at >= one.row && at < satAdd one.row one.rows => extra else 0.0))
 
-    rowSizes (lay : Lay, seats, lines) =
-        single = mapList (range (0, lines) |> toList, \row => foldList (seats, 0.0, \(most, seat : Seat) => if seat.tenant.row == row && seat.tenant.rows == 1 => max most (seat.box.tall + vertical seat.tenant.node.dress.lay) else most))
+    rowSizes (lay, seats, lines) =
+        single = mapList (range (0, lines) |> toList, \row => foldList (seats, 0.0, \(most, seat) => if seat.tenant.row == row && seat.tenant.rows == 1 => max most (seat.box.tall + vertical seat.tenant.node.dress.lay) else most))
         foldList (seats, single, \(rows, seat) => withSpan (lay, rows, seat))
 
     spot (lay : Lay, columns, colGap, lead, rows, arrange) = \(seat : Seat) =>

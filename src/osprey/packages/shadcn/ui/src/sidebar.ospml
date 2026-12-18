@@ -5,44 +5,143 @@ namespace shadcn_ui
 module Sidebar
     keeper () = Nearest(part = ComponentSidebar)
 
-    (** `side="right"`. *)
+    (** `side="right"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::right ())
+    ```
+
+    ```output
+    PropSidebarSide { _0: SidebarSideRight }
+    ```
+    *)
     export right () = PropSidebarSide(_0 = SidebarSideRight)
 
-    (** `variant="floating"`. *)
+    (** `variant="floating"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::floating ())
+    ```
+
+    ```output
+    PropSidebarVariant { _0: SidebarVariantFloating }
+    ```
+    *)
     export floating () = PropSidebarVariant(_0 = SidebarVariantFloating)
 
-    (** `variant="inset"`. *)
+    (** `variant="inset"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::insetVariant ())
+    ```
+
+    ```output
+    PropSidebarVariant { _0: SidebarVariantInset }
+    ```
+    *)
     export insetVariant () = PropSidebarVariant(_0 = SidebarVariantInset)
 
-    (** `collapsible="icon"`: collapses to a column of icons. *)
+    (** `collapsible="icon"`: collapses to a column of icons.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::icon ())
+    ```
+
+    ```output
+    PropSidebarCollapsible { _0: SidebarCollapsibleIcon }
+    ```
+    *)
     export icon () = PropSidebarCollapsible(_0 = SidebarCollapsibleIcon)
 
-    (** `collapsible="offcanvas"`: collapses out of the page. *)
+    (** `collapsible="offcanvas"`: collapses out of the page.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::offcanvas ())
+    ```
+
+    ```output
+    PropSidebarCollapsible { _0: SidebarCollapsibleOffcanvas }
+    ```
+    *)
     export offcanvas () = PropSidebarCollapsible(_0 = SidebarCollapsibleOffcanvas)
 
-    (** `collapsible="none"`: never collapses. *)
+    (** `collapsible="none"`: never collapses.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::none ())
+    ```
+
+    ```output
+    PropSidebarCollapsible { _0: SidebarCollapsibleNone }
+    ```
+    *)
     export none () = PropSidebarCollapsible(_0 = SidebarCollapsibleNone)
 
-    (** `variant="outline"` on a menu button. *)
+    (** `variant="outline"` on a menu button.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::menuOutline ())
+    ```
+
+    ```output
+    PropSidebarMenuButtonVariant { _0: SidebarMenuButtonVariantOutline }
+    ```
+    *)
     export menuOutline () = PropSidebarMenuButtonVariant(_0 = SidebarMenuButtonVariantOutline)
 
-    (** `size="sm"` on a menu button. *)
+    (** `size="sm"` on a menu button.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::menuSm ())
+    ```
+
+    ```output
+    PropSidebarMenuButtonSize { _0: SidebarMenuButtonSizeSm }
+    ```
+    *)
     export menuSm () = PropSidebarMenuButtonSize(_0 = SidebarMenuButtonSizeSm)
 
-    (** `size="lg"` on a menu button. *)
+    (** `size="lg"` on a menu button.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sidebar::menuLg ())
+    ```
+
+    ```output
+    PropSidebarMenuButtonSize { _0: SidebarMenuButtonSizeLg }
+    ```
+    *)
     export menuLg () = PropSidebarMenuButtonSize(_0 = SidebarMenuButtonSizeLg)
 
     usual () = [PropSidebarSide(_0 = SidebarSideLeft), PropSidebarVariant(_0 = SidebarVariantSidebar)]
 
-    asked (props : List<BaseProp>, name) = filterList (props, \one => StyleTables::propTraitName one == name)
+    asked (props, name) = filterList (props, \one => StyleTables::propTraitName one == name)
 
     (** The value of the last of `props` that sets the trait `name`, else `fallback`. *)
-    choice (props : List<BaseProp>, name, fallback) = match listReverse (asked (props, name))
+    choice (props, name, fallback) = match listReverse (asked (props, name))
         [one, ..._] => StyleTables::propTraitValue one
         [] => fallback
 
     (** `props` without their collapsible kind, which the root tells only while it is collapsed. *)
-    plain (props : List<BaseProp>) = filterList (props, \one => StyleTables::propTraitName one != TraitDataCollapsible)
+    plain (props) = filterList (props, \one => StyleTables::propTraitName one != TraitDataCollapsible)
 
     (** `one`, told how it stands: expanded while the state is on; collapsed, the `way` it collapses, while it is off. *)
     standing (one, way) = Elements::marked (one, keeper (), On, Opened, [Trait(name = TraitDataState, value = ValExpanded)], [Trait(name = TraitDataState, value = ValCollapsed), Trait(name = TraitDataCollapsible, value = way)])
@@ -58,57 +157,261 @@ module Sidebar
         gap = Elements::part (TagDiv, SlotSidebarGap, [], [])
         standing (Elements::part (TagDiv, SlotSidebar, Elements::orElse (plain props, usual ()), [gap, container (props, kids)]), way)
 
-    (** `<Sidebar side variant collapsible>`: open while the provider's state is on, collapsed while it is off. *)
+    (** `<Sidebar side variant collapsible>`: open while the provider's state is on, collapsed while it is off.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebar]
+    ```
+    *)
     export root (props, kids) = if choice (props, TraitDataCollapsible, ValOffcanvas) == ValNone => Elements::part (TagDiv, SlotSidebar, plain props, kids) else unfolding (props, kids)
 
-    (** `<SidebarProvider>`: the page's wrapper, which keeps the sidebar open until a control collapses it. *)
+    (** `<SidebarProvider>`: the page's wrapper, which keeps the sidebar open until a control collapses it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::provider ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarWrapper]
+    ```
+    *)
     export provider kids = Elements::keeping (Elements::part (TagDiv, SlotSidebarWrapper, [], kids), keeper (), [On])
 
-    (** `<SidebarProvider defaultOpen={false}>`: the sidebar starts collapsed. *)
+    (** `<SidebarProvider defaultOpen={false}>`: the sidebar starts collapsed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::collapsed ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarWrapper]
+    ```
+    *)
     export collapsed kids = Elements::keeping (Elements::part (TagDiv, SlotSidebarWrapper, [], kids), keeper (), [])
 
-    (** `<SidebarTrigger className>`: the ghost button that flips the sidebar open or collapsed. *)
+    (** `<SidebarTrigger className>`: the ghost button that flips the sidebar open or collapsed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::trigger ("w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotSidebarTrigger]
+    ```
+    *)
     export trigger classes =
         one = Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconPanelLeft, "cn-rtl-flip"), Elements::plain (TagSpan, "sr-only", [Elements::said "Toggle Sidebar"])]), SlotSidebarTrigger)
         Elements::pressing (Elements::styled (one, classes), keeper (), Flip, On)
 
-    (** `<SidebarRail>`: the strip on the sidebar's edge that flips it open or collapsed. *)
+    (** `<SidebarRail>`: the strip on the sidebar's edge that flips it open or collapsed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::rail ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarRail]
+    ```
+    *)
     export rail () = Elements::pressing (Elements::named (Elements::part (TagButton, SlotSidebarRail, [], []), ButtonRole, "Toggle Sidebar"), keeper (), Flip, On)
 
-    (** `<SidebarInset>`: the page beside the sidebar. *)
+    (** `<SidebarInset>`: the page beside the sidebar.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::inset ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarInset]
+    ```
+    *)
     export inset kids = Elements::part (TagDiv, SlotSidebarInset, [], kids)
 
-    (** `<SidebarInput placeholder>`: an input in the sidebar. *)
+    (** `<SidebarInput placeholder>`: an input in the sidebar.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::input ("Continue", "Search")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInput, SlotSidebarInput]
+    ```
+    *)
     export input (label, placeholder) = Elements::also (Input::root (label, placeholder), SlotSidebarInput)
 
-    (** `<SidebarHeader>`. *)
+    (** `<SidebarHeader>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::header ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarHeader]
+    ```
+    *)
     export header kids = Elements::part (TagDiv, SlotSidebarHeader, [], kids)
 
-    (** `<SidebarFooter>`. *)
+    (** `<SidebarFooter>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::footer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarFooter]
+    ```
+    *)
     export footer kids = Elements::part (TagDiv, SlotSidebarFooter, [], kids)
 
-    (** `<SidebarSeparator>`. *)
+    (** `<SidebarSeparator>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::separator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotSeparator, SlotSidebarSeparator]
+    ```
+    *)
     export separator () = Elements::also (Separator::root (), SlotSidebarSeparator)
 
-    (** `<SidebarContent>`: the groups that scroll. *)
+    (** `<SidebarContent>`: the groups that scroll.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarContent]
+    ```
+    *)
     export content kids = Elements::part (TagDiv, SlotSidebarContent, [], kids)
 
-    (** `<SidebarGroup>`. *)
+    (** `<SidebarGroup>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarGroup]
+    ```
+    *)
     export group kids = Elements::part (TagDiv, SlotSidebarGroup, [], kids)
 
-    (** `<SidebarGroupLabel>`. *)
+    (** `<SidebarGroupLabel>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::groupLabel ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarGroupLabel]
+    ```
+    *)
     export groupLabel kids = Elements::part (TagDiv, SlotSidebarGroupLabel, [], kids)
 
-    (** `<SidebarGroupAction>`: a button at the group's end, named by its words. *)
+    (** `<SidebarGroupAction>`: a button at the group's end, named by its words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::groupAction ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarGroupAction]
+    ```
+    *)
     export groupAction kids = Elements::named (Elements::part (TagButton, SlotSidebarGroupAction, [], kids), ButtonRole, "")
 
-    (** `<SidebarGroupContent>`. *)
+    (** `<SidebarGroupContent>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::groupContent ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarGroupContent]
+    ```
+    *)
     export groupContent kids = Elements::part (TagDiv, SlotSidebarGroupContent, [], kids)
 
-    (** `<SidebarMenu>`: the rows of a group. *)
+    (** `<SidebarMenu>`: the rows of a group.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::menu ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenu]
+    ```
+    *)
     export menu kids = Elements::part (TagList, SlotSidebarMenu, [], kids)
 
-    (** `<SidebarMenuItem>`: one row. *)
+    (** `<SidebarMenuItem>`: one row.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::menuItem ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuItem]
+    ```
+    *)
     export menuItem kids = Elements::part (TagRow, SlotSidebarMenuItem, [], kids)
 
     usualButton () = [PropSidebarMenuButtonVariant(_0 = SidebarMenuButtonVariantDefault), PropSidebarMenuButtonSize(_0 = SidebarMenuButtonSizeDefault)]
@@ -117,39 +420,171 @@ module Sidebar
         one = Elements::named (Elements::part (TagButton, SlotSidebarMenuButton, Elements::orElse (props, usualButton ()), kids), ButtonRole, "")
         Elements::so (one, TraitDataActive, active)
 
-    (** `<SidebarMenuButton variant size>`: the row's button, not the page the person is on. Its words name it. *)
+    (** `<SidebarMenuButton variant size>`: the row's button, not the page the person is on. Its words name it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::menuButton ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuButton]
+    ```
+    *)
     export menuButton (props, kids) = buildButton (props, ValFalse, kids)
 
-    (** `<SidebarMenuButton isActive>`: the row of the page the person is on. *)
+    (** `<SidebarMenuButton isActive>`: the row of the page the person is on.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::activeButton ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuButton]
+    ```
+    *)
     export activeButton (props, kids) = buildButton (props, ValTrue, kids)
 
-    (** `<SidebarMenuButton render={<a href>}>`: the row is a link to `href`. *)
+    (** `<SidebarMenuButton render={<a href>}>`: the row is a link to `href`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::link ([], "/docs/", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuButton]
+    ```
+    *)
     export link (props, href, kids) = Elements::asLink (menuButton (props, kids), href)
 
-    (** `<SidebarMenuButton tooltip>`: the button in a tooltip at the sidebar's side, naming it while the sidebar shows only icons. *)
+    (** `<SidebarMenuButton tooltip>`: the button in a tooltip at the sidebar's side, naming it while the sidebar shows only icons.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::tippedButton ([], "Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export tippedButton (props, tip, kids) = Tooltip::root [Tooltip::trigger (menuButton (props, kids)), Tooltip::sided (Beyond, "", [Elements::said tip])]
 
-    (** `<SidebarMenuAction>`: a button at the row's end, named by its words. *)
+    (** `<SidebarMenuAction>`: a button at the row's end, named by its words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::menuAction ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuAction]
+    ```
+    *)
     export menuAction kids = Elements::named (Elements::part (TagButton, SlotSidebarMenuAction, [], kids), ButtonRole, "")
 
-    (** `<SidebarMenuAction showOnHover>`: shown while the row has the pointer or the focus. *)
+    (** `<SidebarMenuAction showOnHover>`: shown while the row has the pointer or the focus.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::hoverAction ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuAction]
+    ```
+    *)
     export hoverAction kids = Elements::styled (menuAction kids, "group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 peer-data-active/menu-button:text-sidebar-accent-foreground aria-expanded:opacity-100 md:opacity-0")
 
-    (** `<SidebarMenuBadge>`: a count at the row's end. *)
+    (** `<SidebarMenuBadge>`: a count at the row's end.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::badge ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuBadge]
+    ```
+    *)
     export badge kids = Elements::part (TagDiv, SlotSidebarMenuBadge, [], kids)
 
-    (** `<SidebarMenuSub>`: the pages under a row. *)
+    (** `<SidebarMenuSub>`: the pages under a row.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::subMenu ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuSub]
+    ```
+    *)
     export subMenu kids = Elements::part (TagList, SlotSidebarMenuSub, [], kids)
 
-    (** `<SidebarMenuSubItem>`: one of them. *)
+    (** `<SidebarMenuSubItem>`: one of them.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::subItem ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuSubItem]
+    ```
+    *)
     export subItem kids = Elements::part (TagRow, SlotSidebarMenuSubItem, [], kids)
 
     buildSub (href, active, kids) =
         one = Elements::asLink (Elements::named (Elements::part (TagDiv, SlotSidebarMenuSubButton, [], kids), LinkRole, ""), href)
         Elements::so (one, TraitDataActive, active)
 
-    (** `<SidebarMenuSubButton render={<a href>}>`: a link to a page under the row. *)
+    (** `<SidebarMenuSubButton render={<a href>}>`: a link to a page under the row.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::subButton ("/docs/", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuSubButton]
+    ```
+    *)
     export subButton (href, kids) = buildSub (href, ValFalse, kids)
 
-    (** `<SidebarMenuSubButton isActive render={<a href>}>`: the page under the row the person is on. *)
+    (** `<SidebarMenuSubButton isActive render={<a href>}>`: the page under the row the person is on.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sidebar::activeSubButton ("/docs/", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSidebarMenuSubButton]
+    ```
+    *)
     export activeSubButton (href, kids) = buildSub (href, ValTrue, kids)

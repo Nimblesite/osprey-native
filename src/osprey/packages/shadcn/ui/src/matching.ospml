@@ -3,7 +3,7 @@ namespace shadcn_ui
 
 (** Finds whether a selector holds, and what a person must be doing for it to. *)
 module Matching
-    attribute (seen : Seen, key) = match filterList (seen.attributes, \(one : Attribute) => one.key == key)
+    attribute (seen : Seen, key) = match filterList (seen.attributes, \(one) => one.key == key)
         [one, ..._] => Some(value = one.value)
         [] => if key == "class" => Some(value = join seen.classes " ") else None
 
@@ -22,7 +22,7 @@ module Matching
 
     sameTag (place : Place) = \(one : Seen) => one.tag == place.seen.tag
 
-    positioned (test, place : Place) = match test
+    positioned (test, place) = match test
         FirstOne => isEmpty place.before
         LastOne => isEmpty place.after
         EvenOne => at place % 2 == 1
@@ -55,7 +55,7 @@ module Matching
         Some wants => told (!isEmpty wants)
         None => told true
 
-    holds (test, place : Place, owner, scope) = match test
+    holds (test, place, owner, scope) = match test
         Anything => told true
         Owner => told (place.seen.number == owner)
         Scope => told (place.seen.number == scope)
@@ -69,7 +69,7 @@ module Matching
         Holding chains => firstOf (around place, \one => any (chains, one, owner, place.seen.number))
         _ => told (positioned (test, place))
 
-    any (chains, place, owner, scope) = firstOf (chains, \(one : Chain) => walked (one.steps, place, owner, scope))
+    any (chains, place, owner, scope) = firstOf (chains, \(one) => walked (one.steps, place, owner, scope))
 
     walked (steps : List<Step>, place, owner, scope) = match steps
         [] => Some(value = [])
@@ -80,13 +80,13 @@ module Matching
     lineage (place : Place) = foldList (place.up, [], \(_, above) => listPrepend (lineage above) above)
 
     // The elements before this one among its parent's, the nearest first, each where it stands.
-    elders (place : Place, before : List<Seen>, after) = match before
+    elders (place : Place, before, after) = match before
         [] => []
         [one, ...rest] => listPrepend (elders (place, rest, listPrepend after one)) (Place(seen = one, up = place.up, before = rest, after = after))
 
-    beside (place : Place) = elders (place, place.before, listPrepend place.after place.seen)
+    beside (place) = elders (place, place.before, listPrepend place.after place.seen)
 
-    leftward (join, place : Place) = match join
+    leftward (join, place) = match join
         Inside => lineage place
         ChildOf => place.up
         JustAfter => upTo (beside place)
@@ -96,26 +96,61 @@ module Matching
         [one, ..._] => [one]
         [] => []
 
-    seated (place, kids : List<Seen>, before) = match kids
+    seated (place, kids, before) = match kids
         [] => []
         [one, ...rest] => listPrepend (seated (place, rest, listPrepend before one)) (Place(seen = one, up = [place], before = before, after = rest))
 
-    (** The elements directly in `place`, each where it stands. *)
+    (** The elements directly in `place`, each where it stands.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Matching::inside (shadcn_ui::Matching::root (shadcn_ui::Seen(number = 0, tag = "button", classes = ["primary"], attributes = [], kids = [])))))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export inside (place : Place) = seated (place, place.seen.kids, [])
 
     below place = foldList (inside place, [], \(found, one) => listConcat found (listPrepend (below one) one))
 
-    younger (place : Place, after : List<Seen>, before) = match after
+    younger (place : Place, after, before) = match after
         [] => []
         [one, ...rest] =>
             here = Place(seen = one, up = place.up, before = before, after = rest)
             listPrepend (listConcat (below here) (younger (place, rest, listPrepend before one))) here
 
     // Everything `:has()` can look at: what is inside, and what follows beside it.
-    around (place : Place) = listConcat (below place) (younger (place, place.after, listPrepend place.before place.seen))
+    around (place) = listConcat (below place) (younger (place, place.after, listPrepend place.before place.seen))
 
-    (** The root of a tree. *)
+    (** The root of a tree.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Matching::root (shadcn_ui::Seen(number = 0, tag = "button", classes = ["primary"], attributes = [], kids = []))).seen.number
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export root seen = Place(seen = seen, up = [], before = [], after = [])
 
-    (** What a person must be doing for `chain`, written on the element `owner`, to hold of `place`; none when it cannot. *)
+    (** What a person must be doing for `chain`, written on the element `owner`, to hold of `place`; none when it cannot.
+
+    # Examples
+
+    ```osprey
+    match shadcn_ui::Matching::asked (shadcn_ui::Chain(steps = []), shadcn_ui::Matching::root (shadcn_ui::Seen(number = 0, tag = "button", classes = ["primary"], attributes = [], kids = [])), 2)
+        Some found => print (length found)
+        None => print "None"
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export asked (chain : Chain, place, owner) = walked (chain.steps, place, owner, owner)

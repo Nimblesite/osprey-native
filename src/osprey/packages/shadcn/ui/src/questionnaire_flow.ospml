@@ -15,7 +15,7 @@ module QuestionnaireFlow
 
     available (questions, currentState : QuestionnaireState) = filterList (questions, \one => enabled (currentState.answers, one))
 
-    active (questions, currentState : QuestionnaireState) = match filterList (available (questions, currentState), \one => one.key == currentState.active)
+    active (questions, currentState) = match filterList (available (questions, currentState), \one => one.key == currentState.active)
         [one, ..._] => Success(value = one)
         [] => Error(message = "The current question is unavailable.")
 
@@ -31,7 +31,7 @@ module QuestionnaireFlow
     missing (question : QuestionnaireQuestion, currentState : QuestionnaireState) = question.required && !answered (currentState.answers, question.key)
 
     stored (currentState : QuestionnaireState, next) =
-        others = filterList (currentState.answers, \(answer : QuestionnaireAnswer) => answer.question != currentState.active)
+        others = filterList (currentState.answers, \(answer) => answer.question != currentState.active)
         currentState(answers = listAppend others (QuestionnaireAnswer(question = currentState.active, response = next)))
 
     selectIn (question : QuestionnaireQuestion, currentState : QuestionnaireState, choice) = if !question.multiple => [choice] else match response (currentState.answers, question.key)
@@ -51,7 +51,7 @@ module QuestionnaireFlow
         QuestionnaireWritten _ => question.freeText
         QuestionnaireSkipped => !question.required
 
-    savedAgainst (questions, answer : QuestionnaireAnswer) = match filterList (questions, \(one : QuestionnaireQuestion) => one.key == answer.question)
+    savedAgainst (questions, answer : QuestionnaireAnswer) = match filterList (questions, \(one) => one.key == answer.question)
         [one] => allowedAnswer (one, answer.response)
         _ => false
 
@@ -70,8 +70,8 @@ module QuestionnaireFlow
     export begin (questions, current, answers) =
         currentState = QuestionnaireState(active = current, answers = answers)
         if
-            !distinct (mapList (questions, \(one : QuestionnaireQuestion) => one.key)) => Error(message = "Question keys must be distinct.")
-            !distinct (mapList (answers, \(one : QuestionnaireAnswer) => one.question)) => Error(message = "A question has more than one saved answer.")
+            !distinct (mapList (questions, \(one) => one.key)) => Error(message = "Question keys must be distinct.")
+            !distinct (mapList (answers, \(one) => one.question)) => Error(message = "A question has more than one saved answer.")
             !isEmpty (filterList (answers, \answer => !savedAgainst (questions, answer))) => Error(message = "A saved answer does not match its question.")
             else => andThen (active (questions, currentState), \_ => Success(value = currentState))
 
@@ -99,7 +99,7 @@ module QuestionnaireFlow
             [] => Error(message = "This is the last question.")
 
     (** Moves backwards to the preceding available question without changing answers. *)
-    back (questions, currentState : QuestionnaireState) =
+    back (questions, currentState) =
         use _ <- andThen (active (questions, currentState))
         match remainder (currentState.active, listReverse (available (questions, currentState)))
             [one, ..._] => begin (questions, one.key, currentState.answers)
@@ -153,10 +153,25 @@ module QuestionnaireFlow
             !isEmpty (remainder (currentState.active, allowed)) => Error(message = "More questions follow this one.")
             !isEmpty (filterList (allowed, \question => missing (question, currentState))) => Error(message = "Choose an answer to continue.")
             else =>
-                keys = mapList (allowed, \(one : QuestionnaireQuestion) => one.key)
+                keys = mapList (allowed, \(one) => one.key)
                 Success(value = filterList (currentState.answers, \answer => listContains keys answer.question))
 
-    (** Whether `choice` is one of the saved choices for `question`. *)
+    (** Whether `choice` is one of the saved choices for `question`.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            print (shadcn_ui::QuestionnaireFlow::picked (current, 1, 2))
+        Error message => print message
+    ```
+
+    ```output
+    true
+    ```
+    *)
     export picked (current : QuestionnaireState, question, choice) = match response (current.answers, question)
         Some (QuestionnaireSelected choices) => listContains choices choice
         _ => false
@@ -170,7 +185,7 @@ module QuestionnaireFlow
         [rule, ..._] => Some(value = rule)
         [] => None
 
-    completed (session : QuestionnaireSession) = match submit (session.questions, session.current)
+    completed (session) = match submit (session.questions, session.current)
         Success answers => match conflict (session, answers)
             None => session(issue = None, submission = Some(value = answers))
             Some rule =>
@@ -180,7 +195,23 @@ module QuestionnaireFlow
                 session(current = current(active = step), issue = Some(value = rule.message), submission = None)
         Error message => session(issue = Some(value = message), submission = None)
 
-    (** Whether a particular action can run with the current answers. *)
+    (** Whether a particular action can run with the current answers.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            session = shadcn_ui::QuestionnaireSession(questions = questions, initial = current, current = current, rules = [], submission = None, issue = None)
+            print (shadcn_ui::QuestionnaireFlow::allows (session, shadcn_ui::QuestionnaireNextStep))
+        Error message => print message
+    ```
+
+    ```output
+    false
+    ```
+    *)
     export allows (session : QuestionnaireSession, action) = match action
         QuestionnaireReset => true
         QuestionnaireSubmitStep =>
@@ -190,7 +221,23 @@ module QuestionnaireFlow
             Success _ => true
             Error _ => false
 
-    (** The next mounted session after using a control. A validation error preserves the current question and answers. *)
+    (** The next mounted session after using a control. A validation error preserves the current question and answers.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            session = shadcn_ui::QuestionnaireSession(questions = questions, initial = current, current = current, rules = [], submission = None, issue = None)
+            print (shadcn_ui::QuestionnaireFlow::acted (session, shadcn_ui::QuestionnaireNextStep)).current.active
+        Error message => print message
+    ```
+
+    ```output
+    1
+    ```
+    *)
     export acted (session : QuestionnaireSession, action) = match action
         QuestionnaireReset => session(current = session.initial, issue = None, submission = None)
         QuestionnaireSubmitStep => completed session
@@ -210,10 +257,40 @@ module QuestionnaireFlow
             None => field.absent
         "${field.label}: ${text}"
 
-    (** A submission summary built from the recorded answers and their authored labels. *)
+    (** A submission summary built from the recorded answers and their authored labels.
+
+    # Examples
+
+    ```osprey
+    answers = [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))]
+    choice = shadcn_ui::Questionnaire::summaryChoice (2, "Cloud")
+    field = shadcn_ui::Questionnaire::summaryField (1, "Deployment", [choice])
+    print (shadcn_ui::QuestionnaireFlow::summary (answers, [field]))
+    ```
+
+    ```output
+    Deployment: Cloud
+    ```
+    *)
     export summary (answers, fields) = join (mapList (fields, described answers)) " · "
 
-    (** The current step and total after applying the conditions to the saved answers. *)
+    (** The current step and total after applying the conditions to the saved answers.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            session = shadcn_ui::QuestionnaireSession(questions = questions, initial = current, current = current, rules = [], submission = None, issue = None)
+            print (shadcn_ui::QuestionnaireFlow::progress (session, true))
+        Error message => print message
+    ```
+
+    ```output
+    1 / 1
+    ```
+    *)
     export progress (session : QuestionnaireSession, compact) =
         questions = available (session.questions, session.current)
         total = length questions

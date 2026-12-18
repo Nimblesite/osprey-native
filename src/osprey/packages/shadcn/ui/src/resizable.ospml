@@ -12,20 +12,80 @@ module Resizable
         one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotResizablePanelGroup, [], mapList (kids, \kid => crossing (horizontal, kid))), classes), OtherRole, "")
         Elements::so (Elements::so (one, TraitDataOrientation, side), TraitAriaOrientation, side)
 
-    (** `<ResizablePanelGroup className>`: side by side. *)
+    (** `<ResizablePanelGroup className>`: side by side.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::group ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizablePanelGroup]
+    ```
+    *)
     export group (classes, kids) = set (true, classes, kids)
 
-    (** `<ResizablePanelGroup orientation="vertical" className>`: one above the other. *)
+    (** `<ResizablePanelGroup orientation="vertical" className>`: one above the other.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::vertical ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizablePanelGroup]
+    ```
+    *)
     export vertical (classes, kids) = set (false, classes, kids)
 
     (** The library's own wrapper inside a panel, which fills it and holds what the app wrote. *)
     filled kids = Elements::named (Elements::box ("h-full", kids), OtherRole, "")
 
-    (** `<ResizablePanel defaultSize="{size}%">`: the library gives it `flex: {size} 1 0%` and hides overflow, written as Tailwind's `grow-*`. *)
+    (** `<ResizablePanel defaultSize="{size}%">`: the library gives it `flex: {size} 1 0%` and hides overflow, written as Tailwind's `grow-*`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::panel ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizablePanel]
+    ```
+    *)
     export panel (size, kids) = Elements::styled (Elements::part (TagDiv, SlotResizablePanel, [], [filled kids]), "basis-0 grow-${size} shrink overflow-hidden")
 
-    (** `<ResizableHandle>`. *)
+    (** `<ResizableHandle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::divider ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizableHandle]
+    ```
+    *)
     export divider () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], []), OtherRole, "")
 
-    (** `<ResizableHandle withHandle>`: with a grip in its middle. *)
+    (** `<ResizableHandle withHandle>`: with a grip in its middle.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::dividerWithGrip ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizableHandle]
+    ```
+    *)
     export dividerWithGrip () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], [Elements::dressed (Elements::plain (TagDiv, "z-10 flex shrink-0", []), [CnResizableHandleIcon])]), OtherRole, "")

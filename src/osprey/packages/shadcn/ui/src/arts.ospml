@@ -89,8 +89,8 @@ module Arts
     // A point turned by an angle in radians about a middle.
     spun (x, y, middleX, middleY, angle) = [middleX + (x - middleX) * cos angle - (y - middleY) * sin angle, middleY + (x - middleX) * sin angle + (y - middleY) * cos angle]
 
-    turnedMark (middleX, middleY, angle) = \(one : Mark) => match one
-        Outline fill stroke width points => Outline(fill = fill, stroke = stroke, width = width, points = gathered (mapList (pairs points, \(point : List<float>) => spun (listGet point 0 ?: 0.0, listGet point 1 ?: 0.0, middleX, middleY, angle))))
+    turnedMark (middleX, middleY, angle) = \(one) => match one
+        Outline fill stroke width points => Outline(fill = fill, stroke = stroke, width = width, points = gathered (mapList (pairs points, \(point) => spun (listGet point 0 ?: 0.0, listGet point 1 ?: 0.0, middleX, middleY, angle))))
         Lettered fill size weight x y text => Lettered(fill = fill, size = size, weight = weight, x = listGet (spun (x, y, middleX, middleY, angle)) 0 ?: x, y = listGet (spun (x, y, middleX, middleY, angle)) 1 ?: y, text = text)
         ChartDrawing _ _ _ | ChartTooltipDrawing _ => one
 
@@ -125,14 +125,14 @@ module Arts
     fit (view : Area, area : Area) = if view.wide <= 0.0 || view.tall <= 0.0 => 1.0 else min (area.wide / view.wide) (area.tall / view.tall)
 
     // Where a point of the view stands in `area`: centred, as an SVG's `xMidYMid meet` places it.
-    spot (view : Area, area : Area, scale) = \(point : List<float>) =>
+    spot (view : Area, area : Area, scale) = \(point) =>
         left = area.left + (area.wide - view.wide * scale) / 2.0
         top = area.top + (area.tall - view.tall * scale) / 2.0
         [left + ((listGet point 0 ?: 0.0) - view.left) * scale, top + ((listGet point 1 ?: 0.0) - view.top) * scale]
 
-    steps (placed : List<List<float>>) = match placed
+    steps (placed) = match placed
         [] => []
-        [first, ...rest] => listConcat [ui::MoveTo(toX = listGet first 0 ?: 0.0, toY = listGet first 1 ?: 0.0)] (listAppend (mapList (rest, \(point : List<float>) => ui::LineTo(toX = listGet point 0 ?: 0.0, toY = listGet point 1 ?: 0.0))) ui::Close)
+        [first, ...rest] => listConcat [ui::MoveTo(toX = listGet first 0 ?: 0.0, toY = listGet first 1 ?: 0.0)] (listAppend (mapList (rest, \(point) => ui::LineTo(toX = listGet point 0 ?: 0.0, toY = listGet point 1 ?: 0.0))) ui::Close)
 
     filled (theme, look, view, area, scale, depth, fill, points) = match pigment (theme, look, fill)
         None => []
@@ -142,14 +142,14 @@ module Arts
         None => []
         Some colour => if width <= 0.0 || isEmpty points => [] else [ui::Scenes::strip (gathered (mapList (pairs points, spot (view, area, scale))), packed (colour, look.opacity), width * scale, depth)]
 
-    worded (theme, look : design::BoxStyle, view, area, scale, depth, fill, size, weight, x, y, text) =
+    worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text) =
         at = (spot (view, area, scale)) [x, y]
         face = shadcn_letters::Letters::face (look.text.family, weight)
         match pigment (theme, look, fill)
             None => []
             Some colour => [shadcn_letters::Letters::drawn (text, listGet at 0 ?: x, listGet at 1 ?: y, size * scale, face, 0.0, solid (colour, look.opacity), depth)]
 
-    drawnMark (theme, look, view, area, scale, depth, point) = \(one : Mark) => match one
+    drawnMark (theme, look, view, area, scale, depth, point) = \(one) => match one
         Outline fill stroke width points => listConcat (filled (theme, look, view, area, scale, depth, fill, points)) (stroked (theme, look, view, area, scale, depth, stroke, width, points))
         Lettered fill size weight x y text => worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text)
         ChartDrawing plot legend tooltip => match Chart::paintedAt (theme, plot, legend, area, depth, if tooltip => point else None)
@@ -176,7 +176,26 @@ module Arts
     *)
     export drawn (theme, art, look, area, depth) = tracked (theme, art, look, area, depth, None)
 
-    (** The picture with any chart tooltip at the pointer's position. *)
+    (** The picture with any chart tooltip at the pointer's position.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            art = shadcn_ui::Emojis::art shadcn_ui::EmojiThumbsUp
+            style = design::Styles::plain (design::Colours::solid (20, 40, 60))
+            area = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0)
+            match try (shadcn_ui::Arts::tracked (theme, art, style, area, 0, None))
+                Success marks => print (length marks)
+                Error fault => print fault
+        Error message => print message
+    ```
+
+    ```output
+    2
+    ```
+    *)
     export tracked (theme, art : Art, look : design::BoxStyle, area : Area, depth, point) =
         view = art.view
         gathered (mapList (art.marks, drawnMark (theme, look, view, area, fit (view, area), depth, point)))

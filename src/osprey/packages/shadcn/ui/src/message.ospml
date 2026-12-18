@@ -3,25 +3,108 @@ namespace shadcn_ui
 
 (** One message in a conversation: an avatar, its bubbles, a header and a footer. *)
 module Message
-    (** `align="end"`: the message stands at the end of its row, as a person's own do. *)
+    (** `align="end"`: the message stands at the end of its row, as a person's own do.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Message::end ())
+    ```
+
+    ```output
+    PropMessageAlign { _0: MessageAlignEnd }
+    ```
+    *)
     export end () = PropMessageAlign(_0 = MessageAlignEnd)
 
     usual () = [PropMessageAlign(_0 = MessageAlignStart)]
 
-    (** `<Message align>`: an avatar beside the content. *)
+    (** `<Message align>`: an avatar beside the content.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Message::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessage]
+    ```
+    *)
     export root (props, kids) = Elements::part (TagDiv, SlotMessage, Elements::orElse (props, usual ()), kids)
 
-    (** `<MessageGroup>`: messages that follow one another. *)
+    (** `<MessageGroup>`: messages that follow one another.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Message::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageGroup]
+    ```
+    *)
     export group kids = Elements::part (TagDiv, SlotMessageGroup, [], kids)
 
-    (** `<MessageAvatar>`: the avatar at the end of the message's row. *)
+    (** `<MessageAvatar>`: the avatar at the end of the message's row.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Message::avatar ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageAvatar]
+    ```
+    *)
     export avatar kids = Elements::part (TagDiv, SlotMessageAvatar, [], kids)
 
-    (** `<MessageContent>`: the bubbles and attachments of a message. *)
+    (** `<MessageContent>`: the bubbles and attachments of a message.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Message::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageContent]
+    ```
+    *)
     export content kids = Elements::part (TagDiv, SlotMessageContent, [], kids)
 
-    (** `<MessageHeader>`: who wrote it and when, above the content. *)
+    (** `<MessageHeader>`: who wrote it and when, above the content.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Message::header ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageHeader]
+    ```
+    *)
     export header kids = Elements::part (TagDiv, SlotMessageHeader, [], kids)
 
-    (** `<MessageFooter>`: what became of it, below the content. *)
+    (** `<MessageFooter>`: what became of it, below the content.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Message::footer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageFooter]
+    ```
+    *)
     export footer kids = Elements::part (TagDiv, SlotMessageFooter, [], kids)

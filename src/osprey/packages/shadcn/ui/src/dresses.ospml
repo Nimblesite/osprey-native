@@ -17,7 +17,18 @@ module Dresses
 
     anywhere () = Cover(start = 0, span = 1)
 
-    (** A box as CSS starts one: stacked, its size its content's own. *)
+    (** A box as CSS starts one: stacked, its size its content's own.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Dresses::plain ()).shape
+    ```
+
+    ```output
+    Stacked
+    ```
+    *)
     export plain () = Lay(shape = Stacked, flexAxis = ui::Horizontal, atom = false, reverse = false, wraps = false, wide = Unset, tall = Unset, leastWide = Unset, leastTall = Unset, mostWide = Unset, mostTall = Unset, pad = none (), margin = flush (), edge = none (), dashed = false, inheritCorners = false, rowGap = 0.0, columnGap = 0.0, items = Normal, self = Normal, along = Normal, selfAlong = Normal, itemsAlong = Normal, grow = 0.0, shrink = 1.0, basis = Unset, columns = [], rows = [], downward = false, columnAt = anywhere (), rowAt = anywhere (), order = 0, standing = InFlow, pins = open (), shiftX = Unset, shiftY = Unset, moveX = 0.0, moveY = 0.0, zoom = 1.0, turn = 0.0, level = 0, ratio = 0.0, scrollLeft = 0.0, scrollTop = 0.0, legend = false, clips = false, ellipsis = false, clamp = 0, kept = false, single = false, breaks = false, hidden = false, mirrored = false, motion = Resting)
 
     // `50%-12` is half the room less 12 points.
@@ -103,7 +114,18 @@ module Dresses
 
     opened text = counted (text, "(") != counted (text, ")")
 
-    (** The columns or rows of a grid, as CSS lists them. *)
+    (** The columns or rows of a grid, as CSS lists them.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Dresses::tracks ("Details")))
+    ```
+
+    ```output
+    1
+    ```
+    *)
     export tracks text = if text == "subgrid" => [Portion(portion = -1.0)] else foldList (words text, [], \(all, word) => listConcat all (tracksOf word))
 
     // `span_2/span_2`, `1/-1`, `2/auto`.
@@ -133,7 +155,7 @@ module Dresses
         "s" => InFlow
         _ => Lifted
 
-    sized (lay : Lay, key, value) = match key
+    sized (lay, key, value) = match key
         "w" => lay(wide = reach value)
         "h" => lay(tall = reach value)
         "nw" => lay(leastWide = reach value)
@@ -147,7 +169,7 @@ module Dresses
         "ar" => lay(ratio = number value)
         _ => aligned (lay, key, value)
 
-    aligned (lay : Lay, key, value) = match key
+    aligned (lay, key, value) = match key
         "g" => gapped (lay, value)
         "ai" => lay(items = hold value)
         "as" => lay(self = hold value)
@@ -162,7 +184,7 @@ module Dresses
         "or" => lay(order = whole value)
         _ => tracked (lay, key, value)
 
-    tracked (lay : Lay, key, value) = match key
+    tracked (lay, key, value) = match key
         "gc" => lay(columns = tracks value)
         "gr" => lay(rows = tracks value)
         "gf" => lay(downward = startsWith (value, "column"))
@@ -180,7 +202,7 @@ module Dresses
         "lg" => lay(legend = true)
         _ => worded (lay, key, value)
 
-    worded (lay : Lay, key, value) = match key
+    worded (lay, key, value) = match key
         "d" => shaped (lay, value)
         "ov" => lay(clips = true)
         "el" => lay(ellipsis = true)
@@ -197,7 +219,18 @@ module Dresses
         [key, value] => sized (lay, key, value)
         _ => lay
 
-    (** The layout a style's first half names. *)
+    (** The layout a style's first half names.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Dresses::layout ("Details")).shape
+    ```
+
+    ```output
+    Stacked
+    ```
+    *)
     export layout text = foldList (split text ";" ?: [], plain (), given)
 
     // A class this theme has no use for makes no edits, as in a browser.
@@ -206,7 +239,7 @@ module Dresses
     waiting (dress : Dress, play, edits) = dress(lively = listAppend dress.lively (Lively(wants = [Want(play = play, number = -1)], edits = edits)))
 
     // Which of a style's lists a class belongs in once its variants hold, or none.
-    added (theme : shadcn::Theme, dark) = \(dress : Dress, class) => if
+    added (theme, dark) = \(dress, class) => if
         startsWith (class, "dark:") => if dark => (added (theme, dark)) (dress, drop (class, 5)) else dress
         startsWith (class, "hover:") => waiting (dress, Hovered, edits (theme, drop (class, 6)))
         startsWith (class, "active:") => waiting (dress, Pressed, edits (theme, drop (class, 7)))
@@ -247,7 +280,21 @@ module Dresses
         startsWith (class, "dark:") => if dark => listAppend all (drop (class, 5)) else all
         else => listAppend all class
 
-    (** The style `text` as `theme` colours it. *)
+    (** The style `text` as `theme` colours it.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            print (shadcn_ui::Dresses::read (theme, true, "Details")).lay.shape
+        Error message => print message
+    ```
+
+    ```output
+    Stacked
+    ```
+    *)
     export read (theme, dark, text) = match split text "@" ?: []
         [layout_, classes] =>
             actual = filterList (split classes " " ?: [], \class => class != "")

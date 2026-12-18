@@ -37,16 +37,39 @@ module Calendar
 
     ordered (date : CalendarDate) = satAdd (satAdd (satMul date.year 10000) (satMul date.month 100)) date.day
 
-    interval (start : CalendarDate, finish : CalendarDate) = if ordered start <= ordered finish => CalendarInterval(start = start, end = Some(value = finish)) else CalendarInterval(start = finish, end = Some(value = start))
+    interval (start, finish) = if ordered start <= ordered finish => CalendarInterval(start = start, end = Some(value = finish)) else CalendarInterval(start = finish, end = Some(value = start))
 
-    (** The typed result of adding a date to a range. A full range starts over on the next click. *)
+    (** The typed result of adding a date to a range. A full range starts over on the next click.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Calendar::pickRange ([], shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17))))
+    ```
+
+    ```output
+    1
+    ```
+    *)
     export pickRange (saved, date : CalendarDate) = match saved
         [CalendarRangeValue old] => match old.end
             None => [CalendarRangeValue(interval = interval (old.start, date))]
             Some _ => [CalendarRangeValue(interval = CalendarInterval(start = date, end = None))]
         _ => [CalendarRangeValue(interval = CalendarInterval(start = date, end = None))]
 
-    (** The selection state a month starts with. *)
+    (** The selection state a month starts with.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    print (length (shadcn_ui::Calendar::initial (month)))
+    ```
+
+    ```output
+    0
+    ```
+    *)
     export initial (spec : CalendarMonth) = if spec.selection != DayRange => mapList (spec.selected, dateKey) else
         match spec.selected
             [start, finish, ..._] => [CalendarRangeValue(interval = interval (start, finish))]
@@ -81,7 +104,18 @@ module Calendar
         use name <- andThen (CalendarLocale::month (CalendarEnglish, verified.month))
         Success(value = "${name} ${verified.day}${suffix verified.day}, ${verified.year}")
 
-    (** Formats a date for a field that displays a numeric US date. *)
+    (** Formats a date for a field that displays a numeric US date.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Calendar::numericDate (shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17)))
+    ```
+
+    ```output
+    Success(12/17/2026)
+    ```
+    *)
     export numericDate (date : CalendarDate) =
         use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
         Success(value = "${verified.month}/${verified.day}/${verified.year}")
@@ -93,7 +127,18 @@ module Calendar
         day = if verified.day < 10 => "0${verified.day}" else "${verified.day}"
         Success(value = "${short} ${day}, ${verified.year}")
 
-    (** A date range displayed in a compact picker trigger. *)
+    (** A date range displayed in a compact picker trigger.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Calendar::rangeLabel (shadcn_ui::CalendarInterval(start = shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17), end = None)))
+    ```
+
+    ```output
+    Success(Dec 17, 2026)
+    ```
+    *)
     export rangeLabel (range : CalendarInterval) =
         use first <- andThen (compact range.start)
         match range.end
@@ -111,7 +156,7 @@ module Calendar
 
     selected () = [Trait(name = TraitDataSelectedSingle, value = ValTrue)]
 
-    rangeKind (range : CalendarInterval, day : CalendarDate) = match range.end
+    rangeKind (range : CalendarInterval, day) = match range.end
         None => if structuralEquals (range.start, day) => Some(value = TraitDataSelectedSingle) else None
         Some finish => if
             structuralEquals (range.start, day) => Some(value = TraitDataRangeStart)
@@ -119,7 +164,19 @@ module Calendar
             ordered day > ordered range.start && ordered day < ordered finish => Some(value = TraitDataRangeMiddle)
             else => None
 
-    (** Reflects the interval on a day and its button. *)
+    (** Reflects the interval on a day and its button.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Calendar::showRange (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::CalendarInterval(start = shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17), end = None), shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export showRange (one : Element, range, date) = match rangeKind (range, date)
         None => one
         Some feature =>
@@ -135,7 +192,7 @@ module Calendar
                 [number, Elements::plain (TagSpan, "text-xs opacity-70", [Elements::said text])]
             None => [number]
 
-    dayButton (home, month : CalendarMonth, cell : CalendarCell, kind, name) =
+    dayButton (home, month, cell : CalendarCell, kind, name) =
         date = cell.date
         base = Button::root ([Button::ghost (), Button::icon ()], dayWords (cell, kind, month.notes))
         named = Elements::called (base, name)
@@ -154,7 +211,7 @@ module Calendar
             marked = Elements::marked (chosen, home, key, Selected, selected (), [])
             if month.commit == CloseDatePicker => Popover::closing marked else marked
 
-    dayCell (home, month) = \(cell : CalendarCell) =>
+    dayCell (home, month) = \(cell) =>
         use kind <- andThen (CalendarDates::weekday cell.date)
         use name <- andThen (dayName (month, cell.date, kind))
         edge = if month.weekNumbers => "[&:nth-child(2)[data-selected=true]_button]:rounded-l-(--cell-radius)" else "[&:first-child[data-selected=true]_button]:rounded-l-(--cell-radius)"
@@ -231,13 +288,13 @@ module Calendar
         style = "w-fit bg-background group/calendar in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent"
         Success(value = Elements::dressed (Elements::styled (one, "${style} ${classes}"), [CnCalendar]))
 
-    addMonth (spec : CalendarMonth, home) = \(all, index) =>
+    addMonth (spec, home) = \(all, index) =>
         use previous <- andThen all
         use first <- andThen (CalendarDates::months (firstOf spec, index))
         use month <- andThen (drawMonth (spec(year = first.year, month = first.month), home))
         Success(value = listAppend previous month)
 
-    drawMonth (spec : CalendarMonth, home) =
+    drawMonth (spec, home) =
         use days <- andThen (CalendarDates::grid (spec.year, spec.month, spec.first, spec.fixedWeeks))
         use name <- andThen (CalendarLocale::month (spec.language, spec.month))
         use rows <- andThen (weeks (home, spec, days, []))
@@ -250,7 +307,18 @@ module Calendar
         use heading <- andThen prepared
         Success(value = Elements::box ("flex w-full flex-col gap-4", [captionRoom heading, table]))
 
-    (** The state holding the first date of the displayed month. *)
+    (** The state holding the first date of the displayed month.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Calendar::pageKeeper ())
+    ```
+
+    ```output
+    Own { index: 1 }
+    ```
+    *)
     export pageKeeper () = Own(index = 1)
 
     firstOf (spec : CalendarMonth) = CalendarDate(year = spec.year, month = spec.month, day = 1)
@@ -264,14 +332,28 @@ module Calendar
                 Elements::disabled (next, !CalendarCaption::available (caption, first))
             Error _ => Elements::disabled (button, true)
 
-    (** The numbered calendar view for `spec`, with the previous and next month controls. *)
+    (** The numbered calendar view for `spec`, with the previous and next month controls.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::Calendar::display (month, shadcn_ui::Own(index = 0), "w-full")
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotCalendar]
+    ```
+    *)
     export display (spec : CalendarMonth, home, classes) =
         month = firstOf spec
         previous = turn (month, -1, IconChevronLeft, "Go to the Previous Month", spec.caption)
         upcoming = turn (month, 1, IconChevronRight, "Go to the Next Month", spec.caption)
         bound (spec, home, classes, [previous, upcoming])
 
-    contents (spec : CalendarMonth, home, classes) =
+    contents (spec, home, classes) =
         use initial <- andThen (display (spec, home, classes))
         use longest <- andThen (display (spec(fixedWeeks = true), home, classes))
         group = Elements::group [initial]
@@ -279,16 +361,57 @@ module Calendar
 
     showing (spec, one) = Elements::keeping (one, pageKeeper (), [CalendarPage(first = firstOf spec)])
 
-    (** A navigable month with date selection kept by the surrounding component. *)
+    (** A navigable month with date selection kept by the surrounding component.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::Calendar::pagedBound (month, shadcn_ui::Own(index = 0), "w-full")
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export pagedBound (spec : CalendarMonth, home, classes) = andThen (contents (spec, home, classes), \one => Success(value = showing (spec, one)))
 
-    (** Places a calendar inside `around` so sibling buttons there can choose dates with `preset`. *)
+    (** Places a calendar inside `around` so sibling buttons there can choose dates with `preset`.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::Calendar::framed (month, "w-full", (\one => one))
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export framed (spec : CalendarMonth, classes, around) =
         use view <- andThen (contents (spec, keeper (), classes))
         frame = Elements::keeping (around view, keeper (), initial spec)
         Success(value = showing (spec, frame))
 
-    (** A button that selects a day in a single-date calendar and opens its month. *)
+    (** A button that selects a day in a single-date calendar and opens its month.
+
+    # Examples
+
+    ```osprey
+    match shadcn_ui::Calendar::preset (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17))
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export preset (one, date : CalendarDate) =
         use valid <- andThen (CalendarDates::date (date.year, date.month, date.day))
         chosen = Elements::pressing (one, keeper (), Choose, dateKey valid)

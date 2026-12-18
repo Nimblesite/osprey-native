@@ -5,15 +5,50 @@ namespace shadcn_ui
 module Select
     keeper () = Nearest(part = ComponentSelect)
 
-    (** `size="sm"` of the trigger. *)
+    (** `size="sm"` of the trigger.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Select::sm ())
+    ```
+
+    ```output
+    PropSelectTriggerSize { _0: SelectTriggerSizeSm }
+    ```
+    *)
     export sm () = PropSelectTriggerSize(_0 = SelectTriggerSizeSm)
 
     usual () = [PropSelectTriggerSize(_0 = SelectTriggerSizeDefault)]
 
-    (** `<Select>`: keeps the chosen item, at first the one whose value is "", which stands for nothing chosen. *)
+    (** `<Select>`: keeps the chosen item, at first the one whose value is "", which stands for nothing chosen.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root kids = chosen ("", kids)
 
-    (** `<Select defaultValue>`: a list whose item `value` is chosen from the start. *)
+    (** `<Select defaultValue>`: a list whose item `value` is chosen from the start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::chosen ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export chosen (value, kids) = Elements::keeping (Elements::keeping (Elements::group kids, keeper (), []), choices (), [Named(name = value)])
 
     // The choice made, apart from whether the list is open.
@@ -26,12 +61,36 @@ module Select
     // Told apart while nothing is chosen.
     empty one = Elements::marked (one, choices (), Named(name = ""), Unspoken, [Trait(name = TraitDataPlaceholder, value = ValPresent)], [])
 
-    (** `<SelectTrigger size className>`, which opens the list. *)
+    (** `<SelectTrigger size className>`, which opens the list.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::trigger ([], "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectTrigger]
+    ```
+    *)
     export trigger (props, classes, kids) =
         one = Elements::styled (Elements::part (TagButton, SlotSelectTrigger, Elements::orElse (props, usual ()), listAppend kids (chevron ())), classes)
         Elements::opening (empty (Elements::named (one, ComboRole, "")), Press, keeper ())
 
-    (** `<SelectValue>`: the words of the chosen item, which its own words are until another is chosen. *)
+    (** `<SelectValue>`: the words of the chosen item, which its own words are until another is chosen.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::value ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectValue]
+    ```
+    *)
     export value kids =
         one = empty (Elements::part (TagDiv, SlotSelectValue, [], kids))
         one(echoes = Some(value = choices ()))
@@ -41,16 +100,64 @@ module Select
         window = if alignTrigger => Elements::so (one, TraitDataAlignTrigger, ValTrue) else one
         Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 
-    (** `<SelectContent alignItemWithTrigger={false} side align sideOffset alignOffset className>`: the list positioned beside its trigger. *)
+    (** `<SelectContent alignItemWithTrigger={false} side align sideOffset alignOffset className>`: the list positioned beside its trigger.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::beside (shadcn_ui::Below, shadcn_ui::AtStart, 2.0, 2.0, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectContent]
+    ```
+    *)
     export beside (side, lined, gap, shift, classes, kids) = framed (false, side, lined, gap, shift, classes, kids)
 
-    (** `<SelectContent className>`: aligned over the trigger on its selected item, upstream's default. *)
+    (** `<SelectContent className>`: aligned over the trigger on its selected item, upstream's default.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectContent]
+    ```
+    *)
     export content (classes, kids) = framed (true, Below, InMiddle, 4.0, 0.0, classes, kids)
 
-    (** `<SelectGroup>`. *)
+    (** `<SelectGroup>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectGroup]
+    ```
+    *)
     export group kids = Elements::titled (Elements::part (TagDiv, SlotSelectGroup, [], kids), SlotSelectLabel)
 
-    (** `<SelectLabel>`. *)
+    (** `<SelectLabel>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::label ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectLabel]
+    ```
+    *)
     export label kids = Elements::part (TagDiv, SlotSelectLabel, [], kids)
 
     tick value =
@@ -58,11 +165,35 @@ module Select
         ticked = Elements::part (TagSpan, SlotSelectItemIndicator, [], [check(slots = [SlotSelectItemIndicatorIcon])])
         Elements::shownWhile (ticked, choices (), Named(name = value))
 
-    (** `<SelectItem value>`: pressing it makes `value` the one chosen item. *)
+    (** `<SelectItem value>`: pressing it makes `value` the one chosen item.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::item ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectItem]
+    ```
+    *)
     export item (value, kids) =
         one = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], [Elements::part (TagDiv, SlotSelectItemText, [], kids), tick (value)]), OptionRole, "")
         clickable = Elements::pressing (Elements::pressing (one, choices (), Choose, Named(name = value)), keeper (), Clear, On)
         Elements::marked (clickable, choices (), Named(name = value), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
 
-    (** `<SelectSeparator>`. *)
+    (** `<SelectSeparator>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::separator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotSelectSeparator]
+    ```
+    *)
     export separator () = Elements::named (Elements::part (TagDiv, SlotSelectSeparator, [], []), OtherRole, "")

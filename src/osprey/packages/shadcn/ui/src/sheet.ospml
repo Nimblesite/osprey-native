@@ -5,47 +5,200 @@ namespace shadcn_ui
 module Sheet
     keeper () = Nearest(part = ComponentSheet)
 
-    (** `side="top"`. *)
+    (** `side="top"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sheet::top ())
+    ```
+
+    ```output
+    PropSheetSide { _0: SheetSideTop }
+    ```
+    *)
     export top () = PropSheetSide(_0 = SheetSideTop)
 
-    (** `side="left"`. *)
+    (** `side="left"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sheet::left ())
+    ```
+
+    ```output
+    PropSheetSide { _0: SheetSideLeft }
+    ```
+    *)
     export left () = PropSheetSide(_0 = SheetSideLeft)
 
-    (** `side="bottom"`. *)
+    (** `side="bottom"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sheet::bottom ())
+    ```
+
+    ```output
+    PropSheetSide { _0: SheetSideBottom }
+    ```
+    *)
     export bottom () = PropSheetSide(_0 = SheetSideBottom)
 
     usual () = [PropSheetSide(_0 = SheetSideRight)]
 
-    (** `<Sheet>`. *)
+    (** `<Sheet>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<SheetTrigger render={one}>`. *)
+    (** `<SheetTrigger render={one}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotSheetTrigger]
+    ```
+    *)
     export trigger one = Elements::opening (Elements::also (one, SlotSheetTrigger), Press, keeper ())
 
-    (** `<SheetClose render={one}>`. *)
+    (** `<SheetClose render={one}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::close (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export close one = Elements::pressing (one, keeper (), Clear, On)
 
     cross () = close (Elements::called (Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconX, "")]), SlotSheetClose), "Close"))
 
-    (** `<SheetContent side showCloseButton={false} className>`. *)
+    (** `<SheetContent side showCloseButton={false} className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::bare ([], "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export bare (props, classes, kids) =
         window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotSheetContent, Elements::orElse (props, usual ()), kids), SlotSheetTitle), classes)
         Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotSheetOverlay, [], []), window]), keeper (), Covering)
 
-    (** `<SheetContent side className>`, with a cross to close it. *)
+    (** `<SheetContent side className>`, with a cross to close it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::sided ([], "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export sided (props, classes, kids) = bare (props, classes, listAppend kids (cross ()))
 
-    (** `<SheetContent className>`: over the right edge, with a cross to close it. *)
+    (** `<SheetContent className>`: over the right edge, with a cross to close it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export content (classes, kids) = sided ([], classes, kids)
 
-    (** `<SheetHeader>`. *)
+    (** `<SheetHeader>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::header ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSheetHeader]
+    ```
+    *)
     export header kids = Elements::part (TagDiv, SlotSheetHeader, [], kids)
 
-    (** `<SheetFooter>`. *)
+    (** `<SheetFooter>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::footer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSheetFooter]
+    ```
+    *)
     export footer kids = Elements::part (TagDiv, SlotSheetFooter, [], kids)
 
-    (** `<SheetTitle>`. *)
+    (** `<SheetTitle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSheetTitle]
+    ```
+    *)
     export title kids = Elements::named (Elements::part (TagHeading, SlotSheetTitle, [], kids), OtherRole, "")
 
-    (** `<SheetDescription>`. *)
+    (** `<SheetDescription>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSheetDescription]
+    ```
+    *)
     export description kids = Elements::part (TagParagraph, SlotSheetDescription, [], kids)

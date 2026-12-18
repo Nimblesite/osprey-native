@@ -26,16 +26,16 @@ module Flexing
 
     share (one : Member, growing) = if one.frozen => 0.0 else if growing => one.node.dress.lay.grow else one.node.dress.lay.shrink * one.base
 
-    moved (room, growing, whole) = \(one : Member) => if one.frozen || whole <= 0.0 => one else one(size = one.base + room * share (one, growing) / whole)
+    moved (room, growing, whole) = \(one) => if one.frozen || whole <= 0.0 => one else one(size = one.base + room * share (one, growing) / whole)
 
     // An item pushed past its least or most stays there, and the rest share again.
-    frozen over = \(one : Member) =>
+    frozen over = \(one) =>
         size = held (one, one.size)
         pushed = size - one.size
         if one.frozen => one else if over == 0.0 || over > 0.0 && pushed > 0.0 || over < 0.0 && pushed < 0.0 => one(size = size, frozen = true) else one
 
     spread (members, gap, room, growing, turns) =
-        started = mapList (members, \(one : Member) => if one.frozen => one else one(size = one.base))
+        started = mapList (members, \(one) => if one.frozen => one else one(size = one.base))
         left = room - taken (started, gap)
         whole = total (started, \one => share (one, growing))
         given = mapList (started, moved (if growing => max 0.0 left else min 0.0 left, growing, whole))
@@ -60,7 +60,7 @@ module Flexing
     ```
     *)
     export shared (members, gap, room) =
-        natural = mapList (members, \(one : Member) => one(size = held (one, one.base)))
+        natural = mapList (members, \(one) => one(size = held (one, one.base)))
         growing = taken (natural, gap) < room
         stiff = mapList (natural, \one =>
             factor = if growing => one.node.dress.lay.grow else one.node.dress.lay.shrink

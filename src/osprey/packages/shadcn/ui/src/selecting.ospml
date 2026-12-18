@@ -52,7 +52,18 @@ module Selecting
 
     bareKey key = if listContains ["^", "$", "*"] (letter (key, satSub (length key) 1)) => cut (key, 0, satSub (length key) 1) else key
 
-    (** What `data-size=sm` or `class*='size-'` asks of an element's attributes. *)
+    (** What `data-size=sm` or `class*='size-'` asks of an element's attributes.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Selecting::attributed ("Details"))
+    ```
+
+    ```output
+    Attributed { key: "Details", likeness: Present }
+    ```
+    *)
     export attributed text =
         at = until (text, 0, 0, ["="])
         key = cut (text, 0, at)
@@ -73,7 +84,18 @@ module Selecting
         "nth-last-child" => nth (inner, \at => NthLast(at = at))
         _ => plain name
 
-    (** The state a pseudo-class such as `hover` or `first-child` asks for. *)
+    (** The state a pseudo-class such as `hover` or `first-child` asks for.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Selecting::plain ("details"))
+    ```
+
+    ```output
+    Never
+    ```
+    *)
     export plain name = match name
         "hover" => Playing(play = Hovered)
         "active" => Playing(play = Pressed)
@@ -156,5 +178,16 @@ module Selecting
     // What `:has(…)` holds is found from the element that has it.
     anchored (one : Chain) = Chain(steps = listAppend one.steps (Step(tests = [Scope], join = Inside)))
 
-    (** `:has(text)` of an element. *)
+    (** `:has(text)` of an element.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Selecting::holding ("Details"))
+    ```
+
+    ```output
+    Holding { chains: [{ steps: [{ tests: [TagIs { tag: "Details" }], join: Inside }, { tests: [Scope], join: Inside }] }] }
+    ```
+    *)
     export holding text = Holding(chains = mapList (chains text, anchored))

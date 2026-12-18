@@ -86,7 +86,7 @@ module Rulings
         _ => [text, ""]
 
     // Asked of an ancestor marked `group/name`, or of an earlier sibling marked `peer/name`.
-    marked (one : Ruling, mark, join, text, rank) =
+    marked (one, mark, join, text, rank) =
         pair = halves text
         wanted = condition (listGet pair 0 ?: text)
         class = Classed(class = "${mark}${listGet pair 1 ?: ""}")
@@ -99,7 +99,7 @@ module Rulings
         Some test => asking (one, Quietly(chains = [Chain(steps = [Step(tests = [Anything], join = Inside), Step(tests = [test], join = Inside)])]), 0, 29)
         None => screened (one, Nowhere, 0)
 
-    owns (steps : List<Step>) = !isEmpty (filterList (steps, \(step : Step) => !isEmpty (filterList (step.tests, ownerIn))))
+    owns (steps) = !isEmpty (filterList (steps, \(step : Step) => !isEmpty (filterList (step.tests, ownerIn))))
 
     inChains chains = !isEmpty (filterList (chains, \(one : Chain) => owns one.steps))
 
@@ -112,7 +112,7 @@ module Rulings
         _ => false
 
     // `&` in an arbitrary selector is all that was read before it.
-    settledTest (before : Chain) = \test => match test
+    settledTest (before) = \test => match test
         Owner => Either(chains = [before])
         Neither chains => Neither(chains = mapList (chains, settled before))
         Either chains => Either(chains = mapList (chains, settled before))
@@ -120,7 +120,7 @@ module Rulings
         Holding chains => Holding(chains = mapList (chains, settled before))
         _ => test
 
-    settled (before : Chain) = \(one : Chain) => Chain(steps = mapList (one.steps, \(step : Step) => step(tests = mapList (step.tests, settledTest before))))
+    settled (before) = \(one : Chain) => Chain(steps = mapList (one.steps, \(step) => step(tests = mapList (step.tests, settledTest before))))
 
     counted text = satAdd (count (text, "[")) (satAdd (count (text, ".")) (count (text, ":")))
 
@@ -132,11 +132,11 @@ module Rulings
     free text = if contains (text, ":not(:has(") || !contains (text, "&") => satMul (counted text) 10 else weighed text
 
     // In CSS nesting, a branch without `&` inside a nested selector list (`&>a,b`) is still scoped under `&`.
-    nested (before : Chain) = \(one : Chain) => if owns one.steps => settled before one else Chain(steps = listAppend one.steps (Step(tests = [Either(chains = [before])], join = Inside)))
+    nested (before) = \(one) => if owns one.steps => settled before one else Chain(steps = listAppend one.steps (Step(tests = [Either(chains = [before])], join = Inside)))
 
-    arbitrary (one : Ruling, text) =
+    arbitrary (one, text) =
         chains = Selecting::chains text
-        read = if inChains chains => nested one.chain else \(chain : Chain) => chain
+        read = if inChains chains => nested one.chain else \(chain) => chain
         made = mapList (chains, read)
         weight = satAdd one.weight (free text)
         if !inChains chains => asking (one, Either(chains = chains), free text, 90) else match made

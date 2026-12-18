@@ -71,11 +71,11 @@ module NativeSelect
     *)
     export optGroup (label, kids) = Elements::named (Elements::part (TagDiv, SlotNativeSelectOptgroup, [], kids), OtherRole, label)
 
-    optionText (one : Element) = join (mapList (one.kids, \(kid : Element) => kid.text)) ""
+    optionText (one : Element) = join (mapList (one.kids, \(kid) => kid.text)) ""
 
     flatOptions kids = foldList (kids, [], \(acc, kid : Element) => if kid.role == OtherRole => listConcat acc (flatOptions kid.kids) else listAppend acc kid)
 
-    chosenText (selected, options : List<Element>) = match filterList (options, \(o : Element) => o.label == selected)
+    chosenText (selected, options) = match filterList (options, \(o) => o.label == selected)
         [found, ..._] => optionText found
         [] => match options
             [first, ..._] => optionText first
@@ -86,9 +86,9 @@ module NativeSelect
         ticked = Elements::part (TagSpan, SlotSelectItemIndicator, [], [check(slots = [SlotSelectItemIndicatorIcon])])
         Elements::shownWhile (ticked, target, value)
 
-    optionIndicators (one : Element) = mapList (filterList (one.marks, \(mark : Telling) => mark.meaning == Selected), \(mark : Telling) => tickFor (mark.keeper, mark.value))
+    optionIndicators (one : Element) = mapList (filterList (one.marks, \(mark) => mark.meaning == Selected), \(mark) => tickFor (mark.keeper, mark.value))
 
-    menuOption (managed, one : Element) =
+    menuOption (managed, one) =
         text = optionText one
         base = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], listConcat [Elements::part (TagDiv, SlotSelectItemText, [], [Elements::said text])] (if managed => [tickFor (choices (), Named(name = one.label))] else optionIndicators one)), OptionRole, text)
         wired = if managed =>
@@ -98,7 +98,7 @@ module NativeSelect
             base(deeds = one.deeds, marks = one.marks, facts = one.facts, traits = one.traits)
         Elements::pressing (wired, menuKeeper (), Clear, On)
 
-    menuEntries (managed, kids) = mapList (kids, \(kid : Element) =>
+    menuEntries (managed, kids) = mapList (kids, \(kid) =>
         if kid.role == OtherRole => Select::group (listPrepend (menuEntries (managed, kid.kids)) (Select::label [Elements::said kid.label]))
         else menuOption (managed, kid))
 
@@ -107,7 +107,7 @@ module NativeSelect
         Elements::floating (body, menuKeeper (), Beside(side = Below, lined = AtStart, gap = 4.0, shift = 0.0))
 
     // Opens the floating menu on press without changing the native `<select>` ARIA popup flag.
-    openedTrigger (one : Element, off) =
+    openedTrigger (one, off) =
         anchored = one(anchors = listAppend one.anchors (menuKeeper ()), deeds = listAppend one.deeds (Deed(way = Press, keeper = menuKeeper (), move = Flip, value = On)), marks = listAppend one.marks (Telling(keeper = menuKeeper (), value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], wears = "", stays = Always)))
         Elements::disabled (anchored, off)
 

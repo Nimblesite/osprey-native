@@ -57,7 +57,7 @@ module CalendarDates
         year = yearFor (number, 1, 10000)
         Success(value = monthFor (year, satSub number (starts year), 1))
 
-    ordinal (one : CalendarDate) = if valid one => Success(value = dayOf one) else Error(message = "invalid Gregorian date ${one.year}-${one.month}-${one.day}")
+    ordinal (one) = if valid one => Success(value = dayOf one) else Error(message = "invalid Gregorian date ${one.year}-${one.month}-${one.day}")
 
     (** A date the supplied number of days before or after `one`.
     # Examples
@@ -85,7 +85,7 @@ module CalendarDates
     *)
     export months (one, count) = arithmetic (\() => shifted (one, count))
 
-    shifted (one : CalendarDate, count) =
+    shifted (one, count) =
         use _ <- andThen (ordinal one)
         index = satAdd (satAdd (satMul (satSub one.year 1) 12) (satSub one.month 1)) count
         if index < 0 || index >= 119988 => Error(message = "month falls outside Gregorian years 1 to 9999") else
@@ -130,7 +130,7 @@ module CalendarDates
         january = starts year
         satSub january (offset (weekdayAt january, first))
 
-    weekIndex (date : CalendarDate, first) =
+    weekIndex (date, first) =
         use number <- andThen (ordinal date)
         upcoming = firstWeek (satAdd date.year 1, first)
         if number >= upcoming => Success(value = 1) else
@@ -141,8 +141,11 @@ module CalendarDates
     # Examples
     ```osprey
     start = CalendarDate(year = 2025, month = 12, day = 28)
-    print (CalendarDates::week (start, CalendarSunday) ?: 0)
-    print (CalendarDates::week (start, CalendarMonday) ?: 0)
+    match CalendarDates::week (start, CalendarSunday)
+        Success sunday => match CalendarDates::week (start, CalendarMonday)
+            Success monday => print "${sunday}\n${monday}"
+            Error why => print why
+        Error why => print why
     ```
     ```output
     1

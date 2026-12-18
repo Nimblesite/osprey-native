@@ -5,27 +5,98 @@ namespace shadcn_ui
 module Tabs
     keeper () = Nearest(part = ComponentTabs)
 
-    (** `variant="line"`. *)
+    (** `variant="line"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Tabs::line ())
+    ```
+
+    ```output
+    PropTabsListVariant { _0: TabsListVariantLine }
+    ```
+    *)
     export line () = PropTabsListVariant(_0 = TabsListVariantLine)
 
     set (orientation, chosen, kids) =
         one = Elements::part (TagDiv, SlotTabs, [], kids)
         Elements::keeping (Elements::so (Elements::so (one, TraitDataOrientation, orientation), if orientation == ValVertical => TraitDataVertical else TraitDataHorizontal, ValPresent), keeper (), [Named(name = chosen)])
 
-    (** `<Tabs defaultValue>`. *)
+    (** `<Tabs defaultValue>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tabs::root ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTabs]
+    ```
+    *)
     export root (chosen, kids) = set (ValHorizontal, chosen, kids)
 
-    (** `<Tabs defaultValue orientation="vertical">`. *)
+    (** `<Tabs defaultValue orientation="vertical">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tabs::vertical ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTabs]
+    ```
+    *)
     export vertical (chosen, kids) = set (ValVertical, chosen, kids)
 
-    (** `<TabsList variant>`. *)
+    (** `<TabsList variant>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tabs::list ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTabsList]
+    ```
+    *)
     export list (props, kids) = Elements::named (Elements::part (TagDiv, SlotTabsList, Elements::orElse (props, [PropTabsListVariant(_0 = TabsListVariantDefault)]), kids), OtherRole, "")
 
-    (** `<TabsTrigger value>`: shows the panel called `value`. *)
+    (** `<TabsTrigger value>`: shows the panel called `value`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tabs::trigger ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTabsTrigger]
+    ```
+    *)
     export trigger (value, kids) =
         one = Elements::named (Elements::part (TagButton, SlotTabsTrigger, [], kids), TabRole, "")
         tab = Elements::pressing (one, keeper (), Choose, Named(name = value))
         Elements::marked (tab, keeper (), Named(name = value), Selected, [Trait(name = TraitDataActive, value = ValPresent)], [])
 
-    (** `<TabsContent value>`. *)
+    (** `<TabsContent value>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tabs::content ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTabsContent]
+    ```
+    *)
     export content (value, kids) = Elements::shownWhile (Elements::named (Elements::part (TagDiv, SlotTabsContent, [], kids), OtherRole, ""), keeper (), Named(name = value))

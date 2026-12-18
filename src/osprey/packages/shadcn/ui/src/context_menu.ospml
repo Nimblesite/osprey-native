@@ -5,16 +5,64 @@ namespace shadcn_ui
 module ContextMenu
     keeper () = Nearest(part = ComponentContextMenu)
 
-    (** `<ContextMenu>`. *)
+    (** `<ContextMenu>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<ContextMenuPortal>`. *)
+    (** `<ContextMenuPortal>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::portal ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export portal kids = Elements::group kids
 
-    (** `<ContextMenuTrigger className>`. *)
+    (** `<ContextMenuTrigger className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::trigger ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuTrigger]
+    ```
+    *)
     export trigger (classes, kids) = Elements::opening (Elements::named (Elements::styled (Elements::part (TagDiv, SlotContextMenuTrigger, [], kids), classes), ButtonRole, ""), Menu, keeper ())
 
-    (** `<ContextMenuContent className>`: at the spot that was pressed. *)
+    (** `<ContextMenuContent className>`: at the spot that was pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuContent]
+    ```
+    *)
     export content (classes, kids) = Menus::window (SlotContextMenuContent, keeper (), Aimed(gap = 0.0, shift = 4.0), classes, kids)
 
     (** `<ContextMenuContent side align sideOffset alignOffset className>`.
@@ -31,49 +79,216 @@ module ContextMenu
     *)
     export beside (side, lined, gap, shift, classes, kids) = Menus::window (SlotContextMenuContent, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift), classes, kids)
 
-    (** `<ContextMenuGroup>`. *)
+    (** `<ContextMenuGroup>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuGroup]
+    ```
+    *)
     export group kids = Elements::titled (Elements::part (TagDiv, SlotContextMenuGroup, [], kids), SlotContextMenuLabel)
 
-    (** `<ContextMenuLabel>`. *)
+    (** `<ContextMenuLabel>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::label ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuLabel]
+    ```
+    *)
     export label kids = Elements::part (TagDiv, SlotContextMenuLabel, [], kids)
 
-    (** `variant="destructive"` of an item. *)
+    (** `variant="destructive"` of an item.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::ContextMenu::destructive ())
+    ```
+
+    ```output
+    PropContextMenuItemVariant { _0: ContextMenuItemVariantDestructive }
+    ```
+    *)
     export destructive () = PropContextMenuItemVariant(_0 = ContextMenuItemVariantDestructive)
 
     usualItem () = [PropContextMenuItemVariant(_0 = ContextMenuItemVariantDefault)]
 
-    (** `inset`: an item that starts where the items with a mark do. *)
+    (** `inset`: an item that starts where the items with a mark do.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::inset (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export inset (one : Element) = Elements::so (one, TraitDataInset, ValPresent)
 
-    (** `<ContextMenuItem variant>`. *)
+    (** `<ContextMenuItem variant>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::item ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuItem]
+    ```
+    *)
     export item (props, kids) = Elements::named (Elements::part (TagDiv, SlotContextMenuItem, Elements::orElse (props, usualItem ()), kids), MenuRole, "")
 
-    (** `<ContextMenuSub>`: a menu inside the menu, which keeps its own open state. *)
+    (** `<ContextMenuSub>`: a menu inside the menu, which keeps its own open state.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::sub ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export sub kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<ContextMenuSubTrigger>`, which opens its menu while the pointer is over it. *)
+    (** `<ContextMenuSubTrigger>`, which opens its menu while the pointer is over it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::subTrigger ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuSubTrigger]
+    ```
+    *)
     export subTrigger kids = Menus::subTrigger (SlotContextMenuSubTrigger, keeper (), kids)
 
-    (** `<ContextMenuSubContent className>`: beyond the trigger, at its start. *)
+    (** `<ContextMenuSubContent className>`: beyond the trigger, at its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::subContent ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuSubContent]
+    ```
+    *)
     export subContent (classes, kids) = Menus::window (SlotContextMenuSubContent, keeper (), Beside(side = Beyond, lined = AtStart, gap = 0.0, shift = 4.0), classes, kids)
 
-    (** `<ContextMenuSeparator>`. *)
+    (** `<ContextMenuSeparator>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::separator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuSeparator]
+    ```
+    *)
     export separator () = Menus::separator SlotContextMenuSeparator
 
-    (** `<ContextMenuShortcut>`. *)
+    (** `<ContextMenuShortcut>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::shortcut ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuShortcut]
+    ```
+    *)
     export shortcut kids = Elements::part (TagSpan, SlotContextMenuShortcut, [], kids)
 
     // Where an item shows its tick.
     place () = Elements::plain (TagSpan, "absolute right-2 pointer-events-none", [])
 
-    (** `<ContextMenuCheckboxItem checked={false}>`: starts unchecked. *)
+    (** `<ContextMenuCheckboxItem checked={false}>`: starts unchecked.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::checkboxItem ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuCheckboxItem]
+    ```
+    *)
     export checkboxItem kids = Menus::checkbox (SlotContextMenuCheckboxItem, place (), [], kids)
 
-    (** `<ContextMenuCheckboxItem checked>`: starts checked. *)
+    (** `<ContextMenuCheckboxItem checked>`: starts checked.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::checkedItem ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuCheckboxItem]
+    ```
+    *)
     export checkedItem kids = Menus::checkbox (SlotContextMenuCheckboxItem, place (), [On], kids)
 
-    (** `<ContextMenuRadioGroup value>`: keeps `chosen` as its one choice. *)
+    (** `<ContextMenuRadioGroup value>`: keeps `chosen` as its one choice.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::radioGroup ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuRadioGroup]
+    ```
+    *)
     export radioGroup (chosen, kids) = Menus::radioGroup (SlotContextMenuRadioGroup, chosen, kids)
 
-    (** `<ContextMenuRadioItem value>`: makes `value` the group's one choice when pressed. *)
+    (** `<ContextMenuRadioItem value>`: makes `value` the group's one choice when pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::radioItem ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuRadioItem]
+    ```
+    *)
     export radioItem (value, kids) = Menus::radio (SlotContextMenuRadioItem, place (), value, kids)

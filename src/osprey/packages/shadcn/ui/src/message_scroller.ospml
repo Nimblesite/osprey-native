@@ -3,28 +3,123 @@ namespace shadcn_ui
 
 (** A conversation that keeps its newest turn in view, with a button that takes the reader back to it. *)
 module MessageScroller
-    (** `<MessageScrollerProvider>`: nothing of its own around what it provides for. *)
+    (** `<MessageScrollerProvider>`: nothing of its own around what it provides for.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::MessageScroller::provider ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export provider kids = Elements::group kids
 
-    (** `<MessageScroller>`: the viewport over the transcript, and the button beside it. *)
+    (** `<MessageScroller>`: the viewport over the transcript, and the button beside it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::MessageScroller::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageScroller]
+    ```
+    *)
     export root kids = Elements::part (TagDiv, SlotMessageScroller, [], kids)
 
-    (** `<MessageScrollerViewport>`: the window over the transcript, a region a screen reader calls Messages. *)
+    (** `<MessageScrollerViewport>`: the window over the transcript, a region a screen reader calls Messages.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::MessageScroller::viewport ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageScrollerViewport]
+    ```
+    *)
     export viewport kids = Elements::called (Elements::named (Elements::part (TagDiv, SlotMessageScrollerViewport, [], kids), OtherRole, ""), "Messages")
 
-    (** `<MessageScrollerContent>`: the transcript, a log a screen reader hears grow. *)
+    (** `<MessageScrollerContent>`: the transcript, a log a screen reader hears grow.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::MessageScroller::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageScrollerContent]
+    ```
+    *)
     export content kids = Elements::named (Elements::part (TagDiv, SlotMessageScrollerContent, [], kids), OtherRole, "")
 
-    (** `<MessageScrollerItem messageId scrollAnchor>`: one turn of the transcript. *)
+    (** `<MessageScrollerItem messageId scrollAnchor>`: one turn of the transcript.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::MessageScroller::item ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMessageScrollerItem]
+    ```
+    *)
     export item kids = Elements::part (TagDiv, SlotMessageScrollerItem, [], kids)
 
-    (** `direction="start"` on the button. *)
+    (** `direction="start"` on the button.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::MessageScroller::start ())
+    ```
+
+    ```output
+    PropMessageScrollerDirection { _0: MessageScrollerDirectionStart }
+    ```
+    *)
     export start () = PropMessageScrollerDirection(_0 = MessageScrollerDirectionStart)
 
-    (** `<MessageScrollerButton direction variant="secondary" size="icon-sm" data-active>`: a button that scrolls to the newest turn while `active`, named for a screen reader. *)
+    (** `<MessageScrollerButton direction variant="secondary" size="icon-sm" data-active>`: a button that scrolls to the newest turn while `active`, named for a screen reader.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::MessageScroller::scrollButton (true)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotMessageScrollerButton]
+    ```
+    *)
     export scrollButton active = scrolling (MessageScrollerDirectionEnd, "Scroll to end", active)
 
-    (** `<MessageScrollerButton direction="start" data-active>`: one that scrolls to the first turn. *)
+    (** `<MessageScrollerButton direction="start" data-active>`: one that scrolls to the first turn.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::MessageScroller::scrollButtonStart (true)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotMessageScrollerButton]
+    ```
+    *)
     export scrollButtonStart active = scrolling (MessageScrollerDirectionStart, "Scroll to start", active)
 
     scrolling (direction, name, active) =

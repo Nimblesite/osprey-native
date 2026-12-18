@@ -5,36 +5,156 @@ namespace shadcn_ui
 module Dialog
     keeper () = Nearest(part = ComponentDialog)
 
-    (** `<Dialog>`. *)
+    (** `<Dialog>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<DialogTrigger render={one}>`. *)
+    (** `<DialogTrigger render={one}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotDialogTrigger]
+    ```
+    *)
     export trigger one = Elements::opening (Elements::also (one, SlotDialogTrigger), Press, keeper ())
 
-    (** `<DialogClose render={one}>`. *)
+    (** `<DialogClose render={one}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::close (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export close one = Elements::pressing (one, keeper (), Clear, On)
 
     cross () = close (Elements::called (Elements::also (Button::root ([Button::ghost (), Button::iconSm ()], [Elements::icon (IconX, "")]), SlotDialogClose), "Close"))
 
-    (** `<DialogContent showCloseButton={false} className>`. *)
+    (** `<DialogContent showCloseButton={false} className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::bare ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export bare (classes, kids) =
         window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotDialogContent, [], kids), SlotDialogTitle), classes)
         Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotDialogOverlay, [], []), window]), keeper (), Covering)
 
-    (** `<DialogContent className>`, with a cross to close it. *)
+    (** `<DialogContent className>`, with a cross to close it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export content (classes, kids) = bare (classes, listAppend kids (cross ()))
 
-    (** `<DialogHeader>`. *)
+    (** `<DialogHeader>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::header ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDialogHeader]
+    ```
+    *)
     export header kids = Elements::part (TagDiv, SlotDialogHeader, [], kids)
 
-    (** `<DialogFooter>`. *)
+    (** `<DialogFooter>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::footer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDialogFooter]
+    ```
+    *)
     export footer kids = Elements::part (TagDiv, SlotDialogFooter, [], kids)
 
-    (** `<DialogFooter showCloseButton>`, with an outline button that closes it. *)
+    (** `<DialogFooter showCloseButton>`, with an outline button that closes it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::footerWithClose ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDialogFooter]
+    ```
+    *)
     export footerWithClose kids = footer (listAppend kids (close (Elements::also (Button::root ([Button::outline ()], [Elements::said "Close"]), SlotDialogClose))))
 
-    (** `<DialogTitle>`. *)
+    (** `<DialogTitle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDialogTitle]
+    ```
+    *)
     export title kids = Elements::named (Elements::part (TagHeading, SlotDialogTitle, [], kids), OtherRole, "")
 
-    (** `<DialogDescription>`. *)
+    (** `<DialogDescription>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDialogDescription]
+    ```
+    *)
     export description kids = Elements::part (TagParagraph, SlotDialogDescription, [], kids)

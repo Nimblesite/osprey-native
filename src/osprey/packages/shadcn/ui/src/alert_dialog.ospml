@@ -5,42 +5,185 @@ namespace shadcn_ui
 module AlertDialog
     keeper () = Nearest(part = ComponentAlertDialog)
 
-    (** `size="sm"`. *)
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::AlertDialog::sm ())
+    ```
+
+    ```output
+    PropAlertDialogSize { _0: AlertDialogSizeSm }
+    ```
+    *)
     export sm () = PropAlertDialogSize(_0 = AlertDialogSizeSm)
 
-    (** `<AlertDialog>`. *)
+    (** `<AlertDialog>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export root kids = Elements::keeping (Elements::group kids, keeper (), [])
 
-    (** `<AlertDialogTrigger render={one}>`. *)
+    (** `<AlertDialogTrigger render={one}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotAlertDialogTrigger]
+    ```
+    *)
     export trigger one = Elements::opening (Elements::also (one, SlotAlertDialogTrigger), Press, keeper ())
 
-    (** `<AlertDialogContent size className>`. *)
+    (** `<AlertDialogContent size className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::sized ([], "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export sized (props, classes, kids) =
         window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotAlertDialogContent, Elements::orElse (props, [PropAlertDialogSize(_0 = AlertDialogSizeDefault)]), kids), SlotAlertDialogTitle), classes)
         Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotAlertDialogOverlay, [], []), window]), keeper (), Insistent)
 
-    (** `<AlertDialogContent className>`: the usual size. *)
+    (** `<AlertDialogContent className>`: the usual size.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export content (classes, kids) = sized ([], classes, kids)
 
-    (** `<AlertDialogHeader>`. *)
+    (** `<AlertDialogHeader>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::header ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAlertDialogHeader]
+    ```
+    *)
     export header kids = Elements::part (TagDiv, SlotAlertDialogHeader, [], kids)
 
-    (** `<AlertDialogFooter>`. *)
+    (** `<AlertDialogFooter>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::footer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAlertDialogFooter]
+    ```
+    *)
     export footer kids = Elements::part (TagDiv, SlotAlertDialogFooter, [], kids)
 
-    (** `<AlertDialogMedia>`. *)
+    (** `<AlertDialogMedia>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::media ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAlertDialogMedia]
+    ```
+    *)
     export media kids = Elements::part (TagDiv, SlotAlertDialogMedia, [], kids)
 
-    (** `<AlertDialogTitle>`. *)
+    (** `<AlertDialogTitle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAlertDialogTitle]
+    ```
+    *)
     export title kids = Elements::named (Elements::part (TagHeading, SlotAlertDialogTitle, [], kids), OtherRole, "")
 
-    (** `<AlertDialogDescription>`. *)
+    (** `<AlertDialogDescription>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAlertDialogDescription]
+    ```
+    *)
     export description kids = Elements::part (TagParagraph, SlotAlertDialogDescription, [], kids)
 
-    (** `<AlertDialogAction variant>`: a button for the answer. *)
+    (** `<AlertDialogAction variant>`: a button for the answer.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::action ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotAlertDialogAction]
+    ```
+    *)
     export action (props, kids) = Elements::also (Button::root (props, kids), SlotAlertDialogAction)
 
-    (** `<AlertDialogCancel variant size>`: a button that closes it without an answer. *)
+    (** `<AlertDialogCancel variant size>`: a button that closes it without an answer.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::AlertDialog::cancel ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotAlertDialogCancel]
+    ```
+    *)
     export cancel (props, kids) =
         usual = Elements::orElse (props, [PropButtonVariant(_0 = ButtonVariantOutline), PropButtonSize(_0 = ButtonSizeDefault)])
         Elements::pressing (Elements::also (Button::root (usual, kids), SlotAlertDialogCancel), keeper (), Clear, On)

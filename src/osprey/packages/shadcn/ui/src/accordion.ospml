@@ -5,7 +5,19 @@ namespace shadcn_ui
 module Accordion
     keeper () = Nearest(part = ComponentAccordion)
 
-    (** `<Accordion defaultValue className>`: the items, with those in `start` open, one at a time. *)
+    (** `<Accordion defaultValue className>`: the items, with those in `start` open, one at a time.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Accordion::root (["details"], "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAccordion]
+    ```
+    *)
     export root (start, classes, kids) = Elements::keeping (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotAccordion, [], kids), [CnAccordion]), "flex w-full flex-col ${classes}"), keeper (), mapList (start, \value => Named(name = value)))
 
     retuned (one : Element) =
@@ -28,7 +40,7 @@ module Accordion
     export multiple (start, classes, kids) = root (start, classes, mapList (kids, retuned))
 
     // Marks an item and its heading and trigger disabled.
-    frozen (one : Element) =
+    frozen (one) =
         disabled = Elements::disabled (one, true)
         marked = if listContains one.slots SlotAccordionTrigger => Elements::so (disabled, TraitAriaDisabled, ValTrue) else disabled
         marked(kids = mapList (marked.kids, frozen))
@@ -48,15 +60,27 @@ module Accordion
     export disabled (value, kids) = frozen (item (value, kids))
 
     // The words of the trigger in `kids`, which name the answer too.
-    asked kids = foldList (kids, "", \(found, kid : Element) => if found != "" => found else if listContains kid.slots SlotAccordionTrigger => Elements::heard kid else asked kid.kids)
+    asked kids = foldList (kids, "", \(found, kid) => if found != "" => found else if listContains kid.slots SlotAccordionTrigger => Elements::heard kid else asked kid.kids)
 
     // Each part of an item told which item it is in.
-    told (value, words) = \(one : Element) => if
+    told (value, words) = \(one) => if
         listContains one.slots SlotAccordionTrigger => trigger (value, one)
         listContains one.slots SlotAccordionContent => content (value, words, one)
         else => one(kids = mapList (one.kids, told (value, words)))
 
-    (** `<AccordionItem value>`: a question and its answer, marked `data-open` while it is open. *)
+    (** `<AccordionItem value>`: a question and its answer, marked `data-open` while it is open.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Accordion::item ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAccordionItem]
+    ```
+    *)
     export item (value, kids) =
         one = Elements::dressed (Elements::part (TagDiv, SlotAccordionItem, [], mapList (kids, told (value, asked kids))), [CnAccordionItem])
         Elements::opened (one, keeper (), Named(name = value), false)
@@ -71,15 +95,39 @@ module Accordion
         pressed = Elements::pressing (one(facts = facts(popup = true), kids = listConcat one.kids icons), keeper (), Flip, chosen)
         Elements::marked (pressed, keeper (), chosen, Opened, [], [])
 
-    (** `<AccordionTrigger>`: the question, in its heading, with the arrow that shows which way it goes. On upstream's page it reaches 8 points past its words at each side, room for its focus ring [SHADCN-ACCORDION-ROOM]. *)
+    (** `<AccordionTrigger>`: the question, in its heading, with the arrow that shows which way it goes. On upstream's page it reaches 8 points past its words at each side, room for its focus ring [SHADCN-ACCORDION-ROOM].
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Accordion::question ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
     export question kids =
         button = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagButton, SlotAccordionTrigger, [], kids), [CnAccordionTrigger]), "-mx-2 px-2 group/accordion-trigger relative flex flex-1 items-start justify-between border border-transparent transition-all outline-none aria-disabled:pointer-events-none aria-disabled:opacity-50"), ButtonRole, "")
         Elements::named (Elements::plain (TagHeading, "flex", [button]), OtherRole, Elements::heard button)
 
     // The answer of the item `value`, there only while it is open, marked `data-open` then as Base UI's panel is, and named by its question.
-    content (value, words, one : Element) =
+    content (value, words, one) =
         chosen = Named(name = value)
         Elements::shownWhile (Elements::marked (one(label = words), keeper (), chosen, Unspoken, [Trait(name = TraitDataOpen, value = ValPresent)], [Trait(name = TraitDataClosed, value = ValPresent)]), keeper (), chosen)
 
-    (** `<AccordionContent>`: the answer, with 4 points over it as upstream's page has [SHADCN-ACCORDION-ROOM]. *)
+    (** `<AccordionContent>`: the answer, with 4 points over it as upstream's page has [SHADCN-ACCORDION-ROOM].
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Accordion::answer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAccordionContent]
+    ```
+    *)
     export answer kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotAccordionContent, [], [Elements::dressed (Elements::plain (TagDiv, "pt-1 h-(--accordion-panel-height) data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4", kids), [CnAccordionContentInner])]), [CnAccordionContent]), "overflow-hidden"), OtherRole, "")

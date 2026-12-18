@@ -35,13 +35,49 @@ module Questionnaire
         words = Elements::said "Question ${current} of ${total}"
         progressWith [words]
 
-    (** A progress indicator with the caller's visual content. *)
+    (** A progress indicator with the caller's visual content.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::progressWith ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotQuestionnaireProgress]
+    ```
+    *)
     export progressWith kids = Elements::named (Elements::part (TagDiv, SlotQuestionnaireProgress, [], kids), OtherRole, "Questionnaire progress")
 
-    (** An indicator that follows the active question and any conditional steps. *)
+    (** An indicator that follows the active question and any conditional steps.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::currentProgress ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotQuestionnaireProgress]
+    ```
+    *)
     export currentProgress () = progressWith [projected (Elements::said "", QuestionProgress)]
 
-    (** A numeric progress indicator for compact headers. *)
+    (** A numeric progress indicator for compact headers.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::compactProgress ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotQuestionnaireProgress]
+    ```
+    *)
     export compactProgress () = progressWith [projected (Elements::said "", QuestionProgressCompact)]
 
     (** `<QuestionnaireItem>`: one question, with its title, description, choices and error. `required` is the caller's.
@@ -100,7 +136,19 @@ module Questionnaire
     *)
     export choices kids = Elements::part (TagDiv, SlotQuestionnaireChoices, [], kids)
 
-    (** A question with its body, optional description and validation message. *)
+    (** A question with its body, optional description and validation message.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::prompt ("Details", None, [shadcn_ui::Elements::said "Details"], true)
+    print view.slots
+    ```
+
+    ```output
+    [SlotQuestionnaireItem]
+    ```
+    *)
     export prompt (words, detail : Option<string>, options, validates) =
         heading = title [Elements::said words]
         details = match detail
@@ -176,7 +224,19 @@ module Questionnaire
 
     checks on = if on => [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)] else [Trait(name = TraitAriaChecked, value = ValFalse)]
 
-    (** Reflects whether this choice is selected in the mounted questionnaire. *)
+    (** Reflects whether this choice is selected in the mounted questionnaire.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::checked (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), true)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export checked (one : Element, on) =
         facts = one.facts
         one(traits = listConcat one.traits (checks on), facts = facts(selected = on && one.role != NoRole))
@@ -202,41 +262,159 @@ module Questionnaire
             Elements::marked (one(kids = listPrepend rest checked), keeper, value, Unspoken, checks true, checks false)
         [] => one
 
-    (** A single-choice question with the supplied choices in order. *)
+    (** A single-choice question with the supplied choices in order.
+    # Examples
+    ```osprey
+    print (Questionnaire::singleQuestion (2, true, [10, 20])).required
+    ```
+    ```output
+    true
+    ```
+    *)
     export singleQuestion (key, required, choices) = QuestionnaireQuestion(key = key, required = required, multiple = false, freeText = false, choices = choices, condition = None)
 
-    (** A plain radio choice for the stated question. *)
+    (** A plain radio choice for the stated question.
+    # Examples
+    ```osprey
+    print (Elements::heard (Questionnaire::choiceFor (1, 10, "Run tests")))
+    ```
+    ```output
+    Run tests
+    ```
+    *)
     export choiceFor (question, key, label) = bindChoice (choice (None, [Elements::said label]), question, key)
 
     sessionKeeper () = Nearest(part = ComponentQuestionnaire)
 
     projected (one : Element, part) = one(content = Some(value = QuestionnaireContent(home = sessionKeeper (), projection = part)))
 
-    (** Keeps the questionnaire state on the supplied element and checks cross-question rules before submission. *)
+    (** Keeps the questionnaire state on the supplied element and checks cross-question rules before submission.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::Questionnaire::withRules (questions, 1, [], [], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export withRules (questions, first, answers, rules, presentation) =
         use current <- andThen (QuestionnaireFlow::begin (questions, first, answers))
         session = QuestionnaireSession(questions = questions, current = current, initial = current, rules = rules, issue = None, submission = None)
         Success(value = Elements::keeping (presentation, sessionKeeper (), [QuestionnaireStateValue(session = session)]))
 
-    (** Opens the authored questions at `first` and keeps their state on the caller's enclosing element. *)
+    (** Opens the authored questions at `first` and keeps their state on the caller's enclosing element.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::Questionnaire::hosted (questions, 1, [], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export hosted (questions, first, answers, presentation) = withRules (questions, first, answers, [], presentation)
 
-    (** With `kids` as the presentation, opens the authored questions at `first` with optional saved `answers`. *)
+    (** With `kids` as the presentation, opens the authored questions at `first` with optional saved `answers`.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::Questionnaire::guided (questions, 1, [], [shadcn_ui::Elements::said "Details"])
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotQuestionnaire]
+    ```
+    *)
     export guided (questions, first, answers, kids) = hosted (questions, first, answers, root kids)
 
-    (** `one` shown while its question is active. *)
+    (** `one` shown while its question is active.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::panel (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 2)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export panel (one, question) = projected (one, QuestionPanel(question = question))
 
-    (** Runs an authored question action when `one` is pressed. *)
+    (** Runs an authored question action when `one` is pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::control (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::QuestionnaireNextStep)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export control (one, action) = Elements::pressing (one, sessionKeeper (), ApplyQuestionnaire, QuestionnaireActionValue(action = action))
 
-    (** A navigation control that remains disabled until its action is valid. *)
+    (** A navigation control that remains disabled until its action is valid.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::guarded (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::QuestionnaireNextStep)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export guarded (one, action) = projected (control (one, action), QuestionActionState(action = action))
 
-    (** A submit control that closes its surrounding dialog only after a valid submission. *)
+    (** A submit control that closes its surrounding dialog only after a valid submission.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::submitDialog (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export submitDialog one = projected (control (one, QuestionnaireSubmitStep), QuestionCloseDialog)
 
-    (** An authored choice. Its checked state follows the answers, including after a navigation or resume. *)
+    (** An authored choice. Its checked state follows the answers, including after a navigation or resume.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::bindChoice (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 2, 2)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export bindChoice (one : Element, question, choice) = match one.kids
         [input, ...rest] =>
             part = QuestionChoice(question = question, choice = choice)
@@ -244,24 +422,94 @@ module Questionnaire
             projected (one(kids = listPrepend rest checked), part)
         [] => one
 
-    (** A validation message, visible when the action fails. *)
+    (** A validation message, visible when the action fails.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::validation ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotQuestionnaireError]
+    ```
+    *)
     export validation () =
         text = projected (Elements::said "", QuestionIssue)
         projected (error [text], QuestionIssue)
 
-    (** Marks the active question invalid while its validation message is visible. *)
+    (** Marks the active question invalid while its validation message is visible.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::flagIssue (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export flagIssue one = projected (one, QuestionFlagIssue)
 
-    (** `one` shown after a successful submission. *)
+    (** `one` shown after a successful submission.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::completion (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export completion one = projected (one, QuestionSubmission)
 
-    (** The written value of a choice in a submission summary. *)
+    (** The written value of a choice in a submission summary.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::summaryChoice (2, "Details")).text
+    ```
+
+    ```output
+    Details
+    ```
+    *)
     export summaryChoice (choice, text) = QuestionnaireSummaryChoice(choice = choice, text = text)
 
-    (** A field of a submission summary, with its label and written choice values. *)
+    (** A field of a submission summary, with its label and written choice values.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Questionnaire::summaryField (1, "Continue", [])).label
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
     export summaryField (question, label, choices) = QuestionnaireSummaryField(question = question, label = label, choices = choices, absent = "None", skipped = "None")
 
-    (** A Sonner notice for a successful submission, including the requested answer fields. *)
+    (** A Sonner notice for a successful submission, including the requested answer fields.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Questionnaire::notification ("Details", [])
+    print view.slots
+    ```
+
+    ```output
+    [SlotSonner]
+    ```
+    *)
     export notification (title, fields) =
         summary = projected (Elements::said "", QuestionSummary(fields = fields))
         notice = Sonner::message ([], title, [Elements::box ("text-muted-foreground", [summary])])
@@ -348,10 +596,10 @@ module Questionnaire
     export actions kids = Elements::part (TagDiv, SlotQuestionnaireActions, [], kids)
 
     // The `data-size` and `data-variant` upstream writes on these buttons, which `Button` itself writes only as classes.
-    told (props : List<BaseProp>) = mapList (props, \one => Trait(name = StyleTables::propTraitName one, value = StyleTables::propTraitValue one))
+    told (props) = mapList (props, \one => Trait(name = StyleTables::propTraitName one, value = StyleTables::propTraitValue one))
 
     // A button of the actions row, a `Button` in `variant` and the default size, saying `words` when `kids` are empty.
-    step (slot, variant, words, props : List<BaseProp>, kids) =
+    step (slot, variant, words, props, kids) =
         mine = Elements::orElse (props, [PropButtonVariant(_0 = variant), PropButtonSize(_0 = ButtonSizeDefault)])
         one = Elements::also (Button::root (mine, if isEmpty kids => [Elements::said words] else kids), slot)
         one(traits = listConcat one.traits (told mine))
@@ -431,7 +679,7 @@ module Questionnaire
     *)
     export disabled (one : Element) =
         marked = Elements::disabled (one, true)
-        marked(kids = mapList (one.kids, \(kid : Element) => if listContains kid.slots SlotQuestionnaireChoiceInput => Elements::disabled (kid, true) else kid))
+        marked(kids = mapList (one.kids, \(kid) => if listContains kid.slots SlotQuestionnaireChoiceInput => Elements::disabled (kid, true) else kid))
 
     (** An item or choice whose answer is wrong: `data-invalid`, as a required question left unanswered is once submitted.
 

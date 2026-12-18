@@ -12,7 +12,18 @@ module Layouts
         Success found => Some(value = exact (found.share, found.points))
         Error _ => windowed text
 
-    (** A width, height, inset or basis as its class names it. *)
+    (** A width, height, inset or basis as its class names it.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Layouts::reach ("Details"))
+    ```
+
+    ```output
+    None
+    ```
+    *)
     export reach text = match text
         "auto" => Some(value = Unset)
         "fit" => Some(value = Fitted)
@@ -66,13 +77,13 @@ module Layouts
         design::Bottom => all(bottom = reach)
         design::Left => all(left = reach)
 
-    padded (lay : Lay, where, text) = given (points text, \value => lay(pad = foldList (sides (lay, where), lay.pad, edged value)))
+    padded (lay, where, text) = given (points text, \value => lay(pad = foldList (sides (lay, where), lay.pad, edged value)))
 
-    margined (lay : Lay, where, text, sign) = given (reach text, \value => lay(margin = foldList (sides (lay, where), lay.margin, sided (sign value))))
+    margined (lay, where, text, sign) = given (reach text, \value => lay(margin = foldList (sides (lay, where), lay.margin, sided (sign value))))
 
-    pinned (lay : Lay, where, text, sign) = given (reach text, \value => lay(pins = foldList (sides (lay, where), lay.pins, sided (sign value))))
+    pinned (lay, where, text, sign) = given (reach text, \value => lay(pins = foldList (sides (lay, where), lay.pins, sided (sign value))))
 
-    bordered (lay : Lay, where, width) = lay(edge = foldList (sides (lay, where), lay.edge, edged width))
+    bordered (lay, where, width) = lay(edge = foldList (sides (lay, where), lay.edge, edged width))
 
     shaped (lay : Lay, shape, atom) = lay(shape = shape, atom = atom, hidden = false)
 
@@ -101,7 +112,7 @@ module Layouts
         "visible" => Some(value = lay(hidden = false))
         _ => flowing (lay, class)
 
-    flowing (lay : Lay, class) = match class
+    flowing (lay, class) = match class
         "flex-row" => Some(value = turned (lay, ui::Horizontal, false))
         "flex-col" => Some(value = turned (lay, ui::Vertical, false))
         "flex-row-reverse" => Some(value = turned (lay, ui::Horizontal, true))
@@ -117,7 +128,7 @@ module Layouts
         "shrink-0" => Some(value = lay(shrink = 0.0))
         _ => standing (lay, class)
 
-    standing (lay : Lay, class) = match class
+    standing (lay, class) = match class
         "static" | "sticky" => Some(value = lay(standing = InFlow))
         "relative" => Some(value = lay(standing = Nudged))
         "absolute" | "fixed" => Some(value = lay(standing = Lifted))
@@ -127,7 +138,7 @@ module Layouts
         "text-ellipsis" => Some(value = lay(ellipsis = true))
         _ => worded (lay, class)
 
-    worded (lay : Lay, class) = match class
+    worded (lay, class) = match class
         "whitespace-nowrap" => Some(value = lay(single = true, kept = false))
         "whitespace-normal" => Some(value = lay(single = false, kept = false))
         "whitespace-pre" => Some(value = lay(single = true, kept = true))
@@ -137,6 +148,7 @@ module Layouts
         "animate-pulse" => Some(value = lay(motion = Pulsing))
         "animate-accordion-down" | "animate-accordion-up" => Some(value = lay(motion = Unfolding))
         "sr-only" => Some(value = unseen lay)
+        "align-middle" => Some(value = lay(self = Middle))
         "border-dashed" => Some(value = lay(dashed = true))
         "border" => Some(value = bordered (lay, "", 1.0))
         _ => None
@@ -158,7 +170,7 @@ module Layouts
         "normal" | "auto" => Some(value = Normal)
         _ => None
 
-    placed (lay : Lay, key, text) = match key
+    placed (lay, key, text) = match key
         "items" => given (hold text, \value => lay(items = value))
         "self" => given (hold text, \value => lay(self = value))
         "justify" => given (hold text, \value => lay(along = value))
@@ -185,7 +197,7 @@ module Layouts
 
     spanned (cover : Cover, text) = if text == "full" => Some(value = Cover(start = 1, span = -1)) else given (number text, \value => cover(span = value))
 
-    gridded (lay : Lay, key, text) = match key
+    gridded (lay, key, text) = match key
         "grid-cols" => given (tracks text, \value => lay(columns = value))
         "grid-rows" => given (tracks text, \value => lay(rows = value))
         "col-span" => given (spanned (lay.columnAt, text), \value => lay(columnAt = value))
@@ -195,7 +207,7 @@ module Layouts
         "grid-flow" => Some(value = lay(downward = startsWith (text, "col")))
         _ => sized (lay, key, text)
 
-    sized (lay : Lay, key, text) = match key
+    sized (lay, key, text) = match key
         "w" => given (broad text, \value => lay(wide = value))
         "h" => given (reach text, \value => lay(tall = value))
         "size" => given (reach text, \value => lay(wide = value, tall = value))
@@ -223,7 +235,7 @@ module Layouts
         "auto" => Some(value = 0.0)
         _ => divided (unboxed text)
 
-    spaced (lay : Lay, key, text) = match key
+    spaced (lay, key, text) = match key
         "gap" => given (points text, \value => lay(rowGap = value, columnGap = value))
         "gap-x" => given (points text, \value => lay(columnGap = value))
         "gap-y" => given (points text, \value => lay(rowGap = value))
@@ -245,7 +257,7 @@ module Layouts
         Success value => Some(value = value)
         Error _ => None
 
-    rimmed (lay : Lay, text) = match split text "-" ?: []
+    rimmed (lay, text) = match split text "-" ?: []
         [side] => if listContains ["t", "r", "b", "l", "x", "y", "s", "e"] side => Some(value = bordered (lay, side, 1.0)) else if side == "none" => Some(value = bordered (lay, "", 0.0)) else given (width side, \value => bordered (lay, "", value))
         [side, size] => if listContains ["t", "r", "b", "l", "x", "y", "s", "e"] side => given (width size, \value => bordered (lay, side, value)) else None
         _ => None
@@ -256,7 +268,7 @@ module Layouts
         [one, ..._] => Some(value = drop (one, satAdd (length key) 1))
         [] => None
 
-    signed (lay : Lay, key, text, sign, way) = match key
+    signed (lay, key, text, sign, way) = match key
         "m" | "mx" | "my" | "mt" | "mr" | "mb" | "ml" | "ms" | "me" => margined (lay, drop (key, 1), text, sign)
         "translate-x" => given (reach text, \value => lay(shiftX = sign value))
         "translate-y" => given (reach text, \value => lay(shiftY = sign value))
@@ -281,7 +293,20 @@ module Layouts
         key = keyOf class
         signed (lay, key, drop (class, satAdd (length key) 1), negated, -1.0)
 
-    (** `lay` with `class` on it, or none when the class says nothing about layout. *)
+    (** `lay` with `class` on it, or none when the class says nothing about layout.
+
+    # Examples
+
+    ```osprey
+    match shadcn_ui::Layouts::worn ((shadcn_ui::Dresses::plain ()), "Details")
+        Some found => print found.shape
+        None => print "None"
+    ```
+
+    ```output
+    None
+    ```
+    *)
     export worn (lay, class) = match shown (lay, class)
         Some done => Some(value = done)
         None => if startsWith (class, "-") => negative (lay, drop (class, 1)) else keyed (lay, class)

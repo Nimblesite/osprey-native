@@ -19,22 +19,94 @@ module Menus
         one = Elements::named (Elements::part (TagDiv, slot, [], listPrepend kids (ticking (place, keeper, value))), role, "")
         Elements::marked (Elements::pressing (one, keeper, move, value), keeper, value, Selected, onTraits (), offTraits ())
 
-    (** An item that is ticked and not in turn, with its tick in `place`. *)
+    (** An item that is ticked and not in turn, with its tick in `place`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::checkbox (shadcn_ui::SlotButton, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export checkbox (slot, place, start, kids) = Elements::keeping (marked (MenuCheckRole, slot, place, ticks (), Flip, On, kids), ticks (), start)
 
-    (** A group that keeps `chosen` as its one choice. *)
+    (** A group that keeps `chosen` as its one choice.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::radioGroup (shadcn_ui::SlotButton, "Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export radioGroup (slot, chosen, kids) = Elements::keeping (Elements::named (Elements::part (TagDiv, slot, [], kids), OtherRole, ""), choices (), [Named(name = chosen)])
 
-    (** An item that makes `value` its group's one choice, with its tick in `place`. *)
+    (** An item that makes `value` its group's one choice, with its tick in `place`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::radio (shadcn_ui::SlotButton, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), "details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export radio (slot, place, value, kids) = marked (MenuRadioRole, slot, place, choices (), Choose, Named(name = value), kids)
 
-    (** An item that opens a menu of its own while the pointer is over it. *)
+    (** An item that opens a menu of its own while the pointer is over it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::subTrigger (shadcn_ui::SlotButton, shadcn_ui::Own(index = 0), [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export subTrigger (slot, keeper, kids) =
         one = Elements::named (Elements::part (TagDiv, slot, [], listAppend kids (Elements::icon (IconChevronRight, "ml-auto"))), MenuRole, "")
         Elements::popping (Elements::opening (one, Over, keeper))
 
-    (** The menu itself, drawn over the page at `place` while `keeper` is on. *)
+    (** The menu itself, drawn over the page at `place` while `keeper` is on.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::window (shadcn_ui::SlotButton, shadcn_ui::Own(index = 0), shadcn_ui::Covering, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export window (slot, keeper, place, classes, kids) = Elements::floating (Elements::styled (Elements::named (Elements::part (TagDiv, slot, [], kids), OtherRole, ""), classes), keeper, place)
 
-    (** The line between two groups. *)
+    (** The line between two groups.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::separator (shadcn_ui::SlotButton)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
     export separator slot = Elements::named (Elements::part (TagDiv, slot, [], []), OtherRole, "")

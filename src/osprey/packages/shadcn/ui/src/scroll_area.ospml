@@ -13,14 +13,62 @@ module ScrollArea
         way = Elements::so (Elements::so (one, TraitDataOrientation, value), if value == ValVertical => TraitDataVertical else TraitDataHorizontal, ValPresent)
         Elements::so (way, TraitAriaOrientation, value)
 
-    (** `<ScrollBar>`: upright, upstream's default. *)
+    (** `<ScrollBar>`: upright, upstream's default.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::bar ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollAreaScrollbar]
+    ```
+    *)
     export bar () = facing ValVertical
 
-    (** `<ScrollBar orientation="horizontal">`. *)
+    (** `<ScrollBar orientation="horizontal">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::horizontalBar ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollAreaScrollbar]
+    ```
+    *)
     export horizontalBar () = facing ValHorizontal
 
-    (** `<ScrollArea className>`: its kids in the viewport, with a scrollbar beside them. *)
+    (** `<ScrollArea className>`: its kids in the viewport, with a scrollbar beside them.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::root ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollArea]
+    ```
+    *)
     export root (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotScrollArea, [], [Elements::part (TagDiv, SlotScrollAreaViewport, [], kids), bar ()]), classes)
 
-    (** `<ScrollArea className>` with a scrollbar under the content instead, as upstream's horizontal example adds one and leaves the upright one out. *)
+    (** `<ScrollArea className>` with a scrollbar under the content instead, as upstream's horizontal example adds one and leaves the upright one out.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::sideways ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollArea]
+    ```
+    *)
     export sideways (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotScrollArea, [], [Elements::part (TagDiv, SlotScrollAreaViewport, [], kids), horizontalBar ()]), classes)

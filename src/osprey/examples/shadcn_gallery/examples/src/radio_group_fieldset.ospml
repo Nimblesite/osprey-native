@@ -8,10 +8,7 @@ import shadcn_ui::RadioGroup
 (** Upstream's `radio-group-fieldset`. *)
 module RadioGroupFieldset
     (** A choice labelled in the body's weight. *)
-    export row (value, label) = Field::root ([Field::horizontal ()], [
-        RadioGroup::item (value, label),
-        Elements::styled (Field::label [Elements::said label], "font-normal")
-    ])
+    export row (value, label) = FieldSamples::radioRow (value, label)
 
     (** A set of choices under `legend` and `description`, `chosen` picked. *)
     export set (legend, description, chosen, rows) = Elements::styled (Field::set [
@@ -21,8 +18,4 @@ module RadioGroupFieldset
     ], "w-full max-w-xs")
 
     (** What the example shows. *)
-    export view () = set ("Subscription Plan", "Yearly and lifetime plans offer significant savings.", "monthly", [
-        row ("monthly", "Monthly ($9.99/month)"),
-        row ("yearly", "Yearly ($99.99/year)"),
-        row ("lifetime", "Lifetime ($299.99)")
-    ])
+    export view () = set ("Subscription Plan", "Yearly and lifetime plans offer significant savings.", "monthly", FieldSamples::subscriptionPlans ())

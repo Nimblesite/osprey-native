@@ -49,6 +49,22 @@ module MenuSamples
     (** List of plain text menu items. *)
     export texts (kind, words) = mapList (words, \w => text (kind, w))
 
+    (** Standard Edit / Share / separator / destructive Delete menu sections. *)
+    export editShareDelete kind = [
+        Menus::group kind [icon (kind, shadcn_ui::IconPencil, "Edit"), icon (kind, shadcn_ui::IconShare, "Share")],
+        Menus::separator kind,
+        Menus::group kind [destructiveIcon (kind, shadcn_ui::IconTrash, "Delete")]
+    ]
+
+    (** Submenu with leading items, a separator, and trailing items. *)
+    export subSplit (kind, title, before, after) =
+        items = listConcat before (listPrepend after (Menus::separator kind))
+        panel = match kind
+            shadcn_ui::MenuDropdown => DropdownMenu::subContent ("", items)
+            shadcn_ui::MenuContext => ContextMenu::subContent ("", items)
+            shadcn_ui::MenuBar => Menubar::subContent ("", items)
+        Menus::sub kind [Menus::subTrigger kind [Elements::said title], panel]
+
 (** Shared ContextMenu builders. *)
 module ContextMenuSamples
     (** The dashed context-menu trigger box with fine-pointer and coarse-pointer text. *)

@@ -1,11 +1,15 @@
 // [SHADCN-GALLERY-SAME] Shared builders for `field-*`, `input-*`, and `input-group-*` examples.
 namespace shadcn_examples
 
+import shadcn_ui::Button
+import shadcn_ui::Checkbox
 import shadcn_ui::Elements
 import shadcn_ui::Field
 import shadcn_ui::Input
 import shadcn_ui::InputGroup
+import shadcn_ui::RadioGroup
 import shadcn_ui::Spinner
+import shadcn_ui::Switches
 
 (** Shared Field + Input builders. *)
 module FieldSamples
@@ -16,6 +20,43 @@ module FieldSamples
 
     (** A `<Field>` holding a plain `<Input>` with label, placeholder, and optional description. *)
     export text (label, placeholder, desc) = labeled (label, Input::root (label, placeholder), desc)
+
+    (** `<FieldContent>` with a `<FieldTitle>` and `<FieldDescription>`. *)
+    export titled (title, desc) = Field::content [Field::title [Elements::said title], Field::description [Elements::said desc]]
+
+    (** `<FieldContent>` with a `<FieldLabel>` and `<FieldDescription>`. *)
+    export labelDesc (label, desc) = Field::content [Field::label [Elements::said label], Field::description [Elements::said desc]]
+
+    (** Horizontal choice card wrapping `titled (title, desc)` beside `control`. *)
+    export choiceCard (title, desc, control) = Field::label [Field::root ([Field::horizontal ()], [titled (title, desc), control])]
+
+    (** Horizontal radio choice card. *)
+    export radioCard (value, title, desc) = choiceCard (title, desc, RadioGroup::item (value, "${title}${desc}"))
+
+    (** Horizontal radio row with normal-weight label. *)
+    export radioRow (value, label) = Field::root ([Field::horizontal ()], [
+        RadioGroup::item (value, label),
+        Elements::styled (Field::label [Elements::said label], "font-normal")
+    ])
+
+    (** Standard three subscription-plan radio choices (`field-radio` and `radio-group-fieldset`). *)
+    export subscriptionPlans () = [
+        radioRow ("monthly", "Monthly ($9.99/month)"),
+        radioRow ("yearly", "Yearly ($99.99/year)"),
+        radioRow ("lifetime", "Lifetime ($299.99)")
+    ]
+
+    (** Horizontal checked checkbox row with label and description. *)
+    export checkedDesc (label, desc) = Field::root ([Field::horizontal ()], [Checkbox::checked label, labelDesc (label, desc)])
+
+    (** Horizontal pair of outline secondary and primary submit buttons. *)
+    export actions (secondary, primary) = Field::root ([Field::horizontal ()], [
+        Button::says ([Button::outline ()], secondary),
+        Button::says ([], primary)
+    ])
+
+    (** Horizontal switch row with label. *)
+    export switchRow (props, label) = Field::root ([Field::horizontal ()], [Switches::root (props, label), Field::label [Elements::said label]])
 
 (** Shared InputGroup builders. *)
 module InputGroupSamples

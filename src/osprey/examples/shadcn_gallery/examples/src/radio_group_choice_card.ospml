@@ -2,24 +2,13 @@
 namespace shadcn_examples
 
 import shadcn_ui::Elements
-import shadcn_ui::Field
 import shadcn_ui::RadioGroup
 
 (** Upstream's `radio-group-choice-card`. *)
 module RadioGroupChoiceCard
-    card (value, title, desc) = Field::label [
-        Field::root ([Field::horizontal ()], [
-            Field::content [
-                Field::title [Elements::said title],
-                Field::description [Elements::said desc]
-            ],
-            RadioGroup::item (value, "${title}${desc}")
-        ])
-    ]
-
     (** What the example shows. *)
     export view () = Elements::styled (RadioGroup::root ("plus", [
-        card ("plus", "Plus", "For individuals and small teams."),
-        card ("pro", "Pro", "For growing businesses."),
-        card ("enterprise", "Enterprise", "For large teams and enterprises.")
+        FieldSamples::radioCard ("plus", "Plus", "For individuals and small teams."),
+        FieldSamples::radioCard ("pro", "Pro", "For growing businesses."),
+        FieldSamples::radioCard ("enterprise", "Enterprise", "For large teams and enterprises.")
     ]), "max-w-sm")

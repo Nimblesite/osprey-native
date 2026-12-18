@@ -8,13 +8,7 @@ module TraceOpen
     (** What the example shows: a step open from the start, and one the button opens. *)
     export view () =
         Trace::controlled ("flex w-full max-w-sm flex-col items-start gap-4", [
-            Trace::openCollapsible [
-                Trace::trigger [TraceSamples::step (shadcn_ui::IconTerminal, "Ran node --version")],
-                Trace::content ("", [TraceSamples::small ([], "$ node --version\nv24.18.0")])
-            ],
-            Trace::lifted [
-                Trace::trigger [TraceSamples::step (shadcn_ui::IconTerminal, "Ran pnpm --version")],
-                Trace::content ("", [TraceSamples::small ([], "$ pnpm --version\n10.33.4")])
-            ],
+            TraceSamples::commandStep ("open", "node --version", "v24.18.0"),
+            TraceSamples::commandStep ("lifted", "pnpm --version", "10.33.4"),
             Trace::opener ("Show", "Hide", " the pnpm output")
         ])

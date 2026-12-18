@@ -22,11 +22,7 @@ module CodeBlockTabs
 
     (** What the example shows: one file at a time, picked by its tab. *)
     export view () = Elements::styled (Tabs::root ("route", [
-        Tabs::list ([], [
-            Tabs::trigger ("route", [Elements::said "route.ts"]),
-            Tabs::trigger ("chat", [Elements::said "chat.tsx"]),
-            Tabs::trigger ("env", [Elements::said ".env.local"])
-        ]),
+        TabsBadgeToastSamples::tabTriggers ([], [["route", "route.ts"], ["chat", "chat.tsx"], ["env", ".env.local"]]),
         // The panel is named by its tab, as upstream's aria-labelledby does.
         Elements::called (Tabs::content ("route", [file ("app/api/chat/route.ts", CodeSamples::route (), CodeSamples::routeLines ())]), "route.ts"),
         Elements::called (Tabs::content ("chat", [file ("components/chat.tsx", chat (), [

@@ -47,5 +47,17 @@ module TraceSamples
     (** A closed collapsible trace step with trigger line and content. *)
     export closedStep (head, contentCls, kids) = Trace::collapsible [Trace::trigger [head], Trace::content (contentCls, kids)]
 
+    (** A lifted collapsible trace step with trigger line and content. *)
+    export liftedStep (head, contentCls, kids) = Trace::lifted [Trace::trigger [head], Trace::content (contentCls, kids)]
+
+    (** A terminal command trace step with command and output text. *)
+    export commandStep (mode, cmd, out) =
+        head = step (shadcn_ui::IconTerminal, "Ran ${cmd}")
+        kids = [small ([], "$ ${cmd}\n${out}")]
+        match mode
+            "open" => openStep (head, "", kids)
+            "lifted" => liftedStep (head, "", kids)
+            _ => closedStep (head, "", kids)
+
     (** A web source link opening in a new tab. *)
     export source (href, name) = linked (href, "${name} (opens in a new tab)", Trace::line (labeled (shadcn_ui::IconGlobe, "", name, [Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]])))

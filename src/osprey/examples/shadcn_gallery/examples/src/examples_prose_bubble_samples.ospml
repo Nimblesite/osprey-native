@@ -95,5 +95,10 @@ module BubbleSamples
     (** `role="img"` reaction pill labelled for screen readers. *)
     export reactions (props, label, kids) = Elements::named (Bubble::reactions (props, kids), shadcn_ui::OtherRole, label)
 
+    (** Text bubble paired with a reaction bar. *)
+    export reacted (alignEnd, props, words, label, chips) =
+        kids = [Bubble::content [Elements::said words], reactions ([], label, chips)]
+        if alignEnd => Bubble::alignEnd (props, kids) else Bubble::root (props, kids)
+
     (** Standard chat-bubble demo column. *)
     export column (gap, kids) = Elements::box ("flex w-full max-w-sm flex-col ${gap} py-12", kids)

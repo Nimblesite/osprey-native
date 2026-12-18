@@ -9,11 +9,7 @@ module BadgeRtl
     icon (name, position) = Elements::so (Elements::icon (name, ""), shadcn_ui::TraitDataIcon, position)
 
     (** What the Arabic example shows. *)
-    export view () = Elements::box ("flex w-full flex-wrap justify-center gap-2", [
-    Badge::says ([], "شارة"),
-    Badge::says ([Badge::secondary ()], "ثانوي"),
-    Badge::says ([Badge::destructive ()], "مدمر"),
-    Badge::says ([Badge::outline ()], "مخطط"),
-    Badge::root ([Badge::secondary ()], [icon (shadcn_ui::IconBadgeCheck, shadcn_ui::ValInlineStart), Elements::said "متحقق"]),
-    Badge::root ([Badge::outline ()], [Elements::said "إشارة مرجعية", icon (shadcn_ui::IconBookmark, shadcn_ui::ValInlineEnd)])
+    export view () = Elements::box ("flex w-full flex-wrap justify-center gap-2", listConcat (TabsBadgeToastSamples::standardBadges ("شارة", "ثانوي", "مدمر", "مخطط")) [
+        Badge::root ([Badge::secondary ()], [icon (shadcn_ui::IconBadgeCheck, shadcn_ui::ValInlineStart), Elements::said "متحقق"]),
+        Badge::root ([Badge::outline ()], [Elements::said "إشارة مرجعية", icon (shadcn_ui::IconBookmark, shadcn_ui::ValInlineEnd)])
     ])

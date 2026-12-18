@@ -2,7 +2,6 @@
 namespace shadcn_examples
 
 import shadcn_ui::Bubble
-import shadcn_ui::Elements
 
 (** Upstream's `bubble-demo`. *)
 module BubbleDemo
@@ -11,14 +10,8 @@ module BubbleDemo
         BubbleSamples::endSaid ([], "Hey there! what's up?"),
         Bubble::group [
             BubbleSamples::said ([Bubble::muted ()], "Hey! Want to see chat bubbles?"),
-            Bubble::root ([Bubble::muted ()], [
-                Bubble::content [Elements::said "I can group messages, switch sides, and keep the whole thread easy to scan."],
-                BubbleSamples::reactions ([], "Reaction: thumbs up", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp])
-            ])
+            BubbleSamples::reacted (false, [Bubble::muted ()], "I can group messages, switch sides, and keep the whole thread easy to scan.", "Reaction: thumbs up", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp])
         ],
         BubbleSamples::endSaid ([], "Sure. Hit me with your best demo."),
-        Bubble::root ([Bubble::muted ()], [
-            Bubble::content [Elements::said "Yes. You are reading a demo that is demoing itself. Very meta. Very on-brand."],
-            BubbleSamples::reactions ([], "Reactions: thumbs up, fire, eyes, and 2 more", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp, BubbleSamples::emoji shadcn_ui::EmojiFire, BubbleSamples::emoji shadcn_ui::EmojiEyes, BubbleSamples::more ()])
-        ])
+        BubbleSamples::reacted (false, [Bubble::muted ()], "Yes. You are reading a demo that is demoing itself. Very meta. Very on-brand.", "Reactions: thumbs up, fire, eyes, and 2 more", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp, BubbleSamples::emoji shadcn_ui::EmojiFire, BubbleSamples::emoji shadcn_ui::EmojiEyes, BubbleSamples::more ()])
     ])

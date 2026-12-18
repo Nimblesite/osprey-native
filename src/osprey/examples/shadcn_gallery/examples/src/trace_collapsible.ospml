@@ -2,14 +2,8 @@
 namespace shadcn_examples
 
 import shadcn_ui::Elements
-import shadcn_ui::Trace
 
 (** Upstream's `trace-collapsible`. *)
 module TraceCollapsible
     (** What the example shows: a step whose output shows when it is opened. *)
-    export view () = Elements::box ("w-full max-w-sm", [
-        Trace::collapsible [
-            Trace::trigger [TraceSamples::step (shadcn_ui::IconTerminal, "Ran node --version")],
-            Trace::content ("", [TraceSamples::small ([], "$ node --version\nv24.18.0")])
-        ]
-    ])
+    export view () = Elements::box ("w-full max-w-sm", [TraceSamples::commandStep ("closed", "node --version", "v24.18.0")])

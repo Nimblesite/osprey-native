@@ -7,18 +7,9 @@ import shadcn_ui::RadioGroup
 
 (** Upstream's `field-radio`. *)
 module FieldRadio
-    row (value, label) = Field::root ([Field::horizontal ()], [
-        RadioGroup::item (value, label),
-        Elements::styled (Field::label [Elements::said label], "font-normal")
-    ])
-
     (** What the example shows. *)
     export view () = Elements::styled (Field::set [
         Field::legend ([Field::labelLegend ()], [Elements::said "Subscription Plan"]),
         Field::description [Elements::said "Yearly and lifetime plans offer significant savings."],
-        RadioGroup::root ("monthly", [
-            row ("monthly", "Monthly ($9.99/month)"),
-            row ("yearly", "Yearly ($99.99/year)"),
-            row ("lifetime", "Lifetime ($299.99)")
-        ])
+        RadioGroup::root ("monthly", FieldSamples::subscriptionPlans ())
     ], "w-full max-w-xs")

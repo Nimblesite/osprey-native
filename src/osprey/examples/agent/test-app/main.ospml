@@ -281,15 +281,16 @@ expectOpen (store, get, want) = expect (get (Model::active store), want)
 // Expect `store`'s saved key for `provider` to be `want`.
 expectKey (store, provider, want) = expect (Drive::keyOf (store, provider), want)
 
+// Expect two fields of `store`'s open conversation to match their wanted values.
+expectOpenPair (store, first, firstWant, second, secondWant) =
+    expectOpen (store, first, firstWant)
+    expectOpen (store, second, secondWant)
+
 // Expect the active conversation to be on `model` at `effort`.
-expectChosen (store, model, effort) =
-    expectOpen (store, \active => active.chatModel, model)
-    expectOpen (store, \active => active.chatEffort, effort)
+expectChosen (store, model, effort) = expectOpenPair (store, \active => active.chatModel, model, \active => active.chatEffort, effort)
 
 // Expect the active conversation to be titled `title` and on `model`.
-expectTitled (store, title, model) =
-    expectOpen (store, \active => active.chatTitle, title)
-    expectOpen (store, \active => active.chatModel, model)
+expectTitled (store, title, model) = expectOpenPair (store, \active => active.chatTitle, title, \active => active.chatModel, model)
 
 // Expect a turn refused with `status` to draw `text` in the conversation's transcript.
 refusalSays (opened, status, text) =
@@ -463,14 +464,16 @@ expectPicked (store, chooser, chosen, get, want) =
 // Expect choosing `chosen` in `store`'s `chooser` to leave the open conversation's `field` at `want`.
 expectChatPicked (store, chooser, chosen, field, want) = expectPicked (store, chooser, chosen, \p => field (Model::active p), want)
 
+readEffort chat = chat.chatEffort
+
 // Expect choosing `model` in the composer to set the open conversation to it.
 expectModelPicked (store, model) = expectChatPicked (store, agentapp::PickModel, model, \chat => chat.chatModel, model)
 
 // Expect choosing `model` in the composer to leave the open conversation's effort at `want`.
-expectEffortKept (store, model, want) = expectChatPicked (store, agentapp::PickModel, model, \chat => chat.chatEffort, want)
+expectEffortKept (store, model, want) = expectChatPicked (store, agentapp::PickModel, model, readEffort, want)
 
 // Expect choosing `effort` in the composer to set the open conversation's effort to `want`.
-expectEffortPicked (store, effort, want) = expectChatPicked (store, agentapp::PickEffort, effort, \chat => chat.chatEffort, want)
+expectEffortPicked (store, effort, want) = expectChatPicked (store, agentapp::PickEffort, effort, readEffort, want)
 
 // Expect choosing `choice` in Settings' `chooser` to leave the default model at `want`.
 expectDefaultPicked (store, chooser, choice, want) = expectPicked (store, chooser, choice, \p => p.settings.defaultModel, want)
@@ -1091,11 +1094,13 @@ testing ("launch asks for the MCP documents, connects enabled servers and keeps 
     expect (join (names, ","), "demo:true,local:false")
     expectMcpTab (reopened.stepStore, ".mcp.json"))
 
+mcpWithDocs (globalDoc, projectDoc) = McpModel::projectLoaded (McpModel::globalLoaded (McpModel::fresh projectFolder, globalDoc), projectDoc)
+
 testing ("no MCP documents at all is no problem and no servers", \() =>
-    missing = McpModel::projectLoaded (McpModel::globalLoaded (McpModel::fresh projectFolder, McpModel::noDocument), McpModel::noDocument)
+    missing = mcpWithDocs (McpModel::noDocument, McpModel::noDocument)
     expect (length missing.stateProblems, 0)
     expect (length missing.stateServers, 0)
-    empty = McpModel::projectLoaded (McpModel::globalLoaded (McpModel::fresh projectFolder, "{}"), "{\"mcpServers\":{}}")
+    empty = mcpWithDocs ("{}", "{\"mcpServers\":{}}")
     expect (length empty.stateServers, 0)
     expect (join empty.stateProblems "|", "mcp.json: the configuration must have an mcpServers object")
     // The first server has to be addable: the form shows with no servers and no problems.

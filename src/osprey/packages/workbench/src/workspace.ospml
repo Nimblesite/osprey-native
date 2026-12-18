@@ -288,13 +288,13 @@ module ProofLibraries
     *)
     export actions current = Ui::framed (plain(frameName = "proof-library-actions", frameGap = 16), Ui::column [BundledLibraries::pane current, Ui::section ("Proof library", "Inspect exported theorems checked by the kernel.", [Ui::button ("Open proof library", "folder", OpenProofLibrary)])])
 
+    sourceEditor (label, prompt, text) = [Ui::framed (plain(frameFont = "mono", frameTextSize = 14), Ui::multiline (label, text, prompt, EditProofSource))]
+
     sourceFields current = match current.exportExpanded
         false => []
         true => match current.exportLarge
             true => [Ui::caption "This file is too large for inline editing. Import the updated file instead."]
-            false => match isEmpty current.leanPath
-                true => [Ui::framed (plain(frameFont = "mono", frameTextSize = 14), Ui::multiline ("Current proof export", current.exportText, "Paste an exported proof library", EditProofSource))]
-                false => [Ui::framed (plain(frameFont = "mono", frameTextSize = 14), Ui::multiline ("Lean source", current.exportText, "Edit Lean 4 source", EditProofSource))]
+            false => if isEmpty current.leanPath => sourceEditor ("Current proof export", "Paste an exported proof library", current.exportText) else sourceEditor ("Lean source", "Edit Lean 4 source", current.exportText)
 
     content current = match isEmpty current.libraryPending
         true => currentContent current
@@ -314,7 +314,9 @@ module ProofLibraries
                     Error problem => previousRefusal (current, problem)
                     Success entries => checked (current, entries)
 
-    leanView current = Ui::framed (plain(frameName = "lean-source-view", frameGap = 12), Ui::column [Ui::styled (current.leanPath, ui::Headline, ui::Primary), Ui::badge ("Lean source · not kernel-checked", "", ui::Caution), Ui::caption "Opened in the workbench. Export to .proof.ndjson with osprey prove or lean4export to check theorems in the kernel."])
+    proofCard (name, heading, badge, tone, rest) = Ui::framed (plain(frameName = name, frameGap = 12), Ui::column (listConcat [Ui::styled (heading, ui::Headline, ui::Primary), Ui::badge (badge, "", tone)] rest))
+
+    leanView current = proofCard ("lean-source-view", current.leanPath, "Lean source · not kernel-checked", ui::Caution, [Ui::caption "Opened in the workbench. Export to .proof.ndjson with osprey prove or lean4export to check theorems in the kernel."])
 
     refused problem = Ui::framed (plain(frameGap = 8), Ui::column [Ui::badge ("Import refused", "", ui::Danger), Ui::text problem])
 
@@ -329,7 +331,7 @@ module ProofLibraries
 
     chosen (current, entries) = match Lists::find (entries, \entry => entry.importedName == current.exportSelected)
         Error _ => refused "Select a theorem in the current export."
-        Success entry => Ui::framed (plain(frameName = "proof-library-result", frameGap = 12), Ui::column [Ui::styled (entry.importedName, ui::Headline, ui::Primary), Ui::badge ("Checked theorem", "", ui::Good), Ui::caption ("Axioms: " + assumptions entry.importedAxioms), Ui::framed (plain(frameFont = "serif", frameTextSize = 19), Maths::typeset (ProofTerms::typeset (entry.importedType, entry.importedNotation), entry.importedStatement)), formalStatement (current, entry)])
+        Success entry => proofCard ("proof-library-result", entry.importedName, "Checked theorem", ui::Good, [Ui::caption ("Axioms: " + assumptions entry.importedAxioms), Ui::framed (plain(frameFont = "serif", frameTextSize = 19), Maths::typeset (ProofTerms::typeset (entry.importedType, entry.importedNotation), entry.importedStatement)), formalStatement (current, entry)])
 
     formalStatement (current, entry) = match current.exportExpanded
         true => Ui::column [Ui::caption "Exact checked statement", Ui::framed (plain(frameName = "proof-library-formal", frameFont = "mono", frameTextSize = 12), Ui::text entry.importedStatement)]

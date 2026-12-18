@@ -25,7 +25,7 @@ module Chart
     (** The room the axis takes under the plot when labels are written.
     # Examples
     ```osprey
-    print "${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0))} ${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = false, tall = 26.0, tickMargin = 10.0))}"
+    print "${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0, minimumGap = 0.0))} ${shadcn_ui::Chart::axisRoom (shadcn_ui::ChartAxis(labels = false, tall = 26.0, tickMargin = 10.0, minimumGap = 0.0))}"
     ```
     ```output
     26.0 0.0
@@ -73,7 +73,7 @@ module Chart
     spared (plot : ChartPlot) =
         m = plot.margins
         axis = plot.axis
-        roomy m.top && roomy m.right && roomy m.bottom && roomy m.left && roomy axis.tall && roomy axis.tickMargin && roomy plot.radius
+        roomy m.top && roomy m.right && roomy m.bottom && roomy m.left && roomy axis.tall && roomy axis.tickMargin && roomy axis.minimumGap && roomy plot.radius
 
     // The plot's room in `frame`, or why there is none.
     room (plot : ChartPlot, frame : Area) =
@@ -159,8 +159,8 @@ module Chart
     # Examples
     ```osprey
     series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
-    rows = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", values = [400.0, 50.0])]
-    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
+    rows = [shadcn_ui::ChartDatum(label = "Jan", title = None, values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", title = None, values = [400.0, 50.0])]
+    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0, minimumGap = 0.0)
     margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
     plot = shadcn_ui::ChartPlot(series = series, data = rows, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 400.0, ticks = [0.0, 200.0, 400.0])
     frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 310.0, tall = 146.0)
@@ -170,9 +170,9 @@ module Chart
             [] => "no bars"
             [one, ..._] => "${g.plot.left} ${g.plot.top} ${g.plot.wide} ${g.plot.tall} ${length g.bands} ${length g.bars} ${length g.ticks} ${one.row} ${one.series} ${one.value} ${one.area.left} ${one.area.top} ${one.area.wide} ${one.area.tall}"
     variants = [plot, plot(mirrored = true),
-        plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0])]),
-        plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0, 10.0])]),
-        plot(data = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 500.0])]),
+        plot(data = [shadcn_ui::ChartDatum(label = "Jan", title = None, values = [200.0])]),
+        plot(data = [shadcn_ui::ChartDatum(label = "Jan", title = None, values = [200.0, 100.0, 10.0])]),
+        plot(data = [shadcn_ui::ChartDatum(label = "Jan", title = None, values = [200.0, 500.0])]),
         plot(least = 100.0), plot(most = 0.0), plot(series = []), plot(ticks = [500.0])]
     fixed = mapList (variants, \one => shown (one, frame))
     resized = [shown (plot, frame(wide = 10.0, tall = 10.0)), shown (plot, frame(wide = 16.0)), shown (plot(data = []), frame)]
@@ -214,8 +214,8 @@ module Chart
     # Examples
     ```osprey
     series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
-    rows = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", values = [400.0, 50.0])]
-    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
+    rows = [shadcn_ui::ChartDatum(label = "Jan", title = None, values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", title = None, values = [400.0, 50.0])]
+    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0, minimumGap = 0.0)
     margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
     plot = shadcn_ui::ChartPlot(series = series, data = rows, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 400.0, ticks = [0.0, 200.0, 400.0])
     found (g, x, y) = match shadcn_ui::Chart::band (g, x, y)
@@ -259,12 +259,25 @@ module Chart
             mine = if one.label == "" => [] else Painter::words (look, one.label, one.area.left + (one.area.wide - Painter::wide (look, one.label)) / 2.0, top, depth)
             listConcat mine (labels (look, top, more, depth))
 
+    byRight (a : ChartBand, b : ChartBand) = if a.area.left > b.area.left => -1 else if a.area.left < b.area.left => 1 else 0
+
+    spacedLabels (look, gap, right, bands : List<ChartBand>, all) = match bands
+        [] => all
+        [one, ...more] =>
+            width = Painter::wide (look, one.label)
+            ends = one.area.left + (one.area.wide + width) / 2.0
+            if one.label != "" && ends <= right => spacedLabels (look, gap, ends - width - gap, more, listPrepend all one) else spacedLabels (look, gap, right, more, all)
+
+    readable (look, axis : ChartAxis, geometry : ChartGeometry) =
+        bands = geometry.bands
+        if axis.minimumGap <= 0.0 => bands else spacedLabels (look, axis.minimumGap, geometry.frame.left + geometry.frame.wide, listSortBy bands byRight, [])
+
     (** `geometry` drawn in its frame from the back: the lines crossing the plot at every tick when `plot` has a grid, the bars in their series' tokens, then the axis labels `tickMargin` below the plot. An error names the first token or class `theme` lacks.
     # Examples
     ```osprey
     series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)), shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
-    rows = [shadcn_ui::ChartDatum(label = "Jan", values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", values = [400.0, 50.0])]
-    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0)
+    rows = [shadcn_ui::ChartDatum(label = "Jan", title = None, values = [200.0, 100.0]), shadcn_ui::ChartDatum(label = "Feb", title = None, values = [400.0, 50.0])]
+    axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0, minimumGap = 0.0)
     margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
     plot = shadcn_ui::ChartPlot(series = series, data = rows, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 400.0, ticks = [0.0, 200.0, 400.0])
     frame = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 310.0, tall = 146.0)
@@ -286,7 +299,7 @@ module Chart
         use line <- andThen (ruled theme)
         use shapes <- andThen (bars (theme, geometry.bars, plot.radius, depth))
         grid = if plot.grid => lines (geometry, line, depth) else []
-        words = if plot.axis.labels => labels (look, geometry.plot.top + geometry.plot.tall + plot.axis.tickMargin, geometry.bands, depth) else []
+        words = if plot.axis.labels => labels (look, geometry.plot.top + geometry.plot.tall + plot.axis.tickMargin, readable (look, plot.axis, geometry), depth) else []
         Success(value = listConcat (listConcat grid shapes) words)
 
     // One legend item from `x`: its swatch centred on the line, and its label `before` after it.
@@ -373,11 +386,15 @@ module Chart
                 Success(value = listConcat mine more)
             [] => Error(message = "a chart tooltip is missing a series value")
 
+    datumTitle (datum : ChartDatum) = match datum.title
+        Some title => title
+        None => datum.label
+
     longest (look, plot : ChartPlot, datum : ChartDatum) =
         measure = \text => Painter::wide (look, text)
         labels = foldList (plot.series, 0.0, \(sofar, one : ChartSeries) => max sofar (measure one.label))
         values = foldList (datum.values, 0.0, \(sofar, value) => max sofar (measure (valueText value)))
-        max (measure datum.label) (labels + values + 26.0)
+        max (measure (datumTitle datum)) (labels + values + 26.0)
 
     tipPosition (frame : Area, band : ChartBand, point : ScenePoint, wide, tall) =
         center = band.area.left + band.area.wide / 2.0
@@ -398,7 +415,7 @@ module Chart
         inside = Area(left = panel.left + 10.0, top = panel.top + 22.0, wide = wide - 20.0, tall = panel.tall - 22.0)
         use values <- andThen (rows (theme, look, inside, plot.series, data.values, depth))
         text = look.text
-        heading = Painter::words (look(text = text(weight = 500)), band.label, inside.left, panel.top + 6.0, depth)
+        heading = Painter::words (look(text = text(weight = 500)), datumTitle data, inside.left, panel.top + 6.0, depth)
         Success(value = listConcat (Painter::box (look, panel, depth)) (listConcat heading values))
 
     (** A chart drawn with the active band's cursor and tooltip, when the pointer is over a data band. *)
@@ -422,9 +439,9 @@ module Chart
     (** Draws a chart in its allocated scene area, with room below the plot for a legend when requested.
     # Examples
     ```osprey
-    row = ChartDatum(label = "May", values = [2.0])
+    row = ChartDatum(label = "May", title = None, values = [2.0])
     series = ChartSeries(label = "Visits", colour = ChartToken(token = shadcn::TokenChart1))
-    axis = ChartAxis(labels = false, tall = 0.0, tickMargin = 0.0)
+    axis = ChartAxis(labels = false, tall = 0.0, tickMargin = 0.0, minimumGap = 0.0)
     margins = ChartMargins(left = 5.0, right = 5.0, top = 5.0, bottom = 5.0)
     plot = ChartPlot(series = [series], data = [row], axis = axis, margins = margins, grid = false, radius = 0.0, mirrored = false, least = 0.0, most = 4.0, ticks = [])
     area = Area(left = 0.0, top = 0.0, wide = 200.0, tall = 160.0)
@@ -444,8 +461,8 @@ module Chart
     # Examples
     ```osprey
     series = ChartSeries(label = "Visitors", colour = ChartToken(token = shadcn::TokenChart2))
-    row = ChartDatum(label = "June", values = [90.0])
-    axis = ChartAxis(labels = true, tall = 30.0, tickMargin = 10.0)
+    row = ChartDatum(label = "June", title = None, values = [90.0])
+    axis = ChartAxis(labels = true, tall = 30.0, tickMargin = 10.0, minimumGap = 0.0)
     margins = ChartMargins(left = 5.0, right = 5.0, top = 5.0, bottom = 5.0)
     plot = ChartPlot(series = [series], data = [row], axis = axis, margins = margins, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 100.0, ticks = [0.0, 50.0, 100.0])
     chart = Chart::figure (plot, false, "June visitors", "w-full")

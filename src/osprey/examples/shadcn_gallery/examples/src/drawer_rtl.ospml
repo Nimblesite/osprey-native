@@ -8,13 +8,13 @@ import shadcn_ui::Elements
 
 (** Upstream's `drawer-rtl`. *)
 module DrawerRtl
-    datum value = shadcn_ui::ChartDatum(label = "", values = [value])
+    datum value = shadcn_ui::ChartDatum(label = "", title = None, values = [value])
 
     goals () = mapList ([400.0, 300.0, 200.0, 300.0, 200.0, 278.0, 189.0, 239.0, 300.0, 200.0, 278.0, 189.0, 349.0], datum)
 
     bars () =
         series = [shadcn_ui::ChartSeries(label = "Goal", colour = shadcn_ui::ChartToken(token = shadcn::TokenForeground))]
-        axis = shadcn_ui::ChartAxis(labels = false, tall = 0.0, tickMargin = 0.0)
+        axis = shadcn_ui::ChartAxis(labels = false, tall = 0.0, tickMargin = 0.0, minimumGap = 0.0)
         margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
         model = shadcn_ui::ChartPlot(series = series, data = goals (), margins = margins, axis = axis, grid = false, radius = 2.0, mirrored = true, least = 0.0, most = 400.0, ticks = [])
         Chart::figure (model, false, "هدف النشاط اليومي", "h-[120px] w-full")

@@ -20,6 +20,7 @@ type ChartSeries {
 # One row of the data: its category's label, and one value per series in `series` order.
 type ChartDatum {
     label: String
+    title: Option<String>
     values: List<Float>
 }
 
@@ -28,6 +29,7 @@ type ChartAxis {
     labels: Bool
     tall: Float
     tickMargin: Float
+    minimumGap: Float
 }
 
 # What the plot keeps free on each side of its frame, as upstream's `margin` gives it.

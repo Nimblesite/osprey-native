@@ -282,3 +282,32 @@ module Attachment
     ```
     *)
     export group kids = Slots::div (SlotAttachmentGroup, kids)
+
+    (** A close button named for the attachment it removes.
+    # Examples
+    ```osprey
+    print (Attachment::removeAction "report.pdf").label
+    ```
+    ```output
+    Remove report.pdf
+    ```
+    *)
+    export removeAction name = action ("Remove ${name}", [], [Elements::icon (IconX, "")])
+
+    (** A vertical photo attachment, with remove and open controls when `linked` is true.
+    # Examples
+    ```osprey
+    image = shadcn_ui::AttachmentPhoto(name = "workspace.png", description = "PNG · 820 KB", address = "/workspace.png", alt = "Workspace")
+    print (length (Attachment::photoCard (image, true)).kids)
+    ```
+    ```output
+    4
+    ```
+    *)
+    export photoCard (photo : AttachmentPhoto, linked) =
+        base = [
+            media ([imageMedia ()], [Elements::photo (photo.address, photo.alt, "")]),
+            content [title [Elements::said photo.name], description [Elements::said photo.description]]
+        ]
+        extra = if linked => [actions [removeAction photo.name], link (photo.address, "Open ${photo.name}")] else []
+        root ([vertical ()], listConcat base extra)

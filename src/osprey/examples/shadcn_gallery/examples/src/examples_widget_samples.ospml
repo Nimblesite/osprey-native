@@ -2,38 +2,18 @@
 namespace shadcn_examples
 
 import shadcn_ui::AspectRatio
-import shadcn_ui::Attachment
 import shadcn_ui::Avatar
 import shadcn_ui::Elements
 import shadcn_ui::NativeSelect
 
-(** One Unsplash photo entry shared by `attachment-demo` and `attachment-image`. *)
-type SamplePhoto =
-    name : string
-    meta : string
-    address : string
-    alt : string
-
-(** Shared Attachment builders. *)
-module AttachmentSamples
+(** Shared Attachment fixture data. *)
+module AttachmentFixtures
     (** The three Unsplash photos shared by `attachment-demo` and `attachment-image`. *)
     export photos () = [
-        SamplePhoto(name = "workspace.png", meta = "PNG · 820 KB", address = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900&auto=format&fit=crop&q=80", alt = "Workspace"),
-        SamplePhoto(name = "desk-reference.jpg", meta = "JPG · 1.1 MB", address = "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=900&auto=format&fit=crop&q=80", alt = "Desk"),
-        SamplePhoto(name = "office-reference.jpg", meta = "JPG · 940 KB", address = "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900&auto=format&fit=crop&q=80", alt = "Office")
+        shadcn_ui::AttachmentPhoto(name = "workspace.png", description = "PNG · 820 KB", address = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900&auto=format&fit=crop&q=80", alt = "Workspace"),
+        shadcn_ui::AttachmentPhoto(name = "desk-reference.jpg", description = "JPG · 1.1 MB", address = "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=900&auto=format&fit=crop&q=80", alt = "Desk"),
+        shadcn_ui::AttachmentPhoto(name = "office-reference.jpg", description = "JPG · 940 KB", address = "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900&auto=format&fit=crop&q=80", alt = "Office")
     ]
-
-    (** Remove button for an attachment named `name`. *)
-    export remove name = Attachment::action ("Remove ${name}", [], [Elements::icon (shadcn_ui::IconX, "")])
-
-    (** Vertical image attachment card, optionally with remove action and overlay link. *)
-    export photoCard (image : SamplePhoto, linked) =
-        base = [
-            Attachment::media ([Attachment::imageMedia ()], [Elements::photo (image.address, image.alt, "")]),
-            Attachment::content [Attachment::title [Elements::said image.name], Attachment::description [Elements::said image.meta]]
-        ]
-        extra = if linked => [Attachment::actions [remove image.name], Attachment::link (image.address, "Open ${image.name}")] else []
-        Attachment::root ([Attachment::vertical ()], listConcat base extra)
 
 (** Shared NativeSelect option lists. *)
 module NativeSelectSamples

@@ -16,12 +16,12 @@ module AttachmentDemo
     renderer () = Elements::styled (Attachment::root ([], [
         Attachment::media ([], [Elements::icon (shadcn_ui::IconFileCode, "")]),
         Attachment::content [Attachment::title [Elements::said "message-renderer.tsx"], Attachment::description [Elements::said "TypeScript · 12 KB"]],
-        Attachment::actions [AttachmentSamples::remove "message-renderer.tsx"]
+        Attachment::actions [Attachment::removeAction "message-renderer.tsx"]
     ]), "w-full")
 
     (** What the example shows. *)
     export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-3 py-12", [
-        Attachment::group (mapList (AttachmentSamples::photos (), \image => AttachmentSamples::photoCard (image, false))),
+        Attachment::group (mapList (AttachmentFixtures::photos (), \image => Attachment::photoCard (image, false))),
         uploading (),
         renderer ()
     ])

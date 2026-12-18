@@ -72,6 +72,14 @@ union ToggleDecoration {
     ToggleStrikethrough
 }
 
+# Image and descriptive text displayed on a photo attachment.
+type AttachmentPhoto {
+    name: String
+    description: String
+    address: String
+    alt: String
+}
+
 # One value a state can hold. `Named` is an app's own data, such as a tab's `value`.
 union Value {
     On

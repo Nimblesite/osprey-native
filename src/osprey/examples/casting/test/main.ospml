@@ -122,10 +122,13 @@ bench work =
         drive d => driven := d
         list text => browsed := text
     work ()
+machineFile = "../player.machine.json"
+
 // A launch: the platform, then the arguments the host was opened with.
 beganIn (saved, platform, arguments) =
     reset ()
-    hostedIn saved (\() => kept (Drive::launched (driven, platform, arguments)))
+    args = listConcat ["--machine", machineFile] arguments
+    hostedIn saved (\() => kept (Drive::launched (driven, platform, args)))
 began arguments = beganIn ("", "macos", arguments)
 launch = []
 midnightSkin = ["--skin", "midnight"]
@@ -362,7 +365,7 @@ reads (fill, ink) =
     expect (ui::Contrast::ratio (fill.tokenLight, ink.tokenLight) >= 4.5, true)
     expect (ui::Contrast::ratio (fill.tokenDark, ink.tokenDark) >= 4.5, true)
 
-skinContrast key = match readFile "../player.machine.json"
+skinContrast key = match readFile machineFile
     Error problem => expect (problem, "readable casting machine")
     Success source =>
         base = App::loaded source

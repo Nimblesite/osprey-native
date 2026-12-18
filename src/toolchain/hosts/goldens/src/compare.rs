@@ -27,6 +27,8 @@ pub struct Difference {
     pub worst: u8,
     /// The left, top, right and bottom pixel of the area that differs, when any does.
     pub area: Option<[u32; 4]>,
+    /// The pixels either picture draws on: a channel further than allowed from the golden's first pixel, its ground.
+    pub inked: u32,
 }
 
 /// The furthest apart two pixels' channels are.
@@ -42,11 +44,21 @@ fn narrow(count: usize) -> u32 {
 }
 
 impl Difference {
-    /// Adds row `y`, `N` bytes a pixel.
-    fn add<const N: usize>(&mut self, y: u32, shot: &[u8], golden: &[u8], shade: u8) {
+    /// Adds row `y`, `N` bytes a pixel, on a picture whose ground is `ground`.
+    fn add<const N: usize>(
+        &mut self,
+        y: u32,
+        shot: &[u8],
+        golden: &[u8],
+        shade: u8,
+        ground: &[u8; N],
+    ) {
         let (shot, golden) = (shot.as_chunks::<N>().0, golden.as_chunks::<N>().0);
         let apart = |(a, b): (&[u8; N], &[u8; N])| gap(a, b) > shade;
         let pairs = || shot.iter().zip(golden);
+        let drawn =
+            |(a, b): &(&[u8; N], &[u8; N])| gap(a, ground) > shade || gap(b, ground) > shade;
+        self.inked += narrow(pairs().filter(drawn).count());
         let (worst, differing) = pairs().fold((self.worst, 0), |(worst, differing), (a, b)| {
             let gap = gap(a, b);
             (worst.max(gap), differing + u32::from(gap > shade))
@@ -90,6 +102,7 @@ pub fn compare(shot: (&Path, &[u8]), golden: (&Path, &[u8]), shade: u8) -> Resul
     }
     let (shown_as, saved_as) = (shown.color, saved.color);
     let line = saved.line();
+    let mut ground: Option<[u8; 4]> = None;
     // Unpacking is most of the work and runs in order, so each picture is unpacked by its own thread.
     std::thread::scope(|scope| {
         let (send, bands) = mpsc::sync_channel(4);
@@ -97,12 +110,10 @@ pub fn compare(shot: (&Path, &[u8]), golden: (&Path, &[u8]), shade: u8) -> Resul
         let mut rows = 0..height;
         for band in bands {
             for (held, y) in band?.chunks_exact(line).zip(&mut rows) {
-                let row = shown.next()?;
-                match (shown_as == saved_as, shown_as) {
-                    (true, _) if row == held => (),
-                    (true, png::ColorType::Rgb) => found.add::<3>(y, row, held, shade),
-                    (_, _) => found.add::<4>(y, &rgba(row, shown_as), &rgba(held, saved_as), shade),
-                }
+                let (row, held) = (rgba(shown.next()?, shown_as), rgba(held, saved_as));
+                let first = *ground
+                    .get_or_insert_with(|| held.first_chunk::<4>().copied().unwrap_or_default());
+                found.add::<4>(y, &row, &held, shade, &first);
             }
         }
         shown.finish()?;

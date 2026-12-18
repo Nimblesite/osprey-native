@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
+import { countDraws } from "./gallery-renderer.mjs";
 
 const contractProject = fileURLToPath(new URL("./shadcn_contract/", import.meta.url));
 // A Linux runner has no GPU, so WebGL2 is drawn by the processor. Only these canvas pages ask for it: it slows every other page.
@@ -313,37 +314,7 @@ for (const family of ["base", "aria", "radix"]) {
 test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GALLERY-FERROUI]", async ({ page }, testInfo) => {
   const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
   if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
-  await page.addInitScript(() => {
-    const contexts = new WeakMap();
-    const glDraws = new WeakMap();
-    let canvas2dDraws = 0;
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
-      const context = Reflect.apply(getContext, this, [kind, ...options]);
-      if (context !== null) contexts.set(this, kind);
-      return context;
-    };
-    const canvas2d = CanvasRenderingContext2D.prototype;
-    for (const method of ["fill", "fillRect", "fillText", "stroke", "strokeRect", "strokeText", "drawImage", "putImageData"]) {
-      const draw = canvas2d[method];
-      canvas2d[method] = function (...args) {
-        canvas2dDraws += 1;
-        return Reflect.apply(draw, this, args);
-      };
-    }
-    const gl = WebGL2RenderingContext.prototype;
-    for (const method of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "blitFramebuffer"]) {
-      const draw = gl[method];
-      gl[method] = function (...args) {
-        const result = Reflect.apply(draw, this, args);
-        glDraws.set(this.canvas, (glDraws.get(this.canvas) ?? 0) + 1);
-        return result;
-      };
-    }
-    window.galleryRenderer = (canvas) => ({
-      kind: contexts.get(canvas), glDraws: glDraws.get(canvas) ?? 0, canvas2dDraws,
-    });
-  });
+  await page.addInitScript(countDraws);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const modules = new Map();

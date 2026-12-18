@@ -27,8 +27,14 @@ fn number<T: std::str::FromStr>(
 pub(crate) fn hold(arguments: &[String]) -> Result<String, String> {
     let (percent, rest) = number(arguments, "--allow", Allowance::default().percent())?;
     let (shade, rest) = number(&rest, "--shade", Allowance::default().shade())?;
+    let (inked, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|word| word == "--of-ink");
     let (updates, paths): (Vec<_>, Vec<_>) = rest.iter().partition(|word| *word == "--update");
-    let allowance = Allowance::new(percent, shade)?;
+    let held = Allowance::new(percent, shade)?;
+    let allowance = if inked.is_empty() {
+        held
+    } else {
+        held.of_ink()
+    };
     let [shot, golden] = paths.as_slice() else {
         return Err(crate::USAGE.to_owned());
     };

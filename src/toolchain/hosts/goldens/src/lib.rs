@@ -22,6 +22,7 @@ const DIFF: &str = "-diff";
 pub struct Allowance {
     percent: f64,
     shade: u8,
+    inked: bool,
 }
 
 impl Default for Allowance {
@@ -30,6 +31,7 @@ impl Default for Allowance {
         Self {
             percent: 0.1,
             shade: 4,
+            inked: false,
         }
     }
 }
@@ -45,7 +47,11 @@ impl Allowance {
             return Err("a shade of 255 allows any colour; use 0 to 254".to_owned());
         }
         if (0.0..100.0).contains(&percent) {
-            return Ok(Self { percent, shade });
+            return Ok(Self {
+                percent,
+                shade,
+                inked: false,
+            });
         }
         Err(format!("{percent} is not a percentage from 0 to below 100"))
     }
@@ -62,20 +68,42 @@ impl Allowance {
         self.shade
     }
 
+    /// This allowance counted over only the pixels either picture draws on, not its whole ground: a sparse picture
+    /// that lost what it draws then fails, where a share of the whole frame would let it pass.
+    #[must_use]
+    pub const fn of_ink(self) -> Self {
+        Self {
+            inked: true,
+            ..self
+        }
+    }
+
+    /// The pixels a share is taken of.
+    const fn counted(&self, found: &Difference) -> u32 {
+        if self.inked {
+            found.inked
+        } else {
+            found.total
+        }
+    }
+
     /// Whether this many differing pixels are allowed. One more pixel adds 100 to the left side, so the millionth
     /// only forgives a percentage such as 0.29 for having no exact binary form.
     fn allows(&self, found: &Difference) -> bool {
-        f64::from(found.differing) * 100.0 <= self.percent.mul_add(f64::from(found.total), 1e-6)
+        f64::from(found.differing) * 100.0
+            <= self.percent.mul_add(f64::from(self.counted(found)), 1e-6)
     }
-}
 
-/// The share of pixels that differ, with digits enough to tell one pixel from none.
-fn share(found: &Difference) -> String {
-    let share = f64::from(found.differing) * 100.0 / f64::from(found.total.max(1));
-    format!(
-        "{share:.4}% of pixels differ ({} of {})",
-        found.differing, found.total
-    )
+    /// The share of pixels that differ, with digits enough to tell one pixel from none.
+    fn share(&self, found: &Difference) -> String {
+        let counted = self.counted(found);
+        let share = f64::from(found.differing) * 100.0 / f64::from(counted.max(1));
+        let of = if self.inked { "drawn pixels" } else { "pixels" };
+        format!(
+            "{share:.4}% of {of} differ ({} of {counted})",
+            found.differing
+        )
+    }
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -125,14 +153,14 @@ pub fn check(
             new.0, new.1, old.0, old.1
         )),
         Verdict::Compared(found) if allowance.allows(&found) => {
-            Ok(format!("{name}: {}", share(&found)))
+            Ok(format!("{name}: {}", allowance.share(&found)))
         }
         Verdict::Compared(found) => {
             compare::mark(shown, saved, allowance, &diff)?;
             let [left, top, right, bottom] = found.area.unwrap_or_default();
             Err(format!(
                 "{name}: {}, more than the {}% allowed; worst channel {} of 255 off, inside {left},{top} to {right},{bottom}; see {}",
-                share(&found), allowance.percent, found.worst, diff.display()
+                allowance.share(&found), allowance.percent, found.worst, diff.display()
             ))
         }
     }

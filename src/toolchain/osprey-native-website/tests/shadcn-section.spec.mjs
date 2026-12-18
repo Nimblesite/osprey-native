@@ -220,12 +220,23 @@ const verticalGap = async (first, second) => {
 };
 const assertNoDiagnostics = (page) => expect(page.locator("#osprey-diagnostics")).toHaveText("");
 // The canvas repaints a scrolled or changed window frames after the event, so a shot is kept only once two in a row agree.
-async function clipShot(page, shots, name, clip) {
+async function settledShot(page, clip) {
   const shoot = () => page.screenshot({ clip, scale: "css" });
   let last = await shoot();
   for (let next = await shoot(); !next.equals(last); next = await shoot()) last = next;
+  return last;
+}
+async function clipShot(page, shots, name, clip) {
+  const last = await settledShot(page, clip);
   fs.mkdirSync(shots, { recursive: true });
   fs.writeFileSync(path.join(shots, `${name}.png`), last);
+}
+// A popup animates in (zoom-in-95, 100ms), so a control is clicked only once the pixels under it stop moving.
+async function clickSettled(page, locator) {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  await settledShot(page, box);
+  await clickCenter(page, await locator.boundingBox());
 }
 
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {
@@ -712,9 +723,7 @@ test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected v
     await clickCenter(page, bounds);
     await expect(action).toBeVisible();
     await expectClipChanged(page, clip, before);
-    const target = await action.boundingBox();
-    expect(target).not.toBeNull();
-    await clickCenter(page, target);
+    await clickSettled(page, action);
     await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
     const updated = gallery.getByRole("button", { name: afterName }).first();
     await expect(updated).toBeVisible();

@@ -11,7 +11,7 @@
 Production: the whole Osprey ecosystem depends on it. Production broken → push a fix PR at once, monitor it and fix root causes of CI failures until it squashes into main.
 
 - 🚦 **CI = 3 phases [CI-PHASES]** (`scripts/ci-phases.py` fails CI otherwise): build + analyze → all tests in parallel with coverage, ≤ 15 min each → coverage gate. Run ≤ 20 min or investigate. ❌ reruns: fix flakes
-- 🧪 GitHub CI runs the full suite; agents never run it locally. `make ci` = compiler, canary, Rust hosts (SwiftUI on a Mac), web host suites, website journeys. `make test` = canary: the `@osprey/native` suite
+- 🧪 Full suite runs locally alongside PR CI (`/submit-pr`), never holding a push. `make ci` = compiler, canary, Rust hosts (SwiftUI on a Mac), web host suites, website journeys. `make test` = canary: the `@osprey/native` suite
 - 🧹 **Every lint is an error ([NATIVE-LINTS]).** ❌ suppressions: fix the code
   - Rust: ospreylang's workspace lints (rustc, clippy `all`, `pedantic`, its restriction picks) plus `nursery` and more, in each host's `Cargo.toml`; outside tests no `unwrap`/`expect`/`panic`/indexing/`as`; every `unsafe` block has `// SAFETY:`
   - Swift: 6 language mode, `ExistentialAny`, `MemberImportVisibility`, warnings as errors

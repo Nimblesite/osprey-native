@@ -15,20 +15,69 @@ module MarkdownSupport
     (** The value at `path` in the inline spans of `source`, or `MISSING` when there is none. *)
     export spanAt source path = Support::projected (Json::arr (Markdown::spans source)) path
 
+    (** Case helper: `MarkdownSupport::at source path` must equal `want`. *)
+    export atCase (source, name, want, path) = Support::it name want (at source path)
+    (** Case helper: `MarkdownSupport::spanAt source path` must equal `want`. *)
+    export spanCase (source, name, want, path) = Support::it name want (spanAt source path)
+
 markdownBlocksCase () =
     source = "# Crash on launch\n\nThe app **crashes** when `main.osp` is empty.\nSecond line.\n\n### Steps\n1. Open app\n2. Reproduce\n- [x] macOS\n- [ ] iOS\n* bullet\n\n> quoted advice\n\n---\n```\nlet x = 1\n\nprint(x)\n```\ntrailing"
-    Support::each [Support::it "heading is rich" "rich" (MarkdownSupport::at source "[0].kind"), Support::it "level one heading style" "heading" (MarkdownSupport::at source "[0].style"), Support::it "heading text" "Crash on launch" (MarkdownSupport::at source "[0].spans[0].text"), Support::it "paragraph keeps line break" " is empty.\nSecond line." (MarkdownSupport::at source "[1].spans[4].text"), Support::it "bold span" "bold" (MarkdownSupport::at source "[1].spans[1].style"), Support::it "code span" "main.osp" (MarkdownSupport::at source "[1].spans[3].text"), Support::it "deeper heading" "subheading" (MarkdownSupport::at source "[2].style"), Support::it "ordered item keeps its number" "1." (MarkdownSupport::at source "[3].children[0].text"), Support::it "ordered item body" "Open app" (MarkdownSupport::at source "[3].children[1].spans[0].text"), Support::it "done task" "☑" (MarkdownSupport::at source "[5].children[0].text"), Support::it "open task" "☐" (MarkdownSupport::at source "[6].children[0].text"), Support::it "bullet item" "•" (MarkdownSupport::at source "[7].children[0].text"), Support::it "quote block" "quote" (MarkdownSupport::at source "[8].style"), Support::it "quote text" "quoted advice" (MarkdownSupport::at source "[8].children[0].spans[0].text"), Support::it "horizontal rule" "divider" (MarkdownSupport::at source "[9].kind"), Support::it "fenced code keeps blank lines" "let x = 1\n\nprint(x)" (MarkdownSupport::at source "[10].text"), Support::it "code style" "code" (MarkdownSupport::at source "[10].style"), Support::it "text after the fence" "trailing" (MarkdownSupport::at source "[11].spans[0].text"), Support::it "nothing after the last block" "MISSING" (MarkdownSupport::at source "[12].kind")]
+    Support::each (mapList ([
+        ["heading is rich", "rich", "[0].kind"],
+        ["level one heading style", "heading", "[0].style"],
+        ["heading text", "Crash on launch", "[0].spans[0].text"],
+        ["paragraph keeps line break", " is empty.\nSecond line.", "[1].spans[4].text"],
+        ["bold span", "bold", "[1].spans[1].style"],
+        ["code span", "main.osp", "[1].spans[3].text"],
+        ["deeper heading", "subheading", "[2].style"],
+        ["ordered item keeps its number", "1.", "[3].children[0].text"],
+        ["ordered item body", "Open app", "[3].children[1].spans[0].text"],
+        ["done task", "☑", "[5].children[0].text"],
+        ["open task", "☐", "[6].children[0].text"],
+        ["bullet item", "•", "[7].children[0].text"],
+        ["quote block", "quote", "[8].style"],
+        ["quote text", "quoted advice", "[8].children[0].spans[0].text"],
+        ["horizontal rule", "divider", "[9].kind"],
+        ["fenced code keeps blank lines", "let x = 1\n\nprint(x)", "[10].text"],
+        ["code style", "code", "[10].style"],
+        ["text after the fence", "trailing", "[11].spans[0].text"],
+        ["nothing after the last block", "MISSING", "[12].kind"]
+    ], \row => MarkdownSupport::atCase (source, listGet row 0 ?: "", listGet row 1 ?: "", listGet row 2 ?: "")))
 
 (** The sentence whose link, link style and trailing text the inline cases read. *)
 docsLinkSentence = "see [docs](https://github.com/x) now"
 
 markdownInlineCase () =
-    Support::each [Support::it "https link keeps its url" "https://github.com/x" (MarkdownSupport::spanAt docsLinkSentence "[1].url"), Support::it "link style" "link" (MarkdownSupport::spanAt docsLinkSentence "[1].style"), Support::it "text after a link" " now" (MarkdownSupport::spanAt docsLinkSentence "[2].text"), Support::it "plain http link is literal" "[" (MarkdownSupport::spanAt "[x](http://evil)" "[0].text"), Support::it "unterminated bold stays literal" "**" (MarkdownSupport::spanAt "a **b" "[1].text"), Support::it "unterminated code stays literal" "`" (MarkdownSupport::spanAt "tick ` mark" "[1].text"), Support::it "italic" "italic" (MarkdownSupport::spanAt "an *em* word" "[1].style"), Support::it "empty emphasis is literal" "**" (MarkdownSupport::spanAt "****" "[0].text"), Support::it "quotes and unicode survive escaping" "say \"hi\" 🦉" (MarkdownSupport::spanAt "say \"hi\" 🦉" "[0].text"), Support::it "underscores are text" "snake_case_name" (MarkdownSupport::spanAt "snake_case_name" "[0].text"), Support::it "word boundary underscore emphasis" "italic" (MarkdownSupport::spanAt "_No Description_" "[0].style"), Support::it "word boundary underscore text" "No Description" (MarkdownSupport::spanAt "_No Description_" "[0].text"), Support::it "underscore emphasis before punctuation" "italic" (MarkdownSupport::spanAt "see _this_." "[1].style"), Support::it "underscore closing inside a word stays literal" "_" (MarkdownSupport::spanAt "_a_b" "[0].text"), Support::it "intraword underscore after emphasis stays literal" " my_var" (MarkdownSupport::spanAt "_x_ my_var" "[1].text")]
+    Support::each (mapList ([
+        [docsLinkSentence, "https link keeps its url", "https://github.com/x", "[1].url"],
+        [docsLinkSentence, "link style", "link", "[1].style"],
+        [docsLinkSentence, "text after a link", " now", "[2].text"],
+        ["[x](http://evil)", "plain http link is literal", "[", "[0].text"],
+        ["a **b", "unterminated bold stays literal", "**", "[1].text"],
+        ["tick ` mark", "unterminated code stays literal", "`", "[1].text"],
+        ["an *em* word", "italic", "italic", "[1].style"],
+        ["****", "empty emphasis is literal", "**", "[0].text"],
+        ["say \"hi\" 🦉", "quotes and unicode survive escaping", "say \"hi\" 🦉", "[0].text"],
+        ["snake_case_name", "underscores are text", "snake_case_name", "[0].text"],
+        ["_No Description_", "word boundary underscore emphasis", "italic", "[0].style"],
+        ["_No Description_", "word boundary underscore text", "No Description", "[0].text"],
+        ["see _this_.", "underscore emphasis before punctuation", "italic", "[1].style"],
+        ["_a_b", "underscore closing inside a word stays literal", "_", "[0].text"],
+        ["_x_ my_var", "intraword underscore after emphasis stays literal", " my_var", "[1].text"]
+    ], \row => MarkdownSupport::spanCase (listGet row 0 ?: "", listGet row 1 ?: "", listGet row 2 ?: "", listGet row 3 ?: "")))
 
 markdownEdgeCase () =
     check "empty body renders nothing" "" (Markdown::render "")
     check "whitespace body renders nothing" "" (Markdown::render " \n\n  ")
-    Support::each [Support::it "hashtag is a paragraph" "rich" (MarkdownSupport::at "#tag" "[0].kind"), Support::it "hashtag style" "body" (MarkdownSupport::at "#tag" "[0].style"), Support::it "unclosed fence still renders as code" "code" (MarkdownSupport::at "```\nlost" "[0].style"), Support::it "unclosed fence content" "lost" (MarkdownSupport::at "```\nlost" "[0].text"), Support::it "seven hashes are text" "body" (MarkdownSupport::at "####### deep" "[0].style"), Support::it "rule needs three marks" "--" (MarkdownSupport::at "--" "[0].spans[0].text"), Support::it "indented bullet" "•" (MarkdownSupport::at "   - nested" "[0].children[0].text")]
+    Support::each (mapList ([
+        ["#tag", "hashtag is a paragraph", "rich", "[0].kind"],
+        ["#tag", "hashtag style", "body", "[0].style"],
+        ["```\nlost", "unclosed fence still renders as code", "code", "[0].style"],
+        ["```\nlost", "unclosed fence content", "lost", "[0].text"],
+        ["####### deep", "seven hashes are text", "body", "[0].style"],
+        ["--", "rule needs three marks", "--", "[0].spans[0].text"],
+        ["   - nested", "indented bullet", "•", "[0].children[0].text"]
+    ], \row => MarkdownSupport::atCase (listGet row 0 ?: "", listGet row 1 ?: "", listGet row 2 ?: "", listGet row 3 ?: "")))
 
 markdownDetailCase () =
     waiting = Support::awaiting ()

@@ -71,6 +71,8 @@ test ("opening a document preserves its URI and source location", \() => ui::Run
     expect (argumentText (result, "column"), "4")
     allRefused [Editor::openDocument ("bad", "command:workbench.action.closeWindow", 1, 1), Editor::openDocument ("bad", "file:///work/main.osp", 0, 1)]))
 
+badProcess (cmd, ws, timeout, limit, out) = Editor::processInput ("bad", cmd, [], "", ws, timeout, limit, out)
+
 test ("process input is data with explicit workspace, timeout and output bounds", \() => ui::Runtime::checked (\() =>
     result = Editor::processInput ("run:1", "osprey-pkg", ["tree", "--direct"], "--json tree --direct\n", "file:///work/my%20app", 30000, 1048576, "client/report")
     expect (field result, "vscode|process.input")
@@ -79,7 +81,7 @@ test ("process input is data with explicit workspace, timeout and output bounds"
     expect (argumentText (result, "argv"), "tree,--direct")
     expect (bound (result, false), 1048576)
     expect (bound (result, true), 30000)
-    allRefused [Editor::processInput ("bad", "tool", [], "", fileWork, 0, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 0, "out")]))
+    allRefused [badProcess ("tool", fileWork, 0, 10, "out"), badProcess ("tool", fileWork, 1, 0, "out")]))
 
 test ("configuration and view requests preserve resource scope", \() => ui::Runtime::checked (\() =>
     result = Editor::configuration ("config:1", ospreyPackages, "vscode-remote://ssh-remote+dev/work/app")
@@ -90,7 +92,7 @@ test ("configuration and view requests preserve resource scope", \() => ui::Runt
     allRefused [Editor::configuration ("bad", "", fileWork), Editor::configuration ("bad", "section", "https://example.test"), Editor::revealView ("bad", "")]))
 
 test ("invalid tickets process scope and excessive limits fail explicitly", \() => ui::Runtime::checked (\() =>
-    allRefused [Editor::workspaces "", Editor::processInput ("bad", "", [], "", fileWork, 1, 10, "out"), Editor::processInput ("bad", "tool", [], "", "https://example.test", 1, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 10, ""), Editor::processInput ("bad", "tool", [], "", fileWork, 120001, 10, "out"), Editor::processInput ("bad", "tool", [], "", fileWork, 1, 16777217, "out")]))
+    allRefused [Editor::workspaces "", badProcess ("", fileWork, 1, 10, "out"), badProcess ("tool", "https://example.test", 1, 10, "out"), badProcess ("tool", fileWork, 1, 10, ""), badProcess ("tool", fileWork, 120001, 10, "out"), badProcess ("tool", fileWork, 1, 16777217, "out")]))
 
 test ("editor workspace requests use the shared framework envelope (extra: a second workspace reads its own ticket and field)", \() => ui::Runtime::checked (\() =>
     second = snapshot "workspace:2"

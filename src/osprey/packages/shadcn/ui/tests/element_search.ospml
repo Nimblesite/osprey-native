@@ -9,3 +9,15 @@ module ElementSearch
         [one, ...rest] => match first (one, matches)
             Some found => Some(value = found)
             None => children (rest, matches)
+
+    export press (root, memory, label, target, expected) = match target
+        Some one => shadcn_ui::Living::used (memory, root, one.number, shadcn_ui::Press)
+        None =>
+            expect (label, expected)
+            memory
+
+    export selected (label, target, expected) = match target
+        Some one => one.facts.selected
+        None =>
+            expect (label, expected)
+            false

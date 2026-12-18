@@ -11,17 +11,11 @@ import shadcn_ui::QuestionnaireFlow
 module FormJourney
     find (one, label) = ElementSearch::first (one, \kid => kid.role != shadcn_ui::NoRole && Elements::heard kid == label)
 
-    press (root, memory, label) = match find (Living::shown (memory, root), label)
-        Some one => Living::used (memory, root, one.number, shadcn_ui::Press)
-        None =>
-            expect (label, "an accessible control")
-            memory
+    shownControl (root, memory, label) = find (Living::shown (memory, root), label)
 
-    chosen (root, memory, label) = match find (Living::shown (memory, root), label)
-        Some one => one.facts.selected
-        None =>
-            expect (label, "an accessible answer")
-            false
+    press (root, memory, label) = ElementSearch::press (root, memory, label, shownControl (root, memory, label), "an accessible control")
+
+    chosen (root, memory, label) = ElementSearch::selected (label, shownControl (root, memory, label), "an accessible answer")
 
     independent (keeper, name) =
         button = shadcn_ui::Button::root ([], [Elements::said name])

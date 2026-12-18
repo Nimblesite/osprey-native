@@ -36,17 +36,11 @@ module CalendarJourney
 
     byLabel (one, label) = ElementSearch::first (one, \kid => kid.label == label)
 
-    selected (root, memory, label) = match byLabel (shadcn_ui::Living::shown (memory, root), label)
-        Some day => day.facts.selected
-        None =>
-            expect (label, "a calendar day")
-            false
+    shownDay (root, memory, label) = byLabel (shadcn_ui::Living::shown (memory, root), label)
 
-    pick (root, memory, label) = match byLabel (shadcn_ui::Living::shown (memory, root), label)
-        Some day => shadcn_ui::Living::used (memory, root, day.number, shadcn_ui::Press)
-        None =>
-            expect (label, "a calendar day")
-            memory
+    selected (root, memory, label) = ElementSearch::selected (label, shownDay (root, memory, label), "a calendar day")
+
+    pick (root, memory, label) = ElementSearch::press (root, memory, label, shownDay (root, memory, label), "a calendar day")
 
     selecting (calendar, multiple) =
         root = shadcn_ui::Living::numbered (calendar, 0)

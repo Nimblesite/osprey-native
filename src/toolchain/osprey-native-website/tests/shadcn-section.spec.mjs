@@ -400,9 +400,7 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   // [SHADCN-ACCORDION-ROOM] The 384-point trigger has eight more points on each side for its focus ring.
   expect(Math.round(box.width)).toBe(400);
   await page.mouse.click(box.x + 3, box.y + box.height / 2);
-  await expect.poll(() => verticalGap(returns, support)).toBeGreaterThan(20);
-  await expect.poll(() => verticalGap(shipping, returns)).toBeLessThanOrEqual(5);
-  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(before.glDraws);
+  await expectAccordionState(shipping, returns, support, false, true, renderer, before);
 
   const moved = await returns.boundingBox();
   expect(moved).not.toBeNull();
@@ -411,14 +409,28 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
 
   const clicked = await renderer();
   await pressGalleryButton(page, gallery, shipping);
-  await expect.poll(() => verticalGap(shipping, returns)).toBeGreaterThan(20);
-  await expect.poll(() => verticalGap(returns, support)).toBeLessThanOrEqual(5);
-  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(clicked.glDraws);
+  await expectAccordionState(shipping, returns, support, true, false, renderer, clicked);
   expect((await renderer()).canvas2dDraws).toBe(0);
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
   await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion.png") });
 });
+
+async function expectAccordionState(shipping, returns, support, firstOpen, secondOpen, renderer, prev) {
+  const first = () => verticalGap(shipping, returns);
+  const second = () => verticalGap(returns, support);
+  await (firstOpen ? expect.poll(first).toBeGreaterThan(20) : expect.poll(first).toBeLessThanOrEqual(5));
+  await (secondOpen ? expect.poll(second).toBeGreaterThan(20) : expect.poll(second).toBeLessThanOrEqual(5));
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(prev.glDraws);
+}
+
+function clipFrom(bounds, dx, dy, width, height) {
+  return { x: Math.floor(bounds.x) + dx, y: Math.floor(bounds.y) + dy, width, height };
+}
+
+async function expectClipChanged(page, clip, before) {
+  await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+}
 
 async function openGoldenPage(page, route, colorScheme) {
   const site = gallerySite();
@@ -453,7 +465,7 @@ for (const colorScheme of goldenThemes) {
     const capture = async (state, button) => {
       const bounds = await button.boundingBox();
       expect(bounds).not.toBeNull();
-      await clipShot(page, shots, state, { x: Math.floor(bounds.x) - 14, y: Math.floor(bounds.y) - 8, width: 216, height: 46 });
+      await clipShot(page, shots, state, clipFrom(bounds, -14, -8, 216, 46));
       return bounds;
     };
     const bounds = await capture("ready", copy);
@@ -511,7 +523,7 @@ for (const colorScheme of goldenThemes) {
     const trigger = await select.boundingBox();
     expect(trigger).not.toBeNull();
     const scroll = await page.evaluate(() => window.scrollY);
-    const clip = { x: Math.floor(trigger.x) - 34, y: Math.floor(trigger.y) - 140, width: 260, height: 315 };
+    const clip = clipFrom(trigger, -34, -140, 260, 315);
     const shots = testInfo.outputPath("shots");
     const capture = async (state, anchor) => {
       await restoreGoldenScroll(page, anchor, scroll, trigger.y);
@@ -575,7 +587,7 @@ for (const colorScheme of goldenThemes) {
     const field = await email.boundingBox();
     expect(field).not.toBeNull();
     const shots = testInfo.outputPath("shots");
-    await clipShot(page, shots, "arabic-form", { x: Math.floor(field.x) - 24, y: Math.floor(field.y) - 133, width: 400, height: 278 });
+    await clipShot(page, shots, "arabic-form", clipFrom(field, -24, -133, 400, 278));
     await assertNoDiagnostics(page);
     matchGalleryGoldens(shots, `direction/macos-26/${colorScheme}`);
   });
@@ -684,7 +696,7 @@ test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected v
 
     await clickCenter(page, bounds);
     await expect(action).toBeVisible();
-    await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+    await expectClipChanged(page, clip, before);
     const target = await action.boundingBox();
     expect(target).not.toBeNull();
     await clickCenter(page, target);
@@ -719,7 +731,7 @@ test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A1
     await page.keyboard.press("Tab");
     await expect(application).toHaveAttribute("aria-activedescendant", id);
     if (clip) {
-      await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+      await expectClipChanged(page, clip, before);
     }
   }
   await page.keyboard.press("Tab");

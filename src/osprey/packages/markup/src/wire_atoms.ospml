@@ -44,9 +44,11 @@ module WireTreeCodec
         Fixed b => Wire::putFloat (Wire::putBool (buf, false), b.fixedAt)
         Templated b => Wire::putString (Wire::putBool (buf, true), b.filledFrom)
 
+    mapCur (res, wrap) = Res::map (res, \c => Cursor(cursorValue = wrap c.cursorValue, cursorNext = c.cursorNext))
+
     getMeasureVal (data, flagCur) = match flagCur.cursorValue
-        false => Res::map (Wire::getFloat (data, flagCur.cursorNext), \c => Cursor(cursorValue = Fixed(payload = FixedBox(fixedAt = c.cursorValue)), cursorNext = c.cursorNext))
-        true => Res::map (Wire::getString (data, flagCur.cursorNext), \c => Cursor(cursorValue = Templated(payload = TemplatedBox(filledFrom = c.cursorValue)), cursorNext = c.cursorNext))
+        false => mapCur (Wire::getFloat (data, flagCur.cursorNext), \v => Fixed(payload = FixedBox(fixedAt = v)))
+        true => mapCur (Wire::getString (data, flagCur.cursorNext), \v => Templated(payload = TemplatedBox(filledFrom = v)))
 
     putTagged (putValue, buf, tag, v) = putValue (Wire::putU32 (buf, tag), v)
 
@@ -59,7 +61,7 @@ module WireTreeCodec
         WStr s => putTagged (Wire::putString, buf, 3, s)
         WMeasure m => putMeasure (Wire::putU32 (buf, 4), m)
 
-    leafCur (res, wrapAtom) = Res::map (res, \c => Cursor(cursorValue = WLeaf(leafAtom = wrapAtom c.cursorValue), cursorNext = c.cursorNext))
+    leafCur (res, wrapAtom) = mapCur (res, \v => WLeaf(leafAtom = wrapAtom v))
 
     getAtomTag (data, tag, off) = match tag
         0 => getTagged (Wire::getInt, \v => WInt(wInt = v), data, off)

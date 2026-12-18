@@ -9,15 +9,7 @@ import shadcn_ui::Questionnaire
 import shadcn_ui::QuestionnaireFlow
 
 module FormJourney
-    find (one, label) = if
-        one.role != shadcn_ui::NoRole && Elements::heard one == label => Some(value = one)
-        else => within (one.kids, label)
-
-    within (kids, label) = match kids
-        [] => None
-        [one, ...rest] => match find (one, label)
-            Some found => Some(value = found)
-            None => within (rest, label)
+    find (one, label) = ElementSearch::first (one, \kid => kid.role != shadcn_ui::NoRole && Elements::heard kid == label)
 
     press (root, memory, label) = match find (Living::shown (memory, root), label)
         Some one => Living::used (memory, root, one.number, shadcn_ui::Press)

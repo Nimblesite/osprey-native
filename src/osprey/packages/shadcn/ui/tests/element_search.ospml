@@ -1,0 +1,11 @@
+namespace shadcnuitests
+
+module ElementSearch
+    export first (one : shadcn_ui::Element, matches) =
+        if matches one => Some(value = one) else children (one.kids, matches)
+
+    children (kids, matches) = match kids
+        [] => None
+        [one, ...rest] => match first (one, matches)
+            Some found => Some(value = found)
+            None => children (rest, matches)

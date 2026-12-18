@@ -34,13 +34,7 @@ module CalendarJourney
                     Error _ => expect ("no last cell", "last day of the final week")
                     Success end => expect (structuralEquals (end.date, last), true)
 
-    byLabel (one, label) = if one.label == label => Some(value = one) else among (one.kids, label)
-
-    among (children, label) = match children
-        [] => None
-        [one, ...rest] => match byLabel (one, label)
-            Some found => Some(value = found)
-            None => among (rest, label)
+    byLabel (one, label) = ElementSearch::first (one, \kid => kid.label == label)
 
     selected (root, memory, label) = match byLabel (shadcn_ui::Living::shown (memory, root), label)
         Some day => day.facts.selected
